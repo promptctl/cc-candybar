@@ -4,15 +4,22 @@
     {
       "version": "pr-990",
       "ref": "refs/pull/990/merge",
-      "sha": "35c9b9c0ed354a7242845fb42efd8f355ee3cbcf",
-      "timestamp": "2026-11-29T14:32:20.324Z",
+      "sha": "c92c12ce7738b60871009f74ee8faab6da3ea182",
+      "timestamp": "2026-11-29T14:37:35.107Z",
       "commits": [
         {
-          "sha": "35c9b9c0ed354a7242845fb42efd8f355ee3cbcf",
+          "sha": "c92c12ce7738b60871009f74ee8faab6da3ea182",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T14:31:08Z",
-          "message": "Merge 93528dc75d869554f741c29928c4ccb0175a4bfc into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+          "timestamp": "2026-11-29T14:36:19Z",
+          "message": "Merge 394aa8aa88af5ee464d9a8ee03308b872811ae76 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "394aa8aa88af5ee464d9a8ee03308b872811ae76",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T07:36:06-07:00",
+          "message": "test(window): the reservation test runs where tmux splits carry no title, and kills its holder on any failure\n"
         },
         {
           "sha": "93528dc75d869554f741c29928c4ccb0175a4bfc",
