@@ -2913,11 +2913,11 @@ var require_dist = __commonJS({
           value
         };
       };
-      var _hide = _descriptors ? function(object2, key2, value) {
-        return _objectDp.f(object2, key2, _propertyDesc(1, value));
-      } : function(object2, key2, value) {
-        object2[key2] = value;
-        return object2;
+      var _hide = _descriptors ? function(object3, key2, value) {
+        return _objectDp.f(object3, key2, _propertyDesc(1, value));
+      } : function(object3, key2, value) {
+        object3[key2] = value;
+        return object3;
       };
       var hasOwnProperty2 = {}.hasOwnProperty;
       var _has = function(it, key2) {
@@ -3778,8 +3778,8 @@ var require_dist = __commonJS({
       }
       function unicodeEscape() {
         var buffer2 = "";
-        var count2 = 4;
-        while (count2-- > 0) {
+        var count = 4;
+        while (count-- > 0) {
           var c2 = peek();
           if (!util.isHexDigit(c2)) {
             throw invalidChar(read3());
@@ -4638,13 +4638,13 @@ var require_JsHistogram = __commonJS({
         this.updateMinAndMax(value);
         this.incrementTotalCount();
       }
-      handleRecordException(count2, value) {
+      handleRecordException(count, value) {
         if (!this.autoResize) {
           throw new Error("Value " + value + " is outside of histogram covered range");
         }
         this.resize(value);
         var countsIndex = this.countsArrayIndex(value);
-        this.addToCountAtIndex(countsIndex, count2);
+        this.addToCountAtIndex(countsIndex, count);
         this.highestTrackableValue = this.highestEquivalentValue(this.valueFromIndex(this.countsArrayLength - 1));
       }
       countsArrayIndex(value) {
@@ -4864,15 +4864,15 @@ var require_JsHistogram = __commonJS({
           this.recordSingleValue(missingValue);
         }
       }
-      recordCountAtValue(count2, value) {
+      recordCountAtValue(count, value) {
         const countsIndex = this.countsArrayIndex(value);
         if (countsIndex >= this.countsArrayLength) {
-          this.handleRecordException(count2, value);
+          this.handleRecordException(count, value);
         } else {
-          this.addToCountAtIndex(countsIndex, count2);
+          this.addToCountAtIndex(countsIndex, count);
         }
         this.updateMinAndMax(value);
-        this.addToTotalCount(count2);
+        this.addToTotalCount(count);
       }
       /**
        * Record a value in the histogram (adding to the value's current count)
@@ -4881,8 +4881,8 @@ var require_JsHistogram = __commonJS({
        * @param count The number of occurrences of this value to record
        * @throws ArrayIndexOutOfBoundsException (may throw) if value is exceeds highestTrackableValue
        */
-      recordValueWithCount(value, count2) {
-        this.recordCountAtValue(count2, value);
+      recordValueWithCount(value, count) {
+        this.recordCountAtValue(count, value);
       }
       /**
        * Record a value in the histogram.
@@ -4908,13 +4908,13 @@ var require_JsHistogram = __commonJS({
       recordValueWithExpectedInterval(value, expectedIntervalBetweenValueSamples) {
         this.recordSingleValueWithExpectedInterval(value, expectedIntervalBetweenValueSamples);
       }
-      recordValueWithCountAndExpectedInterval(value, count2, expectedIntervalBetweenValueSamples) {
-        this.recordCountAtValue(count2, value);
+      recordValueWithCountAndExpectedInterval(value, count, expectedIntervalBetweenValueSamples) {
+        this.recordCountAtValue(count, value);
         if (expectedIntervalBetweenValueSamples <= 0) {
           return;
         }
         for (let missingValue = value - expectedIntervalBetweenValueSamples; missingValue >= expectedIntervalBetweenValueSamples; missingValue -= expectedIntervalBetweenValueSamples) {
-          this.recordCountAtValue(count2, missingValue);
+          this.recordCountAtValue(count, missingValue);
         }
       }
       /**
@@ -6410,7 +6410,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count2 = 0;
+      var count = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -6421,21 +6421,21 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count2 < max_count && curlen === nextlen) {
+        if (++count < max_count && curlen === nextlen) {
           continue;
-        } else if (count2 < min_count) {
-          s.bl_tree[curlen * 2] += count2;
+        } else if (count < min_count) {
+          s.bl_tree[curlen * 2] += count;
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             s.bl_tree[curlen * 2]++;
           }
           s.bl_tree[REP_3_6 * 2]++;
-        } else if (count2 <= 10) {
+        } else if (count <= 10) {
           s.bl_tree[REPZ_3_10 * 2]++;
         } else {
           s.bl_tree[REPZ_11_138 * 2]++;
         }
-        count2 = 0;
+        count = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -6454,7 +6454,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count2 = 0;
+      var count = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -6464,27 +6464,27 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count2 < max_count && curlen === nextlen) {
+        if (++count < max_count && curlen === nextlen) {
           continue;
-        } else if (count2 < min_count) {
+        } else if (count < min_count) {
           do {
             send_code(s, curlen, s.bl_tree);
-          } while (--count2 !== 0);
+          } while (--count !== 0);
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             send_code(s, curlen, s.bl_tree);
-            count2--;
+            count--;
           }
           send_code(s, REP_3_6, s.bl_tree);
-          send_bits(s, count2 - 3, 2);
-        } else if (count2 <= 10) {
+          send_bits(s, count - 3, 2);
+        } else if (count <= 10) {
           send_code(s, REPZ_3_10, s.bl_tree);
-          send_bits(s, count2 - 3, 3);
+          send_bits(s, count - 3, 3);
         } else {
           send_code(s, REPZ_11_138, s.bl_tree);
-          send_bits(s, count2 - 11, 7);
+          send_bits(s, count - 11, 7);
         }
-        count2 = 0;
+        count = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -8475,20 +8475,20 @@ var require_inftrees = __commonJS({
       var base = null;
       var base_index = 0;
       var end;
-      var count2 = new utils.Buf16(MAXBITS + 1);
+      var count = new utils.Buf16(MAXBITS + 1);
       var offs = new utils.Buf16(MAXBITS + 1);
       var extra = null;
       var extra_index = 0;
       var here_bits, here_op, here_val;
       for (len2 = 0; len2 <= MAXBITS; len2++) {
-        count2[len2] = 0;
+        count[len2] = 0;
       }
       for (sym = 0; sym < codes; sym++) {
-        count2[lens[lens_index + sym]]++;
+        count[lens[lens_index + sym]]++;
       }
       root = bits;
       for (max2 = MAXBITS; max2 >= 1; max2--) {
-        if (count2[max2] !== 0) {
+        if (count[max2] !== 0) {
           break;
         }
       }
@@ -8502,7 +8502,7 @@ var require_inftrees = __commonJS({
         return 0;
       }
       for (min2 = 1; min2 < max2; min2++) {
-        if (count2[min2] !== 0) {
+        if (count[min2] !== 0) {
           break;
         }
       }
@@ -8512,7 +8512,7 @@ var require_inftrees = __commonJS({
       left = 1;
       for (len2 = 1; len2 <= MAXBITS; len2++) {
         left <<= 1;
-        left -= count2[len2];
+        left -= count[len2];
         if (left < 0) {
           return -1;
         }
@@ -8522,7 +8522,7 @@ var require_inftrees = __commonJS({
       }
       offs[1] = 0;
       for (len2 = 1; len2 < MAXBITS; len2++) {
-        offs[len2 + 1] = offs[len2] + count2[len2];
+        offs[len2 + 1] = offs[len2] + count[len2];
       }
       for (sym = 0; sym < codes; sym++) {
         if (lens[lens_index + sym] !== 0) {
@@ -8585,7 +8585,7 @@ var require_inftrees = __commonJS({
           huff = 0;
         }
         sym++;
-        if (--count2[len2] === 0) {
+        if (--count[len2] === 0) {
           if (len2 === max2) {
             break;
           }
@@ -8599,7 +8599,7 @@ var require_inftrees = __commonJS({
           curr = len2 - drop;
           left = 1 << curr;
           while (curr + drop < max2) {
-            left -= count2[curr + drop];
+            left -= count[curr + drop];
             if (left <= 0) {
               break;
             }
@@ -10344,12 +10344,12 @@ var require_JsHistogram_encoding = __commonJS({
       const countsLimit = self2.countsArrayIndex(self2.maxValue) + 1;
       let srcIndex = 0;
       while (srcIndex < countsLimit) {
-        const count2 = self2.getCountAtIndex(srcIndex++);
-        if (count2 < 0) {
-          throw new Error("Cannot encode histogram containing negative counts (" + count2 + ") at index " + srcIndex + ", corresponding the value range [" + self2.lowestEquivalentValue(self2.valueFromIndex(srcIndex)) + "," + self2.nextNonEquivalentValue(self2.valueFromIndex(srcIndex)) + ")");
+        const count = self2.getCountAtIndex(srcIndex++);
+        if (count < 0) {
+          throw new Error("Cannot encode histogram containing negative counts (" + count + ") at index " + srcIndex + ", corresponding the value range [" + self2.lowestEquivalentValue(self2.valueFromIndex(srcIndex)) + "," + self2.nextNonEquivalentValue(self2.valueFromIndex(srcIndex)) + ")");
         }
         let zerosCount = 0;
-        if (count2 == 0) {
+        if (count == 0) {
           zerosCount = 1;
           while (srcIndex < countsLimit && self2.getCountAtIndex(srcIndex) == 0) {
             zerosCount++;
@@ -10359,7 +10359,7 @@ var require_JsHistogram_encoding = __commonJS({
         if (zerosCount > 1) {
           ZigZagEncoding_1.default.encode(buffer, -zerosCount);
         } else {
-          ZigZagEncoding_1.default.encode(buffer, count2);
+          ZigZagEncoding_1.default.encode(buffer, count);
         }
       }
     }
@@ -10388,12 +10388,12 @@ var require_JsHistogram_encoding = __commonJS({
       const endPosition = sourceBuffer.position + lengthInBytes;
       while (sourceBuffer.position < endPosition) {
         let zerosCount = 0;
-        let count2 = ZigZagEncoding_1.default.decode(sourceBuffer);
-        if (count2 < 0) {
-          zerosCount = -count2;
+        let count = ZigZagEncoding_1.default.decode(sourceBuffer);
+        if (count < 0) {
+          zerosCount = -count;
           dstIndex += zerosCount;
         } else {
-          self2.setCountAtIndex(dstIndex++, count2);
+          self2.setCountAtIndex(dstIndex++, count);
         }
       }
       return dstIndex;
@@ -20077,10 +20077,10 @@ var require_writable = __commonJS({
     }
     ObjectDefineProperty(Writable, SymbolHasInstance, {
       __proto__: null,
-      value: function(object2) {
-        if (FunctionPrototypeSymbolHasInstance(this, object2)) return true;
+      value: function(object3) {
+        if (FunctionPrototypeSymbolHasInstance(this, object3)) return true;
         if (this !== Writable) return false;
-        return object2 && object2._writableState instanceof WritableState;
+        return object3 && object3._writableState instanceof WritableState;
       }
     });
     Writable.prototype.pipe = function() {
@@ -20235,17 +20235,17 @@ var require_writable = __commonJS({
         }
       }
     }
-    function afterWriteTick({ stream, state, count: count2, cb }) {
+    function afterWriteTick({ stream, state, count, cb }) {
       state.afterWriteTickInfo = null;
-      return afterWrite(stream, state, count2, cb);
+      return afterWrite(stream, state, count, cb);
     }
-    function afterWrite(stream, state, count2, cb) {
+    function afterWrite(stream, state, count, cb) {
       const needDrain = !state.ending && !stream.destroyed && state.length === 0 && state.needDrain;
       if (needDrain) {
         state.needDrain = false;
         stream.emit("drain");
       }
-      while (count2-- > 0) {
+      while (count-- > 0) {
         state.pendingcb--;
         cb();
       }
@@ -28973,36 +28973,36 @@ function describeValue(value, crossed) {
       ];
       return "/" + read3("source") + "/" + flags.filter(([key]) => read3(key)).map(([, flag2]) => flag2).join("");
     }
-    const fields4 = [];
+    const fields3 = [];
     if (item instanceof Map || item instanceof Set) {
       const map = item instanceof Map;
       if (map) {
         for (const [key, value2] of Map.prototype.entries.call(item)) {
           if (remaining <= 0) {
-            fields4.push("\u2026");
+            fields3.push("\u2026");
             break;
           }
-          fields4.push(describe3(key) + " => " + describe3(value2));
+          fields3.push(describe3(key) + " => " + describe3(value2));
         }
       } else {
         for (const entry of Set.prototype.values.call(item)) {
           if (remaining <= 0) {
-            fields4.push("\u2026");
+            fields3.push("\u2026");
             break;
           }
-          fields4.push(describe3(entry));
+          fields3.push(describe3(entry));
         }
       }
-      return (map ? "Map" : "Set") + " { " + fields4.join(", ") + " }";
+      return (map ? "Map" : "Set") + " { " + fields3.join(", ") + " }";
     }
     const array = Array.isArray(item);
     let next2 = 0;
     const holes = (end) => {
-      if (end > next2) fields4.push(`<${end - next2} empty>`);
+      if (end > next2) fields3.push(`<${end - next2} empty>`);
     };
     for (const key of Reflect.ownKeys(item)) {
       if (remaining-- <= 0) {
-        fields4.push("\u2026");
+        fields3.push("\u2026");
         break;
       }
       const field = Object.getOwnPropertyDescriptor(item, key);
@@ -29010,12 +29010,12 @@ function describeValue(value, crossed) {
       if (array && typeof key === "string" && String(Number(key)) === key && Number.isInteger(Number(key)) && Number(key) >= 0 && Number(key) < item.length) {
         holes(Number(key));
         next2 = Number(key) + 1;
-        fields4.push(descriptorText(field));
-      } else fields4.push(String(key) + ": " + descriptorText(field));
+        fields3.push(descriptorText(field));
+      } else fields3.push(String(key) + ": " + descriptorText(field));
     }
     if (array && remaining > 0) holes(item.length);
-    if (!fields4.length) return array ? "[]" : "{}";
-    return (array ? "[ " : "{ ") + fields4.join(", ") + (array ? " ]" : " }");
+    if (!fields3.length) return array ? "[]" : "{}";
+    return (array ? "[ " : "{ ") + fields3.join(", ") + (array ? " ]" : " }");
   }
   return describe3(value);
 }
@@ -39901,8 +39901,8 @@ var Span = class _Span {
       return this;
     return new _Span(this.start, Math.min(this.end, offset), this.style);
   }
-  extend(count2) {
-    return new _Span(this.start, this.end + count2, this.style);
+  extend(count) {
+    return new _Span(this.start, this.end + count, this.style);
   }
 };
 var RichText = class _RichText {
@@ -40109,7 +40109,7 @@ var RichText = class _RichText {
   }
   highlightRegex(pattern2, style) {
     const text6 = this._text.get();
-    let count2 = 0;
+    let count = 0;
     const flags = pattern2.flags.includes("g") ? pattern2.flags : pattern2.flags + "g";
     const re = new RegExp(pattern2.source, flags);
     let match;
@@ -40130,17 +40130,17 @@ var RichText = class _RichText {
             }
           }
         }
-        count2++;
+        count++;
         continue;
       }
       this._addSpan(match.index, match.index + match[0].length, style ?? "");
-      count2++;
+      count++;
     }
-    return count2;
+    return count;
   }
   highlightWords(words3, style, options) {
     const caseSensitive = options?.caseSensitive !== false;
-    let count2 = 0;
+    let count = 0;
     for (const word2 of words3) {
       if (word2.length === 0)
         continue;
@@ -40150,10 +40150,10 @@ var RichText = class _RichText {
       let match;
       while ((match = re.exec(this._text.get())) !== null) {
         this._addSpan(match.index, match.index + match[0].length, style);
-        count2++;
+        count++;
       }
     }
-    return count2;
+    return count;
   }
   // --- Copy Operations ---
   copy() {
@@ -40201,8 +40201,8 @@ var RichText = class _RichText {
     }
     return this;
   }
-  pad(count2, char) {
-    const padding = stripControlChars(char ?? " ").repeat(count2);
+  pad(count, char) {
+    const padding = stripControlChars(char ?? " ").repeat(count);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._text.set(padding + this._text.get() + padding);
     return this;
@@ -40218,14 +40218,14 @@ var RichText = class _RichText {
     this._text.set(expanded.text);
     return this;
   }
-  padLeft(count2, char) {
-    const padding = stripControlChars(char ?? " ").repeat(count2);
+  padLeft(count, char) {
+    const padding = stripControlChars(char ?? " ").repeat(count);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._text.set(padding + this._text.get());
     return this;
   }
-  padRight(count2, char) {
-    this._text.set(this._text.get() + stripControlChars(char ?? " ").repeat(count2));
+  padRight(count, char) {
+    this._text.set(this._text.get() + stripControlChars(char ?? " ").repeat(count));
     return this;
   }
   setLength(length) {
@@ -40236,10 +40236,10 @@ var RichText = class _RichText {
     }
     return this;
   }
-  extendStyle(count2) {
+  extendStyle(count) {
     const oldLen = this._text.get().length;
-    this._text.set(this._text.get() + " ".repeat(count2));
-    this._spans.set(this._spans.get().map((s) => s.end === oldLen ? s.extend(count2) : s));
+    this._text.set(this._text.get() + " ".repeat(count));
+    this._spans.set(this._spans.get().map((s) => s.end === oldLen ? s.extend(count) : s));
     return this;
   }
   // --- Truncation ---
@@ -42783,10 +42783,10 @@ var DISCLOSURE_GLYPH_CLOSE = "\u2715";
 var DISCLOSURE_CLOSE_ROLE = "warning";
 var DOOR_GLYPH = "\u{1F36B}";
 var DOOR_CLOSE_GLYPH = "\u2716";
-function cycleDisplayIssue(subject, count2, members) {
-  if (count2 === 0) return `${subject} needs a display (the clickable text)`;
-  if (count2 !== 1 && count2 !== members) {
-    return `${subject} cycles ${members} members; bind one display per member (${members}) or one static display, got ${count2}`;
+function cycleDisplayIssue(subject, count, members) {
+  if (count === 0) return `${subject} needs a display (the clickable text)`;
+  if (count !== 1 && count !== members) {
+    return `${subject} cycles ${members} members; bind one display per member (${members}) or one static display, got ${count}`;
   }
   return void 0;
 }
@@ -42914,9 +42914,9 @@ function memoPerPalette() {
 // src/utils/same.ts
 init_globals();
 var is = (a, b) => a === b;
-function sameBy(fields4) {
-  const keys3 = Object.keys(fields4);
-  return (a, b) => keys3.every((key) => fields4[key](a[key], b[key]));
+function sameBy(fields3) {
+  const keys3 = Object.keys(fields3);
+  return (a, b) => keys3.every((key) => fields3[key](a[key], b[key]));
 }
 var sameEach = (same2) => (a, b) => a.length === b.length && a.every((item, i) => same2(item, b[i]));
 
@@ -43078,7 +43078,7 @@ var inWalkOrder = (window2) => {
   );
   return [low, above.at(-1), ...above.slice(0, -1)];
 };
-var windowSize = (count2, colours) => Math.max(2, Math.min(count2, colours - 1));
+var windowSize = (count, colours) => Math.max(2, Math.min(count, colours - 1));
 var WINDOWS = memoPerPalette();
 var drawnIn = (palette, hue, drawnAt) => (tone) => drawnColour(palette.get(shadeRole(hue, tone)), drawnAt).hex;
 function widen(palette, hue, from, taken2, drawnAt) {
@@ -43122,14 +43122,14 @@ var DISTRIBUTIONS = {
   "van-der-corput": { place: vanDerCorput, quantize: inHalves },
   "golden-angle": { place: (index) => index * PHI % 1, quantize: inBin },
   "ends-interleaved": {
-    place: (index, count2) => {
-      const slot = index % 2 === 0 ? index / 2 : count2 - 1 - (index - 1) / 2;
-      return (slot + 0.5) / count2;
+    place: (index, count) => {
+      const slot = index % 2 === 0 ? index / 2 : count - 1 - (index - 1) / 2;
+      return (slot + 0.5) / count;
     },
     quantize: inBin
   },
   monotonic: {
-    place: (index, count2) => (index + 0.5) / count2,
+    place: (index, count) => (index + 0.5) / count,
     quantize: inBin
   },
   uniform: { place: () => 0.5, quantize: inHalves }
@@ -43209,7 +43209,7 @@ var LINES = memoPerPalette();
 function stepKey({
   axis,
   index,
-  count: count2,
+  count,
   distribution,
   lineStart,
   lineEnd,
@@ -43217,7 +43217,7 @@ function stepKey({
 }, at = index) {
   const none2 = unkeyed;
   void none2;
-  return `${axis},${at},${count2},${distributionName(distribution)},${lineStart},${lineEnd}`;
+  return `${axis},${at},${count},${distributionName(distribution)},${lineStart},${lineEnd}`;
 }
 function distributionName(distribution) {
   const name = DISTRIBUTION_NAME.get(distribution);
@@ -44274,7 +44274,7 @@ function feedsFact(feeds) {
 
 // src/config/menu-timeout.ts
 init_globals();
-var flashes = (count2, seconds) => Array.from({ length: count2 * 2 }, (_, i) => ({ lit: i % 2 === 0, seconds }));
+var flashes = (count, seconds) => Array.from({ length: count * 2 }, (_, i) => ({ lit: i % 2 === 0, seconds }));
 var CLOSING_FLASH = [
   ...flashes(3, 1),
   ...flashes(3, 0.25)
@@ -44994,15 +44994,15 @@ function parseStep(raw) {
 }
 var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
 function ringAround(options, current) {
-  const count2 = options.length;
+  const count = options.length;
   const centre = centreOf(options, current);
-  return (offset) => ((centre + offset % count2) % count2 + count2) % count2;
+  return (offset) => ((centre + offset % count) % count + count) % count;
 }
-function randomOther(seed, count2, centre) {
+function randomOther(seed, count, centre) {
   let h = Math.imul(seed ^ seed >>> 16, 73244475);
   h = Math.imul(h ^ h >>> 16, 73244475);
   h ^= h >>> 16;
-  return (centre + 1 + (h >>> 0) % Math.max(count2 - 1, 1)) % count2;
+  return (centre + 1 + (h >>> 0) % Math.max(count - 1, 1)) % count;
 }
 function landing(options, current, step4, instant) {
   const at = ringAround(options, current);
@@ -46044,16 +46044,16 @@ function isGenerator(obj) {
   }
   return false;
 }
-function addHiddenProp(object2, propName, value) {
-  defineProperty(object2, propName, {
+function addHiddenProp(object3, propName, value) {
+  defineProperty(object3, propName, {
     enumerable: false,
     writable: true,
     configurable: true,
     value
   });
 }
-function addHiddenFinalProp(object2, propName, value) {
-  defineProperty(object2, propName, {
+function addHiddenFinalProp(object3, propName, value) {
+  defineProperty(object3, propName, {
     enumerable: false,
     writable: false,
     configurable: true,
@@ -46079,13 +46079,13 @@ function isPlainES6Map(thing) {
 function isES6Set(thing) {
   return thing != null && Object.prototype.toString.call(thing) === "[object Set]";
 }
-function getPlainObjectKeys(object2) {
-  const keys3 = Object.keys(object2);
-  const symbols2 = Object.getOwnPropertySymbols(object2);
+function getPlainObjectKeys(object3) {
+  const keys3 = Object.keys(object3);
+  const symbols2 = Object.getOwnPropertySymbols(object3);
   if (!symbols2.length) {
     return keys3;
   }
-  return [...keys3, ...symbols2.filter((s) => objectPrototype.propertyIsEnumerable.call(object2, s))];
+  return [...keys3, ...symbols2.filter((s) => objectPrototype.propertyIsEnumerable.call(object3, s))];
 }
 var ownKeys = Reflect.ownKeys;
 function stringifyKey(key) {
@@ -54442,19 +54442,19 @@ var Parser = class {
   parseChainOrPipe(startPos) {
     const inner = this.parsePipeline();
     const rparen = this.expect("RightParen", "`)`");
-    const fields4 = [];
+    const fields3 = [];
     const expectedNextOffset = rparen.pos.offset + 1;
     const t2 = this.peek();
     if (t2.type === "Field" && t2.pos.offset === expectedNextOffset) {
       this.next();
-      fields4.push(...t2.value.slice(1).split("."));
+      fields3.push(...t2.value.slice(1).split("."));
     }
-    if (fields4.length === 0) return inner;
+    if (fields3.length === 0) return inner;
     return {
       type: "Chain",
       pos: startPos,
       node: inner,
-      fields: fields4
+      fields: fields3
     };
   }
 };
@@ -57343,8 +57343,8 @@ function sub(a, b) {
 function subf(a, ...rest2) {
   return rest2.reduce((acc, v) => acc - v, a);
 }
-function until(count2) {
-  return untilStep(0, count2, count2 < 0 ? -1 : 1);
+function until(count) {
+  return untilStep(0, count, count < 0 ? -1 : 1);
 }
 function sprigMath() {
   return {
@@ -58109,7 +58109,7 @@ var MENU_FUNC = "menu";
 var MIGRATION = `a menu binds its trigger text the way a cycle action binds a display \u2014 write {{ menu "applyTheme" "\u25B8" "\u25BE" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "\u25B8" "\u25BE" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key). The renderer no longer appends \u25B8/\u25BE of its own (candybar-settings-ui-aok.4), and the older positional tail ("pageAction" closeOnPick paged "key") was removed \u2014 the page cursor is synthesized from the menu's identity`;
 var isDictCall = (e) => e.kind === "call" && e.name === "dict";
 var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
-var legalDisplayCount = (count2) => cycleDisplayIssue("", count2, 2) === void 0;
+var legalDisplayCount = (count) => cycleDisplayIssue("", count, 2) === void 0;
 function analyzeMenuCall(call) {
   const issue3 = (message) => ({ kind: "issue", message });
   const [applyArg, ...tail] = call.argExprs;
@@ -58438,13 +58438,13 @@ function fileWantsEditMode(out) {
     return true;
   }
   for (const seg2 of Object.values(out.segments ?? {})) {
-    const fields4 = [
+    const fields3 = [
       seg2.template,
       seg2.bg,
       seg2.fg,
       ...Object.values(seg2.partials ?? {})
     ];
-    for (const field of fields4) {
+    for (const field of fields3) {
       if (typeof field === "string" && referencesEditToggle(field)) {
         return true;
       }
@@ -59325,11 +59325,11 @@ var RESET_ALL = confirmStep(
   CONTROLS.map((c) => ({ action: controlReset(c.name), when: c.shown }))
 );
 var SAVE_COUNTS = ["unsaved", "history.undo", "history.redo"];
-var saveCountVar = (count2) => `${SETTINGS_NS}${count2}`;
+var saveCountVar = (count) => `${SETTINGS_NS}${count}`;
 var UNSAVED_VAR = saveCountVar("unsaved");
-var counted = (count2, body) => ({
+var counted = (count, body) => ({
   body,
-  shown: `(gt .${saveCountVar(count2)} 0)`
+  shown: `(gt .${saveCountVar(count)} 0)`
 });
 var SAVE_LABEL = `(printf "\u{1F4BE} save %d" .${UNSAVED_VAR})`;
 var writableLayers = (roles) => `(or ${roles.map((role) => `.${layerVar(role)}`).join(" ")})`;
@@ -59648,10 +59648,10 @@ function settingsArtifacts(doorGlyph) {
       default: false
     };
   }
-  for (const count2 of SAVE_COUNTS) {
-    artifacts.variables[saveCountVar(count2)] = {
+  for (const count of SAVE_COUNTS) {
+    artifacts.variables[saveCountVar(count)] = {
       kind: "input",
-      path: count2,
+      path: count,
       type: "number",
       default: 0
     };
@@ -63662,8 +63662,8 @@ var getLocaleOperations = localeOperations.get.bind(localeOperations);
 var setLocaleOperations = localeOperations.set.bind(localeOperations);
 var localeIntl = globalThis.Intl;
 var localeConstructor;
-function localeDescriptorMember(object2, key, member = "value") {
-  const descriptor = localeDescriptor$1(object2, key);
+function localeDescriptorMember(object3, key, member = "value") {
+  const descriptor = localeDescriptor$1(object3, key);
   return descriptor && localeDescriptor$1(descriptor, member)?.value;
 }
 function localeFieldReader(prototype, key) {
@@ -65884,7 +65884,7 @@ function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style, { nf, nf2 }
 }
 function lastTwoCodePoints(value) {
   let start = value.length;
-  for (let count2 = 0; count2 < 2 && start > 0; count2++) {
+  for (let count = 0; count < 2 && start > 0; count++) {
     start--;
     if (value[start] >= "\uDC00" && value[start] <= "\uDFFF" && start > 0 && value[start - 1] >= "\uD800" && value[start - 1] <= "\uDBFF") start--;
   }
@@ -66132,22 +66132,22 @@ function expandIntervalFormatTemplates(data, templates) {
 var patternFields = /* @__PURE__ */ new WeakMap();
 var readPatternFields = patternFields.get.bind(patternFields);
 var writePatternFields = patternFields.set.bind(patternFields);
-function setDateTimePatternFields(format, fields4) {
-  writePatternFields(format, fields4);
+function setDateTimePatternFields(format, fields3) {
+  writePatternFields(format, fields3);
 }
 function getDateTimePatternFields(format) {
   const cached = readPatternFields(format);
   if (cached) return cached;
-  const fields4 = skeletonCreate(null);
-  processDateTimePattern(format.rawPattern, fields4);
-  writePatternFields(format, fields4);
-  return fields4;
+  const fields3 = skeletonCreate(null);
+  processDateTimePattern(format.rawPattern, fields3);
+  writePatternFields(format, fields3);
+  return fields3;
 }
 function availableFormatHourCycle(options, formats) {
   const hour12 = options.hour === void 0 ? void 0 : options.hour12;
   if (hour12 !== void 0 && arraySome(formats, (format) => {
-    const fields4 = getDateTimePatternFields(format);
-    return fields4.hour !== void 0 && fields4.hour12 === true === hour12;
+    const fields3 = getDateTimePatternFields(format);
+    return fields3.hour !== void 0 && fields3.hour12 === true === hour12;
   })) return hour12;
 }
 function matchSkeletonPattern(match, result) {
@@ -66374,17 +66374,17 @@ function parseDateTimeSkeleton(skeleton, rawPattern = skeleton, rangePatterns, i
     rangePatterns12: skeletonCreate(null)
   };
   replaceDateTimeTokens(skeleton, result);
-  const fields4 = skeletonCreate(null);
-  const processedPattern = processDateTimePattern(rawPattern, fields4);
+  const fields3 = skeletonCreate(null);
+  const processedPattern = processDateTimePattern(rawPattern, fields3);
   const pattern2 = processedPattern[0];
   const pattern12 = processedPattern[1];
-  writePatternFields(result, fields4);
+  writePatternFields(result, fields3);
   result.pattern = pattern2;
   result.pattern12 = pattern12;
   const standaloneFields = ["monthStandalone", "weekdayStandalone"];
   for (let index = 0; index < standaloneFields.length; index++) {
     const field = standaloneFields[index];
-    if (fields4[field] !== void 0) result[field] = fields4[field];
+    if (fields3[field] !== void 0) result[field] = fields3[field];
   }
   function initializeRanges() {
     const descriptors = {
@@ -66459,12 +66459,12 @@ function parseDateTimeSkeleton(skeleton, rawPattern = skeleton, rangePatterns, i
       const patternParts = splitFallbackRangePattern(intervalFormatFallback);
       result.rangePatterns.default = {
         __proto__: null,
-        ...fields4,
+        ...fields3,
         patternParts
       };
       result.rangePatterns12.default = {
         __proto__: null,
-        ...fields4,
+        ...fields3,
         patternParts
       };
     }
@@ -66562,7 +66562,7 @@ function expandFallbackRangePattern(parts, endpoint) {
   return result;
 }
 function splitRangePattern(pattern2) {
-  const fields4 = new SkeletonMap();
+  const fields3 = new SkeletonMap();
   let startBegin = pattern2.length;
   let startEnd = 0;
   let endBegin = pattern2.length;
@@ -66571,14 +66571,14 @@ function splitRangePattern(pattern2) {
     const close = skeletonIndexOf(pattern2, "}", index + 1);
     if (close < 0) break;
     const key = skeletonSlice(pattern2, index + 1, close);
-    const first2 = skeletonApply(skeletonMapGet, fields4, [key]);
+    const first2 = skeletonApply(skeletonMapGet, fields3, [key]);
     const end = close + 1;
     if (first2) {
       startBegin = mathMin(startBegin, first2.start);
       startEnd = mathMax(startEnd, first2.end);
       endBegin = mathMin(endBegin, index);
       endEnd = mathMax(endEnd, end);
-    } else skeletonApply(skeletonMapSet, fields4, [key, {
+    } else skeletonApply(skeletonMapSet, fields3, [key, {
       start: index,
       end
     }]);
@@ -66816,16 +66816,16 @@ function BasicFormatMatcher(options, formats, supplementalFormat) {
   let bestFormat = formats[0];
   invariant2(formatListIsArray$1(formats), "formats should be a list of things");
   const hour12 = availableFormatHourCycle(options, formats);
-  const count2 = formats.length + (supplementalFormat ? 1 : 0);
-  for (let formatIndex = 0; formatIndex < count2; formatIndex++) {
+  const count = formats.length + (supplementalFormat ? 1 : 0);
+  for (let formatIndex = 0; formatIndex < count; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
-    const fields4 = getDateTimePatternFields(format);
-    if (hour12 !== void 0 && fields4.hour !== void 0 && fields4.hour12 === true !== hour12) continue;
+    const fields3 = getDateTimePatternFields(format);
+    if (hour12 !== void 0 && fields3.hour !== void 0 && fields3.hour12 === true !== hour12) continue;
     let score = 0;
     for (let propIndex = 0; propIndex < DATE_TIME_PROPS.length; propIndex++) {
       const prop = DATE_TIME_PROPS[propIndex];
       const optionsProp = options[prop];
-      const formatProp = prop === "fractionalSecondDigits" && fields4.second !== void 0 ? fields4.fractionalSecondDigits ?? optionsProp : fields4[prop];
+      const formatProp = prop === "fractionalSecondDigits" && fields3.second !== void 0 ? fields3.fractionalSecondDigits ?? optionsProp : fields3[prop];
       if (optionsProp === void 0 && formatProp !== void 0) score -= 20;
       else if (optionsProp !== void 0 && formatProp === void 0) score -= 120;
       else if (prop === "timeZoneName") {
@@ -66927,12 +66927,12 @@ function BestFitFormatMatcher(options, formats, supplementalFormat) {
   let bestFormat = formats[0];
   invariant2(formatListIsArray(formats), "formats should be a list of things");
   const hour12 = availableFormatHourCycle(options, formats);
-  const count2 = formats.length + (supplementalFormat ? 1 : 0);
-  for (let formatIndex = 0; formatIndex < count2; formatIndex++) {
+  const count = formats.length + (supplementalFormat ? 1 : 0);
+  for (let formatIndex = 0; formatIndex < count; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
     if (hour12 !== void 0) {
-      const fields4 = getDateTimePatternFields(format);
-      if (fields4.hour !== void 0 && fields4.hour12 === true !== hour12) continue;
+      const fields3 = getDateTimePatternFields(format);
+      if (fields3.hour !== void 0 && fields3.hour12 === true !== hour12) continue;
     }
     const score = bestFitFormatMatcherScore(options, format);
     if (score > bestScore || score === bestScore && options.month !== void 0 && format.month === options.month && bestFormat.month !== options.month) {
@@ -66994,12 +66994,12 @@ function DateWithTimeZoneFormat(date, timeZoneName, data) {
 }
 function combineStyleRanges(date, ranges, connector, timePattern, fallbackConnector) {
   const result = { __proto__: null };
-  const fields4 = { __proto__: null };
-  fields4.monthStandalone = date.monthStandalone;
-  fields4.weekdayStandalone = date.weekdayStandalone;
+  const fields3 = { __proto__: null };
+  fields3.monthStandalone = date.monthStandalone;
+  fields3.weekdayStandalone = date.weekdayStandalone;
   for (let index = 0; index < DATE_TIME_PROPS.length; index++) {
     const field = DATE_TIME_PROPS[index];
-    if (date[field] !== void 0) fields4[field] = date[field];
+    if (date[field] !== void 0) fields3[field] = date[field];
   }
   const keys3 = styleRangeKeys(ranges);
   for (let index = 0; index < keys3.length; index++) {
@@ -67032,7 +67032,7 @@ function combineStyleRanges(date, ranges, connector, timePattern, fallbackConnec
     }
     result[field] = {
       __proto__: null,
-      ...fields4,
+      ...fields3,
       ...range,
       patternParts
     };
@@ -67115,9 +67115,9 @@ function matchRangeWidths(ranges, format, options) {
   if (format.era === "narrow") widths.era = "narrow";
   if (!objectKeys$1(widths).length && format.timeZoneName === void 0 && options.dayPeriod === void 0 && options.fractionalSecondDigits === void 0) return ranges;
   const result = { __proto__: null };
-  const fields4 = objectKeys$1(ranges);
-  for (let index = 0; index < fields4.length; index++) {
-    const field = fields4[index];
+  const fields3 = objectKeys$1(ranges);
+  for (let index = 0; index < fields3.length; index++) {
+    const field = fields3[index];
     const range = ranges[field];
     const zoneWidth = range.timeZoneName != null && temporalFormatApply(rangePatternStartsWith, range.timeZoneName, ["long"]) ? "long" : "short";
     const timeZoneName = arrayIncludes2([
@@ -68105,9 +68105,9 @@ var intervalMapSet = Map.prototype.set;
 var intervalIndexOf = String.prototype.indexOf;
 var intervalSlice = String.prototype.slice;
 function intervalSignature(format) {
-  let fields4 = 0;
-  for (let index = 0; index < DATE_TIME_PROPS.length; index++) if (format[DATE_TIME_PROPS[index]] !== void 0) fields4 |= 1 << index;
-  return fields4 | (format.hour12 ? 1 << DATE_TIME_PROPS.length : 0) | (format.month === "numeric" || format.month === "2-digit" ? 1 << DATE_TIME_PROPS.length + 1 : 0);
+  let fields3 = 0;
+  for (let index = 0; index < DATE_TIME_PROPS.length; index++) if (format[DATE_TIME_PROPS[index]] !== void 0) fields3 |= 1 << index;
+  return fields3 | (format.hour12 ? 1 << DATE_TIME_PROPS.length : 0) | (format.month === "numeric" || format.month === "2-digit" ? 1 << DATE_TIME_PROPS.length + 1 : 0);
 }
 function findIntervalFormat(skeleton, intervalFormats, rawPattern = skeleton) {
   const commaIdx = reflectApply(intervalIndexOf, skeleton, [", "]);
@@ -68133,9 +68133,9 @@ function findIntervalFormat(skeleton, intervalFormats, rawPattern = skeleton) {
       const key = keys3[index];
       const ranges = intervalFormats[key];
       if (typeof ranges !== "object") continue;
-      const fields4 = objectKeys(ranges);
-      if (!fields4.length) continue;
-      const format = parseDateTimeSkeleton(key, getRangePatternInfo(ranges[fields4[0]]).pattern);
+      const fields3 = objectKeys(ranges);
+      if (!fields3.length) continue;
+      const format = parseDateTimeSkeleton(key, getRangePatternInfo(ranges[fields3[0]]).pattern);
       const signature = intervalSignature(format);
       let group2 = reflectApply(intervalMapGet, candidates, [signature]);
       if (!group2) {
@@ -68260,13 +68260,13 @@ function prepareLocaleData(entry, patches) {
   d.intervalFormats = expandIntervalFormatTemplates(d.intervalFormats, d.intervalFormatTemplates);
   delete d.intervalFormatTemplates;
   for (const calendar of Object.keys(d.calendarData)) {
-    const fields4 = {
+    const fields3 = {
       __proto__: null,
       ...d.calendarData[calendar]
     };
-    fields4.intervalFormats = expandIntervalFormatTemplates(fields4.intervalFormats, fields4.intervalFormatTemplates);
-    delete fields4.intervalFormatTemplates;
-    d.calendarData[calendar] = fields4;
+    fields3.intervalFormats = expandIntervalFormatTemplates(fields3.intervalFormats, fields3.intervalFormatTemplates);
+    delete fields3.intervalFormatTemplates;
+    d.calendarData[calendar] = fields3;
   }
   const { dateFormat, timeFormat, dateTimeFormat, dateTimeFormatAtTime, formats, intervalFormats, calendarData, ...rawData } = d;
   const processedData = {
@@ -68311,8 +68311,8 @@ function prepareLocaleData(entry, patches) {
     const processedCalendars = {};
     setDataProperty2(processedData, "calendarData", processedCalendars);
     for (const calendar of Object.keys(calendarData)) {
-      const fields4 = calendarData[calendar];
-      const { intervalFormats: calendarIntervals, ...calendarFields } = fields4;
+      const fields3 = calendarData[calendar];
+      const { intervalFormats: calendarIntervals, ...calendarFields } = fields3;
       let parsed2;
       Object.defineProperty(processedCalendars, calendar, {
         enumerable: true,
@@ -68320,9 +68320,9 @@ function prepareLocaleData(entry, patches) {
           return parsed2 ??= {
             ...processedData,
             ...calendarFields,
-            monthStandalone: fields4.monthStandalone,
-            yearNames: fields4.yearNames,
-            leapMonthPatterns: fields4.leapMonthPatterns,
+            monthStandalone: fields3.monthStandalone,
+            yearNames: fields3.yearNames,
+            leapMonthPatterns: fields3.leapMonthPatterns,
             formats: processedData.formats,
             ...parseDateTimeStyles({
               ...calendarFields,
@@ -72234,10 +72234,10 @@ var ZonedCalendar = class {
     return name;
   }
   partsAt(date) {
-    const fields4 = gregorianFields(this.shortName, date.getTime());
+    const fields3 = gregorianFields(this.shortName, date.getTime());
     return {
-      ...fields4,
-      hour12: fields4.hour % 12 || 12,
+      ...fields3,
+      hour12: fields3.hour % 12 || 12,
       tzAbbr: this.nameAt(date, "short")
     };
   }
@@ -72353,15 +72353,15 @@ function legacyInstant(source, calendar) {
   const clock = /[,\s]+(\d{1,2}):(\d{0,2})(?::(\d{1,2})(?:\.(\d+))?)?(?:\s*([AP]M))?$/i.exec(
     text6
   );
-  const fields4 = legacyFields(clock ? text6.slice(0, clock.index) : text6);
-  if (!fields4) return NaN;
+  const fields3 = legacyFields(clock ? text6.slice(0, clock.index) : text6);
+  if (!fields3) return NaN;
   let hour = Number(clock?.[1] ?? 0);
   if (clock?.[5]) {
     if (hour < 1 || hour > 12) return NaN;
     hour = hour % 12 + (clock[5].toUpperCase() === "PM" ? 12 : 0);
   }
   const wall = calendarStamp(
-    ...fields4,
+    ...fields3,
     hour,
     Number(clock?.[2] ?? 0),
     Number(clock?.[3] ?? 0),
@@ -77030,8 +77030,8 @@ function combinedWarnings(records) {
     const earlier = new Map(seen);
     for (const warning of record3.warnings) {
       const { key } = warning;
-      const count2 = earlier.get(key) ?? 0;
-      if (count2 > 0) earlier.set(key, count2 - 1);
+      const count = earlier.get(key) ?? 0;
+      if (count > 0) earlier.set(key, count - 1);
       else {
         seen.set(key, (seen.get(key) ?? 0) + 1);
         listed.push(warning);
@@ -80297,7 +80297,7 @@ function swatchesFuncs(runtime, activeSegment) {
         }
         const drawnAt = activeSegment.drawnAt();
         const { options } = apply5;
-        const count2 = options.length;
+        const count = options.length;
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
@@ -80333,7 +80333,7 @@ function swatchesFuncs(runtime, activeSegment) {
             active2.bg
           ),
           closeOn(active2.palette, active2.bg, drawnAt),
-          count2 === 0 ? [] : steps2
+          count === 0 ? [] : steps2
         );
         return line;
       },
@@ -80898,10 +80898,10 @@ function placeChildren(node, at) {
   }
   const axis = AXIS_OF[node.direction];
   const distribution = placedBy(node.distribution);
-  const [places, count2, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf(laid), widthOf2(laid) - 1];
+  const [places, count, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf(laid), widthOf2(laid) - 1];
   return places.map((index) => ({
     index,
-    count: count2,
+    count,
     distribution,
     axis,
     lineStart: 0,
@@ -82999,7 +82999,7 @@ var quietLogger = (_level, message) => debug(message);
 init_globals();
 var BARE = /^[^\s"=\\]+$/;
 var valueOf = (value) => BARE.test(value) ? value : JSON.stringify(value);
-var eventLine = (kind, fields4) => `${kind}${fields4.map(([key, value]) => ` ${key}=${valueOf(value)}`).join("")}`;
+var eventLine = (kind, fields3) => `${kind}${fields3.map(([key, value]) => ` ${key}=${valueOf(value)}`).join("")}`;
 
 // src/utils/run-each.ts
 init_globals();
@@ -85166,14 +85166,14 @@ function requestEvent(kind, facts, outcome, tookMs) {
   return drawEvent(kind, [...facts, ["took", `${tookMs}ms`]], outcome);
 }
 function drawEvent(kind, facts, outcome) {
-  const fields4 = [
+  const fields3 = [
     ...facts,
     ["outcome", outcome.kind],
     ...detailOf(outcome)
   ];
   return {
     level: LEVEL[outcome.kind],
-    line: eventLine(kind, fields4)
+    line: eventLine(kind, fields3)
   };
 }
 
@@ -92128,13 +92128,13 @@ function openLinkWith(key, own2, signed) {
     };
   }
 }
-function digest(key, fields4) {
+function digest(key, fields3) {
   return createHmac("sha256", key).update(
     JSON.stringify([
-      fields4.sessionId,
-      fields4.action,
-      fields4.declaration,
-      fields4.evaluated
+      fields3.sessionId,
+      fields3.action,
+      fields3.declaration,
+      fields3.evaluated
     ])
   ).digest();
 }
@@ -92146,10 +92146,10 @@ function linkSigner(key) {
   const id2 = linkKeyId(key);
   return {
     keyId: () => ({ kind: "ok", value: id2 }),
-    sign: (fields4) => digest(key, fields4).toString("hex"),
-    verify: (fields4, mac) => {
+    sign: (fields3) => digest(key, fields3).toString("hex"),
+    verify: (fields3, mac) => {
       if (!MAC_SPELLING.test(mac)) return false;
-      return timingSafeEqual(import_buffer.Buffer.from(mac, "hex"), digest(key, fields4));
+      return timingSafeEqual(import_buffer.Buffer.from(mac, "hex"), digest(key, fields3));
     },
     signLink: (link, source) => {
       const cacheKey = source === void 0 ? `legacy:${link}` : `frame:${source.renderer}\0${source.session}\0${link}`;
@@ -92181,8 +92181,8 @@ function linkSignerOver(key) {
       const asked = loaded();
       return asked.kind === "ok" ? asked.value.keyId() : asked;
     },
-    sign: (fields4) => held().sign(fields4),
-    verify: (fields4, mac) => held().verify(fields4, mac),
+    sign: (fields3) => held().sign(fields3),
+    verify: (fields3, mac) => held().verify(fields3, mac),
     signLink: (link, source) => held().signLink(link, source),
     openLink: (signed) => {
       const asked = loaded();
@@ -94151,7 +94151,7 @@ var Refreshes = class {
     return { ...this.tally, refreshes: { ...this.tally.refreshes } };
   }
   // `fields` is the refreshed entry's logfmt identity.
-  recorded(fields4, by, outcome, ms) {
+  recorded(fields3, by, outcome, ms) {
     this.tally.refreshes[by] = (this.tally.refreshes[by] ?? 0) + 1;
     this.tally.lastMs = ms;
     if (outcome.kind === "failed") this.tally.failures++;
@@ -94160,17 +94160,17 @@ var Refreshes = class {
     const why = failure2 ? ` reason=${JSON.stringify(outcome.reason)}` : "";
     this.logger(
       failure2 ? "warn" : "info",
-      `${this.tally.name} refresh ${fields4} by=${by} outcome=${outcome.kind}${why} took=${ms}ms`
+      `${this.tally.name} refresh ${fields3} by=${by} outcome=${outcome.kind}${why} took=${ms}ms`
     );
   }
   // [LAW:nothing-unseen] A read the owner abandoned is its own event and its
   // own count: a key that moves on every tick aborts a read on every tick,
   // which no refresh or failure tally would show.
-  abandoned(fields4, by, ms) {
+  abandoned(fields3, by, ms) {
     this.tally.abandoned++;
     this.logger(
       "info",
-      `${this.tally.name} refresh ${fields4} by=${by} abandoned took=${ms}ms`
+      `${this.tally.name} refresh ${fields3} by=${by} abandoned took=${ms}ms`
     );
   }
 };
@@ -97142,13 +97142,13 @@ var entries = (key, of) => ({
     ...of.misses(v, below(at, k))
   ]) : [at]
 });
-function fieldMisses(fields4, value, at) {
-  return Object.entries(fields4).flatMap(
+function fieldMisses(fields3, value, at) {
+  return Object.entries(fields3).flatMap(
     ([key, shape]) => shape.misses(value[key], below(at, key))
   );
 }
-var object = (fields4) => ({
-  misses: (value, at) => isRecord2(value) ? fieldMisses(fields4, value, at) : [at]
+var object = (fields3) => ({
+  misses: (value, at) => isRecord2(value) ? fieldMisses(fields3, value, at) : [at]
 });
 var tagged = (arms) => ({
   misses: (value, at) => {
@@ -97698,11 +97698,11 @@ function usageOf(usage) {
   const given2 = usage;
   const counts = {};
   for (const key of USAGE_COUNTS) {
-    const count2 = given2[key];
-    if (count2 === void 0 || count2 === null) continue;
-    if (typeof count2 !== "number" || !Number.isFinite(count2))
+    const count = given2[key];
+    if (count === void 0 || count === null) continue;
+    if (typeof count !== "number" || !Number.isFinite(count))
       return { kind: "malformed" };
-    counts[key] = count2;
+    counts[key] = count;
   }
   return Object.keys(counts).length === 0 ? NO_USAGE : { kind: "counts", counts };
 }
@@ -97929,7 +97929,7 @@ function responseOf(entry) {
 }
 async function foldFile(state, entries2, prices, keep, calendar) {
   let table;
-  let count2 = state.entries;
+  let count = state.entries;
   let cost = state.cost;
   let turnOpen = state.turnOpen;
   let last2 = state.response;
@@ -97942,7 +97942,7 @@ async function foldFile(state, entries2, prices, keep, calendar) {
     const response = responseOf(entry);
     if (response !== void 0 && response === last2) continue;
     last2 = response;
-    count2++;
+    count++;
     const priced = entry.costUSD ?? costOf(table ??= await prices(), entry.raw);
     cost += priced;
     breakdown.input += u.input_tokens || 0;
@@ -97960,7 +97960,7 @@ async function foldFile(state, entries2, prices, keep, calendar) {
     });
   }
   return {
-    entries: count2,
+    entries: count,
     cost,
     breakdown,
     days: days.done(),
@@ -97977,12 +97977,12 @@ function lossIdentity(loss) {
   }
 }
 function mergeFolds(files) {
-  let count2 = 0;
+  let count = 0;
   let cost = 0;
   const bd = emptyBreakdown();
   const draft = new DayLedgersDraft();
   for (const { value: f } of files.values()) {
-    count2 += f.entries;
+    count += f.entries;
     cost += f.cost;
     bd.input += f.breakdown.input;
     bd.output += f.breakdown.output;
@@ -97991,7 +97991,7 @@ function mergeFolds(files) {
     draft.union(f.days);
   }
   const days = draft.done();
-  if (count2 === 0) return { usage: EMPTY_USAGE, days };
+  if (count === 0) return { usage: EMPTY_USAGE, days };
   const tokens = bd.input + bd.output + bd.cacheCreation + bd.cacheRead;
   return {
     usage: {
@@ -99602,6 +99602,19 @@ function tmuxRun(result, args, socket) {
     ...serverGone && { serverGone: true },
     reason: `tmux ${args[0]} failed (${failureText(result)})`
   };
+}
+async function tmuxExecutable(launcher, category) {
+  const which = await launcher.launch({
+    ...OWNER_CONTEXT,
+    bin: "/bin/sh",
+    args: ["-c", "command -v tmux"],
+    category,
+    timeoutMs: 2e3
+  });
+  const binary = which.stdout.trim();
+  if (!which.ok || !binary.startsWith("/") || binary.includes("\n"))
+    throw new Error("cannot resolve the tmux executable");
+  return binary;
 }
 async function runTmuxAsync(launcher, hint, category, args, stdinInput) {
   return runTmuxIn(
@@ -101898,10 +101911,10 @@ var Holds = class {
   // Releases every hold and refuses new ones: the home is gone.
   close() {
     this.closed = true;
-    const count2 = this.held.size;
+    const count = this.held.size;
     for (const release3 of this.held.values()) release3();
     this.held.clear();
-    return count2;
+    return count;
   }
   get size() {
     return this.held.size;
@@ -102971,23 +102984,28 @@ var FrameFeeds = class {
 
 // src/daemon/pane-visibility.ts
 init_globals();
-function readServerView(raw) {
+function readServer(raw) {
   const rows = raw.trimEnd().split("\n");
   const begin = /^B ([1-9]\d*)$/.exec(rows.shift() ?? "");
   if (!begin || rows.pop() !== `E ${begin[1]}` || !Number.isSafeInteger(Number(begin[1])))
     throw new Error("incomplete tmux server snapshot");
   const controlled = /* @__PURE__ */ new Set();
   const panes = [];
+  const layout = [];
   for (const row of rows) {
+    if (/^[LK] /.test(row)) {
+      layout.push(row);
+      continue;
+    }
     const client = /^C (\$\d+) ([01])$/.exec(row);
     if (client) {
       if (client[2] === "1") controlled.add(client[1]);
       continue;
     }
-    const pane = /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (?:(\d+) (\/[^\s]+)|-)$/u.exec(
+    const pane = /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-)$/u.exec(
       row
     );
-    if (!pane || pane[8] !== void 0 && !Number.isSafeInteger(Number(pane[8])))
+    if (!pane || pane[8] !== "-" && (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
       throw new Error("unrecognized tmux snapshot row");
     panes.push(pane);
   }
@@ -102995,7 +103013,7 @@ function readServerView(raw) {
   for (const row of panes) {
     const [, id2, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
     const previous2 = result.get(id2);
-    const running = pid2 === void 0 ? null : { pid: Number(pid2), tty };
+    const running = pid2 === "-" ? null : { pid: Number(pid2), tty };
     const shown = Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1");
     if (previous2 && (previous2.process?.pid !== running?.pid || previous2.process?.tty !== running?.tty || previous2.zoomed !== (zoomed === "1")))
       throw new Error("inconsistent tmux pane identity or zoom");
@@ -103007,7 +103025,10 @@ function readServerView(raw) {
       process: running
     });
   }
-  return { serverPid: Number(begin[1]), panes: result };
+  return {
+    view: { serverPid: Number(begin[1]), panes: result },
+    layout: layout.join("\n")
+  };
 }
 function sameServerView(a, b) {
   if (!a || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
@@ -103029,59 +103050,75 @@ var PaneVisibility = class {
   heard;
   log;
   servers = /* @__PURE__ */ new Map();
+  // [LAW:one-source-of-truth] Why the host cannot hear each server it
+  // observes, held from the observation's end until a read of the server
+  // succeeds, so restarting an observation does not hide its loss.
+  // Observable, so what derives from a loss follows it.
+  losses = observable.map();
+  loss(socket) {
+    return this.losses.get(socket);
+  }
   shown(hint) {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;
     return !view || view.panes.get(hint.pane)?.shown === true;
   }
   unavailable(socket) {
-    return this.servers.get(socket)?.reason != null;
+    return this.servers.get(socket)?.ended === true;
   }
   reconcile(wanted, retrySocket) {
     for (const [socket, observation] of this.servers) {
       if (wanted.has(socket)) continue;
       this.servers.delete(socket);
+      runInAction(() => this.losses.delete(socket));
       observation.close?.();
       if (observation.view) this.heard.changed(socket, null);
     }
     for (const socket of wanted) {
       const held = this.servers.get(socket);
-      if (!held || socket === retrySocket && held.reason !== null)
-        this.start(socket);
+      if (!held || socket === retrySocket && held.ended) this.start(socket);
     }
   }
   start(socket) {
-    const held = { view: null, reason: null, close: null };
+    const held = {
+      view: null,
+      layout: null,
+      ended: false,
+      close: null
+    };
     const prior = this.servers.get(socket);
     this.servers.set(socket, held);
     prior?.close?.();
     const lost = (reason) => {
-      if (this.servers.get(socket) !== held || held.reason !== null) return;
-      held.reason = reason;
+      if (this.servers.get(socket) !== held || held.ended) return;
+      held.ended = true;
       held.view = null;
-      if (prior?.reason !== reason)
+      if (this.losses.get(socket) !== reason)
         this.log(
           "warn",
           `visibility socket=${JSON.stringify(socket)} unknown: ${reason}`
         );
+      runInAction(() => this.losses.set(socket, reason));
       const close = held.close;
       held.close = null;
       close?.();
       this.heard.changed(socket, null);
-      this.heard.lost(socket, reason);
+      this.heard.moved(socket);
     };
     try {
       const close = this.observer.observe(socket, {
         lost,
         snapshot: (raw) => {
-          if (this.servers.get(socket) !== held || held.reason !== null) return;
-          let view;
+          if (this.servers.get(socket) !== held || held.ended) return;
+          let read3;
           try {
-            view = readServerView(raw);
+            read3 = readServer(raw);
           } catch (err) {
             lost(err instanceof Error ? err.message : String(err));
             return;
           }
+          runInAction(() => this.losses.delete(socket));
+          const { view } = read3;
           if (!sameServerView(held.view, view)) {
             held.view = view;
             this.log(
@@ -103090,10 +103127,13 @@ var PaneVisibility = class {
             );
             this.heard.changed(socket, view);
           }
-          this.heard.read(socket);
+          if (held.layout !== read3.layout) {
+            held.layout = read3.layout;
+            this.heard.moved(socket);
+          }
         }
       });
-      if (held.reason !== null || this.servers.get(socket) !== held) close();
+      if (held.ended || this.servers.get(socket) !== held) close();
       else held.close = close;
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));
@@ -103163,10 +103203,10 @@ function identity2(member) {
     const ns = readlinkSync(`/proc/${member.pid}/ns/pid`);
     if (ns !== readlinkSync("/proc/self/ns/pid")) return null;
     const stat3 = readFileSync(`/proc/${member.pid}/stat`, "utf8");
-    const fields4 = stat3.slice(stat3.lastIndexOf(")") + 2).trim().split(/\s+/);
-    if (Number(fields4[1]) !== member.parent || Number(fields4[2]) !== member.group || Number(fields4[5]) !== member.foreground || !/^\d+$/.test(fields4[19] ?? ""))
+    const fields3 = stat3.slice(stat3.lastIndexOf(")") + 2).trim().split(/\s+/);
+    if (Number(fields3[1]) !== member.parent || Number(fields3[2]) !== member.group || Number(fields3[5]) !== member.foreground || !/^\d+$/.test(fields3[19] ?? ""))
       return null;
-    return { domain: `linux::${ns}`, start: fields4[19] };
+    return { domain: `linux::${ns}`, start: fields3[19] };
   } catch (err) {
     if (err.code === "ENOENT") return null;
     throw err;
@@ -103564,10 +103604,10 @@ function readChain(queries) {
     )
   );
 }
-function answersOf(stdout2, count2) {
+function answersOf(stdout2, count) {
   const parts = stdout2.split(`${SEPARATOR}
 `);
-  return parts.length === count2 ? parts.map((p2) => p2.replace(/\n$/, "")) : null;
+  return parts.length === count ? parts.map((p2) => p2.replace(/\n$/, "")) : null;
 }
 var show = (session, option) => [
   "show-options",
@@ -104004,7 +104044,7 @@ init_globals();
 init_globals();
 var SOURCE_PANE_CLOSED = 66;
 
-// src/bar-window/host-command.ts
+// src/bar-window/wire.ts
 init_globals();
 
 // src/bar-window/presentation.ts
@@ -104012,266 +104052,26 @@ init_globals();
 
 // src/bar-window/availability.ts
 init_globals();
-var clientKey = ({ pid: pid2, tty }) => `${pid2}:${tty}`;
 
-// src/bar-window/host-command.ts
+// src/bar-window/presentation.ts
+var object2 = (item) => item !== null && typeof item === "object" && !Array.isArray(item);
+function readMessage(line) {
+  const data = JSON.parse(line);
+  if (!object2(data) || typeof data.kind !== "string")
+    throw new Error("Expected a window message with a kind");
+  return data;
+}
+
+// src/bar-window/wire.ts
 function encodeHostCommand(command2) {
   return JSON.stringify(command2) + "\n";
 }
-
-// src/bar-window/layout.ts
-init_globals();
-
-// src/bar-window/reservation.ts
-init_globals();
-function newReservationTitle() {
-  return `cc-candybar-window-${randomUUID()}`;
+function readFollowerStatus(line) {
+  const message = readMessage(line);
+  if (message.kind !== "issue" || typeof message.reason !== "string")
+    throw new Error("Invalid window follower status");
+  return { kind: "issue", reason: message.reason };
 }
-function reservationPredicate(title2) {
-  if (!/^cc-candybar-window-[a-zA-Z0-9-]+$/.test(title2))
-    throw new Error("Invalid reservation title");
-  return `#{&&:#{==:#{pane_title},${title2}},#{==:#{pane_start_command},''}}`;
-}
-
-// src/bar-window/layout.ts
-var InsetHeightError = class extends Error {
-};
-var ServerEnded = class extends Error {
-};
-var panesFormat = (mine) => `#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|${mine}`;
-var CLIENTS = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{client_activity}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
-function count(word2) {
-  if (word2 === void 0 || !/^\d+$/.test(word2))
-    throw new Error("tmux returned an invalid grid dimension");
-  return Number(word2);
-}
-function fields3(output) {
-  return output.split("\n").filter(Boolean).map((line) => line.split("|"));
-}
-var WindowLayout = class {
-  constructor(launcher, target, reservationTitle) {
-    this.launcher = launcher;
-    this.target = target;
-    this.reservationTitle = reservationTitle;
-    this.predicate = reservationPredicate(reservationTitle);
-  }
-  launcher;
-  target;
-  reservationTitle;
-  predicate;
-  async tmux(args) {
-    const result = await runTmuxAsync(
-      this.launcher,
-      this.target,
-      "bar-window.tmux",
-      args
-    );
-    if (result.kind === "failed" && result.serverGone)
-      throw new ServerEnded(result.reason);
-    if (result.kind !== "ok") throw new Error(result.reason);
-    return result.stdout;
-  }
-  async panes() {
-    return fields3(
-      await this.tmux(["list-panes", "-a", "-F", panesFormat(this.predicate)])
-    );
-  }
-  mine(row) {
-    return row[9] === "1";
-  }
-  async changeReservation(id2, command2) {
-    if (!/^%\d+$/.test(id2)) throw new Error("Invalid tmux pane id");
-    await this.tmux([
-      "if-shell",
-      "-F",
-      "-t",
-      id2,
-      this.predicate,
-      `${command2} -t ${id2}`
-    ]);
-  }
-  async remove(panes) {
-    for (const id2 of new Set(
-      panes.filter((row) => this.mine(row)).map((row) => row[0])
-    )) {
-      await this.changeReservation(id2, "kill-pane");
-    }
-  }
-  rejectedGeometry;
-  async reserve(existing, height, source) {
-    if (existing && count(existing[6]) === height) return existing;
-    const shape = JSON.stringify([
-      source.slice(0, 7),
-      existing?.slice(0, 7),
-      height
-    ]);
-    const refusal2 = "tmux could not reserve the requested inset height";
-    if (this.rejectedGeometry === shape) throw new InsetHeightError(refusal2);
-    let id2 = existing?.[0];
-    if (id2) {
-      try {
-        await this.changeReservation(id2, `resize-pane -y ${height}`);
-      } catch (error) {
-        await this.remove([existing]);
-        throw error;
-      }
-    } else {
-      id2 = (await this.tmux([
-        "split-window",
-        "-d",
-        "-v",
-        "-l",
-        String(height),
-        "-T",
-        this.reservationTitle,
-        "-t",
-        this.target.pane,
-        "-P",
-        "-F",
-        "#{pane_id}",
-        ""
-      ])).trim();
-      if (!/^%\d+$/.test(id2))
-        throw new Error("tmux did not return the reserved pane's id");
-    }
-    const actual = (await this.panes()).find(
-      (pane) => pane[0] === id2 && this.mine(pane)
-    );
-    if (!actual || count(actual[6]) !== height) {
-      this.rejectedGeometry = shape;
-      if (actual) await this.remove([actual]);
-      throw new InsetHeightError(refusal2);
-    }
-    this.rejectedGeometry = void 0;
-    return actual;
-  }
-  async clear() {
-    try {
-      await this.remove(await this.panes());
-      return "cleared";
-    } catch (error) {
-      if (error instanceof ServerEnded) return "server-ended";
-      throw error;
-    }
-  }
-  async locate(placement, height, preferred, observations) {
-    const [panes, clientRows] = await Promise.all([
-      this.panes(),
-      this.tmux(["list-clients", "-F", CLIENTS]).then(fields3)
-    ]);
-    const source = panes.filter((row) => row[0] === this.target.pane);
-    const owned = panes.filter((row) => this.mine(row));
-    if (placement === "docked") this.rejectedGeometry = void 0;
-    const hidden = { kind: "layout", placement: "hidden" };
-    if (!source[0]) {
-      await this.remove(owned);
-      return {
-        clients: [],
-        layout: hidden,
-        closed: true,
-        issue: "Claude's tmux pane closed"
-      };
-    }
-    const attached = clientRows.filter(
-      (row) => row[4] === "0" && row[0]?.startsWith("/dev/") && source.some((pane) => pane[1] === row[2] && pane[2] === row[3])
-    ).map((row) => {
-      const client = { tty: row[0], pid: count(row[1]) };
-      return {
-        row,
-        client,
-        key: clientKey(client),
-        observation: observations.get(clientKey(client))
-      };
-    });
-    const preferredKey = preferred && clientKey(preferred);
-    attached.sort(
-      (a, b) => Number(b.key === preferredKey) - Number(a.key === preferredKey) || count(b.row[5]) - count(a.row[5])
-    );
-    const clients = attached.map((a) => a.client);
-    const original = source[0];
-    const reservation = owned.find((row) => row[2] === original[2]);
-    const zoomed = original[7] === "1";
-    const sourceVisible = !zoomed || original[8] === "1";
-    let keep = placement === "inset" ? reservation : void 0;
-    await this.remove(owned.filter((row) => !keep || row[0] !== keep[0]));
-    let issue3;
-    let measureHeight = false;
-    for (const { row, client, observation } of attached) {
-      if (!observation || observation.state === "locating" || observation.state === "hidden")
-        continue;
-      if (observation.state === "unavailable") {
-        issue3 ??= observation.reason;
-        continue;
-      }
-      if (!sourceVisible) continue;
-      if (placement === "docked")
-        return {
-          clients,
-          selected: client,
-          layout: { kind: "layout", placement, ...client }
-        };
-      if (observation.state === "remeasuring") continue;
-      if (!("columns" in observation)) {
-        issue3 ??= observation.reason;
-        continue;
-      }
-      if (zoomed) continue;
-      const status = row[9] === "on" ? 1 : row[9] === "off" ? 0 : count(row[9]);
-      const xOffset = count(row[6] || "0");
-      const yOffset = count(row[7] || "0") - (row[8] === "top" ? status : 0);
-      const bounds = (pane, top, rows) => ({
-        column: count(pane[3]) - xOffset,
-        row: top - yOffset,
-        width: count(pane[5]),
-        height: rows
-      });
-      const fits2 = (box2) => box2.column >= 0 && box2.row >= 0 && box2.column + box2.width <= observation.columns && box2.row + box2.height <= observation.rows;
-      const anchor = keep ?? original;
-      const bottom = count(anchor[4]) + count(anchor[6]);
-      const prospective = bounds(anchor, bottom - height, height);
-      const shorterFits = height > 1 && (keep !== void 0 || count(original[6]) >= 3) && fits2(bounds(anchor, bottom - 1, 1));
-      if (!keep && count(original[6]) < height + 2) {
-        issue3 ??= "Claude's tmux pane is too small for the inset reservation";
-        measureHeight ||= shorterFits;
-        continue;
-      }
-      if (!fits2(prospective)) {
-        issue3 ??= "Reserved pane is outside the terminal viewport";
-        measureHeight ||= shorterFits;
-        continue;
-      }
-      let actual;
-      try {
-        actual = await this.reserve(keep, height, original);
-      } catch (error) {
-        if (!(error instanceof InsetHeightError)) throw error;
-        issue3 ??= error.message;
-        measureHeight ||= shorterFits;
-        keep = void 0;
-        continue;
-      }
-      keep = actual;
-      const box = bounds(actual, count(actual[4]), count(actual[6]));
-      if (fits2(box))
-        return {
-          clients,
-          selected: client,
-          layout: { kind: "layout", placement, ...client, ...box }
-        };
-      issue3 ??= "Reserved pane is outside the terminal viewport";
-    }
-    if (keep) {
-      const pending2 = attached.some(
-        (a) => a.key === preferredKey && (!a.observation || a.observation.state === "locating" || a.observation.state === "remeasuring")
-      );
-      const zoom = zoomed && attached.some(
-        (a) => a.observation?.state === "visible" && "columns" in a.observation
-      );
-      if (!pending2 && !zoom) await this.remove([keep]);
-    }
-    return { clients, layout: hidden, issue: issue3, measureHeight };
-  }
-};
 
 // src/renderer-interface/wire.ts
 init_globals();
@@ -104302,80 +104102,68 @@ function lineSplitter(heard) {
 
 // src/daemon/window-followers.ts
 var WindowFollowers = class {
-  constructor(launcher, host, clock, log, supported) {
+  constructor(launcher, host, clock, log, supported, loss) {
     this.launcher = launcher;
     this.host = host;
     this.clock = clock;
-    this.log = log;
     this.supported = supported;
+    this.loss = loss;
+    this.stopLogging = reaction(
+      () => new Map([...this.desired.keys()].map((s) => [s, this.issue(s) ?? ""])),
+      (next2, prior) => {
+        for (const session of /* @__PURE__ */ new Set([...prior.keys(), ...next2.keys()])) {
+          const reason = next2.get(session) ?? "";
+          if ((prior.get(session) ?? "") !== reason)
+            log(
+              reason ? "warn" : "info",
+              `window sid=${JSON.stringify(session)} ${reason || "ready"}`
+            );
+        }
+      },
+      { equals: compareStructural }
+    );
   }
   launcher;
   host;
   clock;
-  log;
   supported;
-  desired = /* @__PURE__ */ new Map();
+  loss;
+  desired = observable.map(
+    {},
+    { deep: false }
+  );
+  // What each session's follower last said, or the host's account of how it
+  // ended, until the next one speaks.
+  said = observable.map();
   active = /* @__PURE__ */ new Map();
-  // A session's issue is derived from what its follower last said, the
-  // tmux servers the host cannot hear, and the reservations a gone follower
-  // left that the host has yet to remove. Only its own resolution clears each.
-  said = /* @__PURE__ */ new Map();
-  unheard = /* @__PURE__ */ new Map();
-  unreleased = /* @__PURE__ */ new Map();
-  issues = observable.map();
   waiting = /* @__PURE__ */ new Map();
+  stopLogging;
   closing = false;
+  // [LAW:one-source-of-truth] A session's window issue is derived from its
+  // demand, the host's loss of its server and what its follower last said,
+  // so only its own cause's resolution clears it.
   issue(session) {
-    return this.issues.get(session);
-  }
-  publish(session) {
     const want = this.desired.get(session);
-    const lost = want?.kind === "follow" ? this.unheard.get(want.pane.socket) : void 0;
-    const left = [...this.unreleased.values()].find(
-      (entry) => entry.session === session
-    );
-    const reason = want === void 0 ? "" : want.kind === "refuse" ? want.reason : lost !== void 0 ? `The host cannot observe this tmux server: ${lost}` : left ? `Could not remove the window's reserved rows: ${left.reason}` : this.said.get(session) ?? "";
-    if ((this.issue(session) ?? "") === reason) return;
-    runInAction(() => {
-      if (reason) this.issues.set(session, reason);
-      else this.issues.delete(session);
-    });
-    this.log(
-      reason ? "warn" : "info",
-      `window sid=${JSON.stringify(session)} ${reason || "ready"}`
-    );
+    if (want === void 0) return void 0;
+    if (want.kind === "refuse") return want.reason;
+    const lost = this.loss(want.pane.socket);
+    if (lost !== void 0)
+      return `The host cannot observe this tmux server: ${lost}`;
+    return this.said.get(session) || void 0;
   }
   report(session, reason) {
-    this.said.set(session, reason);
-    this.publish(session);
-  }
-  publishOn(socket) {
-    for (const [session, want] of this.desired)
-      if (want.kind === "follow" && want.pane.socket === socket)
-        this.publish(session);
+    runInAction(() => this.said.set(session, reason));
   }
   live(session, follower) {
     return !this.closing && !follower.stopping && this.active.get(session) === follower;
   }
-  // [LAW:single-enforcer] The host's one observer of a tmux server says
-  // when it read the server again. A follower installs nothing to hear it.
-  tmuxRead(socket) {
-    if (this.unheard.delete(socket)) this.publishOn(socket);
-    for (const [title2, entry] of this.unreleased)
-      if (entry.pane.socket === socket)
-        this.clock.detach(
-          `window reservation ${title2}`,
-          () => this.remove(title2, entry)
-        );
+  // [LAW:single-enforcer] The host's one observer of a tmux server says when
+  // what a follower lays out from may have moved there. A follower installs
+  // nothing on the server to hear it.
+  tmuxMoved(socket) {
     for (const [session, follower] of this.active)
       if (this.live(session, follower) && follower.pane.socket === socket)
         follower.channel.write(encodeHostCommand({ kind: "tmux" }));
-  }
-  // The host's observer of a server ended. Until it reads the server again,
-  // no follower there hears tmux, so each says so.
-  tmuxLost(socket, reason) {
-    this.unheard.set(socket, reason);
-    this.publishOn(socket);
   }
   // The tmux servers a followed session lays out on, which the host observes.
   sockets() {
@@ -104396,10 +104184,18 @@ var WindowFollowers = class {
     return { kind: "follow", pane: want.pane, placement: want.placement };
   }
   declare(desired) {
-    const prior = this.desired;
-    this.desired = new Map(
-      [...desired].map(([session, want]) => [session, this.resolve(want)])
-    );
+    runInAction(() => {
+      for (const session of [...this.desired.keys()])
+        if (!desired.has(session)) this.desired.delete(session);
+      for (const [session, want] of desired) {
+        const next2 = this.resolve(want);
+        if (!compareStructural(this.desired.get(session), next2))
+          this.desired.set(session, next2);
+        if (next2.kind !== "follow") this.said.delete(session);
+      }
+      for (const session of [...this.said.keys()])
+        if (!desired.has(session)) this.said.delete(session);
+    });
     for (const [sid, wait] of this.waiting) {
       const want = this.desired.get(sid);
       if (want?.kind !== "follow" || paneKey(want.pane) !== wait.target) {
@@ -104407,14 +104203,6 @@ var WindowFollowers = class {
         this.waiting.delete(sid);
       }
     }
-    for (const session of prior.keys())
-      if (this.desired.get(session)?.kind !== "follow")
-        this.said.delete(session);
-    const followed = this.sockets();
-    for (const socket of [...this.unheard.keys()])
-      if (!followed.has(socket)) this.unheard.delete(socket);
-    for (const session of /* @__PURE__ */ new Set([...prior.keys(), ...this.desired.keys()]))
-      this.publish(session);
     this.reconcile();
   }
   reconcile() {
@@ -104437,30 +104225,6 @@ var WindowFollowers = class {
         this.start(sid, want.pane, want.placement);
     }
   }
-  // [LAW:single-enforcer] A follower's reservation does not outlive it: the
-  // host removes it once the follower is gone, however the follower ended,
-  // and keeps the obligation until tmux confirms it.
-  remove(title2, entry) {
-    if (entry.removing) return Promise.resolve();
-    entry.removing = true;
-    return new WindowLayout(this.launcher, entry.pane, title2).clear().then(
-      () => {
-        this.unreleased.delete(title2);
-      },
-      (error) => {
-        const { message } = failureOf(error);
-        if (entry.reason !== message)
-          this.log(
-            "error",
-            `window sid=${JSON.stringify(entry.session)} reservation ${title2} stays: ${message}`
-          );
-        entry.reason = message;
-      }
-    ).finally(() => {
-      entry.removing = false;
-      this.publish(entry.session);
-    });
-  }
   start(sid, pane, placement) {
     let reason = "";
     const heard = (message) => {
@@ -104468,19 +104232,17 @@ var WindowFollowers = class {
       if (this.live(sid, follower)) this.report(sid, message);
     };
     const stdout2 = lineSplitter((line) => {
+      let status;
       try {
-        const event = JSON.parse(line);
-        if (event?.kind !== "issue" || typeof event.reason !== "string")
-          throw new Error("invalid window status");
-        heard(event.reason);
+        status = readFollowerStatus(line).reason;
       } catch (e) {
-        heard(String(e));
+        status = String(e);
       }
+      heard(status);
     });
     const stderr2 = lineSplitter(heard);
     const termination = new AbortController();
     let cancelDeadline;
-    const reservation = newReservationTitle();
     const channel = this.launcher.launchChannel({
       ...OWNER_CONTEXT,
       signal: termination.signal,
@@ -104492,8 +104254,7 @@ var WindowFollowers = class {
         sid,
         pane.socket,
         pane.pane,
-        placement,
-        reservation
+        placement
       ],
       envOverlay: { CC_CANDYBAR_SOCKET: this.host.socket },
       category: "bar-window.follower",
@@ -104525,14 +104286,6 @@ var WindowFollowers = class {
         cancelDeadline?.();
         stdout2.end();
         stderr2.end();
-        const left = {
-          session: sid,
-          pane,
-          removing: false,
-          reason: ""
-        };
-        this.unreleased.set(reservation, left);
-        await this.remove(reservation, left);
         this.active.delete(sid);
         if (this.closing) return;
         if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
@@ -104570,6 +104323,7 @@ var WindowFollowers = class {
     await Promise.all(
       [...this.active.values()].map((follower) => follower.gone)
     );
+    this.stopLogging();
   }
 };
 
@@ -106427,13 +106181,13 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     if (!made) throw until2?.reason;
     if (turn.kind === "threw") {
       const label2 = commandLabel(event);
-      const fields4 = finalizationFields(turn) ?? [];
-      if (turn.turnMs !== null) fields4.unshift(["took", `${turn.turnMs}ms`]);
-      fields4.push(["error", turn.failure.detail]);
+      const fields3 = finalizationFields(turn) ?? [];
+      if (turn.turnMs !== null) fields3.unshift(["took", `${turn.turnMs}ms`]);
+      fields3.push(["error", turn.failure.detail]);
       throw new CrossedFailure({
         ...turn.failure,
         message: `${label2} threw: ${turn.failure.message}`,
-        detail: eventLine(`${label2} threw`, fields4)
+        detail: eventLine(`${label2} threw`, fields3)
       });
     }
     return turn.reply;
@@ -108305,13 +108059,6 @@ function createDaemon(inputs) {
     clock,
     log
   );
-  const windowFollowers = new WindowFollowers(
-    launcher,
-    { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
-    clock,
-    log,
-    inputs.nativeWindowSupported
-  );
   const physical = /* @__PURE__ */ new Map();
   let enabledPanes = /* @__PURE__ */ new Set();
   const confirmedLocations = /* @__PURE__ */ new Map();
@@ -108325,10 +108072,10 @@ function createDaemon(inputs) {
       physical.set(source, (physical.get(source) ?? 0) + 1);
       reconcileTmux(source.socket);
       return () => {
-        const count2 = physical.get(source);
-        if (count2 === void 0) return;
-        if (count2 === 1) physical.delete(source);
-        else physical.set(source, count2 - 1);
+        const count = physical.get(source);
+        if (count === void 0) return;
+        if (count === 1) physical.delete(source);
+        else physical.set(source, count - 1);
         reconcileTmux();
       };
     },
@@ -108390,10 +108137,22 @@ function createDaemon(inputs) {
         declaredSurfaces.observed(socket, view);
         frameFeeds.announce();
       },
-      read: (socket) => windowFollowers.tmuxRead(socket),
-      lost: (socket, reason) => windowFollowers.tmuxLost(socket, reason)
+      moved: (socket) => windowFollowers.tmuxMoved(socket)
     },
     log
+  );
+  const windowFollowers = new WindowFollowers(
+    launcher,
+    { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
+    clock,
+    log,
+    inputs.nativeWindowSupported,
+    (socket) => paneVisibility.loss(socket)
+  );
+  const stopObservingWindows = reaction(
+    () => windowFollowers.sockets(),
+    () => clock.defer("tmux reconcile", () => reconcileTmux()),
+    { equals: compareStructural }
   );
   function reportSource(req, incoming = false) {
     const pane = req.hints.tmux;
@@ -108884,7 +108643,13 @@ function createDaemon(inputs) {
       ...rendererSteps("close-journal"),
       ["pane subscribers close", () => declaredSurfaces.close()],
       ["pane authority close", () => authority.close()],
-      ["tmux observations close", () => paneVisibility.reconcile(/* @__PURE__ */ new Set())],
+      [
+        "tmux observations close",
+        () => {
+          stopObservingWindows();
+          paneVisibility.reconcile(/* @__PURE__ */ new Set());
+        }
+      ],
       ["window followers close", () => windowFollowers.close()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what
       // is in flight is terminated, whichever owner's work it was, and the
@@ -109406,6 +109171,13 @@ var import_node_path30 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/tmux-observer-hooks.ts
 init_globals();
+
+// src/bar-window/layout-facts.ts
+init_globals();
+var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}";
+var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+
+// src/daemon/tmux-observer-hooks.ts
 var events = /* @__PURE__ */ new Set([
   "client-attached",
   "client-detached",
@@ -109440,7 +109212,7 @@ var events = /* @__PURE__ */ new Set([
 var globalContext = "%4294967296";
 var command = (...words3) => words3.map(singleQuoted).join(" ");
 var paneIds = "#{session_id} #{window_id} #{pane_id}";
-var paneFacts = "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?#{&&:#{pane_pid},#{pane_tty}},#{pane_pid} #{pane_tty},-}";
+var paneFacts = "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}";
 function scopeArgs(scope) {
   switch (scope[0]) {
     case "g":
@@ -109635,6 +109407,8 @@ var ObserverServer = class {
         command("display-message", "-p", "B #{pid}"),
         command("list-panes", "-a", "-F", paneFacts),
         command("list-clients", "-F", "C #{session_id} #{client_control_mode}"),
+        command("list-panes", "-a", "-F", `L ${PANE_LAYOUT}`),
+        command("list-clients", "-F", `K ${CLIENT_LAYOUT}`),
         command("display-message", "-p", "E #{pid}")
       ],
       this.current
@@ -110011,16 +109785,7 @@ function productionBarPaneEdge(launcher) {
     async open(source, serverPid, host, instance) {
       if (!INSTANCE.test(instance))
         throw new Error("invalid bar pane instance");
-      const which = await launcher.launch({
-        ...OWNER_CONTEXT,
-        bin: "/bin/sh",
-        args: ["-c", "command -v tmux"],
-        category: "lane.tmux",
-        timeoutMs: 2e3
-      });
-      const binary = which.stdout.trim();
-      if (!which.ok || !binary.startsWith("/") || binary.includes("\n"))
-        throw new Error("cannot resolve the tmux executable for the bar pane");
+      const binary = await tmuxExecutable(launcher, "lane.tmux");
       const argv2 = [
         ...host.node,
         host.bundle,

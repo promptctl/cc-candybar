@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-992",
-      "ref": "refs/pull/992/merge",
-      "sha": "75007ccadf0a30b345cb57fc7e03c14b0c7bb0e2",
-      "timestamp": "2026-11-29T14:27:00.437Z",
-      "commits": [
-        {
-          "sha": "75007ccadf0a30b345cb57fc7e03c14b0c7bb0e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T07:25:49-07:00",
-          "message": "Merge bb535a6cedad906d7d7301887ad8b7465bce61f7 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
-        },
-        {
-          "sha": "bb535a6cedad906d7d7301887ad8b7465bce61f7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T07:25:13-07:00",
-          "message": "fix(daemon-log): a render that went plainly writes no line, and a failure is said when it starts, changes or stops\n\nEvery statusline render wrote a ~1.2 KB render event, so with ~20 sessions\nticking once a second the four rotated log files reached back ~13 minutes.\n\nA render request now writes its event unless it went plainly: answered ok,\ntaken by its client, settled with nothing drawn pending, and with what went\nwrong (its faults, each failing source and how it fails, its checkout's\nerror) as its session's last written event stated. The host keeps that\nrecord per session (LRU, 256 sessions) and judges every render against it at\nwrite time; the renderer presents its whole trouble with the frame. Judging\nagainst the last written event, not the frames the renderer kept, means a\nTIMEOUT'd frame (written, never kept) or two renders settling out of order\ncannot leave a change unsaid.\n\n- A written event names failing sources and which started, changed or\n  stopped (`sourcesMoved=`); its faults are spelled whole, or `kept`.\n- `checkoutError=` is always noted, `-` when the checkout was located.\n- The stats count every render and its time; `requests.plain` counts the\n  ones that wrote no event.\n- Renderer wire version 25: Present carries the frame's trouble.\n- The e2e render helper reads pending from the answer's frame; tests that\n  read later renders read the draw's record or the ANSI answer, and prove a\n  render wrote nothing with an ordered-log barrier.\n- The bench settles by frame lookup and vouches warm ticks by the stats; its\n  daemon-side took/queued series are gone with the per-tick events.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-990",
       "ref": "refs/pull/990/merge",
-      "sha": "2d71991be2f1316cac8fa1cd100bfca0daf22631",
-      "timestamp": "2026-11-29T13:47:15.029Z",
+      "sha": "35c9b9c0ed354a7242845fb42efd8f355ee3cbcf",
+      "timestamp": "2026-11-29T14:32:20.324Z",
       "commits": [
         {
-          "sha": "2d71991be2f1316cac8fa1cd100bfca0daf22631",
+          "sha": "35c9b9c0ed354a7242845fb42efd8f355ee3cbcf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T13:46:09Z",
-          "message": "Merge 18f30f326c36a73bf968fbe2d274966ffe399776 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+          "timestamp": "2026-11-29T14:31:08Z",
+          "message": "Merge 93528dc75d869554f741c29928c4ccb0175a4bfc into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "93528dc75d869554f741c29928c4ccb0175a4bfc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T07:30:56-07:00",
+          "message": "fix(window): a follower's reserved rows go with it, and only a layout change wakes it\n\n- A window follower holds a private unix socket, and its reservation pane\n  holds a connection to it. The pane turns remain-on-exit off for itself,\n  as the bar pane's does, and ends when the connection does, so the rows go\n  whenever the follower ends, the host's death included. The host's\n  removal, its retries and its \"could not remove\" issue are deleted.\n- The host's observer also reads the pane and client fields a follower\n  lays out from, and wakes the followers on a server only when those\n  differ, or when it loses the server. An option edit no longer costs a\n  tmux read per follower.\n- A follower treats a tmux server that ended as Claude's pane closing.\n- A session's window issue is derived from its demand, the observer's loss\n  of its server and what its follower last said, through MobX, per\n  session. The loss has one home in the observer and is held until a read\n  succeeds.\n- A change in the servers followers lay out on reconciles what the host\n  observes, whatever changed the demand.\n- The host-follower pipe is typed in both directions in one module.\n- A pane's pid and tty are read apart: a pane kept after its process\n  exited has a tty and no pid.\n- The bar pane and the reservation pane resolve tmux through one resolver.\n"
         },
         {
           "sha": "18f30f326c36a73bf968fbe2d274966ffe399776",
@@ -70,6 +55,28 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-28T03:53:23-07:00",
           "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-992",
+      "ref": "refs/pull/992/merge",
+      "sha": "75007ccadf0a30b345cb57fc7e03c14b0c7bb0e2",
+      "timestamp": "2026-11-29T14:27:00.437Z",
+      "commits": [
+        {
+          "sha": "75007ccadf0a30b345cb57fc7e03c14b0c7bb0e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T07:25:49-07:00",
+          "message": "Merge bb535a6cedad906d7d7301887ad8b7465bce61f7 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "bb535a6cedad906d7d7301887ad8b7465bce61f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T07:25:13-07:00",
+          "message": "fix(daemon-log): a render that went plainly writes no line, and a failure is said when it starts, changes or stops\n\nEvery statusline render wrote a ~1.2 KB render event, so with ~20 sessions\nticking once a second the four rotated log files reached back ~13 minutes.\n\nA render request now writes its event unless it went plainly: answered ok,\ntaken by its client, settled with nothing drawn pending, and with what went\nwrong (its faults, each failing source and how it fails, its checkout's\nerror) as its session's last written event stated. The host keeps that\nrecord per session (LRU, 256 sessions) and judges every render against it at\nwrite time; the renderer presents its whole trouble with the frame. Judging\nagainst the last written event, not the frames the renderer kept, means a\nTIMEOUT'd frame (written, never kept) or two renders settling out of order\ncannot leave a change unsaid.\n\n- A written event names failing sources and which started, changed or\n  stopped (`sourcesMoved=`); its faults are spelled whole, or `kept`.\n- `checkoutError=` is always noted, `-` when the checkout was located.\n- The stats count every render and its time; `requests.plain` counts the\n  ones that wrote no event.\n- Renderer wire version 25: Present carries the frame's trouble.\n- The e2e render helper reads pending from the answer's frame; tests that\n  read later renders read the draw's record or the ANSI answer, and prove a\n  render wrote nothing with an ordered-log barrier.\n- The bench settles by frame lookup and vouches warm ticks by the stats; its\n  daemon-side took/queued series are gone with the per-tick events.\n"
         }
       ]
     },
