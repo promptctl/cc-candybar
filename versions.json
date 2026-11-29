@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-991",
+      "ref": "refs/pull/991/merge",
+      "sha": "3c64826541ff163a2f78a25e46475443e01379bf",
+      "timestamp": "2026-11-29T13:04:59.101Z",
+      "commits": [
+        {
+          "sha": "3c64826541ff163a2f78a25e46475443e01379bf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T06:03:33-07:00",
+          "message": "Merge add2ccc32bad79c92b9b2e26cf4f640a9ec5fc32 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "add2ccc32bad79c92b9b2e26cf4f640a9ec5fc32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T06:03:12-07:00",
+          "message": "docs(agents): a ticket that justifies its work by quoting Brandon has an unexamined premise\n"
+        }
+      ]
+    },
+    {
       "version": "pr-986",
       "ref": "refs/pull/986/merge",
       "sha": "cbd0d1571a01b556e25cae53080651b0829e3e4f",
