@@ -1,4 +1,9 @@
-import { reservationPredicate } from "./reservation.js";
+import {
+  reservationCommand,
+  reservationPredicate,
+  type Reservation,
+} from "./reservation.js";
+import { CLIENT_LAYOUT, PANE_LAYOUT } from "./layout-facts.js";
 import type { Launcher } from "../proc/launcher.js";
 import { runTmuxAsync } from "../proc/tmux.js";
 import type { Message } from "./presentation.js";
@@ -21,13 +26,21 @@ interface LayoutResult {
 class InsetHeightError extends Error {}
 class ServerEnded extends Error {}
 
-// A reserved pane has no process. tmux sets its title in the same operation
-// as the split. Require both the session-specific title and the empty command
-// before resizing or removing it, including after a restarted follower.
-const panesFormat = (mine: string) =>
-  `#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|${mine}`;
-const CLIENTS =
-  "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{client_activity}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+// The follower's reservation goes with it, so a closed source leaves nothing
+// to remove here.
+const closed: LayoutResult = {
+  clients: [],
+  layout: { kind: "layout", placement: "hidden" },
+  closed: true,
+  issue: "Claude's tmux pane closed",
+};
+
+// tmux sets a reserved pane's title in the same operation as the split.
+// Require this follower's title before resizing or removing a pane.
+const panesFormat = (mine: string) => `${PANE_LAYOUT}|${mine}`;
+// A client's activity only orders clients. It moves on every keystroke, which
+// tmux reports no event for, so nothing wakes a follower when it alone moves.
+const CLIENTS = `${CLIENT_LAYOUT}|#{client_activity}`;
 
 function count(word: string | undefined): number {
   if (word === undefined || !/^\d+$/.test(word))
@@ -46,9 +59,11 @@ export class WindowLayout {
   constructor(
     private readonly launcher: Pick<Launcher, "launch">,
     readonly target: TmuxTarget,
-    readonly reservationTitle: string,
+    private readonly reservation: Reservation,
+    // The tmux this follower runs, which the reservation pane calls back.
+    private readonly executable: string,
   ) {
-    this.predicate = reservationPredicate(reservationTitle);
+    this.predicate = reservationPredicate(reservation.title);
   }
 
   private async tmux(args: string[]): Promise<string> {
@@ -130,13 +145,16 @@ export class WindowLayout {
           "-l",
           String(height),
           "-T",
-          this.reservationTitle,
+          this.reservation.title,
           "-t",
           this.target.pane,
           "-P",
           "-F",
           "#{pane_id}",
-          "",
+          ...reservationCommand(this.reservation, {
+            executable: this.executable,
+            socket: this.target.socket,
+          }),
         ])
       ).trim();
       if (!/^%\d+$/.test(id))
@@ -154,17 +172,22 @@ export class WindowLayout {
     return actual;
   }
 
-  async clear(): Promise<"cleared" | "server-ended"> {
+  async locate(
+    placement: WindowPlacement,
+    height: number,
+    preferred: Client | undefined,
+    observations: ReadonlyMap<string, Availability>,
+  ): Promise<LayoutResult> {
     try {
-      await this.remove(await this.panes());
-      return "cleared";
+      return await this.place(placement, height, preferred, observations);
     } catch (error) {
-      if (error instanceof ServerEnded) return "server-ended";
+      // A server that ended took Claude's pane with it.
+      if (error instanceof ServerEnded) return closed;
       throw error;
     }
   }
 
-  async locate(
+  private async place(
     placement: WindowPlacement,
     height: number,
     preferred: Client | undefined,
@@ -178,15 +201,7 @@ export class WindowLayout {
     const owned = panes.filter((row) => this.mine(row));
     if (placement === "docked") this.rejectedGeometry = undefined;
     const hidden = { kind: "layout", placement: "hidden" };
-    if (!source[0]) {
-      await this.remove(owned);
-      return {
-        clients: [],
-        layout: hidden,
-        closed: true,
-        issue: "Claude's tmux pane closed",
-      };
-    }
+    if (!source[0]) return closed;
     const attached = clientRows
       .filter(
         (row) =>
@@ -207,7 +222,7 @@ export class WindowLayout {
     attached.sort(
       (a, b) =>
         Number(b.key === preferredKey) - Number(a.key === preferredKey) ||
-        count(b.row[5]) - count(a.row[5]),
+        count(b.row[9]) - count(a.row[9]),
     );
     const clients = attached.map((a) => a.client);
     const original = source[0];
@@ -244,9 +259,9 @@ export class WindowLayout {
         continue;
       }
       if (zoomed) continue;
-      const status = row[9] === "on" ? 1 : row[9] === "off" ? 0 : count(row[9]);
-      const xOffset = count(row[6] || "0");
-      const yOffset = count(row[7] || "0") - (row[8] === "top" ? status : 0);
+      const status = row[8] === "on" ? 1 : row[8] === "off" ? 0 : count(row[8]);
+      const xOffset = count(row[5] || "0");
+      const yOffset = count(row[6] || "0") - (row[7] === "top" ? status : 0);
       const bounds = (pane: string[], top: number, rows: number) => ({
         column: count(pane[3]) - xOffset,
         row: top - yOffset,

@@ -1,7 +1,5 @@
-import {
-  PaneVisibility,
-  readServerView,
-} from "../../src/daemon/pane-visibility";
+import { autorun } from "mobx";
+import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 
 const hint = (socket: string, pane: string) => ({
@@ -13,6 +11,7 @@ const hint = (socket: string, pane: string) => ({
 const snapshot = (pid: number, ...rows: string[]) =>
   [`B ${pid}`, ...rows, `E ${pid}`].join("\n");
 const row = "P %1 $1 1 1 0 1 1 45 /dev/ttys001";
+const readServerView = (raw: string) => readServer(raw).view;
 
 test("the snapshot shows attached current windows and every control-mode window, respecting zoom", () => {
   const panes = (...clients: string[]) =>
@@ -51,10 +50,11 @@ test("linked panes are shown in the union of sessions; mouse describes visible c
   });
 });
 
-test("a pane that runs no process is still a pane, so its window stays known", () => {
-  // An empty split, or a pane kept after its process exited, reports no
-  // process: tmux gives it no pid, though a kept pane still has a tty.
-  const view = readServerView(snapshot(7, row, "P %2 $1 1 1 0 0 1 -"));
+test.each([
+  ["an empty split", "P %2 $1 1 1 0 0 1 - -"],
+  ["a pane kept after its process exited", "P %2 $1 1 1 0 0 1 - /dev/ttys002"],
+])("%s runs no process and is still a pane", (_, pane) => {
+  const view = readServerView(snapshot(7, row, pane));
   expect(view.panes.get("%2")).toEqual({
     shown: true,
     zoomed: false,
@@ -64,14 +64,25 @@ test("a pane that runs no process is still a pane, so its window stays known", (
   expect(view.panes.get("%1")?.shown).toBe(true);
 });
 
+test("the layout rows are kept whole and apart from the view", () => {
+  const layout = [
+    "L %1|$1|@1|0|0|80|23|0|1",
+    "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on",
+  ];
+  const read = readServer(snapshot(7, row, ...layout, "C $1 0"));
+  expect(read.layout).toBe(layout.join("\n"));
+  expect(read.view).toEqual(readServer(snapshot(7, row, "C $1 0")).view);
+});
+
 test.each([
   "B 7\nP %1 $2 0 1 0 1 0 45 /dev/ttys001",
   "B 7\nE 8",
   snapshot(7, "P %1 $2 0 1 0"),
   snapshot(7, "C $2"),
   snapshot(7, row, row.replace("45", "46")),
+  // A pid with no tty is no state tmux reports.
   snapshot(7, "P %1 $1 1 1 0 1 1 45 -"),
-  snapshot(7, "P %1 $1 1 1 0 1 1 - /dev/ttys001"),
+  snapshot(7, "P %1 $1 1 1 0 1 1 -"),
 ])("incomplete or conflicting metadata cannot declare a pane gone", (raw) => {
   expect(() => readServerView(raw)).toThrow();
 });
@@ -84,8 +95,7 @@ function harness() {
     close: jest.Mock;
   }> = [];
   const changed = jest.fn();
-  const read = jest.fn();
-  const lost = jest.fn();
+  const moved = jest.fn();
   const log = jest.fn();
   const visibility = new PaneVisibility(
     {
@@ -95,14 +105,14 @@ function harness() {
         return close;
       },
     },
-    { changed, read, lost },
+    { changed, moved },
     log,
   );
-  return { visibility, registrations, changed, read, lost, log };
+  return { visibility, registrations, changed, moved, log };
 }
 
 test("an observer belongs to each interested socket until it loses its last consumer", () => {
-  const { visibility, registrations, changed, read, lost } = harness();
+  const { visibility, registrations, changed } = harness();
   expect(visibility.shown(null)).toBe(true);
   visibility.reconcile(new Set(["/a", "/b"]));
   const [a, b] = registrations;
@@ -114,8 +124,6 @@ test("an observer belongs to each interested socket until it loses its last cons
   expect(visibility.shown(hint("/b", "%1"))).toBe(false);
   a!.events.snapshot(snapshot(7, row));
   expect(changed).toHaveBeenCalledTimes(2);
-  // An unchanged read is still a read: geometry outside the view can move.
-  expect(read.mock.calls).toEqual([["/a"], ["/b"], ["/a"]]);
   visibility.reconcile(new Set(["/a"]));
   expect(b!.close).toHaveBeenCalledTimes(1);
   b!.events.snapshot(snapshot(8, row));
@@ -125,36 +133,64 @@ test("an observer belongs to each interested socket until it loses its last cons
   visibility.reconcile(new Set());
   expect(a!.close).toHaveBeenCalledTimes(1);
   // Dropping a server nobody wants is not losing it.
-  expect(lost).not.toHaveBeenCalled();
+  expect(visibility.loss("/a")).toBeUndefined();
+});
+
+test("a follower is woken when its layout rows differ, not on every read", () => {
+  const { visibility, registrations, moved } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const [a] = registrations;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1`;
+  // The first read of an observation is news: nothing was read before it.
+  a!.events.snapshot(snapshot(7, row, pane(80)));
+  expect(moved.mock.calls).toEqual([["/a"]]);
+  // An option set or a title change wakes a read and moves nothing laid out.
+  a!.events.snapshot(snapshot(7, row, pane(80)));
+  expect(moved).toHaveBeenCalledTimes(1);
+  a!.events.snapshot(snapshot(7, row, pane(90)));
+  expect(moved).toHaveBeenCalledTimes(2);
+  a!.events.snapshot(
+    snapshot(7, row, pane(90), "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
+  );
+  expect(moved).toHaveBeenCalledTimes(3);
 });
 
 test("loss publishes unknown, external interest reconnects; the old observer cannot publish", () => {
-  const { visibility, registrations, changed, lost } = harness();
+  const { visibility, registrations, changed, moved } = harness();
   const wanted = new Set(["/a"]);
   visibility.reconcile(wanted);
   const previous = registrations[0]!;
   previous.events.snapshot(snapshot(7));
+  // A reader of the loss follows it as it changes.
+  const losses: Array<string | undefined> = [];
+  const stop = autorun(() => losses.push(visibility.loss("/a")));
+  moved.mockClear();
   previous.events.lost("server exited");
   expect(previous.close).toHaveBeenCalledTimes(1);
   expect(changed).toHaveBeenLastCalledWith("/a", null);
+  // The followers there are woken: their server may be gone.
+  expect(moved.mock.calls).toEqual([["/a"]]);
   expect(visibility.shown(hint("/a", "%1"))).toBe(true);
   visibility.reconcile(wanted);
   expect(registrations).toHaveLength(1);
   visibility.reconcile(wanted, "/a");
+  // Restarting the observation does not hide the loss; a read ends it.
+  expect(visibility.loss("/a")).toBe("server exited");
   previous.events.snapshot(snapshot(7));
   expect(changed).toHaveBeenCalledTimes(2);
   registrations[1]!.events.snapshot(snapshot(17, row));
   expect(changed.mock.lastCall?.[1].serverPid).toBe(17);
+  expect(visibility.loss("/a")).toBeUndefined();
   previous.events.lost("old completion");
   expect(changed).toHaveBeenCalledTimes(3);
   expect(previous.close).toHaveBeenCalledTimes(1);
-  expect(lost.mock.calls).toEqual([["/a", "server exited"]]);
+  expect(losses).toEqual([undefined, "server exited", undefined]);
+  stop();
 });
 
 test("synchronous failure at registration retires the returned observer", () => {
   const close = jest.fn();
   const changed = jest.fn();
-  const lost = jest.fn();
   const visibility = new PaneVisibility(
     {
       observe(_socket, events) {
@@ -162,11 +198,11 @@ test("synchronous failure at registration retires the returned observer", () => 
         return close;
       },
     },
-    { changed, read: jest.fn(), lost },
+    { changed, moved: jest.fn() },
     jest.fn(),
   );
   visibility.reconcile(new Set(["/s"]));
   expect(close).toHaveBeenCalledTimes(1);
   expect(changed).toHaveBeenCalledWith("/s", null);
-  expect(lost).toHaveBeenCalledWith("/s", "incomplete tmux server snapshot");
+  expect(visibility.loss("/s")).toBe("incomplete tmux server snapshot");
 });

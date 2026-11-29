@@ -1,12 +1,21 @@
 import { WINDOW_PLACEMENTS, type WindowPlacement } from "../config/lanes.js";
 import { readMessage } from "./presentation.js";
 
-// [LAW:parse-dont-validate] What the host tells a follower over its stdin:
-// one encoder writes it and one parser admits it.
+// [LAW:parse-dont-validate] The pipe between the host and a window follower:
+// in each direction one encoder writes a line and one parser admits it.
+
+// What the host tells a follower over its stdin.
 export type HostCommand =
-  // The host's observer of the follower's tmux server read it again.
+  // What the follower lays out from may have moved on its tmux server.
   | { readonly kind: "tmux" }
   | { readonly kind: "placement"; readonly value: WindowPlacement };
+
+// What a follower tells the host over its stdout: the window's issue, or ""
+// for none.
+export interface FollowerStatus {
+  readonly kind: "issue";
+  readonly reason: string;
+}
 
 export function encodeHostCommand(command: HostCommand): string {
   return JSON.stringify(command) + "\n";
@@ -29,4 +38,15 @@ export function readHostCommand(line: string): HostCommand {
     default:
       throw new Error("Unknown host window command");
   }
+}
+
+export function encodeFollowerStatus(status: FollowerStatus): string {
+  return JSON.stringify(status) + "\n";
+}
+
+export function readFollowerStatus(line: string): FollowerStatus {
+  const message = readMessage(line);
+  if (message.kind !== "issue" || typeof message.reason !== "string")
+    throw new Error("Invalid window follower status");
+  return { kind: "issue", reason: message.reason };
 }

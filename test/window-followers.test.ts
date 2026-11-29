@@ -1,34 +1,24 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { until } from "../scripts/lib/until";
+import {
+  autorun,
+  compareStructural,
+  observable,
+  reaction,
+  runInAction,
+} from "mobx";
 import { SOURCE_PANE_CLOSED } from "../src/bar-window/exit";
 import { WindowFollowers } from "../src/daemon/window-followers";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
-import type {
-  ChannelOpts,
-  LaunchOpts,
-  LaunchResult,
-} from "../src/proc/launcher";
+import type { ChannelOpts, LaunchResult } from "../src/proc/launcher";
 import { heldClock } from "./helpers/held-clock";
-import { WORLD } from "./helpers/host";
-import { tmuxServer } from "./helpers/private-tmux";
 
 const OK: LaunchResult = { ok: true, stdout: "", stderr: "", exitCode: 0 };
-const KILLED: LaunchResult = {
-  ok: false,
-  reason: "signal",
-  signal: "SIGKILL",
-  exitCode: null,
-  stdout: "",
-  stderr: "",
-};
 
-// Followers that never run: each channel ends when the test says so.
-function followers(
-  launch: (spec: LaunchOpts) => Promise<LaunchResult> = async () => OK,
-) {
+// Followers that never run: each channel ends when the test says so. The
+// host's losses stand in for its observer of each server.
+function followers() {
   const clock = heldClock(new Date(0));
+  const losses = observable.map<string, string>();
+  const log = jest.fn();
   const channels: Array<{
     opts: ChannelOpts;
     write: jest.Mock;
@@ -46,15 +36,15 @@ function followers(
     return { pid: 10, write, end, ended };
   };
   const windows = new WindowFollowers(
-    { launchChannel, launch },
+    { launchChannel },
     { node: ["node"], bundle: "/test/dist/index.mjs", socket: "/host/socket" },
     clock,
-    jest.fn(),
+    log,
     true,
+    (socket) => losses.get(socket),
   );
-  return { clock, channels, windows };
+  return { clock, channels, windows, losses, log };
 }
-const reservationOf = (opts: ChannelOpts) => opts.args!.at(-1)!;
 
 test("placement changes reuse a follower and a new session waits for the pane's prior owner to exit", async () => {
   const { clock, channels, windows } = followers();
@@ -79,8 +69,6 @@ test("placement changes reuse a follower and a new session waits for the pane's 
   await clock.settle(0);
   expect(channels).toHaveLength(2);
   expect(channels[1]!.opts.args).toContain(b);
-  // No follower's reservation is named like another's.
-  expect(reservationOf(channels[1]!.opts)).not.toBe(reservationOf(first.opts));
   channels[1]!.finish({
     ok: false,
     reason: "non-zero",
@@ -104,7 +92,7 @@ test("placement changes reuse a follower and a new session waits for the pane's 
   await closed;
 });
 
-test("a followed session's server is observed by the host, and each read reaches only that server's followers", () => {
+test("a followed session's server is observed by the host, and a layout change there reaches only that server's followers", () => {
   const { channels, windows } = followers();
   const a = sessionIdOf("a"),
     b = sessionIdOf("b"),
@@ -123,7 +111,7 @@ test("a followed session's server is observed by the host, and each read reaches
     "The window surface requires an attached local tmux client.",
   );
   for (const { write } of channels) write.mockClear();
-  windows.tmuxRead("/tmp/one");
+  windows.tmuxMoved("/tmp/one");
   const [first, second] = channels;
   expect(first!.opts.args).toContain("/tmp/one");
   expect(first!.write.mock.calls).toEqual([['{"kind":"tmux"}\n']]);
@@ -133,8 +121,8 @@ test("a followed session's server is observed by the host, and each read reaches
   expect(windows.issue(c)).toBeUndefined();
 });
 
-test("a lost observer of the session's server shows until that server is read again, whatever the follower says", () => {
-  const { channels, windows } = followers();
+test("a lost observer of the session's server shows while the host holds the loss, whatever the follower says", () => {
+  const { channels, windows, losses, log } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", truecolor: null };
   windows.declare(new Map([[a, { pane, placement: "inset" }]]));
@@ -142,114 +130,79 @@ test("a lost observer of the session's server shows until that server is read ag
     channels[0]!.opts.heard.stdout(
       JSON.stringify({ kind: "issue", reason }) + "\n",
     );
-  windows.tmuxLost("/tmp/one", "server exited");
+  // What draws the bar reads the issue and follows it.
+  const seen: Array<string | undefined> = [];
+  const stop = autorun(() => seen.push(windows.issue(a)));
+  runInAction(() => losses.set("/tmp/one", "server exited"));
   const lost = "The host cannot observe this tmux server: server exited";
-  expect(windows.issue(a)).toBe(lost);
   said("");
-  expect(windows.issue(a)).toBe(lost);
-  windows.tmuxRead("/tmp/other");
-  expect(windows.issue(a)).toBe(lost);
-  windows.tmuxRead("/tmp/one");
-  expect(windows.issue(a)).toBeUndefined();
+  runInAction(() => losses.set("/tmp/other", "server exited"));
+  runInAction(() => losses.delete("/tmp/one"));
+  said("Needs Accessibility");
+  expect(seen).toEqual([undefined, lost, undefined, "Needs Accessibility"]);
+  expect(log.mock.calls).toEqual([
+    ["warn", `window sid="a" ${lost}`],
+    ["info", `window sid="a" ready`],
+    ["warn", `window sid="a" Needs Accessibility`],
+  ]);
+  stop();
 });
 
-test("a reservation the host could not remove shows until a later read of its server removes it", async () => {
-  let refuse = true;
-  const tmux: string[][] = [];
-  const { clock, channels, windows } = followers(async (spec) => {
-    tmux.push(spec.args ?? []);
-    return refuse
-      ? {
-          ok: false,
-          reason: "non-zero",
-          exitCode: 1,
-          stdout: "",
-          stderr: "server busy",
-          signal: null,
-        }
-      : OK;
-  });
+test("a follower's status line is read through its one parser", () => {
+  const { channels, windows } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", truecolor: null };
   windows.declare(new Map([[a, { pane, placement: "inset" }]]));
-  const reservation = reservationOf(channels[0]!.opts);
-  channels[0]!.finish(KILLED);
-  await clock.settle(0);
-  expect(tmux.at(-1)).toEqual(
-    expect.arrayContaining(["-S", "/tmp/one", "list-panes"]),
-  );
-  expect(tmux.at(-1)!.join(" ")).toContain(reservation);
-  expect(windows.issue(a)).toMatch(
-    /^Could not remove the window's reserved rows: tmux list-panes failed/,
-  );
-  // The follower's restart does not clear it; only the removal does.
-  await clock.settle(6000);
-  expect(channels).toHaveLength(2);
-  channels[1]!.opts.heard.stdout('{"kind":"issue","reason":""}\n');
-  expect(windows.issue(a)).toMatch(/^Could not remove/);
-  refuse = false;
-  windows.tmuxRead("/tmp/one");
-  await clock.settle(0);
-  expect(windows.issue(a)).toBeUndefined();
-  const closed = windows.close();
-  channels[1]!.finish();
-  await closed;
+  channels[0]!.opts.heard.stdout('{"kind":"issue","reason":7}\n');
+  expect(windows.issue(a)).toBe("Error: Invalid window follower status");
 });
 
-// [LAW:behavior-not-structure] Only a real tmux server shows the rows gone.
-test("the host removes a killed follower's reserved rows and no one else's", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "ccb-followers-"));
-  const server = tmuxServer(dir, { cols: 80, rows: 24 });
-  try {
-    const { channels, windows } = followers((spec) =>
-      WORLD.launcher.launch(spec),
-    );
-    const a = sessionIdOf("a");
-    windows.declare(
-      new Map([
-        [
-          a,
-          {
-            pane: { socket: server.socket, pane: server.pane, truecolor: null },
-            placement: "inset",
-          },
-        ],
-      ]),
-    );
-    const split = (title: string) =>
-      server
-        .run(
-          "split-window",
-          "-d",
-          "-l",
-          "1",
-          "-t",
-          server.pane,
-          "-T",
-          title,
-          "-P",
-          "-F",
-          "#{pane_id}",
-          "",
-        )
-        .trim();
-    const reserved = split(reservationOf(channels[0]!.opts));
-    const other = split("cc-candybar-window-someone-else");
-    const panes = () =>
-      server.run("list-panes", "-a", "-F", "#{pane_id}").trim().split("\n");
-    expect(panes()).toEqual(
-      expect.arrayContaining([server.pane, reserved, other]),
-    );
-    channels[0]!.finish(KILLED);
-    await until(
-      () => !panes().includes(reserved),
-      "the killed follower's reservation removed",
-    );
-    expect(panes()).toEqual(expect.arrayContaining([server.pane, other]));
-    expect(windows.issue(a)).toBe("killed by SIGKILL");
-    await windows.close();
-  } finally {
-    server.kill();
-    rmSync(dir, { recursive: true, force: true });
-  }
+test("the servers followers lay out on are observable, so the host observes them whatever changed a demand", () => {
+  const { windows } = followers();
+  const a = sessionIdOf("a");
+  const one = { socket: "/tmp/one", pane: "%1", truecolor: null };
+  const seen: string[][] = [];
+  const stop = reaction(
+    () => windows.sockets(),
+    (sockets) => seen.push([...sockets]),
+    { equals: compareStructural },
+  );
+  windows.declare(new Map([[a, { pane: one, placement: "inset" }]]));
+  windows.declare(new Map([[a, { pane: one, placement: "docked" }]]));
+  windows.declare(
+    new Map([
+      [a, { pane: { ...one, socket: "/tmp/two" }, placement: "docked" }],
+    ]),
+  );
+  expect(seen).toEqual([["/tmp/one"], ["/tmp/two"]]);
+  stop();
+});
+
+test("a demand for one session re-derives no other session's issue", () => {
+  const { windows } = followers();
+  const a = sessionIdOf("a"),
+    b = sessionIdOf("b");
+  const one = { socket: "/tmp/one", pane: "%1", truecolor: null };
+  const two = { socket: "/tmp/two", pane: "%2", truecolor: null };
+  let derived = 0;
+  const stop = autorun(() => {
+    windows.issue(a);
+    derived++;
+  });
+  windows.declare(new Map([[a, { pane: one, placement: "inset" }]]));
+  expect(derived).toBe(2);
+  windows.declare(
+    new Map([
+      [a, { pane: one, placement: "inset" }],
+      [b, { pane: two, placement: "inset" }],
+    ]),
+  );
+  windows.declare(
+    new Map([
+      [a, { pane: one, placement: "inset" }],
+      [b, { pane: two, placement: "docked" }],
+    ]),
+  );
+  expect(derived).toBe(2);
+  stop();
 });

@@ -1,3 +1,4 @@
+import { observable, runInAction } from "mobx";
 import type { TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
@@ -17,6 +18,14 @@ export interface PaneFacts {
   readonly process: PaneProcess | null;
 }
 
+// One complete read of a server.
+export interface ServerRead {
+  readonly view: TmuxServerView;
+  // What the window followers on this server lay out from, kept opaque: the
+  // host compares it between reads and never reads into it.
+  readonly layout: string;
+}
+
 export interface TmuxServerView {
   readonly serverPid: number;
   readonly panes: ReadonlyMap<string, PaneFacts>;
@@ -24,7 +33,7 @@ export interface TmuxServerView {
 
 // [LAW:parse-dont-validate] A missing row can authorize a physical pane's
 // removal. Only a complete read from one incarnation can establish absence.
-export function readServerView(raw: string): TmuxServerView {
+export function readServer(raw: string): ServerRead {
   const rows = raw.trimEnd().split("\n");
   const begin = /^B ([1-9]\d*)$/.exec(rows.shift() ?? "");
   if (
@@ -35,19 +44,28 @@ export function readServerView(raw: string): TmuxServerView {
     throw new Error("incomplete tmux server snapshot");
   const controlled = new Set<string>();
   const panes: RegExpExecArray[] = [];
+  const layout: string[] = [];
   for (const row of rows) {
+    if (/^[LK] /.test(row)) {
+      layout.push(row);
+      continue;
+    }
     const client = /^C (\$\d+) ([01])$/.exec(row);
     if (client) {
       if (client[2] === "1") controlled.add(client[1]!);
       continue;
     }
     const pane =
-      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (?:(\d+) (\/[^\s]+)|-)$/u.exec(
+      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-)$/u.exec(
         row,
       );
+    // [LAW:types-are-the-program] A pane with no pid runs nothing, whatever
+    // its tty: tmux keeps the tty of a pane whose process exited. A pid with
+    // no tty is no state tmux reports, so it refuses the read.
     if (
       !pane ||
-      (pane[8] !== undefined && !Number.isSafeInteger(Number(pane[8])))
+      (pane[8] !== "-" &&
+        (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
     )
       throw new Error("unrecognized tmux snapshot row");
     panes.push(pane);
@@ -57,7 +75,7 @@ export function readServerView(raw: string): TmuxServerView {
     const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
       row;
     const previous = result.get(id!);
-    const running = pid === undefined ? null : { pid: Number(pid), tty: tty! };
+    const running = pid === "-" ? null : { pid: Number(pid), tty: tty! };
     const shown =
       Number(attached) > 0 &&
       (current === "1" || controlled.has(session!)) &&
@@ -84,12 +102,17 @@ export function readServerView(raw: string): TmuxServerView {
       process: running,
     });
   }
-  return { serverPid: Number(begin[1]), panes: result };
+  return {
+    view: { serverPid: Number(begin[1]), panes: result },
+    layout: layout.join("\n"),
+  };
 }
 
 interface Observation {
   view: TmuxServerView | null;
-  reason: string | null;
+  // What window followers lay out from at this observation's last read.
+  layout: string | null;
+  ended: boolean;
   close: (() => void) | null;
 }
 
@@ -115,21 +138,29 @@ function sameServerView(a: TmuxServerView | null, b: TmuxServerView): boolean {
 // generation. Closing removes its authority before any external cleanup.
 export class PaneVisibility {
   private readonly servers = new Map<string, Observation>();
+  // [LAW:one-source-of-truth] Why the host cannot hear each server it
+  // observes, held from the observation's end until a read of the server
+  // succeeds, so restarting an observation does not hide its loss.
+  // Observable, so what derives from a loss follows it.
+  private readonly losses = observable.map<string, string>();
   constructor(
     private readonly observer: TmuxServerObserver,
     // [LAW:locality-or-seam] Visibility's readers take the view; a window
-    // follower takes each read itself, because geometry the view leaves out
-    // moves without changing it, and takes the loss that stops the reads.
+    // follower lays out from facts the view leaves out, and reads them itself
+    // when they may have moved.
     private readonly heard: {
       // The server's view differs from the last one published.
       readonly changed: (socket: string, view: TmuxServerView | null) => void;
-      // The server was read again after an event, changed or not.
-      readonly read: (socket: string) => void;
-      // This observation of the server ended: no read follows until a new one.
-      readonly lost: (socket: string, reason: string) => void;
+      // What a window follower lays out from may differ from its last read:
+      // a read found it changed, or the host can no longer read the server.
+      readonly moved: (socket: string) => void;
     },
     private readonly log: DaemonLogger,
   ) {}
+
+  loss(socket: string): string | undefined {
+    return this.losses.get(socket);
+  }
 
   shown(hint: TmuxHint | null | undefined): boolean {
     if (!hint) return true;
@@ -138,55 +169,63 @@ export class PaneVisibility {
   }
 
   unavailable(socket: string): boolean {
-    return this.servers.get(socket)?.reason != null;
+    return this.servers.get(socket)?.ended === true;
   }
 
   reconcile(wanted: ReadonlySet<string>, retrySocket?: string): void {
     for (const [socket, observation] of this.servers) {
       if (wanted.has(socket)) continue;
       this.servers.delete(socket);
+      runInAction(() => this.losses.delete(socket));
       observation.close?.();
       if (observation.view) this.heard.changed(socket, null);
     }
     for (const socket of wanted) {
       const held = this.servers.get(socket);
-      if (!held || (socket === retrySocket && held.reason !== null))
-        this.start(socket);
+      if (!held || (socket === retrySocket && held.ended)) this.start(socket);
     }
   }
 
   private start(socket: string): void {
-    const held: Observation = { view: null, reason: null, close: null };
+    const held: Observation = {
+      view: null,
+      layout: null,
+      ended: false,
+      close: null,
+    };
     const prior = this.servers.get(socket);
     this.servers.set(socket, held);
     prior?.close?.();
     const lost = (reason: string) => {
-      if (this.servers.get(socket) !== held || held.reason !== null) return;
-      held.reason = reason;
+      if (this.servers.get(socket) !== held || held.ended) return;
+      held.ended = true;
       held.view = null;
-      if (prior?.reason !== reason)
+      if (this.losses.get(socket) !== reason)
         this.log(
           "warn",
           `visibility socket=${JSON.stringify(socket)} unknown: ${reason}`,
         );
+      runInAction(() => this.losses.set(socket, reason));
       const close = held.close;
       held.close = null;
       close?.();
       this.heard.changed(socket, null);
-      this.heard.lost(socket, reason);
+      this.heard.moved(socket);
     };
     try {
       const close = this.observer.observe(socket, {
         lost,
         snapshot: (raw) => {
-          if (this.servers.get(socket) !== held || held.reason !== null) return;
-          let view: TmuxServerView;
+          if (this.servers.get(socket) !== held || held.ended) return;
+          let read: ServerRead;
           try {
-            view = readServerView(raw);
+            read = readServer(raw);
           } catch (err) {
             lost(err instanceof Error ? err.message : String(err));
             return;
           }
+          runInAction(() => this.losses.delete(socket));
+          const { view } = read;
           if (!sameServerView(held.view, view)) {
             held.view = view;
             this.log(
@@ -200,10 +239,13 @@ export class PaneVisibility {
             );
             this.heard.changed(socket, view);
           }
-          this.heard.read(socket);
+          if (held.layout !== read.layout) {
+            held.layout = read.layout;
+            this.heard.moved(socket);
+          }
         },
       });
-      if (held.reason !== null || this.servers.get(socket) !== held) close();
+      if (held.ended || this.servers.get(socket) !== held) close();
       else held.close = close;
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));

@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, serverObserverHookPrefix } from "../proc/tmux.js";
 import { singleQuoted } from "../shell-word.js";
+import { CLIENT_LAYOUT, PANE_LAYOUT } from "../bar-window/layout-facts.js";
 
 // [LAW:dataflow-not-control-flow] Every observed server hears one event set.
-// Visibility needs its topology; a window follower re-lays out on each read,
-// so resizes and viewport panning are heard on every server too.
+// Visibility needs its topology; a window follower's layout also moves with
+// resizes and viewport panning, so those are heard on every server too.
 const events = new Set([
   "client-attached",
   "client-detached",
@@ -40,8 +41,10 @@ const events = new Set([
 const globalContext = "%4294967296"; // No uint32 pane id; only global formats resolve.
 const command = (...words: string[]) => words.map(singleQuoted).join(" ");
 const paneIds = "#{session_id} #{window_id} #{pane_id}";
+// A pane's pid and tty are reported apart: a pane kept after its process
+// exited has a tty and no pid, and the reader decides what each half means.
 const paneFacts =
-  "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?#{&&:#{pane_pid},#{pane_tty}},#{pane_pid} #{pane_tty},-}";
+  "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}";
 
 type Scope = string;
 function scopeArgs(scope: Scope): string[] {
@@ -292,6 +295,8 @@ export class ObserverServer {
         command("display-message", "-p", "B #{pid}"),
         command("list-panes", "-a", "-F", paneFacts),
         command("list-clients", "-F", "C #{session_id} #{client_control_mode}"),
+        command("list-panes", "-a", "-F", `L ${PANE_LAYOUT}`),
+        command("list-clients", "-F", `K ${CLIENT_LAYOUT}`),
         command("display-message", "-p", "E #{pid}"),
       ],
       this.current,

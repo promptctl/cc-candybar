@@ -1,8 +1,6 @@
-import { observable, runInAction } from "mobx";
+import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { SOURCE_PANE_CLOSED } from "../bar-window/exit.js";
-import { encodeHostCommand } from "../bar-window/host-command.js";
-import { WindowLayout } from "../bar-window/layout.js";
-import { newReservationTitle } from "../bar-window/reservation.js";
+import { encodeHostCommand, readFollowerStatus } from "../bar-window/wire.js";
 import type { WindowPlacement } from "../config/lanes.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import {
@@ -14,7 +12,6 @@ import {
 import type { Timekeeper } from "../time.js";
 import { paneKey, type TmuxHint } from "../tmux-hint.js";
 import type { DaemonLogger } from "../utils/logger.js";
-import { failureOf } from "./foundations/host-failure.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { BarPaneHost } from "./lane-setup.js";
 
@@ -43,80 +40,66 @@ interface Following {
   stopping: boolean;
 }
 
-interface Unreleased {
-  readonly session: SessionId;
-  readonly pane: TmuxHint;
-  removing: boolean;
-  reason: string;
-}
-
-// [LAW:single-enforcer] Retiring a pane's follower removes its reservation
-// before another session's follower can claim that pane.
+// [LAW:single-enforcer] A pane has one follower at a time: another session's
+// follower on it starts once the retiring one has exited.
 export class WindowFollowers {
-  private desired: ReadonlyMap<SessionId, Resolved> = new Map();
+  private readonly desired = observable.map<SessionId, Resolved>(
+    {},
+    { deep: false },
+  );
+  // What each session's follower last said, or the host's account of how it
+  // ended, until the next one speaks.
+  private readonly said = observable.map<SessionId, string>();
   private readonly active = new Map<SessionId, Following>();
-  // A session's issue is derived from what its follower last said, the
-  // tmux servers the host cannot hear, and the reservations a gone follower
-  // left that the host has yet to remove. Only its own resolution clears each.
-  private readonly said = new Map<SessionId, string>();
-  private readonly unheard = new Map<string, string>();
-  private readonly unreleased = new Map<string, Unreleased>();
-  private readonly issues = observable.map<SessionId, string>();
   private readonly waiting = new Map<
     SessionId,
     { target: string; cancelRetry?: () => void }
   >();
+  private readonly stopLogging: () => void;
   private closing = false;
 
   constructor(
-    private readonly launcher: Pick<Launcher, "launchChannel" | "launch">,
+    private readonly launcher: Pick<Launcher, "launchChannel">,
     private readonly host: BarPaneHost,
     private readonly clock: Timekeeper,
-    private readonly log: DaemonLogger,
+    log: DaemonLogger,
     private readonly supported: boolean,
-  ) {}
-
-  issue(session: SessionId): string | undefined {
-    return this.issues.get(session);
+    // Why the host cannot hear a tmux server, from its one observer of it.
+    private readonly loss: (socket: string) => string | undefined,
+  ) {
+    // [LAW:nothing-unseen] A session's window issue is logged as it changes.
+    this.stopLogging = reaction(
+      () =>
+        new Map([...this.desired.keys()].map((s) => [s, this.issue(s) ?? ""])),
+      (next, prior) => {
+        for (const session of new Set([...prior.keys(), ...next.keys()])) {
+          const reason = next.get(session) ?? "";
+          if ((prior.get(session) ?? "") !== reason)
+            log(
+              reason ? "warn" : "info",
+              `window sid=${JSON.stringify(session)} ${reason || "ready"}`,
+            );
+        }
+      },
+      { equals: compareStructural },
+    );
   }
 
-  private publish(session: SessionId) {
+  // [LAW:one-source-of-truth] A session's window issue is derived from its
+  // demand, the host's loss of its server and what its follower last said,
+  // so only its own cause's resolution clears it.
+  issue(session: SessionId): string | undefined {
     const want = this.desired.get(session);
-    const lost =
-      want?.kind === "follow" ? this.unheard.get(want.pane.socket) : undefined;
-    const left = [...this.unreleased.values()].find(
-      (entry) => entry.session === session,
-    );
-    const reason =
-      want === undefined
-        ? ""
-        : want.kind === "refuse"
-          ? want.reason
-          : lost !== undefined
-            ? `The host cannot observe this tmux server: ${lost}`
-            : left
-              ? `Could not remove the window's reserved rows: ${left.reason}`
-              : (this.said.get(session) ?? "");
-    if ((this.issue(session) ?? "") === reason) return;
-    runInAction(() => {
-      if (reason) this.issues.set(session, reason);
-      else this.issues.delete(session);
-    });
-    this.log(
-      reason ? "warn" : "info",
-      `window sid=${JSON.stringify(session)} ${reason || "ready"}`,
-    );
+    if (want === undefined) return undefined;
+    if (want.kind === "refuse") return want.reason;
+    const lost = this.loss(want.pane.socket);
+    if (lost !== undefined)
+      return `The host cannot observe this tmux server: ${lost}`;
+    return this.said.get(session) || undefined;
   }
 
   private report(session: SessionId, reason: string) {
-    this.said.set(session, reason);
-    this.publish(session);
-  }
-
-  private publishOn(socket: string) {
-    for (const [session, want] of this.desired)
-      if (want.kind === "follow" && want.pane.socket === socket)
-        this.publish(session);
+    runInAction(() => this.said.set(session, reason));
   }
 
   private live(session: SessionId, follower: Following): boolean {
@@ -127,27 +110,13 @@ export class WindowFollowers {
     );
   }
 
-  // [LAW:single-enforcer] The host's one observer of a tmux server says
-  // when it read the server again. A follower installs nothing to hear it.
-  tmuxRead(socket: string) {
-    if (this.unheard.delete(socket)) this.publishOn(socket);
-    // [LAW:single-enforcer] A retry is the clock's detached task, so what it
-    // throws reaches the bar as every other detached task's does.
-    for (const [title, entry] of this.unreleased)
-      if (entry.pane.socket === socket)
-        this.clock.detach(`window reservation ${title}`, () =>
-          this.remove(title, entry),
-        );
+  // [LAW:single-enforcer] The host's one observer of a tmux server says when
+  // what a follower lays out from may have moved there. A follower installs
+  // nothing on the server to hear it.
+  tmuxMoved(socket: string) {
     for (const [session, follower] of this.active)
       if (this.live(session, follower) && follower.pane.socket === socket)
         follower.channel.write(encodeHostCommand({ kind: "tmux" }));
-  }
-
-  // The host's observer of a server ended. Until it reads the server again,
-  // no follower there hears tmux, so each says so.
-  tmuxLost(socket: string, reason: string) {
-    this.unheard.set(socket, reason);
-    this.publishOn(socket);
   }
 
   // The tmux servers a followed session lays out on, which the host observes.
@@ -171,10 +140,20 @@ export class WindowFollowers {
   }
 
   declare(desired: ReadonlyMap<SessionId, WindowDemand>) {
-    const prior = this.desired;
-    this.desired = new Map(
-      [...desired].map(([session, want]) => [session, this.resolve(want)]),
-    );
+    // Each session's entry moves only when its own demand does, so a
+    // demand elsewhere re-derives no other session's issue.
+    runInAction(() => {
+      for (const session of [...this.desired.keys()])
+        if (!desired.has(session)) this.desired.delete(session);
+      for (const [session, want] of desired) {
+        const next = this.resolve(want);
+        if (!compareStructural(this.desired.get(session), next))
+          this.desired.set(session, next);
+        if (next.kind !== "follow") this.said.delete(session);
+      }
+      for (const session of [...this.said.keys()])
+        if (!desired.has(session)) this.said.delete(session);
+    });
     for (const [sid, wait] of this.waiting) {
       const want = this.desired.get(sid);
       if (want?.kind !== "follow" || paneKey(want.pane) !== wait.target) {
@@ -182,14 +161,6 @@ export class WindowFollowers {
         this.waiting.delete(sid);
       }
     }
-    for (const session of prior.keys())
-      if (this.desired.get(session)?.kind !== "follow")
-        this.said.delete(session);
-    const followed = this.sockets();
-    for (const socket of [...this.unheard.keys()])
-      if (!followed.has(socket)) this.unheard.delete(socket);
-    for (const session of new Set([...prior.keys(), ...this.desired.keys()]))
-      this.publish(session);
     this.reconcile();
   }
 
@@ -222,34 +193,6 @@ export class WindowFollowers {
     }
   }
 
-  // [LAW:single-enforcer] A follower's reservation does not outlive it: the
-  // host removes it once the follower is gone, however the follower ended,
-  // and keeps the obligation until tmux confirms it.
-  private remove(title: string, entry: Unreleased): Promise<void> {
-    if (entry.removing) return Promise.resolve();
-    entry.removing = true;
-    return new WindowLayout(this.launcher, entry.pane, title)
-      .clear()
-      .then(
-        () => {
-          this.unreleased.delete(title);
-        },
-        (error: unknown) => {
-          const { message } = failureOf(error);
-          if (entry.reason !== message)
-            this.log(
-              "error",
-              `window sid=${JSON.stringify(entry.session)} reservation ${title} stays: ${message}`,
-            );
-          entry.reason = message;
-        },
-      )
-      .finally(() => {
-        entry.removing = false;
-        this.publish(entry.session);
-      });
-  }
-
   private start(sid: SessionId, pane: TmuxHint, placement: WindowPlacement) {
     let reason = "";
     const heard = (message: string) => {
@@ -257,19 +200,17 @@ export class WindowFollowers {
       if (this.live(sid, follower)) this.report(sid, message);
     };
     const stdout = lineSplitter((line) => {
+      let status: string;
       try {
-        const event = JSON.parse(line);
-        if (event?.kind !== "issue" || typeof event.reason !== "string")
-          throw new Error("invalid window status");
-        heard(event.reason);
+        status = readFollowerStatus(line).reason;
       } catch (e) {
-        heard(String(e));
+        status = String(e);
       }
+      heard(status);
     });
     const stderr = lineSplitter(heard);
     const termination = new AbortController();
     let cancelDeadline: (() => void) | undefined;
-    const reservation = newReservationTitle();
     const channel = this.launcher.launchChannel({
       ...OWNER_CONTEXT,
       signal: termination.signal,
@@ -282,7 +223,6 @@ export class WindowFollowers {
         pane.socket,
         pane.pane,
         placement,
-        reservation,
       ],
       envOverlay: { CC_CANDYBAR_SOCKET: this.host.socket },
       category: "bar-window.follower",
@@ -314,14 +254,6 @@ export class WindowFollowers {
         cancelDeadline?.();
         stdout.end();
         stderr.end();
-        const left: Unreleased = {
-          session: sid,
-          pane,
-          removing: false,
-          reason: "",
-        };
-        this.unreleased.set(reservation, left);
-        await this.remove(reservation, left);
         this.active.delete(sid);
         if (this.closing) return;
         if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
@@ -365,5 +297,6 @@ export class WindowFollowers {
     await Promise.all(
       [...this.active.values()].map((follower) => follower.gone),
     );
+    this.stopLogging();
   }
 }

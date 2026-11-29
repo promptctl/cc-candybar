@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { ObserverServer } from "../../../src/daemon/tmux-observer-hooks";
+import { readServer } from "../../../src/daemon/pane-visibility";
 import { spawn, execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -567,7 +568,7 @@ test("the addressed server publishes linked and grouped panes, break/join and re
 
 // A window follower re-lays out on every read, so what moves cells on screen
 // without changing topology must still wake one.
-test("a client resize and a viewport pan wake a read; a status redraw does not", async () => {
+test("a client resize and a viewport pan wake a read that moves the layout; a status redraw does not wake one", async () => {
   const r = setup();
   try {
     const bar = r
@@ -621,9 +622,17 @@ test("a client resize and a viewport pan wake a read; a status redraw does not",
         "a status redraw wakes no read",
         1000,
       );
+      // What a follower lays out from, as the host compares it between reads.
+      const layout = () => readServer(f.seen.at(-1)!).layout;
+      const settled = layout();
+      read = woken("an option set wakes a read");
+      r.run("set-option", "-g", "@ccb-unrelated", "1");
+      await read;
+      expect(layout()).toBe(settled);
       read = woken("a viewport pan wakes a read");
       r.run("refresh-client", "-t", client, "-R", "10");
       await read;
+      expect(layout()).not.toBe(settled);
       expect(f.failures).toEqual([]);
     } finally {
       outer("kill-server");

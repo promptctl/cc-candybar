@@ -112,7 +112,7 @@ import {
   type DaemonEvent,
 } from "../utils/event-hold.js";
 import { HeldSlot, RecurringEvents } from "./held-slot.js";
-import { compareStructural, observable, runInAction } from "mobx";
+import { compareStructural, observable, reaction, runInAction } from "mobx";
 import type { DaemonFacts } from "../facts/world-state.js";
 import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
 import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
@@ -670,13 +670,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     clock,
     log,
   );
-  const windowFollowers = new WindowFollowers(
-    launcher,
-    { bundle: bundle.path, node: bundle.node, socket: paths.socket },
-    clock,
-    log,
-    inputs.nativeWindowSupported,
-  );
   // A physical follower can reconnect before a new renderer declaration.
   // Retain the server until its last physical or rendering consumer leaves.
   const physical = new Map<TmuxHint, number>();
@@ -761,10 +754,26 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         declaredSurfaces.observed(socket, view);
         frameFeeds.announce();
       },
-      read: (socket) => windowFollowers.tmuxRead(socket),
-      lost: (socket, reason) => windowFollowers.tmuxLost(socket, reason),
+      moved: (socket) => windowFollowers.tmuxMoved(socket),
     },
     log,
+  );
+  const windowFollowers = new WindowFollowers(
+    launcher,
+    { bundle: bundle.path, node: bundle.node, socket: paths.socket },
+    clock,
+    log,
+    inputs.nativeWindowSupported,
+    (socket) => paneVisibility.loss(socket),
+  );
+  // [LAW:single-enforcer] A window follower hears its tmux server only
+  // through this host's one observer of it, so the servers followers lay out
+  // on are observed whatever changed their demand. The reconcile runs on a
+  // later turn, since a demand changes inside the work a reconcile drives.
+  const stopObservingWindows = reaction(
+    () => windowFollowers.sockets(),
+    () => clock.defer("tmux reconcile", () => reconcileTmux()),
+    { equals: compareStructural },
   );
 
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
@@ -824,10 +833,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     for (const req of frameFeeds.watchedRequests()) {
       if (req.hints.tmux) sockets.add(req.hints.tmux.socket);
     }
-    // [LAW:single-enforcer] A window follower hears its tmux server only
-    // through this host's one observer of it, so that server is observed too.
-    // Every input that changes a window demand reaches this reconcile after
-    // it, except a confirmation, which comes from a server already observed.
     for (const socket of windowFollowers.sockets()) sockets.add(socket);
     paneVisibility.reconcile(sockets, retry);
     // A saved switch or a returning physical hello can arrive after the
@@ -1074,9 +1079,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   renderers.set(inputs.rendererName, primary);
 
   // [LAW:effects-at-boundaries] Resolve and validate a worktree bundle here,
-  // once on its admission. A tick whose binding is spelled as admitted only
-  // finds it; any other spelling is resolved, with the bound entry, on each
-  // request it arrives in.
+  // once on its admission, so a tick whose binding is spelled as admitted
+  // only finds it.
+  // [LAW:effects-at-boundaries] exception: a binding spelled otherwise is
+  // resolved again, with the bound entry, on each request it arrives in,
+  // because the primary renderer's entry is not spelled canonically.
   const canonicalEntry = (name: RendererName, bundlePath: string): string => {
     try {
       if (inputs.rendererEntryOf === undefined)
@@ -1377,7 +1384,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ...rendererSteps("close-journal"),
       ["pane subscribers close", () => declaredSurfaces.close()],
       ["pane authority close", () => authority.close()],
-      ["tmux observations close", () => paneVisibility.reconcile(new Set())],
+      [
+        "tmux observations close",
+        () => {
+          stopObservingWindows();
+          paneVisibility.reconcile(new Set());
+        },
+      ],
       ["window followers close", () => windowFollowers.close()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what
       // is in flight is terminated, whichever owner's work it was, and the

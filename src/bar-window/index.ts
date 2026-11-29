@@ -14,7 +14,10 @@ import { followFrames, type FrameFollower } from "../daemon/frame-follow.js";
 import { parseSessionId } from "../daemon/foundations/session-id.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import { OWNER_CONTEXT, whyFailed } from "../proc/launcher.js";
+import { tmuxExecutable } from "../proc/tmux.js";
+import type { WindowPlacement } from "../config/lanes.js";
 import { WindowLayout } from "./layout.js";
+import { holdReservation } from "./reservation.js";
 import { WindowIssues } from "./issues.js";
 import { clientKey, type Availability, type Client } from "./availability.js";
 import { renderFailedFrame } from "../render/frame.js";
@@ -24,41 +27,70 @@ import {
   type NativeEvent,
   type Message,
 } from "./presentation.js";
-import { readHostCommand, readPlacement } from "./host-command.js";
+import {
+  encodeFollowerStatus,
+  readHostCommand,
+  readPlacement,
+} from "./wire.js";
 
 export async function runBarWindow(
   argv: readonly string[],
   bundle: string,
   world: World,
 ): Promise<number> {
-  const [session, socket, pane, initial, reservation] = argv;
+  const [session, socket, pane, initial] = argv;
   if (
-    argv.length !== 5 ||
+    argv.length !== 4 ||
     !parseSessionId(session).ok ||
     !session ||
     !socket ||
     !pane ||
-    !/^%\d+$/.test(pane) ||
-    !reservation
+    !/^%\d+$/.test(pane)
   )
     throw new Error(
-      "usage: cc-candybar bar-window <session> <tmux-socket> <pane> <docked|inset> <reservation-title>",
+      "usage: cc-candybar bar-window <session> <tmux-socket> <pane> <docked|inset>",
     );
   if (process.platform !== "darwin")
     throw new Error("The window surface requires macOS");
   const hostSocket = socketPath(world.host);
   const dir = path.dirname(hostSocket);
   checkOwnedPrivateDir(dir);
+  const executable = await tmuxExecutable(world.launcher, "bar-window.tmux");
+  const held = await holdReservation(dir);
+  try {
+    return await follow(
+      world,
+      bundle,
+      { session, hostSocket, dir, placement: readPlacement(initial) },
+      new WindowLayout(
+        world.launcher,
+        { socket, pane },
+        held.reservation,
+        executable,
+      ),
+    );
+  } finally {
+    await held.release();
+  }
+}
+
+async function follow(
+  world: World,
+  bundle: string,
+  start: {
+    readonly session: string;
+    readonly hostSocket: string;
+    readonly dir: string;
+    readonly placement: WindowPlacement;
+  },
+  layout: WindowLayout,
+): Promise<number> {
+  const { session, hostSocket, dir } = start;
   const key = createHash("sha256")
     .update(JSON.stringify([hostSocket, session]))
     .digest("hex")
     .slice(0, 32);
-  const layout = new WindowLayout(
-    world.launcher,
-    { socket, pane },
-    reservation,
-  );
-  let placement = readPlacement(initial);
+  let placement = start.placement;
   let height = 1;
   let target: Client | undefined;
   let owned = false;
@@ -86,7 +118,7 @@ export async function runBarWindow(
     hover,
   });
   const issues = new WindowIssues((reason) => {
-    process.stdout.write(JSON.stringify({ kind: "issue", reason }) + "\n");
+    process.stdout.write(encodeFollowerStatus({ kind: "issue", reason }));
   });
   const writeStatus = (reason: string) => issues.setSurface(reason);
   function stop() {
@@ -315,11 +347,14 @@ export async function runBarWindow(
       const command = readHostCommand(line);
       if (command.kind === "placement") placement = command.value;
       // [LAW:single-enforcer] The host's one observer of this tmux server
-      // says when it read the server again; this follower installs nothing
-      // on the server to hear it.
-      // [LAW:escape-local-minima] exception: the follower then reads the
-      // server itself, so each host read costs a tmux read per follower. That
-      // cost goes with the per-session follower, not with this wake.
+      // says when what this follower lays out from may have moved; this
+      // follower installs nothing on the server to hear it.
+      // [LAW:escape-local-minima] exception: the host has already read those
+      // facts, and this follower reads them again, so each layout change on
+      // the server costs a tmux read per follower. Handing them over instead
+      // would order the host's reads against this follower's own splits; the
+      // escape deletes the per-session follower and its reservation
+      // (brandon-window-apps-tz22.8j7).
       refresh();
     } catch (error) {
       writeStatus(String(error));
@@ -337,11 +372,6 @@ export async function runBarWindow(
     unsubscribe();
     try {
       await refreshing;
-      // [LAW:single-enforcer] The host removes this reservation once this
-      // process is gone, however it ended. Releasing it here covers the
-      // host's own death.
-      if (owned && !sourceRetired)
-        sourceRetired = (await layout.clear()) === "server-ended";
     } finally {
       panel.end();
       await panelEnd;

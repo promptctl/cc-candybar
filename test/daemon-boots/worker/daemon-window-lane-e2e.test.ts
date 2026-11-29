@@ -9,7 +9,7 @@ import { logLines } from "../../../scripts/lib/daemon/log";
 import { until } from "../../../scripts/lib/until";
 import type { TmuxServerObserver } from "../../../src/daemon/tmux-server-observer";
 import { daemonClock } from "../../../src/host";
-import { exits, readsStdin } from "../../../src/proc/spawner-fake";
+import { readsStdin } from "../../../src/proc/spawner-fake";
 import { render } from "../../helpers/daemon-e2e";
 import {
   startDaemon,
@@ -21,7 +21,7 @@ type Events = Parameters<TmuxServerObserver["observe"]>[1];
 
 // [LAW:behavior-not-structure] The window lane alone, no pane lane and no
 // watched feed: its follower hears its tmux server only through the host.
-test("a window follower's tmux server is observed by the host, whose reads reach it and whose loss shows on the bar", async () => {
+test("a window follower's tmux server is observed by the host, whose layout changes and loss reach it and whose loss shows on the bar", async () => {
   const isolated = prepareIsolatedDaemonEnv("ccb-window-lane");
   const projectDir = mkdtempSync(path.join(os.tmpdir(), "ccb-window-lane-"));
   let daemon: InWorkerDaemon | undefined;
@@ -50,8 +50,6 @@ test("a window follower's tmux server is observed by the host, whose reads reach
           (_bin, args) => isFollower(args),
           readsStdin("until-end"),
         );
-        // The host's removal of a gone follower's reservation finds none.
-        launcher.spawner.program((bin) => bin === "tmux", exits(0, ""));
         return launcher.launcher;
       },
     });
@@ -70,13 +68,27 @@ test("a window follower's tmux server is observed by the host, whose reads reach
     await until(() => follower() !== undefined, "a window follower started");
     expect(follower()!.args).toEqual(expect.arrayContaining([socket, "%7"]));
 
-    observed.get(socket)!.snapshot("B 9\nP %7 $0 1 1 0 1 1 10 /dev/pts/1\nE 9");
+    const wakes = () => follower()!.stdin.split('{"kind":"tmux"}\n').length - 1;
+    const read = (width: number) =>
+      observed
+        .get(socket)!
+        .snapshot(
+          `B 9\nP %7 $0 1 1 0 1 1 10 /dev/pts/1\nL %7|$0|@0|0|0|${width}|24|0|1\nE 9`,
+        );
+    read(80);
     await until(
-      () => follower()!.stdin.includes('{"kind":"tmux"}\n'),
-      "the host's read reached the follower",
+      () => wakes() === 1,
+      "the host's first read reached the follower",
     );
+    // A read that moved nothing the follower lays out from wakes nothing, so
+    // only the next read's change reaches it.
+    read(80);
+    read(90);
+    await until(() => wakes() === 2, "a layout change reached the follower");
+    expect(wakes()).toBe(2);
 
     observed.get(socket)!.lost("server exited");
+    await until(() => wakes() === 3, "the loss reached the follower");
     await until(
       () =>
         logLines(isolated.env).some((line) =>
