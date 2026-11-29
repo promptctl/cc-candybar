@@ -22,6 +22,7 @@ import {
 import { rendererNameOf } from "../../../src/daemon/foundations/renderer-name";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { click, render, drawnLink } from "../../helpers/daemon-e2e";
+import { readDiagnostics } from "../../helpers/diagnostics-viewer";
 import { sendClick } from "../../../scripts/lib/daemon/requests";
 import {
   type IsolatedDaemonHandle,
@@ -281,7 +282,7 @@ describe("daemon shutdown contract", () => {
       ["user", "palette", "nord"],
     ],
   ] as const)(
-    "a refused journal write reaches the caller of a %s click",
+    "a refused journal write stands behind a %s click until the disk takes it",
     async (_label, verb, args) => {
       const { env, sockPath, stateDir, removeTmpDirs } =
         prepareIsolatedDaemonEnv("ccb-refused-write");
@@ -301,22 +302,28 @@ describe("daemon shutdown contract", () => {
             root: { h: ["choice"] },
           }),
         );
+        const argv = ["node", "--config-only", config];
         daemon = await spawnDaemonWithEnv(env);
-        await render(sockPath, sid, stateDir, {}, [
-          "node",
-          "--config-only",
-          config,
-        ]);
+        await render(sockPath, sid, stateDir, {}, argv);
         mkdirSync(journal);
         const response = await sendClick(
           sockPath,
           drawnLink(sockPath, effectsUrl([{ verb, args: [sid, ...args] }])),
         );
-        expect(response).toMatchObject({
-          ok: false,
-          code: "RENDER_FAILED",
-          error: expect.stringContaining("session journal"),
-        });
+        // [LAW:no-silent-failure] The click is taken, and the journal that
+        // refused it is said on every bar, as behind, not as a failed click.
+        expect(response).toMatchObject({ ok: true });
+        const reader = "refused-reader";
+        const bar = await render(sockPath, reader, stateDir, {}, argv);
+        const said = (
+          await readDiagnostics(sockPath, reader, stateDir, bar, {}, argv)
+        ).map(({ text }) => text.replace(/\s/g, ""));
+        expect(
+          said.filter((m) => m.includes(path.dirname(journal))),
+        ).toEqual([
+          expect.stringMatching(/isbehindwhatthisdaemonholds.*EISDIR/),
+        ]);
+        // What the click decided lands once the disk takes it.
         rmdirSync(journal);
         expect(await daemon.stop("SIGTERM")).toEqual({ code: 0, signal: null });
         const saved = JSON.parse(
