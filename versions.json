@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-994",
+      "ref": "refs/pull/994/merge",
+      "sha": "a3d4a33acc68fcf6762ff9bb51367a0aec77c212",
+      "timestamp": "2026-11-29T17:47:05.898Z",
+      "commits": [
+        {
+          "sha": "a3d4a33acc68fcf6762ff9bb51367a0aec77c212",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T10:46:05-07:00",
+          "message": "Merge cbeb8eb8c394b33a02d6fc8f19547accfec67d8e into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+        },
+        {
+          "sha": "cbeb8eb8c394b33a02d6fc8f19547accfec67d8e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T10:45:17-07:00",
+          "message": "fix(install): record the bundle the statusline's client runs, through launchers and managed settings\n\nThe host-bundle record was decided by reading the statusLine command's\nfirst word, and only from the user's settings file. A launcher script\ndefeats the first, and a statusLine in managed settings, which outranks\nthe user's file, defeats the second: install recorded the published\nbundle while every bar's client was a checkout's, and `just deploy`\nrefused to move it.\n\nBoth writers now share one step: read the statusLine every session runs\n(managed files merged in order, over the user's file) and the settings\nenv, run the command once with CC_CANDYBAR_PRINT_BUNDLE set and nothing\non stdin, and record only when the answering client names this bundle\nby real path. Any cc-candybar entry answers `cc-candybar bundle <path>`\nand does nothing else; the native client routes the question to Node.\nInstall asks after its staged runtime is in place, under the install\nclaim, and journals only the record write. A decline names the settings\nfile, the command, and the bundle it runs or why it named none.\n\nRefs: brandon-unfiled-3248.uki3\n"
+        }
+      ]
+    },
+    {
       "version": "pr-993",
       "ref": "refs/pull/993/merge",
       "sha": "429b031b765b69abffe08e6cad97254a46093c52",
