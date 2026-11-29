@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-993",
+      "ref": "refs/pull/993/merge",
+      "sha": "523a2c1ca6916df50d06e871a498c350d09449c0",
+      "timestamp": "2026-11-29T16:06:20.815Z",
+      "commits": [
+        {
+          "sha": "523a2c1ca6916df50d06e871a498c350d09449c0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T09:05:09-07:00",
+          "message": "Merge 60e3ff3b1aee92cbff20722a30ac631bbc95ad1b into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "60e3ff3b1aee92cbff20722a30ac631bbc95ad1b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T09:04:30-07:00",
+          "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-990",
       "ref": "refs/pull/990/merge",
       "sha": "cb0f21206c053ecac642c562ebdd12e8ec9458b6",
