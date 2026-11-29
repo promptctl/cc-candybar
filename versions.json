@@ -2,46 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-992",
-      "ref": "refs/pull/992/merge",
-      "sha": "c530d6cecf5647c032640e403605c56d629f48e6",
-      "timestamp": "2026-11-29T15:10:46.619Z",
-      "commits": [
-        {
-          "sha": "c530d6cecf5647c032640e403605c56d629f48e6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T15:09:33Z",
-          "message": "Merge 50f311e2dce05ac36291d83679f3d2be5fc3ee30 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
-        },
-        {
-          "sha": "50f311e2dce05ac36291d83679f3d2be5fc3ee30",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T08:09:14-07:00",
-          "message": "fix(daemon-log): judge a render's event once its reply's fate is known\n\nA render now goes plainly only when the connection's flush says its client\ntook the answer, so a client that hung up after the host last asked is\nwritten with delivered=N. Every written event moves the session's record,\na failure's included: its checkout's error, and what the frame its last\ndraw made met. A render refused while the daemon closes goes through the\nsame writer. The stats count each judged render as plain or written, and\nthe bench vouches for a warm window by those counters, not by log lines.\n"
-        },
-        {
-          "sha": "bb535a6cedad906d7d7301887ad8b7465bce61f7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T07:25:13-07:00",
-          "message": "fix(daemon-log): a render that went plainly writes no line, and a failure is said when it starts, changes or stops\n\nEvery statusline render wrote a ~1.2 KB render event, so with ~20 sessions\nticking once a second the four rotated log files reached back ~13 minutes.\n\nA render request now writes its event unless it went plainly: answered ok,\ntaken by its client, settled with nothing drawn pending, and with what went\nwrong (its faults, each failing source and how it fails, its checkout's\nerror) as its session's last written event stated. The host keeps that\nrecord per session (LRU, 256 sessions) and judges every render against it at\nwrite time; the renderer presents its whole trouble with the frame. Judging\nagainst the last written event, not the frames the renderer kept, means a\nTIMEOUT'd frame (written, never kept) or two renders settling out of order\ncannot leave a change unsaid.\n\n- A written event names failing sources and which started, changed or\n  stopped (`sourcesMoved=`); its faults are spelled whole, or `kept`.\n- `checkoutError=` is always noted, `-` when the checkout was located.\n- The stats count every render and its time; `requests.plain` counts the\n  ones that wrote no event.\n- Renderer wire version 25: Present carries the frame's trouble.\n- The e2e render helper reads pending from the answer's frame; tests that\n  read later renders read the draw's record or the ANSI answer, and prove a\n  render wrote nothing with an ordered-log barrier.\n- The bench settles by frame lookup and vouches warm ticks by the stats; its\n  daemon-side took/queued series are gone with the per-tick events.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-990",
       "ref": "refs/pull/990/merge",
-      "sha": "c92c12ce7738b60871009f74ee8faab6da3ea182",
-      "timestamp": "2026-11-29T14:37:35.107Z",
+      "sha": "b30824efc27e5d6714c3872b4a73dba0f26db82f",
+      "timestamp": "2026-11-29T15:15:48.099Z",
       "commits": [
         {
-          "sha": "c92c12ce7738b60871009f74ee8faab6da3ea182",
+          "sha": "b30824efc27e5d6714c3872b4a73dba0f26db82f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T14:36:19Z",
-          "message": "Merge 394aa8aa88af5ee464d9a8ee03308b872811ae76 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+          "timestamp": "2026-11-29T15:14:37Z",
+          "message": "Merge 7425eb8bd07f8927fa1fd5cc7402fb588b64d64e into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "7425eb8bd07f8927fa1fd5cc7402fb588b64d64e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T08:14:24-07:00",
+          "message": "fix(bar-window): a lost tmux observation and a follower's failed read each recover on their own\n\nThe host's observer of a tmux server now owns its recovery. A lost\nobservation that is still wanted is observed again after 5 s, doubling to\na minute while it stays lost, through the shared backoff. A statusline\nrequest from that server brings a longer wait down to the first delay and\nnever restarts it directly, so requests at any rate start at most one\nguardian per delay. A loss wakes the followers there once, as it begins,\nand a restart compares against what they were last woken for.\n\nA follower's layout reads go through one scheduler. A wake during a read\nfolds into one more read, and a failed read is read again on the same\nwidening delays, since the host sends no wake while its fields stay equal.\n\nA follower's report that Claude's pane closed parks its session only while\nthe host's view of that server shows no such pane. Otherwise the follower\nrestarts after 5 s, and a parked session follows again once the host reads\nthe pane there.\n"
         },
         {
           "sha": "394aa8aa88af5ee464d9a8ee03308b872811ae76",
@@ -91,6 +69,35 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-28T03:53:23-07:00",
           "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-992",
+      "ref": "refs/pull/992/merge",
+      "sha": "c530d6cecf5647c032640e403605c56d629f48e6",
+      "timestamp": "2026-11-29T15:10:46.619Z",
+      "commits": [
+        {
+          "sha": "c530d6cecf5647c032640e403605c56d629f48e6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T15:09:33Z",
+          "message": "Merge 50f311e2dce05ac36291d83679f3d2be5fc3ee30 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "50f311e2dce05ac36291d83679f3d2be5fc3ee30",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T08:09:14-07:00",
+          "message": "fix(daemon-log): judge a render's event once its reply's fate is known\n\nA render now goes plainly only when the connection's flush says its client\ntook the answer, so a client that hung up after the host last asked is\nwritten with delivered=N. Every written event moves the session's record,\na failure's included: its checkout's error, and what the frame its last\ndraw made met. A render refused while the daemon closes goes through the\nsame writer. The stats count each judged render as plain or written, and\nthe bench vouches for a warm window by those counters, not by log lines.\n"
+        },
+        {
+          "sha": "bb535a6cedad906d7d7301887ad8b7465bce61f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T07:25:13-07:00",
+          "message": "fix(daemon-log): a render that went plainly writes no line, and a failure is said when it starts, changes or stops\n\nEvery statusline render wrote a ~1.2 KB render event, so with ~20 sessions\nticking once a second the four rotated log files reached back ~13 minutes.\n\nA render request now writes its event unless it went plainly: answered ok,\ntaken by its client, settled with nothing drawn pending, and with what went\nwrong (its faults, each failing source and how it fails, its checkout's\nerror) as its session's last written event stated. The host keeps that\nrecord per session (LRU, 256 sessions) and judges every render against it at\nwrite time; the renderer presents its whole trouble with the frame. Judging\nagainst the last written event, not the frames the renderer kept, means a\nTIMEOUT'd frame (written, never kept) or two renders settling out of order\ncannot leave a change unsaid.\n\n- A written event names failing sources and which started, changed or\n  stopped (`sourcesMoved=`); its faults are spelled whole, or `kept`.\n- `checkoutError=` is always noted, `-` when the checkout was located.\n- The stats count every render and its time; `requests.plain` counts the\n  ones that wrote no event.\n- Renderer wire version 25: Present carries the frame's trouble.\n- The e2e render helper reads pending from the answer's frame; tests that\n  read later renders read the draw's record or the ANSI answer, and prove a\n  render wrote nothing with an ordered-log barrier.\n- The bench settles by frame lookup and vouches warm ticks by the stats; its\n  daemon-side took/queued series are gone with the per-tick events.\n"
         }
       ]
     },

@@ -103030,6 +103030,8 @@ function readServer(raw) {
     layout: layout.join("\n")
   };
 }
+var RETRY = { okMs: 0, failedMs: 5e3 };
+var RETRY_MAX_MS = 6e4;
 function sameServerView(a, b) {
   if (!a || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
     return false;
@@ -103041,14 +103043,16 @@ function sameServerView(a, b) {
   return true;
 }
 var PaneVisibility = class {
-  constructor(observer, heard, log) {
+  constructor(observer, heard, log, clock) {
     this.observer = observer;
     this.heard = heard;
     this.log = log;
+    this.clock = clock;
   }
   observer;
   heard;
   log;
+  clock;
   servers = /* @__PURE__ */ new Map();
   // [LAW:one-source-of-truth] Why the host cannot hear each server it
   // observes, held from the observation's end until a read of the server
@@ -103058,6 +103062,10 @@ var PaneVisibility = class {
   loss(socket) {
     return this.losses.get(socket);
   }
+  // The panes of the server's last read, while it is heard.
+  view(socket) {
+    return this.servers.get(socket)?.view ?? null;
+  }
   shown(hint) {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;
@@ -103066,33 +103074,62 @@ var PaneVisibility = class {
   unavailable(socket) {
     return this.servers.get(socket)?.ended === true;
   }
-  reconcile(wanted, retrySocket) {
+  // `live` is a server a statusline request just came from.
+  reconcile(wanted, live) {
     for (const [socket, observation] of this.servers) {
       if (wanted.has(socket)) continue;
       this.servers.delete(socket);
       runInAction(() => this.losses.delete(socket));
+      observation.retry?.cancel();
       observation.close?.();
       if (observation.view) this.heard.changed(socket, null);
     }
     for (const socket of wanted) {
       const held = this.servers.get(socket);
-      if (!held || socket === retrySocket && held.ended) this.start(socket);
+      if (!held) this.start(socket);
+      else if (socket === live && held.retry && held.retry.due - this.clock.monotonic() > RETRY.failedMs) {
+        held.lostInRow = 0;
+        this.retryAfter(socket, held, RETRY.failedMs);
+      }
     }
   }
+  // [LAW:single-enforcer] The observation owns its recovery: a server it lost
+  // is observed again while it is wanted, so a follower there is not left deaf
+  // until a statusline request happens to name the server. Dropping or
+  // replacing the observation cancels this.
+  retryAfter(socket, held, ms) {
+    held.retry?.cancel();
+    held.retry = {
+      due: this.clock.monotonic() + ms,
+      cancel: this.clock.after(
+        `tmux observation retry ${socket}`,
+        ms,
+        () => this.start(socket),
+        { unref: true }
+      )
+    };
+  }
   start(socket) {
+    const prior = this.servers.get(socket);
     const held = {
       view: null,
-      layout: null,
+      // A restart compares against what followers were last woken for, so
+      // one that finds nothing moved wakes none.
+      layout: prior?.layout ?? null,
+      lostInRow: prior?.ended ? prior.lostInRow : 0,
       ended: false,
-      close: null
+      close: null,
+      retry: null
     };
-    const prior = this.servers.get(socket);
     this.servers.set(socket, held);
+    prior?.retry?.cancel();
     prior?.close?.();
     const lost = (reason) => {
       if (this.servers.get(socket) !== held || held.ended) return;
       held.ended = true;
       held.view = null;
+      held.lostInRow += 1;
+      const fresh = !this.losses.has(socket);
       if (this.losses.get(socket) !== reason)
         this.log(
           "warn",
@@ -103103,7 +103140,12 @@ var PaneVisibility = class {
       held.close = null;
       close?.();
       this.heard.changed(socket, null);
-      this.heard.moved(socket);
+      if (fresh) this.heard.moved(socket);
+      this.retryAfter(
+        socket,
+        held,
+        backedOffMs(RETRY, held.lostInRow, RETRY_MAX_MS)
+      );
     };
     try {
       const close = this.observer.observe(socket, {
@@ -103118,6 +103160,7 @@ var PaneVisibility = class {
             return;
           }
           runInAction(() => this.losses.delete(socket));
+          held.lostInRow = 0;
           const { view } = read3;
           if (!sameServerView(held.view, view)) {
             held.view = view;
@@ -104102,12 +104145,12 @@ function lineSplitter(heard) {
 
 // src/daemon/window-followers.ts
 var WindowFollowers = class {
-  constructor(launcher, host, clock, log, supported, loss) {
+  constructor(launcher, host, clock, log, supported, servers) {
     this.launcher = launcher;
     this.host = host;
     this.clock = clock;
     this.supported = supported;
-    this.loss = loss;
+    this.servers = servers;
     this.stopLogging = reaction(
       () => new Map([...this.desired.keys()].map((s) => [s, this.issue(s) ?? ""])),
       (next2, prior) => {
@@ -104127,7 +104170,7 @@ var WindowFollowers = class {
   host;
   clock;
   supported;
-  loss;
+  servers;
   desired = observable.map(
     {},
     { deep: false }
@@ -104146,7 +104189,7 @@ var WindowFollowers = class {
     const want = this.desired.get(session);
     if (want === void 0) return void 0;
     if (want.kind === "refuse") return want.reason;
-    const lost = this.loss(want.pane.socket);
+    const lost = this.servers.loss(want.pane.socket);
     if (lost !== void 0)
       return `The host cannot observe this tmux server: ${lost}`;
     return this.said.get(session) || void 0;
@@ -104164,6 +104207,22 @@ var WindowFollowers = class {
     for (const [session, follower] of this.active)
       if (this.live(session, follower) && follower.pane.socket === socket)
         follower.channel.write(encodeHostCommand({ kind: "tmux" }));
+  }
+  // [LAW:single-enforcer] Whether Claude's pane is gone is the host's view's
+  // to say. A session parked on a follower's report that its pane closed
+  // follows again once the host reads that pane on its server: a new server
+  // at the same socket, or one heard again after its socket came back.
+  viewed(socket) {
+    let unparked = false;
+    for (const [sid, wait] of this.waiting)
+      if (wait.kind === "parked" && wait.pane.socket === socket && this.shows(wait.pane)) {
+        this.waiting.delete(sid);
+        unparked = true;
+      }
+    if (unparked) this.reconcile();
+  }
+  shows(pane) {
+    return this.servers.view(pane.socket)?.panes.has(pane.pane) === true;
   }
   // The tmux servers a followed session lays out on, which the host observes.
   sockets() {
@@ -104198,8 +104257,8 @@ var WindowFollowers = class {
     });
     for (const [sid, wait] of this.waiting) {
       const want = this.desired.get(sid);
-      if (want?.kind !== "follow" || paneKey(want.pane) !== wait.target) {
-        wait.cancelRetry?.();
+      if (want?.kind !== "follow" || paneKey(want.pane) !== paneKey(wait.pane)) {
+        if (wait.kind === "restarting") wait.cancel();
         this.waiting.delete(sid);
       }
     }
@@ -104289,26 +104348,27 @@ var WindowFollowers = class {
         this.active.delete(sid);
         if (this.closing) return;
         if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
-          const target = paneKey(pane);
-          if (!result.ok && result.reason === "non-zero" && result.exitCode === SOURCE_PANE_CLOSED) {
-            this.report(sid, "Claude's tmux pane closed");
-            this.waiting.set(sid, { target });
-          } else {
-            this.report(
-              sid,
-              reason || (result.ok ? "Window follower exited" : whyFailed(result))
-            );
-            const cancelRetry = this.clock.after(
-              `window follower restart ${sid}`,
-              5e3,
-              () => {
-                this.waiting.delete(sid);
-                this.reconcile();
-              },
-              { unref: true }
-            );
-            this.waiting.set(sid, { target, cancelRetry });
-          }
+          const closed = !result.ok && result.reason === "non-zero" && result.exitCode === SOURCE_PANE_CLOSED;
+          this.report(
+            sid,
+            closed ? "Claude's tmux pane closed" : reason || (result.ok ? "Window follower exited" : whyFailed(result))
+          );
+          if (closed && !this.shows(pane))
+            this.waiting.set(sid, { kind: "parked", pane });
+          else
+            this.waiting.set(sid, {
+              kind: "restarting",
+              pane,
+              cancel: this.clock.after(
+                `window follower restart ${sid}`,
+                5e3,
+                () => {
+                  this.waiting.delete(sid);
+                  this.reconcile();
+                },
+                { unref: true }
+              )
+            });
         }
         this.reconcile();
       } finally {
@@ -104318,7 +104378,8 @@ var WindowFollowers = class {
   }
   async close() {
     this.closing = true;
-    for (const wait of this.waiting.values()) wait.cancelRetry?.();
+    for (const wait of this.waiting.values())
+      if (wait.kind === "restarting") wait.cancel();
     for (const follower of this.active.values()) follower.stop();
     await Promise.all(
       [...this.active.values()].map((follower) => follower.gone)
@@ -108136,10 +108197,12 @@ function createDaemon(inputs) {
         authority.observed(socket, view);
         declaredSurfaces.observed(socket, view);
         frameFeeds.announce();
+        windowFollowers.viewed(socket);
       },
       moved: (socket) => windowFollowers.tmuxMoved(socket)
     },
-    log
+    log,
+    clock
   );
   const windowFollowers = new WindowFollowers(
     launcher,
@@ -108147,7 +108210,7 @@ function createDaemon(inputs) {
     clock,
     log,
     inputs.nativeWindowSupported,
-    (socket) => paneVisibility.loss(socket)
+    paneVisibility
   );
   const stopObservingWindows = reaction(
     () => windowFollowers.sockets(),
@@ -108179,7 +108242,7 @@ function createDaemon(inputs) {
         );
     }
   }
-  function reconcileTmux(retry, changed) {
+  function reconcileTmux(live, changed) {
     if (!serving()) return;
     const sources = /* @__PURE__ */ new Map();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
@@ -108205,7 +108268,7 @@ function createDaemon(inputs) {
       if (req.hints.tmux) sockets.add(req.hints.tmux.socket);
     }
     for (const socket of windowFollowers.sockets()) sockets.add(socket);
-    paneVisibility.reconcile(sockets, retry);
+    paneVisibility.reconcile(sockets, live);
     if ([...sources.keys()].some((key) => !previous2.has(key))) {
       for (const req of frameFeeds.knownRequests()) {
         if (req.hints.tmux && !previous2.has(paneKey(req.hints.tmux)))
