@@ -873,9 +873,22 @@ describe("ids a renderer mints", () => {
     },
   });
   const dropped = {
-    session: SESSION,
+    session: "s2" as SessionId,
     frame: { kind: "failed" as const, message: "no frame drawn" },
   };
+  // [LAW:parse-dont-validate] An output's attempted frames, each carrying the
+  // feed history of its attempt, one per session, as the wire requires.
+  const attempted = (
+    ...frames: ReadonlyArray<ReturnType<typeof drawn> | typeof dropped>
+  ) => ({
+    frames,
+    feedUpdates: frames.map(({ session }) => ({
+      sequence: 1,
+      session,
+      schedule: { kind: "waiting" as const, next: null },
+      changed: [],
+    })),
+  });
   const done = (of: EffectId): EventInput => ({
     ...due,
     event: {
@@ -911,7 +924,7 @@ describe("ids a renderer mints", () => {
     const output = await reply(host, child, due, {
       ...NOTIFIED,
       effects: [effect],
-      frames: [dropped, drawn(1)],
+      ...attempted(dropped, drawn(1)),
     });
     expect(output.frames[0]).toEqual(dropped);
     const hostEffect = output.effects[0]!.id;
@@ -943,11 +956,11 @@ describe("ids a renderer mints", () => {
     await reply(host, child, pin, {
       ...PINNED,
       effects: [effect],
-      frames: [drawn(7)],
+      ...attempted(drawn(7)),
     });
     const valid = await reply(host, child, due, {
       ...NOTIFIED,
-      frames: [drawn(7)],
+      ...attempted(drawn(7)),
     });
     const frame = valid.frames[0]!.frame;
     if (frame.kind !== "drawn") throw new Error("output lost its frame");
@@ -960,7 +973,7 @@ describe("ids a renderer mints", () => {
     const first = host.children[0]!;
     first.say(startedLine(9001));
     const draw = (child: Child) =>
-      reply(host, child, due, { ...NOTIFIED, frames: [drawn(7)] });
+      reply(host, child, due, { ...NOTIFIED, ...attempted(drawn(7)) });
     const previous = (await draw(first)).frames[0]!.frame;
     if (previous.kind !== "drawn") throw new Error("the first frame was lost");
     first.exit(CRASHED);
