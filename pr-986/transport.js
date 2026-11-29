@@ -30028,6 +30028,28 @@ init_globals();
 var unreadText = (reason, where) => `could not be read: ${reason} \u2014 ${where}`;
 var readOrEmpty = (result, empty2) => result.kind === "ok" ? result.value : empty2;
 var kept = (value, dropped2 = []) => ({ kind: "ok", value: { value, dropped: dropped2 } });
+var LANDED = { ok: true };
+var causeOf = (error) => error.code ?? error.message;
+function standingOf(store, file, told) {
+  let cause = null;
+  return (landed) => {
+    const now3 = landed.ok ? null : causeOf(landed.error);
+    if (now3 === cause) return;
+    cause = now3;
+    told({ store, file, behind: landed.ok ? null : landed.error });
+  };
+}
+var Landings = class {
+  listeners = [];
+  listen(listener) {
+    this.listeners.push(listener);
+  }
+  tell(landed) {
+    for (const listener of this.listeners) listener(landed);
+    return landed;
+  }
+};
+var behindText = (store, file, error) => `${store} (${file}) is behind what this daemon holds: the file keeps what it last saved, and a restart loses the difference \u2014 ${error.message}`;
 function reportText({ store, file, found: found2 }) {
   switch (found2.kind) {
     case "reconciled":
@@ -93939,6 +93961,8 @@ var ephemeralSessionFile = () => ({
   },
   save: () => {
   },
+  landed: () => {
+  },
   flush: async () => {
   }
 });
@@ -93975,7 +93999,6 @@ function sessionFileOnDisk(kind, filePath2) {
     setAside
   };
 }
-var LANDED = { ok: true };
 async function publishSession(filePath2, body) {
   const file = resolvedTarget(filePath2);
   await fs_default.promises.mkdir(import_node_path3.default.dirname(file), { recursive: true });
@@ -94011,11 +94034,15 @@ var SessionFile = class {
   written = Promise.resolve();
   // The write queued behind the one in flight and not yet begun.
   waiting = null;
+  landings = new Landings();
   observe() {
     return this.disk.observe();
   }
   setAside(file) {
     return this.disk.setAside(file);
+  }
+  landed(listener) {
+    this.landings.listen(listener);
   }
   save(snapshot) {
     this.pending = new Map(snapshot);
@@ -94085,11 +94112,11 @@ var SessionFile = class {
     } catch (e) {
       const error = asError(e);
       this.logger("warn", `${this.kind.name} save failed: ${error.message}`);
-      return { ok: false, error };
+      return this.landings.tell({ ok: false, error });
     }
     if (this.pending === snapshot) this.pending = null;
     this.saved(body, snapshot, started2, heldMs);
-    return LANDED;
+    return this.landings.tell(LANDED);
   }
   // For shutdown and for callers that read the file back: what is pending
   // lands now, behind any write already on its way. [LAW:no-silent-failure]
@@ -94113,12 +94140,13 @@ var SessionFile = class {
 // src/daemon/held-file.ts
 var ORDER_PERIOD_MS = 5 * 60 * 1e3;
 var HeldFile = class {
-  constructor(store, storage, clock, bound = Infinity, same2 = Object.is) {
+  constructor(store, storage, clock, told, bound = Infinity, same2 = Object.is) {
     this.store = store;
     this.storage = storage;
     this.clock = clock;
     this.bound = bound;
     this.same = same2;
+    storage.landed(standingOf(store, storage.file, told));
   }
   store;
   storage;
@@ -94132,10 +94160,11 @@ var HeldFile = class {
   // bound each run one way, whenever they come.
   early = [];
   // [LAW:one-source-of-truth] Whether the storage is yet to be handed the map
-  // as it stands: set by every change, cleared only once a save returns, so
-  // one that throws (history's) is still owed to the next change and to the
-  // close. Whether a write handed over lands is the storage's.
-  behind = false;
+  // as it stands: set by every change, cleared once a save is made. Whether a
+  // write handed over lands is the storage's, and it tells us. A write it
+  // refuses is not owed again until the next change or the close, since a
+  // timer retrying a disk that keeps refusing is load for nothing.
+  owed = false;
   clearOrderTimer = null;
   // [LAW:single-enforcer] Read once. A file that did not read is set aside by
   // the rule every state file keeps, before anything is written. What was
@@ -94189,23 +94218,23 @@ var HeldFile = class {
     let content = false;
     for (const change of changes) {
       if (change.kind === "heard") {
-        if (this.held.touch(change.key)) this.behind = true;
+        if (this.held.touch(change.key)) this.owed = true;
         continue;
       }
       const value = change.kind === "update" ? change.apply(this.held.get(change.key)) : change.value;
       if (this.holds(change.key, value)) {
-        if (this.held.touch(change.key)) this.behind = true;
+        if (this.held.touch(change.key)) this.owed = true;
       } else {
         if (value === null) {
           if (!this.held.delete(change.key)) continue;
         } else this.held.set(change.key, value);
         content = true;
-        this.behind = true;
+        this.owed = true;
       }
     }
     const evicted2 = this.evict();
     if (content || evicted2.length > 0) this.save();
-    else if (this.behind) this.orderDue();
+    else if (this.owed) this.orderDue();
     return evicted2;
   }
   get(key) {
@@ -94220,10 +94249,10 @@ var HeldFile = class {
   // [LAW:no-ambient-temporal-coupling] The daemon's close: what the storage
   // is still owed is handed over now, what is pending lands, and what is
   // taken after it stays in memory.
-  // A save that throws (history's is synchronous) rejects the close.
+  // A save that throws rejects the close.
   async close() {
     try {
-      if (this.behind) this.save();
+      if (this.owed) this.save();
     } finally {
       this.phase = "closed";
     }
@@ -94238,7 +94267,7 @@ var HeldFile = class {
     this.clearOrderTimer = null;
     if (this.phase !== "open") return;
     this.storage.save(this.held);
-    this.behind = false;
+    this.owed = false;
   }
   // [LAW:no-ambient-temporal-coupling] Only an open file is owed an order
   // write: a closed or refused one saves nothing, so it arms no timer.
@@ -94304,11 +94333,12 @@ var SessionBook = class {
   displayed = new RecencyMap();
   // The environment of each session heard since the daemon started.
   environments = /* @__PURE__ */ new Map();
-  constructor(storage, clock) {
+  constructor(storage, clock, told) {
     this.book = new HeldFile(
       "Session book",
       storage,
       clock,
+      told,
       MAX_SESSIONS,
       sameDurable
     );
@@ -97806,8 +97836,6 @@ function urlClick(parts, frame2, timedOut, accepted, clientLeft) {
   };
 }
 function landedReply(parts, { desktop, outcome }) {
-  if (desktop.length === 0 && outcome.kind !== "ok")
-    return stay(clickReply(outcome));
   const reply = replyOf(
     {
       ok: true,
@@ -97817,10 +97845,14 @@ function landedReply(parts, { desktop, outcome }) {
     },
     null,
     (taken2) => {
-      if (!taken2 && desktop.length > 0)
+      const lost = [
+        ...desktop.length > 0 ? [`${desktop.length} copy or open act(s)`] : [],
+        ...outcome.kind === "ok" ? [] : ["the click's failure"]
+      ];
+      if (!taken2 && lost.length > 0)
         parts.log(
           "warn",
-          `${desktop.length} copy or open act(s) for the machine the URL handler runs on were not carried out: ${reply.unsent === null ? "it left before the verdict that carries them" : `the verdict could not be sent: ${reply.unsent.message}`}`
+          `${lost.join(" and ")} for the machine the URL handler runs on did not reach it: ${reply.unsent === null ? "it left before the verdict that carries them" : `the verdict could not be sent: ${reply.unsent.message}`}`
         );
     }
   );
@@ -97888,10 +97920,10 @@ async function handleClick(parts, {
   if (session !== null) parts.collector.clicked(session);
   const delivered = await target.answerClick(
     session,
+    actsOn,
     () => click2.gone() ? failureOf(new ClickAbandoned(verb)) : {
       kind: "event",
       runEvidence,
-      actsOn,
       event: {
         kind: "click",
         click: admitted,
@@ -102627,7 +102659,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.245.1";
+var PACKAGE_VERSION = "1.245.3";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -105542,19 +105574,26 @@ var Acts = class {
       )
     );
   }
-  // [LAW:dataflow-not-control-flow] One act, by its kind's performer. A
-  // throw is classified once, here: a refusal the user can act on, the
-  // daemon's close, or a failure.
-  async perform(act) {
-    const { outcome, said: said3 } = this.deps.closing() ? not({ kind: "closing", reason: "the daemon is closing" }) : await this.performed(act);
+  // [LAW:dataflow-not-control-flow] One act, by its kind's performer, or
+  // handed to the desktop when its click's writer runs there. A throw is
+  // classified once, here: a refusal the user can act on, the daemon's close,
+  // or a failure.
+  async perform(act, actsOn) {
+    const { outcome, said: said3 } = this.deps.closing() ? not({ kind: "closing", reason: "the daemon is closing" }) : await this.performed(act, actsOn);
     this.deps.log(
-      outcome.kind === "ok" || outcome.kind === "closing" ? "info" : "warn",
+      outcome.kind === "ok" || outcome.kind === "closing" || outcome.kind === "desktop" ? "info" : "warn",
       actLine(act, outcome.kind, said3)
     );
-    return outcome.kind === "ok" ? outcome : { ...outcome, reason: `${nameOf2(act)}: ${outcome.reason}` };
+    return outcome.kind === "ok" || outcome.kind === "desktop" ? outcome : { ...outcome, reason: `${nameOf2(act)}: ${outcome.reason}` };
   }
-  async performed(act) {
+  async performed(act, actsOn) {
     try {
+      const desktop = actsOn === ACTS_ON_DESKTOP ? await desktopActOf(act) : null;
+      if (desktop !== null)
+        return {
+          outcome: { kind: "desktop", act: desktop },
+          said: "handed to the desktop"
+        };
       return await this.performers[act.kind](act);
     } catch (thrown2) {
       const failure2 = failureOf(thrown2);
@@ -107140,7 +107179,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const problem = inspectionPayloadProblem(reply);
     if (problem !== null) throw new Error(`${label2} returned ${problem}`);
   };
-  const inSlot = async (input, queuedMs, captures = [], actsOn = "daemon") => {
+  const inSlot = async (input, queuedMs, actsOn, captures = []) => {
     if (input.event.kind === "start") {
       generation++;
       observedPresentations = /* @__PURE__ */ new WeakMap();
@@ -107332,15 +107371,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           );
       } else acts.push(effect);
     }
-    const performed = async (act) => {
-      const desktop = actsOn === "desktop" ? await desktopActOf(act) : null;
-      if (desktop === null) return world.perform(act);
-      log("info", actLine(act, "desktop", "handed to the desktop"));
-      return Promise.resolve({ kind: "desktop", act: desktop });
-    };
     let before = Promise.resolve();
     for (const act of acts) {
-      const acted = configOutcome.kind === "ok" ? before.then(() => performed(act)).catch(
+      const acted = configOutcome.kind === "ok" ? before.then(() => world.perform(act, actsOn)).catch(
         (error) => ({
           kind: "failed",
           reason: failureOf(error).detail
@@ -107537,7 +107570,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         settled: Promise.resolve([{ kind: "failed", reason: made.message }])
       };
     const input = stamped(made);
-    const { received, turn, settled: settled3 } = await inSlot(input, 0);
+    const { received, turn, settled: settled3 } = await inSlot(input, 0, ACTS_ON_DAEMON);
     record3(input.event, [["why", why]], turn);
     const threw2 = turn.kind === "threw" ? [
       {
@@ -107599,7 +107632,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const settleInSlot = async (effect, outcome) => {
     const input = stamped(doneOf(effect, outcome));
-    const { turn, settled: settled3 } = await inSlot(input, 0);
+    const { turn, settled: settled3 } = await inSlot(input, 0, ACTS_ON_DAEMON);
     record3(input.event, [["effect", String(effect.id)]], turn);
     return { settled: settled3.then((children2) => [outcome, ...children2]) };
   };
@@ -107629,7 +107662,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         );
     }
   };
-  const throughSlot = (make, at, click2 = null) => {
+  const throughSlot = (make, actsOn, at, click2 = null) => {
     const held = click2 === null ? null : pendingClicks.get(click2) ?? { session: click2, count: 0 };
     if (held !== null) {
       held.count++;
@@ -107690,8 +107723,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         const slotted = await inSlot(
           stamped(made),
           queuedMs,
-          made.event.kind === "click" ? made.runEvidence : void 0,
-          made.event.kind === "click" ? made.actsOn : void 0
+          actsOn,
+          made.event.kind === "click" ? made.runEvidence : void 0
         );
         if (starting && slotted.turn.kind === "answered") restore = void 0;
         if (made.event.kind === "click" && restore !== void 0)
@@ -107708,17 +107741,17 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     };
     return inMailbox(slot, at, click2);
   };
-  const taken2 = async (make, at = "last", click2 = null) => {
-    const { event, slotted } = await throughSlot(make, at, click2);
+  const taken2 = async (make, actsOn, at = "last", click2 = null) => {
+    const { event, slotted } = await throughSlot(make, actsOn, at, click2);
     return {
       event,
       turn: { ...slotted.turn, settled: await slotted.settled }
     };
   };
-  const answer2 = async (make) => (await taken2(make)).turn;
-  const answerClick = async (session, make) => (await taken2(make, "last", session)).turn;
+  const answer2 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
+  const answerClick = async (session, actsOn, make) => (await taken2(make, actsOn, "last", session)).turn;
   const recorded2 = (at) => async (make, about) => {
-    const { event, turn } = await taken2(make, at);
+    const { event, turn } = await taken2(make, ACTS_ON_DAEMON, at);
     record3(event, about, turn);
     return turn;
   };
@@ -107734,7 +107767,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         message: "its asker stopped waiting",
         detail: `${commandLabel(event)} was not made: its asker stopped waiting`
       };
-    });
+    }, ACTS_ON_DAEMON);
     if (!made) throw until2?.reason;
     if (turn.kind === "threw") {
       const label2 = commandLabel(event);
@@ -107780,6 +107813,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
             pendingClicks: [...pendingClicks.keys()]
           }
         },
+        ACTS_ON_DAEMON,
         "scheduled"
       );
       unawaited("due acts", () => settled3);
@@ -110064,6 +110098,7 @@ function createDaemon(inputs) {
     restateOnceBuilt
   );
   const unsaved = /* @__PURE__ */ new Map();
+  const behind = /* @__PURE__ */ new Map();
   const storeReported = (reports) => {
     for (const report2 of reports) {
       const { file, found: found2 } = report2;
@@ -110075,6 +110110,21 @@ function createDaemon(inputs) {
         restateOnceBuilt();
       } else storeLoads.occur({ file, text: text6 });
     }
+  };
+  const storeStanding = ({
+    store,
+    file,
+    behind: error
+  }) => {
+    if (error === null) {
+      behind.delete(file);
+      log("info", `${store} (${file}) is current again: a write landed`);
+    } else {
+      const message = behindText(store, file, error);
+      behind.set(file, { kind: "store-unsaved", file, message });
+      log("warn", message);
+    }
+    restateOnceBuilt();
   };
   const rendererEnded = new HeldSlot(clock, "renderer end hold", restateFaults);
   const actFailed = new HeldSlot(clock, "act failure hold", restateFaults);
@@ -110098,7 +110148,7 @@ function createDaemon(inputs) {
       () => daemonFaults.set({
         fileEvents: fileEventsWarnings(fileEvents.delivery()),
         launcher: launcher.standing(),
-        unsaved: [...unsaved.values()],
+        unsaved: [...unsaved.values(), ...behind.values()],
         held: [
           ...launchPipes.held(),
           ...heldBy3("renderer-ended", rendererEnded),
@@ -110176,14 +110226,18 @@ function createDaemon(inputs) {
     }
   });
   const linkSigner2 = linkSignerOver(inputs.linkKey);
-  const sessionBook = new SessionBook(inputs.sessionBook(log), clock);
+  const sessionBook = new SessionBook(
+    inputs.sessionBook(log),
+    clock,
+    storeStanding
+  );
   const publishFrame = publishingFrames(linkSigner2, (source) => {
     if (!source.displayed || !sessionBook.displayedOrigin(source.session, source.displayed.origin))
       throw new Error(
         "the frame's displayed configuration origin is unavailable"
       );
   });
-  const stores = inputs.sessionStores(log);
+  const stores = inputs.sessionStores(log, storeStanding);
   const sessionWriters = new KeyedSerialQueue(
     clock.detach,
     (session) => `session ${session} writer`
@@ -110655,7 +110709,7 @@ function createDaemon(inputs) {
           (sid) => nameOf3(sid) === name
         ),
         authorizeRun: (request2, captures) => authorizeRun(linkSigner2, request2, captures),
-        perform: (act) => acts.perform(act),
+        perform: (act, actsOn) => acts.perform(act, actsOn),
         stateDir: paths2.state,
         configs: configDiscovery.forRenderer(name),
         writeConfigFile: inputs.writeConfigFile,

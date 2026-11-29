@@ -2,68 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-990",
-      "ref": "refs/pull/990/merge",
-      "sha": "bbe3ada5152d775ebdf781953f8bb3b0b1faa32d",
-      "timestamp": "2026-11-28T11:19:04.166Z",
-      "commits": [
-        {
-          "sha": "bbe3ada5152d775ebdf781953f8bb3b0b1faa32d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T11:18:04Z",
-          "message": "Merge 7bcc431bbdcd28daf6406ec832c8910c4bf88553 into c58b95107c5a86fe47b9bbbb112c88530570c486\n"
-        },
-        {
-          "sha": "7bcc431bbdcd28daf6406ec832c8910c4bf88553",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T04:17:49-07:00",
-          "message": "fix(bar-window): the host observes a window follower's tmux server and says when it read it\n\nA follower no longer watches tmux itself, so the host's one observer of\neach server now covers every server a wanted window follower lays out on,\nnot only servers with pane-lane interest. The docs stop describing the\nfollower's own watcher.\n"
-        },
-        {
-          "sha": "ec2835c97374177dd9d7dd8ccd2b894f64e4ce92",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T04:10:13-07:00",
-          "message": "fix(bar-window): a window follower installs nothing on the tmux server\n\nEach window follower ran its own unattached tmux watcher: dozens of hooks\nper Claude session, a lease option, a blocking wait-for, and a re-read of\nevery pane and client on each event. With many sessions that load pinned\nthe tmux server and made the machine unusable.\n\nThe follower now installs nothing. The host's one observer of each tmux\nserver tells every follower on that server when it read the server again,\nand the follower re-lays out from that. The observer now also hears client\nand window resizes. A reservation is a plain empty split named by its\nsession, so a replacement follower finds the rows its predecessor left.\n"
-        },
-        {
-          "sha": "39abf54d7194b5da60d3d524f5020edb741e5df6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T03:53:23-07:00",
-          "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c58b95107c5a86fe47b9bbbb112c88530570c486",
-      "timestamp": "2026-11-27T23:41:06.613Z",
-      "commits": [
-        {
-          "sha": "c58b95107c5a86fe47b9bbbb112c88530570c486",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-11-27T23:39:55Z",
-          "message": "chore(release): set `package.json` to 1.245.3\n\n## [1.245.3](https://github.com/promptctl/cc-candybar/compare/v1.245.2...v1.245.3) (2026-11-27)\n\n### Bug Fixes\n\n* **stored-state:** a per-session file whose write fails stands behind on every bar ([#988](https://github.com/promptctl/cc-candybar/issues/988)) ([59949da](https://github.com/promptctl/cc-candybar/commit/59949da179994f9735daa010c71c696f055a4fa5))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-986",
       "ref": "refs/pull/986/merge",
-      "sha": "1fa4cec905d9eec1c61c3e56ded9ff94e352d0b2",
-      "timestamp": "2026-11-27T20:28:51.721Z",
+      "sha": "550c62550505a5b5029331f75fd6232b50eff213",
+      "timestamp": "2026-11-29T12:26:13.758Z",
       "commits": [
         {
-          "sha": "1fa4cec905d9eec1c61c3e56ded9ff94e352d0b2",
+          "sha": "550c62550505a5b5029331f75fd6232b50eff213",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-27T20:27:49Z",
-          "message": "Merge 90cdf0c3f26275552470135976509c655941c4ed into 178959ffe42bb2cd02ac6aa6bdf6369c11281adc\n"
+          "timestamp": "2026-11-29T12:25:00Z",
+          "message": "Merge 65e87af85b581844eb6580428ca57b20303d5f59 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "65e87af85b581844eb6580428ca57b20303d5f59",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T05:23:56-07:00",
+          "message": "test(daemon): give renderer link fixtures the feed history the wire requires\n\nThe wire refuses an output whose attempted frames lack their feed history, or that attempts one session twice. Three renderer-link cases still sent bare frames, and one paired a failed and a drawn frame on one session, so each output was refused before the case could test receipt ids. The failed frame now belongs to a second session.\n"
+        },
+        {
+          "sha": "75c53b7ad8286552cf5defcf42c5dab8aca79691",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T05:23:51-07:00",
+          "message": "Merge origin/main into codex/host-authoritative-session-state\n\nMain's per-session file standing (#988) meets the host's shared session\njournal. The journal now tells its standing through the same port as the\nsession book: a refused append or checkpoint stands behind on every bar\nas \"Session state\" until a write lands, and no longer throws into the\nclick, where it showed as a second act failure that left the bar while\nthe journal was still behind. HeldFile and the journal share one\nstanding helper, so a failure is restated only when its cause changes.\n\nMain moved the desktop hand-off into Acts.perform and asks every click\nwhere its acts go; the host's click answers and their tests take that\nshape. The store-behind e2e now refuses the real journal and the book.\n"
         },
         {
           "sha": "90cdf0c3f26275552470135976509c655941c4ed",
@@ -197,6 +160,57 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-27T07:47:39-07:00",
           "message": "perf(renderer): observe individual session picks and revisions\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-990",
+      "ref": "refs/pull/990/merge",
+      "sha": "bbe3ada5152d775ebdf781953f8bb3b0b1faa32d",
+      "timestamp": "2026-11-28T11:19:04.166Z",
+      "commits": [
+        {
+          "sha": "bbe3ada5152d775ebdf781953f8bb3b0b1faa32d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-28T11:18:04Z",
+          "message": "Merge 7bcc431bbdcd28daf6406ec832c8910c4bf88553 into c58b95107c5a86fe47b9bbbb112c88530570c486\n"
+        },
+        {
+          "sha": "7bcc431bbdcd28daf6406ec832c8910c4bf88553",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-28T04:17:49-07:00",
+          "message": "fix(bar-window): the host observes a window follower's tmux server and says when it read it\n\nA follower no longer watches tmux itself, so the host's one observer of\neach server now covers every server a wanted window follower lays out on,\nnot only servers with pane-lane interest. The docs stop describing the\nfollower's own watcher.\n"
+        },
+        {
+          "sha": "ec2835c97374177dd9d7dd8ccd2b894f64e4ce92",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-28T04:10:13-07:00",
+          "message": "fix(bar-window): a window follower installs nothing on the tmux server\n\nEach window follower ran its own unattached tmux watcher: dozens of hooks\nper Claude session, a lease option, a blocking wait-for, and a re-read of\nevery pane and client on each event. With many sessions that load pinned\nthe tmux server and made the machine unusable.\n\nThe follower now installs nothing. The host's one observer of each tmux\nserver tells every follower on that server when it read the server again,\nand the follower re-lays out from that. The observer now also hears client\nand window resizes. A reservation is a plain empty split named by its\nsession, so a replacement follower finds the rows its predecessor left.\n"
+        },
+        {
+          "sha": "39abf54d7194b5da60d3d524f5020edb741e5df6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-28T03:53:23-07:00",
+          "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c58b95107c5a86fe47b9bbbb112c88530570c486",
+      "timestamp": "2026-11-27T23:41:06.613Z",
+      "commits": [
+        {
+          "sha": "c58b95107c5a86fe47b9bbbb112c88530570c486",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-11-27T23:39:55Z",
+          "message": "chore(release): set `package.json` to 1.245.3\n\n## [1.245.3](https://github.com/promptctl/cc-candybar/compare/v1.245.2...v1.245.3) (2026-11-27)\n\n### Bug Fixes\n\n* **stored-state:** a per-session file whose write fails stands behind on every bar ([#988](https://github.com/promptctl/cc-candybar/issues/988)) ([59949da](https://github.com/promptctl/cc-candybar/commit/59949da179994f9735daa010c71c696f055a4fa5))\n"
         }
       ]
     }
