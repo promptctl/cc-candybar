@@ -1,5 +1,8 @@
 import { observable, runInAction } from "mobx";
 import { SOURCE_PANE_CLOSED } from "../bar-window/exit.js";
+import { encodeHostCommand } from "../bar-window/host-command.js";
+import { WindowLayout } from "../bar-window/layout.js";
+import { newReservationTitle } from "../bar-window/reservation.js";
 import type { WindowPlacement } from "../config/lanes.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import {
@@ -11,6 +14,7 @@ import {
 import type { Timekeeper } from "../time.js";
 import { paneKey, type TmuxHint } from "../tmux-hint.js";
 import type { DaemonLogger } from "../utils/logger.js";
+import { failureOf } from "./foundations/host-failure.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { BarPaneHost } from "./lane-setup.js";
 
@@ -19,21 +23,44 @@ export interface WindowDemand {
   readonly placement: WindowPlacement;
 }
 
+// [LAW:single-enforcer] A demand is read once: followed on its pane, or
+// refused for a reason. Both what the host observes and what it starts
+// come from this reading.
+type Resolved =
+  | {
+      readonly kind: "follow";
+      readonly pane: TmuxHint;
+      readonly placement: WindowPlacement;
+    }
+  | { readonly kind: "refuse"; readonly reason: string };
+
 interface Following {
   readonly channel: Channel;
-  readonly socket: string;
-  readonly target: string;
+  readonly pane: TmuxHint;
+  readonly gone: Promise<void>;
   placement: WindowPlacement;
   stop: () => void;
   stopping: boolean;
 }
 
-// [LAW:single-enforcer] The pane election supplies one winner. Retiring its
-// follower releases the reservation before a replacement can claim that pane.
+interface Unreleased {
+  readonly session: SessionId;
+  readonly pane: TmuxHint;
+  removing: boolean;
+  reason: string;
+}
+
+// [LAW:single-enforcer] Retiring a pane's follower removes its reservation
+// before another session's follower can claim that pane.
 export class WindowFollowers {
-  private desired: ReadonlyMap<SessionId, WindowDemand> = new Map();
-  private observed: ReadonlySet<string> = new Set();
+  private desired: ReadonlyMap<SessionId, Resolved> = new Map();
   private readonly active = new Map<SessionId, Following>();
+  // A session's issue is derived from what its follower last said, the
+  // tmux servers the host cannot hear, and the reservations a gone follower
+  // left that the host has yet to remove. Only its own resolution clears each.
+  private readonly said = new Map<SessionId, string>();
+  private readonly unheard = new Map<string, string>();
+  private readonly unreleased = new Map<string, Unreleased>();
   private readonly issues = observable.map<SessionId, string>();
   private readonly waiting = new Map<
     SessionId,
@@ -42,7 +69,7 @@ export class WindowFollowers {
   private closing = false;
 
   constructor(
-    private readonly launcher: Pick<Launcher, "launchChannel">,
+    private readonly launcher: Pick<Launcher, "launchChannel" | "launch">,
     private readonly host: BarPaneHost,
     private readonly clock: Timekeeper,
     private readonly log: DaemonLogger,
@@ -53,7 +80,23 @@ export class WindowFollowers {
     return this.issues.get(session);
   }
 
-  private report(session: SessionId, reason: string) {
+  private publish(session: SessionId) {
+    const want = this.desired.get(session);
+    const lost =
+      want?.kind === "follow" ? this.unheard.get(want.pane.socket) : undefined;
+    const left = [...this.unreleased.values()].find(
+      (entry) => entry.session === session,
+    );
+    const reason =
+      want === undefined
+        ? ""
+        : want.kind === "refuse"
+          ? want.reason
+          : lost !== undefined
+            ? `The host cannot observe this tmux server: ${lost}`
+            : left
+              ? `Could not remove the window's reserved rows: ${left.reason}`
+              : (this.said.get(session) ?? "");
     if ((this.issue(session) ?? "") === reason) return;
     runInAction(() => {
       if (reason) this.issues.set(session, reason);
@@ -65,44 +108,89 @@ export class WindowFollowers {
     );
   }
 
+  private report(session: SessionId, reason: string) {
+    this.said.set(session, reason);
+    this.publish(session);
+  }
+
+  private publishOn(socket: string) {
+    for (const [session, want] of this.desired)
+      if (want.kind === "follow" && want.pane.socket === socket)
+        this.publish(session);
+  }
+
+  private live(session: SessionId, follower: Following): boolean {
+    return (
+      !this.closing &&
+      !follower.stopping &&
+      this.active.get(session) === follower
+    );
+  }
+
   // [LAW:single-enforcer] The host's one observer of a tmux server says
   // when it read the server again. A follower installs nothing to hear it.
   tmuxRead(socket: string) {
-    for (const follower of this.active.values())
-      if (!follower.stopping && follower.socket === socket)
-        follower.channel.write(JSON.stringify({ kind: "tmux" }) + "\n");
+    if (this.unheard.delete(socket)) this.publishOn(socket);
+    // [LAW:single-enforcer] A retry is the clock's detached task, so what it
+    // throws reaches the bar as every other detached task's does.
+    for (const [title, entry] of this.unreleased)
+      if (entry.pane.socket === socket)
+        this.clock.detach(`window reservation ${title}`, () =>
+          this.remove(title, entry),
+        );
+    for (const [session, follower] of this.active)
+      if (this.live(session, follower) && follower.pane.socket === socket)
+        follower.channel.write(encodeHostCommand({ kind: "tmux" }));
   }
 
-  // The tmux servers a wanted follower lays out on, which the host observes.
+  // The host's observer of a server ended. Until it reads the server again,
+  // no follower there hears tmux, so each says so.
+  tmuxLost(socket: string, reason: string) {
+    this.unheard.set(socket, reason);
+    this.publishOn(socket);
+  }
+
+  // The tmux servers a followed session lays out on, which the host observes.
   sockets(): ReadonlySet<string> {
-    return this.observed;
+    return new Set(
+      [...this.desired.values()].flatMap((want) =>
+        want.kind === "follow" ? [want.pane.socket] : [],
+      ),
+    );
   }
 
-  // Answers whether the servers to observe changed.
-  declare(desired: ReadonlyMap<SessionId, WindowDemand>): boolean {
-    this.desired = desired;
-    const observed = new Set(
-      this.supported
-        ? [...desired.values()].flatMap((want) =>
-            want.pane ? [want.pane.socket] : [],
-          )
-        : [],
+  private resolve(want: WindowDemand): Resolved {
+    if (!want.pane)
+      return {
+        kind: "refuse",
+        reason: "The window surface requires an attached local tmux client.",
+      };
+    if (!this.supported)
+      return { kind: "refuse", reason: "The window surface requires macOS." };
+    return { kind: "follow", pane: want.pane, placement: want.placement };
+  }
+
+  declare(desired: ReadonlyMap<SessionId, WindowDemand>) {
+    const prior = this.desired;
+    this.desired = new Map(
+      [...desired].map(([session, want]) => [session, this.resolve(want)]),
     );
-    const moved =
-      observed.size !== this.observed.size ||
-      [...observed].some((socket) => !this.observed.has(socket));
-    this.observed = observed;
     for (const [sid, wait] of this.waiting) {
-      const pane = desired.get(sid)?.pane;
-      if (!pane || paneKey(pane) !== wait.target) {
+      const want = this.desired.get(sid);
+      if (want?.kind !== "follow" || paneKey(want.pane) !== wait.target) {
         wait.cancelRetry?.();
         this.waiting.delete(sid);
       }
     }
-    for (const session of [...this.issues.keys()])
-      if (!desired.has(session)) this.report(session, "");
+    for (const session of prior.keys())
+      if (this.desired.get(session)?.kind !== "follow")
+        this.said.delete(session);
+    const followed = this.sockets();
+    for (const socket of [...this.unheard.keys()])
+      if (!followed.has(socket)) this.unheard.delete(socket);
+    for (const session of new Set([...prior.keys(), ...this.desired.keys()]))
+      this.publish(session);
     this.reconcile();
-    return moved;
   }
 
   private reconcile() {
@@ -110,29 +198,22 @@ export class WindowFollowers {
     const retiring = new Set<string>();
     for (const [sid, follower] of this.active) {
       const want = this.desired.get(sid);
-      if (!want?.pane || paneKey(want.pane) !== follower.target) {
+      if (
+        want?.kind !== "follow" ||
+        paneKey(want.pane) !== paneKey(follower.pane)
+      ) {
         follower.stop();
       } else if (!follower.stopping && want.placement !== follower.placement) {
         follower.placement = want.placement;
         follower.channel.write(
-          JSON.stringify({ kind: "placement", value: want.placement }) + "\n",
+          encodeHostCommand({ kind: "placement", value: want.placement }),
         );
       }
-      if (follower.stopping) retiring.add(follower.target);
+      if (follower.stopping) retiring.add(paneKey(follower.pane));
     }
     for (const [sid, want] of this.desired) {
-      if (!want.pane) {
-        this.report(
-          sid,
-          "The window surface requires an attached local tmux client.",
-        );
-        continue;
-      }
-      if (!this.supported) {
-        this.report(sid, "The window surface requires macOS.");
-        continue;
-      }
       if (
+        want.kind === "follow" &&
         !this.active.has(sid) &&
         !this.waiting.has(sid) &&
         !retiring.has(paneKey(want.pane))
@@ -141,16 +222,39 @@ export class WindowFollowers {
     }
   }
 
+  // [LAW:single-enforcer] A follower's reservation does not outlive it: the
+  // host removes it once the follower is gone, however the follower ended,
+  // and keeps the obligation until tmux confirms it.
+  private remove(title: string, entry: Unreleased): Promise<void> {
+    if (entry.removing) return Promise.resolve();
+    entry.removing = true;
+    return new WindowLayout(this.launcher, entry.pane, title)
+      .clear()
+      .then(
+        () => {
+          this.unreleased.delete(title);
+        },
+        (error: unknown) => {
+          const { message } = failureOf(error);
+          if (entry.reason !== message)
+            this.log(
+              "error",
+              `window sid=${JSON.stringify(entry.session)} reservation ${title} stays: ${message}`,
+            );
+          entry.reason = message;
+        },
+      )
+      .finally(() => {
+        entry.removing = false;
+        this.publish(entry.session);
+      });
+  }
+
   private start(sid: SessionId, pane: TmuxHint, placement: WindowPlacement) {
     let reason = "";
     const heard = (message: string) => {
       reason = message;
-      if (
-        !this.closing &&
-        !follower.stopping &&
-        this.active.get(sid) === follower
-      )
-        this.report(sid, message);
+      if (this.live(sid, follower)) this.report(sid, message);
     };
     const stdout = lineSplitter((line) => {
       try {
@@ -165,6 +269,7 @@ export class WindowFollowers {
     const stderr = lineSplitter(heard);
     const termination = new AbortController();
     let cancelDeadline: (() => void) | undefined;
+    const reservation = newReservationTitle();
     const channel = this.launcher.launchChannel({
       ...OWNER_CONTEXT,
       signal: termination.signal,
@@ -177,15 +282,17 @@ export class WindowFollowers {
         pane.socket,
         pane.pane,
         placement,
+        reservation,
       ],
       envOverlay: { CC_CANDYBAR_SOCKET: this.host.socket },
       category: "bar-window.follower",
       heard: { stdout: stdout.push, stderr: stderr.push },
     });
+    const gone = Promise.withResolvers<void>();
     const follower: Following = {
       channel,
-      socket: pane.socket,
-      target: paneKey(pane),
+      pane,
+      gone: gone.promise,
       placement,
       stopping: false,
       stop: () => {
@@ -202,40 +309,52 @@ export class WindowFollowers {
     };
     this.active.set(sid, follower);
     this.clock.detach(`window follower ${sid}`, async () => {
-      const result = await channel.ended;
-      cancelDeadline?.();
-      stdout.end();
-      stderr.end();
-      this.active.delete(sid);
-      if (this.closing) return;
-      if (!follower.stopping && this.desired.has(sid)) {
-        const target = follower.target;
-        if (
-          !result.ok &&
-          result.reason === "non-zero" &&
-          result.exitCode === SOURCE_PANE_CLOSED
-        ) {
-          this.report(sid, "Claude's tmux pane closed");
-          this.waiting.set(sid, { target });
-        } else {
-          this.report(
-            sid,
-            reason ||
-              (result.ok ? "Window follower exited" : whyFailed(result)),
-          );
-          const cancelRetry = this.clock.after(
-            `window follower restart ${sid}`,
-            5000,
-            () => {
-              this.waiting.delete(sid);
-              this.reconcile();
-            },
-            { unref: true },
-          );
-          this.waiting.set(sid, { target, cancelRetry });
+      try {
+        const result = await channel.ended;
+        cancelDeadline?.();
+        stdout.end();
+        stderr.end();
+        const left: Unreleased = {
+          session: sid,
+          pane,
+          removing: false,
+          reason: "",
+        };
+        this.unreleased.set(reservation, left);
+        await this.remove(reservation, left);
+        this.active.delete(sid);
+        if (this.closing) return;
+        if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
+          const target = paneKey(pane);
+          if (
+            !result.ok &&
+            result.reason === "non-zero" &&
+            result.exitCode === SOURCE_PANE_CLOSED
+          ) {
+            this.report(sid, "Claude's tmux pane closed");
+            this.waiting.set(sid, { target });
+          } else {
+            this.report(
+              sid,
+              reason ||
+                (result.ok ? "Window follower exited" : whyFailed(result)),
+            );
+            const cancelRetry = this.clock.after(
+              `window follower restart ${sid}`,
+              5000,
+              () => {
+                this.waiting.delete(sid);
+                this.reconcile();
+              },
+              { unref: true },
+            );
+            this.waiting.set(sid, { target, cancelRetry });
+          }
         }
+        this.reconcile();
+      } finally {
+        gone.resolve();
       }
-      this.reconcile();
     });
   }
 
@@ -244,7 +363,7 @@ export class WindowFollowers {
     for (const wait of this.waiting.values()) wait.cancelRetry?.();
     for (const follower of this.active.values()) follower.stop();
     await Promise.all(
-      [...this.active.values()].map((follower) => follower.channel.ended),
+      [...this.active.values()].map((follower) => follower.gone),
     );
   }
 }

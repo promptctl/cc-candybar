@@ -3,6 +3,9 @@ import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, serverObserverHookPrefix } from "../proc/tmux.js";
 import { singleQuoted } from "../shell-word.js";
 
+// [LAW:dataflow-not-control-flow] Every observed server hears one event set.
+// Visibility needs its topology; a window follower re-lays out on each read,
+// so resizes and viewport panning are heard on every server too.
 const events = new Set([
   "client-attached",
   "client-detached",
@@ -32,12 +35,13 @@ const events = new Set([
   "after-split-window",
   "after-set-hook",
   "after-set-option",
+  "after-refresh-client",
 ]);
 const globalContext = "%4294967296"; // No uint32 pane id; only global formats resolve.
 const command = (...words: string[]) => words.map(singleQuoted).join(" ");
 const paneIds = "#{session_id} #{window_id} #{pane_id}";
 const paneFacts =
-  "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}";
+  "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?#{&&:#{pane_pid},#{pane_tty}},#{pane_pid} #{pane_tty},-}";
 
 type Scope = string;
 function scopeArgs(scope: Scope): string[] {
@@ -202,7 +206,13 @@ export class ObserverServer {
     // can hide its own edit. Any subsequent external event renews the scopes.
     const changed = `set-option -s ${this.scopesDirty} 1 ; set-option -s ${this.dirty} 1 ; ${wake}`;
     const external = `#{!:#{&&:${edit},${observerEdit}}}`;
-    const action = `if-shell -F '#{&&:${this.current},${external}}' { ${changed} }`;
+    // Of refresh-client, only a viewport pan or reset moves cells on screen;
+    // a status redraw is not a topology event.
+    const viewport = ["c", "C", "U", "D", "L", "R"]
+      .map((flag) => `#{hook_flag_${flag}}`)
+      .join("");
+    const moved = `#{||:#{!=:#{hook},after-refresh-client},${viewport}}`;
+    const action = `if-shell -F '#{&&:${this.current},#{&&:${external},${moved}}}' { ${changed} }`;
     await this.program([
       command("set-option", "-so", this.live, "1"),
       command("set-option", "-so", this.dirty, "1"),

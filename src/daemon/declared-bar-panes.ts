@@ -251,8 +251,8 @@ export class DeclaredSurfaces {
       return () => {};
     }
     const drawing = view?.panes.get(hello.drawing);
-    if (drawing && drawing.pid !== hello.followerPid) {
-      stream.refused("tmux drawing pane belongs to another process");
+    if (drawing && drawing.process?.pid !== hello.followerPid) {
+      stream.refused("tmux drawing pane does not run this follower");
       return () => {};
     }
     const source = {
@@ -441,9 +441,9 @@ export class DeclaredSurfaces {
           continue;
         }
         const fact = known ? view.panes.get(c.hello.drawing) : undefined;
-        if (fact && fact.pid !== c.hello.followerPid) {
+        if (fact && fact.process?.pid !== c.hello.followerPid) {
           this.remove(s, c);
-          c.stream.refused("tmux drawing pane belongs to another process");
+          c.stream.refused("tmux drawing pane does not run this follower");
           continue;
         }
         if (

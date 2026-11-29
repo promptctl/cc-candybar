@@ -2,14 +2,19 @@ import type { TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
 
+// The process a pane runs, as tmux reports it.
+export interface PaneProcess {
+  readonly pid: number;
+  readonly tty: string;
+}
+
 export interface PaneFacts {
   readonly shown: boolean;
   readonly zoomed: boolean;
   readonly mouse: boolean;
-  // [LAW:types-are-the-program] A pane can run no process: the window bar's
-  // reservation is split empty. It has no pid, and it is still a pane.
-  readonly pid: number | null;
-  readonly tty: string;
+  // [LAW:types-are-the-program] A pane can run no process and still be a
+  // pane: an empty split, or one kept after its process exited.
+  readonly process: PaneProcess | null;
 }
 
 export interface TmuxServerView {
@@ -37,10 +42,13 @@ export function readServerView(raw: string): TmuxServerView {
       continue;
     }
     const pane =
-      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/[^\s]+|-)$/u.exec(
+      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (?:(\d+) (\/[^\s]+)|-)$/u.exec(
         row,
       );
-    if (!pane || (pane[8] !== "-" && !Number.isSafeInteger(Number(pane[8]))))
+    if (
+      !pane ||
+      (pane[8] !== undefined && !Number.isSafeInteger(Number(pane[8])))
+    )
       throw new Error("unrecognized tmux snapshot row");
     panes.push(pane);
   }
@@ -49,15 +57,15 @@ export function readServerView(raw: string): TmuxServerView {
     const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
       row;
     const previous = result.get(id!);
-    const panePid = pid === "-" ? null : Number(pid);
+    const running = pid === undefined ? null : { pid: Number(pid), tty: tty! };
     const shown =
       Number(attached) > 0 &&
       (current === "1" || controlled.has(session!)) &&
       (zoomed === "0" || active === "1");
     if (
       previous &&
-      (previous.pid !== panePid ||
-        previous.tty !== tty ||
+      (previous.process?.pid !== running?.pid ||
+        previous.process?.tty !== running?.tty ||
         previous.zoomed !== (zoomed === "1"))
     )
       throw new Error("inconsistent tmux pane identity or zoom");
@@ -73,8 +81,7 @@ export function readServerView(raw: string): TmuxServerView {
       shown: shown || previous?.shown === true,
       zoomed: zoomed === "1",
       mouse: mouseEnabled,
-      pid: panePid,
-      tty: tty!,
+      process: running,
     });
   }
   return { serverPid: Number(begin[1]), panes: result };
@@ -96,8 +103,8 @@ function sameServerView(a: TmuxServerView | null, b: TmuxServerView): boolean {
       pane.shown !== next.shown ||
       pane.zoomed !== next.zoomed ||
       pane.mouse !== next.mouse ||
-      pane.pid !== next.pid ||
-      pane.tty !== next.tty
+      pane.process?.pid !== next.process?.pid ||
+      pane.process?.tty !== next.process?.tty
     )
       return false;
   }
@@ -110,12 +117,16 @@ export class PaneVisibility {
   private readonly servers = new Map<string, Observation>();
   constructor(
     private readonly observer: TmuxServerObserver,
+    // [LAW:locality-or-seam] Visibility's readers take the view; a window
+    // follower takes each read itself, because geometry the view leaves out
+    // moves without changing it, and takes the loss that stops the reads.
     private readonly heard: {
       // The server's view differs from the last one published.
       readonly changed: (socket: string, view: TmuxServerView | null) => void;
-      // The server was read again after an event, changed or not: geometry
-      // the view leaves out can have moved.
+      // The server was read again after an event, changed or not.
       readonly read: (socket: string) => void;
+      // This observation of the server ended: no read follows until a new one.
+      readonly lost: (socket: string, reason: string) => void;
     },
     private readonly log: DaemonLogger,
   ) {}
@@ -162,6 +173,7 @@ export class PaneVisibility {
       held.close = null;
       close?.();
       this.heard.changed(socket, null);
+      this.heard.lost(socket, reason);
     };
     try {
       const close = this.observer.observe(socket, {

@@ -16,7 +16,8 @@ test("one panel follows a visible attachment and retires only its unusable reser
   const title = "cc-candybar-window-selection";
   const observations = new Map<string, Availability>();
   let attached = [a, b];
-  let reservationCommands = 0;
+  // Every tmux command the layout runs but its two reads changes the server.
+  let writes = 0;
   let survivor = false;
   try {
     const [session, window] = tmux
@@ -32,7 +33,8 @@ test("one panel follows a visible attachment and retires only its unusable reser
     const layout = new WindowLayout(
       {
         launch: async (spec) => {
-          if (spec.args?.[2] === "if-shell") reservationCommands++;
+          if (!["list-panes", "list-clients"].includes(spec.args?.[2] ?? ""))
+            writes++;
           if (spec.args?.[2] !== "list-clients")
             return WORLD.launcher.launch(spec);
           const stdout = attached
@@ -106,6 +108,8 @@ test("one panel follows a visible attachment and retires only its unusable reser
       height: 2,
     });
     expect(reserved()).toHaveLength(1);
+    // The counter sees the split that reserved those rows.
+    expect(writes).toBeGreaterThan(0);
     observations.set(clientKey(a), {
       kind: "availability",
       ...a,
@@ -139,9 +143,9 @@ test("one panel follows a visible attachment and retires only its unusable reser
       issue: expect.stringMatching(/too small/),
       measureHeight: true,
     });
-    const before = reservationCommands;
+    const before = writes;
     expect((await locate("inset", b, 50)).measureHeight).toBe(true);
-    expect(reservationCommands).toBe(before);
+    expect(writes).toBe(before);
     observations.set(clientKey(b), {
       kind: "availability",
       ...b,

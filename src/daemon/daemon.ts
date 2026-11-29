@@ -700,9 +700,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     subscribe: (session, subscriber, replaces) =>
       frameFeeds.subscribe(session, subscriber, replaces),
     announce: () => frameFeeds.announce(),
-    windows: (desired) => {
-      if (windowFollowers.declare(desired)) reconcileTmux();
-    },
+    windows: (desired) => windowFollowers.declare(desired),
     clock,
     log,
   });
@@ -762,6 +760,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         frameFeeds.announce();
       },
       read: (socket) => windowFollowers.tmuxRead(socket),
+      lost: (socket, reason) => windowFollowers.tmuxLost(socket, reason),
     },
     log,
   );
@@ -823,8 +822,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     for (const req of frameFeeds.watchedRequests()) {
       if (req.hints.tmux) sockets.add(req.hints.tmux.socket);
     }
-    // [LAW:single-enforcer] A window follower lays out from this host's one
-    // observer of its server, so the follower's server is observed too.
+    // [LAW:single-enforcer] A window follower hears its tmux server only
+    // through this host's one observer of it, so that server is observed too.
+    // Every input that changes a window demand reaches this reconcile after
+    // it, except a confirmation, which comes from a server already observed.
     for (const socket of windowFollowers.sockets()) sockets.add(socket);
     paneVisibility.reconcile(sockets, retry);
     // A saved switch or a returning physical hello can arrive after the

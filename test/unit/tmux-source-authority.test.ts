@@ -5,16 +5,14 @@ import {
 } from "../../src/daemon/tmux-source-authority";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { foregroundMembers } from "../../src/daemon/tmux-source-edge";
+import type { PaneProcess } from "../../src/daemon/pane-visibility";
 
 const source = { socket: "/private/one", pane: "%0", truecolor: null };
 const other = { ...source, socket: "/private/two" };
 const process = { pid: 51, tty: "/dev/pts/8" };
-const view = (
-  pid: number,
-  p: { pid: number | null; tty: string } = process,
-) => ({
+const view = (pid: number, p: PaneProcess | null = process) => ({
   serverPid: pid,
-  panes: new Map([["%0", p]]),
+  panes: new Map([["%0", { process: p }]]),
 });
 const A = sessionIdOf("old"),
   B = sessionIdOf("cleared"),
@@ -152,14 +150,14 @@ test("only foreground descendants on the full source tty can own the pane", () =
   ).toThrow("no matching foreground tty");
 });
 
-test("an empty pane in the source's place is located but proves no session", async () => {
+test("a pane that runs no process holds no Claude, so nothing is inspected and its interest ends", async () => {
   const { authority: a, confirmed, inspected } = fixture();
-  a.observed(source.socket, view(1, { pid: null, tty: "-" }));
+  a.observed(source.socket, view(1, null));
   await a.report(source, A, undefined, "/c");
   expect(inspected).toEqual([]);
   expect(confirmed).not.toHaveBeenCalled();
   expect(a.session(source)).toBeNull();
-  expect([...a.candidates(source)]).toEqual([A]);
+  expect([...a.candidates(source)]).toEqual([]);
 });
 
 test("candidate interest survives unknown topology but ends on positive removal or release", async () => {

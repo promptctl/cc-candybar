@@ -42,8 +42,7 @@ test("linked panes are shown in the union of sessions; mouse describes visible c
     shown: true,
     zoomed: false,
     mouse: true,
-    pid: 45,
-    tty: "/dev/ttys001",
+    process: { pid: 45, tty: "/dev/ttys001" },
   });
   expect(panes(linked, row)).toEqual(panes(row, linked));
   expect(panes("C $2 1", linked, row)).toMatchObject({
@@ -53,14 +52,14 @@ test("linked panes are shown in the union of sessions; mouse describes visible c
 });
 
 test("a pane that runs no process is still a pane, so its window stays known", () => {
-  // The window bar reserves its rows with an empty split: no pid, no tty.
-  const view = readServerView(snapshot(7, row, "P %2 $1 1 1 0 0 1 - -"));
+  // An empty split, or a pane kept after its process exited, reports no
+  // process: tmux gives it no pid, though a kept pane still has a tty.
+  const view = readServerView(snapshot(7, row, "P %2 $1 1 1 0 0 1 -"));
   expect(view.panes.get("%2")).toEqual({
     shown: true,
     zoomed: false,
     mouse: true,
-    pid: null,
-    tty: "-",
+    process: null,
   });
   expect(view.panes.get("%1")?.shown).toBe(true);
 });
@@ -71,6 +70,8 @@ test.each([
   snapshot(7, "P %1 $2 0 1 0"),
   snapshot(7, "C $2"),
   snapshot(7, row, row.replace("45", "46")),
+  snapshot(7, "P %1 $1 1 1 0 1 1 45 -"),
+  snapshot(7, "P %1 $1 1 1 0 1 1 - /dev/ttys001"),
 ])("incomplete or conflicting metadata cannot declare a pane gone", (raw) => {
   expect(() => readServerView(raw)).toThrow();
 });
@@ -84,6 +85,7 @@ function harness() {
   }> = [];
   const changed = jest.fn();
   const read = jest.fn();
+  const lost = jest.fn();
   const log = jest.fn();
   const visibility = new PaneVisibility(
     {
@@ -93,14 +95,14 @@ function harness() {
         return close;
       },
     },
-    { changed, read },
+    { changed, read, lost },
     log,
   );
-  return { visibility, registrations, changed, read, log };
+  return { visibility, registrations, changed, read, lost, log };
 }
 
 test("an observer belongs to each interested socket until it loses its last consumer", () => {
-  const { visibility, registrations, changed, read } = harness();
+  const { visibility, registrations, changed, read, lost } = harness();
   expect(visibility.shown(null)).toBe(true);
   visibility.reconcile(new Set(["/a", "/b"]));
   const [a, b] = registrations;
@@ -122,10 +124,12 @@ test("an observer belongs to each interested socket until it loses its last cons
   expect(visibility.shown(hint("/b", "%1"))).toBe(true);
   visibility.reconcile(new Set());
   expect(a!.close).toHaveBeenCalledTimes(1);
+  // Dropping a server nobody wants is not losing it.
+  expect(lost).not.toHaveBeenCalled();
 });
 
 test("loss publishes unknown, external interest reconnects; the old observer cannot publish", () => {
-  const { visibility, registrations, changed } = harness();
+  const { visibility, registrations, changed, lost } = harness();
   const wanted = new Set(["/a"]);
   visibility.reconcile(wanted);
   const previous = registrations[0]!;
@@ -144,11 +148,13 @@ test("loss publishes unknown, external interest reconnects; the old observer can
   previous.events.lost("old completion");
   expect(changed).toHaveBeenCalledTimes(3);
   expect(previous.close).toHaveBeenCalledTimes(1);
+  expect(lost.mock.calls).toEqual([["/a", "server exited"]]);
 });
 
 test("synchronous failure at registration retires the returned observer", () => {
   const close = jest.fn();
   const changed = jest.fn();
+  const lost = jest.fn();
   const visibility = new PaneVisibility(
     {
       observe(_socket, events) {
@@ -156,10 +162,11 @@ test("synchronous failure at registration retires the returned observer", () => 
         return close;
       },
     },
-    { changed, read: jest.fn() },
+    { changed, read: jest.fn(), lost },
     jest.fn(),
   );
   visibility.reconcile(new Set(["/s"]));
   expect(close).toHaveBeenCalledTimes(1);
   expect(changed).toHaveBeenCalledWith("/s", null);
+  expect(lost).toHaveBeenCalledWith("/s", "incomplete tmux server snapshot");
 });

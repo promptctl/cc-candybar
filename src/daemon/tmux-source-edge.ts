@@ -12,11 +12,8 @@ import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import type { WatcherRegistry } from "./cache/watchers.js";
 import { watchTargetsOf } from "./foundations/watch-targets.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id.js";
-import type {
-  SourceEdges,
-  SourcePaneProcess,
-  SourceProof,
-} from "./tmux-source-authority.js";
+import type { PaneProcess } from "./pane-visibility.js";
+import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
 import { PROCESS_START_ENV } from "./process-fingerprint.js";
 
 interface Member {
@@ -51,7 +48,7 @@ function rooted(
 // [LAW:parse-dont-validate] ps -t reads one controlling terminal. Both the
 // terminal and the ancestry back to tmux's exact pane root must agree.
 export function foregroundMembers(
-  pane: SourcePaneProcess,
+  pane: PaneProcess,
   listing: string,
 ): Member[] {
   const lines = listing.trim().split("\n");

@@ -24,8 +24,8 @@ class ServerEnded extends Error {}
 // A reserved pane has no process. tmux sets its title in the same operation
 // as the split. Require both the session-specific title and the empty command
 // before resizing or removing it, including after a restarted follower.
-const panesFormat = (title: string) =>
-  `#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|${reservationPredicate(title)}`;
+const panesFormat = (mine: string) =>
+  `#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|${mine}`;
 const CLIENTS =
   "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{client_activity}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
 
@@ -42,11 +42,14 @@ function fields(output: string): string[][] {
 }
 
 export class WindowLayout {
+  private readonly predicate: string;
   constructor(
     private readonly launcher: Pick<Launcher, "launch">,
     readonly target: TmuxTarget,
     readonly reservationTitle: string,
-  ) {}
+  ) {
+    this.predicate = reservationPredicate(reservationTitle);
+  }
 
   private async tmux(args: string[]): Promise<string> {
     const result = await runTmuxAsync(
@@ -63,12 +66,7 @@ export class WindowLayout {
 
   private async panes(): Promise<string[][]> {
     return fields(
-      await this.tmux([
-        "list-panes",
-        "-a",
-        "-F",
-        panesFormat(this.reservationTitle),
-      ]),
+      await this.tmux(["list-panes", "-a", "-F", panesFormat(this.predicate)]),
     );
   }
   private mine(row: string[]): boolean {
@@ -85,7 +83,7 @@ export class WindowLayout {
       "-F",
       "-t",
       id,
-      reservationPredicate(this.reservationTitle),
+      this.predicate,
       `${command} -t ${id}`,
     ]);
   }
@@ -104,7 +102,7 @@ export class WindowLayout {
     existing: string[] | undefined,
     height: number,
     source: string[],
-  ): Promise<string[] | undefined> {
+  ): Promise<string[]> {
     if (existing && count(existing[6]) === height) return existing;
     const shape = JSON.stringify([
       source.slice(0, 7),
@@ -280,7 +278,7 @@ export class WindowLayout {
         measureHeight ||= shorterFits;
         continue;
       }
-      let actual: string[] | undefined;
+      let actual: string[];
       try {
         actual = await this.reserve(keep, height, original);
       } catch (error) {
@@ -290,7 +288,6 @@ export class WindowLayout {
         keep = undefined;
         continue;
       }
-      if (!actual) return { clients, layout: hidden };
       keep = actual;
       const box = bounds(actual, count(actual[4]), count(actual[6]));
       if (fits(box))

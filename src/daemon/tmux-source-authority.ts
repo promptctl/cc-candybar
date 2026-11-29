@@ -2,20 +2,14 @@ import { paneKey, type TmuxHint } from "../tmux-hint.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { failureOf } from "./foundations/host-failure.js";
+import type { PaneFacts, PaneProcess } from "./pane-visibility.js";
 
 export { createTmuxSourceEdges } from "./tmux-source-edge.js";
 
-export interface SourcePaneProcess {
-  readonly pid: number;
-  readonly tty: string;
-}
-
+// [LAW:one-source-of-truth] The visibility view, as far as the authority reads it.
 interface ServerView {
   readonly serverPid: number;
-  readonly panes: ReadonlyMap<
-    string,
-    { readonly pid: number | null; readonly tty: string }
-  >;
+  readonly panes: ReadonlyMap<string, Pick<PaneFacts, "process">>;
 }
 
 export interface SourceClaim {
@@ -31,7 +25,7 @@ export type SourceProof = (
 
 export interface SourceEdges {
   inspect(
-    pane: SourcePaneProcess,
+    pane: PaneProcess,
     claims: readonly SourceClaim[],
     watch: (files: readonly string[]) => void,
   ): Promise<SourceProof>;
@@ -43,7 +37,7 @@ const claimKey = ({ sid, parentPid, configDir }: SourceClaim) =>
 // Bound an unresolved source independently of the contents of client packets.
 const MAX_PENDING_CLAIMS = 256;
 
-interface Physical extends SourcePaneProcess {
+interface Physical extends PaneProcess {
   readonly serverPid: number;
 }
 interface Held {
@@ -82,7 +76,8 @@ export class TmuxSourceAuthority {
 
   // A later request can lose its tmux hint while an earlier genuine
   // candidate awaits its process record. The host keeps observing that pane
-  // until it is positively absent or no interested session claims it.
+  // until it positively holds no Claude, being gone or running no process,
+  // or no interested session claims it.
   candidates(
     source: Pick<TmuxHint, "socket" | "pane">,
     unavailable = false,
@@ -91,7 +86,7 @@ export class TmuxSourceAuthority {
     const view = this.views.get(source.socket);
     if (
       !held ||
-      (view && !view.panes.has(source.pane)) ||
+      (view && !view.panes.get(source.pane)?.process) ||
       (unavailable && !held.located)
     )
       return new Set();
@@ -174,10 +169,7 @@ export class TmuxSourceAuthority {
   private locate(held: Held, view: ServerView | null): void {
     const fact = view?.panes.get(held.source.pane);
     if (view) held.located = fact !== undefined;
-    // [LAW:parse-dont-validate] Only a pane running a process has one to
-    // prove; an empty pane in the source's place proves no session.
-    const pane: SourcePaneProcess | undefined =
-      fact?.pid == null ? undefined : { pid: fact.pid, tty: fact.tty };
+    const pane = fact?.process ?? null;
     const previous = held.physical;
     if (
       view &&

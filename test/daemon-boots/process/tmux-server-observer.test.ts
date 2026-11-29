@@ -565,6 +565,74 @@ test("the addressed server publishes linked and grouped panes, break/join and re
   }
 }, 25000);
 
+// A window follower re-lays out on every read, so what moves cells on screen
+// without changing topology must still wake one.
+test("a client resize and a viewport pan wake a read; a status redraw does not", async () => {
+  const r = setup();
+  try {
+    const bar = r
+      .run("display-message", "-p", "-t", "bar", "#{session_id}")
+      .trim();
+    // Another disposable tmux server supplies a real tty for an ordinary
+    // client of the observed server, and resizing its window resizes that client.
+    const ttySocket = path.join(r.dir, "terminal.sock");
+    const outer = (...args: string[]) =>
+      execFileSync("tmux", ["-f", "/dev/null", "-S", ttySocket, ...args], {
+        encoding: "utf8",
+      });
+    outer(
+      "new-session",
+      "-d",
+      "-s",
+      "terminal",
+      "-x",
+      "100",
+      "-y",
+      "30",
+      "env",
+      "-u",
+      "TMUX",
+      "tmux",
+      "-S",
+      r.server.socket,
+      "attach-session",
+      "-t",
+      "bar",
+    );
+    try {
+      const f = r.follow();
+      await f.next((s) => s.includes("C " + bar + " 0"), "terminal attached");
+      const client = r.run("list-clients", "-F", "#{client_name}").trim();
+      const woken = (what: string) => {
+        const before = f.seen.length;
+        return until(() => f.seen.length > before, what);
+      };
+      let read = woken("a client resize wakes a read");
+      outer("resize-window", "-t", "terminal", "-x", "90");
+      await read;
+      read = woken("a window larger than its client wakes a read");
+      r.run("set-option", "-w", "-t", "bar", "window-size", "manual");
+      r.run("resize-window", "-t", "bar", "-x", "200");
+      await read;
+      const quiet = f.seen.length;
+      r.run("refresh-client", "-t", client, "-S");
+      await throughout(
+        () => f.seen.length === quiet,
+        "a status redraw wakes no read",
+        1000,
+      );
+      read = woken("a viewport pan wakes a read");
+      r.run("refresh-client", "-t", client, "-R", "10");
+      await read;
+      expect(f.failures).toEqual([]);
+    } finally {
+      outer("kill-server");
+    }
+  } finally {
+    await r.release();
+  }
+}, 20000);
+
 test("a replaced server at the same socket requires a new observation", async () => {
   const r = setup();
   try {

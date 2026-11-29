@@ -1,7 +1,6 @@
 import path from "node:path";
 import { SOURCE_PANE_CLOSED } from "./exit.js";
 import { createHash, randomUUID } from "node:crypto";
-import type { WindowPlacement } from "../config/lanes.js";
 import type { World } from "../host.js";
 import { windowHelper } from "../install/window-runtime.js";
 import { reportPointer } from "../bar-pane/report.js";
@@ -21,29 +20,29 @@ import { clientKey, type Availability, type Client } from "./availability.js";
 import { renderFailedFrame } from "../render/frame.js";
 import {
   Presentation,
-  readMessage,
   readNativeMessage,
   type NativeEvent,
   type Message,
 } from "./presentation.js";
+import { readHostCommand, readPlacement } from "./host-command.js";
 
 export async function runBarWindow(
   argv: readonly string[],
   bundle: string,
   world: World,
 ): Promise<number> {
-  const [session, socket, pane, initial] = argv;
+  const [session, socket, pane, initial, reservation] = argv;
   if (
-    argv.length !== 4 ||
+    argv.length !== 5 ||
     !parseSessionId(session).ok ||
     !session ||
     !socket ||
     !pane ||
     !/^%\d+$/.test(pane) ||
-    (initial !== "docked" && initial !== "inset")
+    !reservation
   )
     throw new Error(
-      "usage: cc-candybar bar-window <session> <tmux-socket> <pane> <docked|inset>",
+      "usage: cc-candybar bar-window <session> <tmux-socket> <pane> <docked|inset> <reservation-title>",
     );
   if (process.platform !== "darwin")
     throw new Error("The window surface requires macOS");
@@ -54,14 +53,12 @@ export async function runBarWindow(
     .update(JSON.stringify([hostSocket, session]))
     .digest("hex")
     .slice(0, 32);
-  // [LAW:one-source-of-truth] The reservation is named by its session, so a
-  // follower that replaces a crashed one finds the rows it left and keeps them.
   const layout = new WindowLayout(
     world.launcher,
     { socket, pane },
-    `cc-candybar-window-${key}`,
+    reservation,
   );
-  let placement: WindowPlacement = initial;
+  let placement = readPlacement(initial);
   let height = 1;
   let target: Client | undefined;
   let owned = false;
@@ -315,21 +312,14 @@ export async function runBarWindow(
   }
   const commands = lineSplitter((line) => {
     try {
-      const message = readMessage(line);
-      switch (message.kind) {
-        // [LAW:single-enforcer] The host's one observer of this tmux server
-        // says when it read the server again; this follower installs nothing
-        // on the server to hear it.
-        case "tmux":
-          break;
-        case "placement":
-          if (message.value !== "inset" && message.value !== "docked")
-            throw new Error("Invalid host window placement");
-          placement = message.value;
-          break;
-        default:
-          throw new Error("Unknown host window command");
-      }
+      const command = readHostCommand(line);
+      if (command.kind === "placement") placement = command.value;
+      // [LAW:single-enforcer] The host's one observer of this tmux server
+      // says when it read the server again; this follower installs nothing
+      // on the server to hear it.
+      // [LAW:escape-local-minima] exception: the follower then reads the
+      // server itself, so each host read costs a tmux read per follower. That
+      // cost goes with the per-session follower, not with this wake.
       refresh();
     } catch (error) {
       writeStatus(String(error));
@@ -347,6 +337,9 @@ export async function runBarWindow(
     unsubscribe();
     try {
       await refreshing;
+      // [LAW:single-enforcer] The host removes this reservation once this
+      // process is gone, however it ended. Releasing it here covers the
+      // host's own death.
       if (owned && !sourceRetired)
         sourceRetired = (await layout.clear()) === "server-ended";
     } finally {

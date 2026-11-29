@@ -69,7 +69,12 @@ function rig(existing?: ManagedPane) {
     zoomed = false,
     mouse = true,
   ) => {
-    const fact = { shown, zoomed, mouse, pid: 33, tty: "/dev/fixture" };
+    const fact = {
+      shown,
+      zoomed,
+      mouse,
+      process: { pid: 33, tty: "/dev/fixture" },
+    };
     const panes = new Map([[source.pane, fact]]);
     if (withDrawing) panes.set("%2", fact);
     surfaces.observed(source.socket, { serverPid: 10, panes });
