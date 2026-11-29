@@ -248,7 +248,7 @@ class Observations<T> {
         observed.value.stamp === stamp &&
         observed.value.bytes <= FOLD_WINDOW_BYTES
       ) {
-        // [LAW:one-source-of-truth] The window used longest ago goes first.
+        // [LAW:single-enforcer] The window used longest ago goes first.
         putNewest(this.recent, key, observed.value.value);
         evictedPast(this.recent, TRANSCRIPT_FS_CONCURRENCY);
       }

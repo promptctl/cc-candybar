@@ -757,7 +757,6 @@ export async function replyTo(
           parts.collector,
           clock,
           parts.closing,
-          parts.log,
           parts.checkoutLocation,
           checked.req,
           // [LAW:one-source-of-truth] The book's, the newest request's, so a

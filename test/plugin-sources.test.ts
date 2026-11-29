@@ -886,7 +886,6 @@ function statusline(r: Rig, configFile: string) {
       r.collector,
       systemTimekeeper,
       new AbortController().signal,
-      () => {},
       checkoutLocation,
       checked.req,
       TEST_ENVIRONMENT,

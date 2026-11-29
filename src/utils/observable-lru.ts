@@ -1,4 +1,5 @@
 import { observable, runInAction } from "mobx";
+import { evictedPast } from "./recency";
 
 // [LAW:single-enforcer] A bounded LRU map whose readers wake only when a key's
 // value changes. Recency (which key goes first past the bound) is kept apart
@@ -31,11 +32,8 @@ export class ObservableLru<K, V> {
     this.order.add(key);
     runInAction(() => {
       this.values.set(key, value);
-      for (const oldest of this.order) {
-        if (this.order.size <= this.max) break;
-        this.order.delete(oldest);
+      for (const oldest of evictedPast(this.order, this.max))
         this.values.delete(oldest);
-      }
     });
   }
 }

@@ -19,6 +19,7 @@ import {
 } from "./foundations/stats-snapshot.js";
 import type { TranscriptReads } from "../utils/transcript-fs";
 import type { RenderSighting } from "./foundations/sightings";
+import type { Verdict } from "./stated-troubles";
 import type { LaunchCategory } from "../proc/launcher";
 import type { LaunchStatsHandle } from "../proc/stats-handle";
 import { PROTOCOL_VERSION } from "./foundations/protocol";
@@ -67,7 +68,7 @@ export class RuntimeStats {
   // [LAW:single-enforcer] Where a counted render is judged, once its reply's
   // fate is known (reply.ts), and a wait for every render to be judged wakes
   // when none is owed.
-  judged(verdict: "plain" | "written"): void {
+  judged(verdict: Verdict["kind"]): void {
     if (verdict === "plain") this.requestsPlain++;
     else this.requestsWritten++;
     if (this.unjudged() > 0) return;

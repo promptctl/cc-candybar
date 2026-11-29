@@ -12,7 +12,6 @@ import type {
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { elapsedMs, type Timekeeper } from "../time.js";
 import { waitWithin } from "../utils/reading.js";
-import type { DaemonLogger } from "../utils/logger.js";
 import type { CheckoutLocation } from "../utils/git-root.js";
 import type { Outcome } from "../utils/outcome.js";
 import { failedWith, RENDER_ANSWERS } from "./foundations/render-answers.js";
@@ -173,7 +172,6 @@ export async function answerStatusline(
   clock: Pick<Timekeeper, "monotonic" | "now" | "after" | "failed">,
   // The daemon's close, which ends the request's wait.
   closing: AbortSignal,
-  log: DaemonLogger,
   locate: Locate,
   arrived: CheckedRenderRequest,
   environment: SessionEnvironment,
