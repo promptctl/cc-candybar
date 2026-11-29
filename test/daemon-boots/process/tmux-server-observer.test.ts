@@ -199,6 +199,64 @@ test("an unattached observer sees scoped edits, quiet pane exit, selections and 
   }
 }, 25000);
 
+// Two guardians meet on a server when one starts while another installs or
+// retires. Each peer hook-table edit can land between an observer clearing its
+// dirty bit and finishing its read, which is inside one tmux command, so a
+// hook on the read's first line holds that queue there. The held command
+// keeps the launcher's per-command timeout: the hold spans the peer's own tmux
+// commands and one edit, never a process start.
+test.each(["installs", "retires"] as const)(
+  "an observer whose first read is crossed by a peer that %s publishes the current state",
+  async (crossing) => {
+    const r = setup();
+    const release = () => r.run("wait-for", "-S", "ccb_test_release");
+    r.run(
+      "set-hook",
+      "-g",
+      "after-display-message[1]",
+      "if-shell -F '#{&&:#{@ccb_test_gate},#{m:B *,#{hook_argument_0}}}' " +
+        "{ set-option -su @ccb_test_gate ; set-option -s @ccb_test_held 1 ; " +
+        "wait-for ccb_test_release }",
+    );
+    const sid = r.run("display-message", "-p", "#{session_id}").trim();
+    const other = r
+      .run("new-window", "-d", "-P", "-F", "#{pane_id}", "cat")
+      .trim();
+    const current = (s: string) =>
+      s.includes("P " + other + " " + sid + " 0 1");
+    const peer = new ObserverServer(
+      WORLD.launcher,
+      r.server.socket,
+      randomBytes(16).toString("hex"),
+      r.run("display-message", "-p", "#{pid}").trim(),
+    );
+    const peerHooked = () =>
+      r.hooks().includes('run-shell -C "#{@' + prefix + peer.token + '}"');
+    try {
+      if (crossing === "retires") await peer.arm();
+      r.run("set-option", "-s", "@ccb_test_gate", "1");
+      const b = r.follow();
+      await until(
+        () => r.run("show-options", "-sqv", "@ccb_test_held").trim() === "1",
+        "observer held inside its first read",
+        8000,
+      );
+      expect(b.seen).toEqual([]);
+      await (crossing === "installs" ? peer.arm() : peer.retire());
+      expect(peerHooked()).toBe(crossing === "installs");
+      r.run("select-window", "-t", other);
+      release();
+      await b.next(current, "held observer's first publication");
+      expect(b.seen.filter((s) => !current(s))).toEqual([]);
+    } finally {
+      release();
+      await peer.retire();
+      await r.release();
+    }
+  },
+  20000,
+);
+
 test("a killed guardian's existing hooks retire through its host", async () => {
   const r = setup();
   try {

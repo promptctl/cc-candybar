@@ -307,9 +307,10 @@ export class ObserverServer {
     const r = await this.launcher.launch({
       ...OWNER_CONTEXT,
       bin: "tmux",
-      // A single non-yielding tmux command queue checks for unread work and
-      // subscribes. If work already exists it returns immediately. A wake
-      // after the check belongs to this waiter even if it has yet to block.
+      // [LAW:no-ambient-temporal-coupling] One command checks for unread work
+      // and sets the waiting flag before its queue can yield, and returns at
+      // once if work exists. The hooks that set-option fires yield before
+      // wait-for blocks; a wake in that gap stays on the channel's sticky bit.
       args: [
         "-N",
         "-S",

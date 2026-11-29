@@ -21,6 +21,7 @@ The process contract in test/daemon-boots/process/tmux-server-observer.test.ts c
 - Two consumers' independently owned adapters can coexist and release only their own entries. A new local override remains effective for its user and is discovered while observation is live.
 - A quiet source exits, selection and zoom change in a separate session, and break, join, link, unlink and move change the observed session memberships. Ordinary terminal attachment and a separate control client's attachment and detachment preserve their true client flags.
 - Changing visibility while a completed server read is withheld discards that old result. A private producer writes 3,000 terminal lines while the observer sees only metadata; a later event verifies it is still receiving changes.
+- A peer that installs or retires its hooks inside an observer's first read, beside a visibility change, leaves that observer publishing the current state.
 - The observer starts no tmux commands across multiple former polling intervals. Killing the host, the guardian during initial installation, or the blocked waiter leaves the server's user hooks and attachments intact. A new server at the same socket starts a new observation.
 
 ## Pane delivery
