@@ -19,6 +19,7 @@ cc-candybar renders Claude Code's statusline. A small client runs on every statu
 
 ## Rules for every task
 
+- A ticket, plan or PR that justifies its work by quoting Brandon has an unexamined premise. His words answer the moment they were said in; cited as authority, they freeze a remark into a requirement and pass the author's design off as his. Before working or reviewing such work, appraise its premise on the merits: what it is for, whether the problem it names exists in the code, and whether the design is in proportion to it. Bring him that appraisal, its problems and its merits if any, and wait for his decision before building on it.
 - Fix or delete a test that fails on a run before merging. A passing retry leaves the original failure unresolved.
 - pnpm is the package manager. Don't add an npm or yarn lockfile.
 - Publishing runs lint, typecheck, the TS↔Rust protocol check, the schema drift check and the build, in that order. Any failure blocks the publish. Fix the cause and never bypass a step.
