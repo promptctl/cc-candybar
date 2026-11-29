@@ -7,6 +7,7 @@ import { until } from "../scripts/lib/until";
 import {
   holdReservation,
   reservationCommand,
+  type HeldReservation,
   type Reservation,
 } from "../src/bar-window/reservation";
 import { tmuxExecutable } from "../src/proc/tmux";
@@ -17,7 +18,8 @@ const HOLDER = path.join(__dirname, "fixtures", "hold-reservation.ts");
 
 // [LAW:behavior-not-structure] Only a real tmux server shows the rows gone.
 // Each server keeps a dead pane's rows, so only the reservation's own
-// removal can take them.
+// removal can take them. A pane's title is the layout's business, not the
+// reservation's, so these splits carry none.
 async function reserving(
   run: (tmux: {
     server: TmuxServer;
@@ -40,8 +42,6 @@ async function reserving(
           "1",
           "-t",
           server.pane,
-          "-T",
-          reservation.title,
           "-P",
           "-F",
           "#{pane_id}",
@@ -78,10 +78,17 @@ test("a killed follower's reserved rows go with it, and no one else's", async ()
       stdio: ["ignore", "pipe", "inherit"],
     });
     const exited = once(holder, "exit");
-    const mine = await holdReservation(dir);
-    const kept = split(mine.reservation);
+    let mine: HeldReservation | undefined;
+    let kept = "";
     try {
-      const [line] = (await once(holder.stdout, "data")) as [Buffer];
+      mine = await holdReservation(dir);
+      kept = split(mine.reservation);
+      const [line] = (await Promise.race([
+        once(holder.stdout, "data"),
+        exited.then(([code, signal]) => {
+          throw new Error(`holder ended first: code=${code} signal=${signal}`);
+        }),
+      ])) as [Buffer];
       const killed = split(JSON.parse(line.toString()) as Reservation);
       await until(
         () => panes().get(killed) === "nc" && panes().get(kept) === "nc",
@@ -96,7 +103,7 @@ test("a killed follower's reserved rows go with it, and no one else's", async ()
       expect(panes().get(kept)).toBe("nc");
     } finally {
       holder.kill("SIGKILL");
-      await mine.release();
+      await mine?.release();
     }
     await until(() => !panes().has(kept), "a released reservation removed");
   });
