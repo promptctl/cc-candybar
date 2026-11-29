@@ -11,7 +11,7 @@ export interface TmuxServer {
   // The session's one pane, until a test splits it.
   readonly pane: string;
   run(...args: string[]): string;
-  // Ends the server: its one session was its last.
+  // Ends the server, whatever sessions a test added to it.
   kill(): void;
 }
 
@@ -58,7 +58,7 @@ export function tmuxServer(
     pane: run("list-panes", "-t", "bar", "-F", "#{pane_id}").trim(),
     run,
     kill: () => {
-      spawnSync("tmux", ["-S", socket, "kill-session", "-t", "bar"]);
+      spawnSync("tmux", ["-S", socket, "kill-server"]);
     },
   };
 }

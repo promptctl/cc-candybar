@@ -1,5 +1,11 @@
 import { randomBytes } from "node:crypto";
+import { EventEmitter, once } from "node:events";
 import { ObserverServer } from "../../../src/daemon/tmux-observer-hooks";
+import {
+  OWNER_CONTEXT,
+  whyFailed,
+  type Launcher,
+} from "../../../src/proc/launcher";
 import { spawn, execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -16,9 +22,20 @@ import { reservationLease } from "../../../src/bar-window/reservation";
 import { productionTmuxServerObserver } from "../../../src/daemon/tmux-server-observer";
 import { WORLD } from "../../helpers/host";
 import { tmuxServer } from "../../helpers/private-tmux";
+import { untilTestEnds } from "../../helpers/test-end";
 
 const bundle = path.resolve(__dirname, "../../../dist/index.mjs");
 const prefix = "ccb_observer_";
+// [LAW:no-ambient-temporal-coupling] A wait that runs to its test's end leaves
+// that test's body running after the test is over, and the file's end aborts
+// the launches it would clean up with. So the test's end owns each server's
+// release, and a body that releases first shares the same one.
+const releases = new Set<() => Promise<void>>();
+afterEach(async () => {
+  const open = [...releases];
+  releases.clear();
+  await Promise.all(open.map((release) => release()));
+});
 function setup() {
   const dir = mkdtempSync(path.join(tmpdir(), "ccb-obs-"));
   const server = tmuxServer(dir, { cols: 100, rows: 30 });
@@ -44,17 +61,30 @@ function setup() {
   function follow() {
     const seen: string[] = [];
     const failures: string[] = [];
+    const arrivals = new EventEmitter();
     const close = observer.observe(socket, {
-      snapshot: (s) => seen.push(s),
-      lost: (r) => failures.push(r),
+      snapshot: (s) => {
+        seen.push(s);
+        arrivals.emit("arrival");
+      },
+      lost: (r) => {
+        failures.push(r);
+        arrivals.emit("arrival");
+      },
     });
     follows.add(close);
+    // A publication waits on what the machine decides: a guardian's start, its
+    // install and its read. So it ends at an arrival that answers it, or at
+    // its test's end, naming the last snapshot it saw.
     const next = async (predicate: (s: string) => boolean, what: string) => {
-      await until(
-        () => failures.length > 0 || seen.some(predicate),
-        () => what + "; last snapshot: " + seen.at(-1),
-        8000,
-      );
+      await untilTestEnds(async (ended) => {
+        while (failures.length === 0 && !seen.some(predicate))
+          await once(arrivals, "arrival", { signal: ended }).catch(
+            (cause: unknown) => {
+              throw new Error("last snapshot: " + seen.at(-1), { cause });
+            },
+          );
+      }, what);
       expect(failures).toEqual([]);
       return seen.find(predicate)!;
     };
@@ -69,6 +99,18 @@ function setup() {
       () => !hooks().includes('run-shell -C "#{@' + prefix),
       "observer hook retirement",
     );
+  let released: Promise<void> | undefined;
+  const release = () =>
+    (released ??= (async () => {
+      for (const close of follows) close();
+      try {
+        await gone();
+      } finally {
+        server.kill();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    })());
+  releases.add(release);
   return {
     dir,
     server,
@@ -77,15 +119,7 @@ function setup() {
     hooks,
     gone,
     pid: () => Number(readFileSync(pidFile, "utf8")),
-    async release() {
-      for (const close of follows) close();
-      try {
-        await gone();
-      } finally {
-        server.kill();
-        rmSync(dir, { recursive: true, force: true });
-      }
-    },
+    release,
   };
 }
 
@@ -200,23 +234,28 @@ test("an unattached observer sees scoped edits, quiet pane exit, selections and 
 }, 25000);
 
 // Two guardians meet on a server when one starts while another installs or
-// retires. Each peer hook-table edit can land between an observer clearing its
-// dirty bit and finishing its read, which is inside one tmux command, so a
-// hook on the read's first line holds that queue there. The held command
-// keeps the launcher's per-command timeout: the hold spans the peer's own tmux
-// commands and one edit, never a process start.
+// retires. A peer's hook-table edit can land after an observer's read has
+// cleared its dirty bit and before the read ends, because the read is one tmux
+// command. A hook on the read's B line holds it there and opens the peer's
+// edit, which waits already connected. The edit's client then switches the
+// window and releases the read. A peer's install dirties nothing, so the
+// switch is what the held read has missed, and the current state shows only
+// if the observer reads again. While the read is held only the server runs,
+// never a process start, so the read's per-command timeout cannot run out.
 test.each(["installs", "retires"] as const)(
   "an observer whose first read is crossed by a peer that %s publishes the current state",
   async (crossing) => {
     const r = setup();
-    const release = () => r.run("wait-for", "-S", "ccb_test_release");
+    const parked = "ccb_test_parked",
+      cross = "ccb_test_cross",
+      released = "ccb_test_release";
+    const signal = (channel: string) => r.run("wait-for", "-S", channel);
     r.run(
       "set-hook",
       "-g",
       "after-display-message[1]",
       "if-shell -F '#{&&:#{@ccb_test_gate},#{m:B *,#{hook_argument_0}}}' " +
-        "{ set-option -su @ccb_test_gate ; set-option -s @ccb_test_held 1 ; " +
-        "wait-for ccb_test_release }",
+        `{ set-option -su @ccb_test_gate ; wait-for -S ${cross} ; wait-for ${released} }`,
     );
     const sid = r.run("display-message", "-p", "#{session_id}").trim();
     const other = r
@@ -224,32 +263,79 @@ test.each(["installs", "retires"] as const)(
       .trim();
     const current = (s: string) =>
       s.includes("P " + other + " " + sid + " 0 1");
+    // The peer's install sets hook slots and its retirement unsets them; no
+    // other program it sends does either.
+    const editsHooks = (
+      script: string | Buffer | undefined,
+    ): script is string =>
+      typeof script === "string" &&
+      /'set-option' '-qo' |'set-hook' '-u' /.test(script);
+    let parking: AbortSignal | undefined;
+    const launcher: Launcher = {
+      ...WORLD.launcher,
+      launch: (opts) => {
+        const ended = parking;
+        if (ended === undefined || !editsHooks(opts.stdinInput))
+          return WORLD.launcher.launch(opts);
+        parking = undefined;
+        // [LAW:no-ambient-temporal-coupling] Channels order the crossing. The
+        // parked edit waits on the observer's guardian, which the machine
+        // paces, so it ends at its answer or its test's end, never at a timer.
+        return WORLD.launcher.launch({
+          ...opts,
+          timeoutMs: undefined,
+          signal: ended,
+          stdinInput: [
+            `wait-for -S ${parked}`,
+            `wait-for ${cross}`,
+            opts.stdinInput,
+            `select-window -t ${other}`,
+            `wait-for -S ${released}`,
+          ].join("\n"),
+        });
+      },
+    };
     const peer = new ObserverServer(
-      WORLD.launcher,
+      launcher,
       r.server.socket,
       randomBytes(16).toString("hex"),
       r.run("display-message", "-p", "#{pid}").trim(),
     );
     const peerHooked = () =>
       r.hooks().includes('run-shell -C "#{@' + prefix + peer.token + '}"');
+    let edit: Promise<void> | undefined;
     try {
-      if (crossing === "retires") await peer.arm();
+      if (crossing === "retires") {
+        await peer.arm();
+        expect(peerHooked()).toBe(true);
+      }
+      edit = untilTestEnds((ended) => {
+        parking = ended;
+        return crossing === "installs" ? peer.arm() : peer.retire();
+      }, "the peer's edit inside the observer's first read");
+      await untilTestEnds(async (ended) => {
+        const heard = await WORLD.launcher.launch({
+          ...OWNER_CONTEXT,
+          bin: "tmux",
+          args: ["-S", r.server.socket, "wait-for", parked],
+          signal: ended,
+          category: "tmux",
+        });
+        if (!heard.ok) throw new Error(whyFailed(heard));
+      }, "the peer's edit parked before the observer starts");
       r.run("set-option", "-s", "@ccb_test_gate", "1");
       const b = r.follow();
-      await until(
-        () => r.run("show-options", "-sqv", "@ccb_test_held").trim() === "1",
-        "observer held inside its first read",
-        8000,
-      );
-      expect(b.seen).toEqual([]);
-      await (crossing === "installs" ? peer.arm() : peer.retire());
+      // Only the gate opens the edit, so its end means it ran inside the read.
+      await edit;
       expect(peerHooked()).toBe(crossing === "installs");
-      r.run("select-window", "-t", other);
-      release();
       await b.next(current, "held observer's first publication");
       expect(b.seen.filter((s) => !current(s))).toEqual([]);
     } finally {
-      release();
+      parking = undefined;
+      signal(cross);
+      signal(released);
+      // The peer's edit settles before it retires, whatever ended the test.
+      await Promise.allSettled([edit]);
       await peer.retire();
       await r.release();
     }
