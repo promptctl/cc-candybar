@@ -46,6 +46,8 @@ export class RuntimeStats {
   requestsTotal = 0;
   environmentMisses = 0;
   requestsErrored = 0;
+  // Renders that went plainly, which wrote no event.
+  requestsPlain = 0;
   requestsTimedOut = 0;
   inFlight = 0;
   // Every throw the daemon's tasks reported, recurrences included.
@@ -244,6 +246,7 @@ export class RuntimeStats {
         total: this.requestsTotal,
         environmentMisses: this.environmentMisses,
         errored: this.requestsErrored,
+        plain: this.requestsPlain,
         timedOut: this.requestsTimedOut,
         inFlight: this.inFlight,
         took: durationsOf(this.took),

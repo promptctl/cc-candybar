@@ -1,6 +1,7 @@
 // [LAW:nothing-unseen] brandon-effects-2gka.m0t, measured on a daemon: a
 // render request samples its clock once, the bar is drawn at that instant, and
-// the daemon's one event per render — its `render sid=…` log line — names it.
+// a session's first render's event — its `render sid=…` log line, which is
+// always written — names it.
 
 import { textOf } from "../../../src/render/frame";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

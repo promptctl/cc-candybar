@@ -46,6 +46,7 @@ import { WatcherRegistry, type WatchDirectory } from "./cache/watchers";
 import { RuntimeStats } from "./stats";
 import { makeLimits, type LimitsDeps } from "./limits";
 import { RenderSightings } from "./render-sightings";
+import { StatedTroubles } from "./stated-troubles";
 import { Collector } from "./collector.js";
 import { FrameFeeds } from "./frame-feed.js";
 import { PaneVisibility } from "./pane-visibility.js";
@@ -587,6 +588,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         : [],
   });
   const renderSightings = new RenderSightings();
+  const statedTroubles = new StatedTroubles();
   // [LAW:one-source-of-truth] One provider per data shape, shared across every
   // render in this daemon, built by the one constructor every renderer uses
   // (payload-providers.ts). The render cache owns DSL-state-per-config; these
@@ -1185,6 +1187,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     linkSigner,
     publishFrame,
     renderSightings,
+    statedTroubles,
     watcherRegistry,
     refreshLedger,
     fileEvents,

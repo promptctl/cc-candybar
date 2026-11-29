@@ -5,8 +5,8 @@
 // what one left in the caches is never what the next measures.
 //
 // Every sample is vouched for. A warm tick is judged against the daemon's own
-// record of it: the render event says it drew with nothing pending, and the
-// daemon's counters say no cache entry was built and no request erred or timed
+// record of it: its counters say it went plainly, drawing ok with nothing
+// pending, and that no cache entry was built and no request erred or timed
 // out while it ran. A tick that was fast because it drew nothing is a failure.
 
 import fs from "node:fs";
@@ -29,7 +29,6 @@ import { measured, type Benchmark, type Outcome } from "../types.js";
 import {
   drawn,
   inWorld,
-  type RenderEvent,
   type Session,
   type Tick,
   type World,
@@ -54,21 +53,35 @@ const TURNS = 1_700;
 const WARMUP_TICKS = 10;
 const DEFAULT_COLUMNS = 120;
 
+// [LAW:one-source-of-truth] How many render events the daemon has written:
+// every render but those that went plainly. A world's log is its daemon's
+// alone, so this is where the next one lands in it.
+const writtenBy = (stats: StatsSnapshot): number =>
+  stats.requests.total - stats.requests.plain;
+
 // [LAW:no-silent-failure] What makes a warm sample a warm sample, said by the
-// daemon: every event drew ok with nothing pending, and between the two
-// readings of its counters no entry, view or compile was built and no request
-// erred. A request the client gave up on is not unsoundness: it is the datum a
-// latency benchmark exists for, counted by the caller.
-function warmVouched(
+// daemon: between the two readings of its counters every render went plainly
+// (src/daemon/stated-troubles.ts), drawing ok with nothing pending and nothing
+// gone wrong moving, save one whose client gave up, whose event drew ok with
+// nothing pending; and no entry, view or compile was built and no request
+// erred. A request the client gave up on is not unsoundness: it is the datum
+// a latency benchmark exists for, counted by the caller.
+async function warmVouched(
   what: string,
+  world: World,
   before: StatsSnapshot,
   after: StatsSnapshot,
-  events: readonly RenderEvent[],
-): void {
-  const unsound = events.filter((e) => e.outcome !== "ok" || e.pending !== "-");
+): Promise<void> {
+  const events = await world.events(
+    writtenBy(before),
+    writtenBy(after) - writtenBy(before),
+  );
+  const unsound = events.filter(
+    (e) => e.clientLeft !== "Y" || e.outcome !== "ok" || e.pending !== "-",
+  );
   if (unsound.length > 0) {
     throw new Error(
-      `${what}: ${unsound.length} of ${events.length} ticks did not draw clean, e.g. ${JSON.stringify(unsound[0])}`,
+      `${what}: ${unsound.length} of ${after.requests.total - before.requests.total} ticks did not go plainly, e.g. ${JSON.stringify(unsound[0])}`,
     );
   }
   const moved: string[] = [];
@@ -112,33 +125,6 @@ function answered(ticks: readonly Tick[], what: string): number {
   return unanswered;
 }
 
-// The daemon's record of a run of ticks. With every tick answered, each has
-// exactly one event and the series are the daemon's own view of them. A tick the
-// client gave up on may still be running in the daemon, so its late event can
-// land among the others: pairing by count then could pair a straggler with the
-// wrong tick, and the daemon-side series are left out rather than forged.
-// [LAW:no-silent-failure]
-async function daemonSide(
-  world: World,
-  sessionId: string,
-  from: number,
-  ticks: readonly Tick[],
-): Promise<{ events: RenderEvent[]; exact: boolean }> {
-  const answeredCount = ticks.filter((t) => t.ok).length;
-  return {
-    events: await world.events(sessionId, from, answeredCount),
-    exact: answeredCount === ticks.length,
-  };
-}
-
-const daemonSeries = (side: { events: RenderEvent[]; exact: boolean }) =>
-  side.exact
-    ? [
-        { name: "took", samples: side.events.map((e) => e.tookMs) },
-        { name: "queued", samples: side.events.map((e) => e.queuedMs) },
-      ]
-    : [];
-
 // ── the warm tick ───────────────────────────────────────────────────────────
 
 const WIDTHS = [80, 120, 200] as const;
@@ -146,7 +132,7 @@ const WIDTHS = [80, 120, 200] as const;
 const warmTick = (columns: number): Benchmark => ({
   id: `wire.tick.w${columns}`,
   group: "wire",
-  about: `a tick of a settled session, ${columns} columns wide, one after another with no pause: the daemon's service time per tick. rtt is the client's round trip; took and queued are the daemon's own, in whole ms`,
+  about: `a tick of a settled session, ${columns} columns wide, one after another with no pause: the daemon's service time per tick, as the client's round trip`,
   samples: 300,
   async run(plan) {
     return inWorld(plan.world, async (world) => {
@@ -157,20 +143,15 @@ const warmTick = (columns: number): Benchmark => ({
         drawn(await world.tick(session, columns, n++), "warm-up");
       }
       const before = await world.stats();
-      const from = world.mark(session.id);
       const ticks: Tick[] = [];
       for (let i = 0; i < plan.samples; i++) {
         ticks.push(await world.tick(session, columns, n++));
       }
       const unanswered = answered(ticks, `wire.tick.w${columns}`);
-      const side = await daemonSide(world, session.id, from, ticks);
       const after = await world.stats();
-      warmVouched(`wire.tick.w${columns}`, before, after, side.events);
+      await warmVouched(`wire.tick.w${columns}`, world, before, after);
       return measured(
-        [
-          { name: "rtt", samples: ticks.map((t) => t.ms) },
-          ...daemonSeries(side),
-        ],
+        [{ name: "rtt", samples: ticks.map((t) => t.ms) }],
         {
           unanswered,
           usageMisses: after.usageCache.misses - before.usageCache.misses,
@@ -196,7 +177,6 @@ const concurrentTicks = (sessions: number): Benchmark => ({
       );
       await Promise.all(all.map((s) => world.settle(s, DEFAULT_COLUMNS)));
       const before = await world.stats();
-      const marks = all.map((s) => world.mark(s.id));
       const perSession: Tick[][] = all.map(() => []);
       const started = performance.now();
       await Promise.all(
@@ -214,20 +194,10 @@ const concurrentTicks = (sessions: number): Benchmark => ({
       );
       const ticks = perSession.flat();
       const unanswered = answered(ticks, `wire.tick.sessions.${sessions}`);
-      const sides = await Promise.all(
-        all.map((s, i) => daemonSide(world, s.id, marks[i]!, perSession[i]!)),
-      );
-      const side = {
-        events: sides.flatMap((x) => x.events),
-        exact: sides.every((x) => x.exact),
-      };
       const after = await world.stats();
-      warmVouched(`wire.tick.sessions.${sessions}`, before, after, side.events);
+      await warmVouched(`wire.tick.sessions.${sessions}`, world, before, after);
       return measured(
-        [
-          { name: "rtt", samples: ticks.map((t) => t.ms) },
-          ...daemonSeries(side),
-        ],
+        [{ name: "rtt", samples: ticks.map((t) => t.ms) }],
         { sessions, periodMs: PERIOD_MS, unanswered },
       );
     });

@@ -4,7 +4,7 @@ import type { LogLevel } from "../../utils/logger";
 import { eventLine, type Field } from "../../utils/logfmt.js";
 import type { Failure } from "./verb-error.js";
 
-// The requests that each write one event: a statusline render and a click.
+// The requests that write an event: a statusline render and a click.
 export type RequestKind = "render" | "click";
 
 // [LAW:nothing-unseen] A request as its connection accepted it: which one, in
@@ -67,11 +67,11 @@ function detailOf(outcome: RequestOutcome): RequestFacts {
   }
 }
 
-// [LAW:nothing-unseen][LAW:single-enforcer] The one request event: every
-// request writes this line once, whatever its outcome, so the requests that
-// fail are described by the same fields as the ones that succeed, and every
-// request kind is read the same way: its name, then each fact as a logfmt
-// field.
+// [LAW:nothing-unseen][LAW:single-enforcer] The one request event: a request
+// writes this line once, whatever its outcome (a render that went plainly
+// writes none: src/daemon/stated-troubles.ts), so the requests that fail are
+// described by the same fields as the ones that succeed, and every request
+// kind is read the same way: its name, then each fact as a logfmt field.
 export function requestEvent(
   kind: RequestKind,
   facts: RequestFacts,

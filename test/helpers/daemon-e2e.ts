@@ -37,8 +37,12 @@ import type { DslConfig } from "../../src/config/dsl-types";
 import {
   endpointOf,
   REPLY_BUDGET_MS,
+  sendDaemonRequest,
   type DaemonTarget,
 } from "../../scripts/lib/daemon/wire";
+import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import { logLines } from "../../src/daemon/log";
+import { renderEventsOf } from "../../scripts/lib/daemon/log";
 import {
   renderFrame,
   renderOutput,
@@ -90,6 +94,25 @@ export const renderRequest = (
   request: SuiteAsk,
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<string> => renderOutput(target, asked(request), replyBudgetMs);
+
+// The daemon's own ANSI answer to one render, asked once: the bytes a case
+// holds a Frame's to. `renderRequest` composes its bytes from the Frame it
+// asks for, so it cannot be the other side of that comparison.
+export async function ansiAnswer(
+  target: DaemonTarget,
+  request: SuiteAsk,
+): Promise<string> {
+  const resp = await sendDaemonRequest(target, {
+    v: PROTOCOL_VERSION,
+    kind: "render",
+    deadline: endpointOf(target).now() + REPLY_BUDGET_MS,
+    ...asked(request),
+    encoding: "ansi",
+  });
+  if (!resp.ok || !("output" in resp))
+    throw new Error(`expected an ANSI answer: ${JSON.stringify(resp)}`);
+  return resp.output;
+}
 
 // The Frame of a render, as a reader of one render's answer asks for it.
 export const frameRequest = (
@@ -168,6 +191,28 @@ export function render(
   args: string[] = [],
 ): Promise<Frame> {
   return frameRequest(target, renderBody(sessionId, cwd, hints, args));
+}
+
+let barriers = 0;
+
+// [LAW:no-ambient-temporal-coupling] `target`'s log once every line logged
+// before this call has landed: the log writes its lines in order, and a
+// fresh session's first render always writes its event, so once that event
+// is there every line before it is too. What a case reads to say a render
+// wrote no event.
+export async function landedLog(
+  target: DaemonTarget,
+  cwd: string,
+): Promise<readonly string[]> {
+  const sessionId = `landed-log-${++barriers}`;
+  await render(target, sessionId, cwd);
+  const { log } = endpointOf(target);
+  let lines: readonly string[] = [];
+  await until(
+    () => renderEventsOf((lines = logLines(log)), sessionId).length > 0,
+    `the event of ${sessionId}, logged after every line before it`,
+  );
+  return lines;
 }
 
 // [LAW:single-enforcer] A link as `target`'s bar would draw it: signed with

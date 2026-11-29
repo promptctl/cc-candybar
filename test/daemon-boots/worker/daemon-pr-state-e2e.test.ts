@@ -21,7 +21,7 @@ import { withoutRepositoryScopedEnv } from "../../../src/repository-cli";
 import { frameRequest, hookData } from "../../helpers/daemon-e2e";
 import { startDaemon, type InWorkerDaemon } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { renderLines } from "../../../scripts/lib/daemon/log";
+import { drawRecords } from "../../helpers/renderers";
 
 jest.setTimeout(30_000);
 
@@ -47,6 +47,7 @@ describe("a daemon render carries the branch's PR in every state", () => {
   let dir: string;
   let config: string;
   let daemon: InWorkerDaemon;
+  const draws = drawRecords();
 
   // A checkout of its own per branch: the daemon's git cache is keyed by repo
   // root and refreshed by a watch on .git/HEAD, so one checkout switching
@@ -90,7 +91,7 @@ describe("a daemon render carries the branch's PR in every state", () => {
       GIT_WORK_TREE: elsewhere,
       GH_REPO: "other/elsewhere",
     };
-    daemon = startDaemon(env);
+    daemon = startDaemon(env, { renderer: draws.renderer });
   });
 
   afterAll(async () => {
@@ -99,8 +100,11 @@ describe("a daemon render carries the branch's PR in every state", () => {
     removeTmpDirs();
   });
 
-  const prFacts = async (sessionId: string) =>
-    (await renderLines(env, sessionId)).map((l) => l.match(/ pr=(\S+) /)?.[1]);
+  // The PR fact each of the session's draws named. The draw the answer came
+  // from may have gone plainly and written no event, so it is read from the
+  // draw's record, the draw's half of the event.
+  const prFacts = (sessionId: string) =>
+    draws.of(sessionId).map((record) => record.get("pr"));
 
   test.each([
     ["OPEN", "pr:open ", "open"],
@@ -124,6 +128,6 @@ describe("a daemon render carries the branch's PR in every state", () => {
     expect(out).toContain(cell);
     // A remote, but no branch here was ever pushed to it.
     expect(out).toContain("t:none");
-    expect((await prFacts(sessionId)).at(-1)).toBe(fact);
+    expect(prFacts(sessionId).at(-1)).toBe(fact);
   });
 });

@@ -14,7 +14,12 @@ import {
 } from "../../../src/daemon/foundations/protocol";
 import type { Environment } from "../../../src/daemon/foundations/session-env";
 import { logLines } from "../../../src/daemon/log";
-import { parseFrame, type Frame } from "../../../src/render/frame";
+import {
+  composeBar,
+  parseFrame,
+  type Frame,
+} from "../../../src/render/frame";
+import { fieldsOf } from "../../../src/utils/logfmt";
 import { until } from "../until";
 import {
   answeredRender,
@@ -62,9 +67,9 @@ export type SessionRenderAsk = Omit<SessionRenderRequest, "v">;
 // still reading then draws as pending (src/daemon/foundations/request-deadline.ts) — a
 // new repo's first git reads, a config's first compile. A real client shows
 // those cells and the next tick shows them answered; a test asks again
-// inline, bounded, and reads which answer it got from the request's own
-// render event. A case that means to see the pending answer sends a request
-// of its own (sendDaemonRequest).
+// inline, bounded. The answer's frame says whether it drew a value pending,
+// and one that did wrote its event, which says why. A case that means to see
+// the pending answer sends a request of its own (sendDaemonRequest).
 const PENDING_RETRY_BUDGET = 20;
 
 // [LAW:single-enforcer] The one rule for when an answer is asked again: one the
@@ -84,14 +89,19 @@ export function answeredEvents(log: string, sessionId: string): string[] {
   return renderEventsOf(logLines(log), sessionId).filter(answeredRender);
 }
 
+// A render event that drew a value pending.
+const drewPending = (event: string): boolean =>
+  fieldsOf(event).get("pending") !== "-";
+
 // One render request, retried on TIMEOUT and on an answer that drew a
-// source pending, within the budgets above. The one spelling of the transient
-// contract: `renderOutput` and `renderFrame` below both send through it.
+// source pending, within the budgets above, answered as the Frame it drew.
+// The one spelling of the transient contract: `renderOutput` and
+// `renderFrame` below both send through it.
 async function renderAnswer(
   target: DaemonTarget,
   request: RenderAsk | SessionRenderAsk,
   replyBudgetMs: number,
-): Promise<Extract<Response, { ok: true }>> {
+): Promise<Frame> {
   const { log, now } = endpointOf(target);
   const sessionId = request.hookData.session_id;
   const asked = logLines(log).length;
@@ -110,6 +120,7 @@ async function renderAnswer(
         kind: "render",
         deadline: now() + replyBudgetMs,
         ...request,
+        encoding: "frame",
       },
       replyBudgetMs,
     );
@@ -121,12 +132,28 @@ async function renderAnswer(
         `render failed: ${resp.error} (${resp.code})\n${logLines(log).slice(asked).join("\n")}`,
       );
     }
+    if (!("frame" in resp))
+      throw new Error(
+        `render response carried no frame: ${JSON.stringify(resp)}`,
+      );
+    const frame = parseFrame(resp.frame);
+    // [LAW:one-source-of-truth] The frame says what it drew pending, and one
+    // that drew nothing pending is the answer; whether it wrote an event is
+    // the daemon's to judge (src/daemon/stated-troubles.ts).
+    if (frame.pending.length === 0) return frame;
+    // A frame that drew a value pending was no plain render, so its event is
+    // written: the one past the count before this ask that drew pending. An
+    // earlier ask's event may land after that count, and it drew nothing
+    // pending, since this waited for each that did.
     let event = "";
     await until(
-      () => (event = answeredEvents(log, sessionId)[before] ?? "") !== "",
-      `the render event of ${sessionId}'s answer`,
+      () =>
+        (event =
+          answeredEvents(log, sessionId).slice(before).find(drewPending) ??
+          "") !== "",
+      `the render event of ${sessionId}'s answer, which drew ${frame.pending.join(",")} pending`,
     );
-    if (!drewAwaitedPending(event)) return resp;
+    if (!drewAwaitedPending(event)) return frame;
     // [LAW:no-silent-failure] Only a wait its deadline ended may leave a
     // source owed: a request that ended any other way with one owed (a stamp
     // that failed, a world state the renderer did not take) is a failure
@@ -158,38 +185,23 @@ async function renderAnswer(
 }
 
 // The bytes of a render, as Claude Code's client reads them.
+// [LAW:one-source-of-truth] The daemon's ANSI answer is this composer over the
+// frame it published (src/daemon/foundations/render-answers.ts), so these are
+// its bytes; the encoding e2e test holds the two to each other.
 export async function renderOutput(
   target: DaemonTarget,
   request: RenderAsk | SessionRenderAsk,
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<string> {
-  const resp = await renderAnswer(target, request, replyBudgetMs);
-  if (!("output" in resp)) {
-    throw new Error(
-      `render response carried no output: ${JSON.stringify(resp)}`,
-    );
-  }
-  return resp.output;
+  return composeBar(await renderAnswer(target, request, replyBudgetMs));
 }
 
 // The Frame of a render, as a reader of one render's answer asks for it.
-export async function renderFrame(
+export const renderFrame = (
   target: DaemonTarget,
   request: RenderAsk | SessionRenderAsk,
   replyBudgetMs = REPLY_BUDGET_MS,
-): Promise<Frame> {
-  const resp = await renderAnswer(
-    target,
-    { ...request, encoding: "frame" },
-    replyBudgetMs,
-  );
-  if (!("frame" in resp)) {
-    throw new Error(
-      `render response carried no frame: ${JSON.stringify(resp)}`,
-    );
-  }
-  return parseFrame(resp.frame);
-}
+): Promise<Frame> => renderAnswer(target, request, replyBudgetMs);
 
 // A click as `cc-candybar url-handle` sends it: the link as it was clicked.
 export function clickBody(url: string) {

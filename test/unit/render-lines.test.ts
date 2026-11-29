@@ -1,4 +1,5 @@
-// The render helper reads one event per render its client kept. Which attempt
+// The render helper reads one event per render its client kept that wrote
+// one. Which attempt
 // it kept is a decision of the retry loop (test/helpers/daemon-e2e.ts), held
 // here on the predicate both it and the helper's pick ask, and on the pick.
 // A render event says what its last draw still owed (`owed=`) and how the

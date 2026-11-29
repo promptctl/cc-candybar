@@ -30,7 +30,6 @@ import {
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { type IsolatedDaemonEnv } from "../../../scripts/lib/daemon/isolated";
 import { VERB_REPO_CONFIG } from "../../../src/click/wire";
-import { logPath } from "../../../src/daemon/paths";
 import {
   repoConfigs,
   repoConfigsPath,
@@ -41,7 +40,7 @@ import {
   readDiagnostics,
   type ViewerPage,
 } from "../../helpers/diagnostics-viewer";
-import { until } from "../../../scripts/lib/until";
+import { loggedWhen } from "../../../scripts/lib/daemon/log";
 import { valueOf } from "../../../src/utils/logfmt";
 
 jest.setTimeout(60_000);
@@ -150,12 +149,10 @@ describe("a repository's config waits for the user's one answer", () => {
     expect(fs.existsSync(marker)).toBe(false);
     // [LAW:nothing-unseen] The load says which repository it left waiting.
     const loadedLine = ` repo=${valueOf(`awaiting:${project}`)} `;
-    await until(
-      () =>
-        fs
-          .readFileSync(logPath(hostOf(isolated.env)), "utf8")
-          .split("\n")
-          .some((l) => l.includes("config loaded ") && l.includes(loadedLine)),
+    await loggedWhen(
+      isolated.env,
+      (lines) =>
+        lines.some((l) => l.includes("config loaded ") && l.includes(loadedLine)),
       "the config loaded event naming the waiting repository",
     );
 
@@ -349,13 +346,14 @@ describe("a repository's config waits for the user's one answer", () => {
         "the worktree's config, approved through its repository",
       );
       // [LAW:nothing-unseen] The answer says which entries it superseded.
-      await until(
-        () =>
-          fs
-            .readFileSync(logPath(hostOf(isolated.env)), "utf8")
-            .includes(
+      await loggedWhen(
+        isolated.env,
+        (lines) =>
+          lines.some((l) =>
+            l.includes(
               `repo-config: ${project} approved superseded=${older} absent=- unchecked=- `,
             ),
+          ),
         "the repo-config event naming the superseded worktree entry",
       );
       expect(repoConfigs(stateDir(hostOf(isolated.env))).read()).toEqual({

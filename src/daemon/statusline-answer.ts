@@ -29,14 +29,10 @@ import type { FrameSeen } from "./foundations/sightings";
 import type { Collector } from "./collector.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
-import {
-  noteFacts,
-  type RequestFacts,
-  type RequestOutcome,
-} from "./foundations/request-event.js";
+import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
+import type { Drew } from "./stated-troubles.js";
 
-export interface StatuslineAnswer {
-  readonly outcome: RequestOutcome;
+interface Answering {
   readonly resp: Response;
   // What the client's sighting records the frame drew as.
   readonly seen: FrameSeen;
@@ -44,6 +40,16 @@ export interface StatuslineAnswer {
   // client took the answer.
   readonly settled: (delivered: boolean) => void;
 }
+
+// [LAW:types-are-the-program] An answer that presented a frame is ok, and says
+// what its event's writer judges of it (src/daemon/stated-troubles.ts); one
+// that presented none is a failure.
+export type StatuslineAnswer =
+  | (Answering & {
+      readonly outcome: { readonly kind: "ok" };
+      readonly drew: Drew;
+    })
+  | (Answering & { readonly outcome: Failure; readonly drew: null });
 
 // What the sender of a reply that owes no one anything tells it.
 export const NOTHING_TO_SETTLE = (_delivered: boolean): void => {};
@@ -109,6 +115,7 @@ function failed(
     resp: failedWith(`renderer ${host.name}: ${doing}${failure.message}`),
     seen: "failed",
     settled: NOTHING_TO_SETTLE,
+    drew: null,
   };
 }
 
@@ -354,7 +361,7 @@ export async function answerStatusline(
     recorded(facts, configured);
     // [LAW:no-silent-failure] A failed lookup leaves the location unknown.
     // The request says why, and the bar does not offer to initialize Git.
-    if (checkoutError !== null) noteFacts(facts, { checkoutError });
+    noteFacts(facts, { checkoutError: checkoutError ?? "-" });
     if (configured.kind === "threw") {
       noteFacts(facts, { renderer: host.name });
       return failed(host, configured.failure, "its context turn: ");
@@ -407,6 +414,7 @@ export async function answerStatusline(
       resp: timeoutResponse(id, DRAW_ABANDONED.message),
       seen: "failed",
       settled: NOTHING_TO_SETTLE,
+      drew: null,
     };
   const { ending } = drawing;
   noteFacts(facts, {
@@ -445,6 +453,11 @@ export async function answerStatusline(
     outcome: { kind: "ok" },
     resp,
     seen: presented.frame.motion,
+    drew: {
+      session,
+      clean: ending.kind === "settled" && presented.frame.pending.length === 0,
+      stated: { ...presented.trouble, checkoutError },
+    },
     settled: (took) =>
       done(presented, took ? null : "the client did not take the answer"),
   };

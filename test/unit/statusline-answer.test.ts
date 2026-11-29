@@ -17,12 +17,16 @@ import {
   hearingEvents,
   hostHeld,
   NO_ACTS,
+  NO_TROUBLE,
 } from "../helpers/renderers";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { renderFailedFrame, standIn } from "../../src/render/frame";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { rendererHost } from "../../src/daemon/renderer-host";
-import { answerStatusline } from "../../src/daemon/statusline-answer";
+import {
+  answerStatusline,
+  type Locate,
+} from "../../src/daemon/statusline-answer";
 import type { Moved } from "../../src/daemon/collector";
 import type { Awaiting } from "../../src/facts/awaited";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
@@ -43,7 +47,7 @@ import {
 import type { WorldState } from "../../src/facts/world-state";
 import type { Monotonic } from "../../src/time";
 import { handClock } from "../helpers/hand-clock";
-import { ABSENT } from "../../src/utils/outcome";
+import { ABSENT, failed } from "../../src/utils/outcome";
 
 const SESSION = sessionIdOf("a-session");
 const REQUEST = 3 as RequestId;
@@ -103,6 +107,7 @@ const present = (id: number, request = REQUEST): Present => ({
   request,
   frame: FRAME,
   awaiting: { kind: "settled", seq: 1 },
+  trouble: NO_TROUBLE,
 });
 
 // The request's present, owing what `awaiting` says its draw owes.
@@ -190,6 +195,8 @@ interface Meets {
   readonly closing?: AbortSignal;
   // Whether the client has hung up.
   readonly gone?: () => boolean;
+  // Where the request's directory sits in its repository.
+  readonly locate?: Locate;
 }
 
 async function answer(
@@ -236,7 +243,7 @@ async function answer(
     CLOCK,
     meets.closing ?? NOT_CLOSING,
     (_level, line) => logged.push(line),
-    locate,
+    meets.locate ?? locate,
     REQ,
     TEST_ENVIRONMENT,
     REQUEST,
@@ -898,5 +905,72 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       "effect-done",
       "request",
     ]);
+  });
+});
+
+// [LAW:verifiable-goals] What the request's event is judged by
+// (src/daemon/stated-troubles.ts): an answer that presented a frame says
+// whether its draws ended settled with nothing drawn pending, and what the
+// frame met that went wrong, its checkout's failure included; a failure
+// presented none.
+describe("what an answer says its event is judged by", () => {
+  const TROUBLE = {
+    faults: '[{"level":"error","kind":"load","message":"bad"}]',
+    failedSources: [
+      { name: "plugins.p.s", failedAt: "read" as const, reason: "ENOENT" },
+    ],
+  };
+
+  test("a settled draw that drew nothing pending is clean, and states what its frame met", async () => {
+    const { renderer } = scripted(output([{ ...present(1), trouble: TROUBLE }]));
+    const { answered, facts } = await answer(renderer);
+    expect(answered.drew).toEqual({
+      session: SESSION,
+      clean: true,
+      stated: { ...TROUBLE, checkoutError: null },
+    });
+    expect(facts.get("checkoutError")).toBe("-");
+  });
+
+  test("a settled draw that drew a value pending is not clean", async () => {
+    const { renderer } = scripted(
+      output([{ ...present(1), frame: { ...FRAME, pending: ["git.branch"] } }]),
+    );
+    const { answered } = await answer(renderer);
+    expect(answered.drew).toMatchObject({ clean: false });
+  });
+
+  test.each<[string, Awaiting]>([
+    ["ended at its deadline", OWED],
+    [
+      "stalled",
+      { kind: "stalled", seq: 1, names: ["slow"], reason: "unreadable" },
+    ],
+  ])("a draw that %s is not clean", async (_, awaiting) => {
+    const { renderer } = scripted(output([owing(1, awaiting)]));
+    const { answered } = await answer(renderer, [], [], undefined, {
+      waitEndsAt: 0,
+    });
+    expect(answered.outcome).toEqual({ kind: "ok" });
+    expect(answered.drew).toMatchObject({ clean: false });
+  });
+
+  test("a checkout that cannot be located is stated, and noted by why", async () => {
+    const { renderer } = scripted(output([present(1)]));
+    const { answered, facts } = await answer(renderer, [], [], undefined, {
+      locate: () => failed("ELOOP: too many symbolic links", "read"),
+    });
+    expect(answered.drew).toMatchObject({
+      clean: true,
+      stated: { checkoutError: "ELOOP: too many symbolic links" },
+    });
+    expect(facts.get("checkoutError")).toBe("ELOOP: too many symbolic links");
+  });
+
+  test("a turn that threw presented no frame, so the failure states none", async () => {
+    const { renderer } = scripted(threwWith([], "boom"));
+    const { answered } = await answer(renderer);
+    expect(answered.outcome).toMatchObject({ kind: "threw" });
+    expect(answered.drew).toBeNull();
   });
 });

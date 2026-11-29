@@ -136,7 +136,8 @@ describe("a daemon in this worker", () => {
       (bar) => width(bar) > width(before),
       "the bar the click widened",
     );
-    expect(await renderLines(env, sid, 2)).not.toEqual([]);
+    // The session's first render always writes its event.
+    expect(await renderLines(env, sid)).not.toEqual([]);
   });
 
   test.each([
@@ -194,6 +195,8 @@ describe("a daemon in this worker", () => {
     now += (CLICK_ERROR_HOLD_S + 1) * 1000;
     await render(daemon, sid, projectDir);
 
+    // The bar the error came onto and the one it went from each moved its
+    // faults, so each wrote its event.
     const events = await renderLines(env, sid, 3);
     expect(events.at(-1)).toContain(" clickError=over ");
   });

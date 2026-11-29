@@ -970,9 +970,11 @@ describe("a statusline request", () => {
     const facts = new Map(record);
     expect(facts.get("warn")).toBe("lifeline,launch-pipes,launch-pipes");
     expect(facts.get("pipeEvent")).toBe("held,held");
-    // Each pipe event is its own fault: one never stands for the other.
-    expect(facts.get("faults")).toEqual(expect.stringContaining(cut.text));
-    expect(facts.get("faults")).toEqual(expect.stringContaining(unread.text));
+    // Each pipe event is its own fault: one never stands for the other. The
+    // frame is presented with them, and the request's event spells them.
+    const { faults } = presentOf(effects).trouble;
+    expect(faults).toEqual(expect.stringContaining(cut.text));
+    expect(faults).toEqual(expect.stringContaining(unread.text));
     expect(presentOf(effects).displayedEvents).toEqual([
       { kind: "launch-pipes", about: cut.text, event: cut },
       { kind: "launch-pipes", about: unread.text, event: unread },
@@ -1002,7 +1004,9 @@ describe("a statusline request", () => {
     const { effects, record } = answered(await request(t));
     const facts = new Map(record);
     expect(facts.get("err")).toBe("Y");
-    expect(facts.get("faults")).toEqual(expect.stringContaining(event.text));
+    expect(presentOf(effects).trouble.faults).toEqual(
+      expect.stringContaining(event.text),
+    );
     expect(presentOf(effects).displayedEvents).toEqual([
       { kind: "task-threw", about: task, event },
     ]);

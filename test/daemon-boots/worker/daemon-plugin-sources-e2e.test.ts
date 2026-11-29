@@ -18,6 +18,7 @@ import {
   click,
   frameRequest,
   hookData,
+  landedLog,
   refusedClick,
   drawnLink,
 } from "../../helpers/daemon-e2e";
@@ -30,8 +31,13 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { loggedWhen, renderLines } from "../../../scripts/lib/daemon/log";
-import { valueOf } from "../../../src/utils/logfmt";
+import {
+  loggedWhen,
+  logLines,
+  renderEventsOf,
+  renderLines,
+} from "../../../scripts/lib/daemon/log";
+import { fieldsOf, valueOf } from "../../../src/utils/logfmt";
 import { effectsOf } from "../../helpers/click";
 import { effectsUrl, VERB_RUN } from "../../../src/click/wire";
 
@@ -287,5 +293,62 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
     expect(shown).not.toContain("/h/forged");
     await click(daemon, viewerLink(await renderRaw(), "✕")!.url);
     expect(await render()).not.toContain("/h/forged");
+  });
+
+  // [LAW:nothing-unseen] A source's failure is said by the event of the render
+  // that meets it starting, failing another way and stopping, each naming the
+  // source's variable, and by no event while it fails the same way.
+  test("a source that starts failing, fails another way and recovers is named by the events that meet each move, and by none while it stands", async () => {
+    const sid = "sources-e2e-fails";
+    const name = "plugins.p.status";
+    const ask = () =>
+      frameRequest(daemon, { ...body(), hookData: hookData(sid, projectDir) });
+    const written = () =>
+      renderEventsOf(logLines(env), sid).map((line) => fieldsOf(line));
+    // The session's file, landed whole by rename as the program writes it.
+    const land = (text: string): void => {
+      const tmp = path.join(storage, `.${sid}.tmp`);
+      fs.writeFileSync(tmp, text);
+      fs.renameSync(tmp, path.join(storage, `${sid}.json`));
+      directories.change(storage, `${sid}.json`);
+    };
+    // Renders until an event past the `seen` written before names `moved`.
+    const untilSaid = async (seen: number, what: string) => {
+      await until(
+        async () => {
+          await ask();
+          return written()
+            .slice(seen)
+            .some((event) => event.get("sourcesMoved") === name);
+        },
+        () => `the event that met ${what}; written:\n${JSON.stringify(written().map((e) => [...e]))}`,
+        10_000,
+      );
+      return written();
+    };
+
+    await ask();
+    const [first] = await renderLines(env, sid);
+    expect(fieldsOf(first!).get("sourcesFailed")).toBe("-");
+
+    land("{ nope");
+    const started = await untilSaid(1, "the failure starting");
+    expect(started.at(-1)?.get("sourcesFailed")).toBe(name);
+
+    // Failing the same way, the session's next renders write nothing.
+    await ask();
+    await ask();
+    expect(
+      renderEventsOf(await landedLog(daemon, projectDir), sid),
+    ).toHaveLength(started.length);
+
+    land("[1,");
+    const changed = await untilSaid(started.length, "the failure changing");
+    expect(changed.at(-1)?.get("sourcesFailed")).toBe(name);
+
+    land(JSON.stringify({ home: "/h/fixed" }));
+    const recovered = await untilSaid(changed.length, "the recovery");
+    expect(recovered.at(-1)?.get("sourcesFailed")).toBe("-");
+    expect(textOf(await ask())).toContain("home=/h/fixed");
   });
 });

@@ -122,7 +122,8 @@ export const retriedRender = (event: string): boolean =>
   (owedBy(event).length > 0 && fieldsOf(event).get("ended") === "deadline") ||
   (owedBy(event).length === 0 && owedLandings(event).length > 0);
 
-// A session's render events, one per render its client kept, in log order.
+// A session's render events, one per render its client kept that wrote one
+// (a render that went plainly writes none), in log order.
 // A request the client retried is logged once per attempt: after a timeout
 // the attempt it read is the one not timed out, and after an answer that drew
 // a source pending the attempt it kept is the last one.

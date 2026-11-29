@@ -25,7 +25,7 @@ import { joinedEvent, type DaemonEvent } from "../../src/utils/event-hold";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { CrossedFailure } from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
-import { unexpectedTimingProblem } from "../helpers/renderers";
+import { unexpectedTimingProblem, NO_TROUBLE } from "../helpers/renderers";
 
 // A renderer that answers with a diagnostic. Its turns
 // take no time, so both ends time them alike.
@@ -138,6 +138,7 @@ test("both presentation paths carry the displayed event in their turn's answer",
         frame,
         displayedEvents,
         awaiting: { kind: "settled", seq: 1 },
+        trouble: NO_TROUBLE,
       },
     ],
     frames: [

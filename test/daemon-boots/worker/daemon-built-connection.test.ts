@@ -33,9 +33,14 @@ import {
   DAEMON_EVENT_HOLD_S,
   type HeldEvent,
 } from "../../../src/utils/event-hold";
-import { hookData, render, renderBody } from "../../helpers/daemon-e2e";
+import {
+  hookData,
+  landedLog,
+  render,
+  renderBody,
+} from "../../helpers/daemon-e2e";
 import { loggedLines, renderEventsOf } from "../../../scripts/lib/daemon/log";
-import { heldClock } from "../../helpers/held-clock";
+import { heldClock, type HeldClock } from "../../helpers/held-clock";
 import {
   startDaemon,
   statsOf,
@@ -43,7 +48,12 @@ import {
 } from "../../helpers/in-worker-daemon";
 import { memoryConnection } from "../../helpers/memory-connection";
 import { openedOn, type Opened } from "../../helpers/opened-connection";
-import { field, landedEvents, only } from "../../helpers/request-event";
+import {
+  eventOf,
+  field,
+  landedEvents,
+  only,
+} from "../../helpers/request-event";
 import { hearingEvents, holdable } from "../../helpers/renderers";
 import { fakeLauncher } from "../../../scripts/lib/draw-fixtures/fake-launcher";
 import { until } from "../../../scripts/lib/until";
@@ -311,7 +321,14 @@ describe("a connection to a daemon built in this worker", () => {
     older.settled(true);
     expect(await held()).toMatchObject({ revision: 3, answered: false });
 
+    // [LAW:no-ambient-temporal-coupling] The connection confirms its reply
+    // once the answer has flushed, which may be after its client read it, so
+    // the case waits for the confirmation itself.
     await rendered(running, "warning-draw");
+    await until(
+      async () => (await held())?.answered === true,
+      "the delivered reply's answer of the third report",
+    );
     expect(await held()).toMatchObject({ revision: 3, answered: true });
   });
 
@@ -506,10 +523,76 @@ describe("a connection to a daemon built in this worker", () => {
     expect(event).toContain(" queued=500ms ");
   });
 
+  // A render's reply from the daemon's own handling on a held clock, so no
+  // backstop runs; `clientLeft` says whether its client hung up meanwhile.
+  const answeredBy = async (
+    running: InWorkerDaemon,
+    clock: HeldClock,
+    sessionId: string,
+    clientLeft = false,
+  ): Promise<Response> => {
+    const { resp, settled } = await running.daemon.reply(
+      renderRequest(sessionId, clock.now() + 2_000),
+      () => false,
+      running.daemon.stats.accept(),
+      () => clientLeft,
+    );
+    settled(!clientLeft);
+    return resp;
+  };
+
+  // [LAW:verifiable-goals] With nothing wrong, a session's renders after its
+  // first write nothing to the log, and the stats still count every one of
+  // them with its time.
+  test("renders that went plainly write no event, and each is counted with its time", async () => {
+    const clock = heldClock(new Date(), reportingClock);
+    const running = start(clock);
+    const session = "plain-renders";
+    const before = (await statsOf(running.daemon)).requests;
+    for (let i = 0; i < 4; i++)
+      expect(drawn(await answeredBy(running, clock, session))).toContain(
+        "a drawn mark",
+      );
+    const after = (await statsOf(running.daemon)).requests;
+    expect(after.total - before.total).toBe(4);
+    expect(after.took.count - before.took.count).toBe(4);
+    expect(after.plain - before.plain).toBe(3);
+    const written = renderEventsOf(
+      await landedLog(running, projectDir),
+      session,
+    );
+    expect(written).toHaveLength(1);
+  });
+
+  test("a render whose client hung up writes its event, however plainly it drew", async () => {
+    const clock = heldClock(new Date(), reportingClock);
+    const running = start(clock);
+    const session = "left-render";
+    await answeredBy(running, clock, session);
+    expect(await answeredBy(running, clock, session, true)).toMatchObject({
+      ok: false,
+      error: "the statusline reply has no recipient",
+    });
+    await answeredBy(running, clock, session);
+    const written = renderEventsOf(
+      await landedLog(running, projectDir),
+      session,
+    ).map(eventOf);
+    // The first render's, the one whose client left, and none for the plain
+    // render after it.
+    expect(written.map((event) => field(event, "clientLeft"))).toEqual([
+      "N",
+      "Y",
+    ]);
+  });
+
   // [LAW:verifiable-goals] Hold a real render at the renderer boundary so the
   // connection's backstop can win without blocking the process or waiting.
-  test("a render that outlives its request timeout writes timedOut=Y", async () => {
+  // The held render is the session's second, which would have gone plainly
+  // had its client taken it.
+  test("a render that outlives its request timeout writes timedOut=Y, under the id its TIMEOUT carried", async () => {
     const clock = heldClock(new Date(), reportingClock);
+    let holding = false;
     let entered = (): void => {};
     const drawing = new Promise<void>((resolve) => {
       entered = resolve;
@@ -518,7 +601,7 @@ describe("a connection to a daemon built in this worker", () => {
     const renderer = inProcessRenderer((real) => {
       const held = holdable(real);
       return hearingEvents(held.renderer, ({ event }) => {
-        if (event.kind === "request") {
+        if (event.kind === "request" && holding) {
           release = held.hold();
           entered();
         }
@@ -528,19 +611,21 @@ describe("a connection to a daemon built in this worker", () => {
     started = running;
     const opened = openedOn(running.connect());
     try {
+      await answeredBy(running, clock, "ev-backstop");
+      holding = true;
       opened.send(renderRequest("ev-backstop", clock.now() + 2_000));
       await drawing;
       await clock.settle(REQUEST_TIMEOUT_MS + 1);
-      expect(await answered(opened)).toMatchObject({
-        ok: false,
-        code: "TIMEOUT",
-      });
+      const timeout = await answered(opened);
+      if (timeout.ok || timeout.code !== "TIMEOUT")
+        throw new Error(`expected a TIMEOUT: ${JSON.stringify(timeout)}`);
       release();
 
-      const late = only(await landedEvents(process.env, "ev-backstop", 1));
+      const late = (await landedEvents(process.env, "ev-backstop", 2)).at(-1)!;
       expect(field(late, "outcome")).toBe("ok");
       expect(field(late, "timedOut")).toBe("Y");
       expect(field(late, "took")).toBe(`${REQUEST_TIMEOUT_MS + 1}ms`);
+      expect(field(late, "req")).toBe(String(timeout.request));
       expect(opened.received).toHaveLength(1);
       const stats = openedOn(running.connect());
       stats.send({ v: PROTOCOL_VERSION, kind: "stats" });

@@ -46,13 +46,13 @@ import {
   type StatsSnapshot,
 } from "../../../src/daemon/foundations/stats-snapshot";
 import {
+  ansiAnswer,
   click,
   frameRequest,
   linkTo,
   refusedClick,
   render,
   renderBody,
-  renderRequest,
   urlWriting,
   drawnLink,
 } from "../../helpers/daemon-e2e";
@@ -75,12 +75,12 @@ import { writeAtomic } from "../../../src/utils/atomic-write";
 import { until, type Condition } from "../../../scripts/lib/until";
 import { elapsedMs } from "../../../src/time";
 import {
-  keptRenders,
   loggedLines,
   logLines,
   renderEventsOf,
   renderLines,
 } from "../../../scripts/lib/daemon/log";
+import { drawRecords } from "../../helpers/renderers";
 import { POLLED } from "../../../src/config/settings-menu";
 import {
   effectsUrl,
@@ -151,6 +151,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   let env: NodeJS.ProcessEnv;
   let projectDir: string;
   let daemon: InWorkerDaemon;
+  const draws = drawRecords();
 
   const args = (name: keyof typeof CONFIGS): string[] => [
     "cc-candybar",
@@ -282,6 +283,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     for (const [name, text] of Object.entries(CONFIGS))
       writeFileSync(path.join(projectDir, `${name}.json5`), text);
     daemon = startDaemon(prepared.env, {
+      renderer: draws.renderer,
       watchDirectory: systemWatchDirectory,
       tmuxObserver: () => ({
         observe(_socket, events) {
@@ -352,9 +354,11 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       },
       "statusline",
     );
-    const events = await renderLines(env, "feed-rate", 2);
-    expect(events[0]).toContain(" feeds=- ");
-    const fps = /feeds=statusline:1sub\/(\d+)fps\/shown /u.exec(events.at(-1)!);
+    // The later render went plainly and wrote no event: its draw's record
+    // says what it drew.
+    const feeds = draws.of("feed-rate").map((record) => record.get("feeds"));
+    expect(feeds[0]).toBe("-");
+    const fps = /^statusline:1sub\/(\d+)fps\/shown$/u.exec(feeds.at(-1)!);
     expect(fps).not.toBeNull();
     // 30 a second while the bar moves; a third of that leaves room for a slow
     // CI box, and is far past the one a second a polled bar reaches.
@@ -864,7 +868,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await frameRequest(sockPath, body);
     const stream = subscribeUntilEnd(sid, "pane");
     await until(() => stream.live().length > 0, "the stream's frame");
-    const output = await renderRequest(sockPath, body);
+    const output = await ansiAnswer(sockPath, body);
     const frame = await frameRequest(sockPath, body);
     expect(textOf(frame)).toContain(HANDOFF_BUTTON);
     expect(frame).toMatchObject({
@@ -946,17 +950,11 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     ]);
     // A reader asking for the Frame is answered the line the statusline shows.
     const handoffFrame = await frameRequest(sockPath, body);
-    expect(composeBar(handoffFrame)).toBe(await renderRequest(sockPath, body));
+    expect(composeBar(handoffFrame)).toBe(await ansiAnswer(sockPath, body));
     expect(handoffFrame).toMatchObject({ nextChange: Infinity, pending: [] });
-    // [LAW:no-ambient-temporal-coupling] Waited for as the fact itself, not
-    // as one more event than a count read before the render: a retry of the
-    // first render can land its event after that count is taken.
-    await loggedLines(
-      env,
-      (lines) => keptRenders(lines, sid),
-      (found) => / handoff=pane /.test(found.at(-1) ?? ""),
-      "the handoff render's event",
-    );
+    // [LAW:nothing-unseen] The draw says which lane it handed the bar to; a
+    // handoff that moved nothing that went wrong writes no event.
+    expect(draws.of(sid).at(-1)?.get("handoff")).toBe("pane");
     const button = linksOf(handedOff).find((l) => l.text.includes("⟲"));
     await click(sockPath, button!.url);
     // The reset took the lane's setting out of the file it was in.
@@ -1053,12 +1051,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       // receives the bar and the handoff still shows the native setup warning.
       `🧪 ${HANDOFF_BUTTON} ⚠ 1`,
     ]);
-    await loggedLines(
-      env,
-      (lines) => keptRenders(lines, sid),
-      (found) => / handoff=window /.test(found.at(-1) ?? ""),
-      "the handoff render's event",
-    );
+    expect(draws.of(sid).at(-1)?.get("handoff")).toBe("window");
     const button = linksOf(handedOff).find((l) => l.text.includes("⟲"));
     await click(sockPath, button!.url);
     expect(
@@ -1208,7 +1201,9 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         ),
       async () => {
         await render(sockPath, sid, projectDir, { termCols: ++cols }, args("fileLane"));
-        return renderEvents(sid).some((line) => line.includes(" lanes=statusline "));
+        // A render that only moved the lanes went plainly and wrote no
+        // event: its draw's record says what lanes it drew with.
+        return draws.of(sid).some((record) => record.get("lanes") === "statusline");
       },
       "the statusline feed enabled by the config reload",
     );
