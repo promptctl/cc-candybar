@@ -48,6 +48,7 @@ import { HOST } from "../scripts/lib/host";
 import { admitClick, encodeSegments, VERB_UNDO } from "../src/click/wire";
 import { displayDigestOf } from "../src/config/displayed-config";
 import { TEST_SIGNER } from "./helpers/link-signer";
+import { ACTS_ON_DAEMON } from "../src/daemon/foundations/protocol";
 
 const S = sessionIdOf("s");
 const CLOCK = handClock({ now: () => 0, monotonic: () => 0 as Monotonic });
@@ -227,9 +228,8 @@ test("a renderer cannot send a held control's edit or conditional state to a dif
     output(event.kind === "click" ? [edit] : [], [ORIGIN, elsewhere]),
   );
   await host.answer(() => ({ kind: "event", event: due }));
-  const turn = await host.answerClick(S, () => ({
+  const turn = await host.answerClick(S, ACTS_ON_DAEMON, () => ({
     kind: "event",
-    actsOn: "daemon",
     event: {
       kind: "click",
       placementSeed: "test-click",

@@ -1,5 +1,5 @@
-// The host's held stores: a write a file refuses is the turn's taking's
-// failure, which the host says on every bar, and the write is still held.
+// The host's held stores: a write a file refuses is told by its storage, and
+// the write is still held.
 
 import { HeldStores, type ProfileStorage } from "../../src/daemon/held-stores";
 import { commandTray } from "../../src/config/command-tray";
@@ -11,6 +11,7 @@ import { ephemeralSessionFile } from "../../src/daemon/session-state-file";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { heldClock } from "../helpers/held-clock";
 import { heldStorage } from "../helpers/held-storage";
+import type { StoreStanding } from "../../src/daemon/foundations/stored-file";
 import type {
   HistoryEdit,
   SessionHistory,
@@ -24,7 +25,10 @@ const step = [
 const append = { kind: "append", step } as const;
 const STEP = { past: [step], future: [] };
 
-function held(storage: Partial<ProfileStorage>): HeldStores {
+function held(
+  storage: Partial<ProfileStorage>,
+  told: (standing: StoreStanding) => void = () => {},
+): HeldStores {
   const stores = new HeldStores(
     {
       session: ephemeralSessionFile(),
@@ -32,6 +36,7 @@ function held(storage: Partial<ProfileStorage>): HeldStores {
       ...storage,
     },
     heldClock(new Date(1_000_000)),
+    told,
   );
   stores.load();
   return stores;
@@ -53,11 +58,40 @@ test("a replacement restores a committed menu and confirmation without restoring
   expect(replacement.get(S1, EDIT_MODE_KEY)).toBeNull();
 });
 
-test("a history its file refuses throws, and the step is still held", () => {
+// [LAW:no-silent-failure] A file that refuses a write is told by its storage,
+// not thrown into the turn that made it, and what the turn changed is held.
+test("a history its file refuses is told, and the step is still held", () => {
+  const told: StoreStanding[] = [];
+  const error = new Error("ENOSPC");
+  const history = heldStorage<SessionHistory>(undefined, {
+    file: "/state/history.json",
+    save: () => history.land({ ok: false, error }),
+  });
+  const stores = held({ history: history.storage }, (standing) =>
+    told.push(standing),
+  );
+  stores.take([
+    { kind: "steps", store: "settings-history", key: S1, edits: [append] },
+    { kind: "patch", store: "session-state", key: S1, changes: { pick: "a" } },
+  ]);
+  expect(told).toEqual([
+    {
+      store: "Settings history",
+      file: "/state/history.json",
+      behind: error,
+    },
+  ]);
+  expect(stores.current().history[S1]).toEqual(STEP);
+  expect(stores.current().sessions[S1]).toEqual({ pick: "a" });
+});
+
+// [LAW:single-enforcer] Each store its own error boundary: one whose taking
+// throws costs the other none of its share, and the turn still says it threw.
+test("a store whose taking throws leaves the other store its share", () => {
   const stores = held({
-    history: heldStorage<SessionHistory>(undefined, {
+    session: heldStorage<Record<string, string>>(undefined, {
       save: () => {
-        throw new Error("ENOSPC: no space left on device");
+        throw new Error("a save that throws");
       },
     }).storage,
   });
@@ -71,7 +105,7 @@ test("a history its file refuses throws, and the step is still held", () => {
         changes: { pick: "a" },
       },
     ]),
-  ).toThrow("ENOSPC: no space left on device");
+  ).toThrow("a save that throws");
   expect(stores.current().history[S1]).toEqual(STEP);
   expect(stores.current().sessions[S1]).toEqual({ pick: "a" });
 });
@@ -163,6 +197,7 @@ test("a boot read before the load is refused", () => {
   const stores = new HeldStores(
     { session: ephemeralSessionFile(), history: ephemeralSessionFile() },
     heldClock(new Date(1_000_000)),
+    () => {},
   );
   expect(() => stores.current()).toThrow(
     "Session picks is read before its load",

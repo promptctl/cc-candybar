@@ -24,6 +24,12 @@ import type { DaemonPaths } from "./paths.js";
 import type { Timekeeper } from "../time.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import {
+  LANDED,
+  standingOf,
+  type Landed,
+  type StoreStanding,
+} from "./foundations/stored-file.js";
+import {
   HostSessionImage,
   durableWritesOf,
   type DurableWrite,
@@ -108,6 +114,10 @@ export class SessionJournal implements SessionPersistence {
   // A refused append leaves the live image authoritative until the next
   // successful checkpoint. Repeated disk failures retain no unbounded queue.
   private checkpointOwed = false;
+  // [LAW:no-silent-failure] What each write a change makes came to. A refused
+  // one stands behind on every bar until a write lands, as every per-session
+  // file does, and does not fail the click: the host holds its change.
+  private readonly landed: (landed: Landed) => void;
   private cancel?: () => void;
   private compaction?: Promise<void>;
   private checkpointAt = 0;
@@ -115,8 +125,10 @@ export class SessionJournal implements SessionPersistence {
     paths: Pick<DaemonPaths, "state" | "sessionState" | "settingsHistory">,
     private readonly clock: Pick<Timekeeper, "defer">,
     private readonly log: DaemonLogger,
+    told: (standing: StoreStanding) => void,
   ) {
     const dir = path.join(paths.state, "shared-session");
+    this.landed = standingOf("Session state", dir, told);
     this.checkpointFile = path.join(dir, "checkpoint");
     this.journalFile = path.join(dir, "changes");
     this.legacy = new LegacySessionProfiles(paths, path.join(dir, "archive"));
@@ -281,21 +293,21 @@ export class SessionJournal implements SessionPersistence {
     snapshot: () => SessionCheckpoint,
   ): void {
     if (this.checkpointOwed) {
-      if (this.compaction)
-        throw new Error(
-          "session journal recovery is waiting for the active checkpoint",
-        );
-      this.publish({ ...this.header, ...snapshot() });
+      // Still behind. A checkpoint published under a compaction's rename could
+      // be replaced by its older image, so the next change or the close
+      // writes it.
+      if (this.compaction) return;
+      this.written(() => this.publish({ ...this.header, ...snapshot() }));
       return;
     }
     const line = packet({ version: 1, revision, writes });
-    try {
-      fs.appendFileSync(this.journalFile, line, { mode: 0o600 });
-    } catch (error) {
+    if (
+      !this.written(() =>
+        fs.appendFileSync(this.journalFile, line, { mode: 0o600 }),
+      )
+    ) {
       this.checkpointOwed = true;
-      throw new Error(
-        `cannot append shared session journal ${this.journalFile}: ${asError(error).message}`,
-      );
+      return;
     }
     this.length += Buffer.byteLength(line);
     // Run outside the originating click. A commit arriving during the
@@ -331,6 +343,18 @@ export class SessionJournal implements SessionPersistence {
       );
     }
   }
+  // [LAW:single-enforcer] Every write a change makes says what it came to.
+  private written(write: () => void): boolean {
+    try {
+      write();
+    } catch (error) {
+      this.landed({ ok: false, error: asError(error) });
+      return false;
+    }
+    this.landed(LANDED);
+    return true;
+  }
+
   async close(
     snapshot: SessionCheckpoint,
     names: ReadonlySet<RendererName>,
@@ -365,6 +389,10 @@ export class SessionJournal implements SessionPersistence {
 export function fileSessionStores(
   paths: DaemonPaths,
   clock: Timekeeper,
-): (log: DaemonLogger) => HostSessions {
-  return (log) => new HostSessions(new SessionJournal(paths, clock, log), log);
+): (
+  log: DaemonLogger,
+  told: (standing: StoreStanding) => void,
+) => HostSessions {
+  return (log, told) =>
+    new HostSessions(new SessionJournal(paths, clock, log, told), log);
 }

@@ -144,8 +144,9 @@ export class HostSessions implements SessionStores {
       try {
         this.persist(accepted.durable);
       } finally {
-        // A refused disk write still changed the live session. Its peers
-        // observe that decision while its caller learns persistence failed.
+        // The live session changed even if persisting it throws, so its
+        // peers observe the decision before the failure reaches its caller.
+        // A disk the journal cannot write is not thrown: it stands behind.
         if (!this.closed) {
           published?.(this.revision, accepted.writes);
           if (accepted.writes.length > proposals.length)

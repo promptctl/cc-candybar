@@ -75,7 +75,7 @@ describe("a daemon aimed by its paths value", () => {
         daemonLog,
         systemTimekeeper,
         fileSessionStores(aimed, systemTimekeeper),
-      ).sessionStores(() => {});
+      ).sessionStores(() => {}, () => {});
       stores.load();
       const second = rendererNameOf("second");
       stores.prepare([
@@ -129,7 +129,7 @@ describe("a daemon aimed by its paths value", () => {
       const retiredContents = '{"already recorded":"drawn"}\n';
       fs.mkdirSync(aimed.state, { recursive: true });
       fs.writeFileSync(retiredFile, retiredContents);
-      const storage = adapters.sessionStores(() => {});
+      const storage = adapters.sessionStores(() => {}, () => {});
       storage.load();
       storage.prepare([
         {

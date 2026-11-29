@@ -11,6 +11,7 @@ import { SessionJournal } from "../src/daemon/session-journal";
 import { profilePaths } from "../src/daemon/paths";
 import { heldClock } from "./helpers/held-clock";
 import type { Change } from "../src/renderer-interface/history-storage";
+import type { StoreStanding } from "../src/daemon/foundations/stored-file";
 
 const main = MAIN_RENDERER,
   peer = rendererNameOf("peer"),
@@ -32,10 +33,16 @@ const paths = () => ({
 const named = () => profilePaths(paths(), peer);
 const journal = () => path.join(dir, "shared-session", "changes");
 const logs: string[] = [];
+const standings: StoreStanding[] = [];
 const clock = () => heldClock(new Date(1700000000000));
 const build = (time = clock()) =>
   new HostSessions(
-    new SessionJournal(paths(), time, (_, message) => logs.push(message)),
+    new SessionJournal(
+      paths(),
+      time,
+      (_, message) => logs.push(message),
+      (standing) => standings.push(standing),
+    ),
   );
 const put = (file: string, data: unknown) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -44,6 +51,7 @@ const put = (file: string, data: unknown) => {
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-shared-profiles-"));
   logs.length = 0;
+  standings.length = 0;
 });
 afterEach(() => fs.rmSync(dir, { force: true, recursive: true }));
 
@@ -343,21 +351,28 @@ test("an older renderer editing a partially published handoff retains all three 
   );
 });
 
-test("a refused append is held live and the next successful write makes both clicks recoverable", async () => {
+// [LAW:no-silent-failure] A refused append is told, not thrown into the click
+// that made it: the journal stands behind until a write lands.
+test("a refused append is held live, stands behind, and the next successful write makes both clicks recoverable", async () => {
   const first = build();
   first.load();
   fs.mkdirSync(journal());
-  expect(() =>
-    first.take([
-      {
-        kind: "patch",
-        store: "session-state",
-        key: sid,
-        changes: { theme: "nord" },
-      },
-    ]),
-  ).toThrow(/cannot append shared session journal/);
+  first.take([
+    {
+      kind: "patch",
+      store: "session-state",
+      key: sid,
+      changes: { theme: "nord" },
+    },
+  ]);
   expect(first.current(main).state.sessions[sid]?.theme).toBe("nord");
+  expect(standings).toEqual([
+    {
+      store: "Session state",
+      file: path.dirname(journal()),
+      behind: expect.objectContaining({ code: "EISDIR" }),
+    },
+  ]);
   fs.rmdirSync(journal());
   first.take([
     {
@@ -367,6 +382,11 @@ test("a refused append is held live and the next successful write makes both cli
       changes: { padding: "2" },
     },
   ]);
+  expect(standings.at(-1)).toEqual({
+    store: "Session state",
+    file: path.dirname(journal()),
+    behind: null,
+  });
   const afterCrash = build();
   afterCrash.load();
   expect(afterCrash.current(main).state.sessions[sid]).toEqual({
