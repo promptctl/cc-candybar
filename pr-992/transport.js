@@ -94745,7 +94745,7 @@ var msOf2 = (ms) => ms === null ? "-" : `${ms}ms`;
 function recorded(facts, delivered) {
   facts.push(...delivered.record);
 }
-async function answerStatusline(host, publish, collector, clock, closing, log, locate, arrived2, environment2, id2, recipient, facts) {
+async function answerStatusline(host, publish, collector, clock, closing, locate, arrived2, environment2, id2, recipient, facts) {
   const { req, error: checkoutError } = located(arrived2, locate);
   const session = req.hookData.session_id;
   const settledPresents = /* @__PURE__ */ new WeakSet();
@@ -96231,7 +96231,6 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
           parts.collector,
           clock,
           parts.closing,
-          parts.log,
           parts.checkoutLocation,
           checked.req,
           // [LAW:one-source-of-truth] The book's, the newest request's, so a
@@ -99365,11 +99364,8 @@ var ObservableLru = class {
     this.order.add(key);
     runInAction(() => {
       this.values.set(key, value);
-      for (const oldest of this.order) {
-        if (this.order.size <= this.max) break;
-        this.order.delete(oldest);
+      for (const oldest of evictedPast(this.order, this.max))
         this.values.delete(oldest);
-      }
     });
   }
 };
