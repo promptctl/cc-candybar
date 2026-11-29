@@ -174,11 +174,6 @@ export class PaneVisibility {
     return this.losses.get(socket);
   }
 
-  // The panes of the server's last read, while it is heard.
-  view(socket: string): TmuxServerView | null {
-    return this.servers.get(socket)?.view ?? null;
-  }
-
   shown(hint: TmuxHint | null | undefined): boolean {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;

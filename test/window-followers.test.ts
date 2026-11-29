@@ -6,7 +6,6 @@ import {
   runInAction,
 } from "mobx";
 import { SOURCE_PANE_CLOSED } from "../src/bar-window/exit";
-import type { TmuxServerView } from "../src/daemon/pane-visibility";
 import { WindowFollowers } from "../src/daemon/window-followers";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
 import type { ChannelOpts, LaunchResult } from "../src/proc/launcher";
@@ -15,11 +14,10 @@ import { heldClock } from "./helpers/held-clock";
 const OK: LaunchResult = { ok: true, stdout: "", stderr: "", exitCode: 0 };
 
 // Followers that never run: each channel ends when the test says so. The
-// host's losses and views stand in for its observer of each server.
+// host's losses stand in for its observer of each server.
 function followers() {
   const clock = heldClock(new Date(0));
   const losses = observable.map<string, string>();
-  const views = new Map<string, TmuxServerView>();
   const log = jest.fn();
   const channels: Array<{
     opts: ChannelOpts;
@@ -43,12 +41,9 @@ function followers() {
     clock,
     log,
     true,
-    {
-      loss: (socket) => losses.get(socket),
-      view: (socket) => views.get(socket) ?? null,
-    },
+    { loss: (socket) => losses.get(socket) },
   );
-  return { clock, channels, windows, losses, views, log };
+  return { clock, channels, windows, losses, log };
 }
 
 test("placement changes reuse a follower and a new session waits for the pane's prior owner to exit", async () => {
@@ -212,8 +207,8 @@ test("a demand for one session re-derives no other session's issue", () => {
   stop();
 });
 
-test("a follower's report that Claude's pane closed parks its session unless the host still reads that pane on the server it was followed on", async () => {
-  const { clock, channels, windows, views } = followers();
+test("a follower's report that Claude's pane closed parks its session until the session speaks from that pane", async () => {
+  const { clock, channels, windows } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", truecolor: null };
   const closed: LaunchResult = {
@@ -224,62 +219,31 @@ test("a follower's report that Claude's pane closed parks its session unless the
     stderr: "",
     signal: null,
   };
-  const server = (serverPid: number, id: string): TmuxServerView => ({
-    serverPid,
-    panes: new Map([
-      [id, { shown: true, zoomed: false, mouse: false, process: null }],
-    ]),
-  });
-  const view = (next: TmuxServerView | null) => {
-    if (next) views.set("/tmp/one", next);
-    else views.delete("/tmp/one");
-    windows.viewed("/tmp/one");
-  };
-  const end = async (n: number) => {
-    channels[n]!.finish(closed);
-    await clock.settle(0);
-  };
-  // A follower started before the host read its pane is bound to the first
-  // server the host reads it on.
   windows.declare(new Map([[a, { pane, placement: "inset" }]]));
-  view(server(7, "%1"));
-  // The host still reads the pane on that server: the report restarts.
-  await end(0);
+  channels[0]!.finish(closed);
+  await clock.settle(0);
   expect(windows.issue(a)).toBe("Claude's tmux pane closed");
-  await clock.settle(5000);
-  expect(channels).toHaveLength(2);
-  // The host no longer reads it: the session waits, through any delay.
-  view(null);
-  await end(1);
+  // However long it waits, nothing but the session's own word lifts it: a
+  // server at the socket can be a new one reusing the pane id.
   await clock.settle(60_000);
+  expect(channels).toHaveLength(1);
+  // A request naming another pane is not word from this one.
+  windows.heardFrom(a, { ...pane, pane: "%2" });
+  windows.heardFrom(a, { ...pane, socket: "/tmp/two" });
+  windows.heardFrom(sessionIdOf("b"), pane);
+  expect(channels).toHaveLength(1);
+  windows.heardFrom(a, pane);
   expect(channels).toHaveLength(2);
-  // A new server at the socket numbers its panes afresh, so its %1 is not
-  // Claude's: Claude died with the old server.
-  view(server(8, "%1"));
+  // A follower that is running, or restarting after another exit, is not
+  // parked, so a request starts nothing more.
+  windows.heardFrom(a, pane);
+  channels[1]!.finish();
+  await clock.settle(0);
+  windows.heardFrom(a, pane);
   expect(channels).toHaveLength(2);
-  // Unless the session speaks from that pane: resumed on the new server.
-  windows.heardFrom(a);
-  expect(channels).toHaveLength(3);
-  // Heard before the host reads the pane: it follows once the host does.
-  view(null);
-  await end(2);
-  windows.heardFrom(a);
-  expect(channels).toHaveLength(3);
-  view(server(9, "%1"));
-  expect(channels).toHaveLength(4);
-  view(server(9, "%1"));
-  view(null);
-  await end(3);
-  // The server it was followed on, heard again after its socket came back.
-  view(server(9, "%2"));
-  expect(channels).toHaveLength(4);
-  view(server(9, "%1"));
-  expect(channels).toHaveLength(5);
-  // A new server read while a follower runs does not rebind it: the report
-  // that its pane closed parks, though the new server has a %1.
-  view(server(10, "%1"));
-  await end(4);
   await clock.settle(5000);
-  expect(channels).toHaveLength(5);
-  await windows.close();
+  expect(channels).toHaveLength(3);
+  const ended = windows.close();
+  channels[2]!.finish();
+  await ended;
 });

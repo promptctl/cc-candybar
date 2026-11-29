@@ -197,6 +197,10 @@ export class WindowLayout {
       this.panes(),
       this.tmux(["list-clients", "-F", CLIENTS]).then(fields),
     ]);
+    // [LAW:one-source-of-truth] exception: tmux numbers panes afresh in every
+    // server, and the hint names no server, so a server replaced at the
+    // socket between two reads offers its own pane with this id. The escape
+    // names the server in the hint (candybar-pane-identity-uns6).
     const source = panes.filter((row) => row[0] === this.target.pane);
     const owned = panes.filter((row) => this.mine(row));
     if (placement === "docked") this.rejectedGeometry = undefined;

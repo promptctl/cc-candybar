@@ -137,21 +137,20 @@ test("a window follower's tmux server is observed by the host, whose layout chan
   );
 });
 
-test("a session parked on its follower's report that Claude's pane closed follows again once it speaks from a pane the host reads", async () => {
+test("a session parked on its follower's report that Claude's pane closed follows again once it speaks from that pane", async () => {
   await windowLane(
     exits(SOURCE_PANE_CLOSED),
     async ({ env, observed, followers, behave, speak }) => {
-      // The host has read nothing there yet, so nothing contradicts the report.
       await logged(env, `window sid="${sid}" Claude's tmux pane closed`);
       expect(followers()).toHaveLength(1);
       behave(readsStdin("until-end"));
-      // The session speaks while the host reads no pane for it: it waits.
-      await speak();
-      expect(followers()).toHaveLength(1);
+      // A read of a server with that pane id is not the session's word.
       read(observed.get(socket)!, 80);
+      expect(followers()).toHaveLength(1);
+      await speak();
       await until(
         () => followers().length === 2,
-        "a follower started again for the pane the host read",
+        "a follower started again for the pane the session spoke from",
       );
     },
   );

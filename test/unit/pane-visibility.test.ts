@@ -224,9 +224,9 @@ test("a lost server is observed again on its own, later each time it stays lost,
   expect(delays).toEqual([5000, 10_000, 20_000, 40_000, 60_000, 60_000]);
   expect(registrations).toHaveLength(7);
   registrations.at(-1)!.events.snapshot(snapshot(7, row));
-  expect(visibility.view("/a")?.serverPid).toBe(7);
+  expect(visibility.loss("/a")).toBeUndefined();
   lose();
-  expect(visibility.view("/a")).toBeNull();
+  expect(visibility.loss("/a")).toBe("guardian died");
   expect(timers.due()).toEqual([5000]);
   // A server nobody wants any more is not observed again.
   visibility.reconcile(new Set());
