@@ -53,35 +53,24 @@ const TURNS = 1_700;
 const WARMUP_TICKS = 10;
 const DEFAULT_COLUMNS = 120;
 
-// [LAW:one-source-of-truth] How many render events the daemon has written:
-// every render but those that went plainly. A world's log is its daemon's
-// alone, so this is where the next one lands in it.
-const writtenBy = (stats: StatsSnapshot): number =>
-  stats.requests.total - stats.requests.plain;
-
 // [LAW:no-silent-failure] What makes a warm sample a warm sample, said by the
-// daemon: between the two readings of its counters every render went plainly
-// (src/daemon/stated-troubles.ts), drawing ok with nothing pending and nothing
-// gone wrong moving, save one whose client gave up, whose event drew ok with
-// nothing pending; and no entry, view or compile was built and no request
-// erred. A request the client gave up on is not unsoundness: it is the datum
-// a latency benchmark exists for, counted by the caller.
-async function warmVouched(
+// daemon's counters, each read once it had judged every render it began: an
+// answered tick went plainly (src/daemon/stated-troubles.ts), drawing ok with
+// nothing pending and nothing gone wrong moving, so the window holds at least
+// one plain render per answered tick; and no entry, view or compile was built
+// and no request erred. A tick the client gave up on was never taken, so it
+// wrote its event and is no plain render: it is the datum a latency benchmark
+// exists for, counted by the caller.
+function warmVouched(
   what: string,
-  world: World,
+  answeredTicks: number,
   before: StatsSnapshot,
   after: StatsSnapshot,
-): Promise<void> {
-  const events = await world.events(
-    writtenBy(before),
-    writtenBy(after) - writtenBy(before),
-  );
-  const unsound = events.filter(
-    (e) => e.clientLeft !== "Y" || e.outcome !== "ok" || e.pending !== "-",
-  );
-  if (unsound.length > 0) {
+): void {
+  const plain = after.requests.plain - before.requests.plain;
+  if (plain < answeredTicks) {
     throw new Error(
-      `${what}: ${unsound.length} of ${after.requests.total - before.requests.total} ticks did not go plainly, e.g. ${JSON.stringify(unsound[0])}`,
+      `${what}: ${answeredTicks - plain} of ${answeredTicks} answered ticks did not go plainly; ${after.requests.written - before.requests.written} wrote their events`,
     );
   }
   const moved: string[] = [];
@@ -132,7 +121,7 @@ const WIDTHS = [80, 120, 200] as const;
 const warmTick = (columns: number): Benchmark => ({
   id: `wire.tick.w${columns}`,
   group: "wire",
-  about: `a tick of a settled session, ${columns} columns wide, one after another with no pause: the daemon's service time per tick, as the client's round trip`,
+  about: `a tick of a settled session, ${columns} columns wide, one after another with no pause: the client's round trip per tick, the daemon's service time and the socket's together`,
   samples: 300,
   async run(plan) {
     return inWorld(plan.world, async (world) => {
@@ -142,14 +131,19 @@ const warmTick = (columns: number): Benchmark => ({
       for (let i = 0; i < WARMUP_TICKS; i++) {
         drawn(await world.tick(session, columns, n++), "warm-up");
       }
-      const before = await world.stats();
+      const before = await world.judged();
       const ticks: Tick[] = [];
       for (let i = 0; i < plan.samples; i++) {
         ticks.push(await world.tick(session, columns, n++));
       }
       const unanswered = answered(ticks, `wire.tick.w${columns}`);
-      const after = await world.stats();
-      await warmVouched(`wire.tick.w${columns}`, world, before, after);
+      const after = await world.judged();
+      warmVouched(
+        `wire.tick.w${columns}`,
+        ticks.length - unanswered,
+        before,
+        after,
+      );
       return measured(
         [{ name: "rtt", samples: ticks.map((t) => t.ms) }],
         {
@@ -176,7 +170,7 @@ const concurrentTicks = (sessions: number): Benchmark => ({
         world.session(`s${i}`, SMALL_CHECKOUT, 300),
       );
       await Promise.all(all.map((s) => world.settle(s, DEFAULT_COLUMNS)));
-      const before = await world.stats();
+      const before = await world.judged();
       const perSession: Tick[][] = all.map(() => []);
       const started = performance.now();
       await Promise.all(
@@ -194,8 +188,13 @@ const concurrentTicks = (sessions: number): Benchmark => ({
       );
       const ticks = perSession.flat();
       const unanswered = answered(ticks, `wire.tick.sessions.${sessions}`);
-      const after = await world.stats();
-      await warmVouched(`wire.tick.sessions.${sessions}`, world, before, after);
+      const after = await world.judged();
+      warmVouched(
+        `wire.tick.sessions.${sessions}`,
+        ticks.length - unanswered,
+        before,
+        after,
+      );
       return measured(
         [{ name: "rtt", samples: ticks.map((t) => t.ms) }],
         { sessions, periodMs: PERIOD_MS, unanswered },

@@ -1243,12 +1243,24 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     handle: (req, timedOut, accepted, clientLeft) =>
       admit(
         () => handleRequest(parts, req, timedOut, accepted, clientLeft),
-        () => Promise.resolve(refuseClosingInbound(parts, req, accepted)),
+        () =>
+          Promise.resolve(
+            refuseClosingInbound(parts, req, accepted, {
+              timedOut,
+              clientLeft,
+            }),
+          ),
       ),
     reply: (req, timedOut, accepted, clientLeft) =>
       admit(
         () => replyTo(parts, req, timedOut, accepted, clientLeft),
-        () => Promise.resolve(refuseClosingReply(parts, req.kind, accepted)),
+        () =>
+          Promise.resolve(
+            refuseClosingReply(parts, req.kind, accepted, {
+              timedOut,
+              clientLeft,
+            }),
+          ),
       ),
     subscribe: (sessionId, subscriber) =>
       admit(

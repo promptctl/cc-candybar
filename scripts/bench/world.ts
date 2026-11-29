@@ -41,7 +41,6 @@ import { logPath } from "../../src/daemon/paths.js";
 import type { StatsSnapshot } from "../../src/daemon/foundations/stats-snapshot.js";
 import { parseFrame, type Frame } from "../../src/render/frame.js";
 import type { ClaudeHookData } from "../../src/utils/claude.js";
-import { fieldOf } from "../../src/utils/logfmt.js";
 import { barHook } from "../lib/hook-data.js";
 import { transcriptPath } from "./transcript.js";
 import { BUNDLE, requireCurrentBundle } from "./environment.js";
@@ -54,16 +53,6 @@ import {
   type RepoShape,
 } from "./fixtures.js";
 import { sleep } from "./measure.js";
-
-// What the daemon logged of a render that wrote its event: one that did not
-// go plainly (src/daemon/stated-troubles.ts).
-export interface RenderEvent {
-  readonly outcome: string;
-  // `-` when nothing drew pending.
-  readonly pending: string;
-  // `Y` when the client hung up before the answer.
-  readonly clientLeft: string;
-}
 
 // One Claude Code session: a checkout it works in and a transcript it writes.
 export interface Session {
@@ -113,10 +102,10 @@ export interface World {
   frame(session: Session, columns: number, n: number): Promise<Frame>;
   /** The daemon's own counters, now. */
   stats(): Promise<StatsSnapshot>;
+  /** The daemon's own counters once it has judged every render it began. */
+  judged(): Promise<StatsSnapshot>;
   /** Ticks until the daemon draws the session with nothing pending. */
   settle(session: Session, columns: number): Promise<Settled>;
-  /** The `count` render events after the first `from`, once they have landed. */
-  events(from: number, count: number): Promise<RenderEvent[]>;
   stop(): Promise<void>;
 }
 
@@ -125,8 +114,9 @@ const CLIENT = nodeClientHint("node", BUNDLE);
 // at about the rate Claude Code asks, and given up on after about a minute.
 const SETTLE_PACE_MS = 50;
 const SETTLE_ATTEMPTS = 1200;
-// The daemon writes its log off its event loop; a line lands within this.
-const LOG_LANDS_MS = 10_000;
+// A render is judged once its reply's fate is known; every one in flight
+// is, within this.
+const JUDGED_MS = 10_000;
 const BOOT_BUDGET_MS = 20_000;
 const BOOT_POLL_MS = 25;
 
@@ -277,11 +267,6 @@ async function startWorld(
     throw e;
   }
 
-  const renderEvents = (): RenderEvent[] =>
-    logLines(log)
-      .filter((l) => l.includes("] render sid="))
-      .map(parseRenderEvent);
-
   // What a client reports of the terminal it runs at.
   const clientEnv = (columns: number): NodeJS.ProcessEnv => ({
     PATH: env.PATH,
@@ -365,6 +350,24 @@ async function startWorld(
       return outcome.value;
     },
     stats,
+    // [LAW:no-ambient-temporal-coupling] A render is judged once its reply's
+    // fate is known, which can be after its client read the answer, so the
+    // counters are read once every render the daemon began is judged: none
+    // went plainly or wrote its event behind the reading.
+    async judged() {
+      const deadline = Date.now() + JUDGED_MS;
+      for (;;) {
+        const now = await stats();
+        const { total, plain, written } = now.requests;
+        if (plain + written === total) return now;
+        if (Date.now() >= deadline) {
+          throw new Error(
+            `${total - plain - written} of ${total} renders not judged ${JUDGED_MS} ms after the last tick`,
+          );
+        }
+        await sleep(50);
+      }
+    },
     async settle(session, columns) {
       const started = performance.now();
       let firstMs = 0;
@@ -374,9 +377,10 @@ async function startWorld(
         // [LAW:one-source-of-truth] A tick's bytes cannot say what it drew
         // pending, and a tick that went plainly writes no event, so once a
         // tick is answered the session's Frame says it: a lookup that drew
-        // nothing pending is a bar the next tick draws whole. A tick the
-        // client gave up on may never have reached the daemon, so it is only
-        // asked again.
+        // nothing pending is a bar the next tick draws whole. The tick stays
+        // the attempt, since its round trip is the sample. A tick the client
+        // gave up on may never have reached the daemon, so it is only asked
+        // again.
         if (tick.ok) {
           const looked = await lookup(session, columns, attempts);
           if (looked.kind === "ok" && looked.value.pending.length === 0) {
@@ -393,31 +397,9 @@ async function startWorld(
         `${session.id}: no bar drawn with nothing pending in ${SETTLE_ATTEMPTS} ticks`,
       );
     },
-    async events(from, count) {
-      const deadline = Date.now() + LOG_LANDS_MS;
-      for (;;) {
-        const found = renderEvents();
-        if (found.length >= from + count)
-          return found.slice(from, from + count);
-        if (Date.now() >= deadline) {
-          throw new Error(
-            `${found.length} of ${from + count} render events in the log ${LOG_LANDS_MS} ms after the last tick`,
-          );
-        }
-        await sleep(50);
-      }
-    },
     stop,
   };
   return world;
-}
-
-function parseRenderEvent(line: string): RenderEvent {
-  return {
-    outcome: fieldOf(line, "outcome"),
-    pending: fieldOf(line, "pending"),
-    clientLeft: fieldOf(line, "clientLeft"),
-  };
 }
 
 // A world for the length of `body`, stopped after. When both fail, the body's

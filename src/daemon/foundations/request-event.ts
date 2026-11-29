@@ -67,9 +67,9 @@ function detailOf(outcome: RequestOutcome): RequestFacts {
   }
 }
 
-// [LAW:nothing-unseen][LAW:single-enforcer] The one request event: a request
-// writes this line once, whatever its outcome (a render that went plainly
-// writes none: src/daemon/stated-troubles.ts), so the requests that fail are
+// [LAW:nothing-unseen][LAW:single-enforcer] The one request event: a click
+// writes it once, whatever its outcome, and so does every render but one that
+// went plainly (src/daemon/stated-troubles.ts). The requests that fail are
 // described by the same fields as the ones that succeed, and every request
 // kind is read the same way: its name, then each fact as a logfmt field.
 export function requestEvent(

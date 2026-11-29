@@ -117,7 +117,7 @@ import type { SessionStateRW } from "../renderer-interface/session-state.js";
 import {
   describeWarning,
   frameWarnings,
-  warningChanges,
+  warningsMoved,
 } from "./render-warnings.js";
 import type { Acceptance, FrameCandidate } from "./presented-frames.js";
 import {
@@ -797,7 +797,7 @@ export function drawRender(
     ),
   ];
   const diagnosticsRecord = frameWarnings(warnings, faults);
-  const change = warningChanges(
+  const warningsNew = warningsMoved(
     diagnosticsRecord,
     presentations.diagnostics(sessionId, drawing.by),
   );
@@ -839,7 +839,7 @@ export function drawRender(
     // What the indicator counted, and whether this frame's warnings moved
     // its renderer's record (`new`) or matched it (`kept`).
     diag: String(diagnostics.length),
-    warnRecord: change.moved ? "new" : "kept",
+    warnRecord: warningsNew ? "new" : "kept",
     // The message the viewer showed in the body's place, `-` while closed.
     viewer:
       viewing === null

@@ -48,6 +48,7 @@ import {
   renderOutput,
   saidOf,
   sendClick,
+  sendRender,
   type RenderAsk,
   type SessionRenderAsk,
 } from "../../scripts/lib/daemon/requests";
@@ -102,13 +103,7 @@ export async function ansiAnswer(
   target: DaemonTarget,
   request: SuiteAsk,
 ): Promise<string> {
-  const resp = await sendDaemonRequest(target, {
-    v: PROTOCOL_VERSION,
-    kind: "render",
-    deadline: endpointOf(target).now() + REPLY_BUDGET_MS,
-    ...asked(request),
-    encoding: "ansi",
-  });
+  const resp = await sendRender(target, asked(request), "ansi");
   if (!resp.ok || !("output" in resp))
     throw new Error(`expected an ANSI answer: ${JSON.stringify(resp)}`);
   return resp.output;
@@ -197,8 +192,9 @@ let barriers = 0;
 
 // [LAW:no-ambient-temporal-coupling] `target`'s log once every line logged
 // before this call has landed: the log writes its lines in order, and a
-// fresh session's first render always writes its event, so once that event
-// is there every line before it is too. What a case reads to say a render
+// fresh session's first render always writes its event (its faults have no
+// record to be kept against: src/daemon/stated-troubles.ts), so once that
+// event is there every line before it is too. What a case reads to say a render
 // wrote no event.
 export async function landedLog(
   target: DaemonTarget,

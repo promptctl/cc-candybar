@@ -4,9 +4,9 @@
 // starts, changes or stops is said by the event that meets it.
 
 import type { SessionId } from "../../src/daemon/foundations/session-id";
+import { badRequest } from "../../src/daemon/foundations/verb-error";
 import {
   StatedTroubles,
-  type Drew,
   type Rendered,
   type Stated,
 } from "../../src/daemon/stated-troubles";
@@ -14,47 +14,73 @@ import { spelledFaults } from "../../src/renderer-interface/noted-faults";
 import {
   movedSources,
   type FailedSource,
+  type Trouble,
 } from "../../src/renderer-interface/trouble";
 
 const SESSION = "s1" as SessionId;
-const NOTHING_WRONG: Stated = {
-  faults: spelledFaults([]),
-  failedSources: [],
-  checkoutError: null,
-};
+const NOTHING_WRONG: Trouble = { faults: spelledFaults([]), failedSources: [] };
 const MISSING: FailedSource = {
   name: "plugins.lit.data",
   failedAt: "read",
   reason: "ENOENT: no such file or directory",
 };
-const FAULTED: Stated = {
+const FAULTED: Trouble = {
   ...NOTHING_WRONG,
   faults: spelledFaults([
     { level: "warning", kind: "load", message: "unknown key `colr`" },
   ]),
 };
+const UNLOCATED = "ELOOP: too many symbolic links";
 
-const drew = (stated: Stated, clean = true, session = SESSION): Drew => ({
-  session,
+// A render that answered ok, settled with nothing drawn pending unless said.
+const answered = (
+  trouble: Trouble = NOTHING_WRONG,
+  {
+    clean = true,
+    checkoutError = null as string | null,
+    session = SESSION,
+  } = {},
+): Rendered => ({
+  outcome: { kind: "ok" },
   clean,
+  stated: { session, checkoutError, trouble },
+});
+// A render that failed, stating what it reached.
+const failed = (stated: Stated | null): Rendered => ({
+  outcome: badRequest("it failed"),
+  clean: false,
   stated,
 });
-const plainly = (stated: Stated = NOTHING_WRONG): Rendered => ({
-  ok: true,
-  taken: true,
-  drew: drew(stated),
-});
 
-// Each render's verdict, in order.
-const verdicts = (renders: readonly Rendered[], judge = new StatedTroubles()) =>
-  renders.map((render) => judge.judge(render));
+// Each render's verdict, in order, every reply delivered unless said.
+const verdicts = (
+  renders: readonly (Rendered | readonly [Rendered, boolean])[],
+  judge = new StatedTroubles(),
+) =>
+  renders.map((render) =>
+    Array.isArray(render)
+      ? judge.judge(render[0], render[1])
+      : judge.judge(render as Rendered, true),
+  );
+// What each verdict said moved of `field`, or `plain`.
+const said = (
+  field: "faults" | "sourcesMoved" | "checkoutError",
+  ...renders: Parameters<typeof verdicts>
+) =>
+  verdicts(...renders).map((verdict) =>
+    verdict.kind === "plain" ? "plain" : verdict.notes[field],
+  );
 
 describe("a render's event", () => {
-  test("is written for a session's first render, its faults whole, and for none of the plain renders after it", () => {
-    expect(verdicts([plainly(), plainly(), plainly()])).toEqual([
+  test("is written for a session's first render, everything it states spelled whole, and for none of the plain renders after it", () => {
+    expect(verdicts([answered(), answered(), answered()])).toEqual([
       {
         kind: "written",
-        notes: { faults: NOTHING_WRONG.faults, sourcesMoved: "-" },
+        notes: {
+          checkoutError: "-",
+          faults: NOTHING_WRONG.faults,
+          sourcesMoved: "-",
+        },
       },
       { kind: "plain" },
       { kind: "plain" },
@@ -63,55 +89,70 @@ describe("a render's event", () => {
 
   test("is written for each session's first render, whichever session rendered before", () => {
     const judge = new StatedTroubles();
-    judge.judge(plainly());
+    judge.judge(answered(), true);
     expect(
-      judge.judge({ ok: true, taken: true, drew: drew(NOTHING_WRONG, true, "s2" as SessionId) })
+      judge.judge(answered(NOTHING_WRONG, { session: "s2" as SessionId }), true)
         .kind,
     ).toBe("written");
   });
 
-  test.each<[string, Rendered]>([
-    ["refused, threw or was abandoned, presenting no frame", { ok: false, taken: true, drew: null }],
-    ["could not be sent", { ok: false, taken: true, drew: drew(NOTHING_WRONG) }],
-    ["was told TIMEOUT, or whose client hung up", { ok: true, taken: false, drew: drew(NOTHING_WRONG) }],
-    ["ended other than settled, or drew a value pending", { ok: true, taken: true, drew: drew(NOTHING_WRONG, false) }],
-  ])("is written for a render that %s, nothing having moved", (_, render) => {
+  test.each<[string, Rendered, boolean]>([
+    ["was refused before its checkout was looked up", failed(null), true],
+    [
+      "failed after its frame was drawn",
+      failed({ session: SESSION, checkoutError: null, trouble: NOTHING_WRONG }),
+      true,
+    ],
+    [
+      "failed before a draw made a frame",
+      failed({ session: SESSION, checkoutError: null, trouble: null }),
+      true,
+    ],
+    ["its client did not take", answered(), false],
+    [
+      "ended other than settled, or drew a value pending",
+      answered(NOTHING_WRONG, { clean: false }),
+      true,
+    ],
+  ])("is written for a render that %s, nothing having moved", (_, render, delivered) => {
     const judge = new StatedTroubles();
-    judge.judge(plainly());
-    expect(judge.judge(render).kind).toBe("written");
-    // Such a render stated what its frame met, or nothing of it, so the
+    judge.judge(answered(), true);
+    expect(judge.judge(render, delivered).kind).toBe("written");
+    // Such a render stated what the record holds, or nothing of it, so the
     // record still holds: the next plain render writes none.
-    expect(judge.judge(plainly())).toEqual({ kind: "plain" });
+    expect(judge.judge(answered(), true)).toEqual({ kind: "plain" });
   });
 
   test("states faults whole when they move, `kept` while they stand, and is written again when they clear", () => {
     expect(
-      verdicts([plainly(), plainly(FAULTED), plainly(FAULTED), plainly()]),
+      verdicts([answered(), answered(FAULTED), answered(FAULTED), answered()]),
     ).toEqual([
       expect.objectContaining({ kind: "written" }),
       {
         kind: "written",
-        notes: { faults: FAULTED.faults, sourcesMoved: "-" },
+        notes: { checkoutError: "-", faults: FAULTED.faults, sourcesMoved: "-" },
       },
       { kind: "plain" },
       {
         kind: "written",
-        notes: { faults: NOTHING_WRONG.faults, sourcesMoved: "-" },
+        notes: {
+          checkoutError: "-",
+          faults: NOTHING_WRONG.faults,
+          sourcesMoved: "-",
+        },
       },
     ]);
   });
 
   test("a written render whose faults stood says `kept`", () => {
-    const judge = new StatedTroubles();
-    judge.judge(plainly(FAULTED));
-    expect(judge.judge({ ...plainly(FAULTED), taken: false })).toEqual({
-      kind: "written",
-      notes: { faults: "kept", sourcesMoved: "-" },
-    });
+    expect(said("faults", [answered(FAULTED), [answered(FAULTED), false]])).toEqual([
+      FAULTED.faults,
+      "kept",
+    ]);
   });
 
   test("names a source when it starts failing, when it fails another way and when it recovers, and nothing while it fails the same way", () => {
-    const failing = (source: FailedSource): Stated => ({
+    const failing = (source: FailedSource): Trouble => ({
       ...NOTHING_WRONG,
       failedSources: [source],
     });
@@ -120,18 +161,17 @@ describe("a render's event", () => {
       failedAt: "parse",
       reason: "Unexpected token",
     };
-    const moved = verdicts([
-      plainly(),
-      plainly(failing(MISSING)),
-      plainly(failing(MISSING)),
-      plainly(failing(unparsed)),
-      plainly(failing(unparsed)),
-      plainly(),
-      plainly(),
-    ]).map((verdict) =>
-      verdict.kind === "plain" ? "plain" : verdict.notes.sourcesMoved,
-    );
-    expect(moved).toEqual([
+    expect(
+      said("sourcesMoved", [
+        answered(),
+        answered(failing(MISSING)),
+        answered(failing(MISSING)),
+        answered(failing(unparsed)),
+        answered(failing(unparsed)),
+        answered(),
+        answered(),
+      ]),
+    ).toEqual([
       "-",
       "plugins.lit.data",
       "plain",
@@ -143,46 +183,52 @@ describe("a render's event", () => {
   });
 
   test("is written when its checkout cannot be located and when it can again, and not while the failure stands", () => {
-    const unlocated: Stated = {
-      ...NOTHING_WRONG,
-      checkoutError: "ELOOP: too many symbolic links",
-    };
+    const unlocated = answered(NOTHING_WRONG, { checkoutError: UNLOCATED });
     expect(
-      verdicts([
-        plainly(),
-        plainly(unlocated),
-        plainly(unlocated),
-        plainly(),
-      ]).map(({ kind }) => kind),
-    ).toEqual(["written", "written", "plain", "written"]);
+      said("checkoutError", [answered(), unlocated, unlocated, answered()]),
+    ).toEqual(["-", UNLOCATED, "plain", "-"]);
+  });
+
+  test("a failure states its checkout's error, so a recovery after it is said even though no ok render stated the failure", () => {
+    expect(
+      said("checkoutError", [
+        answered(),
+        failed({ session: SESSION, checkoutError: UNLOCATED, trouble: null }),
+        answered(),
+      ]),
+    ).toEqual(["-", UNLOCATED, "-"]);
+  });
+
+  test("a failure after its frame was drawn states what the frame met, and what it did not reach stands as last stated", () => {
+    expect(
+      said("faults", [
+        answered(),
+        failed({ session: SESSION, checkoutError: null, trouble: FAULTED }),
+        answered(FAULTED),
+        failed({ session: SESSION, checkoutError: null, trouble: null }),
+        answered(FAULTED),
+      ]),
+    ).toEqual([NOTHING_WRONG.faults, FAULTED.faults, "plain", undefined, "plain"]);
   });
 
   test("is judged against what the last written event stated, never against a render that wrote none", () => {
-    // A render told TIMEOUT that met a failure writes it; the next render,
-    // recovered, is judged against that event and says the recovery.
-    const failing: Stated = { ...NOTHING_WRONG, failedSources: [MISSING] };
+    // A render whose client did not take it, which met a failure, writes it;
+    // the next render, recovered, is judged against that event and says the
+    // recovery.
+    const failing: Trouble = { ...NOTHING_WRONG, failedSources: [MISSING] };
     expect(
-      verdicts([
-        plainly(),
-        { ok: true, taken: false, drew: drew(failing) },
-        plainly(),
-      ]).map((verdict) =>
-        verdict.kind === "plain" ? "plain" : verdict.notes.sourcesMoved,
-      ),
+      said("sourcesMoved", [answered(), [answered(failing), false], answered()]),
     ).toEqual(["-", "plugins.lit.data", "plugins.lit.data"]);
   });
 
   test("is written whole for the session rendered longest ago once more sessions than it keeps have rendered", () => {
     const judge = new StatedTroubles(2);
-    const of = (session: string): Rendered => ({
-      ok: true,
-      taken: true,
-      drew: drew(NOTHING_WRONG, true, session as SessionId),
-    });
+    const of = (session: string): Rendered =>
+      answered(NOTHING_WRONG, { session: session as SessionId });
     verdicts([of("a"), of("b"), of("a"), of("c")], judge);
     // b rendered longest ago, so it was forgotten; a was kept.
-    expect(judge.judge(of("a")).kind).toBe("plain");
-    expect(judge.judge(of("b")).kind).toBe("written");
+    expect(judge.judge(of("a"), true).kind).toBe("plain");
+    expect(judge.judge(of("b"), true).kind).toBe("written");
   });
 });
 

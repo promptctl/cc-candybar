@@ -106,10 +106,12 @@ export interface StatsSnapshot {
     /** Valid compact requests that asked the client for its environment before drawing. */
     environmentMisses: number;
     errored: number;
-    // [LAW:nothing-unseen] Renders that went plainly and wrote no event
-    // (src/daemon/stated-troubles.ts): `total` less these is how many
-    // render events the log was written.
+    // [LAW:nothing-unseen] Each render is judged once its reply's fate is
+    // known (src/daemon/stated-troubles.ts): one that went plainly wrote no
+    // event, and any other wrote one. `total` less both is the renders not
+    // judged yet.
     plain: number;
+    written: number;
     timedOut: number;
     inFlight: number;
     // [LAW:one-source-of-truth] How long each render request took, from its

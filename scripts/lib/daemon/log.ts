@@ -110,6 +110,11 @@ export function owedLandings(event: string): readonly string[] {
 // An answered render whose values are still on their way: its draw owed a
 // source, or drew only values no request waits for, pending. A value a run
 // superseded is pending by design and owed to no one, so it is neither.
+// [LAW:parse-dont-validate] A render event that drew a value pending: one
+// with no `pending=` (a render that failed before its draw) drew none.
+export const drewPending = (event: string): boolean =>
+  listedBy(event, "pending").length > 0;
+
 export const drewAwaitedPending = (event: string): boolean =>
   owedBy(event).length > 0 || owedLandings(event).length > 0;
 

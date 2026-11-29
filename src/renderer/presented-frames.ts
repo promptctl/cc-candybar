@@ -5,18 +5,14 @@ import type { DrawnFrame } from "../dsl/render.js";
 import { SessionEffects } from "../render/effect.js";
 import type { RichText } from "@promptctl/rich-js";
 import type { EffectId } from "../renderer-interface/interface.js";
-import { KEPT_FAULTS } from "../renderer-interface/noted-faults.js";
+import { faultsNote, KEPT_FAULTS } from "../renderer-interface/noted-faults.js";
 import {
   idleAfterDraw,
   MenuIdle,
   type DrawnMenu,
   type Idle,
 } from "./menu-idle.js";
-import {
-  combinedWarnings,
-  warningChanges,
-  type FrameWarnings,
-} from "./render-warnings.js";
+import { combinedWarnings, type FrameWarnings } from "./render-warnings.js";
 
 export type DrawSurface = Drawing["by"];
 const SURFACES: readonly DrawSurface[] = ["request", "feed"];
@@ -139,7 +135,12 @@ export class PresentedFrames {
     const { motion, menu, ...surface } = frame;
     const next: AcceptedFrame = { ...surface, id, target };
     const newer = latest === undefined || id > latest.id;
-    const change = warningChanges(surface.diagnostics, previous?.diagnostics);
+    // A surface with no accepted frame has no fault list, so its first
+    // frame's faults are spelled whole, an empty list included.
+    const faults = faultsNote(
+      surface.diagnostics.faults,
+      previous?.diagnostics.faults,
+    );
     this.sessions.delete(session);
     this.store(session, {
       surfaces: { ...prior.surfaces, [by]: next },
@@ -148,7 +149,7 @@ export class PresentedFrames {
       motion: newer ? motion : prior.motion,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle,
     });
-    return { faults: change.faults === KEPT_FAULTS ? null : change.faults };
+    return { faults: faults === KEPT_FAULTS ? null : faults };
   }
 
   private on(session: SessionId, by: DrawSurface): AcceptedFrame | undefined {

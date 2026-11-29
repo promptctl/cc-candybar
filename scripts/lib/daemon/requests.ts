@@ -19,11 +19,12 @@ import {
   parseFrame,
   type Frame,
 } from "../../../src/render/frame";
-import { fieldsOf } from "../../../src/utils/logfmt";
+import type { RenderEncoding } from "../../../src/render/encodings";
 import { until } from "../until";
 import {
   answeredRender,
   drewAwaitedPending,
+  drewPending,
   owedLandings,
   renderEventsOf,
   retriedRender,
@@ -40,11 +41,15 @@ import {
 // in, as a real client's does: the daemon runs the session's sources and
 // programs in it. A short-lived relay's names one the host already heard, by
 // its key. Its deadline is the reply budget's unless the case states its own.
-export type RenderAsk = Omit<ReaderRenderRequest, "v" | "kind" | "env"> & {
+// Its encoding is the sender's below: each says how it reads the answer.
+export type RenderAsk = Omit<
+  ReaderRenderRequest,
+  "v" | "kind" | "env" | "encoding"
+> & {
   readonly kind?: "render";
   readonly env: Environment;
 };
-export type SessionRenderAsk = Omit<SessionRenderRequest, "v">;
+export type SessionRenderAsk = Omit<SessionRenderRequest, "v" | "encoding">;
 
 // [LAW:no-ambient-temporal-coupling] `TIMEOUT` (request-deadline.ts's REQUEST_TIMEOUT_MS
 // — a real 200ms per-request guard protecting the daemon from one slow request
@@ -89,41 +94,50 @@ export function answeredEvents(log: string, sessionId: string): string[] {
   return renderEventsOf(logLines(log), sessionId).filter(answeredRender);
 }
 
-// A render event that drew a value pending.
-const drewPending = (event: string): boolean =>
-  fieldsOf(event).get("pending") !== "-";
-
-// One render request, retried on TIMEOUT and on an answer that drew a
-// source pending, within the budgets above, answered as the Frame it drew.
-// The one spelling of the transient contract: `renderOutput` and
-// `renderFrame` below both send through it.
-async function renderAnswer(
+// [LAW:one-source-of-truth] The one spelling of a render request as a case
+// sends it, asked once in `encoding`. The deadline it states is the one it
+// waits to: like a real client, it says when it will hang up, so the
+// daemon's wait for its refreshes ends by that or by its own backstop
+// (src/daemon/foundations/request-deadline.ts). A case's own deadline wins.
+export const sendRender = (
   target: DaemonTarget,
   request: RenderAsk | SessionRenderAsk,
-  replyBudgetMs: number,
+  encoding: RenderEncoding,
+  replyBudgetMs = REPLY_BUDGET_MS,
+): Promise<Response> =>
+  sendDaemonRequest(
+    target,
+    {
+      v: PROTOCOL_VERSION,
+      kind: "render",
+      deadline: endpointOf(target).now() + replyBudgetMs,
+      ...request,
+      encoding,
+    },
+    replyBudgetMs,
+  );
+
+// The Frame of a render, as a reader of one render's answer asks for it:
+// retried on TIMEOUT and on an answer that drew a source pending, within the
+// budgets above. The one spelling of the transient contract: `renderOutput`
+// below reads its bytes from it.
+// [LAW:no-ambient-temporal-coupling] Its asks of a session are one at a time,
+// so the session's first event past an ask's count that drew pending is that
+// ask's: an earlier ask that drew pending was waited for, and an earlier one
+// that did not drew nothing pending.
+export async function renderFrame(
+  target: DaemonTarget,
+  request: RenderAsk | SessionRenderAsk,
+  replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<Frame> {
-  const { log, now } = endpointOf(target);
+  const { log } = endpointOf(target);
   const sessionId = request.hookData.session_id;
   const asked = logLines(log).length;
   const firstAskMs = Date.now();
   for (let attempt = 1; ; attempt++) {
     const before = answeredEvents(log, sessionId).length;
     const linesBefore = logLines(log).length;
-    // [LAW:one-source-of-truth] The deadline it states is the one it waits
-    // to: like a real client, it says when it will hang up, so the daemon's
-    // wait for its refreshes ends by that or by its own backstop
-    // (src/daemon/foundations/request-deadline.ts). A case's own deadline wins.
-    const resp = await sendDaemonRequest(
-      target,
-      {
-        v: PROTOCOL_VERSION,
-        kind: "render",
-        deadline: now() + replyBudgetMs,
-        ...request,
-        encoding: "frame",
-      },
-      replyBudgetMs,
-    );
+    const resp = await sendRender(target, request, "frame", replyBudgetMs);
     if (!resp.ok) {
       if (askAgain("render", resp, firstAskMs, replyBudgetMs)) continue;
       // [LAW:nothing-unseen] What the daemon logged across every attempt,
@@ -142,9 +156,7 @@ async function renderAnswer(
     // the daemon's to judge (src/daemon/stated-troubles.ts).
     if (frame.pending.length === 0) return frame;
     // A frame that drew a value pending was no plain render, so its event is
-    // written: the one past the count before this ask that drew pending. An
-    // earlier ask's event may land after that count, and it drew nothing
-    // pending, since this waited for each that did.
+    // written, once its reply's fate is known.
     let event = "";
     await until(
       () =>
@@ -193,15 +205,8 @@ export async function renderOutput(
   request: RenderAsk | SessionRenderAsk,
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<string> {
-  return composeBar(await renderAnswer(target, request, replyBudgetMs));
+  return composeBar(await renderFrame(target, request, replyBudgetMs));
 }
-
-// The Frame of a render, as a reader of one render's answer asks for it.
-export const renderFrame = (
-  target: DaemonTarget,
-  request: RenderAsk | SessionRenderAsk,
-  replyBudgetMs = REPLY_BUDGET_MS,
-): Promise<Frame> => renderAnswer(target, request, replyBudgetMs);
 
 // A click as `cc-candybar url-handle` sends it: the link as it was clicked.
 export function clickBody(url: string) {

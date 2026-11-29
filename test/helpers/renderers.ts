@@ -8,6 +8,7 @@ import type {
 } from "../../src/renderer-interface/interface";
 import { timed } from "../../src/renderer-interface/interface";
 import type { Trouble } from "../../src/renderer-interface/trouble";
+import { spelledFaults } from "../../src/renderer-interface/noted-faults";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import type { RendererPort } from "../../src/daemon/renderer-process";
 import type { HostWorld } from "../../src/daemon/renderer-host";
@@ -17,7 +18,10 @@ import { authorizeRun } from "../../src/daemon/foundations/run-authorization";
 import { TEST_SIGNER } from "./link-signer";
 
 // What a present says of a frame that met nothing wrong.
-export const NO_TROUBLE: Trouble = { faults: "[]", failedSources: [] };
+export const NO_TROUBLE: Trouble = {
+  faults: spelledFaults([]),
+  failedSources: [],
+};
 
 export function unexpectedTimingProblem(message: string): never {
   throw new Error(message);
@@ -134,7 +138,14 @@ export function drawRecords(): {
         return output;
       },
     })),
-    of: (session) => kept.get(session) ?? [],
+    // [LAW:no-silent-failure] A session no request turn drew has no
+    // records, which a case reading them never means.
+    of: (session) => {
+      const records = kept.get(session);
+      if (records === undefined)
+        throw new Error(`no request turn drew session ${session}`);
+      return records;
+    },
   };
 }
 

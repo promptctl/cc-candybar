@@ -186,6 +186,7 @@ describe("RuntimeStats.snapshot", () => {
     stats.environmentMisses = 3;
     stats.requestsErrored = 1;
     stats.requestsPlain = 6;
+    stats.requestsWritten = 3;
     stats.requestsTimedOut = 2;
     stats.inFlight = 1;
     stats.watchersOpened = 5;
@@ -217,6 +218,7 @@ describe("RuntimeStats.snapshot", () => {
       environmentMisses: 3,
       errored: 1,
       plain: 6,
+      written: 3,
       timedOut: 2,
       inFlight: 1,
       took: NO_DURATIONS,
@@ -565,6 +567,7 @@ describe("formatStats", () => {
         total: 100,
         errored: 2,
         plain: 90,
+        written: 9,
         timedOut: 1,
         inFlight: 0,
         took: {
@@ -730,6 +733,7 @@ describe("formatStats", () => {
     );
     expect(out).toContain("env misses    3");
     expect(out).toContain("plain         90");
+    expect(out).toContain("written       9");
     // A name a client chose cannot forge a row: each is a JSON string.
     expect(out).toContain('unknownFields "fast_mode", "x\\n  inFlight      9"');
     expect(out).not.toContain("\n  inFlight      9");
@@ -875,6 +879,7 @@ describe("formatStats", () => {
         total: 0,
         errored: 0,
         plain: 0,
+        written: 0,
         timedOut: 0,
         inFlight: 0,
         took: NO_DURATIONS,

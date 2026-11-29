@@ -1,6 +1,5 @@
 import type { RenderWarning } from "../dsl/render.js";
 import {
-  faultsNote,
   spelledFaults,
   type Fault,
 } from "../renderer-interface/noted-faults.js";
@@ -61,19 +60,17 @@ export function frameWarnings(
   return { warnings, faults: spelledFaults(faults) };
 }
 
-// Both draw notes and a confirmed feed use the last accepted baseline. A
-// missing baseline has no fault list, even when this frame has no faults.
-export function warningChanges(
+// Whether a frame's warnings moved from the last accepted frame's on its
+// surface, which the bar's ⚠ count is the record of.
+export function warningsMoved(
   next: FrameWarnings,
   prior: FrameWarnings | undefined,
-) {
+): boolean {
   const warnings = prior?.warnings ?? [];
-  return {
-    moved:
-      warnings.length !== next.warnings.length ||
-      warnings.some(({ key }, i) => key !== next.warnings[i]?.key),
-    faults: faultsNote(next.faults, prior?.faults),
-  };
+  return (
+    warnings.length !== next.warnings.length ||
+    warnings.some(({ key }, i) => key !== next.warnings[i]?.key)
+  );
 }
 
 // [LAW:single-enforcer] Merge surfaces in display order. A warning repeated

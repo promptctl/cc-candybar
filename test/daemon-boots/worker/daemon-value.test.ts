@@ -583,6 +583,9 @@ describe("the daemon is a value", () => {
         error: "the daemon closed: render refused",
       },
     });
+    // Settled as the connection settles every reply: the render's event is
+    // judged once its fate is known.
+    if (render.kind === "reply") render.settled(true);
     const clicked = await daemon.reply(
       click,
       () => false,

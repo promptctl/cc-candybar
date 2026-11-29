@@ -910,9 +910,9 @@ describe("the request's draws, and its wait for what a draw owes", () => {
 
 // [LAW:verifiable-goals] What the request's event is judged by
 // (src/daemon/stated-troubles.ts): an answer that presented a frame says
-// whether its draws ended settled with nothing drawn pending, and what the
-// frame met that went wrong, its checkout's failure included; a failure
-// presented none.
+// whether its draws ended settled with nothing drawn pending; every answer
+// that reached its checkout states the checkout's failure and what the frame
+// its last draw made met, whatever became of that frame.
 describe("what an answer says its event is judged by", () => {
   const TROUBLE = {
     faults: '[{"level":"error","kind":"load","message":"bad"}]',
@@ -923,13 +923,11 @@ describe("what an answer says its event is judged by", () => {
 
   test("a settled draw that drew nothing pending is clean, and states what its frame met", async () => {
     const { renderer } = scripted(output([{ ...present(1), trouble: TROUBLE }]));
-    const { answered, facts } = await answer(renderer);
-    expect(answered.drew).toEqual({
-      session: SESSION,
+    const { answered } = await answer(renderer);
+    expect({ clean: answered.clean, stated: answered.stated }).toEqual({
       clean: true,
-      stated: { ...TROUBLE, checkoutError: null },
+      stated: { session: SESSION, checkoutError: null, trouble: TROUBLE },
     });
-    expect(facts.get("checkoutError")).toBe("-");
   });
 
   test("a settled draw that drew a value pending is not clean", async () => {
@@ -937,7 +935,7 @@ describe("what an answer says its event is judged by", () => {
       output([{ ...present(1), frame: { ...FRAME, pending: ["git.branch"] } }]),
     );
     const { answered } = await answer(renderer);
-    expect(answered.drew).toMatchObject({ clean: false });
+    expect(answered.clean).toBe(false);
   });
 
   test.each<[string, Awaiting]>([
@@ -952,25 +950,61 @@ describe("what an answer says its event is judged by", () => {
       waitEndsAt: 0,
     });
     expect(answered.outcome).toEqual({ kind: "ok" });
-    expect(answered.drew).toMatchObject({ clean: false });
+    expect(answered.clean).toBe(false);
   });
 
-  test("a checkout that cannot be located is stated, and noted by why", async () => {
+  test("a checkout that cannot be located is stated by why", async () => {
     const { renderer } = scripted(output([present(1)]));
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
+    const { answered } = await answer(renderer, [], [], undefined, {
       locate: () => failed("ELOOP: too many symbolic links", "read"),
     });
-    expect(answered.drew).toMatchObject({
+    expect({ clean: answered.clean, stated: answered.stated }).toMatchObject({
       clean: true,
       stated: { checkoutError: "ELOOP: too many symbolic links" },
     });
-    expect(facts.get("checkoutError")).toBe("ELOOP: too many symbolic links");
   });
 
-  test("a turn that threw presented no frame, so the failure states none", async () => {
+  test("a turn that threw before drawing states its checkout and no frame", async () => {
     const { renderer } = scripted(threwWith([], "boom"));
     const { answered } = await answer(renderer);
     expect(answered.outcome).toMatchObject({ kind: "threw" });
-    expect(answered.drew).toBeNull();
+    expect({ clean: answered.clean, stated: answered.stated }).toEqual({
+      clean: false,
+      stated: { session: SESSION, checkoutError: null, trouble: null },
+    });
+  });
+
+  test("a turn that threw after drawing a frame states what that frame met, though the frame is refused", async () => {
+    const { renderer, heard } = scripted({
+      ...threwWith([], "boom"),
+      effects: [{ ...present(1), trouble: TROUBLE }],
+    });
+    const { answered } = await answer(renderer);
+    expect(answered.outcome).toMatchObject({ kind: "threw" });
+    expect(answered.stated).toMatchObject({ trouble: TROUBLE });
+    await drained();
+    expect(heard).toMatchObject([
+      { kind: "effect-done", of: 1, outcome: { kind: "failed" } },
+    ]);
+  });
+
+  test("a client that leaves while its draw waited states what the frame it drew met", async () => {
+    let left = false;
+    const { renderer } = scripted(
+      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
+    );
+    const { answered } = await answer(renderer, [], [], undefined, {
+      gone: () => left,
+      moved: async () => {
+        left = true;
+        return { kind: "moved" };
+      },
+      waitEndsAt: 5000,
+    });
+    expect(answered.outcome).toMatchObject({ kind: "abandoned" });
+    expect({ clean: answered.clean, stated: answered.stated }).toEqual({
+      clean: false,
+      stated: { session: SESSION, checkoutError: null, trouble: TROUBLE },
+    });
   });
 });

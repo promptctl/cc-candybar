@@ -30,7 +30,7 @@ import type { Collector } from "./collector.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
-import type { Drew } from "./stated-troubles.js";
+import type { Rendered, Stated } from "./stated-troubles.js";
 
 interface Answering {
   readonly resp: Response;
@@ -41,15 +41,9 @@ interface Answering {
   readonly settled: (delivered: boolean) => void;
 }
 
-// [LAW:types-are-the-program] An answer that presented a frame is ok, and says
-// what its event's writer judges of it (src/daemon/stated-troubles.ts); one
-// that presented none is a failure.
-export type StatuslineAnswer =
-  | (Answering & {
-      readonly outcome: { readonly kind: "ok" };
-      readonly drew: Drew;
-    })
-  | (Answering & { readonly outcome: Failure; readonly drew: null });
+// [LAW:types-are-the-program] An answer, as its event is judged
+// (src/daemon/stated-troubles.ts): one that presented a frame is ok.
+export type StatuslineAnswer = Answering & Rendered;
 
 // What the sender of a reply that owes no one anything tells it.
 export const NOTHING_TO_SETTLE = (_delivered: boolean): void => {};
@@ -95,6 +89,8 @@ type Ending =
 
 interface Drawing {
   readonly ending: Ending;
+  // The frame the last draw made for the request, whatever became of it.
+  readonly drawn: Present | null;
   readonly draws: number;
   readonly waited: number;
   // What the first draw owed, the names this request waited for.
@@ -108,14 +104,16 @@ interface Drawing {
 function failed(
   host: RendererHost,
   failure: Failure,
+  stated: Stated,
   doing = "",
 ): StatuslineAnswer {
   return {
     outcome: renderFailure(failure),
+    clean: false,
+    stated,
     resp: failedWith(`renderer ${host.name}: ${doing}${failure.message}`),
     seen: "failed",
     settled: NOTHING_TO_SETTLE,
-    drew: null,
   };
 }
 
@@ -187,6 +185,16 @@ export async function answerStatusline(
 ): Promise<StatuslineAnswer> {
   const { req, error: checkoutError } = located(arrived, locate);
   const session = req.hookData.session_id;
+  // [LAW:no-silent-failure] A failed lookup leaves the location unknown. The
+  // request's event says why, and the bar does not offer to initialize Git.
+  // [LAW:one-source-of-truth] What the event states of what went wrong is
+  // what the request reached: its checkout's lookup, and the frame its last
+  // draw made, whatever became of that frame.
+  const statedBy = (drawing: Drawing | null): Stated => ({
+    session,
+    checkoutError,
+    trouble: drawing?.drawn?.trouble ?? null,
+  });
   // [LAW:single-enforcer] Each of the request's turns is made as its slot
   // comes, and none once the daemon's close has begun: the teardown is
   // closing the views it would open or draw into.
@@ -202,17 +210,18 @@ export async function answerStatusline(
   let configured: HostTurn;
   let drawing: Drawing | null = null;
   // [LAW:types-are-the-program] Every present a turn returned, in its order,
-  // is performed or refused: the first statusline frame for this request
-  // answers it, and nothing else may; a turn that threw answers nothing. A
-  // change was the host's to perform as the turn answered.
-  const presentedBy = (turn: HostTurn): Present | null => {
+  // is performed or refused: the first statusline frame for this request is
+  // the one the turn drew for it, and nothing else may answer it. A turn that
+  // threw answers nothing, so its frame is refused too, though it still says
+  // what the draw met. A change was the host's to perform as the turn
+  // answered.
+  const drawnBy = (turn: HostTurn): Present | null => {
     const done = turn.settlePresentation;
-    let presented: Present | null = null;
+    let drawn: Present | null = null;
     for (const effect of turn.effects) {
       switch (effect.kind) {
         case "present":
-          if (turn.kind === "threw") done(effect, "its turn threw");
-          else if (effect.request !== id)
+          if (effect.request !== id)
             done(
               effect,
               `presents request ${effect.request}, not this turn's ${id}`,
@@ -222,15 +231,18 @@ export async function answerStatusline(
               effect,
               `presents session ${JSON.stringify(effect.session)}, not this request's ${JSON.stringify(session)}`,
             );
-          else if (presented !== null)
+          else if (drawn !== null)
             done(effect, `a second statusline frame for request ${id}`);
-          else presented = effect;
+          else {
+            drawn = effect;
+            if (turn.kind === "threw") done(effect, "its turn threw");
+          }
           break;
         case "change":
           break;
       }
     }
-    return presented;
+    return drawn;
   };
   // [LAW:single-enforcer] The draw is the definition of what a request waits
   // for: each draw says what it still owes (`Present.awaiting`), and the
@@ -253,9 +265,10 @@ export async function answerStatusline(
         abandoned() ? DRAW_ABANDONED : draw(),
       );
       draws++;
-      const answer = presentedBy(turn);
+      const drawn = drawnBy(turn);
       const ended = (ending: Ending): Drawing => ({
         ending,
+        drawn,
         draws,
         waited,
         waitedFor,
@@ -272,7 +285,8 @@ export async function answerStatusline(
             : { kind: "threw", turn, failure: turn.failure },
         );
       }
-      if (answer === null) return ended({ kind: "unpresented", turn });
+      if (drawn === null) return ended({ kind: "unpresented", turn });
+      const answer = drawn;
       // [LAW:single-enforcer] A draw is admitted only while the reply has a
       // recipient (above), and a frame it drew stands as its answer. One the
       // wait ended on is a later moment: a recipient that left during it
@@ -359,18 +373,25 @@ export async function answerStatusline(
     // session, which the event's readers key on (`render sid=`), and says
     // what the context was, whether or not a request turn runs after it.
     recorded(facts, configured);
-    // [LAW:no-silent-failure] A failed lookup leaves the location unknown.
-    // The request says why, and the bar does not offer to initialize Git.
-    noteFacts(facts, { checkoutError: checkoutError ?? "-" });
     if (configured.kind === "threw") {
       noteFacts(facts, { renderer: host.name });
-      return failed(host, configured.failure, "its context turn: ");
+      return failed(
+        host,
+        configured.failure,
+        statedBy(null),
+        "its context turn: ",
+      );
     }
     // [LAW:single-enforcer] The context's matching config turn is part of
     // readiness. Its failure ends this request before the collector wait.
     if (configured.configFailure !== undefined) {
       noteFacts(facts, { renderer: host.name });
-      return failed(host, configured.configFailure, "its config turn: ");
+      return failed(
+        host,
+        configured.configFailure,
+        statedBy(null),
+        "its config turn: ",
+      );
     }
     // [LAW:effects-at-boundaries] The context still serves the shared
     // session, including panes. Only the draws and their wait belong to the
@@ -408,13 +429,15 @@ export async function answerStatusline(
         : `${configured.hopMs + drawHop}ms`,
     renderer: host.name,
   });
+  const stated = statedBy(drawing);
   if (drawing === null || drawing.ending.kind === "abandoned")
     return {
       outcome: DRAW_ABANDONED,
+      clean: false,
+      stated,
       resp: timeoutResponse(id, DRAW_ABANDONED.message),
       seen: "failed",
       settled: NOTHING_TO_SETTLE,
-      drew: null,
     };
   const { ending } = drawing;
   noteFacts(facts, {
@@ -424,12 +447,13 @@ export async function answerStatusline(
         .join(",") || "-",
   });
   if (ending.kind === "closed")
-    return failed(host, failureOf(new DaemonClosing("render")));
-  if (ending.kind === "threw") return failed(host, ending.failure);
+    return failed(host, failureOf(new DaemonClosing("render")), stated);
+  if (ending.kind === "threw") return failed(host, ending.failure, stated);
   if (ending.kind === "unpresented")
     return failed(
       host,
       failureOf(new Error(`presented no statusline frame for request ${id}`)),
+      stated,
     );
   const done = ending.turn.settlePresentation;
   const presented = ending.answer;
@@ -444,7 +468,7 @@ export async function answerStatusline(
   } catch (e) {
     const failure = failureOf(e);
     done(presented, `encoding its frame threw: ${failure.message}`);
-    return failed(host, failure, "its frame could not be encoded: ");
+    return failed(host, failure, stated, "its frame could not be encoded: ");
   }
   // [LAW:nothing-unseen] The bytes' share of the draw's reserve, beside
   // `drew=`.
@@ -453,11 +477,11 @@ export async function answerStatusline(
     outcome: { kind: "ok" },
     resp,
     seen: presented.frame.motion,
-    drew: {
-      session,
-      clean: ending.kind === "settled" && presented.frame.pending.length === 0,
-      stated: { ...presented.trouble, checkoutError },
-    },
+    // [LAW:single-enforcer] Clean is the one ending that owes nothing, with
+    // nothing drawn pending: a frame drawn at its deadline, stalled, stale or
+    // for a session gone is no plain render.
+    clean: ending.kind === "settled" && presented.frame.pending.length === 0,
+    stated: { session, checkoutError, trouble: presented.trouble },
     settled: (took) =>
       done(presented, took ? null : "the client did not take the answer"),
   };
