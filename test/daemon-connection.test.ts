@@ -14,6 +14,7 @@ import {
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { clockOver, systemTimers } from "../src/time";
 import { NOTHING_TO_SETTLE } from "../src/daemon/statusline-answer";
+import { lostBecause, TAKEN } from "../src/daemon/foundations/delivery";
 import type { Subscriber } from "../src/daemon/frame-feed";
 import {
   FRAME_HEADER_BYTES,
@@ -193,7 +194,7 @@ describe("a connection over a stream", () => {
 
     expect(received).toEqual([ANSWER]);
     expect(ended()).toBe(true);
-    expect(settle.mock.calls).toEqual([[true]]);
+    expect(settle.mock.calls).toEqual([[TAKEN]]);
     expect(daemon.stats.inFlight).toBe(0);
     expect(exit).not.toHaveBeenCalled();
   });
@@ -221,7 +222,9 @@ describe("a connection over a stream", () => {
     request.answer(replyWith({ settled: settle }));
     await settled();
     expect(received).toHaveLength(1);
-    expect(settle.mock.calls).toEqual([[false]]);
+    expect(settle.mock.calls).toEqual([
+      [lostBecause("the client was already told TIMEOUT")],
+    ]);
   });
 
   // [LAW:verifiable-goals] A TIMEOUT to a click means its action did not run, so a
@@ -254,7 +257,7 @@ describe("a connection over a stream", () => {
       await settled();
       expect(received).toEqual([ANSWER]);
       expect(ended()).toBe(true);
-      expect(settle.mock.calls).toEqual([[true]]);
+      expect(settle.mock.calls).toEqual([[TAKEN]]);
       expect(daemon.stats.inFlight).toBe(0);
     });
 
@@ -297,7 +300,9 @@ describe("a connection over a stream", () => {
       request.answer(replyWith({ settled: settle }));
       await settled();
       expect(received).toHaveLength(1);
-      expect(settle.mock.calls).toEqual([[false]]);
+      expect(settle.mock.calls).toEqual([
+        [lostBecause("the client was already told TIMEOUT")],
+      ]);
       expect(daemon.stats.requestsTimedOut).toBe(1);
     });
 
@@ -547,7 +552,10 @@ describe("a connection over a stream", () => {
     request.answer(replyWith({ settled: settle }));
     await settled();
     expect(received).toEqual([]);
-    expect(settle.mock.calls).toEqual([[false]]);
+    // The daemon's side ended with the client's, so the write is refused.
+    expect(settle.mock.calls).toEqual([
+      [lostBecause("ERR_STREAM_WRITE_AFTER_END")],
+    ]);
   });
 
   test("a client that hangs up leaves nothing in flight and no backstop armed", async () => {
@@ -610,7 +618,7 @@ describe("a connection over a stream", () => {
     await settled();
 
     expect(exit).toHaveBeenCalledWith(0);
-    expect(settle.mock.calls).toEqual([[false]]);
+    expect(settle.mock.calls).toEqual([[lostBecause("ERR_STREAM_DESTROYED")]]);
   });
 
   test("the exit a reply carries goes unsent with a reply the backstop beat", async () => {
@@ -730,7 +738,14 @@ describe("a connection over a stream", () => {
       ],
       ended: true,
       exits: [[0]],
-      delivered: [[false]],
+      delivered: [
+        [
+          {
+            taken: false,
+            lost: expect.stringMatching(/^it could not be sent: .*byte cap/),
+          },
+        ],
+      ],
     });
     client.destroy();
     await settled();

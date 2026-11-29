@@ -7,7 +7,9 @@
 // case reads the messages the bar's indicator offers beside the event, so the
 // two cannot disagree unseen. A render warning is known only after the
 // walk, so the bar counts it from the frame after the one that met it, and a
-// renderer records every frame's warnings by value.
+// renderer records every frame's warnings by value. A render that went
+// plainly writes no event, so what a later render met is read from its draw's
+// record, the draw's half of the event (`drawRecords`).
 
 import { reportingClock } from "../../../src/daemon/task-throws";
 import {
@@ -22,7 +24,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { textOf, type Frame } from "../../../src/render/frame";
-import { render } from "../../helpers/daemon-e2e";
+import { landedLog, render } from "../../helpers/daemon-e2e";
 import { indicatorOf, readDiagnostics } from "../../helpers/diagnostics-viewer";
 import {
   startDaemon,
@@ -30,9 +32,11 @@ import {
 } from "../../helpers/in-worker-daemon";
 import { heldClock } from "../../helpers/held-clock";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { renderLines } from "../../../scripts/lib/daemon/log";
+import { renderEventsOf, renderLines } from "../../../scripts/lib/daemon/log";
+import { drawRecords } from "../../helpers/renderers";
 import { manualDirectoryWatches } from "../../../scripts/lib/draw-fixtures/directory-watches";
 import { untilHeard } from "../../helpers/reload-signal";
+import { until } from "../../../scripts/lib/until";
 
 jest.setTimeout(30_000);
 
@@ -65,6 +69,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
   let removeTmpDirs: () => void;
   let projectDir: string;
   let daemon: InWorkerDaemon;
+  const draws = drawRecords();
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-warn-e2e");
@@ -74,7 +79,10 @@ describe("a daemon render's event names every warning, and the indicator offers 
     );
     for (const [name, text] of Object.entries(CONFIGS))
       writeFileSync(path.join(projectDir, `${name}.json5`), text);
-    daemon = startDaemon(prepared.env, { watchDirectory: directories.open });
+    daemon = startDaemon(prepared.env, {
+      watchDirectory: directories.open,
+      renderer: draws.renderer,
+    });
   });
 
   afterAll(async () => {
@@ -89,16 +97,18 @@ describe("a daemon render's event names every warning, and the indicator offers 
     path.join(projectDir, `${config}.json5`),
   ];
 
-  // The event of each of the session's renders: one per render, whatever the
-  // helper retried to get its answer, and each met the same warnings.
+  // The session's first render's event, which is always written, and the
+  // record of every draw after it: each met the same warnings.
   const everyRenderReads = async (
     sessionId: string,
-    answers: number,
     field: string,
     value: string,
   ) => {
-    for (const line of await renderLines(env, sessionId, answers))
-      expect(fieldOf(field)(line)).toBe(value);
+    const [first] = await renderLines(env, sessionId);
+    expect(fieldOf(field)(first!)).toBe(value);
+    const records = draws.of(sessionId);
+    expect(records.length).toBeGreaterThan(0);
+    for (const record of records) expect(record.get(field)).toBe(value);
   };
 
   test.each([
@@ -158,7 +168,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
       expect(pages).toHaveLength(shown.length);
       shown.forEach((word, i) => expect(pages[i]!.text).toContain(word));
 
-      await everyRenderReads(sessionId, 2, "warn", warn);
+      await everyRenderReads(sessionId, "warn", warn);
     },
   );
 
@@ -171,8 +181,9 @@ describe("a daemon render's event names every warning, and the indicator offers 
     expect(indicatorOf(await draw())).toBeNull();
     const bars = [await draw(), await draw(), await draw()];
     for (const bar of bars) expect(indicatorOf(bar)).toBe("⚠ 1");
-    const records = (await renderLines(env, sid, 4)).map(fieldOf("warnRecord"));
-    expect(records).toEqual(["new", "kept", "kept", "kept"]);
+    const recordsOf = (field: string) =>
+      draws.of(sid).map((record) => record.get(field));
+    expect(recordsOf("warnRecord")).toEqual(["new", "kept", "kept", "kept"]);
     // Opening the viewer writes the session's state and draws the viewer in
     // the body's place, then the bar again with its indicator: none of those
     // frames moves the record, so the count cannot flip between them.
@@ -186,9 +197,8 @@ describe("a daemon render's event names every warning, and the indicator offers 
     );
     expect(pages.map((p) => p.position)).toEqual(["1/1"]);
     expect(indicatorOf(await draw())).toBe("⚠ 1");
-    const all = await renderLines(env, sid, 6);
-    expect(all.slice(4).map(fieldOf("warnRecord"))).toEqual(["kept", "kept"]);
-    expect(all.map(fieldOf("diag"))).toEqual(["0", "1", "1", "1", "1", "1"]);
+    expect(recordsOf("warnRecord").slice(4)).toEqual(["kept", "kept"]);
+    expect(recordsOf("diag")).toEqual(["0", "1", "1", "1", "1", "1"]);
   });
 
   // Two facts about one loop: the load cannot tell whether the candidate
@@ -259,7 +269,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
       const bar = await render(daemon, sid, dir);
       expect(indicatorOf(bar)).toBe("⚠ 1");
       expect(indicatorOf(await render(daemon, sid, dir))).toBe("⚠ 1");
-      await everyRenderReads(sid, 2, "warn", "config-watch");
+      await everyRenderReads(sid, "warn", "config-watch");
       const pages = await readDiagnostics(daemon, sid, dir, bar);
       expect(pages.map((p) => p.text)).toEqual([
         expect.stringContaining(refusal),
@@ -267,15 +277,15 @@ describe("a daemon render's event names every warning, and the indicator offers 
 
       const another = "refused-too";
       expect(indicatorOf(await render(daemon, another, dir))).toBe("⚠ 1");
-      await everyRenderReads(another, 1, "warn", "config-watch");
+      await everyRenderReads(another, "warn", "config-watch");
 
       const failedSid = "refused-broken";
       const args = ["cc-candybar", "--config", broken];
       const failed = await render(daemon, failedSid, dir, {}, args);
       expect(indicatorOf(failed)).toBe("⚠ 2");
-      await everyRenderReads(failedSid, 1, "warn", "config-watch");
-      await everyRenderReads(failedSid, 1, "err", "Y");
-      await everyRenderReads(failedSid, 1, "diag", "2");
+      await everyRenderReads(failedSid, "warn", "config-watch");
+      await everyRenderReads(failedSid, "err", "Y");
+      await everyRenderReads(failedSid, "diag", "2");
       const both = await readDiagnostics(
         daemon,
         failedSid,
@@ -299,7 +309,13 @@ describe("a daemon render's event names every warning, and the indicator offers 
         "--config",
         heard,
       ]);
-      expect(indicatorOf(await render(daemon, sid, dir))).toBeNull();
+      // [LAW:no-ambient-temporal-coupling] The reopened watch hears an
+      // unknown window, which re-resolves the config on its own turn: a bar
+      // drawn once that lands says nothing.
+      await until(
+        async () => indicatorOf(await render(daemon, sid, dir)) === null,
+        "a bar drawn once the OS listens",
+      );
     } finally {
       jest.restoreAllMocks();
       rmSync(dir, { recursive: true, force: true });
@@ -320,7 +336,8 @@ describe("a warning a rule over the clock starts and stops", () => {
     // The palette rule names no theme for two seconds of every four: the
     // config, the session's state and the width stay the same throughout.
     const clock = heldClock(new Date(), reportingClock);
-    const daemon = startDaemon(env, { clock });
+    const draws = drawRecords();
+    const daemon = startDaemon(env, { clock, renderer: draws.renderer });
     try {
       const sid = "record-clock";
       const args = ["cc-candybar", "--config", config];
@@ -337,11 +354,22 @@ describe("a warning a rule over the clock starts and stops", () => {
       enter(2);
       await draw();
       expect(indicatorOf(await draw())).toBeNull();
-      const records = (await renderLines(env, sid, 5)).map(
-        fieldOf("warnRecord"),
-      );
+      const recordsOf = (field: string) =>
+        draws.of(sid).map((record) => record.get(field));
       // The last four: met, counted, stopped, cleared.
-      expect(records.slice(-4)).toEqual(["new", "kept", "new", "kept"]);
+      expect(recordsOf("warnRecord").slice(-4)).toEqual([
+        "new",
+        "kept",
+        "new",
+        "kept",
+      ]);
+      // [LAW:nothing-unseen] The log says the warning started and stopped,
+      // and nothing of the draws that moved none: the first draw's event,
+      // then one for each draw whose warnings were not the draw's before.
+      const warned = recordsOf("warn");
+      const moved = warned.filter((w, i) => i === 0 || w !== warned[i - 1]);
+      const written = renderEventsOf(await landedLog(daemon, projectDir), sid);
+      expect(written.map(fieldOf("warn"))).toEqual(moved);
     } finally {
       await daemon.stop();
       rmSync(projectDir, { recursive: true, force: true });

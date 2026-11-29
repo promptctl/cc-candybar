@@ -41,8 +41,6 @@ import { logPath } from "../../src/daemon/paths.js";
 import type { StatsSnapshot } from "../../src/daemon/foundations/stats-snapshot.js";
 import { parseFrame, type Frame } from "../../src/render/frame.js";
 import type { ClaudeHookData } from "../../src/utils/claude.js";
-import { fieldOf, valueOf } from "../../src/utils/logfmt.js";
-import { atOf, msOf } from "./log-event.js";
 import { barHook } from "../lib/hook-data.js";
 import { transcriptPath } from "./transcript.js";
 import { BUNDLE, requireCurrentBundle } from "./environment.js";
@@ -55,17 +53,7 @@ import {
   type RepoShape,
 } from "./fixtures.js";
 import { sleep } from "./measure.js";
-
-// What the daemon was asked and answered for one render, from its own event.
-export interface RenderEvent {
-  // When the daemon logged it, ms since the epoch.
-  readonly at: number;
-  readonly tookMs: number;
-  readonly queuedMs: number;
-  readonly outcome: string;
-  // `-` when nothing drew pending.
-  readonly pending: string;
-}
+import { until } from "../lib/until.js";
 
 // One Claude Code session: a checkout it works in and a transcript it writes.
 export interface Session {
@@ -84,11 +72,13 @@ export type Tick =
 
 // What it took to get a bar fully drawn from a session the daemon had not seen.
 export interface Settled {
-  // Ticks sent, the last of which drew every source answered.
+  // Ticks sent, after the last of which the session drew every source
+  // answered.
   readonly attempts: number;
   // The first tick's round trip, answered or not.
   readonly firstMs: number;
-  // From the first tick sent to the answer that drew nothing pending.
+  // From the first tick sent to the lookup, after an answered tick, that drew
+  // nothing pending.
   readonly settledMs: number;
 }
 
@@ -113,16 +103,10 @@ export interface World {
   frame(session: Session, columns: number, n: number): Promise<Frame>;
   /** The daemon's own counters, now. */
   stats(): Promise<StatsSnapshot>;
+  /** The daemon's own counters once it has judged every render it began. */
+  judged(): Promise<StatsSnapshot>;
   /** Ticks until the daemon draws the session with nothing pending. */
   settle(session: Session, columns: number): Promise<Settled>;
-  /** How many render events of a session the log holds now. */
-  mark(sessionId: string): number;
-  /** The `count` render events of a session after the first `from`, once they have landed. */
-  events(
-    sessionId: string,
-    from: number,
-    count: number,
-  ): Promise<RenderEvent[]>;
   stop(): Promise<void>;
 }
 
@@ -131,8 +115,9 @@ const CLIENT = nodeClientHint("node", BUNDLE);
 // at about the rate Claude Code asks, and given up on after about a minute.
 const SETTLE_PACE_MS = 50;
 const SETTLE_ATTEMPTS = 1200;
-// The daemon writes its log off its event loop; a line lands within this.
-const LOG_LANDS_MS = 10_000;
+// A render is judged once its reply's fate is known; every one in flight
+// is, within this.
+const JUDGED_MS = 10_000;
 const BOOT_BUDGET_MS = 20_000;
 const BOOT_POLL_MS = 25;
 
@@ -283,28 +268,6 @@ async function startWorld(
     throw e;
   }
 
-  const eventsOf = (sessionId: string): RenderEvent[] =>
-    logLines(log)
-      .filter((l) => l.includes(`] render sid=${valueOf(sessionId)} `))
-      .map(parseRenderEvent);
-
-  const lastEventSince = async (
-    sessionId: string,
-    since: number,
-  ): Promise<RenderEvent> => {
-    const deadline = Date.now() + LOG_LANDS_MS;
-    for (;;) {
-      const late = eventsOf(sessionId).filter((e) => e.at >= since);
-      if (late.length > 0) return late.at(-1)!;
-      if (Date.now() >= deadline) {
-        throw new Error(
-          `${sessionId}: no render event in the log ${LOG_LANDS_MS} ms after an answered tick`,
-        );
-      }
-      await sleep(50);
-    }
-  };
-
   // What a client reports of the terminal it runs at.
   const clientEnv = (columns: number): NodeJS.ProcessEnv => ({
     PATH: env.PATH,
@@ -324,6 +287,24 @@ async function startWorld(
     ),
     client: CLIENT,
   });
+
+  // One render's Frame, or why it was not answered.
+  const lookup = (session: Session, columns: number, n: number) =>
+    requestOutcome(
+      client,
+      (deadline) => ({
+        kind: "render",
+        encoding: "frame",
+        env: plainEnvironment(clientEnv(columns)),
+        hookData: hookDataOf(session, n),
+        args: [BUNDLE],
+        cwd: session.cwd,
+        deadline,
+        ...hintsOf(session, columns),
+      }),
+      RENDER_BUDGETS,
+      (resp) => ("frame" in resp ? parseFrame(resp.frame) : undefined),
+    );
 
   const world: World = {
     click: (url) => tryClickViaDaemon(client, url),
@@ -361,21 +342,7 @@ async function startWorld(
         : { ok: false, ms, why: describeFailure(outcome) };
     },
     async frame(session, columns, n) {
-      const outcome = await requestOutcome(
-        client,
-        (deadline) => ({
-          kind: "render",
-          encoding: "frame",
-          env: plainEnvironment(clientEnv(columns)),
-          hookData: hookDataOf(session, n),
-          args: [BUNDLE],
-          cwd: session.cwd,
-          deadline,
-          ...hintsOf(session, columns),
-        }),
-        RENDER_BUDGETS,
-        (resp) => ("frame" in resp ? parseFrame(resp.frame) : undefined),
-      );
+      const outcome = await lookup(session, columns, n);
       if (outcome.kind !== "ok") {
         throw new Error(
           `a frame of ${session.id}: ${describeFailure(outcome)}`,
@@ -384,23 +351,38 @@ async function startWorld(
       return outcome.value;
     },
     stats,
+    // [LAW:no-ambient-temporal-coupling] A render is judged once its reply's
+    // fate is known, which can be after its client read the answer, so the
+    // counters are read once every render the daemon began is judged: none
+    // went plainly or wrote its event behind the reading.
+    async judged() {
+      let now = await stats();
+      const unjudged = ({ total, plain, written }: StatsSnapshot["requests"]) =>
+        total - plain - written;
+      await until(
+        async () => unjudged((now = await stats()).requests) === 0,
+        () =>
+          `every render judged after the last tick (${unjudged(now.requests)} of ${now.requests.total} not)`,
+        JUDGED_MS,
+      );
+      return now;
+    },
     async settle(session, columns) {
       const started = performance.now();
       let firstMs = 0;
       for (let attempts = 1; attempts <= SETTLE_ATTEMPTS; attempts++) {
-        const since = Date.now();
         const tick = await world.tick(session, columns, attempts);
         if (attempts === 1) firstMs = tick.ms;
-        // A tick the client gave up on may never have reached the daemon (a
-        // connect that timed out) or may still be running in it, so a failed
-        // tick has no event to wait for. An answered tick has one, logged
-        // before the answer was sent; it is the last event since the tick
-        // began. A straggler from an earlier tick can land among them, and it
-        // is older, so it drew more pending, never less: it can delay the
-        // verdict by a tick and cannot forge one.
+        // [LAW:one-source-of-truth] A tick's bytes cannot say what it drew
+        // pending, and a tick that went plainly writes no event, so once a
+        // tick is answered the session's Frame says it: a lookup that drew
+        // nothing pending is a bar the next tick draws whole. The tick stays
+        // the attempt, since its round trip is the sample. A tick the client
+        // gave up on may never have reached the daemon, so it is only asked
+        // again.
         if (tick.ok) {
-          const last = await lastEventSince(session.id, since);
-          if (last.outcome === "ok" && last.pending === "-") {
+          const looked = await lookup(session, columns, attempts);
+          if (looked.kind === "ok" && looked.value.pending.length === 0) {
             return {
               attempts,
               firstMs,
@@ -414,34 +396,9 @@ async function startWorld(
         `${session.id}: no bar drawn with nothing pending in ${SETTLE_ATTEMPTS} ticks`,
       );
     },
-    mark: (sessionId) => eventsOf(sessionId).length,
-    async events(sessionId, from, count) {
-      const deadline = Date.now() + LOG_LANDS_MS;
-      for (;;) {
-        const found = eventsOf(sessionId);
-        if (found.length >= from + count)
-          return found.slice(from, from + count);
-        if (Date.now() >= deadline) {
-          throw new Error(
-            `${sessionId}: ${found.length} of ${from + count} render events in the log ${LOG_LANDS_MS} ms after the last tick`,
-          );
-        }
-        await sleep(50);
-      }
-    },
     stop,
   };
   return world;
-}
-
-function parseRenderEvent(line: string): RenderEvent {
-  return {
-    at: atOf(line),
-    tookMs: msOf(line, "took"),
-    queuedMs: msOf(line, "queued"),
-    outcome: fieldOf(line, "outcome"),
-    pending: fieldOf(line, "pending"),
-  };
 }
 
 // A world for the length of `body`, stopped after. When both fail, the body's

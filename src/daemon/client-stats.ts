@@ -181,6 +181,8 @@ export function formatStats(s: StatsSnapshot): string {
   lines.push(`  total         ${s.requests.total}`);
   lines.push(`  env misses    ${s.requests.environmentMisses}`);
   lines.push(`  errored       ${s.requests.errored}`);
+  lines.push(`  plain         ${s.requests.plain}`);
+  lines.push(`  written       ${s.requests.written}`);
   lines.push(`  timedOut      ${s.requests.timedOut}`);
   lines.push(`  inFlight      ${s.requests.inFlight}`);
   lines.push(

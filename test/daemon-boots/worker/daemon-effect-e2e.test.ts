@@ -2,6 +2,8 @@
 // render event — its `render sid=…` log line — names the effect the bar wore,
 // the effect's own clock, and whether each row's effect was made or reused —
 // and (brandon-effects-2gka.bm1) each placement wearing its own, on its clock.
+// A render that went plainly writes no event, so a later render is read from
+// its draw's record, the draw's half of the event (`drawRecords`).
 
 import {
   reportingClock,
@@ -19,6 +21,7 @@ import {
 import { heldClock, type HeldClock } from "../../helpers/held-clock";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { renderLines } from "../../../scripts/lib/daemon/log";
+import { drawRecords } from "../../helpers/renderers";
 
 jest.setTimeout(30_000);
 
@@ -29,6 +32,7 @@ describe("a daemon render's event names the effect it wore", () => {
   let config: string;
   let daemon: InWorkerDaemon;
   let clock: HeldClock & ReportingClock;
+  const draws = drawRecords();
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-effect-e2e");
@@ -40,7 +44,7 @@ describe("a daemon render's event names the effect it wore", () => {
       `{ globals: { effect: "shimmer" }, segments: { a: { template: 'steady' }, b: { template: 'own' } }, root: { h: ['a', { seg: 'b', settings: { effect: 'pulse' } }] } }`,
     );
     clock = heldClock(new Date(), reportingClock);
-    daemon = startDaemon(prepared.env, { clock });
+    daemon = startDaemon(prepared.env, { clock, renderer: draws.renderer });
   });
 
   afterAll(async () => {
@@ -56,22 +60,23 @@ describe("a daemon render's event names the effect it wore", () => {
     clock.advance(50);
     await render(daemon, sessionId, projectDir, {}, argv);
 
-    const events = (await renderLines(env, sessionId, 2)).map((l) => ({
-      effect: l.match(/ effect=(\S+) /)?.[1],
-      t: Number(l.match(/ effectT=(\d+\.\d{3}) /)?.[1]),
-      speed: l.match(/ speed=(\S+) /)?.[1],
-      made: Number(l.match(/ effectRows=(\d+)made\//)?.[1]),
-      reused: Number(l.match(/\/(\d+)reused /)?.[1]),
-      own: l.match(/ effectOwn=(\S+) /)?.[1],
+    // The first render's event, which is always written, names the effect.
+    const [written] = await renderLines(env, sessionId);
+    expect(written).toContain(" effect=shimmer ");
+    const events = draws.of(sessionId).map((record) => ({
+      effect: record.get("effect"),
+      t: Number(record.get("effectT")),
+      speed: record.get("speed"),
+      made: Number(record.get("effectRows")?.match(/^(\d+)made\//)?.[1]),
+      reused: Number(record.get("effectRows")?.match(/\/(\d+)reused$/)?.[1]),
+      own: record.get("effectOwn"),
     }));
     const ownT = (own: string | undefined): number =>
       Number(own?.match(/^b:pulse@(\d+\.\d{3})$/)?.[1]);
 
-    // A request the helper retried after a reply timeout is logged once per
-    // attempt (the daemon finishes the attempt it was too slow to answer). A
-    // render logs in the same synchronous step that draws it, so log order is
-    // render order: the FIRST event brought the effect into force, and the LAST
-    // is a later render of the same row.
+    // A request the helper asked again is drawn once per attempt, in order:
+    // the FIRST draw brought the effect into force, and the LAST is a later
+    // render of the same row.
     expect(events.length).toBeGreaterThanOrEqual(2);
     const first = events[0]!;
     const last = events[events.length - 1]!;
@@ -106,9 +111,9 @@ describe("a daemon render's event names the effect it wore", () => {
     clock.advance(gapMs);
     await render(daemon, sessionId, projectDir, {}, argv);
 
-    const events = (await renderLines(env, sessionId, 2)).map((l) => ({
-      speed: l.match(/ speed=(\S+) /)?.[1],
-      t: Number(l.match(/ effectT=(\d+\.\d{3}) /)?.[1]),
+    const events = draws.of(sessionId).map((record) => ({
+      speed: record.get("speed"),
+      t: Number(record.get("effectT")),
     }));
     expect(events.length).toBeGreaterThanOrEqual(2);
     expect(events.every((e) => e.speed === "20x")).toBe(true);
@@ -143,10 +148,8 @@ describe("a daemon render's event names the effect it wore", () => {
     clock.advance(50);
     await renderAs("gone");
 
-    const leaves = (await renderLines(env, sessionId, 3)).map(
-      (l) => l.match(/ leaves=(\S+) /)?.[1],
-    );
-    // The event that saw `b` leave is the first naming it, and every event
+    const leaves = draws.of(sessionId).map((record) => record.get("leaves"));
+    // The draw that saw `b` leave is the first naming it, and every draw
     // before it names none.
     const left = leaves.findIndex((l) => l !== "-");
     expect(left).toBeGreaterThan(0);

@@ -225,7 +225,9 @@ test("a checked Git read error does not draw the no-repo state", async () => {
 
   const [absence] = await renderLines(isolated.env, "absent");
   const [failure] = await renderLines(isolated.env, "unreadable");
-  expect(absence).not.toContain("checkoutError=");
+  // A checkout that was located names no error, `-`, so a standing failure
+  // is said once and its clearing is said too.
+  expect(absence).toMatch(/ checkoutError=-( |$)/);
   expect(failure).toContain('checkoutError="ELOOP:');
   expect(failure).toContain(dotGit);
   await loggedLines(

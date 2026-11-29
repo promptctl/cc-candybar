@@ -23,7 +23,7 @@ import type { AsyncLaunchOpts } from "../../../src/proc/launcher";
 import { exits } from "../../../src/proc/spawner-fake";
 import { fakeLauncher, type FakeLauncher } from "../../../scripts/lib/draw-fixtures/fake-launcher";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
-import { startDaemon } from "../../helpers/in-worker-daemon";
+import { startDaemon, statsOf } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { TEST_ENV } from "../../helpers/session-environment";
 
@@ -207,9 +207,17 @@ test("a click in either session uses its environment for desktop tools and both 
     await expect(
       sendDaemonRequest(daemon, { ...compact, cwd: "relative" }),
     ).resolves.toMatchObject({ ok: false, code: "BAD_REQUEST" });
+    const asked = (await statsOf(daemon.daemon)).requests;
     await expect(sendDaemonRequest(daemon, compact)).resolves.toEqual({
       ok: true,
       need: "environment",
+    });
+    // [LAW:verifiable-goals] Asking for the environment drew nothing: no
+    // render was counted, so none went plainly and wrote no event either.
+    expect((await statsOf(daemon.daemon)).requests).toMatchObject({
+      total: asked.total,
+      plain: asked.plain,
+      environmentMisses: asked.environmentMisses + 1,
     });
     expect(answeredEvents(daemon.log, session)).toHaveLength(turns);
     await frameRequest(daemon, {

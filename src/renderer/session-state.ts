@@ -25,7 +25,7 @@ import type {
   StoredState,
   StoreWrite,
 } from "../renderer-interface/stored-state";
-import { putNewest, toNewest } from "../utils/recency";
+import { evictedPast, putNewest, toNewest } from "../utils/recency";
 import { StoredMoves } from "./stored-moves";
 import { withoutRetiredKeys } from "../renderer-interface/stored-state";
 
@@ -260,15 +260,10 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     this.moved.put(sessionId);
   }
 
+  // Each session the bound forgets is dropped as a write would drop it, here
+  // and in what the host is told.
   private evictOldest(): void {
-    let overflow = this.sessions.size - this.maxSessions;
-    if (overflow <= 0) return;
-    // Delete the oldest keys in insertion order. Cost is proportional to the
-    // number of evictions, not the total loaded set — deleting an already-
-    // yielded key mid-iteration is well-defined for a Map.
-    for (const id of this.sessions.keys()) {
+    for (const id of evictedPast(this.sessions, this.maxSessions))
       this.dropped(id);
-      if (--overflow === 0) break;
-    }
   }
 }
