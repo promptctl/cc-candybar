@@ -22,7 +22,11 @@ import type {
   PanePlacement,
   PaneStream,
 } from "./pane-subscription.js";
-import type { PaneFacts, TmuxServerView } from "./pane-visibility.js";
+import {
+  runsProcess,
+  type PaneFacts,
+  type TmuxServerView,
+} from "./pane-visibility.js";
 
 interface Dependencies {
   paneOf(sid: SessionId): TmuxHint | undefined;
@@ -220,7 +224,7 @@ export class DeclaredSurfaces {
         this.end(state, "tmux server was replaced");
         continue;
       }
-      if (view && !view.panes.has(state.source.pane)) state.lost = true;
+      if (view && !runsProcess(view, state.source.pane)) state.lost = true;
       const slot = state.slot;
       if (view && slot.kind === "legacy" && !view.panes.has(slot.pane.drawing))
         state.slot = { kind: "discover", allowOpen: true };

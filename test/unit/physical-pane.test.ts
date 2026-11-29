@@ -1,3 +1,4 @@
+import type { PaneFacts } from "../../src/daemon/pane-visibility";
 import { DeclaredSurfaces } from "../../src/daemon/declared-bar-panes";
 import type { BarPaneEdge, ManagedPane } from "../../src/daemon/lane-setup";
 import type { PaneHello, PaneStream } from "../../src/daemon/pane-subscription";
@@ -276,6 +277,31 @@ test("a dormant old invocation blocks duplicate setup until its exact physical p
   r.disappear();
   await turn();
   expect(r.edge.open).toHaveBeenCalledTimes(1);
+});
+
+test("a source pane kept after Claude's process exited closes its bar as a pane that is gone does", async () => {
+  const r = rig();
+  r.demand();
+  await turn();
+  r.observe();
+  r.surfaces.enroll(r.hello(), r.stream);
+  expect(r.feeds.getStats().subscribers).toBe(1);
+  const running = {
+    shown: true,
+    zoomed: false,
+    mouse: true,
+    process: { pid: 33, tty: "/dev/fixture" },
+  };
+  r.surfaces.observed(source.socket, {
+    serverPid: 10,
+    panes: new Map<string, PaneFacts>([
+      [source.pane, { ...running, process: null }],
+      ["%2", running],
+    ]),
+  });
+  await turn();
+  expect(r.journal).toContain("refused source pane closed");
+  expect(r.feeds.getStats().subscribers).toBe(0);
 });
 
 test("confirmed release of the physical source removes its prior session membership immediately", async () => {

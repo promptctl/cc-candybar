@@ -20,6 +20,12 @@ export interface PaneFacts {
   readonly process: PaneProcess | null;
 }
 
+// [LAW:one-source-of-truth] A pane holds what it was opened for only while it
+// runs a process: one kept after its process exited holds nothing.
+export function runsProcess(view: TmuxServerView, pane: string): boolean {
+  return Boolean(view.panes.get(pane)?.process);
+}
+
 // One complete read of a server.
 export interface ServerRead {
   readonly view: TmuxServerView;
@@ -172,6 +178,11 @@ export class PaneVisibility {
 
   loss(socket: string): string | undefined {
     return this.losses.get(socket);
+  }
+
+  // The panes of the server's last read, while it is heard.
+  view(socket: string): TmuxServerView | null {
+    return this.servers.get(socket)?.view ?? null;
   }
 
   shown(hint: TmuxHint | null | undefined): boolean {

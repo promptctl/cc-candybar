@@ -85,7 +85,7 @@ export class WindowLayout {
     );
   }
   private mine(row: string[]): boolean {
-    return row[9] === "1";
+    return row[10] === "1";
   }
 
   private async changeReservation(
@@ -197,7 +197,7 @@ export class WindowLayout {
       this.panes(),
       this.tmux(["list-clients", "-F", CLIENTS]).then(fields),
     ]);
-    // [LAW:one-source-of-truth] exception: tmux numbers panes afresh in every
+    // [LAW:escape-local-minima] exception: tmux numbers panes afresh in every
     // server, and the hint names no server, so a server replaced at the
     // socket between two reads offers its own pane with this id. The escape
     // names the server in the hint (candybar-pane-identity-uns6).
@@ -205,7 +205,8 @@ export class WindowLayout {
     const owned = panes.filter((row) => this.mine(row));
     if (placement === "docked") this.rejectedGeometry = undefined;
     const hidden = { kind: "layout", placement: "hidden" };
-    if (!source[0]) return closed;
+    // A pane kept after Claude's process exited holds no Claude.
+    if (source[0]?.[9] !== "1") return closed;
     const attached = clientRows
       .filter(
         (row) =>

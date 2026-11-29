@@ -172,6 +172,17 @@ test("one panel follows a visible attachment and retires only its unusable reser
     expect((await locate("inset", b)).selected).toEqual(b);
     tmux.run("new-session", "-d", "-s", "survivor");
     survivor = true;
+    // A pane kept after Claude's process exited holds no Claude.
+    tmux.run("set-option", "-p", "-t", tmux.pane, "remain-on-exit", "on");
+    tmux.run("respawn-pane", "-k", "-t", tmux.pane, "true");
+    await until(
+      () =>
+        tmux
+          .run("display-message", "-p", "-t", tmux.pane, "#{pane_dead}")
+          .trim() === "1",
+      "Claude's pane kept after its process exited",
+    );
+    expect((await locate("inset", b)).closed).toBe(true);
     tmux.run("kill-pane", "-t", tmux.pane);
     expect((await locate("inset", b)).closed).toBe(true);
     // A closed source retires the follower, and its reservation goes with it.

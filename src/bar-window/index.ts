@@ -104,6 +104,7 @@ async function follow(
   let watching = new Set<string>();
   let observedClients = "";
   let sourceRetired = false;
+  let following = false;
   let appliedLayout = "";
   let layoutCanDraw = false;
   const reads = new LayoutReads(world.clock, {
@@ -298,6 +299,12 @@ async function follow(
     const requested = placement;
     const next = await layout.locate(requested, height, target, observations);
     if (next.closed) sourceRetired = true;
+    else if (!following) {
+      // The host paces this session's next follower by whether this one
+      // ever found Claude's pane.
+      following = true;
+      process.stdout.write(encodeFollowerStatus({ kind: "following" }));
+    }
     // A placement that moved during the read has woken another.
     if (requested !== placement || closed) return;
     watching = new Set(next.clients.map(clientKey));

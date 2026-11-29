@@ -1,6 +1,10 @@
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { SOURCE_PANE_CLOSED } from "../bar-window/exit.js";
-import { encodeHostCommand, readFollowerStatus } from "../bar-window/wire.js";
+import {
+  encodeHostCommand,
+  readFollowerStatus,
+  type FollowerStatus,
+} from "../bar-window/wire.js";
 import type { WindowPlacement } from "../config/lanes.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import {
@@ -12,9 +16,10 @@ import {
 import type { Timekeeper } from "../time.js";
 import { paneKey, type TmuxHint } from "../tmux-hint.js";
 import type { DaemonLogger } from "../utils/logger.js";
+import { backedOffMs, type Every } from "../utils/period.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { BarPaneHost } from "./lane-setup.js";
-import type { PaneVisibility } from "./pane-visibility.js";
+import { runsProcess, type PaneVisibility } from "./pane-visibility.js";
 
 export interface WindowDemand {
   readonly pane: TmuxHint | undefined;
@@ -32,19 +37,29 @@ type Resolved =
     }
   | { readonly kind: "refuse"; readonly reason: string };
 
+// A session's follower starts again after one ended as the host's observer
+// and a follower's reads try again: 5 s, doubling to a minute.
+const RESTART: Every = { okMs: 0, failedMs: 5000 };
+const RESTART_MAX_MS = 60_000;
+
 // [LAW:types-are-the-program] A session whose follower ended waits: parked
-// after its follower found Claude's pane gone, or until a restart is due.
+// after its follower found Claude's pane gone, restarting until its wait is
+// over, then due to start. `ended` counts its followers in a row that ended
+// since one found Claude's pane.
+interface Wait {
+  readonly pane: TmuxHint;
+  readonly ended: number;
+}
 type Waiting =
-  | { readonly kind: "parked"; readonly pane: TmuxHint }
-  | {
-      readonly kind: "restarting";
-      readonly pane: TmuxHint;
-      readonly cancel: () => void;
-    };
+  | (Wait & { readonly kind: "parked" | "due" })
+  | (Wait & { readonly kind: "restarting"; readonly cancel: () => void });
 
 interface Following {
   readonly channel: Channel;
   readonly pane: TmuxHint;
+  // The followers in a row on this session that ended before it.
+  readonly ended: number;
+  found: boolean;
   readonly gone: Promise<void>;
   placement: WindowPlacement;
   stop: () => void;
@@ -72,8 +87,9 @@ export class WindowFollowers {
     private readonly clock: Timekeeper,
     log: DaemonLogger,
     private readonly supported: boolean,
-    // Why the host cannot hear a tmux server, from its one observer of it.
-    private readonly servers: Pick<PaneVisibility, "loss">,
+    // The host's one observer of each tmux server: why it cannot hear one,
+    // and the panes it last read there.
+    private readonly servers: Pick<PaneVisibility, "loss" | "view">,
   ) {
     // [LAW:nothing-unseen] A session's window issue is logged as it changes.
     this.stopLogging = reaction(
@@ -127,16 +143,46 @@ export class WindowFollowers {
         follower.channel.write(encodeHostCommand({ kind: "tmux" }));
   }
 
-  // [LAW:single-enforcer] A session parked on its follower's report that
-  // Claude's pane closed follows again only on its own word: a statusline
-  // request naming that pane. Only a live Claude sends one, so no reading of
-  // the server at the socket, which can be a new server reusing the pane id,
-  // decides it.
+  // A session parked on its follower's report that Claude's pane closed
+  // follows again on its own word, a statusline request naming that pane,
+  // while the host reads a pane running a process there. Only a live Claude
+  // sends one, so a new server reusing the pane id lifts no dead session's
+  // park, and a follower is never started to find a pane the host reads
+  // nothing in.
   heardFrom(session: SessionId, pane: TmuxHint) {
     const wait = this.waiting.get(session);
-    if (wait?.kind !== "parked" || paneKey(wait.pane) !== paneKey(pane)) return;
-    this.waiting.delete(session);
-    this.reconcile();
+    if (
+      wait?.kind === "parked" &&
+      paneKey(wait.pane) === paneKey(pane) &&
+      this.reads(pane)
+    )
+      this.restart(session, wait.pane, wait.ended);
+  }
+
+  private reads(pane: TmuxHint): boolean {
+    const view = this.servers.view(pane.socket);
+    return view !== null && runsProcess(view, pane.pane);
+  }
+
+  // [LAW:single-enforcer] Every start of a session's follower after one
+  // ended waits here, longer for each in a row that never found Claude's
+  // pane, so a follower that cannot follow costs the machine almost nothing
+  // however long that lasts.
+  private restart(sid: SessionId, pane: TmuxHint, ended: number) {
+    this.waiting.set(sid, {
+      kind: "restarting",
+      pane,
+      ended,
+      cancel: this.clock.after(
+        `window follower restart ${sid}`,
+        backedOffMs(RESTART, ended, RESTART_MAX_MS),
+        () => {
+          this.waiting.set(sid, { kind: "due", pane, ended });
+          this.reconcile();
+        },
+        { unref: true },
+      ),
+    });
   }
 
   // The tmux servers a followed session lays out on, which the host observes.
@@ -206,30 +252,40 @@ export class WindowFollowers {
       if (follower.stopping) retiring.add(paneKey(follower.pane));
     }
     for (const [sid, want] of this.desired) {
+      const wait = this.waiting.get(sid);
       if (
         want.kind === "follow" &&
         !this.active.has(sid) &&
-        !this.waiting.has(sid) &&
+        (wait === undefined || wait.kind === "due") &&
         !retiring.has(paneKey(want.pane))
-      )
-        this.start(sid, want.pane, want.placement);
+      ) {
+        this.waiting.delete(sid);
+        this.start(sid, want.pane, want.placement, wait?.ended ?? 0);
+      }
     }
   }
 
-  private start(sid: SessionId, pane: TmuxHint, placement: WindowPlacement) {
+  private start(
+    sid: SessionId,
+    pane: TmuxHint,
+    placement: WindowPlacement,
+    ended: number,
+  ) {
     let reason = "";
     const heard = (message: string) => {
       reason = message;
       if (this.live(sid, follower)) this.report(sid, message);
     };
     const stdout = lineSplitter((line) => {
-      let status: string;
+      let status: FollowerStatus;
       try {
-        status = readFollowerStatus(line).reason;
+        status = readFollowerStatus(line);
       } catch (e) {
-        status = String(e);
+        heard(String(e));
+        return;
       }
-      heard(status);
+      if (status.kind === "following") follower.found = true;
+      else heard(status.reason);
     });
     const stderr = lineSplitter(heard);
     const termination = new AbortController();
@@ -255,6 +311,8 @@ export class WindowFollowers {
     const follower: Following = {
       channel,
       pane,
+      ended,
+      found: false,
       gone: gone.promise,
       placement,
       stopping: false,
@@ -291,21 +349,10 @@ export class WindowFollowers {
               : reason ||
                   (result.ok ? "Window follower exited" : whyFailed(result)),
           );
-          if (closed) this.waiting.set(sid, { kind: "parked", pane });
-          else
-            this.waiting.set(sid, {
-              kind: "restarting",
-              pane,
-              cancel: this.clock.after(
-                `window follower restart ${sid}`,
-                5000,
-                () => {
-                  this.waiting.delete(sid);
-                  this.reconcile();
-                },
-                { unref: true },
-              ),
-            });
+          const inRow = follower.found ? 1 : ended + 1;
+          if (closed)
+            this.waiting.set(sid, { kind: "parked", pane, ended: inRow });
+          else this.restart(sid, pane, inRow);
         }
         this.reconcile();
       } finally {

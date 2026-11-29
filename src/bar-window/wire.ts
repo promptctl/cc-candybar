@@ -10,12 +10,11 @@ export type HostCommand =
   | { readonly kind: "tmux" }
   | { readonly kind: "placement"; readonly value: WindowPlacement };
 
-// What a follower tells the host over its stdout: the window's issue, or ""
-// for none.
-export interface FollowerStatus {
-  readonly kind: "issue";
-  readonly reason: string;
-}
+// What a follower tells the host over its stdout: that it found Claude's
+// pane, or the window's issue, "" for none.
+export type FollowerStatus =
+  | { readonly kind: "following" }
+  | { readonly kind: "issue"; readonly reason: string };
 
 export function encodeHostCommand(command: HostCommand): string {
   return JSON.stringify(command) + "\n";
@@ -46,6 +45,7 @@ export function encodeFollowerStatus(status: FollowerStatus): string {
 
 export function readFollowerStatus(line: string): FollowerStatus {
   const message = readMessage(line);
+  if (message.kind === "following") return { kind: "following" };
   if (message.kind !== "issue" || typeof message.reason !== "string")
     throw new Error("Invalid window follower status");
   return { kind: "issue", reason: message.reason };
