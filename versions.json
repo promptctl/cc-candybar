@@ -4,15 +4,22 @@
     {
       "version": "pr-990",
       "ref": "refs/pull/990/merge",
-      "sha": "6bf083e993ce2ee09ca59eeaae3a413d3bcfbb56",
-      "timestamp": "2026-11-29T15:35:35.515Z",
+      "sha": "cb0f21206c053ecac642c562ebdd12e8ec9458b6",
+      "timestamp": "2026-11-29T15:54:08.963Z",
       "commits": [
         {
-          "sha": "6bf083e993ce2ee09ca59eeaae3a413d3bcfbb56",
+          "sha": "cb0f21206c053ecac642c562ebdd12e8ec9458b6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T15:34:34Z",
-          "message": "Merge 7ffa792ee0e0f20d353de40f6e68ea0b49e3aaca into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+          "timestamp": "2026-11-29T15:53:02Z",
+          "message": "Merge e78eafc05584d1e6a639ca5f11ff0638044f005c into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "e78eafc05584d1e6a639ca5f11ff0638044f005c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T08:52:47-07:00",
+          "message": "fix(bar-window): a parked window session follows again only on its own word\n\nA follower's report that Claude's pane closed parks its session, and only\nthe session's own statusline request naming that pane lifts the park.\nOnly a live Claude sends one, so the outcome no longer depends on what the\nhost's view shows at the socket, which can be a new server reusing the\npane id, or on which process noticed a server's death first. The bound\nserver, the view-based unpark and the restart on a contradicted report\nare removed.\n"
         },
         {
           "sha": "7ffa792ee0e0f20d353de40f6e68ea0b49e3aaca",
