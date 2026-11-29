@@ -4,15 +4,22 @@
     {
       "version": "pr-986",
       "ref": "refs/pull/986/merge",
-      "sha": "ca94be70fc440a02c5214caf15d9fac5cb123084",
-      "timestamp": "2026-11-29T12:36:49.248Z",
+      "sha": "cbd0d1571a01b556e25cae53080651b0829e3e4f",
+      "timestamp": "2026-11-29T12:41:47.724Z",
       "commits": [
         {
-          "sha": "ca94be70fc440a02c5214caf15d9fac5cb123084",
+          "sha": "cbd0d1571a01b556e25cae53080651b0829e3e4f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T12:35:48Z",
-          "message": "Merge ffa50ca5748f8c12fe87f5090a401a7298af99d3 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+          "timestamp": "2026-11-29T12:40:36Z",
+          "message": "Merge 05b8ad0323cce111d0286e13081c337c81901db6 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "05b8ad0323cce111d0286e13081c337c81901db6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T05:40:24-07:00",
+          "message": "test(daemon): a refused journal write stands behind its click in the process tier\n\nThe merge of main made the journal tell a refused write as a standing row\ninstead of throwing it into the click. The process-tier shutdown cases still\nexpected the click to fail; they now check the click is taken, another bar\nsays the session state is behind, and the change lands at shutdown once the\ndisk takes it.\n"
         },
         {
           "sha": "ffa50ca5748f8c12fe87f5090a401a7298af99d3",
