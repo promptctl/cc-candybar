@@ -10,13 +10,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { hostOf } from "../scripts/lib/host";
-import {
-  install,
-  runInstallUrlHandler,
-  type InstallWorld,
-} from "../src/install/index";
+import { install, runInstallUrlHandler } from "../src/install/index";
+import type { RecordWorld } from "../src/install/record";
 import { hostBundlePath, remoteSocketDir } from "../src/daemon/paths";
 import { readHostBundle } from "../src/daemon/host-bundle";
+import { printedBundle } from "../src/cli-flags";
 import { shellWord } from "../src/shell-word";
 import type { LaunchOpts, LaunchResult } from "../src/proc/launcher";
 
@@ -69,13 +67,21 @@ function checkout(version: string): string {
 
 // A launcher that records each command and answers as told, by binary name;
 // `during` runs inside the named command, as the machine would go on while
-// it ran.
+// it ran. The shell asked which bundle a statusline runs answers for the
+// client each command in `clients` reaches; the command install writes
+// reaches the staged client, which names the staged bundle.
 function world(
   answers: Partial<Record<string, Partial<LaunchResult>>> = {},
   during: Partial<Record<string, () => void>> = {},
+  clients: Readonly<Record<string, string>> = {},
 ) {
   const ran: string[] = [];
-  const launcher: InstallWorld["launcher"] = {
+  const reached: Record<string, string> = {
+    [shellWord(stagedBin())]: stagedDist(),
+    [shellWord(linuxStaged("bin/cc-candybar"))]: linuxStaged("dist/index.mjs"),
+    ...clients,
+  };
+  const launcher: RecordWorld["launcher"] = {
     launchSync: (opts: LaunchOpts): LaunchResult => {
       if (opts.bin === "ps")
         return {
@@ -87,19 +93,30 @@ function world(
       const bin = path.basename(opts.bin);
       ran.push(bin);
       during[bin]?.();
+      const bundle = bin === "sh" ? reached[opts.args![1]!] : undefined;
       return {
         ok: true,
-        stdout: "",
+        stdout: bundle === undefined ? "" : printedBundle(bundle),
         stderr: "",
         exitCode: 0,
         ...answers[bin],
       } as LaunchResult;
     },
   };
-  return { ran, world: { host: hostOf({}, { home, tmp: root }), launcher } };
+  return {
+    ran,
+    world: {
+      host: hostOf({}, { home, tmp: root }),
+      launcher,
+      claudeSettings: { managedDir: managedDir(), userFile: settingsFile() },
+    },
+  };
 }
 
 const settingsFile = () => path.join(home, ".claude", "settings.json");
+const managedDir = () => path.join(root, "managed");
+const linuxStaged = (file: string) =>
+  path.join(home, ".local", "share", "cc-candybar", file);
 const stagedBin = () =>
   path.join(
     home,
@@ -161,22 +178,34 @@ describe("an install that lands", () => {
     expect(fs.statSync(stagedBin()).mode & 0o777).toBe(0o755);
     expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: stagedDist() });
     expect(fs.statSync(remoteSocketDir(home)).mode & 0o777).toBe(0o700);
-    expect(ran).toEqual(["codesign", "codesign", "killall", "lsregister"]);
+    // The statusline is asked which bundle it runs once the staged runtime is
+    // in place, after the last step of the install.
+    expect(ran).toEqual([
+      "codesign",
+      "codesign",
+      "killall",
+      "lsregister",
+      "sh",
+    ]);
     expect(out.join("")).toContain(
       `Set the statusLine command in ${settingsFile()}: ${shellWord(stagedBin())}`,
+    );
+    expect(out.join("")).toContain(
+      `Recorded ${stagedDist()} as the host's bundle`,
     );
     // No name the install staged or kept aside is left behind.
     expect(Object.keys(tree()).filter((k) => k.endsWith(".tmp"))).toEqual([]);
   });
 
-  test("on a machine with no URL handler, runs no command", () => {
+  test("on a machine with no URL handler, runs only the statusline it asks", () => {
     const { ran, world: w } = world();
     install([], checkout("v1"), w, "linux");
-    const staged = path.join(home, ".local", "share", "cc-candybar");
-    expect(statusLineCommand()).toBe(
-      shellWord(path.join(staged, "bin", "cc-candybar")),
-    );
-    expect(ran).toEqual([]);
+    expect(statusLineCommand()).toBe(shellWord(linuxStaged("bin/cc-candybar")));
+    expect(ran).toEqual(["sh"]);
+    expect(readHostBundle(w.host)).toEqual({
+      kind: "ok",
+      value: linuxStaged("dist/index.mjs"),
+    });
     expect(out.join("")).toContain("Skipping URL handler");
   });
 
@@ -211,11 +240,12 @@ describe("what install does to a command it did not write", () => {
     },
   );
 
-  test("the staged entry with the user's words after it is kept, and the bundle it runs is recorded", () => {
-    const { world: w } = world();
+  test("a command of the user's whose client runs the staged bundle is kept, and the bundle is recorded", () => {
+    const theirs = `~/bin/candybar-launcher --config /x.json5`;
+    const { world: w } = world({}, {}, { [theirs]: stagedDist() });
     install([], checkout("v1"), w, "darwin");
-    const theirs = `${shellWord(stagedBin())} --config /x.json5`;
     writeSettings({ statusLine: { type: "command", command: theirs } });
+    fs.writeFileSync(record(), "/old/dist/index.mjs\n");
 
     install([], checkout("v2"), w, "darwin");
     expect(statusLineCommand()).toBe(theirs);
@@ -234,7 +264,34 @@ describe("what install does to a command it did not write", () => {
     install([], checkout("v1"), w, "darwin");
     expect(statusLineCommand()).toBe("/usr/bin/other");
     expect(readHostBundle(w.host).kind).toBe("absent");
-    expect(out.join("")).toContain("Re-run with --force");
+    expect(out.join("")).toContain("re-run with --force");
+    expect(out.join("")).toContain(
+      `Host bundle not recorded: ${stagedDist()} is not the install. The statusLine command in ${settingsFile()} is /usr/bin/other, and it names no bundle: it printed nothing.`,
+    );
+  });
+
+  // Claude Code runs the managed statusLine over the user's, so the command
+  // install writes there does not reach the staged client.
+  test("a statusLine the managed settings set wins over the one install writes, and no bundle is recorded", () => {
+    const managed = checkout("managed");
+    const { world: w } = world({}, {}, { "/opt/managed/cc-candybar": managed });
+    fs.mkdirSync(managedDir());
+    fs.writeFileSync(
+      path.join(managedDir(), "managed-settings.json"),
+      JSON.stringify({
+        statusLine: { type: "command", command: "/opt/managed/cc-candybar" },
+      }),
+    );
+    fs.mkdirSync(path.dirname(record()), { recursive: true });
+    fs.writeFileSync(record(), "/old/dist/index.mjs\n");
+
+    install([], checkout("v1"), w, "darwin");
+
+    expect(statusLineCommand()).toBe(shellWord(stagedBin()));
+    expect(fs.readFileSync(record(), "utf8")).toBe("/old/dist/index.mjs\n");
+    expect(out.join("")).toContain(
+      `Host bundle not recorded: ${stagedDist()} is not the install. The statusLine command in ${path.join(managedDir(), "managed-settings.json")} is /opt/managed/cc-candybar, and it runs ${managed}.`,
+    );
   });
 
   test("a malformed statusLine refuses the install, naming the file, before anything changes", () => {
@@ -412,14 +469,25 @@ test("an upgrade retains the approved window image and replaces its page; a chan
   const helper = path.join(path.dirname(stagedBin()), "cc-candybar-window");
   const previous = fs.statSync(helper).ino;
   const source = checkout("second");
-  const candidate = path.resolve(path.dirname(source), "../bin/cc-candybar-window");
+  const candidate = path.resolve(
+    path.dirname(source),
+    "../bin/cc-candybar-window",
+  );
   fs.writeFileSync(candidate, "a separately signed build");
-  fs.writeFileSync(path.join(path.dirname(source), "bar-window/index.html"), "updated page");
+  fs.writeFileSync(
+    path.join(path.dirname(source), "bar-window/index.html"),
+    "updated page",
+  );
   install([], source, w, "darwin");
   expect(fs.statSync(helper).ino).toBe(previous);
-  expect(fs.readFileSync(path.join(path.dirname(stagedDist()),"bar-window/index.html"),"utf8")).toBe("updated page");
-  fs.writeFileSync(candidate+".source", "b".repeat(64)+"\n");
+  expect(
+    fs.readFileSync(
+      path.join(path.dirname(stagedDist()), "bar-window/index.html"),
+      "utf8",
+    ),
+  ).toBe("updated page");
+  fs.writeFileSync(candidate + ".source", "b".repeat(64) + "\n");
   install([], source, w, "darwin");
   expect(fs.statSync(helper).ino).not.toBe(previous);
-  expect(fs.readFileSync(helper,"utf8")).toBe("a separately signed build");
+  expect(fs.readFileSync(helper, "utf8")).toBe("a separately signed build");
 });

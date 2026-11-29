@@ -26,6 +26,9 @@ export class InstallChanges {
 
   publish(): void {
     for (const publish of this.publications) publish();
+    // [LAW:no-silent-failure] A change queued from here on would never be
+    // published, so queueing one throws.
+    Object.freeze(this.publications);
     for (const activate of this.activation) activate();
   }
 
@@ -157,7 +160,8 @@ export function changeInstallation<T>(
   );
 }
 
-function transacted<T>(
+// The changes alone, for a caller that already holds the claim.
+export function transacted<T>(
   install: (changes: InstallChanges) => T,
   home: string,
 ): T {

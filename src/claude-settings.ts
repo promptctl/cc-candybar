@@ -41,6 +41,28 @@ export function claudeSettingsPath(configDir: string): string {
   return path.join(configDir, "settings.json");
 }
 
+// Where an administrator's managed settings live
+// (code.claude.com/docs/en/managed-settings): fixed system paths, which
+// CLAUDE_CONFIG_DIR does not move.
+export function claudeManagedSettingsDir(platform: NodeJS.Platform): string {
+  switch (platform) {
+    case "darwin":
+      return "/Library/Application Support/ClaudeCode";
+    case "win32":
+      return "C:\\Program Files\\ClaudeCode";
+    default:
+      return "/etc/claude-code";
+  }
+}
+
+// The settings files that apply to every session of a user: the managed
+// directory and the user's own file. A project's files apply to that
+// project's sessions alone.
+export interface ClaudeSettingsFiles {
+  readonly managedDir: string;
+  readonly userFile: string;
+}
+
 // [LAW:parse-dont-validate] A JSON object as a parse finds it: each member is
 // whatever the text holds there until the reader of that key parses it.
 export interface JsonObject {

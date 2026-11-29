@@ -2,11 +2,17 @@
 // host opens them, and the paths and the parse both sides read are shared
 // (src/claude-settings.ts).
 
+import fs from "node:fs";
+import path from "node:path";
 import { types } from "node:util";
 import { EMPTY_DOCUMENT, JSON_DIALECT } from "./config/json5-edit.js";
 import { failed, ok, type Failed, type Ok } from "./utils/outcome.js";
 import { readTextIfPresent } from "./utils/regular-text.js";
-import { type JsonObject, isJsonObject } from "./claude-settings";
+import {
+  type ClaudeSettingsFiles,
+  type JsonObject,
+  isJsonObject,
+} from "./claude-settings";
 
 const cannotRead = (settingsPath: string, e: unknown): Error =>
   new Error(`cannot read ${settingsPath}: ${messageOf(e)}`, { cause: e });
@@ -103,6 +109,109 @@ export function parseStatusLine(
   if (typeof command !== "string")
     throw malformed(settingsPath, "statusLine.command", "a string", command);
   return { command };
+}
+
+// [LAW:types-are-the-program] The statusLine Claude Code runs in every session
+// of a user, as its settings resolve it, or none.
+export type SessionStatusLine =
+  | {
+      readonly kind: "command";
+      readonly command: string;
+      // The settings file the command comes from.
+      readonly from: string;
+      // The settings `env`, which Claude Code lays over its own environment
+      // for the processes it starts.
+      readonly env: Readonly<Record<string, string>>;
+    }
+  | { readonly kind: "none" };
+
+// [LAW:one-source-of-truth] Claude Code's precedence over the files every
+// session reads: managed settings over the user's file. The managed files
+// merge `managed-settings.json` first, then each visible `*.json` in
+// `managed-settings.d/` alphabetically, each later file over the earlier
+// (code.claude.com/docs/en/managed-settings). The highest level that sets
+// `statusLine` takes it whole, and the managed files merge it key by key as
+// they do their nested blocks, so the command is the last managed file's that
+// sets one. `env` merges key by key throughout.
+export function readSessionStatusLine(
+  files: ClaudeSettingsFiles,
+): SessionStatusLine {
+  const dropIns = path.join(files.managedDir, "managed-settings.d");
+  const user = levelsAt([files.userFile]);
+  const managed = levelsAt([
+    path.join(files.managedDir, "managed-settings.json"),
+    ...visibleJsonFiles(dropIns).map((name) => path.join(dropIns, name)),
+  ]);
+  const taken = managed.some((l) => l.statusLine !== null) ? managed : user;
+  const source = taken
+    .flatMap(({ file, statusLine }) => {
+      const command = statusLine?.command ?? null;
+      return command === null ? [] : [{ command, from: file }];
+    })
+    .at(-1);
+  return source === undefined
+    ? { kind: "none" }
+    : {
+        kind: "command",
+        ...source,
+        env: Object.assign({}, ...[...user, ...managed].map((l) => l.env)),
+      };
+}
+
+interface SettingsLevel {
+  readonly file: string;
+  readonly statusLine: StatusLine | null;
+  readonly env: Readonly<Record<string, string>>;
+}
+
+// The files of one level that exist, in merge order. A file that does not
+// read, or does not parse as settings, throws naming it: Claude Code is not
+// running with whatever a guess would say.
+function levelsAt(paths: readonly string[]): SettingsLevel[] {
+  return paths.flatMap((file) => {
+    const text = readClaudeSettingsText(file);
+    if (text === null) return [];
+    const { document } = parseClaudeSettings(file, text);
+    return [
+      {
+        file,
+        statusLine: parseStatusLine(file, document),
+        env: parseEnv(file, document),
+      },
+    ];
+  });
+}
+
+// [LAW:parse-dont-validate] The variables a settings file's `env` sets.
+function parseEnv(
+  settingsPath: string,
+  settings: JsonObject,
+): Readonly<Record<string, string>> {
+  const { env } = settings;
+  if (env === undefined) return {};
+  if (!isJsonObject(env))
+    throw malformed(settingsPath, "env", "an object", env);
+  return Object.fromEntries(
+    Object.entries(env).map(([name, value]) => {
+      if (typeof value !== "string")
+        throw malformed(settingsPath, `env.${name}`, "a string", value);
+      return [name, value];
+    }),
+  );
+}
+
+// A directory's `*.json` entries that are not hidden, in alphabetical order; a
+// directory that does not exist has none.
+function visibleJsonFiles(dir: string): string[] {
+  try {
+    return fs
+      .readdirSync(dir)
+      .filter((name) => !name.startsWith(".") && name.endsWith(".json"))
+      .sort();
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw cannotRead(dir, e);
+  }
 }
 
 const malformed = (

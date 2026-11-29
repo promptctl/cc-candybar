@@ -56,10 +56,14 @@ const FRAME_HEADER_BYTES: usize = 4;
 fn main() {
     let argv: Vec<String> = env::args().collect();
 
-    if let Some(run) = native_subcommand(&argv) {
+    // [LAW:single-enforcer] Node answers which bundle this client runs
+    // (src/cli-flags.ts): the bundle this binary execs is the one it names,
+    // so the question goes there whatever else the command line asks.
+    let asked_which_bundle = env::var_os(PRINT_BUNDLE_ENV).is_some_and(|v| !v.is_empty());
+    if let Some(run) = native_subcommand(&argv).filter(|_| !asked_which_bundle) {
         run(&argv[2..]);
     }
-    if should_dispatch_to_node(&argv, unsafe { libc::isatty(0) } == 1) {
+    if asked_which_bundle || should_dispatch_to_node(&argv, unsafe { libc::isatty(0) } == 1) {
         exec_node_fallback(&argv);
         eprintln!("cc-candybar: failed to exec node fallback");
         std::process::exit(1);
@@ -167,6 +171,9 @@ fn native_subcommand(argv: &[String]) -> Option<NativeSubcommand> {
 // spelling dropped from this list fails loudly rather than silently falling
 // through to "no input on stdin".
 const NODE_FLAGS: [&str; 4] = ["--help", "-h", "--version", "-V"];
+
+// Mirrors PRINT_BUNDLE_ENV in src/cli-flags.ts (diffed by check-protocol).
+const PRINT_BUNDLE_ENV: &str = "CC_CANDYBAR_PRINT_BUNDLE";
 
 fn should_dispatch_to_node(argv: &[String], stdin_is_tty: bool) -> bool {
     // --help / -h / --version / -V anywhere → Node answers.

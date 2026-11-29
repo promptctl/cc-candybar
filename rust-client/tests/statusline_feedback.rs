@@ -211,3 +211,32 @@ fn timeouts_show_a_copyable_hint_and_keep_only_successful_frames() {
     }
     assert!(!client.state().join("spawn.cooldown").exists());
 }
+
+// An install asks the statusline's client which bundle it runs. The shipped
+// binary hands the question to Node, naming the bundle beside itself, and reads
+// no stdin: an install asks with nothing on it.
+#[test]
+fn the_bundle_question_goes_to_node_with_the_bundle_beside_the_binary() {
+    let client = Client::new();
+    let log = client.node_that_records_its_arguments();
+    let output = Command::new(env!("CARGO_BIN_EXE_cc-candybar"))
+        .env_clear()
+        .env("HOME", &client.home)
+        .env("PATH", &client.home)
+        .env("CC_CANDYBAR_PRINT_BUNDLE", "1")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{:?}", output.stderr);
+    let exe = PathBuf::from(env!("CARGO_BIN_EXE_cc-candybar"));
+    let beside = exe
+        .parent()
+        .unwrap()
+        .join("..")
+        .join("dist")
+        .join("index.mjs");
+    assert_eq!(
+        fs::read_to_string(&log).unwrap().trim_end(),
+        beside.to_str().unwrap()
+    );
+}

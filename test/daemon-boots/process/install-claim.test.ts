@@ -88,6 +88,7 @@ test.each([
     const real = processWorld();
     install(force === "force"? ["--force"]:[],entry,{
       host:{home,tmp:home,env:{}},
+      claudeSettings:{managedDir:path.join(home,"managed"),userFile:path.join(home,".claude","settings.json")},
       launcher:{launchSync(opts){
         if(opts.bin==="ps") return real.launcher.launchSync(opts);
         if(when.startsWith("registration") && opts.category==="install.lsregister") die();

@@ -18,7 +18,6 @@ import path from "node:path";
 import { stageWindow } from "./window-runtime.js";
 import {
   checkOwnedPrivateDir,
-  hostBundlePath,
   locations,
   remoteSocketDir,
 } from "../daemon/paths";
@@ -33,15 +32,15 @@ import { PACKAGE_VERSION } from "../version";
 import { shellWord, singleQuoted } from "../shell-word";
 import {
   claudeConfigDir,
+  claudeManagedSettingsDir,
   claudeSettingsPath,
   detectClaudeConfigDir,
+  type ClaudeSettingsFiles,
 } from "../claude-settings";
 import {
   parseClaudeSettings,
   parseStatusLine,
-  readClaudeSettings,
   readClaudeSettingsText,
-  type StatusLine,
 } from "../claude-settings-read";
 import {
   JSON_DIALECT,
@@ -57,8 +56,7 @@ import {
   REGISTRY_URL,
 } from "./currency";
 import { platformPackageFile, machinePlatform } from "./platforms";
-import { recordIfInstall, statusLineRunsBundle } from "./record";
-import { hostBundleRecordText } from "../daemon/host-bundle";
+import { recordIfInstall, recordingMessage, type RecordWorld } from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
 import { changeInstallation, type InstallChanges } from "./changes";
 
@@ -694,25 +692,25 @@ function installOptions(args: readonly string[]): { readonly force: boolean } {
 
 // The install, whole or not at all: every precondition is read before the
 // first change, and a step that fails puts back each change before it
-// (src/install/changes.ts).
+// (src/install/changes.ts). The record follows as a step of its own, once the
+// staged runtime is in place, because only then can the statusline's client
+// name it.
 export function install(
   args: readonly string[],
   bundle: string,
-  world: InstallWorld,
+  world: RecordWorld,
   platform: NodeJS.Platform,
 ): void {
   const { force } = installOptions(args);
-  changeInstallation(world, (changes) => {
+  const staged = changeInstallation(world, (changes) => {
     const dir = supportDir(world.host, platform);
-    const settingsPath = userSettingsPath(world.host);
+    const settingsPath = world.claudeSettings.userFile;
     const settings = planSettings(
       settingsPath,
       readClaudeSettingsText(settingsPath),
       stagedBinPath(dir),
       force,
     );
-    const record = hostBundlePath(world.host);
-    const recorded = readTextIfPresent(record);
 
     const staged = prepareInstallation(bundle, world, platform, changes);
 
@@ -730,33 +728,15 @@ export function install(
           `  To overwrite, re-run with --force.\n`,
       );
     }
-
-    // [LAW:one-source-of-truth] The install knows which bundle it staged, and
-    // whether it set the statusline command that runs it. A customized command
-    // it kept is read for whether it runs the staged entry: that setup is the
-    // install too, and `--force` would destroy the command that makes it so.
-    if (
-      change.kind === "set" ||
-      statusLineRunsBundle(settings.statusLine, staged.distPath)
-    ) {
-      changes.writeText(
-        record,
-        recorded,
-        hostBundleRecordText(staged.distPath),
-      );
-      changes.report(recordedMessage(staged.distPath));
-    } else {
-      process.stdout.write(
-        `Host bundle not recorded: the statusLine is customized and does not run the staged bundle. Re-run with --force to make the staged bundle the install.\n`,
-      );
-    }
+    return staged;
   });
+  runRecordHostBundle(staged.distPath, world);
 }
 
 export async function runInstall(
   args: readonly string[],
   bundle: string,
-  world: World,
+  world: World & RecordWorld,
   platform: NodeJS.Platform,
 ): Promise<void> {
   install(args, bundle, world, platform);
@@ -778,46 +758,42 @@ export async function runInstall(
   process[report.stream].write(report.text);
 }
 
-// The CLI runs in the user's own shell, so its CLAUDE_CONFIG_DIR is the one
-// the Claude Code they launch from it reads.
-function userSettingsPath(host: Host): string {
-  return claudeSettingsPath(
-    claudeConfigDir(detectClaudeConfigDir(host.env, process.cwd()), host.home),
-  );
+// The settings files a user's sessions read. The CLI runs in the user's own
+// shell, so its CLAUDE_CONFIG_DIR is the one the Claude Code they launch from
+// it reads.
+export function claudeSettingsFiles(
+  host: Host,
+  platform: NodeJS.Platform,
+): ClaudeSettingsFiles {
+  return {
+    managedDir: claudeManagedSettingsDir(platform),
+    userFile: claudeSettingsPath(
+      claudeConfigDir(
+        detectClaudeConfigDir(host.env, process.cwd()),
+        host.home,
+      ),
+    ),
+  };
 }
 
-function recordedMessage(bundle: string): string {
-  return `Recorded ${bundle} as the host's bundle\n`;
-}
-
-// The checkout's install step: a build is complete without staging, so this
-// is what makes a checkout whose statusline command names it the host's code
-// (src/install/record.ts).
-export function runRecordHostBundle(bundle: string, world: InstallWorld): void {
-  const settingsPath = userSettingsPath(world.host);
-  const recording = recordIfInstall(
-    bundle,
-    parseStatusLine(settingsPath, readClaudeSettings(settingsPath).document),
-    world.host,
-  );
+// The install's last step, and a checkout's whole one: a build is complete
+// without staging, so this is what makes a checkout the host's code when the
+// statusline runs its client (src/install/record.ts).
+export function runRecordHostBundle(bundle: string, world: RecordWorld): void {
   process.stdout.write(
-    recording.kind === "recorded"
-      ? recordedMessage(recording.bundle)
-      : `Host bundle not recorded: ${bundle} is not the install. ${
-          recording.named === null
-            ? "There is no statusLine command, or it names no bundle this can read (an absolute path to a bin/cc-candybar entry, bare or single-quoted)."
-            : `The statusLine command runs ${recording.named}.`
-        }\n`,
+    recordingMessage(
+      bundle,
+      recordIfInstall(bundle, world),
+      world.claudeSettings,
+    ),
   );
 }
 
 // [LAW:types-are-the-program] What the install does to Claude Code's
 // settings, decided from the one read of them before anything changes: the
-// bytes it read, the statusLine setting they hold, and whether it sets the
-// command or keeps the user's.
+// bytes it read, and whether it sets the command or keeps the user's.
 interface SettingsPlan {
   readonly was: string | null;
-  readonly statusLine: StatusLine | null;
   readonly change:
     | { readonly kind: "set"; readonly command: string; readonly text: string }
     | { readonly kind: "kept"; readonly command: string };
@@ -857,11 +833,7 @@ function planSettings(
       )) ||
     [binPath, shellWord(binPath), singleQuoted(binPath)].includes(existing);
   if (!ours && !force)
-    return {
-      was: text,
-      statusLine,
-      change: { kind: "kept", command: existing },
-    };
+    return { was: text, change: { kind: "kept", command: existing } };
 
   // [LAW:one-source-of-truth] Splices, not a rewrite, so every byte install
   // does not own survives: a statusLine object is amended, so its other keys
@@ -877,7 +849,6 @@ function planSettings(
   try {
     return {
       was: text,
-      statusLine,
       change: {
         kind: "set",
         command,
