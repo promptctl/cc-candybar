@@ -4,15 +4,22 @@
     {
       "version": "pr-990",
       "ref": "refs/pull/990/merge",
-      "sha": "b30824efc27e5d6714c3872b4a73dba0f26db82f",
-      "timestamp": "2026-11-29T15:15:48.099Z",
+      "sha": "6bf083e993ce2ee09ca59eeaae3a413d3bcfbb56",
+      "timestamp": "2026-11-29T15:35:35.515Z",
       "commits": [
         {
-          "sha": "b30824efc27e5d6714c3872b4a73dba0f26db82f",
+          "sha": "6bf083e993ce2ee09ca59eeaae3a413d3bcfbb56",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T15:14:37Z",
-          "message": "Merge 7425eb8bd07f8927fa1fd5cc7402fb588b64d64e into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+          "timestamp": "2026-11-29T15:34:34Z",
+          "message": "Merge 7ffa792ee0e0f20d353de40f6e68ea0b49e3aaca into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "7ffa792ee0e0f20d353de40f6e68ea0b49e3aaca",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T08:34:21-07:00",
+          "message": "fix(bar-window): a parked window session follows a pane only on its own server or its own word\n\ntmux numbers panes afresh in every server, and Claude dies with its\nserver, so a pane id at a socket is not Claude's pane on a new server\nthere. A follower is bound to the first server the host reads its pane\non. A session parked on its follower's report that the pane closed\nfollows again once the host reads the pane on that server, or once the\nsession's own statusline request names the pane while the host reads it.\nA new server's pane with the same id no longer starts a follower for a\ndead session.\n"
         },
         {
           "sha": "7425eb8bd07f8927fa1fd5cc7402fb588b64d64e",

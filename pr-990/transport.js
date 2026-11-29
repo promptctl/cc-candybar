@@ -104210,19 +104210,36 @@ var WindowFollowers = class {
   }
   // [LAW:single-enforcer] Whether Claude's pane is gone is the host's view's
   // to say. A session parked on a follower's report that its pane closed
-  // follows again once the host reads that pane on its server: a new server
-  // at the same socket, or one heard again after its socket came back.
+  // follows again once the host reads that pane on the server it was
+  // followed on, heard again after its socket came back.
   viewed(socket) {
+    const view = this.servers.view(socket);
+    for (const follower of this.active.values())
+      if (follower.pane.socket === socket && follower.server === null && view?.panes.has(follower.pane.pane))
+        follower.server = view.serverPid;
     let unparked = false;
     for (const [sid, wait] of this.waiting)
-      if (wait.kind === "parked" && wait.pane.socket === socket && this.shows(wait.pane)) {
+      if (wait.kind === "parked" && wait.pane.socket === socket && this.lifts(wait)) {
         this.waiting.delete(sid);
         unparked = true;
       }
     if (unparked) this.reconcile();
   }
-  shows(pane) {
-    return this.servers.view(pane.socket)?.panes.has(pane.pane) === true;
+  // A statusline request from the session: it is alive, in the pane its
+  // request names, on whichever server answers at that socket now.
+  heardFrom(session) {
+    const wait = this.waiting.get(session);
+    if (wait?.kind !== "parked") return;
+    const heard = { ...wait, heard: true };
+    if (!this.lifts(heard)) this.waiting.set(session, heard);
+    else {
+      this.waiting.delete(session);
+      this.reconcile();
+    }
+  }
+  lifts(wait) {
+    const view = this.servers.view(wait.pane.socket);
+    return view?.panes.has(wait.pane.pane) === true && (wait.heard || view.serverPid === wait.server);
   }
   // The tmux servers a followed session lays out on, which the host observes.
   sockets() {
@@ -104320,9 +104337,11 @@ var WindowFollowers = class {
       heard: { stdout: stdout2.push, stderr: stderr2.push }
     });
     const gone = Promise.withResolvers();
+    const view = this.servers.view(pane.socket);
     const follower = {
       channel,
       pane,
+      server: view?.panes.has(pane.pane) ? view.serverPid : null,
       gone: gone.promise,
       placement,
       stopping: false,
@@ -104353,8 +104372,13 @@ var WindowFollowers = class {
             sid,
             closed ? "Claude's tmux pane closed" : reason || (result.ok ? "Window follower exited" : whyFailed(result))
           );
-          if (closed && !this.shows(pane))
-            this.waiting.set(sid, { kind: "parked", pane });
+          const parked = {
+            kind: "parked",
+            pane,
+            server: follower.server,
+            heard: false
+          };
+          if (closed && !this.lifts(parked)) this.waiting.set(sid, parked);
           else
             this.waiting.set(sid, {
               kind: "restarting",
@@ -108167,6 +108191,7 @@ function createDaemon(inputs) {
     requestChanged: (session) => {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
+      if (req) windowFollowers.heardFrom(session);
       reconcileTmux(req?.hints.tmux?.socket, req ?? void 0);
     },
     shown: (req) => paneVisibility.shown(req.hints.tmux),
