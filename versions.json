@@ -4,15 +4,22 @@
     {
       "version": "pr-986",
       "ref": "refs/pull/986/merge",
-      "sha": "550c62550505a5b5029331f75fd6232b50eff213",
-      "timestamp": "2026-11-29T12:26:13.758Z",
+      "sha": "ca94be70fc440a02c5214caf15d9fac5cb123084",
+      "timestamp": "2026-11-29T12:36:49.248Z",
       "commits": [
         {
-          "sha": "550c62550505a5b5029331f75fd6232b50eff213",
+          "sha": "ca94be70fc440a02c5214caf15d9fac5cb123084",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T12:25:00Z",
-          "message": "Merge 65e87af85b581844eb6580428ca57b20303d5f59 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+          "timestamp": "2026-11-29T12:35:48Z",
+          "message": "Merge ffa50ca5748f8c12fe87f5090a401a7298af99d3 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "ffa50ca5748f8c12fe87f5090a401a7298af99d3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T05:32:19-07:00",
+          "message": "refactor(daemon): remove the per-renderer profile stores the shared session replaced\n\nThe host's shared session journal holds every renderer's picks and history, so nothing in the daemon built HeldStores, the settings history's own writer or the session-state file factory any more; only tests did. They are gone, with the update change only HeldStores made. The persist cases they carried now drive the session book's composition, a held file over a session file, and the settings history's parse is read through the same on-disk seam the legacy import uses. The durable-config fixture's restarts boot from one host session store, as every renderer generation does.\n"
         },
         {
           "sha": "65e87af85b581844eb6580428ca57b20303d5f59",

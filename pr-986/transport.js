@@ -94221,7 +94221,7 @@ var HeldFile = class {
         if (this.held.touch(change.key)) this.owed = true;
         continue;
       }
-      const value = change.kind === "update" ? change.apply(this.held.get(change.key)) : change.value;
+      const { value } = change;
       if (this.holds(change.key, value)) {
         if (this.held.touch(change.key)) this.owed = true;
       } else {
