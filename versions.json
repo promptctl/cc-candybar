@@ -4,15 +4,22 @@
     {
       "version": "pr-993",
       "ref": "refs/pull/993/merge",
-      "sha": "ea1b9c79df8879e9bf0355e352936d0ad1853e6d",
-      "timestamp": "2026-11-29T17:12:56.874Z",
+      "sha": "429b031b765b69abffe08e6cad97254a46093c52",
+      "timestamp": "2026-11-29T17:29:19.961Z",
       "commits": [
         {
-          "sha": "ea1b9c79df8879e9bf0355e352936d0ad1853e6d",
+          "sha": "429b031b765b69abffe08e6cad97254a46093c52",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T17:11:47Z",
-          "message": "Merge 70db2560b81bfc4b0b7bedbc9c613a52bcb1bd37 into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+          "timestamp": "2026-11-29T17:28:06Z",
+          "message": "Merge 04e47530cd2e053dbad9089c664193e300113726 into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+        },
+        {
+          "sha": "04e47530cd2e053dbad9089c664193e300113726",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T10:27:54-07:00",
+          "message": "test(observer): every wait on a guardian or the tmux server ends at its answer or its test's end\n\nThe one poll loop takes a bound that is either a budget, still one real\nsleep, or a signal its owner aborts. The test-end helper offers the named\nwait in that form, so a wait on what the machine decides fails by name at\nits test's end instead of at a 5000 ms guess.\n\nThe observer process file moves every such wait to it: hook retirement,\nthe overriding hook, the quiet source, guardian and server loss, the held\nvisibility steps, the output producer, the blocking waiter and the rest.\nThe hold that must keep holding keeps its budget.\n\nA fixture's release registers with the test's end, which runs it before\nthe test's waits are stopped. A release whose wait never answers is\nbounded by the hook's timeout, then stopped, and its cleanup still ends\nthe server and removes the directory.\n"
         },
         {
           "sha": "70db2560b81bfc4b0b7bedbc9c613a52bcb1bd37",
