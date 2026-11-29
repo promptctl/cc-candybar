@@ -52090,12 +52090,12 @@ function parseDomain(ctx, path32, raw) {
         `a list domain names each word once, got ${JSON.stringify(raw)}`
       );
     }
-    const unwritable2 = words3.filter((w) => clickValue.parse(w) === null);
-    if (unwritable2.length > 0) {
+    const unwritable = words3.filter((w) => clickValue.parse(w) === null);
+    if (unwritable.length > 0) {
       return issue(
         ctx,
         path32,
-        `a list domain's words ${clickValue.rule} \u2014 configure mode writes each on the set-state wire \u2014 got ${JSON.stringify(unwritable2)}`
+        `a list domain's words ${clickValue.rule} \u2014 configure mode writes each on the set-state wire \u2014 got ${JSON.stringify(unwritable)}`
       );
     }
     return words3;
@@ -77016,12 +77016,9 @@ function describeWarning(warning) {
 function frameWarnings(warnings, faults) {
   return { warnings, faults: spelledFaults(faults) };
 }
-function warningChanges(next2, prior) {
+function warningsMoved(next2, prior) {
   const warnings = prior?.warnings ?? [];
-  return {
-    moved: warnings.length !== next2.warnings.length || warnings.some(({ key }, i) => key !== next2.warnings[i]?.key),
-    faults: faultsNote(next2.faults, prior?.faults)
-  };
+  return warnings.length !== next2.warnings.length || warnings.some(({ key }, i) => key !== next2.warnings[i]?.key);
 }
 function combinedWarnings(records) {
   const listed = [];
@@ -77039,6 +77036,34 @@ function combinedWarnings(records) {
     }
   }
   return listed;
+}
+
+// src/utils/recency.ts
+init_globals();
+function newestOf(map) {
+  let newest;
+  for (const key of map.keys()) newest = key;
+  return newest;
+}
+function putNewest(map, key, value) {
+  const dropped2 = map.delete(key);
+  if (value === null) return dropped2;
+  map.set(key, value);
+  return true;
+}
+function toNewest(map, key) {
+  const value = map.get(key);
+  if (value === void 0 || newestOf(map) === key) return false;
+  return putNewest(map, key, value);
+}
+function evictedPast(map, max2) {
+  const evicted2 = [];
+  for (const oldest of map.keys()) {
+    if (map.size <= max2) break;
+    map.delete(oldest);
+    evicted2.push(oldest);
+  }
+  return evicted2;
 }
 
 // src/renderer/presented-frames.ts
@@ -77078,11 +77103,8 @@ var PresentedFrames = class {
       return;
     }
     this.sessions.set(session, value);
-    for (const oldest of this.sessions.keys()) {
-      if (this.sessions.size <= this.maxSessions) break;
-      this.sessions.delete(oldest);
+    for (const oldest of evictedPast(this.sessions, this.maxSessions))
       this.evicted(oldest);
-    }
   }
   // [LAW:no-shared-mutable-globals] The token identifies a config without
   // holding that config alive once its view's layout has retired.
@@ -77101,7 +77123,10 @@ var PresentedFrames = class {
     const { motion, menu, ...surface } = frame2;
     const next2 = { ...surface, id: id2, target };
     const newer = latest === void 0 || id2 > latest.id;
-    const change = warningChanges(surface.diagnostics, previous2?.diagnostics);
+    const faults = faultsNote(
+      surface.diagnostics.faults,
+      previous2?.diagnostics.faults
+    );
     this.sessions.delete(session);
     this.store(session, {
       surfaces: { ...prior.surfaces, [by]: next2 },
@@ -77110,7 +77135,7 @@ var PresentedFrames = class {
       motion: newer ? motion : prior.motion,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle
     });
-    return { faults: change.faults === KEPT_FAULTS ? null : change.faults };
+    return { faults: faults === KEPT_FAULTS ? null : faults };
   }
   on(session, by) {
     return this.sessions.get(session)?.surfaces[by];
@@ -84870,7 +84895,7 @@ function sourceSummaryOf(names, runs, facts) {
       ([name, fact]) => fact.kind === "pending" ? [{ name, why: fact.why }] : []
     ),
     failed: named2.flatMap(
-      ([name, fact]) => fact.kind === "failed" ? [name] : []
+      ([name, fact]) => fact.kind === "failed" ? [{ name, failedAt: fact.failedAt, reason: fact.reason }] : []
     )
   };
 }
@@ -84878,7 +84903,7 @@ function sourceFieldsOf(summary) {
   return {
     sources: String(summary.count),
     sourcesPending: summary.pending.map(({ name, why }) => `${name}:${why}`).join(",") || "-",
-    sourcesFailed: summary.failed.join(",") || "-"
+    sourcesFailed: summary.failed.map(({ name }) => name).join(",") || "-"
   };
 }
 function projectSources(names, read3) {
@@ -85550,12 +85575,11 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     )
   ];
   const diagnosticsRecord = frameWarnings(warnings, faults);
-  const change = warningChanges(
+  const warningsNew = warningsMoved(
     diagnosticsRecord,
     presentations.diagnostics(sessionId2, drawing2.by)
   );
   noteFacts(facts, {
-    faults: change.faults,
     effect: fx.effect,
     effectT: fx.t.toFixed(3),
     // The rate the session's animation clock ran at for this frame.
@@ -85589,7 +85613,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     // What the indicator counted, and whether this frame's warnings moved
     // its renderer's record (`new`) or matched it (`kept`).
     diag: String(diagnostics.length),
-    warnRecord: change.moved ? "new" : "kept",
+    warnRecord: warningsNew ? "new" : "kept",
     // The message the viewer showed in the body's place, `-` while closed.
     viewer: viewing === null ? "-" : `${viewing.index}/${diagnostics.length}p${viewing.page + 1}`
   });
@@ -85609,6 +85633,10 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     clickShown,
     eventsShown: eventsShown.length > 0 ? eventsShown : void 0,
     lanes,
+    trouble: {
+      faults: diagnosticsRecord.faults,
+      failedSources: sources.failed
+    },
     candidate: {
       session: sessionId2,
       by: drawing2.by,
@@ -85661,7 +85689,7 @@ function answerRequest(parts, req, presentation, facts) {
       facts,
       presentation
     ));
-    const { drawn, clickShown, eventsShown, lanes, candidate } = drawRender(
+    const { drawn, clickShown, eventsShown, lanes, candidate, trouble } = drawRender(
       parts,
       setup,
       ANSWERING,
@@ -85682,6 +85710,7 @@ function answerRequest(parts, req, presentation, facts) {
       frame: frame2,
       displayedEvents: eventsShown,
       awaiting,
+      trouble,
       delivery: {
         candidate,
         clickShown
@@ -86729,8 +86758,7 @@ var NavigationHistory = class {
         this.timelines.delete(sid);
         if (timeline.visits.length > 0) this.timelines.set(sid, timeline);
       }
-      while (this.timelines.size > MAX_SESSIONS2)
-        this.timelines.delete(this.timelines.keys().next().value);
+      evictedPast(this.timelines, MAX_SESSIONS2);
     });
   }
 };
@@ -86740,25 +86768,6 @@ init_globals();
 
 // src/renderer/session-state.ts
 init_globals();
-
-// src/utils/recency.ts
-init_globals();
-function newestOf(map) {
-  let newest;
-  for (const key of map.keys()) newest = key;
-  return newest;
-}
-function putNewest(map, key, value) {
-  const dropped2 = map.delete(key);
-  if (value === null) return dropped2;
-  map.set(key, value);
-  return true;
-}
-function toNewest(map, key) {
-  const value = map.get(key);
-  if (value === void 0 || newestOf(map) === key) return false;
-  return putNewest(map, key, value);
-}
 
 // src/renderer/stored-moves.ts
 init_globals();
@@ -87032,13 +87041,11 @@ var SessionState = class {
   told(sessionId2) {
     this.moved.put(sessionId2);
   }
+  // Each session the bound forgets is dropped as a write would drop it, here
+  // and in what the host is told.
   evictOldest() {
-    let overflow = this.sessions.size - this.maxSessions;
-    if (overflow <= 0) return;
-    for (const id2 of this.sessions.keys()) {
+    for (const id2 of evictedPast(this.sessions, this.maxSessions))
       this.dropped(id2);
-      if (--overflow === 0) break;
-    }
   }
 };
 
@@ -90012,12 +90019,7 @@ function mainRenderer(parts, stores) {
           throw new Error(
             `config is pending for session ${JSON.stringify(current.hookData.session_id)}`
           );
-        const { frame: frame2, delivery, displayedEvents, awaiting } = answerRequest(
-          parts,
-          current,
-          event.context.hints,
-          record3
-        );
+        const { frame: frame2, delivery, displayedEvents, awaiting, trouble } = answerRequest(parts, current, event.context.hints, record3);
         opening.delete(current.hookData.session_id);
         effects.push({
           kind: "present",
@@ -90027,7 +90029,8 @@ function mainRenderer(parts, stores) {
           request: event.id,
           frame: frame2,
           displayedEvents,
-          awaiting
+          awaiting,
+          trouble
         });
         return;
       }
@@ -94702,16 +94705,18 @@ function renderDeadlines(deadline, acceptedMonoMs, arrival) {
 }
 
 // src/daemon/statusline-answer.ts
-var NOTHING_TO_SETTLE = (_delivered) => {
+var NOTHING_TO_SETTLE = (_delivery) => {
 };
 var DRAW_ABANDONED = {
   kind: "abandoned",
   message: "the statusline reply has no recipient",
   detail: "the statusline reply has no recipient"
 };
-function failed2(host, failure2, doing = "") {
+function failed2(host, failure2, stated, doing = "") {
   return {
     outcome: renderFailure(failure2),
+    clean: false,
+    stated,
     resp: failedWith(`renderer ${host.name}: ${doing}${failure2.message}`),
     seen: "failed",
     settled: NOTHING_TO_SETTLE
@@ -94740,205 +94745,261 @@ var msOf2 = (ms) => ms === null ? "-" : `${ms}ms`;
 function recorded(facts, delivered) {
   facts.push(...delivered.record);
 }
-async function answerStatusline(host, publish, collector, clock, closing, log, locate, arrived2, environment2, id2, recipient, facts) {
+async function answerStatusline(host, publish, collector, clock, closing, locate, arrived2, environment2, id2, recipient, facts) {
   const { req, error: checkoutError } = located(arrived2, locate);
   const session = req.hookData.session_id;
-  const unlessClosing = (event) => () => closing.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event };
-  const abandoned = () => !closing.aborted && recipient.gone();
-  const worldState = collector.requested(req, environment2);
-  const release3 = collector.holding(session);
-  let configured;
-  let drawing2 = null;
-  const presentedBy = (turn) => {
-    const done2 = turn.settlePresentation;
-    let presented2 = null;
-    for (const effect of turn.effects) {
-      switch (effect.kind) {
-        case "present":
-          if (turn.kind === "threw") done2(effect, "its turn threw");
-          else if (effect.request !== id2)
-            done2(
-              effect,
-              `presents request ${effect.request}, not this turn's ${id2}`
-            );
-          else if (effect.session !== session)
-            done2(
-              effect,
-              `presents session ${JSON.stringify(effect.session)}, not this request's ${JSON.stringify(session)}`
-            );
-          else if (presented2 !== null)
-            done2(effect, `a second statusline frame for request ${id2}`);
-          else presented2 = effect;
-          break;
-        case "change":
-          break;
-      }
-    }
-    return presented2;
+  const settledPresents = /* @__PURE__ */ new WeakSet();
+  const settle3 = (turn, present, reason) => {
+    if (settledPresents.has(present)) return;
+    settledPresents.add(present);
+    turn.settlePresentation(present, reason);
   };
-  const drawnUntilEnded = async () => {
-    const draw2 = unlessClosing({ kind: "request", id: id2, context: req });
-    let draws = 0;
-    let waited = 0;
-    let waitedFor = [];
-    let drewSeq = -1;
-    for (; ; ) {
-      const turn = await host.answer(
-        () => abandoned() ? DRAW_ABANDONED : draw2()
-      );
-      draws++;
-      const answer2 = presentedBy(turn);
-      const ended = (ending2) => ({
-        ending: ending2,
-        draws,
-        waited,
-        waitedFor
-      });
-      if (turn.kind === "threw") {
-        if (turn.failure === DRAW_ABANDONED)
-          return ended({ kind: "abandoned", turn });
-        return ended(
-          turn.failure.kind === "closing" ? { kind: "closed", turn } : { kind: "threw", turn, failure: turn.failure }
-        );
-      }
-      if (answer2 === null) return ended({ kind: "unpresented", turn });
-      const answersAfterWait = (ending2) => {
-        if (!abandoned()) return ended(ending2);
-        turn.settlePresentation(answer2, DRAW_ABANDONED.message);
-        return ended({ kind: "abandoned", turn });
-      };
-      const { awaiting } = answer2;
-      if (awaiting.kind === "settled")
-        return ended({ kind: "settled", turn, answer: answer2 });
-      if (draws === 1) waitedFor = awaiting.names;
-      if (awaiting.seq <= drewSeq)
-        return ended({
-          kind: "stale",
-          turn,
-          answer: answer2,
-          cause: `the renderer drew world state ${awaiting.seq} again after a wait for one later than ${drewSeq}`
-        });
-      drewSeq = awaiting.seq;
-      if (awaiting.kind === "stalled")
-        return ended({
-          kind: "stalled",
-          turn,
-          answer: answer2,
-          cause: awaiting.reason
-        });
-      const left = recipient.waitEndsAt - clock.monotonic();
-      if (left <= 0) return ended({ kind: "deadline", turn, answer: answer2 });
-      const waitFrom = clock.monotonic();
-      const wait = await waitWithin(
-        `render wait ${session}`,
-        (signal) => collector.moved(session, awaiting.seq, signal),
-        left,
-        clock,
-        closing
-      );
-      waited += elapsedMs(clock, waitFrom);
-      const closed = () => {
-        turn.settlePresentation(answer2, "the daemon closed");
-        return ended({ kind: "closed", turn });
-      };
-      if (wait.end === "closed") return closed();
-      if (wait.end === "deadline")
-        return answersAfterWait({ kind: "deadline", turn, answer: answer2 });
-      switch (wait.value.kind) {
-        case "aborted":
-          if (closing.aborted) return closed();
-          return answersAfterWait({ kind: "deadline", turn, answer: answer2 });
-        case "gone":
-          return answersAfterWait({ kind: "gone", turn, answer: answer2 });
-        case "moved":
-          turn.settlePresentation(
-            answer2,
-            abandoned() ? DRAW_ABANDONED.message : "a later draw of this request replaces it"
-          );
-          if (abandoned()) return ended({ kind: "abandoned", turn });
-      }
-    }
-  };
-  try {
-    configured = await host.answer(
-      unlessClosing({ kind: "context", context: req, worldState })
-    );
-    recorded(facts, configured);
-    if (checkoutError !== null) noteFacts(facts, { checkoutError });
-    if (configured.kind === "threw") {
-      noteFacts(facts, { renderer: host.name });
-      return failed2(host, configured.failure, "its context turn: ");
-    }
-    if (configured.configFailure !== void 0) {
-      noteFacts(facts, { renderer: host.name });
-      return failed2(host, configured.configFailure, "its config turn: ");
-    }
-    if (!abandoned()) {
-      noteFacts(facts, {
-        deadline: `${req.deadline.kind}:${Math.round(recipient.waitEndsAt - clock.monotonic())}ms`
-      });
-      drawing2 = await drawnUntilEnded();
-      noteFacts(facts, {
-        draws: String(drawing2.draws),
-        waited: `${drawing2.waited}ms`,
-        waitedFor: drawing2.waitedFor.join(",") || "-",
-        ended: drawing2.ending.kind,
-        cause: "cause" in drawing2.ending ? drawing2.ending.cause : "-"
-      });
-    }
-  } finally {
-    release3();
-  }
-  const delivered = drawing2 === null ? null : drawing2.ending.turn;
-  if (delivered !== null) recorded(facts, delivered);
-  const drawHop = delivered === null ? 0 : delivered.hopMs;
-  noteFacts(facts, {
-    configured: msOf2(configured.turnMs),
-    drew: msOf2(delivered?.turnMs ?? null),
-    mailbox: `${configured.queuedMs + (delivered?.queuedMs ?? 0)}ms`,
-    hop: configured.hopMs === null || drawHop === null ? "-" : `${configured.hopMs + drawHop}ms`,
-    renderer: host.name
+  let made = null;
+  const statedSoFar = () => ({
+    session,
+    checkoutError,
+    trouble: made?.present.trouble ?? null
   });
-  if (drawing2 === null || drawing2.ending.kind === "abandoned")
-    return {
-      outcome: DRAW_ABANDONED,
-      resp: timeoutResponse(id2, DRAW_ABANDONED.message),
-      seen: "failed",
-      settled: NOTHING_TO_SETTLE
-    };
-  const { ending } = drawing2;
-  noteFacts(facts, {
-    effects: ending.turn.effects.map((e) => e.kind === "present" ? `present:${e.surface}` : e.kind).join(",") || "-"
-  });
-  if (ending.kind === "closed")
-    return failed2(host, failureOf(new DaemonClosing("render")));
-  if (ending.kind === "threw") return failed2(host, ending.failure);
-  if (ending.kind === "unpresented")
-    return failed2(
-      host,
-      failureOf(new Error(`presented no statusline frame for request ${id2}`))
-    );
-  const done = ending.turn.settlePresentation;
-  const presented = ending.answer;
-  const encodeFrom = clock.monotonic();
-  let resp;
   try {
-    resp = RENDER_ANSWERS[req.encoding](
-      publish(presented.frame, { renderer: host.name, session })
-    );
+    return await answered();
   } catch (e) {
     const failure2 = failureOf(e);
-    done(presented, `encoding its frame threw: ${failure2.message}`);
-    return failed2(host, failure2, "its frame could not be encoded: ");
+    if (made !== null) settle3(made.turn, made.present, failure2.message);
+    return failed2(host, failure2, statedSoFar());
   }
-  noteFacts(facts, { encoded: `${elapsedMs(clock, encodeFrom)}ms` });
-  return {
-    outcome: { kind: "ok" },
-    resp,
-    seen: presented.frame.motion,
-    settled: (took) => done(presented, took ? null : "the client did not take the answer")
-  };
+  async function answered() {
+    const unlessClosing = (event) => () => closing.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event };
+    const abandoned = () => !closing.aborted && recipient.gone();
+    const worldState = collector.requested(req, environment2);
+    const release3 = collector.holding(session);
+    let configured;
+    let drawing2 = null;
+    const drawnBy2 = (turn) => {
+      const done2 = (effect, reason) => settle3(turn, effect, reason);
+      let drawn = null;
+      for (const effect of turn.effects) {
+        switch (effect.kind) {
+          case "present":
+            if (effect.request !== id2)
+              done2(
+                effect,
+                `presents request ${effect.request}, not this turn's ${id2}`
+              );
+            else if (effect.session !== session)
+              done2(
+                effect,
+                `presents session ${JSON.stringify(effect.session)}, not this request's ${JSON.stringify(session)}`
+              );
+            else if (drawn !== null)
+              done2(effect, `a second statusline frame for request ${id2}`);
+            else {
+              drawn = effect;
+              if (turn.kind === "threw") done2(effect, "its turn threw");
+            }
+            break;
+          case "change":
+            break;
+        }
+      }
+      return drawn;
+    };
+    const drawnUntilEnded = async () => {
+      const draw2 = unlessClosing({ kind: "request", id: id2, context: req });
+      let draws = 0;
+      let waited = 0;
+      let waitedFor = [];
+      let drewSeq = -1;
+      for (; ; ) {
+        const turn = await host.answer(
+          () => abandoned() ? DRAW_ABANDONED : draw2()
+        );
+        draws++;
+        const drawn = drawnBy2(turn);
+        if (drawn !== null) made = { present: drawn, turn };
+        const ended = (ending2) => ({
+          ending: ending2,
+          draws,
+          waited,
+          waitedFor
+        });
+        if (turn.kind === "threw") {
+          if (turn.failure === DRAW_ABANDONED)
+            return ended({ kind: "abandoned", turn });
+          return ended(
+            turn.failure.kind === "closing" ? { kind: "closed", turn } : { kind: "threw", turn, failure: turn.failure }
+          );
+        }
+        if (drawn === null) return ended({ kind: "unpresented", turn });
+        const answer2 = drawn;
+        const answersAfterWait = (ending2) => {
+          if (!abandoned()) return ended(ending2);
+          settle3(turn, answer2, DRAW_ABANDONED.message);
+          return ended({ kind: "abandoned", turn });
+        };
+        const { awaiting } = answer2;
+        if (awaiting.kind === "settled")
+          return ended({ kind: "settled", turn, answer: answer2 });
+        if (draws === 1) waitedFor = awaiting.names;
+        if (awaiting.seq <= drewSeq)
+          return ended({
+            kind: "stale",
+            turn,
+            answer: answer2,
+            cause: `the renderer drew world state ${awaiting.seq} again after a wait for one later than ${drewSeq}`
+          });
+        drewSeq = awaiting.seq;
+        if (awaiting.kind === "stalled")
+          return ended({
+            kind: "stalled",
+            turn,
+            answer: answer2,
+            cause: awaiting.reason
+          });
+        const left = recipient.waitEndsAt - clock.monotonic();
+        if (left <= 0) return ended({ kind: "deadline", turn, answer: answer2 });
+        const waitFrom = clock.monotonic();
+        const wait = await waitWithin(
+          `render wait ${session}`,
+          (signal) => collector.moved(session, awaiting.seq, signal),
+          left,
+          clock,
+          closing
+        );
+        waited += elapsedMs(clock, waitFrom);
+        const closed = () => {
+          settle3(turn, answer2, "the daemon closed");
+          return ended({ kind: "closed", turn });
+        };
+        if (wait.end === "closed") return closed();
+        if (wait.end === "deadline")
+          return answersAfterWait({ kind: "deadline", turn, answer: answer2 });
+        switch (wait.value.kind) {
+          case "aborted":
+            if (closing.aborted) return closed();
+            return answersAfterWait({ kind: "deadline", turn, answer: answer2 });
+          case "gone":
+            return answersAfterWait({ kind: "gone", turn, answer: answer2 });
+          case "moved":
+            settle3(
+              turn,
+              answer2,
+              abandoned() ? DRAW_ABANDONED.message : "a later draw of this request replaces it"
+            );
+            if (abandoned()) return ended({ kind: "abandoned", turn });
+        }
+      }
+    };
+    try {
+      configured = await host.answer(
+        unlessClosing({ kind: "context", context: req, worldState })
+      );
+      recorded(facts, configured);
+      if (configured.kind === "threw") {
+        noteFacts(facts, { renderer: host.name });
+        return failed2(
+          host,
+          configured.failure,
+          statedSoFar(),
+          "its context turn: "
+        );
+      }
+      if (configured.configFailure !== void 0) {
+        noteFacts(facts, { renderer: host.name });
+        return failed2(
+          host,
+          configured.configFailure,
+          statedSoFar(),
+          "its config turn: "
+        );
+      }
+      if (!abandoned()) {
+        noteFacts(facts, {
+          deadline: `${req.deadline.kind}:${Math.round(recipient.waitEndsAt - clock.monotonic())}ms`
+        });
+        drawing2 = await drawnUntilEnded();
+        noteFacts(facts, {
+          draws: String(drawing2.draws),
+          waited: `${drawing2.waited}ms`,
+          waitedFor: drawing2.waitedFor.join(",") || "-",
+          ended: drawing2.ending.kind,
+          cause: "cause" in drawing2.ending ? drawing2.ending.cause : "-"
+        });
+      }
+    } finally {
+      release3();
+    }
+    const delivered = drawing2 === null ? null : drawing2.ending.turn;
+    const framed2 = made?.turn ?? delivered;
+    if (framed2 !== null) recorded(facts, framed2);
+    const drawHop = delivered === null ? 0 : delivered.hopMs;
+    noteFacts(facts, {
+      configured: msOf2(configured.turnMs),
+      drew: msOf2(delivered?.turnMs ?? null),
+      mailbox: `${configured.queuedMs + (delivered?.queuedMs ?? 0)}ms`,
+      hop: configured.hopMs === null || drawHop === null ? "-" : `${configured.hopMs + drawHop}ms`,
+      renderer: host.name
+    });
+    const stated = statedSoFar();
+    if (drawing2 === null || drawing2.ending.kind === "abandoned")
+      return {
+        outcome: DRAW_ABANDONED,
+        clean: false,
+        stated,
+        resp: timeoutResponse(id2, DRAW_ABANDONED.message),
+        seen: "failed",
+        settled: NOTHING_TO_SETTLE
+      };
+    const { ending } = drawing2;
+    noteFacts(facts, {
+      effects: ending.turn.effects.map((e) => e.kind === "present" ? `present:${e.surface}` : e.kind).join(",") || "-"
+    });
+    if (ending.kind === "closed")
+      return failed2(host, failureOf(new DaemonClosing("render")), stated);
+    if (ending.kind === "threw") return failed2(host, ending.failure, stated);
+    if (ending.kind === "unpresented")
+      return failed2(
+        host,
+        failureOf(new Error(`presented no statusline frame for request ${id2}`)),
+        stated
+      );
+    const done = (present, reason) => settle3(ending.turn, present, reason);
+    const presented = ending.answer;
+    const encodeFrom = clock.monotonic();
+    let resp;
+    try {
+      resp = RENDER_ANSWERS[req.encoding](
+        publish(presented.frame, { renderer: host.name, session })
+      );
+    } catch (e) {
+      const failure2 = failureOf(e);
+      done(presented, `encoding its frame threw: ${failure2.message}`);
+      return failed2(host, failure2, stated, "its frame could not be encoded: ");
+    }
+    noteFacts(facts, { encoded: `${elapsedMs(clock, encodeFrom)}ms` });
+    return {
+      outcome: { kind: "ok" },
+      resp,
+      seen: presented.frame.motion,
+      // [LAW:single-enforcer] Clean is the one ending that owes nothing, with
+      // nothing drawn pending: a frame drawn at its deadline, stalled, stale or
+      // for a session gone is no plain render.
+      clean: ending.kind === "settled" && presented.frame.pending.length === 0,
+      stated: { session, checkoutError, trouble: presented.trouble },
+      settled: (delivery) => done(
+        presented,
+        delivery.taken ? null : `the client did not take the answer: ${delivery.lost}`
+      )
+    };
+  }
 }
+
+// src/daemon/foundations/delivery.ts
+init_globals();
+var TAKEN = { taken: true };
+var lostBecause = (why) => ({
+  taken: false,
+  lost: why
+});
 
 // src/daemon/render-checkpoint.ts
 init_globals();
@@ -95152,11 +95213,13 @@ var RenderSightings = class {
     const key = JSON.stringify([sessionId2, role]);
     const known = this.seen.get(key);
     if (known !== void 0 && known.order > order3) return;
-    this.seen.delete(key);
-    this.seen.set(key, { sessionId: sessionId2, said: { ...said3, role }, at, order: order3 });
-    if (this.seen.size > SIGHTINGS_KEPT) {
-      this.seen.delete(this.seen.keys().next().value);
-    }
+    putNewest(this.seen, key, {
+      sessionId: sessionId2,
+      said: { ...said3, role },
+      at,
+      order: order3
+    });
+    evictedPast(this.seen, SIGHTINGS_KEPT);
   }
   list(now3) {
     return [...this.seen.values()].map(({ sessionId: sessionId2, said: said3, at }) => ({
@@ -95578,18 +95641,14 @@ var Observations = class {
     const key = `${stamp2}|${range}`;
     const recent = this.recent.get(key);
     if (recent !== void 0) {
-      this.recent.delete(key);
-      this.recent.set(key, recent);
+      putNewest(this.recent, key, recent);
       return ok(recent);
     }
     const { observed: observed2, originalPath } = await this.pending.run(key, async () => {
       const observed3 = await read3();
       if (observed3.kind === "ok" && observed3.value.stamp === stamp2 && observed3.value.bytes <= FOLD_WINDOW_BYTES) {
-        this.recent.set(key, observed3.value.value);
-        if (this.recent.size > TRANSCRIPT_FS_CONCURRENCY) {
-          const oldest = this.recent.keys().next();
-          if (!oldest.done) this.recent.delete(oldest.value);
-        }
+        putNewest(this.recent, key, observed3.value.value);
+        evictedPast(this.recent, TRANSCRIPT_FS_CONCURRENCY);
       }
       return { observed: observed3, originalPath: path32 };
     });
@@ -95784,43 +95843,87 @@ function replyOf(resp, exitAfterFlush = null, settled3 = NOTHING_TO_SETTLE) {
 var stay = (resp) => replyOf(resp);
 function renderRecord(rendered) {
   const reply = replyOf(rendered.resp, null, rendered.settled);
-  return {
+  return reply.unsent === null ? { ...rendered, reply } : {
     reply,
-    outcome: reply.unsent === null ? rendered.outcome : renderFailure(failureOf(reply.unsent))
+    outcome: renderFailure(failureOf(reply.unsent)),
+    clean: false,
+    stated: rendered.stated
+  };
+}
+function endedRender(parts, accepted, fate, facts, rendered, took) {
+  const { stats } = parts;
+  const { reply } = rendered;
+  if (rendered.outcome.kind !== "ok") stats.requestsErrored++;
+  stats.recordTook(took);
+  noteFacts(facts, { req: String(accepted.id) });
+  return {
+    ...reply,
+    settled: (delivery) => {
+      reply.settled(delivery);
+      noteFacts(facts, {
+        timedOut: fate.timedOut() ? "Y" : "N",
+        clientLeft: fate.clientLeft() ? "Y" : "N",
+        delivered: delivery.taken ? "Y" : "N",
+        ...delivery.taken ? {} : { undelivered: delivery.lost }
+      });
+      const verdict = parts.statedTroubles.judge(rendered, delivery.taken);
+      if (verdict.kind === "plain") {
+        stats.judged("plain");
+        return;
+      }
+      noteFacts(facts, verdict.notes);
+      const { level, line } = requestEvent(
+        "render",
+        facts,
+        rendered.outcome,
+        took
+      );
+      parts.log(level, line);
+      stats.judged("written");
+    }
   };
 }
 var replied = (reply) => ({ kind: "reply", ...reply });
-function closingResponse(parts, rawKind, accepted) {
+var closingClick = (parts, accepted, fate, failure2) => clickEvent(
+  parts,
+  accepted,
+  fate.timedOut,
+  fate.clientLeft,
+  async () => nothingLeft(failure2)
+);
+async function refuseClosingReply(parts, rawKind, accepted, fate) {
   const kind = eventOf(rawKind);
   const failure2 = failureOf(new DaemonClosing(kind));
-  if (kind === "render" || kind === "click") {
-    if (kind === "render") {
-      parts.stats.requestsTotal++;
-      parts.stats.requestsErrored++;
-    }
-    const event = requestEvent(
-      kind,
-      [["req", String(accepted.id)]],
-      failure2,
-      elapsedMs(parts.clock, accepted.at)
+  if (kind === "click")
+    return stay(
+      clickReply((await closingClick(parts, accepted, fate, failure2)).outcome)
     );
-    parts.log(event.level, event.line);
-  }
-  return failedWith(failure2.message);
+  const reply = stay(failedWith(failure2.message));
+  if (kind !== "render") return reply;
+  parts.stats.requestsTotal++;
+  return endedRender(
+    parts,
+    accepted,
+    fate,
+    [],
+    { reply, outcome: failure2, clean: false, stated: null },
+    elapsedMs(parts.clock, accepted.at)
+  );
 }
-function refuseClosingReply(parts, kind, accepted) {
-  return stay(closingResponse(parts, kind, accepted));
-}
-function refuseClosingInbound(parts, inbound, accepted) {
-  return inbound.kind === "url" ? {
+async function refuseClosingInbound(parts, inbound, accepted, fate) {
+  if (inbound.kind !== "url")
+    return replied(
+      await refuseClosingReply(parts, inbound.req?.kind, accepted, fate)
+    );
+  const failure2 = failureOf(new DaemonClosing("click"));
+  return {
     kind: "url",
     told: toldAtOnce(
       inbound.frame.urlV,
-      closingResponse(parts, "click", accepted),
-      async () => {
-      }
+      clickReply(failure2),
+      async () => void await closingClick(parts, accepted, fate, failure2)
     )
-  } : replied(refuseClosingReply(parts, inbound.req?.kind, accepted));
+  };
 }
 var REPLY_EVENTS = {
   recording: "request",
@@ -96063,27 +96166,23 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
       at,
       order3
     );
-    const recorded2 = ({
-      reply,
-      outcome
-    }) => {
-      if (outcome.kind !== "ok") stats.requestsErrored++;
-      noteFacts(facts, {
-        req: String(accepted.id),
-        timedOut: timedOut() ? "Y" : "N",
-        clientLeft: clientLeft() ? "Y" : "N",
-        queued: `${queuedMs}ms`
-      });
-      const took = elapsedMs(clock, t0);
-      stats.recordTook(took);
-      const { level, line } = requestEvent("render", facts, outcome, took);
-      parts.log(level, line);
-      return reply;
+    const recorded2 = (rendered) => {
+      noteFacts(facts, { queued: `${queuedMs}ms` });
+      return endedRender(
+        parts,
+        accepted,
+        { timedOut, clientLeft },
+        facts,
+        rendered,
+        elapsedMs(clock, t0)
+      );
     };
-    const failedDraw = (error) => {
+    const failedDraw = (error, stated) => {
       const failure2 = renderFailure(failureOf(error));
       return renderRecord({
         outcome: failure2,
+        clean: false,
+        stated,
         resp: failedWith(failure2.message),
         settled: NOTHING_TO_SETTLE
       });
@@ -96096,7 +96195,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
       });
     } catch (error) {
       stats.requestsTotal++;
-      return recorded2(failedDraw(error));
+      return recorded2(failedDraw(error, null));
     }
     if ("need" in checked) {
       stats.environmentMisses++;
@@ -96132,7 +96231,6 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
           parts.collector,
           clock,
           parts.closing,
-          parts.log,
           parts.checkoutLocation,
           checked.req,
           // [LAW:one-source-of-truth] The book's, the newest request's, so a
@@ -96156,8 +96254,10 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
         );
         return rendered;
       } catch (error) {
-        answered?.settled(false);
-        return failedDraw(error);
+        answered?.settled(
+          lostBecause(`its reply was never made: ${failureOf(error).message}`)
+        );
+        return failedDraw(error, answered?.stated ?? null);
       }
     };
     return recorded2(await draw2());
@@ -96377,15 +96477,15 @@ function landedReply(parts, { desktop, outcome }) {
       ...outcome.kind === "ok" ? {} : { desktopError: outcome.message }
     },
     null,
-    (taken2) => {
+    (delivery) => {
       const lost = [
         ...desktop.length > 0 ? [`${desktop.length} copy or open act(s)`] : [],
         ...outcome.kind === "ok" ? [] : ["the click's failure"]
       ];
-      if (!taken2 && lost.length > 0)
+      if (!delivery.taken && lost.length > 0)
         parts.log(
           "warn",
-          `${lost.join(" and ")} for the machine the URL handler runs on did not reach it: ${reply.unsent === null ? "it left before the verdict that carries them" : `the verdict could not be sent: ${reply.unsent.message}`}`
+          `${lost.join(" and ")} for the machine the URL handler runs on did not reach it: the verdict that carries them was lost: ${delivery.lost}`
         );
     }
   );
@@ -96496,6 +96596,8 @@ function clickReply(outcome) {
 }
 var refusedRender = (problems) => ({
   outcome: badRequest(...problems),
+  clean: false,
+  stated: null,
   resp: {
     ok: false,
     error: `malformed hookData: ${problems.join("; ")}`,
@@ -99262,11 +99364,8 @@ var ObservableLru = class {
     this.order.add(key);
     runInAction(() => {
       this.values.set(key, value);
-      for (const oldest of this.order) {
-        if (this.order.size <= this.max) break;
-        this.order.delete(oldest);
+      for (const oldest of evictedPast(this.order, this.max))
         this.values.delete(oldest);
-      }
     });
   }
 };
@@ -101191,11 +101290,50 @@ var RuntimeStats = class {
   requestsTotal = 0;
   environmentMisses = 0;
   requestsErrored = 0;
+  // Renders that went plainly, which wrote no event, and the renders that
+  // wrote one: a counted render is one of them once it is judged.
+  requestsPlain = 0;
+  requestsWritten = 0;
   requestsTimedOut = 0;
   inFlight = 0;
   // Every throw the daemon's tasks reported, recurrences included.
   tasksThrew = 0;
   unknownHookFields = /* @__PURE__ */ new Set();
+  // Who waits for every counted render to be judged.
+  judgedWaiters = /* @__PURE__ */ new Set();
+  // [LAW:single-enforcer] Where a counted render is judged, once its reply's
+  // fate is known (reply.ts), and a wait for every render to be judged wakes
+  // when none is owed.
+  judged(verdict) {
+    if (verdict === "plain") this.requestsPlain++;
+    else this.requestsWritten++;
+    if (this.unjudged() > 0) return;
+    for (const wake of this.judgedWaiters) wake();
+    this.judgedWaiters.clear();
+  }
+  // [LAW:one-source-of-truth] The renders counted and not yet judged, read
+  // off the counts themselves.
+  unjudged() {
+    return this.requestsTotal - this.requestsPlain - this.requestsWritten;
+  }
+  // Resolves once every counted render is judged, those counted while it
+  // waits included; rejects with `signal`'s reason once it aborts, waiting no
+  // more.
+  allJudged(signal) {
+    if (this.unjudged() === 0) return Promise.resolve();
+    return new Promise((resolve2, reject2) => {
+      const wake = () => {
+        signal.removeEventListener("abort", stop2);
+        resolve2();
+      };
+      const stop2 = () => {
+        this.judgedWaiters.delete(wake);
+        reject2(signal.reason);
+      };
+      this.judgedWaiters.add(wake);
+      signal.addEventListener("abort", stop2, { once: true });
+    });
+  }
   // [LAW:single-enforcer] Where a request is accepted: its id is the count
   // of requests of every kind accepted so far, so ids follow the order they
   // arrived. Apart from `requestsTotal`, which counts renders alone.
@@ -101343,6 +101481,8 @@ var RuntimeStats = class {
         total: this.requestsTotal,
         environmentMisses: this.environmentMisses,
         errored: this.requestsErrored,
+        plain: this.requestsPlain,
+        written: this.requestsWritten,
         timedOut: this.requestsTimedOut,
         inFlight: this.inFlight,
         took: durationsOf(this.took)
@@ -101865,6 +102005,72 @@ function realLimitsDeps(startedAtMs, shutdown, owner2, overrides = {}) {
     ...overrides
   };
 }
+
+// src/daemon/stated-troubles.ts
+init_globals();
+
+// src/renderer-interface/trouble.ts
+init_globals();
+function movedSources(next2, prior) {
+  const before = new Map((prior ?? []).map((source) => [source.name, source]));
+  const failing = new Set(next2.map(({ name }) => name));
+  return [
+    ...next2.filter(({ name, failedAt, reason }) => {
+      const was = before.get(name);
+      return was === void 0 || was.failedAt !== failedAt || was.reason !== reason;
+    }).map(({ name }) => name),
+    ...(prior ?? []).filter(({ name }) => !failing.has(name)).map(({ name }) => name)
+  ];
+}
+
+// src/daemon/stated-troubles.ts
+var PLAIN2 = { kind: "plain" };
+var NOTHING_STATED = { kind: "written", notes: {} };
+var StatedTroubles = class {
+  // `breaks` is how many times the log has broken off since it began.
+  constructor(breaks, maxSessions = MAX_SESSIONS4) {
+    this.breaks = breaks;
+    this.maxSessions = maxSessions;
+  }
+  breaks;
+  maxSessions;
+  stated = /* @__PURE__ */ new Map();
+  // The log's breaks when the record was last judged against.
+  breaksThen = 0;
+  // [LAW:single-enforcer] A render went plainly when it was clean, its client
+  // took the answer, and what it met that went wrong is what its session's
+  // last event stated. Any other render is written, stating what it reached,
+  // and that becomes the record.
+  judge({ clean: clean2, stated }, delivered) {
+    const breaks = this.breaks();
+    if (breaks !== this.breaksThen) {
+      this.stated.clear();
+      this.breaksThen = breaks;
+    }
+    if (stated === null) return NOTHING_STATED;
+    const { session, checkoutError, trouble } = stated;
+    const prior = this.stated.get(session);
+    const notes = {
+      checkoutError: checkoutError ?? "-"
+    };
+    let kept2 = prior !== void 0 && prior.checkoutError === checkoutError;
+    if (trouble !== null) {
+      const before = prior?.trouble ?? null;
+      const moved = movedSources(trouble.failedSources, before?.failedSources);
+      notes.faults = faultsNote(trouble.faults, before?.faults);
+      notes.sourcesMoved = moved.join(",") || "-";
+      notes.whole = before === null ? "Y" : "N";
+      kept2 &&= notes.faults === KEPT_FAULTS && moved.length === 0;
+    }
+    const plain = clean2 && delivered && kept2;
+    putNewest(this.stated, session, {
+      checkoutError,
+      trouble: trouble ?? prior?.trouble ?? null
+    });
+    evictedPast(this.stated, this.maxSessions);
+    return plain ? PLAIN2 : { kind: "written", notes };
+  }
+};
 
 // src/daemon/collector.ts
 init_globals();
@@ -104123,7 +104329,7 @@ function readFollowerStatus(line) {
 
 // src/renderer-interface/wire.ts
 init_globals();
-var RENDERER_WIRE_VERSION = 24;
+var RENDERER_WIRE_VERSION = 25;
 function lineSplitter(heard) {
   let rest2 = "";
   return {
@@ -105070,6 +105276,8 @@ var STATS_SHAPE = object({
     total: number,
     environmentMisses: number,
     errored: number,
+    plain: number,
+    written: number,
     timedOut: number,
     inFlight: number,
     took: DURATIONS
@@ -107865,6 +108073,7 @@ function checkoutObservations(files, clock) {
 }
 
 // src/daemon/daemon.ts
+var RENDERS_JUDGED_WITHIN_MS = 100;
 function createDaemon(inputs) {
   const { bundle, memoryLimitBytes: memoryLimitBytes2, clock, exit: exit2, paths: paths2, host } = inputs;
   const locs = locations(host);
@@ -108081,6 +108290,7 @@ function createDaemon(inputs) {
     ) : []
   });
   const renderSightings = new RenderSightings();
+  const statedTroubles = new StatedTroubles(inputs.daemonLog.breaks);
   const refreshLedger = new RefreshLedger(log);
   restateFaults();
   const sourceRuns = new SourceRuns({
@@ -108574,6 +108784,7 @@ function createDaemon(inputs) {
     linkSigner: linkSigner2,
     publishFrame,
     renderSightings,
+    statedTroubles,
     watcherRegistry,
     refreshLedger,
     fileEvents,
@@ -108616,11 +108827,17 @@ function createDaemon(inputs) {
     close,
     handle: (req, timedOut, accepted, clientLeft) => admit2(
       () => handleRequest(parts, req, timedOut, accepted, clientLeft),
-      () => Promise.resolve(refuseClosingInbound(parts, req, accepted))
+      () => refuseClosingInbound(parts, req, accepted, {
+        timedOut,
+        clientLeft
+      })
     ),
     reply: (req, timedOut, accepted, clientLeft) => admit2(
       () => replyTo(parts, req, timedOut, accepted, clientLeft),
-      () => Promise.resolve(refuseClosingReply(parts, req.kind, accepted))
+      () => refuseClosingReply(parts, req.kind, accepted, {
+        timedOut,
+        clientLeft
+      })
     ),
     subscribe: (sessionId2, subscriber) => admit2(
       () => {
@@ -108798,11 +109015,30 @@ function createDaemon(inputs) {
           `${renderer.name} renderer close`,
           () => link.close()
         ]
-      )
+      ),
+      // [LAW:no-ambient-temporal-coupling] Last, after every step that can
+      // end a render: its event is written once the connection says whether
+      // its client took the answer (reply.ts), and the exit follows the
+      // close, so the close ends once every counted render is judged.
+      ["renders judged", rendersJudged]
     ];
     await runTeardown(teardown, log);
     phase = { kind: "closed", done };
     return { settled: launcher.settled() };
+  }
+  async function rendersJudged() {
+    const waited = await waitWithin(
+      "close renders judged",
+      (signal) => stats.allJudged(signal),
+      RENDERS_JUDGED_WITHIN_MS,
+      clock,
+      new AbortController().signal
+    );
+    if (waited.end !== "answered")
+      log(
+        "warn",
+        `close: ${stats.unjudged()} render(s) not judged within ${RENDERS_JUDGED_WITHIN_MS}ms: their replies had not settled, and their events are written only if they settle before the exit`
+      );
   }
   return { launcher, close, serve };
 }
@@ -108848,7 +109084,7 @@ function sizeOnceLanded(clock, fd, endsAt, waitMs) {
     Atomics.wait(nap, 0, 0, 1);
   }
 }
-function unwritable(lines2, e) {
+function reportUnwritable(lines2, e) {
   try {
     process_default.stderr.write(
       `${lines2}cc-candybar: daemon.log unwritable: ${e.message}
@@ -108874,6 +109110,14 @@ var DaemonLog = class {
   waitingBytes = 0;
   dropped = 0;
   droppedBytes = 0;
+  // Every time the log broke off since it began, never reset: a line it was
+  // handed reached no file (dropped while too much waited, or refused by the
+  // disk), or it opened a file again (rotated, or replaced at its path).
+  // After a break, the file being written may not hold a line a record of
+  // what the log said vouches for.
+  broke = 0;
+  // Whether the log has opened a file yet.
+  everOpened = false;
   onItsWay = null;
   // Set by the flush itself as it starts and cleared as it ends, so a flush
   // that ends without ever yielding leaves the next line free to start another.
@@ -108907,11 +109151,15 @@ var DaemonLog = class {
       }
       this.waiting.splice(0, cut);
       this.dropped += cut;
+      if (cut > 0) this.broke++;
     }
     if (this.exiting) this.writeWaitingSync(true, EXIT_WAIT_MS);
     else if (!this.flushing)
       this.clock.detach("daemon log flush", () => this.flush());
   };
+  // How many times the log has broken off since it began: what a record of
+  // what the log said is forgotten by.
+  breaks = () => this.broke;
   // Resolves once every line logged so far is in the file (or reported
   // unwritable).
   drained() {
@@ -108939,6 +109187,12 @@ var DaemonLog = class {
       this.exitListener = null;
     }
     if (!this.flushing) this.closeSink();
+  }
+  // [LAW:single-enforcer] Every line the disk refused: a break, and said
+  // where it still can be.
+  unwritable(lines2, e) {
+    this.broke++;
+    reportUnwritable(lines2, e);
   }
   closeSink() {
     if (this.sink === null) return;
@@ -108975,6 +109229,8 @@ var DaemonLog = class {
         (err, stats) => err === null ? resolve2(stats) : reject2(err)
       )
     );
+    if (this.everOpened) this.broke++;
+    this.everOpened = true;
     this.sink = { path: this.filePath, fd, id: idOf3(opened) };
     return { held: this.sink, size: opened.size };
   }
@@ -108993,7 +109249,7 @@ var DaemonLog = class {
           await this.append(batch);
         } catch (e) {
           this.closeSink();
-          if (batch.state.kind !== "landed") unwritable(lines2, e);
+          if (batch.state.kind !== "landed") this.unwritable(lines2, e);
         } finally {
           this.onItsWay = null;
         }
@@ -109072,7 +109328,7 @@ var DaemonLog = class {
           first2 = out.bytes;
           out.state = { kind: "landed" };
         }
-        unwritable(out.bytes.toString(), e);
+        this.unwritable(out.bytes.toString(), e);
       }
     }
     if (first2.length === 0 && this.waiting.length === 0) return;
@@ -109088,7 +109344,7 @@ var DaemonLog = class {
         };
       }
     } catch (e) {
-      unwritable(lines2.toString(), e);
+      this.unwritable(lines2.toString(), e);
     }
   }
 };
@@ -110582,7 +110838,7 @@ async function daemon(request2) {
     pageDaemon.stats.accept(),
     () => false
   );
-  settled3(true);
+  settled3(TAKEN);
   if (!resp.ok) throw new Error(`${resp.error} (${resp.code})`);
   return resp;
 }

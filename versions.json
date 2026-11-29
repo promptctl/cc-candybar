@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8518741b7c35e9e10af302c6c671c6069141bf8b",
-      "timestamp": "2026-11-29T17:01:32.968Z",
-      "commits": [
-        {
-          "sha": "8518741b7c35e9e10af302c6c671c6069141bf8b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T10:00:19-07:00",
-          "message": "fix(daemon-log): a render that went plainly writes no line, and a failure is said when it starts, changes or stops (#992)\n\nTicket: `brandon-unfiled-3248.scey`\n\n## Why\n\nEvery statusline render wrote a ~1.2 KB `[info] render` line. With ~20 sessions ticking once a second, the four rotated files of `daemon.log` reached back about 13 minutes.\n\n## What\n\nA render request writes its event **unless it went plainly**:\n- answered ok,\n- taken by its client (not told TIMEOUT, didn't hang up),\n- settled with nothing drawn pending,\n- and everything wrong with it (its faults, each failing source and how it fails, its checkout's error) is what its session's last *written* event stated.\n\nThe renderer presents the frame's whole trouble with the `Present` (renderer wire version 25). The host keeps what each session's last event stated (`src/daemon/stated-troubles.ts`, LRU of 256 sessions) and judges every render once its reply's fate is known: taken, or lost and why.\n\n**Why judge against the last written event, not the frames the renderer kept:** a render whose client was told TIMEOUT is written but its frame is never kept, and two renders of one session settle in either order. Comparing against kept frames would let the next render's silence repeat a state no line ever said, and a failure that cleared would never be said to.\n\n### What the log now says\n- Failures, refusals, throws, abandoned draws: written in full, as before.\n- TIMEOUT'd and hung-up renders: written, with `req=` matching the TIMEOUT reply's `request`.\n- A source failure is named (`sourcesFailed=`) on each written event. `sourcesMoved=` says which started, changed (phase or reason) or stopped. A failure that stays the same writes nothing more.\n- Faults are spelled whole when they move, and `kept` on a written event whose faults stood.\n- `checkoutError=` is always noted now (`-` when located), so a standing checkout failure is said once and its clearing is said too.\n- A session's first render after its record is gone is written in full, noted `whole=Y`. The record is gone after a new host, after LRU eviction (the session rendered longest ago among 256+), or after the log breaks off (a line dropped or refused, a file rotated or replaced). So after a rotation every session states itself again in the new file.\n- A render whose client did not take its answer notes why: `delivered=N undelivered=<cause>`.\n- A render that failed after drawing a frame (a redraw that threw, drew nothing or was refused) states that frame's trouble and records that frame's draw facts.\n- The close waits up to 100 ms for every counted render to be judged, so a render in flight at shutdown still writes its event. One it gives up on is logged by count.\n- A click refused for the close ends through the one click writer.\n\n### Stats\n`requests.plain` counts renders that wrote no event. Every render is still counted in `total` and in `took`, so `total − plain` = render events written.\n\n### Tests\n- `test/unit/stated-troubles.test.ts`: the judge, covering first render, plain, each written kind, faults/sources/checkout start-stand-stop, judging against the last written event after a TIMEOUT, and LRU.\n- `daemon-built-connection`:\n  - plain renders write no line, while `total`/`took.count` count each one and `plain` counts N−1;\n  - a hang-up is written;\n  - a TIMEOUT is written under the reply's request id.\n- `daemon-plugin-sources-e2e`: a real source fails, fails another way, stands, and recovers. Each move writes `sourcesMoved=<variable>`; standing writes nothing.\n- The e2e render helper reads pending from the answer's frame, and its retry loop reads `delivered=`. `renderLines` reads every attempt's event that states a draw, whichever attempt wrote it. Tests that read later renders read the draw's own record (`drawRecords`) or the ANSI answer. A test proves a render wrote nothing, or reads lines a render logged, by waiting for a fresh session's first event (`landedLog`), which the ordered log writes after every earlier line.\n- `test/daemon-log.test.ts`: each way the log breaks off counts as a break. `daemon-render-event-e2e`: a quiet session is written whole again once the file that held its event is gone.\n- Two tests had relied on the old helper's log wait as an implicit delay: a reply's flush confirmation, and the log file existing. They now wait for the fact itself.\n\n### Bench\nSettle reads pending from a frame lookup after each answered tick. Warm ticks are vouched by the stats. With every tick answered, the window holds one plain render per tick and none written (`vouched=exact`). Otherwise at least the answered ticks went plainly (`vouched=inexact`), since a tick whose client gave up may have gone plainly too. The daemon-side per-tick took/queued series are dropped, since warm ticks write no events. The report lists them as \"in the baseline, not in this run\".\n\n## Checks (run once each on 4d63cea5d)\n- `pnpm lint`, `pnpm typecheck`, `pnpm check:protocol` (81 mirrored constants) and `pnpm check:schema` pass.\n- `pnpm test:unit`: 2319 pass. `pnpm test:worker`: 6443 pass. `pnpm build && pnpm test:process`: 81 pass. CI is green on every job.\n- On 05f65311e (cleanups from review pass 4): typecheck, lint and the suites it touches pass.\n\nReview: four law-review passes, the last with no major findings. The record of what was accepted and rejected is in the comments."
-        },
-        {
-          "sha": "656793cd68f252c1ffb641862d9801f8d4073fe9",
-          "author_name": "GitHub Action",
-          "author_email": "action@github.com",
-          "timestamp": "2026-11-29T09:54:19Z",
-          "message": "chore: update pricing data 2026-11-29 [skip ci]\n"
-        }
-      ]
-    },
-    {
       "version": "pr-990",
       "ref": "refs/pull/990/merge",
-      "sha": "d11a83a9c855d3910423def9eec9604064be10a6",
-      "timestamp": "2026-11-29T16:48:46.759Z",
+      "sha": "54973f604a562b6102b21d81ee7c35dd9d758ff9",
+      "timestamp": "2026-11-29T17:03:49.618Z",
       "commits": [
         {
-          "sha": "d11a83a9c855d3910423def9eec9604064be10a6",
+          "sha": "54973f604a562b6102b21d81ee7c35dd9d758ff9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T16:47:35Z",
-          "message": "Merge 6bfb21d3108763c3bebfd484d4f12c70c1aebc5c into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+          "timestamp": "2026-11-29T17:02:38Z",
+          "message": "Merge 34b1b1a41a6d4b952f8c2244f37ff34387879a31 into 8518741b7c35e9e10af302c6c671c6069141bf8b\n"
+        },
+        {
+          "sha": "34b1b1a41a6d4b952f8c2244f37ff34387879a31",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T10:02:27-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/window-steady\n\n# Conflicts:\n#\tsrc/daemon/daemon.ts\n"
         },
         {
           "sha": "6bfb21d3108763c3bebfd484d4f12c70c1aebc5c",
@@ -119,6 +104,28 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-28T03:53:23-07:00",
           "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8518741b7c35e9e10af302c6c671c6069141bf8b",
+      "timestamp": "2026-11-29T17:01:32.968Z",
+      "commits": [
+        {
+          "sha": "8518741b7c35e9e10af302c6c671c6069141bf8b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T10:00:19-07:00",
+          "message": "fix(daemon-log): a render that went plainly writes no line, and a failure is said when it starts, changes or stops (#992)\n\nTicket: `brandon-unfiled-3248.scey`\n\n## Why\n\nEvery statusline render wrote a ~1.2 KB `[info] render` line. With ~20 sessions ticking once a second, the four rotated files of `daemon.log` reached back about 13 minutes.\n\n## What\n\nA render request writes its event **unless it went plainly**:\n- answered ok,\n- taken by its client (not told TIMEOUT, didn't hang up),\n- settled with nothing drawn pending,\n- and everything wrong with it (its faults, each failing source and how it fails, its checkout's error) is what its session's last *written* event stated.\n\nThe renderer presents the frame's whole trouble with the `Present` (renderer wire version 25). The host keeps what each session's last event stated (`src/daemon/stated-troubles.ts`, LRU of 256 sessions) and judges every render once its reply's fate is known: taken, or lost and why.\n\n**Why judge against the last written event, not the frames the renderer kept:** a render whose client was told TIMEOUT is written but its frame is never kept, and two renders of one session settle in either order. Comparing against kept frames would let the next render's silence repeat a state no line ever said, and a failure that cleared would never be said to.\n\n### What the log now says\n- Failures, refusals, throws, abandoned draws: written in full, as before.\n- TIMEOUT'd and hung-up renders: written, with `req=` matching the TIMEOUT reply's `request`.\n- A source failure is named (`sourcesFailed=`) on each written event. `sourcesMoved=` says which started, changed (phase or reason) or stopped. A failure that stays the same writes nothing more.\n- Faults are spelled whole when they move, and `kept` on a written event whose faults stood.\n- `checkoutError=` is always noted now (`-` when located), so a standing checkout failure is said once and its clearing is said too.\n- A session's first render after its record is gone is written in full, noted `whole=Y`. The record is gone after a new host, after LRU eviction (the session rendered longest ago among 256+), or after the log breaks off (a line dropped or refused, a file rotated or replaced). So after a rotation every session states itself again in the new file.\n- A render whose client did not take its answer notes why: `delivered=N undelivered=<cause>`.\n- A render that failed after drawing a frame (a redraw that threw, drew nothing or was refused) states that frame's trouble and records that frame's draw facts.\n- The close waits up to 100 ms for every counted render to be judged, so a render in flight at shutdown still writes its event. One it gives up on is logged by count.\n- A click refused for the close ends through the one click writer.\n\n### Stats\n`requests.plain` counts renders that wrote no event. Every render is still counted in `total` and in `took`, so `total − plain` = render events written.\n\n### Tests\n- `test/unit/stated-troubles.test.ts`: the judge, covering first render, plain, each written kind, faults/sources/checkout start-stand-stop, judging against the last written event after a TIMEOUT, and LRU.\n- `daemon-built-connection`:\n  - plain renders write no line, while `total`/`took.count` count each one and `plain` counts N−1;\n  - a hang-up is written;\n  - a TIMEOUT is written under the reply's request id.\n- `daemon-plugin-sources-e2e`: a real source fails, fails another way, stands, and recovers. Each move writes `sourcesMoved=<variable>`; standing writes nothing.\n- The e2e render helper reads pending from the answer's frame, and its retry loop reads `delivered=`. `renderLines` reads every attempt's event that states a draw, whichever attempt wrote it. Tests that read later renders read the draw's own record (`drawRecords`) or the ANSI answer. A test proves a render wrote nothing, or reads lines a render logged, by waiting for a fresh session's first event (`landedLog`), which the ordered log writes after every earlier line.\n- `test/daemon-log.test.ts`: each way the log breaks off counts as a break. `daemon-render-event-e2e`: a quiet session is written whole again once the file that held its event is gone.\n- Two tests had relied on the old helper's log wait as an implicit delay: a reply's flush confirmation, and the log file existing. They now wait for the fact itself.\n\n### Bench\nSettle reads pending from a frame lookup after each answered tick. Warm ticks are vouched by the stats. With every tick answered, the window holds one plain render per tick and none written (`vouched=exact`). Otherwise at least the answered ticks went plainly (`vouched=inexact`), since a tick whose client gave up may have gone plainly too. The daemon-side per-tick took/queued series are dropped, since warm ticks write no events. The report lists them as \"in the baseline, not in this run\".\n\n## Checks (run once each on 4d63cea5d)\n- `pnpm lint`, `pnpm typecheck`, `pnpm check:protocol` (81 mirrored constants) and `pnpm check:schema` pass.\n- `pnpm test:unit`: 2319 pass. `pnpm test:worker`: 6443 pass. `pnpm build && pnpm test:process`: 81 pass. CI is green on every job.\n- On 05f65311e (cleanups from review pass 4): typecheck, lint and the suites it touches pass.\n\nReview: four law-review passes, the last with no major findings. The record of what was accepted and rejected is in the comments."
+        },
+        {
+          "sha": "656793cd68f252c1ffb641862d9801f8d4073fe9",
+          "author_name": "GitHub Action",
+          "author_email": "action@github.com",
+          "timestamp": "2026-11-29T09:54:19Z",
+          "message": "chore: update pricing data 2026-11-29 [skip ci]\n"
         }
       ]
     },
