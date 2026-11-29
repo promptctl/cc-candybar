@@ -1,3 +1,9 @@
+## [1.245.4](https://github.com/promptctl/cc-candybar/compare/v1.245.3...v1.245.4) (2026-11-29)
+
+### Bug Fixes
+
+* **daemon-log:** a render that went plainly writes no line, and a failure is said when it starts, changes or stops ([#992](https://github.com/promptctl/cc-candybar/issues/992)) ([8518741](https://github.com/promptctl/cc-candybar/commit/8518741b7c35e9e10af302c6c671c6069141bf8b))
+
 ## [1.245.3](https://github.com/promptctl/cc-candybar/compare/v1.245.2...v1.245.3) (2026-11-27)
 
 ### Bug Fixes
