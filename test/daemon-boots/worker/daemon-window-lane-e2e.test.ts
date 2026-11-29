@@ -34,6 +34,8 @@ async function windowLane(
   follower: Behaviour,
   body: (lane: {
     env: NodeJS.ProcessEnv;
+    // The session's statusline request, as Claude sends it from its pane.
+    speak: () => Promise<unknown>;
     observed: Map<string, Events>;
     followers: () => ReturnType<FakeLauncher["started"]>;
     behave: (behaviour: Behaviour) => void;
@@ -66,16 +68,19 @@ async function windowLane(
         return launcher.launcher;
       },
     });
-    await render(
-      daemon,
-      sid,
-      projectDir,
-      { tmux: { socket, pane: "%7", truecolor: null } },
-      ["cc-candybar", "--config", config],
-    );
+    const speak = () =>
+      render(
+        daemon!,
+        sid,
+        projectDir,
+        { tmux: { socket, pane: "%7", truecolor: null } },
+        ["cc-candybar", "--config", config],
+      );
+    await speak();
     await until(() => observed.has(socket), "the follower's server observed");
     await body({
       env: isolated.env,
+      speak,
       observed,
       followers: () =>
         launcher!.started().filter((spawn) => isFollower(spawn.args)),
@@ -132,14 +137,17 @@ test("a window follower's tmux server is observed by the host, whose layout chan
   );
 });
 
-test("a session parked on its follower's report that Claude's pane closed follows again once the host reads that pane", async () => {
+test("a session parked on its follower's report that Claude's pane closed follows again once it speaks from a pane the host reads", async () => {
   await windowLane(
     exits(SOURCE_PANE_CLOSED),
-    async ({ env, observed, followers, behave }) => {
+    async ({ env, observed, followers, behave, speak }) => {
       // The host has read nothing there yet, so nothing contradicts the report.
       await logged(env, `window sid="${sid}" Claude's tmux pane closed`);
       expect(followers()).toHaveLength(1);
       behave(readsStdin("until-end"));
+      // The session speaks while the host reads no pane for it: it waits.
+      await speak();
+      expect(followers()).toHaveLength(1);
       read(observed.get(socket)!, 80);
       await until(
         () => followers().length === 2,

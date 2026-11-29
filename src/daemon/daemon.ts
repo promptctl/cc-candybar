@@ -723,6 +723,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     requestChanged: (session) => {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
+      // An evicted session's request is gone, which is no word from it.
+      if (req) windowFollowers.heardFrom(session);
       reconcileTmux(req?.hints.tmux?.socket, req ?? undefined);
     },
     shown: (req) => paneVisibility.shown(req.hints.tmux),

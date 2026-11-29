@@ -72,7 +72,6 @@ function tmuxRun(
   };
 }
 
-// One tmux invocation, off the loop.
 // [LAW:single-enforcer] What a tmux pane runs starts in the server's
 // environment, which need not find tmux where this process does, so a pane
 // that calls tmux back names the executable this process resolved.
@@ -93,6 +92,7 @@ export async function tmuxExecutable(
   return binary;
 }
 
+// One tmux invocation, off the loop.
 export async function runTmuxAsync(
   launcher: Pick<Launcher, "launch">,
   hint: Pick<TmuxHint, "socket">,
