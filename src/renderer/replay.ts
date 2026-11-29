@@ -227,17 +227,18 @@ function surfaceInputOf(
   const object = (raw: unknown, what: string): Record<string, unknown> =>
     isPlainObject(raw) ? raw : refuse(what);
   // The session's one pointer named no surface, so no lane's frame is drawn
-  // with it. An older wire minted no turns: every lane reads the one turn 0,
-  // and the recording's outputs carry no frame that one would stamp.
+  // with it, and whether a lane drew the bar chose a drawer that each surface
+  // now has alone. An older wire minted no turns: every lane reads the one
+  // turn 0, and the recording's outputs carry no frame that one would stamp.
   const seenOf = (raw: unknown) => {
     const { pointer: _sessionPointer, ...seen } = object(raw, "viewers");
     return {
       ...seen,
       lanes: Object.fromEntries(
-        Object.entries(object(seen.lanes, "viewers")).map(([lane, viewers]) => [
-          lane,
-          { ...object(viewers, "viewers"), pointer: null, turn: 0 },
-        ]),
+        Object.entries(object(seen.lanes, "viewers")).map(([lane, viewers]) => {
+          const { drawing: _drawing, ...seenLane } = object(viewers, "viewers");
+          return [lane, { ...seenLane, pointer: null, turn: 0 }];
+        }),
       ),
     };
   };

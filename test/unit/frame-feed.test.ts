@@ -323,7 +323,7 @@ describe("the viewers the renderer is handed", () => {
     expect(r.feeds.viewers()).toEqual({
       [S]: {
         lanes: {
-          pane: { subscribers: 2, drawing: true, pointer: null, turn: 1 },
+          pane: { subscribers: 2, pointer: null, turn: 1 },
         },
         shown: false,
         joined: 2,
@@ -331,12 +331,7 @@ describe("the viewers the renderer is handed", () => {
       // A session with no request yet counts as shown.
       [T]: {
         lanes: {
-          statusline: {
-            subscribers: 1,
-            drawing: false,
-            pointer: null,
-            turn: 2,
-          },
+          statusline: { subscribers: 1, pointer: null, turn: 2 },
         },
         shown: true,
         joined: 3,
@@ -1168,7 +1163,7 @@ test("measuring a window receives changed frames while display receipts and even
   const measure = subscriber("window", false);
   const leave = feeds.subscribe(S, measure.sub);
   expect(feeds.viewers()[S]).toMatchObject({
-    lanes: { window: { subscribers: 1, drawing: false, pointer: null } },
+    lanes: { window: { subscribers: 1, pointer: null } },
   });
   const event: DaemonEvent = {
     kind: "act-failed",
@@ -1189,7 +1184,7 @@ test("measuring a window receives changed frames while display receipts and even
   leave();
   feeds.subscribe(S, subscriber("window").sub);
   expect(feeds.viewers()[S]?.lanes).toEqual({
-    window: { subscribers: 1, drawing: true, pointer: null, turn: 3 },
+    window: { subscribers: 1, pointer: null, turn: 3 },
   });
   // The rejoined lane is a later turn, so it is drawn again.
   const redrawn = frame(S, "menu closed", "window", 4, [event]);

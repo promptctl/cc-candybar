@@ -256,7 +256,7 @@ describe("a recording from before each lane drew its own frame", () => {
       kind: "viewers",
       viewers: {
         [session]: {
-          lanes: { pane: { subscribers: 1, drawing: true, pointer: null, turn: 1 } },
+          lanes: { pane: { subscribers: 1, pointer: null, turn: 1 } },
           shown: true,
           joined: 1,
         },
@@ -283,7 +283,7 @@ describe("a recording from before each lane drew its own frame", () => {
   }
   // The same turns as wire 36 recorded them: the request's clock and drawn
   // effects held in the session's motion, the lanes it handed the bar to,
-  // and the session's one pointer.
+  // whether each lane drew the bar, and the session's one pointer.
   function legacy(recorded: Awaited<ReturnType<typeof turns>>) {
     const [start, request, viewers] = structuredClone(recorded);
     const { record } = request!.output;
@@ -300,6 +300,7 @@ describe("a recording from before each lane drew its own frame", () => {
     const watched = viewers!.input.event.viewers[session];
     delete watched.lanes.pane.pointer;
     delete watched.lanes.pane.turn;
+    watched.lanes.pane.drawing = true;
     watched.pointer = null;
     return [start!, request!, viewers!];
   }

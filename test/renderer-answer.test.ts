@@ -406,7 +406,6 @@ const threw = (output: RendererOutput) => {
 // One subscriber drawing a lane, in its first turn.
 const DRAWING: LaneViewers = {
   subscribers: 1,
-  drawing: true,
   pointer: null,
   turn: 1,
 };
@@ -1403,6 +1402,18 @@ describe("a feed's frame", () => {
         ["reason", "left"],
       ]),
     );
+  });
+
+  test("a presented frame whose view the renderer let go records that it was not accepted", async () => {
+    const t = renderer();
+    await configure(t, checked());
+    answered(await followFeed(t.r, "pane"));
+    const frame = await dueFrame(t.r);
+    answered(await handIn(t.r, { kind: "retire", session: SESSION }));
+    const late = answered(
+      await done(t.r, { session: SESSION, id: frame.receipt }, true),
+    );
+    expect(late.record).toContainEqual(["presentation", "unaccepted"]);
   });
 
   // The click error is owed past its hold to Claude Code's statusline, so a

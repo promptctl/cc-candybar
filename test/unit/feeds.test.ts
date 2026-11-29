@@ -58,7 +58,6 @@ const watched = (
       lane,
       {
         subscribers: 1,
-        drawing: true,
         pointer: pointers[lane] ?? null,
         turn: turns[lane] ?? 1,
       },

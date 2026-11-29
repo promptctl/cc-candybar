@@ -444,11 +444,10 @@ export function mainRenderer(
           record.push(["presentation", presentation]);
         else {
           const accepted = deliver(parts, event.of, delivery);
-          if (
-            delivery.kind === "frame" &&
-            accepted !== null &&
-            accepted.faults !== null
-          )
+          // [LAW:no-silent-failure] A presented draw whose surface's view the
+          // renderer has since replaced or let go is no record of it.
+          if (accepted === null) record.push(["presentation", "unaccepted"]);
+          else if (delivery.kind === "frame" && accepted.faults !== null)
             record.push(
               ["surface", delivery.candidate.surface],
               ["faults", accepted.faults],

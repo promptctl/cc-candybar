@@ -331,9 +331,9 @@ export type Notification =
     };
 
 // [LAW:one-source-of-truth] Who watches one session's frames, as the host
-// derives it from its own sources: each lane's subscribers, whether any of
-// them draws the bar now and the pointer over that lane's surface, and
-// whether the session's pane is on a screen.
+// derives it from its own sources: each lane's subscribers, the pointer over
+// that lane's surface and its turn, and whether the session's pane is on a
+// screen.
 export interface SessionViewers {
   readonly lanes: Readonly<Partial<Record<Lane, LaneViewers>>>;
   readonly shown: boolean;
@@ -345,7 +345,6 @@ export interface SessionViewers {
 
 export interface LaneViewers {
   readonly subscribers: number;
-  readonly drawing: boolean;
   // [LAW:one-source-of-truth] Where the lane's follower that spoke last said
   // the pointer is over this surface: null while none reports one. Each
   // surface's frame is drawn from its own pointer, never another surface's.

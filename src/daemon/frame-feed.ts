@@ -474,9 +474,8 @@ export class FrameFeeds<Req> implements LaneTurns {
   }
 
   // [LAW:one-source-of-truth] Who watches each session now, whole, as the
-  // renderer's feeds are handed it: each lane's subscribers, whether any draws
-  // the bar now and the pointer over its surface, and whether the session's
-  // pane is on a screen.
+  // renderer's feeds are handed it: each lane's subscribers, the pointer over
+  // its surface and its turn, and whether the session's pane is on a screen.
   viewers(): Viewers {
     const viewers: Record<SessionId, SessionViewers> = {};
     for (const [sessionId, watched] of this.watched)
@@ -494,7 +493,6 @@ export class FrameFeeds<Req> implements LaneTurns {
       if (subs.length === 0) return [];
       const viewers: LaneViewers = {
         subscribers: subs.length,
-        drawing: subs.some((sub) => sub.drawing()),
         pointer: ownerOf(watched, lane)?.pointer ?? null,
         turn: this.turnOf(sessionId, lane),
       };

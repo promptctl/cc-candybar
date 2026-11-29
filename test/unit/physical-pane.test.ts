@@ -122,12 +122,12 @@ test("hidden and unknown placement retain the acknowledged handoff, move once on
   r.observe();
   r.surfaces.enroll(r.hello(), r.stream);
   expect(r.feeds.viewers()[a]?.lanes).toEqual({
-    pane: expect.objectContaining({ drawing: true }),
+    pane: expect.objectContaining({ subscribers: 1 }),
   });
   r.observe(true, false);
   expect(r.feeds.viewers()[a]).toMatchObject({
     shown: false,
-    lanes: { pane: { subscribers: 1, drawing: true, pointer: null } },
+    lanes: { pane: { subscribers: 1, pointer: null } },
   });
   r.surfaces.observed(source.socket, null);
   expect(r.feeds.getStats().subscribers).toBe(1);
