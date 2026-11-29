@@ -7,7 +7,7 @@
 
 import {
   drewAwaitedPending,
-  keptRenders,
+  answeredRenders,
   owedLandings,
   retriedRender,
 } from "../../scripts/lib/daemon/log";
@@ -60,11 +60,13 @@ describe("retriedRender", () => {
   });
 });
 
-describe("keptRenders", () => {
+describe("answeredRenders", () => {
   const rendered = (sid: string, fields: string): string =>
     `2026-11-02T00:00:00.000Z [info] render sid=${sid} took=1ms ${fields}`;
 
-  test("a render the client asked again keeps the attempt it read, and no other session's", () => {
+  // The attempt the loop kept after a retried one usually goes plainly and
+  // writes nothing, so the retried attempt's event is the session's word.
+  test("are a session's attempts whose answer the client read, an attempt asked again after among them, and no other session's", () => {
     const timedOut = rendered(
       "s",
       "timedOut=Y ended=deadline owed=git pending=git",
@@ -77,15 +79,7 @@ describe("keptRenders", () => {
     const kept = rendered("s", "timedOut=N ended=settled owed=- pending=-");
     const other = rendered("t", "timedOut=N ended=settled owed=- pending=-");
     expect(
-      keptRenders([timedOut, abandoned, retried, kept, other], "s"),
-    ).toEqual([kept]);
-  });
-
-  test("a render that drew only a superseded source pending is kept", () => {
-    const superseded = rendered(
-      "s",
-      "timedOut=N ended=settled owed=- pending=plug sourcesPending=plug:superseded",
-    );
-    expect(keptRenders([superseded], "s")).toEqual([superseded]);
+      answeredRenders([timedOut, abandoned, retried, kept, other], "s"),
+    ).toEqual([retried, kept]);
   });
 });

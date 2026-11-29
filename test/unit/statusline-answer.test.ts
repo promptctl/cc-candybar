@@ -29,7 +29,10 @@ import {
 } from "../../src/daemon/statusline-answer";
 import type { Moved } from "../../src/daemon/collector";
 import type { Awaiting } from "../../src/facts/awaited";
-import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
+import {
+  publishingFrames,
+  type PublishFrame,
+} from "../../src/daemon/foundations/frame-publication";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import type { RequestFacts } from "../../src/daemon/foundations/request-event";
 import { BadVerbArgs } from "../../src/daemon/foundations/verb-error";
@@ -48,6 +51,7 @@ import type { WorldState } from "../../src/facts/world-state";
 import type { Monotonic } from "../../src/time";
 import { handClock } from "../helpers/hand-clock";
 import { ABSENT, failed } from "../../src/utils/outcome";
+import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
 
 const SESSION = sessionIdOf("a-session");
 const REQUEST = 3 as RequestId;
@@ -197,6 +201,8 @@ interface Meets {
   readonly gone?: () => boolean;
   // Where the request's directory sits in its repository.
   readonly locate?: Locate;
+  // What publishes the frame that answers it.
+  readonly publish?: PublishFrame;
 }
 
 async function answer(
@@ -230,7 +236,7 @@ async function answer(
       },
       NO_ACTS,
     ),
-    publishingFrames(TEST_SIGNER),
+    meets.publish ?? publishingFrames(TEST_SIGNER),
     {
       requested: (req) => {
         named.add(req.hookData.session_id);
@@ -270,7 +276,7 @@ test("the request's present answers it, in the request's encoding, with each tur
   expect(facts.get("drew")).toMatch(/^\d+ms$/);
   expect(facts.get("effects")).toBe("present:statusline");
   expect(facts.has("encoded")).toBe(true);
-  answered.settled(true);
+  answered.settled(TAKEN);
   await drained();
   expect(heard).toEqual([
     { kind: "effect-done", session: SESSION, of: 1, outcome: { kind: "ok" } },
@@ -289,7 +295,7 @@ test("the client's sighting is the presented frame's motion: a handoff line's, n
 test("a present its client never took settles failed", async () => {
   const { renderer, heard } = scripted(output([present(1)]));
   const { answered } = await answer(renderer);
-  answered.settled(false);
+  answered.settled(lostBecause("the client left"));
   await drained();
   expect(heard).toMatchObject([
     {
@@ -417,7 +423,7 @@ test("a renderer that rejects is the turn's failure, said on its line, and the s
     throw new Error("the renderer went away");
   });
   const { answered } = await answer(renderer, logged, subscribed);
-  answered.settled(true);
+  answered.settled(TAKEN);
   await drained();
   expect(logged).toEqual([
     expect.stringMatching(
@@ -518,7 +524,7 @@ test("a failed effect-done turn is said on a turn line naming the renderer and t
     return threwWith([], "no such present");
   });
   const { answered } = await answer(renderer, logged);
-  answered.settled(true);
+  answered.settled(TAKEN);
   await drained();
   expect(logged).toEqual([
     expect.stringMatching(
@@ -1006,5 +1012,93 @@ describe("what an answer says its event is judged by", () => {
       clean: false,
       stated: { session: SESSION, checkoutError: null, trouble: TROUBLE },
     });
+  });
+
+  test("a close while its draw waited states what the frame it drew met", async () => {
+    const closing = new AbortController();
+    const { renderer } = scripted(
+      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
+    );
+    const { answered } = await answer(renderer, [], [], undefined, {
+      moved: () => {
+        closing.abort();
+        return new Promise(() => {});
+      },
+      waitEndsAt: 5000,
+      closing: closing.signal,
+    });
+    expect(answered.outcome.kind).toBe("closing");
+    expect(answered.stated).toMatchObject({ trouble: TROUBLE });
+  });
+
+  test("a frame that could not be encoded states what it met", async () => {
+    const { renderer } = scripted(output([{ ...present(1), trouble: TROUBLE }]));
+    const { answered } = await answer(renderer, [], [], undefined, {
+      publish: () => {
+        throw new Error("the frame would not publish");
+      },
+    });
+    expect(answered.outcome).toMatchObject({ kind: "threw" });
+    expect(answered.stated).toMatchObject({ trouble: TROUBLE });
+  });
+
+  test.each<[string, RendererOutput]>([
+    ["throws", threwWith([], "boom")],
+    ["presents nothing", output([])],
+  ])("a replaced frame whose redraw %s still states what the frame met", async (_, redraw) => {
+    const { renderer } = scripted([
+      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
+      redraw,
+    ]);
+    const { answered } = await answer(renderer, [], [], undefined, {
+      moved: async () => ({ kind: "moved" }),
+      waitEndsAt: 5000,
+    });
+    expect(answered.outcome.kind).not.toBe("ok");
+    expect(answered.stated).toMatchObject({ trouble: TROUBLE });
+  });
+
+  test("a replaced frame whose redraw the close refuses still states what the frame met", async () => {
+    const closing = new AbortController();
+    const { renderer, requests } = scripted(
+      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
+    );
+    const { answered } = await answer(renderer, [], [], undefined, {
+      moved: async () => {
+        closing.abort();
+        return { kind: "moved" };
+      },
+      waitEndsAt: 5000,
+      closing: closing.signal,
+    });
+    expect(answered.outcome.kind).toBe("closing");
+    expect(requests).toHaveLength(1);
+    expect(answered.stated).toMatchObject({ trouble: TROUBLE });
+  });
+
+  test("a throw past the lookup is answered as a failure that states the checkout and the frame drawn, which is settled once", async () => {
+    const { renderer, heard } = scripted(
+      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
+    );
+    const { answered } = await answer(renderer, [], [], undefined, {
+      locate: () => failed("ELOOP: too many symbolic links", "read"),
+      moved: async () => {
+        throw new Error("the wait broke");
+      },
+      waitEndsAt: 5000,
+    });
+    expect(answered.outcome).toMatchObject({
+      kind: "threw",
+      message: expect.stringContaining("the wait broke"),
+    });
+    expect(answered.stated).toEqual({
+      session: SESSION,
+      checkoutError: "ELOOP: too many symbolic links",
+      trouble: TROUBLE,
+    });
+    await drained();
+    expect(heard).toMatchObject([
+      { kind: "effect-done", of: 1, outcome: { kind: "failed" } },
+    ]);
   });
 });

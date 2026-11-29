@@ -102,6 +102,7 @@ import type { RequestFacts } from "../src/daemon/foundations/request-event";
 
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
 import { TEST_ENVIRONMENT } from "./helpers/session-environment";
+import { TAKEN } from "../src/daemon/foundations/delivery";
 
 const S1 = sessionIdOf("s1");
 
@@ -893,7 +894,7 @@ function statusline(r: Rig, configFile: string) {
       { waitEndsAt: systemTimekeeper.monotonic() + 5000, gone: () => false },
       facts,
     );
-    answered.settled(true);
+    answered.settled(TAKEN);
     expect(answered.outcome).toEqual({ kind: "ok" });
     return { text: textOf(presented.at(-1)!), facts };
   };

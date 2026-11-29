@@ -32,6 +32,7 @@ import {
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { until } from "../../../scripts/lib/until";
+import { TAKEN } from "../../../src/daemon/foundations/delivery";
 
 jest.setTimeout(30_000);
 
@@ -179,7 +180,7 @@ esac
         () => false,
       )
       .then((handled) => {
-        if (handled.kind === "reply") handled.settled(true);
+        if (handled.kind === "reply") handled.settled(TAKEN);
       })
       .catch(() => null);
 

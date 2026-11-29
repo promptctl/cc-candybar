@@ -53,6 +53,7 @@ import {
   type RepoShape,
 } from "./fixtures.js";
 import { sleep } from "./measure.js";
+import { until } from "../lib/until.js";
 
 // One Claude Code session: a checkout it works in and a transcript it writes.
 export interface Session {
@@ -355,18 +356,16 @@ async function startWorld(
     // counters are read once every render the daemon began is judged: none
     // went plainly or wrote its event behind the reading.
     async judged() {
-      const deadline = Date.now() + JUDGED_MS;
-      for (;;) {
-        const now = await stats();
-        const { total, plain, written } = now.requests;
-        if (plain + written === total) return now;
-        if (Date.now() >= deadline) {
-          throw new Error(
-            `${total - plain - written} of ${total} renders not judged ${JUDGED_MS} ms after the last tick`,
-          );
-        }
-        await sleep(50);
-      }
+      let now = await stats();
+      const unjudged = ({ total, plain, written }: StatsSnapshot["requests"]) =>
+        total - plain - written;
+      await until(
+        async () => unjudged((now = await stats()).requests) === 0,
+        () =>
+          `every render judged after the last tick (${unjudged(now.requests)} of ${now.requests.total} not)`,
+        JUDGED_MS,
+      );
+      return now;
     },
     async settle(session, columns) {
       const started = performance.now();

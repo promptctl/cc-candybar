@@ -5,7 +5,7 @@
 // writes its event, whatever came before it. The counters say the same of
 // every render: each is plain or written, once its reply's fate is known.
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -14,6 +14,7 @@ import {
   PROTOCOL_VERSION,
 } from "../../../src/daemon/foundations/protocol";
 import { failureOf } from "../../../src/daemon/foundations/host-failure";
+import { RENDERS_JUDGED_WITHIN_MS } from "../../../src/daemon/daemon";
 import { reportingClock } from "../../../src/daemon/task-throws";
 import { inProcessRenderer } from "../../../src/in-process-renderer";
 import { fieldOf, fieldsOf } from "../../../src/utils/logfmt";
@@ -22,6 +23,7 @@ import { configFlag, landedLog, renderBody } from "../../helpers/daemon-e2e";
 import { heldClock } from "../../helpers/held-clock";
 import { startDaemon, statsOf } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
+import { lostBecause, TAKEN } from "../../../src/daemon/foundations/delivery";
 
 jest.setTimeout(30_000);
 
@@ -35,6 +37,19 @@ describe("a render's event", () => {
   let daemon: ReturnType<typeof startDaemon>;
   // Whether the next request turn throws, having drawn its frame.
   let throwNext = false;
+  let clock: ReturnType<typeof caseClock>;
+  // Told when the close begins its wait for the renders owed their judgment.
+  let judgedWaitBegan: () => void;
+  const caseClock = () => {
+    const held = heldClock(new Date(), reportingClock);
+    return {
+      ...held,
+      after: (...timer: Parameters<typeof held.after>) => {
+        if (timer[0] === "close renders judged") judgedWaitBegan();
+        return held.after(...timer);
+      },
+    };
+  };
 
   beforeEach(() => {
     const isolated = prepareIsolatedDaemonEnv("cc-candybar-render-event");
@@ -42,9 +57,11 @@ describe("a render's event", () => {
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-render-event-"));
     writeFileSync(path.join(projectDir, "mark.json5"), CONFIG);
     throwNext = false;
+    judgedWaitBegan = () => {};
+    clock = caseClock();
     daemon = startDaemon(isolated.env, {
       // No period moves: a held clock fires no refresh between renders.
-      clock: heldClock(new Date(), reportingClock),
+      clock,
       renderer: inProcessRenderer((real) => ({
         answer: async (input) => {
           const out = await real.answer(input);
@@ -66,10 +83,10 @@ describe("a render's event", () => {
     removeTmpDirs();
   });
 
-  // A render of `session`, its reply settled as `delivered`: the connection's
-  // flush, which alone says whether the client took the answer.
-  const ask = async (session: string, delivered = true): Promise<void> => {
-    const handled = await daemon.daemon.handle(
+  // A render of `session`, its reply not yet settled: the connection's flush,
+  // which alone says whether the client took the answer, is still to come.
+  const handled = async (session: string) => {
+    const reply = await daemon.daemon.handle(
       classifyInbound({
         v: PROTOCOL_VERSION,
         kind: "render",
@@ -84,8 +101,28 @@ describe("a render's event", () => {
       daemon.daemon.stats.accept(),
       () => false,
     );
-    if (handled.kind !== "reply") throw new Error("expected a reply");
-    handled.settled(delivered);
+    if (reply.kind !== "reply") throw new Error("expected a reply");
+    return reply;
+  };
+
+  // A render of `session`, its reply settled as `delivered`: one its client
+  // did not take was lost to a flush that failed.
+  const ask = async (session: string, delivered = true): Promise<void> =>
+    (await handled(session)).settled(delivered ? TAKEN : lostBecause("EPIPE"));
+
+  // The daemon's close, once it waits for the renders owed their judgment:
+  // held in an object, since a promise an async function returns is awaited.
+  const closeUntilJudgedWait = async (): Promise<{ closed: Promise<unknown> }> => {
+    const began = new Promise<void>((resolve) => (judgedWaitBegan = resolve));
+    const closed = daemon.daemon.close();
+    await began;
+    return { closed };
+  };
+
+  // The log as the daemon left it, once it has stopped.
+  const stoppedLog = async (): Promise<string[]> => {
+    await daemon.stop();
+    return readFileSync(daemon.log, "utf8").trimEnd().split("\n");
   };
 
   test("is written for a session's first render, and no line at all for the plain renders after it", async () => {
@@ -129,15 +166,18 @@ describe("a render's event", () => {
       await landedLog(daemon, projectDir),
       "dropped",
     );
+    // Why it was not taken is said beside it, which nothing else on the
+    // line explains.
     expect(
       events.map((e) => [
         fieldOf(e, "outcome"),
         fieldOf(e, "clientLeft"),
         fieldOf(e, "delivered"),
+        fieldsOf(e).get("undelivered"),
       ]),
     ).toEqual([
-      ["ok", "N", "Y"],
-      ["ok", "N", "N"],
+      ["ok", "N", "Y", undefined],
+      ["ok", "N", "N", "EPIPE"],
     ]);
   });
 
@@ -156,5 +196,27 @@ describe("a render's event", () => {
       plain: moved("plain"),
       written: moved("written"),
     }).toEqual({ total: 4, plain: 1, written: 3 });
+  });
+
+  // The exit follows the close (server.ts), so an event the close does not
+  // wait for is never written.
+  test("is written before the close ends, for a render whose reply settles while the close waits", async () => {
+    const reply = await handled("closing");
+    const { closed } = await closeUntilJudgedWait();
+    reply.settled(TAKEN);
+    await closed;
+    expect(renderEventsOf(await stoppedLog(), "closing")).toHaveLength(1);
+  });
+
+  test("is given up on by the close at its bound for a render whose reply never settles, said by count", async () => {
+    await handled("stuck");
+    const { closed } = await closeUntilJudgedWait();
+    clock.advance(RENDERS_JUDGED_WITHIN_MS);
+    await closed;
+    const lines = await stoppedLog();
+    expect(lines.filter((l) => l.includes("not judged"))).toEqual([
+      expect.stringContaining("close: 1 render(s) not judged within"),
+    ]);
+    expect(renderEventsOf(lines, "stuck")).toEqual([]);
   });
 });

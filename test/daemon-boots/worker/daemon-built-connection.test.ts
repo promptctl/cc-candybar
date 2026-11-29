@@ -59,6 +59,7 @@ import { fakeLauncher } from "../../../scripts/lib/draw-fixtures/fake-launcher";
 import { until } from "../../../scripts/lib/until";
 import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
 import { rendererPanelOf } from "../../../src/daemon/foundations/stats-snapshot";
+import { lostBecause, TAKEN } from "../../../src/daemon/foundations/delivery";
 
 jest.setTimeout(30_000);
 
@@ -289,7 +290,7 @@ describe("a connection to a daemon built in this worker", () => {
     };
     const held = async () => {
       const check = await reply("observe");
-      check.settled(false);
+      check.settled(lostBecause("the client left"));
       return observed;
     };
     return {
@@ -309,16 +310,16 @@ describe("a connection to a daemon built in this worker", () => {
     expect(drawn(first.resp)).toMatch(/⚠\s+1/);
     await replace();
     expect(await held()).toMatchObject({ revision: 1, answered: false });
-    first.settled(true);
+    first.settled(TAKEN);
     expect(await held()).toMatchObject({ revision: 1, answered: true });
 
     report();
     const dropped = await reply();
-    dropped.settled(false);
+    dropped.settled(lostBecause("the client left"));
     expect(await held()).toMatchObject({ revision: 2, answered: false });
     const older = await reply();
     report();
-    older.settled(true);
+    older.settled(TAKEN);
     expect(await held()).toMatchObject({ revision: 3, answered: false });
 
     // [LAW:no-ambient-temporal-coupling] The connection confirms its reply
@@ -335,7 +336,7 @@ describe("a connection to a daemon built in this worker", () => {
   test("the pane connection acknowledges its own confirmed warning frame", async () => {
     const { running, reply, held, report } = daemonWithWarning();
     const initial = await reply("pane-warning");
-    initial.settled(true);
+    initial.settled(TAKEN);
     report();
     expect(await held()).toMatchObject({ revision: 1, answered: false });
 
@@ -361,14 +362,14 @@ describe("a connection to a daemon built in this worker", () => {
     const concurrent = await reply();
     expect(drawn(first.resp)).toMatch(/⚠\s+1/);
     const before = standingReads();
-    first.settled(true);
+    first.settled(TAKEN);
     expect(standingReads()).toBe(before + 1);
-    concurrent.settled(true);
+    concurrent.settled(TAKEN);
     expect(standingReads()).toBe(before + 1);
 
     const insideHold = await reply();
     expect(drawn(insideHold.resp)).toMatch(/⚠\s+1/);
-    insideHold.settled(true);
+    insideHold.settled(TAKEN);
     expect(standingReads()).toBe(before + 1);
   });
 
@@ -385,7 +386,7 @@ describe("a connection to a daemon built in this worker", () => {
         running.daemon.stats.accept(),
         () => false,
       );
-      result.settled(true);
+      result.settled(TAKEN);
       return drawn(result.resp);
     };
     const sweepLines = (count: number) =>
@@ -537,7 +538,7 @@ describe("a connection to a daemon built in this worker", () => {
       running.daemon.stats.accept(),
       () => clientLeft,
     );
-    settled(!clientLeft);
+    settled(clientLeft ? lostBecause("the client left") : TAKEN);
     return resp;
   };
 
@@ -674,7 +675,7 @@ describe("a connection to a daemon built in this worker", () => {
       release();
       await clock.settle(0);
       const { resp, settled } = await answer;
-      settled(true);
+      settled(TAKEN);
       expect(draws).toBe(1);
       expect(drawn(resp).length).toBeGreaterThan(0);
     } finally {

@@ -13,6 +13,7 @@ import {
   type Idle,
 } from "./menu-idle.js";
 import { combinedWarnings, type FrameWarnings } from "./render-warnings.js";
+import { evictedPast } from "../utils/recency.js";
 
 export type DrawSurface = Drawing["by"];
 const SURFACES: readonly DrawSurface[] = ["request", "feed"];
@@ -105,13 +106,10 @@ export class PresentedFrames {
       return;
     }
     this.sessions.set(session, value);
-    for (const oldest of this.sessions.keys()) {
-      if (this.sessions.size <= this.maxSessions) break;
-      this.sessions.delete(oldest);
-      // [LAW:no-ambient-temporal-coupling] Losing the predecessor also
-      // retires the old targets, so a pending older draw cannot repopulate it.
+    // [LAW:no-ambient-temporal-coupling] Losing the predecessor also retires
+    // the old targets, so a pending older draw cannot repopulate it.
+    for (const oldest of evictedPast(this.sessions, this.maxSessions))
       this.evicted(oldest);
-    }
   }
 
   // [LAW:no-shared-mutable-globals] The token identifies a config without

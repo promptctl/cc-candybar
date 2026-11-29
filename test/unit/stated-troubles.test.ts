@@ -52,10 +52,13 @@ const failed = (stated: Stated | null): Rendered => ({
   stated,
 });
 
+// A log that has lost no line.
+const NONE_LOST = () => 0;
+
 // Each render's verdict, in order, every reply delivered unless said.
 const verdicts = (
   renders: readonly (Rendered | readonly [Rendered, boolean])[],
-  judge = new StatedTroubles(),
+  judge = new StatedTroubles(NONE_LOST),
 ) =>
   renders.map((render) =>
     Array.isArray(render)
@@ -80,6 +83,7 @@ describe("a render's event", () => {
           checkoutError: "-",
           faults: NOTHING_WRONG.faults,
           sourcesMoved: "-",
+          whole: "Y",
         },
       },
       { kind: "plain" },
@@ -88,7 +92,7 @@ describe("a render's event", () => {
   });
 
   test("is written for each session's first render, whichever session rendered before", () => {
-    const judge = new StatedTroubles();
+    const judge = new StatedTroubles(NONE_LOST);
     judge.judge(answered(), true);
     expect(
       judge.judge(answered(NOTHING_WRONG, { session: "s2" as SessionId }), true)
@@ -115,7 +119,7 @@ describe("a render's event", () => {
       true,
     ],
   ])("is written for a render that %s, nothing having moved", (_, render, delivered) => {
-    const judge = new StatedTroubles();
+    const judge = new StatedTroubles(NONE_LOST);
     judge.judge(answered(), true);
     expect(judge.judge(render, delivered).kind).toBe("written");
     // Such a render stated what the record holds, or nothing of it, so the
@@ -130,7 +134,12 @@ describe("a render's event", () => {
       expect.objectContaining({ kind: "written" }),
       {
         kind: "written",
-        notes: { checkoutError: "-", faults: FAULTED.faults, sourcesMoved: "-" },
+        notes: {
+          checkoutError: "-",
+          faults: FAULTED.faults,
+          sourcesMoved: "-",
+          whole: "N",
+        },
       },
       { kind: "plain" },
       {
@@ -139,6 +148,7 @@ describe("a render's event", () => {
           checkoutError: "-",
           faults: NOTHING_WRONG.faults,
           sourcesMoved: "-",
+          whole: "N",
         },
       },
     ]);
@@ -222,13 +232,44 @@ describe("a render's event", () => {
   });
 
   test("is written whole for the session rendered longest ago once more sessions than it keeps have rendered", () => {
-    const judge = new StatedTroubles(2);
+    const judge = new StatedTroubles(NONE_LOST, 2);
     const of = (session: string): Rendered =>
       answered(NOTHING_WRONG, { session: session as SessionId });
     verdicts([of("a"), of("b"), of("a"), of("c")], judge);
     // b rendered longest ago, so it was forgotten; a was kept.
     expect(judge.judge(of("a"), true).kind).toBe("plain");
     expect(judge.judge(of("b"), true).kind).toBe("written");
+  });
+
+  // Stated against nothing, a standing failure lists as moved, as one just
+  // started does; the event says which.
+  test("says it was stated whole when its record was gone, and not when a failure started", () => {
+    const failing: Trouble = { ...NOTHING_WRONG, failedSources: [MISSING] };
+    let lost = 0;
+    const judge = new StatedTroubles(() => lost);
+    const [, started] = verdicts([answered(), answered(failing)], judge);
+    lost = 1;
+    const forgotten = judge.judge(answered(failing), true);
+    expect([started, forgotten]).toEqual([
+      { kind: "written", notes: expect.objectContaining({ sourcesMoved: "plugins.lit.data", whole: "N" }) },
+      { kind: "written", notes: expect.objectContaining({ sourcesMoved: "plugins.lit.data", whole: "Y" }) },
+    ]);
+  });
+
+  // A line the log dropped may be the one the record holds, so the record
+  // keeps no session past a drop.
+  test("is written whole for every session once the log has dropped a line", () => {
+    let lost = 0;
+    const judge = new StatedTroubles(() => lost);
+    const of = (session: string): Rendered =>
+      answered(NOTHING_WRONG, { session: session as SessionId });
+    verdicts([of("a"), of("b")], judge);
+    lost = 3;
+    expect([of("a"), of("b"), of("a")].map((r) => judge.judge(r, true).kind)).toEqual([
+      "written",
+      "written",
+      "plain",
+    ]);
   });
 });
 

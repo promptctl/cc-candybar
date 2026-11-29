@@ -37,6 +37,7 @@ import { makeBinaryWatch, type BundleStat } from "./binary-watch";
 import { createPayloadProviders } from "./payload-providers";
 import { Pricing, type FetchPricing } from "./cache/pricing";
 import { runTeardown, type TeardownStep } from "../utils/teardown";
+import { waitWithin } from "../utils/reading";
 import { FileEventDelivery } from "./cache/file-events";
 import type { Timekeeper } from "../time";
 import { type Acceptance } from "./foundations/request-event.js";
@@ -279,6 +280,13 @@ type DaemonPhase =
       readonly kind: "draining" | "closing" | "closed";
       readonly done: Promise<DaemonClose>;
     };
+
+// How long the close waits for the renders still owed their judgment. A
+// client that reads its answer has it flushed at once, so a flush still going
+// is a client that stopped reading a frame its socket could not hold. The
+// wait gives that one up well inside the exit backstop (server.ts), whose
+// kill would cut the log's waiting lines with it.
+export const RENDERS_JUDGED_WITHIN_MS = 100;
 
 export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const { bundle, memoryLimitBytes, clock, exit, paths, host } = inputs;
@@ -588,7 +596,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         : [],
   });
   const renderSightings = new RenderSightings();
-  const statedTroubles = new StatedTroubles();
+  const statedTroubles = new StatedTroubles(inputs.daemonLog.lost);
   // [LAW:one-source-of-truth] One provider per data shape, shared across every
   // render in this daemon, built by the one constructor every renderer uses
   // (payload-providers.ts). The render cache owns DSL-state-per-config; these
@@ -1244,23 +1252,19 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       admit(
         () => handleRequest(parts, req, timedOut, accepted, clientLeft),
         () =>
-          Promise.resolve(
-            refuseClosingInbound(parts, req, accepted, {
-              timedOut,
-              clientLeft,
-            }),
-          ),
+          refuseClosingInbound(parts, req, accepted, {
+            timedOut,
+            clientLeft,
+          }),
       ),
     reply: (req, timedOut, accepted, clientLeft) =>
       admit(
         () => replyTo(parts, req, timedOut, accepted, clientLeft),
         () =>
-          Promise.resolve(
-            refuseClosingReply(parts, req.kind, accepted, {
-              timedOut,
-              clientLeft,
-            }),
-          ),
+          refuseClosingReply(parts, req.kind, accepted, {
+            timedOut,
+            clientLeft,
+          }),
       ),
     subscribe: (sessionId, subscriber) =>
       admit(
@@ -1445,10 +1449,32 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           () => link.close(),
         ],
       ),
+      // [LAW:no-ambient-temporal-coupling] Last, after every step that can
+      // end a render: its event is written once the connection says whether
+      // its client took the answer (reply.ts), and the exit follows the
+      // close, so the close ends once every counted render is judged.
+      ["renders judged", rendersJudged],
     ];
     await runTeardown(teardown, log);
     phase = { kind: "closed", done };
     return { settled: launcher.settled() };
+  }
+
+  async function rendersJudged(): Promise<void> {
+    const waited = await waitWithin(
+      "close renders judged",
+      (signal) => stats.allJudged(signal),
+      RENDERS_JUDGED_WITHIN_MS,
+      clock,
+      new AbortController().signal,
+    );
+    // [LAW:no-silent-failure] A render given up on writes no event, said by
+    // count.
+    if (waited.end !== "answered")
+      log(
+        "warn",
+        `close: ${stats.unjudged()} render(s) not judged within ${RENDERS_JUDGED_WITHIN_MS}ms: their reply never settled, and their events are not written`,
+      );
   }
 
   return { launcher, close, serve };

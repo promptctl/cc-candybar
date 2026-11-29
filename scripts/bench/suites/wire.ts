@@ -56,21 +56,27 @@ const DEFAULT_COLUMNS = 120;
 // [LAW:no-silent-failure] What makes a warm sample a warm sample, said by the
 // daemon's counters, each read once it had judged every render it began: an
 // answered tick went plainly (src/daemon/stated-troubles.ts), drawing ok with
-// nothing pending and nothing gone wrong moving, so the window holds at least
-// one plain render per answered tick; and no entry, view or compile was built
-// and no request erred. A tick the client gave up on was never taken, so it
-// wrote its event and is no plain render: it is the datum a latency benchmark
-// exists for, counted by the caller.
+// nothing pending and nothing gone wrong moving; and no entry, view or compile
+// was built and no request erred. With every tick answered, the window holds
+// one plain render per tick and none written. A tick the client gave up on is
+// the datum a latency benchmark exists for, counted by the caller, but its
+// flush can land before the client hangs up, so it may have gone plainly too:
+// then the plain count can be met by the wrong renders, and the vouch answers
+// that it is inexact rather than pass on a count.
 function warmVouched(
   what: string,
-  answeredTicks: number,
+  ticks: number,
+  unanswered: number,
   before: StatsSnapshot,
   after: StatsSnapshot,
-): void {
+): { readonly vouched: "exact" | "inexact" } {
   const plain = after.requests.plain - before.requests.plain;
-  if (plain < answeredTicks) {
+  const written = after.requests.written - before.requests.written;
+  const exact = unanswered === 0;
+  const answeredTicks = ticks - unanswered;
+  if (exact ? plain !== ticks || written !== 0 : plain < answeredTicks) {
     throw new Error(
-      `${what}: ${answeredTicks - plain} of ${answeredTicks} answered ticks did not go plainly; ${after.requests.written - before.requests.written} wrote their events`,
+      `${what}: ${plain} of ${answeredTicks} answered ticks went plainly; ${written} wrote their events`,
     );
   }
   const moved: string[] = [];
@@ -99,6 +105,7 @@ function warmVouched(
       `${what}: the daemon changed while it was measured: ${moved.join(", ")}`,
     );
   }
+  return { vouched: exact ? "exact" : "inexact" };
 }
 
 // A tick the client gave up on is a sample, at the time it waited: a bar Claude
@@ -138,19 +145,18 @@ const warmTick = (columns: number): Benchmark => ({
       }
       const unanswered = answered(ticks, `wire.tick.w${columns}`);
       const after = await world.judged();
-      warmVouched(
+      const { vouched } = warmVouched(
         `wire.tick.w${columns}`,
-        ticks.length - unanswered,
+        ticks.length,
+        unanswered,
         before,
         after,
       );
-      return measured(
-        [{ name: "rtt", samples: ticks.map((t) => t.ms) }],
-        {
-          unanswered,
-          usageMisses: after.usageCache.misses - before.usageCache.misses,
-        },
-      );
+      return measured([{ name: "rtt", samples: ticks.map((t) => t.ms) }], {
+        unanswered,
+        vouched,
+        usageMisses: after.usageCache.misses - before.usageCache.misses,
+      });
     });
   },
 });
@@ -189,16 +195,19 @@ const concurrentTicks = (sessions: number): Benchmark => ({
       const ticks = perSession.flat();
       const unanswered = answered(ticks, `wire.tick.sessions.${sessions}`);
       const after = await world.judged();
-      warmVouched(
+      const { vouched } = warmVouched(
         `wire.tick.sessions.${sessions}`,
-        ticks.length - unanswered,
+        ticks.length,
+        unanswered,
         before,
         after,
       );
-      return measured(
-        [{ name: "rtt", samples: ticks.map((t) => t.ms) }],
-        { sessions, periodMs: PERIOD_MS, unanswered },
-      );
+      return measured([{ name: "rtt", samples: ticks.map((t) => t.ms) }], {
+        sessions,
+        periodMs: PERIOD_MS,
+        unanswered,
+        vouched,
+      });
     });
   },
 });

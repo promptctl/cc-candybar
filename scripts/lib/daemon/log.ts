@@ -107,40 +107,37 @@ export function owedLandings(event: string): readonly string[] {
     : [];
 }
 
-// An answered render whose values are still on their way: its draw owed a
-// source, or drew only values no request waits for, pending. A value a run
-// superseded is pending by design and owed to no one, so it is neither.
-// [LAW:parse-dont-validate] A render event that drew a value pending: one
-// with no `pending=` (a render that failed before its draw) drew none.
+// A render event that drew any value pending: one with no `pending=` (a
+// render that failed before its draw) drew none.
 export const drewPending = (event: string): boolean =>
   listedBy(event, "pending").length > 0;
 
+// An answered render whose values are still on their way: its draw owed a
+// source, or drew only values no request waits for, pending. A value a run
+// superseded is pending by design and owed to no one, so it is neither.
 export const drewAwaitedPending = (event: string): boolean =>
   owedBy(event).length > 0 || owedLandings(event).length > 0;
 
 // [LAW:one-source-of-truth] The answer `renderRequest` asks again after: one
 // whose wait ended at the deadline with a source still owed, or that drew only
-// values no request waits for. The retry loop decides with this and
-// `renderLines` drops what it decided, so a render is read as the one event
-// its client kept.
+// values no request waits for. The retry loop decides with this.
 export const retriedRender = (event: string): boolean =>
   (owedBy(event).length > 0 && fieldsOf(event).get("ended") === "deadline") ||
   (owedBy(event).length === 0 && owedLandings(event).length > 0);
 
-// A session's render events, one per render its client kept that wrote one
-// (a render that went plainly writes none), in log order.
-// A request the client retried is logged once per attempt: after a timeout
-// the attempt it read is the one not timed out, and after an answer that drew
-// a source pending the attempt it kept is the last one.
-export const keptRenders = (
+// [LAW:one-source-of-truth] A session's render events whose answer its
+// client read, in log order. A session's first render always writes its event
+// and one that went plainly writes none, so an attempt the retry loop asked
+// again after is among them: the attempt the loop kept then usually went
+// plainly, meeting what that event stated. What an attempt drew pending, and
+// its instant, are its own, so a case reads the kept draw's from the draw's
+// record (test/helpers/renderers.ts).
+export const answeredRenders = (
   lines: readonly string[],
   sessionId: string,
-): string[] =>
-  renderEventsOf(lines, sessionId).filter(
-    (l) => answeredRender(l) && !retriedRender(l),
-  );
+): string[] => renderEventsOf(lines, sessionId).filter(answeredRender);
 
-// A session's kept render events, once `count` of them are there.
+// A session's answered render events, once `count` of them are there.
 export async function renderLines(
   env: NodeJS.ProcessEnv,
   sessionId: string,
@@ -148,8 +145,8 @@ export async function renderLines(
 ): Promise<string[]> {
   return loggedLines(
     env,
-    (lines) => keptRenders(lines, sessionId),
+    (lines) => answeredRenders(lines, sessionId),
     (events) => events.length >= count,
-    `${count} kept render event(s) for ${sessionId}`,
+    `${count} answered render event(s) for ${sessionId}`,
   );
 }

@@ -59,6 +59,7 @@ import { heldClock } from "../../helpers/held-clock";
 import { openedOn } from "../../helpers/opened-connection";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { until } from "../../../scripts/lib/until";
+import { lostBecause } from "../../../src/daemon/foundations/delivery";
 
 jest.setTimeout(30_000);
 
@@ -268,7 +269,7 @@ describe("a daemon in this worker", () => {
       );
       // The session holds a context, so its world state reaches the renderer;
       // an unconfirmed write answers neither event.
-      (await pending()).settled(false);
+      (await pending()).settled(lostBecause("the client left"));
       pipe.destroy(new Error("fixture cannot read the inherited pipe"));
       await until(
         () => pipeEvent() !== null,
@@ -283,19 +284,19 @@ describe("a daemon in this worker", () => {
       // owed state after its hold. No other render confirms while we check it.
       const dropped = await pending();
       expect(indicatorOf(dropped.frame)).toBe("⚠ 2");
-      dropped.settled(false);
+      dropped.settled(lostBecause("the client left"));
       now += (DAEMON_EVENT_HOLD_S + 1) * 1000;
       const owed = await pending();
       expect(indicatorOf(owed.frame)).toBe("⚠ 2");
       expect(pipeEvent()?.answered).toBe(false);
-      owed.settled(false);
+      owed.settled(lostBecause("the client left"));
 
       expect(indicatorOf(await render(running, sid, projectDir))).toBe("⚠ 2");
       // Answered past its hold, no bar can show it: it leaves the facts.
       await until(() => pipeEvent() === null, "the answered pipe event leaving");
       const after = await pending();
       expect(indicatorOf(after.frame)).toBeNull();
-      after.settled(false);
+      after.settled(lostBecause("the client left"));
     } finally {
       pipe.destroy();
     }

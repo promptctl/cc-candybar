@@ -47,7 +47,7 @@ export class RuntimeStats {
   environmentMisses = 0;
   requestsErrored = 0;
   // Renders that went plainly, which wrote no event, and the renders that
-  // wrote one.
+  // wrote one: a counted render is one of them once it is judged.
   requestsPlain = 0;
   requestsWritten = 0;
   requestsTimedOut = 0;
@@ -55,11 +55,49 @@ export class RuntimeStats {
   // Every throw the daemon's tasks reported, recurrences included.
   tasksThrew = 0;
   private readonly unknownHookFields = new Set<string>();
+  // Who waits for every counted render to be judged.
+  private readonly judgedWaiters = new Set<() => void>();
 
   // [LAW:one-source-of-truth] The daemon's clock, which these counters read
   // like everything else the daemon times.
   constructor(private readonly clock: Pick<Timekeeper, "now" | "monotonic">) {
     this.startedAt = new Date(clock.now());
+  }
+
+  // [LAW:single-enforcer] Where a counted render is judged, once its reply's
+  // fate is known (reply.ts), and a wait for every render to be judged wakes
+  // when none is owed.
+  judged(verdict: "plain" | "written"): void {
+    if (verdict === "plain") this.requestsPlain++;
+    else this.requestsWritten++;
+    if (this.unjudged() > 0) return;
+    for (const wake of this.judgedWaiters) wake();
+    this.judgedWaiters.clear();
+  }
+
+  // [LAW:one-source-of-truth] The renders counted and not yet judged, read
+  // off the counts themselves.
+  unjudged(): number {
+    return this.requestsTotal - this.requestsPlain - this.requestsWritten;
+  }
+
+  // Resolves once every counted render is judged, those counted while it
+  // waits included; rejects with `signal`'s reason once it aborts, waiting no
+  // more.
+  allJudged(signal: AbortSignal): Promise<void> {
+    if (this.unjudged() === 0) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const wake = (): void => {
+        signal.removeEventListener("abort", stop);
+        resolve();
+      };
+      const stop = (): void => {
+        this.judgedWaiters.delete(wake);
+        reject(signal.reason);
+      };
+      this.judgedWaiters.add(wake);
+      signal.addEventListener("abort", stop, { once: true });
+    });
   }
 
   // [LAW:single-enforcer] Where a request is accepted: its id is the count

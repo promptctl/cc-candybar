@@ -11,27 +11,29 @@ import path from "node:path";
 import { render } from "../../helpers/daemon-e2e";
 import { startDaemon, type InWorkerDaemon } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { renderLines } from "../../../scripts/lib/daemon/log";
+import { drawRecords } from "../../helpers/renderers";
 
 jest.setTimeout(30_000);
 
 describe("a daemon render is drawn at the instant its request sampled, and logs it", () => {
-  let env: NodeJS.ProcessEnv;
   let removeTmpDirs: () => void;
   let projectDir: string;
   let config: string;
   let daemon: InWorkerDaemon;
+  // Each request turn's record, the draw's half of its event: a draw the
+  // client kept can go plainly and write no event.
+  const draws = drawRecords();
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-instant-e2e");
-    ({ env, removeTmpDirs } = prepared);
+    ({ removeTmpDirs } = prepared);
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-instant-e2e-"));
     config = path.join(projectDir, "epoch.json5");
     writeFileSync(
       config,
       `{ segments: { epoch: { template: 'EPOCH={{ unixEpoch now }}{{ date ".000" now }}' } }, root: { h: ['epoch'] } }`,
     );
-    daemon = startDaemon(prepared.env);
+    daemon = startDaemon(prepared.env, { renderer: draws.renderer });
   });
 
   afterAll(async () => {
@@ -40,7 +42,7 @@ describe("a daemon render is drawn at the instant its request sampled, and logs 
     removeTmpDirs();
   });
 
-  test("the bar's `now` and the render event's `at=` are one instant, inside the request", async () => {
+  test("the bar's `now` and its draw's `at=` are one instant, inside the request", async () => {
     const sessionId = "instant-e2e-session";
     const before = Date.now() / 1000;
     const bar = textOf(
@@ -53,11 +55,9 @@ describe("a daemon render is drawn at the instant its request sampled, and logs 
     const after = Date.now() / 1000;
 
     const shown = bar.match(/EPOCH=(\d+\.\d{3})/)?.[1];
-    // The reply's render is the event whose instant the bar shows, to the
+    // The reply's draw is the one whose instant the bar shows, to the
     // millisecond — which is the claim itself.
-    const instants = (await renderLines(env, sessionId)).map(
-      (l) => l.match(/ at=(\d+\.\d{3}) /)?.[1],
-    );
+    const instants = draws.of(sessionId).map((record) => record.get("at"));
 
     expect(shown).toMatch(/^\d+\.\d{3}$/);
     expect(instants).toContain(shown);

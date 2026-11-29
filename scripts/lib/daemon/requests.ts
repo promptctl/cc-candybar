@@ -22,11 +22,10 @@ import {
 import type { RenderEncoding } from "../../../src/render/encodings";
 import { until } from "../until";
 import {
-  answeredRender,
+  answeredRenders,
   drewAwaitedPending,
   drewPending,
   owedLandings,
-  renderEventsOf,
   retriedRender,
 } from "./log";
 import {
@@ -89,9 +88,10 @@ const askAgain = (
   interpretResponse(kind, resp, () => resp).kind === "busy" &&
   Date.now() - firstAskMs < budgetMs;
 
-// A session's render events whose reply its client read, in log order.
+// A session's render events whose reply its client read, in log order
+// (scripts/lib/daemon/log.ts).
 export function answeredEvents(log: string, sessionId: string): string[] {
-  return renderEventsOf(logLines(log), sessionId).filter(answeredRender);
+  return answeredRenders(logLines(log), sessionId);
 }
 
 // [LAW:one-source-of-truth] The one spelling of a render request as a case

@@ -50,6 +50,7 @@ import type { StartBarDaemon } from "../../scripts/lib/drive-bar";
 import { memoryConnection } from "./memory-connection";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
+import { TAKEN } from "../../src/daemon/foundations/delivery";
 
 // [LAW:effects-at-boundaries] No daemon a case builds reaches the network: its
 // price fetch answers the repository's pricing.json, the file the remote one
@@ -173,7 +174,7 @@ export async function replyOf(
     () => false,
   );
   if (handled.kind !== "reply") throw new Error("expected a reply");
-  handled.settled(true);
+  handled.settled(TAKEN);
   if (!handled.resp.ok) throw new Error(handled.resp.error);
   return handled.resp;
 }

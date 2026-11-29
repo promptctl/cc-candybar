@@ -16,7 +16,7 @@ import type { Failure } from "./foundations/verb-error.js";
 import { MAX_SESSIONS } from "./session-book.js";
 import { faultsNote, KEPT_FAULTS } from "../renderer-interface/noted-faults.js";
 import { movedSources, type Trouble } from "../renderer-interface/trouble.js";
-import { putNewest } from "../utils/recency.js";
+import { evictedPast, putNewest } from "../utils/recency.js";
 
 // What a render's event states of what went wrong in its session: why its
 // checkout could not be located, `null` when it was, and what the frame its
@@ -30,8 +30,8 @@ export interface Stated {
 // [LAW:types-are-the-program] A render as its event is judged. One that
 // answered ok presented a frame, so it states that frame's trouble, and says
 // whether its draws ended settled with nothing drawn pending. A failure is
-// never clean, and states what it reached, `null` when it was refused before
-// its checkout was looked up.
+// never clean, and states what it reached, `null` when it ended before its
+// checkout was looked up.
 export type Rendered =
   | {
       readonly outcome: { readonly kind: "ok" };
@@ -45,12 +45,13 @@ export type Rendered =
     };
 
 // The fields the judge spells of what went wrong.
-type StatedField = "checkoutError" | "faults" | "sourcesMoved";
+type StatedField = "checkoutError" | "faults" | "sourcesMoved" | "whole";
 
 // [LAW:types-are-the-program] A plain render writes no event. A written one
 // carries what it states of what went wrong: its checkout's error, and of its
-// frame, the faults (`kept` while they are the ones its session last stated)
-// and the sources whose failure started, changed or stopped.
+// frame, the faults (`kept` while they are the ones its session last stated),
+// the sources whose failure started, changed or stopped, and whether those
+// were stated whole, against nothing.
 export type Verdict =
   | { readonly kind: "plain" }
   | {
@@ -67,14 +68,29 @@ const NOTHING_STATED: Verdict = { kind: "written", notes: {} };
 
 export class StatedTroubles {
   private readonly stated = new Map<SessionId, LastStated>();
+  // The lines the log had lost when the record was last judged against.
+  private lostThen = 0;
 
-  constructor(private readonly maxSessions = MAX_SESSIONS) {}
+  // `lost` is how many lines the log has dropped since it began.
+  constructor(
+    private readonly lost: () => number,
+    private readonly maxSessions = MAX_SESSIONS,
+  ) {}
 
   // [LAW:single-enforcer] A render went plainly when it was clean, its client
   // took the answer, and what it met that went wrong is what its session's
   // last event stated. Any other render is written, stating what it reached,
   // and that becomes the record.
   judge({ clean, stated }: Rendered, delivered: boolean): Verdict {
+    // [LAW:one-source-of-truth] The record is the log's own only while the
+    // log keeps every line it is handed. A line it drops may be one the
+    // record holds, so a drop forgets every session's record, and each
+    // session's next render is written whole.
+    const lost = this.lost();
+    if (lost !== this.lostThen) {
+      this.stated.clear();
+      this.lostThen = lost;
+    }
     if (stated === null) return NOTHING_STATED;
     const { session, checkoutError, trouble } = stated;
     const prior = this.stated.get(session);
@@ -87,10 +103,14 @@ export class StatedTroubles {
     if (trouble !== null) {
       // A record with no frame's trouble spells the faults whole, so a
       // session's first frame is never kept: it is written.
-      const before = prior?.trouble;
+      const before = prior?.trouble ?? null;
       const moved = movedSources(trouble.failedSources, before?.failedSources);
       notes.faults = faultsNote(trouble.faults, before?.faults);
       notes.sourcesMoved = moved.join(",") || "-";
+      // [LAW:nothing-unseen] Stated against nothing (a session's first frame,
+      // or one whose record was forgotten), every failing source is listed as
+      // moved, which this tells from every failure starting at once.
+      notes.whole = before === null ? "Y" : "N";
       kept &&= notes.faults === KEPT_FAULTS && moved.length === 0;
     }
     // [LAW:single-enforcer] Clean only an ok render can be, and delivered
@@ -104,10 +124,7 @@ export class StatedTroubles {
       checkoutError,
       trouble: trouble ?? prior?.trouble ?? null,
     });
-    for (const oldest of this.stated.keys()) {
-      if (this.stated.size <= this.maxSessions) break;
-      this.stated.delete(oldest);
-    }
+    evictedPast(this.stated, this.maxSessions);
     return plain ? PLAIN : { kind: "written", notes };
   }
 }

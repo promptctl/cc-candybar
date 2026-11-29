@@ -195,7 +195,7 @@ describe("DaemonLog", () => {
   test("past what the log holds for the disk, the oldest lines are dropped and counted", async () => {
     await withFreshLog(
       () => {},
-      async (dlog, logFile, drained) => {
+      async (dlog, logFile, drained, log) => {
         const line = "x".repeat(1000);
         const sent = Math.ceil((MAX_WAITING_BYTES * 1.5) / line.length);
         // In one turn: no write can land between them.
@@ -207,6 +207,9 @@ describe("DaemonLog", () => {
         const dropped = Number(/ (\d+) earlier line\(s\) dropped/.exec(counted ?? "")?.[1]);
         expect(dropped).toBeGreaterThan(0);
         expect(logged.length - 1 + dropped).toBe(sent + 1);
+        // The log's own count of what it lost, which a record of what it
+        // said compares (src/daemon/stated-troubles.ts).
+        expect(log.lost()).toBe(dropped);
         expect(logged.at(-1)).toMatch(/\[warn\] death line$/);
         // What was kept: the first line, on its way the moment it was logged,
         // and the newest, in order.

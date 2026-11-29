@@ -156,6 +156,9 @@ export class DaemonLog {
   private waitingBytes = 0;
   private dropped = 0;
   private droppedBytes = 0;
+  // Every line dropped since the log began, never reset: what a record of
+  // what the log said compares, since a line it dropped was never said.
+  private linesLost = 0;
   private onItsWay: Batch | null = null;
   // Set by the flush itself as it starts and cleared as it ends, so a flush
   // that ends without ever yielding leaves the next line free to start another.
@@ -204,11 +207,15 @@ export class DaemonLog {
       }
       this.waiting.splice(0, cut);
       this.dropped += cut;
+      this.linesLost += cut;
     }
     if (this.exiting) this.writeWaitingSync(true, EXIT_WAIT_MS);
     else if (!this.flushing)
       this.clock.detach("daemon log flush", () => this.flush());
   };
+
+  // How many lines the log has dropped since it began.
+  readonly lost = (): number => this.linesLost;
 
   // Resolves once every line logged so far is in the file (or reported
   // unwritable).

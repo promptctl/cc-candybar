@@ -31,6 +31,7 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
+import { drawRecords } from "../../helpers/renderers";
 import {
   loggedWhen,
   logLines,
@@ -63,6 +64,8 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
   let config: string;
   let storage: string;
   let daemon: InWorkerDaemon;
+  // Each request turn's record: what a draw that went plainly wrote nowhere.
+  const draws = drawRecords();
   const directories = manualDirectoryWatches();
 
   beforeAll(async () => {
@@ -100,7 +103,10 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
       `{ segments: { mine: { template: "mine" } }, root: { h: ["mine", "plugins.p.gated", "plugins.p.go"] } }`,
     );
     storage = path.join(fs.realpathSync(folder), "session");
-    daemon = startDaemon({ ...prepared.env, XDG_DATA_HOME: dataHome }, { watchDirectory: directories.open });
+    daemon = startDaemon(
+      { ...prepared.env, XDG_DATA_HOME: dataHome },
+      { watchDirectory: directories.open, renderer: draws.renderer },
+    );
   });
 
   afterAll(async () => {
@@ -162,9 +168,13 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
       "the config-load event counting the plugin's source",
     );
     // The request waited for the source's first read, so nothing was pending
-    // when it drew.
-    const event = (await renderLines(env, SESSION)).at(-1);
-    expect(event).toContain(" sources=1 sourcesPending=- ");
+    // when the draw its client kept drew. That draw can go plainly, so its
+    // facts are read from its record.
+    const kept = draws.of(SESSION).at(-1)!;
+    expect([kept.get("sources"), kept.get("sourcesPending")]).toEqual([
+      "1",
+      "-",
+    ]);
 
     const tmp = path.join(storage, `.${SESSION}.tmp`);
     fs.writeFileSync(tmp, JSON.stringify({ home: "/h/before" }));

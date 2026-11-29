@@ -359,8 +359,9 @@ export interface Present {
   // stamped (`Collector.moved`) while it is owed, and for nothing else.
   readonly awaiting: Awaiting;
   // [LAW:single-enforcer] What the frame met that went wrong, whole: the host
-  // judges it against what the session's last render event stated, and
-  // writes this request's event only if it moved (src/daemon/stated-troubles.ts).
+  // judges it against what the session's last written event stated, and a
+  // render whose trouble moved writes its event, as one that failed or that
+  // its client did not take does (src/daemon/stated-troubles.ts).
   readonly trouble: Trouble;
 }
 
