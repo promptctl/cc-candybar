@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-990",
+      "ref": "refs/pull/990/merge",
+      "sha": "2d71991be2f1316cac8fa1cd100bfca0daf22631",
+      "timestamp": "2026-11-29T13:47:15.029Z",
+      "commits": [
+        {
+          "sha": "2d71991be2f1316cac8fa1cd100bfca0daf22631",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T13:46:09Z",
+          "message": "Merge 18f30f326c36a73bf968fbe2d274966ffe399776 into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
+        },
+        {
+          "sha": "18f30f326c36a73bf968fbe2d274966ffe399776",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T06:45:49-07:00",
+          "message": "docs(daemon): four law citations say what their code does\n\nThe stats record is not a cache, the payload providers are built once in\nthe daemon rather than by each renderer, the faults gate is an exception\ntaken for per-frame cost, and a bundle binding spelled otherwise than\nadmitted is resolved on each request.\n"
+        },
+        {
+          "sha": "da092ad545cb97848cda0ffad13c373a98ccd298",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T06:45:49-07:00",
+          "message": "fix(bar-window): the host removes a gone follower's reserved rows and says when it cannot hear tmux\n\nReview pass 1 on the window follower change.\n\nThe host now names each follower's reservation and removes it once the\nfollower is gone, however it ended, retrying on each read of that server\nuntil tmux confirms. The follower's own release covers only the host's\ndeath. A follower whose server the host cannot observe says so on the bar\nuntil that server is read again, and a reservation the host could not\nremove shows until it is removed.\n\nA viewport pan wakes a read (`after-refresh-client` with a viewport\nflag), and a status redraw does not. A pane's process is one optional\nfact, so a pane that runs nothing holds no Claude and is never compared\nas another process. The host-to-follower commands and the placement are\nparsed once into types.\n"
+        },
+        {
+          "sha": "e2dfe0b100204a4a20e132df2c6cf3769c74d858",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-28T04:17:49-07:00",
+          "message": "fix(bar-window): the host observes a window follower's tmux server and says when it read it\n\nA follower no longer watches tmux itself, so the host's one observer of\neach server now covers every server a wanted window follower lays out on,\nnot only servers with pane-lane interest. The docs stop describing the\nfollower's own watcher.\n"
+        },
+        {
+          "sha": "8f10e75ba64f708239efb2e2f16968234990b1aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-28T04:10:13-07:00",
+          "message": "fix(bar-window): a window follower installs nothing on the tmux server\n\nEach window follower ran its own unattached tmux watcher: dozens of hooks\nper Claude session, a lease option, a blocking wait-for, and a re-read of\nevery pane and client on each event. With many sessions that load pinned\nthe tmux server and made the machine unusable.\n\nThe follower now installs nothing. The host's one observer of each tmux\nserver tells every follower on that server when it read the server again,\nand the follower re-lays out from that. The observer now also hears client\nand window resizes. A reservation is a plain empty split named by its\nsession, so a replacement follower finds the rows its predecessor left.\n"
+        },
+        {
+          "sha": "8be08d836660bae68f9e92d28dcc0ccaca0b2e7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-28T03:53:23-07:00",
+          "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-991",
       "ref": "refs/pull/991/merge",
       "sha": "3c64826541ff163a2f78a25e46475443e01379bf",
@@ -196,42 +246,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-27T07:47:39-07:00",
           "message": "perf(renderer): observe individual session picks and revisions\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-990",
-      "ref": "refs/pull/990/merge",
-      "sha": "bbe3ada5152d775ebdf781953f8bb3b0b1faa32d",
-      "timestamp": "2026-11-28T11:19:04.166Z",
-      "commits": [
-        {
-          "sha": "bbe3ada5152d775ebdf781953f8bb3b0b1faa32d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T11:18:04Z",
-          "message": "Merge 7bcc431bbdcd28daf6406ec832c8910c4bf88553 into c58b95107c5a86fe47b9bbbb112c88530570c486\n"
-        },
-        {
-          "sha": "7bcc431bbdcd28daf6406ec832c8910c4bf88553",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T04:17:49-07:00",
-          "message": "fix(bar-window): the host observes a window follower's tmux server and says when it read it\n\nA follower no longer watches tmux itself, so the host's one observer of\neach server now covers every server a wanted window follower lays out on,\nnot only servers with pane-lane interest. The docs stop describing the\nfollower's own watcher.\n"
-        },
-        {
-          "sha": "ec2835c97374177dd9d7dd8ccd2b894f64e4ce92",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T04:10:13-07:00",
-          "message": "fix(bar-window): a window follower installs nothing on the tmux server\n\nEach window follower ran its own unattached tmux watcher: dozens of hooks\nper Claude session, a lease option, a blocking wait-for, and a re-read of\nevery pane and client on each event. With many sessions that load pinned\nthe tmux server and made the machine unusable.\n\nThe follower now installs nothing. The host's one observer of each tmux\nserver tells every follower on that server when it read the server again,\nand the follower re-lays out from that. The observer now also hears client\nand window resizes. A reservation is a plain empty split named by its\nsession, so a replacement follower finds the rows its predecessor left.\n"
-        },
-        {
-          "sha": "39abf54d7194b5da60d3d524f5020edb741e5df6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T03:53:23-07:00",
-          "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
         }
       ]
     },
