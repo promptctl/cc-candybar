@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-993",
+      "ref": "refs/pull/993/merge",
+      "sha": "ea1b9c79df8879e9bf0355e352936d0ad1853e6d",
+      "timestamp": "2026-11-29T17:12:56.874Z",
+      "commits": [
+        {
+          "sha": "ea1b9c79df8879e9bf0355e352936d0ad1853e6d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T17:11:47Z",
+          "message": "Merge 70db2560b81bfc4b0b7bedbc9c613a52bcb1bd37 into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+        },
+        {
+          "sha": "70db2560b81bfc4b0b7bedbc9c613a52bcb1bd37",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T10:11:36-07:00",
+          "message": "test(tmux): the observer race test holds its read with no process start inside it\n\nThe forcing test held the observer's first read while the test started the\npeer's tmux commands, so on a loaded machine the guardian's 2000 ms tmux\ntimeout could kill the held read. The peer's hook-table edit now waits,\nalready connected, on a channel the read's B-line gate signals; that client\nmakes the edit, switches the window and releases the read, so only the server\nruns while the read is held. The retires case asserts the peer's hook is\npresent before retiring it.\n\nThe file's next helper ends at an arrival or at its test's end instead of an\n8000 ms budget of its own. Because such a wait leaves a timed-out test's body\nrunning after the file has aborted its launches, the test's end now owns each\nprivate server's release. The shared tmux helper ends the whole server, so a\ntest that adds a session no longer leaks one.\n\nThe design doc describes the waiting flag and the one wake it admits.\n"
+        },
+        {
+          "sha": "60e3ff3b1aee92cbff20722a30ac631bbc95ad1b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T09:04:30-07:00",
+          "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "aa06120860a50a6c8758664211ed5355ba8c7b9f",
@@ -119,28 +148,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-28T03:53:23-07:00",
           "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-993",
-      "ref": "refs/pull/993/merge",
-      "sha": "523a2c1ca6916df50d06e871a498c350d09449c0",
-      "timestamp": "2026-11-29T16:06:20.815Z",
-      "commits": [
-        {
-          "sha": "523a2c1ca6916df50d06e871a498c350d09449c0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T09:05:09-07:00",
-          "message": "Merge 60e3ff3b1aee92cbff20722a30ac631bbc95ad1b into 656793cd68f252c1ffb641862d9801f8d4073fe9\n"
-        },
-        {
-          "sha": "60e3ff3b1aee92cbff20722a30ac631bbc95ad1b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T09:04:30-07:00",
-          "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
         }
       ]
     },
