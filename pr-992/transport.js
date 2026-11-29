@@ -52090,12 +52090,12 @@ function parseDomain(ctx, path32, raw) {
         `a list domain names each word once, got ${JSON.stringify(raw)}`
       );
     }
-    const unwritable2 = words3.filter((w) => clickValue.parse(w) === null);
-    if (unwritable2.length > 0) {
+    const unwritable = words3.filter((w) => clickValue.parse(w) === null);
+    if (unwritable.length > 0) {
       return issue(
         ctx,
         path32,
-        `a list domain's words ${clickValue.rule} \u2014 configure mode writes each on the set-state wire \u2014 got ${JSON.stringify(unwritable2)}`
+        `a list domain's words ${clickValue.rule} \u2014 configure mode writes each on the set-state wire \u2014 got ${JSON.stringify(unwritable)}`
       );
     }
     return words3;
@@ -94929,7 +94929,8 @@ async function answerStatusline(host, publish, collector, clock, closing, log, l
       release3();
     }
     const delivered = drawing2 === null ? null : drawing2.ending.turn;
-    if (delivered !== null) recorded(facts, delivered);
+    const framed2 = made?.turn ?? delivered;
+    if (framed2 !== null) recorded(facts, framed2);
     const drawHop = delivered === null ? 0 : delivered.hopMs;
     noteFacts(facts, {
       configured: msOf2(configured.turnMs),
@@ -95212,11 +95213,13 @@ var RenderSightings = class {
     const key = JSON.stringify([sessionId2, role]);
     const known = this.seen.get(key);
     if (known !== void 0 && known.order > order3) return;
-    this.seen.delete(key);
-    this.seen.set(key, { sessionId: sessionId2, said: { ...said3, role }, at, order: order3 });
-    if (this.seen.size > SIGHTINGS_KEPT) {
-      this.seen.delete(this.seen.keys().next().value);
-    }
+    putNewest(this.seen, key, {
+      sessionId: sessionId2,
+      said: { ...said3, role },
+      at,
+      order: order3
+    });
+    evictedPast(this.seen, SIGHTINGS_KEPT);
   }
   list(now3) {
     return [...this.seen.values()].map(({ sessionId: sessionId2, said: said3, at }) => ({
@@ -95638,18 +95641,14 @@ var Observations = class {
     const key = `${stamp2}|${range}`;
     const recent = this.recent.get(key);
     if (recent !== void 0) {
-      this.recent.delete(key);
-      this.recent.set(key, recent);
+      putNewest(this.recent, key, recent);
       return ok(recent);
     }
     const { observed: observed2, originalPath } = await this.pending.run(key, async () => {
       const observed3 = await read3();
       if (observed3.kind === "ok" && observed3.value.stamp === stamp2 && observed3.value.bytes <= FOLD_WINDOW_BYTES) {
-        this.recent.set(key, observed3.value.value);
-        if (this.recent.size > TRANSCRIPT_FS_CONCURRENCY) {
-          const oldest = this.recent.keys().next();
-          if (!oldest.done) this.recent.delete(oldest.value);
-        }
+        putNewest(this.recent, key, observed3.value.value);
+        evictedPast(this.recent, TRANSCRIPT_FS_CONCURRENCY);
       }
       return { observed: observed3, originalPath: path32 };
     });
@@ -102019,25 +102018,25 @@ function movedSources(next2, prior) {
 var PLAIN2 = { kind: "plain" };
 var NOTHING_STATED = { kind: "written", notes: {} };
 var StatedTroubles = class {
-  // `lost` is how many lines the log has dropped since it began.
-  constructor(lost, maxSessions = MAX_SESSIONS4) {
-    this.lost = lost;
+  // `breaks` is how many times the log has broken off since it began.
+  constructor(breaks, maxSessions = MAX_SESSIONS4) {
+    this.breaks = breaks;
     this.maxSessions = maxSessions;
   }
-  lost;
+  breaks;
   maxSessions;
   stated = /* @__PURE__ */ new Map();
-  // The lines the log had lost when the record was last judged against.
-  lostThen = 0;
+  // The log's breaks when the record was last judged against.
+  breaksThen = 0;
   // [LAW:single-enforcer] A render went plainly when it was clean, its client
   // took the answer, and what it met that went wrong is what its session's
   // last event stated. Any other render is written, stating what it reached,
   // and that becomes the record.
   judge({ clean: clean2, stated }, delivered) {
-    const lost = this.lost();
-    if (lost !== this.lostThen) {
+    const breaks = this.breaks();
+    if (breaks !== this.breaksThen) {
       this.stated.clear();
-      this.lostThen = lost;
+      this.breaksThen = breaks;
     }
     if (stated === null) return NOTHING_STATED;
     const { session, checkoutError, trouble } = stated;
@@ -108086,7 +108085,7 @@ function createDaemon(inputs) {
     ) : []
   });
   const renderSightings = new RenderSightings();
-  const statedTroubles = new StatedTroubles(inputs.daemonLog.lost);
+  const statedTroubles = new StatedTroubles(inputs.daemonLog.breaks);
   const refreshLedger = new RefreshLedger(log);
   restateFaults();
   const sourceRuns = new SourceRuns({
@@ -108815,7 +108814,7 @@ function createDaemon(inputs) {
     if (waited.end !== "answered")
       log(
         "warn",
-        `close: ${stats.unjudged()} render(s) not judged within ${RENDERS_JUDGED_WITHIN_MS}ms: their reply never settled, and their events are not written`
+        `close: ${stats.unjudged()} render(s) not judged within ${RENDERS_JUDGED_WITHIN_MS}ms: their replies had not settled, and their events are written only if they settle before the exit`
       );
   }
   return { launcher, close, serve };
@@ -108862,7 +108861,7 @@ function sizeOnceLanded(clock, fd, endsAt, waitMs) {
     Atomics.wait(nap, 0, 0, 1);
   }
 }
-function unwritable(lines2, e) {
+function reportUnwritable(lines2, e) {
   try {
     process_default.stderr.write(
       `${lines2}cc-candybar: daemon.log unwritable: ${e.message}
@@ -108888,9 +108887,14 @@ var DaemonLog = class {
   waitingBytes = 0;
   dropped = 0;
   droppedBytes = 0;
-  // Every line dropped since the log began, never reset: what a record of
-  // what the log said compares, since a line it dropped was never said.
-  linesLost = 0;
+  // Every time the log broke off since it began, never reset: a line it was
+  // handed reached no file (dropped while too much waited, or refused by the
+  // disk), or it opened a file again (rotated, or replaced at its path).
+  // After a break, the file being written may not hold a line a record of
+  // what the log said vouches for.
+  broke = 0;
+  // Whether the log has opened a file yet.
+  everOpened = false;
   onItsWay = null;
   // Set by the flush itself as it starts and cleared as it ends, so a flush
   // that ends without ever yielding leaves the next line free to start another.
@@ -108924,14 +108928,15 @@ var DaemonLog = class {
       }
       this.waiting.splice(0, cut);
       this.dropped += cut;
-      this.linesLost += cut;
+      if (cut > 0) this.broke++;
     }
     if (this.exiting) this.writeWaitingSync(true, EXIT_WAIT_MS);
     else if (!this.flushing)
       this.clock.detach("daemon log flush", () => this.flush());
   };
-  // How many lines the log has dropped since it began.
-  lost = () => this.linesLost;
+  // How many times the log has broken off since it began: what a record of
+  // what the log said is forgotten by.
+  breaks = () => this.broke;
   // Resolves once every line logged so far is in the file (or reported
   // unwritable).
   drained() {
@@ -108959,6 +108964,12 @@ var DaemonLog = class {
       this.exitListener = null;
     }
     if (!this.flushing) this.closeSink();
+  }
+  // [LAW:single-enforcer] Every line the disk refused: a break, and said
+  // where it still can be.
+  unwritable(lines2, e) {
+    this.broke++;
+    reportUnwritable(lines2, e);
   }
   closeSink() {
     if (this.sink === null) return;
@@ -108995,6 +109006,8 @@ var DaemonLog = class {
         (err, stats) => err === null ? resolve2(stats) : reject2(err)
       )
     );
+    if (this.everOpened) this.broke++;
+    this.everOpened = true;
     this.sink = { path: this.filePath, fd, id: idOf3(opened) };
     return { held: this.sink, size: opened.size };
   }
@@ -109013,7 +109026,7 @@ var DaemonLog = class {
           await this.append(batch);
         } catch (e) {
           this.closeSink();
-          if (batch.state.kind !== "landed") unwritable(lines2, e);
+          if (batch.state.kind !== "landed") this.unwritable(lines2, e);
         } finally {
           this.onItsWay = null;
         }
@@ -109092,7 +109105,7 @@ var DaemonLog = class {
           first2 = out.bytes;
           out.state = { kind: "landed" };
         }
-        unwritable(out.bytes.toString(), e);
+        this.unwritable(out.bytes.toString(), e);
       }
     }
     if (first2.length === 0 && this.waiting.length === 0) return;
@@ -109108,7 +109121,7 @@ var DaemonLog = class {
         };
       }
     } catch (e) {
-      unwritable(lines2.toString(), e);
+      this.unwritable(lines2.toString(), e);
     }
   }
 };
