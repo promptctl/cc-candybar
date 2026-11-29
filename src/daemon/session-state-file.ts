@@ -312,12 +312,3 @@ export class SessionFile<V> implements SessionFileStorage<V> {
     );
   }
 }
-
-// The session picks' file, as a profile keeps it.
-export const sessionStateFile = (
-  filePath: string,
-  clock: Pick<Timekeeper, "after" | "monotonic">,
-  debounceMs?: number,
-  logger?: DaemonLogger,
-): SessionFileStorage<SessionPicks> =>
-  new SessionFile(SESSION_STATE_FILE, filePath, clock, debounceMs, logger);

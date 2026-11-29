@@ -35,13 +35,10 @@ import {
   type SessionHistory,
   type Step,
 } from "../../src/renderer-interface/history-storage";
-import { settingsHistoryPath } from "../../src/daemon/paths";
 import { digestOf } from "../../src/utils/plain";
-import { fileHistoryStorage } from "../../src/daemon/history-file";
-import { HeldStores } from "../../src/daemon/held-stores";
-import { ephemeralSessionFile } from "../../src/daemon/session-state-file";
+import { HostSessions } from "../../src/daemon/host-sessions";
+import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { recordRender } from "./click";
-import { heldClock } from "./held-clock";
 
 export interface DurableConfig {
   /** The machine the fixture's files are under: its XDG pair names them. */
@@ -52,7 +49,6 @@ export interface DurableConfig {
   readonly configPath: string;
   /** `<projectDir>/.cc-candybar.json5` — a project layer over `configPath`. */
   readonly projectPath: string;
-  readonly historyPath: string;
   write(text: string): void;
   /** The file's current text, or null when it does not exist. */
   text(): string | null;
@@ -99,26 +95,14 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
   };
   const readText = (): string | null => readOrNull(configPath);
   let made: SettingsHistory | null = null;
-  // The host's stores over this fixture's history file, as a daemon loads them.
-  const profile = (): HeldStores => {
-    const stores = new HeldStores(
-      {
-        session: ephemeralSessionFile(),
-        history: fileHistoryStorage(settingsHistoryPath(host), () => {}),
-      },
-      // An order alone waits for a period no case here reaches.
-      heldClock(new Date()),
-      () => {},
-    );
-    stores.load();
-    return stores;
-  };
+  // The host's one session store, which every renderer generation boots from.
+  const sessions = new HostSessions();
+  sessions.load();
   return {
     host,
     projectDir: root,
     configPath,
     projectPath: join(root, ".cc-candybar.json5"),
-    historyPath: settingsHistoryPath(host),
     write: (text) => writeFileSync(configPath, text),
     text: readText,
     parsed: () => JSON5.parse(readText() ?? "") as Record<string, unknown>,
@@ -134,11 +118,11 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
       },
     ],
     historyFor: (sessionState) => {
-      if (made !== null) profile().take(made.drain());
+      if (made !== null) sessions.take(made.drain());
       return (made = new SettingsHistory(
         sessionState,
         () => {},
-        profile().current().history,
+        sessions.current(MAIN_RENDERER).state.history,
       ));
     },
     seedOrigin: (sessionState, sessionId, configFile) =>

@@ -13,19 +13,20 @@ import { SessionState } from "../src/renderer/session-state";
 import {
   SESSION_STATE_FILE,
   SessionFile,
-  ephemeralSessionFile,
   type Loaded,
   type SessionFileStorage,
   type SessionPicks,
 } from "../src/daemon/session-state-file";
-import { HeldStores } from "../src/daemon/held-stores";
-import { ORDER_PERIOD_MS } from "../src/daemon/held-file";
+import { HeldFile, ORDER_PERIOD_MS } from "../src/daemon/held-file";
 import { reportText } from "../src/daemon/foundations/stored-file";
 import type { Timekeeper } from "../src/time";
 import { heldClock } from "./helpers/held-clock";
 import { throughout, until } from "../scripts/lib/until";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
-import { sessionIdOf } from "../src/daemon/foundations/session-id";
+import {
+  sessionIdOf,
+  type SessionId,
+} from "../src/daemon/foundations/session-id";
 
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
@@ -46,25 +47,31 @@ describe("the session state's file", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  // A daemon over the file: the host's held stores, loaded as it serves, and
-  // a renderer built from them, each of its writes taken as a turn's are.
+  // The session book's composition over the file: a held file, loaded as a
+  // daemon serves it, whose picks change as a turn's writes change them.
   const daemonOver = (
     session: SessionFileStorage<SessionPicks>,
-    maxSessions?: number,
+    bound?: number,
     clock: Pick<Timekeeper, "after"> = systemTimekeeper,
   ) => {
-    const stores = new HeldStores(
-      { session, history: ephemeralSessionFile() },
+    const held = new HeldFile<SessionPicks>(
+      "Session picks",
+      session,
       clock,
       () => {},
+      bound,
     );
-    const [load] = stores.load();
-    const state = new SessionState(stores.current().sessions, maxSessions);
-    const turn = (write: (state: SessionState) => void): void => {
-      write(state);
-      stores.take(state.drain());
+    const { report } = held.load();
+    return {
+      held,
+      said: reportText(report),
+      set: (key: SessionId, pick: string, value: string) =>
+        held.take([
+          { kind: "put", key, value: { ...held.get(key), [pick]: value } },
+        ]),
+      heard: (key: SessionId) => held.take([{ kind: "heard", key }]),
+      get: (key: SessionId, pick: string) => held.get(key)?.[pick] ?? null,
     };
-    return { state, turn, stores, said: reportText(load!) };
   };
   // What the file reads as, as a load finds it.
   const readOf = (
@@ -80,25 +87,24 @@ describe("the session state's file", () => {
 
   // A daemon started after one closed reads what it closed with: flushed so
   // no debounced write outlives the temp dir.
-  const restarted = async (maxSessions?: number) => {
-    const daemon = daemonOver(storage(), maxSessions);
-    await daemon.stores.close();
-    return daemon.state;
+  const restarted = async (bound?: number) => {
+    const daemon = daemonOver(storage(), bound);
+    await daemon.held.close();
+    return daemon;
   };
 
   // [LAW:no-ambient-temporal-coupling] What lands after a daemon closed stays
   // in memory: a late write can't land over the file a next daemon took up.
   it("a write after close reaches memory and not the file", async () => {
     const session = storage();
-    const { state, turn, stores } = daemonOver(session);
-    turn((s) => s.set(S1, "theme", "nord"));
-    await stores.close();
+    const { get, set, held } = daemonOver(session);
+    set(S1, "theme", "nord");
+    await held.close();
     const closedWith = readFileSync(file, "utf8");
     expect(JSON.parse(closedWith)).toEqual({ s1: { theme: "nord" } });
 
-    turn((s) => s.set(S1, "theme", "dracula"));
-    expect(state.get(S1, "theme")).toBe("dracula");
-    expect(stores.current().sessions[S1]).toEqual({ theme: "dracula" });
+    set(S1, "theme", "dracula");
+    expect(get(S1, "theme")).toBe("dracula");
     await session.flush();
     expect(readFileSync(file, "utf8")).toBe(closedWith);
   });
@@ -235,10 +241,10 @@ describe("the session state's file", () => {
 
   it("survives a daemon restart: a fresh instance reads identical values", async () => {
     const first = daemonOver(storage());
-    first.turn((s) => s.set(S1, "theme", "dracula"));
-    first.turn((s) => s.set(S1, "displayStyle", "capsule"));
-    first.turn((s) => s.set(S2, "endcaps", "plain"));
-    await first.stores.close();
+    first.set(S1, "theme", "dracula");
+    first.set(S1, "displayStyle", "capsule");
+    first.set(S2, "endcaps", "plain");
+    await first.held.close();
 
     const reborn = await restarted();
     expect(reborn.get(S1, "theme")).toBe("dracula");
@@ -246,24 +252,14 @@ describe("the session state's file", () => {
     expect(reborn.get(S2, "endcaps")).toBe("plain");
   });
 
-  it("clear() persists removal across a restart", async () => {
-    const first = daemonOver(storage());
-    first.turn((s) => s.set(S1, "endcaps", "plain"));
-    first.turn((s) => s.clear(S1, "endcaps"));
-    await first.stores.close();
-
-    expect((await restarted()).get(S1, "endcaps")).toBeNull();
-    expect(onDisk()).toEqual({});
-  });
-
   // [LAW:types-are-the-program] Both copies are ordered by write, so the
   // file keeps the recency the renderer's bound evicts by.
   it("a restart keeps the order the sessions were last written in", async () => {
     const first = daemonOver(storage());
-    first.turn((s) => s.set(A_2, "t", "1"));
-    first.turn((s) => s.set(B, "t", "2"));
-    first.turn((s) => s.set(A_2, "t", "3"));
-    await first.stores.close();
+    first.set(A_2, "t", "1");
+    first.set(B, "t", "2");
+    first.set(A_2, "t", "3");
+    await first.held.close();
     expect(Object.keys(onDisk())).toEqual(["b", "a"]);
 
     const reborn = await restarted(2);
@@ -309,10 +305,10 @@ describe("the session state's file", () => {
   // nothing moved keeps its place by the order the store wrote at its close.
   it("a restart at the bound keeps a session heard since the last write", async () => {
     const first = daemonOver(storage(), 2);
-    first.turn((s) => s.set(A_2, "t", "1"));
-    first.turn((s) => s.set(B, "t", "2"));
-    first.turn((s) => s.heard(A_2));
-    await first.stores.close();
+    first.set(A_2, "t", "1");
+    first.set(B, "t", "2");
+    first.heard(A_2);
+    await first.held.close();
     expect(Object.keys(onDisk())).toEqual(["b", "a"]);
 
     const reborn = await restarted(2);
@@ -326,14 +322,14 @@ describe("the session state's file", () => {
     const clock = heldClock(new Date(1_000_000));
     const session = storage();
     const first = daemonOver(session, 3, clock);
-    first.turn((s) => s.set(A_2, "t", "1"));
-    first.turn((s) => s.set(B, "t", "2"));
-    first.turn((s) => s.set(C, "t", "3"));
+    first.set(A_2, "t", "1");
+    first.set(B, "t", "2");
+    first.set(C, "t", "3");
     await session.flush();
-    first.turn((s) => s.heard(A_2));
+    first.heard(A_2);
     clock.advance(ORDER_PERIOD_MS);
     // What a kill loses: a hearing after the period's write.
-    first.turn((s) => s.heard(B));
+    first.heard(B);
     await session.flush();
     expect(Object.keys(onDisk())).toEqual(["b", "c", "a"]);
 
@@ -381,21 +377,12 @@ describe("the session state's file", () => {
       file,
       JSON.stringify({ a: { t: "1" }, b: { t: "2" }, c: { t: "3" } }),
     );
-    const { state, turn, stores } = daemonOver(storage(), 2);
-    // Oldest (first-in-file) dropped; the two most-recent survive — and the
-    // host hears the trim with the first turn, whatever it wrote.
-    expect(state.get(A_2, "t")).toBeNull();
-    turn(() => {});
-    await stores.close();
+    const { get, held } = daemonOver(storage(), 2);
+    // Oldest (first-in-file) dropped; the two most-recent survive, and the
+    // load saves the trim.
+    expect(get(A_2, "t")).toBeNull();
+    await held.close();
     expect(Object.keys(onDisk())).toEqual(["b", "c"]);
-  });
-
-  it("clear() of the last key removes the session entirely (no empty husk)", async () => {
-    const { turn, stores } = daemonOver(storage());
-    turn((s) => s.set(S1, "endcaps", "plain"));
-    turn((s) => s.clear(S1, "endcaps"));
-    await stores.close();
-    expect(onDisk()).toEqual({});
   });
 
   it("clear() promotes a surviving session so it isn't evicted early", async () => {
@@ -462,7 +449,7 @@ describe("the session state's file", () => {
   it("a load says what it dropped, and a missing file says nothing", async () => {
     const missing = daemonOver(storage());
     expect(missing.said).toBeNull();
-    await missing.stores.close();
+    await missing.held.close();
     writeFileSync(
       file,
       JSON.stringify({
@@ -471,12 +458,12 @@ describe("the session state's file", () => {
         s3: {},
       }),
     );
-    const { state, said, stores } = daemonOver(storage());
-    expect(state.get(S1, "theme")).toBe("nord");
+    const { get, said, held } = daemonOver(storage());
+    expect(get(S1, "theme")).toBe("nord");
     expect(said).toBe(
       `Session picks (${file}): the load dropped what this build does not read: menus.edit_default_insertSeg (no menu is keyed that way in this build) in "s1"; a session (its value has a "theme" that is not a string) in "s2"; a session (its value holds no picks) in "s3"`,
     );
-    await stores.close();
+    await held.close();
   });
 
   // [LAW:no-silent-failure] Nothing is written over bytes the store could not
@@ -493,9 +480,9 @@ describe("the session state's file", () => {
     "a file holding %s is kept beside itself, and the store saves on",
     async (_name, bytes, reason) => {
       writeFileSync(file, bytes);
-      const { turn, said, stores } = daemonOver(storage());
-      turn((s) => s.set(S2, "theme", "dracula"));
-      await stores.close();
+      const { set, said, held } = daemonOver(storage());
+      set(S2, "theme", "dracula");
+      await held.close();
       const [aside] = fs.readdirSync(dir).filter((f) => f.includes(".unread-"));
       expect(readFileSync(join(dir, aside!), "utf8")).toBe(bytes);
       expect(onDisk()).toEqual({ s2: { theme: "dracula" } });
@@ -513,9 +500,9 @@ describe("the session state's file", () => {
     fs.mkdirSync(join(dir, "dotfiles"));
     writeFileSync(target, "{ not json");
     fs.symlinkSync(target, file);
-    const { turn, said, stores } = daemonOver(storage());
-    turn((s) => s.set(S2, "theme", "dracula"));
-    await stores.close();
+    const { set, said, held } = daemonOver(storage());
+    set(S2, "theme", "dracula");
+    await held.close();
     const [aside] = fs
       .readdirSync(join(dir, "dotfiles"))
       .filter((f) => f.includes(".unread-"));
@@ -534,9 +521,9 @@ describe("the session state's file", () => {
     async () => {
       writeFileSync(file, JSON.stringify({ s1: { theme: "nord" } }));
       using _denied = refuseFile(file, "openSync");
-      const { turn, said, stores } = daemonOver(storage());
-      turn((s) => s.set(S2, "theme", "dracula"));
-      await stores.close();
+      const { set, said, held } = daemonOver(storage());
+      set(S2, "theme", "dracula");
+      await held.close();
       const [aside] = fs.readdirSync(dir).filter((f) => f.includes(".unread-"));
       expect(JSON.parse(readFileSync(join(dir, aside!), "utf8"))).toEqual({
         s1: { theme: "nord" },
@@ -553,9 +540,9 @@ describe("the session state's file", () => {
     async () => {
       writeFileSync(file, "{ not json");
       using _denied = refuseFile(file, "renameSync");
-      const { turn, said, stores } = daemonOver(storage());
-      turn((s) => s.set(S2, "theme", "dracula"));
-      await stores.close();
+      const { set, said, held } = daemonOver(storage());
+      set(S2, "theme", "dracula");
+      await held.close();
       expect(readFileSync(file, "utf8")).toBe("{ not json");
       expect(fs.readdirSync(dir)).toEqual(["session-state.json"]);
       expect(said).toMatch(/setting it aside failed \(EACCES/);

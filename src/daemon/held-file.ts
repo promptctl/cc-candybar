@@ -1,8 +1,7 @@
-// [LAW:one-type-per-behavior] The one holder of a per-session file: the
-// session book and a renderer profile's picks and history are each a map
+// [LAW:one-type-per-behavior] The one holder of a per-session file: a map
 // whose insertion order is recency, read once from its file, moved by what
 // its owner takes, and saved whole. Only the value each session holds, the
-// bound and the storage differ, so each is an instance of this.
+// bound and the storage differ between files.
 
 import type { SessionId } from "./foundations/session-id.js";
 import type { Timekeeper } from "../time.js";
@@ -31,12 +30,7 @@ export const ORDER_PERIOD_MS = 5 * 60 * 1000;
 // newest end without changing what it holds.
 export type HeldChange<V> =
   | { readonly kind: "put"; readonly key: SessionId; readonly value: V | null }
-  | { readonly kind: "heard"; readonly key: SessionId }
-  | {
-      readonly kind: "update";
-      readonly key: SessionId;
-      readonly apply: (prior: V | undefined) => V | null;
-    };
+  | { readonly kind: "heard"; readonly key: SessionId };
 
 // [LAW:no-ambient-temporal-coupling] Saved to only while open. Before the
 // load a save would land over a file nobody has read; after the close, over
@@ -143,10 +137,7 @@ export class HeldFile<V> {
         if (this.held.touch(change.key)) this.owed = true;
         continue;
       }
-      const value =
-        change.kind === "update"
-          ? change.apply(this.held.get(change.key))
-          : change.value;
+      const { value } = change;
       if (this.holds(change.key, value)) {
         if (this.held.touch(change.key)) this.owed = true;
       } else {
