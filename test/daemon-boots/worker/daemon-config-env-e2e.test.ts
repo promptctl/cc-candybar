@@ -196,8 +196,8 @@ describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running da
       {},
       configFlag(override),
     );
-    // Each distinct value its renders' events name: reading the bar's messages
-    // renders it again, and every render names the same.
+    // Each distinct value its written events name: the first render's, which
+    // is always written, and any after it that moved what went wrong.
     const badArgsOf = async (sid: string) => [
       ...new Set(
         (await renderLines(env, sid)).map((l) => l.match(/ badArgs=(\S+) /)?.[1]),
@@ -243,7 +243,8 @@ describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running da
     });
     const refusedOf = async (sid: string) =>
       (await renderLines(env, sid)).map((l) => l.match(/ refused=(\S+) /)?.[1]);
-    // Reading the bar's messages renders it again: every render refused it.
+    // Reading the bar's messages renders it again: every event written
+    // refused it.
     expect(new Set(await refusedOf("cfg-env-stale-client"))).toEqual(
       new Set(["configEnv"]),
     );

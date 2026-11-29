@@ -2,7 +2,7 @@
 
 ## One path
 
-The daemon delivers statusline requests to the renderer and publishes the frames it returns. The setup wizard sends a sample session through this same route. A turn records the full list of frame faults when that list changes for the session.
+The daemon delivers statusline requests to the renderer and publishes the frames it returns. The setup wizard sends a sample session through this same route. A feed turn records its frame's full list of faults when that list changes from the feed's last accepted frame.
 
 ## One instant per render
 
@@ -37,7 +37,7 @@ A session view's payload is composed from its session's world state, the hook, t
 
 ## Failures draw; they don't throw
 
-A failing globals rule falls back to its slot's default and warns. A failing placement draws ⚠. At load, an undeclared segment drops that placement and reports its source file. Two placements of the same missing segment produce two diagnostics. A container whose condition throws hides its children and names them in the warning. The bar's diagnostics viewer and render event carry the messages.
+A failing globals rule falls back to its slot's default and warns. A failing placement draws ⚠. At load, an undeclared segment drops that placement and reports its source file. Two placements of the same missing segment produce two diagnostics. A container whose condition throws hides its children and names them in the warning. The bar's diagnostics viewer and the render event that states them carry the messages.
 
 ## Diagnostics
 

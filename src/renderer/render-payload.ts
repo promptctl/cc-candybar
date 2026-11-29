@@ -82,6 +82,7 @@ import { spelled } from "../facts/awaited.js";
 import type { JsonValue } from "../var-system/types.js";
 import type { SourceRun } from "../var-system/sources.js";
 import type { ViewFacts } from "../renderer-interface/request-context";
+import type { FailedSource } from "../renderer-interface/trouble.js";
 import type { LayerRole } from "../config/layer-role.js";
 
 // The resolved globals as the options drawDsl's joiner and cells read (its
@@ -955,7 +956,7 @@ export function sourceSummaryOf(
     readonly name: string;
     readonly why: PendingWhy;
   }>;
-  readonly failed: readonly string[];
+  readonly failed: readonly FailedSource[];
 } {
   const named: ReadonlyArray<readonly [string, Reading<unknown, PendingWhy>]> =
     [
@@ -976,7 +977,9 @@ export function sourceSummaryOf(
       fact.kind === "pending" ? [{ name, why: fact.why }] : [],
     ),
     failed: named.flatMap(([name, fact]) =>
-      fact.kind === "failed" ? [name] : [],
+      fact.kind === "failed"
+        ? [{ name, failedAt: fact.failedAt, reason: fact.reason }]
+        : [],
     ),
   };
 }
@@ -991,7 +994,7 @@ export function sourceFieldsOf(summary: ReturnType<typeof sourceSummaryOf>): {
     sources: String(summary.count),
     sourcesPending:
       summary.pending.map(({ name, why }) => `${name}:${why}`).join(",") || "-",
-    sourcesFailed: summary.failed.join(",") || "-",
+    sourcesFailed: summary.failed.map(({ name }) => name).join(",") || "-",
   };
 }
 

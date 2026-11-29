@@ -12,6 +12,8 @@ import {
   NOTHING_TO_SETTLE,
   type StatuslineAnswer,
 } from "./statusline-answer.js";
+import type { Rendered } from "./stated-troubles.js";
+import { lostBecause, type Delivery } from "./foundations/delivery.js";
 import { checkRenderRequest } from "./render-checkpoint.js";
 import type { EffectOutcome } from "../renderer-interface/interface.js";
 import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
@@ -106,10 +108,11 @@ export interface Reply {
   readonly frame: Buffer;
   readonly unsent: Error | null;
   readonly exitAfterFlush: number | null;
-  // [LAW:effects-at-boundaries] Told by the reply's sender, once, whether the
-  // client took the response — only the connection knows: a render's answer
-  // is a present its renderer is owed an `effect-done` for.
-  readonly settled: (delivered: boolean) => void;
+  // [LAW:effects-at-boundaries] Told by the reply's sender, once, what became
+  // of the response — only the connection knows: a render's answer is a
+  // present its renderer is owed an `effect-done` for, and its event is
+  // judged and written here.
+  readonly settled: (delivery: Delivery) => void;
 }
 // A subscription is the one request answered by a stream rather than a reply:
 // the connection boundary turns its socket over to the session's feed. The URL
@@ -160,7 +163,7 @@ const toldAtOnce = (
 export function replyOf(
   resp: Response,
   exitAfterFlush: number | null = null,
-  settled: (delivered: boolean) => void = NOTHING_TO_SETTLE,
+  settled: (delivery: Delivery) => void = NOTHING_TO_SETTLE,
 ): Reply {
   const { sent, frame, unsent } = framedResponse(resp);
   return { resp: sent, frame, unsent, exitAfterFlush, settled };
@@ -168,22 +171,86 @@ export function replyOf(
 
 const stay = (resp: Response): Reply => replyOf(resp);
 
+export type RenderRecord = { readonly reply: Reply } & Rendered;
+
 // [LAW:single-enforcer] A render's reply and the outcome its event and the
 // stats record, from the one framing, so the record is the answer its client
 // is sent: a render too big to send is a failure in the daemon's own record
-// as it is to its client.
-export function renderRecord(rendered: {
-  readonly outcome: RequestOutcome;
-  readonly resp: Response;
-  readonly settled: (delivered: boolean) => void;
-}): { readonly reply: Reply; readonly outcome: RequestOutcome } {
+// as it is to its client, stating what its frame met.
+export function renderRecord(
+  rendered: Rendered & {
+    readonly resp: Response;
+    readonly settled: (delivery: Delivery) => void;
+  },
+): RenderRecord {
   const reply = replyOf(rendered.resp, null, rendered.settled);
+  return reply.unsent === null
+    ? { ...rendered, reply }
+    : {
+        reply,
+        outcome: renderFailure(failureOf(reply.unsent)),
+        clean: false,
+        stated: rendered.stated,
+      };
+}
+
+// How a request's reply fared, as its connection says: whether the client was
+// told TIMEOUT, and whether it hung up.
+interface Fate {
+  readonly timedOut: () => boolean;
+  readonly clientLeft: () => boolean;
+}
+
+// [LAW:single-enforcer] The one end of every render request: it is counted,
+// with its time, as it ends, and its event is judged once its reply's fate is
+// known, from the connection's flush (src/daemon/stated-troubles.ts). A
+// render that went plainly writes none and is counted so; any other writes
+// its event, from the facts the render reached and what the judge says it
+// states of what went wrong.
+function endedRender(
+  parts: DaemonParts,
+  accepted: Acceptance,
+  fate: Fate,
+  facts: RequestFacts,
+  rendered: RenderRecord,
+  took: number,
+): Reply {
+  const { stats } = parts;
+  const { reply } = rendered;
+  if (rendered.outcome.kind !== "ok") stats.requestsErrored++;
+  stats.recordTook(took);
+  // And which request this was, the id a TIMEOUT reply carries.
+  noteFacts(facts, { req: String(accepted.id) });
   return {
-    reply,
-    outcome:
-      reply.unsent === null
-        ? rendered.outcome
-        : renderFailure(failureOf(reply.unsent)),
+    ...reply,
+    settled: (delivery) => {
+      reply.settled(delivery);
+      // [LAW:nothing-unseen] How its reply fared: whether the client was told
+      // TIMEOUT while the render ran on, whether it hung up, and whether it
+      // took the answer, with why not, which the other two may not explain.
+      noteFacts(facts, {
+        timedOut: fate.timedOut() ? "Y" : "N",
+        clientLeft: fate.clientLeft() ? "Y" : "N",
+        delivered: delivery.taken ? "Y" : "N",
+        ...(delivery.taken ? {} : { undelivered: delivery.lost }),
+      });
+      const verdict = parts.statedTroubles.judge(rendered, delivery.taken);
+      // [LAW:dataflow-not-control-flow] exception: a render that went plainly
+      // writes no event, which is the point of the judge; it is counted.
+      if (verdict.kind === "plain") {
+        stats.judged("plain");
+        return;
+      }
+      noteFacts(facts, verdict.notes);
+      const { level, line } = requestEvent(
+        "render",
+        facts,
+        rendered.outcome,
+        took,
+      );
+      parts.log(level, line);
+      stats.judged("written");
+    },
   };
 }
 const replied = (reply: Reply): HandledRequest => ({ kind: "reply", ...reply });
@@ -191,52 +258,69 @@ const replied = (reply: Reply): HandledRequest => ({ kind: "reply", ...reply });
 // [LAW:no-silent-failure] A late request gets a normal verdict without opening
 // a world document or taking a renderer turn. Ingress preserves the close as
 // its render or click outcome even when there is no renderer left to record it.
-function closingResponse(
+// [LAW:single-enforcer] A click refused for the close ends as every click
+// does, its event written by the one writer of click events, with the failure
+// made where it is refused.
+const closingClick = (
+  parts: DaemonParts,
+  accepted: Acceptance,
+  fate: Fate,
+  failure: Failure,
+): Promise<Clicked> =>
+  clickEvent(parts, accepted, fate.timedOut, fate.clientLeft, async () =>
+    nothingLeft(failure),
+  );
+
+export async function refuseClosingReply(
   parts: DaemonParts,
   rawKind: unknown,
   accepted: Acceptance,
-): Response {
+  fate: Fate,
+): Promise<Reply> {
   const kind = eventOf(rawKind);
   const failure = failureOf(new DaemonClosing(kind));
-  if (kind === "render" || kind === "click") {
-    if (kind === "render") {
-      parts.stats.requestsTotal++;
-      parts.stats.requestsErrored++;
-    }
-    const event = requestEvent(
-      kind,
-      [["req", String(accepted.id)]],
-      failure,
-      elapsedMs(parts.clock, accepted.at),
+  if (kind === "click")
+    return stay(
+      clickReply((await closingClick(parts, accepted, fate, failure)).outcome),
     );
-    parts.log(event.level, event.line);
-  }
-  return failedWith(failure.message);
+  const reply = stay(failedWith(failure.message));
+  if (kind !== "render") return reply;
+  // [LAW:single-enforcer] A render refused for the close ends as every render
+  // does, stating nothing of what went wrong: it reached no checkout.
+  // [LAW:no-ambient-temporal-coupling] Counted before any await, as every
+  // render is, so the close's wait for its judgment never misses it.
+  parts.stats.requestsTotal++;
+  return endedRender(
+    parts,
+    accepted,
+    fate,
+    [],
+    { reply, outcome: failure, clean: false, stated: null },
+    elapsedMs(parts.clock, accepted.at),
+  );
 }
 
-export function refuseClosingReply(
-  parts: DaemonParts,
-  kind: unknown,
-  accepted: Acceptance,
-): Reply {
-  return stay(closingResponse(parts, kind, accepted));
-}
-
-export function refuseClosingInbound(
+// A url frame refused for the close is told so at once, and its click's
+// event is written as it lands, as every url click's is.
+export async function refuseClosingInbound(
   parts: DaemonParts,
   inbound: Inbound,
   accepted: Acceptance,
-): HandledRequest {
-  return inbound.kind === "url"
-    ? {
-        kind: "url",
-        told: toldAtOnce(
-          inbound.frame.urlV,
-          closingResponse(parts, "click", accepted),
-          async () => {},
-        ),
-      }
-    : replied(refuseClosingReply(parts, inbound.req?.kind, accepted));
+  fate: Fate,
+): Promise<HandledRequest> {
+  if (inbound.kind !== "url")
+    return replied(
+      await refuseClosingReply(parts, inbound.req?.kind, accepted, fate),
+    );
+  const failure = failureOf(new DaemonClosing("click"));
+  return {
+    kind: "url",
+    told: toldAtOnce(
+      inbound.frame.urlV,
+      clickReply(failure),
+      async () => void (await closingClick(parts, accepted, fate, failure)),
+    ),
+  };
 }
 
 // [LAW:types-are-the-program] Every request kind answered with a reply: all
@@ -556,11 +640,12 @@ export async function replyTo(
     const at = instantOf(started);
     const t0 = clock.monotonic();
     const queuedMs = spanMs(accepted.at, t0);
-    // [LAW:nothing-unseen] One render event per render request, written here
-    // on every exit — a refusal and a throw included — from the facts the
-    // render reached, so a failing render is described like any other.
-    // A throw is this request's own RENDER_FAILED reply, so the event is the
-    // one record of it and the connection's catch never sees a render.
+    // [LAW:nothing-unseen] A render request's event, judged here on every
+    // exit — a refusal and a throw included — from the facts the render
+    // reached, so a failing render is described like any other. Only a render
+    // that went plainly writes none (src/daemon/stated-troubles.ts). A throw
+    // is this request's own RENDER_FAILED reply, so the event is the one
+    // record of it and the connection's catch never sees a render.
     const facts: RequestFacts = [];
     // Where this request came in the order they arrived: renders of one session
     // can finish out of it.
@@ -590,33 +675,27 @@ export async function replyTo(
         at,
         order,
       );
-    // The request's event, written on every exit, and its reply.
-    const recorded = ({
-      reply,
-      outcome,
-    }: ReturnType<typeof renderRecord>): Reply => {
-      if (outcome.kind !== "ok") stats.requestsErrored++;
-      // Whether the client was already told TIMEOUT while this render ran on,
-      // and how long the request was queued, from the connection's accept,
-      // before it began: the daemon's own delay and the client's sending of its
-      // frame both count, so a round trip longer than `took` is time spent
-      // there. And which request this was, the id a TIMEOUT reply carries.
-      noteFacts(facts, {
-        req: String(accepted.id),
-        timedOut: timedOut() ? "Y" : "N",
-        clientLeft: clientLeft() ? "Y" : "N",
-        queued: `${queuedMs}ms`,
-      });
-      const took = elapsedMs(clock, t0);
-      stats.recordTook(took);
-      const { level, line } = requestEvent("render", facts, outcome, took);
-      parts.log(level, line);
-      return reply;
+    // The request's end, on every exit, and its reply. How long the request
+    // was queued, from the connection's accept, before it began: the
+    // daemon's own delay and the client's sending of its frame both count,
+    // so a round trip longer than `took` is time spent there.
+    const recorded = (rendered: RenderRecord): Reply => {
+      noteFacts(facts, { queued: `${queuedMs}ms` });
+      return endedRender(
+        parts,
+        accepted,
+        { timedOut, clientLeft },
+        facts,
+        rendered,
+        elapsedMs(clock, t0),
+      );
     };
-    const failedDraw = (error: unknown) => {
+    const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
       const failure = renderFailure(failureOf(error));
       return renderRecord({
         outcome: failure,
+        clean: false,
+        stated,
         resp: failedWith(failure.message),
         settled: NOTHING_TO_SETTLE,
       });
@@ -630,14 +709,17 @@ export async function replyTo(
       });
     } catch (error) {
       stats.requestsTotal++;
-      return recorded(failedDraw(error));
+      return recorded(failedDraw(error, null));
     }
     if ("need" in checked) {
       stats.environmentMisses++;
       return stay({ ok: true, need: ENVIRONMENT_NEEDED });
     }
+    // [LAW:no-ambient-temporal-coupling] Counted before the render's first
+    // await: the close waits for every counted render to be judged, so one
+    // admitted before it is never missed.
     stats.requestsTotal++;
-    const draw = async (): Promise<ReturnType<typeof renderRecord>> => {
+    const draw = async (): Promise<RenderRecord> => {
       let answered: StatuslineAnswer | undefined;
       try {
         if (!checked.ok) return renderRecord(refusedRender(checked.problems));
@@ -675,7 +757,6 @@ export async function replyTo(
           parts.collector,
           clock,
           parts.closing,
-          parts.log,
           parts.checkoutLocation,
           checked.req,
           // [LAW:one-source-of-truth] The book's, the newest request's, so a
@@ -703,9 +784,13 @@ export async function replyTo(
         return rendered;
       } catch (error) {
         // [LAW:single-enforcer] If the answer never reaches the connection,
-        // it still settles the present that the renderer handed back.
-        answered?.settled(false);
-        return failedDraw(error);
+        // it still settles the present that the renderer handed back. The
+        // answer answers its own throws, so one with no answer came before
+        // the request's checkout was looked up, and states nothing.
+        answered?.settled(
+          lostBecause(`its reply was never made: ${failureOf(error).message}`),
+        );
+        return failedDraw(error, answered?.stated ?? null);
       }
     };
     return recorded(await draw());
@@ -1058,17 +1143,17 @@ function landedReply(parts: DaemonParts, { desktop, outcome }: Clicked): Reply {
       ...(outcome.kind === "ok" ? {} : { desktopError: outcome.message }),
     },
     null,
-    (taken) => {
+    (delivery) => {
       const lost = [
         ...(desktop.length > 0
           ? [`${desktop.length} copy or open act(s)`]
           : []),
         ...(outcome.kind === "ok" ? [] : ["the click's failure"]),
       ];
-      if (!taken && lost.length > 0)
+      if (!delivery.taken && lost.length > 0)
         parts.log(
           "warn",
-          `${lost.join(" and ")} for the machine the URL handler runs on did not reach it: ${reply.unsent === null ? "it left before the verdict that carries them" : `the verdict could not be sent: ${reply.unsent.message}`}`,
+          `${lost.join(" and ")} for the machine the URL handler runs on did not reach it: the verdict that carries them was lost: ${delivery.lost}`,
         );
     },
   );
@@ -1253,6 +1338,8 @@ function clickReply(outcome: RequestOutcome): Response {
 // The answer to a request the checkpoint refused.
 const refusedRender = (problems: string[]) => ({
   outcome: badRequest(...problems),
+  clean: false as const,
+  stated: null,
   resp: {
     ok: false,
     error: `malformed hookData: ${problems.join("; ")}`,

@@ -52,6 +52,7 @@ import {
   updateRepo,
   type RepoState,
 } from "./world";
+import { TAKEN } from "../src/daemon/foundations/delivery";
 
 // Where the deploy publishes the landscape explorer, relative to this page; null outside the deploy.
 declare const __LANDSCAPE__: string | null;
@@ -297,7 +298,7 @@ async function daemon(
     pageDaemon.stats.accept(),
     () => false,
   );
-  settled(true);
+  settled(TAKEN);
   if (!resp.ok) throw new Error(`${resp.error} (${resp.code})`);
   return resp;
 }

@@ -32,6 +32,7 @@ import {
   click,
   render,
   drawnLink,
+  landedLog,
   linkTo,
   urlWriting,
 } from "../../helpers/daemon-e2e";
@@ -395,11 +396,12 @@ describe("tmux panes follow effective display settings", () => {
   // leave the file changed before the rewrite.
   test("a lane switch's click reloads no entry; the config's own rewrite reloads each one", async () => {
     const sid = "lane-no-reload";
-    const landedDiscoveries = () =>
-      logLines(env).filter((line) =>
-        line.includes("config discovery why=landed"),
-      );
-    const before = landedDiscoveries();
+    // [LAW:no-ambient-temporal-coupling] Read from the log as it stands once
+    // a barrier's event has landed, so it holds every line logged before:
+    // a render that went plainly writes no event to wait on.
+    const landedDiscoveries = (lines: readonly string[]) =>
+      lines.filter((line) => line.includes("config discovery why=landed"));
+    const before = landedDiscoveries(await landedLog(daemon, projectDir));
 
     const root = realpathSync(
       mkdtempSync(path.join(os.tmpdir(), "cc-candybar-lane-reload-")),
@@ -431,8 +433,8 @@ describe("tmux panes follow effective display settings", () => {
         );
       }, "the session-state save after the click");
       expect(written()).toBe(unwritten);
-      const causes = (d: string): string[] =>
-        logLines(env)
+      const causes = (lines: readonly string[], d: string): string[] =>
+        lines
           .filter((l) =>
             l.includes(
               ` config loaded projectDir=${valueOf(d)} cwd=${valueOf(d)} `,
@@ -464,12 +466,13 @@ describe("tmux panes follow effective display settings", () => {
           ),
         "each entry's draw of the rewritten config",
       );
+      const landed = await landedLog(daemon, projectDir);
       for (const d of dirs) {
-        const [opened, ...reloads] = causes(d);
+        const [opened, ...reloads] = causes(landed, d);
         expect(opened).toBe("open");
         expect(new Set(reloads)).toEqual(new Set(["config"]));
       }
-      expect(landedDiscoveries()).toEqual(before);
+      expect(landedDiscoveries(landed)).toEqual(before);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

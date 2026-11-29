@@ -10,6 +10,7 @@ import type { FrameFeeds } from "./frame-feed.js";
 import type { LimitsHandle } from "./limits";
 import type { PayloadProviders } from "./payload-providers";
 import type { RenderSightings } from "./render-sightings";
+import type { StatedTroubles } from "./stated-troubles";
 import type { Runs } from "./runs.js";
 import type { SourceRuns } from "./source-runs.js";
 import type { RuntimeStats } from "./stats";
@@ -47,6 +48,9 @@ export interface DaemonParts {
   readonly linkSigner: LinkSigner;
   readonly publishFrame: PublishFrame;
   readonly renderSightings: RenderSightings;
+  // [LAW:single-enforcer] The one judge of whether a render's event is
+  // written, by what the session's last event stated.
+  readonly statedTroubles: StatedTroubles;
   readonly watcherRegistry: WatcherRegistry;
   readonly refreshLedger: RefreshLedger;
   readonly fileEvents: FileEventDelivery;

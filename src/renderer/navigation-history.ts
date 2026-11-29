@@ -9,6 +9,7 @@ import type { SessionStateRW } from "../renderer-interface/session-state";
 import type { Gate } from "../daemon/foundations/validator-registry";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import type { SessionId } from "../daemon/foundations/session-id";
+import { evictedPast } from "../utils/recency";
 
 // [LAW:types-are-the-program] A complete view of the configured menu keys.
 // An absent key follows its config default. Config-authored disclosures and
@@ -261,8 +262,7 @@ export class NavigationHistory {
         this.timelines.delete(sid);
         if (timeline.visits.length > 0) this.timelines.set(sid, timeline);
       }
-      while (this.timelines.size > MAX_SESSIONS)
-        this.timelines.delete(this.timelines.keys().next().value!);
+      evictedPast(this.timelines, MAX_SESSIONS);
     });
   }
 }

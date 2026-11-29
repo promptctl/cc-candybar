@@ -2,9 +2,10 @@ import {
   combinedWarnings,
   describeWarning,
   frameWarnings,
-  warningChanges,
+  warningsMoved,
 } from "../../src/renderer/render-warnings";
 import {
+  faultsNote,
   KEPT_FAULTS,
   readFaults,
   type Fault,
@@ -22,16 +23,12 @@ const of = (...messages: string[]) => frameWarnings(messages.map(warning), []);
 
 test("first clean and already clean report different fault baselines", () => {
   const first = of();
-  expect(warningChanges(first, undefined)).toEqual({
-    moved: false,
-    faults: "[]",
-  });
-  expect(warningChanges(of(), first)).toEqual({
-    moved: false,
-    faults: KEPT_FAULTS,
-  });
-  expect(warningChanges(of("added"), first).moved).toBe(true);
-  expect(warningChanges(of(), of("cleared")).moved).toBe(true);
+  expect(warningsMoved(first, undefined)).toBe(false);
+  expect(faultsNote(first.faults, undefined)).toBe("[]");
+  expect(warningsMoved(of(), first)).toBe(false);
+  expect(faultsNote(of().faults, first.faults)).toBe(KEPT_FAULTS);
+  expect(warningsMoved(of("added"), first)).toBe(true);
+  expect(warningsMoved(of(), of("cleared"))).toBe(true);
 });
 
 test("equal warnings compare by their facts and preserve occurrences", () => {
@@ -43,10 +40,9 @@ test("equal warnings compare by their facts and preserve occurrences", () => {
   });
   const prior = of("both", "local", "both");
   expect(
-    warningChanges(frameWarnings([same, warning("local"), same], []), prior)
-      .moved,
+    warningsMoved(frameWarnings([same, warning("local"), same], []), prior),
   ).toBe(false);
-  expect(warningChanges(of("both", "local"), prior).moved).toBe(true);
+  expect(warningsMoved(of("both", "local"), prior)).toBe(true);
   expect(
     combinedWarnings([
       prior,
@@ -68,9 +64,9 @@ test("the fault comparison reports complete faults when their contents change", 
     message: "explanation",
   };
   const prepared = frameWarnings([], [fault]);
-  expect(readFaults(warningChanges(prepared, of()).faults)).toEqual([fault]);
+  expect(readFaults(faultsNote(prepared.faults, of().faults))).toEqual([fault]);
   expect(
-    warningChanges(frameWarnings([], [{ ...fault }]), prepared).faults,
+    faultsNote(frameWarnings([], [{ ...fault }]).faults, prepared.faults),
   ).toBe(KEPT_FAULTS);
-  expect(readFaults(warningChanges(of(), prepared).faults)).toEqual([]);
+  expect(readFaults(faultsNote(of().faults, prepared.faults))).toEqual([]);
 });

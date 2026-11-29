@@ -7,11 +7,21 @@ import type {
   TimedRenderer,
 } from "../../src/renderer-interface/interface";
 import { timed } from "../../src/renderer-interface/interface";
+import type { Trouble } from "../../src/renderer-interface/trouble";
+import { spelledFaults } from "../../src/renderer-interface/noted-faults";
+import { inProcessRenderer } from "../../src/in-process-renderer";
+import type { RendererPort } from "../../src/daemon/renderer-process";
 import type { HostWorld } from "../../src/daemon/renderer-host";
 import type { Collector } from "../../src/daemon/collector";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { authorizeRun } from "../../src/daemon/foundations/run-authorization";
 import { TEST_SIGNER } from "./link-signer";
+
+// What a present says of a frame that met nothing wrong.
+export const NO_TROUBLE: Trouble = {
+  faults: spelledFaults([]),
+  failedSources: [],
+};
 
 export function unexpectedTimingProblem(message: string): never {
   throw new Error(message);
@@ -99,6 +109,42 @@ export function hearingEvents(
     answer: (input) => {
       heard(input);
       return renderer.answer(input);
+    },
+  };
+}
+
+// [LAW:behavior-not-structure] A daemon's in-process renderer, keeping the
+// record of each request turn it answers, by session: the draw's half of each
+// render's event, whether or not the host writes the event. A render that
+// went plainly writes none (src/daemon/stated-troubles.ts), so a case that
+// reads what a later draw did reads it here.
+export function drawRecords(): {
+  readonly renderer: RendererPort;
+  readonly of: (session: string) => ReadonlyArray<ReadonlyMap<string, string>>;
+} {
+  const kept = new Map<string, ReadonlyMap<string, string>[]>();
+  return {
+    renderer: inProcessRenderer((real) => ({
+      answer: async (input) => {
+        const output = await real.answer(input);
+        const { event } = input;
+        if (event.kind === "request") {
+          const session = event.context.hookData.session_id;
+          kept.set(session, [
+            ...(kept.get(session) ?? []),
+            new Map(output.record),
+          ]);
+        }
+        return output;
+      },
+    })),
+    // [LAW:no-silent-failure] A session no request turn drew has no
+    // records, which a case reading them never means.
+    of: (session) => {
+      const records = kept.get(session);
+      if (records === undefined)
+        throw new Error(`no request turn drew session ${session}`);
+      return records;
     },
   };
 }
