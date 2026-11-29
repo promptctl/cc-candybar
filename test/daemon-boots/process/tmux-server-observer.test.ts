@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { EventEmitter, once } from "node:events";
 import { ObserverServer } from "../../../src/daemon/tmux-observer-hooks";
 import {
   OWNER_CONTEXT,
@@ -16,26 +15,19 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { until, throughout } from "../../../scripts/lib/until";
+import { throughout } from "../../../scripts/lib/until";
 import { watchTmuxEvents } from "../../../src/bar-window/tmux-events";
 import { reservationLease } from "../../../src/bar-window/reservation";
 import { productionTmuxServerObserver } from "../../../src/daemon/tmux-server-observer";
 import { WORLD } from "../../helpers/host";
 import { tmuxServer } from "../../helpers/private-tmux";
-import { untilTestEnds } from "../../helpers/test-end";
+import { atTestEnd, eventually, untilTestEnds } from "../../helpers/test-end";
 
 const bundle = path.resolve(__dirname, "../../../dist/index.mjs");
 const prefix = "ccb_observer_";
-// [LAW:no-ambient-temporal-coupling] A wait that runs to its test's end leaves
-// that test's body running after the test is over, and the file's end aborts
-// the launches it would clean up with. So the test's end owns each server's
-// release, and a body that releases first shares the same one.
-const releases = new Set<() => Promise<void>>();
-afterEach(async () => {
-  const open = [...releases];
-  releases.clear();
-  await Promise.all(open.map((release) => release()));
-});
+// [LAW:no-ambient-temporal-coupling] A guardian or the tmux server answers
+// when the machine gets to it, so a wait on either ends at its answer or at its
+// test's end, never at a budget, and names what it last saw.
 function setup() {
   const dir = mkdtempSync(path.join(tmpdir(), "ccb-obs-"));
   const server = tmuxServer(dir, { cols: 100, rows: 30 });
@@ -61,30 +53,16 @@ function setup() {
   function follow() {
     const seen: string[] = [];
     const failures: string[] = [];
-    const arrivals = new EventEmitter();
     const close = observer.observe(socket, {
-      snapshot: (s) => {
-        seen.push(s);
-        arrivals.emit("arrival");
-      },
-      lost: (r) => {
-        failures.push(r);
-        arrivals.emit("arrival");
-      },
+      snapshot: (s) => seen.push(s),
+      lost: (r) => failures.push(r),
     });
     follows.add(close);
-    // A publication waits on what the machine decides: a guardian's start, its
-    // install and its read. So it ends at an arrival that answers it, or at
-    // its test's end, naming the last snapshot it saw.
     const next = async (predicate: (s: string) => boolean, what: string) => {
-      await untilTestEnds(async (ended) => {
-        while (failures.length === 0 && !seen.some(predicate))
-          await once(arrivals, "arrival", { signal: ended }).catch(
-            (cause: unknown) => {
-              throw new Error("last snapshot: " + seen.at(-1), { cause });
-            },
-          );
-      }, what);
+      await eventually(
+        () => failures.length > 0 || seen.some(predicate),
+        () => what + "; last snapshot: " + seen.at(-1),
+      );
       expect(failures).toEqual([]);
       return seen.find(predicate)!;
     };
@@ -94,10 +72,16 @@ function setup() {
     run("show-hooks", "-g") +
     run("show-hooks", "-gw") +
     run("show-hooks", "-t", "bar");
+  let left: string[] = [];
   const gone = () =>
-    until(
-      () => !hooks().includes('run-shell -C "#{@' + prefix),
-      "observer hook retirement",
+    eventually(
+      () => {
+        left = hooks()
+          .split("\n")
+          .filter((line) => line.includes('run-shell -C "#{@' + prefix));
+        return left.length === 0;
+      },
+      () => "observer hook retirement; left: " + left.join(" | "),
     );
   let released: Promise<void> | undefined;
   const release = () =>
@@ -110,7 +94,7 @@ function setup() {
         rmSync(dir, { recursive: true, force: true });
       }
     })());
-  releases.add(release);
+  atTestEnd(release);
   return {
     dir,
     server,
@@ -202,9 +186,13 @@ test("an unattached observer sees scoped edits, quiet pane exit, selections and 
       scope + "[18]",
       "set-option -s @user_exit yes",
     );
-    await until(
-      () => r.run("show-hooks", "-p", "-t", source, scope).includes(prefix),
-      "new overriding hook covered",
+    let table = "";
+    await eventually(
+      () => {
+        table = r.run("show-hooks", "-p", "-t", source, scope);
+        return table.includes(prefix);
+      },
+      () => "new overriding hook covered; table: " + table,
     );
     // Exercise the user's local entry while its pane is still a valid hook
     // target. Old tmux may resolve a natural pane-exited after removing it.
@@ -212,7 +200,7 @@ test("an unattached observer sees scoped edits, quiet pane exit, selections and 
     expect(r.run("show-options", "-sv", "@user_exit").trim()).toBe("yes");
     const at = b.seen.length;
     r.run("send-keys", "-t", source, "x", "Enter");
-    await until(
+    await eventually(
       () =>
         b.seen.slice(at).some((s) => !hasSource(s)) || b.failures.length > 0,
       () =>
@@ -303,42 +291,41 @@ test.each(["installs", "retires"] as const)(
     );
     const peerHooked = () =>
       r.hooks().includes('run-shell -C "#{@' + prefix + peer.token + '}"');
+    atTestEnd(() => peer.retire());
     let edit: Promise<void> | undefined;
-    try {
-      if (crossing === "retires") {
-        await peer.arm();
-        expect(peerHooked()).toBe(true);
-      }
-      edit = untilTestEnds((ended) => {
-        parking = ended;
-        return crossing === "installs" ? peer.arm() : peer.retire();
-      }, "the peer's edit inside the observer's first read");
-      await untilTestEnds(async (ended) => {
-        const heard = await WORLD.launcher.launch({
-          ...OWNER_CONTEXT,
-          bin: "tmux",
-          args: ["-S", r.server.socket, "wait-for", parked],
-          signal: ended,
-          category: "tmux",
-        });
-        if (!heard.ok) throw new Error(whyFailed(heard));
-      }, "the peer's edit parked before the observer starts");
-      r.run("set-option", "-s", "@ccb_test_gate", "1");
-      const b = r.follow();
-      // Only the gate opens the edit, so its end means it ran inside the read.
-      await edit;
-      expect(peerHooked()).toBe(crossing === "installs");
-      await b.next(current, "held observer's first publication");
-      expect(b.seen.filter((s) => !current(s))).toEqual([]);
-    } finally {
+    // Nothing stays parked or held, and the peer's edit settles before the
+    // peer retires, whatever ended the test.
+    atTestEnd(async () => {
       parking = undefined;
       signal(cross);
       signal(released);
-      // The peer's edit settles before it retires, whatever ended the test.
       await Promise.allSettled([edit]);
-      await peer.retire();
-      await r.release();
+    });
+    if (crossing === "retires") {
+      await peer.arm();
+      expect(peerHooked()).toBe(true);
     }
+    edit = untilTestEnds((ended) => {
+      parking = ended;
+      return crossing === "installs" ? peer.arm() : peer.retire();
+    }, "the peer's edit inside the observer's first read");
+    await untilTestEnds(async (ended) => {
+      const heard = await WORLD.launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: "tmux",
+        args: ["-S", r.server.socket, "wait-for", parked],
+        signal: ended,
+        category: "tmux",
+      });
+      if (!heard.ok) throw new Error(whyFailed(heard));
+    }, "the peer's edit parked before the observer starts");
+    r.run("set-option", "-s", "@ccb_test_gate", "1");
+    const b = r.follow();
+    // Only the gate opens the edit, so its end means it ran inside the read.
+    await edit;
+    expect(peerHooked()).toBe(crossing === "installs");
+    await b.next(current, "held observer's first publication");
+    expect(b.seen.filter((s) => !current(s))).toEqual([]);
   },
   20000,
 );
@@ -351,7 +338,10 @@ test("a killed guardian's existing hooks retire through its host", async () => {
     await f.next((s) => s.includes("P "), "attached private observer");
     expect(r.hooks()).toContain(prefix);
     process.kill(r.pid(), "SIGKILL");
-    await until(() => f.failures.length > 0, "guardian loss reaches host");
+    await eventually(
+      () => f.failures.length > 0,
+      () => "guardian loss reaches host; last snapshot: " + f.seen.at(-1),
+    );
     await r.gone();
     expect(r.hooks()).toBe(original);
   } finally {
@@ -473,15 +463,15 @@ test("an event arriving while a snapshot is in flight cannot publish the old res
     const other = r
       .run("new-window", "-d", "-P", "-F", "#{pane_id}", "cat")
       .trim();
-    await until(
+    await eventually(
       () => seen.some((s) => s.includes("P " + other + " " + sid + " 0 0")),
-      "initial visibility",
+      () => "initial visibility; last snapshot: " + seen.at(-1),
     );
     held.arm();
     r.run("select-window", "-t", other);
-    await until(
+    await eventually(
       () => existsSync(held.ready),
-      "old visibility response held after server read",
+      () => "old visibility response held after server read; lost: " + lost,
     );
     expect(readFileSync(held.ready, "utf8")).toContain(
       "P " + other + " " + sid + " 0 1",
@@ -489,9 +479,9 @@ test("an event arriving while a snapshot is in flight cannot publish the old res
     const count = seen.length;
     r.run("select-window", "-t", r.server.pane);
     held.open();
-    await until(
+    await eventually(
       () => seen.length > count || lost.length > 0,
-      "fresh visibility after release",
+      () => "fresh visibility after release; last snapshot: " + seen.at(-1),
     );
     expect(lost).toEqual([]);
     expect(
@@ -508,12 +498,19 @@ test("an event arriving while a snapshot is in flight cannot publish the old res
       "-d",
       `i=0; while [ $i -lt 3000 ]; do echo ${marker}; i=$((i+1)); done; touch '${done}'; exec cat`,
     );
-    await until(() => existsSync(done), "private output producer finished");
+    await eventually(
+      () => existsSync(done),
+      "private output producer finished",
+    );
     const before = seen.length;
     r.run("set-option", "-g", "mouse", "on");
-    await until(
+    await eventually(
       () => seen.length > before,
-      "observer responds after pane output",
+      () =>
+        "observer responds after pane output; last snapshot: " +
+        seen.at(-1) +
+        "; lost: " +
+        lost,
     );
     const wire = readFileSync(held.log, "utf8");
     expect(wire).toContain("B ");
@@ -522,20 +519,28 @@ test("an event arriving while a snapshot is in flight cannot publish the old res
     );
     const pidFile = path.join(r.dir, "waiter.pid");
     let waiter = 0;
-    await until(() => {
-      waiter = Number(readFileSync(pidFile, "utf8"));
-      try {
-        const args = execFileSync("ps", ["-p", String(waiter), "-o", "args="], {
-          encoding: "utf8",
-        });
-        return (
-          args.includes(r.server.socket) &&
-          args.includes("wait-for ccb_observer_")
-        );
-      } catch {
-        return false;
-      }
-    }, "blocking waiter for this exact private socket");
+    let args = "";
+    await eventually(
+      () => {
+        waiter = Number(readFileSync(pidFile, "utf8"));
+        try {
+          args = execFileSync("ps", ["-p", String(waiter), "-o", "args="], {
+            encoding: "utf8",
+          });
+          return (
+            args.includes(r.server.socket) &&
+            args.includes("wait-for ccb_observer_")
+          );
+        } catch {
+          return false;
+        }
+      },
+      () =>
+        "blocking waiter for this exact private socket; " +
+        waiter +
+        " runs: " +
+        args,
+    );
     const calls = path.join(r.dir, "tmux-calls"),
       idle = readFileSync(calls, "utf8");
     // Two former daemon polling periods and four pane periods elapse here.
@@ -545,7 +550,10 @@ test("an event arriving while a snapshot is in flight cannot publish the old res
       2100,
     );
     process.kill(waiter, "SIGKILL");
-    await until(() => lost.length > 0, "guardian reported waiter loss");
+    await eventually(
+      () => lost.length > 0,
+      () => "guardian reported waiter loss; last snapshot: " + seen.at(-1),
+    );
     await r.gone();
   } finally {
     stop();
@@ -569,16 +577,16 @@ test("killing the guardian after hook installation and before its first frame cl
     lost: (s) => errors.push(s),
   });
   try {
-    await until(
+    await eventually(
       () => existsSync(held.ready),
-      "server committed the hook program",
+      () => "server committed the hook program; lost: " + errors,
     );
     expect(frames).toHaveLength(0);
     expect(r.hooks()).toContain(prefix);
     process.kill(r.pid(), "SIGKILL");
-    await until(
+    await eventually(
       () => errors.length > 0,
-      "host detects interrupted registration",
+      () => "host detects interrupted registration; frames: " + frames.length,
     );
     await r.gone();
     expect(r.run("show-options", "-s")).not.toContain(prefix);
@@ -638,7 +646,7 @@ test("the addressed server publishes linked and grouped panes, break/join and re
     );
     const beforeUnlink = f.seen.length;
     r.run("unlink-window", "-t", "bar:81");
-    await until(
+    await eventually(
       () =>
         f.seen
           .slice(beforeUnlink)
@@ -648,7 +656,9 @@ test("the addressed server publishes linked and grouped panes, break/join and re
               !membership(s, w, bar) &&
               !membership(s, w, group),
           ),
-      "unlink removes only grouped membership",
+      () =>
+        "unlink removes only grouped membership; last snapshot: " +
+        f.seen.at(-1),
     );
     r.run("move-window", "-s", w, "-t", "bar:82");
     await f.next(
@@ -694,7 +704,7 @@ test("the addressed server publishes linked and grouped panes, break/join and re
     );
     const next = f.seen.length;
     r.run("detach-client", "-s", "bar");
-    await until(
+    await eventually(
       () =>
         f.seen
           .slice(next)
@@ -702,7 +712,8 @@ test("the addressed server publishes linked and grouped panes, break/join and re
             (s) =>
               !s.includes("C " + bar + " 0") && s.includes("C " + other + " 1"),
           ),
-      "only the regular terminal detached",
+      () =>
+        "only the regular terminal detached; last snapshot: " + f.seen.at(-1),
     );
     expect(f.failures).toEqual([]);
   } finally {
@@ -721,9 +732,10 @@ test("a replaced server at the same socket requires a new observation", async ()
       "first server answers",
     );
     r.server.kill();
-    await until(
+    await eventually(
       () => first.failures.length > 0,
-      "server loss reached subscriber",
+      () =>
+        "server loss reached subscriber; last snapshot: " + first.seen.at(-1),
     );
     const count = first.seen.length;
     const replacement = tmuxServer(r.dir, { cols: 80, rows: 24 });
@@ -765,10 +777,13 @@ test("replacing a hook and unsetting its local override preserves the user's exa
       ].join("\n") + "\n",
     );
     r.run("source-file", config);
-    await until(
-      () =>
-        r.run("show-hooks", "-t", scope, "after-select-pane").includes(prefix),
-      "new local override adopted after source-file",
+    let table = "";
+    await eventually(
+      () => {
+        table = r.run("show-hooks", "-t", scope, "after-select-pane");
+        return table.includes(prefix);
+      },
+      () => "new local override adopted after source-file; table: " + table,
     );
     expect(r.run("show-hooks", "-t", scope, hook).trim()).toBe("");
     f.close();
@@ -805,7 +820,7 @@ test("an unread registration returns from wait without a native signal", async (
     waiting = server.wait(lifetime.signal).then(() => {
       returned = true;
     });
-    await until(
+    await eventually(
       () => returned,
       "unread registration without a queued wait-for signal",
     );
@@ -870,9 +885,11 @@ test.each(["direct", "sourced"])(
       );
       const count = a.seen.length;
       r.run("set", "-t", "bar", "mou", "off");
-      await until(
+      await eventually(
         () => a.seen.slice(count).some((s) => mouse(s, false)),
-        "mouse delivered through the repaired local table",
+        () =>
+          "mouse delivered through the repaired local table; last snapshot: " +
+          a.seen.at(-1),
       );
       a.close();
       await r.gone();
@@ -931,7 +948,10 @@ test("the host observer cannot release or renew the floating window's active res
     const f = r.follow();
     await f.next((s) => s.includes("P " + pane + " "), "live reserved pane");
     process.kill(r.pid(), "SIGKILL");
-    await until(() => f.failures.length > 0, "host observer lost");
+    await eventually(
+      () => f.failures.length > 0,
+      () => "host observer lost; last snapshot: " + f.seen.at(-1),
+    );
     await r.gone();
     expect(r.run("list-panes", "-F", "#{pane_id}").split("\n")).toContain(pane);
     expect(lease()).toBe(owner);

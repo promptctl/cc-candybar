@@ -16,6 +16,25 @@ const TICK_MS = DEBOUNCE_MS;
 export const nameOf = (what: What): string =>
   typeof what === "string" ? what : what();
 
+// What ends a wait: a budget in milliseconds, or a signal its owner aborts,
+// such as a test's end.
+export type Bound = number | AbortSignal;
+
+// A budget is one real sleep that aborts its own signal when it runs out.
+function expiring(budgetMs: number, cancel: AbortSignal): AbortSignal {
+  const expiry = new AbortController();
+  void sleep(budgetMs, undefined, { signal: cancel }).then(
+    () => expiry.abort(),
+    () => {},
+  );
+  return expiry.signal;
+}
+
+const limitOf = (bound: Bound): string =>
+  typeof bound === "number"
+    ? `within ${bound}ms`
+    : `before ${bound.reason instanceof Error ? bound.reason.message : String(bound.reason)}`;
+
 // [LAW:no-ambient-temporal-coupling] The budget is one real sleep, never a
 // deadline read off a clock. Jest's fake timers freeze Date, hrtime and
 // performance, and sinon would fake node:timers/promises too were the clock
@@ -24,27 +43,30 @@ export const nameOf = (what: What): string =>
 // code it drives still gets a real deadline on what it waits for.
 // [LAW:dataflow-not-control-flow] A synchronous probe answers synchronously
 // and never enters a race. An asynchronous probe is raced against the
-// budget so one that never answers (a connect to a bound socket nobody
-// accepts) still ends the wait at its budget, but the outcome is read off
+// bound so one that never answers (a connect to a bound socket nobody
+// accepts) still ends the wait at its bound, but the outcome is read off
 // what the probe wrote, not off which promise won: an answer that landed is
 // honoured whichever settled first, and a probe still in flight at expiry
 // is left behind. [LAW:no-silent-failure] exception: its late answer is
 // unread; the caller's wait ends loudly by name.
-// [LAW:one-source-of-truth] THE poll loop: both named waits below, and the
-// watch-liveness retry's rounds, are one loop, so no test
+// [LAW:one-source-of-truth] THE poll loop: both named waits below, the test-end
+// wait, and the watch-liveness retry's rounds, are one loop, so no test
 // file keeps a copy that answers false at its deadline.
+// [LAW:dataflow-not-control-flow] Either bound becomes one signal before the
+// loop starts, so a budget and a test's end run the same probes in one order.
 export async function holdsWithin(
   reached: Condition,
-  budgetMs: number,
+  bound: Bound,
 ): Promise<boolean> {
   const stop = new AbortController();
-  let expired = false;
-  const expiry = sleep(budgetMs, undefined, { signal: stop.signal }).then(
-    () => {
-      expired = true;
-    },
-    () => {},
-  );
+  const ended =
+    typeof bound === "number" ? expiring(bound, stop.signal) : bound;
+  let over!: () => void;
+  const expiry = new Promise<void>((resolve) => {
+    over = resolve;
+  });
+  ended.addEventListener("abort", over, { once: true });
+  if (ended.aborted) over();
   try {
     for (;;) {
       const result = reached();
@@ -63,15 +85,16 @@ export async function holdsWithin(
         if (seen.failure) throw seen.failure.error;
       }
       if (seen.answer) return true;
-      if (seen.answer === undefined || expired) return false;
+      if (seen.answer === undefined || ended.aborted) return false;
       await sleep(TICK_MS);
     }
   } finally {
+    ended.removeEventListener("abort", over);
     stop.abort();
   }
 }
 
-// A named condition, polled until it holds or loudly failed at its budget —
+// A named condition, polled until it holds or loudly failed at its bound —
 // never a sleep standing in for it, and never a silent give-up that leaves
 // the next assertion to fail without the cause.
 // [LAW:no-silent-failure] exception: a probe's throw after this wait failed by
@@ -79,10 +102,10 @@ export async function holdsWithin(
 export async function until(
   reached: Condition,
   what: What,
-  budgetMs = 5_000,
+  bound: Bound = 5_000,
 ): Promise<void> {
-  if (await holdsWithin(reached, budgetMs)) return;
-  throw new Error(`${nameOf(what)} did not hold within ${budgetMs}ms`);
+  if (await holdsWithin(reached, bound)) return;
+  throw new Error(`${nameOf(what)} did not hold ${limitOf(bound)}`);
 }
 
 // The complement: a named condition that must keep holding for the whole
