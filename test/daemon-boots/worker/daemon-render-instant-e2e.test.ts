@@ -1,7 +1,6 @@
 // [LAW:nothing-unseen] brandon-effects-2gka.m0t, measured on a daemon: a
 // render request samples its clock once, the bar is drawn at that instant, and
-// a session's first render's event — its `render sid=…` log line, which is
-// always written — names it.
+// its draw's record, the request half of any event it writes, names it.
 
 import { textOf } from "../../../src/render/frame";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +14,7 @@ import { drawRecords } from "../../helpers/renderers";
 
 jest.setTimeout(30_000);
 
-describe("a daemon render is drawn at the instant its request sampled, and logs it", () => {
+describe("a daemon render is drawn at the instant its request sampled, and its draw records it", () => {
   let removeTmpDirs: () => void;
   let projectDir: string;
   let config: string;

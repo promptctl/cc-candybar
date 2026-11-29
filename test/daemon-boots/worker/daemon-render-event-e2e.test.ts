@@ -144,6 +144,21 @@ describe("a render's event", () => {
     expect(renderEventsOf(landed, "quiet")).toHaveLength(1);
   });
 
+  // [LAW:one-source-of-truth] The record is forgotten by the daemon's own
+  // log: once the file that held a quiet session's event is gone, the
+  // session states itself again in the file written now.
+  test("is written whole again for a quiet session once the file that held its event is gone", async () => {
+    await ask("restated");
+    await ask("restated");
+    expect(renderEventsOf(await landedLog(daemon, projectDir), "restated")).toHaveLength(1);
+    rmSync(daemon.log);
+    // The barrier's line is the first in the file opened in its place.
+    await landedLog(daemon, projectDir);
+    await ask("restated");
+    const events = renderEventsOf(await landedLog(daemon, projectDir), "restated");
+    expect(events.map((e) => fieldOf(e, "whole"))).toEqual(["Y"]);
+  });
+
   test("is written for a render that threw after plain ones, and the next render after it is plain again", async () => {
     await ask("broke");
     await ask("broke");

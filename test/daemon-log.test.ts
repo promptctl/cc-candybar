@@ -61,9 +61,10 @@ describe("DaemonLog", () => {
   test("self-heals: a state dir removed mid-life is recreated for the next line", async () => {
     await withFreshLog(
       () => {},
-      async (dlog, logFile, drained) => {
+      async (dlog, logFile, drained, log) => {
         dlog("info", "one");
         await drained();
+        expect(log.breaks()).toBe(0);
         fs.rmSync(path.dirname(logFile), { recursive: true, force: true });
         const spy = jest
           .spyOn(process.stderr, "write")
@@ -77,6 +78,13 @@ describe("DaemonLog", () => {
         dlog("info", "three");
         await drained();
         expect(fs.readFileSync(logFile, "utf8")).toMatch(/\[info\] three\n$/);
+        // [LAW:one-source-of-truth] "one" is in no file now, so the log broke
+        // off, and a record of what it said is forgotten by that.
+        const broken = log.breaks();
+        expect(broken).toBeGreaterThan(0);
+        dlog("info", "four");
+        await drained();
+        expect(log.breaks()).toBe(broken);
       },
     );
   });
@@ -84,7 +92,7 @@ describe("DaemonLog", () => {
   test("a log another writer moved aside is not written into: the next line starts the file at the path", async () => {
     await withFreshLog(
       () => {},
-      async (dlog, logFile, drained) => {
+      async (dlog, logFile, drained, log) => {
         dlog("info", "one");
         await drained();
         fs.renameSync(logFile, `${logFile}.1`);
@@ -92,6 +100,8 @@ describe("DaemonLog", () => {
         await drained();
         expect(fs.readFileSync(`${logFile}.1`, "utf8")).not.toContain("two");
         expect(fs.readFileSync(logFile, "utf8")).toMatch(/^\S+ \[info\] two\n$/);
+        // The file written now does not hold "one": one break.
+        expect(log.breaks()).toBe(1);
       },
     );
   });
@@ -103,7 +113,7 @@ describe("DaemonLog", () => {
         fs.rmSync(path.dirname(logFile), { recursive: true, force: true });
         fs.writeFileSync(path.dirname(logFile), "");
       },
-      async (dlog, _logFile, drained) => {
+      async (dlog, _logFile, drained, log) => {
         const written: string[] = [];
         const spy = jest
           .spyOn(process.stderr, "write")
@@ -120,6 +130,8 @@ describe("DaemonLog", () => {
           spy.mockRestore();
         }
         expect(written.join("")).toMatch(/\[error\] uncaughtException: boom\n.*unwritable/);
+        // A line the disk refused is in no file: one break.
+        expect(log.breaks()).toBe(1);
       },
     );
   });
@@ -127,11 +139,13 @@ describe("DaemonLog", () => {
   test("the line is in the file once the log drains", async () => {
     await withFreshLog(
       () => {},
-      async (dlog, logFile, drained) => {
+      async (dlog, logFile, drained, log) => {
         dlog("warn", "a line");
         await drained();
         const text = fs.readFileSync(logFile, "utf8");
         expect(text).toMatch(/^\d{4}-\d{2}-\d{2}T[^ ]+ \[warn\] a line\n$/);
+        // Its first file opened and every line in it: no break.
+        expect(log.breaks()).toBe(0);
       },
     );
   });
@@ -146,9 +160,11 @@ describe("DaemonLog", () => {
         fs.writeFileSync(`${logFile}.2`, "gen2");
         fs.writeFileSync(`${logFile}.3`, "gen3");
       },
-      async (dlog, logFile, drained) => {
+      async (dlog, logFile, drained, log) => {
         dlog("info", "tips over");
         await drained();
+        // Every line so far is in a file the log reads.
+        expect(log.breaks()).toBe(0);
         // The tipping line landed in the file that then became .1. Sliced,
         // not regexed: `x+` over 5 MB overflows the regex stack on node 22.
         const seeded = MAX_BYTES - 16;
@@ -165,6 +181,9 @@ describe("DaemonLog", () => {
         await drained();
         const fresh = fs.readFileSync(logFile, "utf8");
         expect(fresh).toMatch(/^\d{4}-.* \[info\] fresh\n$/);
+        // The fresh generation holds none of the lines before it: one break,
+        // so every session states itself again in the file written now.
+        expect(log.breaks()).toBe(1);
         expect(fs.existsSync(`${logFile}.1`)).toBe(true);
       },
     );
@@ -207,9 +226,9 @@ describe("DaemonLog", () => {
         const dropped = Number(/ (\d+) earlier line\(s\) dropped/.exec(counted ?? "")?.[1]);
         expect(dropped).toBeGreaterThan(0);
         expect(logged.length - 1 + dropped).toBe(sent + 1);
-        // The log's own count of what it lost, which a record of what it
-        // said compares (src/daemon/stated-troubles.ts).
-        expect(log.lost()).toBe(dropped);
+        // A dropped line is in no file: a break, which a record of what the
+        // log said is forgotten by (src/daemon/stated-troubles.ts).
+        expect(log.breaks()).toBeGreaterThan(0);
         expect(logged.at(-1)).toMatch(/\[warn\] death line$/);
         // What was kept: the first line, on its way the moment it was logged,
         // and the newest, in order.

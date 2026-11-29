@@ -596,7 +596,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         : [],
   });
   const renderSightings = new RenderSightings();
-  const statedTroubles = new StatedTroubles(inputs.daemonLog.lost);
+  const statedTroubles = new StatedTroubles(inputs.daemonLog.breaks);
   // [LAW:one-source-of-truth] One provider per data shape, shared across every
   // render in this daemon, built by the one constructor every renderer uses
   // (payload-providers.ts). The render cache owns DSL-state-per-config; these
@@ -1473,7 +1473,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     if (waited.end !== "answered")
       log(
         "warn",
-        `close: ${stats.unjudged()} render(s) not judged within ${RENDERS_JUDGED_WITHIN_MS}ms: their reply never settled, and their events are not written`,
+        `close: ${stats.unjudged()} render(s) not judged within ${RENDERS_JUDGED_WITHIN_MS}ms: their replies had not settled, and their events are written only if they settle before the exit`,
       );
   }
 

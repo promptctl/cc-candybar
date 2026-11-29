@@ -16,6 +16,7 @@ import { effectsUrl, VERB_COPY, VERB_OPEN_VSCODE, VERB_SET_STATE } from "../../.
 import { CLICK_ERROR_HOLD_S } from "../../../src/daemon/foundations/click-error";
 import { daemonClock } from "../../../src/host";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
+import { fieldOf } from "../../../src/utils/logfmt";
 import { createLauncher, LIFELINE_PROGRAM } from "../../../src/proc/launch";
 import { exits, fakeSpawner, readsStdin } from "../../../src/proc/spawner-fake";
 import {
@@ -49,7 +50,11 @@ import {
   refusedClick,
   drawnLink,
 } from "../../helpers/daemon-e2e";
-import { renderLines } from "../../../scripts/lib/daemon/log";
+import {
+  drawnRenders,
+  loggedLines,
+  renderLines,
+} from "../../../scripts/lib/daemon/log";
 import { linkUrls } from "../../helpers/frame";
 import {
   startDaemon,
@@ -197,9 +202,20 @@ describe("a daemon in this worker", () => {
     await render(daemon, sid, projectDir);
 
     // The bar the error came onto and the one it went from each moved its
-    // faults, so each wrote its event.
-    const events = await renderLines(env, sid, 3);
-    expect(events.at(-1)).toContain(" clickError=over ");
+    // faults, so each wrote its event: one for each hold the bar was in. A
+    // count of events is not one of renders, since an attempt a slow first
+    // render was told TIMEOUT for can write beside the one asked after it.
+    const events = await loggedLines(
+      env,
+      (lines) => drawnRenders(lines, sid),
+      (drawn) => drawn.some((e) => fieldOf(e, "clickError") === "over"),
+      `${sid}'s event past the hold`,
+    );
+    expect([...new Set(events.map((e) => fieldOf(e, "clickError")))]).toEqual([
+      "-",
+      expect.not.stringMatching(/^(-|over)$/),
+      "over",
+    ]);
   });
 
   test("a confirmed statusline write answers the daemon's act and launch pipe warnings", async () => {

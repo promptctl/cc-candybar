@@ -451,7 +451,11 @@ export async function answerStatusline(
       release();
     }
     const delivered = drawing === null ? null : drawing.ending.turn;
-    if (delivered !== null) recorded(facts, delivered);
+    // [LAW:one-source-of-truth] The event's draw facts are the frame's whose
+    // trouble it states: the last frame a draw made, else the turn that ended
+    // the draws, such as a first draw that threw, with what it reached.
+    const framed = made?.turn ?? delivered;
+    if (framed !== null) recorded(facts, framed);
     // [LAW:nothing-unseen] Both turns' times in the renderer, their waits in
     // the mailbox and their hops, beside `took`: what the renderer and reaching
     // it cost this request. `drew=` is what the draw's reserve is held to

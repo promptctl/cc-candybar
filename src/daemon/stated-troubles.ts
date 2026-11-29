@@ -68,12 +68,12 @@ const NOTHING_STATED: Verdict = { kind: "written", notes: {} };
 
 export class StatedTroubles {
   private readonly stated = new Map<SessionId, LastStated>();
-  // The lines the log had lost when the record was last judged against.
-  private lostThen = 0;
+  // The log's breaks when the record was last judged against.
+  private breaksThen = 0;
 
-  // `lost` is how many lines the log has dropped since it began.
+  // `breaks` is how many times the log has broken off since it began.
   constructor(
-    private readonly lost: () => number,
+    private readonly breaks: () => number,
     private readonly maxSessions = MAX_SESSIONS,
   ) {}
 
@@ -83,13 +83,14 @@ export class StatedTroubles {
   // and that becomes the record.
   judge({ clean, stated }: Rendered, delivered: boolean): Verdict {
     // [LAW:one-source-of-truth] The record is the log's own only while the
-    // log keeps every line it is handed. A line it drops may be one the
-    // record holds, so a drop forgets every session's record, and each
-    // session's next render is written whole.
-    const lost = this.lost();
-    if (lost !== this.lostThen) {
+    // file the log writes holds every line it was handed. A break (a line
+    // dropped or refused, a file rotated or replaced) may take a line the
+    // record holds, so it forgets every session's record, and each session's
+    // next render is written whole, into the file written now.
+    const breaks = this.breaks();
+    if (breaks !== this.breaksThen) {
       this.stated.clear();
-      this.lostThen = lost;
+      this.breaksThen = breaks;
     }
     if (stated === null) return NOTHING_STATED;
     const { session, checkoutError, trouble } = stated;

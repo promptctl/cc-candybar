@@ -1,9 +1,8 @@
 // A map whose insertion order is recency, oldest first: each store that is
 // bounded by idleness keeps its sessions so, and its file keeps their order.
 // [LAW:one-source-of-truth] These are the two moves to the newest end, and
-// the bound by count, for every such map, so a renderer's store and the
-// host's copy of it agree on what moved, and every bounded map forgets by one
-// rule.
+// the bound by count, so a renderer's store and the host's copy of it agree
+// on what moved.
 
 // The newest entry.
 export function newestOf<K>(map: ReadonlyMap<K, unknown>): K | undefined {

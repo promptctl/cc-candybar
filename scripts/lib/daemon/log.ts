@@ -67,14 +67,17 @@ export const clickEventOf = (
         l.includes("] click ") && fieldsOf(l).get("req") === String(request),
     );
 
-// [LAW:one-source-of-truth] Count the session's render answers. A backstop
-// or an abandoned draw can log an attempt that only produced a timeout.
-export const answeredRender = (line: string): boolean => {
-  const fields = fieldsOf(line);
-  return (
-    fields.get("timedOut") === "N" && fields.get("outcome") !== "abandoned"
-  );
-};
+// [LAW:one-source-of-truth] A render event whose answer its client took, as
+// the event says: a backstop's TIMEOUT or a client that left leaves an
+// attempt whose answer no client read.
+export const answeredRender = (line: string): boolean =>
+  fieldsOf(line).get("delivered") === "Y";
+
+// A render event that states a draw: a request that reached a frame carries
+// that frame's record, `pending=` among it, and one that ended before its
+// draw carries none.
+export const drewRender = (line: string): boolean =>
+  fieldsOf(line).has("pending");
 
 // The names a render event lists under `name`, none for `-`.
 const listedBy = (event: string, name: string): string[] =>
@@ -125,19 +128,26 @@ export const retriedRender = (event: string): boolean =>
   (owedBy(event).length > 0 && fieldsOf(event).get("ended") === "deadline") ||
   (owedBy(event).length === 0 && owedLandings(event).length > 0);
 
-// [LAW:one-source-of-truth] A session's render events whose answer its
-// client read, in log order. A session's first render always writes its event
-// and one that went plainly writes none, so an attempt the retry loop asked
-// again after is among them: the attempt the loop kept then usually went
-// plainly, meeting what that event stated. What an attempt drew pending, and
-// its instant, are its own, so a case reads the kept draw's from the draw's
-// record (test/helpers/renderers.ts).
+// A session's render events whose answer its client read, in log order: the
+// retry loop's read of the attempt whose frame it holds.
 export const answeredRenders = (
   lines: readonly string[],
   sessionId: string,
 ): string[] => renderEventsOf(lines, sessionId).filter(answeredRender);
 
-// A session's answered render events, once `count` of them are there.
+// [LAW:one-source-of-truth] A session's render events that state a draw,
+// every attempt's, in log order. A session's first render always writes its
+// event, whichever attempt is judged first, and one that went plainly writes
+// none, so the attempt a case's client kept may have gone plainly against an
+// attempt it gave up on: one asked again after, or one told TIMEOUT. What an
+// attempt drew pending, and its instant, are its own, so a case reads the
+// kept draw's from the draw's record (test/helpers/renderers.ts).
+export const drawnRenders = (
+  lines: readonly string[],
+  sessionId: string,
+): string[] => renderEventsOf(lines, sessionId).filter(drewRender);
+
+// A session's render events that state a draw, once `count` of them are there.
 export async function renderLines(
   env: NodeJS.ProcessEnv,
   sessionId: string,
@@ -145,8 +155,8 @@ export async function renderLines(
 ): Promise<string[]> {
   return loggedLines(
     env,
-    (lines) => answeredRenders(lines, sessionId),
+    (lines) => drawnRenders(lines, sessionId),
     (events) => events.length >= count,
-    `${count} answered render event(s) for ${sessionId}`,
+    `${count} render event(s) stating a draw for ${sessionId}`,
   );
 }

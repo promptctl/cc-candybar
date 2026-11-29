@@ -111,7 +111,7 @@ function sizeOnceLanded(
   }
 }
 
-function unwritable(lines: string, e: unknown): void {
+function reportUnwritable(lines: string, e: unknown): void {
   // [LAW:no-silent-failure] exception: the failure IS the log sink, so it
   // cannot be reported through the log sink. A throw here would escape the
   // crash handlers that call the log first (uncaughtException → log →
@@ -156,9 +156,14 @@ export class DaemonLog {
   private waitingBytes = 0;
   private dropped = 0;
   private droppedBytes = 0;
-  // Every line dropped since the log began, never reset: what a record of
-  // what the log said compares, since a line it dropped was never said.
-  private linesLost = 0;
+  // Every time the log broke off since it began, never reset: a line it was
+  // handed reached no file (dropped while too much waited, or refused by the
+  // disk), or it opened a file again (rotated, or replaced at its path).
+  // After a break, the file being written may not hold a line a record of
+  // what the log said vouches for.
+  private broke = 0;
+  // Whether the log has opened a file yet.
+  private everOpened = false;
   private onItsWay: Batch | null = null;
   // Set by the flush itself as it starts and cleared as it ends, so a flush
   // that ends without ever yielding leaves the next line free to start another.
@@ -207,15 +212,16 @@ export class DaemonLog {
       }
       this.waiting.splice(0, cut);
       this.dropped += cut;
-      this.linesLost += cut;
+      if (cut > 0) this.broke++;
     }
     if (this.exiting) this.writeWaitingSync(true, EXIT_WAIT_MS);
     else if (!this.flushing)
       this.clock.detach("daemon log flush", () => this.flush());
   };
 
-  // How many lines the log has dropped since it began.
-  readonly lost = (): number => this.linesLost;
+  // How many times the log has broken off since it began: what a record of
+  // what the log said is forgotten by.
+  readonly breaks = (): number => this.broke;
 
   // Resolves once every line logged so far is in the file (or reported
   // unwritable).
@@ -246,6 +252,13 @@ export class DaemonLog {
       this.exitListener = null;
     }
     if (!this.flushing) this.closeSink();
+  }
+
+  // [LAW:single-enforcer] Every line the disk refused: a break, and said
+  // where it still can be.
+  private unwritable(lines: string, e: unknown): void {
+    this.broke++;
+    reportUnwritable(lines, e);
   }
 
   private closeSink(): void {
@@ -280,6 +293,12 @@ export class DaemonLog {
         err === null ? resolve(stats) : reject(err),
       ),
     );
+    // [LAW:single-enforcer] The log opens a file again only once the one it
+    // held was rotated, replaced at its path or refused a write, so every
+    // open after the first is a break. Identity would miss a file removed
+    // and made again: closed, its inode is free for the next file.
+    if (this.everOpened) this.broke++;
+    this.everOpened = true;
     this.sink = { path: this.filePath, fd, id: idOf(opened) };
     return { held: this.sink, size: opened.size };
   }
@@ -302,7 +321,7 @@ export class DaemonLog {
           // a state dir removed under the daemon is recreated for it. A batch a
           // synchronous caller wrote meanwhile is in the file, not lost.
           this.closeSink();
-          if (batch.state.kind !== "landed") unwritable(lines, e);
+          if (batch.state.kind !== "landed") this.unwritable(lines, e);
         } finally {
           this.onItsWay = null;
         }
@@ -394,7 +413,7 @@ export class DaemonLog {
           first = out.bytes;
           out.state = { kind: "landed" };
         }
-        unwritable(out.bytes.toString(), e);
+        this.unwritable(out.bytes.toString(), e);
       }
     }
     if (first.length === 0 && this.waiting.length === 0) return;
@@ -419,7 +438,7 @@ export class DaemonLog {
       // The sink is left open: a write still out holds its descriptor, and
       // closed now, its number could go to the next file opened (a heap
       // snapshot) and the write land in it.
-      unwritable(lines.toString(), e);
+      this.unwritable(lines.toString(), e);
     }
   }
 }

@@ -1,13 +1,13 @@
-// The render helper reads one event per render its client kept that wrote
-// one. Which attempt
-// it kept is a decision of the retry loop (test/helpers/daemon-e2e.ts), held
-// here on the predicate both it and the helper's pick ask, and on the pick.
-// A render event says what its last draw still owed (`owed=`) and how the
-// request ended (`ended=`).
+// The render helper's retry loop asks again after an answer by the predicate
+// held here, reading the attempt whose answer its client took; a case reads a
+// session's events that state a draw, whichever attempt wrote them. A render
+// event says what its last draw still owed (`owed=`), how the request ended
+// (`ended=`) and whether its client took the answer (`delivered=`).
 
 import {
-  drewAwaitedPending,
   answeredRenders,
+  drawnRenders,
+  drewAwaitedPending,
   owedLandings,
   retriedRender,
 } from "../../scripts/lib/daemon/log";
@@ -60,26 +60,31 @@ describe("retriedRender", () => {
   });
 });
 
-describe("answeredRenders", () => {
+describe("a session's render events", () => {
   const rendered = (sid: string, fields: string): string =>
     `2026-11-02T00:00:00.000Z [info] render sid=${sid} took=1ms ${fields}`;
+  // An attempt told TIMEOUT whose draw went on, one whose client left before
+  // its draw, one asked again after, the one kept, and another session's.
+  const timedOut = rendered(
+    "s",
+    "timedOut=Y outcome=abandoned delivered=N ended=deadline owed=git pending=git",
+  );
+  const undrawn = rendered("s", "timedOut=Y outcome=abandoned delivered=N drew=-");
+  const retried = rendered(
+    "s",
+    "timedOut=N outcome=ok delivered=Y ended=deadline owed=git pending=git",
+  );
+  const kept = rendered("s", "timedOut=N outcome=ok delivered=Y ended=settled owed=- pending=-");
+  const other = rendered("t", "timedOut=N outcome=ok delivered=Y ended=settled owed=- pending=-");
+  const lines = [timedOut, undrawn, retried, kept, other];
 
-  // The attempt the loop kept after a retried one usually goes plainly and
-  // writes nothing, so the retried attempt's event is the session's word.
-  test("are a session's attempts whose answer the client read, an attempt asked again after among them, and no other session's", () => {
-    const timedOut = rendered(
-      "s",
-      "timedOut=Y ended=deadline owed=git pending=git",
-    );
-    const abandoned = rendered("s", "timedOut=N drew=- outcome=abandoned");
-    const retried = rendered(
-      "s",
-      "timedOut=N ended=deadline owed=git pending=git",
-    );
-    const kept = rendered("s", "timedOut=N ended=settled owed=- pending=-");
-    const other = rendered("t", "timedOut=N ended=settled owed=- pending=-");
-    expect(
-      answeredRenders([timedOut, abandoned, retried, kept, other], "s"),
-    ).toEqual([retried, kept]);
+  test("whose answer the client took are those it read, and no other session's", () => {
+    expect(answeredRenders(lines, "s")).toEqual([retried, kept]);
+  });
+
+  // The attempt a client kept may go plainly against any attempt before it,
+  // so the session's word may be an attempt it gave up on.
+  test("that state a draw are every attempt's that reached one, and no other session's", () => {
+    expect(drawnRenders(lines, "s")).toEqual([timedOut, retried, kept]);
   });
 });

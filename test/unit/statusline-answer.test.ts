@@ -1042,28 +1042,30 @@ describe("what an answer says its event is judged by", () => {
     expect(answered.stated).toMatchObject({ trouble: TROUBLE });
   });
 
+  // The event states one frame: what it met, and what its draw recorded.
   test.each<[string, RendererOutput]>([
-    ["throws", threwWith([], "boom")],
-    ["presents nothing", output([])],
-  ])("a replaced frame whose redraw %s still states what the frame met", async (_, redraw) => {
+    ["throws", threwWith([["lanes", "redraw"]], "boom")],
+    ["presents nothing", output([], [["lanes", "redraw"]])],
+  ])("a replaced frame whose redraw %s still states what the frame met, and records it", async (_, redraw) => {
     const { renderer } = scripted([
-      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
+      output([{ ...owing(1, OWED), trouble: TROUBLE }], [["lanes", "frame"]]),
       redraw,
     ]);
-    const { answered } = await answer(renderer, [], [], undefined, {
+    const { answered, facts } = await answer(renderer, [], [], undefined, {
       moved: async () => ({ kind: "moved" }),
       waitEndsAt: 5000,
     });
     expect(answered.outcome.kind).not.toBe("ok");
     expect(answered.stated).toMatchObject({ trouble: TROUBLE });
+    expect(facts.get("lanes")).toBe("frame");
   });
 
   test("a replaced frame whose redraw the close refuses still states what the frame met", async () => {
     const closing = new AbortController();
     const { renderer, requests } = scripted(
-      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
+      output([{ ...owing(1, OWED), trouble: TROUBLE }], [["lanes", "frame"]]),
     );
-    const { answered } = await answer(renderer, [], [], undefined, {
+    const { answered, facts } = await answer(renderer, [], [], undefined, {
       moved: async () => {
         closing.abort();
         return { kind: "moved" };
@@ -1074,6 +1076,7 @@ describe("what an answer says its event is judged by", () => {
     expect(answered.outcome.kind).toBe("closing");
     expect(requests).toHaveLength(1);
     expect(answered.stated).toMatchObject({ trouble: TROUBLE });
+    expect(facts.get("lanes")).toBe("frame");
   });
 
   test("a throw past the lookup is answered as a failure that states the checkout and the frame drawn, which is settled once", async () => {
