@@ -14,6 +14,7 @@ import { paneKey, type TmuxHint } from "../tmux-hint.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { BarPaneHost } from "./lane-setup.js";
+import type { PaneVisibility } from "./pane-visibility.js";
 
 export interface WindowDemand {
   readonly pane: TmuxHint | undefined;
@@ -30,6 +31,16 @@ type Resolved =
       readonly placement: WindowPlacement;
     }
   | { readonly kind: "refuse"; readonly reason: string };
+
+// [LAW:types-are-the-program] A session whose follower ended waits: parked
+// while the host's view shows no pane for it, or until a restart is due.
+type Waiting =
+  | { readonly kind: "parked"; readonly pane: TmuxHint }
+  | {
+      readonly kind: "restarting";
+      readonly pane: TmuxHint;
+      readonly cancel: () => void;
+    };
 
 interface Following {
   readonly channel: Channel;
@@ -51,10 +62,7 @@ export class WindowFollowers {
   // ended, until the next one speaks.
   private readonly said = observable.map<SessionId, string>();
   private readonly active = new Map<SessionId, Following>();
-  private readonly waiting = new Map<
-    SessionId,
-    { target: string; cancelRetry?: () => void }
-  >();
+  private readonly waiting = new Map<SessionId, Waiting>();
   private readonly stopLogging: () => void;
   private closing = false;
 
@@ -64,8 +72,9 @@ export class WindowFollowers {
     private readonly clock: Timekeeper,
     log: DaemonLogger,
     private readonly supported: boolean,
-    // Why the host cannot hear a tmux server, from its one observer of it.
-    private readonly loss: (socket: string) => string | undefined,
+    // The host's one observer of each tmux server: why it cannot hear one,
+    // and the panes it last read there.
+    private readonly servers: Pick<PaneVisibility, "loss" | "view">,
   ) {
     // [LAW:nothing-unseen] A session's window issue is logged as it changes.
     this.stopLogging = reaction(
@@ -92,7 +101,7 @@ export class WindowFollowers {
     const want = this.desired.get(session);
     if (want === undefined) return undefined;
     if (want.kind === "refuse") return want.reason;
-    const lost = this.loss(want.pane.socket);
+    const lost = this.servers.loss(want.pane.socket);
     if (lost !== undefined)
       return `The host cannot observe this tmux server: ${lost}`;
     return this.said.get(session) || undefined;
@@ -117,6 +126,28 @@ export class WindowFollowers {
     for (const [session, follower] of this.active)
       if (this.live(session, follower) && follower.pane.socket === socket)
         follower.channel.write(encodeHostCommand({ kind: "tmux" }));
+  }
+
+  // [LAW:single-enforcer] Whether Claude's pane is gone is the host's view's
+  // to say. A session parked on a follower's report that its pane closed
+  // follows again once the host reads that pane on its server: a new server
+  // at the same socket, or one heard again after its socket came back.
+  viewed(socket: string) {
+    let unparked = false;
+    for (const [sid, wait] of this.waiting)
+      if (
+        wait.kind === "parked" &&
+        wait.pane.socket === socket &&
+        this.shows(wait.pane)
+      ) {
+        this.waiting.delete(sid);
+        unparked = true;
+      }
+    if (unparked) this.reconcile();
+  }
+
+  private shows(pane: TmuxHint): boolean {
+    return this.servers.view(pane.socket)?.panes.has(pane.pane) === true;
   }
 
   // The tmux servers a followed session lays out on, which the host observes.
@@ -156,8 +187,11 @@ export class WindowFollowers {
     });
     for (const [sid, wait] of this.waiting) {
       const want = this.desired.get(sid);
-      if (want?.kind !== "follow" || paneKey(want.pane) !== wait.target) {
-        wait.cancelRetry?.();
+      if (
+        want?.kind !== "follow" ||
+        paneKey(want.pane) !== paneKey(wait.pane)
+      ) {
+        if (wait.kind === "restarting") wait.cancel();
         this.waiting.delete(sid);
       }
     }
@@ -257,31 +291,33 @@ export class WindowFollowers {
         this.active.delete(sid);
         if (this.closing) return;
         if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
-          const target = paneKey(pane);
-          if (
+          const closed =
             !result.ok &&
             result.reason === "non-zero" &&
-            result.exitCode === SOURCE_PANE_CLOSED
-          ) {
-            this.report(sid, "Claude's tmux pane closed");
-            this.waiting.set(sid, { target });
-          } else {
-            this.report(
-              sid,
-              reason ||
-                (result.ok ? "Window follower exited" : whyFailed(result)),
-            );
-            const cancelRetry = this.clock.after(
-              `window follower restart ${sid}`,
-              5000,
-              () => {
-                this.waiting.delete(sid);
-                this.reconcile();
-              },
-              { unref: true },
-            );
-            this.waiting.set(sid, { target, cancelRetry });
-          }
+            result.exitCode === SOURCE_PANE_CLOSED;
+          this.report(
+            sid,
+            closed
+              ? "Claude's tmux pane closed"
+              : reason ||
+                  (result.ok ? "Window follower exited" : whyFailed(result)),
+          );
+          if (closed && !this.shows(pane))
+            this.waiting.set(sid, { kind: "parked", pane });
+          else
+            this.waiting.set(sid, {
+              kind: "restarting",
+              pane,
+              cancel: this.clock.after(
+                `window follower restart ${sid}`,
+                5000,
+                () => {
+                  this.waiting.delete(sid);
+                  this.reconcile();
+                },
+                { unref: true },
+              ),
+            });
         }
         this.reconcile();
       } finally {
@@ -292,7 +328,8 @@ export class WindowFollowers {
 
   async close(): Promise<void> {
     this.closing = true;
-    for (const wait of this.waiting.values()) wait.cancelRetry?.();
+    for (const wait of this.waiting.values())
+      if (wait.kind === "restarting") wait.cancel();
     for (const follower of this.active.values()) follower.stop();
     await Promise.all(
       [...this.active.values()].map((follower) => follower.gone),

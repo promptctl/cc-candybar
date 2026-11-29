@@ -17,6 +17,7 @@ import { OWNER_CONTEXT, whyFailed } from "../proc/launcher.js";
 import { tmuxExecutable } from "../proc/tmux.js";
 import type { WindowPlacement } from "../config/lanes.js";
 import { WindowLayout } from "./layout.js";
+import { LayoutReads } from "./layout-reads.js";
 import { holdReservation } from "./reservation.js";
 import { WindowIssues } from "./issues.js";
 import { clientKey, type Availability, type Client } from "./availability.js";
@@ -105,8 +106,11 @@ async function follow(
   let sourceRetired = false;
   let appliedLayout = "";
   let layoutCanDraw = false;
-  let refreshPending = false;
-  let refreshing: Promise<void> | undefined;
+  const reads = new LayoutReads(world.clock, {
+    read: readLayout,
+    failed: layoutFailed,
+    open: () => owned && !closed,
+  });
   let stopped!: () => void;
   const stopping = new Promise<void>((resolve) => {
     stopped = resolve;
@@ -167,7 +171,7 @@ async function follow(
     const next = Math.max(1, rows);
     if (height !== next) {
       height = next;
-      if (placement === "inset") refresh();
+      if (placement === "inset") reads.wake();
     }
   }
   const subscribe = (mode: "draw" | "measure") => {
@@ -228,14 +232,14 @@ async function follow(
     switch (message.kind) {
       case "owned":
         owned = true;
-        refresh();
+        reads.wake();
         break;
       case "availability": {
         const observation = message;
         const key = clientKey(observation);
         if (watching.has(key)) {
           observations.set(key, observation);
-          refresh();
+          reads.wake();
         }
         break;
       }
@@ -290,57 +294,41 @@ async function follow(
         throw new Error("Unknown native window event");
     }
   }
-  function refresh() {
-    refreshPending = true;
-    if (refreshing || closed || !owned) return;
-    refreshing = (async () => {
-      while (refreshPending && !closed) {
-        refreshPending = false;
-        try {
-          const requested = placement;
-          const next = await layout.locate(
-            requested,
-            height,
-            target,
-            observations,
-          );
-          if (next.closed) sourceRetired = true;
-          if (requested !== placement || closed) continue;
-          watching = new Set(next.clients.map(clientKey));
-          for (const key of observations.keys())
-            if (!watching.has(key)) observations.delete(key);
-          const clients = JSON.stringify(next.clients);
-          if (clients !== observedClients) {
-            observedClients = clients;
-            send({ kind: "clients", clients: next.clients });
-          }
-          if (next.selected) target = next.selected;
-          else if (target && !watching.has(clientKey(target)))
-            target = undefined;
-          layoutCanDraw = next.selected !== undefined;
-          issues.setLayout(next.issue ?? "");
-          if (next.measureHeight) subscribe("measure");
-          else if (!layoutCanDraw || feedMode === "measure") unsubscribe();
-          const encoded = JSON.stringify(next.layout);
-          if (encoded !== appliedLayout) {
-            send(next.layout);
-            appliedLayout = encoded;
-          }
-          if (next.closed) stop();
-        } catch (error) {
-          layoutCanDraw = false;
-          issues.setLayout(String(error));
-          unsubscribe();
-          const hidden = { kind: "layout", placement: "hidden" };
-          const encoded = JSON.stringify(hidden);
-          if (encoded !== appliedLayout) send(hidden);
-          appliedLayout = encoded;
-        }
-      }
-    })().finally(() => {
-      refreshing = undefined;
-      if (refreshPending && !closed) refresh();
-    });
+  async function readLayout(): Promise<void> {
+    const requested = placement;
+    const next = await layout.locate(requested, height, target, observations);
+    if (next.closed) sourceRetired = true;
+    // A placement that moved during the read has woken another.
+    if (requested !== placement || closed) return;
+    watching = new Set(next.clients.map(clientKey));
+    for (const key of observations.keys())
+      if (!watching.has(key)) observations.delete(key);
+    const clients = JSON.stringify(next.clients);
+    if (clients !== observedClients) {
+      observedClients = clients;
+      send({ kind: "clients", clients: next.clients });
+    }
+    if (next.selected) target = next.selected;
+    else if (target && !watching.has(clientKey(target))) target = undefined;
+    layoutCanDraw = next.selected !== undefined;
+    issues.setLayout(next.issue ?? "");
+    if (next.measureHeight) subscribe("measure");
+    else if (!layoutCanDraw || feedMode === "measure") unsubscribe();
+    const encoded = JSON.stringify(next.layout);
+    if (encoded !== appliedLayout) {
+      send(next.layout);
+      appliedLayout = encoded;
+    }
+    if (next.closed) stop();
+  }
+  function layoutFailed(error: unknown) {
+    layoutCanDraw = false;
+    issues.setLayout(String(error));
+    unsubscribe();
+    const hidden = { kind: "layout", placement: "hidden" };
+    const encoded = JSON.stringify(hidden);
+    if (encoded !== appliedLayout) send(hidden);
+    appliedLayout = encoded;
   }
   const commands = lineSplitter((line) => {
     try {
@@ -355,7 +343,7 @@ async function follow(
       // would order the host's reads against this follower's own splits; the
       // escape deletes the per-session follower and its reservation
       // (brandon-window-apps-tz22.8j7).
-      refresh();
+      reads.wake();
     } catch (error) {
       writeStatus(String(error));
       stop();
@@ -371,8 +359,9 @@ async function follow(
   } finally {
     unsubscribe();
     try {
-      await refreshing;
+      await reads.settled();
     } finally {
+      reads.close();
       panel.end();
       await panelEnd;
       process.stdin.off("data", commands.push).pause();

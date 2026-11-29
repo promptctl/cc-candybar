@@ -753,10 +753,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         authority.observed(socket, view);
         declaredSurfaces.observed(socket, view);
         frameFeeds.announce();
+        windowFollowers.viewed(socket);
       },
       moved: (socket) => windowFollowers.tmuxMoved(socket),
     },
     log,
+    clock,
   );
   const windowFollowers = new WindowFollowers(
     launcher,
@@ -764,7 +766,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     clock,
     log,
     inputs.nativeWindowSupported,
-    (socket) => paneVisibility.loss(socket),
+    paneVisibility,
   );
   // [LAW:single-enforcer] A window follower hears its tmux server only
   // through this host's one observer of it, so the servers followers lay out
@@ -803,7 +805,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
   }
 
-  function reconcileTmux(retry?: string, changed?: CheckedRenderRequest): void {
+  // `live` is a tmux server a statusline request just came from.
+  function reconcileTmux(live?: string, changed?: CheckedRenderRequest): void {
     if (!serving()) return;
     const sources = new Map<string, TmuxHint>();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
@@ -834,7 +837,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       if (req.hints.tmux) sockets.add(req.hints.tmux.socket);
     }
     for (const socket of windowFollowers.sockets()) sockets.add(socket);
-    paneVisibility.reconcile(sockets, retry);
+    paneVisibility.reconcile(sockets, live);
     // A saved switch or a returning physical hello can arrive after the
     // render. Replay cached candidates only when their source gains interest.
     if ([...sources.keys()].some((key) => !previous.has(key))) {

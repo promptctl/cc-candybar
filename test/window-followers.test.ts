@@ -6,6 +6,7 @@ import {
   runInAction,
 } from "mobx";
 import { SOURCE_PANE_CLOSED } from "../src/bar-window/exit";
+import type { TmuxServerView } from "../src/daemon/pane-visibility";
 import { WindowFollowers } from "../src/daemon/window-followers";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
 import type { ChannelOpts, LaunchResult } from "../src/proc/launcher";
@@ -14,10 +15,11 @@ import { heldClock } from "./helpers/held-clock";
 const OK: LaunchResult = { ok: true, stdout: "", stderr: "", exitCode: 0 };
 
 // Followers that never run: each channel ends when the test says so. The
-// host's losses stand in for its observer of each server.
+// host's losses and views stand in for its observer of each server.
 function followers() {
   const clock = heldClock(new Date(0));
   const losses = observable.map<string, string>();
+  const views = new Map<string, TmuxServerView>();
   const log = jest.fn();
   const channels: Array<{
     opts: ChannelOpts;
@@ -41,9 +43,12 @@ function followers() {
     clock,
     log,
     true,
-    (socket) => losses.get(socket),
+    {
+      loss: (socket) => losses.get(socket),
+      view: (socket) => views.get(socket) ?? null,
+    },
   );
-  return { clock, channels, windows, losses, log };
+  return { clock, channels, windows, losses, views, log };
 }
 
 test("placement changes reuse a follower and a new session waits for the pane's prior owner to exit", async () => {
@@ -205,4 +210,49 @@ test("a demand for one session re-derives no other session's issue", () => {
   );
   expect(derived).toBe(2);
   stop();
+});
+
+test("a follower's report that Claude's pane closed parks its session only while the host reads no such pane", async () => {
+  const { clock, channels, windows, views } = followers();
+  const a = sessionIdOf("a");
+  const pane = { socket: "/tmp/one", pane: "%1", truecolor: null };
+  const closed: LaunchResult = {
+    ok: false,
+    reason: "non-zero",
+    exitCode: SOURCE_PANE_CLOSED,
+    stdout: "",
+    stderr: "",
+    signal: null,
+  };
+  const showing = (id: string): TmuxServerView => ({
+    serverPid: 7,
+    panes: new Map([
+      [id, { shown: true, zoomed: false, mouse: false, process: null }],
+    ]),
+  });
+  windows.declare(new Map([[a, { pane, placement: "inset" }]]));
+  // The host still reads the pane, so the report is not the last word.
+  views.set("/tmp/one", showing("%1"));
+  channels[0]!.finish(closed);
+  await clock.settle(0);
+  expect(windows.issue(a)).toBe("Claude's tmux pane closed");
+  await clock.settle(5000);
+  expect(channels).toHaveLength(2);
+  // Gone from the host's view too: the session waits, through any delay.
+  views.set("/tmp/one", showing("%9"));
+  channels[1]!.finish(closed);
+  await clock.settle(0);
+  windows.viewed("/tmp/one");
+  await clock.settle(60_000);
+  expect(channels).toHaveLength(2);
+  windows.viewed("/tmp/other");
+  expect(channels).toHaveLength(2);
+  // Heard again on its server: a new server there, or the old one back.
+  views.set("/tmp/one", showing("%1"));
+  windows.viewed("/tmp/one");
+  expect(channels).toHaveLength(3);
+  expect(channels[2]!.opts.args).toContain("%1");
+  const ended = windows.close();
+  channels[2]!.finish();
+  await ended;
 });

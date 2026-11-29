@@ -1,4 +1,6 @@
 import { observable, runInAction } from "mobx";
+import type { Timekeeper } from "../time.js";
+import { backedOffMs, type Every } from "../utils/period.js";
 import type { TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
@@ -108,12 +110,21 @@ export function readServer(raw: string): ServerRead {
   };
 }
 
+// A lost server is observed again after a delay that doubles with each loss
+// in a row, so one that stays gone costs a guardian launch a minute at most.
+const RETRY: Every = { okMs: 0, failedMs: 5000 };
+const RETRY_MAX_MS = 60_000;
+
 interface Observation {
   view: TmuxServerView | null;
-  // What window followers lay out from at this observation's last read.
+  // What window followers were last woken for on this server.
   layout: string | null;
+  // Observations of this server lost in a row, this one's included once lost.
+  lostInRow: number;
   ended: boolean;
   close: (() => void) | null;
+  // The next observation of a server this one lost.
+  retry: { readonly due: number; readonly cancel: () => void } | null;
 }
 
 function sameServerView(a: TmuxServerView | null, b: TmuxServerView): boolean {
@@ -156,10 +167,16 @@ export class PaneVisibility {
       readonly moved: (socket: string) => void;
     },
     private readonly log: DaemonLogger,
+    private readonly clock: Pick<Timekeeper, "after" | "monotonic">,
   ) {}
 
   loss(socket: string): string | undefined {
     return this.losses.get(socket);
+  }
+
+  // The panes of the server's last read, while it is heard.
+  view(socket: string): TmuxServerView | null {
+    return this.servers.get(socket)?.view ?? null;
   }
 
   shown(hint: TmuxHint | null | undefined): boolean {
@@ -172,34 +189,72 @@ export class PaneVisibility {
     return this.servers.get(socket)?.ended === true;
   }
 
-  reconcile(wanted: ReadonlySet<string>, retrySocket?: string): void {
+  // `live` is a server a statusline request just came from.
+  reconcile(wanted: ReadonlySet<string>, live?: string): void {
     for (const [socket, observation] of this.servers) {
       if (wanted.has(socket)) continue;
       this.servers.delete(socket);
       runInAction(() => this.losses.delete(socket));
+      observation.retry?.cancel();
       observation.close?.();
       if (observation.view) this.heard.changed(socket, null);
     }
     for (const socket of wanted) {
       const held = this.servers.get(socket);
-      if (!held || (socket === retrySocket && held.ended)) this.start(socket);
+      if (!held) this.start(socket);
+      // [LAW:single-enforcer] A request from a lost server is evidence it is
+      // alive, so its retry, backed off while nothing spoke from it, comes due
+      // after the first delay instead. Never sooner: requests at any rate
+      // observe it again once a delay at most.
+      else if (
+        socket === live &&
+        held.retry &&
+        held.retry.due - this.clock.monotonic() > RETRY.failedMs
+      ) {
+        held.lostInRow = 0;
+        this.retryAfter(socket, held, RETRY.failedMs);
+      }
     }
   }
 
+  // [LAW:single-enforcer] The observation owns its recovery: a server it lost
+  // is observed again while it is wanted, so a follower there is not left deaf
+  // until a statusline request happens to name the server. Dropping or
+  // replacing the observation cancels this.
+  private retryAfter(socket: string, held: Observation, ms: number): void {
+    held.retry?.cancel();
+    held.retry = {
+      due: this.clock.monotonic() + ms,
+      cancel: this.clock.after(
+        `tmux observation retry ${socket}`,
+        ms,
+        () => this.start(socket),
+        { unref: true },
+      ),
+    };
+  }
+
   private start(socket: string): void {
+    const prior = this.servers.get(socket);
     const held: Observation = {
       view: null,
-      layout: null,
+      // A restart compares against what followers were last woken for, so
+      // one that finds nothing moved wakes none.
+      layout: prior?.layout ?? null,
+      lostInRow: prior?.ended ? prior.lostInRow : 0,
       ended: false,
       close: null,
+      retry: null,
     };
-    const prior = this.servers.get(socket);
     this.servers.set(socket, held);
+    prior?.retry?.cancel();
     prior?.close?.();
     const lost = (reason: string) => {
       if (this.servers.get(socket) !== held || held.ended) return;
       held.ended = true;
       held.view = null;
+      held.lostInRow += 1;
+      const fresh = !this.losses.has(socket);
       if (this.losses.get(socket) !== reason)
         this.log(
           "warn",
@@ -210,7 +265,14 @@ export class PaneVisibility {
       held.close = null;
       close?.();
       this.heard.changed(socket, null);
-      this.heard.moved(socket);
+      // A loss wakes the followers there once, as it begins, since each may
+      // find its server ended. A failed restart continues the same loss.
+      if (fresh) this.heard.moved(socket);
+      this.retryAfter(
+        socket,
+        held,
+        backedOffMs(RETRY, held.lostInRow, RETRY_MAX_MS),
+      );
     };
     try {
       const close = this.observer.observe(socket, {
@@ -225,6 +287,7 @@ export class PaneVisibility {
             return;
           }
           runInAction(() => this.losses.delete(socket));
+          held.lostInRow = 0;
           const { view } = read;
           if (!sameServerView(held.view, view)) {
             held.view = view;

@@ -6,8 +6,8 @@ import path from "node:path";
 // [LAW:single-enforcer] A reservation pane holds a connection to the
 // follower that split it and removes its own pane once that connection ends.
 // The kernel ends it when the follower ends, however it ends, the host's
-// death included, so tmux removes the rows then and nothing else removes
-// them.
+// death included. While the follower runs, its layout resizes or removes its
+// own rows; once it is gone, nothing else has to.
 export interface Reservation {
   readonly title: string;
   // The follower's socket that each of its reservation panes connects to.
