@@ -244,9 +244,10 @@ export class PaneVisibility {
     const prior = this.servers.get(socket);
     const held: Observation = {
       view: null,
-      // A restart compares against what followers were last woken for, so
-      // one that finds nothing moved wakes none.
-      layout: prior?.layout ?? null,
+      // A new observation's first read always wakes the followers: before it
+      // came the loss's wake, after which each read whatever the server then
+      // held, which the host never saw.
+      layout: null,
       lostInRow: prior?.ended ? prior.lostInRow : 0,
       ended: false,
       close: null,

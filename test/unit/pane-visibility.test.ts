@@ -233,7 +233,7 @@ test("a lost server is observed again on its own, later each time it stays lost,
   expect(timers.due()).toEqual([]);
 });
 
-test("a loss wakes the followers once as it begins; a failed restart, or one that finds nothing moved, wakes none", () => {
+test("a loss wakes the followers once as it begins, a failed restart wakes none, and the first read after it wakes them once more", () => {
   const { visibility, registrations, moved, timers } = harness();
   visibility.reconcile(new Set(["/a"]));
   const layout = "L %1|$1|@1|0|0|80|23|0|1";
@@ -244,11 +244,16 @@ test("a loss wakes the followers once as it begins; a failed restart, or one tha
   timers.fire();
   registrations.at(-1)!.events.lost("guardian died");
   timers.fire();
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
   expect(moved).toHaveBeenCalledTimes(1);
-  expect(visibility.loss("/a")).toBeUndefined();
-  registrations.at(-1)!.events.lost("guardian died");
+  // The layout matches the host's last read, but the followers read the
+  // server at the loss's wake, which may have moved since, so it wakes them.
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
   expect(moved).toHaveBeenCalledTimes(2);
+  expect(visibility.loss("/a")).toBeUndefined();
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  expect(moved).toHaveBeenCalledTimes(2);
+  registrations.at(-1)!.events.lost("guardian died");
+  expect(moved).toHaveBeenCalledTimes(3);
 });
 
 test("a request from a lost server brings its backed-off retry forward to the first delay, and never puts one off", () => {
