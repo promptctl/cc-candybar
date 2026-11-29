@@ -299,8 +299,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       level,
       phase.kind === "closed" ? `after close: ${msg}` : msg,
     );
-  // [LAW:one-source-of-truth] one cache instance per daemon process — multiple
-  // instances would defeat the share-across-sessions invariant.
+  // [LAW:one-source-of-truth] One stats record per daemon process, so a stats
+  // reply counts every session it serves.
   const stats = new RuntimeStats(clock);
   const recordings =
     inputs.openRecording &&
@@ -503,8 +503,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           shownEvent satisfies never;
       }
     }
-    // [LAW:dataflow-not-control-flow] Writers can confirm independently;
-    // publish new facts only when the first confirmation changes an owner.
+    // [LAW:dataflow-not-control-flow] exception: the faults are compared whole,
+    // so an unconditional restatement would move nothing. This runs for every
+    // frame a client delivers, so it restates only when a confirmation moved
+    // an owner.
     if (changed) restateFaults();
   };
   // [LAW:no-silent-failure] What the clock's tasks threw, taken as it comes,
@@ -587,10 +589,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         : [],
   });
   const renderSightings = new RenderSightings();
-  // [LAW:one-source-of-truth] One provider per data shape, shared across every
-  // render in this daemon, built by the one constructor every renderer uses
-  // (payload-providers.ts). The render cache owns DSL-state-per-config; these
-  // serve the augmented payload that flows through every render.
   // [LAW:single-enforcer] The daemon's one record of every source's refreshes:
   // the providers', and each config's user sources (the render cache's).
   const refreshLedger = new RefreshLedger(log);
@@ -615,6 +613,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     ledger: refreshLedger,
     logger: log,
   });
+  // [LAW:one-source-of-truth] One provider per data shape, built once here and
+  // shared across every render in this daemon. The render cache owns
+  // DSL-state-per-config; these serve the augmented payload that flows through
+  // every render.
   const payloadProviders = createPayloadProviders({
     timeZone: inputs.region.timeZone,
     launcher,
@@ -1072,7 +1074,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   renderers.set(inputs.rendererName, primary);
 
   // [LAW:effects-at-boundaries] Resolve and validate a worktree bundle here,
-  // once on its admission. Ordinary statusline ticks only find the binding.
+  // once on its admission. A tick whose binding is spelled as admitted only
+  // finds it; any other spelling is resolved, with the bound entry, on each
+  // request it arrives in.
   const canonicalEntry = (name: RendererName, bundlePath: string): string => {
     try {
       if (inputs.rendererEntryOf === undefined)
