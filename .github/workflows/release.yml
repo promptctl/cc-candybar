@@ -7,9 +7,10 @@ on:
   pull_request:
     branches: [main]
 
-# [LAW:one-source-of-truth] The Mac apps' files: what their build must leave,
-# what one cache entry holds and attests, and what publish ships. The paths are
-# part of the entry's identity too, so every job names them through this list.
+# [LAW:one-source-of-truth] The Mac apps' files, as every job names them: what
+# their build must leave, what one cache entry holds, and what publish ships.
+# The paths are part of the entry's identity too. The mac-apps action spells
+# the same files as it builds them, and the build job holds the two to agree.
 env:
   MAC_APPS: |
     build/cc-candybar-url-handler
@@ -152,7 +153,7 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 1
-    needs: [checks, test-unit, test-worker, test-process, mac-apps-key, build-url-handler]
+    needs: [checks, test-unit, test-worker, test-process, build-rust, mac-apps-key, build-url-handler]
     # Runs after a red job too: a red run is the one whose records matter most.
     if: always()
     steps:
@@ -317,15 +318,6 @@ jobs:
     runs-on: ${{ needs.mac-apps-key.outputs.runner }}
     # Within the 4 the gate's chain allows after the lookup's 1.
     timeout-minutes: 3
-    # [LAW:no-ambient-temporal-coupling] Two runs on one ref that build the same
-    # inputs take turns, so the second saves after the first has, and its gate
-    # finds a committed entry instead of racing the first one's upload.
-    concurrency:
-      group: mac-apps-${{ github.ref }}-${{ needs.mac-apps-key.outputs.key }}
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -334,24 +326,14 @@ jobs:
         uses: ./.github/actions/mac-apps
 
       # [LAW:single-enforcer] The entry is the proof for every later run with
-      # these inputs, so it is saved only with every file the list names.
+      # these inputs, and cache/save stores whichever listed files exist, so
+      # this is where the action's files and the list are held to agree.
       - name: Every Mac app was built
         run: |
           set -euo pipefail
           for app in $MAC_APPS; do
             test -s "$app" || { echo "::error::$app was not built"; exit 1; }
           done
-
-      # Publish ships only bytes this workflow attested. Only main and tags can
-      # ship, a pull request's entry stays in its own scope, and a fork's run
-      # gets no OIDC token to attest with.
-      - name: Attest that this workflow built the Mac apps
-        # [LAW:dataflow-not-control-flow] exception: an attestation is for
-        # bytes that can ship, and a pull request's cannot.
-        if: github.event_name == 'push'
-        uses: actions/attest-build-provenance@v4
-        with:
-          subject-path: ${{ env.MAC_APPS }}
 
       # Last, so an entry exists only for inputs whose every check passed.
       - name: Save the passed build under its inputs
@@ -364,9 +346,10 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Not the macOS build: it skips when an earlier build is the Mac apps'
-    # proof, and a skipped need skips this job. The gate holds that proof.
-    needs: [test, build-rust]
+    # [LAW:single-enforcer] Only the gate, which holds every job before it. The
+    # macOS build skips when an earlier build is the Mac apps' proof, and a
+    # skipped need would skip this job.
+    needs: [test]
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
@@ -402,7 +385,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      attestations: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -417,29 +399,17 @@ jobs:
           pattern: cc-candybar-*
 
       # [LAW:one-source-of-truth] The Mac apps ship as the build that passed
-      # saved them, so the bytes published are the bytes checked.
+      # saved them, so the bytes published are the bytes checked. A tag reads
+      # only its own entries and main's, and only runs on those refs write
+      # them; a pull request's stay in its own scope. Every job on those refs
+      # already holds a token that can write this repository, so the cache's
+      # scope is the boundary of what a release trusts.
       - name: Restore the Mac apps that passed for these sources
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.MAC_APPS }}
           key: ${{ needs.mac-apps-key.outputs.key }}
           fail-on-cache-miss: true
-
-      # [LAW:parse-dont-validate] Any job that runs on main can write a cache
-      # entry, so the restored apps ship only once an attestation shows this
-      # workflow built them. Each line names the run, ref and commit that did.
-      - name: Verify this workflow built the Mac apps
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for app in $MAC_APPS; do
-            echo "$app:"
-            gh attestation verify "$app" --repo "$GITHUB_REPOSITORY" \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
-              --format json \
-              --jq '.[0].verificationResult.signature.certificate | "  built by \(.runInvocationURI) from \(.sourceRepositoryRef)@\(.sourceRepositoryDigest)"'
-          done
 
       - name: Stage binaries into platform packages
         run: |

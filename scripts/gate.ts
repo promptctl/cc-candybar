@@ -12,10 +12,14 @@ if (!macBuild || !needs)
   throw new Error(
     "usage: NEEDS=<toJSON(needs)> MAC_APPS_FOUND=<true|> gate.ts <mac build job>",
   );
-const failed = gateFailures(
-  parseNeeds(needs, macBuild),
-  process.env.MAC_APPS_FOUND === "true",
+const parsed = parseNeeds(needs, macBuild);
+const found = process.env.MAC_APPS_FOUND === "true";
+// The Mac apps' verdict rests on two facts read in different jobs, so the gate
+// states both whatever it decides.
+console.log(
+  `${parsed.macBuild.job}: ${parsed.macBuild.result}; a passed build of these sources was ${found ? "found" : "not found"}`,
 );
+const failed = gateFailures(parsed, found);
 // One annotation per check: a run's summary shows only an annotation's first
 // line.
 for (const line of failed) console.log(`::error title=Did not pass::${line}`);

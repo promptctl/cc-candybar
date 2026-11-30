@@ -46,8 +46,8 @@ export function parseNeeds(json: string, macBuild: string): Needs {
 
 // [LAW:single-enforcer] Every job must succeed, except the Mac apps' build: it
 // skips when an earlier build of these sources passed, and the macOS pool can
-// leave it unrun, so unless it failed it defers to a passed build found under
-// these sources. One that ran and failed fails the gate whatever was found.
+// leave it unrun. So a build that ran answers for itself, and one that did not
+// run here defers to a passed build of these sources found by the gate.
 export function gateFailures(
   { jobs, macBuild }: Needs,
   macAppsFound: boolean,
@@ -56,10 +56,17 @@ export function gateFailures(
     .filter(({ result }) => result !== "success")
     .map(({ job, result }) => `${job}: ${result}`);
   const { job, result } = macBuild;
-  if (result === "failure") return [...failed, `${job}: failure`];
-  if (macAppsFound) return failed;
-  return [
-    ...failed,
-    `${job}: ${result}, and no passed build of these sources was found`,
-  ];
+  switch (result) {
+    case "success":
+      return failed;
+    case "failure":
+      return [...failed, `${job}: failure`];
+    default:
+      return macAppsFound
+        ? failed
+        : [
+            ...failed,
+            `${job}: ${result}, and no passed build of these sources was found`,
+          ];
+  }
 }
