@@ -250,10 +250,9 @@ describe("resolveRenderEntry", () => {
         path.join(dir, "dist", "index.mjs"),
         platform,
       );
-      expect(entry).toEqual({
-        kind: "native",
-        sourcePath: fs.realpathSync(path.join(pkgDir, "bin", "cc-candybar")),
-      });
+      expect(entry).toBe(
+        fs.realpathSync(path.join(pkgDir, "bin", "cc-candybar")),
+      );
     },
   );
 
@@ -267,8 +266,7 @@ describe("resolveRenderEntry", () => {
         path.join(dir, "dist", "index.mjs"),
         platform,
       );
-      expect(entry.kind).toBe("node-shim");
-      expect(entry.sourcePath).toBe(path.join(dir, "bin", "cc-candybar"));
+      expect(entry).toBe(path.join(dir, "bin", "cc-candybar"));
     },
   );
 });

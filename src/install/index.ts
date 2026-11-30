@@ -171,31 +171,18 @@ function resolveForwarder(
   }
 }
 
-// The staged render entry: the prebuilt native binary when this platform has
-// one, else the node bin shim. Same contract either way — read hookData on
-// stdin, resolve ../dist/index.mjs by adjacency — so downstream code never
-// cares which flavor was staged. [LAW:one-type-per-behavior]
-type RenderEntry =
-  | { kind: "native"; sourcePath: string }
-  | { kind: "node-shim"; sourcePath: string };
-
-function resolveRenderEntry(sourceDist: string, platform: string): RenderEntry {
+// The path the render entry is staged from: the prebuilt native binary when
+// this platform has one, else the node bin shim. Same contract either way —
+// read hookData on stdin, resolve ../dist/index.mjs by adjacency — so it is one
+// path, and downstream code never cares which flavor it is.
+// [LAW:one-type-per-behavior]
+function resolveRenderEntry(sourceDist: string, platform: string): string {
   const shipped = platformPackageFile(sourceDist, "bin/cc-candybar", platform);
-  if (shipped.kind === "found") {
-    return { kind: "native", sourcePath: shipped.path };
-  }
+  if (shipped.kind === "found") return shipped.path;
   // No package for this platform, or the optional dependency absent (pruned
   // optionals): the node shim — announced by the caller, never silent.
   // [LAW:no-silent-failure]
-  return {
-    kind: "node-shim",
-    sourcePath: path.resolve(
-      path.dirname(sourceDist),
-      "..",
-      "bin",
-      "cc-candybar",
-    ),
-  };
+  return path.resolve(path.dirname(sourceDist), "..", "bin", "cc-candybar");
 }
 
 // A file staged by a copy of its bytes and mode. The bytes are read before
@@ -211,13 +198,12 @@ function stageFile(
 }
 
 // [LAW:one-source-of-truth] The staged file is the authority on what got
-// staged. resolveRenderEntry's kind describes the *source lookup*, and on a
-// re-run from the staged runtime that lookup resolves the identity path
-// (source === dest), preserving whatever is on disk — possibly a native
-// binary from a prior install that the lookup couldn't see. So the announced
-// kind derives from the artifact itself: both flavors are ours, and the node
-// shim is a "#!" script while the native binary is Mach-O/ELF.
-function stagedEntryKind(binPath: string): RenderEntry["kind"] {
+// staged. On a re-run from the staged runtime the source lookup resolves the
+// identity path (source === dest), preserving whatever is on disk — possibly a
+// native binary from a prior install that the lookup couldn't see. So the
+// announced flavor derives from the artifact itself: both flavors are ours,
+// and the node shim is a "#!" script while the native binary is Mach-O/ELF.
+function stagedEntryKind(binPath: string): "native" | "node-shim" {
   const fd = fs.openSync(binPath, "r");
   try {
     const magic = Buffer.alloc(2);
@@ -240,7 +226,6 @@ function stagedEntryKind(binPath: string): RenderEntry["kind"] {
 export interface StagedRuntime {
   binPath: string;
   distPath: string;
-  entryKind: RenderEntry["kind"];
 }
 
 // The package's runtime files, found before anything is staged, so a package
@@ -248,7 +233,7 @@ export interface StagedRuntime {
 interface RuntimeSources {
   readonly renderer: RendererAsset;
   readonly dist: string;
-  readonly entry: RenderEntry;
+  readonly entry: string;
   readonly attach: string;
   readonly preload: string;
 }
@@ -264,9 +249,9 @@ function runtimeSources(
   }
 
   const entry = resolveRenderEntry(sourceDist, machinePlatform(platform));
-  if (!fs.existsSync(entry.sourcePath)) {
+  if (!fs.existsSync(entry)) {
     throw new Error(
-      `install: render entry not found at ${entry.sourcePath}. Reinstall the package.`,
+      `install: render entry not found at ${entry}. Reinstall the package.`,
     );
   }
 
@@ -347,26 +332,21 @@ function stageRuntime(
   // A fresh inode in one rename, as the deploy script's stageExecutable
   // publishes it too: Darwin can keep the old inode's signature while an
   // earlier exec still has it mapped.
-  stageFile(changes, sources.entry.sourcePath, binPath, 0o755);
+  stageFile(changes, sources.entry, binPath, 0o755);
 
   // The pre-1.21 layout kept a second copy of the bundle as url-handler.mjs;
   // dist/index.mjs is the one staged bundle now. Remove the stale copy so it
   // can't drift. [LAW:one-source-of-truth]
   changes.remove(path.join(dir, "url-handler.mjs"));
 
-  const stagedKind = stagedEntryKind(sources.entry.sourcePath);
   const machine = machinePlatform(platform);
   changes.report(
     `Staged cc-candybar v${PACKAGE_VERSION} runtime at ${dir}\n` +
-      (stagedKind === "native"
+      (stagedEntryKind(sources.entry) === "native"
         ? `  render entry: native binary (${machine})\n`
         : `  render entry: node shim (no native binary for ${machine}; renders are correct but pay node startup)\n`),
   );
-  return {
-    binPath,
-    distPath,
-    entryKind: stagedKind,
-  };
+  return { binPath, distPath };
 }
 
 // The runtime staged on its own, as one change that stands or is put back.
@@ -513,9 +493,6 @@ function registerUrlHandler({ host, launcher }: InstallWorld): void {
   }
 
   process.stdout.write(`✓ ${APP_NAME}.app installed and registered.\n`);
-  process.stdout.write(
-    `  Test: open '${URL_SCHEME}://hello-world' && pbpaste\n`,
-  );
 }
 
 // Both installer commands prepare the same runtime and platform-owned app: the
