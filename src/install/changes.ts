@@ -152,9 +152,10 @@ export function changeInstallation<T>(
     const journal = InstallJournal.start(home);
     const publications: Array<() => void> = [];
     const reports: Array<() => void> = [];
-    // [LAW:dataflow-not-control-flow] One set of changes for the whole
-    // install, so no change can wait on a publish that has already run: once
-    // it has, a change lands as it is made, and is put back with the rest.
+    // [LAW:no-ambient-temporal-coupling] One set of changes for the whole
+    // install, and this the one owner of when they land, so no change can
+    // wait on a publish that has already run: once it has, a change lands as
+    // it is made, and is put back with the rest.
     let land = (publish: () => void): void => void publications.push(publish);
     let done: T;
     try {

@@ -673,19 +673,19 @@ function installMessage(recording: Recording): string {
     `  Tip: every bar carries a settings menu — click it (${DOOR_GLYPH} by\n` +
     `  default) for quick actions, preset switching, edit mode, and clickable\n` +
     `  theme/style/variation/shade/endcaps/wrap/padding controls.\n`;
-  switch (recording.kind) {
-    case "recorded":
-      return `✓ install complete.\n  Restart Claude Code to pick up the new statusline.\n${tip}`;
-    case "no-statusline":
-    case "runs-another":
-      return `✓ install complete.\n  The bar does not run it: the host bundle was not recorded (above).\n${tip}`;
-    case "unanswered":
-      return (
-        `✗ install incomplete: the host bundle was not recorded (above).\n` +
-        `  The rest of the install stands. Run it again once the statusLine\n` +
-        `  command says which bundle it runs.\n`
-      );
-  }
+  if (recordingFails(recording))
+    return (
+      `✗ install incomplete: the host bundle was not recorded (above).\n` +
+      `  The rest of the install stands. Run it again once the statusLine\n` +
+      `  command says which bundle it runs.\n`
+    );
+  return (
+    `✓ install complete.\n` +
+    (recording.kind === "recorded"
+      ? `  Restart Claude Code to pick up the new statusline.\n`
+      : `  The bar does not run it: the host bundle was not recorded (above).\n`) +
+    tip
+  );
 }
 
 // [LAW:effects-at-boundaries] The install's arguments, read before anything
