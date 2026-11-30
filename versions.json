@@ -4,15 +4,29 @@
     {
       "version": "pr-1000",
       "ref": "refs/pull/1000/merge",
-      "sha": "f05cba97333cbc3d415f344c34aa3b61e60a78ce",
-      "timestamp": "2026-11-30T22:21:29.926Z",
+      "sha": "2888d61fc2c0f1b93acb00109310416c798f1a9a",
+      "timestamp": "2026-11-30T23:10:12.960Z",
       "commits": [
         {
-          "sha": "f05cba97333cbc3d415f344c34aa3b61e60a78ce",
+          "sha": "2888d61fc2c0f1b93acb00109310416c798f1a9a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T15:20:31-07:00",
-          "message": "Merge 63e626301ee413e0f7bd475536999f6870e6c246 into bd9766fdf5c5ed5e14456079f7ad3352816dfb59\n"
+          "timestamp": "2026-11-30T23:08:57Z",
+          "message": "Merge 2288fb0b5c9a8f5414032baa6f5357eccb4cba1d into bd9766fdf5c5ed5e14456079f7ad3352816dfb59\n"
+        },
+        {
+          "sha": "2288fb0b5c9a8f5414032baa6f5357eccb4cba1d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T16:06:47-07:00",
+          "message": "refactor(lint): a declaration file's forms are spelled once\n\nThe browser zone's glob and its classifier each listed .d.ts, .d.mts and\n.d.cts. Both now come from one list.\n"
+        },
+        {
+          "sha": "58520d0fda77fb8aab452656664833331dcb8ee8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T16:06:47-07:00",
+          "message": "fix(ci): the release's trust checks fail closed and say what they found\n\n- check:workflows reads what it cannot evaluate as unsafe: a secret reached\n  by an expression, an input still an expression once bound, an action at a\n  ref it has no rule for, a workflow a job calls, and a local action that is\n  not composite. Its rules are keyed by the exact ref, so a bumped action is\n  read again before it passes.\n- The attestation check (mac-apps/verify, the domain's word for what it\n  does) tells \"no build attested these files\" from \"could not ask\", names\n  the cache entry to delete when another job wrote it, and hands the gate\n  one line saying what it found. The gate reports that line, not a passed\n  build as the failure.\n- publish.mjs again refuses to publish a platform package without its\n  binary, and names each package by its own package.json. stage-native\n  stages exactly the platforms whose digests it checked. A test holds the\n  package directories, install's names and the targets to\n  npm/platforms.json.\n- npm and cargo-zigbuild are pinned to exact versions. Publish stages the\n  Mac apps into each package built for a macOS target, and stops on a file\n  that is neither a Mach-O program nor text. At most three Zig mirrors are\n  tried before ziglang.org.\n- A pull request from a fork is told why its Mac apps cannot be attested.\n"
         },
         {
           "sha": "63e626301ee413e0f7bd475536999f6870e6c246",
