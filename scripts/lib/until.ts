@@ -16,35 +16,30 @@ const TICK_MS = DEBOUNCE_MS;
 export const nameOf = (what: What): string =>
   typeof what === "string" ? what : what();
 
-// [LAW:no-ambient-temporal-coupling] The budget is one real sleep, never a
-// deadline read off a clock. Jest's fake timers freeze Date, hrtime and
-// performance, and sinon would fake node:timers/promises too were the clock
-// installed on the real global; jest installs it on the sandbox's global, so
-// the module keeps real time there, and a test that fakes the clock for the
-// code it drives still gets a real deadline on what it waits for.
+const limitOf = (budgetMs: number): string => `within ${budgetMs}ms`;
+
 // [LAW:dataflow-not-control-flow] A synchronous probe answers synchronously
 // and never enters a race. An asynchronous probe is raced against the
-// budget so one that never answers (a connect to a bound socket nobody
-// accepts) still ends the wait at its budget, but the outcome is read off
+// bound so one that never answers (a connect to a bound socket nobody
+// accepts) still ends the wait at its bound, but the outcome is read off
 // what the probe wrote, not off which promise won: an answer that landed is
-// honoured whichever settled first, and a probe still in flight at expiry
+// honoured whichever settled first, and a probe still in flight at the bound
 // is left behind. [LAW:no-silent-failure] exception: its late answer is
 // unread; the caller's wait ends loudly by name.
-// [LAW:one-source-of-truth] THE poll loop: both named waits below, and the
-// watch-liveness retry's rounds, are one loop, so no test
-// file keeps a copy that answers false at its deadline.
+// [LAW:one-source-of-truth] THE poll loop: both named waits below, the test-end
+// wait, and the watch-liveness retry's rounds, are one loop, so no test
+// file keeps a copy that answers false at its deadline. [LAW:types-are-the-program]
+// Its bound is a signal, whether a budget's or a test's end.
 export async function holdsWithin(
   reached: Condition,
-  budgetMs: number,
+  bound: AbortSignal,
 ): Promise<boolean> {
-  const stop = new AbortController();
-  let expired = false;
-  const expiry = sleep(budgetMs, undefined, { signal: stop.signal }).then(
-    () => {
-      expired = true;
-    },
-    () => {},
-  );
+  let end!: () => void;
+  const ended = new Promise<void>((resolve) => {
+    end = resolve;
+  });
+  bound.addEventListener("abort", end, { once: true });
+  if (bound.aborted) end();
   try {
     for (;;) {
       const result = reached();
@@ -59,15 +54,46 @@ export async function holdsWithin(
             seen.failure = { error };
           },
         );
-        await Promise.race([probe, expiry]);
+        await Promise.race([probe, ended]);
         if (seen.failure) throw seen.failure.error;
       }
       if (seen.answer) return true;
-      if (seen.answer === undefined || expired) return false;
-      await sleep(TICK_MS);
+      if (bound.aborted) return false;
+      // The tick ends at the bound too, so a stopped wait never probes again.
+      await Promise.race([sleep(TICK_MS), ended]);
+      if (bound.aborted) return false;
     }
   } finally {
-    stop.abort();
+    bound.removeEventListener("abort", end);
+  }
+}
+
+// [LAW:single-enforcer] The one place a budget becomes a bound: a signal that
+// one real sleep aborts, with a reason that names the limit. The sleep lives
+// exactly as long as the wait it bounds: it holds the process open, so a script
+// whose only work is a probe that never answers still ends at its budget, by
+// name, and it is cancelled when the wait ends, so one that ends early leaves
+// nothing behind. [LAW:no-ambient-temporal-coupling] The budget is one real
+// sleep, never a deadline read off a clock. Jest's fake timers freeze Date,
+// hrtime and performance, and sinon would fake node:timers/promises too were
+// the clock installed on the real global; jest installs it on the sandbox's
+// global, so the module keeps real time there, and a test that fakes the clock
+// for the code it drives still gets a real deadline on what it waits for.
+export async function holdsWithinBudget(
+  reached: Condition,
+  budgetMs: number,
+): Promise<boolean> {
+  const budget = new AbortController();
+  const waited = new AbortController();
+  void sleep(budgetMs, undefined, { signal: waited.signal }).then(
+    () => budget.abort(new Error(limitOf(budgetMs))),
+    // Cancelled: the wait it bounds ended first.
+    () => {},
+  );
+  try {
+    return await holdsWithin(reached, budget.signal);
+  } finally {
+    waited.abort();
   }
 }
 
@@ -81,8 +107,8 @@ export async function until(
   what: What,
   budgetMs = 5_000,
 ): Promise<void> {
-  if (await holdsWithin(reached, budgetMs)) return;
-  throw new Error(`${nameOf(what)} did not hold within ${budgetMs}ms`);
+  if (await holdsWithinBudget(reached, budgetMs)) return;
+  throw new Error(`${nameOf(what)} did not hold ${limitOf(budgetMs)}`);
 }
 
 // The complement: a named condition that must keep holding for the whole
@@ -96,6 +122,6 @@ export async function throughout(
   what: What,
   budgetMs: number,
 ): Promise<void> {
-  if (await holdsWithin(() => !holds(), budgetMs))
-    throw new Error(`${nameOf(what)} stopped holding within ${budgetMs}ms`);
+  if (await holdsWithinBudget(() => !holds(), budgetMs))
+    throw new Error(`${nameOf(what)} stopped holding ${limitOf(budgetMs)}`);
 }

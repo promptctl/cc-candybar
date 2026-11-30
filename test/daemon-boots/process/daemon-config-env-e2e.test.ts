@@ -1,13 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
 import { answerRepo } from "../../helpers/repo-approval";
 import { configFlag, hookData, render, renderBody, runRealClient } from "../../helpers/daemon-e2e";
-import { type RunningDaemon } from "../../../scripts/lib/daemon/isolated";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
+import { testDir } from "../../helpers/test-end";
 
 jest.setTimeout(30_000);
 
@@ -17,30 +16,20 @@ jest.setTimeout(30_000);
 describe("brandon-config-5g8: a real client's config reaches a running daemon", () => {
   let sockPath: string;
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
-  let daemon: RunningDaemon | undefined;
   let override: string;
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-config-env-e2e");
-    ({ sockPath, env, removeTmpDirs } = prepared);
+    ({ sockPath, env } = prepared);
     delete prepared.env.CC_CANDYBAR_CONFIG;
-    projectDir = mkdtempSync(
-      path.join(os.tmpdir(), "cc-candybar-config-env-e2e-project-"),
-    );
+    projectDir = testDir("cc-candybar-config-env-e2e-project-");
     override = path.join(projectDir, "override.json5");
     writeFileSync(
       override,
       `{ segments: { a: { template: 'OVERRIDE-WINS' } }, root: { h: ['a'] } }`,
     );
-    daemon = await spawnDaemonWithEnv(prepared.env);
-  });
-
-  afterAll(async () => {
-    if (daemon) await daemon.stop();
-    rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
+    await spawnDaemonWithEnv(prepared.env);
   });
 
   // The production wiring end to end: the REAL client (`dist/index.mjs`,

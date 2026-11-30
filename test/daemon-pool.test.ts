@@ -1,12 +1,11 @@
 import { spawn } from "node:child_process";
 import { processLauncher, processProbe } from "./helpers/host";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { createDaemonPool, type DaemonPool } from "./helpers/daemon-pool";
 import { spawnTestDaemon } from "./helpers/spawn-test-daemon";
-import { untilTestEnds } from "./helpers/test-end";
+import { testDir, untilTestEnds } from "./helpers/test-end";
 import { type DaemonProcess } from "../scripts/lib/daemon/process";
 import { throughout, until } from "../scripts/lib/until";
 
@@ -15,15 +14,8 @@ import { throughout, until } from "../scripts/lib/until";
 // the arbitrateSocket pure-fold test style: full input-space coverage of the
 // mechanism the fork-bomb epic (brandon-daemon-lifecycle-gad.1) needs to hold.
 
-// [LAW:single-enforcer] Every `tmpPoolDir()` call in this file is tracked
-// here and swept once in the file-level `afterAll` — the one cleanup site,
-// so no individual test needs its own dir-removal boilerplate.
-const createdPoolDirs: string[] = [];
-function tmpPoolDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-candybar-pool-test-"));
-  createdPoolDirs.push(dir);
-  return dir;
-}
+// A pool directory, removed at the end of whatever made it.
+const tmpPoolDir = (): string => testDir("cc-candybar-pool-test-");
 
 // A slot, waited for until the test ends.
 const slotOf = (pool: DaemonPool) =>
@@ -37,16 +29,6 @@ const slotOf = (pool: DaemonPool) =>
 const passOver = (pool: DaemonPool) =>
   pool.acquire({ until: AbortSignal.abort(new Error("asked once")) });
 
-afterAll(() => {
-  for (const dir of createdPoolDirs) {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true });
-    } catch {
-      // best-effort
-    }
-  }
-  createdPoolDirs.length = 0;
-});
 
 describe("daemon pool", () => {
   test("acquires up to `size` slots concurrently, then blocks", async () => {
@@ -155,15 +137,11 @@ describe("the pool holds a spawn to its ceiling", () => {
     const pool = createDaemonPool(tmpPoolDir(), 2, processProbe);
     const markers = tmpPoolDir();
     const marker = (n: number): string => path.join(markers, `started-${n}`);
-    const spawned: DaemonProcess[] = [];
-    const standIn = async (n: number): Promise<DaemonProcess> => {
-      const proc = await spawnTestDaemon(process.env, pool, () => ({
+    const standIn = (n: number): Promise<DaemonProcess> =>
+      spawnTestDaemon(process.env, pool, () => ({
         bin: "/bin/sh",
         args: ["-c", `: > ${JSON.stringify(marker(n))}; exec sleep 60`],
       }));
-      spawned.push(proc);
-      return proc;
-    };
     const started = (n: number) => (): boolean => fs.existsSync(marker(n));
 
     let third: Promise<DaemonProcess> | undefined;
@@ -183,10 +161,9 @@ describe("the pool holds a spawn to its ceiling", () => {
       ).finally(() => first.stop());
       await until(started(3), "the 3rd stand-in starting once a slot freed");
     } finally {
-      // Settled, not awaited: a third that fails is named by the wait above, and
-      // the stops below run either way.
+      // Settled, not awaited: a third that fails is named by the wait above,
+      // and one that starts registers its stop before the test's end begins.
       await Promise.allSettled([third]);
-      for (const proc of spawned) await proc.stop();
     }
   });
 
@@ -199,15 +176,11 @@ describe("the pool holds a spawn to its ceiling", () => {
       bin: "/bin/sh",
       args: ["-c", "exec sleep 60"],
     }));
-    try {
-      proc.signalDaemon("SIGSTOP");
-      proc.signalDaemon("SIGCONT");
-      await expect(passOver(pool)).rejects.toThrow(/no free slot/);
-      await proc.stop();
-      (await passOver(pool)).release();
-    } finally {
-      await proc.stop();
-    }
+    proc.signalDaemon("SIGSTOP");
+    proc.signalDaemon("SIGCONT");
+    await expect(passOver(pool)).rejects.toThrow(/no free slot/);
+    await proc.stop();
+    (await passOver(pool)).release();
   });
 
   // [LAW:no-ambient-temporal-coupling] Once its exit is seen, the pid a

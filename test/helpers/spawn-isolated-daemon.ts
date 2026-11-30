@@ -1,8 +1,7 @@
 // The suite's isolated daemons: scripts/lib/daemon/isolated.ts's over the
 // worker's environment (test/setup.ts isolated it from the developer's), each
 // started from the machine-wide daemon pool, so every real daemon a test
-// starts counts against the ceiling. A start waits for its slot and its first
-// answer until its test ends.
+// starts counts against the ceiling.
 import {
   prepareIsolatedDaemonEnv as prepareOver,
   startDaemonWithEnv,
@@ -12,27 +11,37 @@ import {
   type RunningDaemon,
 } from "../../scripts/lib/daemon/isolated";
 import type { DaemonEntry } from "../../scripts/lib/daemon/process";
-import { fromThePool } from "./spawn-test-daemon";
-import { untilTestEnds } from "./test-end";
+import { fromThePool, startedFromThePool } from "./spawn-test-daemon";
+import { atTestEnd } from "./test-end";
 
-export const prepareIsolatedDaemonEnv = (
-  tmpPrefix: string,
-): IsolatedDaemonEnv => prepareOver(tmpPrefix, process.env);
+// [LAW:single-enforcer] A test's daemon directories, removed at the end of
+// whatever prepared them. A daemon started in them registers its stop later,
+// so it is gone before they are, and a caller holds no removal of its own.
+export type TestDaemonEnv = Omit<IsolatedDaemonEnv, "removeTmpDirs">;
+
+export function prepareIsolatedDaemonEnv(tmpPrefix: string): TestDaemonEnv {
+  const { removeTmpDirs, ...prepared } = prepareOver(tmpPrefix, process.env);
+  atTestEnd(`the daemon directories under ${prepared.root}`, removeTmpDirs);
+  return prepared;
+}
 
 export const spawnDaemonWithEnv = (
   env: NodeJS.ProcessEnv,
   entry?: DaemonEntry,
 ): Promise<RunningDaemon> =>
-  untilTestEnds(
+  startedFromThePool(
     (ended) => startDaemonWithEnv(env, fromThePool(ended), ended, entry),
-    "the isolated daemon to start",
+    (daemon) => ({
+      what: `the daemon at ${daemon.sockPath}`,
+      stop: () => daemon.stop(),
+    }),
   );
 
 export const spawnIsolatedDaemon = (
   tmpPrefix: string,
   entry?: DaemonEntry,
 ): Promise<IsolatedDaemonHandle> =>
-  untilTestEnds(
+  startedFromThePool(
     (ended) =>
       startIsolatedDaemon(
         tmpPrefix,
@@ -41,5 +50,8 @@ export const spawnIsolatedDaemon = (
         ended,
         entry,
       ),
-    "the isolated daemon to start",
+    (handle) => ({
+      what: `the daemon at ${handle.sockPath}`,
+      stop: () => handle.cleanup(),
+    }),
   );

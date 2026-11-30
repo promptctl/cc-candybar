@@ -55,7 +55,6 @@ const REPLY_BUDGET_MS = 10_000;
 
 describe("a daemon built while a closed one's work unwinds", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let bin: string;
   let up: InWorkerDaemon[];
@@ -83,7 +82,7 @@ describe("a daemon built while a closed one's work unwinds", () => {
 
   beforeEach(() => {
     up = [];
-    ({ env, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-restart-launch"));
+    ({ env } = prepareIsolatedDaemonEnv("ccb-restart-launch"));
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-restart-"));
     mkdirSync(path.join(projectDir, ".git"));
     const configDir = path.join(env.XDG_CONFIG_HOME!, "cc-candybar");
@@ -116,7 +115,6 @@ esac
     for (const daemon of up.reverse()) await daemon.stop();
     rmSync(projectDir, { recursive: true, force: true });
     rmSync(bin, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   test("its next launch is refused, and neither the new daemon's stats nor its close sees it", async () => {

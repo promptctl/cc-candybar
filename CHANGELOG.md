@@ -1,3 +1,9 @@
+## [1.245.6](https://github.com/promptctl/cc-candybar/compare/v1.245.5...v1.245.6) (2026-11-30)
+
+### Bug Fixes
+
+* **install:** a timed-out or interrupted install question leaves nothing its command started running ([#997](https://github.com/promptctl/cc-candybar/issues/997)) ([023c773](https://github.com/promptctl/cc-candybar/commit/023c773ee940ef657d53aaf20ec7eae84686a293))
+
 ## [1.245.5](https://github.com/promptctl/cc-candybar/compare/v1.245.4...v1.245.5) (2026-11-30)
 
 ### Bug Fixes

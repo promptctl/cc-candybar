@@ -44,7 +44,6 @@ const STILL = `{ segments: { mark: { template: 'mark' } }, root: { h: ['mark'] }
 
 describe("a render answers in the encoding it asks for", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let daemon: InWorkerDaemon;
 
@@ -59,7 +58,7 @@ describe("a render answers in the encoding it asks for", () => {
 
   beforeAll(() => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-encoding-e2e");
-    ({ env, removeTmpDirs } = prepared);
+    ({ env } = prepared);
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-encoding-"));
     daemon = startDaemon(prepared.env, {
       clock: heldClock(new Date(), reportingClock),
@@ -69,7 +68,6 @@ describe("a render answers in the encoding it asks for", () => {
   afterAll(async () => {
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   // One render sent once, where a retrying helper logs an event per attempt.

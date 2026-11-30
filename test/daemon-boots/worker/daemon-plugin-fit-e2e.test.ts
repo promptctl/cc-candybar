@@ -101,7 +101,6 @@ interface Call {
 
 describe("another program's plugin, as such a program ships it, on a daemon", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let root: string;
   let projectDir: string;
   let claudeDir: string;
@@ -113,7 +112,7 @@ describe("another program's plugin, as such a program ships it, on a daemon", ()
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-plugin-fit");
-    ({ env, removeTmpDirs } = prepared);
+    ({ env } = prepared);
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "cc-candybar-plugin-fit-")));
     projectDir = path.join(root, "project");
     claudeDir = path.join(root, "claude");
@@ -146,7 +145,6 @@ describe("another program's plugin, as such a program ships it, on a daemon", ()
   afterAll(async () => {
     await daemon?.stop();
     fs.rmSync(root, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   // The session's request: its hook JSON, the Claude Code directory its

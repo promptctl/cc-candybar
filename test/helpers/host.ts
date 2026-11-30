@@ -11,7 +11,7 @@ import type { Timekeeper } from "../../src/time";
 // its runtime this hook and runs what it is given after the file's last hook.
 // Only a test file's runtime loads this module.
 declare global {
-  function releaseTestFixture(release: () => Promise<void>): void;
+  function releaseTestFixture(what: string, release: () => Promise<void>): void;
 }
 
 // [LAW:no-ambient-temporal-coupling] This module's runtime is one test
@@ -32,7 +32,7 @@ export function fixtureLauncher(
   return launcher;
 }
 
-releaseTestFixture(async () => {
+releaseTestFixture("the file's fixture launchers", async () => {
   fileEnd.abort();
   const settled = await Promise.all(
     fixtureLaunchers.map((launcher) => launcher.settled()),

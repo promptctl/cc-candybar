@@ -60,7 +60,7 @@ function configFor(env: NodeJS.ProcessEnv): string {
 
 describe("brandon-themes-dzl: globals.palette as a rule, through the daemon", () => {
   test("the rule paints the bar and labels it; a result naming nothing renders the floor under a warning", async () => {
-    const { env, removeTmpDirs } = prepareIsolatedDaemonEnv(
+    const { env } = prepareIsolatedDaemonEnv(
       "cc-candybar-theme-rule-e2e",
     );
     configFor(env);
@@ -101,7 +101,6 @@ describe("brandon-themes-dzl: globals.palette as a rule, through the daemon", ()
     } finally {
       await daemon.stop();
       rmSync(projectDir, { recursive: true, force: true });
-      removeTmpDirs();
     }
   });
 });

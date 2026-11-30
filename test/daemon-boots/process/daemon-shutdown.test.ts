@@ -8,7 +8,7 @@ import { effectsUrl, VERB_SET_STATE } from "../../../src/click/wire";
 import { sessionStatePath } from "../../../src/daemon/paths";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { click, render, drawnLink } from "../../helpers/daemon-e2e";
-import { type IsolatedDaemonHandle, type RunningDaemon } from "../../../scripts/lib/daemon/isolated";
+import { type IsolatedDaemonHandle } from "../../../scripts/lib/daemon/isolated";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv, spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import {
   sendDaemonRequest,
@@ -81,52 +81,44 @@ describe("daemon shutdown contract", () => {
 
   test("daemon exits within budget after a shutdown request", async () => {
     const handle = await spawnDaemon();
-    try {
-      // Send the shutdown request. The daemon writes ok:true and sequences
-      // `shutdown(0)` on the response flush completion (see respond() in
-      // connection.ts). Receiving the frame at all proves flush-before-exit —
-      // a premature exit kills the socket frameless. The contract under
-      // test is ALSO the *process exit*, not just the response — the
-      // 452-corpse incident produced responses but never produced exits.
-      const resp = await sendDaemonRequest(
-        handle.sockPath,
-        { v: PROTOCOL_VERSION, kind: "shutdown" },
-        REPLY_BUDGET_MS,
-      );
-      expect(resp).toEqual({ ok: true, output: "" });
-      await expectExitWithinBudget(handle.child);
-    } finally {
-      await handle.cleanup();
-    }
+    // Send the shutdown request. The daemon writes ok:true and sequences
+    // `shutdown(0)` on the response flush completion (see respond() in
+    // connection.ts). Receiving the frame at all proves flush-before-exit —
+    // a premature exit kills the socket frameless. The contract under
+    // test is ALSO the *process exit*, not just the response — the
+    // 452-corpse incident produced responses but never produced exits.
+    const resp = await sendDaemonRequest(
+      handle.sockPath,
+      { v: PROTOCOL_VERSION, kind: "shutdown" },
+      REPLY_BUDGET_MS,
+    );
+    expect(resp).toEqual({ ok: true, output: "" });
+    await expectExitWithinBudget(handle.child);
   });
 
   test("a newer client gets VERSION_MISMATCH and the host stays up", async () => {
     const handle = await spawnDaemon();
-    try {
-      // [LAW:one-source-of-truth] Only the install's record and the running
-      // bundle's own file move the host to other code. A client ahead of the
-      // installed protocol (a worktree's build) must not end the host that
-      // every other bar draws from: the next request is answered by the same
-      // process.
-      const resp = await sendDaemonRequest(
-        handle.sockPath,
-        { v: PROTOCOL_VERSION + 1, kind: "render" },
-        REPLY_BUDGET_MS,
-      );
-      expect(resp.ok).toBe(false);
-      if (!resp.ok) {
-        expect(resp.code).toBe("VERSION_MISMATCH");
-        expect(resp.daemonV).toBe(PROTOCOL_VERSION);
-      }
-      const next = await sendDaemonRequest(
-        handle.sockPath,
-        { v: PROTOCOL_VERSION, kind: "stats" },
-        REPLY_BUDGET_MS,
-      );
-      expect(next.ok).toBe(true);
-    } finally {
-      await handle.cleanup();
+    // [LAW:one-source-of-truth] Only the install's record and the running
+    // bundle's own file move the host to other code. A client ahead of the
+    // installed protocol (a worktree's build) must not end the host that
+    // every other bar draws from: the next request is answered by the same
+    // process.
+    const resp = await sendDaemonRequest(
+      handle.sockPath,
+      { v: PROTOCOL_VERSION + 1, kind: "render" },
+      REPLY_BUDGET_MS,
+    );
+    expect(resp.ok).toBe(false);
+    if (!resp.ok) {
+      expect(resp.code).toBe("VERSION_MISMATCH");
+      expect(resp.daemonV).toBe(PROTOCOL_VERSION);
     }
+    const next = await sendDaemonRequest(
+      handle.sockPath,
+      { v: PROTOCOL_VERSION, kind: "stats" },
+      REPLY_BUDGET_MS,
+    );
+    expect(next.ok).toBe(true);
   });
 
   // [LAW:verifiable-goals] A signal, the memory backstop and the watchdog all
@@ -134,31 +126,25 @@ describe("daemon shutdown contract", () => {
   // file's debounce. So the close in that funnel is what keeps a click a recycled
   // daemon had not written yet, and only a real process has that funnel.
   test("SIGTERM flushes a pending session write before the daemon exits", async () => {
-    const { env, sockPath, stateDir, removeTmpDirs } = prepareIsolatedDaemonEnv(
+    const { env, sockPath, stateDir } = prepareIsolatedDaemonEnv(
       "cc-candybar-shutdown",
     );
     const sessionId = "shutdown-write";
-    let daemon: RunningDaemon | undefined;
-    try {
-      daemon = await spawnDaemonWithEnv(env, daemonAt(path.resolve(__dirname, "../../fixtures/shutdown-pending.ts")));
-      await render(sockPath, sessionId, stateDir);
-      await click(
-        sockPath,
-        drawnLink(sockPath, effectsUrl([
-          { verb: VERB_SET_STATE, args: [sessionId, "padding", "4"] },
-        ])),
-      );
-      const file = sessionStatePath(hostOf(env));
-      expect(readFileSync(file + ".pending", "utf8")).toBe("session-state write");
-      expect(existsSync(file)).toBe(false);
-      expect(await daemon.stop("SIGTERM")).toEqual({ code: 0, signal: null });
-      expect(existsSync(file + ".pending")).toBe(false);
+    const daemon = await spawnDaemonWithEnv(env, daemonAt(path.resolve(__dirname, "../../fixtures/shutdown-pending.ts")));
+    await render(sockPath, sessionId, stateDir);
+    await click(
+      sockPath,
+      drawnLink(sockPath, effectsUrl([
+        { verb: VERB_SET_STATE, args: [sessionId, "padding", "4"] },
+      ])),
+    );
+    const file = sessionStatePath(hostOf(env));
+    expect(readFileSync(file + ".pending", "utf8")).toBe("session-state write");
+    expect(existsSync(file)).toBe(false);
+    expect(await daemon.stop("SIGTERM")).toEqual({ code: 0, signal: null });
+    expect(existsSync(file + ".pending")).toBe(false);
 
-      const saved = JSON.parse(readFileSync(sessionStatePath(hostOf(env)), "utf8"));
-      expect(saved[sessionId]).toMatchObject({ padding: "4" });
-    } finally {
-      await daemon?.stop();
-      removeTmpDirs();
-    }
+    const saved = JSON.parse(readFileSync(sessionStatePath(hostOf(env)), "utf8"));
+    expect(saved[sessionId]).toMatchObject({ padding: "4" });
   });
 });

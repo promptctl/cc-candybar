@@ -66,14 +66,13 @@ const fieldOf =
 describe("a daemon render's event names every warning, and the indicator offers each", () => {
   const directories = manualDirectoryWatches();
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let daemon: InWorkerDaemon;
   const draws = drawRecords();
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-warn-e2e");
-    ({ env, removeTmpDirs } = prepared);
+    ({ env } = prepared);
     projectDir = mkdtempSync(
       path.join(os.tmpdir(), "cc-candybar-render-warnings-e2e-"),
     );
@@ -88,7 +87,6 @@ describe("a daemon render's event names every warning, and the indicator offers 
   afterAll(async () => {
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   const argsOf = (config: keyof typeof CONFIGS): string[] => [
@@ -325,9 +323,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
 
 describe("a warning a rule over the clock starts and stops", () => {
   test("is counted by the next frame, and cleared once it stops, while nothing about the frame moves", async () => {
-    const { env, removeTmpDirs } = prepareIsolatedDaemonEnv(
-      "cc-candybar-warn-clock",
-    );
+    const { env } = prepareIsolatedDaemonEnv("cc-candybar-warn-clock");
     const projectDir = mkdtempSync(
       path.join(os.tmpdir(), "cc-candybar-render-warnings-e2e-"),
     );
@@ -373,7 +369,6 @@ describe("a warning a rule over the clock starts and stops", () => {
     } finally {
       await daemon.stop();
       rmSync(projectDir, { recursive: true, force: true });
-      removeTmpDirs();
     }
   });
 });

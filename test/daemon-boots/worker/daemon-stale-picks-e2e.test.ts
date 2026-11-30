@@ -68,7 +68,7 @@ async function withDaemon(
   seeded: Record<string, Record<string, string>>,
   body: (rig: Rig) => Promise<void>,
 ): Promise<void> {
-  const { env, stateDir, removeTmpDirs } =
+  const { env, stateDir } =
     prepareIsolatedDaemonEnv("ccb-stale");
   const userFile = path.join(
     env.XDG_CONFIG_HOME!,
@@ -89,7 +89,6 @@ async function withDaemon(
     await body({ daemon, project, userFile });
   } finally {
     await daemon.stop();
-    removeTmpDirs();
     fs.rmSync(project, { recursive: true, force: true });
   }
 }

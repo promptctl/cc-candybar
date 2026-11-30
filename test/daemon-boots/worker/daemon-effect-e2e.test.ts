@@ -27,7 +27,6 @@ jest.setTimeout(30_000);
 
 describe("a daemon render's event names the effect it wore", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let config: string;
   let daemon: InWorkerDaemon;
@@ -36,7 +35,7 @@ describe("a daemon render's event names the effect it wore", () => {
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-effect-e2e");
-    ({ env, removeTmpDirs } = prepared);
+    ({ env } = prepared);
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-effect-e2e-"));
     config = path.join(projectDir, "shimmer.json5");
     writeFileSync(
@@ -50,7 +49,6 @@ describe("a daemon render's event names the effect it wore", () => {
   afterAll(async () => {
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   test("the first render brings the effect into force; the next reuses each row's effect on its clock", async () => {

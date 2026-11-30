@@ -21,48 +21,36 @@ jest.setTimeout(30_000);
 
 test("the stanza names the daemon's own socket and the id its key's links carry", async () => {
   const isolated = prepareIsolatedDaemonEnv("ccb-ssh-config");
-  const daemon = await spawnDaemonWithEnv(isolated.env, (env) => ({
+  await spawnDaemonWithEnv(isolated.env, (env) => ({
     bin: process.execPath,
     args: daemonArgs(BUNDLE, env),
-  })).catch((error: unknown) => {
-    isolated.removeTmpDirs();
-    throw error;
-  });
-  try {
-    const { stdout } = await exec(
-      process.execPath,
-      [BUNDLE, "ssh-config", "devbox"],
-      { env: isolated.env, timeout: 10_000 },
-    );
-    // The daemon made its key when asked for the id.
-    const key = linkKeyFromFile(linkKeyFile(isolated.stateDir))();
-    if (key.kind !== "ok") throw new Error(key.reason);
-    expect(stdout).toContain("Host devbox\n");
-    expect(stdout).toContain(
-      `  LocalForward %d/.cc-candybar/remote/${linkKeyId(key.value)}.%n.sock ${isolated.sockPath}\n`,
-    );
-  } finally {
-    await daemon.stop();
-    isolated.removeTmpDirs();
-  }
+  }));
+  const { stdout } = await exec(
+    process.execPath,
+    [BUNDLE, "ssh-config", "devbox"],
+    { env: isolated.env, timeout: 10_000 },
+  );
+  // The daemon made its key when asked for the id.
+  const key = linkKeyFromFile(linkKeyFile(isolated.stateDir))();
+  if (key.kind !== "ok") throw new Error(key.reason);
+  expect(stdout).toContain("Host devbox\n");
+  expect(stdout).toContain(
+    `  LocalForward %d/.cc-candybar/remote/${linkKeyId(key.value)}.%n.sock ${isolated.sockPath}\n`,
+  );
 });
 
 test("with no daemon to ask, it says so and prints no stanza", async () => {
   const isolated = prepareIsolatedDaemonEnv("ccb-ssh-config-none");
-  try {
-    await expect(
-      exec(process.execPath, [BUNDLE, "ssh-config", "devbox"], {
-        env: isolated.env,
-        timeout: 10_000,
-      }),
-    ).rejects.toMatchObject({
-      code: 1,
-      stdout: "",
-      stderr: expect.stringContaining(
-        `no daemon answered on ${isolated.sockPath}`,
-      ),
-    });
-  } finally {
-    isolated.removeTmpDirs();
-  }
+  await expect(
+    exec(process.execPath, [BUNDLE, "ssh-config", "devbox"], {
+      env: isolated.env,
+      timeout: 10_000,
+    }),
+  ).rejects.toMatchObject({
+    code: 1,
+    stdout: "",
+    stderr: expect.stringContaining(
+      `no daemon answered on ${isolated.sockPath}`,
+    ),
+  });
 });
