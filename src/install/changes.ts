@@ -21,8 +21,8 @@ import { InstallJournal, contentsOf, fileIdentity } from "./journal.js";
 export class InstallChanges {
   constructor(
     private readonly journal: InstallJournal,
-    // [LAW:dataflow-not-control-flow] When a change lands: queued for the
-    // publish while the install plans, at once after it has published.
+    // When a change lands: with the publish while the install plans, at once
+    // after it has published.
     private readonly land: (publish: () => void) => void,
     private readonly reports: Array<() => void>,
   ) {}
@@ -132,11 +132,10 @@ export class InstallChanges {
   }
 }
 
-// [LAW:types-are-the-program] What an install does once its planned changes
-// are published: the work only a published install can do (register the app
-// in its place, ask the statusline's client which bundle it runs), with
-// changes that land at once and are put back with the rest.
-export type Finish<T> = (published: InstallChanges) => T;
+// What an install does once its planned changes are published: the work only a
+// published install can do (register the app in its place, ask the
+// statusline's client which bundle it runs), and its result.
+export type Finish<T> = () => T;
 
 // [LAW:no-silent-failure] An install whose step throws puts back every
 // change it made, and its error says so, naming each it could not put back.
@@ -153,13 +152,18 @@ export function changeInstallation<T>(
     const journal = InstallJournal.start(home);
     const publications: Array<() => void> = [];
     const reports: Array<() => void> = [];
+    // [LAW:dataflow-not-control-flow] One set of changes for the whole
+    // install, so no change can wait on a publish that has already run: once
+    // it has, a change lands as it is made, and is put back with the rest.
+    let land = (publish: () => void): void => void publications.push(publish);
     let done: T;
     try {
       const finish = install(
-        new InstallChanges(journal, (p) => publications.push(p), reports),
+        new InstallChanges(journal, (publish) => land(publish), reports),
       );
       for (const publish of publications) publish();
-      done = finish(new InstallChanges(journal, (p) => p(), reports));
+      land = (publish) => publish();
+      done = finish();
       journal.record({ op: "commit" });
     } catch (e) {
       const error = asError(e);

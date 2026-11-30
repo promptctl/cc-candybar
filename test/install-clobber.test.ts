@@ -60,6 +60,8 @@ describe("the statusLine command install writes", () => {
     ["no file", null],
     ["an empty object", "{}"],
     ["settings with no statusLine", JSON.stringify({ someOtherKey: true })],
+    ["a statusLine with no command", JSON.stringify({ statusLine: {} })],
+    ["a blank command", settingsWith(" ")],
   ])("%s gets the statusLine written", (_, text) => {
     expect(JSON.parse(written(text)).statusLine).toEqual({
       type: "command",

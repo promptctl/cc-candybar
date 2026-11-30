@@ -30,6 +30,7 @@ import { DOOR_GLYPH } from "../config/disclosure";
 import { PACKAGE_VERSION } from "../version";
 import { shellWord, singleQuoted } from "../shell-word";
 import {
+  namesCommand,
   parseClaudeSettings,
   readClaudeSettingsText,
   sessionStatusLine,
@@ -519,24 +520,19 @@ function registerUrlHandler({ host, launcher }: InstallWorld): void {
 
 // Both installer commands prepare the same runtime and platform-owned app: the
 // runtime staged, and the app registered once it is in place.
-interface Prepared {
-  readonly staged: StagedRuntime;
-  readonly finish: Finish<void>;
-}
-
 function prepareInstallation(
   bundle: string,
   world: InstallWorld,
   platform: NodeJS.Platform,
   changes: InstallChanges,
-): Prepared {
+): Finish<void> {
   const forwarder =
     platform === "darwin"
       ? resolveForwarder(bundle, platform, world.host)
       : null;
   const sources = runtimeSources(bundle, platform);
   if (forwarder !== null) prepareForwardDirectory(world.host, changes);
-  const staged = stageRuntime(
+  stageRuntime(
     sources,
     supportDir(world.host, platform),
     platform,
@@ -545,10 +541,10 @@ function prepareInstallation(
   );
   if (forwarder === null) {
     changes.report("Skipping URL handler (cmd-click verbs are macOS-only).\n");
-    return { staged, finish: () => {} };
+    return () => {};
   }
   buildUrlHandler(forwarder, world, changes);
-  return { staged, finish: () => registerUrlHandler(world) };
+  return () => registerUrlHandler(world);
 }
 
 export function runInstallUrlHandler(
@@ -559,9 +555,8 @@ export function runInstallUrlHandler(
   // Preconditions before any side effect: on a non-mac this fails with zero
   // files written, not after staging the runtime.
   ensureMacOS(platform);
-  changeInstallation(
-    world,
-    (changes) => prepareInstallation(bundle, world, platform, changes).finish,
+  changeInstallation(world, (changes) =>
+    prepareInstallation(bundle, world, platform, changes),
   );
 }
 
@@ -724,9 +719,10 @@ export function install(
       stagedDistPath(dir),
       sessionStatusLine(world.claudeSettings, [settings.leaves]),
       world,
+      changes,
     );
 
-    const prepared = prepareInstallation(bundle, world, platform, changes);
+    const register = prepareInstallation(bundle, world, platform, changes);
 
     const { change } = settings;
     if (change.kind === "set") {
@@ -745,9 +741,9 @@ export function install(
     // [LAW:no-ambient-temporal-coupling] The record is a file, so it lands
     // before the app is registered: no file step follows an effect outside
     // the user's files.
-    return (published) => {
-      const recording = record(published);
-      prepared.finish(published);
+    return () => {
+      const recording = record();
+      register();
       return recording;
     };
   });
@@ -818,7 +814,7 @@ function planSettings(
   const { statusLine } = level;
   const existing = statusLine?.command ?? null;
   const ours =
-    existing === null ||
+    !namesCommand(existing) ||
     (existing.startsWith(`pnpm dlx ${PACKAGE_NAME}@`) &&
       /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(
         existing.slice(`pnpm dlx ${PACKAGE_NAME}@`.length),

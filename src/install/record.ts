@@ -13,7 +13,11 @@ import {
 } from "../proc/launcher";
 import { presence } from "../utils/presence";
 import { readTextIfPresent } from "../utils/regular-text";
-import { changeInstallation, type Finish } from "./changes";
+import {
+  changeInstallation,
+  type Finish,
+  type InstallChanges,
+} from "./changes";
 import type { InstallWorld, RecordWorld } from "./world";
 
 // [LAW:one-source-of-truth] What makes a bundle the install is the statusline
@@ -38,9 +42,7 @@ type ClientAnswer =
   // A bundle that is there, by its real path.
   | { readonly kind: "named"; readonly bundle: string }
   // The command ran to its end and named no bundle that is there.
-  | { readonly kind: "unnamed"; readonly why: string }
-  // The question got no answer: the command did not start, or was ended.
-  | { readonly kind: "unasked"; readonly why: string };
+  | { readonly kind: "unnamed"; readonly why: string };
 
 export type Recording =
   | {
@@ -72,29 +74,29 @@ function askStatusLineClient(
   statusLine: StatusLineCommand,
   world: InstallWorld,
 ): ClientAnswer {
-  return clientAnswer(
-    world.launcher.launchSync({
-      bin: "/bin/sh",
-      args: ["-c", statusLine.command],
-      cwd: world.host.home,
-      environment: INHERIT_FROM_OWNER,
-      envOverlay: { ...statusLine.env, [PRINT_BUNDLE_ENV]: "1" },
-      stdinInput: "",
-      timeoutMs: ANSWER_TIMEOUT_MS,
-      category: "install.statusline",
-    }),
-  );
+  const r = world.launcher.launchSync({
+    bin: "/bin/sh",
+    args: ["-c", statusLine.command],
+    cwd: world.host.home,
+    environment: INHERIT_FROM_OWNER,
+    envOverlay: { ...statusLine.env, [PRINT_BUNDLE_ENV]: "1" },
+    stdinInput: "",
+    timeoutMs: ANSWER_TIMEOUT_MS,
+    category: "install.statusline",
+  });
+  // [LAW:no-silent-failure] Any end but an exit of its own leaves unknown
+  // which bundle the bar runs, so the install cannot stand on it.
+  if (!r.ok && r.reason !== "non-zero")
+    throw new Error(
+      `the statusLine command in ${statusLine.from} is ${statusLine.command}, and it could not be asked which bundle it runs: ${failureText(r)}`,
+    );
+  return clientAnswer(r);
 }
 
-// [LAW:parse-dont-validate] How the asked command ended, as its answer. An
-// exit of its own is the command's say, a cc-candybar that answers or a
-// program that does not know the question; any other end is no answer at all.
+// [LAW:parse-dont-validate] How the asked command ended, as its answer: a
+// cc-candybar that answers, or a program that does not know the question.
 function clientAnswer(r: LaunchResult): ClientAnswer {
-  if (!r.ok)
-    return {
-      kind: r.reason === "non-zero" ? "unnamed" : "unasked",
-      why: failureText(r),
-    };
+  if (!r.ok) return { kind: "unnamed", why: failureText(r) };
   const answer = parseBundleAnswer(r.stdout);
   if (answer.kind === "unanswered") return { kind: "unnamed", why: answer.why };
   const there = presence(answer.bundle);
@@ -128,28 +130,35 @@ function recordingOf(
 // read before the install changes anything (the statusline, the record as it
 // stands); the client is asked once the install has published, because only
 // then can a client the install staged answer. The record is written as a
-// change of that install, so a write that fails puts the install back, while a
-// client that names another bundle is a report and the install stands.
+// change of that install, so a write that fails, or a question that gets no
+// answer, puts the install back, while a client that names another bundle is
+// a report and the install stands.
 export function recordingStep(
   bundle: string,
   statusLine: SessionStatusLine,
   world: InstallWorld,
+  changes: InstallChanges,
 ): Finish<Recording> {
   const record = hostBundlePath(world.host);
   const was = readTextIfPresent(record);
-  return (published) => {
+  return () => {
     const recording = recordingOf(bundle, statusLine, world);
     if (recording.kind === "recorded")
-      published.writeText(record, was, hostBundleRecordText(recording.bundle));
-    published.report(recordingMessage(recording));
+      changes.writeText(record, was, hostBundleRecordText(recording.bundle));
+    changes.report(recordingMessage(recording));
     return recording;
   };
 }
 
 // A checkout's deploy: it stages nothing, so recording is its whole install.
 export function recordIfInstall(bundle: string, world: RecordWorld): Recording {
-  return changeInstallation(world, () =>
-    recordingStep(bundle, readSessionStatusLine(world.claudeSettings), world),
+  return changeInstallation(world, (changes) =>
+    recordingStep(
+      bundle,
+      readSessionStatusLine(world.claudeSettings),
+      world,
+      changes,
+    ),
   );
 }
 
@@ -170,13 +179,11 @@ export function recordingMessage(recording: Recording): string {
     case "declined": {
       const { from, command } = recording.statusLine;
       const { client } = recording;
-      return client.kind === "unasked"
-        ? `Host bundle not recorded: the statusLine command in ${from} is ${command}, and it could not be asked which bundle it runs: ${client.why}.\n`
-        : `Host bundle not recorded: ${recording.bundle} is not the install. The statusLine command in ${from} is ${command}, and ${
-            client.kind === "named"
-              ? `it runs ${client.bundle}`
-              : `it names no bundle: it ${client.why}`
-          }.\n`;
+      return `Host bundle not recorded: ${recording.bundle} is not the install. The statusLine command in ${from} is ${command}, and ${
+        client.kind === "named"
+          ? `it runs ${client.bundle}`
+          : `it names no bundle: it ${client.why}`
+      }.\n`;
     }
   }
 }

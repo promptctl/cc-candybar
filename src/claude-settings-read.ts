@@ -81,15 +81,21 @@ export function readClaudeSettingsOutcome(
 }
 
 // [LAW:types-are-the-program] The statusLine setting as cc-candybar reads it:
-// the command Claude Code runs from it, null when it names none.
+// the command it sets, as written, null when it sets none.
 export interface StatusLine {
   readonly command: string | null;
 }
 
+// [LAW:one-source-of-truth] Whether a command names something to run. A blank
+// one names nothing, as an absent one does, yet it is set: a later file's
+// blank replaces an earlier file's command.
+export function namesCommand(command: string | null): command is string {
+  return command !== null && command.trim() !== "";
+}
+
 // [LAW:parse-dont-validate] The setting, or null when it is unset. Any other
 // shape is refused naming the file and the key, so nothing acts on a
-// malformed setting as though it were one. A blank command names nothing to
-// run, as an absent one does.
+// malformed setting as though it were one.
 export function parseStatusLine(
   settingsPath: string,
   settings: JsonObject,
@@ -102,7 +108,7 @@ export function parseStatusLine(
   if (command === undefined) return { command: null };
   if (typeof command !== "string")
     throw malformed(settingsPath, "statusLine.command", "a string", command);
-  return { command: command.trim() === "" ? null : command };
+  return { command };
 }
 
 // [LAW:types-are-the-program] The statusLine a user's settings files give
@@ -173,16 +179,15 @@ export function sessionStatusLine(
   const taken = setters(managed).length > 0 ? setters(managed) : setters(user);
   const winner = taken.at(-1);
   if (winner === undefined) return { kind: "unset", files };
-  const named = taken.findLast(
-    (s): s is { from: string; command: string } => s.command !== null,
-  );
-  return named === undefined
-    ? { kind: "no-command", from: winner.from }
-    : {
+  const set = taken.findLast((s) => s.command !== null) ?? winner;
+  return namesCommand(set.command)
+    ? {
         kind: "command",
-        ...named,
+        command: set.command,
+        from: set.from,
         env: Object.assign({}, ...[...user, ...managed].map((l) => l.env)),
-      };
+      }
+    : { kind: "no-command", from: set.from };
 }
 
 // The files of one level that exist, in merge order. A file that does not

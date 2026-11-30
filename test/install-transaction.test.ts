@@ -360,6 +360,19 @@ describe("an install that fails", () => {
     });
   });
 
+  // A statusline that never answers leaves unknown which bundle the bar runs,
+  // so the install does not stand on it, nor say that the bar does not run it.
+  test("when the statusline gives no answer, says so and puts back every change", () => {
+    const before = installedThenStale();
+    const { world: w } = world({
+      sh: { ok: false, reason: "timeout", error: "timed out after 10000ms" },
+    });
+    expect(() => install([], checkout("v2"), w, "darwin")).toThrow(
+      `the statusLine command in ${settingsFile()} is ${shellWord(stagedBin())}, and it could not be asked which bundle it runs: timed out after 10000ms\nThe install put back every change it made.`,
+    );
+    expect(tree()).toEqual(before);
+  });
+
   // The statusline the record follows is read before the first change.
   test("a managed settings file that does not parse refuses the install, naming it, before anything changes", () => {
     const before = installedThenStale();

@@ -287,8 +287,8 @@ describe("the statusline's client says which bundle is recorded", () => {
   );
 
   // A question that got no answer is not a statusline that runs another
-  // bundle, and the message does not say it is.
-  test("a statusline that could not be asked says so, and records nothing", () => {
+  // bundle: the deploy fails, naming why, and records nothing.
+  test("a statusline that could not be asked fails, saying why, and records nothing", () => {
     const { root, world, userFile } = machine();
     const { bundle, client } = checkoutClient(root, "checkout");
     writeJson(userFile, running(client));
@@ -309,9 +309,8 @@ describe("the statusline's client says which bundle is recorded", () => {
             : world.launcher.launchSync(opts),
       },
     };
-    const outcome = recordIfInstall(bundle, unanswering);
-    expect(recordingMessage(outcome)).toBe(
-      `Host bundle not recorded: the statusLine command in ${userFile} is ${client}, and it could not be asked which bundle it runs: timed out after 10000ms.\n`,
+    expect(() => recordIfInstall(bundle, unanswering)).toThrow(
+      `the statusLine command in ${userFile} is ${client}, and it could not be asked which bundle it runs: timed out after 10000ms`,
     );
     expect(recorded(world).kind).toBe("absent");
   });
@@ -381,6 +380,24 @@ describe("the statusline's client says which bundle is recorded", () => {
       writeJson(path.join(dropIns, ".30-hidden.json"), running(hidden.client));
       writeJson(path.join(dropIns, "40-notes.txt"), running(hidden.client));
       expect(recordIfInstall(later.bundle, world).kind).toBe("recorded");
+    });
+
+    // A blank command is set, so a later drop-in's blank replaces the base's
+    // command, as an absent one does not.
+    test("a blank command in a later drop-in replaces the command before it", () => {
+      const { root, world, managedDir } = machine();
+      const { bundle, client } = checkoutClient(root, "checkout");
+      writeJson(
+        path.join(managedDir, "managed-settings.json"),
+        running(client),
+      );
+      const off = path.join(managedDir, "managed-settings.d", "50-off.json");
+      writeJson(off, running(""));
+      const outcome = recordIfInstall(bundle, world);
+      expect(recordingMessage(outcome)).toBe(
+        `Host bundle not recorded: the statusLine in ${off} sets no command.\n`,
+      );
+      expect(recorded(world).kind).toBe("absent");
     });
 
     // The managed statusLine wins whole, so the user's command does not run,
