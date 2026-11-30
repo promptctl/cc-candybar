@@ -81973,7 +81973,7 @@ function registerCompiled(config, registry2, cwd2, compile, scopes = EVERY_SCOPE
   };
 }
 function compileInputOf(config, region) {
-  const { variables, ...rest2 } = config;
+  const { variables, presets } = config;
   const stateKeyToVar = /* @__PURE__ */ new Map();
   for (const [key, name] of SESSION_KEY_TO_EFFECTIVE_VAR) {
     if (name in variables) stateKeyToVar.set(key, name);
@@ -81986,7 +81986,17 @@ function compileInputOf(config, region) {
   }
   return {
     region,
-    config: rest2,
+    config: {
+      actions: config.actions,
+      helpers: config.helpers,
+      root: config.root,
+      segments: config.segments,
+      styles: config.styles,
+      presets: Object.fromEntries(
+        Object.entries(presets).map(([name, { root }]) => [name, { root }])
+      )
+    },
+    rules: authoredRules(config),
     stateReads: [...stateKeyToVar].sort(([a], [b]) => a < b ? -1 : 1),
     projections: [...projectionsOf(config)].sort(
       ([a], [b]) => a < b ? -1 : 1
@@ -82028,6 +82038,7 @@ var EVERY_SCOPE = /* @__PURE__ */ new Set([
 function compileDslConfig({
   region,
   config,
+  rules,
   stateReads,
   projections
 }) {
@@ -82193,11 +82204,11 @@ function compileDslConfig({
   const globalExpressions = new Map(
     EXPRESSION_SLOTS.map((slot) => [slot, /* @__PURE__ */ new Map()])
   );
-  for (const { at, slot, rule: authored } of authoredRules(config)) {
+  for (const { at, slot, rule: authored } of rules) {
     const where = at.join(".");
-    const rules = globalExpressions.get(slot);
-    const seen = rules.get(authored);
-    rules.set(
+    const slotRules = globalExpressions.get(slot);
+    const seen = slotRules.get(authored);
+    slotRules.set(
       authored,
       seen === void 0 ? { where, template: parseExpressionSlot(parse3, where, authored) } : { where: `${seen.where}, ${where}`, template: seen.template }
     );
@@ -88117,6 +88128,7 @@ function commit2(store, into, before, after, refuse4) {
   return will.config;
 }
 function refuseHidden(into, was, will) {
+  if (into.above.length === 0) return;
   const hidden = hiddenBy(into, was(), will);
   if (hidden.length > 0) {
     throw new BadVerbArgs(
@@ -90713,8 +90725,12 @@ function clockOver(source, report2) {
     failed: (task, thrown2) => settle3(task, Promise.reject(thrown2))
   };
 }
-function spanMs(from, to) {
-  return Math.round(to - from);
+function roundMs(ms, places = 0) {
+  const scale = 10 ** places;
+  return Math.round(ms * scale) / scale;
+}
+function spanMs(from, to, places = 0) {
+  return roundMs(to - from, places);
 }
 function elapsedMs(clock, since) {
   return spanMs(since, clock.monotonic());
@@ -95510,6 +95526,66 @@ function parseClick(url, links) {
   }
 }
 
+// src/daemon/foundations/stages.ts
+init_globals();
+var STAGES = ["turn", "hop", "land", "stored", "discovery"];
+var STAGE_PREFIXES = ["subscribed", "config", "done"];
+function stagerOver(clock, taken2) {
+  const spans = [];
+  const scoped = (prefix2) => {
+    const named2 = (stage) => prefix2 === "" ? stage : `${prefix2}.${stage}`;
+    const add3 = (stage, ms) => {
+      spans.push([named2(stage), ms]);
+    };
+    return {
+      add: add3,
+      time: (stage, run2) => {
+        const since = taken2("stage clock", () => clock.monotonic());
+        try {
+          return run2();
+        } finally {
+          add3(
+            stage,
+            since === null ? null : taken2(
+              "stage clock",
+              () => (
+                // Sub-millisecond, since most stages are too short for a
+                // whole one; the field rounds the total once.
+                spanMs(since, clock.monotonic(), 3)
+              )
+            )
+          );
+        }
+      },
+      under: (nested) => scoped(prefix2 === "" ? nested : `${prefix2}.${nested}`)
+    };
+  };
+  return { stager: scoped(""), stages: () => [...spans] };
+}
+var UNTIMED = {
+  time: (_stage, run2) => run2(),
+  add: () => {
+  },
+  under: () => UNTIMED
+};
+function stageFields(stages) {
+  const total = /* @__PURE__ */ new Map();
+  for (const [stage, ms] of stages) {
+    const seen = total.get(stage);
+    total.set(stage, {
+      ms: seen === void 0 ? ms : seen.ms === null || ms === null ? null : seen.ms + ms,
+      runs: (seen?.runs ?? 0) + 1
+    });
+  }
+  return [...total].flatMap(([stage, { ms, runs }]) => [
+    [stage, ms === null ? "-" : `${roundMs(ms, 1)}ms`],
+    ...runs > 1 ? [[`${stage}.runs`, String(runs)]] : []
+  ]);
+}
+var STAGE_FIELD = new RegExp(
+  `^((${STAGE_PREFIXES.join("|")})\\.)*(${STAGES.join("|")})$`
+);
+
 // src/utils/transcript-fs.ts
 init_globals();
 
@@ -96550,7 +96626,7 @@ async function handleClick(parts, {
     }
   );
   noteFacts(facts, { mailbox: `${delivered.queuedMs}ms` });
-  facts.push(...delivered.record);
+  facts.push(...delivered.record, ...stageFields(delivered.stages));
   const { desktop, answered } = apartDesktop(delivered.settled);
   if (delivered.kind === "threw")
     return { outcome: delivered.failure, desktop };
@@ -105658,6 +105734,10 @@ var THREW_AS = {
   abandoned: "failed",
   down: "failed"
 };
+var CONFIG_WHY = {
+  "config-subscribed": "subscribed",
+  "config-landed": "config"
+};
 function rendererHost(name, clock, renderer, log, collector, world) {
   const mailbox = new KeyedSerialQueue(
     clock.detach,
@@ -105756,7 +105836,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const problem = inspectionPayloadProblem(reply);
     if (problem !== null) throw new Error(`${label2} returned ${problem}`);
   };
-  const inSlot = async (input, queuedMs, actsOn, captures = []) => {
+  const inSlot = async (input, queuedMs, actsOn, stages, captures = []) => {
     if (input.event.kind === "start") generation++;
     const receipt = receiptFor(generation);
     const session = sessionOfEvent(input.event);
@@ -105817,6 +105897,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         () => elapsedMs(clock, sentAt) - turnMs
       )
     };
+    stages.add("turn", turn.turnMs);
+    stages.add("hop", turn.hopMs);
     if (input.event.kind === "start")
       endedStart(
         turn.kind === "threw" ? turn : { kind: "answered", event: input.event }
@@ -105827,24 +105909,28 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       output,
       captures,
       receipt,
-      actsOn
+      actsOn,
+      stages
     );
     return {
       received: true,
-      turn: configFailure === null ? turn : { ...turn, configFailure },
+      turn: {
+        ...turn,
+        ...configFailure === null ? {} : { configFailure }
+      },
       settled: settled3.finally(
         () => void recordTaken("session release", release3)
       )
     };
   };
-  const landInSlot = async (event, output, captures, receipt, actsOn) => {
+  const landInSlot = async (event, output, captures, receipt, actsOn, stages) => {
     const changes = output.effects.filter(
       (effect) => effect.kind === "change"
     );
     const answers = output.effects.filter(
       (effect) => effect.kind === "approve-repo"
     );
-    const landed = landConfig(changes, answers);
+    const landed = stages.time("land", () => landConfig(changes, answers));
     if (landed.kind === "ok")
       recordTaken("landed config report", () => world.reported(landed.reports));
     const configOutcome = configEffectOutcome(landed);
@@ -105857,7 +105943,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       output.frames,
       output.stored,
       retryOrigin,
-      receipt
+      receipt,
+      stages
     );
     let configFailure = null;
     const waited = [];
@@ -105867,42 +105954,53 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         configFailure = followed.failure;
     } else {
       for (const origin of followed.named) {
-        const config = await configInSlot(origin, "config-subscribed");
+        const config = await configInSlot(origin, "config-subscribed", stages);
         if (originKey(origin) === requestedKey) configFailure = config.failure;
         if (config.kind === "unreceived") unreceived.push(origin);
         waited.push(config.settled);
       }
     }
-    const moved2 = "files" in landed && landed.files.length > 0 ? recordTaken(
-      "landed config discovery",
-      () => world.configs.landed(landed.files)
+    const moved2 = "files" in landed && landed.files.length > 0 ? stages.time(
+      "discovery",
+      () => recordTaken(
+        "landed config discovery",
+        () => world.configs.landed(landed.files)
+      )
     ) ?? [] : [];
     const reloaded = [];
-    for (const origin of moved2)
-      reloaded.push((await configInSlot(origin, "config-landed")).settled);
+    for (const origin of moved2) {
+      const reload = await configInSlot(origin, "config-landed", stages);
+      reloaded.push(reload.settled);
+    }
     const owed = [];
     const acts = [];
     for (const effect of output.effects) {
       if (effect.kind === "present") {
-        if (event.kind !== "request")
-          owed.push(
-            (await settleInSlot(effect, {
+        if (event.kind !== "request") {
+          const done = await settleInSlot(
+            effect,
+            {
               kind: "failed",
               reason: `a ${event.kind} turn answers no request`
-            })).settled
+            },
+            stages
           );
+          owed.push(done.settled);
+        }
       } else if (effect.kind === "change" || effect.kind === "approve-repo") {
-        owed.push((await settleInSlot(effect, configOutcome)).settled);
+        const done = await settleInSlot(effect, configOutcome, stages);
+        owed.push(done.settled);
       } else if (effect.kind === "run") {
         const checked = world.authorizeRun(effect, captures);
         if (checked.kind === "ok") acts.push(checked.value);
-        else
-          owed.push(
-            (await settleInSlot(effect, {
-              kind: "refused",
-              reason: `run: ${checked.reason}`
-            })).settled
+        else {
+          const done = await settleInSlot(
+            effect,
+            { kind: "refused", reason: `run: ${checked.reason}` },
+            stages
           );
+          owed.push(done.settled);
+        }
       } else acts.push(effect);
     }
     let before = Promise.resolve();
@@ -105977,11 +106075,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       }
     }
   };
-  const took = (subscriptions, nextWake, frames, stored, requested, receipt) => {
+  const took = (subscriptions, nextWake, frames, stored, requested, receipt, stages) => {
     const adoptDemand = startFailure === null;
     if (adoptDemand)
       recordTaken("wake declaration", () => wake.declare(nextWake));
-    recordTaken("stored writes", () => collector.stored(stored));
+    stages.time(
+      "stored",
+      () => recordTaken("stored writes", () => collector.stored(stored))
+    );
     if (frames.length > 0) {
       const owed = new Set(
         frames.flatMap(
@@ -106064,7 +106165,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       detail: `origin ${JSON.stringify(originKey(origin))} is no longer followed`
     } : { kind: "event", event: { kind: "config", origin, config } };
   };
-  const configInSlot = async (origin, why) => {
+  const configInSlot = async (origin, why, slot) => {
     let made;
     try {
       made = configMade(origin)();
@@ -106079,7 +106180,12 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         settled: Promise.resolve([{ kind: "failed", reason: made.message }])
       };
     const input = stamped(made);
-    const { received, turn, settled: settled3 } = await inSlot(input, 0, ACTS_ON_DAEMON);
+    const { received, turn, settled: settled3 } = await inSlot(
+      input,
+      0,
+      ACTS_ON_DAEMON,
+      slot.under(CONFIG_WHY[why])
+    );
     record3(input.event, [["why", why]], turn);
     const threw2 = turn.kind === "threw" ? [
       {
@@ -106088,7 +106194,11 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       }
     ] : [];
     const outcomes = settled3.then((outcomes2) => [...threw2, ...outcomes2]);
-    return turn.kind === "threw" && !received ? { kind: "unreceived", failure: turn.failure, settled: outcomes } : {
+    return turn.kind === "threw" && !received ? {
+      kind: "unreceived",
+      failure: turn.failure,
+      settled: outcomes
+    } : {
       kind: "received",
       failure: turn.kind === "threw" ? turn.failure : null,
       settled: outcomes
@@ -106135,9 +106245,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       unheard(failed3);
     return ended;
   };
-  const settleInSlot = async (effect, outcome) => {
+  const settleInSlot = async (effect, outcome, slot) => {
     const input = stamped(doneOf(effect, outcome));
-    const { turn, settled: settled3 } = await inSlot(input, 0, ACTS_ON_DAEMON);
+    const { turn, settled: settled3 } = await inSlot(
+      input,
+      0,
+      ACTS_ON_DAEMON,
+      slot.under("done")
+    );
     record3(input.event, [["effect", String(effect.id)]], turn);
     return { settled: settled3.then(() => outcome) };
   };
@@ -106167,7 +106282,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         );
     }
   };
-  const throughSlot = (make, actsOn, at, click2 = null) => {
+  const throughSlot = (make, actsOn, at, click2 = null, stages = UNTIMED) => {
     const held = click2 === null ? null : pendingClicks.get(click2) ?? { session: click2, count: 0 };
     if (held !== null) {
       held.count++;
@@ -106220,6 +106335,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           stamped(made),
           queuedMs,
           actsOn,
+          stages,
           made.event.kind === "click" ? made.runEvidence : void 0
         );
         if (starting && slotted.turn.kind === "answered") restore = void 0;
@@ -106236,15 +106352,25 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       }
     }, at);
   };
-  const taken2 = async (make, actsOn, at = "last", click2 = null) => {
-    const { event, slotted } = await throughSlot(make, actsOn, at, click2);
+  const taken2 = async (make, actsOn, at = "last", click2 = null, stages = UNTIMED) => {
+    const { event, slotted } = await throughSlot(
+      make,
+      actsOn,
+      at,
+      click2,
+      stages
+    );
     return {
       event,
       turn: { ...slotted.turn, settled: await slotted.settled }
     };
   };
   const answer2 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
-  const answerClick = async (session, actsOn, make) => (await taken2(make, actsOn, "last", session)).turn;
+  const answerClick = async (session, actsOn, make) => {
+    const { stager, stages } = stagerOver(clock, recordTaken);
+    const { turn } = await taken2(make, actsOn, "last", session, stager);
+    return { ...turn, stages: stages() };
+  };
   const recorded2 = (at) => async (make, about) => {
     const { event, turn } = await taken2(make, ACTS_ON_DAEMON, at);
     record3(event, about, turn);
