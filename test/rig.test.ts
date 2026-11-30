@@ -147,6 +147,27 @@ describe("buildRig", () => {
     );
   });
 
+  // The compile is shared across globals, so it must hold nothing of them:
+  // each config draws its own.
+  test("two configs that differ only in their globals share one compile and each draws its own", () => {
+    const rigOf = (palette: string) =>
+      buildRig({
+        source: `{ globals: { palette: '${palette}' }, ${SOURCE.slice(1)}`,
+      });
+    const nord = rigOf("nord");
+    const tokyo = rigOf("tokyo-night");
+    try {
+      expect(tokyo.compiled.segments).toBe(nord.compiled.segments);
+      const rows = nord.draw().frame.rows;
+      expect(tokyo.draw().frame.rows).not.toEqual(rows);
+      // Drawn again after the other's draw, it is still its own.
+      expect(nord.draw().frame.rows).toEqual(rows);
+    } finally {
+      nord.dispose();
+      tokyo.dispose();
+    }
+  });
+
   test("a narrowed rig draws the narrowed config under the selection of the whole", () => {
     const source = `{ globals: { palette: 'nord' }, ${SOURCE.slice(1)}`;
     const rig = buildRig({

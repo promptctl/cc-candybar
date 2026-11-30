@@ -24,9 +24,12 @@ import { decodeAnsi, Style } from "@promptctl/rich-js";
 import { effectsOf } from "../../../src/click/read.js";
 import { isBarLink } from "../../../src/click/wire.js";
 import { openFrameStream } from "../../../src/daemon/client-frames.js";
+import { isStageField } from "../../../src/daemon/foundations/stages.js";
 import { logLines } from "../../../src/daemon/log.js";
+import { COLOR_COMPATIBILITIES } from "../../../src/themes/policy.js";
 import { fieldsOf } from "../../../src/utils/logfmt.js";
 import { measured, type Benchmark, type Series } from "../types.js";
+import { msOf } from "../log-event.js";
 import { until } from "../../lib/until.js";
 import { inWorld, type Session, type World } from "../world.js";
 
@@ -35,7 +38,10 @@ const COLUMNS = 120;
 const SESSION_SHAPE = { files: 5, commits: 1, modified: 0, untracked: 0 };
 const REPLY_BUDGET_MS = 10_000;
 // The changes a click cycles through, the bundled default's first.
-const DEPTHS = ["truecolor", "256", "ansi", "none"] as const;
+const DEPTHS = COLOR_COMPATIBILITIES;
+// The first click is the warmup, as every benchmark's is: it is no sample.
+const WARMUP = 1;
+const afterWarmup = <T>(all: readonly T[]): T[] => all.slice(WARMUP);
 const MODES = ["a", "b"] as const;
 
 const CONFIG = JSON.stringify({
@@ -84,67 +90,62 @@ const CASES: readonly Case[] = [
   },
 ];
 
-// The pane's frames as they arrive, each stamped, and a wait for the one that
-// shows `text`.
+// The pane's frames as they arrive, each stamped on arrival.
 function observePane(socket: string, session: Session) {
-  let last = "";
-  let lastAnsi = "";
+  const frames: Array<{
+    readonly at: number;
+    readonly decoded: ReturnType<typeof decodeAnsi>;
+  }> = [];
   let ended: string | null = null;
-  let waiting: { text: string; arrived: (at: number) => void } | null = null;
+  let refused: string | null = null;
   const stream = openFrameStream(
     socket,
     session.id,
     "pane",
     (resp) => {
+      // [LAW:no-silent-failure] The feed's own reason is the failure's.
+      if (!resp.ok) refused = JSON.stringify(resp);
       if (!resp.ok || !("output" in resp)) return;
-      lastAnsi = resp.output;
-      last = decodeAnsi(resp.output).plain;
-      if (waiting !== null && last.includes(waiting.text))
-        waiting.arrived(performance.now());
+      frames.push({ at: performance.now(), decoded: decodeAnsi(resp.output) });
     },
     (end) => {
       ended = JSON.stringify(end);
     },
   );
+  const latest = () => frames.at(-1)?.decoded ?? null;
   return {
-    // The time the pane's frame showing `text` arrived. Asked before the
-    // click, so a frame faster than the ask is not missed.
-    expect(text: string): Promise<number> {
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          waiting = null;
-          reject(
-            new Error(
-              `the pane never showed ${text} in ${REPLY_BUDGET_MS}ms; its last frame: ${JSON.stringify(last)}${ended === null ? "" : `; its stream ended: ${ended}`}`,
-            ),
-          );
-        }, REPLY_BUDGET_MS);
-        waiting = {
-          text,
-          arrived: (at) => {
-            clearTimeout(timer);
-            waiting = null;
-            resolve(at);
-          },
-        };
-        // A frame already showing it answers at once: the change landed before
-        // the pane was asked.
-        if (last.includes(text)) waiting.arrived(performance.now());
-      });
+    // The time of the first frame at or after `since` that shows `text`.
+    // A frame is kept whole, so one faster than the ask is not missed.
+    async shown(text: string, since: number): Promise<number> {
+      const hit = () =>
+        frames.find(
+          ({ at, decoded }) => at >= since && decoded.plain.includes(text),
+        );
+      await until(
+        () => hit() !== undefined,
+        () =>
+          `the pane to show ${text}; its last frame: ${JSON.stringify(latest()?.plain ?? null)}${refused === null ? "" : `; its feed refused: ${refused}`}${ended === null ? "" : `; its stream ended: ${ended}`}`,
+        REPLY_BUDGET_MS,
+      );
+      return hit()!.at;
     },
     // The link the pane's latest frame draws for the click that changes
     // `field`: a link is the frame's own, so each click takes the newest.
     linkTo(field: string): string {
-      const urls = decodeAnsi(lastAnsi).spans.flatMap(({ style }) =>
-        style instanceof Style && style.link !== undefined ? [style.link] : [],
-      );
+      const frame = latest();
+      const urls =
+        frame?.spans.flatMap(({ style }) =>
+          style instanceof Style && style.link !== undefined
+            ? [style.link]
+            : [],
+        ) ?? [];
       const url = urls.find(
         (u) =>
           isBarLink(u) && effectsOf(u).some(({ args }) => args.includes(field)),
       );
       if (url === undefined)
         throw new Error(
-          `the pane drew no link that runs ${field}; its last frame: ${JSON.stringify(last)}; its links: ${JSON.stringify(urls.filter(isBarLink).map(effectsOf))}`,
+          `the pane drew no link that runs ${field}; its last frame: ${JSON.stringify(frame?.plain ?? null)}; its links: ${JSON.stringify(urls.filter(isBarLink).map(effectsOf))}`,
         );
       return url;
     },
@@ -152,15 +153,17 @@ function observePane(socket: string, session: Session) {
   };
 }
 
-// The stage fields of every click event the daemon logged, in the order they
-// were logged: each ms-valued field, by name.
+// The stage times of every click event the daemon logged, in the order they
+// were logged. A stage a click did not run, or could not time, is not in its
+// map: absent is not zero.
 function stagesOfClicks(world: World): ReadonlyArray<Map<string, number>> {
   return logLines(world.log)
     .filter((line) => / click req=/.test(line))
     .map((line) => {
       const stages = new Map<string, number>();
       for (const [key, value] of fieldsOf(line))
-        if (/^\d+(\.\d+)?ms$/.test(value)) stages.set(key, parseFloat(value));
+        if (isStageField(key) && value !== "-")
+          stages.set(key, msOf(line, key));
       return stages;
     });
 }
@@ -175,10 +178,8 @@ async function run(world: World, { field, shows }: Case, samples: number) {
   try {
     const clicked: number[] = [];
     // The pane shows the bar's first state before any click.
-    await pane.expect(shows(0));
-    // One unrecorded change first, as every benchmark's warmup is.
-    for (let nth = 1; nth <= samples + 1; nth++) {
-      const shown = pane.expect(shows(nth));
+    await pane.shown(shows(0), 0);
+    for (let nth = 1; nth <= samples + WARMUP; nth++) {
       const url = pane.linkTo(field);
       const sent = performance.now();
       const answered = await world.click(url);
@@ -186,8 +187,7 @@ async function run(world: World, { field, shows }: Case, samples: number) {
         throw new Error(
           `the click ${nth} of ${field} was refused: ${JSON.stringify(answered)}`,
         );
-      const arrived = await shown;
-      if (nth > 1) clicked.push(arrived - sent);
+      clicked.push((await pane.shown(shows(nth), sent)) - sent);
     }
     return clicked;
   } finally {
@@ -205,28 +205,29 @@ export const CONFIG_CLICKS: readonly Benchmark[] = CASES.map(
       inWorld(
         plan.world,
         async (world) => {
-          const frames = await run(world, c, plan.samples);
+          const clicked = await run(world, c, plan.samples);
           // The log writes a click's event once the click is answered, so the
           // last one can come a moment after the pane's frame.
+          let logged = stagesOfClicks(world);
           await until(
-            () => stagesOfClicks(world).length > frames.length,
+            () => (logged = stagesOfClicks(world)).length >= clicked.length,
             () =>
-              `${frames.length + 1} click events in the daemon's log, saw ${stagesOfClicks(world).length}`,
+              `${clicked.length} click events in the daemon's log, saw ${logged.length}`,
             REPLY_BUDGET_MS,
           );
-          // The first click was the warmup: its event is not a sample.
-          const events = stagesOfClicks(world).slice(1);
-          if (events.length !== frames.length)
+          if (logged.length !== clicked.length)
             throw new Error(
-              `${frames.length} clicks timed, ${events.length} click events logged`,
+              `${clicked.length} clicks timed, ${logged.length} click events logged`,
             );
+          const events = afterWarmup(logged);
+          // Each stage over the clicks that ran it, so its count says how many.
           const names = [...new Set(events.flatMap((e) => [...e.keys()]))];
           const stages: Series[] = names.map((name) => ({
             name: `stage.${name}`,
-            samples: events.map((e) => e.get(name) ?? 0),
+            samples: events.flatMap((e) => (e.has(name) ? [e.get(name)!] : [])),
           }));
           return measured([
-            { name: "click-to-pane-frame", samples: frames },
+            { name: "click-to-pane-frame", samples: afterWarmup(clicked) },
             ...stages,
           ]);
         },

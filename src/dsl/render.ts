@@ -553,17 +553,19 @@ export interface RegisteredConfig extends CompiledConfig {
 // the identity of every compile it can produce (brandon-unfiled-3248.8yp).
 export interface CompileInput {
   readonly region: RegionalSettings;
-  // [LAW:one-source-of-truth] Without the globals, which a compile reads only
-  // as `rules`: a globals edit that writes no rule (the colour depth, a
-  // padding) leaves every template as it was, so it must leave the compile's
-  // identity as it was, or each such click recompiles every template of the
-  // config. A type that does not carry globals makes a second read of them
-  // here a compile error rather than a stale compile.
-  readonly config: Omit<
+  // [LAW:one-source-of-truth] Only the fields a compile reads, so a field it
+  // does not read cannot move its identity: an edit to the globals that writes
+  // no rule (the colour depth, a padding) or to a preset's own globals leaves
+  // every template as it was, and each click that makes one would otherwise
+  // recompile them all. The globals are read as `rules` alone. A read of
+  // another field of the config is a type error here; a preset's `globals` is
+  // not, since `PresetDecl` admits their absence, which the compile test over
+  // two configs of different globals holds.
+  readonly config: Pick<
     ValidatedConfig,
-    "variables" | "globals" | "presets"
+    "actions" | "helpers" | "root" | "segments" | "styles"
   > & {
-    readonly presets: Readonly<Record<string, Omit<PresetDecl, "globals">>>;
+    readonly presets: Readonly<Record<string, Pick<PresetDecl, "root">>>;
   };
   readonly rules: readonly AuthoredRule[];
   readonly stateReads: ReadonlyArray<readonly [key: string, variable: string]>;
@@ -579,7 +581,7 @@ export function compileInputOf(
   config: ValidatedConfig,
   region: RegionalSettings,
 ): CompileInput {
-  const { variables, globals: _globals, presets, ...rest } = config;
+  const { variables, presets } = config;
   // [LAW:one-source-of-truth] Map each SessionState key → the variable a `set`
   // on it reads back, so an option picker marks its current selection by
   // reading the SAME value the templates read — independent of whether the
@@ -611,12 +613,13 @@ export function compileInputOf(
   return {
     region,
     config: {
-      ...rest,
+      actions: config.actions,
+      helpers: config.helpers,
+      root: config.root,
+      segments: config.segments,
+      styles: config.styles,
       presets: Object.fromEntries(
-        Object.entries(presets).map(([name, { globals: _own, ...preset }]) => [
-          name,
-          preset,
-        ]),
+        Object.entries(presets).map(([name, { root }]) => [name, { root }]),
       ),
     },
     rules: authoredRules(config),
@@ -992,9 +995,9 @@ export function compileDslConfig({
   );
   for (const { at, slot, rule: authored } of rules) {
     const where = at.join(".");
-    const rules = globalExpressions.get(slot)!;
-    const seen = rules.get(authored);
-    rules.set(
+    const slotRules = globalExpressions.get(slot)!;
+    const seen = slotRules.get(authored);
+    slotRules.set(
       authored,
       seen === undefined
         ? { where, template: parseExpressionSlot(parse, where, authored) }

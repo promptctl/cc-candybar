@@ -47,7 +47,8 @@ import type {
 import type { RendererProcessState } from "./renderer-process.js";
 import { parseClick, type ReadClick } from "./click-reading.js";
 import type { RendererName } from "./foundations/renderer-name.js";
-import { stageFields, type RendererHost } from "./renderer-host.js";
+import type { RendererHost } from "./renderer-host.js";
+import { stageFields } from "./foundations/stages.js";
 import type { HostOutcome } from "./acts.js";
 import {
   badRequest,

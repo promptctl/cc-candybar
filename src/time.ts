@@ -132,16 +132,12 @@ export const rethrowing: ReportThrow = (task, thrown) => {
   throw new Error(`${task} threw`, { cause: thrown });
 };
 
-// [LAW:single-enforcer] A span in whole milliseconds between two monotonic
-// readings: every duration src records or prints is one of these.
-export function spanMs(from: Monotonic, to: Monotonic): number {
-  return Math.round(to - from);
-}
-
-// A span to a tenth of a millisecond, for a stage of a turn: most are too
-// short for a whole one to tell apart.
-export function stageMs(from: Monotonic, to: Monotonic): number {
-  return Math.round((to - from) * 10) / 10;
+// [LAW:single-enforcer] A span in milliseconds between two monotonic readings,
+// to `places` decimals (whole by default): every duration src records or
+// prints is one of these.
+export function spanMs(from: Monotonic, to: Monotonic, places = 0): number {
+  const scale = 10 ** places;
+  return Math.round((to - from) * scale) / scale;
 }
 
 // A span from `since` to now.

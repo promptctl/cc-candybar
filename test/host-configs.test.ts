@@ -37,7 +37,7 @@ import type {
   EventInput,
   RendererOutput,
 } from "../src/renderer-interface/interface";
-import { type Monotonic } from "../src/time";
+import { type Monotonic, type Timekeeper } from "../src/time";
 import { handClock } from "./helpers/hand-clock";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { readTextIfPresent } from "../src/utils/regular-text";
@@ -96,6 +96,7 @@ function hostOver(
     readonly configs: HostWorld["configs"];
     readonly writeConfigFile?: WriteConfigFile;
   },
+  clock: Timekeeper = CLOCK,
 ) {
   const heard: string[] = [];
   const logged: string[] = [];
@@ -121,7 +122,7 @@ function hostOver(
   };
   const host = rendererHost(
     bound?.name ?? MAIN_RENDERER,
-    CLOCK,
+    clock,
     hostHeld(
       eventRenderer(async ({ event }: EventInput) => {
         heard.push(
@@ -131,6 +132,7 @@ function hostOver(
         );
         return turn(event);
       }),
+      () => clock.monotonic(),
     ),
     (level, line) => logged.push(`${level} ${line}`),
     {
@@ -218,6 +220,40 @@ test("each origin a turn's landing moved gets its config turn before the landing
   // Discovery heard of the landing once the change was on disk.
   expect(landedOn).toContain("dawn");
   expect(answered.settled).toEqual([{ kind: "ok" }]);
+});
+
+// [LAW:nothing-unseen] The slot's one recorder takes every turn it runs: the
+// landing's own stages, and each turn it waited on under the name of why it
+// ran. A clock that moves one ms a reading gives every stage its own span.
+test("a turn's slot says where its time went, the turns its landing waited on under the name of why", async () => {
+  let reading = 0;
+  const ticking = handClock({
+    now: () => 0,
+    monotonic: () => ++reading as Monotonic,
+  });
+  const { host } = hostOver(
+    (event) => output(event.kind === "due" ? [themeChange()] : [], [ORIGIN]),
+    () => [ORIGIN],
+    undefined,
+    ticking,
+  );
+  const answered = await host.answer(() => ({ kind: "event", event: due }));
+  const ran = (prefix: string) =>
+    ["turn", "hop", "land", "stored"].map((stage) => `${prefix}${stage}`);
+  expect(answered.stages.map(([stage]) => stage)).toEqual([
+    ...ran(""),
+    ...ran("subscribed."),
+    "discovery",
+    ...ran("config."),
+    ...ran("done."),
+  ]);
+  // The landing's own spans, each read twice on a clock that moves one ms a
+  // reading, with nothing read between.
+  const landing = Object.fromEntries(answered.stages);
+  expect(landing["land"]).toBe(1);
+  expect(landing["stored"]).toBe(1);
+  expect(landing["discovery"]).toBe(1);
+  expect(landing["done.land"]).toBe(1);
 });
 
 test.each(["unreadable", "restored", "unrestored"] as const)(

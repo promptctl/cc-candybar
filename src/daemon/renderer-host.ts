@@ -52,12 +52,8 @@ import { readingsAt } from "../utils/instant.js";
 import type { DaemonEvent } from "../utils/event-hold.js";
 import type { StoreReport } from "./foundations/stored-file.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
-import {
-  elapsedMs,
-  stageMs,
-  type Monotonic,
-  type Timekeeper,
-} from "../time.js";
+import { elapsedMs, type Monotonic, type Timekeeper } from "../time.js";
+import { stagerOver, type Stager, type Stages } from "./foundations/stages.js";
 import type { DaemonLogger } from "../utils/logger";
 import { KeyedSerialQueue, type Place } from "../utils/keyed-serial-queue.js";
 import type { SessionId } from "./foundations/session-id.js";
@@ -90,42 +86,20 @@ import type { RendererName } from "./foundations/renderer-name.js";
 // mailbox, how long the renderer's turn took and what the hop to it cost, null
 // for a turn no renderer answered, and how each of its effects settled before
 // it returned: its changes, and the acts over in the turn, in the order they
-// were returned.
+// were returned, and where the time of its slot went.
 export type HostTurn = TakenTurn & {
   readonly settled: readonly HostOutcome[];
+  readonly stages: Stages;
 };
 type SettlePresentation = (
   effect: Pick<Present, "id" | "session" | "displayedEvents">,
   reason: string | null,
 ) => void;
-// [LAW:nothing-unseen] Where a turn's time went, in the order its slot passed
-// each stage: the renderer's turn, the hop to it, what the host did to land
-// its output, and every turn that landing waited on, under a prefix of its
-// own. A stage's name says what it was, its number how many ms it took.
-export type Stages = ReadonlyArray<readonly [stage: string, ms: number]>;
-
-// A stage run, its time added to the landing's as it ends.
-type TimedStage = <T>(stage: string, run: () => T) => T;
-
-// [LAW:single-enforcer] A turn's stages as the fields of an event: a stage
-// that ran more than once (a click's changes each settle) is one field, its
-// times added, and the fields keep the order the stages first ran in.
-export function stageFields(stages: Stages): TurnRecord {
-  const total = new Map<string, number>();
-  for (const [stage, ms] of stages)
-    total.set(stage, (total.get(stage) ?? 0) + ms);
-  return [...total].map(([stage, ms]) => [
-    stage,
-    `${Math.round(ms * 10) / 10}ms`,
-  ]);
-}
-
 type TakenTurn = TurnOutcome & {
   readonly settlePresentation: SettlePresentation;
   readonly queuedMs: number;
   readonly turnMs: number | null;
   readonly hopMs: number | null;
-  readonly stages: Stages;
   // Failure preparing the origin this context will draw from.
   readonly configFailure?: Failure;
 };
@@ -256,7 +230,6 @@ type ConfigFollowing =
 
 type ConfigTurn = {
   readonly settled: Promise<readonly HostOutcome[]>;
-  readonly stages: Stages;
 } & (
   | { readonly kind: "received"; readonly failure: Failure | null }
   | { readonly kind: "unreceived"; readonly failure: Failure }
@@ -411,7 +384,6 @@ export function rendererHost(
       queuedMs,
       turnMs: null,
       hopMs: null,
-      stages: [],
     },
     settled: Promise.resolve([]),
   });
@@ -447,6 +419,7 @@ export function rendererHost(
     input: EventInput,
     queuedMs: number,
     actsOn: ActsOn,
+    stages: Stager,
     captures: readonly RunEvidence[] = [],
   ): Promise<Slotted> => {
     if (input.event.kind === "start") generation++;
@@ -515,32 +488,27 @@ export function rendererHost(
               "renderer round-trip timing",
               () => elapsedMs(clock, sentAt) - turnMs,
             ),
-      stages: [],
     };
+    // [LAW:nothing-unseen] The turn's own time first, then the landing's.
+    stages.add("turn", turn.turnMs);
+    stages.add("hop", turn.hopMs);
     if (input.event.kind === "start")
       endedStart(
         turn.kind === "threw" ? turn : { kind: "answered", event: input.event },
       );
     recordTaken("turn record", () => collector.recorded(turn.record));
-    const landing: Array<[string, number]> = [];
     const { settled, configFailure } = await landInSlot(
       input.event,
       output,
       captures,
       receipt,
       actsOn,
-      landing,
+      stages,
     );
-    // [LAW:nothing-unseen] The turn's own time first, then the landing's.
-    const stages: Stages =
-      turn.turnMs === null || turn.hopMs === null
-        ? landing
-        : [["turn", turn.turnMs], ["hop", turn.hopMs], ...landing];
     return {
       received: true,
       turn: {
         ...turn,
-        stages,
         ...(configFailure === null ? {} : { configFailure }),
       },
       settled: settled.finally(
@@ -558,33 +526,18 @@ export function rendererHost(
     captures: readonly RunEvidence[],
     receipt: SettlePresentation,
     actsOn: ActsOn,
-    // [LAW:nothing-unseen] Where this landing's time went, each stage added
-    // as it ends.
-    landing: Array<[string, number]>,
+    stages: Stager,
   ): Promise<{
     readonly settled: Promise<readonly HostOutcome[]>;
     readonly configFailure: Failure | null;
   }> => {
-    const timed: TimedStage = (stage, run) => {
-      const since = clock.monotonic();
-      try {
-        return run();
-      } finally {
-        landing.push([stage, stageMs(since, clock.monotonic())]);
-      }
-    };
-    // A turn this landing waited on: its own stages, under the name of why.
-    const nested = (prefix: string, stages: Stages): void => {
-      for (const [stage, ms] of stages)
-        landing.push([`${prefix}.${stage}`, ms]);
-    };
     const changes = output.effects.filter(
       (effect): effect is ConfigChange => effect.kind === "change",
     );
     const answers = output.effects.filter(
       (effect): effect is ApproveRepo => effect.kind === "approve-repo",
     );
-    const landed = timed("land", () => landConfig(changes, answers));
+    const landed = stages.time("land", () => landConfig(changes, answers));
     if (landed.kind === "ok")
       recordTaken("landed config report", () => world.reported(landed.reports));
     const configOutcome = configEffectOutcome(landed);
@@ -604,7 +557,7 @@ export function rendererHost(
       output.stored,
       retryOrigin,
       receipt,
-      timed,
+      stages,
     );
     let configFailure: Failure | null = null;
     const waited: Array<Promise<readonly HostOutcome[]>> = [];
@@ -617,8 +570,11 @@ export function rendererHost(
         configFailure = followed.failure;
     } else {
       for (const origin of followed.named) {
-        const config = await configInSlot(origin, "config-subscribed");
-        nested("subscribed", config.stages);
+        const config = await configInSlot(
+          origin,
+          "config-subscribed",
+          stages.under("subscribed"),
+        );
         if (originKey(origin) === requestedKey) configFailure = config.failure;
         if (config.kind === "unreceived") unreceived.push(origin);
         waited.push(config.settled);
@@ -628,7 +584,7 @@ export function rendererHost(
     // unrestored file through the same discovery path before effect-done.
     const moved =
       "files" in landed && landed.files.length > 0
-        ? (timed("discovery", () =>
+        ? (stages.time("discovery", () =>
             recordTaken("landed config discovery", () =>
               world.configs.landed(landed.files),
             ),
@@ -636,8 +592,11 @@ export function rendererHost(
         : [];
     const reloaded: Array<Promise<readonly HostOutcome[]>> = [];
     for (const origin of moved) {
-      const reload = await configInSlot(origin, "config-landed");
-      nested("config", reload.stages);
+      const reload = await configInSlot(
+        origin,
+        "config-landed",
+        stages.under("config"),
+      );
       reloaded.push(reload.settled);
     }
 
@@ -646,26 +605,32 @@ export function rendererHost(
     for (const effect of output.effects) {
       if (effect.kind === "present") {
         if (event.kind !== "request") {
-          const done = await settleInSlot(effect, {
-            kind: "failed",
-            reason: `a ${event.kind} turn answers no request`,
-          });
-          nested("done", done.stages);
+          const done = await settleInSlot(
+            effect,
+            {
+              kind: "failed",
+              reason: `a ${event.kind} turn answers no request`,
+            },
+            stages.under("done"),
+          );
           owed.push(done.settled);
         }
       } else if (effect.kind === "change" || effect.kind === "approve-repo") {
-        const done = await settleInSlot(effect, configOutcome);
-        nested("done", done.stages);
+        const done = await settleInSlot(
+          effect,
+          configOutcome,
+          stages.under("done"),
+        );
         owed.push(done.settled);
       } else if (effect.kind === "run") {
         const checked = world.authorizeRun(effect, captures);
         if (checked.kind === "ok") acts.push(checked.value);
         else {
-          const done = await settleInSlot(effect, {
-            kind: "refused",
-            reason: `run: ${checked.reason}`,
-          });
-          nested("done", done.stages);
+          const done = await settleInSlot(
+            effect,
+            { kind: "refused", reason: `run: ${checked.reason}` },
+            stages.under("done"),
+          );
           owed.push(done.settled);
         }
       } else acts.push(effect);
@@ -786,7 +751,7 @@ export function rendererHost(
     stored: readonly StoreWrite[],
     requested: RenderOrigin | null,
     receipt: SettlePresentation,
-    timed: TimedStage,
+    stages: Stager,
   ): ConfigFollowing => {
     // [LAW:effects-at-boundaries] A failed replacement still owes its own
     // collected writes and effects. Its view and wake declarations cannot
@@ -794,7 +759,7 @@ export function rendererHost(
     const adoptDemand = startFailure === null;
     if (adoptDemand)
       recordTaken("wake declaration", () => wake.declare(nextWake));
-    timed("stored", () =>
+    stages.time("stored", () =>
       recordTaken("stored writes", () => collector.stored(stored)),
     );
     if (frames.length > 0) {
@@ -914,6 +879,7 @@ export function rendererHost(
   const configInSlot = async (
     origin: RenderOrigin,
     why: string,
+    stages: Stager,
   ): Promise<ConfigTurn> => {
     let made: Made<Event>;
     try {
@@ -929,10 +895,14 @@ export function rendererHost(
         kind: "unreceived",
         failure: made,
         settled: Promise.resolve([{ kind: "failed", reason: made.message }]),
-        stages: [],
       };
     const input = stamped(made);
-    const { received, turn, settled } = await inSlot(input, 0, ACTS_ON_DAEMON);
+    const { received, turn, settled } = await inSlot(
+      input,
+      0,
+      ACTS_ON_DAEMON,
+      stages,
+    );
     record(input.event, [["why", why]], turn);
     // A config failure belongs to the turn that requested its delivery.
     const threw: readonly EffectOutcome[] =
@@ -950,13 +920,11 @@ export function rendererHost(
           kind: "unreceived",
           failure: turn.failure,
           settled: outcomes,
-          stages: turn.stages,
         }
       : {
           kind: "received",
           failure: turn.kind === "threw" ? turn.failure : null,
           settled: outcomes,
-          stages: turn.stages,
         };
   };
 
@@ -1038,14 +1006,12 @@ export function rendererHost(
   const settleInSlot = async (
     effect: Effect,
     outcome: EffectOutcome,
-  ): Promise<{
-    readonly settled: Promise<EffectOutcome>;
-    readonly stages: Stages;
-  }> => {
+    stages: Stager,
+  ): Promise<{ readonly settled: Promise<EffectOutcome> }> => {
     const input = stamped(doneOf(effect, outcome));
-    const { turn, settled } = await inSlot(input, 0, ACTS_ON_DAEMON);
+    const { turn, settled } = await inSlot(input, 0, ACTS_ON_DAEMON, stages);
     record(input.event, [["effect", String(effect.id)]], turn);
-    return { settled: settled.then(() => outcome), stages: turn.stages };
+    return { settled: settled.then(() => outcome) };
   };
 
   // A turn's line, when it learned something or failed: `event` is null when
@@ -1093,7 +1059,11 @@ export function rendererHost(
     actsOn: ActsOn,
     at: Place,
     click: SessionId | null = null,
-  ): Promise<{ readonly event: Event | null; readonly slotted: Slotted }> => {
+  ): Promise<{
+    readonly event: Event | null;
+    readonly slotted: Slotted;
+    readonly stages: Stages;
+  }> => {
     const held =
       click === null
         ? null
@@ -1103,6 +1073,9 @@ export function rendererHost(
       pendingClicks.set(held.session, held);
     }
     return inMailbox(async (queuedMs, holds) => {
+      // [LAW:nothing-unseen] One recorder per slot: every turn the slot runs
+      // writes its stages into it.
+      const { stager, stages } = stagerOver(clock, recordTaken);
       let restore: Subscriptions["configs"] | undefined;
       try {
         // [LAW:no-silent-failure] A make that threw is the turn's failure.
@@ -1151,25 +1124,34 @@ export function rendererHost(
         }
         if (made.kind !== "event") {
           if (starting) endedStart({ kind: "threw", failure: made });
-          return { event: null, slotted: unanswered(made, queuedMs) };
+          return {
+            event: null,
+            slotted: unanswered(made, queuedMs),
+            stages: stages(),
+          };
         }
         if (
           !starting &&
           startFailure !== null &&
           made.event.kind !== "effect-done"
         )
-          return { event: null, slotted: unanswered(startFailure, queuedMs) };
+          return {
+            event: null,
+            slotted: unanswered(startFailure, queuedMs),
+            stages: stages(),
+          };
         holds(made.event.kind);
         const slotted = await inSlot(
           stamped(made),
           queuedMs,
           actsOn,
+          stager,
           made.event.kind === "click" ? made.runEvidence : undefined,
         );
         if (starting && slotted.turn.kind === "answered") restore = undefined;
         if (made.event.kind === "click" && restore !== undefined)
           restore = origins ?? restore;
-        return { event: made.event, slotted };
+        return { event: made.event, slotted, stages: stages() };
       } finally {
         // Config effects land inside the slot. Keep their discovery holds
         // until then, and restore previous demand before another input.
@@ -1192,10 +1174,15 @@ export function rendererHost(
     at: Place = "last",
     click: SessionId | null = null,
   ): Promise<{ readonly event: Event | null; readonly turn: HostTurn }> => {
-    const { event, slotted } = await throughSlot(make, actsOn, at, click);
+    const { event, slotted, stages } = await throughSlot(
+      make,
+      actsOn,
+      at,
+      click,
+    );
     return {
       event,
-      turn: { ...slotted.turn, settled: await slotted.settled },
+      turn: { ...slotted.turn, settled: await slotted.settled, stages },
     };
   };
   const answer = async (make: () => Made): Promise<HostTurn> =>

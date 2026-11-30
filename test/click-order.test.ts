@@ -32,6 +32,7 @@ import {
 import { EMPTY_DEFAULT } from "../scripts/lib/draw-fixtures/parse-and-validate";
 import { type Timekeeper } from "../src/time";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
+import { isStageField } from "../src/daemon/foundations/stages";
 import { NO_LAYERS, undoOf } from "./helpers/history-step";
 import { heldClock } from "./helpers/held-clock";
 import { FOREGROUND_BURST } from "../src/utils/keyed-serial-queue";
@@ -178,12 +179,14 @@ describe("the mailbox's order", () => {
     expect(events.map((event) => fieldOf(event, "mailbox"))).toEqual(["37ms"]);
   });
 
-  test("a click's event says how long its turn took and how long the host waited on the renderer", async () => {
+  test("a click's event says where its slot's time went, each stage in the order the slot passed it", async () => {
     const { write, events } = setup();
     await write("nord");
     expect(events).toHaveLength(1);
-    expect(fieldOf(events[0]!, "turn")).toMatch(/^\d+(\.\d)?ms$/);
-    expect(fieldOf(events[0]!, "hop")).toMatch(/^\d+(\.\d)?ms$/);
+    const stages = [...fieldsOf(events[0]!).keys()].filter(isStageField);
+    expect(stages).toEqual(["turn", "hop", "land", "stored"]);
+    for (const stage of stages)
+      expect(fieldOf(events[0]!, stage)).toMatch(/^\d+(\.\d)?ms$/);
   });
 
   test("stats name the input in the renderer's turn and what waits behind it", async () => {
