@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-995",
+      "ref": "refs/pull/995/merge",
+      "sha": "0b8338fea7b44ccdf0d6d6cc21973e33eb086d01",
+      "timestamp": "2026-11-30T15:44:17.714Z",
+      "commits": [
+        {
+          "sha": "0b8338fea7b44ccdf0d6d6cc21973e33eb086d01",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T15:42:55Z",
+          "message": "Merge 85f593d7b4d650bce6b758660ea933cf2035906a into a36dd9367976fb4ef88b7124eb057f131537374f\n"
+        },
+        {
+          "sha": "85f593d7b4d650bce6b758660ea933cf2035906a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:31:46-07:00",
+          "message": "docs(click-stages): the preset floor's cast and the rounding say what they hold\n"
+        },
+        {
+          "sha": "24370c48df89fd1a54dd997945c7f6fbd5579c33",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:21:56-07:00",
+          "message": "refactor(click-stages): the click arm builds its own recorder, and option domains read a preset's name alone\n\nReview pass 3: HostTurn no longer carries stages, which only a click reads;\nanswerClick builds the recorder, passes it into the slot and returns the\nclick's turn with its stages, so no other turn holds a stages value that\nreads as 'none ran'. configOptionDomains takes presets by name, the last\nhelper the compile calls that was typed over a whole preset.\n"
+        },
+        {
+          "sha": "3b82291d1394125dca31a16573b145e5883be4f1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:08:55-07:00",
+          "message": "refactor(click-stages): only a click's slot carries stages, a compile cannot read a preset's globals, and the bench shares the pane observer\n\nReview pass 2: a recorder is built for a click's input alone, since only its\nevent reads stages; the config and effect-done helpers derive their stage\nprefix from the why they already take; the preset helpers on the compile path\nsee a preset's root only, so a read of its globals is a type error; one\nrounding of a duration (roundMs) serves spans and totals; a stage that ran and\ncould not be timed fails the bench instead of being dropped; the pane observer\nand link reader the process tests use now live in scripts/lib and the bench\nuses them with the shared click-event predicate.\n"
+        },
+        {
+          "sha": "db2d3cfd025d3e28908e6a6363f022bff53475f9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T07:50:14-07:00",
+          "message": "refactor(click-stages): one recorder per slot times every turn it runs, and the compile input holds only what a compile reads\n\nReview pass 1 of the click-stage timing: the landing's stage times were\npassed by hand (a landing array, a timed closure, a nested call at each\nsettle site, a stages field on every turn). The slot now owns one stager that\nevery turn it runs writes into, nested ones under the name of why they ran,\nwith a clock that cannot be read recorded as an unknown stage rather than\nthrown out of the landing. The compile input is the fields a compile reads,\nso a field it ignores (editGlobals, themeDefaults, plugins) cannot move its\nidentity either. The bench reads stages through the shared log reader and\nreports each over the clicks that ran it.\n"
+        },
+        {
+          "sha": "8b28d91c74f8fc202526dad1dd1c03ae16f062a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T07:28:11-07:00",
+          "message": "perf(config-write): a click that writes a setting recompiles nothing and loads the prior file only when a layer above could hide it\n\nThe compile's identity covered the whole config, globals included, though a\ncompile reads globals only as its rules; so every colour-depth click\nrecompiled every template. The identity now carries the rules and not the\nglobals. A write to the top layer no longer loads the file before it, since\nnothing above can hide it. A click's event carries the time of each stage its\nslot passed, and `pnpm bench` gains click.config and click.menu to read them.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-996",
       "ref": "refs/pull/996/merge",
       "sha": "e7263bfe4d765e7a064319ee7f909dc2751c1b6f",
@@ -27,56 +77,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T08:12:22-07:00",
           "message": "fix(install): stop printing a hello-world link test the daemon refuses\n\nThe daemon refuses a link that carries no signature, and only a bar can\ndraw a signed one, so `open 'cc-candybar://hello-world' && pbpaste` left\nthe clipboard as it was. The click that proves the handler works is a\nclick on the bar's settings menu, which the install's closing tip already\nnames, so the line goes rather than naming the same click twice.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-995",
-      "ref": "refs/pull/995/merge",
-      "sha": "194db8d3161810965a53a2b6f6f4df28ab08f4d7",
-      "timestamp": "2026-11-30T15:33:18.422Z",
-      "commits": [
-        {
-          "sha": "194db8d3161810965a53a2b6f6f4df28ab08f4d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T15:31:59Z",
-          "message": "Merge ec19e305680cf8f8125151ba03aace0f1a4ad465 into a36dd9367976fb4ef88b7124eb057f131537374f\n"
-        },
-        {
-          "sha": "ec19e305680cf8f8125151ba03aace0f1a4ad465",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:31:46-07:00",
-          "message": "docs(click-stages): the preset floor's cast and the rounding say what they hold\n"
-        },
-        {
-          "sha": "da130c7fdba073c10675bc9bc167d0fc8656ae68",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:21:56-07:00",
-          "message": "refactor(click-stages): the click arm builds its own recorder, and option domains read a preset's name alone\n\nReview pass 3: HostTurn no longer carries stages, which only a click reads;\nanswerClick builds the recorder, passes it into the slot and returns the\nclick's turn with its stages, so no other turn holds a stages value that\nreads as 'none ran'. configOptionDomains takes presets by name, the last\nhelper the compile calls that was typed over a whole preset.\n"
-        },
-        {
-          "sha": "9444202e7994818e7a5782f333c8f898d36d857a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:08:55-07:00",
-          "message": "refactor(click-stages): only a click's slot carries stages, a compile cannot read a preset's globals, and the bench shares the pane observer\n\nReview pass 2: a recorder is built for a click's input alone, since only its\nevent reads stages; the config and effect-done helpers derive their stage\nprefix from the why they already take; the preset helpers on the compile path\nsee a preset's root only, so a read of its globals is a type error; one\nrounding of a duration (roundMs) serves spans and totals; a stage that ran and\ncould not be timed fails the bench instead of being dropped; the pane observer\nand link reader the process tests use now live in scripts/lib and the bench\nuses them with the shared click-event predicate.\n"
-        },
-        {
-          "sha": "85bf230c3ab1ce2071dc70fefecb047865e3aeac",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T07:50:14-07:00",
-          "message": "refactor(click-stages): one recorder per slot times every turn it runs, and the compile input holds only what a compile reads\n\nReview pass 1 of the click-stage timing: the landing's stage times were\npassed by hand (a landing array, a timed closure, a nested call at each\nsettle site, a stages field on every turn). The slot now owns one stager that\nevery turn it runs writes into, nested ones under the name of why they ran,\nwith a clock that cannot be read recorded as an unknown stage rather than\nthrown out of the landing. The compile input is the fields a compile reads,\nso a field it ignores (editGlobals, themeDefaults, plugins) cannot move its\nidentity either. The bench reads stages through the shared log reader and\nreports each over the clicks that ran it.\n"
-        },
-        {
-          "sha": "2fb3cba9d43a06f731db90ed0775ccd39e8f43dc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T07:28:11-07:00",
-          "message": "perf(config-write): a click that writes a setting recompiles nothing and loads the prior file only when a layer above could hide it\n\nThe compile's identity covered the whole config, globals included, though a\ncompile reads globals only as its rules; so every colour-depth click\nrecompiled every template. The identity now carries the rules and not the\nglobals. A write to the top layer no longer loads the file before it, since\nnothing above can hide it. A click's event carries the time of each stage its\nslot passed, and `pnpm bench` gains click.config and click.menu to read them.\n"
         }
       ]
     },
