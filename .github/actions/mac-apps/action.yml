@@ -1,9 +1,33 @@
 name: Mac apps
-description: Checks the URL handler and the window helper, and builds each as one universal binary under build/. Runs on macOS after checkout. The window helper is built only when build/ holds none signed from its sources.
+description: Checks the URL handler and the window helper with a pinned Xcode, and builds each as one universal binary under build/. Runs on macOS after checkout. The window helper keeps the published bytes while its sources match theirs.
 
 runs:
   using: composite
   steps:
+    # The toolchain is part of what passing means, and this file is hashed into
+    # the passed build's key, so moving to another Xcode is a commit that
+    # builds and checks again.
+    - name: Use Xcode 26.6
+      shell: bash
+      run: |
+        set -euo pipefail
+        developer=/Applications/Xcode_26.6.app/Contents/Developer
+        DEVELOPER_DIR="$developer" xcrun swift --version
+        echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+
+    # Users approve for Accessibility the window helper they installed, and a
+    # rebuilt one has a new code signature, which costs every one of them that
+    # approval. So the build starts from the published helper, and build.sh
+    # keeps it while its sources match.
+    - name: Start from the published window helper
+      shell: bash
+      run: |
+        set -euo pipefail
+        published="$RUNNER_TEMP/published"
+        mkdir -p "$published" build
+        (cd "$published" && npm pack @promptctl/cc-candybar-darwin-arm64@latest && tar -xzf ./*.tgz)
+        cp -p "$published/package/bin/cc-candybar-window" "$published/package/bin/cc-candybar-window.source" build/
+
     - name: Check the handler's decisions
       shell: bash
       run: ./url-handler/check.sh

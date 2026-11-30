@@ -7,9 +7,9 @@ on:
   pull_request:
     branches: [main]
 
-# [LAW:one-source-of-truth] The Mac apps' files, as one cache entry names them
-# when it is saved, looked up and restored: the paths are part of the entry's
-# identity, so every job names the entry through this one list.
+# [LAW:one-source-of-truth] The Mac apps' files: what their build must leave,
+# what one cache entry holds and attests, and what publish ships. The paths are
+# part of the entry's identity too, so every job names them through this list.
 env:
   MAC_APPS: |
     build/cc-candybar-url-handler
@@ -30,6 +30,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # [LAW:verifiable-goals] The workflows' wiring (expressions, job outputs,
+      # needs, the shell in each step) is checked here, not first by a run
+      # that skips or misroutes a job. actionlint 1.7.12, pinned by digest: the
+      # image reads a workspace whose checkout holds a token that can write.
+      - name: Workflow lint
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color
 
       - name: Node setup
         uses: ./.github/actions/node-setup
@@ -183,7 +192,9 @@ jobs:
           if-no-files-found: error
 
       # The Mac apps' proof, whether they were built in this run or an
-      # earlier one with the same inputs.
+      # earlier one with the same inputs. The entry is saved on macOS and
+      # looked up here on ubuntu, and its identity includes its compression,
+      # so the two find each other only while both images compress with zstd.
       - name: Look up the Mac apps' passed build
         id: mac-apps
         if: always()
@@ -194,12 +205,12 @@ jobs:
           lookup-only: true
 
       # [LAW:no-silent-failure] The gate: every job above passed, or this
-      # names the ones that did not (scripts/lib/gate-verdict.ts).
+      # names each one that did not (scripts/lib/gate-verdict.ts).
       - name: Every check passed
         if: always()
         env:
           NEEDS: ${{ toJSON(needs) }}
-          MAC_APPS_SAVED: ${{ steps.mac-apps.outputs.cache-hit }}
+          MAC_APPS_FOUND: ${{ steps.mac-apps.outputs.cache-hit }}
         run: pnpm exec tsx scripts/gate.ts build-url-handler
 
   build-rust:
@@ -260,22 +271,21 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The Mac apps are decided by their inputs alone: the Swift sources, their
-  # build and check scripts, the action that runs them, whose steps say what
-  # passing means, and the image line they are built on. A build that passed
-  # is saved under a hash of those inputs, so the entry's existence proves
-  # these inputs were built and checked, and a push that leaves them unchanged
-  # needs no macOS runner. GitHub's macOS pool can leave a job unrun until it
-  # cancels it.
+  # GitHub's macOS pool can leave a job unrun until it cancels it, so a build
+  # that passed is saved under a hash of everything that decides it, and a
+  # push that changes none of that needs no macOS runner. The hash covers the
+  # composite action rather than this file: the action holds the steps and the
+  # toolchain that say what passing means, so an unrelated workflow edit
+  # changes nothing.
   mac-apps-key:
     name: Look up the Mac apps built from these sources
     runs-on: ubuntu-latest
     timeout-minutes: 1
     env:
-      # The macOS image line the apps are built on, and so part of their
-      # inputs: moving to another line is a commit, and it rebuilds them. An
-      # image's weekly updates within its line cannot be seen from here, so a
-      # build that passed on one stands for its line.
+      # The macOS image line, part of the key: moving to another line is a
+      # commit, and it builds and checks the apps again. Its weekly updates
+      # cannot be seen from here, so a build that passed on a line stands for
+      # it.
       RUNNER: macos-26
     outputs:
       runner: ${{ env.RUNNER }}
@@ -307,20 +317,41 @@ jobs:
     runs-on: ${{ needs.mac-apps-key.outputs.runner }}
     # Within the 4 the gate's chain allows after the lookup's 1.
     timeout-minutes: 3
+    # [LAW:no-ambient-temporal-coupling] Two runs on one ref that build the same
+    # inputs take turns, so the second saves after the first has, and its gate
+    # finds a committed entry instead of racing the first one's upload.
+    concurrency:
+      group: mac-apps-${{ github.ref }}-${{ needs.mac-apps-key.outputs.key }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Restore window helper built from these sources
-        uses: actions/cache@v4
-        with:
-          path: |
-            build/cc-candybar-window
-            build/cc-candybar-window.source
-          key: window-helper-v1-${{ hashFiles('bar-window-native/*.swift', 'bar-window-native/build.sh') }}
-
       - name: Check and build the Mac apps
         uses: ./.github/actions/mac-apps
+
+      # [LAW:single-enforcer] The entry is the proof for every later run with
+      # these inputs, so it is saved only with every file the list names.
+      - name: Every Mac app was built
+        run: |
+          set -euo pipefail
+          for app in $MAC_APPS; do
+            test -s "$app" || { echo "::error::$app was not built"; exit 1; }
+          done
+
+      # Publish ships only bytes this workflow attested. Only main and tags can
+      # ship, a pull request's entry stays in its own scope, and a fork's run
+      # gets no OIDC token to attest with.
+      - name: Attest that this workflow built the Mac apps
+        # [LAW:dataflow-not-control-flow] exception: an attestation is for
+        # bytes that can ship, and a pull request's cannot.
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ${{ env.MAC_APPS }}
 
       # Last, so an entry exists only for inputs whose every check passed.
       - name: Save the passed build under its inputs
@@ -371,6 +402,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      attestations: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -393,6 +425,22 @@ jobs:
           key: ${{ needs.mac-apps-key.outputs.key }}
           fail-on-cache-miss: true
 
+      # [LAW:parse-dont-validate] Any job that runs on main can write a cache
+      # entry, so the restored apps ship only once an attestation shows this
+      # workflow built them. Each line names the run, ref and commit that did.
+      - name: Verify this workflow built the Mac apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for app in $MAC_APPS; do
+            echo "$app:"
+            gh attestation verify "$app" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --format json \
+              --jq '.[0].verificationResult.signature.certificate | "  built by \(.runInvocationURI) from \(.sourceRepositoryRef)@\(.sourceRepositoryDigest)"'
+          done
+
       - name: Stage binaries into platform packages
         run: |
           set -euo pipefail
@@ -403,16 +451,16 @@ jobs:
             chmod 0755 "npm/cc-candybar-${platform}/bin/cc-candybar"
             file "npm/cc-candybar-${platform}/bin/cc-candybar"
           done
-          # The URL handler app's binary, which `cc-candybar install` wraps in
-          # an app bundle (src/install/index.ts FORWARDER_BIN names it).
+          # The Mac apps, with the modes their build gave them: the URL
+          # handler, which `cc-candybar install` wraps in an app bundle
+          # (src/install/index.ts FORWARDER_BIN names it), and the window
+          # helper beside its adapter.
           for platform in darwin-arm64 darwin-x64; do
             install -D -m 0644 resources/terminal-adapters/kitty_geometry.py "npm/cc-candybar-${platform}/bin/terminal-adapters/kitty_geometry.py"
-            install -m 0755 build/cc-candybar-window "npm/cc-candybar-${platform}/bin/"
-            install -m 0644 build/cc-candybar-window.source "npm/cc-candybar-${platform}/bin/"
-            cp build/cc-candybar-url-handler \
-               "npm/cc-candybar-${platform}/bin/cc-candybar-url-handler"
-            chmod 0755 "npm/cc-candybar-${platform}/bin/cc-candybar-url-handler"
-            file "npm/cc-candybar-${platform}/bin/cc-candybar-url-handler"
+            for app in $MAC_APPS; do
+              cp -p "$app" "npm/cc-candybar-${platform}/bin/"
+              file "npm/cc-candybar-${platform}/bin/$(basename "$app")"
+            done
           done
 
       # [LAW:one-source-of-truth] npm holds who may publish: each @promptctl

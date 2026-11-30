@@ -1,16 +1,29 @@
 // The Test gate's verdict over the jobs it waits on (.github/workflows/release.yml).
 
-const RESULTS = ["success", "failure", "cancelled", "skipped"] as const;
+// GitHub documents the first four. It reports `abandoned` for a job no runner
+// took before it gave up waiting.
+const RESULTS = [
+  "success",
+  "failure",
+  "cancelled",
+  "skipped",
+  "abandoned",
+] as const;
 export type JobResult = (typeof RESULTS)[number];
+
+const isJobResult = (result: unknown): result is JobResult =>
+  (RESULTS as readonly unknown[]).includes(result);
+
+export interface Job {
+  readonly job: string;
+  readonly result: JobResult;
+}
 
 export interface Needs {
   /** The jobs that must each succeed, by name. */
-  readonly jobs: ReadonlyArray<{
-    readonly job: string;
-    readonly result: JobResult;
-  }>;
+  readonly jobs: ReadonlyArray<Job>;
   /** The job that builds the Mac apps, whose own result is not their proof. */
-  readonly macBuild: { readonly job: string; readonly result: JobResult };
+  readonly macBuild: Job;
 }
 
 // [LAW:parse-dont-validate] `toJSON(needs)` as the workflow hands it over:
@@ -18,10 +31,10 @@ export interface Needs {
 export function parseNeeds(json: string, macBuild: string): Needs {
   const entries = Object.entries(
     JSON.parse(json) as Record<string, { result: unknown }>,
-  ).map(([job, { result }]) => {
-    if (!RESULTS.includes(result as JobResult))
+  ).map(([job, { result }]): Job => {
+    if (!isJobResult(result))
       throw new Error(`gate: ${job} has no known result: ${String(result)}`);
-    return { job, result: result as JobResult };
+    return { job, result };
   });
   const mac = entries.find(({ job }) => job === macBuild);
   if (!mac)
@@ -31,22 +44,22 @@ export function parseNeeds(json: string, macBuild: string): Needs {
   return { jobs: entries.filter((entry) => entry !== mac), macBuild: mac };
 }
 
-// [LAW:single-enforcer] Every job must succeed, except the Mac apps' build: a
-// saved build of these sources is their one proof. That job skips when an
-// earlier build is saved, and one push can see it cancelled after an
-// overlapping push saved the build, so its result only explains a missing one.
+// [LAW:single-enforcer] Every job must succeed, except the Mac apps' build: it
+// skips when an earlier build of these sources passed, and the macOS pool can
+// leave it unrun, so unless it failed it defers to a passed build found under
+// these sources. One that ran and failed fails the gate whatever was found.
 export function gateFailures(
   { jobs, macBuild }: Needs,
-  macAppsSaved: boolean,
+  macAppsFound: boolean,
 ): string[] {
   const failed = jobs
     .filter(({ result }) => result !== "success")
     .map(({ job, result }) => `${job}: ${result}`);
-  if (macAppsSaved) return failed;
+  const { job, result } = macBuild;
+  if (result === "failure") return [...failed, `${job}: failure`];
+  if (macAppsFound) return failed;
   return [
     ...failed,
-    macBuild.result === "success"
-      ? `${macBuild.job}: success, but its build of these sources was not saved`
-      : `${macBuild.job}: ${macBuild.result}, and no passed build of these sources is saved`,
+    `${job}: ${result}, and no passed build of these sources was found`,
   ];
 }
