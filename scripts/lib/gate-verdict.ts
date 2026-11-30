@@ -61,7 +61,9 @@ export function gateFailures(
       return failed;
     case "failure":
       return [...failed, `${job}: failure`];
-    default:
+    case "skipped":
+    case "cancelled":
+    case "abandoned":
       return macAppsFound
         ? failed
         : [

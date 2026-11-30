@@ -291,7 +291,7 @@ jobs:
     outputs:
       runner: ${{ env.RUNNER }}
       key: ${{ steps.lookup.outputs.cache-primary-key }}
-      built: ${{ steps.lookup.outputs.cache-hit }}
+      found: ${{ steps.lookup.outputs.cache-hit }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -314,7 +314,7 @@ jobs:
     # [LAW:dataflow-not-control-flow] exception: a macOS runner is the scarce
     # resource, so these inputs are built only when no passed build of them is
     # saved.
-    if: needs.mac-apps-key.outputs.built != 'true'
+    if: needs.mac-apps-key.outputs.found != 'true'
     runs-on: ${{ needs.mac-apps-key.outputs.runner }}
     # Within the 4 the gate's chain allows after the lookup's 1.
     timeout-minutes: 3
@@ -327,13 +327,10 @@ jobs:
 
       # [LAW:single-enforcer] The entry is the proof for every later run with
       # these inputs, and cache/save stores whichever listed files exist, so
-      # this is where the action's files and the list are held to agree.
-      - name: Every Mac app was built
-        run: |
-          set -euo pipefail
-          for app in $MAC_APPS; do
-            test -s "$app" || { echo "::error::$app was not built"; exit 1; }
-          done
+      # this is where the files the action left and the list are held to be
+      # one set.
+      - name: The Mac apps built are the ones listed
+        run: diff <(printf '%s' "$MAC_APPS" | sort) <(find build -maxdepth 1 -type f | sort)
 
       # Last, so an entry exists only for inputs whose every check passed.
       - name: Save the passed build under its inputs
@@ -405,9 +402,9 @@ jobs:
       # [LAW:one-source-of-truth] The Mac apps ship as the build that passed
       # saved them, so the bytes published are the bytes checked. A tag reads
       # only its own entries and main's, and only runs on those refs write
-      # them; a pull request's stay in its own scope. Every job on those refs
-      # already holds a token that can write this repository, so the cache's
-      # scope is the boundary of what a release trusts.
+      # them; a pull request's stay in its own scope. This job already runs
+      # package code restored from main's cache (Node setup), so this entry
+      # asks no trust a release did not already give.
       - name: Restore the Mac apps that passed for these sources
         uses: actions/cache/restore@v4
         with:
