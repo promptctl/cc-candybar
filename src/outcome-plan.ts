@@ -25,7 +25,8 @@ import { whyUnusable } from "./daemon/host-bundle";
 
 const BOLD = "\x1b[1m";
 const WAITING_FOR_DAEMON = "Candybar · waiting for daemon…";
-const RENDER_TIMED_OUT = "Candybar timed out";
+// The line a busy daemon leaves for this tick; Claude Code's next one replaces it.
+export const RENDER_TIMED_OUT = "Candybar timed out";
 // The shell expands its own paths. No environment text reaches the terminal,
 // and the diagnostic works while the daemon's request queue is blocked.
 const DEFAULT_LOG_COMMAND = "tail -n 40 ~/.local/state/cc-candybar/daemon.log";
