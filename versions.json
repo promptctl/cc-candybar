@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-999",
-      "ref": "refs/pull/999/merge",
-      "sha": "587cefe13df8bf3009d42dc03f4fa56b107ab08c",
-      "timestamp": "2026-11-30T19:51:03.130Z",
-      "commits": [
-        {
-          "sha": "587cefe13df8bf3009d42dc03f4fa56b107ab08c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:49:51-07:00",
-          "message": "Merge 3e8999d0ad3e4dfa4d768b649e9040679121e078 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
-        },
-        {
-          "sha": "3e8999d0ad3e4dfa4d768b649e9040679121e078",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:17:59-07:00",
-          "message": "ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n"
-        }
-      ]
-    },
-    {
       "version": "pr-993",
       "ref": "refs/pull/993/merge",
-      "sha": "aab8b57e92c338c2bfef46e87f6f52aec7f57157",
-      "timestamp": "2026-11-30T19:27:17.026Z",
+      "sha": "75b14a70477beb9be8c2023d5ce5fa0fd1ae5365",
+      "timestamp": "2026-11-30T19:55:21.411Z",
       "commits": [
         {
-          "sha": "aab8b57e92c338c2bfef46e87f6f52aec7f57157",
+          "sha": "75b14a70477beb9be8c2023d5ce5fa0fd1ae5365",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T19:26:06Z",
-          "message": "Merge 44f4cbb34bef12289f8bf42b6f19bf7e99f76bc6 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+          "timestamp": "2026-11-30T19:53:49Z",
+          "message": "Merge 21af500e7e209420e1a7de5273276ad49bef1a6d into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+        },
+        {
+          "sha": "21af500e7e209420e1a7de5273276ad49bef1a6d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:53:35-07:00",
+          "message": "test(helpers): a daemon fixture's directories end with it\n\nThe suite's isolated env registers its directories' removal with the end\nof whatever prepared it, and its type offers no removal of its own.\nReleases run newest first, so a daemon started in them is stopped before\nthey go. The three start-then-register wrappers are one.\n\nCallers hold no daemon cleanup: their removals and the stops in their\nfinally/after* blocks are gone, a directory a daemon reads is a testDir\nmade before the daemon, and the lease test uses the suite's env. The\nstops that remain are the act under test.\n\nThe observer-edit pattern's hook-body arm is spelled through the name\nformula; the string it builds is unchanged.\n"
         },
         {
           "sha": "44f4cbb34bef12289f8bf42b6f19bf7e99f76bc6",
@@ -91,6 +76,28 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-29T09:04:30-07:00",
           "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-999",
+      "ref": "refs/pull/999/merge",
+      "sha": "587cefe13df8bf3009d42dc03f4fa56b107ab08c",
+      "timestamp": "2026-11-30T19:51:03.130Z",
+      "commits": [
+        {
+          "sha": "587cefe13df8bf3009d42dc03f4fa56b107ab08c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:49:51-07:00",
+          "message": "Merge 3e8999d0ad3e4dfa4d768b649e9040679121e078 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+        },
+        {
+          "sha": "3e8999d0ad3e4dfa4d768b649e9040679121e078",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:17:59-07:00",
+          "message": "ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n"
         }
       ]
     },

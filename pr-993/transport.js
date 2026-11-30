@@ -109560,7 +109560,7 @@ var ObserverServer = class {
     ))
       throw new Error(keys3.reason);
     const edit = "#{||:#{==:#{hook},after-set-hook},#{==:#{hook},after-set-option}}";
-    const observerEdit = `#{||:#{m:${actionOf("")}*,#{hook_argument_0}},#{m:*${serverObserverHookPrefix}*,#{hook_argument_1}}}`;
+    const observerEdit = `#{||:#{m:${actionOf("")}*,#{hook_argument_0}},#{m:*${nameOf3("")}*,#{hook_argument_1}}}`;
     const wake = `if-shell -F '#{${this.waiting}}' { set-option -su ${this.waiting} ; wait-for -S ${this.prefix} }`;
     const changed = `set-option -s ${this.scopesDirty} 1 ; set-option -s ${this.dirty} 1 ; ${wake}`;
     const external = `#{!:#{&&:${edit},${observerEdit}}}`;
