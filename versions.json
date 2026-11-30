@@ -4,15 +4,22 @@
     {
       "version": "pr-990",
       "ref": "refs/pull/990/merge",
-      "sha": "9e30003476e74d80793704dae324b2cdb00dc587",
-      "timestamp": "2026-11-30T21:14:36.137Z",
+      "sha": "43591927e520191c9e57cb2a25172d2ef4110542",
+      "timestamp": "2026-11-30T21:18:46.887Z",
       "commits": [
         {
-          "sha": "9e30003476e74d80793704dae324b2cdb00dc587",
+          "sha": "43591927e520191c9e57cb2a25172d2ef4110542",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T21:13:23Z",
-          "message": "Merge 3b73969729bb4d75c104d536020b8106bedcf1f6 into 16a3ae12c14198828a58d450d983d09102ee63dd\n"
+          "timestamp": "2026-11-30T21:17:45Z",
+          "message": "Merge 397e41dcdf3d9873159a5ff6d9f9d93719b07502 into 16a3ae12c14198828a58d450d983d09102ee63dd\n"
+        },
+        {
+          "sha": "397e41dcdf3d9873159a5ff6d9f9d93719b07502",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T14:17:02-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/window-steady\n"
         },
         {
           "sha": "3b73969729bb4d75c104d536020b8106bedcf1f6",
