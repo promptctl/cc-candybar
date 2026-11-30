@@ -1,0 +1,21 @@
+name: Mac apps
+description: Checks the URL handler and the window helper, and builds each as one universal binary under build/. Runs on macOS after checkout. The window helper is built only when build/ holds none signed from its sources.
+
+runs:
+  using: composite
+  steps:
+    - name: Check the handler's decisions
+      shell: bash
+      run: ./url-handler/check.sh
+
+    - name: Build universal binary
+      shell: bash
+      run: ./url-handler/build.sh build/cc-candybar-url-handler
+
+    - name: Check terminal geometry
+      shell: bash
+      run: ./bar-window-native/check.sh
+
+    - name: Build universal window helper when its source changes
+      shell: bash
+      run: ./bar-window-native/build.sh build/cc-candybar-window
