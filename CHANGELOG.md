@@ -1,3 +1,9 @@
+## [1.245.7](https://github.com/promptctl/cc-candybar/compare/v1.245.6...v1.245.7) (2026-11-30)
+
+### Bug Fixes
+
+* **bar-window:** a window follower installs nothing on the tmux server ([#990](https://github.com/promptctl/cc-candybar/issues/990)) ([c543297](https://github.com/promptctl/cc-candybar/commit/c5432970cd2f184fdf81b0aece7d2cdd4945cf3b))
+
 ## [1.245.6](https://github.com/promptctl/cc-candybar/compare/v1.245.5...v1.245.6) (2026-11-30)
 
 ### Bug Fixes
