@@ -50,6 +50,8 @@ const ZONE_ROWS = {
   "src/help-text.ts": "shared",
   // The package's manifest is data that imports nothing, so every side reads it.
   "package.json": "shared",
+  // The platforms the native client is built and published for, data too.
+  "npm/platforms.json": "shared",
   "src/": "rest",
   "src/index.ts": "root",
   // The renderer process's composition root, the counterpart of the daemon's.

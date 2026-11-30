@@ -23,36 +23,27 @@ const needs = (
     MAC,
   );
 
-const UNRUN = ["skipped", "cancelled", "abandoned"] as const;
+const NOT_FAILED = ["success", "skipped", "cancelled", "abandoned"] as const;
 
-describe("a Mac build that ran answers for itself", () => {
-  test.each([true, false])(
-    "one that passed passes the gate (build found: %s)",
-    (found) => {
-      expect(gateFailures(needs("success"), found)).toEqual([]);
-    },
-  );
+test.each([true, false])(
+  "a Mac build that failed fails the gate (vouched: %s)",
+  (vouched) => {
+    expect(gateFailures(needs("failure"), vouched)).toEqual([
+      `${MAC}: failure`,
+    ]);
+  },
+);
 
-  test.each([true, false])(
-    "one that failed fails the gate (build found: %s)",
-    (found) => {
-      expect(gateFailures(needs("failure"), found)).toEqual([
-        `${MAC}: failure`,
-      ]);
-    },
-  );
-});
-
-describe("a Mac build that did not run defers to a passed build found", () => {
-  test.each(UNRUN)("a found build passes the gate (%s)", (result) => {
+describe("any other Mac build passes on a build vouched for", () => {
+  test.each(NOT_FAILED)("a vouched build passes the gate (%s)", (result) => {
     expect(gateFailures(needs(result), true)).toEqual([]);
   });
 
-  test.each(UNRUN)(
-    "with no build found, a %s build job fails the gate by name",
+  test.each(NOT_FAILED)(
+    "with none vouched for, a %s build job fails the gate by name",
     (result) => {
       expect(gateFailures(needs(result), false)).toEqual([
-        `${MAC}: ${result}, and no passed build of these sources was found`,
+        `${MAC}: ${result}, and no passed build vouched for the Mac apps saved under these sources`,
       ]);
     },
   );

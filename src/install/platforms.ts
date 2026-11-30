@@ -1,14 +1,18 @@
 import { createRequire } from "node:module";
+
+import platforms from "../../npm/platforms.json" with { type: "json" };
+
 // [LAW:one-type-per-behavior] One platform → one package name; the render
 // entry is the same contract everywhere, only the artifact differs.
-// [LAW:one-source-of-truth] The one list of platforms a native client ships
-// for: `install` stages from it.
-export const PLATFORM_PACKAGES: Readonly<Record<string, string>> = {
-  "darwin-arm64": "@promptctl/cc-candybar-darwin-arm64",
-  "darwin-x64": "@promptctl/cc-candybar-darwin-x64",
-  "linux-x64": "@promptctl/cc-candybar-linux-x64",
-  "linux-arm64": "@promptctl/cc-candybar-linux-arm64",
-};
+// [LAW:one-source-of-truth] The platforms a native client ships for are the
+// ones the release builds and publishes: `install` stages from them.
+export const PLATFORM_PACKAGES: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    Object.keys(platforms).map((platform) => [
+      platform,
+      `@promptctl/cc-candybar-${platform}`,
+    ]),
+  );
 
 // [LAW:effects-at-boundaries] The key of the machine this process runs on, read
 // where install stages: the lookups below take a key, so a test names the

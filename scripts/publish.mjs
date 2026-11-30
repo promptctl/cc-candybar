@@ -11,17 +11,13 @@
 // registry already serves.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { awaitRegistryVisibility, registryState } from "./npm-registry.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-const PLATFORMS = ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64"];
-const platformPackage = (p) => `@promptctl/cc-candybar-${p}`;
-const platformDir = (p) => resolve(ROOT, "npm", `cc-candybar-${p}`);
 
 function fail(msg) {
   console.error(`publish.mjs: ${msg}`);
@@ -30,6 +26,12 @@ function fail(msg) {
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+
+// [LAW:one-source-of-truth] The platforms are the ones the native client is
+// built and staged for.
+const PLATFORMS = Object.keys(readJson(resolve(ROOT, "npm", "platforms.json")));
+const platformPackage = (p) => `@promptctl/cc-candybar-${p}`;
+const platformDir = (p) => resolve(ROOT, "npm", `cc-candybar-${p}`);
 
 // [LAW:one-source-of-truth] The version is the one semantic-release committed in
 // the tagged package.json; the tag must name it, or this is not that release.
@@ -56,11 +58,8 @@ function publish(name, dir) {
   execFileSync("npm", ["publish", "--access", "public"], { cwd: dir, stdio: "inherit" });
 }
 
-// 1. The platform packages, each around the binary CI staged into it.
-for (const p of PLATFORMS) {
-  const binPath = resolve(platformDir(p), "bin", "cc-candybar");
-  if (!existsSync(binPath)) fail(`missing binary at ${binPath} — CI must stage it before publishing`);
-}
+// 1. The platform packages, each around the binary its build made, which
+// scripts/stage-native.ts staged into it only once every one matched.
 for (const p of PLATFORMS) {
   const pkgPath = resolve(platformDir(p), "package.json");
   writeJson(pkgPath, { ...readJson(pkgPath), version });
