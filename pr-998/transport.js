@@ -29196,24 +29196,26 @@ function tmuxPaneOf(tmux2) {
   return { kind: "pane", hint: tmux2 };
 }
 var SERVER_PID_TEXT = /^[1-9]\d*$/;
-function readTmux(env2) {
-  const facts = detectTmuxHint(env2);
-  if (facts === null) return null;
-  const tmux2 = env2[TMUX_ENV.socket] ?? "";
-  const pid2 = tmux2.split(",")[1] ?? "";
-  const server = SERVER_PID_TEXT.test(pid2) ? Number(pid2) : null;
-  return facts.socket === "" || !isServerPid(server) ? { malformed: tmux2 } : { ...facts, server };
-}
-function detectTmuxHint(env2) {
+function tmuxParts(env2) {
   const tmux2 = env2[TMUX_ENV.socket] ?? "";
   const pane = env2[TMUX_ENV.pane] ?? "";
   if (tmux2 === "" || pane === "") return null;
+  const [socket = "", serverText = ""] = tmux2.split(",");
   const truecolor = env2[TMUX_ENV.truecolor] ?? "";
   return {
-    socket: tmux2.split(",")[0],
+    tmux: tmux2,
+    socket,
+    serverText,
     pane,
     truecolor: truecolor === "" ? null : truecolor
   };
+}
+function readTmux(env2) {
+  const parts = tmuxParts(env2);
+  if (parts === null) return null;
+  const { tmux: tmux2, socket, serverText, pane, truecolor } = parts;
+  const server = SERVER_PID_TEXT.test(serverText) ? Number(serverText) : null;
+  return socket === "" || !isServerPid(server) ? { malformed: tmux2 } : { socket, pane, truecolor, server };
 }
 
 // src/terminal-hint.ts
@@ -108294,7 +108296,13 @@ function createDaemon(inputs) {
   const confirmedLocations = /* @__PURE__ */ new Map();
   let interestedSources = /* @__PURE__ */ new Map();
   const declaredSurfaces = new DeclaredSurfaces({
-    paneOf: (session) => tmuxPaneOf(frameFeeds.latest(session)?.hints.tmux),
+    paneOf: (session) => {
+      const latest = frameFeeds.latest(session);
+      return latest === null ? {
+        kind: "refused",
+        reason: "the daemon holds no request of this session yet, so its pane is not known"
+      } : tmuxPaneOf(latest.hints.tmux);
+    },
     host: { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
     edge: inputs.barPaneEdge(launcher),
     inPane: (source, act) => acts.inPaneTurn(source, act),
