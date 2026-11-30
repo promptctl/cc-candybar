@@ -2,67 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-998",
-      "ref": "refs/pull/998/merge",
-      "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
-      "timestamp": "2026-11-30T19:18:23.412Z",
-      "commits": [
-        {
-          "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:14:55-07:00",
-          "message": "Merge 75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e into ee529b17332e20941e2e038f4275a30fc760dcef\n"
-        },
-        {
-          "sha": "75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:13:30-07:00",
-          "message": "fix(pane-identity): review pass 4 minors — drive-bar reports ssh through the environment, the window lane names a missing request, one split of $TMUX, memory matches\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "711c4a3b5ff15863d5727ea58bff3b4795b29972",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:00:36-07:00",
-          "message": "fix(pane-identity): review pass 3 — the host reads a session's tmux once, from its environment, into the state it stamps; no client sends a server\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "6936a980972f8ab915be0441732c8f943c20ec9f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T11:24:32-07:00",
-          "message": "fix(pane-identity): review pass 2 — a malformed $TMUX rides on the stamped hints, and every reason a session has no pane is one reading\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "84c91dec0c23160f04cdfab6d377e6bb345989da",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T10:56:00-07:00",
-          "message": "fix(pane-identity): review pass 1 — a malformed $TMUX is its own typed state, and every lookup of a hint's pane goes through one comparison\n\nThe host reads $TMUX once into a typed reading (outside, malformed, in) instead\nof sending a pseudo-hint through the wire sanitizer; the checked request\ncarries the malformed value, and the bar, the slash refusal, the bar pane and\nrecording privacy say it from one message. A client for an older host sends\nthe same facts the Rust client does.\n\nDeclared bar panes, the window lane and the source authority compare a hint's\nserver with a view through one sighting; the bar-pane edge reads the server\nfrom the hint; the window lane names a replaced server as the reason it has no\npane; sessionAt no longer counts a replaced server's leftover entry as a second\nholder.\n"
-        },
-        {
-          "sha": "7d54581ffa857b37f4e15c247e68e32a516e5285",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T10:05:00-07:00",
-          "message": "feat(pane-identity): a tmux hint names its server, and a pane is known by it\n\ntmux numbers panes afresh in every server and a server can be replaced at the\nsame socket, so a socket and a pane id alone can be another server's pane. The\nhost now parses the server pid from the reported $TMUX once, for either client\nruntime, and the pane's identity includes it. Where the host resolves a hint's\npane in its view of a socket, another server there means the pane is gone, so a\nwindow session that died with its server no longer follows the replacement's\npane. A $TMUX that names no server takes the refused-hint path, which says so\nwith the value, and a slash command it blocks says the same.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-993",
       "ref": "refs/pull/993/merge",
-      "sha": "e5083c29b02bc913257140fbe7e8900da4390810",
-      "timestamp": "2026-11-30T19:10:43.968Z",
+      "sha": "aab8b57e92c338c2bfef46e87f6f52aec7f57157",
+      "timestamp": "2026-11-30T19:27:17.026Z",
       "commits": [
         {
-          "sha": "e5083c29b02bc913257140fbe7e8900da4390810",
+          "sha": "aab8b57e92c338c2bfef46e87f6f52aec7f57157",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T19:09:37Z",
-          "message": "Merge db65a41c0d5cf78005381f34562d9e95b3e9bb6e into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+          "timestamp": "2026-11-30T19:26:06Z",
+          "message": "Merge 44f4cbb34bef12289f8bf42b6f19bf7e99f76bc6 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+        },
+        {
+          "sha": "44f4cbb34bef12289f8bf42b6f19bf7e99f76bc6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:25:50-07:00",
+          "message": "test(daemon-boots): a daemon is stopped at the end of whatever started it\n\nA boot awaited in a beforeAll can outlive that hook, and the caller's\nafterAll never sees the daemon it made. Every daemon the suite starts\nnow registers its stop when it serves, with its test's end or, outside\nevery test, its file's. An observer's name on the server has one formula.\n"
         },
         {
           "sha": "db65a41c0d5cf78005381f34562d9e95b3e9bb6e",
@@ -112,6 +69,56 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-29T09:04:30-07:00",
           "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-998",
+      "ref": "refs/pull/998/merge",
+      "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
+      "timestamp": "2026-11-30T19:18:23.412Z",
+      "commits": [
+        {
+          "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:14:55-07:00",
+          "message": "Merge 75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+        },
+        {
+          "sha": "75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:13:30-07:00",
+          "message": "fix(pane-identity): review pass 4 minors — drive-bar reports ssh through the environment, the window lane names a missing request, one split of $TMUX, memory matches\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "711c4a3b5ff15863d5727ea58bff3b4795b29972",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:00:36-07:00",
+          "message": "fix(pane-identity): review pass 3 — the host reads a session's tmux once, from its environment, into the state it stamps; no client sends a server\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "6936a980972f8ab915be0441732c8f943c20ec9f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T11:24:32-07:00",
+          "message": "fix(pane-identity): review pass 2 — a malformed $TMUX rides on the stamped hints, and every reason a session has no pane is one reading\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "84c91dec0c23160f04cdfab6d377e6bb345989da",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T10:56:00-07:00",
+          "message": "fix(pane-identity): review pass 1 — a malformed $TMUX is its own typed state, and every lookup of a hint's pane goes through one comparison\n\nThe host reads $TMUX once into a typed reading (outside, malformed, in) instead\nof sending a pseudo-hint through the wire sanitizer; the checked request\ncarries the malformed value, and the bar, the slash refusal, the bar pane and\nrecording privacy say it from one message. A client for an older host sends\nthe same facts the Rust client does.\n\nDeclared bar panes, the window lane and the source authority compare a hint's\nserver with a view through one sighting; the bar-pane edge reads the server\nfrom the hint; the window lane names a replaced server as the reason it has no\npane; sessionAt no longer counts a replaced server's leftover entry as a second\nholder.\n"
+        },
+        {
+          "sha": "7d54581ffa857b37f4e15c247e68e32a516e5285",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T10:05:00-07:00",
+          "message": "feat(pane-identity): a tmux hint names its server, and a pane is known by it\n\ntmux numbers panes afresh in every server and a server can be replaced at the\nsame socket, so a socket and a pane id alone can be another server's pane. The\nhost now parses the server pid from the reported $TMUX once, for either client\nruntime, and the pane's identity includes it. Where the host resolves a hint's\npane in its view of a socket, another server there means the pane is gone, so a\nwindow session that died with its server no longer follows the replacement's\npane. A $TMUX that names no server takes the refused-hint path, which says so\nwith the value, and a slash command it blocks says the same.\n"
         }
       ]
     },
