@@ -132,9 +132,8 @@ export const rethrowing: ReportThrow = (task, thrown) => {
   throw new Error(`${task} threw`, { cause: thrown });
 };
 
-// [LAW:single-enforcer] The one rounding of a duration in milliseconds, to
-// `places` decimals (whole by default): every duration src records or prints
-// is rounded here, a span between two readings or a total of several.
+// [LAW:single-enforcer] The one rounding of a span or a total of spans in
+// milliseconds, to `places` decimals (whole by default).
 export function roundMs(ms: number, places = 0): number {
   const scale = 10 ** places;
   return Math.round(ms * scale) / scale;

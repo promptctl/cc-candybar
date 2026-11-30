@@ -14,15 +14,9 @@ import { linkUrls } from "./frame";
 import { linksOf } from "../../src/click/read";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import path from "node:path";
-import { decodeAnsi, Style } from "@promptctl/rich-js";
-import {
-  openFrameStream,
-  type StreamEnd,
-} from "../../src/daemon/client-frames";
 
 import type {
   ClientHints,
-  Response,
 } from "../../src/daemon/foundations/protocol";
 import { textOf, type Frame } from "../../src/render/frame";
 import type { ClaudeHookData } from "../../src/utils/claude";
@@ -32,7 +26,7 @@ import {
   unprovenLink,
   type FrameSource,
 } from "../../src/click/link-signer";
-import { effectsOf, landsAt, type DecodedEffect } from "./click";
+import { landsAt } from "./click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";

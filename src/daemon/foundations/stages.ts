@@ -62,14 +62,14 @@ export function stagerOver(
   return { stager: scoped(""), stages: () => [...spans] };
 }
 
-// The recorder of a slot nothing reads the stages of: it times nothing, and
-// its stages are none. A slot that carries stages builds the other.
-const none: Stager = {
+// The recorder of a slot nothing reads the stages of: it times nothing, so its
+// slot pays no clock read for them. A slot whose stages are read builds the
+// other.
+export const UNTIMED: Stager = {
   time: (_stage, run) => run(),
   add: () => {},
-  under: () => none,
+  under: () => UNTIMED,
 };
-export const UNTIMED = { stager: none, stages: (): Stages => [] };
 
 // [LAW:single-enforcer] Stages as the fields of an event, in the order each
 // stage first ran. A stage that ran more than once (a click's changes each

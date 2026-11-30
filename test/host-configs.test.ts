@@ -267,24 +267,6 @@ test("a turn's slot says where its time went, the turns its landing waited on un
   expect(landing["done.land"]).toBe(1);
 });
 
-// Only a click's event reads the stages, so a tick that draws pays no clock
-// reads for them.
-test("a turn that is no click records no stages", async () => {
-  let reading = 0;
-  const ticking = handClock({
-    now: () => 0,
-    monotonic: () => ++reading as Monotonic,
-  });
-  const { host } = hostOver(
-    (event) => output(event.kind === "due" ? [themeChange()] : [], [ORIGIN]),
-    () => [ORIGIN],
-    undefined,
-    ticking,
-  );
-  const answered = await host.answer(() => ({ kind: "event", event: due }));
-  expect(answered.stages).toEqual([]);
-});
-
 test.each(["unreadable", "restored", "unrestored"] as const)(
   "only unrestored paths go to discovery before failed effects (%s)",
   async (restore) => {

@@ -92,11 +92,13 @@ import type { RendererName } from "./foundations/renderer-name.js";
 // mailbox, how long the renderer's turn took and what the hop to it cost, null
 // for a turn no renderer answered, and how each of its effects settled before
 // it returned: its changes, and the acts over in the turn, in the order they
-// were returned, and where the time of its slot went.
+// were returned.
 export type HostTurn = TakenTurn & {
   readonly settled: readonly HostOutcome[];
-  readonly stages: Stages;
 };
+// [LAW:nothing-unseen] A click's turn, and where the time of its slot went:
+// its event is the one that states it.
+export type ClickTurn = HostTurn & { readonly stages: Stages };
 type SettlePresentation = (
   effect: Pick<Present, "id" | "session" | "displayedEvents">,
   reason: string | null,
@@ -174,7 +176,7 @@ export interface RendererHost {
     session: SessionId | null,
     actsOn: ActsOn,
     make: () => MadeClick,
-  ): Promise<HostTurn>;
+  ): Promise<ClickTurn>;
   // One turn, recorded on its own line. `about` is what the host knows of the
   // input beyond its session, for that line.
   deliver(make: () => Made, about: TurnRecord): Promise<TurnOutcome>;
@@ -1066,11 +1068,8 @@ export function rendererHost(
     actsOn: ActsOn,
     at: Place,
     click: SessionId | null = null,
-  ): Promise<{
-    readonly event: Event | null;
-    readonly slotted: Slotted;
-    readonly stages: Stages;
-  }> => {
+    stages: Stager = UNTIMED,
+  ): Promise<{ readonly event: Event | null; readonly slotted: Slotted }> => {
     const held =
       click === null
         ? null
@@ -1128,42 +1127,26 @@ export function rendererHost(
         }
         if (made.kind !== "event") {
           if (starting) endedStart({ kind: "threw", failure: made });
-          return {
-            event: null,
-            slotted: unanswered(made, queuedMs),
-            stages: UNTIMED.stages(),
-          };
+          return { event: null, slotted: unanswered(made, queuedMs) };
         }
         if (
           !starting &&
           startFailure !== null &&
           made.event.kind !== "effect-done"
         )
-          return {
-            event: null,
-            slotted: unanswered(startFailure, queuedMs),
-            stages: UNTIMED.stages(),
-          };
+          return { event: null, slotted: unanswered(startFailure, queuedMs) };
         holds(made.event.kind);
-        // [LAW:nothing-unseen] The click's event states where its slot's
-        // time went, so one recorder takes every turn the click's slot runs.
-        // No other input's event reads stages, and a tick that draws pays no
-        // clock reads for them.
-        const { stager, stages } =
-          made.event.kind === "click"
-            ? stagerOver(clock, recordTaken)
-            : UNTIMED;
         const slotted = await inSlot(
           stamped(made),
           queuedMs,
           actsOn,
-          stager,
+          stages,
           made.event.kind === "click" ? made.runEvidence : undefined,
         );
         if (starting && slotted.turn.kind === "answered") restore = undefined;
         if (made.event.kind === "click" && restore !== undefined)
           restore = origins ?? restore;
-        return { event: made.event, slotted, stages: stages() };
+        return { event: made.event, slotted };
       } finally {
         // Config effects land inside the slot. Keep their discovery holds
         // until then, and restore previous demand before another input.
@@ -1185,16 +1168,18 @@ export function rendererHost(
     actsOn: ActsOn,
     at: Place = "last",
     click: SessionId | null = null,
+    stages: Stager = UNTIMED,
   ): Promise<{ readonly event: Event | null; readonly turn: HostTurn }> => {
-    const { event, slotted, stages } = await throughSlot(
+    const { event, slotted } = await throughSlot(
       make,
       actsOn,
       at,
       click,
+      stages,
     );
     return {
       event,
-      turn: { ...slotted.turn, settled: await slotted.settled, stages },
+      turn: { ...slotted.turn, settled: await slotted.settled },
     };
   };
   const answer = async (make: () => Made): Promise<HostTurn> =>
@@ -1203,7 +1188,14 @@ export function rendererHost(
     session: SessionId | null,
     actsOn: ActsOn,
     make: () => MadeClick,
-  ): Promise<HostTurn> => (await taken(make, actsOn, "last", session)).turn;
+  ): Promise<ClickTurn> => {
+    // [LAW:nothing-unseen] One recorder takes every turn the click's slot
+    // runs; no other input's event reads stages, so a tick that draws pays no
+    // clock reads for them.
+    const { stager, stages } = stagerOver(clock, recordTaken);
+    const { turn } = await taken(make, actsOn, "last", session, stager);
+    return { ...turn, stages: stages() };
+  };
   // [LAW:nothing-unseen] An input no event of its own records is recorded
   // here, as it was made in its slot.
   const recorded =

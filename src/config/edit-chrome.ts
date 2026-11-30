@@ -208,7 +208,10 @@ interface ChromeArtifacts {
 // and both click gates resolve against this one map, so a name the render
 // draws options from is never one the loader refuses or a gate cannot find.
 export function configOptionDomains(
-  config: Pick<DslConfig, "styles" | "presets" | "segments" | "actions">,
+  // Presets by name alone: that is all a domain reads of one.
+  config: Pick<DslConfig, "styles" | "segments" | "actions"> & {
+    readonly presets: Readonly<Record<string, unknown>>;
+  },
 ): ReadonlyMap<string, ResolvedDomain> {
   return new Map([
     ...perConfigDomainsFor(config),
