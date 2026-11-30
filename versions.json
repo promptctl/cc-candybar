@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-997",
+      "ref": "refs/pull/997/merge",
+      "sha": "e3663816855614474baf5ee92777369e504bedc6",
+      "timestamp": "2026-11-30T17:23:08.528Z",
+      "commits": [
+        {
+          "sha": "e3663816855614474baf5ee92777369e504bedc6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T17:21:49Z",
+          "message": "Merge 3bab8460a8c4a1c2df3ed96cfadf4b5b2be35ade into a66e7cd76a061e5f5111f98df1d5d10d0602d6d6\n"
+        },
+        {
+          "sha": "3bab8460a8c4a1c2df3ed96cfadf4b5b2be35ade",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T10:21:36-07:00",
+          "message": "fix(install): each replace sets its old path aside its own way, so a file never replaces a directory\n\nReview pass 2 found the pass 1 change to `publish` a regression. Choosing\nlink or rename by what stands at the path let a file be installed over a\ndirectory: the directory was renamed aside and deleted at commit. It also\nrefused a directory over a symlinked one on macOS, where link follows the\nlink. A file's replace links its old self aside, which refuses a\ndirectory. A directory's replace renames whatever stands there. Each\nhands `publish` that operation.\n\nAlso: launch.ts's header says a waited launch never blocks (a channel is\nits second form), childVerdict says which exits it judges, and the\naudit's install rows and import claim say what holds.\n"
+        },
+        {
+          "sha": "641f67db5673b57abaa3ff13ee1e45a6f553f0c2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T10:08:07-07:00",
+          "message": "fix(install): the claim judges a holder by the shared liveness check, through the world's probe\n\nThe install claim kept its own liveness fold after it took a process\nprobe: an unreadable start time refused the install without asking\nkill again, so a holder that exited between the two reads still held\nit. The claim now reads its own identity and each holder's liveness\nthrough the functions the daemon's lease and breaker use.\n\nThe probe is built once, beside the launcher it reads through, at the\nprocess world's composition root. The install, the daemon's startup\nand the fork-bomb breaker take it from there, and install tests name\ntheir processes with the fake probe instead of answering `ps`.\n\nProcess identity moves to src/proc, below the daemon and the install\nthat both use it.\n\nAlso from review pass 1: the plugin clone awaits its reader before\nremoving the clone, and says ssh cannot prompt; publish decides link or\nrename by what it replaces; comments that overclaimed (orphan launches,\nthe memory line, the audit's index, the liveness fold) say what holds.\n"
+        },
+        {
+          "sha": "ae0060c0c474e0da16a284f91ac8208308ebcff3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T09:40:54-07:00",
+          "message": "fix(install): a timed-out or interrupted install question leaves nothing its command started running\n\nThe install and the deploy's recorder ask the statusline's command which\nbundle it runs. That command is the user's own and can start other\nprocesses. When it hung past its bound, the blocking launch reaped the\nshell, but whatever the shell had started kept running after the install.\n\nEvery waited launch is now the awaited `launch`, the install's included.\nIts child leads its own process group: the bound signals the whole group,\nand the launcher's lifeline ends the group when the process that launched\nit dies, as it does on a terminal's Ctrl-C. A blocking form cannot do\neither, because nothing in the process runs while it waits. So it is gone,\ntogether with its spawner port, its fake, the synchronous start-time read\nand the lint rules that fenced it off. The install claim reads start times\nthrough the process probe.\n\n- A statusline that starts a process and hangs fails the recording as a\n  timeout, and the process it started has ended. The case holds the\n  launch's clock until that process is up, so the bound always ends a\n  process that exists.\n- A real installer sent SIGINT on its process group mid-question ends by\n  the signal, and the statusline's process ends with it.\n- Launched programs no longer share the terminal, as async launches\n  already didn't. Plugin install's git clone already turns prompts off.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-998",
       "ref": "refs/pull/998/merge",
       "sha": "8e067aa57fb298fc368c36a352a15729168b2a27",
@@ -20,35 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T10:05:00-07:00",
           "message": "feat(pane-identity): a tmux hint names its server, and a pane is known by it\n\ntmux numbers panes afresh in every server and a server can be replaced at the\nsame socket, so a socket and a pane id alone can be another server's pane. The\nhost now parses the server pid from the reported $TMUX once, for either client\nruntime, and the pane's identity includes it. Where the host resolves a hint's\npane in its view of a socket, another server there means the pane is gone, so a\nwindow session that died with its server no longer follows the replacement's\npane. A $TMUX that names no server takes the refused-hint path, which says so\nwith the value, and a slash command it blocks says the same.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-997",
-      "ref": "refs/pull/997/merge",
-      "sha": "e2a273fb459718fc872bf5f519ac806495c81590",
-      "timestamp": "2026-11-30T17:09:51.050Z",
-      "commits": [
-        {
-          "sha": "e2a273fb459718fc872bf5f519ac806495c81590",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T17:08:22Z",
-          "message": "Merge 641f67db5673b57abaa3ff13ee1e45a6f553f0c2 into a66e7cd76a061e5f5111f98df1d5d10d0602d6d6\n"
-        },
-        {
-          "sha": "641f67db5673b57abaa3ff13ee1e45a6f553f0c2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T10:08:07-07:00",
-          "message": "fix(install): the claim judges a holder by the shared liveness check, through the world's probe\n\nThe install claim kept its own liveness fold after it took a process\nprobe: an unreadable start time refused the install without asking\nkill again, so a holder that exited between the two reads still held\nit. The claim now reads its own identity and each holder's liveness\nthrough the functions the daemon's lease and breaker use.\n\nThe probe is built once, beside the launcher it reads through, at the\nprocess world's composition root. The install, the daemon's startup\nand the fork-bomb breaker take it from there, and install tests name\ntheir processes with the fake probe instead of answering `ps`.\n\nProcess identity moves to src/proc, below the daemon and the install\nthat both use it.\n\nAlso from review pass 1: the plugin clone awaits its reader before\nremoving the clone, and says ssh cannot prompt; publish decides link or\nrename by what it replaces; comments that overclaimed (orphan launches,\nthe memory line, the audit's index, the liveness fold) say what holds.\n"
-        },
-        {
-          "sha": "ae0060c0c474e0da16a284f91ac8208308ebcff3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T09:40:54-07:00",
-          "message": "fix(install): a timed-out or interrupted install question leaves nothing its command started running\n\nThe install and the deploy's recorder ask the statusline's command which\nbundle it runs. That command is the user's own and can start other\nprocesses. When it hung past its bound, the blocking launch reaped the\nshell, but whatever the shell had started kept running after the install.\n\nEvery waited launch is now the awaited `launch`, the install's included.\nIts child leads its own process group: the bound signals the whole group,\nand the launcher's lifeline ends the group when the process that launched\nit dies, as it does on a terminal's Ctrl-C. A blocking form cannot do\neither, because nothing in the process runs while it waits. So it is gone,\ntogether with its spawner port, its fake, the synchronous start-time read\nand the lint rules that fenced it off. The install claim reads start times\nthrough the process probe.\n\n- A statusline that starts a process and hangs fails the recording as a\n  timeout, and the process it started has ended. The case holds the\n  launch's clock until that process is up, so the bound always ends a\n  process that exists.\n- A real installer sent SIGINT on its process group mid-question ends by\n  the signal, and the statusline's process ends with it.\n- Launched programs no longer share the terminal, as async launches\n  already didn't. Plugin install's git clone already turns prompts off.\n"
         }
       ]
     },
