@@ -346,11 +346,12 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # [LAW:single-enforcer] Only the gate, which holds every job before it. The
-    # macOS build skips when an earlier build is the Mac apps' proof, and a
-    # skipped need would skip this job.
+    # [LAW:single-enforcer] Runs on the gate's verdict, read as data. The macOS
+    # build skips whenever an earlier build is the Mac apps' proof, and
+    # GitHub's default condition is false after any skip up the needs chain,
+    # even past a gate that ran and passed.
     needs: [test]
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.test.result == 'success' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
     steps:
@@ -380,8 +381,11 @@ jobs:
     # ours to set: v1.236.13's took over four. This only has to sit above that
     # wait, so a cap under it cancels a release the registry is still accepting.
     timeout-minutes: 15
-    needs: [test, build-rust, mac-apps-key]
-    if: startsWith(github.ref, 'refs/tags/v')
+    # The gate's verdict, read as data as `release` reads it, and the key the
+    # Mac apps were saved under. On a tag the macOS build skips whenever main's
+    # run saved these inputs, as it does before pushing the tag.
+    needs: [test, mac-apps-key]
+    if: ${{ !cancelled() && needs.test.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     permissions:
       contents: read
       id-token: write
