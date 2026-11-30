@@ -92003,8 +92003,9 @@ var daemonClock = () => reportingClock(systemTimers);
 function daemonWorld() {
   return worldOver(daemonClock());
 }
+var machineEnv = () => process_default.env;
 var machineHost = () => ({
-  env: process_default.env,
+  env: machineEnv(),
   home: os_default.homedir(),
   tmp: os_default.tmpdir()
 });

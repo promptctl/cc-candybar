@@ -4,15 +4,22 @@
     {
       "version": "pr-994",
       "ref": "refs/pull/994/merge",
-      "sha": "37ac142e1bbfb6fda80de8960e37803e57506f67",
-      "timestamp": "2026-11-30T15:00:17.708Z",
+      "sha": "2c2c850679cbc48d88c3f7e58564943c9bfffcc5",
+      "timestamp": "2026-11-30T15:03:20.953Z",
       "commits": [
         {
-          "sha": "37ac142e1bbfb6fda80de8960e37803e57506f67",
+          "sha": "2c2c850679cbc48d88c3f7e58564943c9bfffcc5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:59:05Z",
-          "message": "Merge 01cef10cd68010e869137004fe5f26c8794b671b into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+          "timestamp": "2026-11-30T15:02:06Z",
+          "message": "Merge 3cf5baf0a8c374ca27594f74624350e32ea43248 into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+        },
+        {
+          "sha": "3cf5baf0a8c374ca27594f74624350e32ea43248",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:01:52-07:00",
+          "message": "fix(cli): the bundle question reads the environment alone, so the renderer boots without discovering home\n\nThe early answer every entry gives built the whole machine host to read one\nvariable, and that reads the home and temp directories, which a renderer\nmust not discover while it boots. The host boundary now hands out the\nenvironment on its own.\n"
         },
         {
           "sha": "01cef10cd68010e869137004fe5f26c8794b671b",
