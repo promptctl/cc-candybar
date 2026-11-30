@@ -23,6 +23,7 @@ import {
   type CacheDecl,
   type LayoutNode,
   type ParseDecl,
+  type PresetDecl,
   type SegmentNode,
   type SettingValue,
   type SourceDefault,
@@ -136,6 +137,7 @@ import {
 import { declaredVariables } from "../config/loader/refs.js";
 import {
   authoredRules,
+  type AuthoredRule,
   projectionsOf,
   templateInstants,
 } from "../config/loader/projections.js";
@@ -551,7 +553,19 @@ export interface RegisteredConfig extends CompiledConfig {
 // the identity of every compile it can produce (brandon-unfiled-3248.8yp).
 export interface CompileInput {
   readonly region: RegionalSettings;
-  readonly config: Omit<ValidatedConfig, "variables">;
+  // [LAW:one-source-of-truth] Without the globals, which a compile reads only
+  // as `rules`: a globals edit that writes no rule (the colour depth, a
+  // padding) leaves every template as it was, so it must leave the compile's
+  // identity as it was, or each such click recompiles every template of the
+  // config. A type that does not carry globals makes a second read of them
+  // here a compile error rather than a stale compile.
+  readonly config: Omit<
+    ValidatedConfig,
+    "variables" | "globals" | "presets"
+  > & {
+    readonly presets: Readonly<Record<string, Omit<PresetDecl, "globals">>>;
+  };
+  readonly rules: readonly AuthoredRule[];
   readonly stateReads: ReadonlyArray<readonly [key: string, variable: string]>;
   // [LAW:one-source-of-truth] What the compile tells its own templates' reads
   // of the instant by (projections.ts): the projections, with why — the one
@@ -565,7 +579,7 @@ export function compileInputOf(
   config: ValidatedConfig,
   region: RegionalSettings,
 ): CompileInput {
-  const { variables, ...rest } = config;
+  const { variables, globals: _globals, presets, ...rest } = config;
   // [LAW:one-source-of-truth] Map each SessionState key → the variable a `set`
   // on it reads back, so an option picker marks its current selection by
   // reading the SAME value the templates read — independent of whether the
@@ -596,7 +610,16 @@ export function compileInputOf(
   }
   return {
     region,
-    config: rest,
+    config: {
+      ...rest,
+      presets: Object.fromEntries(
+        Object.entries(presets).map(([name, { globals: _own, ...preset }]) => [
+          name,
+          preset,
+        ]),
+      ),
+    },
+    rules: authoredRules(config),
     stateReads: [...stateKeyToVar].sort(([a], [b]) => (a < b ? -1 : 1)),
     projections: [...projectionsOf(config)].sort(([a], [b]) =>
       a < b ? -1 : 1,
@@ -662,6 +685,7 @@ export const EVERY_SCOPE: ReadonlySet<VarScope> = new Set([
 export function compileDslConfig({
   region,
   config,
+  rules,
   stateReads,
   projections,
 }: CompileInput): CompiledConfig {
@@ -966,7 +990,7 @@ export function compileDslConfig({
   const globalExpressions = new Map(
     EXPRESSION_SLOTS.map((slot) => [slot, new Map<string, CompiledRule>()]),
   );
-  for (const { at, slot, rule: authored } of authoredRules(config)) {
+  for (const { at, slot, rule: authored } of rules) {
     const where = at.join(".");
     const rules = globalExpressions.get(slot)!;
     const seen = rules.get(authored);

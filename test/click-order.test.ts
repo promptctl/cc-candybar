@@ -178,6 +178,14 @@ describe("the mailbox's order", () => {
     expect(events.map((event) => fieldOf(event, "mailbox"))).toEqual(["37ms"]);
   });
 
+  test("a click's event says how long its turn took and how long the host waited on the renderer", async () => {
+    const { write, events } = setup();
+    await write("nord");
+    expect(events).toHaveLength(1);
+    expect(fieldOf(events[0]!, "turn")).toMatch(/^\d+(\.\d)?ms$/);
+    expect(fieldOf(events[0]!, "hop")).toMatch(/^\d+(\.\d)?ms$/);
+  });
+
   test("stats name the input in the renderer's turn and what waits behind it", async () => {
     const { park, write, renderer, theme } = setup();
     const parked = park();

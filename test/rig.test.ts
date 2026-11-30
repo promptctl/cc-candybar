@@ -128,6 +128,25 @@ describe("buildRig", () => {
     }
   });
 
+  test("a globals edit that writes no rule keeps the compile; a rule's text moves it", () => {
+    const keyOf = (globals: string) => {
+      const rig = buildRig({
+        source: `{ globals: { ${globals} }, ${SOURCE.slice(1)}`,
+      });
+      try {
+        return compileKey(compileInputOf(rig.config, SAMPLE_REGION));
+      } finally {
+        rig.dispose();
+      }
+    };
+    expect(keyOf("colorCompatibility: 'ansi'")).toBe(
+      keyOf("colorCompatibility: 'truecolor'"),
+    );
+    expect(keyOf("style: '{{ \"vapor\" }}'")).not.toBe(
+      keyOf("style: '{{ \"none\" }}'"),
+    );
+  });
+
   test("a narrowed rig draws the narrowed config under the selection of the whole", () => {
     const source = `{ globals: { palette: 'nord' }, ${SOURCE.slice(1)}`;
     const rig = buildRig({

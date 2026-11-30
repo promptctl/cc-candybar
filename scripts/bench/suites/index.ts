@@ -2,6 +2,7 @@
 
 import type { Benchmark } from "../types.js";
 import { CLICKS } from "./click.js";
+import { CONFIG_CLICKS } from "./config-click.js";
 import { CLIENTS } from "./client.js";
 import { SOURCES } from "./sources.js";
 import { STAGES } from "./stages.js";
@@ -13,6 +14,7 @@ export const BENCHMARKS: readonly Benchmark[] = [
   ...WIRE,
   ...CLIENTS,
   ...CLICKS,
+  ...CONFIG_CLICKS,
 ];
 
 // [LAW:single-enforcer] The one place ids are checked: a report row is keyed

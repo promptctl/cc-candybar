@@ -138,6 +138,12 @@ export function spanMs(from: Monotonic, to: Monotonic): number {
   return Math.round(to - from);
 }
 
+// A span to a tenth of a millisecond, for a stage of a turn: most are too
+// short for a whole one to tell apart.
+export function stageMs(from: Monotonic, to: Monotonic): number {
+  return Math.round((to - from) * 10) / 10;
+}
+
 // A span from `since` to now.
 export function elapsedMs(
   clock: Pick<Timekeeper, "monotonic">,

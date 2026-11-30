@@ -543,6 +543,12 @@ type Was = () => LoadedChain | null;
 // A write the written layer takes and a layer above hides would change the file and
 // not the bar — refused, naming the layer that holds it.
 function refuseHidden(into: Seen, was: Was, will: LoadedChain): void {
+  // [LAW:dataflow-not-control-flow] exception: with no layer above, the bar's
+  // top is the written layer's own, so every path the write changes is a path
+  // the bar draws and hiddenBy answers empty whatever the prior chain was.
+  // The prior file's load is the click's second whole-chain load, so a write
+  // to the top layer does not pay it.
+  if (into.above.length === 0) return;
   const hidden = hiddenBy(into, was(), will);
   if (hidden.length > 0) {
     throw new BadVerbArgs(
