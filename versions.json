@@ -4,15 +4,22 @@
     {
       "version": "pr-994",
       "ref": "refs/pull/994/merge",
-      "sha": "a3d4a33acc68fcf6762ff9bb51367a0aec77c212",
-      "timestamp": "2026-11-29T17:47:05.898Z",
+      "sha": "fdbaa7656c0f65f5476367a916c7d394239da502",
+      "timestamp": "2026-11-30T14:18:53.011Z",
       "commits": [
         {
-          "sha": "a3d4a33acc68fcf6762ff9bb51367a0aec77c212",
+          "sha": "fdbaa7656c0f65f5476367a916c7d394239da502",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T10:46:05-07:00",
-          "message": "Merge cbeb8eb8c394b33a02d6fc8f19547accfec67d8e into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+          "timestamp": "2026-11-30T14:17:45Z",
+          "message": "Merge 50e78e0a43bee432c4bea52f9c3d1900ea7c835f into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+        },
+        {
+          "sha": "50e78e0a43bee432c4bea52f9c3d1900ea7c835f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T07:17:24-07:00",
+          "message": "fix(install): record the host bundle inside the install's own transaction\n\nReview pass 1 of #994. The record is now a finish step of the install's\njournaled transaction under its claim, written before the URL handler\nregisters, so a record that cannot be written puts the install back and\nnothing runs between publish and record. The success message says whether\nthe bar runs the install. One reading of the statusLine serves the install\nand the deploy, blank commands name nothing, an unanswerable client is told\napart from one that names another bundle, and the record holds the real\npath compared. The Rust client routes the bundle question through its one\ndispatch.\n"
         },
         {
           "sha": "cbeb8eb8c394b33a02d6fc8f19547accfec67d8e",
