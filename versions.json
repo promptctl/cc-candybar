@@ -4,15 +4,22 @@
     {
       "version": "pr-1000",
       "ref": "refs/pull/1000/merge",
-      "sha": "2888d61fc2c0f1b93acb00109310416c798f1a9a",
-      "timestamp": "2026-11-30T23:10:12.960Z",
+      "sha": "523ab163f8f910eff4ba429da991e5340902b9d2",
+      "timestamp": "2026-11-30T23:14:41.287Z",
       "commits": [
         {
-          "sha": "2888d61fc2c0f1b93acb00109310416c798f1a9a",
+          "sha": "523ab163f8f910eff4ba429da991e5340902b9d2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T23:08:57Z",
-          "message": "Merge 2288fb0b5c9a8f5414032baa6f5357eccb4cba1d into bd9766fdf5c5ed5e14456079f7ad3352816dfb59\n"
+          "timestamp": "2026-11-30T23:13:26Z",
+          "message": "Merge e01fb4e09958f92014d2e33dca11e3e6036e62bf into bd9766fdf5c5ed5e14456079f7ad3352816dfb59\n"
+        },
+        {
+          "sha": "e01fb4e09958f92014d2e33dca11e3e6036e62bf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T16:13:14-07:00",
+          "message": "fix(ci): the push token is the release step's alone, and a stalled publish names the rerun that always works\n\nThe release job's checkout kept GH_TOKEN in .git/config for every later\nstep, including the install of registry packages. semantic-release pushes\nwith the token in its own environment, so the checkout keeps nothing.\n\nPublish's downloads last a day, so rerunning publish alone stops working\nafter that; rerunning all of the tag's jobs rebuilds what it downloads.\n"
         },
         {
           "sha": "2288fb0b5c9a8f5414032baa6f5357eccb4cba1d",
