@@ -23,6 +23,7 @@ import {
   type CacheDecl,
   type LayoutNode,
   type ParseDecl,
+  type PresetDecl,
   type SegmentNode,
   type SettingValue,
   type SourceDefault,
@@ -136,6 +137,7 @@ import {
 import { declaredVariables } from "../config/loader/refs.js";
 import {
   authoredRules,
+  type AuthoredRule,
   projectionsOf,
   templateInstants,
 } from "../config/loader/projections.js";
@@ -541,9 +543,9 @@ export interface RegisteredConfig extends CompiledConfig {
   readonly loadWarnings: readonly Advisory[];
 }
 
-// [LAW:decomposition] What a compile reads — the config less its variables,
-// and the one fact it derives from them: which variable reads back each
-// session key. A variable's SOURCE is the store's business (declareDslVariables):
+// [LAW:decomposition] What a compile reads — the declarations its templates
+// are made of, the authored rules of the globals, and the one fact it derives
+// from the variables: which variable reads back each session key. A variable's SOURCE is the store's business (declareDslVariables):
 // a plugin's `{ checkout }` data path is resolved per checkout into
 // `config.variables`, so a compile that could read it would differ per
 // worktree. Plain JSON data by type — `stateReads` is entries sorted by key,
@@ -551,7 +553,20 @@ export interface RegisteredConfig extends CompiledConfig {
 // the identity of every compile it can produce (brandon-unfiled-3248.8yp).
 export interface CompileInput {
   readonly region: RegionalSettings;
-  readonly config: Omit<ValidatedConfig, "variables">;
+  // [LAW:one-source-of-truth] Only the fields a compile reads, so a field it
+  // does not read cannot move its identity: an edit to the globals, or to a
+  // preset's own, that writes no rule (the colour depth, a padding) leaves
+  // every template as it was, and each click that makes one would otherwise
+  // recompile them all. The globals enter as `rules` alone, the authored
+  // expressions of the config's and of every preset's. A read of any other
+  // field of the config, or of a preset's globals, is a type error here.
+  readonly config: Pick<
+    ValidatedConfig,
+    "actions" | "helpers" | "root" | "segments" | "styles"
+  > & {
+    readonly presets: Readonly<Record<string, Pick<PresetDecl, "root">>>;
+  };
+  readonly rules: readonly AuthoredRule[];
   readonly stateReads: ReadonlyArray<readonly [key: string, variable: string]>;
   // [LAW:one-source-of-truth] What the compile tells its own templates' reads
   // of the instant by (projections.ts): the projections, with why — the one
@@ -565,7 +580,7 @@ export function compileInputOf(
   config: ValidatedConfig,
   region: RegionalSettings,
 ): CompileInput {
-  const { variables, ...rest } = config;
+  const { variables, presets } = config;
   // [LAW:one-source-of-truth] Map each SessionState key → the variable a `set`
   // on it reads back, so an option picker marks its current selection by
   // reading the SAME value the templates read — independent of whether the
@@ -596,7 +611,17 @@ export function compileInputOf(
   }
   return {
     region,
-    config: rest,
+    config: {
+      actions: config.actions,
+      helpers: config.helpers,
+      root: config.root,
+      segments: config.segments,
+      styles: config.styles,
+      presets: Object.fromEntries(
+        Object.entries(presets).map(([name, { root }]) => [name, { root }]),
+      ),
+    },
+    rules: authoredRules(config),
     stateReads: [...stateKeyToVar].sort(([a], [b]) => (a < b ? -1 : 1)),
     projections: [...projectionsOf(config)].sort(([a], [b]) =>
       a < b ? -1 : 1,
@@ -662,6 +687,7 @@ export const EVERY_SCOPE: ReadonlySet<VarScope> = new Set([
 export function compileDslConfig({
   region,
   config,
+  rules,
   stateReads,
   projections,
 }: CompileInput): CompiledConfig {
@@ -966,11 +992,11 @@ export function compileDslConfig({
   const globalExpressions = new Map(
     EXPRESSION_SLOTS.map((slot) => [slot, new Map<string, CompiledRule>()]),
   );
-  for (const { at, slot, rule: authored } of authoredRules(config)) {
+  for (const { at, slot, rule: authored } of rules) {
     const where = at.join(".");
-    const rules = globalExpressions.get(slot)!;
-    const seen = rules.get(authored);
-    rules.set(
+    const slotRules = globalExpressions.get(slot)!;
+    const seen = slotRules.get(authored);
+    slotRules.set(
       authored,
       seen === undefined
         ? { where, template: parseExpressionSlot(parse, where, authored) }
