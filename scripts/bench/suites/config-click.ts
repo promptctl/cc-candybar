@@ -19,13 +19,11 @@
 // reaches the pane, fails the run with the pane's last frame; a fast sample
 // of a click that did nothing is not a sample.
 
-import { decodeAnsi, Style } from "@promptctl/rich-js";
-
-import { effectsOf } from "../../../src/click/read.js";
-import { isBarLink } from "../../../src/click/wire.js";
-import { openFrameStream } from "../../../src/daemon/client-frames.js";
 import { isStageField } from "../../../src/daemon/foundations/stages.js";
 import { logLines } from "../../../src/daemon/log.js";
+import { isClickEvent } from "../../lib/daemon/log.js";
+import { systemTimekeeper } from "../../lib/system-clock.js";
+import { findUrl, observePane, urlsOfAnsi } from "../../lib/pane-observer.js";
 import { COLOR_COMPATIBILITIES } from "../../../src/themes/policy.js";
 import { fieldsOf } from "../../../src/utils/logfmt.js";
 import { measured, type Benchmark, type Series } from "../types.js";
@@ -90,80 +88,17 @@ const CASES: readonly Case[] = [
   },
 ];
 
-// The pane's frames as they arrive, each stamped on arrival.
-function observePane(socket: string, session: Session) {
-  const frames: Array<{
-    readonly at: number;
-    readonly decoded: ReturnType<typeof decodeAnsi>;
-  }> = [];
-  let ended: string | null = null;
-  let refused: string | null = null;
-  const stream = openFrameStream(
-    socket,
-    session.id,
-    "pane",
-    (resp) => {
-      // [LAW:no-silent-failure] The feed's own reason is the failure's.
-      if (!resp.ok) refused = JSON.stringify(resp);
-      if (!resp.ok || !("output" in resp)) return;
-      frames.push({ at: performance.now(), decoded: decodeAnsi(resp.output) });
-    },
-    (end) => {
-      ended = JSON.stringify(end);
-    },
-  );
-  const latest = () => frames.at(-1)?.decoded ?? null;
-  return {
-    // The time of the first frame at or after `since` that shows `text`.
-    // A frame is kept whole, so one faster than the ask is not missed.
-    async shown(text: string, since: number): Promise<number> {
-      const hit = () =>
-        frames.find(
-          ({ at, decoded }) => at >= since && decoded.plain.includes(text),
-        );
-      await until(
-        () => hit() !== undefined,
-        () =>
-          `the pane to show ${text}; its last frame: ${JSON.stringify(latest()?.plain ?? null)}${refused === null ? "" : `; its feed refused: ${refused}`}${ended === null ? "" : `; its stream ended: ${ended}`}`,
-        REPLY_BUDGET_MS,
-      );
-      return hit()!.at;
-    },
-    // The link the pane's latest frame draws for the click that changes
-    // `field`: a link is the frame's own, so each click takes the newest.
-    linkTo(field: string): string {
-      const frame = latest();
-      const urls =
-        frame?.spans.flatMap(({ style }) =>
-          style instanceof Style && style.link !== undefined
-            ? [style.link]
-            : [],
-        ) ?? [];
-      const url = urls.find(
-        (u) =>
-          isBarLink(u) && effectsOf(u).some(({ args }) => args.includes(field)),
-      );
-      if (url === undefined)
-        throw new Error(
-          `the pane drew no link that runs ${field}; its last frame: ${JSON.stringify(frame?.plain ?? null)}; its links: ${JSON.stringify(urls.filter(isBarLink).map(effectsOf))}`,
-        );
-      return url;
-    },
-    close: stream.close,
-  };
-}
-
 // The stage times of every click event the daemon logged, in the order they
-// were logged. A stage a click did not run, or could not time, is not in its
-// map: absent is not zero.
+// were logged. A stage a click did not run is not in its map: absent is not
+// zero. A stage that ran and could not be timed (`-`) fails the run: it is no
+// sample.
 function stagesOfClicks(world: World): ReadonlyArray<Map<string, number>> {
   return logLines(world.log)
-    .filter((line) => / click req=/.test(line))
+    .filter(isClickEvent)
     .map((line) => {
       const stages = new Map<string, number>();
       for (const [key, value] of fieldsOf(line))
-        if (isStageField(key) && value !== "-")
-          stages.set(key, msOf(line, key));
+        if (isStageField(key)) stages.set(key, msOf(line, key));
       return stages;
     });
 }
@@ -173,21 +108,44 @@ async function run(world: World, { field, shows }: Case, samples: number) {
   await world.settle(session, COLUMNS);
   const pane = observePane(
     world.clientEnv(COLUMNS).CC_CANDYBAR_SOCKET!,
-    session,
+    session.id,
   );
+  // The time of the first frame at or after `since` that shows `text`.
+  const shown = async (text: string, since: number): Promise<number> =>
+    (
+      await pane.waitForFrame(
+        (plain) => plain.includes(text),
+        `the pane to show ${text}`,
+        since,
+      )
+    ).at;
+  // The link the pane's latest frame draws for the click that changes `field`:
+  // a link is the frame's own, so each click takes the newest.
+  const linkTo = (field: string): string => {
+    const latest = pane.latest();
+    const url =
+      latest === null
+        ? undefined
+        : findUrl(urlsOfAnsi(latest), (effects) =>
+            effects.some(({ args }) => args.includes(field)),
+          );
+    if (url === undefined)
+      throw new Error(`the pane drew no link that runs ${field}`);
+    return url;
+  };
   try {
     const clicked: number[] = [];
     // The pane shows the bar's first state before any click.
-    await pane.shown(shows(0), 0);
+    await shown(shows(0), -Infinity);
     for (let nth = 1; nth <= samples + WARMUP; nth++) {
-      const url = pane.linkTo(field);
-      const sent = performance.now();
+      const url = linkTo(field);
+      const sent = systemTimekeeper.monotonic();
       const answered = await world.click(url);
       if (answered.kind !== "ok")
         throw new Error(
           `the click ${nth} of ${field} was refused: ${JSON.stringify(answered)}`,
         );
-      clicked.push((await pane.shown(shows(nth), sent)) - sent);
+      clicked.push((await shown(shows(nth), sent)) - sent);
     }
     return clicked;
   } finally {

@@ -543,9 +543,9 @@ export interface RegisteredConfig extends CompiledConfig {
   readonly loadWarnings: readonly Advisory[];
 }
 
-// [LAW:decomposition] What a compile reads — the config less its variables,
-// and the one fact it derives from them: which variable reads back each
-// session key. A variable's SOURCE is the store's business (declareDslVariables):
+// [LAW:decomposition] What a compile reads — the declarations its templates
+// are made of, the authored rules of the globals, and the one fact it derives
+// from the variables: which variable reads back each session key. A variable's SOURCE is the store's business (declareDslVariables):
 // a plugin's `{ checkout }` data path is resolved per checkout into
 // `config.variables`, so a compile that could read it would differ per
 // worktree. Plain JSON data by type — `stateReads` is entries sorted by key,
@@ -554,13 +554,12 @@ export interface RegisteredConfig extends CompiledConfig {
 export interface CompileInput {
   readonly region: RegionalSettings;
   // [LAW:one-source-of-truth] Only the fields a compile reads, so a field it
-  // does not read cannot move its identity: an edit to the globals that writes
-  // no rule (the colour depth, a padding) or to a preset's own globals leaves
+  // does not read cannot move its identity: an edit to the globals, or to a
+  // preset's own, that writes no rule (the colour depth, a padding) leaves
   // every template as it was, and each click that makes one would otherwise
-  // recompile them all. The globals are read as `rules` alone. A read of
-  // another field of the config is a type error here; a preset's `globals` is
-  // not, since `PresetDecl` admits their absence, which the compile test over
-  // two configs of different globals holds.
+  // recompile them all. The globals enter as `rules` alone, the authored
+  // expressions of the config's and of every preset's. A read of any other
+  // field of the config, or of a preset's globals, is a type error here.
   readonly config: Pick<
     ValidatedConfig,
     "actions" | "helpers" | "root" | "segments" | "styles"

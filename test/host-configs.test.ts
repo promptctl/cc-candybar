@@ -38,6 +38,8 @@ import type {
   RendererOutput,
 } from "../src/renderer-interface/interface";
 import { type Monotonic, type Timekeeper } from "../src/time";
+import { ACTS_ON_DAEMON } from "../src/daemon/foundations/protocol";
+import { VERB_RUN } from "../src/click/wire";
 import { handClock } from "./helpers/hand-clock";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { readTextIfPresent } from "../src/utils/regular-text";
@@ -232,12 +234,21 @@ test("a turn's slot says where its time went, the turns its landing waited on un
     monotonic: () => ++reading as Monotonic,
   });
   const { host } = hostOver(
-    (event) => output(event.kind === "due" ? [themeChange()] : [], [ORIGIN]),
+    (event) => output(event.kind === "click" ? [themeChange()] : [], [ORIGIN]),
     () => [ORIGIN],
     undefined,
     ticking,
   );
-  const answered = await host.answer(() => ({ kind: "event", event: due }));
+  const answered = await host.answerClick(S, ACTS_ON_DAEMON, () => ({
+    kind: "event",
+    runEvidence: [],
+    event: {
+      kind: "click",
+      placementSeed: "test-click",
+      click: { scope: "session", verb: VERB_RUN, session: S, steps: [] },
+      context: null,
+    },
+  }));
   const ran = (prefix: string) =>
     ["turn", "hop", "land", "stored"].map((stage) => `${prefix}${stage}`);
   expect(answered.stages.map(([stage]) => stage)).toEqual([
@@ -254,6 +265,24 @@ test("a turn's slot says where its time went, the turns its landing waited on un
   expect(landing["stored"]).toBe(1);
   expect(landing["discovery"]).toBe(1);
   expect(landing["done.land"]).toBe(1);
+});
+
+// Only a click's event reads the stages, so a tick that draws pays no clock
+// reads for them.
+test("a turn that is no click records no stages", async () => {
+  let reading = 0;
+  const ticking = handClock({
+    now: () => 0,
+    monotonic: () => ++reading as Monotonic,
+  });
+  const { host } = hostOver(
+    (event) => output(event.kind === "due" ? [themeChange()] : [], [ORIGIN]),
+    () => [ORIGIN],
+    undefined,
+    ticking,
+  );
+  const answered = await host.answer(() => ({ kind: "event", event: due }));
+  expect(answered.stages).toEqual([]);
 });
 
 test.each(["unreadable", "restored", "unrestored"] as const)(

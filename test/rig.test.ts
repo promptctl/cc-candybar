@@ -147,6 +147,23 @@ describe("buildRig", () => {
     );
   });
 
+  test("a preset's own globals move the compile only as the rules they author", () => {
+    const keyOf = (globals: string) => {
+      const rig = buildRig({
+        source: `{ presets: { p: { globals: { ${globals} } } }, ${SOURCE.slice(1)}`,
+      });
+      try {
+        return compileKey(compileInputOf(rig.config, SAMPLE_REGION));
+      } finally {
+        rig.dispose();
+      }
+    };
+    expect(keyOf("padding: 2")).toBe(keyOf("padding: 3"));
+    expect(keyOf("style: '{{ \"vapor\" }}'")).not.toBe(
+      keyOf("style: '{{ \"none\" }}'"),
+    );
+  });
+
   // The compile is shared across globals, so it must hold nothing of them:
   // each config draws its own.
   test("two configs that differ only in their globals share one compile and each draws its own", () => {

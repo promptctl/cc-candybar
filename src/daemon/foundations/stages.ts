@@ -1,4 +1,4 @@
-import { spanMs, type Timekeeper } from "../../time.js";
+import { roundMs, spanMs, type Timekeeper } from "../../time.js";
 import type { Field } from "../../utils/logfmt.js";
 
 // [LAW:nothing-unseen] Where a turn's time went. A slot passes these stages in
@@ -15,8 +15,11 @@ export type Stages = ReadonlyArray<readonly [name: string, ms: number | null]>;
 
 // The recorder of one slot's stages. Every turn the slot runs writes into it,
 // nested ones through `under`, so their stages carry the name of why they ran.
+// [LAW:types-are-the-program] A stage is a synchronous run: one that returned a
+// promise would be timed to its start and read as finished.
+type Synchronous<T> = T extends PromiseLike<unknown> ? never : T;
 export interface Stager {
-  time<T>(stage: Stage, run: () => T): T;
+  time<T>(stage: Stage, run: () => Synchronous<T>): T;
   add(stage: Stage, ms: number | null): void;
   under(prefix: StagePrefix): Stager;
 }
@@ -59,11 +62,20 @@ export function stagerOver(
   return { stager: scoped(""), stages: () => [...spans] };
 }
 
+// The recorder of a slot nothing reads the stages of: it times nothing, and
+// its stages are none. A slot that carries stages builds the other.
+const none: Stager = {
+  time: (_stage, run) => run(),
+  add: () => {},
+  under: () => none,
+};
+export const UNTIMED = { stager: none, stages: (): Stages => [] };
+
 // [LAW:single-enforcer] Stages as the fields of an event, in the order each
 // stage first ran. A stage that ran more than once (a click's changes each
 // settle) is one field, its times added to a tenth of a millisecond, with a
 // `.runs` field saying how many; a stage with a time that could not be read
-// is `-`.
+// is `-`: it ran, and its clock could not be read.
 export function stageFields(stages: Stages): Field[] {
   const total = new Map<string, { ms: number | null; runs: number }>();
   for (const [stage, ms] of stages) {
@@ -79,7 +91,7 @@ export function stageFields(stages: Stages): Field[] {
     });
   }
   return [...total].flatMap(([stage, { ms, runs }]): Field[] => [
-    [stage, ms === null ? "-" : `${Math.round(ms * 10) / 10}ms`],
+    [stage, ms === null ? "-" : `${roundMs(ms, 1)}ms`],
     ...(runs > 1 ? ([[`${stage}.runs`, String(runs)]] as Field[]) : []),
   ]);
 }

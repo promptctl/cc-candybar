@@ -132,12 +132,17 @@ export const rethrowing: ReportThrow = (task, thrown) => {
   throw new Error(`${task} threw`, { cause: thrown });
 };
 
-// [LAW:single-enforcer] A span in milliseconds between two monotonic readings,
-// to `places` decimals (whole by default): every duration src records or
-// prints is one of these.
-export function spanMs(from: Monotonic, to: Monotonic, places = 0): number {
+// [LAW:single-enforcer] The one rounding of a duration in milliseconds, to
+// `places` decimals (whole by default): every duration src records or prints
+// is rounded here, a span between two readings or a total of several.
+export function roundMs(ms: number, places = 0): number {
   const scale = 10 ** places;
-  return Math.round((to - from) * scale) / scale;
+  return Math.round(ms * scale) / scale;
+}
+
+// A span in milliseconds between two monotonic readings.
+export function spanMs(from: Monotonic, to: Monotonic, places = 0): number {
+  return roundMs(to - from, places);
 }
 
 // A span from `since` to now.

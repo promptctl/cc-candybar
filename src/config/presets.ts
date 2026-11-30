@@ -143,11 +143,13 @@ export function effectivePresetName(
 // string), never a silent empty-fragment fallback that would render one
 // arrangement while the bar's label named another — the exact contract
 // styleKeyByName holds for styles.
-export function presetByName(
-  presets: Readonly<Record<string, PresetDecl>>,
+export function presetByName<P extends Pick<PresetDecl, "root">>(
+  presets: Readonly<Record<string, P>>,
   name: string,
-): PresetDecl {
-  const preset = { [PRESET_FLOOR]: FLOOR_FRAGMENT, ...presets }[name];
+): P {
+  // [LAW:types-are-the-program] exception: the floor is the empty fragment,
+  // which every `PresetDecl` field admits, so it is any `P` a caller names.
+  const preset = { [PRESET_FLOOR]: FLOOR_FRAGMENT as P, ...presets }[name];
   if (preset === undefined) {
     throw new Error(
       `Preset "${name}" is not declared in this config — effectivePresetName ` +
@@ -175,7 +177,11 @@ export function presetByName(
 // tree together with where it came from makes that drift unrepresentable rather
 // than merely fixed [FRAMING:representation].
 export function presetRoot(
-  config: Pick<DslConfig, "presets" | "root">,
+  // [LAW:types-are-the-program] A preset's root alone: what a compile reads of
+  // a preset, so a read of its `globals` on that path is a type error.
+  config: Pick<DslConfig, "root"> & {
+    readonly presets: Readonly<Record<string, Pick<PresetDecl, "root">>>;
+  },
   name: string,
 ): { readonly node: ContainerNode; readonly path: string } {
   // [LAW:dataflow-not-control-flow] One merge for every preset — the floor's
