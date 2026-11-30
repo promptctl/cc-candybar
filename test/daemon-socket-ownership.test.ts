@@ -10,7 +10,7 @@ import {
   type SocketIdentity,
 } from "../src/daemon/socket-ownership";
 import { type LeaseRead } from "../src/daemon/socket-lease";
-import { type ProcessIdentity } from "../src/daemon/process-fingerprint";
+import { type ProcessIdentity } from "../src/proc/process-fingerprint";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 
 const BOUND: SocketIdentity = { dev: 1, ino: 100 };

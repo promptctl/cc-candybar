@@ -79,8 +79,7 @@ export interface DaemonProcess {
   child: ChildProcess;
   // Signals the process group the daemon leads (it is spawned `detached`).
   // What the daemon launches through its launcher leads a group of its own and
-  // is out of reach; the children it runs blocking, with spawnSync, share its
-  // group, so the signal reaches any of them that are running.
+  // is out of reach.
   // A group that is already gone is the expected case and is ignored; any
   // other refusal throws. Once the daemon's exit has been observed this
   // signals nothing, so a teardown's signal can never reach a reused pid.

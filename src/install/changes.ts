@@ -7,7 +7,7 @@ import {
   stagedName,
 } from "../utils/atomic-write.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
-import type { OneShotLauncher } from "../proc/launch";
+import type { InstallWorld } from "./world.js";
 import { withInstallClaim } from "./claim.js";
 import { InstallJournal, contentsOf, fileIdentity } from "./journal.js";
 
@@ -55,28 +55,38 @@ export class InstallChanges {
   // any existing runtime or app path changes. Only the final renames and
   // Launch Services registration can require restoring a published version.
   replaceFile(dest: string, bytes: string | Uint8Array, mode?: number): void {
-    this.prepare(
-      dest,
-      (staging) => {
-        fs.writeFileSync(staging, bytes, { flag: "wx", mode });
-        if (mode !== undefined) fs.chmodSync(staging, mode);
-      },
-      false,
-    );
+    const staging = this.stage(dest);
+    fs.writeFileSync(staging, bytes, { flag: "wx", mode });
+    if (mode !== undefined) fs.chmodSync(staging, mode);
+    // The old file is linked aside, so its path never stands empty. A link
+    // refuses a directory, so a file never replaces one.
+    this.publish(dest, staging, fs.linkSync);
   }
 
-  replaceDir(dest: string, build: (staging: string) => void): void {
-    this.prepare(dest, build, true);
-  }
-
-  private prepare(
+  async replaceDir(
     dest: string,
-    build: (staging: string) => void,
-    directory: boolean,
-  ): void {
+    build: (staging: string) => Promise<void>,
+  ): Promise<void> {
+    const staging = this.stage(dest);
+    await build(staging);
+    // A directory cannot be linked, so whatever stands at its path is moved
+    // aside.
+    this.publish(dest, staging, fs.renameSync);
+  }
+
+  private stage(dest: string): string {
     const staging = stagedName(dest);
     this.journal.record({ op: "stage", file: staging });
-    build(staging);
+    return staging;
+  }
+
+  // [LAW:dataflow-not-control-flow] How the old path is set aside is the
+  // caller's, handed in as the operation itself.
+  private publish(
+    dest: string,
+    staging: string,
+    setAside: (from: string, to: string) => void,
+  ): void {
     const contents = contentsOf(staging);
     const installed = fileIdentity(staging)!;
     this.land(() => {
@@ -91,10 +101,7 @@ export class InstallChanges {
         installed,
         contents,
       });
-      if (old !== null) {
-        if (directory) fs.renameSync(dest, old);
-        else fs.linkSync(dest, old);
-      }
+      if (old !== null) setAside(dest, old);
       fs.renameSync(staging, dest);
     });
   }
@@ -135,20 +142,17 @@ export class InstallChanges {
 // What an install does once its planned changes are published: the work only a
 // published install can do (register the app in its place, ask the
 // statusline's client which bundle it runs), and its result.
-export type Finish<T> = () => T;
+export type Finish<T> = () => Promise<T>;
 
 // [LAW:no-silent-failure] An install whose step throws puts back every
 // change it made, and its error says so, naming each it could not put back.
 // One that stands removes the old copies, and names each that would not go.
 export function changeInstallation<T>(
-  world: {
-    host: { home: string };
-    launcher: Pick<OneShotLauncher, "launchSync">;
-  },
-  install: (changes: InstallChanges) => Finish<T>,
-): T {
+  world: { host: { home: string }; probe: InstallWorld["probe"] },
+  install: (changes: InstallChanges) => Promise<Finish<T>>,
+): Promise<T> {
   const { home } = world.host;
-  return withInstallClaim(home, world.launcher, () => {
+  return withInstallClaim(home, world.probe, async () => {
     const journal = InstallJournal.start(home);
     const publications: Array<() => void> = [];
     const reports: Array<() => void> = [];
@@ -159,12 +163,12 @@ export function changeInstallation<T>(
     let land = (publish: () => void): void => void publications.push(publish);
     let done: T;
     try {
-      const finish = install(
+      const finish = await install(
         new InstallChanges(journal, (publish) => land(publish), reports),
       );
       for (const publish of publications) publish();
       land = (publish) => publish();
-      done = finish();
+      done = await finish();
       journal.record({ op: "commit" });
     } catch (e) {
       const error = asError(e);

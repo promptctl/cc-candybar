@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, readlinkSync } from "node:fs";
 import path from "node:path";
-import { PROCESS_START_ENV } from "../../src/daemon/process-fingerprint";
+import { PROCESS_START_ENV } from "../../src/proc/process-fingerprint";
 import { writeAtomic } from "../../src/utils/atomic-write";
 
 export function paneSessionRecord(root: string, pid: number) {

@@ -7,7 +7,7 @@ import {
   listRegistryFiles,
   readRegistryEntry,
 } from "../../../src/daemon/fork-bomb-breaker";
-import type { ProcessIdentity } from "../../../src/daemon/process-fingerprint";
+import type { ProcessIdentity } from "../../../src/proc/process-fingerprint";
 
 // [LAW:verifiable-goals] Integration proof for the daemon-side fork-bomb
 // circuit breaker (brandon-daemon-lifecycle-gad.2): with a real, tiny ceiling

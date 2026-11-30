@@ -106,8 +106,8 @@ export interface LaunchOpts extends LaunchContext {
 }
 
 // [LAW:types-are-the-program] Cancellation exists only where a frame is
-// alive to observe it: `launch`. A sync launcher cannot read a signal while
-// it blocks, so the option is unrepresentable there rather than ignored.
+// alive to observe it: `launch`. An orphan and a job outlive the caller that
+// started them, so the option is unrepresentable there rather than ignored.
 export interface AsyncLaunchOpts extends LaunchOpts {
   // The caller's cancellation: aborting it terminates the child (and its
   // group); the result is `reason: "aborted"` once the child is reaped.

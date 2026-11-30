@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { createOneShotLauncher } from "../../src/proc/launch";
+import { createLauncher } from "../../src/proc/launch";
 import {
   launcherIn,
   INHERIT_FROM_OWNER,
@@ -58,7 +58,7 @@ const scoped = (env: Record<string, string | undefined>) =>
 // as a process's is. The launcher is closed when the case ends.
 async function withLauncher(
   use: (
-    launcher: ReturnType<typeof createOneShotLauncher>,
+    launcher: ReturnType<typeof createLauncher>,
     handed: ReadonlyArray<{
       bin: string;
       cwd: unknown;
@@ -79,13 +79,9 @@ async function withLauncher(
       handed.push({ bin, env: options.env, cwd: options.cwd });
       return systemSpawner.spawn(bin, args, options);
     },
-    spawnSync: (bin, args, options) => {
-      handed.push({ bin, env: options.env, cwd: options.cwd });
-      return systemSpawner.spawnSync(bin, args, options);
-    },
   };
   const ending = new AbortController();
-  const launcher = createOneShotLauncher(
+  const launcher = createLauncher(
     { inherited: owner, signal: ending.signal },
     systemTimekeeper,
     recording,
@@ -118,19 +114,6 @@ describe("a child that inherits its owner's environment", () => {
         ...OWNER_CONTEXT,
         ...printsEnv(),
         category: "git",
-      });
-      expect(r.ok).toBe(true);
-      const env = parsed(r.stdout);
-      expect(scoped(env)).toEqual([]);
-      expect(env.KEPT).toBe("kept");
-    }));
-
-  it("lacks them by launchSync", () =>
-    withLauncher((launcher) => {
-      const r = launcher.launchSync({
-        ...OWNER_CONTEXT,
-        ...printsEnv(),
-        category: "plugin.git",
       });
       expect(r.ok).toBe(true);
       const env = parsed(r.stdout);
@@ -271,7 +254,7 @@ it("keeps an empty supplied environment and an explicit directory separate from 
     const lifeline = handed.find(({ bin }) => bin === "awk");
     expect(lifeline).toMatchObject({ cwd: undefined, env: { KEPT: "kept" } });
     expect(scoped(lifeline!.env!)).toEqual([]);
-    const inherited = launcher.launchSync({
+    const inherited = await launcher.launch({
       ...OWNER_CONTEXT,
       bin: process.execPath,
       args: ["-p", "JSON.stringify([process.cwd(), process.env.KEPT])"],

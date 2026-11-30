@@ -6,8 +6,8 @@ import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { processWorld } from "../../../src/host";
 import { withInstallClaim } from "../../../src/install/claim";
+import { processProbe } from "../../helpers/host";
 
 test("a live install excludes a second process, and its exit releases the claim", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "install-claim-"));
@@ -21,7 +21,7 @@ test("a live install excludes a second process, and its exit releases the claim"
       `import fs from "node:fs";
        import {processWorld} from "./src/host.ts";
        import {withInstallClaim} from "./src/install/claim.ts";
-       withInstallClaim(process.argv[1], processWorld().launcher, () => {
+       withInstallClaim(process.argv[1], processWorld().probe, async () => {
          fs.writeSync(1, "holding");
          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
        });`,
@@ -41,11 +41,11 @@ test("a live install excludes a second process, and its exit releases the claim"
     ]);
     expect(ready).toBe("holding");
     const retry = () =>
-      withInstallClaim(dir, processWorld().launcher, () => "installed");
-    expect(retry).toThrow(/Another install holds/);
+      withInstallClaim(dir, processProbe, async () => "installed");
+    await expect(retry()).rejects.toThrow(/Another install holds/);
     held.kill("SIGKILL");
     await exited;
-    expect(retry()).toBe("installed");
+    expect(await retry()).toBe("installed");
     expect(fs.readdirSync(dir)).toEqual([]);
   } finally {
     held.kill("SIGKILL");
@@ -86,11 +86,11 @@ test.each([
       if(when==="committed" && JSON.parse(bytes).op==="commit") die();
     };
     const real = processWorld();
-    install(force === "force"? ["--force"]:[],entry,{
+    await install(force === "force"? ["--force"]:[],entry,{
       host:{home,tmp:home,env:{}},
       claudeSettings:{managedDir:path.join(home,"managed"),userFile:path.join(home,".claude","settings.json")},
-      launcher:{launchSync(opts){
-        if(opts.bin==="ps") return real.launcher.launchSync(opts);
+      probe:real.probe,
+      launcher:{async launch(opts){
         if(when.startsWith("registration") && opts.category==="install.lsregister") die();
         return {ok:true,exitCode:0,stdout:"",stderr:""};
       }}
@@ -202,7 +202,7 @@ test.each(["file", "link", "directory"] as const)(
       import {changeInstallation} from "./src/install/changes.ts";
       import {processWorld} from "./src/host.ts";
       const [home,dir]=process.argv.slice(1);
-      changeInstallation({host:{home},launcher:processWorld().launcher},changes=>{ ${script}; return () => {}; });
+      await changeInstallation({host:{home},probe:processWorld().probe},async changes=>{ ${script}; return async () => {}; });
     `,
           home,
           dir,

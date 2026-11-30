@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { processLauncher } from "../helpers/host";
-import { systemProbe } from "../../src/daemon/process-fingerprint";
+import { systemProbe } from "../../src/proc/process-fingerprint";
 import { processProbeContract } from "../contract/process-probe.contract";
 
 const probe = systemProbe(processLauncher);

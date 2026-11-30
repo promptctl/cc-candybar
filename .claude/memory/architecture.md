@@ -47,9 +47,9 @@ There is one daemon per user, guarded by a pid file in the state directory. The 
 
 Restarts are normal, and every cache rebuilds cold. There is no idle or age shutdown, because either one would interrupt an active session. The only hard limit is the memory backstop (daemon-memory.md). The daemon also ends itself when the bundle it runs from, or the install's record of which bundle that is, changes or disappears, so a rebuild or an install takes effect without a manual restart.
 
-A waited launch keeps a bounded capture per stream and ends the child past the bound, because a child that writes without end grows the capture string until V8 throws inside the data listener, and the uncaught exception takes the daemon down. The result then names the limit as its error while its streams hold the first bytes of the flood, so a message built from a failed launch takes the error before the program's own words. A blocking launch has only Node's own buffer limit.
+A waited launch keeps a bounded capture per stream and ends the child past the bound, because a child that writes without end grows the capture string until V8 throws inside the data listener, and the uncaught exception takes the daemon down. The result then names the limit as its error while its streams hold the first bytes of the flood, so a message built from a failed launch takes the error before the program's own words.
 
-A child the daemon launches without blocking on it dies with the daemon, however the daemon ends. A SIGKILL runs no cleanup in the dying process, so the end comes from a second process, the lifeline, which reads a pipe only the launcher holds and, at EOF, signals every child group still in flight.
+A child a process waits on dies with that process, however it ends. A daemon's SIGKILL runs no cleanup, and neither does a terminal's Ctrl-C, which ends a CLI by default and never reaches the child's own group. So the end comes from a second process, the lifeline, which reads a pipe only the launcher holds and, at EOF, signals every child group still in flight.
 
 
 ## The daemon is a value inside a process

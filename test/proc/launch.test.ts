@@ -4,13 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
-import {
-  systemLauncher,
-  systemOneShotLauncher,
-} from "../../src/proc/system-launcher";
+import { systemLauncher } from "../../src/proc/system-launcher";
 import {
   MAX_CAPTURED_BYTES,
-  type OneShotLauncher,
   type LaunchScope,
   type TestableLauncher,
 } from "../../src/proc/launch";
@@ -23,16 +19,7 @@ import type { LaunchStatsHandle } from "../../src/proc/stats-handle";
 import { until } from "../../scripts/lib/until";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { heldGrandchild } from "../helpers/held-grandchild";
-
-function processEnded(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ESRCH") return true;
-    throw err;
-  }
-}
+import { processProbe } from "../helpers/host";
 
 function makeSpyHandle(): {
   handle: LaunchStatsHandle;
@@ -98,7 +85,7 @@ afterAll(() => fs.rmSync(scratch, { recursive: true, force: true }));
 
 // The launcher a case launches through. `ending` closes it, so no case leaves
 // a lifeline behind it.
-let launcher: TestableLauncher & OneShotLauncher;
+let launcher: TestableLauncher;
 let ending: AbortController;
 const scopes: Array<{ owner: AbortController; launcher: TestableLauncher }> =
   [];
@@ -106,15 +93,13 @@ const scoped = (
   scope: Partial<Pick<LaunchScope, "stats" | "observeWarnings">>,
   owner = ending,
 ): void => {
-  launcher = systemOneShotLauncher(
+  launcher = systemLauncher(
     { inherited: process.env, signal: owner.signal, ...scope },
     systemTimekeeper,
   );
   scopes.push({ owner, launcher });
 };
 const launch: Launcher["launch"] = (opts) => launcher.launch(opts);
-const launchSync: OneShotLauncher["launchSync"] = (opts) =>
-  launcher.launchSync(opts);
 const launchDetachedSync: Launcher["launchDetachedSync"] = (opts) =>
   launcher.launchDetachedSync(opts);
 const launchJobSync: Launcher["launchJobSync"] = (opts, files) =>
@@ -227,7 +212,7 @@ describe("launch (async)", () => {
         );
         expect(r[stream]).toBe("a".repeat(MAX_CAPTURED_BYTES));
         const pid = Number(fs.readFileSync(pidFile, "utf8"));
-        await until(() => processEnded(pid), "the endless writer's end");
+        await until(() => !processProbe.alive(pid), "the endless writer's end");
       });
     },
   );
@@ -676,48 +661,6 @@ describe("launch (async)", () => {
   });
 });
 
-describe("launchSync", () => {
-  it("captures stdout from a zero-exit binary", () => {
-    const r = launchSync({
-      ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: ["sync"],
-      category: "user-shell",
-    });
-    expect(r.ok).toBe(true);
-    if (r.ok) {
-      expect(r.stdout.trim()).toBe("sync");
-    }
-  });
-
-  it("reports non-zero exits as data", () => {
-    const r = launchSync({
-      ...OWNER_CONTEXT,
-      bin: "/bin/sh",
-      args: ["-c", "exit 3"],
-      category: "user-shell",
-    });
-    expect(r.ok).toBe(false);
-    if (!r.ok) {
-      expect(r.exitCode).toBe(3);
-    }
-  });
-
-  it("meters via the stats handle", () => {
-    const { handle, starts, ends } = makeSpyHandle();
-    scoped({ stats: handle });
-    launchSync({
-      ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: ["m"],
-      category: "user-shell",
-    });
-    expect(starts).toEqual(["user-shell"]);
-    expect(ends).toHaveLength(1);
-    expect(ends[0]?.category).toBe("user-shell");
-  });
-});
-
 describe("launchDetachedSync", () => {
   it("returns ok synchronously and does not wait for the child", () => {
     const r = launchDetachedSync({
@@ -764,8 +707,8 @@ describe("launchDetachedSync", () => {
 // [LAW:dataflow-not-control-flow] Rejection is a typed LaunchResult variant,
 // not an exception, so callers stay on the same code path as other failures.
 describe("launch — per-category rate-limit", () => {
-  it("rejects a second click.pbcopy spawn inside the min interval", () => {
-    const first = launchSync({
+  it("rejects a second click.pbcopy spawn inside the min interval", async () => {
+    const first = await launch({
       ...OWNER_CONTEXT,
       bin: "/bin/echo",
       args: ["x"],
@@ -773,7 +716,7 @@ describe("launch — per-category rate-limit", () => {
     });
     expect(first.ok).toBe(true);
 
-    const second = launchSync({
+    const second = await launch({
       ...OWNER_CONTEXT,
       bin: "/bin/echo",
       args: ["y"],
@@ -786,8 +729,8 @@ describe("launch — per-category rate-limit", () => {
     }
   });
 
-  it("rate-limits click.open the same way", () => {
-    const first = launchSync({
+  it("rate-limits click.open the same way", async () => {
+    const first = await launch({
       ...OWNER_CONTEXT,
       bin: "/bin/echo",
       args: ["x"],
@@ -795,7 +738,7 @@ describe("launch — per-category rate-limit", () => {
     });
     expect(first.ok).toBe(true);
 
-    const second = launchSync({
+    const second = await launch({
       ...OWNER_CONTEXT,
       bin: "/bin/echo",
       args: ["y"],
@@ -805,14 +748,14 @@ describe("launch — per-category rate-limit", () => {
     if (!second.ok) expect(second.reason).toBe("rate-limited");
   });
 
-  it("does not rate-limit categories without a configured policy", () => {
-    const first = launchSync({
+  it("does not rate-limit categories without a configured policy", async () => {
+    const first = await launch({
       ...OWNER_CONTEXT,
       bin: "/bin/echo",
       args: ["x"],
       category: "user-shell",
     });
-    const second = launchSync({
+    const second = await launch({
       ...OWNER_CONTEXT,
       bin: "/bin/echo",
       args: ["y"],
@@ -822,34 +765,18 @@ describe("launch — per-category rate-limit", () => {
     expect(second.ok).toBe(true);
   });
 
-  it("rate-limit applies to async launch as well as sync", async () => {
-    const first = await launch({
-      ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: ["x"],
-      category: "click.pbcopy",
-    });
-    expect(first.ok).toBe(true);
-    const second = await launch({
-      ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: ["y"],
-      category: "click.pbcopy",
-    });
-    expect(second.ok).toBe(false);
-    if (!second.ok) expect(second.reason).toBe("rate-limited");
-  });
-
-  it("rate-limited rejection does NOT record stats (no spawn happened)", () => {
+  it("rate-limited rejection does NOT record stats (no spawn happened)", async () => {
     const { handle, starts, ends } = makeSpyHandle();
     scoped({ stats: handle });
-    launchSync({
+    // The first launch also starts the launcher's lifeline, metered as its own.
+    await launch({
       ...OWNER_CONTEXT,
       bin: "/bin/echo",
       args: ["x"],
       category: "click.pbcopy",
     });
-    launchSync({
+    const metered = { starts: [...starts], ends: ends.length };
+    await launch({
       ...OWNER_CONTEXT,
       bin: "/bin/echo",
       args: ["y"],
@@ -858,15 +785,15 @@ describe("launch — per-category rate-limit", () => {
     // Only the first spawn went through onStart/onEnd. The second is data,
     // not a process, and must not pollute the histograms or per-category
     // counts.
-    expect(starts).toEqual(["click.pbcopy"]);
-    expect(ends).toHaveLength(1);
+    expect(metered.starts).toContain("click.pbcopy");
+    expect({ starts, ends: ends.length }).toEqual(metered);
   });
 
-  it("rate-limited rejection happens BEFORE the binary is invoked", () => {
+  it("rate-limited rejection happens BEFORE the binary is invoked", async () => {
     // First call against a missing binary records a normal spawn-error and
     // arms the rate-limit timer. Second call must short-circuit with
     // "rate-limited" — proving the gate runs before spawn-error attribution.
-    const first = launchSync({
+    const first = await launch({
       ...OWNER_CONTEXT,
       bin: "/nonexistent/binary-rate-x9k7",
       category: "click.pbcopy",
@@ -874,7 +801,7 @@ describe("launch — per-category rate-limit", () => {
     expect(first.ok).toBe(false);
     if (!first.ok) expect(first.reason).toBe("spawn-error");
 
-    const second = launchSync({
+    const second = await launch({
       ...OWNER_CONTEXT,
       bin: "/nonexistent/binary-rate-x9k7",
       category: "click.pbcopy",
@@ -961,10 +888,6 @@ describe("a launcher's scope", () => {
     const marker = path.join(scratch, "scope-refused");
 
     expect(await launch(touching(marker))).toMatchObject({
-      ok: false,
-      reason: "aborted",
-    });
-    expect(launchSync(touching(marker))).toMatchObject({
       ok: false,
       reason: "aborted",
     });
@@ -1074,32 +997,19 @@ describe("a launcher's scope", () => {
     expect(next.refused).toEqual([]);
   });
 
-  it("a daemon's launcher has no blocking launch to reach", () => {
-    const daemons = systemLauncher(
-      { inherited: process.env, signal: ending.signal },
-      systemTimekeeper,
-    );
-    // @ts-expect-error A Launcher offers no launchSync.
-    expect(daemons.launchSync).toBeUndefined();
-    expect("launchSync" in daemons).toBe(false);
-  });
-
-  it("a launcher's rate limits are its own", () => {
+  it("a launcher's rate limits are its own", async () => {
     const once = {
       ...OWNER_CONTEXT,
       bin: "/bin/echo",
       category: "click.open",
     } as const;
-    expect(launcher.launchSync(once)).toMatchObject({ ok: true });
-    expect(launcher.launchSync(once)).toMatchObject({
+    expect(await launch(once)).toMatchObject({ ok: true });
+    expect(await launch(once)).toMatchObject({
       ok: false,
       reason: "rate-limited",
     });
-    const next = systemOneShotLauncher(
-      { inherited: process.env, signal: ending.signal },
-      systemTimekeeper,
-    );
-    expect(next.launchSync(once)).toMatchObject({ ok: true });
+    scoped({});
+    expect(await launch(once)).toMatchObject({ ok: true });
   });
 
   // [LAW:nothing-unseen] A launch that did nothing reads apart from one nobody
@@ -1114,14 +1024,13 @@ describe("a launcher's scope", () => {
       bin: "/bin/echo",
       category: "click.open",
     } as const;
-    expect(launchSync(once)).toMatchObject({ ok: true });
-    expect(launchSync(once)).toMatchObject({ reason: "rate-limited" });
+    expect(await launch(once)).toMatchObject({ ok: true });
+    expect(await launch(once)).toMatchObject({ reason: "rate-limited" });
     expect(refused).toEqual(["click.open"]);
 
     closing.abort();
     const marker = path.join(scratch, "metered");
     await launch(touching(marker));
-    launchSync(touching(marker));
     launchDetachedSync(touching(marker));
     launchJobSync(touching(marker), {
       stdout: path.join(scratch, "metered.out"),
@@ -1129,7 +1038,7 @@ describe("a launcher's scope", () => {
       status: path.join(scratch, "metered.status"),
     });
 
-    expect(refused.slice(1)).toEqual(Array(4).fill("user-shell"));
+    expect(refused.slice(1)).toEqual(Array(3).fill("user-shell"));
     expect(starts.filter((c) => c === "user-shell")).toEqual([]);
   });
 
@@ -1220,7 +1129,7 @@ describe("a launcher's scope", () => {
     });
 
     expect(lifeline().pid).toBeUndefined();
-    await until(() => processEnded(pid!), "the lifeline exiting");
+    await until(() => !processProbe.alive(pid!), "the lifeline exiting");
     expect(heard.filter((fault) => fault !== null)).toEqual([]);
   });
 });
@@ -1256,7 +1165,7 @@ describe("launch input a child does not read", () => {
       { ok: false, reason: "signal", exitCode: null, signal: "SIGKILL" },
     ],
   ] as const)(
-    "preserves the sync and async verdict when the child %s",
+    "preserves the verdict when the child %s",
     async (_, script, exit) => {
       const opts = {
         ...OWNER_CONTEXT,
@@ -1266,7 +1175,6 @@ describe("launch input a child does not read", () => {
         stdinInput: unread,
       };
       const expected = { stdout: "", stderr: "", ...exit };
-      expect(launchSync(opts)).toEqual(expected);
       expect(await launch(opts)).toEqual(expected);
     },
   );
@@ -1281,21 +1189,6 @@ describe("launch input a child does not read", () => {
       timeoutMs: 100,
     });
     // The error names the bound, not the unread input.
-    expect(r).toMatchObject({
-      ok: false,
-      reason: "timeout",
-      error: "timed out after 0.1 s",
-    });
-  });
-
-  it("names the bound when the blocking launch times out", () => {
-    const r = launchSync({
-      ...OWNER_CONTEXT,
-      category: "user-shell",
-      bin: "sleep",
-      args: ["5"],
-      timeoutMs: 100,
-    });
     expect(r).toMatchObject({
       ok: false,
       reason: "timeout",
