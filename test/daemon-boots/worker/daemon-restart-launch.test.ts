@@ -32,6 +32,7 @@ import {
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { until } from "../../../scripts/lib/until";
+import { TAKEN } from "../../../src/daemon/foundations/delivery";
 
 jest.setTimeout(30_000);
 
@@ -169,6 +170,8 @@ esac
   test("a render the close interrupts ends with it, its event said once by the daemon that drew it", async () => {
     const sid = "restart-late-line";
     const first = start();
+    // Settled as the connection settles every reply: the render's event is
+    // judged once its fate is known.
     const answer = first.daemon
       .handle(
         classifyInbound(renderOf(sid) as unknown as Request),
@@ -176,6 +179,9 @@ esac
         first.daemon.stats.accept(),
         () => false,
       )
+      .then((handled) => {
+        if (handled.kind === "reply") handled.settled(TAKEN);
+      })
       .catch(() => null);
 
     await (await first.daemon.close()).settled;

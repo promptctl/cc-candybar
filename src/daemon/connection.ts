@@ -12,6 +12,7 @@ import { inspect } from "node:util";
 import type { ServedDaemon } from "./daemon.js";
 import { framed, renderFailed } from "./foundations/render-answers.js";
 import { NOTHING_TO_SETTLE } from "./statusline-answer.js";
+import { lostBecause, TAKEN } from "./foundations/delivery.js";
 import {
   PROTOCOL_VERSION,
   classifyInbound,
@@ -398,7 +399,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
           act.owed.exitAfterFlush === null ? "info" : "warn",
           `${act.owed.exitAfterFlush === null ? act.what : "exit-after-flush"} dropped: ${act.why}`,
         );
-        return act.owed.settled(false);
+        return act.owed.settled(lostBecause(act.why));
       case "attach-pane":
         return attachPane(act.hello);
       case "attach":
@@ -436,17 +437,24 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       daemon.log("error", `response unsendable: ${inspect(unsent)}`);
     try {
       // [LAW:single-enforcer] Told once, on every exit, whether the client
-      // took this response. A peer that already left fails the flush (it
-      // ended its side), so a clean one is the client holding the response.
-      sock.end(frame, (err?: Error | null) => {
-        settled(unsent === null && err == null);
+      // took this response, and why not. A peer that already left fails the
+      // flush (it ended its side), so a clean one is the client holding the
+      // response.
+      sock.end(frame, (err?: NodeJS.ErrnoException | null) => {
+        settled(
+          unsent !== null
+            ? lostBecause(`it could not be sent: ${unsent.message}`)
+            : err != null
+              ? lostBecause(err.code ?? err.message)
+              : TAKEN,
+        );
         settle?.();
       });
     } catch (e) {
       // [LAW:no-silent-failure] The response is lost (socket already torn
       // down), but the exit wish must not be.
       daemon.log("warn", `response write failed: ${(e as Error).message}`);
-      settled(false);
+      settled(lostBecause(`its write failed: ${(e as Error).message}`));
       settle?.();
     }
   }

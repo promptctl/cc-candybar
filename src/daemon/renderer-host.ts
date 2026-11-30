@@ -53,6 +53,13 @@ import type { DaemonEvent } from "../utils/event-hold.js";
 import type { StoreReport } from "./foundations/stored-file.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
 import { elapsedMs, type Monotonic, type Timekeeper } from "../time.js";
+import {
+  stagerOver,
+  UNTIMED,
+  type Stager,
+  type StagePrefix,
+  type Stages,
+} from "./foundations/stages.js";
 import type { DaemonLogger } from "../utils/logger";
 import { KeyedSerialQueue, type Place } from "../utils/keyed-serial-queue.js";
 import type { SessionId } from "./foundations/session-id.js";
@@ -89,6 +96,9 @@ import type { RendererName } from "./foundations/renderer-name.js";
 export type HostTurn = TakenTurn & {
   readonly settled: readonly HostOutcome[];
 };
+// [LAW:nothing-unseen] A click's turn, and where the time of its slot went:
+// its event is the one that states it.
+export type ClickTurn = HostTurn & { readonly stages: Stages };
 type SettlePresentation = (
   effect: Pick<Present, "id" | "session" | "displayedEvents">,
   reason: string | null,
@@ -166,7 +176,7 @@ export interface RendererHost {
     session: SessionId | null,
     actsOn: ActsOn,
     make: () => MadeClick,
-  ): Promise<HostTurn>;
+  ): Promise<ClickTurn>;
   // One turn, recorded on its own line. `about` is what the host knows of the
   // input beyond its session, for that line.
   deliver(make: () => Made, about: TurnRecord): Promise<TurnOutcome>;
@@ -225,6 +235,14 @@ type ConfigDelivery =
 type ConfigFollowing =
   | { readonly kind: "following"; readonly named: readonly RenderOrigin[] }
   | { readonly kind: "failed"; readonly failure: Failure };
+
+// Why an origin's `config` turn ran in the slot of the turn that named or
+// moved it, and the name its stages go under on that turn's event.
+const CONFIG_WHY = {
+  "config-subscribed": "subscribed",
+  "config-landed": "config",
+} as const satisfies Record<string, StagePrefix>;
+type ConfigWhy = keyof typeof CONFIG_WHY;
 
 type ConfigTurn = {
   readonly settled: Promise<readonly HostOutcome[]>;
@@ -417,6 +435,7 @@ export function rendererHost(
     input: EventInput,
     queuedMs: number,
     actsOn: ActsOn,
+    stages: Stager,
     captures: readonly RunEvidence[] = [],
   ): Promise<Slotted> => {
     if (input.event.kind === "start") generation++;
@@ -486,6 +505,9 @@ export function rendererHost(
               () => elapsedMs(clock, sentAt) - turnMs,
             ),
     };
+    // [LAW:nothing-unseen] The turn's own time first, then the landing's.
+    stages.add("turn", turn.turnMs);
+    stages.add("hop", turn.hopMs);
     if (input.event.kind === "start")
       endedStart(
         turn.kind === "threw" ? turn : { kind: "answered", event: input.event },
@@ -497,10 +519,14 @@ export function rendererHost(
       captures,
       receipt,
       actsOn,
+      stages,
     );
     return {
       received: true,
-      turn: configFailure === null ? turn : { ...turn, configFailure },
+      turn: {
+        ...turn,
+        ...(configFailure === null ? {} : { configFailure }),
+      },
       settled: settled.finally(
         () => void recordTaken("session release", release),
       ),
@@ -516,6 +542,7 @@ export function rendererHost(
     captures: readonly RunEvidence[],
     receipt: SettlePresentation,
     actsOn: ActsOn,
+    stages: Stager,
   ): Promise<{
     readonly settled: Promise<readonly HostOutcome[]>;
     readonly configFailure: Failure | null;
@@ -526,7 +553,7 @@ export function rendererHost(
     const answers = output.effects.filter(
       (effect): effect is ApproveRepo => effect.kind === "approve-repo",
     );
-    const landed = landConfig(changes, answers);
+    const landed = stages.time("land", () => landConfig(changes, answers));
     if (landed.kind === "ok")
       recordTaken("landed config report", () => world.reported(landed.reports));
     const configOutcome = configEffectOutcome(landed);
@@ -546,6 +573,7 @@ export function rendererHost(
       output.stored,
       retryOrigin,
       receipt,
+      stages,
     );
     let configFailure: Failure | null = null;
     const waited: Array<Promise<readonly HostOutcome[]>> = [];
@@ -558,7 +586,7 @@ export function rendererHost(
         configFailure = followed.failure;
     } else {
       for (const origin of followed.named) {
-        const config = await configInSlot(origin, "config-subscribed");
+        const config = await configInSlot(origin, "config-subscribed", stages);
         if (originKey(origin) === requestedKey) configFailure = config.failure;
         if (config.kind === "unreceived") unreceived.push(origin);
         waited.push(config.settled);
@@ -568,41 +596,47 @@ export function rendererHost(
     // unrestored file through the same discovery path before effect-done.
     const moved =
       "files" in landed && landed.files.length > 0
-        ? (recordTaken("landed config discovery", () =>
-            world.configs.landed(landed.files),
+        ? (stages.time("discovery", () =>
+            recordTaken("landed config discovery", () =>
+              world.configs.landed(landed.files),
+            ),
           ) ?? [])
         : [];
     const reloaded: Array<Promise<readonly HostOutcome[]>> = [];
-    for (const origin of moved)
-      reloaded.push((await configInSlot(origin, "config-landed")).settled);
+    for (const origin of moved) {
+      const reload = await configInSlot(origin, "config-landed", stages);
+      reloaded.push(reload.settled);
+    }
 
     const owed: Array<Promise<HostOutcome>> = [];
     const acts: HostAct[] = [];
     for (const effect of output.effects) {
       if (effect.kind === "present") {
-        if (event.kind !== "request")
-          owed.push(
-            (
-              await settleInSlot(effect, {
-                kind: "failed",
-                reason: `a ${event.kind} turn answers no request`,
-              })
-            ).settled,
+        if (event.kind !== "request") {
+          const done = await settleInSlot(
+            effect,
+            {
+              kind: "failed",
+              reason: `a ${event.kind} turn answers no request`,
+            },
+            stages,
           );
+          owed.push(done.settled);
+        }
       } else if (effect.kind === "change" || effect.kind === "approve-repo") {
-        owed.push((await settleInSlot(effect, configOutcome)).settled);
+        const done = await settleInSlot(effect, configOutcome, stages);
+        owed.push(done.settled);
       } else if (effect.kind === "run") {
         const checked = world.authorizeRun(effect, captures);
         if (checked.kind === "ok") acts.push(checked.value);
-        else
-          owed.push(
-            (
-              await settleInSlot(effect, {
-                kind: "refused",
-                reason: `run: ${checked.reason}`,
-              })
-            ).settled,
+        else {
+          const done = await settleInSlot(
+            effect,
+            { kind: "refused", reason: `run: ${checked.reason}` },
+            stages,
           );
+          owed.push(done.settled);
+        }
       } else acts.push(effect);
     }
 
@@ -721,6 +755,7 @@ export function rendererHost(
     stored: readonly StoreWrite[],
     requested: RenderOrigin | null,
     receipt: SettlePresentation,
+    stages: Stager,
   ): ConfigFollowing => {
     // [LAW:effects-at-boundaries] A failed replacement still owes its own
     // collected writes and effects. Its view and wake declarations cannot
@@ -728,7 +763,9 @@ export function rendererHost(
     const adoptDemand = startFailure === null;
     if (adoptDemand)
       recordTaken("wake declaration", () => wake.declare(nextWake));
-    recordTaken("stored writes", () => collector.stored(stored));
+    stages.time("stored", () =>
+      recordTaken("stored writes", () => collector.stored(stored)),
+    );
     if (frames.length > 0) {
       const owed = new Set(
         frames.flatMap(({ frame }) =>
@@ -845,7 +882,8 @@ export function rendererHost(
   // it: settled once that turn's own acts have.
   const configInSlot = async (
     origin: RenderOrigin,
-    why: string,
+    why: ConfigWhy,
+    slot: Stager,
   ): Promise<ConfigTurn> => {
     let made: Made<Event>;
     try {
@@ -863,7 +901,12 @@ export function rendererHost(
         settled: Promise.resolve([{ kind: "failed", reason: made.message }]),
       };
     const input = stamped(made);
-    const { received, turn, settled } = await inSlot(input, 0, ACTS_ON_DAEMON);
+    const { received, turn, settled } = await inSlot(
+      input,
+      0,
+      ACTS_ON_DAEMON,
+      slot.under(CONFIG_WHY[why]),
+    );
     record(input.event, [["why", why]], turn);
     // A config failure belongs to the turn that requested its delivery.
     const threw: readonly EffectOutcome[] =
@@ -877,7 +920,11 @@ export function rendererHost(
         : [];
     const outcomes = settled.then((outcomes) => [...threw, ...outcomes]);
     return turn.kind === "threw" && !received
-      ? { kind: "unreceived", failure: turn.failure, settled: outcomes }
+      ? {
+          kind: "unreceived",
+          failure: turn.failure,
+          settled: outcomes,
+        }
       : {
           kind: "received",
           failure: turn.kind === "threw" ? turn.failure : null,
@@ -963,9 +1010,15 @@ export function rendererHost(
   const settleInSlot = async (
     effect: Effect,
     outcome: EffectOutcome,
+    slot: Stager,
   ): Promise<{ readonly settled: Promise<EffectOutcome> }> => {
     const input = stamped(doneOf(effect, outcome));
-    const { turn, settled } = await inSlot(input, 0, ACTS_ON_DAEMON);
+    const { turn, settled } = await inSlot(
+      input,
+      0,
+      ACTS_ON_DAEMON,
+      slot.under("done"),
+    );
     record(input.event, [["effect", String(effect.id)]], turn);
     return { settled: settled.then(() => outcome) };
   };
@@ -1015,6 +1068,7 @@ export function rendererHost(
     actsOn: ActsOn,
     at: Place,
     click: SessionId | null = null,
+    stages: Stager = UNTIMED,
   ): Promise<{ readonly event: Event | null; readonly slotted: Slotted }> => {
     const held =
       click === null
@@ -1086,6 +1140,7 @@ export function rendererHost(
           stamped(made),
           queuedMs,
           actsOn,
+          stages,
           made.event.kind === "click" ? made.runEvidence : undefined,
         );
         if (starting && slotted.turn.kind === "answered") restore = undefined;
@@ -1113,8 +1168,15 @@ export function rendererHost(
     actsOn: ActsOn,
     at: Place = "last",
     click: SessionId | null = null,
+    stages: Stager = UNTIMED,
   ): Promise<{ readonly event: Event | null; readonly turn: HostTurn }> => {
-    const { event, slotted } = await throughSlot(make, actsOn, at, click);
+    const { event, slotted } = await throughSlot(
+      make,
+      actsOn,
+      at,
+      click,
+      stages,
+    );
     return {
       event,
       turn: { ...slotted.turn, settled: await slotted.settled },
@@ -1126,7 +1188,14 @@ export function rendererHost(
     session: SessionId | null,
     actsOn: ActsOn,
     make: () => MadeClick,
-  ): Promise<HostTurn> => (await taken(make, actsOn, "last", session)).turn;
+  ): Promise<ClickTurn> => {
+    // [LAW:nothing-unseen] One recorder takes every turn the click's slot
+    // runs; no other input's event reads stages, so a tick that draws pays no
+    // clock reads for them.
+    const { stager, stages } = stagerOver(clock, recordTaken);
+    const { turn } = await taken(make, actsOn, "last", session, stager);
+    return { ...turn, stages: stages() };
+  };
   // [LAW:nothing-unseen] An input no event of its own records is recorded
   // here, as it was made in its slot.
   const recorded =

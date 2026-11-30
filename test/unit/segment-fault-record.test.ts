@@ -1,9 +1,10 @@
 import { admitClick } from "../../src/click/wire";
 // [LAW:verifiable-goals] A placement that cannot draw shows its ⚠ cell, and
 // its whole message reaches the two places a reader without the cell looks:
-// the bar's ⚠ list, whose viewer shows it, and the turn record, whose
-// `faults` note lists it once and says `kept` while nothing moved. Driven
-// through the main renderer as its host drives it, over in-memory storage.
+// the bar's ⚠ list, whose viewer shows it, and the trouble the frame is
+// presented with, which lists it once and is the same while nothing moved, so
+// the render's event says it (src/daemon/stated-troubles.ts). Driven through
+// the main renderer as its host drives it, over in-memory storage.
 
 import { clickOf } from "../../src/click/read";
 import { PRESET_FLOOR } from "../../src/config/presets";
@@ -37,7 +38,7 @@ const noted = (output: RendererOutput, field: string): string => {
   return String(found[1]);
 };
 
-test("a placement's error draws its ⚠ cell, reaches the ⚠ list in full, and is noted once in the turn record", async () => {
+test("a placement's error draws its ⚠ cell, reaches the ⚠ list in full, and is stated once in the frame's trouble", async () => {
   const r = rendererOf();
   const context = contextOf("s1");
   const session = context.hookData.session_id;
@@ -75,7 +76,8 @@ test("a placement's error draws its ⚠ cell, reaches the ⚠ list in full, and 
 
   const first = await request();
   expect(textOf(presentOf(first.effects).frame)).toContain(`⚠ broken:`);
-  expect(readFaults(noted(first, "faults"))).toContainEqual({
+  const stated = presentOf(first.effects).trouble.faults;
+  expect(readFaults(stated)).toContainEqual({
     level: "warning",
     kind: "segment",
     subject: "broken",
@@ -87,14 +89,14 @@ test("a placement's error draws its ⚠ cell, reaches the ⚠ list in full, and 
   await settle(first, false);
 
   const delivered = await request();
-  expect(noted(delivered, "faults")).toBe(noted(first, "faults"));
+  expect(presentOf(delivered.effects).trouble.faults).toBe(stated);
   expect(indicatorLinkOf(presentOf(delivered.effects).frame)).toBeUndefined();
   await settle(delivered, true);
 
-  // Nothing moved: the record says so, and the bar's list, which follows
-  // the frames, now counts the warning.
+  // Nothing moved: the frame states the same, and the bar's list, which
+  // follows the frames, now counts the warning.
   const second = await request();
-  expect(noted(second, "faults")).toBe("kept");
+  expect(presentOf(second.effects).trouble.faults).toBe(stated);
   const indicator = indicatorLinkOf(presentOf(second.effects).frame);
   expect(indicator?.text).toBe("⚠ 1");
   await settle(second, true);

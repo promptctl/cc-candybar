@@ -56,13 +56,15 @@ const FRAME_HEADER_BYTES: usize = 4;
 fn main() {
     let argv: Vec<String> = env::args().collect();
 
-    if let Some(run) = native_subcommand(&argv) {
-        run(&argv[2..]);
-    }
-    if should_dispatch_to_node(&argv, unsafe { libc::isatty(0) } == 1) {
-        exec_node_fallback(&argv);
-        eprintln!("cc-candybar: failed to exec node fallback");
-        std::process::exit(1);
+    let asked_which_bundle = env::var_os(PRINT_BUNDLE_ENV).is_some_and(|v| !v.is_empty());
+    match dispatch(&argv, unsafe { libc::isatty(0) } == 1, asked_which_bundle) {
+        Dispatch::Native(run) => run(&argv[2..]),
+        Dispatch::Node => {
+            exec_node_fallback(&argv);
+            eprintln!("cc-candybar: failed to exec node fallback");
+            std::process::exit(1);
+        }
+        Dispatch::Render => {}
     }
 
     // Parse stdin once for the request and the session's last-render cache.
@@ -168,6 +170,34 @@ fn native_subcommand(argv: &[String]) -> Option<NativeSubcommand> {
 // through to "no input on stdin".
 const NODE_FLAGS: [&str; 4] = ["--help", "-h", "--version", "-V"];
 
+// Mirrors PRINT_BUNDLE_ENV in src/cli-flags.ts (diffed by check-protocol).
+const PRINT_BUNDLE_ENV: &str = "CC_CANDYBAR_PRINT_BUNDLE";
+
+// Where an invocation runs.
+enum Dispatch {
+    Native(NativeSubcommand),
+    Node,
+    Render,
+}
+
+// [LAW:single-enforcer] The one decision of where an invocation runs. Node
+// answers which bundle this client runs (src/cli-flags.ts): the bundle this
+// binary execs is the one it names, so the question goes there whatever the
+// command line asks, a native subcommand included.
+fn dispatch(argv: &[String], stdin_is_tty: bool, asked_which_bundle: bool) -> Dispatch {
+    if asked_which_bundle {
+        return Dispatch::Node;
+    }
+    if let Some(run) = native_subcommand(argv) {
+        return Dispatch::Native(run);
+    }
+    if should_dispatch_to_node(argv, stdin_is_tty) {
+        Dispatch::Node
+    } else {
+        Dispatch::Render
+    }
+}
+
 fn should_dispatch_to_node(argv: &[String], stdin_is_tty: bool) -> bool {
     // --help / -h / --version / -V anywhere → Node answers.
     if argv.iter().any(|a| NODE_FLAGS.contains(&a.as_str())) {
@@ -222,7 +252,9 @@ fn dist_index_path() -> Option<PathBuf> {
     // <binary_dir>/../dist/index.mjs — works for both the in-package layout
     // (bin/cc-candybar → ../dist/index.mjs) and the platform-package layout
     // since the binary placed by postinstall lives at the same relative path.
-    let exe = env::current_exe().ok()?;
+    // The binary's real path, since darwin names a symlinked executable by the
+    // link, whose directory holds no bundle.
+    let exe = env::current_exe().ok()?.canonicalize().ok()?;
     let dir = exe.parent()?;
     Some(dir.join("..").join("dist").join("index.mjs"))
 }
@@ -997,8 +1029,9 @@ impl std::fmt::Display for HostBundleRefusal {
 
 // [LAW:one-source-of-truth] The bundle the install runs the host from: one
 // line, an absolute path, in the state dir. Mirrors src/daemon/paths.ts
-// HOST_BUNDLE_FILE (diffed by check-protocol); the writer is the install alone
-// (src/install/record.ts). A client's own bundle never starts the host.
+// HOST_BUNDLE_FILE (diffed by check-protocol); the install and a checkout's
+// deploy write it through one step (src/install/record.ts). A client's own
+// bundle never starts the host.
 const HOST_BUNDLE_FILE: &str = "host-bundle";
 
 fn host_bundle_path() -> PathBuf {
@@ -1713,6 +1746,31 @@ mod tests {
         ] {
             assert!(native_subcommand(&argv(args)).is_none(), "{args:?}");
         }
+    }
+
+    // Asked which bundle it runs, the client hands the question to Node from
+    // any command line: a render, a native subcommand, a Node subcommand.
+    #[test]
+    fn dispatch_sends_the_bundle_question_to_node() {
+        for args in [
+            &["cc-candybar"][..],
+            &["cc-candybar", "--config", "x.json5"][..],
+            &["cc-candybar", "follow"][..],
+            &["cc-candybar", "install"][..],
+        ] {
+            assert!(
+                matches!(dispatch(&argv(args), false, true), Dispatch::Node),
+                "{args:?}"
+            );
+        }
+        assert!(matches!(
+            dispatch(&argv(&["cc-candybar", "follow"]), false, false),
+            Dispatch::Native(_)
+        ));
+        assert!(matches!(
+            dispatch(&argv(&["cc-candybar"]), false, false),
+            Dispatch::Render
+        ));
     }
 
     // The render hot path (flags only, or no args) stays on the Rust render path.

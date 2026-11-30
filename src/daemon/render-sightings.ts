@@ -10,6 +10,7 @@ import type { SessionId } from "./foundations/session-id.js";
 import type { ClaudeHookData } from "../utils/claude.js";
 import type { Instant } from "../utils/instant.js";
 import { answeredOf, roleOf } from "./foundations/sighting-roles.js";
+import { evictedPast, putNewest } from "../utils/recency.js";
 import {
   type RateLimitsSeen,
   type TranscriptSaid,
@@ -66,13 +67,16 @@ export class RenderSightings {
     const key = JSON.stringify([sessionId, role]);
     const known = this.seen.get(key);
     if (known !== undefined && known.order > order) return;
-    // Re-inserted, so the map's order is the order of last renders and the
-    // first key is the sighting longest without one.
-    this.seen.delete(key);
-    this.seen.set(key, { sessionId, said: { ...said, role }, at, order });
-    if (this.seen.size > SIGHTINGS_KEPT) {
-      this.seen.delete(this.seen.keys().next().value!);
-    }
+    // [LAW:single-enforcer] Put newest, so the map's order is the order
+    // of last renders and the one forgotten is the sighting longest without
+    // one.
+    putNewest(this.seen, key, {
+      sessionId,
+      said: { ...said, role },
+      at,
+      order,
+    });
+    evictedPast(this.seen, SIGHTINGS_KEPT);
   }
 
   list(now: Instant): readonly RenderSighting[] {

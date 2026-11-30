@@ -13,6 +13,7 @@ import type { WireFrame } from "../src/render/frame";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import type { Instant, Tick } from "../src/utils/instant";
 import { hostOf } from "../scripts/lib/host";
+import { NO_TROUBLE } from "./helpers/renderers";
 
 const session = sessionIdOf("recording-fixture");
 const frame = (text: string): WireFrame => ({
@@ -53,6 +54,7 @@ const output: RendererOutput = {
       surface: "statusline",
       frame: present,
       awaiting: { kind: "settled", seq: 1 },
+      trouble: NO_TROUBLE,
     },
   ],
   frames: [

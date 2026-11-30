@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { recordHostBundle } from "../../../src/daemon/host-bundle";
+import { seedHostBundle } from "../../helpers/host-bundle";
 import { spawnCooldownPath } from "../../../src/daemon/paths";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import {
@@ -80,7 +80,7 @@ describe("a client that finds no host starts the one the install recorded", () =
   test("a worktree's client starts the installed bundle, and every bar draws from it", async () => {
     const installed = bundleCopy("install");
     const worktree = bundleCopy("worktree");
-    recordHostBundle(hostOf(prepared.env), installed);
+    seedHostBundle(hostOf(prepared.env), installed);
 
     tick(worktree);
 

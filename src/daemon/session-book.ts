@@ -33,7 +33,7 @@ import { HeldFile } from "./held-file.js";
 import type { StoreReport } from "./foundations/stored-file.js";
 
 // [LAW:carrying-cost] As many sessions as the host holds requests of.
-const MAX_SESSIONS = 256;
+export const MAX_SESSIONS = 256;
 
 export const SESSION_BOOK_FILE: SessionFileKind<DurableContext> = {
   name: "session-book",

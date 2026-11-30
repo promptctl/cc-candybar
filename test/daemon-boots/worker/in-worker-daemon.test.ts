@@ -16,6 +16,7 @@ import { effectsUrl, VERB_COPY, VERB_OPEN_VSCODE, VERB_SET_STATE } from "../../.
 import { CLICK_ERROR_HOLD_S } from "../../../src/daemon/foundations/click-error";
 import { daemonClock } from "../../../src/host";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
+import { fieldOf } from "../../../src/utils/logfmt";
 import { createLauncher, LIFELINE_PROGRAM } from "../../../src/proc/launch";
 import { exits, fakeSpawner, readsStdin } from "../../../src/proc/spawner-fake";
 import {
@@ -49,7 +50,11 @@ import {
   refusedClick,
   drawnLink,
 } from "../../helpers/daemon-e2e";
-import { renderLines } from "../../../scripts/lib/daemon/log";
+import {
+  drawnRenders,
+  loggedLines,
+  renderLines,
+} from "../../../scripts/lib/daemon/log";
 import { linkUrls } from "../../helpers/frame";
 import {
   startDaemon,
@@ -59,6 +64,7 @@ import { heldClock } from "../../helpers/held-clock";
 import { openedOn } from "../../helpers/opened-connection";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { until } from "../../../scripts/lib/until";
+import { lostBecause } from "../../../src/daemon/foundations/delivery";
 
 jest.setTimeout(30_000);
 
@@ -136,7 +142,8 @@ describe("a daemon in this worker", () => {
       (bar) => width(bar) > width(before),
       "the bar the click widened",
     );
-    expect(await renderLines(env, sid, 2)).not.toEqual([]);
+    // The session's first render always writes its event.
+    expect(await renderLines(env, sid)).not.toEqual([]);
   });
 
   test.each([
@@ -194,8 +201,21 @@ describe("a daemon in this worker", () => {
     now += (CLICK_ERROR_HOLD_S + 1) * 1000;
     await render(daemon, sid, projectDir);
 
-    const events = await renderLines(env, sid, 3);
-    expect(events.at(-1)).toContain(" clickError=over ");
+    // The bar the error came onto and the one it went from each moved its
+    // faults, so each wrote its event: one for each hold the bar was in. A
+    // count of events is not one of renders, since an attempt a slow first
+    // render was told TIMEOUT for can write beside the one asked after it.
+    const events = await loggedLines(
+      env,
+      (lines) => drawnRenders(lines, sid),
+      (drawn) => drawn.some((e) => fieldOf(e, "clickError") === "over"),
+      `${sid}'s event past the hold`,
+    );
+    expect([...new Set(events.map((e) => fieldOf(e, "clickError")))]).toEqual([
+      "-",
+      expect.not.stringMatching(/^(-|over)$/),
+      "over",
+    ]);
   });
 
   test("a confirmed statusline write answers the daemon's act and launch pipe warnings", async () => {
@@ -265,7 +285,7 @@ describe("a daemon in this worker", () => {
       );
       // The session holds a context, so its world state reaches the renderer;
       // an unconfirmed write answers neither event.
-      (await pending()).settled(false);
+      (await pending()).settled(lostBecause("the client left"));
       pipe.destroy(new Error("fixture cannot read the inherited pipe"));
       await until(
         () => pipeEvent() !== null,
@@ -280,19 +300,19 @@ describe("a daemon in this worker", () => {
       // owed state after its hold. No other render confirms while we check it.
       const dropped = await pending();
       expect(indicatorOf(dropped.frame)).toBe("⚠ 2");
-      dropped.settled(false);
+      dropped.settled(lostBecause("the client left"));
       now += (DAEMON_EVENT_HOLD_S + 1) * 1000;
       const owed = await pending();
       expect(indicatorOf(owed.frame)).toBe("⚠ 2");
       expect(pipeEvent()?.answered).toBe(false);
-      owed.settled(false);
+      owed.settled(lostBecause("the client left"));
 
       expect(indicatorOf(await render(running, sid, projectDir))).toBe("⚠ 2");
       // Answered past its hold, no bar can show it: it leaves the facts.
       await until(() => pipeEvent() === null, "the answered pipe event leaving");
       const after = await pending();
       expect(indicatorOf(after.frame)).toBeNull();
-      after.settled(false);
+      after.settled(lostBecause("the client left"));
     } finally {
       pipe.destroy();
     }

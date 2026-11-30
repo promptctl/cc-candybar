@@ -88,6 +88,7 @@ test.each([
     const real = processWorld();
     install(force === "force"? ["--force"]:[],entry,{
       host:{home,tmp:home,env:{}},
+      claudeSettings:{managedDir:path.join(home,"managed"),userFile:path.join(home,".claude","settings.json")},
       launcher:{launchSync(opts){
         if(opts.bin==="ps") return real.launcher.launchSync(opts);
         if(when.startsWith("registration") && opts.category==="install.lsregister") die();
@@ -201,7 +202,7 @@ test.each(["file", "link", "directory"] as const)(
       import {changeInstallation} from "./src/install/changes.ts";
       import {processWorld} from "./src/host.ts";
       const [home,dir]=process.argv.slice(1);
-      changeInstallation({host:{home},launcher:processWorld().launcher},changes=>{ ${script} });
+      changeInstallation({host:{home},launcher:processWorld().launcher},changes=>{ ${script}; return () => {}; });
     `,
           home,
           dir,

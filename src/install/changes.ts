@@ -19,19 +19,13 @@ import { InstallJournal, contentsOf, fileIdentity } from "./journal.js";
 // makes is unique to the call, so nothing a failed run leaves can stand in
 // the next run's way, and each one left is named.
 export class InstallChanges {
-  constructor(private readonly journal: InstallJournal) {}
-  private readonly publications: Array<() => void> = [];
-  private readonly activation: Array<() => void> = [];
-  private readonly reports: Array<() => void> = [];
-
-  publish(): void {
-    for (const publish of this.publications) publish();
-    for (const activate of this.activation) activate();
-  }
-
-  afterPublish(action: () => void): void {
-    this.activation.push(action);
-  }
+  constructor(
+    private readonly journal: InstallJournal,
+    // When a change lands: with the publish while the install plans, at once
+    // after it has published.
+    private readonly land: (publish: () => void) => void,
+    private readonly reports: Array<() => void>,
+  ) {}
 
   report(message: string, stream: "stdout" | "stderr" = "stdout"): void {
     this.reports.push(() => process[stream].write(message));
@@ -85,7 +79,7 @@ export class InstallChanges {
     build(staging);
     const contents = contentsOf(staging);
     const installed = fileIdentity(staging)!;
-    this.publications.push(() => {
+    this.land(() => {
       const original = fileIdentity(dest);
       const old = original === null ? null : stagedName(dest);
       this.journal.record({
@@ -106,7 +100,7 @@ export class InstallChanges {
   }
 
   remove(file: string): void {
-    this.publications.push(() => {
+    this.land(() => {
       if (fileIdentity(file) === null) return;
       const old = stagedName(file);
       this.journal.record({ op: "remove", file, old });
@@ -121,7 +115,7 @@ export class InstallChanges {
     was: string | null,
     target = resolvedTarget(file),
   ): void {
-    this.publications.push(() => {
+    this.land(() => {
       if (resolvedTarget(file) !== target || readTextIfPresent(target) !== was)
         throw new Error(
           `${file} changed while the install ran, so the install did not write it`,
@@ -136,11 +130,12 @@ export class InstallChanges {
     this.mkdir(path.dirname(target));
     this.replaceFile(target, will, filePermissions(target));
   }
-
-  reportSuccess(): void {
-    for (const say of this.reports) say();
-  }
 }
+
+// What an install does once its planned changes are published: the work only a
+// published install can do (register the app in its place, ask the
+// statusline's client which bundle it runs), and its result.
+export type Finish<T> = () => T;
 
 // [LAW:no-silent-failure] An install whose step throws puts back every
 // change it made, and its error says so, naming each it could not put back.
@@ -150,41 +145,45 @@ export function changeInstallation<T>(
     host: { home: string };
     launcher: Pick<OneShotLauncher, "launchSync">;
   },
-  install: (changes: InstallChanges) => T,
+  install: (changes: InstallChanges) => Finish<T>,
 ): T {
-  return withInstallClaim(world.host.home, world.launcher, () =>
-    transacted(install, world.host.home),
-  );
-}
-
-function transacted<T>(
-  install: (changes: InstallChanges) => T,
-  home: string,
-): T {
-  const journal = InstallJournal.start(home);
-  const changes = new InstallChanges(journal);
-  let done: T;
-  try {
-    done = install(changes);
-    changes.publish();
-    journal.record({ op: "commit" });
-  } catch (e) {
-    const error = asError(e);
-    let unrestored: string[];
+  const { home } = world.host;
+  return withInstallClaim(home, world.launcher, () => {
+    const journal = InstallJournal.start(home);
+    const publications: Array<() => void> = [];
+    const reports: Array<() => void> = [];
+    // [LAW:no-ambient-temporal-coupling] One set of changes for the whole
+    // install, and this the one owner of when they land, so no change can
+    // wait on a publish that has already run: once it has, a change lands as
+    // it is made, and is put back with the rest.
+    let land = (publish: () => void): void => void publications.push(publish);
+    let done: T;
     try {
-      unrestored = journal.settle();
-    } catch (recovery) {
-      unrestored = [asError(recovery).message];
+      const finish = install(
+        new InstallChanges(journal, (publish) => land(publish), reports),
+      );
+      for (const publish of publications) publish();
+      land = (publish) => publish();
+      done = finish();
+      journal.record({ op: "commit" });
+    } catch (e) {
+      const error = asError(e);
+      let unrestored: string[];
+      try {
+        unrestored = journal.settle();
+      } catch (recovery) {
+        unrestored = [asError(recovery).message];
+      }
+      throw new Error(
+        unrestored.length === 0
+          ? `${error.message}\nThe install put back every change it made.`
+          : `${error.message}\nThe install could not put back:\n${unrestored.join("\n")}`,
+        { cause: error },
+      );
     }
-    throw new Error(
-      unrestored.length === 0
-        ? `${error.message}\nThe install put back every change it made.`
-        : `${error.message}\nThe install could not put back:\n${unrestored.join("\n")}`,
-      { cause: error },
-    );
-  }
-  for (const note of journal.settle())
-    process.stderr.write(`install: ${note}\n`);
-  changes.reportSuccess();
-  return done;
+    for (const note of journal.settle())
+      process.stderr.write(`install: ${note}\n`);
+    for (const say of reports) say();
+    return done;
+  });
 }

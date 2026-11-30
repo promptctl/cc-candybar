@@ -14,13 +14,10 @@ import { linkUrls } from "./frame";
 import { linksOf } from "../../src/click/read";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import path from "node:path";
-import { decodeAnsi, Style } from "@promptctl/rich-js";
-import {
-  openFrameStream,
-  type StreamEnd,
-} from "../../src/daemon/client-frames";
 
-import type { ClientHints, Response } from "../../src/daemon/foundations/protocol";
+import type {
+  ClientHints,
+} from "../../src/daemon/foundations/protocol";
 import { textOf, type Frame } from "../../src/render/frame";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { linkKeyFile, linkKeyFromFile } from "../../src/daemon/link-key";
@@ -29,7 +26,7 @@ import {
   unprovenLink,
   type FrameSource,
 } from "../../src/click/link-signer";
-import { effectsOf, landsAt, type DecodedEffect } from "./click";
+import { landsAt } from "./click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
@@ -37,19 +34,30 @@ import type { DslConfig } from "../../src/config/dsl-types";
 import {
   endpointOf,
   REPLY_BUDGET_MS,
+  sendDaemonRequest,
   type DaemonTarget,
 } from "../../scripts/lib/daemon/wire";
+import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import { logLines } from "../../src/daemon/log";
+import { renderEventsOf } from "../../scripts/lib/daemon/log";
 import {
   renderFrame,
   renderOutput,
   saidOf,
   sendClick,
+  sendRender,
   type RenderAsk,
   type SessionRenderAsk,
 } from "../../scripts/lib/daemon/requests";
 import { statusHook } from "../../scripts/lib/hook-data";
 import { detectClaudeConfigDir } from "../../src/claude-settings";
 import { until } from "../../scripts/lib/until";
+export { findUrl, observePane, urlsOfAnsi };
+import {
+  findUrl,
+  observePane,
+  urlsOfAnsi,
+} from "../../scripts/lib/pane-observer";
 import { TEST_ENV } from "./session-environment";
 
 // The argv a client sends: binary path first, as parseRenderArgs expects.
@@ -91,49 +99,25 @@ export const renderRequest = (
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<string> => renderOutput(target, asked(request), replyBudgetMs);
 
+// The daemon's own ANSI answer to one render, asked once: the bytes a case
+// holds a Frame's to. `renderRequest` composes its bytes from the Frame it
+// asks for, so it cannot be the other side of that comparison.
+export async function ansiAnswer(
+  target: DaemonTarget,
+  request: SuiteAsk,
+): Promise<string> {
+  const resp = await sendRender(target, asked(request), "ansi");
+  if (!resp.ok || !("output" in resp))
+    throw new Error(`expected an ANSI answer: ${JSON.stringify(resp)}`);
+  return resp.output;
+}
+
 // The Frame of a render, as a reader of one render's answer asks for it.
 export const frameRequest = (
   target: DaemonTarget,
   request: SuiteAsk,
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<Frame> => renderFrame(target, asked(request), replyBudgetMs);
-
-export const urlsOfAnsi = (output: string): string[] =>
-  decodeAnsi(output).spans.flatMap(({ style }) =>
-    style instanceof Style && style.link !== undefined ? [style.link] : [],
-  );
-
-export function observePane(sockPath: string, session: string) {
-  const frames: Response[] = [];
-  let ended: StreamEnd | null = null;
-  const stream = openFrameStream(
-    sockPath,
-    session,
-    "pane",
-    (frame) => frames.push(frame),
-    (end) => {
-      ended = end;
-    },
-  );
-  const waitFor = async (
-    matches: (text: string) => boolean,
-    wanted: string,
-  ): Promise<string> => {
-    const output = () =>
-      frames
-        .flatMap((frame) =>
-          frame.ok && "output" in frame ? [frame.output] : [],
-        )
-        .find((ansi) => matches(decodeAnsi(ansi).plain));
-    const seen = () =>
-      `${wanted} (last pane message: ${JSON.stringify(ended ?? frames.at(-1))})`;
-    await until(() => output() !== undefined || ended !== null, seen);
-    const match = output();
-    if (match === undefined) throw new Error(seen());
-    return match;
-  };
-  return { waitFor, close: stream.close };
-}
 
 // The body of a status-line render request, as Claude Code's client sends it.
 // `hints` are the client-observed facts (termCols/termRows/ssh/tmux) spread
@@ -168,6 +152,29 @@ export function render(
   args: string[] = [],
 ): Promise<Frame> {
   return frameRequest(target, renderBody(sessionId, cwd, hints, args));
+}
+
+let barriers = 0;
+
+// [LAW:no-ambient-temporal-coupling] `target`'s log once every line logged
+// before this call has landed: the log writes its lines in order, and a
+// fresh session's first render always writes its event (its faults have no
+// record to be kept against: src/daemon/stated-troubles.ts), so once that
+// event is there every line before it is too. What a case reads to say a render
+// wrote no event.
+export async function landedLog(
+  target: DaemonTarget,
+  cwd: string,
+): Promise<readonly string[]> {
+  const sessionId = `landed-log-${++barriers}`;
+  await render(target, sessionId, cwd);
+  const { log } = endpointOf(target);
+  let lines: readonly string[] = [];
+  await until(
+    () => renderEventsOf((lines = logLines(log)), sessionId).length > 0,
+    `the event of ${sessionId}, logged after every line before it`,
+  );
+  return lines;
 }
 
 // [LAW:single-enforcer] A link as `target`'s bar would draw it: signed with
@@ -280,26 +287,6 @@ export function runRealClient(
     console.warn(`runRealClient: blank answer on run ${i + 1}/${attempts}`);
   }
   return run;
-}
-
-// [LAW:single-enforcer] THE search over rendered affordances: decode each
-// URL's effects and keep the first the predicate accepts. Every caller asks
-// "which link DOES this?" — by verb, key and value, the facts the daemon acts
-// on — rather than by the link's text or its position in the bar, so a
-// re-glyphed or re-ordered control does not move the test. A URL that fails to
-// decode is not a candidate (a rendered link this codec cannot read is not an
-// affordance the daemon would honor either).
-export function findUrl(
-  urls: readonly string[],
-  match: (effects: DecodedEffect[]) => boolean,
-): string | undefined {
-  return urls.find((u) => {
-    try {
-      return match(effectsOf(u));
-    } catch {
-      return false;
-    }
-  });
 }
 
 // The bar a daemon draws for a config no test wrote: the bundled default.

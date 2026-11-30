@@ -20,7 +20,7 @@ The gap is listed per proposal section: what the code does today, what the backl
 
 ## §2 Gather does only facts; links address a renderer by name
 
-**Code today.** The frame publisher mints a link for each typed target (`src/click/link-signer.ts`), and every URL it emits is the signed `dispatch` form; `src/click/read.ts` still accepts direct `cc-candybar://<verb>/<tail>` links and a bare value read as `copy`. Two places build URLs outside the minter: the install test `cc-candybar://hello-world` (`src/install/index.ts`) and config-authored `{{ link }}` with a literal `open-vscode` link in `examples/`. The URL handler is a resident Swift app (`url-handler/main.swift`) that writes one `{"kind":"url"}` frame to the uid default socket, hardcoded and pinned by `check-protocol`; it cannot reach an isolated daemon. The `url-handle` subcommand is the manual route for a signed link: it sends a `click` request to the daemon. No code writes a tmux status-row binding to run it; the daemon only removes the one an older version wrote (`src/daemon/retired-tmux-status.ts`).
+**Code today.** The frame publisher mints a link for each typed target (`src/click/link-signer.ts`), and every URL it emits is the signed `dispatch` form; `src/click/read.ts` still accepts direct `cc-candybar://<verb>/<tail>` links and a bare value read as `copy`. Two places build URLs outside the minter: config-authored `{{ link }}`, with a literal `open-vscode` link in `examples/`, and the click bench (`scripts/bench/suites/click.ts`), which signs a direct link whose verb the daemon does not know. The URL handler is a resident Swift app (`url-handler/main.swift`) that writes one `{"kind":"url"}` frame to the uid default socket, hardcoded and pinned by `check-protocol`; it cannot reach an isolated daemon. The `url-handle` subcommand is the manual route for a signed link: it sends a `click` request to the daemon. No code writes a tmux status-row binding to run it; the daemon only removes the one an older version wrote (`src/daemon/retired-tmux-status.ts`).
 
 **Backlog today.** `candybar-url-handler-uy01`: `.co4` closed (the forwarder), `candybar-daemon-health-ajx0.c3x` in progress (a macOS notification when the forwarder cannot write, with "nothing listening on the socket" as the text), `.05x` open (measure the whole click). The proposal's "a click on a dead renderer shows a notification" is `.c3x`, already being built.
 
@@ -58,7 +58,7 @@ The gap is listed per proposal section: what the code does today, what the backl
 - Edit `.2rl`: the Actions piece is the reducer. Its constructor takes an `Event` and returns state plus effect descriptions; the effect performer is the piece's one adapter. The ticket's "each verb taking only what it uses" becomes "each verb a reducer arm". `journaled` is deleted, its history and navigation journals becoming reducer arms. This is the largest single edit to an existing ticket and should be made before anyone pulls it.
 - Edit `.cd0`: Requests puts a `request` event on the queue rather than calling into Drawing directly; "the order of a render" becomes the queue's order.
 - New ticket: *Every source of change is an event.* Timers and watchers (idle close, menu idle, config watcher) produce events; the `Event` union is closed. Depends on `.2rl`. Its done-when is the events draft's: no writer exists outside Apply.
-- The deletions (direct verb URLs, the install test URL) each remove a link form and belong on the ticket whose piece owns the code, named explicitly so they are not lost: the install URL on the §2 ticket.
+- The deletion of direct verb URLs removes a link form and belongs on the ticket whose piece owns the code, named explicitly so it is not lost.
 
 ## §6 Isolation is one value: the home
 
@@ -110,7 +110,7 @@ Eight new tickets, in dependency order, all under `candybar-isolated-daemon-bfab
 4. Shell and file sources have one identity digest.
 5. A renderer has one home.
 6. No stored path is absolute.
-7. A link names the renderer that drew it (direct URLs, bare copy links and the install URL removed; config-authored links go through the minter or a typed address).
+7. A link names the renderer that drew it (direct URLs and bare copy links removed; config-authored links go through the minter or a typed address).
 8. Gather listens at a versioned socket and a renderer starts it on a miss, and ends after an idle grace, which no process has today.
 
 Six edits to existing tickets: `.cbz` outputs `SessionFacts`; `.ncz` takes `SessionFacts` and a facts source, and moves `FrameMemory`'s write out of the draw into Apply's state so Draw writes nothing; `.2rl` is the reducer and deletes `journaled`; `.cd0` enqueues requests and carries the correlation id; `.65c` takes the home; `.go6` names the facts recording or hands it to ticket 3. One note each on `.c3x` and `.8es`.

@@ -1,16 +1,18 @@
 // [LAW:single-enforcer] THE click-wire codec. A click is an ordered list of
 // effects; this module is the one place that serializes that list to a URL and
-// parses it back. The frame publisher calls effectsUrl for typed targets,
-// and existing URL producers use the same codec. Encode and decode live
-// together so the format cannot drift [LAW:one-source-of-truth].
+// parses it back. The frame publisher calls effectsUrl for typed targets; a
+// config's own `{{ link }}` text and the click bench write theirs by hand, and
+// the same parser reads them. Encode and decode live together so the format
+// cannot drift [LAW:one-source-of-truth].
 //
 // [LAW:dataflow-not-control-flow] N effects ride one URL the SAME way for N=1 and
 // N=100 — a lone click is the degenerate one-element list. There is no
 // plain-vs-compound mode: every URL effectsUrl emits is `dispatch/does=…&e=…`, and the
 // effect COUNT is data the dispatcher folds over, never a branch that selects a
-// wire. (The wire still ACCEPTS direct `cc-candybar://<verb>/…` URLs — old
-// scrollback links, a hand-authored `link` template — so a direct verb is the
-// degenerate one-effect case on the parse side; only emission is unified here.)
+// wire. (The wire still ACCEPTS direct `cc-candybar://<verb>/…` URLs, which a
+// hand-authored `link` template writes and the publisher signs, so a direct
+// verb is the degenerate one-effect case on the parse side; only emission is
+// unified here.)
 //
 // Why query params (not slashes, not base64): the value handed to the daemon is
 // passed RAW (parseHandlerUrl decodes only the verb), so each `e` param survives
@@ -537,12 +539,13 @@ export type HandlerUrl =
   | { readonly ok: false; readonly problem: string };
 
 // [LAW:dataflow-not-control-flow] Parse the URL into a {verb, value} pair
-// without using `new URL`, which lowercases hosts (would mangle case-sensitive
-// session ids). Format: cc-candybar://<verb>/<tail> | cc-candybar://<value>
-// (bare → copy). The verb ends at the FIRST `/`; everything after is the raw
-// value. The dispatch effect list rides as `dispatch/does=…&e=…`, so its query-
-// style payload is just the tail — `?` is NOT a delimiter, it is ordinary data
-// in a bare-copy value (`cc-candybar://hello?world` copies "hello?world").
+// without using `new URL`, which splits a `?` and a `#` off the value and
+// resolves `..` segments inside it.
+// Format: cc-candybar://<verb>/<tail> | cc-candybar://<value> (bare → copy).
+// The verb ends at the FIRST `/`; everything after is the raw value. The
+// dispatch effect list rides as `dispatch/does=…&e=…`, so its query-style
+// payload is just the tail — `?` is NOT a delimiter, it is ordinary data in a
+// bare-copy value (`cc-candybar://hello?world` copies "hello?world").
 //
 // [LAW:single-enforcer] Only the VERB is decoded here. The value is passed RAW
 // to admission, where the verb determines its argument layout. A

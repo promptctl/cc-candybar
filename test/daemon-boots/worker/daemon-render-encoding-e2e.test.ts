@@ -21,10 +21,10 @@ import {
   type ColorCompatibility,
 } from "../../../src/themes/policy";
 import {
+  ansiAnswer,
   click,
   frameRequest,
   renderBody,
-  renderRequest,
 } from "../../helpers/daemon-e2e";
 import { logLines } from "../../../scripts/lib/daemon/log";
 import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
@@ -92,11 +92,11 @@ describe("a render answers in the encoding it asks for", () => {
         configAt(depth, `{ globals: { colorCompatibility: '${depth}' } }`),
       );
       const closed = await frameRequest(daemon, body);
-      expect(composeBar(closed)).toBe(await renderRequest(daemon, body));
+      expect(composeBar(closed)).toBe(await ansiAnswer(daemon, body));
       expect(closed.depth).toBe(depth);
       const door = linksOf(closed).find((l) => l.text === DOOR_GLYPH);
       await click(daemon, door!.url);
-      const output = await renderRequest(daemon, body);
+      const output = await ansiAnswer(daemon, body);
       const opened = await frameRequest(daemon, body);
       expect(composeBar(opened)).toBe(output);
       expect(opened.rows.length).toBeGreaterThan(closed.rows.length);
@@ -134,17 +134,18 @@ describe("a render answers in the encoding it asks for", () => {
     expect(refusedLines('\\"yaml\\"')[0]).toContain("outcome=bad-request");
   });
 
-  test("the render event names the encoding each answer took, an unstated one reading ansi", async () => {
-    const sid = "named";
-    const body = renderBody(sid, projectDir, HINTS, configAt("named", STILL));
-    await send(body);
-    await send({ ...body, encoding: "ansi" });
-    await send({ ...body, encoding: "frame" });
-    const events = await landedEvents(env, sid, 3);
-    expect(events.map((e) => field(e, "encoding"))).toEqual([
-      "ansi",
-      "ansi",
-      "frame",
-    ]);
-  });
+  // Each from its own session, whose first render's event is always written.
+  test.each([
+    ["named-unstated", {}, "ansi"],
+    ["named-ansi", { encoding: "ansi" }, "ansi"],
+    ["named-frame", { encoding: "frame" }, "frame"],
+  ])(
+    "the render event names the encoding each answer took, an unstated one reading ansi: %s",
+    async (sid, encoding, named) => {
+      const body = renderBody(sid, projectDir, HINTS, configAt("named", STILL));
+      await send({ ...body, ...encoding });
+      const [event] = await landedEvents(env, sid, 1);
+      expect(field(event!, "encoding")).toBe(named);
+    },
+  );
 });

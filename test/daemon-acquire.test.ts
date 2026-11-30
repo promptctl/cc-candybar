@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { hostOf } from "../scripts/lib/host";
 import { worldOf } from "./helpers/host";
 import type { Host, World } from "../src/host";
-import { recordHostBundle } from "../src/daemon/host-bundle";
+import { seedHostBundle } from "./helpers/host-bundle";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -35,7 +35,7 @@ async function withTempState<T>(
   // here has one; the cases about a missing record remove it.
   const bundle = path.join(root, "index.mjs");
   fs.writeFileSync(bundle, "");
-  recordHostBundle(host, bundle);
+  seedHostBundle(host, bundle);
   // async/try-finally — not Promise.resolve(fn()).finally(...) — because a
   // synchronous throw from fn happens *before* Promise.resolve wraps it,
   // bypassing the finally and leaking temp dirs.

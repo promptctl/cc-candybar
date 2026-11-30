@@ -36,6 +36,7 @@ import type {
   DebugWhat,
 } from "../daemon/foundations/debug-types";
 import type { Crosses } from "./crosses";
+import type { Trouble } from "./trouble";
 import type { Lane, DeclaredLanes } from "../config/lanes";
 import type { Pointer } from "../click/gesture";
 import type { Change } from "../config/config-changes";
@@ -357,6 +358,11 @@ export interface Present {
   // world state it drew from: the host waits for a later world state to be
   // stamped (`Collector.moved`) while it is owed, and for nothing else.
   readonly awaiting: Awaiting;
+  // [LAW:single-enforcer] What the frame met that went wrong, whole: the host
+  // judges it against what the session's last written event stated, and a
+  // render whose trouble moved writes its event, as one that failed or that
+  // its client did not take does (src/daemon/stated-troubles.ts).
+  readonly trouble: Trouble;
 }
 
 // [LAW:one-type-per-behavior] Every config write is a `change`: the changes

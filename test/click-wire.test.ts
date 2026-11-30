@@ -375,7 +375,7 @@ describe("parseHandlerUrl — verb split, value raw", () => {
     expect(parseEffects(value)).toEqual([{ verb: "copy", value: "hi" }]);
   });
 
-  test("old direct set-state link still parses (back-compat scrollback)", () => {
+  test("a direct set-state link, as a hand-authored link writes one, parses", () => {
     const { verb, value } = linkClick(
       "cc-candybar://set-state/s1/theme/textual-dark",
     );

@@ -37,6 +37,9 @@ export const LAUNCH_CATEGORIES = [
   "install.lsregister",
   "install.pbcopy",
   "install.open",
+  // Asking the statusline command which bundle its client runs
+  // (src/install/record.ts), before the host bundle is recorded.
+  "install.statusline",
   "daemon-spawn",
   // Process start-time fingerprint (`ps -o lstart=`) for socket-lease liveness
   // (process-fingerprint.ts). Spawned at daemon start and during socket

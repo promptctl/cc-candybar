@@ -49,8 +49,12 @@ export function daemonWorld(): World<ReportingClock> {
 // [LAW:single-enforcer] The one place src reads the process's environment, home
 // and temporary directory (besides the preload's own main, which runs apart
 // from the rest). The eslint config keeps every other file from naming them.
+// The environment reads alone for a process that must not discover the rest:
+// every entry, the renderer's included, checks it before anything else.
+export const machineEnv = (): NodeJS.ProcessEnv => process.env;
+
 export const machineHost = (): Host => ({
-  env: process.env,
+  env: machineEnv(),
   home: os.homedir(),
   tmp: os.tmpdir(),
 });

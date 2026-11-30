@@ -68,6 +68,7 @@ import {
   type DeclaredLanes,
 } from "../config/lanes.js";
 import type { Fault } from "../renderer-interface/noted-faults.js";
+import type { Trouble } from "../renderer-interface/trouble.js";
 import type { Pointer } from "../click/gesture.js";
 import { pointerFacts, surfaceOf } from "../render/pointer-facts.js";
 import { inClickMode } from "../render/click-mode-frame.js";
@@ -116,7 +117,7 @@ import type { SessionStateRW } from "../renderer-interface/session-state.js";
 import {
   describeWarning,
   frameWarnings,
-  warningChanges,
+  warningsMoved,
 } from "./render-warnings.js";
 import type { Acceptance, FrameCandidate } from "./presented-frames.js";
 import {
@@ -442,6 +443,8 @@ export function drawRender(
   // Which animation lanes the session's settings switch on, as drawn.
   lanes: LaneSwitches;
   candidate: FrameCandidate;
+  // What the frame met that went wrong, whole.
+  trouble: Trouble;
 } {
   const {
     sessionState,
@@ -780,10 +783,10 @@ export function drawRender(
     ].join(",") || "-";
   // [LAW:nothing-unseen] Every fault this frame met, each whole, at the level
   // the bar's list shows it: the errors, the warnings standing before the
-  // draw and the walk's own warnings. Noted whole when
-  // it moved since the renderer's last record of the session, so a reader
-  // learns what the frame could not honour without its viewer, and `kept`
-  // otherwise, so an unchanged bar costs no message per tick.
+  // draw and the walk's own warnings. A request's event spells them against
+  // what its session's last event stated (src/daemon/stated-troubles.ts), so
+  // a reader learns what the frame could not honour without its viewer, and
+  // an unchanged bar costs no message per tick.
   const faults: ReadonlyArray<Fault<FaultKind>> = [
     ...errors.map(({ about, text }) => faultAbout("error", about, text)),
     ...standing.map(({ about, warning }) =>
@@ -794,12 +797,11 @@ export function drawRender(
     ),
   ];
   const diagnosticsRecord = frameWarnings(warnings, faults);
-  const change = warningChanges(
+  const warningsNew = warningsMoved(
     diagnosticsRecord,
     presentations.diagnostics(sessionId, drawing.by),
   );
   noteFacts(facts, {
-    faults: change.faults,
     effect: fx.effect,
     effectT: fx.t.toFixed(3),
     // The rate the session's animation clock ran at for this frame.
@@ -837,7 +839,7 @@ export function drawRender(
     // What the indicator counted, and whether this frame's warnings moved
     // its renderer's record (`new`) or matched it (`kept`).
     diag: String(diagnostics.length),
-    warnRecord: change.moved ? "new" : "kept",
+    warnRecord: warningsNew ? "new" : "kept",
     // The message the viewer showed in the body's place, `-` while closed.
     viewer:
       viewing === null
@@ -860,6 +862,10 @@ export function drawRender(
     clickShown,
     eventsShown: eventsShown.length > 0 ? eventsShown : undefined,
     lanes,
+    trouble: {
+      faults: diagnosticsRecord.faults,
+      failedSources: sources.failed,
+    },
     candidate: {
       session: sessionId,
       by: drawing.by,
@@ -1021,6 +1027,8 @@ export interface RequestAnswer {
   // [LAW:single-enforcer] What the frame still owes, said by the draw that
   // made it: the one thing the host's wait reads (src/facts/awaited.ts).
   readonly awaiting: Awaiting;
+  // What the frame met that went wrong, which the request's event states.
+  readonly trouble: Trouble;
   // What to record once that frame reached its client (`deliver`).
   readonly delivery: Delivery;
 }
@@ -1040,13 +1048,14 @@ export function answerRequest(
     facts,
     presentation,
   );
-  const { drawn, clickShown, eventsShown, lanes, candidate } = drawRender(
-    parts,
-    setup,
-    ANSWERING,
-    feeds.feedsOf(sessionId, time.tick),
-    null,
-  );
+  const { drawn, clickShown, eventsShown, lanes, candidate, trouble } =
+    drawRender(
+      parts,
+      setup,
+      ANSWERING,
+      feeds.feedsOf(sessionId, time.tick),
+      null,
+    );
   const elsewhere = handedOffTo(lanes, feeds.following(sessionId));
   // A `frames` display draws the bar itself; Claude Code's statusline hands
   // it to the lanes drawing it elsewhere.
@@ -1068,6 +1077,7 @@ export function answerRequest(
     frame,
     displayedEvents: eventsShown,
     awaiting,
+    trouble,
     delivery: {
       candidate,
       clickShown,

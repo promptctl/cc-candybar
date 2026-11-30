@@ -26,6 +26,7 @@ import {
 } from "../../helpers/diagnostics-viewer";
 import { effectsOf } from "../../helpers/click";
 import { renderLines } from "../../../scripts/lib/daemon/log";
+import { drawRecords } from "../../helpers/renderers";
 import { until } from "../../../scripts/lib/until";
 import { SETTINGS_ANCHOR } from "../../../src/config/settings-menu";
 import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../../src/config/disclosure";
@@ -37,6 +38,7 @@ describe("a config that cannot be drawn as written", () => {
   let removeTmpDirs: () => void;
   let projectDir: string;
   let daemon: InWorkerDaemon;
+  const draws = drawRecords();
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-broken-e2e");
@@ -47,7 +49,7 @@ describe("a config that cannot be drawn as written", () => {
     projectDir = mkdtempSync(
       path.join(os.tmpdir(), "cc-candybar-broken-e2e-project-"),
     );
-    daemon = startDaemon(env);
+    daemon = startDaemon(env, { renderer: draws.renderer });
   });
 
   afterAll(async () => {
@@ -214,13 +216,18 @@ describe("a config that cannot be drawn as written", () => {
     expect(pages.map((p) => p.text)).toEqual([
       expect.stringMatching(/"nosuchseg" does not match any declared segment/),
     ]);
-    // [LAW:nothing-unseen] The render event counts what the indicator showed,
-    // and names the message the viewer showed while it was open.
-    const events = await renderLines(env, sid, 2);
+    // [LAW:nothing-unseen] The first render's event, always written, counts
+    // what the indicator showed. The draws after it moved no fault, so they
+    // wrote none, and the draw's record names the message the viewer showed
+    // while it was open.
+    const [first] = await renderLines(env, sid);
+    expect(first).toMatch(/ diag=1 /);
+    expect(first).toMatch(/ viewer=-( |$)/);
     expect(
-      events.some((e) => / diag=1 /.test(e) && / viewer=1\/1p1( |$)/.test(e)),
+      draws
+        .of(sid)
+        .some((r) => r.get("diag") === "1" && r.get("viewer") === "1/1p1"),
     ).toBe(true);
-    expect(events.at(0)).toMatch(/ viewer=-( |$)/);
   });
 
   test("the viewer wraps one message at the client's width; › and ‹ page; ⧉ copies the prompt that fixes the message it shows; an absent plugin's cell adds nothing", async () => {

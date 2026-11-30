@@ -11,6 +11,7 @@ import { SingleFlight } from "./single-flight";
 
 import { ABSENT, failed, ok, type Outcome } from "./outcome";
 import { debug } from "./logger";
+import { evictedPast, putNewest } from "./recency";
 
 // [LAW:single-enforcer] The one per-render freshness probe: a SYNC single-file
 // stat's stamp. Sync by design — the gate must resolve before deciding whether
@@ -237,8 +238,7 @@ class Observations<T> {
     const key = `${stamp}|${range}`;
     const recent = this.recent.get(key);
     if (recent !== undefined) {
-      this.recent.delete(key);
-      this.recent.set(key, recent);
+      putNewest(this.recent, key, recent);
       return ok(recent);
     }
     const { observed, originalPath } = await this.pending.run(key, async () => {
@@ -248,11 +248,9 @@ class Observations<T> {
         observed.value.stamp === stamp &&
         observed.value.bytes <= FOLD_WINDOW_BYTES
       ) {
-        this.recent.set(key, observed.value.value);
-        if (this.recent.size > TRANSCRIPT_FS_CONCURRENCY) {
-          const oldest = this.recent.keys().next();
-          if (!oldest.done) this.recent.delete(oldest.value);
-        }
+        // [LAW:single-enforcer] The window used longest ago goes first.
+        putNewest(this.recent, key, observed.value.value);
+        evictedPast(this.recent, TRANSCRIPT_FS_CONCURRENCY);
       }
       return { observed, originalPath: path };
     });

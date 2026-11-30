@@ -3,7 +3,8 @@
 # renders HEAD. On a machine without cargo, `pnpm install && pnpm build &&
 # node dist/index.mjs record-host-bundle` is a complete (node-entry) deploy.
 # The last step records this checkout as the host's bundle only when the
-# statusLine command names it, so a worktree's deploy never moves the host.
+# statusLine's client, asked, names it, so a worktree's deploy never moves
+# the host.
 deploy:
     pnpm install
     pnpm build

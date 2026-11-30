@@ -79,6 +79,8 @@ import { plainEnvironment } from "../../../src/daemon/foundations/session-env";
 import { heldClock } from "../../helpers/held-clock";
 import type { FetchPricing } from "../../../src/daemon/cache/pricing";
 import { ok } from "../../../src/utils/outcome";
+import { TAKEN } from "../../../src/daemon/foundations/delivery";
+import type { HandledRequest } from "../../../src/daemon/reply";
 
 const VALUE_REFUSED = sessionIdOf("value-refused");
 const WORKTREE = rendererNameOf("worktree");
@@ -201,6 +203,17 @@ describe("the daemon is a value", () => {
     ).settled;
     open = null;
   };
+
+  // A request handed on as a connection hands it, its reply settled as taken
+  // once it is made: a render's event is judged then, and a close waits for
+  // every render's judgment.
+  const handedOn = (
+    handled: Promise<HandledRequest>,
+  ): Promise<HandledRequest> =>
+    handled.then((reply) => {
+      if (reply.kind === "reply") reply.settled(TAKEN);
+      return reply;
+    });
 
   // [LAW:one-source-of-truth] These clients take replies directly. A case
   // that states a deadline uses the wall clock of the daemon it drives.
@@ -366,11 +379,13 @@ describe("the daemon is a value", () => {
     const daemon = construct({ clock, renderer: renderer.port });
     daemon.arm();
     await frameOf(daemon, renderRequest("live-primary"));
-    const requested = daemon.handle(
-      classifyInbound(worktreeRequest("down-worktree")),
-      () => false,
-      daemon.stats.accept(),
-      () => false,
+    const requested = handedOn(
+      daemon.handle(
+        classifyInbound(worktreeRequest("down-worktree")),
+        () => false,
+        daemon.stats.accept(),
+        () => false,
+      ),
     );
     expect(renderer.launches).toHaveLength(1);
     renderer.launches[0]!({
@@ -525,7 +540,7 @@ describe("the daemon is a value", () => {
       await journal.reached;
       const handled = await pending;
       if (handled.kind !== "reply") throw new Error("expected a render reply");
-      handled.settled(true);
+      handled.settled(TAKEN);
       expect(handled.resp).toMatchObject({
         ok: false,
         error: expect.stringContaining("the daemon closed"),
@@ -533,7 +548,7 @@ describe("the daemon is a value", () => {
       firstAct.release();
       for (const clicked of await Promise.all([first, second])) {
         if (clicked.kind !== "reply") throw new Error("expected a click reply");
-        clicked.settled(true);
+        clicked.settled(TAKEN);
       }
       expect(paneReads).toBe(1);
       expect(linesTyped).toEqual(["/compact"]);
@@ -583,10 +598,14 @@ describe("the daemon is a value", () => {
         error: "the daemon closed: render refused",
       },
     });
+    // Settled as the connection settles every reply: the render's event is
+    // judged once its fate is known.
+    if (render.kind === "reply") render.settled(TAKEN);
+    const clickAccepted = daemon.stats.accept();
     const clicked = await daemon.reply(
       click,
       () => false,
-      daemon.stats.accept(),
+      clickAccepted,
       () => false,
     );
     expect(clicked.resp).toMatchObject({
@@ -619,6 +638,17 @@ describe("the daemon is a value", () => {
     expect(event).toHaveLength(1);
     expect(event[0]).toContain("[info]");
     expect(event[0]).toContain(" outcome=closing ");
+    // The refused click's event is written by the one writer of click
+    // events, so it says what every click's says of how it was asked.
+    const clickEvent = lines.filter(
+      (line) =>
+        line.includes(` click req=${clickAccepted.id} `) &&
+        line.includes(" outcome=closing "),
+    );
+    expect(clickEvent).toHaveLength(1);
+    expect(clickEvent[0]).toMatch(
+      / queued=\d+ms .*timedOut=N clientLeft=N .*outcome=closing /,
+    );
   });
 
   // [LAW:no-shared-mutable-globals] What a daemon's loads accept is its own
@@ -783,11 +813,13 @@ describe("the daemon is a value", () => {
       refused,
       drawing: () => true,
     });
-    const render = daemon.handle(
-      classifyInbound(renderRequest(session, clock.now() + 20_000)),
-      () => false,
-      daemon.stats.accept(),
-      () => false,
+    const render = handedOn(
+      daemon.handle(
+        classifyInbound(renderRequest(session, clock.now() + 20_000)),
+        () => false,
+        daemon.stats.accept(),
+        () => false,
+      ),
     );
     await waiting.promise;
     const child = spawner.spawned.find(({ bin, args }) => source(bin, args));
@@ -851,11 +883,13 @@ describe("the daemon is a value", () => {
       return ok(prices);
     };
     const daemon = construct({ clock, fetchPricing });
-    const render = daemon.handle(
-      classifyInbound(renderRequest("value-pricing", clock.now() + 20_000)),
-      () => false,
-      daemon.stats.accept(),
-      () => false,
+    const render = handedOn(
+      daemon.handle(
+        classifyInbound(renderRequest("value-pricing", clock.now() + 20_000)),
+        () => false,
+        daemon.stats.accept(),
+        () => false,
+      ),
     );
     await fetchAsked.promise;
     const closing = daemon.close();

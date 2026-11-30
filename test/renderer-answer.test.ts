@@ -113,6 +113,7 @@ import {
   NOTHING_STORED,
   unfollowedCollector,
 } from "./helpers/renderers";
+import { lostBecause, TAKEN } from "../src/daemon/foundations/delivery";
 
 let dir: string;
 let cleanups: Array<() => void>;
@@ -970,9 +971,11 @@ describe("a statusline request", () => {
     const facts = new Map(record);
     expect(facts.get("warn")).toBe("lifeline,launch-pipes,launch-pipes");
     expect(facts.get("pipeEvent")).toBe("held,held");
-    // Each pipe event is its own fault: one never stands for the other.
-    expect(facts.get("faults")).toEqual(expect.stringContaining(cut.text));
-    expect(facts.get("faults")).toEqual(expect.stringContaining(unread.text));
+    // Each pipe event is its own fault: one never stands for the other. The
+    // frame is presented with them, and the request's event spells them.
+    const { faults } = presentOf(effects).trouble;
+    expect(faults).toEqual(expect.stringContaining(cut.text));
+    expect(faults).toEqual(expect.stringContaining(unread.text));
     expect(presentOf(effects).displayedEvents).toEqual([
       { kind: "launch-pipes", about: cut.text, event: cut },
       { kind: "launch-pipes", about: unread.text, event: unread },
@@ -1002,7 +1005,9 @@ describe("a statusline request", () => {
     const { effects, record } = answered(await request(t));
     const facts = new Map(record);
     expect(facts.get("err")).toBe("Y");
-    expect(facts.get("faults")).toEqual(expect.stringContaining(event.text));
+    expect(presentOf(effects).trouble.faults).toEqual(
+      expect.stringContaining(event.text),
+    );
     expect(presentOf(effects).displayedEvents).toEqual([
       { kind: "task-threw", about: task, event },
     ]);
@@ -1556,7 +1561,6 @@ function productionAnswer(
         t.rig.served.collector,
         systemTimekeeper,
         closing,
-        () => {},
         checkoutLocation,
         checked(),
         TEST_ENVIRONMENT,
@@ -1628,7 +1632,6 @@ describe("the session's config, ahead of its request", () => {
       t.rig.served.collector,
       systemTimekeeper,
       new AbortController().signal,
-      () => {},
       checkoutLocation,
       checked(),
       TEST_ENVIRONMENT,
@@ -1662,7 +1665,7 @@ describe("the session's config, ahead of its request", () => {
       "request",
     ]);
     expect(seen.at(-1)).toMatchObject({ id: REQUEST });
-    reply.settled(true);
+    reply.settled(TAKEN);
     await ask.drain();
     expect(seen.filter((event) => event.kind === "effect-done")).toEqual([
       expect.objectContaining({
@@ -1691,7 +1694,7 @@ describe("the session's config, ahead of its request", () => {
       ok: false,
       error: "renderer main: its config turn: config load broke",
     });
-    reply.settled(true);
+    reply.settled(TAKEN);
     await ask.drain();
     expect(seen.map((event) => event.kind)).toEqual(["context", "config"]);
     expect(waits).not.toHaveBeenCalled();
@@ -1719,7 +1722,7 @@ describe("the session's config, ahead of its request", () => {
       ok: false,
       error: "renderer main: the daemon closed: render refused",
     });
-    reply.settled(true);
+    reply.settled(TAKEN);
     await ask.drain();
     expect(seen.map((event) => event.kind)).toEqual(["context", "config"]);
     expect(t.recorded).toEqual([]);
@@ -1747,7 +1750,7 @@ describe("the session's config, ahead of its request", () => {
     expect(seen.map((event) => event.kind)).toEqual(["context"]);
     const ready = await ask();
     expect(ready.resp.ok).toBe(true);
-    ready.settled(false);
+    ready.settled(lostBecause("the client left"));
     await ask.drain();
     expect(seen.map((event) => event.kind)).toEqual([
       "context",
@@ -1783,7 +1786,7 @@ describe("the session's config, ahead of its request", () => {
     expect(attempts).toBe(1);
     const ready = await ask();
     expect(ready.resp.ok).toBe(true);
-    ready.settled(true);
+    ready.settled(TAKEN);
     await ask.drain();
     expect(seen.map((event) => event.kind)).toEqual([
       "context",
@@ -2014,7 +2017,6 @@ describe("two requests of one session at different keys", () => {
         t.rig.served.collector,
         systemTimekeeper,
         new AbortController().signal,
-        () => {},
         checkoutLocation,
         drawingTmuxSession(checked(pane, `${id}.json5`)),
         TEST_ENVIRONMENT,
@@ -2048,7 +2050,7 @@ describe("two requests of one session at different keys", () => {
     const answered = await Promise.all([first, second]);
     for (const answer of answered) {
       expect(answer.resp).toMatchObject({ ok: true });
-      answer.settled(true);
+      answer.settled(TAKEN);
     }
     // Each drew once with its pane unread, and again as the wait ended.
     expect([...drawings].sort()).toEqual([1, 1, 2, 2]);
@@ -2136,7 +2138,6 @@ test("overlapping requests draw the latest pane with each client's width, then a
       sources,
       systemTimekeeper,
       new AbortController().signal,
-      () => {},
       checkoutLocation,
       context,
       TEST_ENVIRONMENT,
@@ -2174,7 +2175,7 @@ test("overlapping requests draw the latest pane with each client's width, then a
   expect(textOf(narrowFrame)).toContain(label(narrow));
   expect(textOf(wideFrame)).toContain(label(wide));
   expect(narrowFrame.rows.length).toBeGreaterThan(wideFrame.rows.length);
-  for (const answer of [newer, older]) answer.settled(true);
+  for (const answer of [newer, older]) answer.settled(TAKEN);
 
   const view = viewOf(t.rig)!;
   expect(view.facts().hints).toMatchObject({
@@ -2193,7 +2194,7 @@ test("overlapping requests draw the latest pane with each client's width, then a
 
   const again = await ask(wide, 3, collector);
   expect(textOf(expectFrame(again.resp))).toContain(label(wide));
-  again.settled(true);
+  again.settled(TAKEN);
 });
 
 test("diagnostics use the requesting client's rows or its own default ceiling", async () => {

@@ -3,7 +3,7 @@ import { renderBody, configFlag } from "./helpers/daemon-e2e";
 import { heldClock } from "./helpers/held-clock";
 import { reportingClock } from "../src/daemon/task-throws";
 import { prepareIsolatedDaemonEnv } from "./helpers/spawn-isolated-daemon";
-import { hostHeld } from "./helpers/renderers";
+import { hostHeld, NO_TROUBLE } from "./helpers/renderers";
 import { renderFailedFrame } from "../src/render/frame";
 import type { RendererPort } from "../src/daemon/renderer-process";
 import { PROTOCOL_VERSION } from "../src/daemon/foundations/protocol";
@@ -60,6 +60,7 @@ test("a renderer restart restores live sessions beyond the feed's request histor
                           request: event.id,
                           frame: renderFailedFrame("test frame"),
                           awaiting: { kind: "settled", seq: 1 },
+                          trouble: NO_TROUBLE,
                         },
                       ]
                     : [],
