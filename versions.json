@@ -2,59 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-994",
-      "ref": "refs/pull/994/merge",
-      "sha": "2c2c850679cbc48d88c3f7e58564943c9bfffcc5",
-      "timestamp": "2026-11-30T15:03:20.953Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a36dd9367976fb4ef88b7124eb057f131537374f",
+      "timestamp": "2026-11-30T15:08:38.053Z",
       "commits": [
         {
-          "sha": "2c2c850679cbc48d88c3f7e58564943c9bfffcc5",
+          "sha": "a36dd9367976fb4ef88b7124eb057f131537374f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T15:02:06Z",
-          "message": "Merge 3cf5baf0a8c374ca27594f74624350e32ea43248 into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
-        },
-        {
-          "sha": "3cf5baf0a8c374ca27594f74624350e32ea43248",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:01:52-07:00",
-          "message": "fix(cli): the bundle question reads the environment alone, so the renderer boots without discovering home\n\nThe early answer every entry gives built the whole machine host to read one\nvariable, and that reads the home and temp directories, which a renderer\nmust not discover while it boots. The host boundary now hands out the\nenvironment on its own.\n"
-        },
-        {
-          "sha": "01cef10cd68010e869137004fe5f26c8794b671b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T07:58:50-07:00",
-          "message": "refactor(install): the install message asks recordingFails, and the publish switch cites the temporal law\n\nReview pass 4 of #994 found no major findings. These two of its minor\ncandidates move the code toward the laws: one function decides whether a\nrecording fails, and the switch from queued to immediate landing is a\nmatter of order in time.\n"
-        },
-        {
-          "sha": "c905756c1b79dceecc5c3a403d095785e7fc9d26",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T07:50:25-07:00",
-          "message": "fix(install): a statusline that names no bundle is unanswered, and a symlinked native client finds its bundle\n\nReview pass 3 of #994. Asking the statusline settles one of three things:\nits client names this bundle, names another, or does not say. Only a\nnamed bundle says what the bar runs, so a command that fails, never\nfinishes or prints something else is no longer reported as running\nanother bundle. It leaves the install standing, as nothing else the\ninstall changed rests on the answer, and fails the command that asked, so\nan install or deploy that could not record exits non-zero. The answer is\nread from what the command printed, however it then ended. The native\nclient resolves its own executable before finding the bundle beside it,\nsince darwin names a symlinked executable by the link.\n"
-        },
-        {
-          "sha": "fe789909ea813432e849331cb0895f1773d7d8ab",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T07:34:30-07:00",
-          "message": "fix(install): an unanswered statusline puts the install back, and a blank managed command wins\n\nReview pass 2 of #994. An install has one set of changes: once it has\npublished, a change lands as it is made, so no change can wait on a publish\nthat has already run. A statusline that ends any way but by its own exit\nleaves unknown which bundle the bar runs, so the install fails and puts\nback every change instead of saying the bar does not run it. A blank\ncommand is set, so a later managed file's blank replaces an earlier\ncommand; one rule says a blank names nothing to run. The design docs state\nthe recording rule as it now is.\n"
-        },
-        {
-          "sha": "50e78e0a43bee432c4bea52f9c3d1900ea7c835f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T07:17:24-07:00",
-          "message": "fix(install): record the host bundle inside the install's own transaction\n\nReview pass 1 of #994. The record is now a finish step of the install's\njournaled transaction under its claim, written before the URL handler\nregisters, so a record that cannot be written puts the install back and\nnothing runs between publish and record. The success message says whether\nthe bar runs the install. One reading of the statusLine serves the install\nand the deploy, blank commands name nothing, an unanswerable client is told\napart from one that names another bundle, and the record holds the real\npath compared. The Rust client routes the bundle question through its one\ndispatch.\n"
-        },
-        {
-          "sha": "cbeb8eb8c394b33a02d6fc8f19547accfec67d8e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T10:45:17-07:00",
-          "message": "fix(install): record the bundle the statusline's client runs, through launchers and managed settings\n\nThe host-bundle record was decided by reading the statusLine command's\nfirst word, and only from the user's settings file. A launcher script\ndefeats the first, and a statusLine in managed settings, which outranks\nthe user's file, defeats the second: install recorded the published\nbundle while every bar's client was a checkout's, and `just deploy`\nrefused to move it.\n\nBoth writers now share one step: read the statusLine every session runs\n(managed files merged in order, over the user's file) and the settings\nenv, run the command once with CC_CANDYBAR_PRINT_BUNDLE set and nothing\non stdin, and record only when the answering client names this bundle\nby real path. Any cc-candybar entry answers `cc-candybar bundle <path>`\nand does nothing else; the native client routes the question to Node.\nInstall asks after its staged runtime is in place, under the install\nclaim, and journals only the record write. A decline names the settings\nfile, the command, and the bundle it runs or why it named none.\n\nRefs: brandon-unfiled-3248.uki3\n"
+          "timestamp": "2026-11-30T08:07:30-07:00",
+          "message": "fix(install): record the bundle the statusline's client runs, through launchers and managed settings (#994)\n\nThe host bundle record now follows the client the statusLine every session runs. The recorder reads managed settings over the user's file, runs that command with CC_CANDYBAR_PRINT_BUNDLE=1, and records only when its client names this bundle by real path. It runs as a step of the install's own journaled transaction. A client that names another bundle is reported, and the install stands. A command that does not say which bundle it runs leaves the install standing and exits 1. A symlinked native client finds the bundle beside its real file."
         }
       ]
     },
@@ -120,21 +78,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-29T09:04:30-07:00",
           "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "aa06120860a50a6c8758664211ed5355ba8c7b9f",
-      "timestamp": "2026-11-29T17:08:05.711Z",
-      "commits": [
-        {
-          "sha": "aa06120860a50a6c8758664211ed5355ba8c7b9f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-11-29T17:06:34Z",
-          "message": "chore(release): set `package.json` to 1.245.4\n\n## [1.245.4](https://github.com/promptctl/cc-candybar/compare/v1.245.3...v1.245.4) (2026-11-29)\n\n### Bug Fixes\n\n* **daemon-log:** a render that went plainly writes no line, and a failure is said when it starts, changes or stops ([#992](https://github.com/promptctl/cc-candybar/issues/992)) ([8518741](https://github.com/promptctl/cc-candybar/commit/8518741b7c35e9e10af302c6c671c6069141bf8b))\n"
         }
       ]
     },
