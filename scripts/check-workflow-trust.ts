@@ -1,8 +1,9 @@
 #!/usr/bin/env tsx
-// [LAW:single-enforcer] Guard: no workflow job that holds a credential
-// restores the Actions cache (scripts/lib/workflow-trust.ts says why). Reads
-// every workflow and every local action, so a credential granted or a cache
-// restored anywhere, a local action's steps included, fails the PR that adds it.
+// [LAW:single-enforcer] Guard: no workflow job a credential rests on, by
+// holding one or by handing one its outputs, restores the Actions cache
+// (scripts/lib/workflow-trust.ts says why). Reads every workflow and every
+// local action, so a credential granted, an output read or a cache restored
+// anywhere, a local action's steps included, fails the PR that adds it.
 // It reads actions, not commands: what a `run` step does is its author's to
 // keep off the cache.
 
@@ -11,9 +12,9 @@ import path from "node:path";
 import { parse } from "yaml";
 
 import {
-  credentialedJobs,
   parseAction,
   parseWorkflow,
+  trustedJobs,
   trustFailures,
 } from "./lib/workflow-trust";
 
@@ -35,19 +36,18 @@ const actions = new Map(
     }),
 );
 
-const credentialed = credentialedJobs(workflows);
-for (const { file, job, holds } of credentialed)
-  console.log(`${file} ${job.id}: holds ${holds.join(", ")}`);
+const trusted = trustedJobs(workflows);
+for (const { file, job, why } of trusted) console.log(`${file} ${job.id}: ${why.join("; ")}`);
 
-const failed = trustFailures(credentialed, actions);
+const failed = trustFailures(trusted, actions);
 if (failed.length > 0) {
   for (const line of failed) console.error(`check-workflow-trust: ${line}`);
   console.error(
-    "A job that holds a credential must take what it runs from the registry or its own run: any job on the ref can write the cache it would restore.",
+    "A job that holds a credential, or whose outputs reach one, must take what it runs from the registry or its own run: any job on the ref can write the cache it would restore.",
   );
   process.exit(1);
 }
 
 console.log(
-  `check-workflow-trust: none of the ${credentialed.length} jobs that hold a credential restores the Actions cache.`,
+  `check-workflow-trust: none of the ${trusted.length} jobs that hold a credential, or whose outputs reach one, restores the Actions cache.`,
 );

@@ -1,9 +1,9 @@
 import { parse } from "yaml";
 
 import {
-  credentialedJobs,
   parseAction,
   parseWorkflow,
+  trustedJobs,
   trustFailures,
   type LocalAction,
 } from "../../scripts/lib/workflow-trust";
@@ -52,12 +52,26 @@ runs:
     "runs:\n  using: composite\n  steps:\n    - uses: ./.github/actions/loop\n",
   ),
   action("./.github/actions/node", "runs:\n  using: node24\n  main: index.js\n"),
+  action(
+    "./.github/actions/empty-default",
+    `
+inputs:
+  cache:
+    default:
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        cache: \${{ inputs.CACHE }}
+`,
+  ),
 ]);
 
 const workflow = (yaml: string) => parseWorkflow("w.yml", parse(yaml));
-const failures = (yaml: string) => trustFailures(credentialedJobs([workflow(yaml)]), ACTIONS);
+const failures = (yaml: string) => trustFailures(trustedJobs([workflow(yaml)]), ACTIONS);
 const holders = (yaml: string) =>
-  credentialedJobs([workflow(yaml)]).map(({ job, holds }) => `${job.id}: ${holds.join(", ")}`);
+  trustedJobs([workflow(yaml)]).map(({ job, why }) => `${job.id}: ${why.join("; ")}`);
 
 describe("a job holds a credential", () => {
   test("when its token can write a scope", () => {
@@ -74,17 +88,17 @@ jobs:
       id-token: write
     steps: []
 `),
-    ).toEqual(["publishes: id-token: write"]);
+    ).toEqual(["publishes: holds id-token: write"]);
   });
 
   test("when no permissions are declared, so it takes the repository's default", () => {
     expect(holders("jobs:\n  j:\n    steps: []\n")).toEqual([
-      "j: the repository's default token",
+      "j: holds the repository's default token",
     ]);
   });
 
   test.each([
-    ["write-all", ["j: write-all"]],
+    ["write-all", ["j: holds write-all"]],
     ["read-all", []],
     ["{}", []],
   ])("by what permissions: %s grants", (permissions, held) => {
@@ -101,6 +115,11 @@ jobs:
       - run: gh pr view
         env:
           GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+  own-in-any-case:
+    steps:
+      - run: gh pr view
+        env:
+          GH_TOKEN: \${{ Secrets.github_token }}
   named:
     steps:
       - uses: actions/checkout@v4
@@ -111,11 +130,14 @@ jobs:
       - run: echo
         env:
           KEY: \${{ secrets['NPM_KEY'] }}
+  build:
+    steps: []
   output:
+    needs: build
     steps:
       - run: echo \${{ needs.build.outputs.secrets }}
 `),
-    ).toEqual(["named: secrets.GH_TOKEN", "indexed: secrets.NPM_KEY"]);
+    ).toEqual(["named: holds secrets.GH_TOKEN", "indexed: holds secrets.NPM_KEY"]);
   });
 
   test.each([
@@ -134,7 +156,27 @@ jobs:
           ALL: |
             ${reach}
 `),
-    ).toEqual(["j: secrets reached by an expression"]);
+    ).toEqual(["j: holds secrets reached by an expression"]);
+  });
+
+  test("when a quoted '}}' comes before the secret, as GitHub's lexer reads it", () => {
+    expect(
+      holders(`
+permissions: read-all
+jobs:
+  j:
+    steps:
+      - run: echo
+        env:
+          X: \${{ format('}}', secrets.NPM_KEY) }}
+`),
+    ).toEqual(["j: holds secrets.NPM_KEY"]);
+  });
+
+  test("an expression that is never closed is refused rather than read as text", () => {
+    expect(() =>
+      holders("jobs:\n  j:\n    steps:\n      - run: echo \${{ secrets.NPM_KEY\n"),
+    ).toThrow("w.yml j: an expression is never closed");
   });
 
   test("when the workflow's env names a secret every job then has", () => {
@@ -147,7 +189,7 @@ jobs:
   j:
     steps: []
 `),
-    ).toEqual(["j: secrets.NPM_KEY"]);
+    ).toEqual(["j: holds secrets.NPM_KEY"]);
   });
 
   test("when it calls a workflow with every secret it has", () => {
@@ -159,7 +201,85 @@ jobs:
     uses: ./.github/workflows/other.yml
     secrets: inherit
 `),
-    ).toEqual(["call: every secret (inherit)"]);
+    ).toEqual(["call: holds every secret (inherit)"]);
+  });
+});
+
+describe("a credential rests on every job whose outputs reach one", () => {
+  const pipeline = (read: string) => `
+permissions: read-all
+jobs:
+  key:
+    outputs:
+      key: \${{ steps.k.outputs.key }}
+    steps: []
+  build:
+    needs: key
+    outputs:
+      digest: \${{ steps.b.outputs.digest }}
+    steps:
+      - run: echo \${{ needs.key.outputs.key }}
+  gate:
+    needs: build
+    steps: []
+  publish:
+    needs: [build, gate]
+    permissions:
+      id-token: write
+    if: ${read}
+    steps: []
+`;
+
+  test("through every job its outputs pass on the way", () => {
+    expect(holders(pipeline("needs.build.outputs.digest != ''"))).toEqual([
+      "key: build reads its outputs",
+      "build: publish reads its outputs",
+      "publish: holds id-token: write",
+    ]);
+  });
+
+  test("but not a job whose result alone it reads, a verdict rather than data it made", () => {
+    expect(holders(pipeline("needs.gate.result == 'success'"))).toEqual([
+      "publish: holds id-token: write",
+    ]);
+  });
+
+  test("and every job it needs, when it reads the whole context", () => {
+    expect(holders(pipeline("\${{ toJSON(needs) != '' }}"))).toEqual([
+      "key: build reads its outputs",
+      "build: publish reads its outputs",
+      "gate: publish reads its outputs",
+      "publish: holds id-token: write",
+    ]);
+  });
+
+  test("a read of a job it does not need is refused", () => {
+    expect(() => holders(pipeline("needs.key.outputs.key"))).toThrow(
+      "w.yml publish: reads needs.key, a job it does not need",
+    );
+  });
+
+  test("so a build whose outputs publish acts on restores no cache either", () => {
+    expect(
+      failures(`
+permissions: read-all
+jobs:
+  build:
+    outputs:
+      digest: \${{ steps.b.outputs.digest }}
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: target
+          key: cargo
+  publish:
+    needs: build
+    permissions:
+      id-token: write
+    steps:
+      - run: echo \${{ needs.build.outputs.digest }}
+`),
+    ).toEqual(["w.yml build: publish reads its outputs, and actions/cache/restore@v4 restores the entry its key names"]);
   });
 });
 
@@ -199,11 +319,21 @@ ${steps}`;
     );
   });
 
-  test("a save, and setups whose store is off, given empty or left at its default, pass", () => {
+  test("a setup whose store is switched on in another case is read as GitHub reads it", () => {
+    expect(failures(job("      - uses: actions/setup-node@v4\n        with:\n          CACHE: npm\n"))).toEqual(
+      refusal("actions/setup-node@v4 restores the package manager's store"),
+    );
+  });
+
+  test("a save, a lookup that restores nothing, and setups whose store is off, given empty or left at its default, pass", () => {
     expect(
       failures(
         job(`      - uses: actions/checkout@v4
       - uses: actions/cache/save@v4
+      - uses: actions/cache/restore@v4
+        with:
+          key: k
+          lookup-only: true
       - uses: actions/setup-node@v4
         with:
           cache: ''
@@ -222,6 +352,13 @@ ${steps}`;
     expect(failures(job(`      - uses: ${NODE_SETUP}\n        with:\n          cache: pnpm\n`))).toEqual(
       refusal(`${NODE_SETUP} > actions/setup-node@v4 restores the package manager's store`),
     );
+  });
+
+  test("a local action's empty default is '', and its inputs are bound in any case", () => {
+    expect(failures(job("      - uses: ./.github/actions/empty-default\n"))).toEqual([]);
+    expect(
+      failures(job("      - uses: ./.github/actions/empty-default\n        with:\n          Cache: pnpm\n")),
+    ).toEqual(refusal("./.github/actions/empty-default > actions/setup-node@v4 restores the package manager's store"));
   });
 
   test("an input still an expression once its caller's inputs are bound is not read as off", () => {
