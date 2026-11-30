@@ -58,6 +58,12 @@ function publish(name, dir) {
   execFileSync("npm", ["publish", "--access", "public"], { cwd: dir, stdio: "inherit" });
 }
 
+// 0. The checks every publish of the main package runs (its prepublishOnly),
+// before any package goes out: a platform package published ahead of a failed
+// check spends the version, which can never be published again. The main
+// package's own publish runs them again.
+execFileSync("npm", ["run", "prepublishOnly"], { cwd: ROOT, stdio: "inherit" });
+
 // 1. The platform packages, each around the binary its build made, which
 // scripts/stage-native.ts staged into it only once every one matched. A
 // published version can never be replaced, so none goes out while any package
