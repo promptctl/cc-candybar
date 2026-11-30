@@ -442,11 +442,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      # [LAW:locality-or-seam] The token that pushes past branch protection is
+      # the Release step's alone. A checkout that keeps its credential leaves
+      # it in .git/config for the install below, and one that keeps this job's
+      # own token sends it on semantic-release's push in place of GH_TOKEN.
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: false
 
       - name: Node setup
         uses: ./.github/actions/node-setup

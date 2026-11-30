@@ -86,7 +86,7 @@ if (visibility.kind === "timedOut") {
   fail(
     `the registry did not serve ${visibility.pending.length} platform package(s) at ${version} within 10 minutes: ` +
       visibility.pending.map(({ name, state }) => `${name} (${state.kind}: ${state.reason})`).join(", ") +
-      `. Rerunning the publish job is safe: it skips versions the registry already serves.`,
+      `. Rerunning all of this tag's jobs is safe: publish skips versions the registry already serves.`,
   );
 }
 writeJson(rootPkgPath, {
