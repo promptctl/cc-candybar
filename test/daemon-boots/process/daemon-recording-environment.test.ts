@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { linksOf } from "../../../src/click/read";
@@ -12,6 +11,7 @@ import {
   spawnDaemonWithEnv,
 } from "../../helpers/spawn-isolated-daemon";
 import { until } from "../../../scripts/lib/until";
+import { testDir } from "../../helpers/test-end";
 
 const exec = promisify(execFile);
 const BUNDLE = path.resolve("dist/index.mjs");
@@ -22,31 +22,13 @@ const CLIPPED_VALUE = `\${${VARIABLE}#prefix-}`;
 const ENVIRONMENT_REFUSAL =
   /command returned data after receiving a session environment/;
 
-async function withHost<T>(
-  run: (host: Awaited<ReturnType<typeof hostOf>>) => Promise<T>,
-): Promise<T> {
-  const host = await hostOf();
-  try {
-    return await run(host);
-  } finally {
-    await host.close();
-  }
-}
-
 async function hostOf() {
   const isolated = prepareIsolatedDaemonEnv("ccb-record-env");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-record-env-"));
-  const cleanup = () => {
-    fs.rmSync(dir, { recursive: true, force: true });
-    isolated.removeTmpDirs();
-  };
-  const daemon = await spawnDaemonWithEnv(isolated.env, (env) => ({
+  const dir = testDir("ccb-record-env-");
+  await spawnDaemonWithEnv(isolated.env, (env) => ({
     bin: process.execPath,
     args: daemonArgs(BUNDLE, env),
-  })).catch((error: unknown) => {
-    cleanup();
-    throw error;
-  });
+  }));
   const command = (...args: string[]) =>
     exec(process.execPath, [BUNDLE, ...args], {
       cwd: dir,
@@ -97,13 +79,6 @@ async function hostOf() {
       fs.writeFileSync(file, JSON.stringify(document));
       return file;
     },
-    close: async () => {
-      try {
-        await daemon.stop();
-      } finally {
-        cleanup();
-      }
-    },
   };
 }
 
@@ -128,114 +103,110 @@ const failure = (command: string) => ({
 
 const failAfterReadingEnvironment = `printf '%s' "${CLIPPED_VALUE}" >&2; exit 7`;
 
-test("the running host refuses shell stdout and stderr derived from an environment it supplied", () =>
-  withHost(async (host) => {
-    const safe = host.config(
-      "absent",
-      source("printf 'exposed no environment'"),
-    );
-    const saved = await host.open("absent");
-    // The source's first run may still be on its way when the bar draws.
-    await until(
-      async () =>
-        textOf(await host.draw("absent", safe, {})).includes(
-          "exposed no environment",
-        ),
-      "the source's first run reaching the bar",
-    );
-    await host.stop("absent");
-    expect((await host.command("replay", saved)).stdout).toContain("Verified");
+test("the running host refuses shell stdout and stderr derived from an environment it supplied", async () => {
+  const host = await hostOf();
+  const safe = host.config("absent", source("printf 'exposed no environment'"));
+  const saved = await host.open("absent");
+  // The source's first run may still be on its way when the bar draws.
+  await until(
+    async () =>
+      textOf(await host.draw("absent", safe, {})).includes(
+        "exposed no environment",
+      ),
+    "the source's first run reaching the bar",
+  );
+  await host.stop("absent");
+  expect((await host.command("replay", saved)).stdout).toContain("Verified");
 
-    const successful = host.config(
-      "stdout",
-      source(`printf '%s' "${CLIPPED_VALUE}"`),
-    );
-    const stdoutCapture = await host.open("stdout");
-    expect(
-      textOf(await host.draw("stdout", successful, { [VARIABLE]: ENV_VALUE })),
-    ).toContain(`source=${DERIVED}`);
-    await host.refused("stdout", stdoutCapture);
-    // The live host still holds the last successful run when a replacement starts.
-    const restarted = await host.open("stdout", "restarted-stdout");
-    expect(
-      textOf(await host.draw("stdout", successful, { [VARIABLE]: ENV_VALUE })),
-    ).toContain(`source=${DERIVED}`);
-    await host.refused("stdout", restarted);
+  const successful = host.config(
+    "stdout",
+    source(`printf '%s' "${CLIPPED_VALUE}"`),
+  );
+  const stdoutCapture = await host.open("stdout");
+  expect(
+    textOf(await host.draw("stdout", successful, { [VARIABLE]: ENV_VALUE })),
+  ).toContain(`source=${DERIVED}`);
+  await host.refused("stdout", stdoutCapture);
+  // The live host still holds the last successful run when a replacement starts.
+  const restarted = await host.open("stdout", "restarted-stdout");
+  expect(
+    textOf(await host.draw("stdout", successful, { [VARIABLE]: ENV_VALUE })),
+  ).toContain(`source=${DERIVED}`);
+  await host.refused("stdout", restarted);
 
-    const failed = host.config(
-      "stderr",
-      source(`printf 'source-stderr:%s' "${CLIPPED_VALUE}" >&2; exit 7`),
-    );
-    const stderrCapture = await host.open("stderr");
-    expect(
-      textOf(await host.draw("stderr", failed, { [VARIABLE]: ENV_VALUE })),
-    ).toContain("source=");
-    await until(
-      () => host.logged(`source-stderr:${DERIVED}`),
-      "the shell source's live failure",
-    );
-    await host.draw("stderr", failed, { [VARIABLE]: ENV_VALUE });
-    await host.refused("stderr", stderrCapture);
-  }));
+  const failed = host.config(
+    "stderr",
+    source(`printf 'source-stderr:%s' "${CLIPPED_VALUE}" >&2; exit 7`),
+  );
+  const stderrCapture = await host.open("stderr");
+  expect(
+    textOf(await host.draw("stderr", failed, { [VARIABLE]: ENV_VALUE })),
+  ).toContain("source=");
+  await until(
+    () => host.logged(`source-stderr:${DERIVED}`),
+    "the shell source's live failure",
+  );
+  await host.draw("stderr", failed, { [VARIABLE]: ENV_VALUE });
+  await host.refused("stderr", stderrCapture);
+});
 
-test("failed action stderr is refused live, after persistence, and after a renderer replacement", () =>
-  withHost(async (host) => {
-    const name = "action";
-    const config = host.config(name, failure(failAfterReadingEnvironment));
-    const env = { [VARIABLE]: ENV_VALUE };
-    const startClick = async (renderer: string, file: string) => {
-      const drawn = await host.draw(renderer, file, env);
-      const action = linksOf(drawn).find(({ text }) => text === "FAIL");
-      if (action === undefined)
-        throw new Error("the statusline drew no run target");
-      await click(host.socket, action.url);
-    };
-    const live = await host.open(name);
-    await startClick(name, config);
-    await until(
-      async () => textOf(await host.draw(name, config, env)).includes("⚠"),
-      "the failed action reaching the live renderer",
-    );
-    await host.refused(name, live);
-    const loaded = await host.open(name, "saved-click-error");
-    await host.draw(name, config, env);
-    await host.refused(
-      name,
-      loaded,
-      /saved renderer state contains values of unknown origin/,
-    );
+test("failed action stderr is refused live, after persistence, and after a renderer replacement", async () => {
+  const host = await hostOf();
+  const name = "action";
+  const config = host.config(name, failure(failAfterReadingEnvironment));
+  const env = { [VARIABLE]: ENV_VALUE };
+  const startClick = async (renderer: string, file: string) => {
+    const drawn = await host.draw(renderer, file, env);
+    const action = linksOf(drawn).find(({ text }) => text === "FAIL");
+    if (action === undefined)
+      throw new Error("the statusline drew no run target");
+    await click(host.socket, action.url);
+  };
+  const live = await host.open(name);
+  await startClick(name, config);
+  await until(
+    async () => textOf(await host.draw(name, config, env)).includes("⚠"),
+    "the failed action reaching the live renderer",
+  );
+  await host.refused(name, live);
+  const loaded = await host.open(name, "saved-click-error");
+  await host.draw(name, config, env);
+  await host.refused(
+    name,
+    loaded,
+    /saved renderer state contains values of unknown origin/,
+  );
 
-    const fifo = path.join(host.dir, "let-action-finish");
-    await exec("/usr/bin/mkfifo", [fifo], { timeout: 2_000 });
-    const started = path.join(host.dir, "action-running");
-    const script = `/usr/bin/touch '${started}'; read value < '${fifo}'; ${failAfterReadingEnvironment}`;
-    const delayed = host.config("outlived", failure(script));
-    await startClick("outlived", delayed);
-    await until(
-      () => fs.existsSync(started),
-      "the original worker's action reaching its barrier",
-    );
-    const replacement = await host.open("outlived");
-    await host.draw("outlived", delayed, env);
-    await until(() => {
-      let fd: number;
-      try {
-        fd = fs.openSync(fifo, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENXIO") return false;
-        throw error;
-      }
-      try {
-        fs.writeFileSync(fd, "continue\n");
-      } finally {
-        fs.closeSync(fd);
-      }
-      return true;
-    }, "the original action still waiting on its barrier");
-    await until(
-      async () =>
-        textOf(await host.draw("outlived", delayed, env)).includes("⚠"),
-      "the orphaned action failure on the replacement's statusline",
-    );
-    await host.refused("outlived", replacement);
-  }));
+  const fifo = path.join(host.dir, "let-action-finish");
+  await exec("/usr/bin/mkfifo", [fifo], { timeout: 2_000 });
+  const started = path.join(host.dir, "action-running");
+  const script = `/usr/bin/touch '${started}'; read value < '${fifo}'; ${failAfterReadingEnvironment}`;
+  const delayed = host.config("outlived", failure(script));
+  await startClick("outlived", delayed);
+  await until(
+    () => fs.existsSync(started),
+    "the original worker's action reaching its barrier",
+  );
+  const replacement = await host.open("outlived");
+  await host.draw("outlived", delayed, env);
+  await until(() => {
+    let fd: number;
+    try {
+      fd = fs.openSync(fifo, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENXIO") return false;
+      throw error;
+    }
+    try {
+      fs.writeFileSync(fd, "continue\n");
+    } finally {
+      fs.closeSync(fd);
+    }
+    return true;
+  }, "the original action still waiting on its barrier");
+  await until(
+    async () => textOf(await host.draw("outlived", delayed, env)).includes("⚠"),
+    "the orphaned action failure on the replacement's statusline",
+  );
+  await host.refused("outlived", replacement);
+});

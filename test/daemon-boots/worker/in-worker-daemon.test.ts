@@ -6,7 +6,7 @@
 import { reportingClock } from "../../../src/daemon/task-throws";
 import type { RequestId } from "../../../src/renderer-interface/interface";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { hostOf } from "../../../scripts/lib/host";
 import os from "node:os";
 import path from "node:path";
@@ -79,7 +79,6 @@ const CONFIG = `{
 
 describe("a daemon in this worker", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let userConfig: string;
   let daemon: InWorkerDaemon | null = null;
@@ -88,7 +87,7 @@ describe("a daemon in this worker", () => {
 
   beforeEach(() => {
     const prepared = prepareIsolatedDaemonEnv("ccb-in-worker");
-    ({ env, removeTmpDirs } = prepared);
+    ({ env } = prepared);
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-in-worker-"));
     const configDir = path.join(env.XDG_CONFIG_HOME!, "cc-candybar");
     mkdirSync(configDir, { recursive: true });
@@ -100,7 +99,6 @@ describe("a daemon in this worker", () => {
     await daemon?.stop();
     daemon = null;
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   test("a launcher's refused gate signal reaches the daemon log after shutdown", async () => {
@@ -415,6 +413,28 @@ describe("a daemon in this worker", () => {
     expect(process.env.XDG_STATE_HOME).toBe(env.XDG_STATE_HOME);
     await second.stop();
     expect({ ...process.env }).toEqual(before);
+  });
+
+  // [LAW:no-silent-failure] A stop that fails partway still lands the log and
+  // gives the worker its env back: a line still on its way when the end
+  // removes the directories makes them again, and the next start here would be
+  // refused for a daemon that is gone. The first stop hears the failure, and
+  // a later one, such as its test's end, waits for that stop and hears no
+  // second copy.
+  test("a stop whose close fails still lands the log and gives the env back, and says so once", async () => {
+    const before = { ...process.env };
+    daemon = startDaemon(env);
+    const close = daemon.daemon.close.bind(daemon.daemon);
+    jest.spyOn(daemon.daemon, "close").mockImplementationOnce(async () => {
+      await close();
+      throw new Error("the close failed");
+    });
+
+    await expect(daemon.stop()).rejects.toThrow("the close failed");
+    expect(readFileSync(daemon.log, "utf8")).toContain("render-cache closed");
+    expect({ ...process.env }).toEqual(before);
+    await expect(daemon.stop()).resolves.toBeUndefined();
+    daemon = null;
   });
 
   test("a TIMEOUT is the helper's to ask again", async () => {

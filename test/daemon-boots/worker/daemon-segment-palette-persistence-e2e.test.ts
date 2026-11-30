@@ -37,7 +37,7 @@ jest.setTimeout(30_000);
 
 describe("candybar-config-engine-71o.6: a daemon's segment-palette click → persist → restart", () => {
   test("a user's directory-palette menu, clicked, survives a cold restart and leaves every other segment's palette untouched", async () => {
-    const { env, removeTmpDirs } = prepareIsolatedDaemonEnv(
+    const { env } = prepareIsolatedDaemonEnv(
       "cc-candybar-seg-palette-e2e",
     );
     const projectDir = mkdtempSync(
@@ -207,7 +207,6 @@ describe("candybar-config-engine-71o.6: a daemon's segment-palette click → per
       expect(readFileSync(userConfigPath, "utf8")).toBe(afterFirstWrite);
     } finally {
       await daemon.stop();
-      removeTmpDirs();
       rmSync(projectDir, { recursive: true, force: true });
     }
   });

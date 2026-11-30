@@ -35,14 +35,13 @@ jest.setTimeout(30_000);
 
 describe("a config that cannot be drawn as written", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let daemon: InWorkerDaemon;
   const draws = drawRecords();
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-broken-e2e");
-    ({ env, removeTmpDirs } = prepared);
+    ({ env } = prepared);
     mkdirSync(path.join(env.XDG_CONFIG_HOME!, "cc-candybar"), {
       recursive: true,
     });
@@ -55,7 +54,6 @@ describe("a config that cannot be drawn as written", () => {
   afterAll(async () => {
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   // Each case writes its own file and renders it under its own session.

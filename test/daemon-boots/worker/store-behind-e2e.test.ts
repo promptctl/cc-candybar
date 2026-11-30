@@ -12,7 +12,7 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import type { IsolatedDaemonEnv } from "../../../scripts/lib/daemon/isolated";
+import type { TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { readDiagnostics } from "../../helpers/diagnostics-viewer";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
 import { until } from "../../../scripts/lib/until";
@@ -43,7 +43,7 @@ const CONFIG = {
   root: { h: ["shown", "ctl"] },
 };
 
-let isolated: IsolatedDaemonEnv;
+let isolated: TestDaemonEnv;
 let daemon: InWorkerDaemon | undefined;
 let project: string;
 beforeEach(() => {
@@ -62,7 +62,6 @@ beforeEach(() => {
 afterEach(async () => {
   await daemon?.stop();
   daemon = undefined;
-  isolated.removeTmpDirs();
   fs.rmSync(project, { recursive: true, force: true });
 });
 

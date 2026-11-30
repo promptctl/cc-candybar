@@ -53,6 +53,10 @@ export const renderEventsOf = (
 ): string[] =>
   lines.filter((l) => l.includes(`] render sid=${valueOf(sessionId)} `));
 
+// Whether a log line is a click's event.
+export const isClickEvent = (line: string): boolean =>
+  line.includes("] click ");
+
 // The click event a request's id names, which a TIMEOUT carries back, among the
 // lines from `from` on: ids restart with each daemon, and a log outlives it.
 export const clickEventOf = (
@@ -62,10 +66,7 @@ export const clickEventOf = (
 ): string | undefined =>
   lines
     .slice(from)
-    .find(
-      (l) =>
-        l.includes("] click ") && fieldsOf(l).get("req") === String(request),
-    );
+    .find((l) => isClickEvent(l) && fieldsOf(l).get("req") === String(request));
 
 // [LAW:one-source-of-truth] A render event whose answer its client took, as
 // the event says: a backstop's TIMEOUT or a client that left leaves an

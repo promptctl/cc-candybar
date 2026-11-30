@@ -48,6 +48,7 @@ import type { DaemonLogger } from "../../src/utils/logger";
 import type { DaemonEndpoint } from "../../scripts/lib/daemon/wire";
 import type { StartBarDaemon } from "../../scripts/lib/drive-bar";
 import { memoryConnection } from "./memory-connection";
+import { atTestEnd } from "./test-end";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
@@ -275,7 +276,7 @@ export function startDaemon(
     throw e;
   }
   held = held ?? { env: { ...env }, before, starts: 0 };
-  let stopped = false;
+  let stopping: Promise<void> | undefined;
   held.starts++;
   const open = new Set<Duplex>();
   const servers: net.Server[] = [];
@@ -292,6 +293,47 @@ export function startDaemon(
     return client;
   };
 
+  // [LAW:single-enforcer] A close leaves a connection open because a process's
+  // exit ends it, so here the shell's end does: a subscriber hears the daemon
+  // go, and a request's backstop goes with its stream. What is logged by now
+  // is awaited and the log ended before the case's next daemon opens the same
+  // file. The teardown is awaited, so its session state is on disk before the
+  // next daemon reads it; a closed daemon's work needs no wait here, so what
+  // close settles goes unread: its launches are refused, by its own launcher,
+  // and a line of its says it came after the close.
+  const teardown = async (): Promise<void> => {
+    try {
+      await daemon.close();
+    } finally {
+      // All of it even when the close throws: otherwise the next start in
+      // this worker inherits the env, and the end removes the directories
+      // under lines still on their way to the log, which makes them again.
+      for (const end of open) end.destroy();
+      await Promise.all(
+        servers.map((server) => new Promise((closed) => server.close(closed))),
+      );
+      await daemonLog.drained();
+      daemonLog.dispose();
+      if (held !== null && --held.starts === 0) {
+        placeEnv(held.before);
+        held = null;
+      }
+    }
+  };
+  // One stop of one daemon, whoever asks (the case's own, then its end's):
+  // only it counts down what is held, and every asker waits for it to finish.
+  // [LAW:no-silent-failure] Its failure is the first asker's to report, the
+  // case or its end, so a later asker hears no second copy of it.
+  const stop = (): Promise<void> => {
+    if (stopping !== undefined) return stopping.catch(() => {});
+    stopping = teardown();
+    return stopping;
+  };
+
+  // [LAW:single-enforcer] Stopped at the end of whatever started it, its test
+  // or its file, so a start that a timed-out body made after its hook's own
+  // cleanup still puts the worker's env back before the next file needs it.
+  atTestEnd("the daemon in this worker", stop);
   return {
     daemon,
     log: paths.log,
@@ -315,30 +357,6 @@ export function startDaemon(
         Date.now() + budgetMs,
         systemTimekeeper,
       ),
-    // [LAW:single-enforcer] A close leaves a connection open because a process's
-    // exit ends it, so here the shell's end does: a subscriber hears the daemon
-    // go, and a request's backstop goes with its stream. What is logged by now
-    // is awaited and the log ended before the case's next daemon opens the same
-    // file. The teardown is awaited, so its session state is on disk before the
-    // next daemon reads it; a closed daemon's work needs no wait here, so what
-    // close settles goes unread: its launches are refused, by its own launcher,
-    // and a line of its says it came after the close.
-    stop: async () => {
-      // A second stop of one daemon (inline, then the case's afterEach) is no
-      // second daemon ending: only a first one counts down what is held.
-      if (stopped) return;
-      stopped = true;
-      await daemon.close();
-      for (const end of open) end.destroy();
-      await Promise.all(
-        servers.map((server) => new Promise((closed) => server.close(closed))),
-      );
-      await daemonLog.drained();
-      daemonLog.dispose();
-      if (held !== null && --held.starts === 0) {
-        placeEnv(held.before);
-        held = null;
-      }
-    },
+    stop,
   };
 }

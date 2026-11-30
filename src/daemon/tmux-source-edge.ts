@@ -14,7 +14,7 @@ import { watchTargetsOf } from "./foundations/watch-targets.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
-import { PROCESS_START_ENV } from "./process-fingerprint.js";
+import { PROCESS_START_ENV } from "../proc/process-fingerprint.js";
 
 interface Member {
   readonly pid: number;

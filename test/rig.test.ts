@@ -128,6 +128,63 @@ describe("buildRig", () => {
     }
   });
 
+  test("a globals edit that writes no rule keeps the compile; a rule's text moves it", () => {
+    const keyOf = (globals: string) => {
+      const rig = buildRig({
+        source: `{ globals: { ${globals} }, ${SOURCE.slice(1)}`,
+      });
+      try {
+        return compileKey(compileInputOf(rig.config, SAMPLE_REGION));
+      } finally {
+        rig.dispose();
+      }
+    };
+    expect(keyOf("colorCompatibility: 'ansi'")).toBe(
+      keyOf("colorCompatibility: 'truecolor'"),
+    );
+    expect(keyOf("style: '{{ \"vapor\" }}'")).not.toBe(
+      keyOf("style: '{{ \"none\" }}'"),
+    );
+  });
+
+  test("a preset's own globals move the compile only as the rules they author", () => {
+    const keyOf = (globals: string) => {
+      const rig = buildRig({
+        source: `{ presets: { p: { globals: { ${globals} } } }, ${SOURCE.slice(1)}`,
+      });
+      try {
+        return compileKey(compileInputOf(rig.config, SAMPLE_REGION));
+      } finally {
+        rig.dispose();
+      }
+    };
+    expect(keyOf("padding: 2")).toBe(keyOf("padding: 3"));
+    expect(keyOf("style: '{{ \"vapor\" }}'")).not.toBe(
+      keyOf("style: '{{ \"none\" }}'"),
+    );
+  });
+
+  // The compile is shared across globals, so it must hold nothing of them:
+  // each config draws its own.
+  test("two configs that differ only in their globals share one compile and each draws its own", () => {
+    const rigOf = (palette: string) =>
+      buildRig({
+        source: `{ globals: { palette: '${palette}' }, ${SOURCE.slice(1)}`,
+      });
+    const nord = rigOf("nord");
+    const tokyo = rigOf("tokyo-night");
+    try {
+      expect(tokyo.compiled.segments).toBe(nord.compiled.segments);
+      const rows = nord.draw().frame.rows;
+      expect(tokyo.draw().frame.rows).not.toEqual(rows);
+      // Drawn again after the other's draw, it is still its own.
+      expect(nord.draw().frame.rows).toEqual(rows);
+    } finally {
+      nord.dispose();
+      tokyo.dispose();
+    }
+  });
+
   test("a narrowed rig draws the narrowed config under the selection of the whole", () => {
     const source = `{ globals: { palette: 'nord' }, ${SOURCE.slice(1)}`;
     const rig = buildRig({

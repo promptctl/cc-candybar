@@ -94,7 +94,7 @@ export default [
   },
   {
     files: tests.map((pattern) => [pattern, JS_GLOB]),
-    languageOptions: { globals: { ...globals.node, ...globals.jest, releaseTestFixture: "readonly" } },
+    languageOptions: { globals: { ...globals.node, ...globals.jest, releaseTestFixture: "readonly", testEnds: "readonly" } },
     rules: { "no-undef": ["error", { typeof: true }] },
   },
   {

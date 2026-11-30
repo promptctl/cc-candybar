@@ -37,7 +37,7 @@ import {
   sameLiveProcess,
   type ProcessIdentity,
   type ProcessProbe,
-} from "../../src/daemon/process-fingerprint";
+} from "../../src/proc/process-fingerprint";
 
 type SlotRecord = ProcessIdentity;
 

@@ -1,7 +1,6 @@
 import { relocateRenderer } from "../../helpers/packaged-runtime";
 import fs from "node:fs";
 import net from "node:net";
-import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { decodeAnsi } from "@promptctl/rich-js";
@@ -14,9 +13,9 @@ import { fieldOf, valueOf } from "../../../src/utils/logfmt";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { logLines } from "../../../scripts/lib/daemon/log";
 import { TEST_ENV } from "../../helpers/session-environment";
-import { type RunningDaemon } from "../../../scripts/lib/daemon/isolated";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
 import { until } from "../../../scripts/lib/until";
+import { atTestEnd, testDir } from "../../helpers/test-end";
 import { readProbe, readsOf } from "../../helpers/daemon-read-probe";
 import { untilHeard } from "../../helpers/reload-signal";
 
@@ -47,6 +46,16 @@ async function rendererBootGate(entry: string, bundle: string, socket: string) {
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject).listen(socket, resolve);
   });
+  // [LAW:single-enforcer] Closed at the end of whatever made it, after the
+  // daemon whose renderer children it holds.
+  atTestEnd(
+    `the renderer boot gate at ${socket}`,
+    () =>
+      new Promise<void>((resolve, reject) => {
+        for (const child of waiting) child.destroy();
+        server.close((error) => (error ? reject(error) : resolve()));
+      }),
+  );
   return {
     hold: () => void (open = false),
     held: () => waiting.size > 0,
@@ -54,11 +63,6 @@ async function rendererBootGate(entry: string, bundle: string, socket: string) {
       open = true;
       for (const child of waiting) child.end("1");
     },
-    close: () =>
-      new Promise<void>((resolve, reject) => {
-        for (const child of waiting) child.destroy();
-        server.close((error) => (error ? reject(error) : resolve()));
-      }),
   };
 }
 
@@ -70,9 +74,7 @@ test.each(["valid", "invalid"] as const)(
 
 async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") {
   const isolated = prepareIsolatedDaemonEnv("ccb-managed");
-  const root = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), "ccb-managed-plugin-")),
-  );
+  const root = fs.realpathSync(testDir("ccb-managed-plugin-"));
   const bundle = path.resolve("dist/index.mjs");
   const namedBundle = path.join(root, "named-bundle.mjs");
   const entry = path.join(root, "worktree.mjs");
@@ -126,8 +128,6 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     fs.writeFileSync(temporary, JSON.stringify({ marker }));
     fs.renameSync(temporary, sourceFile(session));
   };
-  let daemon: RunningDaemon | undefined;
-  let gate: Awaited<ReturnType<typeof rendererBootGate>> | undefined;
   const stopFeeds: (() => void)[] = [];
   try {
     for (const dir of [
@@ -155,12 +155,12 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     });
     fs.copyFileSync(bundle, namedBundle);
     relocateRenderer(bundle, namedBundle);
-    gate = await rendererBootGate(
+    const gate = await rendererBootGate(
       entry,
       namedBundle,
       path.join(isolated.stateDir, "gate"),
     );
-    daemon = await spawnDaemonWithEnv(env, (inherited) => ({
+    const daemon = await spawnDaemonWithEnv(env, (inherited) => ({
       bin: process.execPath,
       args: daemonArgs(bundle, inherited),
     }));
@@ -372,9 +372,5 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     ).toHaveLength(1);
   } finally {
     for (const stop of stopFeeds) stop();
-    await daemon?.stop();
-    await gate?.close();
-    isolated.removeTmpDirs();
-    fs.rmSync(root, { recursive: true, force: true });
   }
 }

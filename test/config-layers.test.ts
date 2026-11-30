@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { renderConfig, type ConfigDraw } from "./helpers/config-fixture";
 import { prepareConfig } from "../scripts/lib/draw-fixtures/prepared-config";
+import * as loader from "../src/config/dsl-loader";
 import { homeLayer } from "../src/config/dsl-loader";
 import { loadDiscovered, originOf } from "./helpers/config-host";
 import { SessionState } from "../src/renderer/session-state";
@@ -136,6 +137,25 @@ test("a click a project layer would hide is refused, naming the layer", () => {
     writeValues(EDITS_IN_PLACE, projectLayer(), [["palette", "nord"]]),
   ).toThrow(new RegExp(`${projectFile} sets globals\\.palette`));
   expect(fs.readFileSync(userFile, "utf8")).toBe(before);
+});
+
+// [LAW:verifiable-goals] A click's cost is its loads of the whole chain. A
+// write to the top layer hides nothing, so it loads only its result; the file
+// before it is loaded only where a layer above could hide what the write
+// changes.
+test("a write to the top layer loads the chain once, and one under a layer above loads the file before it too", () => {
+  const loads = jest.spyOn(loader, "loadSnapshot");
+  const store = { read: EDITS_IN_PLACE.read, record: () => {} };
+  try {
+    writeValues(store, projectLayer("project"), [["menuGlyph", "T"]]);
+    expect(loads).toHaveBeenCalledTimes(1);
+    loads.mockClear();
+    fs.writeFileSync(projectFile, "{}");
+    writeValues(store, projectLayer("user"), [["menuGlyph", "Q"]]);
+    expect(loads).toHaveBeenCalledTimes(2);
+  } finally {
+    loads.mockRestore();
+  }
 });
 
 test("a reset the project layer hides still clears the user's file", () => {

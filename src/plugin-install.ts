@@ -17,8 +17,7 @@ import { DEFINITION_FILE } from "./config/loader/plugins.js";
 import { readDefinition } from "./daemon/config-discovery/discover.js";
 import { locations } from "./daemon/paths.js";
 import type { World } from "./host.js";
-import { type OneShotLauncher } from "./proc/launch.js";
-import { OWNER_CONTEXT, failureText } from "./proc/launcher.js";
+import { OWNER_CONTEXT, failureText, type Launcher } from "./proc/launcher.js";
 import { canonicalDirectory } from "./utils/watch-target.js";
 import { resolveUserPath } from "./utils/user-path.js";
 
@@ -87,18 +86,19 @@ function repoDefinitions(repo: string, source: string): readonly string[] {
 // [LAW:effects-at-boundaries] The one network edge: a shallow, blobless,
 // sparse clone that checks out only REPO_PLUGIN_DIR — a repo without it
 // checks out nothing, and repoDefinitions says so. `--` keeps a source
-// spelled like an option from being read as one. With terminal prompts off,
-// a repo that is not there (GitHub asks for credentials) fails rather than
-// waiting on a prompt; a credential helper still answers. `shown` stands for
-// `url` in messages.
-function cloneRepo(
-  launcher: OneShotLauncher,
+// spelled like an option from being read as one. Git's prompts are off, and a
+// launch has no terminal for ssh's, so a repo that is not there (GitHub asks
+// for credentials), an ssh host not yet in known_hosts and a key's passphrase
+// each fail the clone rather than wait; a credential helper and an ssh agent
+// still answer. `shown` stands for `url` in messages.
+async function cloneRepo(
+  launcher: Pick<Launcher, "launch">,
   url: string,
   shown: string,
   into: string,
-): void {
-  const git = (...args: string[]): void => {
-    const run = launcher.launchSync({
+): Promise<void> {
+  const git = async (...args: string[]): Promise<void> => {
+    const run = await launcher.launch({
       ...OWNER_CONTEXT,
       bin: "git",
       args,
@@ -110,7 +110,7 @@ function cloneRepo(
         `git ${args.map((a) => (a === url ? shown : a)).join(" ")} failed (${failureText(run)})`,
       );
   };
-  git(
+  await git(
     "clone",
     "--quiet",
     "--depth",
@@ -121,7 +121,7 @@ function cloneRepo(
     url,
     into,
   );
-  git(
+  await git(
     "-C",
     into,
     "sparse-checkout",
@@ -133,19 +133,26 @@ function cloneRepo(
 
 // The source as a directory on disk for as long as `use` runs: a path is
 // itself; a git repo is cloned into a temporary directory, removed after.
-function withRepo<T>(
+async function withRepo<T>(
   { host, launcher }: World,
   source: PluginSource,
   use: (repo: string) => T,
-): T {
+): Promise<T> {
   switch (source.kind) {
     case "path":
       return use(source.dir);
     case "git": {
       const dir = fs.mkdtempSync(path.join(host.tmp, "cc-candybar-plugin-"));
       try {
-        cloneRepo(launcher, source.url, source.shown, path.join(dir, "repo"));
-        return use(path.join(dir, "repo"));
+        await cloneRepo(
+          launcher,
+          source.url,
+          source.shown,
+          path.join(dir, "repo"),
+        );
+        // [LAW:no-ambient-temporal-coupling] Awaited, so the clone stands
+        // until `use` has finished with it.
+        return await use(path.join(dir, "repo"));
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }
@@ -280,7 +287,10 @@ const USAGE = "Usage: cc-candybar plugin install <path | owner/repo | git URL>";
 
 // Exit 0 installed, 1 the source or a definition failed, 2 usage or a source
 // naming nothing.
-export function runPlugin(argv: readonly string[], world: World): number {
+export async function runPlugin(
+  argv: readonly string[],
+  world: World,
+): Promise<number> {
   const [verb, arg, ...rest] = argv;
   if (verb !== "install" || arg === undefined || rest.length > 0) {
     console.error(USAGE);
@@ -298,7 +308,7 @@ export function runPlugin(argv: readonly string[], world: World): number {
   }
   try {
     const from = source.kind === "path" ? source.dir : source.shown;
-    const installed = withRepo(world, source, (repo) =>
+    const installed = await withRepo(world, source, (repo) =>
       installFromRepo(
         repo,
         userPluginRoot(locations(world.host)),

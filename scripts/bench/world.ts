@@ -85,6 +85,8 @@ export interface Settled {
 export interface World {
   readonly claudeDir: string;
   readonly configFile: string;
+  // The daemon's log: where its events are read back from.
+  readonly log: string;
   // The daemon's boot: from its spawn to its first answered `stats`.
   readonly bootMs: number;
   /** A new session in a new checkout of `shape`, its transcript at `turns`. */
@@ -310,6 +312,7 @@ async function startWorld(
     click: (url) => tryClickViaDaemon(client, url),
     claudeDir: dirs.claude,
     configFile,
+    log,
     bootMs,
     session(name, shape, turns) {
       const cwd = path.join(dirs.checkouts, name);

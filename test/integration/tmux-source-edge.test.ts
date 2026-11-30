@@ -1,6 +1,5 @@
 import { paneSessionRecord } from "../helpers/pane-session-record";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import os from "node:os";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import {
@@ -13,11 +12,11 @@ import {
   TmuxSourceAuthority,
 } from "../../src/daemon/tmux-source-authority";
 import { processLauncher } from "../helpers/host";
-import { tmuxServer, type TmuxServer } from "../helpers/private-tmux";
+import { tmuxServer } from "../helpers/private-tmux";
+import { testDir } from "../helpers/test-end";
 
 test("a legacy render finds only the interactive record on its own private pane, including an atomic /clear before the next render", async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "candy-owner-"));
-  const servers: TmuxServer[] = [];
+  const root = testDir("candy-owner-");
   const registry = new WatcherRegistry({
     clock: systemTimekeeper,
     watchDirectory: systemWatchDirectory,
@@ -38,7 +37,6 @@ test("a legacy render finds only the interactive record on its own private pane,
       const dir = path.join(root, name);
       mkdirSync(dir);
       const server = tmuxServer(dir, { cols: 90, rows: 25 });
-      servers.push(server);
       const [serverPid, pid, tty] = server
         .run(
           "display-message",
@@ -86,9 +84,9 @@ test("a legacy render finds only the interactive record on its own private pane,
     await handoff.promise;
     expect(authority.session(a!.source)).toBe(next);
   } finally {
+    // The authority watches the servers, so it closes before their test's
+    // end ends them.
     authority.close();
     registry.closeAll();
-    for (const server of servers) server.kill();
-    rmSync(root, { recursive: true, force: true });
   }
 });

@@ -15,17 +15,14 @@ import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 
 describe("a render's and a subscribe's session id, at the daemon", () => {
   let daemon: InWorkerDaemon;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-session-id");
-    ({ removeTmpDirs } = prepared);
     daemon = startDaemon(prepared.env);
     projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-session-id-"));
   });
   afterAll(async () => {
     await daemon.stop();
-    removeTmpDirs();
     fs.rmSync(projectDir, { recursive: true, force: true });
   });
 

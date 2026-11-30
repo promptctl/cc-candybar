@@ -211,35 +211,5 @@ export function spawnerContract(name: string, make: () => Subject): void {
       await until("all the bytes", () => w.stdout.length >= 200_000);
       expect(w.stdout.length).toBe(200_000);
     });
-
-    test("a blocking start returns the program's code and output", () => {
-      subject = make();
-      const p = subject.realise({ runsFor: 0, exitCode: 2, stdout: "o", stderr: "e" });
-      const r = subject.spawner.spawnSync(p.bin, p.args, { encoding: "utf8" });
-      expect(r.status).toBe(2);
-      expect(r.stdout).toBe("o");
-      expect(r.stderr).toBe("e");
-      expect(r.error).toBeUndefined();
-    });
-
-    test("a blocking start of a program that does not answer ends at its timeout", () => {
-      subject = make();
-      const p = subject.realise(hung());
-      const r = subject.spawner.spawnSync(p.bin, p.args, {
-        encoding: "utf8",
-        timeout: 100,
-      });
-      expect((r.error as NodeJS.ErrnoException).code).toBe("ETIMEDOUT");
-      expect(r.status).toBeNull();
-    });
-
-    test("a blocking start of a program that does not exist says it is missing", () => {
-      subject = make();
-      const r = subject.spawner.spawnSync(subject.missing.bin, subject.missing.args, {
-        encoding: "utf8",
-      });
-      expect((r.error as NodeJS.ErrnoException).code).toBe("ENOENT");
-      expect(r.status).toBeNull();
-    });
   });
 }

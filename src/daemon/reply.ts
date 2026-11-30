@@ -48,6 +48,7 @@ import type { RendererProcessState } from "./renderer-process.js";
 import { parseClick, type ReadClick } from "./click-reading.js";
 import type { RendererName } from "./foundations/renderer-name.js";
 import type { RendererHost } from "./renderer-host.js";
+import { stageFields } from "./foundations/stages.js";
 import type { HostOutcome } from "./acts.js";
 import {
   badRequest,
@@ -1267,7 +1268,7 @@ async function handleClick(
   );
   // [LAW:nothing-unseen] How long the click waited for the renderer's turn.
   noteFacts(facts, { mailbox: `${delivered.queuedMs}ms` });
-  facts.push(...delivered.record);
+  facts.push(...delivered.record, ...stageFields(delivered.stages));
   // The acts the turn handed to the desktop, in the order asked, leave with
   // the click however it ended; what is left of its outcomes answers it.
   const { desktop, answered } = apartDesktop(delivered.settled);

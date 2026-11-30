@@ -36,7 +36,7 @@ interface StandIn {
 // A daemon stand-in on an isolated daemon's socket that answers the nth click
 // as `answer` says, so a case chooses what the helper is told.
 async function answering(answer: (nth: number) => Response): Promise<StandIn> {
-  const { sockPath, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-clk");
+  const { sockPath } = prepareIsolatedDaemonEnv("ccb-clk");
   let clicks = 0;
   const server = net.createServer((sock) => {
     sock.on(
@@ -57,7 +57,6 @@ async function answering(answer: (nth: number) => Response): Promise<StandIn> {
     close: () =>
       new Promise<void>((resolve) =>
         server.close(() => {
-          removeTmpDirs();
           resolve();
         }),
       ),

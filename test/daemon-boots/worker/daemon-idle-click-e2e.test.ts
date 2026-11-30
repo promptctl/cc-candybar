@@ -14,7 +14,11 @@ import path from "node:path";
 import { SESSION_SWEEP_MS } from "../../../src/daemon/collector";
 import { listResolvablePaletteNames } from "../../../src/themes/policy";
 import { click, linkTo, render } from "../../helpers/daemon-e2e";
-import { loggedWhen, logLines } from "../../../scripts/lib/daemon/log";
+import {
+  isClickEvent,
+  loggedWhen,
+  logLines,
+} from "../../../scripts/lib/daemon/log";
 import { heldClock } from "../../helpers/held-clock";
 import { startDaemon } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
@@ -26,7 +30,7 @@ const [PALETTE] = listResolvablePaletteNames();
 const SID = "idle-click";
 
 test("a click on a session the sweep retired lands its write without waiting for a config", async () => {
-  const { env, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-idle-click");
+  const { env } = prepareIsolatedDaemonEnv("ccb-idle-click");
   const project = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "ccb-idle-click-")),
   );
@@ -66,14 +70,13 @@ test("a click on a session the sweep retired lands its write without waiting for
     // The click did not wait: the entry kept its origin's config held.
     const lines = await loggedWhen(
       env,
-      (all) => all.slice(from).some((l) => l.includes("] click ")),
+      (all) => all.slice(from).some((l) => isClickEvent(l)),
       "the click's event",
     );
-    const event = lines.slice(from).find((l) => l.includes("] click "))!;
+    const event = lines.slice(from).find((l) => isClickEvent(l))!;
     expect(fieldsOf(event).get("parked")).toBeUndefined();
   } finally {
     await daemon.stop();
-    removeTmpDirs();
     fs.rmSync(project, { recursive: true, force: true });
   }
 });

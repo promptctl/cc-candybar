@@ -10,15 +10,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { hostOf } from "../scripts/lib/host";
-import {
-  install,
-  runInstallUrlHandler,
-  type InstallWorld,
-} from "../src/install/index";
+import { install, runInstallUrlHandler } from "../src/install/index";
+import type { RecordWorld } from "../src/install/world";
 import { hostBundlePath, remoteSocketDir } from "../src/daemon/paths";
 import { readHostBundle } from "../src/daemon/host-bundle";
+import { printedBundle } from "../src/cli-flags";
 import { shellWord } from "../src/shell-word";
 import type { LaunchOpts, LaunchResult } from "../src/proc/launcher";
+import { installerProbe } from "./helpers/installer-probe";
 
 let root: string;
 let home: string;
@@ -69,37 +68,50 @@ function checkout(version: string): string {
 
 // A launcher that records each command and answers as told, by binary name;
 // `during` runs inside the named command, as the machine would go on while
-// it ran.
+// it ran. The shell asked which bundle a statusline runs answers for the
+// client each command in `clients` reaches; the command install writes
+// reaches the staged client, which names the staged bundle.
 function world(
   answers: Partial<Record<string, Partial<LaunchResult>>> = {},
-  during: Partial<Record<string, () => void>> = {},
+  during: Partial<Record<string, () => void | Promise<void>>> = {},
+  clients: Readonly<Record<string, string>> = {},
 ) {
   const ran: string[] = [];
-  const launcher: InstallWorld["launcher"] = {
-    launchSync: (opts: LaunchOpts): LaunchResult => {
-      if (opts.bin === "ps")
-        return {
-          ok: true,
-          stdout: "installer started",
-          stderr: "",
-          exitCode: 0,
-        };
+  const reached: Record<string, string> = {
+    [shellWord(stagedBin())]: stagedDist(),
+    [shellWord(linuxStaged("bin/cc-candybar"))]: linuxStaged("dist/index.mjs"),
+    ...clients,
+  };
+  const launcher: RecordWorld["launcher"] = {
+    launch: async (opts: LaunchOpts): Promise<LaunchResult> => {
       const bin = path.basename(opts.bin);
       ran.push(bin);
-      during[bin]?.();
+      await during[bin]?.();
+      const bundle = bin === "sh" ? reached[opts.args![1]!] : undefined;
       return {
         ok: true,
-        stdout: "",
+        stdout: bundle === undefined ? "" : printedBundle(bundle),
         stderr: "",
         exitCode: 0,
         ...answers[bin],
       } as LaunchResult;
     },
   };
-  return { ran, world: { host: hostOf({}, { home, tmp: root }), launcher } };
+  return {
+    ran,
+    world: {
+      host: hostOf({}, { home, tmp: root }),
+      launcher,
+      probe: installerProbe(),
+      claudeSettings: { managedDir: managedDir(), userFile: settingsFile() },
+    },
+  };
 }
 
 const settingsFile = () => path.join(home, ".claude", "settings.json");
+const managedDir = () => path.join(root, "managed");
+const linuxStaged = (file: string) =>
+  path.join(home, ".local", "share", "cc-candybar", file);
 const stagedBin = () =>
   path.join(
     home,
@@ -150,48 +162,60 @@ const statusLineCommand = (): unknown =>
   JSON.parse(fs.readFileSync(settingsFile(), "utf8")).statusLine.command;
 
 describe("an install that lands", () => {
-  test("stages the runtime and the app, sets the staged entry alone as the statusLine command, and records the bundle", () => {
+  test("stages the runtime and the app, sets the staged entry alone as the statusLine command, and records the bundle", async () => {
     const { ran, world: w } = world({
       killall: { ok: false, reason: "non-zero", exitCode: 1 },
     });
-    install([], checkout("v1"), w, "darwin");
+    await install([], checkout("v1"), w, "darwin");
 
     expect(statusLineCommand()).toBe(shellWord(stagedBin()));
     expect(fs.readFileSync(stagedDist(), "utf8")).toBe("// bundle v1\n");
     expect(fs.statSync(stagedBin()).mode & 0o777).toBe(0o755);
     expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: stagedDist() });
     expect(fs.statSync(remoteSocketDir(home)).mode & 0o777).toBe(0o700);
-    expect(ran).toEqual(["codesign", "codesign", "killall", "lsregister"]);
+    // The statusline is asked which bundle it runs once the staged runtime is
+    // in place, and the record lands before the app is registered.
+    expect(ran).toEqual([
+      "codesign",
+      "codesign",
+      "sh",
+      "killall",
+      "lsregister",
+    ]);
     expect(out.join("")).toContain(
       `Set the statusLine command in ${settingsFile()}: ${shellWord(stagedBin())}`,
+    );
+    expect(out.join("")).toContain(
+      `Recorded ${stagedDist()} as the host's bundle: the statusLine command in ${settingsFile()} runs it`,
     );
     // No name the install staged or kept aside is left behind.
     expect(Object.keys(tree()).filter((k) => k.endsWith(".tmp"))).toEqual([]);
   });
 
-  test("on a machine with no URL handler, runs no command", () => {
+  test("on a machine with no URL handler, runs only the statusline it asks", async () => {
     const { ran, world: w } = world();
-    install([], checkout("v1"), w, "linux");
-    const staged = path.join(home, ".local", "share", "cc-candybar");
-    expect(statusLineCommand()).toBe(
-      shellWord(path.join(staged, "bin", "cc-candybar")),
-    );
-    expect(ran).toEqual([]);
+    await install([], checkout("v1"), w, "linux");
+    expect(statusLineCommand()).toBe(shellWord(linuxStaged("bin/cc-candybar")));
+    expect(ran).toEqual(["sh"]);
+    expect(readHostBundle(w.host)).toEqual({
+      kind: "ok",
+      value: linuxStaged("dist/index.mjs"),
+    });
     expect(out.join("")).toContain("Skipping URL handler");
   });
 
-  test("the staged bundle can reinstall its actual runtime, entry and existing forwarder", () => {
-    install([], checkout("v1"), world().world, "darwin");
+  test("the staged bundle can reinstall its actual runtime, entry and existing forwarder", async () => {
+    await install([], checkout("v1"), world().world, "darwin");
     const before = tree();
-    install([], stagedDist(), world().world, "darwin");
+    await install([], stagedDist(), world().world, "darwin");
     expect(tree()).toEqual(before);
   });
 
-  test("a re-install replaces every staged file, and leaves none of the old ones", () => {
-    install([], checkout("v1"), world().world, "darwin");
+  test("a re-install replaces every staged file, and leaves none of the old ones", async () => {
+    await install([], checkout("v1"), world().world, "darwin");
     const stale = path.join(path.dirname(stagedDist()), "cc-extra", "gone.js");
     fs.writeFileSync(stale, "// from an older release\n");
-    install([], checkout("v2"), world().world, "darwin");
+    await install([], checkout("v2"), world().world, "darwin");
     expect(fs.readFileSync(stagedDist(), "utf8")).toBe("// bundle v2\n");
     expect(fs.existsSync(stale)).toBe(false);
     expect(Object.keys(tree()).filter((k) => k.endsWith(".tmp"))).toEqual([]);
@@ -203,46 +227,102 @@ describe("an install that lands", () => {
 describe("what install does to a command it did not write", () => {
   test.each([[["--style=minimal"]], [["--force", "--theme=nord"]]])(
     "an argument other than --force (%j) is refused before anything changes",
-    (args) => {
-      expect(() =>
+    async (args) => {
+      await expect(
         install(args, checkout("v1"), world().world, "darwin"),
-      ).toThrow(/install takes only --force/);
+      ).rejects.toThrow(/install takes only --force/);
       expect(tree()).toEqual({});
     },
   );
 
-  test("the staged entry with the user's words after it is kept, and the bundle it runs is recorded", () => {
-    const { world: w } = world();
-    install([], checkout("v1"), w, "darwin");
-    const theirs = `${shellWord(stagedBin())} --config /x.json5`;
+  test("a command of the user's whose client runs the staged bundle is kept, and the bundle is recorded", async () => {
+    const theirs = `~/bin/candybar-launcher --config /x.json5`;
+    const { world: w } = world({}, {}, { [theirs]: stagedDist() });
+    await install([], checkout("v1"), w, "darwin");
     writeSettings({ statusLine: { type: "command", command: theirs } });
+    fs.writeFileSync(record(), "/old/dist/index.mjs\n");
 
-    install([], checkout("v2"), w, "darwin");
+    await install([], checkout("v2"), w, "darwin");
     expect(statusLineCommand()).toBe(theirs);
     expect(out.join("")).toContain("appears customized");
     expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: stagedDist() });
 
-    install(["--force"], checkout("v2"), w, "darwin");
+    await install(["--force"], checkout("v2"), w, "darwin");
     expect(statusLineCommand()).toBe(shellWord(stagedBin()));
   });
 
-  test("a command that does not run the staged entry is kept, and no bundle is recorded", () => {
+  test("a command that does not say which bundle it runs is kept, and no bundle is recorded", async () => {
     const { world: w } = world();
     writeSettings({
       statusLine: { type: "command", command: "/usr/bin/other" },
     });
-    install([], checkout("v1"), w, "darwin");
+    expect((await install([], checkout("v1"), w, "darwin")).kind).toBe(
+      "unanswered",
+    );
     expect(statusLineCommand()).toBe("/usr/bin/other");
     expect(readHostBundle(w.host).kind).toBe("absent");
-    expect(out.join("")).toContain("Re-run with --force");
+    expect(out.join("")).toContain("re-run with --force");
+    expect(out.join("")).toContain(
+      `Host bundle not recorded: the statusLine command in ${settingsFile()} is /usr/bin/other, and it did not say which bundle it runs: printed nothing.`,
+    );
   });
 
-  test("a malformed statusLine refuses the install, naming the file, before anything changes", () => {
+  // Claude Code runs the managed statusLine over the user's, so the command
+  // install writes there does not reach the staged client.
+  test("a statusLine the managed settings set wins over the one install writes, and no bundle is recorded", async () => {
+    const managed = checkout("managed");
+    const { world: w } = world({}, {}, { "/opt/managed/cc-candybar": managed });
+    fs.mkdirSync(managedDir());
+    fs.writeFileSync(
+      path.join(managedDir(), "managed-settings.json"),
+      JSON.stringify({
+        statusLine: { type: "command", command: "/opt/managed/cc-candybar" },
+      }),
+    );
+    fs.mkdirSync(path.dirname(record()), { recursive: true });
+    fs.writeFileSync(record(), "/old/dist/index.mjs\n");
+
+    await install([], checkout("v1"), w, "darwin");
+
+    expect(statusLineCommand()).toBe(shellWord(stagedBin()));
+    expect(fs.readFileSync(record(), "utf8")).toBe("/old/dist/index.mjs\n");
+    expect(out.join("")).toContain(
+      `Host bundle not recorded: ${stagedDist()} is not the install. The statusLine command in ${path.join(managedDir(), "managed-settings.json")} is /opt/managed/cc-candybar, and it runs ${managed}.`,
+    );
+  });
+
+  // A statusline that never answers says nothing of which bundle the bar runs,
+  // and nothing else the install does rests on the answer.
+  test("a statusline that gives no answer leaves the record as it was, and the install stands", async () => {
+    const { world: w } = world({
+      sh: {
+        ok: false,
+        reason: "timeout",
+        error: "timed out after 10000ms",
+        stdout: "",
+      },
+    });
+    fs.mkdirSync(path.dirname(record()), { recursive: true });
+    fs.writeFileSync(record(), "/old/dist/index.mjs\n");
+
+    expect((await install([], checkout("v1"), w, "darwin")).kind).toBe(
+      "unanswered",
+    );
+
+    expect(statusLineCommand()).toBe(shellWord(stagedBin()));
+    expect(fs.readFileSync(stagedDist(), "utf8")).toBe("// bundle v1\n");
+    expect(fs.readFileSync(record(), "utf8")).toBe("/old/dist/index.mjs\n");
+    expect(out.join("")).toContain(
+      `and it did not say which bundle it runs: timed out after 10000ms.`,
+    );
+  });
+
+  test("a malformed statusLine refuses the install, naming the file, before anything changes", async () => {
     writeSettings({ statusLine: "cc-candybar" });
     const before = tree();
-    expect(() =>
+    await expect(
       install(["--force"], checkout("v1"), world().world, "darwin"),
-    ).toThrow(
+    ).rejects.toThrow(
       `cannot read ${settingsFile()}: statusLine is "cc-candybar", not an object`,
     );
     expect(tree()).toEqual(before);
@@ -254,8 +334,8 @@ describe("what install does to a command it did not write", () => {
 // write over (a legacy command, a record naming other code), so a failure
 // after any step has something to put back.
 describe("an install that fails", () => {
-  function installedThenStale() {
-    install([], checkout("v1"), world().world, "darwin");
+  async function installedThenStale() {
+    await install([], checkout("v1"), world().world, "darwin");
     writeSettings({
       env: { A: "1" },
       statusLine: {
@@ -268,20 +348,57 @@ describe("an install that fails", () => {
     return tree();
   }
 
-  test("at its last step leaves every file under the home as it was", () => {
-    const before = installedThenStale();
+  test("at its last step leaves every file under the home as it was", async () => {
+    const before = await installedThenStale();
     const { ran, world: w } = world({
       lsregister: { ok: false, reason: "non-zero", exitCode: 1 },
     });
-    expect(() => install([], checkout("v2"), w, "darwin")).toThrow(
+    await expect(install([], checkout("v2"), w, "darwin")).rejects.toThrow(
       /lsregister failed[^]*put back every change it made/,
     );
-    expect(ran).toEqual(["codesign", "codesign", "killall", "lsregister"]);
+    expect(ran).toEqual([
+      "codesign",
+      "codesign",
+      "sh",
+      "killall",
+      "lsregister",
+    ]);
     expect(tree()).toEqual(before);
   });
 
-  test("while signing the app leaves the staged runtime and the app as they were", () => {
-    const before = installedThenStale();
+  // The record is the install's last file, written as one of its changes: a
+  // write it cannot make puts back the runtime and the settings it published.
+  test("when the record cannot be written, keeps the record as it stands and puts back the rest", async () => {
+    const before = await installedThenStale();
+    const { world: w } = world(
+      {},
+      { sh: () => fs.writeFileSync(record(), "/theirs/dist/index.mjs\n") },
+    );
+    await expect(install([], checkout("v2"), w, "darwin")).rejects.toThrow(
+      `${record()} changed while the install ran, so the install did not write it`,
+    );
+    expect(tree()).toEqual({
+      ...before,
+      [path.relative(home, record())]: "644 /theirs/dist/index.mjs\n",
+    });
+  });
+
+  // The statusline the record follows is read before the first change.
+  test("a managed settings file that does not parse refuses the install, naming it, before anything changes", async () => {
+    const before = await installedThenStale();
+    const broken = path.join(managedDir(), "managed-settings.json");
+    fs.mkdirSync(managedDir());
+    fs.writeFileSync(broken, JSON.stringify({ statusLine: "candybar" }));
+    await expect(
+      install([], checkout("v2"), world().world, "darwin"),
+    ).rejects.toThrow(
+      `cannot read ${broken}: statusLine is "candybar", not an object`,
+    );
+    expect(tree()).toEqual(before);
+  });
+
+  test("while signing the app leaves the staged runtime and the app as they were", async () => {
+    const before = await installedThenStale();
     const { world: w } = world(
       { codesign: { ok: false, reason: "non-zero", exitCode: 1 } },
       {
@@ -292,31 +409,31 @@ describe("an install that fails", () => {
         },
       },
     );
-    expect(() => install([], checkout("v2"), w, "darwin")).toThrow(
+    await expect(install([], checkout("v2"), w, "darwin")).rejects.toThrow(
       /codesign failed/,
     );
     expect(tree()).toEqual(before);
   });
 
-  test("on a first install leaves no directory it made", () => {
+  test("on a first install leaves no directory it made", async () => {
     const { world: w } = world({
       lsregister: { ok: false, reason: "non-zero", exitCode: 1 },
     });
-    expect(() => install([], checkout("v1"), w, "darwin")).toThrow(
+    await expect(install([], checkout("v1"), w, "darwin")).rejects.toThrow(
       /lsregister failed/,
     );
     expect(tree()).toEqual({});
   });
 
-  test("rollback preserves a settings edit made by another process after publication", () => {
-    installedThenStale();
+  test("rollback preserves a settings edit made by another process after publication", async () => {
+    await installedThenStale();
     const old = fs.readFileSync(settingsFile(), "utf8");
     const theirs = JSON.stringify({ env: { SET_DURING_REGISTRATION: "1" } });
     const { world: w } = world(
       { lsregister: { ok: false, reason: "non-zero", exitCode: 1 } },
       { lsregister: () => fs.writeFileSync(settingsFile(), theirs) },
     );
-    expect(() => install([], checkout("v2"), w, "darwin")).toThrow(
+    await expect(install([], checkout("v2"), w, "darwin")).rejects.toThrow(
       /settings\.json: changed after publication; kept the current path; previous contents kept at/,
     );
     expect(fs.readFileSync(settingsFile(), "utf8")).toBe(theirs);
@@ -333,38 +450,38 @@ describe("an install that fails", () => {
     expect(fs.readFileSync(stagedDist(), "utf8")).toBe("// bundle v1\n");
   });
 
-  test("a second install cannot land files in an install that may still roll back", () => {
-    const before = installedThenStale();
+  test("a second install cannot land files in an install that may still roll back", async () => {
+    const before = await installedThenStale();
     const other = checkout("v3");
     const { world: w } = world(
       { lsregister: { ok: false, reason: "non-zero", exitCode: 1 } },
       {
-        lsregister: () => {
-          expect(() =>
+        lsregister: async () => {
+          await expect(
             runInstallUrlHandler(other, world().world, "darwin"),
-          ).toThrow(/Another install holds/);
-          expect(() => install([], other, world().world, "darwin")).toThrow(
-            /Another install holds/,
-          );
+          ).rejects.toThrow(/Another install holds/);
+          await expect(
+            install([], other, world().world, "darwin"),
+          ).rejects.toThrow(/Another install holds/);
         },
       },
     );
-    expect(() => install([], checkout("v2"), w, "darwin")).toThrow(
+    await expect(install([], checkout("v2"), w, "darwin")).rejects.toThrow(
       /lsregister failed/,
     );
     expect(tree()).toEqual(before);
-    install([], other, world().world, "darwin");
+    await install([], other, world().world, "darwin");
     expect(fs.readFileSync(stagedDist(), "utf8")).toBe("// bundle v3\n");
   });
 
-  test("a private directory that acquired an SSH forward during install survives rollback", () => {
+  test("a private directory that acquired an SSH forward during install survives rollback", async () => {
     const socketDir = remoteSocketDir(home);
     const forwarded = path.join(socketDir, "other.sock");
     const { world: w } = world(
       { lsregister: { ok: false, reason: "non-zero", exitCode: 1 } },
       { lsregister: () => fs.writeFileSync(forwarded, "forward in use") },
     );
-    expect(() => install([], checkout("v1"), w, "darwin")).toThrow(
+    await expect(install([], checkout("v1"), w, "darwin")).rejects.toThrow(
       /could not put back:[^]*kept the directory because it contains files added during installation/,
     );
     expect(fs.readFileSync(forwarded, "utf8")).toBe("forward in use");
@@ -375,13 +492,13 @@ describe("an install that fails", () => {
     ]);
   });
 
-  test("an existing unsafe SSH directory refuses the install and keeps the previous runtime", () => {
-    installedThenStale();
+  test("an existing unsafe SSH directory refuses the install and keeps the previous runtime", async () => {
+    await installedThenStale();
     fs.chmodSync(remoteSocketDir(home), 0o755);
     const before = tree();
-    expect(() => install([], checkout("v2"), world().world, "darwin")).toThrow(
-      /unsafe permissions/,
-    );
+    await expect(
+      install([], checkout("v2"), world().world, "darwin"),
+    ).rejects.toThrow(/unsafe permissions/);
     expect(tree()).toEqual(before);
     expect(fs.statSync(remoteSocketDir(home)).mode & 0o777).toBe(0o755);
   });
@@ -389,14 +506,14 @@ describe("an install that fails", () => {
   // The settings file is written while the install runs (Claude Code's own
   // `/autocompact` writes it): the install does not write over it, and puts
   // back everything else.
-  test("when the settings file changes under it, keeps that change and puts back the rest", () => {
-    const before = installedThenStale();
+  test("when the settings file changes under it, keeps that change and puts back the rest", async () => {
+    const before = await installedThenStale();
     const theirs = JSON.stringify({ autoCompactWindow: 200000 });
     const { world: w } = world(
       {},
       { codesign: () => fs.writeFileSync(settingsFile(), theirs) },
     );
-    expect(() => install([], checkout("v2"), w, "darwin")).toThrow(
+    await expect(install([], checkout("v2"), w, "darwin")).rejects.toThrow(
       `${settingsFile()} changed while the install ran, so the install did not write it`,
     );
     expect(tree()).toEqual({
@@ -406,20 +523,31 @@ describe("an install that fails", () => {
   });
 });
 
-test("an upgrade retains the approved window image and replaces its page; a changed helper source replaces the image", () => {
+test("an upgrade retains the approved window image and replaces its page; a changed helper source replaces the image", async () => {
   const w = world().world;
-  install([], checkout("first"), w, "darwin");
+  await install([], checkout("first"), w, "darwin");
   const helper = path.join(path.dirname(stagedBin()), "cc-candybar-window");
   const previous = fs.statSync(helper).ino;
   const source = checkout("second");
-  const candidate = path.resolve(path.dirname(source), "../bin/cc-candybar-window");
+  const candidate = path.resolve(
+    path.dirname(source),
+    "../bin/cc-candybar-window",
+  );
   fs.writeFileSync(candidate, "a separately signed build");
-  fs.writeFileSync(path.join(path.dirname(source), "bar-window/index.html"), "updated page");
-  install([], source, w, "darwin");
+  fs.writeFileSync(
+    path.join(path.dirname(source), "bar-window/index.html"),
+    "updated page",
+  );
+  await install([], source, w, "darwin");
   expect(fs.statSync(helper).ino).toBe(previous);
-  expect(fs.readFileSync(path.join(path.dirname(stagedDist()),"bar-window/index.html"),"utf8")).toBe("updated page");
-  fs.writeFileSync(candidate+".source", "b".repeat(64)+"\n");
-  install([], source, w, "darwin");
+  expect(
+    fs.readFileSync(
+      path.join(path.dirname(stagedDist()), "bar-window/index.html"),
+      "utf8",
+    ),
+  ).toBe("updated page");
+  fs.writeFileSync(candidate + ".source", "b".repeat(64) + "\n");
+  await install([], source, w, "darwin");
   expect(fs.statSync(helper).ino).not.toBe(previous);
-  expect(fs.readFileSync(helper,"utf8")).toBe("a separately signed build");
+  expect(fs.readFileSync(helper, "utf8")).toBe("a separately signed build");
 });

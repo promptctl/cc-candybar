@@ -1,6 +1,6 @@
 import fs from "node:fs";
 
-import type { Liveness, ProcessIdentity } from "./process-fingerprint";
+import type { Liveness, ProcessIdentity } from "../proc/process-fingerprint";
 import { publishByRename } from "../utils/atomic-write";
 
 // ─── Socket ownership lease ──────────────────────────────────────────────────

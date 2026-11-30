@@ -48,6 +48,15 @@ function invocation(
   };
 }
 
+// Only tmux reporting this exact socket absent proves that its panes and
+// hooks are gone. Spawn errors and permission failures need recovery.
+export const saysServerGone = (stderr: string, socket: string): boolean =>
+  [
+    `no server running on ${socket}`,
+    `error connecting to ${socket} (No such file or directory)`,
+    `error connecting to ${socket} (Connection refused)`,
+  ].includes(stderr.trim());
+
 function tmuxRun(
   result: LaunchResult,
   args: readonly string[],
@@ -57,14 +66,8 @@ function tmuxRun(
   if (result.reason === "rate-limited") {
     return { kind: "rate-limited", reason: failureText(result) };
   }
-  // Only tmux reporting this exact socket absent proves that its panes and
-  // hooks are gone. Spawn errors and permission failures need recovery.
-  const detail = result.stderr.trim();
   const serverGone =
-    result.reason === "non-zero" &&
-    (detail === `no server running on ${socket}` ||
-      detail === `error connecting to ${socket} (No such file or directory)` ||
-      detail === `error connecting to ${socket} (Connection refused)`);
+    result.reason === "non-zero" && saysServerGone(result.stderr, socket);
   return {
     kind: "failed",
     ...(serverGone && { serverGone: true }),

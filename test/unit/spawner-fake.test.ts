@@ -38,14 +38,17 @@ spawnerContract("the fake spawner", () => {
 });
 
 describe("the fake spawner", () => {
-  test("the most recent registration that matches serves a start", () => {
-    const spawner = fakeSpawner(heldClock(new Date(0)));
+  test("the most recent registration that matches serves a start", async () => {
+    const clock = heldClock(new Date(0));
+    const spawner = fakeSpawner(clock);
     spawner.program(shell("echo hi"), exits(1));
     spawner.program(shell("echo hi"), exits(0, "hi\n"));
-    const r = spawner.spawnSync("/bin/sh", ["-c", "echo hi"], {
-      encoding: "utf8",
+    spawner.spawn("/bin/sh", ["-c", "echo hi"], {
+      stdio: ["pipe", "pipe", "pipe"],
     });
-    expect(r.stdout).toBe("hi\n");
+    clock.advance(0);
+    await turns();
+    expect(spawner.spawned[0]!.ended).toEqual({ code: 0, signal: null });
   });
 
   test("a start is on record with its arguments, its pid and the signals it was sent", async () => {
@@ -104,13 +107,5 @@ describe("the fake spawner", () => {
     group.end();
     expect(spawner.signalJob(424242, 0)).toBe(false);
     expect(spawner.groupGone(424242)).toBe(true);
-  });
-
-  test("a blocking start of a program that never exits and has no timeout is refused loudly", () => {
-    const spawner = fakeSpawner(heldClock(new Date(0)));
-    spawner.program(program("stuck"), hangs());
-    expect(() => spawner.spawnSync("stuck", [], { encoding: "utf8" })).toThrow(
-      /would block for good/,
-    );
   });
 });

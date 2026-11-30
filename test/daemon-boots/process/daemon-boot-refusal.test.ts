@@ -13,24 +13,19 @@ import { HAND_RUN_SOURCE } from "../../../scripts/lib/daemon/process";
 // daemon-limits.test.ts; this drives the daemon and reads what it left behind.
 test("a malformed budget is refused through daemon.log before any resource is committed", async () => {
   const iso = prepareIsolatedDaemonEnv("ccb-boot");
-  const { child, stop } = await spawnTestDaemon(
+  const { child } = await spawnTestDaemon(
     { ...iso.env, [RSS_LIMIT_ENV]: "512MB" },
     daemonPool,
     HAND_RUN_SOURCE,
   );
-  try {
-    const exit = await waitForExit(child);
-    expect(exit.code).toBe(1);
-    const log = fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8");
-    expect(log).toMatch(
-      /\[error\] refusing to boot: Error: CC_CANDYBAR_RSS_LIMIT_MB must be a positive integer \(MB\), got "512MB"/,
-    );
-    expect(log).not.toMatch(/daemon up/);
-    expect(fs.existsSync(iso.sockPath)).toBe(false);
-  } finally {
-    await stop();
-    iso.removeTmpDirs();
-  }
+  const exit = await waitForExit(child);
+  expect(exit.code).toBe(1);
+  const log = fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8");
+  expect(log).toMatch(
+    /\[error\] refusing to boot: Error: CC_CANDYBAR_RSS_LIMIT_MB must be a positive integer \(MB\), got "512MB"/,
+  );
+  expect(log).not.toMatch(/daemon up/);
+  expect(fs.existsSync(iso.sockPath)).toBe(false);
 });
 
 // [LAW:single-enforcer] A throw anywhere in the boot takes the death funnel: it
@@ -39,19 +34,14 @@ test("an unsafe socket parent is refused through daemon.log", async () => {
   const iso = prepareIsolatedDaemonEnv("ccb-boot-parent");
   const parent = path.dirname(iso.sockPath);
   fs.chmodSync(parent, 0o755);
-  const { child, stop } = await spawnTestDaemon(iso.env);
-  try {
-    const exit = await waitForExit(child);
-    expect(exit.code).toBe(1);
-    const log = fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8");
-    expect(log).toMatch(
-      /\[error\] refusing to boot: Error: directory has unsafe permissions[^]*\n\s+at /,
-    );
-    expect(log).not.toMatch(/daemon up/);
-  } finally {
-    await stop();
-    iso.removeTmpDirs();
-  }
+  const { child } = await spawnTestDaemon(iso.env);
+  const exit = await waitForExit(child);
+  expect(exit.code).toBe(1);
+  const log = fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8");
+  expect(log).toMatch(
+    /\[error\] refusing to boot: Error: directory has unsafe permissions[^]*\n\s+at /,
+  );
+  expect(log).not.toMatch(/daemon up/);
 });
 
 // [LAW:no-silent-failure] A lease that cannot be written leaves the
@@ -61,19 +51,14 @@ test("an unsafe socket parent is refused through daemon.log", async () => {
 test("a lease that cannot be written is refused through daemon.log", async () => {
   const iso = prepareIsolatedDaemonEnv("ccb-boot-lease");
   fs.mkdirSync(`${iso.sockPath}.lease`);
-  const { child, stop } = await spawnTestDaemon(iso.env);
-  try {
-    const exit = await waitForExit(child);
-    expect(exit.code).toBe(1);
-    const log = fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8");
-    expect(log).toMatch(
-      /\[error\] refusing to boot: Error: lease write failed: /,
-    );
-    expect(log).not.toMatch(/daemon up/);
-  } finally {
-    await stop();
-    iso.removeTmpDirs();
-  }
+  const { child } = await spawnTestDaemon(iso.env);
+  const exit = await waitForExit(child);
+  expect(exit.code).toBe(1);
+  const log = fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8");
+  expect(log).toMatch(
+    /\[error\] refusing to boot: Error: lease write failed: /,
+  );
+  expect(log).not.toMatch(/daemon up/);
 });
 
 // [LAW:no-silent-failure] A daemon that cannot read its own start time could
@@ -82,20 +67,15 @@ test("a lease that cannot be written is refused through daemon.log", async () =>
 // `ps`.
 test("a daemon that cannot read its own start time is refused through daemon.log", async () => {
   const iso = prepareIsolatedDaemonEnv("ccb-boot-start");
-  const { child, stop } = await spawnTestDaemon({
+  const { child } = await spawnTestDaemon({
     ...iso.env,
     PATH: path.join(iso.stateDir, "no-bin"),
   });
-  try {
-    const exit = await waitForExit(child);
-    expect(exit.code).toBe(1);
-    const log = fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8");
-    expect(log).toMatch(
-      /\[error\] refusing to boot: Error: cannot read this process's own start time: /,
-    );
-    expect(log).not.toMatch(/daemon up/);
-  } finally {
-    await stop();
-    iso.removeTmpDirs();
-  }
+  const exit = await waitForExit(child);
+  expect(exit.code).toBe(1);
+  const log = fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8");
+  expect(log).toMatch(
+    /\[error\] refusing to boot: Error: cannot read this process's own start time: /,
+  );
+  expect(log).not.toMatch(/daemon up/);
 });

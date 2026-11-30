@@ -87,6 +87,5 @@ test("render ingress checks the workspace current directory before observing it"
   } finally {
     await daemon?.stop();
     rmSync(project, { recursive: true, force: true });
-    isolated.removeTmpDirs();
   }
 });

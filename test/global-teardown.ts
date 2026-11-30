@@ -22,7 +22,7 @@ import { systemTimekeeper } from "../scripts/lib/system-clock";
 import {
   systemProbe,
   type ProcessProbe,
-} from "../src/daemon/process-fingerprint";
+} from "../src/proc/process-fingerprint";
 import { systemLauncher } from "../src/proc/system-launcher";
 
 // [LAW:one-source-of-truth] A directory under this prefix is in use while the

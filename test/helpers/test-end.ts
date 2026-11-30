@@ -1,41 +1,69 @@
 // The end of the running test, for a wait on what the machine decides: a real
-// daemon's boot, or a free slot in the machine-wide daemon pool. How long either
-// takes depends on whatever else the machine runs, every other worktree's suite
-// included, so such a wait ends when it is answered or when its test ends, and
-// the runner's timeout is the one bound on it. A wait still open when its test
-// ends is told to stop, and its failure fails the test by name once its own
-// cleanup has run.
+// daemon's boot, a free slot in the machine-wide daemon pool, or a tmux server's
+// or its guardian's answer. How long any takes depends on whatever else the
+// machine runs, every other worktree's suite included, so such a wait ends when
+// it is answered or when its test ends, and the test's own timeout is the one
+// bound on it. A fixture a test makes is released at that test's end too, after
+// its waits have stopped, within that same timeout.
 
-let ending = new AbortController();
-const open = new Set<Promise<unknown>>();
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-export function untilTestEnds<T>(
+import {
+  holdsWithin,
+  nameOf,
+  type Condition,
+  type What,
+} from "../../scripts/lib/until";
+
+declare global {
+  // [LAW:single-enforcer] The test environment owns every test's end
+  // (test/helpers/test-ends.cjs, driven by test/helpers/fixture-environment.cjs).
+  var testEnds: {
+    untilTestEnds<T>(
+      test: string | undefined,
+      wait: (ended: AbortSignal) => Promise<T>,
+      what: () => string,
+    ): Promise<T>;
+    atTestEnd(
+      test: string | undefined,
+      what: string,
+      release: () => unknown,
+    ): void;
+  };
+}
+
+// [LAW:no-ambient-temporal-coupling] The test this code runs for, as jest
+// carries it through that test's own async work, so a body its timeout cut
+// off still names its own test. Outside every test, there is none.
+const ownTest = (): string | undefined =>
+  expect.getState().currentConcurrentTestName?.();
+
+export const untilTestEnds = <T>(
   wait: (ended: AbortSignal) => Promise<T>,
-  what: string,
-): Promise<T> {
-  const { signal } = ending;
-  const waiting = wait(signal).catch((error: unknown) => {
-    if (!signal.aborted) throw error;
-    throw new Error(`${what}: ${String(error)}`, { cause: error });
-  });
-  open.add(waiting);
-  const settled = () => open.delete(waiting);
-  waiting.then(settled, settled);
-  return waiting;
-}
+  what: What,
+): Promise<T> => testEnds.untilTestEnds(ownTest(), wait, () => nameOf(what));
 
-async function end(): Promise<void> {
-  const left = [...open];
-  ending.abort(new Error("its test ended"));
-  ending = new AbortController();
-  const failed = (await Promise.allSettled(left)).flatMap((r) =>
-    r.status === "rejected" ? [String((r.reason as Error).message)] : [],
+// The test-end form of a named wait: a condition on what the machine decides,
+// polled until it holds or stopped by its test's end.
+export const eventually = (reached: Condition, what: What): Promise<void> =>
+  untilTestEnds(async (ended) => {
+    if (!(await holdsWithin(reached, ended))) throw ended.reason;
+  }, what);
+
+// A fixture's release, run at the end of what made it, the last registered
+// first: its test's end, or the file's for a fixture made outside every test,
+// such as in a beforeAll.
+export const atTestEnd = (what: string, release: () => unknown): void =>
+  testEnds.atTestEnd(ownTest(), what, release);
+
+// A directory of the running test's own, removed at its end once everything
+// made in it, which registered later, has been released.
+export function testDir(prefix: string): string {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix));
+  atTestEnd(`the directory ${dir}`, () =>
+    rmSync(dir, { recursive: true, force: true }),
   );
-  if (failed.length > 0) {
-    throw new Error(`a wait outlived its test:\n${failed.join("\n")}`);
-  }
+  return dir;
 }
-
-// A boot in a file's beforeAll has no test of its own, so the file's end ends it.
-afterEach(end);
-afterAll(end);

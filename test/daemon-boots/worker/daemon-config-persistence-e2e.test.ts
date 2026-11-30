@@ -68,9 +68,7 @@ jest.setTimeout(30_000);
 
 describe("candybar-config-engine-71o.5: a daemon's click → persist → restart", () => {
   test("bundled default: clicking theme + padding forever survives a cold daemon restart and a byte-identical config file", async () => {
-    const { env, removeTmpDirs } = prepareIsolatedDaemonEnv(
-      "cc-candybar-config-e2e",
-    );
+    const { env } = prepareIsolatedDaemonEnv("cc-candybar-config-e2e");
     const projectDir = mkdtempSync(
       path.join(os.tmpdir(), "cc-candybar-config-e2e-project-"),
     );
@@ -385,7 +383,6 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
       expect(readFileSync(userConfigPath, "utf8")).toBe(expectedBody);
     } finally {
       await daemon.stop();
-      removeTmpDirs();
       rmSync(projectDir, { recursive: true, force: true });
     }
   });

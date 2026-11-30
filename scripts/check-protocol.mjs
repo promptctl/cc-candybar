@@ -611,6 +611,14 @@ const CHECKS = [
       /"(-{1,2}[A-Za-z]+)"/g,
     ),
   },
+  // The question an install asks a statusline's client. The Rust client must
+  // route it to Node, or the shipped binary reads it as a render and fails on
+  // the empty stdin an install asks with.
+  {
+    label: "print-bundle env var",
+    ts: lit(TS_CLI_FLAGS, /export const PRINT_BUNDLE_ENV = "((?:[^"\\]|\\.)*)";/),
+    rust: lit(RS_MAIN, /const PRINT_BUNDLE_ENV: &str = "((?:[^"\\]|\\.)*)";/),
+  },
   {
     label: "glyph FG",
     ts: sgrOfHex(TS_STYLE, /const DIAGNOSTIC_ERROR_COLORS: DiagnosticColors = \{[^}]*\bfg: "(#[0-9a-f]{6})"/, 38),

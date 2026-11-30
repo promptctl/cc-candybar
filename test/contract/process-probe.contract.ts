@@ -1,4 +1,4 @@
-import type { ProcessProbe } from "../../src/daemon/process-fingerprint";
+import type { ProcessProbe } from "../../src/proc/process-fingerprint";
 
 // What a test of a ProcessProbe needs from its subject: a probe, and processes
 // of the states a case asks about.

@@ -1,8 +1,5 @@
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
-import {
-  createOneShotLauncher,
-  MAX_CAPTURED_BYTES,
-} from "../../src/proc/launch";
+import { createLauncher, MAX_CAPTURED_BYTES } from "../../src/proc/launch";
 import { EventEmitter } from "node:events";
 import type { Spawner } from "../../src/proc/spawner";
 import {
@@ -37,7 +34,7 @@ type UndefinedEnvironment = ExplicitContext<{
   cwd: string;
   environment: undefined;
 }>;
-type ExplicitOwner<T extends Parameters<typeof createOneShotLauncher>[0]> = T;
+type ExplicitOwner<T extends Parameters<typeof createLauncher>[0]> = T;
 // @ts-expect-error a component must supply its lifetime
 type NoLifetime = ExplicitOwner<{ inherited: {} }>;
 type ScriptedOwner<T extends Parameters<typeof fakeLauncher>[1]> = T;
@@ -90,62 +87,6 @@ async function settled(
 }
 
 describe("a launch over a scripted OS", () => {
-  test.each(["EPIPE", "ECONNRESET"])(
-    "blocking stdin %s leaves every observed child verdict intact",
-    (errno) => {
-      const r = rig();
-      const error = Object.assign(new Error(`write ${errno}`), { code: errno });
-      const raw = {
-        pid: 42,
-        output: [null, "out", "err"],
-        stdout: "out",
-        stderr: "err",
-        error,
-      };
-      const run = (status: number | null, signal: NodeJS.Signals | null) => {
-        const spawner: Spawner = {
-          ...r.spawner,
-          spawnSync: () => ({ ...raw, status, signal }),
-        };
-        const launcher = createOneShotLauncher(
-          { inherited: {}, signal: r.ownerSignal },
-          r.clock,
-          spawner,
-        );
-        return launcher.launchSync({
-          ...OWNER_CONTEXT,
-          ...sh("closed reader"),
-          stdinInput: "unread",
-        });
-      };
-      const output = { stdout: "out", stderr: "err" };
-      expect(run(0, null)).toEqual({ ...output, ok: true, exitCode: 0 });
-      expect(run(3, null)).toEqual({
-        ...output,
-        ok: false,
-        reason: "non-zero",
-        exitCode: 3,
-        signal: null,
-      });
-      expect(run(null, "SIGKILL")).toEqual({
-        ...output,
-        ok: false,
-        reason: "signal",
-        exitCode: null,
-        signal: "SIGKILL",
-      });
-      // With no child outcome to prefer, the pipe error is the evidence.
-      expect(run(null, null)).toEqual({
-        ...output,
-        ok: false,
-        reason: "spawn-error",
-        exitCode: null,
-        signal: null,
-        error: error.message,
-      });
-    },
-  );
-
   test("settling on pipe close releases the deferred process-group check", async () => {
     const r = rig();
     r.spawner.program(shell("done"), exits(0));
@@ -284,7 +225,7 @@ describe("an owner's launcher over a scripted OS", () => {
         return Object.assign(child, { stdin: null });
       },
     };
-    const launcher = createOneShotLauncher(
+    const launcher = createLauncher(
       { inherited: {}, signal: r.ownerSignal },
       r.clock,
       spawner,
@@ -317,7 +258,7 @@ describe("an owner's launcher over a scripted OS", () => {
       .spyOn(process, "emitWarning")
       .mockImplementation(() => {});
     try {
-      const launcher = createOneShotLauncher(
+      const launcher = createLauncher(
         { inherited: {}, signal: owner.signal },
         clock,
         { ...spawner, signalGroup },
@@ -386,7 +327,7 @@ describe("an owner's launcher over a scripted OS", () => {
           r.spawner.signalGroup(pid, signal);
         },
       };
-      const launcher = createOneShotLauncher(
+      const launcher = createLauncher(
         { inherited: {}, signal: r.ownerSignal },
         r.clock,
         spawner,

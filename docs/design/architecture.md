@@ -43,14 +43,14 @@ There is no special renderer, and no dev mode. Renderers differ only in values: 
 
 A client connects to a renderer, and that renderer answers it. Nothing selects.
 
-- **The statusline command's path picks the build.** A client spawns the bundle beside it on a daemon miss, which is why the live daemon runs from the main checkout.
+- **The statusline command's client picks the build.** A session's renderer runs its client's own bundle. On a daemon miss the client starts the host from the bundle the install recorded, never its own, so the live daemon runs the install's build.
 - **`CC_CANDYBAR_SOCKET` picks the socket.**
 
 So a session runs on a worktree's renderer by starting Claude Code with those two values. A restart for that is fine.
 
 Any number of renderers can follow one session's facts. The count doesn't matter to Gather, which sends to all of them.
 
-*To probe:* how a session's statusline command can be set per launch, for example through `claude --settings`. How a client resolves "the bundle beside it" is taken from the memory docs; read `src/daemon/acquire.ts` to confirm it.
+*To probe:* how a session's statusline command can be set per launch, for example through `claude --settings`.
 
 ## Isolation
 

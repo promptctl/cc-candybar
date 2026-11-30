@@ -41,6 +41,31 @@ const events = new Set([
 const globalContext = "%4294967296"; // No uint32 pane id; only global formats resolve.
 const command = (...words: string[]) => words.map(singleQuoted).join(" ");
 const paneIds = "#{session_id} #{window_id} #{pane_id}";
+
+// [LAW:one-source-of-truth] An observer's name on the server, from its token:
+// its wait channel, and with "@" the option its hook runs.
+const nameOf = (token: string): string => serverObserverHookPrefix + token;
+const actionOf = (token: string): string => "@" + nameOf(token);
+// The hook an observer installs in every table it watches. Every observer's
+// hook opens the same way, whatever its token, and a slot key or another
+// watcher's hook body may carry the prefix without being one.
+const opening = (action: string): string => 'run-shell -C "#{' + action;
+const hookOpening = opening(actionOf(""));
+export const observerHook = (token: string): string =>
+  opening(actionOf(token)) + '}"';
+export const holdsObserverHook = (line: string): boolean =>
+  line.includes(hookOpening);
+
+// [LAW:one-source-of-truth] An install sets hook slots and a retirement unsets
+// them, each with words no other program here sends, so these words both
+// write those edits and tell one apart from every other program.
+const installing = ["set-option", "-qo"] as const;
+const retiring = ["set-hook", "-u"] as const;
+export const editsHookTable = (program: string): boolean =>
+  [installing, retiring].some((words) =>
+    program.includes(command(...words) + " "),
+  );
+
 // A pane's pid and tty are reported apart: a pane kept after its process
 // exited has a tty and no pid, and the reader decides what each half means.
 const paneFacts =
@@ -86,14 +111,14 @@ export class ObserverServer {
   ) {
     if (!/^[0-9a-f]{32}$/.test(token) || !/^[1-9]\d*$/.test(pid))
       throw new Error("invalid tmux observer identity");
-    this.prefix = serverObserverHookPrefix + token;
-    this.action = "@" + this.prefix;
+    this.prefix = nameOf(token);
+    this.action = actionOf(token);
     this.live = this.action + "_live";
     this.dirty = this.action + "_dirty";
     this.scopesDirty = this.action + "_hooks";
     this.waiting = this.action + "_waiting";
     this.expected = this.action + "_body";
-    this.hook = 'run-shell -C "#{' + this.action + '}"';
+    this.hook = observerHook(token);
   }
   private async run(args: string[], source?: string) {
     const result = await runTmuxAsync(
@@ -203,7 +228,9 @@ export class ObserverServer {
     // second unconsumed wait-for -S cancels the first one's native sticky bit.
     const edit =
       "#{||:#{==:#{hook},after-set-hook},#{==:#{hook},after-set-option}}";
-    const observerEdit = `#{||:#{m:@${serverObserverHookPrefix}*,#{hook_argument_0}},#{m:*${serverObserverHookPrefix}*,#{hook_argument_1}}}`;
+    // An observer's own edit: an option its action names, or a hook whose body
+    // carries an observer's name.
+    const observerEdit = `#{||:#{m:${actionOf("")}*,#{hook_argument_0}},#{m:*${nameOf("")}*,#{hook_argument_1}}}`;
     const wake = `if-shell -F '#{${this.waiting}}' { set-option -su ${this.waiting} ; wait-for -S ${this.prefix} }`;
     // A user's option may be abbreviated, and an earlier hook-table overwrite
     // can hide its own edit. Any subsequent external event renews the scopes.
@@ -262,8 +289,7 @@ export class ObserverServer {
       const ref = name + "[" + keyAt(index) + "]";
       references.set(key, ref);
       const install = command(
-        "set-option",
-        "-qo",
+        ...installing,
         ...scopeArgs(scope),
         ref,
         this.hook,
@@ -323,9 +349,10 @@ export class ObserverServer {
     const r = await this.launcher.launch({
       ...OWNER_CONTEXT,
       bin: "tmux",
-      // A single non-yielding tmux command queue checks for unread work and
-      // subscribes. If work already exists it returns immediately. A wake
-      // after the check belongs to this waiter even if it has yet to block.
+      // [LAW:no-ambient-temporal-coupling] One command checks for unread work
+      // and sets the waiting flag before its queue can yield, and returns at
+      // once if work exists. The hooks that set-option fires yield before
+      // wait-for blocks; a wake in that gap stays on the channel's sticky bit.
       args: [
         "-N",
         "-S",
@@ -378,7 +405,7 @@ export class ObserverServer {
             "},#{" +
             this.expected +
             "}}' { " +
-            command("set-hook", "-u", ...scopeArgs(scope), ref) +
+            command(...retiring, ...scopeArgs(scope), ref) +
             " }",
         );
       }

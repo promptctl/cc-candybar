@@ -54,8 +54,7 @@ async function withProject(
   config: string,
   body: (c: Case) => Promise<void>,
 ): Promise<void> {
-  const { env, sockPath, removeTmpDirs } =
-    prepareIsolatedDaemonEnv("ccb-layers");
+  const { env, sockPath } = prepareIsolatedDaemonEnv("ccb-layers");
   const project = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "ccb-layers-repo-")),
   );
@@ -81,7 +80,6 @@ async function withProject(
     });
   } finally {
     await daemon.stop();
-    removeTmpDirs();
     fs.rmSync(project, { recursive: true, force: true });
   }
 }

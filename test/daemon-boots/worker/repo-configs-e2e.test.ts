@@ -28,7 +28,7 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { type IsolatedDaemonEnv } from "../../../scripts/lib/daemon/isolated";
+import { type TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { VERB_REPO_CONFIG } from "../../../src/click/wire";
 import {
   repoConfigs,
@@ -103,7 +103,7 @@ function answerUrl(rendered: Frame, answer: string): string {
 }
 
 describe("a repository's config waits for the user's one answer", () => {
-  let isolated: IsolatedDaemonEnv;
+  let isolated: TestDaemonEnv;
   let daemon: InWorkerDaemon;
   let project: string;
   let marker: string;
@@ -127,7 +127,6 @@ describe("a repository's config waits for the user's one answer", () => {
 
   afterEach(async () => {
     await daemon?.stop();
-    isolated.removeTmpDirs();
     fs.rmSync(project, { recursive: true, force: true });
   });
 

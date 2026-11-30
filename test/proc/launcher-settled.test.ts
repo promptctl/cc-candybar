@@ -21,7 +21,7 @@ const scope = () => {
     },
     systemTimekeeper,
   );
-  releaseTestFixture(async () => {
+  releaseTestFixture("the settling launcher", async () => {
     closing.abort();
     expect(await launcher.settled()).toEqual({ unreaped: [] });
   });

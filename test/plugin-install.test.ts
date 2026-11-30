@@ -260,7 +260,7 @@ describe("runPlugin", () => {
     err.mockRestore();
   });
 
-  test("clones a git URL and installs from it into $XDG_DATA_HOME", () => {
+  test("clones a git URL and installs from it into $XDG_DATA_HOME", async () => {
     const repo = repoWith({ app: DEFINITION });
     fs.writeFileSync(path.join(repo, "README"), "not a plugin");
     const git = (...args: string[]) =>
@@ -281,7 +281,7 @@ describe("runPlugin", () => {
         GIT_WORK_TREE: other,
       }),
     );
-    expect(runPlugin(["install", url], hooked)).toBe(0);
+    expect(await runPlugin(["install", url], hooked)).toBe(0);
     expect(fs.existsSync(path.join(other, ".git/info/sparse-checkout"))).toBe(
       false,
     );
@@ -295,7 +295,7 @@ describe("runPlugin", () => {
     );
   });
 
-  test("a git repo without the plugins folder fails, naming the source", () => {
+  test("a git repo without the plugins folder fails, naming the source", async () => {
     const repo = repoWith({});
     fs.writeFileSync(path.join(repo, "README"), "x");
     const git = (...args: string[]) =>
@@ -303,7 +303,7 @@ describe("runPlugin", () => {
     git("init", "-q");
     git("add", ".");
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c");
-    expect(runPlugin(["install", `file://${repo}`], world)).toBe(1);
+    expect(await runPlugin(["install", `file://${repo}`], world)).toBe(1);
     expect(err).toHaveBeenCalledWith(
       `plugin install: file://${repo} has no plugins: none at .cc-candybar/plugins/<name>/plugin.json5`,
     );
@@ -311,8 +311,8 @@ describe("runPlugin", () => {
 
   test.each([[[]], [["install"]], [["remove", "x"]], [["install", "a", "b"]]])(
     "%j is a usage error",
-    (argv) => {
-      expect(runPlugin(argv, world)).toBe(2);
+    async (argv) => {
+      expect(await runPlugin(argv, world)).toBe(2);
       expect(err).toHaveBeenCalledWith(
         "Usage: cc-candybar plugin install <path | owner/repo | git URL>",
       );
