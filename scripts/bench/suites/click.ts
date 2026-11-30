@@ -5,9 +5,14 @@
 // runs. A click cannot be measured that way: Launch Services hands it to
 // whichever app claims the scheme, and that app writes to the default socket.
 // So this suite measures the machine as it stands, the registered handler and
-// the live daemon, and is skipped where either is absent. Each click carries a
-// verb the daemon does not know (`bench-<run>-<n>`), so it changes nothing and
-// still writes its event, as a bad request, which is the event this reads.
+// the live daemon, and is skipped where either is absent. Each click is a
+// direct link whose verb the daemon does not know (`bench-<run>-<n>`), so
+// admission refuses it before any renderer sees it: it changes nothing and
+// still writes its event, as a bad request, which is the event this reads. A
+// dispatch link would hand its unknown effect to the bar as a failed step.
+// [LAW:single-enforcer] The daemon opens every link at its signature check
+// before it reads the verb, so each click is signed with the daemon's link
+// key, as a bar's link is.
 //
 // Two series per click. `open` returning says Launch Services delivered the
 // URL to the app, and the series carries the spawn of `open` itself, so the
@@ -19,11 +24,12 @@
 // measure the same thing, and the `via` fact says which handler answered.
 //
 // The daemon on the default socket was spawned by some shell, and this one may
-// not share its state directory: then every click lands and this reads another
-// log. The daemon does not say where it logs, so a lost event names the log
-// read, and a socket file is not taken as a daemon: one that died without
-// unlinking leaves it, and a click into it is a notification on the user's
-// screen. A round trip proves the daemon.
+// not share its state directory: then this signs with a key that is not the
+// daemon's and reads a log that is not its log. The daemon does not say where
+// it keeps either, so a lost event names the log read, and a socket file is
+// not taken as a daemon: one that died without unlinking leaves it, and a
+// click into it is a notification on the user's screen. A round trip proves
+// the daemon.
 //
 // [LAW:no-silent-failure] A click whose event never appears fails the run with
 // the link that was lost and the log searched, and the handler that answered
@@ -33,12 +39,15 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 
+import { linkSigner, type LinkSigner } from "../../../src/click/link-signer.js";
 import { APP_NAME, URL_SCHEME } from "../../../src/click/wire.js";
 import { fetchStats } from "../../../src/daemon/client-stats.js";
 import { describeFailure } from "../../../src/daemon/client-transport.js";
-import { logPath } from "../../../src/daemon/paths.js";
-import { type World } from "../../../src/host.js";
+import { linkKeyFile } from "../../../src/daemon/link-key.js";
+import { logPath, stateDir } from "../../../src/daemon/paths.js";
+import { type Host, type World } from "../../../src/host.js";
 import { fieldOf, fieldsOf } from "../../../src/utils/logfmt.js";
+import type { Asked } from "../../../src/utils/outcome.js";
 import { atOf, msOf } from "../log-event.js";
 import { sleep } from "../measure.js";
 import {
@@ -121,17 +130,30 @@ function linesSince(log: string, mark: Mark): string[] {
   return text.split("\n").slice(0, -1);
 }
 
-async function click(log: string, verb: string): Promise<Click> {
-  const url = `${URL_SCHEME}://${verb}/1`;
-  const problem = `unknown click verb: ${verb}`;
+// A bench click's link, and that link signed as a bar signs one. The daemon's
+// event for the click names the link unsigned, which is how this finds it.
+export function benchLink(
+  links: Pick<LinkSigner, "signLink">,
+  verb: string,
+): { readonly link: string; readonly signed: string } {
+  const link = `${URL_SCHEME}://${verb}/1`;
+  return { link, signed: links.signLink(link) };
+}
+
+async function click(
+  log: string,
+  links: LinkSigner,
+  verb: string,
+): Promise<Click> {
+  const { link, signed } = benchLink(links, verb);
   const mark = markOf(log);
   const t0 = Date.now();
-  execFileSync("/usr/bin/open", ["-g", url], { stdio: "pipe" });
+  execFileSync("/usr/bin/open", ["-g", signed], { stdio: "pipe" });
   const openMs = Date.now() - t0;
   const until = t0 + EVENT_WAIT_MS;
   for (;;) {
     const line = linesSince(log, mark).find(
-      (l) => fieldsOf(l).get("problems") === problem,
+      (l) => fieldsOf(l).get("link") === link,
     );
     if (line !== undefined) {
       return {
@@ -142,35 +164,58 @@ async function click(log: string, verb: string): Promise<Click> {
     }
     if (Date.now() > until)
       throw new Error(
-        `no click event for ${url} in ${log} within ${EVENT_WAIT_MS}ms`,
+        `no click event for ${link} in ${log} within ${EVENT_WAIT_MS}ms`,
       );
     await sleep(POLL_MS);
   }
 }
 
-// Why this machine cannot be measured, or null when it can: a daemon answers
-// on the default socket and some app claims the scheme. The round trip goes
-// where a click goes, the default socket, whatever this shell's override
-// says. `open` with no handler says so and exits non-zero; with one, the
-// probe is a click on the live daemon, so it is asked once a process, not
-// once a benchmark.
-let verdict: Promise<string | null> | null = null;
+// The daemon's link key, read where this shell's daemon keeps it and never
+// made: a key made here would be one no daemon signs with.
+function daemonLinks(host: Host): Asked<LinkSigner> {
+  const file = linkKeyFile(stateDir(host));
+  try {
+    return { kind: "ok", value: linkSigner(fs.readFileSync(file)) };
+  } catch (e) {
+    return {
+      kind: "failed",
+      reason: `the link key ${file} cannot sign a click: ${(e as Error).message}`,
+    };
+  }
+}
 
-function cannotMeasure({ host, clock }: World): Promise<string | null> {
-  verdict ??= (async () => {
-    if (process.platform !== "darwin") return "the scheme is macOS-only";
+// The signer of this machine's clicks, or why it cannot be measured: a daemon
+// answers on the default socket, its link key can be read, and some app claims
+// the scheme. The round trip goes where a click goes, the default socket,
+// whatever this shell's override says. `open` with no handler says so and
+// exits non-zero; with one, the probe is a click on the live daemon, so it is
+// asked once a process, not once a benchmark.
+let verdict: Promise<Asked<LinkSigner>> | null = null;
+
+function measurable({ host, clock }: World): Promise<Asked<LinkSigner>> {
+  verdict ??= (async (): Promise<Asked<LinkSigner>> => {
+    if (process.platform !== "darwin")
+      return { kind: "failed", reason: "the scheme is macOS-only" };
     const { CC_CANDYBAR_SOCKET: _override, ...env } = host.env;
     const stats = await fetchStats({ host: { ...host, env }, clock });
     if (stats.kind !== "ok")
-      return `no daemon on the default socket: ${describeFailure(stats)}`;
+      return {
+        kind: "failed",
+        reason: `no daemon on the default socket: ${describeFailure(stats)}`,
+      };
+    const links = daemonLinks(host);
+    if (links.kind === "failed") return links;
     const probe = spawnSync(
       "/usr/bin/open",
-      ["-g", `${URL_SCHEME}://bench-probe/1`],
+      ["-g", benchLink(links.value, "bench-probe").signed],
       { encoding: "utf8" },
     );
     if (probe.status !== 0)
-      return `no handler for ${URL_SCHEME}://: ${probe.stderr.trim()}`;
-    return null;
+      return {
+        kind: "failed",
+        reason: `no handler for ${URL_SCHEME}://: ${probe.stderr.trim()}`,
+      };
+    return links;
   })();
   return verdict;
 }
@@ -179,14 +224,14 @@ async function clicks(
   plan: Plan,
   before: () => Promise<void>,
 ): Promise<Outcome> {
-  const reason = await cannotMeasure(plan.world);
-  if (reason !== null) return skipped(reason);
+  const links = await measurable(plan.world);
+  if (links.kind === "failed") return skipped(links.reason);
   const log = logPath(plan.world.host);
   const run = Date.now().toString(36);
   const samples: Click[] = [];
   for (let i = 0; i < plan.samples; i++) {
     await before();
-    samples.push(await click(log, `bench-${run}-${i}`));
+    samples.push(await click(log, links.value, `bench-${run}-${i}`));
   }
   return measured(
     [

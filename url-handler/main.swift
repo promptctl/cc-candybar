@@ -78,7 +78,10 @@ func socketPath() -> String {
   return "/tmp/cc-candybar-\(uid)/socket"
 }
 
-let log = Logger(subsystem: "com.cccandybar.url-handler", category: "forward")
+// [LAW:one-source-of-truth] The subsystem is the bundle id, read from the
+// Info.plist the install writes; Launch Services only ever starts the app from
+// its bundle, so the id is always there.
+let log = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "forward")
 
 func errnoText(_ what: String) -> String {
   "\(what): \(String(cString: strerror(errno))) (errno \(errno))"

@@ -23,6 +23,7 @@ A draw produces a frame: rows of styled runs in the colours drawn at its depth (
 - `src/renderer/lane-handoff.ts`: the handoff line.
 
 **Not built from it:**
+- `scripts/bench/suites/click.ts`: the click bench's link, a direct one whose verb the daemon does not know, signed with the daemon's key.
 - Config-authored links through `{{ link url text }}`. Sources: `.git.prUrl` in `src/config/default-dsl-config.ts`, `.git.repoUrl` in `src/config/quick-actions.ts`, and `examples/demo-actions.json5`, which writes literal `cc-candybar://open-vscode/...` links.
 
 **Readers of the scheme:** `parseHandlerUrl` and `isBarLink` in `src/click/read.ts` and `src/click/wire.ts`. The wire still accepts direct `cc-candybar://<verb>/…` URLs, so a reader must take both forms.
