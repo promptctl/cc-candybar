@@ -4,15 +4,22 @@
     {
       "version": "pr-1000",
       "ref": "refs/pull/1000/merge",
-      "sha": "e2dae9cee3d78e9d31f03138515f9dea154db8c8",
-      "timestamp": "2026-11-30T23:36:22.743Z",
+      "sha": "1546a3dd5b14af6c48c2ba2755d3d603a2d81516",
+      "timestamp": "2026-11-30T23:50:01.574Z",
       "commits": [
         {
-          "sha": "e2dae9cee3d78e9d31f03138515f9dea154db8c8",
+          "sha": "1546a3dd5b14af6c48c2ba2755d3d603a2d81516",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T23:35:08Z",
-          "message": "Merge f20caa80b47a1ff0f66581b985df5edba9401636 into 848353a3f02aa1ab5f40b27db4ca5eacf48494db\n"
+          "timestamp": "2026-11-30T23:48:58Z",
+          "message": "Merge 06329312a5c9b3f98095d50f869899d7cd428460 into 848353a3f02aa1ab5f40b27db4ca5eacf48494db\n"
+        },
+        {
+          "sha": "06329312a5c9b3f98095d50f869899d7cd428460",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T16:48:34-07:00",
+          "message": "fix(ci): a run's own Mac build reaches its gate from the run, not from the shared entry\n\nTwo runs of new Mac sources both build, and whichever saves second is\nrefused while the first still writes. The post-save lookup then failed a\nbuild that passed every check, and a rerun cleared it. The build now hands\nwhat it built to this run's gate as an artifact, and the gate restores the\nentry only when the build skipped, which means the lookup found it\ncommitted. The gate verifies the attestation either way, and a refused save\nleaves the other run's entry to serve later runs.\n\nThe memory line on credentials now says what holds: the release checks what\nanother job hands it.\n"
         },
         {
           "sha": "f20caa80b47a1ff0f66581b985df5edba9401636",
