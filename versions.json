@@ -2,82 +2,38 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "16a3ae12c14198828a58d450d983d09102ee63dd",
-      "timestamp": "2026-11-30T21:07:50.095Z",
-      "commits": [
-        {
-          "sha": "16a3ae12c14198828a58d450d983d09102ee63dd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:06:11-07:00",
-          "message": "ci: a push whose Mac apps already passed needs no macOS runner (#999)\n\n* ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n\n* ci: the Mac apps' proof judges a failed build, keeps the approved helper, and ships attested bytes\n\n- The gate knows `abandoned`, the result GitHub reports for a job no runner\n  took, and a Mac build that ran and failed fails the gate whatever entry\n  another run saved. Each failure is its own annotation.\n- The window helper starts from the published package, so its approved bytes\n  no longer depend on a cache that evicts after a week idle.\n- The Xcode is pinned in the hashed action, so the key names the toolchain.\n- The entry is saved only with every app present, attested on main and tags,\n  and publish ships it only after verifying the attestation, naming the run\n  that built it.\n- Builds of one key on one ref take turns, so a gate never races an upload.\n- actionlint checks every workflow's wiring in Static checks.\n\n* ci: the cache's scope is the Mac apps' trust boundary, and a build that ran answers for itself\n\n- Drop the attestation layer: it bound the bytes to neither the key nor a\n  trusted ref, and every job that can write main's cache already holds a\n  token that can write the repository.\n- A Mac build that passed in this run passes the gate on its own, so a gate\n  never races another run's upload; the concurrency group goes with it. A\n  build that did not run still defers to a passed build found.\n- The gate prints the two facts the Mac verdict rests on, and gates the\n  native builds too, so release needs only the gate.\n- The helper step names whether it kept the published bytes or rebuilt from\n  changed sources, and fails when unchanged sources were rebuilt. The\n  published package's name comes from its manifest.\n\n* ci: release and publish run on the gate's verdict, past a skipped Mac build\n\nGitHub's default job condition is false after any skip up the needs chain,\neven past a gate that ran under always() and passed. The macOS build skips\nwhenever an earlier build is the Mac apps' proof, so release would skip on\nevery push that leaves the Mac apps unchanged, and publish on every tag.\nBoth now read the gate's result as data. A probe run showed the default\ncondition skipped and the explicit one ran past a passing gate, and stayed\nskipped behind a failing one.\n\n* ci: the Mac apps built are exactly the ones listed, and the trust comment gives its true reason\n\n- The build job checks that the files the action left are the list, both\n  ways, so an app the list omits fails before a save instead of missing from\n  the package.\n- The key job's output says what it is: a passed build was found.\n- The verdict names every result, so a new one GitHub reports is a type\n  error rather than a silent default.\n- Publish's restore states the real reason its trust is not new: it already\n  runs package code restored from main's cache.\n\n* ci: the gate's Mac build is documented as needing not run to pass"
-        }
-      ]
-    },
-    {
-      "version": "pr-998",
-      "ref": "refs/pull/998/merge",
-      "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
-      "timestamp": "2026-11-30T19:18:23.412Z",
-      "commits": [
-        {
-          "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:14:55-07:00",
-          "message": "Merge 75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e into ee529b17332e20941e2e038f4275a30fc760dcef\n"
-        },
-        {
-          "sha": "75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:13:30-07:00",
-          "message": "fix(pane-identity): review pass 4 minors — drive-bar reports ssh through the environment, the window lane names a missing request, one split of $TMUX, memory matches\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "711c4a3b5ff15863d5727ea58bff3b4795b29972",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:00:36-07:00",
-          "message": "fix(pane-identity): review pass 3 — the host reads a session's tmux once, from its environment, into the state it stamps; no client sends a server\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "6936a980972f8ab915be0441732c8f943c20ec9f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T11:24:32-07:00",
-          "message": "fix(pane-identity): review pass 2 — a malformed $TMUX rides on the stamped hints, and every reason a session has no pane is one reading\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "84c91dec0c23160f04cdfab6d377e6bb345989da",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T10:56:00-07:00",
-          "message": "fix(pane-identity): review pass 1 — a malformed $TMUX is its own typed state, and every lookup of a hint's pane goes through one comparison\n\nThe host reads $TMUX once into a typed reading (outside, malformed, in) instead\nof sending a pseudo-hint through the wire sanitizer; the checked request\ncarries the malformed value, and the bar, the slash refusal, the bar pane and\nrecording privacy say it from one message. A client for an older host sends\nthe same facts the Rust client does.\n\nDeclared bar panes, the window lane and the source authority compare a hint's\nserver with a view through one sighting; the bar-pane edge reads the server\nfrom the hint; the window lane names a replaced server as the reason it has no\npane; sessionAt no longer counts a replaced server's leftover entry as a second\nholder.\n"
-        },
-        {
-          "sha": "7d54581ffa857b37f4e15c247e68e32a516e5285",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T10:05:00-07:00",
-          "message": "feat(pane-identity): a tmux hint names its server, and a pane is known by it\n\ntmux numbers panes afresh in every server and a server can be replaced at the\nsame socket, so a socket and a pane id alone can be another server's pane. The\nhost now parses the server pid from the reported $TMUX once, for either client\nruntime, and the pane's identity includes it. Where the host resolves a hint's\npane in its view of a socket, another server there means the pane is gone, so a\nwindow session that died with its server no longer follows the replacement's\npane. A $TMUX that names no server takes the refused-hint path, which says so\nwith the value, and a slash command it blocks says the same.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-990",
       "ref": "refs/pull/990/merge",
-      "sha": "54973f604a562b6102b21d81ee7c35dd9d758ff9",
-      "timestamp": "2026-11-29T17:03:49.618Z",
+      "sha": "9e30003476e74d80793704dae324b2cdb00dc587",
+      "timestamp": "2026-11-30T21:14:36.137Z",
       "commits": [
         {
-          "sha": "54973f604a562b6102b21d81ee7c35dd9d758ff9",
+          "sha": "9e30003476e74d80793704dae324b2cdb00dc587",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T17:02:38Z",
-          "message": "Merge 34b1b1a41a6d4b952f8c2244f37ff34387879a31 into 8518741b7c35e9e10af302c6c671c6069141bf8b\n"
+          "timestamp": "2026-11-30T21:13:23Z",
+          "message": "Merge 3b73969729bb4d75c104d536020b8106bedcf1f6 into 16a3ae12c14198828a58d450d983d09102ee63dd\n"
+        },
+        {
+          "sha": "3b73969729bb4d75c104d536020b8106bedcf1f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T14:13:06-07:00",
+          "message": "test(daemon): a starved real client's busy line is run again like its blank\n\nA process-tier run failed with the real client printing \"Candybar timed out\"\nfor a warmed entry. The client's own clock (a 50 ms connect, a 150 ms round\ntrip) can run out on a loaded machine before it has run. It then prints its\nbusy line, not a blank, and the next tick replaces either one. The helper ran\nthe client again only for a blank, so it took the busy line as the bar. It\nnow reruns both, named in the test output, using the client's own text for\nthe busy line. A client that finds no daemon prints neither, so a dead daemon\nstill fails at once.\n"
+        },
+        {
+          "sha": "1ae425d745c003d7779b642090b5e0c0e40b1605",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T14:04:19-07:00",
+          "message": "test(bar-window): the window tests' fixtures release themselves at the test's end\n\nThe reservation tests and the window-lane harness were written against the\nfixtures main has since replaced. Their directories are made through the\nsuite and removed at the test's end. The tmux server kills itself, and the\nreservation holder process and the test's own reservation register their\nrelease when they are made. The waits on tmux removing a pane end at the\nanswer or at the test's end.\n"
+        },
+        {
+          "sha": "664103dcf280881ee248f0271fc64632e706a602",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T14:04:11-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/window-steady\n\n# Conflicts:\n#\tdocs/design/areas/tmux-events.md\n#\tsrc/daemon/tmux-observer-hooks.ts\n#\tsrc/daemon/tmux-source-edge.ts\n#\ttest/bar-window-target-selection.test.ts\n#\ttest/bar-window-tmux-events.test.ts\n#\ttest/daemon-boots/process/tmux-server-observer.test.ts\n"
         },
         {
           "sha": "34b1b1a41a6d4b952f8c2244f37ff34387879a31",
@@ -169,6 +125,71 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-28T03:53:23-07:00",
           "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "16a3ae12c14198828a58d450d983d09102ee63dd",
+      "timestamp": "2026-11-30T21:07:50.095Z",
+      "commits": [
+        {
+          "sha": "16a3ae12c14198828a58d450d983d09102ee63dd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T14:06:11-07:00",
+          "message": "ci: a push whose Mac apps already passed needs no macOS runner (#999)\n\n* ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n\n* ci: the Mac apps' proof judges a failed build, keeps the approved helper, and ships attested bytes\n\n- The gate knows `abandoned`, the result GitHub reports for a job no runner\n  took, and a Mac build that ran and failed fails the gate whatever entry\n  another run saved. Each failure is its own annotation.\n- The window helper starts from the published package, so its approved bytes\n  no longer depend on a cache that evicts after a week idle.\n- The Xcode is pinned in the hashed action, so the key names the toolchain.\n- The entry is saved only with every app present, attested on main and tags,\n  and publish ships it only after verifying the attestation, naming the run\n  that built it.\n- Builds of one key on one ref take turns, so a gate never races an upload.\n- actionlint checks every workflow's wiring in Static checks.\n\n* ci: the cache's scope is the Mac apps' trust boundary, and a build that ran answers for itself\n\n- Drop the attestation layer: it bound the bytes to neither the key nor a\n  trusted ref, and every job that can write main's cache already holds a\n  token that can write the repository.\n- A Mac build that passed in this run passes the gate on its own, so a gate\n  never races another run's upload; the concurrency group goes with it. A\n  build that did not run still defers to a passed build found.\n- The gate prints the two facts the Mac verdict rests on, and gates the\n  native builds too, so release needs only the gate.\n- The helper step names whether it kept the published bytes or rebuilt from\n  changed sources, and fails when unchanged sources were rebuilt. The\n  published package's name comes from its manifest.\n\n* ci: release and publish run on the gate's verdict, past a skipped Mac build\n\nGitHub's default job condition is false after any skip up the needs chain,\neven past a gate that ran under always() and passed. The macOS build skips\nwhenever an earlier build is the Mac apps' proof, so release would skip on\nevery push that leaves the Mac apps unchanged, and publish on every tag.\nBoth now read the gate's result as data. A probe run showed the default\ncondition skipped and the explicit one ran past a passing gate, and stayed\nskipped behind a failing one.\n\n* ci: the Mac apps built are exactly the ones listed, and the trust comment gives its true reason\n\n- The build job checks that the files the action left are the list, both\n  ways, so an app the list omits fails before a save instead of missing from\n  the package.\n- The key job's output says what it is: a passed build was found.\n- The verdict names every result, so a new one GitHub reports is a type\n  error rather than a silent default.\n- Publish's restore states the real reason its trust is not new: it already\n  runs package code restored from main's cache.\n\n* ci: the gate's Mac build is documented as needing not run to pass"
+        }
+      ]
+    },
+    {
+      "version": "pr-998",
+      "ref": "refs/pull/998/merge",
+      "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
+      "timestamp": "2026-11-30T19:18:23.412Z",
+      "commits": [
+        {
+          "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:14:55-07:00",
+          "message": "Merge 75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+        },
+        {
+          "sha": "75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:13:30-07:00",
+          "message": "fix(pane-identity): review pass 4 minors — drive-bar reports ssh through the environment, the window lane names a missing request, one split of $TMUX, memory matches\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "711c4a3b5ff15863d5727ea58bff3b4795b29972",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:00:36-07:00",
+          "message": "fix(pane-identity): review pass 3 — the host reads a session's tmux once, from its environment, into the state it stamps; no client sends a server\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "6936a980972f8ab915be0441732c8f943c20ec9f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T11:24:32-07:00",
+          "message": "fix(pane-identity): review pass 2 — a malformed $TMUX rides on the stamped hints, and every reason a session has no pane is one reading\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "84c91dec0c23160f04cdfab6d377e6bb345989da",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T10:56:00-07:00",
+          "message": "fix(pane-identity): review pass 1 — a malformed $TMUX is its own typed state, and every lookup of a hint's pane goes through one comparison\n\nThe host reads $TMUX once into a typed reading (outside, malformed, in) instead\nof sending a pseudo-hint through the wire sanitizer; the checked request\ncarries the malformed value, and the bar, the slash refusal, the bar pane and\nrecording privacy say it from one message. A client for an older host sends\nthe same facts the Rust client does.\n\nDeclared bar panes, the window lane and the source authority compare a hint's\nserver with a view through one sighting; the bar-pane edge reads the server\nfrom the hint; the window lane names a replaced server as the reason it has no\npane; sessionAt no longer counts a replaced server's leftover entry as a second\nholder.\n"
+        },
+        {
+          "sha": "7d54581ffa857b37f4e15c247e68e32a516e5285",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T10:05:00-07:00",
+          "message": "feat(pane-identity): a tmux hint names its server, and a pane is known by it\n\ntmux numbers panes afresh in every server and a server can be replaced at the\nsame socket, so a socket and a pane id alone can be another server's pane. The\nhost now parses the server pid from the reported $TMUX once, for either client\nruntime, and the pane's identity includes it. Where the host resolves a hint's\npane in its view of a socket, another server there means the pane is gone, so a\nwindow session that died with its server no longer follows the replacement's\npane. A $TMUX that names no server takes the refused-hint path, which says so\nwith the value, and a slash command it blocks says the same.\n"
         }
       ]
     },
