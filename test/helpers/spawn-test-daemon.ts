@@ -45,15 +45,28 @@ export function spawnTestDaemon(
   pool: DaemonPool = daemonPool,
   entry: DaemonEntry = SOURCE_ENTRY,
 ): Promise<DaemonProcess> {
-  return untilTestEnds(async (ended) => {
-    const daemon = await spawnDaemonProcess(
-      env,
-      () => pool.acquire({ until: ended }),
-      entry,
-    );
-    // [LAW:single-enforcer] Stopped at the end of whatever spawned it, as
-    // every daemon the suite starts is (test/helpers/spawn-isolated-daemon.ts).
-    atTestEnd(`the daemon (pid ${daemon.child.pid})`, () => daemon.stop());
-    return daemon;
-  }, "the isolated daemon to start");
+  return startedFromThePool(
+    (ended) =>
+      spawnDaemonProcess(env, () => pool.acquire({ until: ended }), entry),
+    (daemon) => ({
+      what: `the daemon (pid ${daemon.child.pid})`,
+      stop: () => daemon.stop(),
+    }),
+  );
 }
+
+// [LAW:single-enforcer] The one way the suite starts a daemon. Its start waits
+// for a slot and its first answer until the end of whatever starts it, its test
+// or its file, and that end stops it, registered the moment it is up: a boot
+// can outlive the hook that awaited it, and that caller's own cleanup never
+// sees the daemon. A caller that stops it sooner leaves the end nothing to do.
+export const startedFromThePool = <D>(
+  start: (ended: AbortSignal) => Promise<D>,
+  stopping: (daemon: D) => { what: string; stop: () => Promise<unknown> },
+): Promise<D> =>
+  untilTestEnds(async (ended) => {
+    const daemon = await start(ended);
+    const { what, stop } = stopping(daemon);
+    atTestEnd(what, stop);
+    return daemon;
+  }, "the daemon to start");

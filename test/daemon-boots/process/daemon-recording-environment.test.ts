@@ -38,7 +38,6 @@ async function hostOf() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-record-env-"));
   const cleanup = () => {
     fs.rmSync(dir, { recursive: true, force: true });
-    isolated.removeTmpDirs();
   };
   const daemon = await spawnDaemonWithEnv(isolated.env, (env) => ({
     bin: process.execPath,

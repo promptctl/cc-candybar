@@ -219,7 +219,9 @@ export class ObserverServer {
     // second unconsumed wait-for -S cancels the first one's native sticky bit.
     const edit =
       "#{||:#{==:#{hook},after-set-hook},#{==:#{hook},after-set-option}}";
-    const observerEdit = `#{||:#{m:${actionOf("")}*,#{hook_argument_0}},#{m:*${serverObserverHookPrefix}*,#{hook_argument_1}}}`;
+    // An observer's own edit: an option its action names, or a hook whose body
+    // carries an observer's name.
+    const observerEdit = `#{||:#{m:${actionOf("")}*,#{hook_argument_0}},#{m:*${nameOf("")}*,#{hook_argument_1}}}`;
     const wake = `if-shell -F '#{${this.waiting}}' { set-option -su ${this.waiting} ; wait-for -S ${this.prefix} }`;
     // A user's option may be abbreviated, and an earlier hook-table overwrite
     // can hide its own edit. Any subsequent external event renews the scopes.

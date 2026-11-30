@@ -21,9 +21,8 @@ import { until } from "../../../scripts/lib/until";
 test("an upgraded host restores its old status layout while drawing the ordinary statusline", async () => {
   const dir = testDir("ccb-tmux-restore-");
   const tmux = privateTmux(dir);
-  const { env, sockPath, removeTmpDirs } =
+  const { env, sockPath } =
     prepareIsolatedDaemonEnv("ccb-tmux-restore");
-  atTestEnd("the daemon's directories", removeTmpDirs);
   const daemon = await spawnDaemonWithEnv(env);
   atTestEnd("the daemon", () => daemon.stop());
   tmux.run("set-option", "-t", "bar", "status", "on");

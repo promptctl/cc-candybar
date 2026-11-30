@@ -40,7 +40,7 @@ const paneOf = (pane: string): TmuxHint => ({
 });
 
 test("a click after a restart writes the session's own config, and types into no pane until the session's next request", async () => {
-  const { env, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-restart-click");
+  const { env } = prepareIsolatedDaemonEnv("ccb-restart-click");
   const project = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "ccb-restart-click-")),
   );
@@ -132,13 +132,12 @@ test("a click after a restart writes the session's own config, and types into no
     expect(typed).toEqual(["%7", "%9"]);
   } finally {
     await second.stop();
-    removeTmpDirs();
     fs.rmSync(project, { recursive: true, force: true });
   }
 });
 
 test("a click in either session uses its environment for desktop tools and both tmux calls", async () => {
-  const { env, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-click-env");
+  const { env } = prepareIsolatedDaemonEnv("ccb-click-env");
   const project = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "ccb-click-env-project-")),
   );
@@ -280,7 +279,6 @@ test("a click in either session uses its environment for desktop tools and both 
     });
   } finally {
     await daemon.stop();
-    removeTmpDirs();
     fs.rmSync(project, { recursive: true, force: true });
   }
 });

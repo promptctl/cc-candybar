@@ -58,7 +58,6 @@ mv "session/.$1.tmp" "session/$1.json"
 
 describe("a daemon reads a plugin's session source and runs its program", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let dataHome: string;
   let config: string;
@@ -70,7 +69,7 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-sources-e2e");
-    ({ env, removeTmpDirs } = prepared);
+    ({ env } = prepared);
     projectDir = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), "cc-candybar-sources-e2e-")),
     );
@@ -112,7 +111,6 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
   afterAll(async () => {
     await daemon?.stop();
     fs.rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   // The request the client sends for this session.

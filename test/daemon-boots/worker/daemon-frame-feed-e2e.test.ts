@@ -147,7 +147,6 @@ type Pushed = { readonly at: number; readonly resp: Response };
 
 describe("a subscriber receives a session's frames as the bar moves", () => {
   let sockPath: string;
-  let removeTmpDirs: () => void;
   let env: NodeJS.ProcessEnv;
   let projectDir: string;
   let daemon: InWorkerDaemon;
@@ -278,7 +277,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-feed-e2e");
-    ({ sockPath, removeTmpDirs, env } = prepared);
+    ({ sockPath, env } = prepared);
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-feed-e2e-"));
     for (const [name, text] of Object.entries(CONFIGS))
       writeFileSync(path.join(projectDir, `${name}.json5`), text);
@@ -299,7 +298,6 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   afterAll(async () => {
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   test("a moving bar is drawn many times a second and pushed whenever its bytes move", async () => {
@@ -1391,7 +1389,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
 });
 
 test("a running pane recovers from a failed view on the next config edit", async () => {
-  const { env, sockPath, removeTmpDirs } =
+  const { env, sockPath } =
     prepareIsolatedDaemonEnv("ccb-pane-recovery");
   const project = mkdtempSync(path.join(os.tmpdir(), "ccb-pane-recovery-"));
   const file = path.join(project, "config.json5");
@@ -1489,7 +1487,6 @@ test("a running pane recovers from a failed view on the next config edit", async
       await daemon?.stop();
     } finally {
       injected.mockRestore();
-      removeTmpDirs();
       rmSync(project, { recursive: true, force: true });
     }
   }

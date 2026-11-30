@@ -15,7 +15,6 @@ import { drawRecords } from "../../helpers/renderers";
 jest.setTimeout(30_000);
 
 describe("a daemon render is drawn at the instant its request sampled, and its draw records it", () => {
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let config: string;
   let daemon: InWorkerDaemon;
@@ -25,7 +24,6 @@ describe("a daemon render is drawn at the instant its request sampled, and its d
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-instant-e2e");
-    ({ removeTmpDirs } = prepared);
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-instant-e2e-"));
     config = path.join(projectDir, "epoch.json5");
     writeFileSync(
@@ -38,7 +36,6 @@ describe("a daemon render is drawn at the instant its request sampled, and its d
   afterAll(async () => {
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   test("the bar's `now` and its draw's `at=` are one instant, inside the request", async () => {

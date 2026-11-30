@@ -57,6 +57,7 @@ import { heldGrandchild } from "../../helpers/held-grandchild";
 import { SOURCE_ENTRY } from "../../../scripts/lib/daemon/process";
 import { type IsolatedDaemonHandle } from "../../../scripts/lib/daemon/isolated";
 import { until } from "../../../scripts/lib/until";
+import { testDir } from "../../helpers/test-end";
 import {
   oversizedRendererHistory,
   oversizedSession,
@@ -461,13 +462,8 @@ describe("the daemon's renderer process", () => {
   let projectDir: string;
 
   beforeEach(async () => {
-    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-candybar-rproc-"));
+    projectDir = testDir("cc-candybar-rproc-");
     handle = await spawnIsolatedDaemon("cc-candybar-rproc");
-  });
-
-  afterEach(async () => {
-    await handle.cleanup();
-    fs.rmSync(projectDir, { recursive: true, force: true });
   });
 
   test("draws the bar from its own process, and one killed is restarted with the bar saying so", async () => {
@@ -748,21 +744,17 @@ test("a renderer outlives no daemon, even one killed with no cleanup", async () 
       ],
     };
   });
-  try {
-    await render(handle.sockPath, "rproc", handle.stateDir);
-    const witness = await renderer.connected();
-    const [pid] = rendererStarts(handle);
-    const parent = spawnSync("ps", ["-o", "ppid=", "-p", String(pid)], {
-      encoding: "utf8",
-    });
-    expect(parent.status).toBe(0);
-    expect(Number(parent.stdout.trim())).toBe(handle.child.pid);
-    // Only the daemon receives this signal. The detached renderer has to
-    // observe its lifeline ending on its own.
-    expect(witness.destroyed).toBe(false);
-    expect(handle.child.kill("SIGKILL")).toBe(true);
-    await renderer.ended();
-  } finally {
-    await handle.cleanup();
-  }
+  await render(handle.sockPath, "rproc", handle.stateDir);
+  const witness = await renderer.connected();
+  const [pid] = rendererStarts(handle);
+  const parent = spawnSync("ps", ["-o", "ppid=", "-p", String(pid)], {
+    encoding: "utf8",
+  });
+  expect(parent.status).toBe(0);
+  expect(Number(parent.stdout.trim())).toBe(handle.child.pid);
+  // Only the daemon receives this signal. The detached renderer has to
+  // observe its lifeline ending on its own.
+  expect(witness.destroyed).toBe(false);
+  expect(handle.child.kill("SIGKILL")).toBe(true);
+  await renderer.ended();
 });

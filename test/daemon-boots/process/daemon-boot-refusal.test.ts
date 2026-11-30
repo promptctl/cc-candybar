@@ -29,7 +29,6 @@ test("a malformed budget is refused through daemon.log before any resource is co
     expect(fs.existsSync(iso.sockPath)).toBe(false);
   } finally {
     await stop();
-    iso.removeTmpDirs();
   }
 });
 
@@ -50,7 +49,6 @@ test("an unsafe socket parent is refused through daemon.log", async () => {
     expect(log).not.toMatch(/daemon up/);
   } finally {
     await stop();
-    iso.removeTmpDirs();
   }
 });
 
@@ -72,7 +70,6 @@ test("a lease that cannot be written is refused through daemon.log", async () =>
     expect(log).not.toMatch(/daemon up/);
   } finally {
     await stop();
-    iso.removeTmpDirs();
   }
 });
 
@@ -96,6 +93,5 @@ test("a daemon that cannot read its own start time is refused through daemon.log
     expect(log).not.toMatch(/daemon up/);
   } finally {
     await stop();
-    iso.removeTmpDirs();
   }
 });

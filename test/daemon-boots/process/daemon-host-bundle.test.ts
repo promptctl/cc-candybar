@@ -12,7 +12,7 @@ import {
 } from "../../../scripts/lib/daemon/wire";
 import { hostOf } from "../../../scripts/lib/host";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { type IsolatedDaemonEnv } from "../../../scripts/lib/daemon/isolated";
+import { type TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { until } from "../../../scripts/lib/until";
 
 // [LAW:behavior-not-structure] A statusline client finds no host and starts
@@ -24,7 +24,7 @@ import { until } from "../../../scripts/lib/until";
 
 jest.setTimeout(60_000);
 
-let prepared: IsolatedDaemonEnv;
+let prepared: TestDaemonEnv;
 let bundles: string;
 
 beforeEach(() => {
@@ -49,7 +49,6 @@ afterEach(async () => {
       8_000,
     );
   }
-  prepared.removeTmpDirs();
   fs.rmSync(bundles, { recursive: true, force: true });
 });
 

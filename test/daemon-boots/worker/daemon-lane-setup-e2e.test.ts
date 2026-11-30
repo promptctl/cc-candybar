@@ -53,7 +53,6 @@ jest.setTimeout(30_000);
 const CONFIG = `{ segments: { mark: { template: 'a lane mark' } }, root: { h: ['mark'] } }`;
 
 describe("tmux panes follow effective display settings", () => {
-  let removeTmpDirs: () => void;
   let env: NodeJS.ProcessEnv;
   let projectDir: string;
   let daemon: InWorkerDaemon;
@@ -135,7 +134,6 @@ describe("tmux panes follow effective display settings", () => {
   }
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-lane-e2e");
-    ({ removeTmpDirs } = prepared);
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-lane-e2e-"));
     writeFileSync(path.join(projectDir, "lanes.json5"), CONFIG);
     env = prepared.env;
@@ -206,7 +204,6 @@ describe("tmux panes follow effective display settings", () => {
   afterAll(async () => {
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   const args = (): string[] => [

@@ -35,6 +35,7 @@ import {
 } from "../../../src/config/loader/edit-mode";
 import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
 import { until } from "../../../scripts/lib/until";
+import { testDir } from "../../helpers/test-end";
 import { readProbe, readsOf, type Read } from "../../helpers/daemon-read-probe";
 import { TEST_ENV } from "../../helpers/session-environment";
 import { readDiagnostics } from "../../helpers/diagnostics-viewer";
@@ -42,7 +43,6 @@ import {
   repoConfigs,
   repoConfigsPath,
 } from "../../../src/daemon/config-discovery/repo-configs";
-import { type RunningDaemon } from "../../../scripts/lib/daemon/isolated";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv, spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
 
@@ -82,10 +82,7 @@ function cacheEntry(id: string, timestamp: string): string {
 
 test("two named renderer processes draw separately and share config, transcript and plugin-source reads", async () => {
   const isolated = prepareIsolatedDaemonEnv("ccb-named");
-  const root = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), "ccb-named-fixture-")),
-  );
-  let daemon: RunningDaemon | undefined;
+  const root = fs.realpathSync(testDir("ccb-named-fixture-"));
   const stopFeeds: (() => void)[] = [];
   try {
     const data = path.join(root, "data");
@@ -148,7 +145,7 @@ test("two named renderer processes draw separately and share config, transcript 
       [firstTranscript]: ["open", "openSync"],
       [secondTranscript]: ["open", "openSync"],
     });
-    daemon = await spawnDaemonWithEnv(
+    const daemon = await spawnDaemonWithEnv(
       {
         ...isolated.env,
         XDG_DATA_HOME: data,
@@ -455,9 +452,6 @@ test("two named renderer processes draw separately and share config, transcript 
     );
   } finally {
     for (const stop of stopFeeds) stop();
-    await daemon?.stop();
-    isolated.removeTmpDirs();
-    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -465,117 +459,111 @@ test("two named renderer processes draw separately and share config, transcript 
 // result are observable through the signed controls and bytes of the file.
 test("a conflicting save keeps the named renderer's draft undo and redo until cancel", async () => {
   const daemon = await spawnIsolatedDaemon("ccb-named-edit", builtDaemon);
-  try {
-    const dir = fs.realpathSync(
-      fs.mkdtempSync(path.join(daemon.stateDir, "edit-project-")),
-    );
-    const config = path.join(dir, "config.json5");
-    const alternate = path.join(dir, "worktree.mjs");
-    fs.copyFileSync(worktreeBuilt, alternate);
-    const original = JSON.stringify(
-      {
-        segments: {
-          source: { template: "{{ .model.display_name }}" },
-          left: { template: "Left live cell" },
-          right: { template: "Right live cell" },
-        },
-        root: { h: ["source", "left", "right"] },
+  const dir = fs.realpathSync(
+    fs.mkdtempSync(path.join(daemon.stateDir, "edit-project-")),
+  );
+  const config = path.join(dir, "config.json5");
+  const alternate = path.join(dir, "worktree.mjs");
+  fs.copyFileSync(worktreeBuilt, alternate);
+  const original = JSON.stringify(
+    {
+      segments: {
+        source: { template: "{{ .model.display_name }}" },
+        left: { template: "Left live cell" },
+        right: { template: "Right live cell" },
       },
-      null,
-      2,
-    );
-    fs.writeFileSync(config, original);
-    const bytes = () => fs.readFileSync(config, "utf8");
-    const draw = (session: string, named = false) =>
-      frameRequest(daemon.sockPath, {
-        ...renderBody(session, dir, {}, ["cc-candybar", "--config", config]),
-        ...(named && {
-          env: { ...TEST_ENV, CC_CANDYBAR_NAME: "worktree" },
-          client: { kind: "node", bundle: alternate, source: null },
-        }),
-      });
-    const main = () => draw("main-editor");
-    const worktree = () => draw("worktree-editor", true);
-    const link = (frame: Frame, verb: string, op?: string) =>
-      findUrl(linksOf(frame).map(({ url }) => url), (effects) =>
-        effects.some((e) => e.verb === verb && (op === undefined || e.args[3] === op)),
-      );
-    const control = (frame: Frame, verb: string, op?: string): string => {
-      const url = link(frame, verb, op);
-      if (url === undefined)
-        throw new Error(`no ${verb} ${op ?? ""} control in ${textOf(frame)}`);
-      return url;
-    };
-    const remove = (target: string) => encodeLayoutOp({ op: "remove", target });
-    const expectPreview = (frame: Frame, present: string, removed: string) => {
-      expect(link(frame, VERB_APPLY_LAYOUT_OP, remove(present))).toBeDefined();
-      expect(link(frame, VERB_APPLY_LAYOUT_OP, remove(removed))).toBeUndefined();
-    };
-    const hit = (url: string) => click(daemon.sockPath, url);
-    const enter = async (bar: () => Promise<Frame>) => {
-      await hit(urlWriting(await bar(), SETTINGS_ANCHOR, SETTINGS_OPEN));
-      await hit(urlWriting(await bar(), EDIT_MODE_KEY, EDIT_MODE_ARRANGE));
-    };
-
-    expect(textOf(await main())).toContain("Opus 4.7");
-    expect(textOf(await worktree())).toContain(WORKTREE_MODEL);
-    await enter(main);
-    await enter(worktree);
-    await hit(control(await main(), VERB_APPLY_LAYOUT_OP, remove("left")));
-    await hit(control(await worktree(), VERB_APPLY_LAYOUT_OP, remove("right")));
-
-    const firstDraft = await main();
-    const secondDraft = await worktree();
-    expectPreview(firstDraft, "right", "left");
-    expectPreview(secondDraft, "left", "right");
-    expect(bytes()).toBe(original);
-    const secondSave = control(secondDraft, VERB_SAVE);
-
-    await hit(control(firstDraft, VERB_SAVE));
-    const winner = bytes();
-    expect(JSON5.parse(winner)).toMatchObject({
-      root: { h: ["source", "right"] },
+      root: { h: ["source", "left", "right"] },
+    },
+    null,
+    2,
+  );
+  fs.writeFileSync(config, original);
+  const bytes = () => fs.readFileSync(config, "utf8");
+  const draw = (session: string, named = false) =>
+    frameRequest(daemon.sockPath, {
+      ...renderBody(session, dir, {}, ["cc-candybar", "--config", config]),
+      ...(named && {
+        env: { ...TEST_ENV, CC_CANDYBAR_NAME: "worktree" },
+        client: { kind: "node", bundle: alternate, source: null },
+      }),
     });
-    const refused = saidOf(await sendClick(daemon.sockPath, secondSave));
-    expect(bytes()).toBe(winner);
-    expect(refused).toMatch(
-      /\broot\.h\b.*changed (while editing|since it was read)/,
+  const main = () => draw("main-editor");
+  const worktree = () => draw("worktree-editor", true);
+  const link = (frame: Frame, verb: string, op?: string) =>
+    findUrl(linksOf(frame).map(({ url }) => url), (effects) =>
+      effects.some((e) => e.verb === verb && (op === undefined || e.args[3] === op)),
     );
+  const control = (frame: Frame, verb: string, op?: string): string => {
+    const url = link(frame, verb, op);
+    if (url === undefined)
+      throw new Error(`no ${verb} ${op ?? ""} control in ${textOf(frame)}`);
+    return url;
+  };
+  const remove = (target: string) => encodeLayoutOp({ op: "remove", target });
+  const expectPreview = (frame: Frame, present: string, removed: string) => {
+    expect(link(frame, VERB_APPLY_LAYOUT_OP, remove(present))).toBeDefined();
+    expect(link(frame, VERB_APPLY_LAYOUT_OP, remove(removed))).toBeUndefined();
+  };
+  const hit = (url: string) => click(daemon.sockPath, url);
+  const enter = async (bar: () => Promise<Frame>) => {
+    await hit(urlWriting(await bar(), SETTINGS_ANCHOR, SETTINGS_OPEN));
+    await hit(urlWriting(await bar(), EDIT_MODE_KEY, EDIT_MODE_ARRANGE));
+  };
 
-    const losingPreview = await worktree();
-    expectPreview(losingPreview, "left", "right");
-    expect(textOf(losingPreview)).toContain("✓ save");
-    await hit(control(losingPreview, VERB_UNDO));
-    const undone = await worktree();
-    expect(link(undone, VERB_APPLY_LAYOUT_OP, remove("left"))).toBeDefined();
-    expect(link(undone, VERB_APPLY_LAYOUT_OP, remove("right"))).toBeDefined();
-    expect(textOf(undone)).toContain("✓ done");
-    expect(bytes()).toBe(winner);
-    await hit(control(undone, VERB_REDO));
-    const redone = await worktree();
-    expectPreview(redone, "left", "right");
-    expect(bytes()).toBe(winner);
+  expect(textOf(await main())).toContain("Opus 4.7");
+  expect(textOf(await worktree())).toContain(WORKTREE_MODEL);
+  await enter(main);
+  await enter(worktree);
+  await hit(control(await main(), VERB_APPLY_LAYOUT_OP, remove("left")));
+  await hit(control(await worktree(), VERB_APPLY_LAYOUT_OP, remove("right")));
 
-    await hit(control(redone, VERB_REWIND));
-    const savedMain = textOf(await main());
-    const savedWorktree = textOf(await worktree());
-    expect(savedMain).toContain("Opus 4.7");
-    expect(savedWorktree).toContain(WORKTREE_MODEL);
-    for (const saved of [savedMain, savedWorktree]) {
-      expect(saved).toContain("Right live cell");
-      expect(saved).not.toContain("Left live cell");
-    }
-    expect(bytes()).toBe(winner);
-  } finally {
-    await daemon.cleanup();
+  const firstDraft = await main();
+  const secondDraft = await worktree();
+  expectPreview(firstDraft, "right", "left");
+  expectPreview(secondDraft, "left", "right");
+  expect(bytes()).toBe(original);
+  const secondSave = control(secondDraft, VERB_SAVE);
+
+  await hit(control(firstDraft, VERB_SAVE));
+  const winner = bytes();
+  expect(JSON5.parse(winner)).toMatchObject({
+    root: { h: ["source", "right"] },
+  });
+  const refused = saidOf(await sendClick(daemon.sockPath, secondSave));
+  expect(bytes()).toBe(winner);
+  expect(refused).toMatch(
+    /\broot\.h\b.*changed (while editing|since it was read)/,
+  );
+
+  const losingPreview = await worktree();
+  expectPreview(losingPreview, "left", "right");
+  expect(textOf(losingPreview)).toContain("✓ save");
+  await hit(control(losingPreview, VERB_UNDO));
+  const undone = await worktree();
+  expect(link(undone, VERB_APPLY_LAYOUT_OP, remove("left"))).toBeDefined();
+  expect(link(undone, VERB_APPLY_LAYOUT_OP, remove("right"))).toBeDefined();
+  expect(textOf(undone)).toContain("✓ done");
+  expect(bytes()).toBe(winner);
+  await hit(control(undone, VERB_REDO));
+  const redone = await worktree();
+  expectPreview(redone, "left", "right");
+  expect(bytes()).toBe(winner);
+
+  await hit(control(redone, VERB_REWIND));
+  const savedMain = textOf(await main());
+  const savedWorktree = textOf(await worktree());
+  expect(savedMain).toContain("Opus 4.7");
+  expect(savedWorktree).toContain(WORKTREE_MODEL);
+  for (const saved of [savedMain, savedWorktree]) {
+    expect(saved).toContain("Right live cell");
+    expect(saved).not.toContain("Left live cell");
   }
+  expect(bytes()).toBe(winner);
 });
 
 test("one project approval from an earlier frame covers both renderers, a config edit and a host restart", async () => {
   const isolated = prepareIsolatedDaemonEnv("cc-candybar-one-approval");
-  const project = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), "cc-candybar-approved-project-")),
-  );
+  const project = fs.realpathSync(testDir("cc-candybar-approved-project-"));
   const alternate = path.join(project, "worktree.mjs");
   const writeProject = (label: string, rows = ["agreed"]) =>
     fs.writeFileSync(
@@ -607,246 +595,229 @@ test("one project approval from an earlier frame covers both renderers, a config
       () => `both renderers to show ${labels.join(", ")}`,
       8_000,
     );
-  let daemon: RunningDaemon | undefined;
-  try {
-    execFileSync("git", ["init", "-q", project]);
-    fs.copyFileSync(worktreeBuilt, alternate);
-    writeProject("PROJECT-APPROVED");
-    daemon = await spawnDaemonWithEnv(isolated.env, builtDaemon);
-    const before = await draw("main");
-    expect(textOf(before)).not.toContain("PROJECT-APPROVED");
-    expect(textOf(await draw("worktree"))).not.toContain("PROJECT-APPROVED");
-    const pages = await readDiagnostics(
-      isolated.sockPath,
-      session("main", false),
-      project,
-      before,
-    );
-    const approve = findUrl(
-      pages.flatMap(({ rendered }) => linksOf(rendered).map(({ url }) => url)),
-      (effects) =>
-        effects.some(
-          ({ verb, args }) =>
-            verb === VERB_REPO_CONFIG && args[2] === "approved",
-        ),
-    );
-    if (approve === undefined) throw new Error("missing repository approval");
-    expect(textOf(await draw("main"))).not.toContain("PROJECT-APPROVED");
-    await click(isolated.sockPath, approve, 20_000);
-    await bothSee(["PROJECT-APPROVED"]);
-    const plugin = path.join(project, ".cc-candybar", "plugins", "marker");
-    fs.mkdirSync(plugin, { recursive: true });
-    fs.writeFileSync(
-      path.join(plugin, "plugin.json5"),
-      "{ segments: { row: { template: 'NEW-PLUGIN' } } }",
-    );
-    fs.writeFileSync(
-      path.join(project, ".cc-candybar.local.json5"),
-      "{ segments: { local: { template: 'NEW-LOCAL' } } }",
-    );
-    writeProject("PROJECT-EDITED", ["agreed", "local", "repo.marker.row"]);
-    const edited = ["PROJECT-EDITED", "NEW-LOCAL", "NEW-PLUGIN"];
-    await bothSee(edited);
-    await daemon.stop();
-    const answerFile = repoConfigsPath(isolated.stateDir);
-    expect(JSON.parse(fs.readFileSync(answerFile, "utf8"))).toEqual({
-      [project]: "approved",
-    });
-    fs.writeFileSync(
-      answerFile,
-      JSON.stringify({ [project + path.sep]: "approved" }),
-    );
-    daemon = await spawnDaemonWithEnv(isolated.env, builtDaemon);
-    await bothSee(edited, true);
-    const after = await readDiagnostics(
-      isolated.sockPath,
-      session("main", true),
-      project,
-      await draw("main", true),
-    );
-    expect(
-      after.some(({ text }) => text.includes("a cc-candybar config for")),
-    ).toBe(false);
-    expect(repoConfigs(isolated.stateDir).read()).toEqual({
-      kind: "ok",
-      value: { [project]: "approved" },
-    });
-  } finally {
-    await daemon?.stop();
-    isolated.removeTmpDirs();
-    fs.rmSync(project, { recursive: true, force: true });
-  }
+  execFileSync("git", ["init", "-q", project]);
+  fs.copyFileSync(worktreeBuilt, alternate);
+  writeProject("PROJECT-APPROVED");
+  let daemon = await spawnDaemonWithEnv(isolated.env, builtDaemon);
+  const before = await draw("main");
+  expect(textOf(before)).not.toContain("PROJECT-APPROVED");
+  expect(textOf(await draw("worktree"))).not.toContain("PROJECT-APPROVED");
+  const pages = await readDiagnostics(
+    isolated.sockPath,
+    session("main", false),
+    project,
+    before,
+  );
+  const approve = findUrl(
+    pages.flatMap(({ rendered }) => linksOf(rendered).map(({ url }) => url)),
+    (effects) =>
+      effects.some(
+        ({ verb, args }) =>
+          verb === VERB_REPO_CONFIG && args[2] === "approved",
+      ),
+  );
+  if (approve === undefined) throw new Error("missing repository approval");
+  expect(textOf(await draw("main"))).not.toContain("PROJECT-APPROVED");
+  await click(isolated.sockPath, approve, 20_000);
+  await bothSee(["PROJECT-APPROVED"]);
+  const plugin = path.join(project, ".cc-candybar", "plugins", "marker");
+  fs.mkdirSync(plugin, { recursive: true });
+  fs.writeFileSync(
+    path.join(plugin, "plugin.json5"),
+    "{ segments: { row: { template: 'NEW-PLUGIN' } } }",
+  );
+  fs.writeFileSync(
+    path.join(project, ".cc-candybar.local.json5"),
+    "{ segments: { local: { template: 'NEW-LOCAL' } } }",
+  );
+  writeProject("PROJECT-EDITED", ["agreed", "local", "repo.marker.row"]);
+  const edited = ["PROJECT-EDITED", "NEW-LOCAL", "NEW-PLUGIN"];
+  await bothSee(edited);
+  await daemon.stop();
+  const answerFile = repoConfigsPath(isolated.stateDir);
+  expect(JSON.parse(fs.readFileSync(answerFile, "utf8"))).toEqual({
+    [project]: "approved",
+  });
+  fs.writeFileSync(
+    answerFile,
+    JSON.stringify({ [project + path.sep]: "approved" }),
+  );
+  daemon = await spawnDaemonWithEnv(isolated.env, builtDaemon);
+  await bothSee(edited, true);
+  const after = await readDiagnostics(
+    isolated.sockPath,
+    session("main", true),
+    project,
+    await draw("main", true),
+  );
+  expect(
+    after.some(({ text }) => text.includes("a cc-candybar config for")),
+  ).toBe(false);
+  expect(repoConfigs(isolated.stateDir).read()).toEqual({
+    kind: "ok",
+    value: { [project]: "approved" },
+  });
 }, 30_000);
 
 test("a delivered pane frame settles in the subprocess that drew it", async () => {
+  const dir = testDir("ccb-pane-receipt-");
   const daemon = await spawnIsolatedDaemon("ccb-pane-receipt", builtDaemon);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-pane-receipt-"));
-  try {
-    const session = "pane-receipt";
-    const config = path.join(dir, "config.json5");
-    const text = "settle this pane";
-    fs.writeFileSync(
-      config,
-      JSON.stringify({
-        globals: { experimentalPane: true },
-        segments: { sample: { template: text } },
-        root: { h: ["sample"] },
-      }),
-    );
-    const args = ["cc-candybar", "--config", config];
-    const statusline = await frameRequest(
-      daemon.sockPath,
-      renderBody(session, dir, {}, args),
-    );
-    expect(textOf(statusline)).toContain(text);
+  const session = "pane-receipt";
+  const config = path.join(dir, "config.json5");
+  const text = "settle this pane";
+  fs.writeFileSync(
+    config,
+    JSON.stringify({
+      globals: { experimentalPane: true },
+      segments: { sample: { template: text } },
+      root: { h: ["sample"] },
+    }),
+  );
+  const args = ["cc-candybar", "--config", config];
+  const statusline = await frameRequest(
+    daemon.sockPath,
+    renderBody(session, dir, {}, args),
+  );
+  expect(textOf(statusline)).toContain(text);
 
-    const pane = observePane(daemon.sockPath, session);
-    try {
-      await pane.waitFor((line) => line.includes(text), text);
-      let pending: number | undefined;
-      await until(
-        async () => {
-          const response = await sendDaemonRequest(daemon.sockPath, {
-            v: PROTOCOL_VERSION,
-            kind: "stats",
-          });
-          if (!response.ok || !("stats" in response))
-            throw new Error(`no daemon stats: ${JSON.stringify(response)}`);
-          const main = rendererStatsOf(response.stats, MAIN_RENDERER);
-          pending = main.rendererTurns.presents;
-          return main.framesDrawn > 0 && pending === 0;
-        },
-        () => `the delivered pane frame settled (${pending} pending)`,
-        2_000,
-      );
-    } finally {
-      pane.close();
-    }
+  const pane = observePane(daemon.sockPath, session);
+  try {
+    await pane.waitFor((line) => line.includes(text), text);
+    let pending: number | undefined;
+    await until(
+      async () => {
+        const response = await sendDaemonRequest(daemon.sockPath, {
+          v: PROTOCOL_VERSION,
+          kind: "stats",
+        });
+        if (!response.ok || !("stats" in response))
+          throw new Error(`no daemon stats: ${JSON.stringify(response)}`);
+        const main = rendererStatsOf(response.stats, MAIN_RENDERER);
+        pending = main.rendererTurns.presents;
+        return main.framesDrawn > 0 && pending === 0;
+      },
+      () => `the delivered pane frame settled (${pending} pending)`,
+      2_000,
+    );
   } finally {
-    await daemon.cleanup();
-    fs.rmSync(dir, { recursive: true, force: true });
+    pane.close();
   }
 });
 
 test("the named renderer receives its pane control and earlier statusline run", async () => {
+  const dir = testDir("ccb-click-source-");
   const daemon = await spawnIsolatedDaemon("ccb-named-clicks", builtDaemon);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-click-source-"));
-  try {
-    const config = path.join(dir, "config.json5");
-    const alternate = path.join(dir, "worktree.mjs");
-    const record = path.join(dir, "run.json");
-    fs.copyFileSync(worktreeBuilt, alternate);
-    fs.writeFileSync(
-      config,
-      JSON.stringify({
-        globals: { experimentalPane: true },
-        variables: {
-          shown: { kind: "input", path: "model.id", type: "string" },
-        },
-        actions: {
-          remember: {
-            run: [
-              process.execPath,
-              "-e",
-              'require("node:fs").writeFileSync(process.argv[1], JSON.stringify([process.argv[2], process.env.DRAWN]))',
-              record,
-              "{{ .shown }}",
-            ],
-            env: { DRAWN: "{{ .shown }}" },
-          },
-        },
-        segments: { body: { template: '{{ action "remember" .shown }}' } },
-        root: {
-          h: [
-            {
-              kind: "group",
-              name: "details",
-              label: "details",
-              open: true,
-              children: ["body"],
-            },
+  const config = path.join(dir, "config.json5");
+  const alternate = path.join(dir, "worktree.mjs");
+  const record = path.join(dir, "run.json");
+  fs.copyFileSync(worktreeBuilt, alternate);
+  fs.writeFileSync(
+    config,
+    JSON.stringify({
+      globals: { experimentalPane: true },
+      variables: {
+        shown: { kind: "input", path: "model.id", type: "string" },
+      },
+      actions: {
+        remember: {
+          run: [
+            process.execPath,
+            "-e",
+            'require("node:fs").writeFileSync(process.argv[1], JSON.stringify([process.argv[2], process.env.DRAWN]))',
+            record,
+            "{{ .shown }}",
           ],
+          env: { DRAWN: "{{ .shown }}" },
         },
-      }),
-    );
+      },
+      segments: { body: { template: '{{ action "remember" .shown }}' } },
+      root: {
+        h: [
+          {
+            kind: "group",
+            name: "details",
+            label: "details",
+            open: true,
+            children: ["body"],
+          },
+        ],
+      },
+    }),
+  );
 
-    const args = ["cc-candybar", "--config", config];
-    const primarySession = "primary-click";
-    const worktreeSession = "named-click";
-    const draw = (session: string, value: string, named: boolean) =>
-      renderRequest(daemon.sockPath, {
-        ...renderBody(session, dir, {}, args),
-        hookData: {
-          ...hookData(session, dir),
-          model: { id: value, display_name: value },
-        },
-        ...(named && {
-          env: { ...TEST_ENV, CC_CANDYBAR_NAME: "worktree" },
-          client: { kind: "node", bundle: alternate, source: null },
-        }),
-      });
-    const runLink = (output: string) =>
-      findUrl(urlsOfAnsi(output), (effects) =>
-        effects.some(({ verb }) => verb === VERB_RUN),
-      );
+  const args = ["cc-candybar", "--config", config];
+  const primarySession = "primary-click";
+  const worktreeSession = "named-click";
+  const draw = (session: string, value: string, named: boolean) =>
+    renderRequest(daemon.sockPath, {
+      ...renderBody(session, dir, {}, args),
+      hookData: {
+        ...hookData(session, dir),
+        model: { id: value, display_name: value },
+      },
+      ...(named && {
+        env: { ...TEST_ENV, CC_CANDYBAR_NAME: "worktree" },
+        client: { kind: "node", bundle: alternate, source: null },
+      }),
+    });
+  const runLink = (output: string) =>
+    findUrl(urlsOfAnsi(output), (effects) =>
+      effects.some(({ verb }) => verb === VERB_RUN),
+    );
+  expect(
+    runLink(await draw(primarySession, "primary value", false)),
+  ).toBeDefined();
+  const oldLink = runLink(await draw(worktreeSession, "first value", true));
+  if (oldLink === undefined)
+    throw new Error("the named statusline drew no run");
+
+  const pane = observePane(daemon.sockPath, worktreeSession);
+  try {
+    const before = await pane.waitFor(
+      (text) => text.includes("first value"),
+      "the named pane's first frame",
+    );
+    expect(runLink(before)).toBe(oldLink);
+    const close = findUrl(urlsOfAnsi(before), (effects) =>
+      effects.some(
+        ({ verb, args }) =>
+          verb === VERB_SET_STATE &&
+          args[0] === worktreeSession &&
+          args[2] === DISCLOSURE_CLOSED,
+      ),
+    );
+    if (close === undefined) throw new Error("the named pane drew no close");
+
+    await draw(worktreeSession, "second value", true);
+    await pane.waitFor(
+      (text) => text.includes("second value"),
+      "the named pane's new input",
+    );
+    await click(daemon.sockPath, close);
+    await pane.waitFor(
+      (text) => !text.includes("second value") && text.includes("details"),
+      "the named pane after closing",
+    );
     expect(
       runLink(await draw(primarySession, "primary value", false)),
     ).toBeDefined();
-    const oldLink = runLink(await draw(worktreeSession, "first value", true));
-    if (oldLink === undefined)
-      throw new Error("the named statusline drew no run");
-
-    const pane = observePane(daemon.sockPath, worktreeSession);
-    try {
-      const before = await pane.waitFor(
-        (text) => text.includes("first value"),
-        "the named pane's first frame",
-      );
-      expect(runLink(before)).toBe(oldLink);
-      const close = findUrl(urlsOfAnsi(before), (effects) =>
-        effects.some(
-          ({ verb, args }) =>
-            verb === VERB_SET_STATE &&
-            args[0] === worktreeSession &&
-            args[2] === DISCLOSURE_CLOSED,
-        ),
-      );
-      if (close === undefined) throw new Error("the named pane drew no close");
-
-      await draw(worktreeSession, "second value", true);
-      await pane.waitFor(
-        (text) => text.includes("second value"),
-        "the named pane's new input",
-      );
-      await click(daemon.sockPath, close);
-      await pane.waitFor(
-        (text) => !text.includes("second value") && text.includes("details"),
-        "the named pane after closing",
-      );
-      expect(
-        runLink(await draw(primarySession, "primary value", false)),
-      ).toBeDefined();
-    } finally {
-      pane.close();
-    }
-
-    // A new frame can move the session to another renderer. The original
-    // address still goes to its issuing renderer and keeps its captured data.
-    await draw(worktreeSession, "moved value", false);
-    await click(daemon.sockPath, oldLink);
-    const expected = JSON.stringify(["first value", "first value"]);
-    await until(
-      () =>
-        fs.existsSync(record) && fs.readFileSync(record, "utf8") === expected,
-      "the earlier worktree run's captured data",
-    );
-    const log = fs.readFileSync(
-      path.join(daemon.stateDir, "daemon.log"),
-      "utf8",
-    );
-    expect(log).toMatch(/click .*sid=named-click.*renderer=worktree/);
   } finally {
-    await daemon.cleanup();
-    fs.rmSync(dir, { recursive: true, force: true });
+    pane.close();
   }
+
+  // A new frame can move the session to another renderer. The original
+  // address still goes to its issuing renderer and keeps its captured data.
+  await draw(worktreeSession, "moved value", false);
+  await click(daemon.sockPath, oldLink);
+  const expected = JSON.stringify(["first value", "first value"]);
+  await until(
+    () =>
+      fs.existsSync(record) && fs.readFileSync(record, "utf8") === expected,
+    "the earlier worktree run's captured data",
+  );
+  const log = fs.readFileSync(
+    path.join(daemon.stateDir, "daemon.log"),
+    "utf8",
+  );
+  expect(log).toMatch(/click .*sid=named-click.*renderer=worktree/);
 });

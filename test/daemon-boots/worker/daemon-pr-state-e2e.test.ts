@@ -43,7 +43,6 @@ esac
 
 describe("a daemon render carries the branch's PR in every state", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let dir: string;
   let config: string;
   let daemon: InWorkerDaemon;
@@ -67,7 +66,6 @@ describe("a daemon render carries the branch's PR in every state", () => {
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-pr-e2e");
-    ({ removeTmpDirs } = prepared);
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-candybar-pr-e2e-"));
     const bin = path.join(dir, "bin");
     fs.mkdirSync(bin);
@@ -97,7 +95,6 @@ describe("a daemon render carries the branch's PR in every state", () => {
   afterAll(async () => {
     await daemon?.stop();
     fs.rmSync(dir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   // The PR fact each of the session's draws named. The draw the answer came

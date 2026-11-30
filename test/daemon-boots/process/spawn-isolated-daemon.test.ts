@@ -6,14 +6,17 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { waitForExit } from "../../../scripts/lib/daemon/wire";
-import { type IsolatedDaemonEnv } from "../../../scripts/lib/daemon/isolated";
-import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
+import {
+  prepareIsolatedDaemonEnv,
+  spawnDaemonWithEnv,
+  type TestDaemonEnv,
+} from "../../helpers/spawn-isolated-daemon";
 
 // An isolated env whose socket parent is open to its group and world, which the
 // daemon refuses before it binds anything
 // (test/daemon-boots/process/daemon-boot-refusal.test.ts pins that refusal on
 // the daemon's side).
-function refusedEnv(): IsolatedDaemonEnv {
+function refusedEnv(): TestDaemonEnv {
   const iso = prepareIsolatedDaemonEnv("ccb-rdy");
   fs.chmodSync(iso.stateDir, 0o755);
   return iso;
@@ -24,36 +27,25 @@ function refusedEnv(): IsolatedDaemonEnv {
 // reason, through the arm that only an observed exit can reach.
 test("a daemon that refuses to boot is reported as a refusal, not as a timeout", async () => {
   const iso = refusedEnv();
-  try {
-    await expect(spawnDaemonWithEnv(iso.env)).rejects.toThrow(
-      /the process exited \(code 1\)/,
-    );
-  } finally {
-    iso.removeTmpDirs();
-  }
+  await expect(spawnDaemonWithEnv(iso.env)).rejects.toThrow(
+    /the process exited \(code 1\)/,
+  );
 });
 
 test("the refusal report names the phase and quotes the daemon's reason", async () => {
   const iso = refusedEnv();
-  try {
-    const failure = await spawnDaemonWithEnv(iso.env).then(
-      async (d) => {
-        await d.stop();
-        return new Error("spawnDaemonWithEnv resolved for a refusing daemon");
-      },
-      (e: Error) => e,
-    );
-    expect(failure.message).toContain("never got as far as binding");
-    expect(failure.message).toMatch(
-      /refusing to boot: Error: directory has unsafe permissions/,
-    );
-    // The arm for a wait that ended first is the one an exit excludes: seeing
-    // it here would mean the helper waited out its test to learn what the
-    // process had already told it.
-    expect(failure.message).not.toContain("wait for it ended");
-  } finally {
-    iso.removeTmpDirs();
-  }
+  const failure = await spawnDaemonWithEnv(iso.env).then(
+    () => new Error("spawnDaemonWithEnv resolved for a refusing daemon"),
+    (e: Error) => e,
+  );
+  expect(failure.message).toContain("never got as far as binding");
+  expect(failure.message).toMatch(
+    /refusing to boot: Error: directory has unsafe permissions/,
+  );
+  // The arm for a wait that ended first is the one an exit excludes: seeing
+  // it here would mean the helper waited out its test to learn what the
+  // process had already told it.
+  expect(failure.message).not.toContain("wait for it ended");
 });
 
 // A PINNED LIMIT, not a wish: readiness is "a daemon answers on this socket",
@@ -67,18 +59,13 @@ test("the refusal report names the phase and quotes the daemon's reason", async 
 // behaviour, so adding that identity becomes a visible, deliberate change.
 test("a spawn against a live incumbent is accepted: the wire carries no identity", async () => {
   const iso = prepareIsolatedDaemonEnv("ccb-rdy2");
-  const incumbent = await spawnDaemonWithEnv(iso.env);
+  // The incumbent, serving until the test's end stops it.
+  await spawnDaemonWithEnv(iso.env);
   // Reaching the next line IS the claim: this resolves for a daemon that is on
   // its way out, because what answered was the incumbent.
   const loser = await spawnDaemonWithEnv(iso.env);
-  try {
-    expect(await waitForExit(loser.child)).toEqual({ code: 0, signal: null });
-    expect(
-      fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8"),
-    ).toMatch(/EADDRINUSE: .+ exiting/);
-  } finally {
-    await loser.stop();
-    await incumbent.stop();
-    iso.removeTmpDirs();
-  }
+  expect(await waitForExit(loser.child)).toEqual({ code: 0, signal: null });
+  expect(
+    fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8"),
+  ).toMatch(/EADDRINUSE: .+ exiting/);
 });

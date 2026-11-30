@@ -40,9 +40,7 @@ jest.setTimeout(30_000);
 
 describe("candybar-settings-ui-aok.1: a daemon, a real user config", () => {
   test("a user root of one row of two segments still reaches presets and edit mode", async () => {
-    const { env, removeTmpDirs } = prepareIsolatedDaemonEnv(
-      "cc-candybar-settings-e2e",
-    );
+    const { env } = prepareIsolatedDaemonEnv("cc-candybar-settings-e2e");
     // The acceptance config, written where the DAEMON resolves it.
     const configDir = path.join(env.XDG_CONFIG_HOME!, "cc-candybar");
     mkdirSync(configDir, { recursive: true });
@@ -128,9 +126,8 @@ describe("candybar-settings-ui-aok.1: a daemon, a real user config", () => {
       expect(textOf(await bar())).not.toContain("✓ save");
     } finally {
       await daemon.stop();
-      removeTmpDirs();
-      // removeTmpDirs only clears what prepareIsolatedDaemonEnv created; this
-      // dir is ours, so orphaning it would leak one temp dir per run.
+      // The test's end removes only what prepareIsolatedDaemonEnv created;
+      // this dir is ours, so orphaning it would leak one temp dir per run.
       rmSync(projectDir, { recursive: true, force: true });
     }
   });
@@ -143,7 +140,7 @@ describe("candybar-settings-ui-aok.1: a daemon, a real user config", () => {
 // click gate, must each come back to an open picker marking the new preset.
 describe("brandon-theme-picker-bgw.etd: a preset pick leaves the picker open", () => {
   test("pick compact, then default: open after each, the pick current", async () => {
-    const { env, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-preset-open");
+    const { env } = prepareIsolatedDaemonEnv("ccb-preset-open");
     const projectDir = mkdtempSync(
       path.join(os.tmpdir(), "cc-candybar-preset-stays-open-project-"),
     );
@@ -185,7 +182,6 @@ describe("brandon-theme-picker-bgw.etd: a preset pick leaves the picker open", (
       }
     } finally {
       await daemon.stop();
-      removeTmpDirs();
       rmSync(projectDir, { recursive: true, force: true });
     }
   });

@@ -4,8 +4,7 @@
 // by its own shutdown, or by a SIGKILL that runs no cleanup at all. The
 // lifeline's own cases are held by test/proc/launch.test.ts.
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
@@ -16,22 +15,11 @@ import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
 } from "../../helpers/spawn-isolated-daemon";
+import { testDir } from "../../helpers/test-end";
 
 jest.setTimeout(30_000);
 
 describe("a launch child in flight dies with the daemon that launched it", () => {
-  let projectDir: string;
-
-  beforeEach(() => {
-    projectDir = mkdtempSync(
-      path.join(os.tmpdir(), "cc-candybar-lifeline-e2e-"),
-    );
-  });
-
-  afterEach(() => {
-    rmSync(projectDir, { recursive: true, force: true });
-  });
-
   // The ticket's repro: a shell source whose command never answers while the
   // test runs, asked for once, so the daemon holds it in flight.
   test.each([
@@ -39,31 +27,25 @@ describe("a launch child in flight dies with the daemon that launched it", () =>
     ["a SIGKILL", "SIGKILL"],
   ] as const)("ended by %s", async (_how, signal) => {
     await using child = await heldGrandchild();
+    const projectDir = testDir("cc-candybar-lifeline-e2e-");
     const config = path.join(projectDir, "waiting.json5");
     writeFileSync(
       config,
       `{ variables: { doc: { kind: 'shell', command: ${JSON.stringify(child.command)}, cache: { never: true } } }, segments: { mark: { template: '{{ .doc }}' } }, root: { h: ['mark'] } }`,
     );
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-lifeline-e2e");
-    try {
-      const daemon = await spawnDaemonWithEnv(prepared.env);
-      try {
-        await sendDaemonRequest(prepared.sockPath, {
-          v: PROTOCOL_VERSION,
-          kind: "render",
-          ...renderBody("lifeline-e2e", projectDir, {}, [
-            "cc-candybar",
-            "--config",
-            config,
-          ]),
-        });
-        await child.started();
-      } finally {
-        await daemon.stop(signal);
-      }
-      await child.ended();
-    } finally {
-      prepared.removeTmpDirs();
-    }
+    const daemon = await spawnDaemonWithEnv(prepared.env);
+    await sendDaemonRequest(prepared.sockPath, {
+      v: PROTOCOL_VERSION,
+      kind: "render",
+      ...renderBody("lifeline-e2e", projectDir, {}, [
+        "cc-candybar",
+        "--config",
+        config,
+      ]),
+    });
+    await child.started();
+    await daemon.stop(signal);
+    await child.ended();
   });
 });

@@ -19,7 +19,6 @@ import {
 
 test("the packaged pane keeps the handoff while hidden and draws the new session on return", async () => {
   const world = prepareIsolatedDaemonEnv("ccb-pane");
-  atTestEnd("the daemon's directories", () => world.removeTmpDirs());
   const tmux = tmuxServer(world.root, { cols: 100, rows: 32 });
   const terminal = path.join(world.root, "terminal.sock");
   const { root, sockPath } = world;

@@ -79,7 +79,6 @@ const CONFIG = `{
 
 describe("a daemon in this worker", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let userConfig: string;
   let daemon: InWorkerDaemon | null = null;
@@ -88,7 +87,7 @@ describe("a daemon in this worker", () => {
 
   beforeEach(() => {
     const prepared = prepareIsolatedDaemonEnv("ccb-in-worker");
-    ({ env, removeTmpDirs } = prepared);
+    ({ env } = prepared);
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-in-worker-"));
     const configDir = path.join(env.XDG_CONFIG_HOME!, "cc-candybar");
     mkdirSync(configDir, { recursive: true });
@@ -100,7 +99,6 @@ describe("a daemon in this worker", () => {
     await daemon?.stop();
     daemon = null;
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   test("a launcher's refused gate signal reaches the daemon log after shutdown", async () => {
