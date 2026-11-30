@@ -29176,17 +29176,34 @@ var paneIn = (view, hint) => {
   const seen = sighting(view, hint);
   return seen.kind === "current" ? seen.view.panes.get(hint.pane) : void 0;
 };
-var malformedTmuxError = (tmux2) => `tmux: $TMUX ${JSON.stringify(tmux2)} is not socket,server-pid,session-id, so this session's tmux facts are not used`;
+var isMalformedTmux = (state) => state !== null && state !== void 0 && "malformed" in state;
+var paneHint = (state) => state === null || state === void 0 || isMalformedTmux(state) ? null : state;
+var malformedTmuxError = (tmux2) => `tmux: $TMUX ${JSON.stringify(tmux2)} does not name a tmux server (it should read socket,server-pid,session-id), so this session's tmux facts are not used`;
+function tmuxPaneOf(tmux2) {
+  if (tmux2 === void 0)
+    return {
+      kind: "refused",
+      reason: "this session's statusline client has reported no tmux facts (it may predate this daemon) \u2014 rebuild or reinstall cc-candybar"
+    };
+  if (tmux2 === null)
+    return {
+      kind: "refused",
+      reason: "this Claude Code is not running inside tmux \u2014 the bar can only act in a tmux pane"
+    };
+  if (isMalformedTmux(tmux2))
+    return { kind: "refused", reason: malformedTmuxError(tmux2.malformed) };
+  return { kind: "pane", hint: tmux2 };
+}
+var tmuxHintOf = (reading) => reading.kind === "in" ? reading.hint : reading.kind === "outside" ? null : void 0;
 var SERVER_PID_TEXT = /^[1-9]\d*$/;
 function readTmux(env2) {
   const facts = detectTmuxHint(env2);
   if (facts === null) return { kind: "outside" };
-  const tmux2 = env2[TMUX_ENV.socket];
+  const tmux2 = env2[TMUX_ENV.socket] ?? "";
   const pid2 = tmux2.split(",")[1] ?? "";
   const server = SERVER_PID_TEXT.test(pid2) ? Number(pid2) : null;
   return facts.socket === "" || !isServerPid(server) ? { kind: "malformed", tmux: tmux2 } : { kind: "in", hint: { ...facts, server } };
 }
-var tmuxHintOf = (reading) => reading.kind === "in" ? reading.hint : reading.kind === "outside" ? null : void 0;
 function detectTmuxHint(env2) {
   const tmux2 = env2[TMUX_ENV.socket] ?? "";
   const pane = env2[TMUX_ENV.pane] ?? "";
@@ -29267,14 +29284,34 @@ function parseClientHints(req) {
   };
 }
 function refusedHints(req, hints) {
-  return CLIENT_HINT_FIELDS.filter(
-    (k) => req[k] !== void 0 && hints[k] === void 0
-  ).map((hint) => ({ hint, sent: req[hint] }));
+  return [
+    ...CLIENT_HINT_FIELDS.filter(
+      (k) => req[k] !== void 0 && hints[k] === void 0
+    ).map((hint) => ({ why: "unaccepted", hint, sent: req[hint] })),
+    ...isMalformedTmux(hints.tmux) ? [
+      {
+        why: "malformed-tmux",
+        hint: "tmux",
+        sent: hints.tmux.malformed
+      }
+    ] : []
+  ];
 }
 function refusedHintsError(refused2) {
-  return refused2.length === 0 ? null : `Client hints refused: ${refused2.map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`).join(
-    ", "
-  )} \u2014 is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`;
+  const unaccepted = refused2.flatMap(
+    (r) => r.why === "unaccepted" ? [r] : []
+  );
+  const lines2 = [
+    ...unaccepted.length === 0 ? [] : [
+      `Client hints refused: ${unaccepted.map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`).join(
+        ", "
+      )} \u2014 is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`
+    ],
+    ...refused2.flatMap(
+      (r) => r.why === "malformed-tmux" ? [malformedTmuxError(r.sent)] : []
+    )
+  ];
+  return lines2.length === 0 ? null : lines2.join("\n");
 }
 var REFUSAL_LINES = {
   unknown: (args) => `Unknown flags: ${args}`,
@@ -84824,7 +84861,7 @@ function composePayload(facts, inputs, draw2) {
     }
   };
   const valueOf3 = (reading) => reading.kind === "ok" ? reading.value : void 0;
-  const tmuxPane = hints.tmux ?? null;
+  const tmuxPane = paneHint(hints.tmux);
   const git = lanes.git.kind === "pending" ? pendingOf(lanes.git.why) : lanes.git.kind === "ok" ? projectGitInfo(lanes.git.value, lanes.pr, pendingOf) : void 0;
   const tmuxValue = lanes.tmux.kind === "pending" ? pendingOf(lanes.tmux.why) : valueOf3(lanes.tmux)?.session;
   const hostName = lanes.hostName.kind === "pending" ? pendingOf(lanes.hostName.why) : valueOf3(lanes.hostName);
@@ -85338,10 +85375,7 @@ function contextFacts(req, facts) {
   noteFacts(facts, {
     termCols: String(hints.termCols ?? "?"),
     termRows: String(hints.termRows ?? "?"),
-    refused: [
-      ...refusedHints(req, hints).map((r) => r.hint),
-      ...req.malformedTmux === null ? [] : ["tmux"]
-    ].join(",") || "-",
+    refused: refusedHints(req, hints).map((r) => r.hint).join(",") || "-",
     badArgs: req.refusedArgs.map((r) => `${r.arg}:${r.why}`).join(",") || "-",
     // Which program drew this bar (src/client-hint.ts); `unreported` for a
     // client too old to say.
@@ -85351,10 +85385,7 @@ function contextFacts(req, facts) {
     rateLimits: req.rateLimits
   });
 }
-var hintsErrorOf = (req) => [
-  refusedHintsError(refusedHints(req, req.hints)),
-  req.malformedTmux === null ? null : malformedTmuxError(req.malformedTmux)
-].filter((error) => error !== null).join("\n") || null;
+var hintsErrorOf = (req) => refusedHintsError(refusedHints(req, req.hints));
 function openSession(parts, session) {
   holdSessionAt(parts, parts.worldStates.requestOf(session))[disposeSymbol]();
 }
@@ -88557,60 +88588,6 @@ function spliceOp(text6, path34, op, suffix, rendered) {
   }
 }
 
-// src/claude-input/typing.ts
-init_globals();
-
-// src/claude-input/prompt-screen.ts
-init_globals();
-var RULE = /^─{20,}/;
-var PROMPT = /^❯(\s|$)/;
-var STASHED = /›\s*stashed$/;
-function inputBox(snapshot) {
-  const lines2 = snapshot.screen.map((l) => l.trimEnd());
-  const rules = lines2.flatMap((l, i) => RULE.test(l) ? [i] : []);
-  const top = rules.at(-2);
-  if (top === void 0 || !PROMPT.test(lines2[top + 1] ?? "")) return null;
-  return { hint: lines2[top - 1] ?? "", prompt: lines2[top + 1] };
-}
-function promptState(snapshot) {
-  if (snapshot.inMode) return { kind: "in-mode" };
-  const box = inputBox(snapshot);
-  if (box === null) return { kind: "no-prompt" };
-  return STASHED.test(box.hint) ? { kind: "stashed" } : { kind: "ready" };
-}
-var REFUSALS = {
-  "in-mode": "the Claude Code pane is in tmux copy mode \u2014 leave it (q) and click again",
-  stashed: "Claude Code is holding a stashed prompt (ctrl+s) \u2014 restore or send it, then click again",
-  "no-prompt": "Claude Code is not at its prompt (a dialog or picker is open) \u2014 close it and click again"
-};
-
-// src/claude-input/typing.ts
-function tmuxPaneOf(tmux2, malformedTmux) {
-  if (tmux2 === void 0) {
-    if (malformedTmux !== null)
-      return { kind: "refused", reason: malformedTmuxError(malformedTmux) };
-    return {
-      kind: "refused",
-      reason: "this session's statusline client reports no tmux facts (it predates this daemon) \u2014 rebuild or reinstall cc-candybar"
-    };
-  }
-  if (tmux2 === null) {
-    return {
-      kind: "refused",
-      reason: "this Claude Code is not running inside tmux \u2014 the bar can only act in a tmux pane"
-    };
-  }
-  return { kind: "pane", hint: tmux2 };
-}
-var typeInPane = (edge) => async (tmux2, line) => {
-  const state = promptState(await edge.read(tmux2));
-  if (state.kind !== "ready") {
-    return { kind: "refused", reason: REFUSALS[state.kind] };
-  }
-  const typed = await edge.type(tmux2, line);
-  return typed.kind === "typed" ? { kind: "typed", pane: tmux2.pane } : typed;
-};
-
 // src/renderer/verbs/index.ts
 function ask(ctx, act) {
   ctx.acts.ask(ctx.effects, act);
@@ -89309,7 +89286,7 @@ var slash2 = (args, ctx) => {
     throw new BadVerbArgs(
       `${line} was not typed: the daemon holds no request of session ${sid}, so its pane is not known until its next request`
     );
-  const pane = tmuxPaneOf(live.hints.tmux, live.malformedTmux);
+  const pane = tmuxPaneOf(live.hints.tmux);
   if (pane.kind === "refused")
     throw new BadVerbArgs(`${line} was not typed: ${pane.reason}`);
   ask(ctx, {
@@ -94587,7 +94564,7 @@ function gitAt({
 }
 function declareLanes(owners, holds3, facts, sources) {
   const { environment: environment2 } = facts;
-  const pane = facts.hints.tmux ?? null;
+  const pane = paneHint(facts.hints.tmux);
   const faults = [];
   const declare = (lane, take) => {
     try {
@@ -95396,7 +95373,8 @@ function checkRenderRequest(req, stats, log, home, lookup) {
     parentPid: req.parentPid,
     client: req.client
   } : req;
-  const hints = parseClientHints(rawHints);
+  const parsedHints = parseClientHints(rawHints);
+  const hints = tmux2?.kind === "malformed" ? { ...parsedHints, tmux: { malformed: tmux2.tmux } } : parsedHints;
   const parsedArgs = parseRenderArgs(
     req.args,
     req.cwd,
@@ -95429,7 +95407,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
       ...hints,
       // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
       // own HOME too. Only a source pane needs a Claude process record.
-      ...hints.tmux && {
+      ...paneHint(hints.tmux) && {
         sourceConfigDir: hints.claudeConfigDir ?? claudeConfigDir(
           env2.kind === "reported" ? detectClaudeConfigDir(env2.env, req.cwd) : void 0,
           env2.kind === "reported" && env2.env.HOME ? (0, import_node_path8.resolve)(req.cwd, env2.env.HOME) : lookup?.accountHome() ?? home
@@ -95438,7 +95416,9 @@ function checkRenderRequest(req, stats, log, home, lookup) {
       // Existing workers show a diagnostic for an explicitly refused hint.
       // Forward only the declared fields they need for that diagnostic.
       ...Object.fromEntries(
-        refusedHints(rawHints, hints).map(({ hint, sent }) => [hint, sent])
+        refusedHints(rawHints, hints).flatMap(
+          (r) => r.why === "unaccepted" ? [[r.hint, r.sent]] : []
+        )
       ),
       hookData: {
         ...req.hookData,
@@ -95457,8 +95437,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
         cwd: req.cwd,
         target
       },
-      refusedArgs,
-      malformedTmux: tmux2?.kind === "malformed" ? tmux2.tmux : null
+      refusedArgs
     }
   };
 }
@@ -96320,7 +96299,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
             checked.req,
             checked.registration ?? checked.environment
           );
-        const tmux2 = checked.req.hints.tmux;
+        const tmux2 = paneHint(checked.req.hints.tmux);
         if (tmux2 != null)
           clock.detach(
             `tmux status observe ${tmux2.socket}`,
@@ -103654,7 +103633,8 @@ var TmuxSourceAuthority = class {
   // against did not carry one. It is answered for the one server whose pane
   // holds that name now; a replaced server's entry that a session's last
   // request still names is not a second holder, and with two live ones no
-  // session is known.
+  // session is known. Ends when no bar pane is left that was started before
+  // the hint carried a server.
   sessionAt(socket, pane) {
     const view = this.views.get(socket);
     const holders = [...this.held.values()].filter(
@@ -104135,6 +104115,43 @@ async function clickLaunch(launch, opts, what, said3) {
 // src/daemon/acts.ts
 init_globals();
 
+// src/claude-input/typing.ts
+init_globals();
+
+// src/claude-input/prompt-screen.ts
+init_globals();
+var RULE = /^─{20,}/;
+var PROMPT = /^❯(\s|$)/;
+var STASHED = /›\s*stashed$/;
+function inputBox(snapshot) {
+  const lines2 = snapshot.screen.map((l) => l.trimEnd());
+  const rules = lines2.flatMap((l, i) => RULE.test(l) ? [i] : []);
+  const top = rules.at(-2);
+  if (top === void 0 || !PROMPT.test(lines2[top + 1] ?? "")) return null;
+  return { hint: lines2[top - 1] ?? "", prompt: lines2[top + 1] };
+}
+function promptState(snapshot) {
+  if (snapshot.inMode) return { kind: "in-mode" };
+  const box = inputBox(snapshot);
+  if (box === null) return { kind: "no-prompt" };
+  return STASHED.test(box.hint) ? { kind: "stashed" } : { kind: "ready" };
+}
+var REFUSALS = {
+  "in-mode": "the Claude Code pane is in tmux copy mode \u2014 leave it (q) and click again",
+  stashed: "Claude Code is holding a stashed prompt (ctrl+s) \u2014 restore or send it, then click again",
+  "no-prompt": "Claude Code is not at its prompt (a dialog or picker is open) \u2014 close it and click again"
+};
+
+// src/claude-input/typing.ts
+var typeInPane = (edge) => async (tmux2, line) => {
+  const state = promptState(await edge.read(tmux2));
+  if (state.kind !== "ready") {
+    return { kind: "refused", reason: REFUSALS[state.kind] };
+  }
+  const typed = await edge.type(tmux2, line);
+  return typed.kind === "typed" ? { kind: "typed", pane: tmux2.pane } : typed;
+};
+
 // src/utils/keyed-serial-queue.ts
 init_globals();
 var FOREGROUND_BURST = 8;
@@ -104324,7 +104341,7 @@ var SOURCE_PANE_CLOSED = 66;
 
 // src/renderer-interface/wire.ts
 init_globals();
-var RENDERER_WIRE_VERSION = 25;
+var RENDERER_WIRE_VERSION = 26;
 function lineSplitter(heard) {
   let rest2 = "";
   return {
@@ -104350,9 +104367,8 @@ function lineSplitter(heard) {
 }
 
 // src/daemon/window-followers.ts
-var NOT_IN_TMUX = "The window surface requires an attached local tmux client.";
 var SERVER_REPLACED = "The window surface's tmux pane is gone: its tmux server was replaced.";
-var paneOfDemand = (want) => want?.target.kind === "pane" ? want.target.pane : void 0;
+var paneOfDemand = (want) => want?.target.kind === "pane" ? want.target.hint : void 0;
 var WindowFollowers = class {
   constructor(launcher, host, clock, log, supported) {
     this.launcher = launcher;
@@ -104415,11 +104431,11 @@ var WindowFollowers = class {
       if (follower.stopping) retiring.add(follower.target);
     }
     for (const [sid, want] of this.desired) {
-      if (want.target.kind === "none") {
+      if (want.target.kind === "refused") {
         this.report(sid, want.target.reason);
         continue;
       }
-      const { pane } = want.target;
+      const { hint: pane } = want.target;
       if (!this.supported) {
         this.report(sid, "The window surface requires macOS.");
         continue;
@@ -104617,9 +104633,9 @@ var DeclaredSurfaces = class {
     const windows2 = /* @__PURE__ */ new Map();
     for (const [sid, settings] of Object.entries(this.lanes)) {
       if (!settings.window) continue;
-      const pane = this.deps.paneOf(sid);
-      const target = !pane ? { kind: "none", reason: NOT_IN_TMUX } : sighting(this.views.get(pane.socket), pane).kind === "replaced" ? { kind: "none", reason: SERVER_REPLACED } : { kind: "pane", pane };
-      const owner2 = target.kind === "pane" && this.sources.get(paneKey(target.pane))?.session;
+      const reported2 = this.deps.paneOf(sid);
+      const target = reported2.kind === "pane" && sighting(this.views.get(reported2.hint.socket), reported2.hint).kind === "replaced" ? { kind: "refused", reason: SERVER_REPLACED } : reported2;
+      const owner2 = target.kind === "pane" && this.sources.get(paneKey(target.hint))?.session;
       if (!owner2 || owner2 === sid)
         windows2.set(sid, {
           target,
@@ -106610,7 +106626,10 @@ function contextProblem(request2) {
   const { location: _location, ...hook } = request2.hookData;
   if (validateHookData(hook).report.unknownTopLevelFields.length > 0 || hookCarriesEnvironment(hook))
     return "the client hook contains unrecognized data; record with a supported hook payload";
-  return refusedHints(request2, request2.hints).length > 0 || request2.malformedTmux !== null ? "the client supplied unparsed hints; record with a supported statusline client" : null;
+  const refused2 = refusedHints(request2, request2.hints);
+  if (refused2.some((r) => r.why === "malformed-tmux"))
+    return "the session's $TMUX names no tmux server; record from a session whose $TMUX reads socket,server-pid,session-id";
+  return refused2.length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
 }
 function configTextProblem(text6) {
   try {
@@ -108308,7 +108327,7 @@ function createDaemon(inputs) {
   const confirmedLocations = /* @__PURE__ */ new Map();
   let interestedSources = /* @__PURE__ */ new Map();
   const declaredSurfaces = new DeclaredSurfaces({
-    paneOf: (session) => frameFeeds.latest(session)?.hints.tmux ?? void 0,
+    paneOf: (session) => tmuxPaneOf(frameFeeds.latest(session)?.hints.tmux),
     host: { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
     edge: inputs.barPaneEdge(launcher),
     inPane: (source, act) => acts.inPaneTurn(source, act),
@@ -108350,9 +108369,9 @@ function createDaemon(inputs) {
     requestChanged: (session) => {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
-      reconcileTmux(req?.hints.tmux?.socket, req ?? void 0);
+      reconcileTmux(paneHint(req?.hints.tmux)?.socket, req ?? void 0);
     },
-    shown: (req) => paneVisibility.shown(req.hints.tmux),
+    shown: (req) => paneVisibility.shown(paneHint(req.hints.tmux)),
     watchingChanged: () => reconcileTmux(),
     deliver: async (make) => {
       const sent = await Promise.all(
@@ -108383,7 +108402,7 @@ function createDaemon(inputs) {
     log
   );
   function reportSource(req, incoming = false) {
-    const pane = req.hints.tmux;
+    const pane = paneHint(req.hints.tmux);
     const configDir = req.sourceConfigDir;
     if (pane && configDir !== void 0 && interestedSources.has(paneKey(pane))) {
       clock.detach(
@@ -108412,7 +108431,7 @@ function createDaemon(inputs) {
     const sources = /* @__PURE__ */ new Map();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
     for (const sid of enabledPanes) {
-      const pane = frameFeeds.latest(sid)?.hints.tmux;
+      const pane = paneHint(frameFeeds.latest(sid)?.hints.tmux);
       if (pane) sources.set(paneKey(pane), pane);
     }
     const previous2 = interestedSources;
@@ -108430,16 +108449,18 @@ function createDaemon(inputs) {
       if (!sources.has(key)) authority.release(pane);
     const sockets = new Set([...sources.values()].map((pane) => pane.socket));
     for (const req of frameFeeds.watchedRequests()) {
-      if (req.hints.tmux) sockets.add(req.hints.tmux.socket);
+      const pane = paneHint(req.hints.tmux);
+      if (pane) sockets.add(pane.socket);
     }
     paneVisibility.reconcile(sockets, retry);
     if ([...sources.keys()].some((key) => !previous2.has(key))) {
       for (const req of frameFeeds.knownRequests()) {
-        if (req.hints.tmux && !previous2.has(paneKey(req.hints.tmux)))
-          reportSource(req);
+        const pane = paneHint(req.hints.tmux);
+        if (pane && !previous2.has(paneKey(pane))) reportSource(req);
       }
     }
-    if (changed && changed.hints.tmux && previous2.has(paneKey(changed.hints.tmux)))
+    const changedPane = paneHint(changed?.hints.tmux);
+    if (changed && changedPane && previous2.has(paneKey(changedPane)))
       reportSource(changed, true);
   }
   const binaryWatch = makeBinaryWatch({
