@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c5432970cd2f184fdf81b0aece7d2cdd4945cf3b",
-      "timestamp": "2026-11-30T21:22:33.275Z",
+      "sha": "bd9766fdf5c5ed5e14456079f7ad3352816dfb59",
+      "timestamp": "2026-11-30T21:26:28.242Z",
       "commits": [
         {
-          "sha": "c5432970cd2f184fdf81b0aece7d2cdd4945cf3b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:21:28-07:00",
-          "message": "fix(bar-window): a window follower installs nothing on the tmux server (#990)\n\nEach window follower ran its own unattached tmux watcher: hooks per Claude session, a lease option, a blocking wait-for, and a full re-read of every pane and client on every event. With many Claude sessions those hooks pinned the tmux server. A window follower now installs nothing on the server, and it hears the server only through the host's one observer of it.\n\n- The host observes every server a wanted window follower is on. Each read also takes the pane and client fields a follower lays out from. The followers on a server are woken when those fields change, once as the host loses the server, and once more at the first read after it. Client and window resizes and a viewport pan wake a read. An option edit or a status redraw wakes none.\n- The host owns recovery of a lost observation. It observes the server again after 5 s, doubling to a minute while it stays lost. A statusline request from that server brings a longer wait down to the first delay.\n- A follower's inset reservation is a pane whose process holds a connection to the follower's private socket, so its rows go whenever the follower ends, however it ends.\n- A follower that finds Claude's pane or its server gone exits, and its session is parked. A pane kept after Claude's process exited counts as gone. A parked session follows again only when its own statusline request names that pane while the host reads a process in it. Every restart of a session's follower waits 5 s, doubling to a minute for each follower in a row that never found Claude's pane. A follower that finds it resets the wait.\n- While the observer has lost a server, each window on it says so through the standard indicator.\n- A pane that runs no process no longer fails the host's snapshot parse. That failure had respawned the observer about once a second.\n- Tests: the window tests use the suite's fixtures, which release themselves at the test's end, and a starved real client's busy line is run again like its blank.\n\nResolves brandon-window-apps-tz22.my4."
+          "sha": "bd9766fdf5c5ed5e14456079f7ad3352816dfb59",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-11-30T21:24:38Z",
+          "message": "chore(release): set `package.json` to 1.245.7\n\n## [1.245.7](https://github.com/promptctl/cc-candybar/compare/v1.245.6...v1.245.7) (2026-11-30)\n\n### Bug Fixes\n\n* **bar-window:** a window follower installs nothing on the tmux server ([#990](https://github.com/promptctl/cc-candybar/issues/990)) ([c543297](https://github.com/promptctl/cc-candybar/commit/c5432970cd2f184fdf81b0aece7d2cdd4945cf3b))\n"
         }
       ]
     },
