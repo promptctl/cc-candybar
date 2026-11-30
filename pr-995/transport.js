@@ -43215,8 +43215,8 @@ function stepKey({
   lineEnd,
   ...unkeyed
 }, at = index) {
-  const none3 = unkeyed;
-  void none3;
+  const none2 = unkeyed;
+  void none2;
   return `${axis},${at},${count},${distributionName(distribution)},${lineStart},${lineEnd}`;
 }
 function distributionName(distribution) {
@@ -50621,8 +50621,8 @@ function originKey({ projectDir, cwd: cwd2, target }) {
   const scope = target.source === "argument-only" ? "\0only" : "";
   return `${projectDir}\0${cwd2}\0${target.path ?? ""}${scope}`;
 }
-function chainName(paths2, none3 = "bundled default (no config file loaded)") {
-  return paths2.join(" < ") || none3;
+function chainName(paths2, none2 = "bundled default (no config file loaded)") {
+  return paths2.join(" < ") || none2;
 }
 
 // src/renderer/setting-drafts.ts
@@ -95562,13 +95562,12 @@ function stagerOver(clock, taken2) {
   };
   return { stager: scoped(""), stages: () => [...spans] };
 }
-var none2 = {
+var UNTIMED = {
   time: (_stage, run2) => run2(),
   add: () => {
   },
-  under: () => none2
+  under: () => UNTIMED
 };
-var UNTIMED = { stager: none2, stages: () => [] };
 function stageFields(stages) {
   const total = /* @__PURE__ */ new Map();
   for (const [stage, ms] of stages) {
@@ -106283,7 +106282,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         );
     }
   };
-  const throughSlot = (make, actsOn, at, click2 = null) => {
+  const throughSlot = (make, actsOn, at, click2 = null, stages = UNTIMED) => {
     const held = click2 === null ? null : pendingClicks.get(click2) ?? { session: click2, count: 0 };
     if (held !== null) {
       held.count++;
@@ -106327,31 +106326,22 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         }
         if (made.kind !== "event") {
           if (starting) endedStart({ kind: "threw", failure: made });
-          return {
-            event: null,
-            slotted: unanswered(made, queuedMs),
-            stages: UNTIMED.stages()
-          };
+          return { event: null, slotted: unanswered(made, queuedMs) };
         }
         if (!starting && startFailure !== null && made.event.kind !== "effect-done")
-          return {
-            event: null,
-            slotted: unanswered(startFailure, queuedMs),
-            stages: UNTIMED.stages()
-          };
+          return { event: null, slotted: unanswered(startFailure, queuedMs) };
         holds3(made.event.kind);
-        const { stager, stages } = made.event.kind === "click" ? stagerOver(clock, recordTaken) : UNTIMED;
         const slotted = await inSlot(
           stamped(made),
           queuedMs,
           actsOn,
-          stager,
+          stages,
           made.event.kind === "click" ? made.runEvidence : void 0
         );
         if (starting && slotted.turn.kind === "answered") restore = void 0;
         if (made.event.kind === "click" && restore !== void 0)
           restore = origins ?? restore;
-        return { event: made.event, slotted, stages: stages() };
+        return { event: made.event, slotted };
       } finally {
         if (restore !== void 0) {
           const previous2 = restore;
@@ -106362,20 +106352,25 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       }
     }, at);
   };
-  const taken2 = async (make, actsOn, at = "last", click2 = null) => {
-    const { event, slotted, stages } = await throughSlot(
+  const taken2 = async (make, actsOn, at = "last", click2 = null, stages = UNTIMED) => {
+    const { event, slotted } = await throughSlot(
       make,
       actsOn,
       at,
-      click2
+      click2,
+      stages
     );
     return {
       event,
-      turn: { ...slotted.turn, settled: await slotted.settled, stages }
+      turn: { ...slotted.turn, settled: await slotted.settled }
     };
   };
   const answer2 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
-  const answerClick = async (session, actsOn, make) => (await taken2(make, actsOn, "last", session)).turn;
+  const answerClick = async (session, actsOn, make) => {
+    const { stager, stages } = stagerOver(clock, recordTaken);
+    const { turn } = await taken2(make, actsOn, "last", session, stager);
+    return { ...turn, stages: stages() };
+  };
   const recorded2 = (at) => async (make, about) => {
     const { event, turn } = await taken2(make, ACTS_ON_DAEMON, at);
     record3(event, about, turn);

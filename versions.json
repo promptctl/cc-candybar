@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-996",
-      "ref": "refs/pull/996/merge",
-      "sha": "5dff6e93c5c0feb08005532e287ab319ae22ac73",
-      "timestamp": "2026-11-30T15:13:59.327Z",
-      "commits": [
-        {
-          "sha": "5dff6e93c5c0feb08005532e287ab319ae22ac73",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:12:42-07:00",
-          "message": "Merge d421957087c8e7ef9846a5d4f239e6871fb298d4 into a36dd9367976fb4ef88b7124eb057f131537374f\n"
-        },
-        {
-          "sha": "d421957087c8e7ef9846a5d4f239e6871fb298d4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:12:22-07:00",
-          "message": "fix(install): stop printing a hello-world link test the daemon refuses\n\nThe daemon refuses a link that carries no signature, and only a bar can\ndraw a signed one, so `open 'cc-candybar://hello-world' && pbpaste` left\nthe clipboard as it was. The click that proves the handler works is a\nclick on the bar's settings menu, which the install's closing tip already\nnames, so the line goes rather than naming the same click twice.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-995",
       "ref": "refs/pull/995/merge",
-      "sha": "4ec632202f91dbf36cd1d691f232b02c510426c6",
-      "timestamp": "2026-11-30T15:10:24.780Z",
+      "sha": "071aaa4ca76207d37953e1b8fd8a4019b7405e1a",
+      "timestamp": "2026-11-30T15:23:31.032Z",
       "commits": [
         {
-          "sha": "4ec632202f91dbf36cd1d691f232b02c510426c6",
+          "sha": "071aaa4ca76207d37953e1b8fd8a4019b7405e1a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T15:09:08Z",
-          "message": "Merge 9444202e7994818e7a5782f333c8f898d36d857a into a36dd9367976fb4ef88b7124eb057f131537374f\n"
+          "timestamp": "2026-11-30T15:22:10Z",
+          "message": "Merge da130c7fdba073c10675bc9bc167d0fc8656ae68 into a36dd9367976fb4ef88b7124eb057f131537374f\n"
+        },
+        {
+          "sha": "da130c7fdba073c10675bc9bc167d0fc8656ae68",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:21:56-07:00",
+          "message": "refactor(click-stages): the click arm builds its own recorder, and option domains read a preset's name alone\n\nReview pass 3: HostTurn no longer carries stages, which only a click reads;\nanswerClick builds the recorder, passes it into the slot and returns the\nclick's turn with its stages, so no other turn holds a stages value that\nreads as 'none ran'. configOptionDomains takes presets by name, the last\nhelper the compile calls that was typed over a whole preset.\n"
         },
         {
           "sha": "9444202e7994818e7a5782f333c8f898d36d857a",
@@ -56,6 +41,28 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T07:28:11-07:00",
           "message": "perf(config-write): a click that writes a setting recompiles nothing and loads the prior file only when a layer above could hide it\n\nThe compile's identity covered the whole config, globals included, though a\ncompile reads globals only as its rules; so every colour-depth click\nrecompiled every template. The identity now carries the rules and not the\nglobals. A write to the top layer no longer loads the file before it, since\nnothing above can hide it. A click's event carries the time of each stage its\nslot passed, and `pnpm bench` gains click.config and click.menu to read them.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-996",
+      "ref": "refs/pull/996/merge",
+      "sha": "5dff6e93c5c0feb08005532e287ab319ae22ac73",
+      "timestamp": "2026-11-30T15:13:59.327Z",
+      "commits": [
+        {
+          "sha": "5dff6e93c5c0feb08005532e287ab319ae22ac73",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:12:42-07:00",
+          "message": "Merge d421957087c8e7ef9846a5d4f239e6871fb298d4 into a36dd9367976fb4ef88b7124eb057f131537374f\n"
+        },
+        {
+          "sha": "d421957087c8e7ef9846a5d4f239e6871fb298d4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:12:22-07:00",
+          "message": "fix(install): stop printing a hello-world link test the daemon refuses\n\nThe daemon refuses a link that carries no signature, and only a bar can\ndraw a signed one, so `open 'cc-candybar://hello-world' && pbpaste` left\nthe clipboard as it was. The click that proves the handler works is a\nclick on the bar's settings menu, which the install's closing tip already\nnames, so the line goes rather than naming the same click twice.\n"
         }
       ]
     },
