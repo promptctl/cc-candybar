@@ -28908,7 +28908,7 @@ function describeValue(value, crossed) {
   const path34 = /* @__PURE__ */ new Set();
   let remaining = 100;
   const limit = (text6) => text6.length > 4096 ? text6.slice(0, 4096) + "\u2026" : text6;
-  function describe3(item) {
+  function describe4(item) {
     if (--remaining < 0 || path34.size >= 10) return "\u2026";
     try {
       if (typeof item === "string")
@@ -28927,7 +28927,7 @@ function describeValue(value, crossed) {
       return UNINSPECTABLE;
     }
   }
-  const descriptorText = (field) => "value" in field ? describe3(field.value) : "[Accessor]";
+  const descriptorText = (field) => "value" in field ? describe4(field.value) : "[Accessor]";
   function objectDetail(item) {
     if (isReportedError(item)) {
       const original = crossed?.(item);
@@ -28982,7 +28982,7 @@ function describeValue(value, crossed) {
             fields3.push("\u2026");
             break;
           }
-          fields3.push(describe3(key) + " => " + describe3(value2));
+          fields3.push(describe4(key) + " => " + describe4(value2));
         }
       } else {
         for (const entry of Set.prototype.values.call(item)) {
@@ -28990,7 +28990,7 @@ function describeValue(value, crossed) {
             fields3.push("\u2026");
             break;
           }
-          fields3.push(describe3(entry));
+          fields3.push(describe4(entry));
         }
       }
       return (map ? "Map" : "Set") + " { " + fields3.join(", ") + " }";
@@ -29017,7 +29017,7 @@ function describeValue(value, crossed) {
     if (!fields3.length) return array ? "[]" : "{}";
     return (array ? "[ " : "{ ") + fields3.join(", ") + (array ? " ]" : " }");
   }
-  return describe3(value);
+  return describe4(value);
 }
 
 // src/daemon/foundations/verb-error.ts
@@ -29153,6 +29153,71 @@ function sameOccurrence(a, b) {
 init_globals();
 var import_path_browserify = __toESM(require_path_browserify(), 1);
 
+// src/tmux-hint.ts
+init_globals();
+var TMUX_ENV = {
+  // `socket,server-pid,session-id` — the socket is the part before the first
+  // comma, and it is what `tmux -S <socket>` needs to reach THIS server.
+  socket: "TMUX",
+  pane: "TMUX_PANE",
+  // Claude Code's own switch: when this is truthy in ITS environment, it stops
+  // re-encoding the statusline at 256 colours inside tmux (verified against the
+  // 2.1.259 binary: `if (env.CLAUDE_CODE_TMUX_TRUECOLOR) return false`).
+  truecolor: "CLAUDE_CODE_TMUX_TRUECOLOR"
+};
+var paneKey = ({
+  socket,
+  server,
+  pane
+}) => JSON.stringify([socket, server, pane]);
+var isServerPid = (pid2) => Number.isSafeInteger(pid2) && pid2 > 0;
+var SERVER_REPLACED = "tmux server was replaced";
+var sighting = (view, { server }) => !view ? { kind: "unobserved" } : view.serverPid === server ? { kind: "current", view } : { kind: "replaced" };
+var paneIn = (view, hint) => {
+  const seen = sighting(view, hint);
+  return seen.kind === "current" ? seen.view.panes.get(hint.pane) : void 0;
+};
+var isMalformedTmux = (state) => state !== null && state !== void 0 && "malformed" in state;
+var paneHint = (state) => state === null || state === void 0 || isMalformedTmux(state) ? null : state;
+var malformedTmuxError = (tmux2) => `tmux: $TMUX ${JSON.stringify(tmux2)} does not name a tmux server (it should read socket,server-pid,session-id), so this session's tmux facts are not used`;
+function tmuxPaneOf(tmux2) {
+  if (tmux2 === void 0)
+    return {
+      kind: "refused",
+      reason: "this session's statusline client has reported no tmux facts (it may predate this daemon) \u2014 rebuild or reinstall cc-candybar"
+    };
+  if (tmux2 === null)
+    return {
+      kind: "refused",
+      reason: "this Claude Code is not running inside tmux \u2014 the bar can only act in a tmux pane"
+    };
+  if (isMalformedTmux(tmux2))
+    return { kind: "refused", reason: malformedTmuxError(tmux2.malformed) };
+  return { kind: "pane", hint: tmux2 };
+}
+var SERVER_PID_TEXT = /^[1-9]\d*$/;
+function tmuxParts(env2) {
+  const tmux2 = env2[TMUX_ENV.socket] ?? "";
+  const pane = env2[TMUX_ENV.pane] ?? "";
+  if (tmux2 === "" || pane === "") return null;
+  const [socket = "", serverText = ""] = tmux2.split(",");
+  const truecolor = env2[TMUX_ENV.truecolor] ?? "";
+  return {
+    tmux: tmux2,
+    socket,
+    serverText,
+    pane,
+    truecolor: truecolor === "" ? null : truecolor
+  };
+}
+function readTmux(env2) {
+  const parts = tmuxParts(env2);
+  if (parts === null) return null;
+  const { tmux: tmux2, socket, serverText, pane, truecolor } = parts;
+  const server = SERVER_PID_TEXT.test(serverText) ? Number(serverText) : null;
+  return socket === "" || !isServerPid(server) ? { malformed: tmux2 } : { socket, pane, truecolor, server };
+}
+
 // src/terminal-hint.ts
 init_globals();
 var TERMINAL_ENV_VARS = [
@@ -29221,14 +29286,34 @@ function parseClientHints(req) {
   };
 }
 function refusedHints(req, hints) {
-  return CLIENT_HINT_FIELDS.filter(
-    (k) => req[k] !== void 0 && hints[k] === void 0
-  ).map((hint) => ({ hint, sent: req[hint] }));
+  return [
+    ...CLIENT_HINT_FIELDS.filter(
+      (k) => req[k] !== void 0 && hints[k] === void 0
+    ).map((hint) => ({ why: "unaccepted", hint, sent: req[hint] })),
+    ...isMalformedTmux(hints.tmux) ? [
+      {
+        why: "malformed-tmux",
+        hint: "tmux",
+        sent: hints.tmux.malformed
+      }
+    ] : []
+  ];
 }
 function refusedHintsError(refused2) {
-  return refused2.length === 0 ? null : `Client hints refused: ${refused2.map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`).join(
-    ", "
-  )} \u2014 is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`;
+  const unaccepted = refused2.flatMap(
+    (r) => r.why === "unaccepted" ? [r] : []
+  );
+  const lines2 = [
+    ...unaccepted.length === 0 ? [] : [
+      `Client hints refused: ${unaccepted.map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`).join(
+        ", "
+      )} \u2014 is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`
+    ],
+    ...refused2.flatMap(
+      (r) => r.why === "malformed-tmux" ? [malformedTmuxError(r.sent)] : []
+    )
+  ];
+  return lines2.length === 0 ? null : lines2.join("\n");
 }
 var REFUSAL_LINES = {
   unknown: (args) => `Unknown flags: ${args}`,
@@ -29254,15 +29339,7 @@ function sanitizeAbsolutePath(v) {
   return typeof v === "string" && import_path_browserify.default.isAbsolute(v) ? v : void 0;
 }
 function sanitizeTmux(v) {
-  if (v === null) return null;
-  if (typeof v !== "object") return void 0;
-  const o = v;
-  const { socket, pane, truecolor } = o;
-  if (typeof socket !== "string" || socket === "") return void 0;
-  if (typeof pane !== "string" || pane === "") return void 0;
-  if (truecolor !== null && (typeof truecolor !== "string" || truecolor === ""))
-    return void 0;
-  return { socket, pane, truecolor };
+  return v === null ? null : void 0;
 }
 var MAX_TERM_EXTENT = 1e4;
 function sanitizeTermExtent(v) {
@@ -72401,9 +72478,9 @@ function dateInput(value, calendar) {
 }
 var DisplayDate = class extends Date {
   #describe;
-  constructor(instant, describe3) {
+  constructor(instant, describe4) {
     super(instant);
-    this.#describe = describe3;
+    this.#describe = describe4;
   }
   toString() {
     return Number.isNaN(this.getTime()) ? "Invalid Date" : this.#describe(this);
@@ -72435,7 +72512,7 @@ function dateFunctions(timeZone, clock) {
     (date, zone) => forZone(zone).partsAt(date),
     (text6) => dateInput(text6, calendar)
   );
-  const describe3 = (date) => {
+  const describe4 = (date) => {
     const zone = calendar.nameAt(date, "long");
     const local = apply4(
       sprig,
@@ -72449,7 +72526,7 @@ function dateFunctions(timeZone, clock) {
   const display = (value) => {
     if (!(value instanceof Date))
       throw new Error("Sprig date function did not return a Date");
-    return new DisplayDate(value.getTime(), describe3);
+    return new DisplayDate(value.getTime(), describe4);
   };
   const bind3 = (name, fn) => {
     const spec = sprig[name];
@@ -84777,7 +84854,7 @@ function composePayload(facts, inputs, draw2) {
     }
   };
   const valueOf3 = (reading) => reading.kind === "ok" ? reading.value : void 0;
-  const tmuxPane = hints.tmux ?? null;
+  const tmuxPane = paneHint(hints.tmux);
   const git = lanes.git.kind === "pending" ? pendingOf(lanes.git.why) : lanes.git.kind === "ok" ? projectGitInfo(lanes.git.value, lanes.pr, pendingOf) : void 0;
   const tmuxValue = lanes.tmux.kind === "pending" ? pendingOf(lanes.tmux.why) : valueOf3(lanes.tmux)?.session;
   const hostName = lanes.hostName.kind === "pending" ? pendingOf(lanes.hostName.why) : valueOf3(lanes.hostName);
@@ -88503,58 +88580,6 @@ function spliceOp(text6, path34, op, suffix, rendered) {
     }
   }
 }
-
-// src/claude-input/typing.ts
-init_globals();
-
-// src/claude-input/prompt-screen.ts
-init_globals();
-var RULE = /^─{20,}/;
-var PROMPT = /^❯(\s|$)/;
-var STASHED = /›\s*stashed$/;
-function inputBox(snapshot) {
-  const lines2 = snapshot.screen.map((l) => l.trimEnd());
-  const rules = lines2.flatMap((l, i) => RULE.test(l) ? [i] : []);
-  const top = rules.at(-2);
-  if (top === void 0 || !PROMPT.test(lines2[top + 1] ?? "")) return null;
-  return { hint: lines2[top - 1] ?? "", prompt: lines2[top + 1] };
-}
-function promptState(snapshot) {
-  if (snapshot.inMode) return { kind: "in-mode" };
-  const box = inputBox(snapshot);
-  if (box === null) return { kind: "no-prompt" };
-  return STASHED.test(box.hint) ? { kind: "stashed" } : { kind: "ready" };
-}
-var REFUSALS = {
-  "in-mode": "the Claude Code pane is in tmux copy mode \u2014 leave it (q) and click again",
-  stashed: "Claude Code is holding a stashed prompt (ctrl+s) \u2014 restore or send it, then click again",
-  "no-prompt": "Claude Code is not at its prompt (a dialog or picker is open) \u2014 close it and click again"
-};
-
-// src/claude-input/typing.ts
-function tmuxPaneOf(tmux2) {
-  if (tmux2 === void 0) {
-    return {
-      kind: "refused",
-      reason: "this session's statusline client reports no tmux facts (it predates this daemon) \u2014 rebuild or reinstall cc-candybar"
-    };
-  }
-  if (tmux2 === null) {
-    return {
-      kind: "refused",
-      reason: "this Claude Code is not running inside tmux \u2014 the bar can only act in a tmux pane"
-    };
-  }
-  return { kind: "pane", hint: tmux2 };
-}
-var typeInPane = (edge) => async (tmux2, line) => {
-  const state = promptState(await edge.read(tmux2));
-  if (state.kind !== "ready") {
-    return { kind: "refused", reason: REFUSALS[state.kind] };
-  }
-  const typed = await edge.type(tmux2, line);
-  return typed.kind === "typed" ? { kind: "typed", pane: tmux2.pane } : typed;
-};
 
 // src/renderer/verbs/index.ts
 function ask(ctx, act) {
@@ -93252,7 +93277,7 @@ var INSTANCE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 var PANE_ID = /^%[0-9]+$/;
 function parsePaneHello(raw) {
   const { socket, source, drawing: drawing2, serverPid, followerPid, instance } = raw;
-  return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source === "string" && PANE_ID.test(source) && typeof drawing2 === "string" && PANE_ID.test(drawing2) && drawing2 !== source && typeof serverPid === "number" && Number.isSafeInteger(serverPid) && serverPid > 0 && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source, drawing: drawing2, serverPid, followerPid, instance } : null;
+  return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source === "string" && PANE_ID.test(source) && typeof drawing2 === "string" && PANE_ID.test(drawing2) && drawing2 !== source && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source, drawing: drawing2, serverPid, followerPid, instance } : null;
 }
 
 // src/daemon/readings.ts
@@ -94513,7 +94538,7 @@ function gitAt({
 }
 function declareLanes(owners, holds3, facts, sources) {
   const { environment: environment2 } = facts;
-  const pane = facts.hints.tmux ?? null;
+  const pane = paneHint(facts.hints.tmux);
   const faults = [];
   const declare = (lane, take) => {
     try {
@@ -95019,34 +95044,6 @@ function detectTermExtent(envValue, ttyExtent) {
   return void 0;
 }
 
-// src/tmux-hint.ts
-init_globals();
-var TMUX_ENV = {
-  // `socket,server-pid,session-id` — the socket is the part before the first
-  // comma, and it is what `tmux -S <socket>` needs to reach THIS server.
-  socket: "TMUX",
-  pane: "TMUX_PANE",
-  // Claude Code's own switch: when this is truthy in ITS environment, it stops
-  // re-encoding the statusline at 256 colours inside tmux (verified against the
-  // 2.1.259 binary: `if (env.CLAUDE_CODE_TMUX_TRUECOLOR) return false`).
-  truecolor: "CLAUDE_CODE_TMUX_TRUECOLOR"
-};
-var paneKey = ({
-  socket,
-  pane
-}) => JSON.stringify([socket, pane]);
-function detectTmuxHint(env2) {
-  const tmux2 = env2[TMUX_ENV.socket] ?? "";
-  const pane = env2[TMUX_ENV.pane] ?? "";
-  if (tmux2 === "" || pane === "") return null;
-  const truecolor = env2[TMUX_ENV.truecolor] ?? "";
-  return {
-    socket: tmux2.split(",")[0],
-    pane,
-    truecolor: truecolor === "" ? null : truecolor
-  };
-}
-
 // src/client-hints.ts
 var SSH_ENV_VARS = [
   "SSH_CONNECTION",
@@ -95068,9 +95065,6 @@ function detectClientHints(host, cwd2, tty) {
     // affirmative answer "local", so an ABSENT `ssh` hint on the daemon side
     // means only "this client is too old to answer".
     ssh: SSH_ENV_VARS.some((name) => (env2[name] ?? "") !== ""),
-    // Total like ssh: `null` is the affirmative "not in tmux", so an absent
-    // hint on the daemon side means only "client too old".
-    tmux: detectTmuxHint(env2),
     // Conditional like termCols: absent IS "no override", so the daemon
     // resolves the precedence chain. The daemon reads no env of its own.
     configEnv: detectConfigEnv(host, cwd2),
@@ -95351,7 +95345,10 @@ function checkRenderRequest(req, stats, log, home, lookup) {
     parentPid: req.parentPid,
     client: req.client
   } : req;
-  const hints = parseClientHints(rawHints);
+  const hints = {
+    ...parseClientHints(rawHints),
+    ...keyed && { tmux: readTmux(keyed) }
+  };
   const parsedArgs = parseRenderArgs(
     req.args,
     req.cwd,
@@ -95384,7 +95381,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
       ...hints,
       // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
       // own HOME too. Only a source pane needs a Claude process record.
-      ...hints.tmux && {
+      ...paneHint(hints.tmux) && {
         sourceConfigDir: hints.claudeConfigDir ?? claudeConfigDir(
           env2.kind === "reported" ? detectClaudeConfigDir(env2.env, req.cwd) : void 0,
           env2.kind === "reported" && env2.env.HOME ? (0, import_node_path8.resolve)(req.cwd, env2.env.HOME) : lookup?.accountHome() ?? home
@@ -95393,7 +95390,9 @@ function checkRenderRequest(req, stats, log, home, lookup) {
       // Existing workers show a diagnostic for an explicitly refused hint.
       // Forward only the declared fields they need for that diagnostic.
       ...Object.fromEntries(
-        refusedHints(rawHints, hints).map(({ hint, sent }) => [hint, sent])
+        refusedHints(rawHints, hints).flatMap(
+          (r) => r.why === "unaccepted" ? [[r.hint, r.sent]] : []
+        )
       ),
       hookData: {
         ...req.hookData,
@@ -96147,7 +96146,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
         code: "BAD_REQUEST",
         daemonV: PROTOCOL_VERSION
       });
-    const paneSession = parts.paneSession({ socket, pane });
+    const paneSession = parts.paneSession(socket, pane);
     frameFeeds.notePaneLookup(paneSession);
     return stay({ ok: true, paneSession });
   }
@@ -96274,7 +96273,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
             checked.req,
             checked.registration ?? checked.environment
           );
-        const tmux2 = checked.req.hints.tmux;
+        const tmux2 = paneHint(checked.req.hints.tmux);
         if (tmux2 != null)
           clock.detach(
             `tmux status observe ${tmux2.socket}`,
@@ -103255,8 +103254,8 @@ var FrameFeeds = class {
 
 // src/daemon/pane-visibility.ts
 init_globals();
-function runsProcess(view, pane) {
-  return Boolean(view.panes.get(pane)?.process);
+function runsProcess(view, hint) {
+  return Boolean(paneIn(view, hint)?.process);
 }
 function readServer(raw) {
   const rows = raw.trimEnd().split("\n");
@@ -103343,7 +103342,7 @@ var PaneVisibility = class {
   shown(hint) {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;
-    return !view || view.panes.get(hint.pane)?.shown === true;
+    return !view || paneIn(view, hint)?.shown === true;
   }
   unavailable(socket) {
     return this.servers.get(socket)?.ended === true;
@@ -103678,6 +103677,7 @@ function createTmuxSourceEdges(launcher, watchers) {
 
 // src/daemon/tmux-source-authority.ts
 var claimKey = ({ sid, parentPid, configDir }) => JSON.stringify([sid, parentPid, configDir]);
+var describe3 = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
 var MAX_PENDING_CLAIMS = 256;
 var TmuxSourceAuthority = class {
   constructor(deps) {
@@ -103690,6 +103690,20 @@ var TmuxSourceAuthority = class {
   session(source) {
     return this.held.get(paneKey(source))?.owner?.sid ?? null;
   }
+  // [LAW:one-source-of-truth] exception: an older bar pane's `pane-session`
+  // names a socket and a pane and no server, because the hint it was built
+  // against did not carry one. It is answered for the one server whose pane
+  // holds that name now; a replaced server's entry that a session's last
+  // request still names is not a second holder, and with two live ones no
+  // session is known. Ends when no bar pane is left that was started before
+  // the hint carried a server.
+  sessionAt(socket, pane) {
+    const view = this.views.get(socket);
+    const holders = [...this.held.values()].filter(
+      ({ source }) => source.socket === socket && source.pane === pane && (!view || paneIn(view, source))
+    );
+    return holders.length === 1 ? this.session(holders[0].source) : null;
+  }
   // A later request can lose its tmux hint while an earlier genuine
   // candidate awaits its process record. The host keeps observing that pane
   // until it positively holds no Claude, being gone or running no process,
@@ -103697,7 +103711,7 @@ var TmuxSourceAuthority = class {
   candidates(source, unavailable = false) {
     const held = this.held.get(paneKey(source));
     const view = this.views.get(source.socket);
-    if (!held || view && !view.panes.get(source.pane)?.process || unavailable && !held.located)
+    if (!held || view && !paneIn(view, source)?.process || unavailable && !held.located)
       return /* @__PURE__ */ new Set();
     const sessions = new Set([...held.claims.values()].map((c) => c.sid));
     if (held.owner) sessions.add(held.owner.sid);
@@ -103757,15 +103771,15 @@ var TmuxSourceAuthority = class {
     }
   }
   locate(held, view) {
-    const fact = view?.panes.get(held.source.pane);
+    const fact = view && paneIn(view, held.source);
     if (view) held.located = fact !== void 0;
     const pane = fact?.process ?? null;
     const previous2 = held.physical;
-    if (view && pane && previous2?.serverPid === view.serverPid && previous2.pid === pane.pid && previous2.tty === pane.tty)
+    if (view && pane && previous2?.pid === pane.pid && previous2.tty === pane.tty)
       return;
-    if (view && (!pane || held.owner && (held.owner.serverPid !== view.serverPid || held.owner.pid !== pane?.pid || held.owner.tty !== pane?.tty) || previous2 && (previous2.pid !== pane?.pid || previous2.tty !== pane?.tty)))
+    if (view && (!pane || held.owner && (held.owner.pid !== pane?.pid || held.owner.tty !== pane?.tty) || previous2 && (previous2.pid !== pane?.pid || previous2.tty !== pane?.tty)))
       this.clearOwner(held);
-    held.physical = view && pane ? { serverPid: view.serverPid, pid: pane.pid, tty: pane.tty } : null;
+    held.physical = pane ? { pid: pane.pid, tty: pane.tty } : null;
     this.watch(held, []);
     this.refresh(held);
   }
@@ -103791,7 +103805,7 @@ var TmuxSourceAuthority = class {
     this.changed(held).catch((error) => {
       this.deps.log(
         "error",
-        `source pane ${held.source.pane} on ${held.source.socket}: ${failureOf(error).message}`
+        `source ${describe3(held.source)}: ${failureOf(error).message}`
       );
     });
   }
@@ -103832,22 +103846,18 @@ var TmuxSourceAuthority = class {
           if (held.reason !== proof.reason)
             this.deps.log(
               "warn",
-              `source pane ${held.source.pane} on ${held.source.socket}: ${proof.reason}`
+              `source ${describe3(held.source)}: ${proof.reason}`
             );
           held.reason = proof.reason;
         } else {
           const was = held.owner;
-          if (!was || was.sid !== proof.sid || was.serverPid !== held.physical.serverPid) {
+          if (!was || was.sid !== proof.sid) {
             held.owner = { sid: proof.sid, ...held.physical };
             if (was && was.sid !== proof.sid) {
               for (const [key, claim] of held.claims)
                 if (claim.sid === was.sid) held.claims.delete(key);
             }
-            this.deps.confirmed(
-              held.source,
-              proof.sid,
-              held.physical.serverPid
-            );
+            this.deps.confirmed(held.source, proof.sid);
           }
           held.reason = null;
           if ([...held.claims.values()].every((claim) => claim.sid === proof.sid))
@@ -103863,7 +103873,7 @@ var TmuxSourceAuthority = class {
     const owner2 = held.owner;
     if (owner2) {
       held.owner = null;
-      this.deps.confirmed(held.source, null, owner2.serverPid);
+      this.deps.confirmed(held.source, null);
     }
   }
   release(source) {
@@ -104169,6 +104179,43 @@ async function clickLaunch(launch, opts, what, said3) {
 // src/daemon/acts.ts
 init_globals();
 
+// src/claude-input/typing.ts
+init_globals();
+
+// src/claude-input/prompt-screen.ts
+init_globals();
+var RULE = /^─{20,}/;
+var PROMPT = /^❯(\s|$)/;
+var STASHED = /›\s*stashed$/;
+function inputBox(snapshot) {
+  const lines2 = snapshot.screen.map((l) => l.trimEnd());
+  const rules = lines2.flatMap((l, i) => RULE.test(l) ? [i] : []);
+  const top = rules.at(-2);
+  if (top === void 0 || !PROMPT.test(lines2[top + 1] ?? "")) return null;
+  return { hint: lines2[top - 1] ?? "", prompt: lines2[top + 1] };
+}
+function promptState(snapshot) {
+  if (snapshot.inMode) return { kind: "in-mode" };
+  const box = inputBox(snapshot);
+  if (box === null) return { kind: "no-prompt" };
+  return STASHED.test(box.hint) ? { kind: "stashed" } : { kind: "ready" };
+}
+var REFUSALS = {
+  "in-mode": "the Claude Code pane is in tmux copy mode \u2014 leave it (q) and click again",
+  stashed: "Claude Code is holding a stashed prompt (ctrl+s) \u2014 restore or send it, then click again",
+  "no-prompt": "Claude Code is not at its prompt (a dialog or picker is open) \u2014 close it and click again"
+};
+
+// src/claude-input/typing.ts
+var typeInPane = (edge) => async (tmux2, line) => {
+  const state = promptState(await edge.read(tmux2));
+  if (state.kind !== "ready") {
+    return { kind: "refused", reason: REFUSALS[state.kind] };
+  }
+  const typed = await edge.type(tmux2, line);
+  return typed.kind === "typed" ? { kind: "typed", pane: tmux2.pane } : typed;
+};
+
 // src/utils/keyed-serial-queue.ts
 init_globals();
 var FOREGROUND_BURST = 8;
@@ -104388,7 +104435,7 @@ function readFollowerStatus(line) {
 
 // src/renderer-interface/wire.ts
 init_globals();
-var RENDERER_WIRE_VERSION = 25;
+var RENDERER_WIRE_VERSION = 26;
 function lineSplitter(heard) {
   let rest2 = "";
   return {
@@ -104414,6 +104461,7 @@ function lineSplitter(heard) {
 }
 
 // src/daemon/window-followers.ts
+var WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_REPLACED}.`;
 var RESTART = { okMs: 0, failedMs: 5e3 };
 var RESTART_MAX_MS = 6e4;
 var WindowFollowers = class {
@@ -104493,7 +104541,7 @@ var WindowFollowers = class {
   }
   reads(pane) {
     const view = this.servers.view(pane.socket);
-    return view !== null && runsProcess(view, pane.pane);
+    return view !== null && runsProcess(view, pane);
   }
   // [LAW:single-enforcer] Every start of a session's follower after one
   // ended waits here, longer for each in a row that never found Claude's
@@ -104524,14 +104572,15 @@ var WindowFollowers = class {
     );
   }
   resolve(want) {
-    if (!want.pane)
-      return {
-        kind: "refuse",
-        reason: "The window surface requires an attached local tmux client."
-      };
+    if (want.target.kind === "refused")
+      return { kind: "refuse", reason: want.target.reason };
     if (!this.supported)
       return { kind: "refuse", reason: "The window surface requires macOS." };
-    return { kind: "follow", pane: want.pane, placement: want.placement };
+    return {
+      kind: "follow",
+      pane: want.target.hint,
+      placement: want.placement
+    };
   }
   declare(desired) {
     runInAction(() => {
@@ -104695,16 +104744,18 @@ var DeclaredSurfaces = class {
   views = /* @__PURE__ */ new Map();
   lanes = {};
   closed = false;
-  key(source, pid2) {
-    return JSON.stringify([paneKey(source), pid2]);
+  // The host's view of a source's socket, when it is a view of the source's
+  // own server.
+  current(source) {
+    const seen = sighting(this.views.get(source.socket), source);
+    return seen.kind === "current" ? seen.view : void 0;
   }
-  physical(source, pid2) {
-    const key = this.key(source, pid2);
+  physical(source) {
+    const key = paneKey(source);
     const held = this.sources.get(key);
     if (held) return held;
     const state = {
       source,
-      serverPid: pid2,
       session: null,
       clients: /* @__PURE__ */ new Set(),
       busy: false,
@@ -104716,9 +104767,9 @@ var DeclaredSurfaces = class {
     this.sources.set(key, state);
     return state;
   }
-  confirmed(source, session, serverPid) {
+  confirmed(source, session) {
     if (this.closed) return;
-    const state = this.physical(source, serverPid);
+    const state = this.physical(source);
     if (session !== state.session && "allowOpen" in state.slot)
       state.slot.allowOpen = true;
     state.session = session;
@@ -104727,10 +104778,8 @@ var DeclaredSurfaces = class {
     this.reported();
   }
   retryOnReport(source, session, verify) {
-    const server = this.views.get(source.socket)?.serverPid;
-    if (server === void 0) return;
-    const state = this.sources.get(this.key(source, server));
-    if (!state || state.session !== session || !this.lanes[session]?.pane || state.busy || !("allowOpen" in state.slot))
+    const state = this.sources.get(paneKey(source));
+    if (!state || !this.current(source) || state.session !== session || !this.lanes[session]?.pane || state.busy || !("allowOpen" in state.slot))
       return;
     const retry = state.slot.allowOpen;
     if (typeof retry === "boolean" || this.deps.clock.monotonic() < retry.retryAfter)
@@ -104740,7 +104789,7 @@ var DeclaredSurfaces = class {
       `verify split retry for ${source.pane}`,
       async () => {
         try {
-          if (await verify() && !this.closed && this.sources.get(this.key(source, server)) === state && state.session === session && this.lanes[session]?.pane && "allowOpen" in state.slot && state.slot.allowOpen === retry) {
+          if (await verify() && !this.closed && this.sources.get(paneKey(source)) === state && state.session === session && this.lanes[session]?.pane && "allowOpen" in state.slot && state.slot.allowOpen === retry) {
             state.slot.allowOpen = true;
             if (state.slot.kind === "missing")
               state.slot = { kind: "discover", allowOpen: true };
@@ -104766,12 +104815,12 @@ var DeclaredSurfaces = class {
     const windows2 = /* @__PURE__ */ new Map();
     for (const [sid, settings] of Object.entries(this.lanes)) {
       if (!settings.window) continue;
-      const pane = this.deps.paneOf(sid);
-      const pid2 = pane && this.views.get(pane.socket)?.serverPid;
-      const owner2 = pane && pid2 && this.sources.get(this.key(pane, pid2))?.session;
+      const reported2 = this.deps.paneOf(sid);
+      const target = reported2.kind === "pane" && sighting(this.views.get(reported2.hint.socket), reported2.hint).kind === "replaced" ? { kind: "refused", reason: WINDOW_SERVER_REPLACED } : reported2;
+      const owner2 = target.kind === "pane" && this.sources.get(paneKey(target.hint))?.session;
       if (!owner2 || owner2 === sid)
         windows2.set(sid, {
-          pane,
+          target,
           placement: settings.windowPlacement ?? DEFAULT_WINDOW_PLACEMENT
         });
     }
@@ -104792,11 +104841,11 @@ var DeclaredSurfaces = class {
     else this.views.delete(socket);
     for (const state of [...this.sources.values()]) {
       if (state.source.socket !== socket) continue;
-      if (view && view.serverPid !== state.serverPid) {
-        this.end(state, "tmux server was replaced");
+      if (sighting(view, state.source).kind === "replaced") {
+        this.end(state, SERVER_REPLACED);
         continue;
       }
-      if (view && !runsProcess(view, state.source.pane)) state.lost = true;
+      if (view && !runsProcess(view, state.source)) state.lost = true;
       const slot = state.slot;
       if (view && slot.kind === "legacy" && !view.panes.has(slot.pane.drawing))
         state.slot = { kind: "discover", allowOpen: true };
@@ -104814,6 +104863,7 @@ var DeclaredSurfaces = class {
       }
       this.reconcile(state);
     }
+    this.reported();
   }
   enroll(hello, stream) {
     if (this.closed) {
@@ -104821,24 +104871,25 @@ var DeclaredSurfaces = class {
       return () => {
       };
     }
-    const view = this.views.get(hello.socket);
-    if (view && view.serverPid !== hello.serverPid) {
-      stream.refused("tmux server was replaced");
+    const source = {
+      socket: hello.socket,
+      server: hello.serverPid,
+      pane: hello.source,
+      truecolor: null
+    };
+    const seen = sighting(this.views.get(hello.socket), source);
+    if (seen.kind === "replaced") {
+      stream.refused(SERVER_REPLACED);
       return () => {
       };
     }
-    const drawing2 = view?.panes.get(hello.drawing);
+    const drawing2 = seen.kind === "current" ? seen.view.panes.get(hello.drawing) : void 0;
     if (drawing2 && drawing2.process?.pid !== hello.followerPid) {
       stream.refused("tmux drawing pane does not run this follower");
       return () => {
       };
     }
-    const source = {
-      socket: hello.socket,
-      pane: hello.source,
-      truecolor: null
-    };
-    const s = this.physical(source, hello.serverPid);
+    const s = this.physical(source);
     const client = {
       hello,
       stream,
@@ -104882,7 +104933,7 @@ var DeclaredSurfaces = class {
     }
   }
   end(s, reason) {
-    this.sources.delete(this.key(s.source, s.serverPid));
+    this.sources.delete(paneKey(s.source));
     this.refuseAll(s, reason);
   }
   close() {
@@ -104959,14 +105010,12 @@ var DeclaredSurfaces = class {
     s.failure = reason;
     this.deps.log(
       "warn",
-      `bar-pane source=${s.source.pane} server=${s.serverPid} \u2014 ${reason}`
+      `bar-pane source=${s.source.pane} server=${s.source.server} \u2014 ${reason}`
     );
   }
   reconcile(s) {
-    if (this.closed || this.sources.get(this.key(s.source, s.serverPid)) !== s)
-      return;
-    const view = this.views.get(s.source.socket);
-    const known = view && view.serverPid === s.serverPid;
+    if (this.closed || this.sources.get(paneKey(s.source)) !== s) return;
+    const view = this.current(s.source);
     const enabled = s.session ? this.lanes[s.session]?.pane : void 0;
     const off = s.lost || enabled === false;
     const slot = s.slot;
@@ -104985,7 +105034,7 @@ var DeclaredSurfaces = class {
           c.stream.refused("pane is not the managed drawing instance");
           continue;
         }
-        const fact = known ? view.panes.get(c.hello.drawing) : void 0;
+        const fact = view?.panes.get(c.hello.drawing);
         if (fact && fact.process?.pid !== c.hello.followerPid) {
           this.remove(s, c);
           c.stream.refused("tmux drawing pane does not run this follower");
@@ -104997,7 +105046,7 @@ var DeclaredSurfaces = class {
         }
       }
     }
-    if (s.busy || !known || !s.clients.size && enabled === void 0 && !s.lost)
+    if (s.busy || !view || !s.clients.size && enabled === void 0 && !s.lost)
       return;
     const inspect2 = slot.kind === "discover";
     const retire = off && slot.kind === "managed" && slot.phase !== "retiring";
@@ -105014,17 +105063,12 @@ var DeclaredSurfaces = class {
     this.deps.clock.detach("reconcile tmux pane " + s.source.pane, async () => {
       try {
         await this.deps.inPane(s.source, async () => {
-          if (this.closed || this.sources.get(this.key(s.source, s.serverPid)) !== s || s.slot !== slot)
+          if (this.closed || this.sources.get(paneKey(s.source)) !== s || s.slot !== slot)
             return;
-          const current = this.views.get(s.source.socket);
-          if (current?.serverPid !== s.serverPid) return;
+          if (!this.current(s.source)) return;
           if (inspect2) {
             const generation = s.legacyGeneration;
-            const pane = await this.deps.edge.find(
-              s.source,
-              s.serverPid,
-              this.deps.host
-            );
+            const pane = await this.deps.edge.find(s.source, this.deps.host);
             if (pane && "grant" in pane) {
               if (pane.grant === "unknown" && generation !== s.legacyGeneration) {
                 s.slot = { kind: "discover", allowOpen: true };
@@ -105042,11 +105086,11 @@ var DeclaredSurfaces = class {
               kind: "managed",
               pane,
               phase: "waiting",
-              seen: this.views.get(s.source.socket)?.panes.has(pane.drawing) ?? false
+              seen: this.current(s.source)?.panes.has(pane.drawing) ?? false
             } : { kind: "missing", allowOpen: slot.allowOpen };
           } else if (migrate) {
             const pane = slot.pane;
-            await this.deps.edge.retire(s.source, s.serverPid, this.deps.host, {
+            await this.deps.edge.retire(s.source, this.deps.host, {
               ...pane,
               grant: "connected"
             });
@@ -105054,27 +105098,17 @@ var DeclaredSurfaces = class {
           } else if (retire) {
             if (!s.lost && s.session && this.lanes[s.session]?.pane !== false)
               return;
-            await this.deps.edge.retire(
-              s.source,
-              s.serverPid,
-              this.deps.host,
-              slot.pane
-            );
+            await this.deps.edge.retire(s.source, this.deps.host, slot.pane);
             s.slot = { kind: "missing", allowOpen: true };
           } else if (open2 && s.session && this.lanes[s.session]?.pane && !s.lost) {
             slot.allowOpen = false;
             const pane = await this.deps.edge.open(
               s.source,
-              s.serverPid,
               this.deps.host,
               randomUUID()
             );
-            const seen = this.views.get(s.source.socket)?.panes.has(pane.drawing) ?? false;
-            if (!seen && !await this.deps.edge.find(
-              s.source,
-              s.serverPid,
-              this.deps.host
-            )) {
+            const seen = this.current(s.source)?.panes.has(pane.drawing) ?? false;
+            if (!seen && !await this.deps.edge.find(s.source, this.deps.host)) {
               this.failure(s, "drawing pane exited before it enrolled");
               s.slot = { kind: "missing", allowOpen: false };
             } else s.slot = { kind: "managed", pane, phase: "waiting", seen };
@@ -106774,7 +106808,11 @@ function contextProblem(request2) {
   const { location: _location, ...hook } = request2.hookData;
   if (validateHookData(hook).report.unknownTopLevelFields.length > 0 || hookCarriesEnvironment(hook))
     return "the client hook contains unrecognized data; record with a supported hook payload";
-  return refusedHints(request2, request2.hints).length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
+  const refused2 = refusedHints(request2, request2.hints);
+  const malformed = refused2.find((r) => r.why === "malformed-tmux");
+  if (malformed)
+    return `${malformedTmuxError(malformed.sent)}; record from a session whose $TMUX names its server`;
+  return refused2.length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
 }
 function configTextProblem(text6) {
   try {
@@ -108465,7 +108503,13 @@ function createDaemon(inputs) {
   const confirmedLocations = /* @__PURE__ */ new Map();
   let interestedSources = /* @__PURE__ */ new Map();
   const declaredSurfaces = new DeclaredSurfaces({
-    paneOf: (session) => frameFeeds.latest(session)?.hints.tmux ?? void 0,
+    paneOf: (session) => {
+      const latest = frameFeeds.latest(session);
+      return latest === null ? {
+        kind: "refused",
+        reason: "the daemon holds no request of this session yet, so its pane is not known"
+      } : tmuxPaneOf(latest.hints.tmux);
+    },
     host: { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
     edge: inputs.barPaneEdge(launcher),
     inPane: (source, act) => acts.inPaneTurn(source, act),
@@ -108488,7 +108532,7 @@ function createDaemon(inputs) {
   });
   const authority = new TmuxSourceAuthority({
     ...inputs.tmuxSourceEdges(launcher, watcherRegistry),
-    confirmed: (source, session, serverPid) => {
+    confirmed: (source, session) => {
       const key = paneKey(source);
       for (const [sid, previous2] of confirmedLocations) {
         if (sid !== session && paneKey(previous2) === key)
@@ -108496,7 +108540,7 @@ function createDaemon(inputs) {
       }
       const moved = session && confirmedLocations.get(session);
       if (session) confirmedLocations.set(session, source);
-      declaredSurfaces.confirmed(source, session, serverPid);
+      declaredSurfaces.confirmed(source, session);
       if (moved && paneKey(moved) !== key) authority.release(moved);
     },
     log
@@ -108507,10 +108551,11 @@ function createDaemon(inputs) {
     requestChanged: (session) => {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
-      if (req?.hints.tmux) windowFollowers.heardFrom(session, req.hints.tmux);
-      reconcileTmux(req?.hints.tmux?.socket, req ?? void 0);
+      const pane = paneHint(req?.hints.tmux);
+      if (pane) windowFollowers.heardFrom(session, pane);
+      reconcileTmux(pane?.socket, req ?? void 0);
     },
-    shown: (req) => paneVisibility.shown(req.hints.tmux),
+    shown: (req) => paneVisibility.shown(paneHint(req.hints.tmux)),
     watchingChanged: () => reconcileTmux(),
     deliver: async (make) => {
       const sent = await Promise.all(
@@ -108558,7 +108603,7 @@ function createDaemon(inputs) {
     { equals: compareStructural }
   );
   function reportSource(req, incoming = false) {
-    const pane = req.hints.tmux;
+    const pane = paneHint(req.hints.tmux);
     const configDir = req.sourceConfigDir;
     if (pane && configDir !== void 0 && interestedSources.has(paneKey(pane))) {
       clock.detach(
@@ -108587,7 +108632,7 @@ function createDaemon(inputs) {
     const sources = /* @__PURE__ */ new Map();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
     for (const sid of enabledPanes) {
-      const pane = frameFeeds.latest(sid)?.hints.tmux;
+      const pane = paneHint(frameFeeds.latest(sid)?.hints.tmux);
       if (pane) sources.set(paneKey(pane), pane);
     }
     const previous2 = interestedSources;
@@ -108605,17 +108650,19 @@ function createDaemon(inputs) {
       if (!sources.has(key)) authority.release(pane);
     const sockets = new Set([...sources.values()].map((pane) => pane.socket));
     for (const req of frameFeeds.watchedRequests()) {
-      if (req.hints.tmux) sockets.add(req.hints.tmux.socket);
+      const pane = paneHint(req.hints.tmux);
+      if (pane) sockets.add(pane.socket);
     }
     for (const socket of windowFollowers.sockets()) sockets.add(socket);
     paneVisibility.reconcile(sockets, live);
     if ([...sources.keys()].some((key) => !previous2.has(key))) {
       for (const req of frameFeeds.knownRequests()) {
-        if (req.hints.tmux && !previous2.has(paneKey(req.hints.tmux)))
-          reportSource(req);
+        const pane = paneHint(req.hints.tmux);
+        if (pane && !previous2.has(paneKey(pane))) reportSource(req);
       }
     }
-    if (changed && changed.hints.tmux && previous2.has(paneKey(changed.hints.tmux)))
+    const changedPane = paneHint(changed?.hints.tmux);
+    if (changed && changedPane && previous2.has(paneKey(changedPane)))
       reportSource(changed, true);
   }
   const binaryWatch = makeBinaryWatch({
@@ -108901,7 +108948,7 @@ function createDaemon(inputs) {
     runs,
     sourceRuns,
     retiredTmuxStatus,
-    paneSession: (source) => authority.session(source),
+    paneSession: (socket, pane) => authority.sessionAt(socket, pane),
     frameFeeds,
     limits,
     collector,
@@ -110163,8 +110210,8 @@ async function legacyPeerOn(launcher, followerPid, socket) {
 // src/daemon/lane-edge.ts
 var GATE = '"$CC_CANDYBAR_TMUX" -S "$CC_CANDYBAR_PANE_SOCKET" set-option -pt "$TMUX_PANE" remain-on-exit off && exec /bin/sh -c "$CC_CANDYBAR_PANE_EXEC"';
 var PRINTED_GATE = '/bin/sh -c "' + GATE.replace(/["$]/g, "\\$&") + '" ';
-function owner(source, serverPid, host) {
-  return "candybar-pane-" + digestOf([source.socket, source.pane, serverPid, host.socket]);
+function owner(source, host) {
+  return "candybar-pane-" + digestOf([source.socket, source.pane, source.server, host.socket]);
 }
 function productionBarPaneEdge(launcher) {
   const run2 = async (source, args) => {
@@ -110173,13 +110220,13 @@ function productionBarPaneEdge(launcher) {
     return result.stdout;
   };
   const word2 = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
-  const guarded = async (source, pid2, args) => {
+  const guarded = async (source, args) => {
     const out = await run2(source, [
       "if-shell",
       "-F",
       "-t",
       source.pane,
-      `#{==:#{pid},${pid2}}`,
+      `#{==:#{pid},${source.server}}`,
       args.map(word2).join(" "),
       "display-message -p changed-server"
     ]);
@@ -110188,8 +110235,8 @@ function productionBarPaneEdge(launcher) {
     return out;
   };
   return {
-    async find(source, serverPid, host) {
-      const marker2 = owner(source, serverPid, host);
+    async find(source, host) {
+      const marker2 = owner(source, host);
       const text6 = await run2(source, [
         "display-message",
         "-p",
@@ -110203,7 +110250,7 @@ function productionBarPaneEdge(launcher) {
         "#{pane_id} #{pane_pid} #{pane_start_command}"
       ]);
       const [pid2, ...rows] = text6.trimEnd().split("\n");
-      if (pid2 !== String(serverPid))
+      if (pid2 !== String(source.server))
         throw new Error("tmux returned a different server");
       const prefix2 = PRINTED_GATE + marker2 + " ";
       const found2 = /* @__PURE__ */ new Map();
@@ -110238,7 +110285,7 @@ function productionBarPaneEdge(launcher) {
         throw new Error("multiple managed bar panes claim this source");
       return [...found2.values()][0] ?? null;
     },
-    async open(source, serverPid, host, instance) {
+    async open(source, host, instance) {
       if (!INSTANCE.test(instance))
         throw new Error("invalid bar pane instance");
       const binary = await tmuxExecutable(launcher, "lane.tmux");
@@ -110249,7 +110296,7 @@ function productionBarPaneEdge(launcher) {
         source.pane,
         instance
       ];
-      const drawing2 = (await guarded(source, serverPid, [
+      const drawing2 = (await guarded(source, [
         "split-window",
         "-d",
         "-v",
@@ -110271,14 +110318,14 @@ function productionBarPaneEdge(launcher) {
         "/bin/sh",
         "-c",
         GATE,
-        owner(source, serverPid, host),
+        owner(source, host),
         instance
       ])).trim();
       if (!PANE_ID.test(drawing2) || drawing2 === source.pane)
         throw new Error("tmux split returned no distinct drawing pane ID");
       return { drawing: drawing2, instance };
     },
-    async retire(source, serverPid, host, pane) {
+    async retire(source, host, pane) {
       if (!PANE_ID.test(pane.drawing))
         throw new Error("invalid drawing pane ID");
       const legacy = "grant" in pane;
@@ -110288,7 +110335,7 @@ function productionBarPaneEdge(launcher) {
         throw new Error(
           "legacy pane daemon connection changed before retirement"
         );
-      const expected = legacy ? pane.command : PRINTED_GATE + owner(source, serverPid, host) + " " + pane.instance;
+      const expected = legacy ? pane.command : PRINTED_GATE + owner(source, host) + " " + pane.instance;
       const literal = expected.replaceAll("#", "##").replaceAll(",", "#,").replaceAll("}", "#}");
       const commandCheck = `#{==:#{pane_start_command},${literal}}`;
       const physical = legacy ? `#{&&:#{==:#{pane_pid},${pane.pid}},${commandCheck}}` : commandCheck;
@@ -110297,7 +110344,7 @@ function productionBarPaneEdge(launcher) {
         "-F",
         "-t",
         pane.drawing,
-        `#{&&:#{==:#{pid},${serverPid}},${physical}}`,
+        `#{&&:#{==:#{pid},${source.server}},${physical}}`,
         "kill-pane -t " + pane.drawing,
         "display-message -p retirement-mismatch"
       ]);
