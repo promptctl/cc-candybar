@@ -21,7 +21,7 @@ import {
   runUrlHandle,
   stableAttachPreload,
 } from "./install";
-import { recordIfInstall } from "./install/record";
+import { recordIfInstall, recordingFails } from "./install/record";
 import type { RecordWorld } from "./install/world";
 import { claudeSettingsFiles } from "./claude-settings";
 import { runDaemon } from "./daemon/server";
@@ -109,12 +109,19 @@ function showHelpText(host: Host): void {
 type Subcommand = (args: readonly string[]) => Promise<void>;
 const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
   install: async (args) => {
-    await runInstall(args, RUNNING_BUNDLE, recordingWorld(), process.platform);
-    process.exit(0);
+    process.exit(
+      await runInstall(
+        args,
+        RUNNING_BUNDLE,
+        recordingWorld(),
+        process.platform,
+      ),
+    );
   },
   "record-host-bundle": async () => {
-    recordIfInstall(RUNNING_BUNDLE, recordingWorld());
-    process.exit(0);
+    process.exit(
+      recordingFails(recordIfInstall(RUNNING_BUNDLE, recordingWorld())) ? 1 : 0,
+    );
   },
   "install-url-handler": async () => {
     runInstallUrlHandler(RUNNING_BUNDLE, commandWorld(), process.platform);

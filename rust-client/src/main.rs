@@ -252,7 +252,9 @@ fn dist_index_path() -> Option<PathBuf> {
     // <binary_dir>/../dist/index.mjs — works for both the in-package layout
     // (bin/cc-candybar → ../dist/index.mjs) and the platform-package layout
     // since the binary placed by postinstall lives at the same relative path.
-    let exe = env::current_exe().ok()?;
+    // The binary's real path, since darwin names a symlinked executable by the
+    // link, whose directory holds no bundle.
+    let exe = env::current_exe().ok()?.canonicalize().ok()?;
     let dir = exe.parent()?;
     Some(dir.join("..").join("dist").join("index.mjs"))
 }
@@ -1027,8 +1029,9 @@ impl std::fmt::Display for HostBundleRefusal {
 
 // [LAW:one-source-of-truth] The bundle the install runs the host from: one
 // line, an absolute path, in the state dir. Mirrors src/daemon/paths.ts
-// HOST_BUNDLE_FILE (diffed by check-protocol); the writer is the install alone
-// (src/install/record.ts). A client's own bundle never starts the host.
+// HOST_BUNDLE_FILE (diffed by check-protocol); the install and a checkout's
+// deploy write it through one step (src/install/record.ts). A client's own
+// bundle never starts the host.
 const HOST_BUNDLE_FILE: &str = "host-bundle";
 
 fn host_bundle_path() -> PathBuf {

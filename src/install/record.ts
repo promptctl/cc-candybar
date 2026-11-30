@@ -41,9 +41,13 @@ type StatusLineCommand = Extract<SessionStatusLine, { kind: "command" }>;
 type ClientAnswer =
   // A bundle that is there, by its real path.
   | { readonly kind: "named"; readonly bundle: string }
-  // The command ran to its end and named no bundle that is there.
-  | { readonly kind: "unnamed"; readonly why: string };
+  // No bundle that is there, and why: a program that does not know the
+  // question, a client that failed or never finished, a path that is gone.
+  | { readonly kind: "unanswered"; readonly why: string };
 
+// [LAW:types-are-the-program] What asking the statusline settled. Only an
+// answer naming a bundle says what the bar runs; a command that names none
+// says nothing about it, and is never taken for one that runs another.
 export type Recording =
   | {
       readonly kind: "recorded";
@@ -55,10 +59,16 @@ export type Recording =
       readonly statusLine: Exclude<SessionStatusLine, StatusLineCommand>;
     }
   | {
-      readonly kind: "declined";
+      readonly kind: "runs-another";
       readonly bundle: string;
       readonly statusLine: StatusLineCommand;
-      readonly client: ClientAnswer;
+      // The bundle the statusline's client runs, by its real path.
+      readonly runs: string;
+    }
+  | {
+      readonly kind: "unanswered";
+      readonly statusLine: StatusLineCommand;
+      readonly why: string;
     };
 
 // Room for a client that starts Node to answer, and an end for a statusline
@@ -74,36 +84,32 @@ function askStatusLineClient(
   statusLine: StatusLineCommand,
   world: InstallWorld,
 ): ClientAnswer {
-  const r = world.launcher.launchSync({
-    bin: "/bin/sh",
-    args: ["-c", statusLine.command],
-    cwd: world.host.home,
-    environment: INHERIT_FROM_OWNER,
-    envOverlay: { ...statusLine.env, [PRINT_BUNDLE_ENV]: "1" },
-    stdinInput: "",
-    timeoutMs: ANSWER_TIMEOUT_MS,
-    category: "install.statusline",
-  });
-  // [LAW:no-silent-failure] Any end but an exit of its own leaves unknown
-  // which bundle the bar runs, so the install cannot stand on it.
-  if (!r.ok && r.reason !== "non-zero")
-    throw new Error(
-      `the statusLine command in ${statusLine.from} is ${statusLine.command}, and it could not be asked which bundle it runs: ${failureText(r)}`,
-    );
-  return clientAnswer(r);
+  return clientAnswer(
+    world.launcher.launchSync({
+      bin: "/bin/sh",
+      args: ["-c", statusLine.command],
+      cwd: world.host.home,
+      environment: INHERIT_FROM_OWNER,
+      envOverlay: { ...statusLine.env, [PRINT_BUNDLE_ENV]: "1" },
+      stdinInput: "",
+      timeoutMs: ANSWER_TIMEOUT_MS,
+      category: "install.statusline",
+    }),
+  );
 }
 
-// [LAW:parse-dont-validate] How the asked command ended, as its answer: a
-// cc-candybar that answers, or a program that does not know the question.
+// [LAW:parse-dont-validate] The client's answer is what the command printed,
+// however the command then ended: a wrapper can fail, or hang, after its
+// client has answered. How it ended is only the reason there is no answer.
 function clientAnswer(r: LaunchResult): ClientAnswer {
-  if (!r.ok) return { kind: "unnamed", why: failureText(r) };
   const answer = parseBundleAnswer(r.stdout);
-  if (answer.kind === "unanswered") return { kind: "unnamed", why: answer.why };
+  if (answer.kind === "unanswered")
+    return { kind: "unanswered", why: r.ok ? answer.why : failureText(r) };
   const there = presence(answer.bundle);
   return there === "present"
     ? { kind: "named", bundle: fs.realpathSync(answer.bundle) }
     : {
-        kind: "unnamed",
+        kind: "unanswered",
         why:
           there === "absent"
             ? `named ${answer.bundle}, which is not there`
@@ -119,20 +125,29 @@ function recordingOf(
   if (statusLine.kind !== "command")
     return { kind: "no-statusline", statusLine };
   const client = askStatusLineClient(statusLine, world);
+  if (client.kind === "unanswered")
+    return { kind: "unanswered", statusLine, why: client.why };
   // [LAW:one-source-of-truth] Real paths for exact equality, never a prefix:
   // a worktree can sit inside a checkout. The record holds the path compared.
-  return client.kind === "named" && client.bundle === fs.realpathSync(bundle)
+  return client.bundle === fs.realpathSync(bundle)
     ? { kind: "recorded", bundle: client.bundle, statusLine }
-    : { kind: "declined", bundle, statusLine, client };
+    : { kind: "runs-another", bundle, statusLine, runs: client.bundle };
+}
+
+// [LAW:single-enforcer] Whether a recording fails the command that made it:
+// only when the statusline's client did not say which bundle it runs, since
+// then nothing says what the bar runs. The changes around the record stand,
+// as none of them rests on the answer, and the command exits non-zero, so an
+// install or a deploy that could not record is never taken for one that did.
+export function recordingFails(recording: Recording): boolean {
+  return recording.kind === "unanswered";
 }
 
 // [LAW:single-enforcer] The one way a bundle is recorded. What it rests on is
 // read before the install changes anything (the statusline, the record as it
 // stands); the client is asked once the install has published, because only
 // then can a client the install staged answer. The record is written as a
-// change of that install, so a write that fails, or a question that gets no
-// answer, puts the install back, while a client that names another bundle is
-// a report and the install stands.
+// change of that install, so a write that fails puts the install back.
 export function recordingStep(
   bundle: string,
   statusLine: SessionStatusLine,
@@ -176,14 +191,13 @@ export function recordingMessage(recording: Recording): string {
           : `the statusLine in ${statusLine.from} sets no command`
       }.\n`;
     }
-    case "declined": {
+    case "runs-another": {
       const { from, command } = recording.statusLine;
-      const { client } = recording;
-      return `Host bundle not recorded: ${recording.bundle} is not the install. The statusLine command in ${from} is ${command}, and ${
-        client.kind === "named"
-          ? `it runs ${client.bundle}`
-          : `it names no bundle: it ${client.why}`
-      }.\n`;
+      return `Host bundle not recorded: ${recording.bundle} is not the install. The statusLine command in ${from} is ${command}, and it runs ${recording.runs}.\n`;
+    }
+    case "unanswered": {
+      const { from, command } = recording.statusLine;
+      return `Host bundle not recorded: the statusLine command in ${from} is ${command}, and it did not say which bundle it runs: ${recording.why}.\n`;
     }
   }
 }

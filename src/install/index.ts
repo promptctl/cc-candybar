@@ -51,7 +51,7 @@ import {
   REGISTRY_URL,
 } from "./currency";
 import { platformPackageFile, machinePlatform } from "./platforms";
-import { recordingStep, type Recording } from "./record";
+import { recordingFails, recordingStep, type Recording } from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
 import {
   changeInstallation,
@@ -666,17 +666,26 @@ function formatPermanent(outcome: PermanentOutcome): string {
 // the same constant the bar's own settings door renders with, so this tip
 // can't drift from what the bar actually shows.
 // [LAW:no-silent-failure] A restart picks up the staged runtime only when the
-// statusline runs it, so the message says which happened.
-function installSuccessMessage(recording: Recording): string {
-  return (
-    `✓ install complete.\n` +
-    (recording.kind === "recorded"
-      ? `  Restart Claude Code to pick up the new statusline.\n`
-      : `  The bar does not run it: the host bundle was not recorded (above).\n`) +
+// statusline runs it, so the message says which happened, and an install whose
+// statusline did not say is not called complete.
+function installMessage(recording: Recording): string {
+  const tip =
     `  Tip: every bar carries a settings menu — click it (${DOOR_GLYPH} by\n` +
     `  default) for quick actions, preset switching, edit mode, and clickable\n` +
-    `  theme/style/variation/shade/endcaps/wrap/padding controls.\n`
-  );
+    `  theme/style/variation/shade/endcaps/wrap/padding controls.\n`;
+  switch (recording.kind) {
+    case "recorded":
+      return `✓ install complete.\n  Restart Claude Code to pick up the new statusline.\n${tip}`;
+    case "no-statusline":
+    case "runs-another":
+      return `✓ install complete.\n  The bar does not run it: the host bundle was not recorded (above).\n${tip}`;
+    case "unanswered":
+      return (
+        `✗ install incomplete: the host bundle was not recorded (above).\n` +
+        `  The rest of the install stands. Run it again once the statusLine\n` +
+        `  command says which bundle it runs.\n`
+      );
+  }
 }
 
 // [LAW:effects-at-boundaries] The install's arguments, read before anything
@@ -695,7 +704,7 @@ function installOptions(args: readonly string[]): { readonly force: boolean } {
 // The install, whole or not at all: every precondition is read before the
 // first change, and a step that fails puts back each change before it
 // (src/install/changes.ts). Its last file is the host bundle's record, which
-// a statusline that runs another bundle leaves as it was.
+// a statusline that runs another bundle, or does not say, leaves as it was.
 export function install(
   args: readonly string[],
   bundle: string,
@@ -749,15 +758,17 @@ export function install(
   });
 }
 
+// The install's exit code: non-zero when its host bundle could not be
+// recorded, though the rest of it stands.
 export async function runInstall(
   args: readonly string[],
   bundle: string,
   world: World & RecordWorld,
   platform: NodeJS.Platform,
-): Promise<void> {
-  process.stdout.write(
-    installSuccessMessage(install(args, bundle, world, platform)),
-  );
+): Promise<number> {
+  const recording = install(args, bundle, world, platform);
+  const fails = recordingFails(recording);
+  process[fails ? "stderr" : "stdout"].write(installMessage(recording));
 
   // Last: a stale-version warning is the final thing on screen, and the
   // lookup starts only after the synchronous work above — spawnSync blocks
@@ -773,6 +784,7 @@ export async function runInstall(
     ),
   );
   process[report.stream].write(report.text);
+  return fails ? 1 : 0;
 }
 
 // [LAW:types-are-the-program] What the install does to Claude Code's
@@ -872,5 +884,5 @@ export const __test__ = {
   planSettings,
   resolveRenderEntry,
   stagedEntryKind,
-  installSuccessMessage,
+  installMessage,
 };

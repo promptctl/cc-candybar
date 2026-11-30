@@ -13,7 +13,11 @@ import {
   type UnusableRecord,
 } from "../src/daemon/host-bundle";
 import { hostBundlePath } from "../src/daemon/paths";
-import { recordIfInstall, recordingMessage } from "../src/install/record";
+import {
+  recordIfInstall,
+  recordingFails,
+  recordingMessage,
+} from "../src/install/record";
 import type { RecordWorld } from "../src/install/world";
 import {
   PRINT_BUNDLE_ENV,
@@ -260,35 +264,33 @@ describe("the statusline's client says which bundle is recorded", () => {
     );
   });
 
+  // A command that names no bundle says nothing of which bundle the bar runs,
+  // so it is never taken for one that runs another, and the deploy fails.
   test.each([
-    ["prints something else", "echo hello", 'it printed "hello"'],
-    ["fails", "echo nope >&2; exit 3", "it exited with code 3: nope"],
+    ["prints something else", "echo hello", 'printed "hello"'],
+    ["fails", "echo nope >&2; exit 3", "exited with code 3: nope"],
     [
       "names a bundle that is not there",
       `printf %s ${singleQuoted(printedBundle("/gone/dist/index.mjs"))}`,
-      "it named /gone/dist/index.mjs, which is not there",
+      "named /gone/dist/index.mjs, which is not there",
     ],
   ])(
-    "a statusline that %s names no bundle, and says why",
+    "a statusline that %s does not say which bundle it runs, and fails",
     (_name, command, why) => {
       const { root, world, userFile } = machine();
       const bundle = bundleIn(root, "checkout");
       writeJson(userFile, running(command));
       const outcome = recordIfInstall(bundle, world);
-      expect(outcome).toMatchObject({
-        kind: "declined",
-        client: { kind: "unnamed" },
-      });
-      expect(recordingMessage(outcome)).toContain(
-        `and it names no bundle: ${why}.`,
+      expect(recordingFails(outcome)).toBe(true);
+      expect(recordingMessage(outcome)).toBe(
+        `Host bundle not recorded: the statusLine command in ${userFile} is ${command}, and it did not say which bundle it runs: ${why}.\n`,
       );
       expect(recorded(world).kind).toBe("absent");
     },
   );
 
-  // A question that got no answer is not a statusline that runs another
-  // bundle: the deploy fails, naming why, and records nothing.
-  test("a statusline that could not be asked fails, saying why, and records nothing", () => {
+  // How the command ended is only the reason there is no answer.
+  test("a statusline that never answers does not say which bundle it runs, and fails", () => {
     const { root, world, userFile } = machine();
     const { bundle, client } = checkoutClient(root, "checkout");
     writeJson(userFile, running(client));
@@ -309,10 +311,44 @@ describe("the statusline's client says which bundle is recorded", () => {
             : world.launcher.launchSync(opts),
       },
     };
-    expect(() => recordIfInstall(bundle, unanswering)).toThrow(
-      `the statusLine command in ${userFile} is ${client}, and it could not be asked which bundle it runs: timed out after 10000ms`,
+    const outcome = recordIfInstall(bundle, unanswering);
+    expect(recordingFails(outcome)).toBe(true);
+    expect(recordingMessage(outcome)).toBe(
+      `Host bundle not recorded: the statusLine command in ${userFile} is ${client}, and it did not say which bundle it runs: timed out after 10000ms.\n`,
     );
     expect(recorded(world).kind).toBe("absent");
+  });
+
+  // A wrapper can fail, or hang until it is ended, after its client has
+  // answered; the answer is still the client's.
+  test("a client that answered is heard though the command around it then fails or is ended", () => {
+    const { root, world, userFile } = machine();
+    const { bundle, client } = checkoutClient(root, "checkout");
+    writeJson(userFile, running(`${client}; exit 1`));
+    expect(recordIfInstall(bundle, world).kind).toBe("recorded");
+
+    fs.rmSync(hostBundlePath(world.host));
+    writeJson(userFile, running(client));
+    const endedAfterAnswering: RecordWorld = {
+      ...world,
+      launcher: {
+        launchSync: (opts) => {
+          const r = world.launcher.launchSync(opts);
+          return opts.category === "install.statusline"
+            ? {
+                ok: false,
+                reason: "timeout",
+                error: "timed out after 10000ms",
+                stdout: r.stdout,
+                stderr: "",
+                exitCode: null,
+                signal: "SIGTERM",
+              }
+            : r;
+        },
+      },
+    };
+    expect(recordIfInstall(bundle, endedAfterAnswering).kind).toBe("recorded");
   });
 
   test.each([
@@ -357,7 +393,7 @@ describe("the statusline's client says which bundle is recorded", () => {
         path.join(managedDir, "managed-settings.json"),
         running(managed.client),
       );
-      expect(recordIfInstall(user.bundle, world).kind).toBe("declined");
+      expect(recordIfInstall(user.bundle, world).kind).toBe("runs-another");
       expect(recordIfInstall(managed.bundle, world).kind).toBe("recorded");
     });
 

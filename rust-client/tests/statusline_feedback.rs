@@ -64,6 +64,22 @@ impl Client {
         log
     }
 
+    // Asks the binary at `exe` which bundle it runs, as an install does, and
+    // returns the bundle it handed Node.
+    fn ask_which_bundle(&self, exe: &PathBuf) -> String {
+        let log = self.node_that_records_its_arguments();
+        let output = Command::new(exe)
+            .env_clear()
+            .env("HOME", &self.home)
+            .env("PATH", &self.home)
+            .env("CC_CANDYBAR_PRINT_BUNDLE", "1")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{:?}", output.stderr);
+        fs::read_to_string(&log).unwrap().trim_end().to_owned()
+    }
+
     fn tick(&self, reply: Option<Value>, xdg_state_home: Option<&str>) -> String {
         let socket = self.home.join("host.sock");
         if let Some(reply) = reply {
@@ -218,25 +234,30 @@ fn timeouts_show_a_copyable_hint_and_keep_only_successful_frames() {
 #[test]
 fn the_bundle_question_goes_to_node_with_the_bundle_beside_the_binary() {
     let client = Client::new();
-    let log = client.node_that_records_its_arguments();
-    let output = Command::new(env!("CARGO_BIN_EXE_cc-candybar"))
-        .env_clear()
-        .env("HOME", &client.home)
-        .env("PATH", &client.home)
-        .env("CC_CANDYBAR_PRINT_BUNDLE", "1")
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{:?}", output.stderr);
-    let exe = PathBuf::from(env!("CARGO_BIN_EXE_cc-candybar"));
+    assert_eq!(
+        client.ask_which_bundle(&PathBuf::from(env!("CARGO_BIN_EXE_cc-candybar"))),
+        beside_the_binary()
+    );
+}
+
+// A statusLine command can name a symlink to the binary. The bundle beside the
+// binary is beside the file the link reaches, not beside the link.
+#[test]
+fn a_symlink_to_the_binary_names_the_bundle_beside_the_binary() {
+    let client = Client::new();
+    let link = client.home.join("linked/bin/cc-candybar");
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_cc-candybar"), &link).unwrap();
+    assert_eq!(client.ask_which_bundle(&link), beside_the_binary());
+}
+
+fn beside_the_binary() -> String {
+    let exe = fs::canonicalize(env!("CARGO_BIN_EXE_cc-candybar")).unwrap();
     let beside = exe
         .parent()
         .unwrap()
         .join("..")
         .join("dist")
         .join("index.mjs");
-    assert_eq!(
-        fs::read_to_string(&log).unwrap().trim_end(),
-        beside.to_str().unwrap()
-    );
+    beside.to_str().unwrap().to_owned()
 }

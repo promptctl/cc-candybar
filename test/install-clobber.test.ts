@@ -6,12 +6,8 @@ import { __test__ } from "../src/install";
 import { PLATFORM_PACKAGES } from "../src/install/platforms";
 import { shellWord } from "../src/shell-word";
 
-const {
-  planSettings,
-  stagedEntryKind,
-  resolveRenderEntry,
-  installSuccessMessage,
-} = __test__;
+const { planSettings, stagedEntryKind, resolveRenderEntry, installMessage } =
+  __test__;
 
 // Every temp dir is registered here and removed once after the whole file, so
 // tests stay free to create as many as they need without leaking into /tmp.
@@ -186,7 +182,7 @@ describe("a settings file that is not the shape install reads", () => {
   });
 });
 
-describe("installSuccessMessage", () => {
+describe("installMessage", () => {
   // Same contract as --help's own text (test/help-text.test.ts): the tip names
   // the surface the controls live on, with the glyph read from the synthesis
   // that renders it rather than spelled again here.
@@ -199,7 +195,7 @@ describe("installSuccessMessage", () => {
   const recorded = { kind: "recorded", bundle: "/b", statusLine } as const;
 
   test("points at the settings menu, with the glyph the bar actually renders", () => {
-    const msg = installSuccessMessage(recorded);
+    const msg = installMessage(recorded);
     expect(msg).toMatch(
       /theme\/style\/variation\/shade\/endcaps\/wrap\/padding controls/i,
     );
@@ -208,15 +204,29 @@ describe("installSuccessMessage", () => {
 
   // A restart picks up only what the statusline runs.
   test("says to restart only when the statusline runs what was installed", () => {
-    expect(installSuccessMessage(recorded)).toContain("Restart Claude Code");
-    const declined = installSuccessMessage({
-      kind: "declined",
+    expect(installMessage(recorded)).toContain("Restart Claude Code");
+    const another = installMessage({
+      kind: "runs-another",
       bundle: "/b",
       statusLine,
-      client: { kind: "named", bundle: "/other" },
+      runs: "/other",
     });
-    expect(declined).not.toContain("Restart Claude Code");
-    expect(declined).toContain("The bar does not run it");
+    expect(another).not.toContain("Restart Claude Code");
+    expect(another).toContain("The bar does not run it");
+  });
+
+  // A statusline that did not say which bundle it runs says nothing about
+  // what the bar runs, so the install is neither complete nor run by no bar.
+  test("calls an install whose statusline did not say incomplete, and claims nothing of the bar", () => {
+    const unanswered = installMessage({
+      kind: "unanswered",
+      statusLine,
+      why: "exited with code 1",
+    });
+    expect(unanswered).toMatch(/^✗ install incomplete/);
+    expect(unanswered).not.toContain("✓");
+    expect(unanswered).not.toContain("The bar does not run it");
+    expect(unanswered).not.toContain("Restart Claude Code");
   });
 });
 

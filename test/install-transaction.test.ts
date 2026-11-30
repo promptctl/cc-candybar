@@ -256,17 +256,17 @@ describe("what install does to a command it did not write", () => {
     expect(statusLineCommand()).toBe(shellWord(stagedBin()));
   });
 
-  test("a command that does not run the staged entry is kept, and no bundle is recorded", () => {
+  test("a command that does not say which bundle it runs is kept, and no bundle is recorded", () => {
     const { world: w } = world();
     writeSettings({
       statusLine: { type: "command", command: "/usr/bin/other" },
     });
-    install([], checkout("v1"), w, "darwin");
+    expect(install([], checkout("v1"), w, "darwin").kind).toBe("unanswered");
     expect(statusLineCommand()).toBe("/usr/bin/other");
     expect(readHostBundle(w.host).kind).toBe("absent");
     expect(out.join("")).toContain("re-run with --force");
     expect(out.join("")).toContain(
-      `Host bundle not recorded: ${stagedDist()} is not the install. The statusLine command in ${settingsFile()} is /usr/bin/other, and it names no bundle: it printed nothing.`,
+      `Host bundle not recorded: the statusLine command in ${settingsFile()} is /usr/bin/other, and it did not say which bundle it runs: printed nothing.`,
     );
   });
 
@@ -291,6 +291,30 @@ describe("what install does to a command it did not write", () => {
     expect(fs.readFileSync(record(), "utf8")).toBe("/old/dist/index.mjs\n");
     expect(out.join("")).toContain(
       `Host bundle not recorded: ${stagedDist()} is not the install. The statusLine command in ${path.join(managedDir(), "managed-settings.json")} is /opt/managed/cc-candybar, and it runs ${managed}.`,
+    );
+  });
+
+  // A statusline that never answers says nothing of which bundle the bar runs,
+  // and nothing else the install does rests on the answer.
+  test("a statusline that gives no answer leaves the record as it was, and the install stands", () => {
+    const { world: w } = world({
+      sh: {
+        ok: false,
+        reason: "timeout",
+        error: "timed out after 10000ms",
+        stdout: "",
+      },
+    });
+    fs.mkdirSync(path.dirname(record()), { recursive: true });
+    fs.writeFileSync(record(), "/old/dist/index.mjs\n");
+
+    expect(install([], checkout("v1"), w, "darwin").kind).toBe("unanswered");
+
+    expect(statusLineCommand()).toBe(shellWord(stagedBin()));
+    expect(fs.readFileSync(stagedDist(), "utf8")).toBe("// bundle v1\n");
+    expect(fs.readFileSync(record(), "utf8")).toBe("/old/dist/index.mjs\n");
+    expect(out.join("")).toContain(
+      `and it did not say which bundle it runs: timed out after 10000ms.`,
     );
   });
 
@@ -358,19 +382,6 @@ describe("an install that fails", () => {
       ...before,
       [path.relative(home, record())]: "644 /theirs/dist/index.mjs\n",
     });
-  });
-
-  // A statusline that never answers leaves unknown which bundle the bar runs,
-  // so the install does not stand on it, nor say that the bar does not run it.
-  test("when the statusline gives no answer, says so and puts back every change", () => {
-    const before = installedThenStale();
-    const { world: w } = world({
-      sh: { ok: false, reason: "timeout", error: "timed out after 10000ms" },
-    });
-    expect(() => install([], checkout("v2"), w, "darwin")).toThrow(
-      `the statusLine command in ${settingsFile()} is ${shellWord(stagedBin())}, and it could not be asked which bundle it runs: timed out after 10000ms\nThe install put back every change it made.`,
-    );
-    expect(tree()).toEqual(before);
   });
 
   // The statusline the record follows is read before the first change.
