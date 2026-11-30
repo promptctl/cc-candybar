@@ -10,9 +10,9 @@
 //
 // [LAW:one-type-per-behavior] `exec`/`execFile`/`spawn` and their sync twins
 // are seven names for one act. `LaunchOpts` is the single shape, and a waited
-// launch has one form: it is awaited. A blocking form cannot end the child's
-// group, because nothing in the process runs while `spawnSync` holds it: no
-// timer can signal the group and no lifeline can be told the group's id.
+// launch never blocks: its caller awaits it. A blocking form cannot end the
+// child's group, because nothing in the process runs while `spawnSync` holds
+// it: no timer can signal the group and no lifeline can be told the group's id.
 //
 // [LAW:dataflow-not-control-flow] Categories flow through one boundary as
 // data; the body is the same code path for every category. The metering layer
@@ -967,8 +967,9 @@ async function launchPiped(
   });
 }
 
-// [LAW:single-enforcer] Every captured launch reports its exit here. A peer
-// leaving its input unread can change how the pipe ends, never how it exited.
+// [LAW:single-enforcer] A waited child that ended on its own reports its exit
+// here; one the launcher ended is concluded by that cause. A peer leaving its
+// input unread can change how the pipe ends, never how it exited.
 function childVerdict(
   exitCode: number | null,
   signal: NodeJS.Signals | null,

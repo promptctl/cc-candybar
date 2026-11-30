@@ -62,10 +62,11 @@ orphans. The structural fix is detailed in **Findings → F2** below.
 
 ## Spawn inventory — Node runtime
 
-All Node-side spawns go through `src/proc/launch.ts`. This is enforced by
-having `node:child_process` imported in exactly one source file (verified by
-grep: `import.*from "node:child_process"` matches only `src/proc/launch.ts`
-and the unrelated `scripts/publish.mjs`).
+All Node-side spawns go through `src/proc/launch.ts`, whose OS side is
+`src/proc/spawner.ts`. This is enforced by having `node:child_process`
+imported in exactly one runtime source file (verified by grep:
+`grep -rl 'from "node:child_process"' src` matches only `src/proc/spawner.ts`;
+`scripts/` is build and bench tooling, not runtime).
 
 ### The launch primitive — `src/proc/launch.ts`
 
@@ -97,9 +98,9 @@ a new category here — that forces code review of the pattern.
 | `src/var-system/sources.ts` (`execShell`) | `user-shell` | async | no | `/bin/sh -c <user-command>` for `declareShell` variables. **No timeout.** Currently unused at runtime (see **F6**). |
 | `src/daemon/server.ts` (`clickCopy`) | `click.pbcopy` | sync | no | Click verb `copy`: `/usr/bin/pbcopy <stdin>`. |
 | `src/daemon/server.ts` (`clickOpenVscode`) | `click.open` | sync | no | Click verb `open-vscode`: `/usr/bin/open -a "Visual Studio Code" <path>`. |
-| `src/install/index.ts` | `install.codesign` | sync | no | `codesign` ad-hoc signs the assembled URL-handler `.app`. One-shot during `cc-candybar install`. |
-| `src/install/index.ts` | `install.killall` | sync | no | `killall` quits the resident handler a previous install left running, so Launch Services starts the new one. |
-| `src/install/index.ts` | `install.lsregister` | sync | no | `lsregister -f <bundle>` to register `cc-candybar://`. |
+| `src/install/index.ts` | `install.codesign` | async | no | `codesign` ad-hoc signs the assembled URL-handler `.app`. One-shot during `cc-candybar install`. |
+| `src/install/index.ts` | `install.killall` | async | no | `killall` quits the resident handler a previous install left running, so Launch Services starts the new one. |
+| `src/install/index.ts` | `install.lsregister` | async | no | `lsregister -f <bundle>` to register `cc-candybar://`. |
 | `src/install/index.ts` | `install.pbcopy` | sync | no | URL-handler-side `copy` verb (daemon-down fallback). |
 | `src/install/index.ts` | `install.open` | sync | no | URL-handler-side `open-vscode` verb (daemon-down fallback). |
 | `src/daemon/acquire.ts` (`spawnDaemonDetachedReal`) | `daemon-spawn` | sync | **yes** | The one place a daemon process is born. `node --max-old-space-size=400 <script> daemon`, `detached:true`, `stdio:"ignore"`. |

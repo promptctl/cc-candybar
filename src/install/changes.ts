@@ -58,7 +58,9 @@ export class InstallChanges {
     const staging = this.stage(dest);
     fs.writeFileSync(staging, bytes, { flag: "wx", mode });
     if (mode !== undefined) fs.chmodSync(staging, mode);
-    this.publish(dest, staging);
+    // The old file is linked aside, so its path never stands empty. A link
+    // refuses a directory, so a file never replaces one.
+    this.publish(dest, staging, fs.linkSync);
   }
 
   async replaceDir(
@@ -67,7 +69,9 @@ export class InstallChanges {
   ): Promise<void> {
     const staging = this.stage(dest);
     await build(staging);
-    this.publish(dest, staging);
+    // A directory cannot be linked, so whatever stands at its path is moved
+    // aside.
+    this.publish(dest, staging, fs.renameSync);
   }
 
   private stage(dest: string): string {
@@ -76,7 +80,13 @@ export class InstallChanges {
     return staging;
   }
 
-  private publish(dest: string, staging: string): void {
+  // [LAW:dataflow-not-control-flow] How the old path is set aside is the
+  // caller's, handed in as the operation itself.
+  private publish(
+    dest: string,
+    staging: string,
+    setAside: (from: string, to: string) => void,
+  ): void {
     const contents = contentsOf(staging);
     const installed = fileIdentity(staging)!;
     this.land(() => {
@@ -91,12 +101,7 @@ export class InstallChanges {
         installed,
         contents,
       });
-      // A file's old self is linked aside, so its path never stands empty; a
-      // directory cannot be linked, so it is moved aside.
-      if (old !== null) {
-        if (fs.lstatSync(dest).isDirectory()) fs.renameSync(dest, old);
-        else fs.linkSync(dest, old);
-      }
+      if (old !== null) setAside(dest, old);
       fs.renameSync(staging, dest);
     });
   }
