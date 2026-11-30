@@ -2,60 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-999",
-      "ref": "refs/pull/999/merge",
-      "sha": "a1182043738fbe808ca4ebb214a4eb3b2e9dfe5b",
-      "timestamp": "2026-11-30T20:48:08.256Z",
-      "commits": [
-        {
-          "sha": "a1182043738fbe808ca4ebb214a4eb3b2e9dfe5b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T20:45:49Z",
-          "message": "Merge f099e39b2e7e0c4e6625e355010410e3828671bf into ee529b17332e20941e2e038f4275a30fc760dcef\n"
-        },
-        {
-          "sha": "f099e39b2e7e0c4e6625e355010410e3828671bf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T13:45:37-07:00",
-          "message": "ci: release and publish run on the gate's verdict, past a skipped Mac build\n\nGitHub's default job condition is false after any skip up the needs chain,\neven past a gate that ran under always() and passed. The macOS build skips\nwhenever an earlier build is the Mac apps' proof, so release would skip on\nevery push that leaves the Mac apps unchanged, and publish on every tag.\nBoth now read the gate's result as data. A probe run showed the default\ncondition skipped and the explicit one ran past a passing gate, and stayed\nskipped behind a failing one.\n"
-        },
-        {
-          "sha": "7f6351fdbe84dc75d3ccfaee6c0f0c4c83a71bb3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T13:32:53-07:00",
-          "message": "ci: the cache's scope is the Mac apps' trust boundary, and a build that ran answers for itself\n\n- Drop the attestation layer: it bound the bytes to neither the key nor a\n  trusted ref, and every job that can write main's cache already holds a\n  token that can write the repository.\n- A Mac build that passed in this run passes the gate on its own, so a gate\n  never races another run's upload; the concurrency group goes with it. A\n  build that did not run still defers to a passed build found.\n- The gate prints the two facts the Mac verdict rests on, and gates the\n  native builds too, so release needs only the gate.\n- The helper step names whether it kept the published bytes or rebuilt from\n  changed sources, and fails when unchanged sources were rebuilt. The\n  published package's name comes from its manifest.\n"
-        },
-        {
-          "sha": "f36dcee9dc16313968740417cbd3044c0f3db765",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T13:15:04-07:00",
-          "message": "ci: the Mac apps' proof judges a failed build, keeps the approved helper, and ships attested bytes\n\n- The gate knows `abandoned`, the result GitHub reports for a job no runner\n  took, and a Mac build that ran and failed fails the gate whatever entry\n  another run saved. Each failure is its own annotation.\n- The window helper starts from the published package, so its approved bytes\n  no longer depend on a cache that evicts after a week idle.\n- The Xcode is pinned in the hashed action, so the key names the toolchain.\n- The entry is saved only with every app present, attested on main and tags,\n  and publish ships it only after verifying the attestation, naming the run\n  that built it.\n- Builds of one key on one ref take turns, so a gate never races an upload.\n- actionlint checks every workflow's wiring in Static checks.\n"
-        },
-        {
-          "sha": "3e8999d0ad3e4dfa4d768b649e9040679121e078",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:17:59-07:00",
-          "message": "ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n"
-        }
-      ]
-    },
-    {
       "version": "pr-993",
       "ref": "refs/pull/993/merge",
-      "sha": "8c9343630ff2f233c28a4ee8976144fffadf241c",
-      "timestamp": "2026-11-30T20:38:48.215Z",
+      "sha": "74f32712879f2ca00f0fc9bdbeb219c690be3b96",
+      "timestamp": "2026-11-30T20:56:34.385Z",
       "commits": [
         {
-          "sha": "8c9343630ff2f233c28a4ee8976144fffadf241c",
+          "sha": "74f32712879f2ca00f0fc9bdbeb219c690be3b96",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T20:37:36Z",
-          "message": "Merge a8760eba0ca6ed310b11241063b868b61159c655 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+          "timestamp": "2026-11-30T20:55:31Z",
+          "message": "Merge 1acf973462d3a98dc2e989fb8fb770c9f5d1272f into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+        },
+        {
+          "sha": "1acf973462d3a98dc2e989fb8fb770c9f5d1272f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T13:54:29-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/observer-race\n"
         },
         {
           "sha": "a8760eba0ca6ed310b11241063b868b61159c655",
@@ -133,6 +97,49 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-29T09:04:30-07:00",
           "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-999",
+      "ref": "refs/pull/999/merge",
+      "sha": "a1182043738fbe808ca4ebb214a4eb3b2e9dfe5b",
+      "timestamp": "2026-11-30T20:48:08.256Z",
+      "commits": [
+        {
+          "sha": "a1182043738fbe808ca4ebb214a4eb3b2e9dfe5b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T20:45:49Z",
+          "message": "Merge f099e39b2e7e0c4e6625e355010410e3828671bf into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+        },
+        {
+          "sha": "f099e39b2e7e0c4e6625e355010410e3828671bf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T13:45:37-07:00",
+          "message": "ci: release and publish run on the gate's verdict, past a skipped Mac build\n\nGitHub's default job condition is false after any skip up the needs chain,\neven past a gate that ran under always() and passed. The macOS build skips\nwhenever an earlier build is the Mac apps' proof, so release would skip on\nevery push that leaves the Mac apps unchanged, and publish on every tag.\nBoth now read the gate's result as data. A probe run showed the default\ncondition skipped and the explicit one ran past a passing gate, and stayed\nskipped behind a failing one.\n"
+        },
+        {
+          "sha": "7f6351fdbe84dc75d3ccfaee6c0f0c4c83a71bb3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T13:32:53-07:00",
+          "message": "ci: the cache's scope is the Mac apps' trust boundary, and a build that ran answers for itself\n\n- Drop the attestation layer: it bound the bytes to neither the key nor a\n  trusted ref, and every job that can write main's cache already holds a\n  token that can write the repository.\n- A Mac build that passed in this run passes the gate on its own, so a gate\n  never races another run's upload; the concurrency group goes with it. A\n  build that did not run still defers to a passed build found.\n- The gate prints the two facts the Mac verdict rests on, and gates the\n  native builds too, so release needs only the gate.\n- The helper step names whether it kept the published bytes or rebuilt from\n  changed sources, and fails when unchanged sources were rebuilt. The\n  published package's name comes from its manifest.\n"
+        },
+        {
+          "sha": "f36dcee9dc16313968740417cbd3044c0f3db765",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T13:15:04-07:00",
+          "message": "ci: the Mac apps' proof judges a failed build, keeps the approved helper, and ships attested bytes\n\n- The gate knows `abandoned`, the result GitHub reports for a job no runner\n  took, and a Mac build that ran and failed fails the gate whatever entry\n  another run saved. Each failure is its own annotation.\n- The window helper starts from the published package, so its approved bytes\n  no longer depend on a cache that evicts after a week idle.\n- The Xcode is pinned in the hashed action, so the key names the toolchain.\n- The entry is saved only with every app present, attested on main and tags,\n  and publish ships it only after verifying the attestation, naming the run\n  that built it.\n- Builds of one key on one ref take turns, so a gate never races an upload.\n- actionlint checks every workflow's wiring in Static checks.\n"
+        },
+        {
+          "sha": "3e8999d0ad3e4dfa4d768b649e9040679121e078",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T12:17:59-07:00",
+          "message": "ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n"
         }
       ]
     },
