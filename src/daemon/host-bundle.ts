@@ -1,14 +1,14 @@
 import path from "node:path";
 import type { Host } from "../host";
-import { writeAtomic } from "../utils/atomic-write";
 import { presence } from "../utils/presence";
 import { readTextIfPresent } from "../utils/regular-text";
 import { ABSENT, failed, ok, type Outcome } from "../utils/outcome";
 import { hostBundlePath } from "./paths";
 
 // The host's bundle record: which `index.mjs` the install runs the host from.
-// [LAW:single-enforcer] Both install paths record hostBundleRecordText's
-// representation. A client resolves the record here before starting a host.
+// [LAW:single-enforcer] The install and a checkout's deploy write it through
+// one step (src/install/record.ts), in hostBundleRecordText's representation.
+// A client resolves the record here before starting a host.
 // The Rust client mirrors the read (rust-client/src/main.rs read_host_bundle).
 // check-protocol verifies the record's filename across clients.
 
@@ -76,8 +76,4 @@ export function hostBundleRecordText(bundle: string): string {
     throw new Error(`host bundle must be an absolute path: ${bundle}`);
   }
   return `${bundle}\n`;
-}
-
-export function recordHostBundle(host: Host, bundle: string): void {
-  writeAtomic(hostBundlePath(host), hostBundleRecordText(bundle));
 }

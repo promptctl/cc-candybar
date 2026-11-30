@@ -56,17 +56,15 @@ const FRAME_HEADER_BYTES: usize = 4;
 fn main() {
     let argv: Vec<String> = env::args().collect();
 
-    // [LAW:single-enforcer] Node answers which bundle this client runs
-    // (src/cli-flags.ts): the bundle this binary execs is the one it names,
-    // so the question goes there whatever else the command line asks.
     let asked_which_bundle = env::var_os(PRINT_BUNDLE_ENV).is_some_and(|v| !v.is_empty());
-    if let Some(run) = native_subcommand(&argv).filter(|_| !asked_which_bundle) {
-        run(&argv[2..]);
-    }
-    if asked_which_bundle || should_dispatch_to_node(&argv, unsafe { libc::isatty(0) } == 1) {
-        exec_node_fallback(&argv);
-        eprintln!("cc-candybar: failed to exec node fallback");
-        std::process::exit(1);
+    match dispatch(&argv, unsafe { libc::isatty(0) } == 1, asked_which_bundle) {
+        Dispatch::Native(run) => run(&argv[2..]),
+        Dispatch::Node => {
+            exec_node_fallback(&argv);
+            eprintln!("cc-candybar: failed to exec node fallback");
+            std::process::exit(1);
+        }
+        Dispatch::Render => {}
     }
 
     // Parse stdin once for the request and the session's last-render cache.
@@ -174,6 +172,31 @@ const NODE_FLAGS: [&str; 4] = ["--help", "-h", "--version", "-V"];
 
 // Mirrors PRINT_BUNDLE_ENV in src/cli-flags.ts (diffed by check-protocol).
 const PRINT_BUNDLE_ENV: &str = "CC_CANDYBAR_PRINT_BUNDLE";
+
+// Where an invocation runs.
+enum Dispatch {
+    Native(NativeSubcommand),
+    Node,
+    Render,
+}
+
+// [LAW:single-enforcer] The one decision of where an invocation runs. Node
+// answers which bundle this client runs (src/cli-flags.ts): the bundle this
+// binary execs is the one it names, so the question goes there whatever the
+// command line asks, a native subcommand included.
+fn dispatch(argv: &[String], stdin_is_tty: bool, asked_which_bundle: bool) -> Dispatch {
+    if asked_which_bundle {
+        return Dispatch::Node;
+    }
+    if let Some(run) = native_subcommand(argv) {
+        return Dispatch::Native(run);
+    }
+    if should_dispatch_to_node(argv, stdin_is_tty) {
+        Dispatch::Node
+    } else {
+        Dispatch::Render
+    }
+}
 
 fn should_dispatch_to_node(argv: &[String], stdin_is_tty: bool) -> bool {
     // --help / -h / --version / -V anywhere → Node answers.
@@ -1720,6 +1743,31 @@ mod tests {
         ] {
             assert!(native_subcommand(&argv(args)).is_none(), "{args:?}");
         }
+    }
+
+    // Asked which bundle it runs, the client hands the question to Node from
+    // any command line: a render, a native subcommand, a Node subcommand.
+    #[test]
+    fn dispatch_sends_the_bundle_question_to_node() {
+        for args in [
+            &["cc-candybar"][..],
+            &["cc-candybar", "--config", "x.json5"][..],
+            &["cc-candybar", "follow"][..],
+            &["cc-candybar", "install"][..],
+        ] {
+            assert!(
+                matches!(dispatch(&argv(args), false, true), Dispatch::Node),
+                "{args:?}"
+            );
+        }
+        assert!(matches!(
+            dispatch(&argv(&["cc-candybar", "follow"]), false, false),
+            Dispatch::Native(_)
+        ));
+        assert!(matches!(
+            dispatch(&argv(&["cc-candybar"]), false, false),
+            Dispatch::Render
+        ));
     }
 
     // The render hot path (flags only, or no args) stays on the Rust render path.

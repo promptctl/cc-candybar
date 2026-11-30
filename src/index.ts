@@ -16,14 +16,14 @@ import {
 } from "./host";
 import type { Timekeeper } from "./time";
 import {
-  claudeSettingsFiles,
   runInstall,
   runInstallUrlHandler,
-  runRecordHostBundle,
   runUrlHandle,
   stableAttachPreload,
 } from "./install";
-import type { RecordWorld } from "./install/record";
+import { recordIfInstall } from "./install/record";
+import type { RecordWorld } from "./install/world";
+import { claudeSettingsFiles } from "./claude-settings";
 import { runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
 import { tryRenderViaDaemon } from "./daemon/client";
@@ -71,7 +71,11 @@ function recordingWorld(): World & RecordWorld {
   const world = commandWorld();
   return {
     ...world,
-    claudeSettings: claudeSettingsFiles(world.host, process.platform),
+    claudeSettings: claudeSettingsFiles(
+      world.host,
+      process.platform,
+      process.cwd(),
+    ),
   };
 }
 
@@ -109,7 +113,7 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
     process.exit(0);
   },
   "record-host-bundle": async () => {
-    runRecordHostBundle(RUNNING_BUNDLE, recordingWorld());
+    recordIfInstall(RUNNING_BUNDLE, recordingWorld());
     process.exit(0);
   },
   "install-url-handler": async () => {

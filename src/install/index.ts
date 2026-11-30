@@ -22,7 +22,6 @@ import {
   remoteSocketDir,
 } from "../daemon/paths";
 import type { Host, World } from "../host";
-import type { OneShotLauncher } from "../proc/launch";
 import { tryClickViaDaemon } from "../daemon/client";
 import type { BusyPhase, FailureOutcome } from "../daemon/client-transport";
 import type { PermanentOutcome } from "../daemon/foundations/protocol";
@@ -31,16 +30,11 @@ import { DOOR_GLYPH } from "../config/disclosure";
 import { PACKAGE_VERSION } from "../version";
 import { shellWord, singleQuoted } from "../shell-word";
 import {
-  claudeConfigDir,
-  claudeManagedSettingsDir,
-  claudeSettingsPath,
-  detectClaudeConfigDir,
-  type ClaudeSettingsFiles,
-} from "../claude-settings";
-import {
   parseClaudeSettings,
-  parseStatusLine,
   readClaudeSettingsText,
+  sessionStatusLine,
+  settingsLevel,
+  type SettingsLevel,
 } from "../claude-settings-read";
 import {
   JSON_DIALECT,
@@ -56,21 +50,21 @@ import {
   REGISTRY_URL,
 } from "./currency";
 import { platformPackageFile, machinePlatform } from "./platforms";
-import { recordIfInstall, recordingMessage, type RecordWorld } from "./record";
+import { recordingStep, type Recording } from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
-import { changeInstallation, type InstallChanges } from "./changes";
+import {
+  changeInstallation,
+  type Finish,
+  type InstallChanges,
+} from "./changes";
+import type { InstallWorld, RecordWorld } from "./world";
+
+export type { InstallWorld } from "./world";
 
 const BUNDLE_ID = "com.cccandybar.url-handler";
 // The forwarder binary's name in a darwin platform package's `bin/`, as
 // .github/workflows/release.yml stages it.
 const FORWARDER_BIN = "cc-candybar-url-handler";
-
-// What an install acts on: the machine's facts, and the commands it runs to
-// their end (codesign, killall, lsregister).
-export interface InstallWorld {
-  readonly host: Host;
-  readonly launcher: Pick<OneShotLauncher, "launchSync">;
-}
 
 function appBundlePath(host: Host): string {
   return path.join(host.home, "Applications", `${APP_NAME}.app`);
@@ -384,7 +378,10 @@ function runStageRuntime(
   const sources = runtimeSources(sourceDist, platform);
   return changeInstallation(
     { host: { home: path.dirname(dir) }, launcher },
-    (changes) => stageRuntime(sources, dir, platform, changes, launcher),
+    (changes) => {
+      const staged = stageRuntime(sources, dir, platform, changes, launcher);
+      return () => staged;
+    },
   );
 }
 
@@ -520,13 +517,19 @@ function registerUrlHandler({ host, launcher }: InstallWorld): void {
   );
 }
 
-// Both installer commands prepare the same runtime and platform-owned app.
+// Both installer commands prepare the same runtime and platform-owned app: the
+// runtime staged, and the app registered once it is in place.
+interface Prepared {
+  readonly staged: StagedRuntime;
+  readonly finish: Finish<void>;
+}
+
 function prepareInstallation(
   bundle: string,
   world: InstallWorld,
   platform: NodeJS.Platform,
   changes: InstallChanges,
-): StagedRuntime {
+): Prepared {
   const forwarder =
     platform === "darwin"
       ? resolveForwarder(bundle, platform, world.host)
@@ -540,13 +543,12 @@ function prepareInstallation(
     changes,
     world.launcher,
   );
-  if (forwarder !== null) {
-    buildUrlHandler(forwarder, world, changes);
-    changes.afterPublish(() => registerUrlHandler(world));
-  } else {
+  if (forwarder === null) {
     changes.report("Skipping URL handler (cmd-click verbs are macOS-only).\n");
+    return { staged, finish: () => {} };
   }
-  return staged;
+  buildUrlHandler(forwarder, world, changes);
+  return { staged, finish: () => registerUrlHandler(world) };
 }
 
 export function runInstallUrlHandler(
@@ -557,8 +559,9 @@ export function runInstallUrlHandler(
   // Preconditions before any side effect: on a non-mac this fails with zero
   // files written, not after staging the runtime.
   ensureMacOS(platform);
-  changeInstallation(world, (changes) =>
-    prepareInstallation(bundle, world, platform, changes),
+  changeInstallation(
+    world,
+    (changes) => prepareInstallation(bundle, world, platform, changes).finish,
   );
 }
 
@@ -667,10 +670,14 @@ function formatPermanent(outcome: PermanentOutcome): string {
 // [LAW:one-source-of-truth] The door's glyph comes from config/disclosure.ts,
 // the same constant the bar's own settings door renders with, so this tip
 // can't drift from what the bar actually shows.
-function installSuccessMessage(): string {
+// [LAW:no-silent-failure] A restart picks up the staged runtime only when the
+// statusline runs it, so the message says which happened.
+function installSuccessMessage(recording: Recording): string {
   return (
     `✓ install complete.\n` +
-    `  Restart Claude Code to pick up the new statusline.\n` +
+    (recording.kind === "recorded"
+      ? `  Restart Claude Code to pick up the new statusline.\n`
+      : `  The bar does not run it: the host bundle was not recorded (above).\n`) +
     `  Tip: every bar carries a settings menu — click it (${DOOR_GLYPH} by\n` +
     `  default) for quick actions, preset switching, edit mode, and clickable\n` +
     `  theme/style/variation/shade/endcaps/wrap/padding controls.\n`
@@ -692,17 +699,16 @@ function installOptions(args: readonly string[]): { readonly force: boolean } {
 
 // The install, whole or not at all: every precondition is read before the
 // first change, and a step that fails puts back each change before it
-// (src/install/changes.ts). The record follows as a step of its own, once the
-// staged runtime is in place, because only then can the statusline's client
-// name it.
+// (src/install/changes.ts). Its last file is the host bundle's record, which
+// a statusline that runs another bundle leaves as it was.
 export function install(
   args: readonly string[],
   bundle: string,
   world: RecordWorld,
   platform: NodeJS.Platform,
-): void {
+): Recording {
   const { force } = installOptions(args);
-  const staged = changeInstallation(world, (changes) => {
+  return changeInstallation(world, (changes) => {
     const dir = supportDir(world.host, platform);
     const settingsPath = world.claudeSettings.userFile;
     const settings = planSettings(
@@ -711,8 +717,16 @@ export function install(
       stagedBinPath(dir),
       force,
     );
+    // [LAW:one-source-of-truth] The statusline every session runs once this
+    // install lands: the managed settings over the user's file as the install
+    // leaves it.
+    const record = recordingStep(
+      stagedDistPath(dir),
+      sessionStatusLine(world.claudeSettings, [settings.leaves]),
+      world,
+    );
 
-    const staged = prepareInstallation(bundle, world, platform, changes);
+    const prepared = prepareInstallation(bundle, world, platform, changes);
 
     const { change } = settings;
     if (change.kind === "set") {
@@ -728,9 +742,15 @@ export function install(
           `  To overwrite, re-run with --force.\n`,
       );
     }
-    return staged;
+    // [LAW:no-ambient-temporal-coupling] The record is a file, so it lands
+    // before the app is registered: no file step follows an effect outside
+    // the user's files.
+    return (published) => {
+      const recording = record(published);
+      prepared.finish(published);
+      return recording;
+    };
   });
-  runRecordHostBundle(staged.distPath, world);
 }
 
 export async function runInstall(
@@ -739,8 +759,9 @@ export async function runInstall(
   world: World & RecordWorld,
   platform: NodeJS.Platform,
 ): Promise<void> {
-  install(args, bundle, world, platform);
-  process.stdout.write(installSuccessMessage());
+  process.stdout.write(
+    installSuccessMessage(install(args, bundle, world, platform)),
+  );
 
   // Last: a stale-version warning is the final thing on screen, and the
   // lookup starts only after the synchronous work above — spawnSync blocks
@@ -758,42 +779,13 @@ export async function runInstall(
   process[report.stream].write(report.text);
 }
 
-// The settings files a user's sessions read. The CLI runs in the user's own
-// shell, so its CLAUDE_CONFIG_DIR is the one the Claude Code they launch from
-// it reads.
-export function claudeSettingsFiles(
-  host: Host,
-  platform: NodeJS.Platform,
-): ClaudeSettingsFiles {
-  return {
-    managedDir: claudeManagedSettingsDir(platform),
-    userFile: claudeSettingsPath(
-      claudeConfigDir(
-        detectClaudeConfigDir(host.env, process.cwd()),
-        host.home,
-      ),
-    ),
-  };
-}
-
-// The install's last step, and a checkout's whole one: a build is complete
-// without staging, so this is what makes a checkout the host's code when the
-// statusline runs its client (src/install/record.ts).
-export function runRecordHostBundle(bundle: string, world: RecordWorld): void {
-  process.stdout.write(
-    recordingMessage(
-      bundle,
-      recordIfInstall(bundle, world),
-      world.claudeSettings,
-    ),
-  );
-}
-
 // [LAW:types-are-the-program] What the install does to Claude Code's
 // settings, decided from the one read of them before anything changes: the
-// bytes it read, and whether it sets the command or keeps the user's.
+// bytes it read, whether it sets the command or keeps the user's, and what the
+// file then says of the statusline.
 interface SettingsPlan {
   readonly was: string | null;
+  readonly leaves: SettingsLevel;
   readonly change:
     | { readonly kind: "set"; readonly command: string; readonly text: string }
     | { readonly kind: "kept"; readonly command: string };
@@ -822,18 +814,22 @@ function planSettings(
     if (!(error instanceof Json5EditError)) throw error;
     throw new Error(`cannot edit ${settingsPath}: ${error.reason}`);
   }
-  const statusLine = parseStatusLine(settingsPath, settings.document);
+  const level = settingsLevel(settingsPath, settings.document);
+  const { statusLine } = level;
   const existing = statusLine?.command ?? null;
   const ours =
     existing === null ||
-    existing.trim() === "" ||
     (existing.startsWith(`pnpm dlx ${PACKAGE_NAME}@`) &&
       /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(
         existing.slice(`pnpm dlx ${PACKAGE_NAME}@`.length),
       )) ||
     [binPath, shellWord(binPath), singleQuoted(binPath)].includes(existing);
   if (!ours && !force)
-    return { was: text, change: { kind: "kept", command: existing } };
+    return {
+      was: text,
+      leaves: level,
+      change: { kind: "kept", command: existing },
+    };
 
   // [LAW:one-source-of-truth] Splices, not a rewrite, so every byte install
   // does not own survives: a statusLine object is amended, so its other keys
@@ -849,6 +845,7 @@ function planSettings(
   try {
     return {
       was: text,
+      leaves: { ...level, statusLine: { command } },
       change: {
         kind: "set",
         command,

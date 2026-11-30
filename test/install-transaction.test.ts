@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { hostOf } from "../scripts/lib/host";
 import { install, runInstallUrlHandler } from "../src/install/index";
-import type { RecordWorld } from "../src/install/record";
+import type { RecordWorld } from "../src/install/world";
 import { hostBundlePath, remoteSocketDir } from "../src/daemon/paths";
 import { readHostBundle } from "../src/daemon/host-bundle";
 import { printedBundle } from "../src/cli-flags";
@@ -179,19 +179,19 @@ describe("an install that lands", () => {
     expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: stagedDist() });
     expect(fs.statSync(remoteSocketDir(home)).mode & 0o777).toBe(0o700);
     // The statusline is asked which bundle it runs once the staged runtime is
-    // in place, after the last step of the install.
+    // in place, and the record lands before the app is registered.
     expect(ran).toEqual([
       "codesign",
       "codesign",
+      "sh",
       "killall",
       "lsregister",
-      "sh",
     ]);
     expect(out.join("")).toContain(
       `Set the statusLine command in ${settingsFile()}: ${shellWord(stagedBin())}`,
     );
     expect(out.join("")).toContain(
-      `Recorded ${stagedDist()} as the host's bundle`,
+      `Recorded ${stagedDist()} as the host's bundle: the statusLine command in ${settingsFile()} runs it`,
     );
     // No name the install staged or kept aside is left behind.
     expect(Object.keys(tree()).filter((k) => k.endsWith(".tmp"))).toEqual([]);
@@ -333,7 +333,42 @@ describe("an install that fails", () => {
     expect(() => install([], checkout("v2"), w, "darwin")).toThrow(
       /lsregister failed[^]*put back every change it made/,
     );
-    expect(ran).toEqual(["codesign", "codesign", "killall", "lsregister"]);
+    expect(ran).toEqual([
+      "codesign",
+      "codesign",
+      "sh",
+      "killall",
+      "lsregister",
+    ]);
+    expect(tree()).toEqual(before);
+  });
+
+  // The record is the install's last file, written as one of its changes: a
+  // write it cannot make puts back the runtime and the settings it published.
+  test("when the record cannot be written, keeps the record as it stands and puts back the rest", () => {
+    const before = installedThenStale();
+    const { world: w } = world(
+      {},
+      { sh: () => fs.writeFileSync(record(), "/theirs/dist/index.mjs\n") },
+    );
+    expect(() => install([], checkout("v2"), w, "darwin")).toThrow(
+      `${record()} changed while the install ran, so the install did not write it`,
+    );
+    expect(tree()).toEqual({
+      ...before,
+      [path.relative(home, record())]: "644 /theirs/dist/index.mjs\n",
+    });
+  });
+
+  // The statusline the record follows is read before the first change.
+  test("a managed settings file that does not parse refuses the install, naming it, before anything changes", () => {
+    const before = installedThenStale();
+    const broken = path.join(managedDir(), "managed-settings.json");
+    fs.mkdirSync(managedDir());
+    fs.writeFileSync(broken, JSON.stringify({ statusLine: "candybar" }));
+    expect(() => install([], checkout("v2"), world().world, "darwin")).toThrow(
+      `cannot read ${broken}: statusLine is "candybar", not an object`,
+    );
     expect(tree()).toEqual(before);
   });
 

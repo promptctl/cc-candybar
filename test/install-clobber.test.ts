@@ -188,12 +188,33 @@ describe("installSuccessMessage", () => {
   // Same contract as --help's own text (test/help-text.test.ts): the tip names
   // the surface the controls live on, with the glyph read from the synthesis
   // that renders it rather than spelled again here.
+  const statusLine = {
+    kind: "command",
+    command: shellWord(BIN),
+    from: FILE,
+    env: {},
+  } as const;
+  const recorded = { kind: "recorded", bundle: "/b", statusLine } as const;
+
   test("points at the settings menu, with the glyph the bar actually renders", () => {
-    const msg = installSuccessMessage();
+    const msg = installSuccessMessage(recorded);
     expect(msg).toMatch(
       /theme\/style\/variation\/shade\/endcaps\/wrap\/padding controls/i,
     );
     expect(msg).toContain(DOOR_GLYPH);
+  });
+
+  // A restart picks up only what the statusline runs.
+  test("says to restart only when the statusline runs what was installed", () => {
+    expect(installSuccessMessage(recorded)).toContain("Restart Claude Code");
+    const declined = installSuccessMessage({
+      kind: "declined",
+      bundle: "/b",
+      statusLine,
+      client: { kind: "named", bundle: "/other" },
+    });
+    expect(declined).not.toContain("Restart Claude Code");
+    expect(declined).toContain("The bar does not run it");
   });
 });
 

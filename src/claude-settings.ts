@@ -48,10 +48,14 @@ export function claudeManagedSettingsDir(platform: NodeJS.Platform): string {
   switch (platform) {
     case "darwin":
       return "/Library/Application Support/ClaudeCode";
-    case "win32":
-      return "C:\\Program Files\\ClaudeCode";
-    default:
+    case "linux":
       return "/etc/claude-code";
+    default:
+      // [LAW:no-silent-failure] cc-candybar runs on macOS and Linux. A guessed
+      // directory elsewhere would read no managed settings, unseen.
+      throw new Error(
+        `Claude Code's managed settings directory is not known on ${platform}`,
+      );
   }
 }
 
@@ -61,6 +65,24 @@ export function claudeManagedSettingsDir(platform: NodeJS.Platform): string {
 export interface ClaudeSettingsFiles {
   readonly managedDir: string;
   readonly userFile: string;
+}
+
+// The settings files of the Claude Code a user starts from a shell with `env`
+// in `cwd`: a command run from that shell reads the same CLAUDE_CONFIG_DIR.
+export function claudeSettingsFiles(
+  user: {
+    readonly env: Readonly<Record<string, string | undefined>>;
+    readonly home: string;
+  },
+  platform: NodeJS.Platform,
+  cwd: string,
+): ClaudeSettingsFiles {
+  return {
+    managedDir: claudeManagedSettingsDir(platform),
+    userFile: claudeSettingsPath(
+      claudeConfigDir(detectClaudeConfigDir(user.env, cwd), user.home),
+    ),
+  };
 }
 
 // [LAW:parse-dont-validate] A JSON object as a parse finds it: each member is

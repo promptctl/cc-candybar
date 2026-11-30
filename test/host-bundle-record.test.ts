@@ -4,23 +4,20 @@ import os from "node:os";
 import path from "node:path";
 import { hostOf } from "../scripts/lib/host";
 import { worldOf } from "./helpers/host";
-import { runRecordHostBundle } from "../src/install";
+import { seedHostBundle } from "./helpers/host-bundle";
 import {
+  hostBundleRecordText,
   readHostBundle,
-  recordHostBundle,
   watchedFiles,
   whyUnusable,
   type UnusableRecord,
 } from "../src/daemon/host-bundle";
 import { hostBundlePath } from "../src/daemon/paths";
-import {
-  recordIfInstall,
-  recordingMessage,
-  type RecordWorld,
-} from "../src/install/record";
+import { recordIfInstall, recordingMessage } from "../src/install/record";
+import type { RecordWorld } from "../src/install/world";
 import {
   PRINT_BUNDLE_ENV,
-  bundleOfAnswer,
+  parseBundleAnswer,
   printedBundle,
 } from "../src/cli-flags";
 import { shellWord, singleQuoted } from "../src/shell-word";
@@ -54,11 +51,68 @@ function bundleIn(root: string, name: string): string {
   return bundle;
 }
 
+// A machine of its own: a home (where the install claim is taken), a state
+// dir, the user's settings file and a managed settings dir.
+function machine() {
+  const { root } = stateRoot();
+  const home = path.join(root, "home");
+  fs.mkdirSync(home);
+  const claudeSettings = {
+    userFile: path.join(root, "claude", "settings.json"),
+    managedDir: path.join(root, "managed"),
+  };
+  const host = hostOf(
+    { ...process.env, XDG_STATE_HOME: root },
+    { home, tmp: root },
+  );
+  const world: RecordWorld = { ...worldOf(host), claudeSettings };
+  return { root, world, ...claudeSettings };
+}
+
+const writeJson = (file: string, value: object): void => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(value));
+};
+const running = (command: string) => ({
+  statusLine: { type: "command", command },
+});
+
+// An executable shell script at `file`.
+function script(file: string, body: string): string {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  return file;
+}
+
+// A client of a checkout at `root/name`: asked which bundle it runs, it names
+// the checkout's.
+function checkoutClient(root: string, name: string) {
+  const bundle = bundleIn(root, name);
+  const client = script(
+    path.join(root, name, "bin", "cc-candybar"),
+    `[ -n "$${PRINT_BUNDLE_ENV}" ] && printf %s ${singleQuoted(printedBundle(bundle))}`,
+  );
+  return { bundle, client };
+}
+
+const recorded = (world: RecordWorld) => readHostBundle(world.host);
+
+// What the recorder says, as a deploy prints it.
+function said(record: () => unknown): string {
+  const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
+  try {
+    record();
+    return out.mock.calls.map(([text]) => String(text)).join("");
+  } finally {
+    out.mockRestore();
+  }
+}
+
 describe("the record a client reads", () => {
   test("a recorded bundle that exists is the bundle", () => {
     const { root, host } = stateRoot();
     const bundle = bundleIn(root, "install");
-    recordHostBundle(host, bundle);
+    seedHostBundle(host, bundle);
     expect(readHostBundle(host)).toEqual({ kind: "ok", value: bundle });
   });
 
@@ -74,7 +128,7 @@ describe("the record a client reads", () => {
   test("a record naming a bundle that is gone fails, naming both", () => {
     const { root, host } = stateRoot();
     const bundle = bundleIn(root, "install");
-    recordHostBundle(host, bundle);
+    seedHostBundle(host, bundle);
     fs.rmSync(bundle);
     const record = readHostBundle(host);
     expect(record.kind).toBe("failed");
@@ -94,10 +148,8 @@ describe("the record a client reads", () => {
     });
   });
 
-  test("the writer refuses a relative path", () => {
-    const { host } = stateRoot();
-    expect(() => recordHostBundle(host, "dist/index.mjs")).toThrow(/absolute/);
-    expect(fs.existsSync(hostBundlePath(host))).toBe(false);
+  test("the record's text refuses a relative path", () => {
+    expect(() => hostBundleRecordText("dist/index.mjs")).toThrow(/absolute/);
   });
 });
 
@@ -128,61 +180,16 @@ describe("the files whose change ends a host", () => {
 // client says it runs, asked through a real shell: the command, a wrapper, a
 // launcher script, a symlink, whatever stands between them.
 describe("the statusline's client says which bundle is recorded", () => {
-  // A machine of its own: a home (where the install claim is taken), a state
-  // dir, the user's settings file and a managed settings dir.
-  function machine() {
-    const { root } = stateRoot();
-    const home = path.join(root, "home");
-    fs.mkdirSync(home);
-    const claudeSettings = {
-      userFile: path.join(root, "claude", "settings.json"),
-      managedDir: path.join(root, "managed"),
-    };
-    const host = hostOf(
-      { ...process.env, XDG_STATE_HOME: root },
-      { home, tmp: root },
-    );
-    const world: RecordWorld = { ...worldOf(host), claudeSettings };
-    return { root, world, ...claudeSettings };
-  }
-
-  const writeJson = (file: string, value: object): void => {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(value));
-  };
-  const running = (command: string) => ({
-    statusLine: { type: "command", command },
-  });
-
-  // An executable shell script at `file`.
-  function script(file: string, body: string): string {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
-    return file;
-  }
-
-  // A client of a checkout at `root/name`: asked which bundle it runs, it
-  // names the checkout's.
-  function checkoutClient(root: string, name: string) {
-    const bundle = bundleIn(root, name);
-    const client = script(
-      path.join(root, name, "bin", "cc-candybar"),
-      `[ -n "$${PRINT_BUNDLE_ENV}" ] && printf %s ${singleQuoted(printedBundle(bundle))}`,
-    );
-    return { bundle, client };
-  }
-
-  const recorded = (world: RecordWorld) => readHostBundle(world.host);
-
-  test("the bundle the statusline's client names is recorded", () => {
+  test("the bundle the statusline's client names is recorded, and the message says which command named it", () => {
     const { root, world, userFile } = machine();
     const { bundle, client } = checkoutClient(root, "checkout");
     writeJson(userFile, running(shellWord(client)));
-    expect(recordIfInstall(bundle, world)).toEqual({
-      kind: "recorded",
-      bundle,
-    });
+    const outcome = recordIfInstall(bundle, world);
+    expect(outcome).toMatchObject({ kind: "recorded", bundle });
     expect(recorded(world)).toEqual({ kind: "ok", value: bundle });
+    expect(recordingMessage(outcome)).toBe(
+      `Recorded ${bundle} as the host's bundle: the statusLine command in ${userFile} runs it (${client}).\n`,
+    );
   });
 
   test.each([
@@ -195,6 +202,18 @@ describe("the statusline's client says which bundle is recorded", () => {
     const { root, world, userFile } = machine();
     const { bundle, client } = checkoutClient(root, "checkout");
     writeJson(userFile, running(command(client)));
+    expect(recordIfInstall(bundle, world).kind).toBe("recorded");
+  });
+
+  // The macOS install path has a space in it, and install writes the command
+  // quoted (shellWord); the shell has to read it back as one word.
+  test("through a quoted path with a space in it, as install writes one", () => {
+    const { root, world, userFile } = machine();
+    const { bundle, client } = checkoutClient(
+      root,
+      "Application Support/CCCandybar",
+    );
+    writeJson(userFile, running(shellWord(client)));
     expect(recordIfInstall(bundle, world).kind).toBe("recorded");
   });
 
@@ -216,14 +235,14 @@ describe("the statusline's client says which bundle is recorded", () => {
     expect(recordIfInstall(bundle, world).kind).toBe("recorded");
   });
 
-  test("a checkout reached through a symlinked directory is the bundle it names", () => {
+  test("a checkout reached through a symlinked directory is recorded by its real path", () => {
     const { root, world, userFile } = machine();
     const { bundle } = checkoutClient(root, "real");
     fs.symlinkSync(path.join(root, "real"), path.join(root, "link"));
     writeJson(userFile, running(path.join(root, "link", "bin", "cc-candybar")));
     const linkedBundle = path.join(root, "link", "dist", "index.mjs");
     expect(recordIfInstall(linkedBundle, world).kind).toBe("recorded");
-    expect(recordIfInstall(bundle, world).kind).toBe("recorded");
+    expect(recorded(world)).toEqual({ kind: "ok", value: bundle });
   });
 
   test("a bundle the client does not run records nothing and leaves the record, naming the one it runs", () => {
@@ -236,7 +255,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     const outcome = recordIfInstall(worktree, world);
 
     expect(recorded(world)).toEqual({ kind: "ok", value: bundle });
-    expect(recordingMessage(worktree, outcome, world.claudeSettings)).toBe(
+    expect(recordingMessage(outcome)).toBe(
       `Host bundle not recorded: ${worktree} is not the install. The statusLine command in ${userFile} is ${client}, and it runs ${bundle}.\n`,
     );
   });
@@ -257,25 +276,64 @@ describe("the statusline's client says which bundle is recorded", () => {
       writeJson(userFile, running(command));
       const outcome = recordIfInstall(bundle, world);
       expect(outcome).toMatchObject({
-        kind: "runs-another",
+        kind: "declined",
         client: { kind: "unnamed" },
       });
-      expect(recordingMessage(bundle, outcome, world.claudeSettings)).toContain(
+      expect(recordingMessage(outcome)).toContain(
         `and it names no bundle: ${why}.`,
       );
       expect(recorded(world).kind).toBe("absent");
     },
   );
 
-  test("with no statusLine anywhere, nothing is recorded, and the files read are named", () => {
-    const { root, world, userFile, managedDir } = machine();
-    writeJson(userFile, { statusLine: { type: "command" } });
-    const outcome = recordIfInstall(bundleIn(root, "checkout"), world);
-    expect(outcome).toEqual({ kind: "no-statusline" });
-    expect(recordingMessage("/b", outcome, world.claudeSettings)).toBe(
-      `Host bundle not recorded: no statusLine command is set in ${userFile} or in the managed settings in ${managedDir}.\n`,
+  // A question that got no answer is not a statusline that runs another
+  // bundle, and the message does not say it is.
+  test("a statusline that could not be asked says so, and records nothing", () => {
+    const { root, world, userFile } = machine();
+    const { bundle, client } = checkoutClient(root, "checkout");
+    writeJson(userFile, running(client));
+    const unanswering: RecordWorld = {
+      ...world,
+      launcher: {
+        launchSync: (opts) =>
+          opts.category === "install.statusline"
+            ? {
+                ok: false,
+                reason: "timeout",
+                error: "timed out after 10000ms",
+                stdout: "",
+                stderr: "",
+                exitCode: null,
+                signal: "SIGKILL",
+              }
+            : world.launcher.launchSync(opts),
+      },
+    };
+    const outcome = recordIfInstall(bundle, unanswering);
+    expect(recordingMessage(outcome)).toBe(
+      `Host bundle not recorded: the statusLine command in ${userFile} is ${client}, and it could not be asked which bundle it runs: timed out after 10000ms.\n`,
     );
+    expect(recorded(world).kind).toBe("absent");
   });
+
+  test.each([
+    ["no statusLine", {}],
+    ["a statusLine with no command", { statusLine: { type: "command" } }],
+    ["a blank command", running("  ")],
+  ])(
+    "with %s anywhere, nothing is recorded, and the files read are named",
+    (_name, settings) => {
+      const { root, world, userFile, managedDir } = machine();
+      writeJson(userFile, settings);
+      const outcome = recordIfInstall(bundleIn(root, "checkout"), world);
+      expect(recordingMessage(outcome)).toBe(
+        "statusLine" in settings
+          ? `Host bundle not recorded: the statusLine in ${userFile} sets no command.\n`
+          : `Host bundle not recorded: no statusLine is set in ${userFile} or in the managed settings in ${managedDir}.\n`,
+      );
+      expect(recorded(world).kind).toBe("absent");
+    },
+  );
 
   test("the settings env is laid over the environment the statusline runs in", () => {
     const { root, world, userFile, managedDir } = machine();
@@ -300,7 +358,7 @@ describe("the statusline's client says which bundle is recorded", () => {
         path.join(managedDir, "managed-settings.json"),
         running(managed.client),
       );
-      expect(recordIfInstall(user.bundle, world).kind).toBe("runs-another");
+      expect(recordIfInstall(user.bundle, world).kind).toBe("declined");
       expect(recordIfInstall(managed.bundle, world).kind).toBe("recorded");
     });
 
@@ -325,6 +383,20 @@ describe("the statusline's client says which bundle is recorded", () => {
       expect(recordIfInstall(later.bundle, world).kind).toBe("recorded");
     });
 
+    // The managed statusLine wins whole, so the user's command does not run,
+    // and the message names the file that won.
+    test("a managed statusLine with no command names no command, saying which file", () => {
+      const { root, world, userFile, managedDir } = machine();
+      const { bundle, client } = checkoutClient(root, "checkout");
+      writeJson(userFile, running(client));
+      const managed = path.join(managedDir, "managed-settings.json");
+      writeJson(managed, { statusLine: { refreshInterval: 2 } });
+      const outcome = recordIfInstall(bundle, world);
+      expect(recordingMessage(outcome)).toBe(
+        `Host bundle not recorded: the statusLine in ${managed} sets no command.\n`,
+      );
+    });
+
     test("a managed file that does not parse refuses, naming it, and records nothing", () => {
       const { root, world, userFile, managedDir } = machine();
       const { bundle, client } = checkoutClient(root, "checkout");
@@ -341,67 +413,36 @@ describe("the statusline's client says which bundle is recorded", () => {
 
 describe("the deploy's recorder", () => {
   test("records the checkout the statusline runs, from no record or over another, and leaves it for a worktree", () => {
-    const { root } = stateRoot();
-    const home = path.join(root, "home");
-    fs.mkdirSync(home);
-    const userFile = path.join(root, "claude", "settings.json");
-    const world: RecordWorld = {
-      ...worldOf(
-        hostOf({ ...process.env, XDG_STATE_HOME: root }, { home, tmp: root }),
-      ),
-      claudeSettings: { userFile, managedDir: path.join(root, "managed") },
-    };
-    const checkout = bundleIn(root, "checkout");
-    const client = path.join(root, "checkout", "bin", "cc-candybar");
-    fs.mkdirSync(path.dirname(client));
-    fs.writeFileSync(
-      client,
-      `#!/bin/sh\nprintf %s ${singleQuoted(printedBundle(checkout))}\n`,
-      { mode: 0o755 },
-    );
-    fs.mkdirSync(path.dirname(userFile));
-    fs.writeFileSync(
-      userFile,
-      JSON.stringify({ statusLine: { type: "command", command: client } }),
-    );
+    const { root, world, userFile } = machine();
+    const { bundle: checkout, client } = checkoutClient(root, "checkout");
+    writeJson(userFile, running(client));
     const worktree = bundleIn(root, "worktree");
-    const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
-    try {
-      runRecordHostBundle(worktree, world);
-      expect(readHostBundle(world.host).kind).toBe("absent");
 
-      runRecordHostBundle(checkout, world);
-      expect(readHostBundle(world.host)).toEqual({
-        kind: "ok",
-        value: checkout,
-      });
+    recordIfInstall(worktree, world);
+    expect(recorded(world).kind).toBe("absent");
 
-      recordHostBundle(world.host, bundleIn(root, "published"));
-      runRecordHostBundle(checkout, world);
-      expect(readHostBundle(world.host)).toEqual({
-        kind: "ok",
-        value: checkout,
-      });
-      expect(out).toHaveBeenLastCalledWith(
-        `Recorded ${checkout} as the host's bundle\n`,
-      );
+    recordIfInstall(checkout, world);
+    expect(recorded(world)).toEqual({ kind: "ok", value: checkout });
 
-      runRecordHostBundle(worktree, world);
-      expect(readHostBundle(world.host)).toEqual({
-        kind: "ok",
-        value: checkout,
-      });
-    } finally {
-      out.mockRestore();
-    }
+    seedHostBundle(world.host, bundleIn(root, "published"));
+    expect(said(() => recordIfInstall(checkout, world))).toBe(
+      `Recorded ${checkout} as the host's bundle: the statusLine command in ${userFile} runs it (${client}).\n`,
+    );
+    expect(recorded(world)).toEqual({ kind: "ok", value: checkout });
+
+    expect(said(() => recordIfInstall(worktree, world))).toContain(
+      `Host bundle not recorded: ${worktree} is not the install.`,
+    );
+    expect(recorded(world)).toEqual({ kind: "ok", value: checkout });
   });
 });
 
 describe("the question a cc-candybar entry answers", () => {
-  // The answering side of the Rust routing test: asked with any command line
-  // a statusline carries and nothing on stdin, the entry names the file it
-  // runs, in the one form the asker reads.
-  test.each([[[]], [["--config", "/x.json5"]], [["install"]]])(
+  // The answering side of the Rust routing test: asked with a command line a
+  // statusline carries and nothing on stdin, the entry names the file it
+  // runs, in the one form the asker reads. `--version` stands for any
+  // argument the entry would otherwise act on.
+  test.each([[[]], [["--config", "/x.json5"]], [["--version"]]])(
     "with argv %j, names its own bundle and does nothing else",
     (argv) => {
       const entry = path.join(process.cwd(), "src", "index.ts");
@@ -415,17 +456,33 @@ describe("the question a cc-candybar entry answers", () => {
         },
       );
       expect(r.status).toBe(0);
-      expect(bundleOfAnswer(r.stdout)).toBe(entry);
+      expect(parseBundleAnswer(r.stdout)).toEqual({
+        kind: "named",
+        bundle: entry,
+      });
     },
   );
 
   test.each([
-    ["an unmarked path", "/a/dist/index.mjs\n"],
-    ["a relative path", "cc-candybar bundle dist/index.mjs\n"],
-    ["a bar after the answer", `${printedBundle("/a/dist/index.mjs")}more\n`],
-    ["nothing", ""],
-  ])("%s is no answer", (_name, stdout) => {
-    expect(bundleOfAnswer(stdout)).toBeNull();
+    ["nothing", "", "printed nothing"],
+    ["an unmarked path", "/a/dist/index.mjs\n", 'printed "/a/dist/index.mjs"'],
+    [
+      "an answer that does not start its line",
+      `  ${printedBundle("/a/dist/index.mjs")}`,
+      'printed "  cc-candybar bundle /a/dist/index.mjs"',
+    ],
+    [
+      "a relative path",
+      printedBundle("dist/index.mjs"),
+      'named "dist/index.mjs", which is not an absolute path',
+    ],
+    [
+      "a bar after the answer",
+      `${printedBundle("/a/dist/index.mjs")}more\n`,
+      'printed more after its answer: "more"',
+    ],
+  ])("%s is no answer, and says what it was", (_name, stdout, why) => {
+    expect(parseBundleAnswer(stdout)).toEqual({ kind: "unanswered", why });
   });
 });
 
