@@ -90,7 +90,7 @@ function rows(rendered: Frame): string[] {
 
 describe("candybar-settings-ui-aok.2: autoWrap and padding are per-session", () => {
   test("a click moves the clicking session's bar, leaves other sessions alone, and survives a daemon restart", async () => {
-    const { env, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-sess-globals");
+    const { env } = prepareIsolatedDaemonEnv("ccb-sess-globals");
     const configDir = path.join(env.XDG_CONFIG_HOME!, "cc-candybar");
     mkdirSync(configDir, { recursive: true });
     const configPath = path.join(configDir, "config.json5");
@@ -163,7 +163,6 @@ describe("candybar-settings-ui-aok.2: autoWrap and padding are per-session", () 
       );
     } finally {
       if (daemon) await daemon.stop();
-      removeTmpDirs();
       rmSync(projectDir, { recursive: true, force: true });
     }
   });

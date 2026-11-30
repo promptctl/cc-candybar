@@ -5,14 +5,20 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { ClientHints } from "../../src/daemon/foundations/protocol";
+import { saysServerGone } from "../../src/proc/tmux";
+import { atTestEnd } from "./test-end";
 
 export interface TmuxServer {
   readonly socket: string;
   // The session's one pane, until a test splits it.
   readonly pane: string;
   run(...args: string[]): string;
-  // Ends the server: its one session was its last.
+  // Ends the server, whatever sessions a test added to it. A server already
+  // gone is the one other answer. Its test's end calls it too.
   kill(): void;
+  // A new server at the same socket, once kill() ended the one before. The
+  // socket is what the test owns, so its end ends whichever server runs there.
+  start(): void;
 }
 
 // tmux takes its shell from the environment of whoever starts the server, and
@@ -39,27 +45,42 @@ export function tmuxServer(
     if (ran.status !== 0) throw new Error(`tmux ${args[0]}: ${ran.stderr}`);
     return ran.stdout;
   };
+  const kill = () => {
+    const ran = spawnSync("tmux", ["-S", socket, "kill-server"], {
+      encoding: "utf8",
+    });
+    if (ran.error) throw ran.error;
+    // [LAW:no-silent-failure] Only a server tmux names as gone is ended
+    // already; anything else that refused the kill fails by name.
+    if (ran.status !== 0 && !saysServerGone(ran.stderr, socket))
+      throw new Error(`tmux kill-server: ${ran.stderr}`);
+  };
   const config = path.join(dir, "tmux.conf");
   writeFileSync(config, CONFIG);
-  run(
-    "-f",
-    config,
-    "new-session",
-    "-d",
-    "-s",
-    "bar",
-    "-x",
-    String(size.cols),
-    "-y",
-    String(size.rows),
-  );
+  // [LAW:single-enforcer] The server's test ends it, before the directory its
+  // socket is in goes: an absent socket reads as a server already gone.
+  atTestEnd(`the tmux server at ${socket}`, kill);
+  const start = () => {
+    run(
+      "-f",
+      config,
+      "new-session",
+      "-d",
+      "-s",
+      "bar",
+      "-x",
+      String(size.cols),
+      "-y",
+      String(size.rows),
+    );
+  };
+  start();
   return {
     socket,
     pane: run("list-panes", "-t", "bar", "-F", "#{pane_id}").trim(),
     run,
-    kill: () => {
-      spawnSync("tmux", ["-S", socket, "kill-session", "-t", "bar"]);
-    },
+    kill,
+    start,
   };
 }
 

@@ -26,7 +26,7 @@ export const NOT_JEST_PACKAGES = [
 ];
 
 // What a test's environment installs: Jest's globals, and the suite's own
-// fixture hook (test/helpers/fixture-environment.cjs).
+// fixture hook and test-end owner (test/helpers/fixture-environment.cjs).
 export const JEST_RUNTIME_GLOBALS = [
   "afterAll",
   "afterEach",
@@ -43,6 +43,7 @@ export const JEST_RUNTIME_GLOBALS = [
   "xit",
   "xtest",
   "releaseTestFixture",
+  "testEnds",
 ];
 
 // Every name code outside Jest must not read: the runtime's, and the ones

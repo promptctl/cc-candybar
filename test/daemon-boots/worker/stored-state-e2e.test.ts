@@ -11,7 +11,7 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import type { IsolatedDaemonEnv } from "../../../scripts/lib/daemon/isolated";
+import type { TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { indicatorOf, readDiagnostics } from "../../helpers/diagnostics-viewer";
 import { heldStorage } from "../../helpers/held-storage";
 import { sessionStatePath } from "../../../src/daemon/paths";
@@ -19,7 +19,7 @@ import { hostOf } from "../../../scripts/lib/host";
 
 jest.setTimeout(60_000);
 
-let isolated: IsolatedDaemonEnv;
+let isolated: TestDaemonEnv;
 let daemon: InWorkerDaemon | undefined;
 let project: string;
 beforeEach(() => {
@@ -31,7 +31,6 @@ beforeEach(() => {
 afterEach(async () => {
   await daemon?.stop();
   daemon = undefined;
-  isolated.removeTmpDirs();
   fs.rmSync(project, { recursive: true, force: true });
 });
 

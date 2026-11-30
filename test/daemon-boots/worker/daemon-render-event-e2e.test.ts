@@ -32,7 +32,6 @@ jest.setTimeout(30_000);
 const CONFIG = `{ segments: { mark: { template: 'mark' } }, root: { h: ['mark'] } }`;
 
 describe("a render's event", () => {
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let daemon: ReturnType<typeof startDaemon>;
   // Whether the next request turn throws, having drawn its frame.
@@ -53,7 +52,6 @@ describe("a render's event", () => {
 
   beforeEach(() => {
     const isolated = prepareIsolatedDaemonEnv("cc-candybar-render-event");
-    removeTmpDirs = isolated.removeTmpDirs;
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-render-event-"));
     writeFileSync(path.join(projectDir, "mark.json5"), CONFIG);
     throwNext = false;
@@ -80,7 +78,6 @@ describe("a render's event", () => {
   afterEach(async () => {
     await daemon.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   // A render of `session`, its reply not yet settled: the connection's flush,

@@ -46,7 +46,7 @@ const PROJECT = `{ globals: { menuTimeout: 30 } }\n`;
 test.each(["restored", "unrestored"] as const)(
   "both renderers follow disk after a failed compound write is %s",
   async (restore) => {
-    const { env, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-rollback");
+    const { env } = prepareIsolatedDaemonEnv("ccb-rollback");
     const project = fs.realpathSync.native(
       fs.mkdtempSync(path.join(os.tmpdir(), "ccb-rollback-repo-")),
     );
@@ -137,7 +137,6 @@ test.each(["restored", "unrestored"] as const)(
       );
     } finally {
       await daemon?.stop();
-      removeTmpDirs();
       fs.rmSync(project, { recursive: true, force: true });
     }
   },

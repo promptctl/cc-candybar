@@ -69,7 +69,7 @@ function projectWithPin() {
 }
 
 test("a click whose frame the daemon reads after the guard answered is told TIMEOUT and its action does not run; url-handle says to click again", async () => {
-  const { env, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-click-late");
+  const { env } = prepareIsolatedDaemonEnv("ccb-click-late");
   const bar = projectWithPin();
   const clock = heldClock(new Date(), reportingClock);
   const daemon = startDaemon(env, { clock });
@@ -113,7 +113,6 @@ test("a click whose frame the daemon reads after the guard answered is told TIME
     expect(bar.pinned()).toBe(PALETTE);
   } finally {
     await daemon.stop();
-    removeTmpDirs();
     bar.remove();
   }
 });
@@ -124,7 +123,7 @@ async function holdingClicks(
   prefix: string,
   body: (pin: string) => Request | UrlFrame,
 ) {
-  const { env, removeTmpDirs } = prepareIsolatedDaemonEnv(prefix);
+  const { env } = prepareIsolatedDaemonEnv(prefix);
   const bar = projectWithPin();
   const clock = heldClock(new Date(), reportingClock);
   const entered = Promise.withResolvers<void>();
@@ -155,7 +154,6 @@ async function holdingClicks(
     async stop() {
       release();
       await daemon.stop();
-      removeTmpDirs();
       bar.remove();
     },
   };

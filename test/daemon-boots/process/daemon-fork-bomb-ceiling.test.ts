@@ -1,9 +1,8 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-
-import { type IsolatedDaemonEnv, type RunningDaemon } from "../../../scripts/lib/daemon/isolated";
-import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
+import {
+  prepareIsolatedDaemonEnv,
+  spawnDaemonWithEnv,
+} from "../../helpers/spawn-isolated-daemon";
+import { testDir } from "../../helpers/test-end";
 import {
   listRegistryFiles,
   readRegistryEntry,
@@ -29,43 +28,19 @@ import type { ProcessIdentity } from "../../../src/proc/process-fingerprint";
 
 const CEILING = 2;
 
-// The registry this test's daemons share.
-const registryDir = fs.mkdtempSync(
-  path.join(os.tmpdir(), "ccb-breaker-registry-"),
-);
-const fixtures: IsolatedDaemonEnv[] = [];
-// The daemons booted.
-const daemons = new Set<RunningDaemon>();
+// The registry this file's daemons share. The file's end removes it, after
+// each test's end has stopped the daemons that test booted.
+const registryDir = testDir("ccb-breaker-registry-");
 
 // A daemon's environment, pointed at the shared registry under the tiny
 // ceiling.
 function fixture(): NodeJS.ProcessEnv {
-  const isolated = prepareIsolatedDaemonEnv("ccb-breaker");
-  fixtures.push(isolated);
   return {
-    ...isolated.env,
+    ...prepareIsolatedDaemonEnv("ccb-breaker").env,
     CC_CANDYBAR_DAEMON_REGISTRY_DIR: registryDir,
     CC_CANDYBAR_DAEMON_CEILING: String(CEILING),
   };
 }
-
-// A daemon booted on `env`, killed when the file ends however the test did.
-// One that never became ready the helper has killed already.
-const boot = (env: NodeJS.ProcessEnv): Promise<RunningDaemon> =>
-  spawnDaemonWithEnv(env).then((daemon) => {
-    daemons.add(daemon);
-    return daemon;
-  });
-
-// [LAW:single-enforcer] The one teardown, which jest runs after a timeout too:
-// every daemon gone before the directories it runs in are removed. One the
-// test already stopped is only waited on, since a stop after its exit sends
-// nothing.
-afterAll(async () => {
-  for (const daemon of daemons) await daemon.stop();
-  for (const { removeTmpDirs } of fixtures) removeTmpDirs();
-  fs.rmSync(registryDir, { recursive: true, force: true });
-});
 
 // Who the registry names now: the daemons that hold its slots.
 const registered = (): ProcessIdentity[] =>
@@ -81,11 +56,11 @@ describe("daemon-side fork-bomb circuit breaker (integration)", () => {
 
   test("refuses the (ceiling+1)th isolated daemon; a dead sibling's slot is reclaimed", async () => {
     // Each entry names the process the test holds: the daemon is its child.
-    const d1 = await boot(fixture());
+    const d1 = await spawnDaemonWithEnv(fixture());
     const first = registered();
     expect(first.map(({ pid }) => pid)).toEqual([d1.child.pid]);
     const d1Entry = first[0]!;
-    const d2 = await boot(fixture());
+    const d2 = await spawnDaemonWithEnv(fixture());
     const added = registered().filter(({ pid }) => pid !== d1Entry.pid);
     expect(added.map(({ pid }) => pid)).toEqual([d2.child.pid]);
     const d2Entry = added[0]!;
@@ -95,7 +70,7 @@ describe("daemon-side fork-bomb circuit breaker (integration)", () => {
     // with code 1, and quotes the daemon's log, which the log writes out as
     // the process exits, saying the breaker refused it.
     const d3Env = fixture();
-    await expect(boot(d3Env)).rejects.toThrow(
+    await expect(spawnDaemonWithEnv(d3Env)).rejects.toThrow(
       /no socket at .*; the process exited \(code 1\)[\s\S]*fork-bomb breaker: .*; refusing to boot/,
     );
 
@@ -111,7 +86,7 @@ describe("daemon-side fork-bomb circuit breaker (integration)", () => {
     // d3's own environment boots once a slot is free, so its refusal was the
     // ceiling's; and its admission swept d2's stale entry: the registry
     // names d1 and this one alone.
-    const d4 = await boot(d3Env);
+    const d4 = await spawnDaemonWithEnv(d3Env);
     const now = registered();
     expect(now).toHaveLength(2);
     expect(now).toContainEqual(d1Entry);

@@ -18,7 +18,7 @@ import path from "node:path";
 // collector's live sessions have different lifetimes. The replacement
 // renderer needs the first session even after its feed history is evicted.
 test("a renderer restart restores live sessions beyond the feed's request history", async () => {
-  const { env, stateDir, removeTmpDirs } =
+  const { env, stateDir } =
     prepareIsolatedDaemonEnv("ccb-restart");
   let startTurn: readonly SessionConfig[] = [];
   let restart: () => Promise<void> = async () => {
@@ -108,6 +108,5 @@ test("a renderer restart restores live sessions beyond the feed's request histor
     expect(restored?.context).not.toHaveProperty("env");
   } finally {
     await daemon.stop();
-    removeTmpDirs();
   }
 });

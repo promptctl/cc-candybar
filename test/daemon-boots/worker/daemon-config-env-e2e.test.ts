@@ -37,7 +37,6 @@ async function render(
 
 describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running daemon", () => {
   let env: NodeJS.ProcessEnv;
-  let removeTmpDirs: () => void;
   let projectDir: string;
   let daemon: InWorkerDaemon;
   // The shape every shipped template failed with (brandon-plugin-templates-irq):
@@ -49,7 +48,6 @@ describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running da
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-config-env-e2e");
     env = prepared.env;
-    removeTmpDirs = prepared.removeTmpDirs;
     // The daemon's own shell says nothing — as in production, where the
     // daemon was spawned by whichever session came first.
     delete prepared.env.CC_CANDYBAR_CONFIG;
@@ -70,7 +68,6 @@ describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running da
   afterAll(async () => {
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    removeTmpDirs();
   });
 
   // Four renders, four different bars:

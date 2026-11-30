@@ -30,7 +30,7 @@ const [PALETTE] = listResolvablePaletteNames();
 const SID = "idle-click";
 
 test("a click on a session the sweep retired lands its write without waiting for a config", async () => {
-  const { env, removeTmpDirs } = prepareIsolatedDaemonEnv("ccb-idle-click");
+  const { env } = prepareIsolatedDaemonEnv("ccb-idle-click");
   const project = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "ccb-idle-click-")),
   );
@@ -77,7 +77,6 @@ test("a click on a session the sweep retired lands its write without waiting for
     expect(fieldsOf(event).get("parked")).toBeUndefined();
   } finally {
     await daemon.stop();
-    removeTmpDirs();
     fs.rmSync(project, { recursive: true, force: true });
   }
 });

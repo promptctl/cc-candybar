@@ -23,14 +23,14 @@ import {
 } from "../../helpers/in-worker-daemon";
 import { answerRepo } from "../../helpers/repo-approval";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { type IsolatedDaemonEnv } from "../../../scripts/lib/daemon/isolated";
+import { type TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 
 const git = (cwd: string, ...args: string[]): void => {
   execFileSync("git", args, { cwd, stdio: "pipe", timeout: 5_000 });
 };
 
 let root: string;
-let isolated: IsolatedDaemonEnv;
+let isolated: TestDaemonEnv;
 let daemon: InWorkerDaemon | undefined;
 let config: string;
 let clock: HeldClock & ReportingClock;
@@ -63,7 +63,6 @@ function writeConfig(cells: readonly string[]): void {
 afterEach(async () => {
   await daemon?.stop();
   daemon = undefined;
-  isolated.removeTmpDirs();
   fs.rmSync(root, { recursive: true, force: true });
 });
 

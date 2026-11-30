@@ -31,6 +31,9 @@ async function withFreshLog<T>(
     seed(logFile);
     return await fn(log.log, logFile, () => log.drained(), log);
   } finally {
+    // [LAW:single-enforcer] A line still on its way makes the directory again
+    // once it is removed, so what was logged lands first, whatever the case did.
+    await log.drained();
     log.dispose();
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -43,7 +46,7 @@ describe("DaemonLog", () => {
         fs.rmSync(path.dirname(logFile), { recursive: true, force: true });
         fs.writeFileSync(path.dirname(logFile), "");
       },
-      (dlog) => {
+      async (dlog, _logFile, drained) => {
         const spy = jest
           .spyOn(process.stderr, "write")
           .mockImplementation(() => {
@@ -51,6 +54,9 @@ describe("DaemonLog", () => {
           });
         try {
           expect(() => dlog("error", "uncaughtException: boom")).not.toThrow();
+          // The disk refuses off the event loop, so the report to the failing
+          // stderr comes once the log drains.
+          await expect(drained()).resolves.toBeUndefined();
         } finally {
           spy.mockRestore();
         }

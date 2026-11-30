@@ -8,7 +8,7 @@ import { startDaemon } from "./helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "./helpers/spawn-isolated-daemon";
 
 test("a renderer's unmanaged claims cannot make folders or read session files", async () => {
-  const { env, stateDir, removeTmpDirs } =
+  const { env, stateDir } =
     prepareIsolatedDaemonEnv("ccb-files");
   const session = sessionIdOf("folder-claim");
   const unsolicited = path.join(stateDir, "never-make");
@@ -63,6 +63,5 @@ test("a renderer's unmanaged claims cannot make folders or read session files", 
     }).toEqual({ created: false, read: false });
   } finally {
     await daemon.stop();
-    removeTmpDirs();
   }
 });

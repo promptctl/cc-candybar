@@ -155,6 +155,5 @@ test("a moving pane reads the same source until its host period refreshes it", a
     stream?.close();
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
-    isolated.removeTmpDirs();
   }
 });

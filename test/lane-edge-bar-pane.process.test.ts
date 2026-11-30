@@ -5,12 +5,12 @@ import {
   makeFrameReader,
 } from "../src/daemon/foundations/protocol";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { productionBarPaneEdge } from "../src/daemon/lane-edge";
 import { processLauncher } from "./helpers/host";
 import { tmuxServer, type TmuxServer } from "./helpers/private-tmux";
+import { testDir } from "./helpers/test-end";
 import { until } from "../scripts/lib/until";
 import type { TmuxHint } from "../src/tmux-hint";
 
@@ -25,16 +25,13 @@ describe("a managed drawing pane on its private server", () => {
   const panes = () =>
     server.run("list-panes", "-a", "-F", "#{pane_id}").trim().split("\n");
   beforeEach(() => {
-    dir = mkdtempSync(path.join(os.tmpdir(), "ccb-managed-pane-"));
+    // A beforeEach runs inside its test, so its fixtures are that test's.
+    dir = testDir("ccb-managed-pane-");
     server = tmuxServer(dir, { cols: 100, rows: 30 });
     source = { pane: server.pane, socket: server.socket, truecolor: null };
     serverPid = Number(
       server.run("display-message", "-p", "-t", source.pane, "#{pid}").trim(),
     );
-  });
-  afterEach(() => {
-    server.kill();
-    rmSync(dir, { recursive: true, force: true });
   });
 
   test("a fresh host recovers the split whose reply was lost, ignoring another command ending in bar-pane and preserving focus", async () => {
