@@ -50,7 +50,12 @@ const DRAW = {
   history: EMPTY_HISTORY_DEPTH,
   back: 0,
 };
-const PANE = { socket: "/tmp/tmux.sock", pane: "%7", truecolor: null };
+const PANE = {
+  socket: "/tmp/tmux.sock",
+  pane: "%7",
+  server: 1,
+  truecolor: null,
+};
 const HINTS: ClientHints = { tmux: PANE };
 const AT = instantOf(new Date(1_700_000_000_000));
 
@@ -147,7 +152,8 @@ function counted(pr: unknown = ABSENT) {
     return payloadOf(inputs(), DRAW);
   };
   // `today` as a draw at `at` projects it.
-  const today = (at = AT) => todayOf(todayReadingOf(inputs()), at, SAMPLE_CALENDAR);
+  const today = (at = AT) =>
+    todayOf(todayReadingOf(inputs()), at, SAMPLE_CALENDAR);
   return { reads, inputs, request, today, deps, owners, logs };
 }
 

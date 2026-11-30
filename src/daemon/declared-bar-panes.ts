@@ -5,11 +5,19 @@ import {
 } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
-import { paneKey } from "../tmux-hint.js";
+import {
+  paneKey,
+  SERVER_REPLACED,
+  sighting,
+  type SessionPane,
+} from "../tmux-hint.js";
 import type { Timekeeper } from "../time.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
-import type { WindowDemand } from "./window-followers.js";
+import {
+  WINDOW_SERVER_REPLACED,
+  type WindowDemand,
+} from "./window-followers.js";
 import type { Subscriber } from "./frame-feed.js";
 import type {
   BarPaneHost,
@@ -29,7 +37,7 @@ import {
 } from "./pane-visibility.js";
 
 interface Dependencies {
-  paneOf(sid: SessionId): TmuxHint | undefined;
+  paneOf(sid: SessionId): SessionPane;
   host: BarPaneHost;
   edge: BarPaneEdge;
   clock: Pick<Timekeeper, "detach" | "monotonic">;
@@ -68,7 +76,6 @@ type Slot =
     };
 interface Physical {
   source: TmuxHint;
-  serverPid: number;
   session: SessionId | null;
   clients: Set<Client>;
   busy: boolean;
@@ -84,16 +91,18 @@ export class DeclaredSurfaces {
   private closed = false;
   constructor(private readonly deps: Dependencies) {}
 
-  private key(source: TmuxHint, pid: number) {
-    return JSON.stringify([paneKey(source), pid]);
+  // The host's view of a source's socket, when it is a view of the source's
+  // own server.
+  private current(source: TmuxHint): TmuxServerView | undefined {
+    const seen = sighting(this.views.get(source.socket), source);
+    return seen.kind === "current" ? seen.view : undefined;
   }
-  private physical(source: TmuxHint, pid: number): Physical {
-    const key = this.key(source, pid);
+  private physical(source: TmuxHint): Physical {
+    const key = paneKey(source);
     const held = this.sources.get(key);
     if (held) return held;
     const state: Physical = {
       source,
-      serverPid: pid,
       session: null,
       clients: new Set(),
       busy: false,
@@ -106,13 +115,9 @@ export class DeclaredSurfaces {
     return state;
   }
 
-  confirmed(
-    source: TmuxHint,
-    session: SessionId | null,
-    serverPid: number,
-  ): void {
+  confirmed(source: TmuxHint, session: SessionId | null): void {
     if (this.closed) return;
-    const state = this.physical(source, serverPid);
+    const state = this.physical(source);
     if (session !== state.session && "allowOpen" in state.slot)
       state.slot.allowOpen = true;
     state.session = session;
@@ -127,11 +132,10 @@ export class DeclaredSurfaces {
     session: SessionId,
     verify: () => Promise<boolean>,
   ): void {
-    const server = this.views.get(source.socket)?.serverPid;
-    if (server === undefined) return;
-    const state = this.sources.get(this.key(source, server));
+    const state = this.sources.get(paneKey(source));
     if (
       !state ||
+      !this.current(source) ||
       state.session !== session ||
       !this.lanes[session]?.pane ||
       state.busy ||
@@ -153,7 +157,7 @@ export class DeclaredSurfaces {
           if (
             (await verify()) &&
             !this.closed &&
-            this.sources.get(this.key(source, server)) === state &&
+            this.sources.get(paneKey(source)) === state &&
             state.session === session &&
             this.lanes[session]?.pane &&
             "allowOpen" in state.slot &&
@@ -193,13 +197,19 @@ export class DeclaredSurfaces {
       [SessionId, DeclaredLanes]
     >) {
       if (!settings.window) continue;
-      const pane = this.deps.paneOf(sid);
-      const pid = pane && this.views.get(pane.socket)?.serverPid;
+      const reported = this.deps.paneOf(sid);
+      const target: SessionPane =
+        reported.kind === "pane" &&
+        sighting(this.views.get(reported.hint.socket), reported.hint).kind ===
+          "replaced"
+          ? { kind: "refused", reason: WINDOW_SERVER_REPLACED }
+          : reported;
       const owner =
-        pane && pid && this.sources.get(this.key(pane, pid))?.session;
+        target.kind === "pane" &&
+        this.sources.get(paneKey(target.hint))?.session;
       if (!owner || owner === sid)
         windows.set(sid, {
-          pane,
+          target,
           placement: settings.windowPlacement ?? DEFAULT_WINDOW_PLACEMENT,
         });
     }
@@ -220,11 +230,11 @@ export class DeclaredSurfaces {
     else this.views.delete(socket);
     for (const state of [...this.sources.values()]) {
       if (state.source.socket !== socket) continue;
-      if (view && view.serverPid !== state.serverPid) {
-        this.end(state, "tmux server was replaced");
+      if (sighting(view, state.source).kind === "replaced") {
+        this.end(state, SERVER_REPLACED);
         continue;
       }
-      if (view && !runsProcess(view, state.source.pane)) state.lost = true;
+      if (view && !runsProcess(view, state.source)) state.lost = true;
       const slot = state.slot;
       if (view && slot.kind === "legacy" && !view.panes.has(slot.pane.drawing))
         state.slot = { kind: "discover", allowOpen: true };
@@ -242,6 +252,9 @@ export class DeclaredSurfaces {
       }
       this.reconcile(state);
     }
+    // A window follows the pane its session reported, which a changed view can
+    // make gone.
+    this.reported();
   }
 
   enroll(hello: PaneHello, stream: PaneStream): () => void {
@@ -249,22 +262,24 @@ export class DeclaredSurfaces {
       stream.disconnect();
       return () => {};
     }
-    const view = this.views.get(hello.socket);
-    if (view && view.serverPid !== hello.serverPid) {
-      stream.refused("tmux server was replaced");
+    const source = {
+      socket: hello.socket,
+      server: hello.serverPid,
+      pane: hello.source,
+      truecolor: null,
+    };
+    const seen = sighting(this.views.get(hello.socket), source);
+    if (seen.kind === "replaced") {
+      stream.refused(SERVER_REPLACED);
       return () => {};
     }
-    const drawing = view?.panes.get(hello.drawing);
+    const drawing =
+      seen.kind === "current" ? seen.view.panes.get(hello.drawing) : undefined;
     if (drawing && drawing.process?.pid !== hello.followerPid) {
       stream.refused("tmux drawing pane does not run this follower");
       return () => {};
     }
-    const source = {
-      socket: hello.socket,
-      pane: hello.source,
-      truecolor: null,
-    };
-    const s = this.physical(source, hello.serverPid);
+    const s = this.physical(source);
     const client: Client = {
       hello,
       stream,
@@ -315,7 +330,7 @@ export class DeclaredSurfaces {
     }
   }
   private end(s: Physical, reason: string): void {
-    this.sources.delete(this.key(s.source, s.serverPid));
+    this.sources.delete(paneKey(s.source));
     this.refuseAll(s, reason);
   }
   close(): void {
@@ -409,15 +424,13 @@ export class DeclaredSurfaces {
     s.failure = reason;
     this.deps.log(
       "warn",
-      `bar-pane source=${s.source.pane} server=${s.serverPid} — ${reason}`,
+      `bar-pane source=${s.source.pane} server=${s.source.server} — ${reason}`,
     );
   }
 
   private reconcile(s: Physical): void {
-    if (this.closed || this.sources.get(this.key(s.source, s.serverPid)) !== s)
-      return;
-    const view = this.views.get(s.source.socket);
-    const known = view && view.serverPid === s.serverPid;
+    if (this.closed || this.sources.get(paneKey(s.source)) !== s) return;
+    const view = this.current(s.source);
     const enabled = s.session ? this.lanes[s.session]?.pane : undefined;
     const off = s.lost || enabled === false;
     const slot = s.slot;
@@ -444,7 +457,7 @@ export class DeclaredSurfaces {
           c.stream.refused("pane is not the managed drawing instance");
           continue;
         }
-        const fact = known ? view.panes.get(c.hello.drawing) : undefined;
+        const fact = view?.panes.get(c.hello.drawing);
         if (fact && fact.process?.pid !== c.hello.followerPid) {
           this.remove(s, c);
           c.stream.refused("tmux drawing pane does not run this follower");
@@ -461,7 +474,7 @@ export class DeclaredSurfaces {
     }
     if (
       s.busy ||
-      !known ||
+      !view ||
       (!s.clients.size && enabled === undefined && !s.lost)
     )
       return;
@@ -489,19 +502,14 @@ export class DeclaredSurfaces {
         await this.deps.inPane(s.source, async () => {
           if (
             this.closed ||
-            this.sources.get(this.key(s.source, s.serverPid)) !== s ||
+            this.sources.get(paneKey(s.source)) !== s ||
             s.slot !== slot
           )
             return;
-          const current = this.views.get(s.source.socket);
-          if (current?.serverPid !== s.serverPid) return;
+          if (!this.current(s.source)) return;
           if (inspect) {
             const generation = s.legacyGeneration;
-            const pane = await this.deps.edge.find(
-              s.source,
-              s.serverPid,
-              this.deps.host,
-            );
+            const pane = await this.deps.edge.find(s.source, this.deps.host);
             if (pane && "grant" in pane) {
               if (
                 pane.grant === "unknown" &&
@@ -524,13 +532,12 @@ export class DeclaredSurfaces {
                   pane,
                   phase: "waiting",
                   seen:
-                    this.views.get(s.source.socket)?.panes.has(pane.drawing) ??
-                    false,
+                    this.current(s.source)?.panes.has(pane.drawing) ?? false,
                 }
               : { kind: "missing", allowOpen: slot.allowOpen };
           } else if (migrate) {
             const pane = slot.pane;
-            await this.deps.edge.retire(s.source, s.serverPid, this.deps.host, {
+            await this.deps.edge.retire(s.source, this.deps.host, {
               ...pane,
               grant: "connected",
             });
@@ -538,12 +545,7 @@ export class DeclaredSurfaces {
           } else if (retire) {
             if (!s.lost && s.session && this.lanes[s.session]?.pane !== false)
               return;
-            await this.deps.edge.retire(
-              s.source,
-              s.serverPid,
-              this.deps.host,
-              slot.pane,
-            );
+            await this.deps.edge.retire(s.source, this.deps.host, slot.pane);
             s.slot = { kind: "missing", allowOpen: true };
           } else if (
             open &&
@@ -554,21 +556,16 @@ export class DeclaredSurfaces {
             slot.allowOpen = false;
             const pane = await this.deps.edge.open(
               s.source,
-              s.serverPid,
               this.deps.host,
               randomUUID(),
             );
             const seen =
-              this.views.get(s.source.socket)?.panes.has(pane.drawing) ?? false;
+              this.current(s.source)?.panes.has(pane.drawing) ?? false;
             // One acquisition read covers a process that died before the
             // observer ever saw the split. Subsequent changes come from tmux.
             if (
               !seen &&
-              !(await this.deps.edge.find(
-                s.source,
-                s.serverPid,
-                this.deps.host,
-              ))
+              !(await this.deps.edge.find(s.source, this.deps.host))
             ) {
               this.failure(s, "drawing pane exited before it enrolled");
               s.slot = { kind: "missing", allowOpen: false };

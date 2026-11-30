@@ -7,7 +7,11 @@ import {
   sessionIdOf,
   type SessionId,
 } from "../../src/daemon/foundations/session-id";
-import { NOT_HEARD } from "../../src/daemon/foundations/session-env";
+import {
+  environmentKey,
+  NOT_HEARD,
+} from "../../src/daemon/foundations/session-env";
+import { tmuxEnvOf } from "../../src/tmux-hint";
 import { ORDER_PERIOD_MS } from "../../src/daemon/held-file";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
@@ -27,7 +31,7 @@ const S2 = sessionIdOf("s2");
 function request(
   session: string,
   dir = "/p",
-  hints: Partial<Omit<RenderRequest, "env">> = {},
+  hints: Partial<RenderRequest> = {},
 ): CheckedRenderRequest {
   const checked = checkRenderRequest(
     {
@@ -168,10 +172,20 @@ describe("the book's file", () => {
   });
 
   test("what a client reports now is never kept", () => {
+    const env = {
+      ...TEST_ENV,
+      CLAUDE_CONFIG_DIR: "/u/.claude-x",
+      ...tmuxEnvOf({
+        socket: "/tmp/tmux-1/default",
+        pane: "%3",
+        server: 1,
+        truecolor: null,
+      }),
+    };
     const req = request("s1", "/p", {
-      tmux: { socket: "/tmp/tmux-1/default", pane: "%3", truecolor: null },
+      env,
+      envKey: environmentKey(env),
       termCols: 120,
-      claudeConfigDir: "/u/.claude-x",
     });
     const { saves, storage: kept } = storage();
     loaded(kept).heard(req, TEST_ENVIRONMENT);

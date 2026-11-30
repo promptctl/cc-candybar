@@ -98,7 +98,12 @@ const CLEAN_TREE = { staged: 0, unstaged: 0, untracked: 0, conflicts: 0 };
 // boundary. An empty object is the honest "this render carried no hints"
 // (the shape an old client produces), so `host.ssh` stays absent throughout.
 const NO_HINTS: ClientHints = {};
-const TMUX_PANE = { socket: "/tmp/tmux.sock", pane: "%7", truecolor: null };
+const TMUX_PANE = {
+  socket: "/tmp/tmux.sock",
+  pane: "%7",
+  server: 1,
+  truecolor: null,
+};
 
 const EFFECTIVE_GLOBALS: EffectiveGlobals = globalsFor(DEFAULT_DSL_CONFIG);
 
@@ -855,7 +860,7 @@ describe("what a request waits on", () => {
         deps,
         undefined,
         EFFECTIVE_GLOBALS,
-        { tmux: { socket: "/s", pane: "%7", truecolor: null } },
+        { tmux: { socket: "/s", pane: "%7", server: 1, truecolor: null } },
         NO_CONFIG_FILE,
       );
     // The key's first read is waited on.

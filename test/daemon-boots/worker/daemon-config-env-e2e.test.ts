@@ -12,11 +12,12 @@ import os from "node:os";
 import path from "node:path";
 
 import { renderLines } from "../../../scripts/lib/daemon/log";
-import { configFlag, hookData, render as renderBar, renderRequest } from "../../helpers/daemon-e2e";
+import { configFlag, hookData, render as renderBar, renderBody, renderRequest, type ReportedHints } from "../../helpers/daemon-e2e";
+import { TEST_ENV } from "../../helpers/session-environment";
+import { environmentKey } from "../../../src/daemon/foundations/session-env";
 import type { DaemonTarget } from "../../../scripts/lib/daemon/wire";
 import { readDiagnostics } from "../../helpers/diagnostics-viewer";
 import { startDaemon, type InWorkerDaemon } from "../../helpers/in-worker-daemon";
-import type { ClientHints } from "../../../src/daemon/foundations/protocol";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 
 jest.setTimeout(30_000);
@@ -27,7 +28,7 @@ async function render(
   target: DaemonTarget,
   sessionId: string,
   cwd: string,
-  hints: ClientHints = {},
+  hints: ReportedHints = {},
   args: string[] = [],
 ): Promise<string> {
   const bar = await renderBar(target, sessionId, cwd, hints, args);
@@ -246,6 +247,27 @@ describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running da
       new Set(["configEnv"]),
     );
     expect(await refusedOf("cfg-env-taken")).toEqual(["-"]);
+  });
+
+  // A session in tmux whose `$TMUX` names no server is not a client older than
+  // the daemon: the bar says the session's own value is the trouble, and the
+  // render event records that its tmux was refused.
+  test("a malformed $TMUX is refused on the bar without blaming the client", async () => {
+    const clientEnv = {
+      ...TEST_ENV,
+      TMUX: "/tmp/tmux-1/default",
+      TMUX_PANE: "%3",
+    };
+    const bar = await renderRequest(daemon, {
+      ...renderBody("tmux-malformed", projectDir),
+      env: clientEnv,
+      envKey: environmentKey(clientEnv),
+    });
+    expect(bar).toContain("⚠");
+    const refused = (await renderLines(env, "tmux-malformed")).map(
+      (l) => l.match(/ refused=(\S+) /)?.[1],
+    );
+    expect(refused).toEqual(["tmux"]);
   });
 
   // The request's cwd anchors a relative --config, so a relative cwd is a

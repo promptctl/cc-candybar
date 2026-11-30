@@ -36,6 +36,7 @@ const READY_SCREEN = ["─".repeat(30), "❯ ", "─".repeat(30)];
 const paneOf = (pane: string): TmuxHint => ({
   socket: "/tmp/ccb-restart-click/default",
   pane,
+  server: 1,
   truecolor: null,
 });
 

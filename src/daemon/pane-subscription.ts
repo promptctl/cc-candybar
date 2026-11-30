@@ -2,6 +2,7 @@ import type { SessionId } from "./foundations/session-id.js";
 import { parseSessionId } from "./foundations/session-id.js";
 import type { PaneHello, Response } from "./foundations/protocol.js";
 import { parseResponse } from "./foundations/protocol.js";
+import { isServerPid } from "../tmux-hint.js";
 
 export const INSTANCE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -18,9 +19,7 @@ export function parsePaneHello(raw: Partial<PaneHello>): PaneHello | null {
     typeof drawing === "string" &&
     PANE_ID.test(drawing) &&
     drawing !== source &&
-    typeof serverPid === "number" &&
-    Number.isSafeInteger(serverPid) &&
-    serverPid > 0 &&
+    isServerPid(serverPid) &&
     typeof followerPid === "number" &&
     Number.isSafeInteger(followerPid) &&
     followerPid > 0 &&

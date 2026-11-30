@@ -278,7 +278,10 @@ async function startWorld(
     ...terminal,
     COLUMNS: String(columns),
   });
-  const hintsOf = (session: Session, columns: number): ClientHints => ({
+  const hintsOf = (
+    session: Session,
+    columns: number,
+  ): Omit<ClientHints, "tmux"> => ({
     ...detectClientHints(
       { env: clientEnv(columns), home: dirs.home },
       session.cwd,

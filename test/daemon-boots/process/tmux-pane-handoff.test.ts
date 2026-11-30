@@ -11,6 +11,7 @@ import { until } from "../../../scripts/lib/until";
 import { configFlag, frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { paneSessionRecord } from "../../helpers/pane-session-record";
 import { tmuxServer } from "../../helpers/private-tmux";
+import { TEST_ENV, tmuxReport } from "../../helpers/session-environment";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
@@ -21,7 +22,12 @@ test("the packaged pane keeps the handoff while hidden and draws the new session
   const tmux = tmuxServer(world.root, { cols: 100, rows: 32 });
   const terminal = path.join(world.root, "terminal.sock");
   const { root, sockPath } = world;
-  const source = { pane: tmux.pane, socket: tmux.socket, truecolor: null };
+  const source = {
+    pane: tmux.pane,
+    socket: tmux.socket,
+    server: tmux.server,
+    truecolor: null,
+  };
   const main = tmux
     .run("display-message", "-p", "-t", source.pane, "#{window_id}")
     .trim();
@@ -31,7 +37,10 @@ test("the packaged pane keeps the handoff while hidden and draws the new session
   const request = async (sid: string, file: string, parentPid?: number) =>
     textOf(
       await frameRequest(sockPath, {
-        ...renderBody(sid, root, { tmux: source }, configFlag(file)),
+        ...renderBody(sid, root, {}, configFlag(file)),
+        // The host takes the session's Claude directory and pane from its
+        // reported environment, so the record's directory is named there.
+        ...tmuxReport(source, { ...TEST_ENV, CLAUDE_CONFIG_DIR: root }),
         claudeConfigDir: root,
         ...(parentPid === undefined ? {} : { parentPid }),
       }),

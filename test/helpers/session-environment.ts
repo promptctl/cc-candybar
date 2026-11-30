@@ -4,10 +4,12 @@
 // session's request.
 
 import {
+  environmentKey,
   variableOf,
   type Environment,
   type SessionEnvironment,
 } from "../../src/daemon/foundations/session-env";
+import { tmuxEnvOf, type TmuxHint } from "../../src/tmux-hint";
 import { NOTHING_READ, type HostReadings } from "../../src/dsl/view-source";
 import { instantOf } from "../../src/utils/instant";
 import { reportedEnvironment } from "../../scripts/lib/session-env";
@@ -24,6 +26,23 @@ export const TEST_ENV: Environment = reportedEnvironment(
   workerVariable("PATH"),
   workerVariable("CLAUDE_CONFIG_DIR"),
 );
+
+// [LAW:one-source-of-truth] The request fields that put a session in the tmux
+// pane a case states, the way a client does: the host takes a pane, server
+// included, only from the session's reported environment. `null` is a client
+// that reports being outside tmux; unstated is one that says nothing.
+export function tmuxReport(
+  tmux: TmuxHint | null | undefined,
+  base: Environment = TEST_ENV,
+): {
+  readonly env: Environment;
+  readonly envKey?: string;
+  readonly tmux?: null;
+} {
+  if (!tmux) return { env: base, ...(tmux === null && { tmux }) };
+  const env = { ...base, ...tmuxEnvOf(tmux) };
+  return { env, envKey: environmentKey(env) };
+}
 
 function workerVariable(name: string): string {
   const value = process.env[name];

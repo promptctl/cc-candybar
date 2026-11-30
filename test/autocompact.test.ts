@@ -52,7 +52,12 @@ const OPTS = {
   padding: 0,
   width: Number.POSITIVE_INFINITY,
 };
-const HINT = { socket: "/tmp/tmux.sock", pane: "%7", truecolor: null };
+const HINT = {
+  socket: "/tmp/tmux.sock",
+  pane: "%7",
+  server: 1,
+  truecolor: null,
+};
 
 function runtime(read: Outcome<AutoCompactWindow>, contextWindow = 1_000_000) {
   const autocompact = projectAutoCompact(read, contextWindow);

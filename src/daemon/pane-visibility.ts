@@ -1,7 +1,7 @@
 import { observable, runInAction } from "mobx";
 import type { Timekeeper } from "../time.js";
 import { backedOffMs, type Every } from "../utils/period.js";
-import type { TmuxHint } from "../tmux-hint.js";
+import { paneIn, type TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
 
@@ -22,8 +22,11 @@ export interface PaneFacts {
 
 // [LAW:one-source-of-truth] A pane holds what it was opened for only while it
 // runs a process: one kept after its process exited holds nothing.
-export function runsProcess(view: TmuxServerView, pane: string): boolean {
-  return Boolean(view.panes.get(pane)?.process);
+export function runsProcess(
+  view: TmuxServerView,
+  hint: Pick<TmuxHint, "server" | "pane">,
+): boolean {
+  return Boolean(paneIn(view, hint)?.process);
 }
 
 // One complete read of a server.
@@ -188,7 +191,7 @@ export class PaneVisibility {
   shown(hint: TmuxHint | null | undefined): boolean {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;
-    return !view || view.panes.get(hint.pane)?.shown === true;
+    return !view || paneIn(view, hint)?.shown === true;
   }
 
   unavailable(socket: string): boolean {

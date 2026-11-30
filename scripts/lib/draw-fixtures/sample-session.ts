@@ -19,7 +19,7 @@ import { ABSENT, ok } from "../../../src/utils/outcome.js";
 // checked. A local-looking fixture would gate the host segment off and let a
 // typo inside it ship.
 export const SAMPLE_HINTS = {
-  tmux: { socket: "/tmp/tmux.sock", pane: "%0", truecolor: null },
+  tmux: { socket: "/tmp/tmux.sock", server: 1, pane: "%0", truecolor: null },
   ssh: true,
 } as const satisfies ClientHints;
 

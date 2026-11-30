@@ -15,9 +15,8 @@ import { linksOf } from "../../src/click/read";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import path from "node:path";
 
-import type {
-  ClientHints,
-} from "../../src/daemon/foundations/protocol";
+import type { ClientHints } from "../../src/daemon/foundations/protocol";
+import type { TmuxHint } from "../../src/tmux-hint";
 import { textOf, type Frame } from "../../src/render/frame";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { linkKeyFile, linkKeyFromFile } from "../../src/daemon/link-key";
@@ -59,7 +58,7 @@ import {
   observePane,
   urlsOfAnsi,
 } from "../../scripts/lib/pane-observer";
-import { TEST_ENV } from "./session-environment";
+import { TEST_ENV, tmuxReport } from "./session-environment";
 
 // The argv a client sends: binary path first, as parseRenderArgs expects.
 export const configFlag = (p: string): string[] => [
@@ -120,6 +119,13 @@ export const frameRequest = (
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<Frame> => renderFrame(target, asked(request), replyBudgetMs);
 
+// The hints a case states for a session. A `tmux` hint is stated as what the
+// session's environment reads back as, and travels as that environment: the
+// host takes a session's pane, server included, only from there.
+export type ReportedHints = Omit<ClientHints, "tmux"> & {
+  readonly tmux?: TmuxHint | null;
+};
+
 // The body of a status-line render request, as Claude Code's client sends it.
 // `hints` are the client-observed facts (termCols/termRows/ssh/tmux) spread
 // onto the request the way the real client spreads them; `args` is the
@@ -128,9 +134,10 @@ export const frameRequest = (
 export function renderBody(
   sessionId: string,
   cwd: string,
-  hints: ClientHints = {},
+  hints: ReportedHints = {},
   args: string[] = [],
 ): RenderAsk {
+  const { tmux, ...rest } = hints;
   return {
     hookData: hookData(sessionId, cwd),
     args,
@@ -139,8 +146,8 @@ export function renderBody(
     // Claude directory is an empty one, so no test daemon reads the host's
     // Claude Code settings. A case's own hints win.
     claudeConfigDir: detectClaudeConfigDir(TEST_ENV, cwd),
-    env: TEST_ENV,
-    ...hints,
+    ...tmuxReport(tmux),
+    ...rest,
   };
 }
 
@@ -149,7 +156,7 @@ export function render(
   target: DaemonTarget,
   sessionId: string,
   cwd: string,
-  hints: ClientHints = {},
+  hints: ReportedHints = {},
   args: string[] = [],
 ): Promise<Frame> {
   return frameRequest(target, renderBody(sessionId, cwd, hints, args));

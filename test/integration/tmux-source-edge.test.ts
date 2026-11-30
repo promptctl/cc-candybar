@@ -24,7 +24,7 @@ test("a legacy render finds only the interactive record on its own private pane,
   const first = sessionIdOf("old"),
     next = sessionIdOf("new");
   const handoff = Promise.withResolvers<void>();
-  const confirmed = jest.fn((_source, _sid, _pid) => {
+  const confirmed = jest.fn((_source, _sid) => {
     if (_sid === next) handoff.resolve();
   });
   const authority = new TmuxSourceAuthority({
@@ -50,6 +50,7 @@ test("a legacy render finds only the interactive record on its own private pane,
       const source = {
         socket: server.socket,
         pane: server.pane,
+        server: Number(serverPid),
         truecolor: null,
       };
       authority.observed(server.socket, {

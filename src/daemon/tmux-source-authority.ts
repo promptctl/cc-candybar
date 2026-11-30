@@ -1,4 +1,4 @@
-import { paneKey, type TmuxHint } from "../tmux-hint.js";
+import { paneIn, paneKey, type TmuxHint } from "../tmux-hint.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { failureOf } from "./foundations/host-failure.js";
@@ -34,19 +34,20 @@ export interface SourceEdges {
 
 const claimKey = ({ sid, parentPid, configDir }: SourceClaim) =>
   JSON.stringify([sid, parentPid, configDir]);
+// Two servers at one socket can each hold a pane %0; a log line names which.
+const describe = ({ socket, server, pane }: TmuxHint) =>
+  `pane ${pane} on ${socket} (server ${server})`;
+
 // Bound an unresolved source independently of the contents of client packets.
 const MAX_PENDING_CLAIMS = 256;
 
-interface Physical extends PaneProcess {
-  readonly serverPid: number;
-}
 interface Held {
   readonly source: TmuxHint;
   readonly claims: Map<string, SourceClaim>;
   readonly watches: Map<string, () => void>;
-  physical: Physical | null;
+  physical: PaneProcess | null;
   located: boolean;
-  owner: ({ sid: SessionId } & Physical) | null;
+  owner: ({ sid: SessionId } & PaneProcess) | null;
   version: number;
   running: Promise<void> | null;
   reason: string | null;
@@ -61,17 +62,33 @@ export class TmuxSourceAuthority {
 
   constructor(
     private readonly deps: SourceEdges & {
-      confirmed(
-        source: TmuxHint,
-        sid: SessionId | null,
-        serverPid: number,
-      ): void;
+      confirmed(source: TmuxHint, sid: SessionId | null): void;
       log: DaemonLogger;
     },
   ) {}
 
-  session(source: Pick<TmuxHint, "socket" | "pane">): SessionId | null {
+  session(
+    source: Pick<TmuxHint, "socket" | "server" | "pane">,
+  ): SessionId | null {
     return this.held.get(paneKey(source))?.owner?.sid ?? null;
+  }
+
+  // [LAW:one-source-of-truth] exception: an older bar pane's `pane-session`
+  // names a socket and a pane and no server, because the hint it was built
+  // against did not carry one. It is answered for the one server whose pane
+  // holds that name now; a replaced server's entry that a session's last
+  // request still names is not a second holder, and with two live ones no
+  // session is known. Ends when no bar pane is left that was started before
+  // the hint carried a server.
+  sessionAt(socket: string, pane: string): SessionId | null {
+    const view = this.views.get(socket);
+    const holders = [...this.held.values()].filter(
+      ({ source }) =>
+        source.socket === socket &&
+        source.pane === pane &&
+        (!view || paneIn(view, source)),
+    );
+    return holders.length === 1 ? this.session(holders[0]!.source) : null;
   }
 
   // A later request can lose its tmux hint while an earlier genuine
@@ -79,14 +96,14 @@ export class TmuxSourceAuthority {
   // until it positively holds no Claude, being gone or running no process,
   // or no interested session claims it.
   candidates(
-    source: Pick<TmuxHint, "socket" | "pane">,
+    source: Pick<TmuxHint, "socket" | "server" | "pane">,
     unavailable = false,
   ): ReadonlySet<SessionId> {
     const held = this.held.get(paneKey(source));
     const view = this.views.get(source.socket);
     if (
       !held ||
-      (view && !view.panes.get(source.pane)?.process) ||
+      (view && !paneIn(view, source)?.process) ||
       (unavailable && !held.located)
     )
       return new Set();
@@ -167,33 +184,22 @@ export class TmuxSourceAuthority {
   }
 
   private locate(held: Held, view: ServerView | null): void {
-    const fact = view?.panes.get(held.source.pane);
+    const fact = view && paneIn(view, held.source);
     if (view) held.located = fact !== undefined;
     const pane = fact?.process ?? null;
     const previous = held.physical;
-    if (
-      view &&
-      pane &&
-      previous?.serverPid === view.serverPid &&
-      previous.pid === pane.pid &&
-      previous.tty === pane.tty
-    )
+    if (view && pane && previous?.pid === pane.pid && previous.tty === pane.tty)
       return;
     if (
       view &&
       (!pane ||
         (held.owner &&
-          (held.owner.serverPid !== view.serverPid ||
-            held.owner.pid !== pane?.pid ||
-            held.owner.tty !== pane?.tty)) ||
+          (held.owner.pid !== pane?.pid || held.owner.tty !== pane?.tty)) ||
         (previous &&
           (previous.pid !== pane?.pid || previous.tty !== pane?.tty)))
     )
       this.clearOwner(held);
-    held.physical =
-      view && pane
-        ? { serverPid: view.serverPid, pid: pane.pid, tty: pane.tty }
-        : null;
+    held.physical = pane ? { pid: pane.pid, tty: pane.tty } : null;
     this.watch(held, []);
     this.refresh(held);
   }
@@ -221,7 +227,7 @@ export class TmuxSourceAuthority {
     this.changed(held).catch((error: unknown) => {
       this.deps.log(
         "error",
-        `source pane ${held.source.pane} on ${held.source.socket}: ${failureOf(error).message}`,
+        `source ${describe(held.source)}: ${failureOf(error).message}`,
       );
     });
   }
@@ -266,25 +272,17 @@ export class TmuxSourceAuthority {
           if (held.reason !== proof.reason)
             this.deps.log(
               "warn",
-              `source pane ${held.source.pane} on ${held.source.socket}: ${proof.reason}`,
+              `source ${describe(held.source)}: ${proof.reason}`,
             );
           held.reason = proof.reason;
         } else {
           const was = held.owner;
-          if (
-            !was ||
-            was.sid !== proof.sid ||
-            was.serverPid !== held.physical.serverPid
-          ) {
+          if (!was || was.sid !== proof.sid) {
             held.owner = { sid: proof.sid, ...held.physical };
             if (was && was.sid !== proof.sid)
               for (const [key, claim] of held.claims)
                 if (claim.sid === was.sid) held.claims.delete(key);
-            this.deps.confirmed(
-              held.source,
-              proof.sid,
-              held.physical.serverPid,
-            );
+            this.deps.confirmed(held.source, proof.sid);
           }
           held.reason = null;
           if (
@@ -303,7 +301,7 @@ export class TmuxSourceAuthority {
     const owner = held.owner;
     if (owner) {
       held.owner = null;
-      this.deps.confirmed(held.source, null, owner.serverPid);
+      this.deps.confirmed(held.source, null);
     }
   }
 

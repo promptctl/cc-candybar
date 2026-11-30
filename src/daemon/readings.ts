@@ -1,6 +1,7 @@
 // [LAW:single-enforcer] The host's reads of a session's world: the lanes the
 // collector declares and reads, over the providers that own each source.
 
+import { paneHint } from "../tmux-hint.js";
 import { inspect } from "node:util";
 import {
   environmentOutput,
@@ -283,7 +284,7 @@ export function declareLanes(
   sources: Subscribed,
 ): Declaration {
   const { environment } = facts;
-  const pane = facts.hints.tmux ?? null;
+  const pane = paneHint(facts.hints.tmux);
   // [LAW:no-silent-failure] A lane whose declaration throws is a bug in its
   // owner, reported to the caller, while every other lane declares.
   const faults: string[] = [];

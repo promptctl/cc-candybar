@@ -106,6 +106,8 @@ import {
 import { stateDir } from "../src/daemon/paths";
 import { STORAGE_FOLDER } from "../src/config/loader/plugins";
 import { writeStatePlan } from "./helpers/state-file";
+import { paneHint, tmuxEnvOf } from "../src/tmux-hint";
+import { environmentKey } from "../src/daemon/foundations/session-env";
 import {
   hearingEvents,
   hostHeld,
@@ -240,6 +242,18 @@ function checked(
   const configFile = path.join(dir, file);
   fs.writeFileSync(configFile, "{}");
   const { hookData } = requestOf(dir);
+  const clientEnv =
+    pane === undefined
+      ? TEST_ENV
+      : {
+          ...TEST_ENV,
+          ...tmuxEnvOf({
+            socket: "/tmp/tmux.sock",
+            pane,
+            server: 1,
+            truecolor: null,
+          }),
+        };
   const result = checkRenderRequest(
     {
       v: PROTOCOL_VERSION,
@@ -256,11 +270,9 @@ function checked(
       args: ["cc-candybar", "--config", configFile, "--bogus"],
       cwd: project,
       encoding: "frame",
-      env: TEST_ENV,
+      env: clientEnv,
+      ...(pane === undefined ? {} : { envKey: environmentKey(clientEnv) }),
       ...terminal,
-      ...(pane === undefined
-        ? {}
-        : { tmux: { socket: "/tmp/tmux.sock", pane, truecolor: null } }),
     },
     { firstSightOfUnknownHookField: () => false },
     () => {},
@@ -2055,7 +2067,7 @@ describe("two requests of one session at different keys", () => {
     // Each drew once with its pane unread, and again as the wait ended.
     expect([...drawings].sort()).toEqual([1, 1, 2, 2]);
     const view = viewOf(t.rig)!;
-    expect(view.facts().hints.tmux?.pane).toBe("%2");
+    expect(paneHint(view.facts().hints.tmux)?.pane).toBe("%2");
     expect(view.source.facts().builtins.tmux).toMatchObject({
       kind: "ok",
       value: { session: "on %2" },

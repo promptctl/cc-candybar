@@ -6,7 +6,12 @@ import type { StatsSnapshot } from "./stats-snapshot";
 import type { HitMap } from "../../render/hit-map.js";
 import type { DebugSnapshot, DebugWhat } from "./debug-types";
 import type { RecordingCommand } from "./recording-command.js";
-import type { TmuxHint } from "../../tmux-hint";
+import {
+  isMalformedTmux,
+  malformedTmuxError,
+  type TmuxClientFacts,
+  type TmuxState,
+} from "../../tmux-hint";
 import { TERMINAL_ENV_VARS, type TerminalEnvHint } from "../../terminal-hint";
 import {
   CLIENT_KINDS,
@@ -93,7 +98,11 @@ export interface RenderRequest {
   termCols?: number;
   termRows?: number;
   ssh?: boolean;
-  tmux?: TmuxHint | null;
+  // What a client says of its tmux: the facts alone, which cannot name the
+  // server. A host built for the environment snapshot takes none of it but
+  // `null`, and reads the session's own environment instead; an older host
+  // takes the facts.
+  tmux?: TmuxClientFacts | null;
   configEnv?: string;
   claudeConfigDir?: string;
   terminalEnv?: TerminalEnvHint;
@@ -154,9 +163,10 @@ export type SessionRenderRequest = Pick<
 //     payload field, where the DSL input-fallback chain emits the declared
 //     default AND records a `last_error` that `cc-candybar vars`
 //     surfaces.
-//   • `tmux` has THREE states, and they are never collapsed: absent — the
+//   • `tmux` has FOUR states, and they are never collapsed: absent — the
 //     client did not report (too old, same as `ssh`); `null` — the client
-//     reported "not in tmux" (total, like `ssh: false`); an object — the tmux
+//     reported "not in tmux" (total, like `ssh: false`); `{malformed}` — the
+//     session is in tmux and its `$TMUX` names no server; a hint — the tmux
 //     facts (src/tmux-hint.ts) an act reads to find its pane. A
 //     click, which carries no hints of its own, reads its session's newest
 //     request's, and none are kept past the daemon's life: what a client
@@ -182,7 +192,7 @@ export interface ClientHints {
   readonly termCols?: number;
   readonly termRows?: number;
   readonly ssh?: boolean;
-  readonly tmux?: TmuxHint | null;
+  readonly tmux?: TmuxState;
   readonly configEnv?: string;
   readonly claudeConfigDir?: string;
   readonly terminalEnv?: TerminalEnvHint;
@@ -247,18 +257,39 @@ export function parseClientHints(
 // `configEnv` was raw, now absolute), which would otherwise render a
 // different config with no word why. Derived from the raw request and the
 // stamped hints, so no sanitizer learns a third state.
-export interface RefusedHint {
-  readonly hint: keyof ClientHints;
-  readonly sent: unknown;
-}
+// `unaccepted`: the sanitizer refused what the client sent. `malformed-tmux`:
+// the host read the session's own `$TMUX` and it names no server, which no
+// reinstall of the client changes.
+export type RefusedHint =
+  | {
+      readonly why: "unaccepted";
+      readonly hint: keyof ClientHints;
+      readonly sent: unknown;
+    }
+  | {
+      readonly why: "malformed-tmux";
+      readonly hint: "tmux";
+      readonly sent: string;
+    };
 
 export function refusedHints(
   req: Partial<Record<keyof ClientHints, unknown>>,
   hints: ClientHints,
 ): readonly RefusedHint[] {
-  return CLIENT_HINT_FIELDS.filter(
-    (k) => req[k] !== undefined && hints[k] === undefined,
-  ).map((hint) => ({ hint, sent: req[hint] }));
+  return [
+    ...CLIENT_HINT_FIELDS.filter(
+      (k) => req[k] !== undefined && hints[k] === undefined,
+    ).map((hint) => ({ why: "unaccepted" as const, hint, sent: req[hint] })),
+    ...(isMalformedTmux(hints.tmux)
+      ? [
+          {
+            why: "malformed-tmux" as const,
+            hint: "tmux" as const,
+            sent: hints.tmux.malformed,
+          },
+        ]
+      : []),
+  ];
 }
 
 // The error message for the refused hints, null when every sent hint was
@@ -266,13 +297,24 @@ export function refusedHints(
 export function refusedHintsError(
   refused: readonly RefusedHint[],
 ): string | null {
-  return refused.length === 0
-    ? null
-    : `Client hints refused: ${refused
-        .map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`)
-        .join(
-          ", ",
-        )} — is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`;
+  const unaccepted = refused.flatMap((r) =>
+    r.why === "unaccepted" ? [r] : [],
+  );
+  const lines = [
+    ...(unaccepted.length === 0
+      ? []
+      : [
+          `Client hints refused: ${unaccepted
+            .map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`)
+            .join(
+              ", ",
+            )} — is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`,
+        ]),
+    ...refused.flatMap((r) =>
+      r.why === "malformed-tmux" ? [malformedTmuxError(r.sent)] : [],
+    ),
+  ];
+  return lines.length === 0 ? null : lines.join("\n");
 }
 
 // An argument in a render request's argv that the render does not act on: a
@@ -335,19 +377,11 @@ function sanitizeAbsolutePath(v: unknown): string | undefined {
 
 // [LAW:no-defensive-null-guards] exception: trust boundary, same shape as
 // sanitizeSsh. `null` is the client's affirmative "not in tmux" and passes
-// through as `null`; an object must carry exactly the TmuxHint fields with
-// their types, or the hint is treated as unreported (`undefined`) — a
-// malformed frame never becomes a half-true set of tmux facts.
-export function sanitizeTmux(v: unknown): TmuxHint | null | undefined {
-  if (v === null) return null;
-  if (typeof v !== "object") return undefined;
-  const o = v as Record<string, unknown>;
-  const { socket, pane, truecolor } = o;
-  if (typeof socket !== "string" || socket === "") return undefined;
-  if (typeof pane !== "string" || pane === "") return undefined;
-  if (truecolor !== null && (typeof truecolor !== "string" || truecolor === ""))
-    return undefined;
-  return { socket, pane, truecolor };
+// through as `null`. Facts a client sends cannot name the server, and a pane
+// is known by its server, so they are treated as unreported (`undefined`) and
+// refused; the host takes a session's pane from its environment (`readTmux`).
+export function sanitizeTmux(v: unknown): null | undefined {
+  return v === null ? null : undefined;
 }
 
 // [LAW:no-defensive-null-guards] exception: trust boundary. The wire is

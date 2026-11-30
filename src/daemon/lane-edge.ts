@@ -13,10 +13,10 @@ import type { BarPaneEdge, BarPaneHost, FoundPane } from "./lane-setup.js";
 const GATE =
   '"$CC_CANDYBAR_TMUX" -S "$CC_CANDYBAR_PANE_SOCKET" set-option -pt "$TMUX_PANE" remain-on-exit off && exec /bin/sh -c "$CC_CANDYBAR_PANE_EXEC"';
 const PRINTED_GATE = '/bin/sh -c "' + GATE.replace(/["$]/g, "\\$&") + '" ';
-function owner(source: TmuxHint, serverPid: number, host: BarPaneHost): string {
+function owner(source: TmuxHint, host: BarPaneHost): string {
   return (
     "candybar-pane-" +
-    digestOf([source.socket, source.pane, serverPid, host.socket])
+    digestOf([source.socket, source.pane, source.server, host.socket])
   );
 }
 
@@ -29,13 +29,13 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
   // Command-list braces received as distinct argv are literal words. The
   // nested tmux command receives each argument quoted for tmux's parser.
   const word = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
-  const guarded = async (source: TmuxHint, pid: number, args: string[]) => {
+  const guarded = async (source: TmuxHint, args: string[]) => {
     const out = await run(source, [
       "if-shell",
       "-F",
       "-t",
       source.pane,
-      `#{==:#{pid},${pid}}`,
+      `#{==:#{pid},${source.server}}`,
       args.map(word).join(" "),
       "display-message -p changed-server",
     ]);
@@ -44,8 +44,8 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
     return out;
   };
   return {
-    async find(source, serverPid, host) {
-      const marker = owner(source, serverPid, host);
+    async find(source, host) {
+      const marker = owner(source, host);
       const text = await run(source, [
         "display-message",
         "-p",
@@ -59,7 +59,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
         "#{pane_id} #{pane_pid} #{pane_start_command}",
       ]);
       const [pid, ...rows] = text.trimEnd().split("\n");
-      if (pid !== String(serverPid))
+      if (pid !== String(source.server))
         throw new Error("tmux returned a different server");
       const prefix = PRINTED_GATE + marker + " ";
       const found = new Map<string, FoundPane>();
@@ -98,7 +98,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
         throw new Error("multiple managed bar panes claim this source");
       return [...found.values()][0] ?? null;
     },
-    async open(source, serverPid, host, instance) {
+    async open(source, host, instance) {
       if (!INSTANCE.test(instance))
         throw new Error("invalid bar pane instance");
       const binary = await tmuxExecutable(launcher, "lane.tmux");
@@ -110,7 +110,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
         instance,
       ];
       const drawing = (
-        await guarded(source, serverPid, [
+        await guarded(source, [
           "split-window",
           "-d",
           "-v",
@@ -132,7 +132,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
           "/bin/sh",
           "-c",
           GATE,
-          owner(source, serverPid, host),
+          owner(source, host),
           instance,
         ])
       ).trim();
@@ -140,7 +140,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
         throw new Error("tmux split returned no distinct drawing pane ID");
       return { drawing, instance };
     },
-    async retire(source, serverPid, host, pane) {
+    async retire(source, host, pane) {
       // [LAW:single-enforcer] Check the immutable command and server on the
       // same tmux queue as the kill. A reused socket cannot name our pane.
       if (!PANE_ID.test(pane.drawing))
@@ -154,7 +154,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
         );
       const expected = legacy
         ? pane.command
-        : PRINTED_GATE + owner(source, serverPid, host) + " " + pane.instance;
+        : PRINTED_GATE + owner(source, host) + " " + pane.instance;
       const literal = expected
         .replaceAll("#", "##")
         .replaceAll(",", "#,")
@@ -170,7 +170,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
         "-F",
         "-t",
         pane.drawing,
-        `#{&&:#{==:#{pid},${serverPid}},${physical}}`,
+        `#{&&:#{==:#{pid},${source.server}},${physical}}`,
         "kill-pane -t " + pane.drawing,
         "display-message -p retirement-mismatch",
       ]);

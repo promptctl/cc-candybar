@@ -4,12 +4,14 @@ import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { ClientHints } from "../../src/daemon/foundations/protocol";
 import { saysServerGone } from "../../src/proc/tmux";
+import type { ReportedHints } from "./daemon-e2e";
 import { atTestEnd } from "./test-end";
 
 export interface TmuxServer {
   readonly socket: string;
+  // The server's pid, the second field of the `$TMUX` its clients carry.
+  readonly server: number;
   // The session's one pane, until a test splits it.
   readonly pane: string;
   run(...args: string[]): string;
@@ -77,6 +79,7 @@ export function tmuxServer(
   start();
   return {
     socket,
+    server: Number(run("display-message", "-p", "-t", "bar", "#{pid}").trim()),
     pane: run("list-panes", "-t", "bar", "-F", "#{pane_id}").trim(),
     run,
     kill,
@@ -88,7 +91,7 @@ export interface PrivateTmux extends TmuxServer {
   // A config from before the tmux status surface was retired.
   readonly config: string;
   // What a client in the session's one pane reports.
-  readonly hints: ClientHints;
+  readonly hints: ReportedHints;
   // The session's own options, as tmux shows them now.
   own(): string;
 }
@@ -106,7 +109,12 @@ export function privateTmux(dir: string): PrivateTmux {
     hints: {
       termCols: 120,
       termRows: 40,
-      tmux: { socket: server.socket, pane: server.pane, truecolor: null },
+      tmux: {
+        socket: server.socket,
+        server: server.server,
+        pane: server.pane,
+        truecolor: null,
+      },
     },
     own: () => server.run("show-options", "-t", "bar"),
   };

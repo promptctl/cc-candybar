@@ -661,6 +661,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const tmux = {
       socket: path.join(projectDir, "tmux-socket"),
       pane: "%7",
+      server: 1,
       truecolor: null,
     };
     await render(sockPath, "feed-unseen", projectDir, { tmux }, args("moving"));

@@ -17,6 +17,7 @@ import type { ZonedCalendar } from "../utils/calendar.js";
 // that mirror this shape; user configs MUST agree (a path that doesn't
 // resolve falls back to the variable's declared default).
 
+import { paneHint } from "../tmux-hint.js";
 import type { HistoryDepth } from "./settings-history";
 import type { ClaudeHookData } from "../utils/claude.js";
 import type { ClientHints } from "../daemon/foundations/protocol.js";
@@ -783,7 +784,7 @@ export function composePayload(
   const valueOf = <T>(reading: Reading<T>): T | undefined =>
     reading.kind === "ok" ? reading.value : undefined;
 
-  const tmuxPane = hints.tmux ?? null;
+  const tmuxPane = paneHint(hints.tmux);
   // Git, tmux and autocompact log their own failures — once per
   // refresh that failed (src/daemon/cache/git.ts, src/utils/keyed-source.ts,
   // src/daemon/cache/autocompact.ts): their values are stored, so

@@ -94,7 +94,7 @@ The window changes only when someone types /autocompact in the session. It is re
 
 ## tmux
 
-The pane comes from the client's hint. The daemon's own TMUX and TMUX_PANE are never read. A slash click types into that pane, so every bundled slash control is gated on the session being in tmux.
+The pane comes from the tmux variables of the session's reported environment, read once by the host. The daemon's own TMUX and TMUX_PANE are never read. A slash click types into that pane, so every bundled slash control is gated on the session being in tmux.
 
 ## Authoring a data-backed segment
 

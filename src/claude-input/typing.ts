@@ -11,8 +11,7 @@
 // pane and nothing else. Outside tmux there is no pane to address, and typing
 // into whatever window has focus is exactly what this must never do.
 
-import type { ClientHints } from "../daemon/foundations/protocol.js";
-import type { TmuxHint } from "../tmux-hint.js";
+import type { SessionPane, TmuxHint } from "../tmux-hint.js";
 import { promptState, REFUSALS, type PaneSnapshot } from "./prompt-screen.js";
 import type { SlashLine } from "./slash-line.js";
 
@@ -36,31 +35,6 @@ export type SlashTyper = (
   pane: TmuxHint,
   line: SlashLine,
 ) => Promise<TypeResult>;
-
-// The pane a session's client reported, or why the bar has none to act in.
-export type SessionPane =
-  | { readonly kind: "pane"; readonly hint: TmuxHint }
-  | { readonly kind: "refused"; readonly reason: string };
-
-// [LAW:parse-dont-validate] The one reading of the tmux hint's three states
-// for everything the daemon does in a session's pane.
-export function tmuxPaneOf(tmux: ClientHints["tmux"]): SessionPane {
-  if (tmux === undefined) {
-    return {
-      kind: "refused",
-      reason:
-        "this session's statusline client reports no tmux facts (it predates this daemon) — rebuild or reinstall cc-candybar",
-    };
-  }
-  if (tmux === null) {
-    return {
-      kind: "refused",
-      reason:
-        "this Claude Code is not running inside tmux — the bar can only act in a tmux pane",
-    };
-  }
-  return { kind: "pane", hint: tmux };
-}
 
 // A slash line typed into the session's pane: refused for a session whose
 // client reported none, and otherwise typed into it (`typeInPane`).

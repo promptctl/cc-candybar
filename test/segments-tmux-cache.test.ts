@@ -38,6 +38,7 @@ const INHERITED: NodeJS.ProcessEnv = {
 const hint = (socket: string, pane: string): TmuxHint => ({
   socket,
   pane,
+  server: 1,
   truecolor: null,
 });
 const asked = (h: TmuxHint): string =>

@@ -1,4 +1,5 @@
 import type { ConfigSnapshot } from "../config/config-snapshot.js";
+import { malformedTmuxError } from "../tmux-hint.js";
 import { HOVER_KEY, NO_HOVER } from "../config/click-mode.js";
 import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
 import { DIAGNOSTICS_CLOSED } from "../config/door.js";
@@ -79,7 +80,11 @@ function contextProblem(request: CheckedRenderRequest): string | null {
   // [LAW:one-source-of-truth] Only the existing hint checkpoint knows which
   // values were refused. The checked request preserves their raw bytes for
   // interactive diagnostics, unlike the parsed hints of an ordinary client.
-  return refusedHints(request, request.hints).length > 0
+  const refused = refusedHints(request, request.hints);
+  const malformed = refused.find((r) => r.why === "malformed-tmux");
+  if (malformed)
+    return `${malformedTmuxError(malformed.sent)}; record from a session whose $TMUX names its server`;
+  return refused.length > 0
     ? "the client supplied unparsed hints; record with a supported statusline client"
     : null;
 }

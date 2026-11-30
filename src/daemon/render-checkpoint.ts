@@ -5,6 +5,7 @@ import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
 import { claudeConfigDir, detectClaudeConfigDir } from "../claude-settings";
 import { detectClientHints } from "../client-hints";
+import { paneHint, readTmux } from "../tmux-hint";
 import {
   CONFIG_FLAGS,
   isConfigFlag,
@@ -13,6 +14,7 @@ import {
 } from "../config-hint";
 import {
   parseClientHints,
+  type ClientHints,
   ENVIRONMENT_NEEDED,
   refusedHints,
   type ReaderRenderRequest,
@@ -282,7 +284,13 @@ export function checkRenderRequest(
         client: req.client,
       }
     : req;
-  const hints = parseClientHints(rawHints);
+  // [LAW:parse-dont-validate] The session's tmux is stamped here and nowhere
+  // else: from its reported environment, the only place a server is named. A
+  // request without one (a client older than the host) can only say `null`.
+  const hints: ClientHints = {
+    ...parseClientHints(rawHints),
+    ...(keyed && { tmux: readTmux(keyed) }),
+  };
   // [LAW:dataflow-not-control-flow] The *request's* cwd, not the daemon's
   // process.cwd(), so config resolution depends only on request data — the
   // daemon's own working directory must not influence output.
@@ -322,7 +330,7 @@ export function checkRenderRequest(
       ...hints,
       // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
       // own HOME too. Only a source pane needs a Claude process record.
-      ...(hints.tmux && {
+      ...(paneHint(hints.tmux) && {
         sourceConfigDir:
           hints.claudeConfigDir ??
           claudeConfigDir(
@@ -337,7 +345,9 @@ export function checkRenderRequest(
       // Existing workers show a diagnostic for an explicitly refused hint.
       // Forward only the declared fields they need for that diagnostic.
       ...Object.fromEntries(
-        refusedHints(rawHints, hints).map(({ hint, sent }) => [hint, sent]),
+        refusedHints(rawHints, hints).flatMap((r) =>
+          r.why === "unaccepted" ? [[r.hint, r.sent]] : [],
+        ),
       ),
       hookData: {
         ...req.hookData,

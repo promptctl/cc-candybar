@@ -1595,6 +1595,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   "hook_event_name": "Status",
   "host": {
     "name": "tester-box",
+    "ssh": false,
     "user": "tester",
   },
   "layers": {
@@ -1658,7 +1659,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "variation": false,
     "windowPlacement": false,
   },
-  "resumeCommand": "cd /home/tester/code/project && claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
     "cost": 0.39,
     "tokens": 241400,
@@ -1801,6 +1802,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   "hook_event_name": "Status",
   "host": {
     "name": "tester-box",
+    "ssh": false,
     "user": "tester",
   },
   "layers": {
@@ -1864,7 +1866,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "variation": false,
     "windowPlacement": false,
   },
-  "resumeCommand": "cd /home/tester/code/project && claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
     "cost": 0.39,
     "tokens": 241400,
@@ -2007,6 +2009,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   "hook_event_name": "Status",
   "host": {
     "name": "tester-box",
+    "ssh": false,
     "user": "tester",
   },
   "layers": {
@@ -2070,7 +2073,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "variation": false,
     "windowPlacement": false,
   },
-  "resumeCommand": "cd /home/tester/code/project && claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
     "cost": 0.39,
     "tokens": 241400,
@@ -2213,6 +2216,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   "hook_event_name": "Status",
   "host": {
     "name": "tester-box",
+    "ssh": false,
     "user": "tester",
   },
   "layers": {
@@ -2276,7 +2280,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "variation": false,
     "windowPlacement": false,
   },
-  "resumeCommand": "cd /home/tester/code/project && claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
     "cost": 0.39,
     "tokens": 241400,
@@ -2419,6 +2423,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   "hook_event_name": "Status",
   "host": {
     "name": "tester-box",
+    "ssh": false,
     "user": "tester",
   },
   "layers": {
@@ -2482,7 +2487,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "variation": false,
     "windowPlacement": false,
   },
-  "resumeCommand": "cd /home/tester/code/project && claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
     "cost": 0.39,
     "tokens": 241400,
@@ -2626,6 +2631,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   "hook_event_name": "Status",
   "host": {
     "name": "tester-box",
+    "ssh": false,
     "user": "tester",
   },
   "layers": {
@@ -2689,7 +2695,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "variation": false,
     "windowPlacement": false,
   },
-  "resumeCommand": "cd /home/tester/code/project && claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
     "cost": 0.39,
     "tokens": 241400,
@@ -2834,6 +2840,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   "hook_event_name": "Status",
   "host": {
     "name": "tester-box",
+    "ssh": false,
     "user": "tester",
   },
   "layers": {
@@ -2897,7 +2904,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "variation": false,
     "windowPlacement": false,
   },
-  "resumeCommand": "cd /home/tester/code/project && claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
     "cost": 0.39,
     "tokens": 241400,
@@ -3037,6 +3044,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   "hook_event_name": "Status",
   "host": {
     "name": "tester-box",
+    "ssh": false,
     "user": "tester",
   },
   "layers": {
@@ -3100,7 +3108,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "variation": false,
     "windowPlacement": false,
   },
-  "resumeCommand": "cd /home/tester/code/project && claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+  "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
     "cost": 0.39,
     "tokens": 241400,

@@ -9,7 +9,6 @@ import { detectClaudeConfigDir } from "./claude-settings";
 import { detectConfigEnv } from "./config-hint";
 import { detectTermExtent } from "./term-extent";
 import { detectTerminalEnv } from "./terminal-hint";
-import { detectTmuxHint } from "./tmux-hint";
 
 // The env vars an SSH login shell inherits from sshd. Any one of them present
 // and non-empty means this session arrived over the network.
@@ -43,13 +42,16 @@ export function terminalObservation(
 
 // `tty` is the stream still attached to the session's terminal: stderr for a
 // statusline client, whose stdin is the hook JSON and stdout the captured line.
-// Every hint but `client`: what the calling program IS is no fact of its
-// environment, and only a statusline client has one to report.
+// Every hint but `client` and `tmux`. What the calling program IS is no fact
+// of its environment, and only a statusline client has one to report. `tmux`
+// is taken by what each reader can use: a host reads the server from the
+// environment (`readTmux`), a client for an older host sends the facts
+// (`detectTmuxHint`).
 export function detectClientHints(
   host: Pick<Host, "env"> & { readonly home: UserHome },
   cwd: string,
   tty: { readonly columns?: number; readonly rows?: number },
-): Omit<ClientHints, "client"> {
+): Omit<ClientHints, "client" | "tmux"> {
   const { env } = host;
   return {
     ...terminalObservation(env, tty),
@@ -58,9 +60,6 @@ export function detectClientHints(
     // affirmative answer "local", so an ABSENT `ssh` hint on the daemon side
     // means only "this client is too old to answer".
     ssh: SSH_ENV_VARS.some((name) => (env[name] ?? "") !== ""),
-    // Total like ssh: `null` is the affirmative "not in tmux", so an absent
-    // hint on the daemon side means only "client too old".
-    tmux: detectTmuxHint(env),
     // Conditional like termCols: absent IS "no override", so the daemon
     // resolves the precedence chain. The daemon reads no env of its own.
     configEnv: detectConfigEnv(host, cwd),
