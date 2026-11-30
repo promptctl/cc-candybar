@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-999",
-      "ref": "refs/pull/999/merge",
-      "sha": "76221597ba1ab54b34e391d38a35fb21593816b2",
-      "timestamp": "2026-11-30T21:04:22.939Z",
-      "commits": [
-        {
-          "sha": "76221597ba1ab54b34e391d38a35fb21593816b2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T21:01:16Z",
-          "message": "Merge 3664afa08a546b402c5a7fdf49d7b77fab5e2e93 into 79ef89ce7335788cb9206348c0978edcba0bf9f7\n"
-        },
-        {
-          "sha": "3664afa08a546b402c5a7fdf49d7b77fab5e2e93",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:01:10-07:00",
-          "message": "Merge branch 'main' into brandon-unfiled-3248.vezi"
-        },
-        {
-          "sha": "3a489f3e906032cfd349f3656dc7975e0690e3ad",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:00:06-07:00",
-          "message": "ci: the gate's Mac build is documented as needing not run to pass\n"
-        },
-        {
-          "sha": "846beb0dc99421f0a331424b4435fc3ce189a373",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T13:56:53-07:00",
-          "message": "ci: the Mac apps built are exactly the ones listed, and the trust comment gives its true reason\n\n- The build job checks that the files the action left are the list, both\n  ways, so an app the list omits fails before a save instead of missing from\n  the package.\n- The key job's output says what it is: a passed build was found.\n- The verdict names every result, so a new one GitHub reports is a type\n  error rather than a silent default.\n- Publish's restore states the real reason its trust is not new: it already\n  runs package code restored from main's cache.\n"
-        },
-        {
-          "sha": "f099e39b2e7e0c4e6625e355010410e3828671bf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T13:45:37-07:00",
-          "message": "ci: release and publish run on the gate's verdict, past a skipped Mac build\n\nGitHub's default job condition is false after any skip up the needs chain,\neven past a gate that ran under always() and passed. The macOS build skips\nwhenever an earlier build is the Mac apps' proof, so release would skip on\nevery push that leaves the Mac apps unchanged, and publish on every tag.\nBoth now read the gate's result as data. A probe run showed the default\ncondition skipped and the explicit one ran past a passing gate, and stayed\nskipped behind a failing one.\n"
-        },
-        {
-          "sha": "7f6351fdbe84dc75d3ccfaee6c0f0c4c83a71bb3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T13:32:53-07:00",
-          "message": "ci: the cache's scope is the Mac apps' trust boundary, and a build that ran answers for itself\n\n- Drop the attestation layer: it bound the bytes to neither the key nor a\n  trusted ref, and every job that can write main's cache already holds a\n  token that can write the repository.\n- A Mac build that passed in this run passes the gate on its own, so a gate\n  never races another run's upload; the concurrency group goes with it. A\n  build that did not run still defers to a passed build found.\n- The gate prints the two facts the Mac verdict rests on, and gates the\n  native builds too, so release needs only the gate.\n- The helper step names whether it kept the published bytes or rebuilt from\n  changed sources, and fails when unchanged sources were rebuilt. The\n  published package's name comes from its manifest.\n"
-        },
-        {
-          "sha": "f36dcee9dc16313968740417cbd3044c0f3db765",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T13:15:04-07:00",
-          "message": "ci: the Mac apps' proof judges a failed build, keeps the approved helper, and ships attested bytes\n\n- The gate knows `abandoned`, the result GitHub reports for a job no runner\n  took, and a Mac build that ran and failed fails the gate whatever entry\n  another run saved. Each failure is its own annotation.\n- The window helper starts from the published package, so its approved bytes\n  no longer depend on a cache that evicts after a week idle.\n- The Xcode is pinned in the hashed action, so the key names the toolchain.\n- The entry is saved only with every app present, attested on main and tags,\n  and publish ships it only after verifying the attestation, naming the run\n  that built it.\n- Builds of one key on one ref take turns, so a gate never races an upload.\n- actionlint checks every workflow's wiring in Static checks.\n"
-        },
-        {
-          "sha": "3e8999d0ad3e4dfa4d768b649e9040679121e078",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T12:17:59-07:00",
-          "message": "ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "79ef89ce7335788cb9206348c0978edcba0bf9f7",
-      "timestamp": "2026-11-30T21:02:04.176Z",
+      "sha": "16a3ae12c14198828a58d450d983d09102ee63dd",
+      "timestamp": "2026-11-30T21:07:50.095Z",
       "commits": [
         {
-          "sha": "79ef89ce7335788cb9206348c0978edcba0bf9f7",
+          "sha": "16a3ae12c14198828a58d450d983d09102ee63dd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:00:05-07:00",
-          "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing (#993)\n\nThe observer starvation the ticket's CI failure showed belonged to the earlier wake protocol. Under it, a peer's hook installation landing inside an observer's own read set the wait-for channel's sticky bit, and a second signal then removed it, so the observer blocked with dirty already set. The current protocol registers the waiter and checks for unread work in one queue turn, but nothing forced that interleaving.\n\n- A process-tier test now forces it. A tmux hook holds the real guardian's queue at the end of its first read. A peer's install or retirement lands in that gap and switches the window. The observer's first publication must show the new window, and no publication may come from a read a peer dirtied. Programs are classified by what they do to the hook table, through the observer naming in tmux-observer-hooks.\n- The jest environment owns each test's end and each file's end, from circus's own test events. Waits stop by name, and releases run newest first within the test's timeout. A body its timeout cut off can't leak into the next test.\n- Fixtures release themselves when made: private tmux servers, every daemon the suite starts (pooled or in-worker), and the daemon directories. Callers hold no cleanup of their own. An in-worker stop releases its log and env even when the close throws, and a log drains before its directory goes.\n- A budgeted wait owns its sleep and fails by name outside jest. A wait on what the machine decides ends at its answer or at its test's end.\n\nResolves candybar-tmux-events-y457.q34."
+          "timestamp": "2026-11-30T14:06:11-07:00",
+          "message": "ci: a push whose Mac apps already passed needs no macOS runner (#999)\n\n* ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n\n* ci: the Mac apps' proof judges a failed build, keeps the approved helper, and ships attested bytes\n\n- The gate knows `abandoned`, the result GitHub reports for a job no runner\n  took, and a Mac build that ran and failed fails the gate whatever entry\n  another run saved. Each failure is its own annotation.\n- The window helper starts from the published package, so its approved bytes\n  no longer depend on a cache that evicts after a week idle.\n- The Xcode is pinned in the hashed action, so the key names the toolchain.\n- The entry is saved only with every app present, attested on main and tags,\n  and publish ships it only after verifying the attestation, naming the run\n  that built it.\n- Builds of one key on one ref take turns, so a gate never races an upload.\n- actionlint checks every workflow's wiring in Static checks.\n\n* ci: the cache's scope is the Mac apps' trust boundary, and a build that ran answers for itself\n\n- Drop the attestation layer: it bound the bytes to neither the key nor a\n  trusted ref, and every job that can write main's cache already holds a\n  token that can write the repository.\n- A Mac build that passed in this run passes the gate on its own, so a gate\n  never races another run's upload; the concurrency group goes with it. A\n  build that did not run still defers to a passed build found.\n- The gate prints the two facts the Mac verdict rests on, and gates the\n  native builds too, so release needs only the gate.\n- The helper step names whether it kept the published bytes or rebuilt from\n  changed sources, and fails when unchanged sources were rebuilt. The\n  published package's name comes from its manifest.\n\n* ci: release and publish run on the gate's verdict, past a skipped Mac build\n\nGitHub's default job condition is false after any skip up the needs chain,\neven past a gate that ran under always() and passed. The macOS build skips\nwhenever an earlier build is the Mac apps' proof, so release would skip on\nevery push that leaves the Mac apps unchanged, and publish on every tag.\nBoth now read the gate's result as data. A probe run showed the default\ncondition skipped and the explicit one ran past a passing gate, and stayed\nskipped behind a failing one.\n\n* ci: the Mac apps built are exactly the ones listed, and the trust comment gives its true reason\n\n- The build job checks that the files the action left are the list, both\n  ways, so an app the list omits fails before a save instead of missing from\n  the package.\n- The key job's output says what it is: a passed build was found.\n- The verdict names every result, so a new one GitHub reports is a type\n  error rather than a silent default.\n- Publish's restore states the real reason its trust is not new: it already\n  runs package code restored from main's cache.\n\n* ci: the gate's Mac build is documented as needing not run to pass"
         }
       ]
     },
