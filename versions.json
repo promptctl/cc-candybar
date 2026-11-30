@@ -2,46 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-995",
-      "ref": "refs/pull/995/merge",
-      "sha": "89d0338e415d955ce21f181b97d75ca7a038f7eb",
-      "timestamp": "2026-11-30T14:52:47.756Z",
-      "commits": [
-        {
-          "sha": "89d0338e415d955ce21f181b97d75ca7a038f7eb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:51:29Z",
-          "message": "Merge 85bf230c3ab1ce2071dc70fefecb047865e3aeac into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
-        },
-        {
-          "sha": "85bf230c3ab1ce2071dc70fefecb047865e3aeac",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T07:50:14-07:00",
-          "message": "refactor(click-stages): one recorder per slot times every turn it runs, and the compile input holds only what a compile reads\n\nReview pass 1 of the click-stage timing: the landing's stage times were\npassed by hand (a landing array, a timed closure, a nested call at each\nsettle site, a stages field on every turn). The slot now owns one stager that\nevery turn it runs writes into, nested ones under the name of why they ran,\nwith a clock that cannot be read recorded as an unknown stage rather than\nthrown out of the landing. The compile input is the fields a compile reads,\nso a field it ignores (editGlobals, themeDefaults, plugins) cannot move its\nidentity either. The bench reads stages through the shared log reader and\nreports each over the clicks that ran it.\n"
-        },
-        {
-          "sha": "2fb3cba9d43a06f731db90ed0775ccd39e8f43dc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T07:28:11-07:00",
-          "message": "perf(config-write): a click that writes a setting recompiles nothing and loads the prior file only when a layer above could hide it\n\nThe compile's identity covered the whole config, globals included, though a\ncompile reads globals only as its rules; so every colour-depth click\nrecompiled every template. The identity now carries the rules and not the\nglobals. A write to the top layer no longer loads the file before it, since\nnothing above can hide it. A click's event carries the time of each stage its\nslot passed, and `pnpm bench` gains click.config and click.menu to read them.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-994",
       "ref": "refs/pull/994/merge",
-      "sha": "9bf3ee9141d1908814a98d559e16a52af2611b6f",
-      "timestamp": "2026-11-30T14:51:44.280Z",
+      "sha": "37ac142e1bbfb6fda80de8960e37803e57506f67",
+      "timestamp": "2026-11-30T15:00:17.708Z",
       "commits": [
         {
-          "sha": "9bf3ee9141d1908814a98d559e16a52af2611b6f",
+          "sha": "37ac142e1bbfb6fda80de8960e37803e57506f67",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:50:35Z",
-          "message": "Merge c905756c1b79dceecc5c3a403d095785e7fc9d26 into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+          "timestamp": "2026-11-30T14:59:05Z",
+          "message": "Merge 01cef10cd68010e869137004fe5f26c8794b671b into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+        },
+        {
+          "sha": "01cef10cd68010e869137004fe5f26c8794b671b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T07:58:50-07:00",
+          "message": "refactor(install): the install message asks recordingFails, and the publish switch cites the temporal law\n\nReview pass 4 of #994 found no major findings. These two of its minor\ncandidates move the code toward the laws: one function decides whether a\nrecording fails, and the switch from queued to immediate landing is a\nmatter of order in time.\n"
         },
         {
           "sha": "c905756c1b79dceecc5c3a403d095785e7fc9d26",
@@ -70,6 +48,35 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-29T10:45:17-07:00",
           "message": "fix(install): record the bundle the statusline's client runs, through launchers and managed settings\n\nThe host-bundle record was decided by reading the statusLine command's\nfirst word, and only from the user's settings file. A launcher script\ndefeats the first, and a statusLine in managed settings, which outranks\nthe user's file, defeats the second: install recorded the published\nbundle while every bar's client was a checkout's, and `just deploy`\nrefused to move it.\n\nBoth writers now share one step: read the statusLine every session runs\n(managed files merged in order, over the user's file) and the settings\nenv, run the command once with CC_CANDYBAR_PRINT_BUNDLE set and nothing\non stdin, and record only when the answering client names this bundle\nby real path. Any cc-candybar entry answers `cc-candybar bundle <path>`\nand does nothing else; the native client routes the question to Node.\nInstall asks after its staged runtime is in place, under the install\nclaim, and journals only the record write. A decline names the settings\nfile, the command, and the bundle it runs or why it named none.\n\nRefs: brandon-unfiled-3248.uki3\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-995",
+      "ref": "refs/pull/995/merge",
+      "sha": "89d0338e415d955ce21f181b97d75ca7a038f7eb",
+      "timestamp": "2026-11-30T14:52:47.756Z",
+      "commits": [
+        {
+          "sha": "89d0338e415d955ce21f181b97d75ca7a038f7eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T14:51:29Z",
+          "message": "Merge 85bf230c3ab1ce2071dc70fefecb047865e3aeac into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+        },
+        {
+          "sha": "85bf230c3ab1ce2071dc70fefecb047865e3aeac",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T07:50:14-07:00",
+          "message": "refactor(click-stages): one recorder per slot times every turn it runs, and the compile input holds only what a compile reads\n\nReview pass 1 of the click-stage timing: the landing's stage times were\npassed by hand (a landing array, a timed closure, a nested call at each\nsettle site, a stages field on every turn). The slot now owns one stager that\nevery turn it runs writes into, nested ones under the name of why they ran,\nwith a clock that cannot be read recorded as an unknown stage rather than\nthrown out of the landing. The compile input is the fields a compile reads,\nso a field it ignores (editGlobals, themeDefaults, plugins) cannot move its\nidentity either. The bench reads stages through the shared log reader and\nreports each over the clicks that ran it.\n"
+        },
+        {
+          "sha": "2fb3cba9d43a06f731db90ed0775ccd39e8f43dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T07:28:11-07:00",
+          "message": "perf(config-write): a click that writes a setting recompiles nothing and loads the prior file only when a layer above could hide it\n\nThe compile's identity covered the whole config, globals included, though a\ncompile reads globals only as its rules; so every colour-depth click\nrecompiled every template. The identity now carries the rules and not the\nglobals. A write to the top layer no longer loads the file before it, since\nnothing above can hide it. A click's event carries the time of each stage its\nslot passed, and `pnpm bench` gains click.config and click.menu to read them.\n"
         }
       ]
     },
