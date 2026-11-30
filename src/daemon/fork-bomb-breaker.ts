@@ -5,9 +5,8 @@ import { ensureOwnedPrivateDir } from "./paths";
 import { publishByRename } from "../utils/atomic-write";
 import {
   sameLiveProcess,
-  systemProbe,
   type ProcessIdentity,
-} from "./process-fingerprint";
+} from "../proc/process-fingerprint";
 import type { World } from "../host";
 
 // ─── Daemon-side fork-bomb circuit breaker ───────────────────────────────────
@@ -301,7 +300,7 @@ export function removeEntry(
 // independent `ps` calls could theoretically observe different processes if
 // this pid were somehow recycled between them.
 export function realBreakerDeps(
-  { host, launcher }: World,
+  { host, probe }: World,
   myStartTime: string,
   registryDir: string,
   warn: (message: string) => void,
@@ -314,7 +313,7 @@ export function realBreakerDeps(
     pid: process.pid,
     startTime: myStartTime,
     isSameLiveProcess: (pid, startTime) =>
-      sameLiveProcess(pid, startTime, systemProbe(launcher)),
+      sameLiveProcess(pid, startTime, probe),
     listFiles: listRegistryFiles,
     readEntry: readRegistryEntry,
     removeFile: (filePath) => {

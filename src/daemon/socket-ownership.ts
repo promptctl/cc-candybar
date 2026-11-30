@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { type DaemonLogger } from "../utils/logger";
 import { type LeaseRead } from "./socket-lease";
-import { sameProcess, type ProcessIdentity } from "./process-fingerprint";
+import { sameProcess, type ProcessIdentity } from "../proc/process-fingerprint";
 import type { Timekeeper } from "../time";
 
 // ─── Socket ownership self-check ─────────────────────────────────────────────

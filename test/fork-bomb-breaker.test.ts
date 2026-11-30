@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { hostOf } from "../scripts/lib/host";
 import { processProbe, worldOf, WORLD } from "./helpers/host";
-import { readOwnStartTime } from "../src/daemon/process-fingerprint";
+import { readOwnStartTime } from "../src/proc/process-fingerprint";
 import { oldReleaseStartTime } from "./helpers/old-release";
 import os from "node:os";
 import path from "node:path";

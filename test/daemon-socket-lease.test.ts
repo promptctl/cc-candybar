@@ -11,7 +11,7 @@ import {
 import {
   readOwnStartTime,
   type Liveness,
-} from "../src/daemon/process-fingerprint";
+} from "../src/proc/process-fingerprint";
 import { processProbe } from "./helpers/host";
 import { oldReleaseStartTime } from "./helpers/old-release";
 

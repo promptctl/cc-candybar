@@ -3,7 +3,7 @@ import {
   type Launcher,
   type LaunchOpts,
   type LaunchResult,
-} from "../proc/launcher";
+} from "./launcher";
 
 // ─── Process start-time fingerprint ──────────────────────────────────────────
 //
@@ -106,7 +106,7 @@ function startTimeOf(res: LaunchResult): StartTimeRead {
   return { kind: "unavailable", detail };
 }
 
-// [LAW:effects-at-boundaries] What the daemon asks of the machine's process
+// [LAW:effects-at-boundaries] What a process asks of the machine's process
 // table about one pid: is a process of ours there, and when did it start.
 // Everything that decides from these (the liveness fold below, the lease, the
 // watchdog) takes a probe, so a test names the processes it means instead of
@@ -119,16 +119,7 @@ export interface ProcessProbe {
   startTime(pid: number): Promise<StartTimeRead>;
 }
 
-// The synchronous install transaction reads the same kernel identity as
-// the daemon's asynchronous process probe.
-export function readStartTimeSync(
-  pid: number,
-  launch: (opts: LaunchOpts) => LaunchResult,
-): StartTimeRead {
-  return startTimeOf(launch(startTimeCommand(pid)));
-}
-
-export function processAlive(pid: number): boolean {
+function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
@@ -174,8 +165,11 @@ export interface Liveness {
 
 const GONE: Liveness = { live: false, why: "is gone" };
 
-// [LAW:dataflow-not-control-flow] The liveness verdict is a pure fold over
-// kill(pid,0), the start-time read and the recorded token. Full input space:
+// The liveness verdict, folded from kill(pid,0), the start-time read and the
+// recorded token. [LAW:dataflow-not-control-flow] exception: which reads run
+// depends on what the last one said. A pid not ours is never read with `ps`,
+// and an unreadable start time asks kill again, since the process may have
+// ended between the two reads. Full input space:
 //   pid not ours                  → not live, and no start time is read: a dead
 //                                   pid is stale whatever it recorded
 //   ours + read=start             → by sameProcess: `different` is a recycled

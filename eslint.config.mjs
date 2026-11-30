@@ -43,7 +43,7 @@ const KILL_EXCEPTIONS = [
 ];
 const KILL_OWNERS = [
   "src/proc/spawner.ts",
-  "src/daemon/process-fingerprint.ts",
+  "src/proc/process-fingerprint.ts",
   ...KILL_EXCEPTIONS,
 ];
 const KILL_PROPERTY = {
@@ -141,7 +141,7 @@ export const moduleOwnership = {
       "Take the disk from the daemon's inputs.",
     ),
     owned(
-      ["src/proc/spawner-fake", "src/daemon/process-probe-fake"],
+      ["src/proc/spawner-fake", "src/proc/process-probe-fake"],
       null,
       inApp,
       "A fake is a test's: src never imports one. [LAW:single-enforcer]",
@@ -166,19 +166,14 @@ export const moduleOwnership = {
     ),
     named(
       launcher,
-      ["systemOneShotLauncher"],
-      "The process has its one-shot launcher: take the one you are given.",
-      "src/host.ts",
-    ),
-    named(
-      launcher,
       ["systemLauncher"],
       "A Launcher is an owner's: take the one you are handed.",
       composition,
+      "src/host.ts",
     ),
     named(
       "src/proc/launch",
-      ["createLauncher", "createOneShotLauncher"],
+      ["createLauncher"],
       "A launcher over the machine is system-launcher's to build.",
     ),
     ...[
@@ -242,7 +237,7 @@ export const moduleOwnership = {
   // The suite config applies this policy outside its native launcher adapters.
   suite: [
     ["test/helpers/host", ["processLauncher", "fixtureLauncher"]],
-    [launcher, ["systemLauncher", "systemOneShotLauncher"]],
+    [launcher, ["systemLauncher"]],
     ["src/proc/spawner", ["systemSpawner"]],
   ].map(([module, names]) =>
     owned([module], names, () => true, nativeLauncherMessage),
@@ -1002,42 +997,14 @@ export default [
     },
   },
   // Every file but the clock's: the timer globals, and `new Date()` with no
-  // argument. The blocks after this one repeat CLOCK_SYNTAX and CLOCK_GLOBALS
-  // beside their own, because a later block replaces the rule.
+  // argument. A block after this one repeats CLOCK_GLOBALS beside its own,
+  // because a later block replaces the rule.
   {
     files: APP_TYPESCRIPT,
     ignores: [CLOCK_FILE],
     rules: {
       "no-restricted-globals": ["error", ...CLOCK_GLOBALS],
       "no-restricted-syntax": ["error", ...CLOCK_SYNTAX],
-    },
-  },
-  // [LAW:verifiable-goals] A path the daemon serves holds its loop if it
-  // launches synchronously, so these cannot name the way to. Goes with the
-  // launchSync half when `Launcher` drops it (candybar-launch-q7o7.4em).
-  // server.ts is the shell: it alone names `runTmux`, for the at-exit handle.
-  {
-    files: [
-      "src/daemon/**/*.ts",
-      "src/renderer/**/*.ts",
-      "src/claude-input/**/*.ts",
-      "src/segments/**/*.ts",
-      "src/var-system/**/*.ts",
-    ],
-    ignores: ["src/daemon/server.ts"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "Identifier[name='launchSync']",
-          message: "A path the daemon serves awaits `launch`.",
-        },
-        {
-          selector: "Identifier[name='runTmux']",
-          message: "A path the daemon serves awaits `runTmuxAsync`.",
-        },
-        ...CLOCK_SYNTAX,
-      ],
     },
   },
   // [LAW:effects-at-boundaries] `createDaemon` reaches the machine through its
@@ -1049,31 +1016,6 @@ export default [
         "error",
         { name: "fetch", message: "Take `fetch` from the daemon's inputs." },
         ...CLOCK_GLOBALS,
-      ],
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "Identifier[name='launchSync']",
-          message: "A path the daemon serves awaits `launch`.",
-        },
-        {
-          selector: "Identifier[name='runTmux']",
-          message: "A path the daemon serves awaits `runTmuxAsync`.",
-        },
-        ...CLOCK_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: ["src/daemon/server.ts"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "Identifier[name='launchSync']",
-          message: "A path the daemon serves awaits `launch`.",
-        },
-        ...CLOCK_SYNTAX,
       ],
     },
   },

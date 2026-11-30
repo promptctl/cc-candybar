@@ -7,7 +7,7 @@ import {
   sameProcess,
   systemProbe,
   type StartTimeRead,
-} from "../src/daemon/process-fingerprint";
+} from "../src/proc/process-fingerprint";
 import { arbitrateSocket } from "../src/daemon/socket-lease";
 import { type LaunchResult, type Launcher } from "../src/proc/launcher";
 

@@ -80,12 +80,12 @@ const ANSWER_TIMEOUT_MS = 10_000;
 // installer's environment for Claude Code's, nothing on stdin for the hook's
 // JSON, and the home directory for the session's directory, so the directory a
 // deploy runs from cannot make a relative command name it.
-function askStatusLineClient(
+async function askStatusLineClient(
   statusLine: StatusLineCommand,
   world: InstallWorld,
-): ClientAnswer {
+): Promise<ClientAnswer> {
   return clientAnswer(
-    world.launcher.launchSync({
+    await world.launcher.launch({
       bin: "/bin/sh",
       args: ["-c", statusLine.command],
       cwd: world.host.home,
@@ -117,14 +117,14 @@ function clientAnswer(r: LaunchResult): ClientAnswer {
       };
 }
 
-function recordingOf(
+async function recordingOf(
   bundle: string,
   statusLine: SessionStatusLine,
   world: InstallWorld,
-): Recording {
+): Promise<Recording> {
   if (statusLine.kind !== "command")
     return { kind: "no-statusline", statusLine };
-  const client = askStatusLineClient(statusLine, world);
+  const client = await askStatusLineClient(statusLine, world);
   if (client.kind === "unanswered")
     return { kind: "unanswered", statusLine, why: client.why };
   // [LAW:one-source-of-truth] Real paths for exact equality, never a prefix:
@@ -156,8 +156,8 @@ export function recordingStep(
 ): Finish<Recording> {
   const record = hostBundlePath(world.host);
   const was = readTextIfPresent(record);
-  return () => {
-    const recording = recordingOf(bundle, statusLine, world);
+  return async () => {
+    const recording = await recordingOf(bundle, statusLine, world);
     if (recording.kind === "recorded")
       changes.writeText(record, was, hostBundleRecordText(recording.bundle));
     changes.report(recordingMessage(recording));
@@ -166,8 +166,11 @@ export function recordingStep(
 }
 
 // A checkout's deploy: it stages nothing, so recording is its whole install.
-export function recordIfInstall(bundle: string, world: RecordWorld): Recording {
-  return changeInstallation(world, (changes) =>
+export function recordIfInstall(
+  bundle: string,
+  world: RecordWorld,
+): Promise<Recording> {
+  return changeInstallation(world, async (changes) =>
     recordingStep(
       bundle,
       readSessionStatusLine(world.claudeSettings),

@@ -18,7 +18,11 @@ import {
   readSocketIdentity,
   type SocketIdentity,
 } from "./socket-ownership";
-import { readOwnStartTime, liveness, systemProbe } from "./process-fingerprint";
+import {
+  readOwnStartTime,
+  liveness,
+  systemProbe,
+} from "../proc/process-fingerprint";
 import { admitDaemon, realBreakerDeps, removeEntry } from "./fork-bomb-breaker";
 import { bakedDigest } from "./build-currency";
 import { DaemonLog } from "./log";
@@ -170,10 +174,7 @@ async function boot(): Promise<void> {
   // must be read first: it is both this check's identity and the lease's
   // fingerprint later, so it is read exactly once and threaded through both
   // (see realBreakerDeps' doc comment).
-  myStartTime = await readOwnStartTime(
-    process.pid,
-    systemProbe(world.launcher).startTime,
-  );
+  myStartTime = await readOwnStartTime(process.pid, world.probe.startTime);
   if (shuttingDown) return;
   const admission = await admitDaemon(
     realBreakerDeps(world, myStartTime, paths.registry, (message) =>
@@ -231,7 +232,7 @@ async function boot(): Promise<void> {
   armParentWatchdog({
     clock: world.clock,
     anchor: anchorFromEnv(host.env),
-    probe: systemProbe(world.launcher),
+    probe: world.probe,
     onOrphaned: (reason) => {
       serverLog("info", `parent watchdog: ${reason}; shutting down`);
       shutdown(0);

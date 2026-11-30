@@ -7,7 +7,7 @@ import { jestTmpDir } from "../helpers/jest-tmp";
 
 test.each(["npm package", "staged support directory"])(
   "the extensionless entry loads the adjacent bundle in a %s",
-  (layout) => {
+  async (layout) => {
     const root = jestTmpDir("fixtures");
     const install = join(root, "install");
     const entry = join(install, "bin", "cc-candybar");
@@ -18,7 +18,7 @@ test.each(["npm package", "staged support directory"])(
         writeFileSync(join(install, "package.json"), '{"type":"module"}');
       copyFileSync(join(REPO, "bin", "cc-candybar"), entry);
       writeFileSync(join(install, "dist", "index.mjs"), 'console.log("bundle loaded")');
-      const result = fixtureLauncher({ inherited: {} }).launchSync({
+      const result = await fixtureLauncher({ inherited: {} }).launch({
         bin: process.execPath,
         args: [entry],
         cwd: root,
