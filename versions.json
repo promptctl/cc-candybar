@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-994",
+      "ref": "refs/pull/994/merge",
+      "sha": "b7f1928a37a8a81674983437490cbfe8c9155983",
+      "timestamp": "2026-11-30T14:35:51.198Z",
+      "commits": [
+        {
+          "sha": "b7f1928a37a8a81674983437490cbfe8c9155983",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T14:34:46Z",
+          "message": "Merge fe789909ea813432e849331cb0895f1773d7d8ab into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+        },
+        {
+          "sha": "fe789909ea813432e849331cb0895f1773d7d8ab",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T07:34:30-07:00",
+          "message": "fix(install): an unanswered statusline puts the install back, and a blank managed command wins\n\nReview pass 2 of #994. An install has one set of changes: once it has\npublished, a change lands as it is made, so no change can wait on a publish\nthat has already run. A statusline that ends any way but by its own exit\nleaves unknown which bundle the bar runs, so the install fails and puts\nback every change instead of saying the bar does not run it. A blank\ncommand is set, so a later managed file's blank replaces an earlier\ncommand; one rule says a blank names nothing to run. The design docs state\nthe recording rule as it now is.\n"
+        },
+        {
+          "sha": "50e78e0a43bee432c4bea52f9c3d1900ea7c835f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T07:17:24-07:00",
+          "message": "fix(install): record the host bundle inside the install's own transaction\n\nReview pass 1 of #994. The record is now a finish step of the install's\njournaled transaction under its claim, written before the URL handler\nregisters, so a record that cannot be written puts the install back and\nnothing runs between publish and record. The success message says whether\nthe bar runs the install. One reading of the statusLine serves the install\nand the deploy, blank commands name nothing, an unanswerable client is told\napart from one that names another bundle, and the record holds the real\npath compared. The Rust client routes the bundle question through its one\ndispatch.\n"
+        },
+        {
+          "sha": "cbeb8eb8c394b33a02d6fc8f19547accfec67d8e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T10:45:17-07:00",
+          "message": "fix(install): record the bundle the statusline's client runs, through launchers and managed settings\n\nThe host-bundle record was decided by reading the statusLine command's\nfirst word, and only from the user's settings file. A launcher script\ndefeats the first, and a statusLine in managed settings, which outranks\nthe user's file, defeats the second: install recorded the published\nbundle while every bar's client was a checkout's, and `just deploy`\nrefused to move it.\n\nBoth writers now share one step: read the statusLine every session runs\n(managed files merged in order, over the user's file) and the settings\nenv, run the command once with CC_CANDYBAR_PRINT_BUNDLE set and nothing\non stdin, and record only when the answering client names this bundle\nby real path. Any cc-candybar entry answers `cc-candybar bundle <path>`\nand does nothing else; the native client routes the question to Node.\nInstall asks after its staged runtime is in place, under the install\nclaim, and journals only the record write. A decline names the settings\nfile, the command, and the bundle it runs or why it named none.\n\nRefs: brandon-unfiled-3248.uki3\n"
+        }
+      ]
+    },
+    {
       "version": "pr-995",
       "ref": "refs/pull/995/merge",
       "sha": "572fed066445feaae38ded32c4a9bc062d327960",
@@ -20,35 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T07:28:11-07:00",
           "message": "perf(config-write): a click that writes a setting recompiles nothing and loads the prior file only when a layer above could hide it\n\nThe compile's identity covered the whole config, globals included, though a\ncompile reads globals only as its rules; so every colour-depth click\nrecompiled every template. The identity now carries the rules and not the\nglobals. A write to the top layer no longer loads the file before it, since\nnothing above can hide it. A click's event carries the time of each stage its\nslot passed, and `pnpm bench` gains click.config and click.menu to read them.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-994",
-      "ref": "refs/pull/994/merge",
-      "sha": "fdbaa7656c0f65f5476367a916c7d394239da502",
-      "timestamp": "2026-11-30T14:18:53.011Z",
-      "commits": [
-        {
-          "sha": "fdbaa7656c0f65f5476367a916c7d394239da502",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:17:45Z",
-          "message": "Merge 50e78e0a43bee432c4bea52f9c3d1900ea7c835f into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
-        },
-        {
-          "sha": "50e78e0a43bee432c4bea52f9c3d1900ea7c835f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T07:17:24-07:00",
-          "message": "fix(install): record the host bundle inside the install's own transaction\n\nReview pass 1 of #994. The record is now a finish step of the install's\njournaled transaction under its claim, written before the URL handler\nregisters, so a record that cannot be written puts the install back and\nnothing runs between publish and record. The success message says whether\nthe bar runs the install. One reading of the statusLine serves the install\nand the deploy, blank commands name nothing, an unanswerable client is told\napart from one that names another bundle, and the record holds the real\npath compared. The Rust client routes the bundle question through its one\ndispatch.\n"
-        },
-        {
-          "sha": "cbeb8eb8c394b33a02d6fc8f19547accfec67d8e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T10:45:17-07:00",
-          "message": "fix(install): record the bundle the statusline's client runs, through launchers and managed settings\n\nThe host-bundle record was decided by reading the statusLine command's\nfirst word, and only from the user's settings file. A launcher script\ndefeats the first, and a statusLine in managed settings, which outranks\nthe user's file, defeats the second: install recorded the published\nbundle while every bar's client was a checkout's, and `just deploy`\nrefused to move it.\n\nBoth writers now share one step: read the statusLine every session runs\n(managed files merged in order, over the user's file) and the settings\nenv, run the command once with CC_CANDYBAR_PRINT_BUNDLE set and nothing\non stdin, and record only when the answering client names this bundle\nby real path. Any cc-candybar entry answers `cc-candybar bundle <path>`\nand does nothing else; the native client routes the question to Node.\nInstall asks after its staged runtime is in place, under the install\nclaim, and journals only the record write. A decline names the settings\nfile, the command, and the bundle it runs or why it named none.\n\nRefs: brandon-unfiled-3248.uki3\n"
         }
       ]
     },
