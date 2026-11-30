@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ee529b17332e20941e2e038f4275a30fc760dcef",
+      "timestamp": "2026-11-30T18:43:50.287Z",
+      "commits": [
+        {
+          "sha": "ee529b17332e20941e2e038f4275a30fc760dcef",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-11-30T18:42:27Z",
+          "message": "chore(release): set `package.json` to 1.245.6\n\n## [1.245.6](https://github.com/promptctl/cc-candybar/compare/v1.245.5...v1.245.6) (2026-11-30)\n\n### Bug Fixes\n\n* **install:** a timed-out or interrupted install question leaves nothing its command started running ([#997](https://github.com/promptctl/cc-candybar/issues/997)) ([023c773](https://github.com/promptctl/cc-candybar/commit/023c773ee940ef657d53aaf20ec7eae84686a293))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-993",
       "ref": "refs/pull/993/merge",
       "sha": "9d4aaed125200d4083bd5117ab9477e7aa1c9263",
@@ -55,21 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-29T09:04:30-07:00",
           "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "023c773ee940ef657d53aaf20ec7eae84686a293",
-      "timestamp": "2026-11-30T18:36:40.765Z",
-      "commits": [
-        {
-          "sha": "023c773ee940ef657d53aaf20ec7eae84686a293",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T11:35:23-07:00",
-          "message": "fix(install): a timed-out or interrupted install question leaves nothing its command started running (#997)\n\nA waited launch had a blocking form. Its timeout reaped the command but left what the command started running, and a terminal's Ctrl-C left those processes with nothing to end them. The blocking form is deleted: every waited launch is the awaited `launch`, whose child leads its own process group. Its timeout and its caller's abort end the whole group, and the lifeline ends it when the caller dies.\n\nConverting the install also changed the install claim. It now judges another installer by the shared liveness check, reading processes through the probe `World` carries. The daemon's startup and the fork-bomb breaker read that probe too; socket arbitration probes through the daemon's own launcher. Process identity moves to src/proc. A file's replace links its old self aside, so it never replaces a directory; a directory's replace renames whatever stands there."
         }
       ]
     },
