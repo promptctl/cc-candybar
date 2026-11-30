@@ -75,7 +75,11 @@ import {
 } from "../../helpers/in-worker-daemon";
 import type { DaemonLog } from "../../../src/daemon/log";
 import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
-import { plainEnvironment } from "../../../src/daemon/foundations/session-env";
+import {
+  environmentKey,
+  plainEnvironment,
+} from "../../../src/daemon/foundations/session-env";
+import { tmuxEnvOf } from "../../../src/tmux-hint";
 import { heldClock } from "../../helpers/held-clock";
 import type { FetchPricing } from "../../../src/daemon/cache/pricing";
 import { ok } from "../../../src/utils/outcome";
@@ -492,13 +496,19 @@ describe("the daemon is a value", () => {
       }),
     });
     await frameOf(daemon, worktreeRequest("worktree-drains"));
-    const pane = await frameOf(daemon, {
-      ...renderRequest("pane-during-drain"),
-      tmux: {
+    const inPane = plainEnvironment({
+      ...process.env,
+      ...tmuxEnvOf({
         socket: path.join(root, "tmux.sock"),
         pane: "%7",
+        server: 1,
         truecolor: null,
-      },
+      }),
+    });
+    const pane = await frameOf(daemon, {
+      ...renderRequest("pane-during-drain"),
+      env: inPane,
+      envKey: environmentKey(inPane),
     });
     const slashLink = (line: string) =>
       findUrl(linkUrls(pane), (effects) =>

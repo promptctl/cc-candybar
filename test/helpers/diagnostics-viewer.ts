@@ -7,7 +7,7 @@ import { plainOf, textOf, type Frame } from "../../src/render/frame";
 import { linksOf } from "../../src/click/read";
 import { DIAGNOSTICS_VIEWING } from "../../src/config/door";
 import { DIAGNOSTIC_LEVELS } from "../../src/render/diagnostics";
-import type { ClientHints } from "../../src/daemon/foundations/protocol";
+import type { ReportedHints } from "./daemon-e2e";
 import { effectsOf } from "./click";
 import { click, render } from "./daemon-e2e";
 import type { DaemonTarget } from "../../scripts/lib/daemon/wire";
@@ -75,7 +75,7 @@ export async function readDiagnostics(
   sessionId: string,
   cwd: string,
   bar: Frame,
-  hints: ClientHints = {},
+  hints: ReportedHints = {},
   args: string[] = [],
 ): Promise<ViewerPage[]> {
   if (viewerLink(bar, "✕") !== undefined)

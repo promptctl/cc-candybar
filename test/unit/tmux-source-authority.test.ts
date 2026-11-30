@@ -7,7 +7,12 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { foregroundMembers } from "../../src/daemon/tmux-source-edge";
 import type { PaneProcess } from "../../src/daemon/pane-visibility";
 
-const source = { socket: "/private/one", pane: "%0", truecolor: null };
+const source = {
+  socket: "/private/one",
+  pane: "%0",
+  server: 1,
+  truecolor: null,
+};
 const other = { ...source, socket: "/private/two" };
 const process = { pid: 51, tty: "/dev/pts/8" };
 const view = (pid: number, p: PaneProcess | null = process) => ({
@@ -64,7 +69,7 @@ test.each(["request first", "record first"])(
       inspected,
     } = fixture();
     a.report(source, A, undefined, "/claude"); // Already shipped client, cold saved preference.
-    a.observed(source.socket, view(100));
+    a.observed(source.socket, view(1));
     await a.report(source, A, undefined, "/claude");
     expect(a.session(source)).toBe(A);
     expect(listeners.size).toBe(0);
@@ -79,12 +84,12 @@ test.each(["request first", "record first"])(
     }
     await a.report(source, B, 51, "/claude");
     expect(confirmed.mock.calls).toEqual([
-      [source, A, 100],
-      [source, B, 100],
+      [source, A],
+      [source, B],
     ]);
     const before = inspected.length;
     a.report(source, B, 51, "/claude");
-    a.observed(source.socket, view(100));
+    a.observed(source.socket, view(1));
     expect(inspected).toHaveLength(before);
     a.release(source);
     expect(listeners.size).toBe(0);
@@ -92,7 +97,7 @@ test.each(["request first", "record first"])(
   },
 );
 
-test("a new server, changed pane root or retired observer invalidates an outstanding lookup", async () => {
+test("a new server, changed pane root or retired observer invalidates an outstanding lookup, and the new server's pane is another source", async () => {
   const reads: ReturnType<
     typeof Promise.withResolvers<Awaited<ReturnType<SourceEdges["inspect"]>>>
   >[] = [];
@@ -110,25 +115,52 @@ test("a new server, changed pane root or retired observer invalidates an outstan
       return result.promise;
     },
   });
+  const replacement = { ...source, server: 2 };
   a.observed(source.socket, view(1));
   const accepted = a.report(source, A, undefined, "/c");
   a.observed(source.socket, null);
   a.observed(source.socket, view(2));
+  // The pane id `%0` is the replacement's now: the first server's source has no pane.
+  expect([...a.candidates(source)]).toEqual([]);
   reads[0]!.resolve({ kind: "confirmed", sid: A });
-  await second.promise;
-  expect(confirmed).not.toHaveBeenCalled();
-  reads[1]!.resolve({ kind: "confirmed", sid: A });
   await accepted;
-  expect(confirmed.mock.calls).toEqual([[source, A, 2]]);
+  expect(confirmed).not.toHaveBeenCalled();
+  const adopted = a.report(replacement, A, undefined, "/c");
+  await second.promise;
+  reads[1]!.resolve({ kind: "confirmed", sid: A });
+  await adopted;
+  expect(confirmed.mock.calls).toEqual([[replacement, A]]);
+  expect(a.session(replacement)).toBe(A);
+  expect(a.session(source)).toBeNull();
   a.observed(other.socket, view(2));
   expect(a.session(other)).toBeNull();
   a.observed(source.socket, view(2, { pid: 88, tty: "/dev/pts/9" }));
-  expect(confirmed.mock.calls.at(-1)).toEqual([source, null, 2]);
-  const interrupted = a.report(source, A, undefined, "/c");
+  expect(confirmed.mock.calls.at(-1)).toEqual([replacement, null]);
+  const interrupted = a.report(replacement, A, undefined, "/c");
   a.close();
   reads[2]!.resolve({ kind: "confirmed", sid: B });
   await interrupted;
-  expect(a.session(source)).toBeNull();
+  expect(a.session(replacement)).toBeNull();
+});
+
+test("an older bar pane's query by socket and pane is answered for the server that holds that pane id now", async () => {
+  const { authority: a, replace } = fixture();
+  const replacement = { ...source, server: 2 };
+  a.observed(source.socket, view(1));
+  await a.report(source, A, undefined, "/c");
+  expect(a.sessionAt(source.socket, source.pane)).toBe(A);
+  // The server is replaced while a session's last request still names the old
+  // one, so the old entry stays held beside the live one. It is not a second
+  // holder of the name: the live pane's session is still known.
+  a.observed(source.socket, view(2));
+  replace(B);
+  await a.report(replacement, B, undefined, "/c");
+  expect(a.sessionAt(source.socket, source.pane)).toBe(B);
+  // With no view of the socket, two servers' entries make the bare name
+  // ambiguous, and no session is known.
+  a.observed(source.socket, null);
+  expect(a.sessionAt(source.socket, source.pane)).toBeNull();
+  a.close();
 });
 
 test("only foreground descendants on the full source tty can own the pane", () => {
@@ -179,7 +211,7 @@ test("candidate interest survives unknown topology but ends on positive removal 
 
 test("a retry checks its own claim even when another invocation already established the same session", async () => {
   const { authority: a, inspected } = fixture();
-  a.observed(source.socket, view(100));
+  a.observed(source.socket, view(1));
   const claim = { sid: A, parentPid: process.pid, configDir: "/claude" };
   await a.report(source, claim.sid, claim.parentPid, claim.configDir);
   expect(a.session(source)).toBe(A);

@@ -81,19 +81,23 @@ describe("sanitizeSsh (wire trust boundary)", () => {
 // and anything else is "no answer" — never "not in tmux", because collapsing
 // them is how a client too old to report would read as a healthy setup.
 describe("sanitizeTmux (wire trust boundary)", () => {
-  const HINT = { socket: "/tmp/tmux-501/default", pane: "%3", truecolor: null };
+  const HINT = {
+    socket: "/tmp/tmux-501/default",
+    server: 4242,
+    pane: "%3",
+    truecolor: null,
+  };
 
   test("null passes through as null (reported: not in tmux)", () => {
     expect(sanitizeTmux(null)).toBeNull();
   });
 
-  test("a well-formed hint passes through with exactly its three fields", () => {
-    expect(sanitizeTmux(HINT)).toEqual(HINT);
-    expect(sanitizeTmux({ ...HINT, truecolor: "1" })).toEqual({
-      ...HINT,
-      truecolor: "1",
-    });
-    expect(sanitizeTmux({ ...HINT, extra: true })).toEqual(HINT);
+  // A pane is known by its server, which a client's facts do not name and a
+  // client is not trusted to: the host reads it from the session's own
+  // environment, so nothing a client sends of tmux but `null` is taken.
+  test("what a client sends of its pane is refused, a full hint included", () => {
+    expect(sanitizeTmux(HINT)).toBeUndefined();
+    expect(sanitizeTmux({ socket: "/s", pane: "%1", truecolor: null })).toBeUndefined();
   });
 
   test.each([
@@ -104,12 +108,19 @@ describe("sanitizeTmux (wire trust boundary)", () => {
     [],
     {},
     { socket: "/s" },
-    { socket: "", pane: "%1", truecolor: null },
-    { socket: "/s", pane: "", truecolor: null },
-    { socket: 1, pane: "%1", truecolor: null },
-    { socket: "/s", pane: "%1" },
-    { socket: "/s", pane: "%1", truecolor: "" },
-    { socket: "/s", pane: "%1", truecolor: 1 },
+    { socket: "", server: 1, pane: "%1", truecolor: null },
+    { socket: "/s", server: 1, pane: "", truecolor: null },
+    { socket: 1, server: 1, pane: "%1", truecolor: null },
+    { socket: "/s", server: 1, pane: "%1" },
+    { socket: "/s", server: 1, pane: "%1", truecolor: "" },
+    { socket: "/s", server: 1, pane: "%1", truecolor: 1 },
+    // A hint that names no server, or a nonsense one, is no pane: the facts
+    // older clients sent (`socket`, `pane`, `truecolor`) are refused.
+    { socket: "/s", pane: "%1", truecolor: null },
+    { socket: "/s", server: 0, pane: "%1", truecolor: null },
+    { socket: "/s", server: -4, pane: "%1", truecolor: null },
+    { socket: "/s", server: 1.5, pane: "%1", truecolor: null },
+    { socket: "/s", server: "4242", pane: "%1", truecolor: null },
   ])(
     "maps a malformed or absent hint %p to undefined, never to null",
     (input) => {
@@ -173,11 +184,33 @@ describe("parseClientHints (the one wire checkpoint)", () => {
     ).toEqual([]);
     const sent = refused({ termCols: 80, configEnv: "c.json5", ssh: "yes" });
     expect(sent).toEqual([
-      { hint: "ssh", sent: "yes" },
-      { hint: "configEnv", sent: "c.json5" },
+      { why: "unaccepted", hint: "ssh", sent: "yes" },
+      { why: "unaccepted", hint: "configEnv", sent: "c.json5" },
     ]);
     expect(refusedHintsError(sent)).toMatch(
       /^Client hints refused: ssh="yes", configEnv="c.json5" — /,
+    );
+  });
+
+  // A `$TMUX` that names no server is not a client being old: it is its own
+  // refusal, and says what the session's environment holds.
+  test("a malformed $TMUX is refused for itself, apart from the hints the sanitizer refused", () => {
+    const hints = {
+      ...parseClientHints(req({ ssh: "yes" })),
+      tmux: { malformed: "/tmp/tmux-1/default" },
+    };
+    const refused = refusedHints({ ssh: "yes" }, hints);
+    expect(refused).toEqual([
+      { why: "unaccepted", hint: "ssh", sent: "yes" },
+      { why: "malformed-tmux", hint: "tmux", sent: "/tmp/tmux-1/default" },
+    ]);
+    const error = refusedHintsError(refused)!;
+    expect(error).toMatch(/^Client hints refused: ssh="yes" — /);
+    expect(error).toContain(
+      '$TMUX "/tmp/tmux-1/default" does not name a tmux server',
+    );
+    expect(refusedHintsError([refused[1]!])).not.toMatch(
+      /older than the daemon/,
     );
   });
 

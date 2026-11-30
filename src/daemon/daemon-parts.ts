@@ -60,7 +60,7 @@ export interface DaemonParts {
   // runs, which the stats reply reads.
   readonly sourceRuns: SourceRuns;
   readonly retiredTmuxStatus: Pick<RetiredTmuxStatus, "observe">;
-  readonly paneSession: TmuxSourceAuthority["session"];
+  readonly paneSession: TmuxSourceAuthority["sessionAt"];
   readonly frameFeeds: FrameFeeds<CheckedRenderRequest>;
   readonly limits: LimitsHandle;
   // The host's one path to the main renderer (src/daemon/renderer-host.ts).

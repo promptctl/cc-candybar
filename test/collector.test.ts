@@ -11,7 +11,10 @@ import { manualWatcherRegistry } from "../scripts/lib/draw-fixtures/directory-wa
 // whose entries a test lands by hand, and reads what it handed in and what
 // the owners hold; no renderer is built.
 
-import { daemonFactsOf, FILE_EVENTS_STALLED } from "../scripts/lib/draw-fixtures/daemon-facts";
+import {
+  daemonFactsOf,
+  FILE_EVENTS_STALLED,
+} from "../scripts/lib/draw-fixtures/daemon-facts";
 import { observable, runInAction } from "mobx";
 
 import fs from "node:fs";
@@ -799,9 +802,7 @@ test("a lane whose declaration throws is reported, takes no hold, and stops no o
   } satisfies KeyedOwners;
   const facts: ViewFacts = {
     ...requestAt("/w"),
-    hints: parseClientHints({
-      tmux: { socket: "/s", pane: "%1", truecolor: null },
-    }),
+    hints: { tmux: { socket: "/s", pane: "%1", server: 1, truecolor: null } },
   };
   // The git hold an earlier declaration took goes with the one that threw.
   holds.declare(() => take("git"));

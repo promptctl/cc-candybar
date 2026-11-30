@@ -56,7 +56,7 @@ import {
   TmuxSourceAuthority,
   type createTmuxSourceEdges,
 } from "./tmux-source-authority.js";
-import { paneKey, type TmuxHint } from "../tmux-hint.js";
+import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import { runTmuxAsync } from "../proc/tmux.js";
 import { RetiredTmuxStatus } from "./retired-tmux-status.js";
 import {
@@ -687,7 +687,16 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const confirmedLocations = new Map<SessionId, TmuxHint>();
   let interestedSources = new Map<string, TmuxHint>();
   const declaredSurfaces = new DeclaredSurfaces({
-    paneOf: (session) => frameFeeds.latest(session)?.hints.tmux ?? undefined,
+    paneOf: (session) => {
+      const latest = frameFeeds.latest(session);
+      return latest === null
+        ? {
+            kind: "refused",
+            reason:
+              "the daemon holds no request of this session yet, so its pane is not known",
+          }
+        : tmuxPaneOf(latest.hints.tmux);
+    },
     host: { bundle: bundle.path, node: bundle.node, socket: paths.socket },
     edge: inputs.barPaneEdge(launcher),
     inPane: (source, act) => acts.inPaneTurn(source, act),
@@ -711,7 +720,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
   const authority = new TmuxSourceAuthority({
     ...inputs.tmuxSourceEdges(launcher, watcherRegistry),
-    confirmed: (source, session, serverPid) => {
+    confirmed: (source, session) => {
       const key = paneKey(source);
       for (const [sid, previous] of confirmedLocations) {
         if (sid !== session && paneKey(previous) === key)
@@ -719,7 +728,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       }
       const moved = session && confirmedLocations.get(session);
       if (session) confirmedLocations.set(session, source);
-      declaredSurfaces.confirmed(source, session, serverPid);
+      declaredSurfaces.confirmed(source, session);
       if (moved && paneKey(moved) !== key) authority.release(moved);
     },
     log,
@@ -734,10 +743,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
       // An evicted session's request is gone, which is no word from it.
-      if (req?.hints.tmux) windowFollowers.heardFrom(session, req.hints.tmux);
-      reconcileTmux(req?.hints.tmux?.socket, req ?? undefined);
+      const pane = paneHint(req?.hints.tmux);
+      if (pane) windowFollowers.heardFrom(session, pane);
+      reconcileTmux(pane?.socket, req ?? undefined);
     },
-    shown: (req) => paneVisibility.shown(req.hints.tmux),
+    shown: (req) => paneVisibility.shown(paneHint(req.hints.tmux)),
     watchingChanged: () => reconcileTmux(),
     deliver: async (make) => {
       const sent = await Promise.all(
@@ -790,7 +800,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   );
 
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
-    const pane = req.hints.tmux;
+    const pane = paneHint(req.hints.tmux);
     const configDir = req.sourceConfigDir;
     if (
       pane &&
@@ -822,7 +832,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const sources = new Map<string, TmuxHint>();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
     for (const sid of enabledPanes) {
-      const pane = frameFeeds.latest(sid)?.hints.tmux;
+      const pane = paneHint(frameFeeds.latest(sid)?.hints.tmux);
       if (pane) sources.set(paneKey(pane), pane);
     }
     const previous = interestedSources;
@@ -845,7 +855,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       if (!sources.has(key)) authority.release(pane);
     const sockets = new Set([...sources.values()].map((pane) => pane.socket));
     for (const req of frameFeeds.watchedRequests()) {
-      if (req.hints.tmux) sockets.add(req.hints.tmux.socket);
+      const pane = paneHint(req.hints.tmux);
+      if (pane) sockets.add(pane.socket);
     }
     for (const socket of windowFollowers.sockets()) sockets.add(socket);
     paneVisibility.reconcile(sockets, live);
@@ -853,15 +864,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // render. Replay cached candidates only when their source gains interest.
     if ([...sources.keys()].some((key) => !previous.has(key))) {
       for (const req of frameFeeds.knownRequests()) {
-        if (req.hints.tmux && !previous.has(paneKey(req.hints.tmux)))
-          reportSource(req);
+        const pane = paneHint(req.hints.tmux);
+        if (pane && !previous.has(paneKey(pane))) reportSource(req);
       }
     }
-    if (
-      changed &&
-      changed.hints.tmux &&
-      previous.has(paneKey(changed.hints.tmux))
-    )
+    const changedPane = paneHint(changed?.hints.tmux);
+    if (changed && changedPane && previous.has(paneKey(changedPane)))
       reportSource(changed, true);
   }
   const binaryWatch = makeBinaryWatch({
@@ -1227,7 +1235,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     runs,
     sourceRuns,
     retiredTmuxStatus,
-    paneSession: (source) => authority.session(source),
+    paneSession: (socket, pane) => authority.sessionAt(socket, pane),
     frameFeeds,
     limits,
     collector,

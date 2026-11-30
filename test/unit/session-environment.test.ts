@@ -6,6 +6,7 @@ import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import vector from "../fixtures/session-environment-key.json";
 import { environmentKey } from "../../src/daemon/foundations/session-env";
+import { isMalformedTmux } from "../../src/tmux-hint";
 
 function check(
   env: unknown,
@@ -104,24 +105,61 @@ describe("a reported environment", () => {
   });
 
   test("source verification uses the invoking client’s home and per-invocation PID", () => {
-    const tmux = { socket: "/private/server", pane: "%2", truecolor: null };
     const env = { HOME: "home", TMUX: "/private/server,1,0", TMUX_PANE: "%2" };
-    for (const input of [{ tmux }, { envKey: environmentKey(env) }]) {
-      for (const parentPid of [undefined, 0, -1, 1.5, "42", 42]) {
-        const checked = check(env, undefined, { ...input, parentPid });
-        if (!checked.ok) throw new Error(checked.problems.join("; "));
-        expect(checked.req.sourceConfigDir).toBe("/p/home/.claude");
-        expect(checked.req.hints.parentPid).toBe(
-          parentPid === 42 ? 42 : undefined,
-        );
-      }
+    for (const parentPid of [undefined, 0, -1, 1.5, "42", 42]) {
+      const checked = check(env, undefined, {
+        envKey: environmentKey(env),
+        parentPid,
+      });
+      if (!checked.ok) throw new Error(checked.problems.join("; "));
+      expect(checked.req.sourceConfigDir).toBe("/p/home/.claude");
+      expect(checked.req.hints.parentPid).toBe(
+        parentPid === 42 ? 42 : undefined,
+      );
     }
-    expect(check(undefined, "/custom", { tmux })).toMatchObject({
-      req: { sourceConfigDir: "/custom" },
+  });
+
+  // An unkeyed client is older than the host: the facts it sends cannot name
+  // the server, so the host takes no pane from it and has no source to verify.
+  test("an unkeyed client's tmux facts are refused, and name no pane", () => {
+    const checked = check(undefined, undefined, {
+      tmux: { socket: "/private/server", pane: "%2", truecolor: null },
     });
-    expect(check(undefined, undefined, { tmux })).toMatchObject({
-      req: { sourceConfigDir: "/account/home/.claude" },
+    if (!checked.ok) throw new Error(checked.problems.join("; "));
+    expect(checked.req.hints).not.toHaveProperty("tmux");
+    expect(checked.req).not.toHaveProperty("sourceConfigDir");
+  });
+
+  // Both client runtimes report the environment, so this one reading is what
+  // names the server for a session of either.
+  test("the snapshot's $TMUX names the tmux server the session's hint carries", () => {
+    const env = { TMUX: "/private/server,4242,0", TMUX_PANE: "%2" };
+    const checked = check(env, undefined, { envKey: environmentKey(env) });
+    if (!checked.ok) throw new Error(checked.problems.join("; "));
+    expect(checked.req.hints.tmux).toEqual({
+      socket: "/private/server",
+      server: 4242,
+      pane: "%2",
+      truecolor: null,
     });
+  });
+
+  test("a malformed $TMUX draws the bar without tmux facts and carries its value to be said", () => {
+    const env = { TMUX: "/private/server", TMUX_PANE: "%2" };
+    const checked = check(env, undefined, { envKey: environmentKey(env) });
+    if (!checked.ok) throw new Error(checked.problems.join("; "));
+    expect(checked.req.hints.tmux).toEqual({ malformed: "/private/server" });
+  });
+
+  test("a $TMUX that names its server, or no tmux at all, is not malformed", () => {
+    for (const env of [
+      { TMUX: "/private/server,4242,0", TMUX_PANE: "%2" },
+      { PATH: "/usr/bin" },
+    ] as Array<Record<string, string>>) {
+      const checked = check(env, undefined, { envKey: environmentKey(env) });
+      if (!checked.ok) throw new Error(checked.problems.join("; "));
+      expect(isMalformedTmux(checked.req.hints.tmux)).toBe(false);
+    }
   });
 
   test("a malformed, missing or mismatched full report cannot register an environment", () => {

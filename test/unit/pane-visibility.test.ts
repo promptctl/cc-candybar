@@ -3,9 +3,12 @@ import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { handTimers } from "../helpers/hand-timers";
 
-const hint = (socket: string, pane: string) => ({
+// The pid each socket's snapshot below names.
+const SERVER: Readonly<Record<string, number>> = { "/a": 7, "/b": 8 };
+const hint = (socket: string, pane: string, server = SERVER[socket]!) => ({
   socket,
   pane,
+  server,
   truecolor: null,
 });
 
@@ -156,6 +159,14 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
     snapshot(7, row, pane(90), "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
   );
   expect(moved).toHaveBeenCalledTimes(3);
+});
+
+test("a hint naming another server than the socket's is a pane that is not shown, whatever the id", () => {
+  const { visibility, registrations } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  registrations[0]!.events.snapshot(snapshot(7, row));
+  expect(visibility.shown(hint("/a", "%1"))).toBe(true);
+  expect(visibility.shown(hint("/a", "%1", 6))).toBe(false);
 });
 
 test("loss publishes unknown, its retry reconnects; the old observer cannot publish", () => {

@@ -1,4 +1,5 @@
 import { parsePaneHello, type PaneHello } from "./pane-subscription.js";
+import { paneHint } from "../tmux-hint.js";
 import type { PaneEnrollment } from "./foundations/protocol.js";
 // A daemon's answer to a request: the checkpoint, then a reply per kind.
 
@@ -562,7 +563,7 @@ export async function replyTo(
         code: "BAD_REQUEST",
         daemonV: PROTOCOL_VERSION,
       });
-    const paneSession = parts.paneSession({ socket, pane });
+    const paneSession = parts.paneSession(socket, pane);
     frameFeeds.notePaneLookup(paneSession);
     return stay({ ok: true, paneSession });
   }
@@ -742,7 +743,7 @@ export async function replyTo(
             checked.req,
             checked.registration ?? checked.environment,
           );
-        const tmux = checked.req.hints.tmux;
+        const tmux = paneHint(checked.req.hints.tmux);
         if (tmux != null)
           clock.detach(`tmux status observe ${tmux.socket}`, () =>
             parts.retiredTmuxStatus.observe(tmux.socket),

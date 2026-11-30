@@ -14,7 +14,7 @@ import {
 } from "../daemon/pane-subscription.js";
 import { socketPath } from "../daemon/paths";
 import { planOutcome } from "../outcome-plan";
-import { detectTmuxHint } from "../tmux-hint";
+import { isMalformedTmux, malformedTmuxError, readTmux } from "../tmux-hint";
 import type { World } from "../host";
 import { type Timekeeper } from "../time";
 import { runTmuxAsync, type TmuxRun } from "../proc/tmux";
@@ -96,19 +96,20 @@ async function drawBarPane(
   world: World,
 ): Promise<void> {
   const { pane, instance } = parseArgs(argv);
-  const tmux = detectTmuxHint(world.host.env);
+  const tmux = readTmux(world.host.env);
   if (tmux === null)
     throw new Error("cc-candybar bar-pane runs in a tmux pane");
+  if (isMalformedTmux(tmux))
+    throw new Error(malformedTmuxError(tmux.malformed));
   if (!process.stdout.isTTY || !process.stdin.isTTY)
     throw new Error(
       "cc-candybar bar-pane draws on, and reads the mouse from, its pane's terminal",
     );
-  const serverPid = Number(world.host.env.TMUX?.split(",").at(-2));
   const hello = parsePaneHello({
     socket: tmux.socket,
     source: pane,
     drawing: tmux.pane,
-    serverPid,
+    serverPid: tmux.server,
     followerPid: process.pid,
     instance,
   });

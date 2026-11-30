@@ -14,6 +14,7 @@ const SID = sessionIdOf("1f6e0c2a-0d0e-4a52-9d1b-2b0b0f0e0a11");
 const TMUX: TmuxHint = {
   socket: "/tmp/tmux-1/default",
   pane: "%7",
+  server: 1,
   truecolor: null,
 };
 const SHELLS = [

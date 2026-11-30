@@ -579,15 +579,17 @@ const CHECKS = [
       /"([A-Z_]+)"/g,
     ),
   },
-  // The tmux hint's own wire shape: the field names the Rust client builds
-  // into the object against the TS type the daemon sanitizes it into. A
-  // renamed field would not fail — sanitizeTmux would read every native
-  // hint as "unreported".
+  // The tmux facts both runtimes send a host older than the environment
+  // snapshot: the field names the Rust client builds into the object against
+  // the TS type. A renamed field would not fail — the older host would read
+  // every native hint as "unreported". The server is no part of it: a current
+  // host parses it once from the reported `$TMUX` (`readTmux`), for either
+  // runtime, so the Rust client never sends it.
   {
     label: "tmux hint wire keys",
     ts: memberSet(
       TS_TMUX_HINT,
-      /export interface TmuxHint \{[\s\S]+?\n\}/,
+      /export interface TmuxClientFacts \{[\s\S]+?\n\}/,
       /readonly (\w+):/g,
     ),
     rust: memberSet(

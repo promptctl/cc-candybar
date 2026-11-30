@@ -9,8 +9,18 @@ import {
 } from "../../src/renderer-interface/interface";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { heldClock } from "../helpers/held-clock";
+import {
+  WINDOW_SERVER_REPLACED,
+  type WindowDemand,
+} from "../../src/daemon/window-followers";
+import type { SessionId } from "../../src/daemon/foundations/session-id";
 
-const source = { pane: "%1", socket: "/fixture/tmux", truecolor: null };
+const source = {
+  pane: "%1",
+  socket: "/fixture/tmux",
+  server: 10,
+  truecolor: null,
+};
 const a = sessionIdOf("first"),
   b = sessionIdOf("second");
 const enabled = { pane: true, statusline: false, window: false };
@@ -22,7 +32,10 @@ const host = {
 };
 const turn = () => new Promise<void>((r) => process.nextTick(r));
 
-function rig(existing?: ManagedPane) {
+function rig(
+  existing?: ManagedPane,
+  windows: (desired: ReadonlyMap<SessionId, WindowDemand>) => void = () => {},
+) {
   const clock = heldClock(new Date(100));
   let physical = existing ?? null;
   const journal: string[] = [];
@@ -30,7 +43,7 @@ function rig(existing?: ManagedPane) {
   const edge: BarPaneEdge = {
     find: jest.fn(async () => physical),
     open: jest.fn(
-      async (_src, _pid, _host, instance) =>
+      async (_src, _host, instance) =>
         (physical = { drawing: "%2", instance }),
     ),
     retire: jest.fn(async () => {
@@ -57,8 +70,8 @@ function rig(existing?: ManagedPane) {
     host,
     edge,
     log: (_level, msg) => journal.push(msg),
-    paneOf: () => source,
-    windows: () => {},
+    paneOf: () => ({ kind: "pane", hint: source }),
+    windows,
     interest: () => () => {},
     inPane: (_src, act) => act(),
     subscribe: (sid, sub, replaces) => feeds.subscribe(sid, sub, replaces),
@@ -97,7 +110,7 @@ function rig(existing?: ManagedPane) {
   };
   const demand = () => {
     observe(false);
-    surfaces.confirmed(source, a, 10);
+    surfaces.confirmed(source, a);
     surfaces.declare({ [a]: enabled, [b]: enabled });
   };
   return {
@@ -152,7 +165,7 @@ test("hidden and unknown placement retain the acknowledged handoff, move once on
   const pointer = { id: oldOwner, pointer: { gestures: [], hover: "test" } };
   expect(r.feeds.pointerOf(a, pointer).kind).toBe("ok");
   const from = r.viewers.length;
-  r.surfaces.confirmed(source, b, 10);
+  r.surfaces.confirmed(source, b);
   expect(r.viewers.slice(from).map((v) => Object.keys(v))).toEqual([[b]]);
   expect(r.feeds.pointerOf(a, pointer).kind).toBe("refused");
   expect(r.stream.update).toHaveBeenLastCalledWith(
@@ -160,9 +173,9 @@ test("hidden and unknown placement retain the acknowledged handoff, move once on
     null,
   );
   expect(r.edge.open).toHaveBeenCalledTimes(1);
-  r.surfaces.confirmed(source, a, 10);
+  r.surfaces.confirmed(source, a);
   expect(r.feeds.pointerOf(a, pointer).kind).toBe("refused");
-  r.surfaces.confirmed(source, b, 10);
+  r.surfaces.confirmed(source, b);
   r.surfaces.declare({ [a]: enabled, [b]: off });
   expect(r.journal).toContain("refused tmux pane surface switched off");
   expect(r.edge.retire).not.toHaveBeenCalled();
@@ -177,7 +190,7 @@ test("the physical split is recoverable before the host gets its reply; a hangin
   let reply!: (v: ManagedPane) => void;
   jest
     .mocked(r.edge.open)
-    .mockImplementationOnce(async (_s, _p, _h, instance) => {
+    .mockImplementationOnce(async (_s, _h, instance) => {
       const committed = { drawing: "%2", instance };
       r.setPhysical(committed);
       return new Promise<ManagedPane>((resolve) => {
@@ -198,7 +211,7 @@ test("the physical split is recoverable before the host gets its reply; a hangin
   await turn();
   expect(next.feeds.getStats().subscribers).toBe(0);
   next.surfaces.declare({ [a]: enabled });
-  next.surfaces.confirmed(source, a, 10);
+  next.surfaces.confirmed(source, a);
   await turn();
   expect(next.feeds.getStats().subscribers).toBe(1);
   expect(next.edge.open).not.toHaveBeenCalled();
@@ -238,7 +251,7 @@ test("a split that dies before enrollment reports once and never respawns on unr
   const r = rig();
   jest
     .mocked(r.edge.open)
-    .mockImplementationOnce(async (_s, _p, _h, instance) => ({
+    .mockImplementationOnce(async (_s, _h, instance) => ({
       drawing: "%2",
       instance,
     }));
@@ -311,7 +324,7 @@ test("confirmed release of the physical source removes its prior session members
   r.observe();
   r.surfaces.enroll(r.hello(), r.stream);
   expect(r.feeds.getStats().subscribers).toBe(1);
-  r.surfaces.confirmed(source, null, 10);
+  r.surfaces.confirmed(source, null);
   expect(r.feeds.getStats().subscribers).toBe(0);
   expect(r.journal).toContain("refused source pane closed");
   r.disappear();
@@ -325,7 +338,7 @@ test.each([false, true])(
     const r = rig();
     jest
       .mocked(r.edge.open)
-      .mockImplementationOnce(async (_src, _pid, _host, instance) => {
+      .mockImplementationOnce(async (_src, _host, instance) => {
         if (committed) r.setPhysical({ drawing: "%2", instance });
         throw new Error("split reply lost");
       });
@@ -393,4 +406,17 @@ test("a snapshot's unfinished discovery can consume a report verified during its
   found.resolve(null);
   await turn();
   expect(r.edge.open).toHaveBeenCalledTimes(2);
+});
+
+test("a window follows its session's pane only while the host sees that server at the socket", () => {
+  const demands: Array<ReadonlyMap<SessionId, WindowDemand>> = [];
+  const r = rig(undefined, (desired) => demands.push(desired));
+  r.surfaces.declare({ [a]: { pane: false, statusline: false, window: true } });
+  const demanded = () => demands.at(-1)!.get(a)!.target;
+  r.surfaces.observed(source.socket, { serverPid: 10, panes: new Map() });
+  expect(demanded()).toEqual({ kind: "pane", hint: source });
+  // The server the session's client ran on is gone, and `%1` is another's now:
+  // the window says so, rather than asking for a tmux client the session has.
+  r.surfaces.observed(source.socket, { serverPid: 11, panes: new Map() });
+  expect(demanded()).toEqual({ kind: "refused", reason: WINDOW_SERVER_REPLACED });
 });

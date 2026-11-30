@@ -6,7 +6,9 @@ import { EditTransactions } from "../../src/renderer/edit-transaction.js";
 // content and drive it through the REAL daemon path, so assertions track "what
 // effects does this click apply" rather than the exact wire encoding.
 
-import { TEST_ENV } from "./session-environment";
+import { tmuxReport } from "./session-environment";
+import type { Environment } from "../../src/daemon/foundations/session-env";
+import type { TmuxHint } from "../../src/tmux-hint";
 import { bareGates } from "./gates";
 import { HOST } from "../../scripts/lib/host";
 import type { Host } from "../../src/host";
@@ -121,7 +123,15 @@ export function hearRender(
 export function heardRequest(
   sessionId: string,
   dir = "/tmp/proj",
-  hints: Partial<Omit<ReaderRenderRequest, "env">> = {},
+  {
+    tmux,
+    env,
+    ...hints
+  }: Partial<Omit<ReaderRenderRequest, "env" | "tmux">> & {
+    readonly tmux?: TmuxHint | null;
+    // What the client reports of its environment, when a case states it.
+    readonly env?: Environment;
+  } = {},
 ): CheckedRenderRequest {
   const checked = checkRenderRequest(
     {
@@ -137,7 +147,7 @@ export function heardRequest(
       },
       args: ["cc-candybar"],
       cwd: dir,
-      env: TEST_ENV,
+      ...tmuxReport(tmux, env),
       ...hints,
     },
     { firstSightOfUnknownHookField: () => false },

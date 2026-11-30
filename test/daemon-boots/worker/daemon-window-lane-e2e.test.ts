@@ -73,7 +73,7 @@ async function windowLane(
         daemon!,
         sid,
         projectDir,
-        { tmux: { socket, pane: "%7", truecolor: null } },
+        { tmux: { socket, pane: "%7", server: 9, truecolor: null } },
         ["cc-candybar", "--config", config],
       );
     await speak();

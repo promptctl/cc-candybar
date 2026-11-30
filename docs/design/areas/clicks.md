@@ -91,4 +91,4 @@ A click on a worktree renderer's link, through the installed handler, changes on
 
 ## Pane acts
 
-The host serializes slash input and bar-pane reconciliation by tmux socket and pane ID. Both check shutdown when they reach the head of that queue. An act refused there never reads or changes the pane.
+The host serializes slash input and bar-pane reconciliation by tmux socket, server and pane ID. Both check shutdown when they reach the head of that queue. An act refused there never reads or changes the pane.

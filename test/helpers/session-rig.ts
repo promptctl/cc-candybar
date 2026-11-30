@@ -51,13 +51,18 @@ import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { heardRequest } from "./click";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { DiscoveringCache, originOf } from "./config-host";
-import { TEST_ENVIRONMENT } from "./session-environment";
+import { TEST_ENV, TEST_ENVIRONMENT } from "./session-environment";
 
 export const SESSION = sessionIdOf("golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a");
 export const AT = instantOf(new Date(1_700_000_000_000));
 const NOW_SEC = Math.floor(AT);
 export const PROJECT = "/home/tester/code/project";
-const PANE = { socket: "/tmp/tmux.sock", pane: "%7", truecolor: null };
+const PANE = {
+  socket: "/tmp/tmux.sock",
+  pane: "%7",
+  server: 1,
+  truecolor: null,
+};
 
 // A keyed fake whose lane starts its read where it is declared, as every real
 // owner's does, so the first read is never made inside a derivation (a view's
@@ -258,6 +263,8 @@ export async function settledRequest(
   const request = heardRequest(SESSION, PROJECT, {
     hookData,
     tmux: PANE,
+    // Fixed, so the payload the golden holds names no worker's directory.
+    env: { ...TEST_ENV, CLAUDE_CONFIG_DIR: "/home/tester/.claude" },
     args: ["cc-candybar", "--config", configFile],
   });
   const held = rig.served.config(request, () =>

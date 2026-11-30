@@ -172,7 +172,7 @@ import {
   type SlashAction,
 } from "../../config/action";
 import type { RenderOrigin } from "../../config-hint";
-import { tmuxPaneOf } from "../../claude-input/typing";
+import { tmuxPaneOf } from "../../tmux-hint";
 import {
   BadVerbArgs,
   rendererFailureOf,

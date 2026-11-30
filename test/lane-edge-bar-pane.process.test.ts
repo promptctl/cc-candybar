@@ -15,7 +15,7 @@ import { until } from "../scripts/lib/until";
 import type { TmuxHint } from "../src/tmux-hint";
 
 describe("a managed drawing pane on its private server", () => {
-  let dir: string, server: TmuxServer, source: TmuxHint, serverPid: number;
+  let dir: string, server: TmuxServer, source: TmuxHint;
   const host = {
     node: ["/bin/sh", "-c", "exec sleep 60"],
     bundle: "fixture 'with spaces'",
@@ -28,10 +28,12 @@ describe("a managed drawing pane on its private server", () => {
     // A beforeEach runs inside its test, so its fixtures are that test's.
     dir = testDir("ccb-managed-pane-");
     server = tmuxServer(dir, { cols: 100, rows: 30 });
-    source = { pane: server.pane, socket: server.socket, truecolor: null };
-    serverPid = Number(
-      server.run("display-message", "-p", "-t", source.pane, "#{pid}").trim(),
-    );
+    source = {
+      pane: server.pane,
+      socket: server.socket,
+      server: server.server,
+      truecolor: null,
+    };
   });
 
   test("a fresh host recovers the split whose reply was lost, ignoring another command ending in bar-pane and preserving focus", async () => {
@@ -52,13 +54,13 @@ describe("a managed drawing pane on its private server", () => {
       .trim();
     const instance = randomUUID();
     // Drop the opening adapter and its reply after the real server commits.
-    await edge().open(source, serverPid, host, instance);
+    await edge().open(source, host, instance);
     const updatedHost = {
       ...host,
       node: ["/updated/node"],
       bundle: "/updated/bundle",
     };
-    const recovered = await edge().find(source, serverPid, updatedHost);
+    const recovered = await edge().find(source, updatedHost);
     expect(recovered).toMatchObject({ instance });
     if (!recovered || !("instance" in recovered))
       throw new Error("managed pane missing");
@@ -67,22 +69,22 @@ describe("a managed drawing pane on its private server", () => {
       server.run("display-message", "-p", "-t", "bar", "#{pane_id}").trim(),
     ).toBe(other);
     expect(
-      await edge().find(source, serverPid, {
+      await edge().find(source, {
         ...host,
         socket: host.socket + "-other",
       }),
     ).toBeNull();
-    await expect(edge().find(source, serverPid + 1, host)).rejects.toThrow(
+    await expect(edge().find({ ...source, server: source.server + 1 }, host)).rejects.toThrow(
       "different server",
     );
     await expect(
-      edge().retire(source, serverPid, host, {
+      edge().retire(source, host, {
         ...recovered,
         instance: randomUUID(),
       }),
     ).rejects.toThrow("changed before retirement");
     expect(panes()).toContain(recovered.drawing);
-    await edge().retire(source, serverPid, updatedHost, recovered);
+    await edge().retire(source, updatedHost, recovered);
     expect(panes()).toEqual(expect.arrayContaining([source.pane, other]));
     expect(panes()).toHaveLength(2);
   });
@@ -91,7 +93,7 @@ describe("a managed drawing pane on its private server", () => {
     server.run("set-hook", "-g", "pane-died", "set-option -g @test-died yes");
     const hook = server.run("show-hooks", "-g", "pane-died");
     const broken = { ...host, node: ["/no/such/candybar"], bundle: "unused" };
-    const pane = await edge().open(source, serverPid, broken, randomUUID());
+    const pane = await edge().open(source, broken, randomUUID());
     await until(
       () => !panes().includes(pane.drawing),
       "failing follower removed",
@@ -149,7 +151,7 @@ describe("a managed drawing pane on its private server", () => {
         () => clients.length === 1,
         "legacy follower connected elsewhere",
       );
-      expect(await edge().find(source, serverPid, host)).toMatchObject({
+      expect(await edge().find(source, host)).toMatchObject({
         drawing: foreign,
         grant: "unknown",
       });
@@ -160,12 +162,12 @@ describe("a managed drawing pane on its private server", () => {
         () => clients.length === 2,
         "legacy follower connected to the fixture host",
       );
-      const found = await edge().find(source, serverPid, host);
+      const found = await edge().find(source, host);
       if (!found || !("grant" in found))
         throw Error("legacy argv was not recognized");
       if (process.platform === "darwin") {
         expect(found.grant).toBe("connected");
-        await edge().retire(source, serverPid, host, {
+        await edge().retire(source, host, {
           ...found,
           grant: "connected",
         });
@@ -231,7 +233,7 @@ describe("a managed drawing pane on its private server", () => {
         bundle: entry,
         socket: pathName,
       };
-      const pane = await edge().open(source, serverPid, fixture, randomUUID());
+      const pane = await edge().open(source, fixture, randomUUID());
       await until(() => wire !== undefined, "real follower's hello");
       const frame = (output: string, shown = true, zoomed = false) =>
         wire!.write(

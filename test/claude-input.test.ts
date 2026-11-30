@@ -173,6 +173,7 @@ describe("parseSlashLine: a line is one slash command, and only text", () => {
 const HINT: TmuxHint = {
   socket: "/fixture/tmux.sock",
   pane: "%7",
+  server: 1,
   truecolor: null,
 };
 let clock: ReturnType<typeof heldClock>;

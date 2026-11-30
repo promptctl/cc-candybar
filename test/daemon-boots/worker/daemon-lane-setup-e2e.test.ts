@@ -24,10 +24,7 @@ import { sharedMenuStateKey } from "../../../src/config/menu-keys";
 import { linksOf } from "../../../src/click/read";
 import { LANE_NAMES, LANES, type Lane } from "../../../src/config/lanes";
 import { GLOBAL_FIELDS } from "../../../src/config/globals-fields";
-import {
-  parseResponse,
-  type ClientHints,
-} from "../../../src/daemon/foundations/protocol";
+import { parseResponse } from "../../../src/daemon/foundations/protocol";
 import {
   click,
   render,
@@ -35,6 +32,7 @@ import {
   landedLog,
   linkTo,
   urlWriting,
+  type ReportedHints,
 } from "../../helpers/daemon-e2e";
 import { logLines, renderLines } from "../../../scripts/lib/daemon/log";
 import {
@@ -177,7 +175,7 @@ describe("tmux panes follow effective display settings", () => {
           const instance = servers.get(source.socket)!.instance;
           return instance ? { drawing: "%9", instance } : null;
         },
-        async open(source, _serverPid, _host, instance) {
+        async open(source, _host, instance) {
           const s = servers.get(source.socket)!;
           if (s.fail) {
             s.fail = false;
@@ -190,7 +188,7 @@ describe("tmux panes follow effective display settings", () => {
           queueMicrotask(() => enroll(s, instance));
           return { drawing: "%9", instance };
         },
-        async retire(source, _serverPid, _host, pane) {
+        async retire(source, _host, pane) {
           const s = servers.get(source.socket)!;
           if ("instance" in pane && s.instance === pane.instance) {
             s.instance = null;
@@ -213,8 +211,13 @@ describe("tmux panes follow effective display settings", () => {
   ];
   // Each session in a tmux server of its own, so no other test's session
   // takes its pane.
-  const inTmux = (sid: string): ClientHints => ({
-    tmux: { socket: server(sid).socket, pane: "%7", truecolor: null },
+  const inTmux = (sid: string): ReportedHints => ({
+    tmux: {
+      socket: server(sid).socket,
+      server: server(sid).serverPid,
+      pane: "%7",
+      truecolor: null,
+    },
   });
   const renderIn = (sid: string, dir = projectDir): Promise<Frame> =>
     render(daemon, sid, dir, inTmux(sid), args());

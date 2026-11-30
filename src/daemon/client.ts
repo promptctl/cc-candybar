@@ -26,6 +26,7 @@ import {
 import { REQUEST_TIMEOUT_MS } from "./foundations/request-deadline";
 import { environmentKey, plainEnvironment } from "./foundations/session-env";
 import { detectClientHints } from "../client-hints";
+import { detectTmuxHint } from "../tmux-hint";
 
 export const RENDER_BUDGETS: RoundTripBudgets = {
   connectMs: CONNECT_TIMEOUT_MS,
@@ -119,10 +120,16 @@ export async function tryRenderViaDaemon(
   const legacyHints =
     first.kind === "ok"
       ? undefined
-      : detectClientHints({ env, home: world.host.home }, cwd, {
-          columns: observed.termCols,
-          rows: observed.termRows,
-        });
+      : {
+          ...detectClientHints({ env, home: world.host.home }, cwd, {
+            columns: observed.termCols,
+            rows: observed.termRows,
+          }),
+          // [LAW:one-source-of-truth] The facts an older host takes, the same
+          // the Rust client sends; the server is read by a host that has the
+          // environment.
+          tmux: detectTmuxHint(env),
+        };
   return requestOutcome(
     world,
     (deadline) => ({
@@ -135,20 +142,6 @@ export async function tryRenderViaDaemon(
     budgets,
     projectOutput,
     expiresAt,
-  );
-}
-
-// The session confirmed for the source pane, or null while ownership is unknown.
-export function trySessionInPane(
-  world: ClientWorld,
-  socket: string,
-  pane: string,
-): Promise<RoundTripOutcome<string | null>> {
-  return requestOutcome(
-    world,
-    () => ({ kind: "pane-session", socket, pane }),
-    CLICK_BUDGETS,
-    (resp) => ("paneSession" in resp ? resp.paneSession : undefined),
   );
 }
 

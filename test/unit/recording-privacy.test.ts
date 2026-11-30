@@ -21,7 +21,10 @@ import {
   PROTOCOL_VERSION,
   type ReaderRenderRequest,
 } from "../../src/daemon/foundations/protocol";
-import { variableOf } from "../../src/daemon/foundations/session-env";
+import {
+  environmentKey,
+  variableOf,
+} from "../../src/daemon/foundations/session-env";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
@@ -295,6 +298,17 @@ test("a daemon task's throw refuses the capture while every bar holds it, and al
   expect(
     recordingInputProblem(input({ kind: "world-state", worldState: clean })),
   ).toBeNull();
+});
+
+test("capture refuses a session whose $TMUX named no server: its hint was not parsed", () => {
+  const env = { PATH: "/usr/bin", TMUX: "/tmp/tmux-1/default", TMUX_PANE: "%3" };
+  const { req } = checked({ env, envKey: environmentKey(env) } as never);
+  expect(req.hints.tmux).toEqual({ malformed: "/tmp/tmux-1/default" });
+  expect(
+    recordingInputProblem(
+      input({ kind: "request", id: 1 as RequestId, context: req }),
+    ),
+  ).toMatch(/does not name a tmux server/);
 });
 
 test("capture refuses raw hook extensions and the raw hint payload the renderer receives for diagnostics", () => {

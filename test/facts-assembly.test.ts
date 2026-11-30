@@ -48,7 +48,12 @@ import {
 import { TEST_ENVIRONMENT } from "./helpers/session-environment";
 
 const SID = sessionIdOf("facts-assembly");
-const PANE = { socket: "/tmp/tmux.sock", pane: "%7", truecolor: null };
+const PANE = {
+  socket: "/tmp/tmux.sock",
+  pane: "%7",
+  server: 1,
+  truecolor: null,
+};
 const HINTS: ClientHints = { tmux: PANE };
 const HOOK: CheckedHookData = {
   hook_event_name: "Status",

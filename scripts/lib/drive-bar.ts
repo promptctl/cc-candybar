@@ -48,6 +48,9 @@ import {
 } from "./daemon/isolated";
 import type { AcquireSlot } from "./daemon/process";
 import { reportedEnvironment } from "./session-env";
+import { environmentKey } from "../../src/daemon/foundations/session-env";
+import { tmuxEnvOf } from "../../src/tmux-hint";
+import { SSH_ENV_VARS } from "../../src/client-hints";
 import type { ShellEnvironment } from "./shell";
 import {
   describeLink as describeWith,
@@ -134,7 +137,9 @@ interface BarDaemon {
 }
 
 /** How a bar gets its daemon, from the isolated env it runs in. */
-export type StartBarDaemon = (isolated: IsolatedDaemonEnv) => Promise<BarDaemon>;
+export type StartBarDaemon = (
+  isolated: IsolatedDaemonEnv,
+) => Promise<BarDaemon>;
 
 // A hand-run tool's daemon takes no place under the test suite's ceiling: one
 // per run, and it dies with the tool.
@@ -217,10 +222,24 @@ export async function startBar(
   const sessionOf = (sessionId: string): BarSession => {
     let last: Pick<Frame, "rows"> = { rows: [] };
     const render = async (): Promise<Frame> => {
+      // The bar sits in a tmux pane the way a client in one reports it: in
+      // the environment, where the host reads the pane's server.
+      const env = {
+        ...sessionEnv,
+        // The host reads ssh from the environment, as it reads tmux.
+        ...(opts.ssh && { [SSH_ENV_VARS[0]]: "127.0.0.1 1 127.0.0.1 22" }),
+        ...tmuxEnvOf({
+          socket: path.join(scratch, "tmux.sock"),
+          server: 1,
+          pane: "%0",
+          truecolor: null,
+        }),
+      };
       const frame = await renderFrame(
         daemon.target,
         {
-          env: sessionEnv,
+          env,
+          envKey: environmentKey(env),
           hookData: {
             ...barHook(opts.cwd, path.join(scratch, "transcript.jsonl")),
             session_id: sessionId,
@@ -229,12 +248,6 @@ export async function startBar(
           cwd: opts.cwd,
           termCols: size.width,
           termRows: size.rows,
-          ssh: opts.ssh,
-          tmux: {
-            socket: path.join(scratch, "tmux.sock"),
-            pane: "%0",
-            truecolor: null,
-          },
           claudeConfigDir,
         },
         REPLY_BUDGET_MS,

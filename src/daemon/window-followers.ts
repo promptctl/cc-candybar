@@ -14,15 +14,24 @@ import {
   type Channel,
 } from "../proc/launcher.js";
 import type { Timekeeper } from "../time.js";
-import { paneKey, type TmuxHint } from "../tmux-hint.js";
+import {
+  paneKey,
+  SERVER_REPLACED,
+  type SessionPane,
+  type TmuxHint,
+} from "../tmux-hint.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { backedOffMs, type Every } from "../utils/period.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { BarPaneHost } from "./lane-setup.js";
 import { runsProcess, type PaneVisibility } from "./pane-visibility.js";
 
+// A pane that went with its server is a refusal like any other reason a
+// session has no pane, so the session's ⚠ names the real cause.
+export const WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_REPLACED}.`;
+
 export interface WindowDemand {
-  readonly pane: TmuxHint | undefined;
+  readonly target: SessionPane;
   readonly placement: WindowPlacement;
 }
 
@@ -161,7 +170,7 @@ export class WindowFollowers {
 
   private reads(pane: TmuxHint): boolean {
     const view = this.servers.view(pane.socket);
-    return view !== null && runsProcess(view, pane.pane);
+    return view !== null && runsProcess(view, pane);
   }
 
   // [LAW:single-enforcer] Every start of a session's follower after one
@@ -195,14 +204,15 @@ export class WindowFollowers {
   }
 
   private resolve(want: WindowDemand): Resolved {
-    if (!want.pane)
-      return {
-        kind: "refuse",
-        reason: "The window surface requires an attached local tmux client.",
-      };
+    if (want.target.kind === "refused")
+      return { kind: "refuse", reason: want.target.reason };
     if (!this.supported)
       return { kind: "refuse", reason: "The window surface requires macOS." };
-    return { kind: "follow", pane: want.pane, placement: want.placement };
+    return {
+      kind: "follow",
+      pane: want.target.hint,
+      placement: want.placement,
+    };
   }
 
   declare(desired: ReadonlyMap<SessionId, WindowDemand>) {
