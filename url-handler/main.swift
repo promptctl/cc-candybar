@@ -35,8 +35,8 @@
 // daemon refused (one the bar never drew, or one changed since), and a click
 // the daemon answered it could not take, in the reason it gave: the forward
 // worked, so that is told as the daemon's, never as a dead forward. Each is
-// written to the unified log under the app's subsystem (`log stream
-// --predicate 'subsystem == "com.cccandybar.url-handler"'`) and told to the
+// written to the unified log with the app's bundle id as its subsystem (`log
+// stream --predicate 'subsystem == "<bundle id>"'`) and told to the
 // user as a macOS user notification carrying what was observed or the
 // daemon's reason, never a diagnosis. A click whose verb fails is not one of
 // them: the bar holds that failure, except for a click forwarded over ssh,
@@ -78,10 +78,11 @@ func socketPath() -> String {
   return "/tmp/cc-candybar-\(uid)/socket"
 }
 
-// [LAW:one-source-of-truth] The subsystem is the bundle id, read from the
-// Info.plist the install writes; Launch Services only ever starts the app from
-// its bundle, so the id is always there.
-let log = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "forward")
+// [LAW:one-source-of-truth] The app's bundle id, read from the Info.plist the
+// install writes, names its log subsystem and its queues. Launch Services only
+// ever starts the app from its bundle, so the id is always there.
+let bundleId = Bundle.main.bundleIdentifier!
+let log = Logger(subsystem: bundleId, category: "forward")
 
 func errnoText(_ what: String) -> String {
   "\(what): \(String(cString: strerror(errno))) (errno \(errno))"
@@ -368,7 +369,7 @@ final class Handler: NSObject, NSApplicationDelegate {
 
   private func queue(for socket: String) -> DispatchQueue {
     if let made = queues[socket] { return made }
-    let made = DispatchQueue(label: "com.cccandybar.url-handler.\(socket)")
+    let made = DispatchQueue(label: "\(bundleId).\(socket)")
     queues[socket] = made
     return made
   }

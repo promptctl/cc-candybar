@@ -7,9 +7,12 @@
 // So this suite measures the machine as it stands, the registered handler and
 // the live daemon, and is skipped where either is absent. Each click is a
 // direct link whose verb the daemon does not know (`bench-<run>-<n>`), so
-// admission refuses it before any renderer sees it: it changes nothing and
-// still writes its event, as a bad request, which is the event this reads. A
-// dispatch link would hand its unknown effect to the bar as a failed step.
+// admission refuses it before any renderer sees it: no state, setting or bar
+// changes, and its event is written as a bad request, which is the event this
+// reads. The refusal does reach the screen, as the forwarder's "Click refused"
+// notification, which each later refusal replaces. A dispatch link would be
+// admitted instead, and its unknown effect would fail in a renderer, which
+// holds the failure on the bar.
 // [LAW:single-enforcer] The daemon opens every link at its signature check
 // before it reads the verb, so each click is signed with the daemon's link
 // key, as a bar's link is.
@@ -24,12 +27,12 @@
 // measure the same thing, and the `via` fact says which handler answered.
 //
 // The daemon on the default socket was spawned by some shell, and this one may
-// not share its state directory: then this signs with a key that is not the
-// daemon's and reads a log that is not its log. The daemon does not say where
-// it keeps either, so a lost event names the log read, and a socket file is
-// not taken as a daemon: one that died without unlinking leaves it, and a
-// click into it is a notification on the user's screen. A round trip proves
-// the daemon.
+// not share its state directory. The daemon's stats name the key it signs
+// with, so a key read from another state directory is refused before the
+// first click, and a key that matches places this shell in the daemon's state
+// directory, so the log read is its log. A socket file is not taken as a
+// daemon: one that died without unlinking leaves it, and a click into it is a
+// notification on the user's screen. A round trip proves the daemon.
 //
 // [LAW:no-silent-failure] A click whose event never appears fails the run with
 // the link that was lost and the log searched, and the handler that answered
@@ -39,7 +42,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 
-import { linkSigner, type LinkSigner } from "../../../src/click/link-signer.js";
+import {
+  linkKeyId,
+  linkSigner,
+  type LinkSigner,
+} from "../../../src/click/link-signer.js";
 import { APP_NAME, URL_SCHEME } from "../../../src/click/wire.js";
 import { fetchStats } from "../../../src/daemon/client-stats.js";
 import { describeFailure } from "../../../src/daemon/client-transport.js";
@@ -170,26 +177,36 @@ async function click(
   }
 }
 
-// The daemon's link key, read where this shell's daemon keeps it and never
+// The daemon's link key, read from this shell's state directory and never
 // made: a key made here would be one no daemon signs with.
-function daemonLinks(host: Host): Asked<LinkSigner> {
+// [LAW:one-source-of-truth] The daemon names the key it signs with, so the
+// file is its key only when the ids agree.
+function daemonLinks(host: Host, signsWith: string): Asked<LinkSigner> {
   const file = linkKeyFile(stateDir(host));
+  let key: Buffer;
   try {
-    return { kind: "ok", value: linkSigner(fs.readFileSync(file)) };
+    key = fs.readFileSync(file);
   } catch (e) {
     return {
       kind: "failed",
-      reason: `the link key ${file} cannot sign a click: ${(e as Error).message}`,
+      reason: `the link key ${file} cannot be read: ${(e as Error).message}`,
     };
   }
+  const id = linkKeyId(key);
+  if (id !== signsWith)
+    return {
+      kind: "failed",
+      reason: `the link key ${file} is ${id}, and the daemon on the default socket signs with ${signsWith}: this shell does not keep its state where that daemon does`,
+    };
+  return { kind: "ok", value: linkSigner(key) };
 }
 
 // The signer of this machine's clicks, or why it cannot be measured: a daemon
-// answers on the default socket, its link key can be read, and some app claims
-// the scheme. The round trip goes where a click goes, the default socket,
-// whatever this shell's override says. `open` with no handler says so and
-// exits non-zero; with one, the probe is a click on the live daemon, so it is
-// asked once a process, not once a benchmark.
+// of this build answers on the default socket, this shell holds the key it
+// signs with, and some app claims the scheme. The round trip goes where a
+// click goes, the default socket, whatever this shell's override says. `open`
+// with no handler says so and exits non-zero; with one, the probe is a click
+// on the live daemon, so it is asked once a process, not once a benchmark.
 let verdict: Promise<Asked<LinkSigner>> | null = null;
 
 function measurable({ host, clock }: World): Promise<Asked<LinkSigner>> {
@@ -203,7 +220,15 @@ function measurable({ host, clock }: World): Promise<Asked<LinkSigner>> {
         kind: "failed",
         reason: `no daemon on the default socket: ${describeFailure(stats)}`,
       };
-    const links = daemonLinks(host);
+    if (stats.value.kind !== "ours")
+      return { kind: "failed", reason: stats.value.skew };
+    const signsWith = stats.value.snapshot.linkKeyId;
+    if (signsWith.kind === "failed")
+      return {
+        kind: "failed",
+        reason: `the daemon on the default socket has no link key: ${signsWith.reason}`,
+      };
+    const links = daemonLinks(host, signsWith.value);
     if (links.kind === "failed") return links;
     const probe = spawnSync(
       "/usr/bin/open",
