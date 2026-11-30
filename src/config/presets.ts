@@ -148,7 +148,7 @@ export function presetByName<P extends Pick<PresetDecl, "root">>(
   name: string,
 ): P {
   // [LAW:types-are-the-program] exception: the floor is the empty fragment,
-  // which every `PresetDecl` field admits, so it is any `P` a caller names.
+  // which fits a `P` whose fields are all optional, as a preset's are.
   const preset = { [PRESET_FLOOR]: FLOOR_FRAGMENT as P, ...presets }[name];
   if (preset === undefined) {
     throw new Error(
