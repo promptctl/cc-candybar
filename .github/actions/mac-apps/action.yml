@@ -1,0 +1,52 @@
+name: Mac apps
+description: Checks the URL handler and the window helper with a pinned Xcode, and builds each as one universal binary under build/. Runs on macOS after checkout. The window helper keeps the published bytes while its sources match theirs.
+
+runs:
+  using: composite
+  steps:
+    # The toolchain is part of what passing means, and this file is hashed into
+    # the passed build's key, so moving to another Xcode is a commit that checks
+    # both apps again and rebuilds the URL handler.
+    - name: Use Xcode 26.6
+      shell: bash
+      run: |
+        set -euo pipefail
+        developer=/Applications/Xcode_26.6.app/Contents/Developer
+        DEVELOPER_DIR="$developer" xcrun swift --version
+        echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+
+    - name: Check the handler's decisions
+      shell: bash
+      run: ./url-handler/check.sh
+
+    - name: Build universal binary
+      shell: bash
+      run: ./url-handler/build.sh build/cc-candybar-url-handler
+
+    - name: Check terminal geometry
+      shell: bash
+      run: ./bar-window-native/check.sh
+
+    # Users approve for Accessibility the window helper they installed, and a
+    # rebuilt one has a new code signature, which costs every one of them that
+    # approval. So the build starts from the published helper, build.sh keeps
+    # it while its sources match, and this step names which happened. Unchanged
+    # sources that were rebuilt fail it.
+    - name: Build the window helper from the published one
+      shell: bash
+      run: |
+        set -euo pipefail
+        published="$RUNNER_TEMP/published/package/bin"
+        mkdir -p "$RUNNER_TEMP/published" build
+        package=$(jq -r .name npm/cc-candybar-darwin-arm64/package.json)
+        (cd "$RUNNER_TEMP/published" && npm pack "$package@latest" && tar -xzf ./*.tgz)
+        cp -p "$published/cc-candybar-window" "$published/cc-candybar-window.source" build/
+        ./bar-window-native/build.sh build/cc-candybar-window
+        if cmp -s "$published/cc-candybar-window" build/cc-candybar-window; then
+          echo "window helper: kept the published bytes, sources $(cat build/cc-candybar-window.source)"
+        elif cmp -s "$published/cc-candybar-window.source" build/cc-candybar-window.source; then
+          echo "::error::the window helper was rebuilt from unchanged sources, and every user would have to approve its new signature again"
+          exit 1
+        else
+          echo "window helper: rebuilt, sources $(cat "$published/cc-candybar-window.source") -> $(cat build/cc-candybar-window.source)"
+        fi

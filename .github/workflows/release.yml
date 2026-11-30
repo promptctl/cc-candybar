@@ -7,11 +7,22 @@ on:
   pull_request:
     branches: [main]
 
+# [LAW:one-source-of-truth] The Mac apps' files, as every job names them: what
+# their build must leave, what one cache entry holds, and what publish ships.
+# The paths are part of the entry's identity too. The mac-apps action spells
+# the same files as it builds them, and the build job holds the two to agree.
+env:
+  MAC_APPS: |
+    build/cc-candybar-url-handler
+    build/cc-candybar-window
+    build/cc-candybar-window.source
+
 jobs:
   # [LAW:single-enforcer] The checks a commit must pass run as parallel jobs,
   # and `Test` below is the one gate over all of them: the ruleset requires it,
-  # and the release jobs wait on it. The run is held to 5 minutes, so each job
-  # before the gate times out at 4 and the gate at 1.
+  # and the release jobs wait on it. The run is held to 5 minutes, so the jobs
+  # before the gate finish within 4, a chain of them included, and the gate
+  # within 1.
 
   checks:
     name: Static checks
@@ -20,6 +31,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # [LAW:verifiable-goals] The workflows' wiring (expressions, job outputs,
+      # needs, the shell in each step) is checked here, not first by a run
+      # that skips or misroutes a job. actionlint 1.7.12, pinned by digest: the
+      # image reads a workspace whose checkout holds a token that can write.
+      - name: Workflow lint
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color
 
       - name: Node setup
         uses: ./.github/actions/node-setup
@@ -133,7 +153,7 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 1
-    needs: [checks, test-unit, test-worker, test-process, build-url-handler]
+    needs: [checks, test-unit, test-worker, test-process, build-rust, mac-apps-key, build-url-handler]
     # Runs after a red job too: a red run is the one whose records matter most.
     if: always()
     steps:
@@ -172,19 +192,27 @@ jobs:
           path: test-records/
           if-no-files-found: error
 
+      # The Mac apps' proof, whether they were built in this run or an
+      # earlier one with the same inputs. The entry is saved on macOS and
+      # looked up here on ubuntu, and its identity includes its compression,
+      # so the two find each other only while both images compress with zstd.
+      - name: Look up the Mac apps' passed build
+        id: mac-apps
+        if: always()
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.MAC_APPS }}
+          key: ${{ needs.mac-apps-key.outputs.key }}
+          lookup-only: true
+
       # [LAW:no-silent-failure] The gate: every job above passed, or this
-      # names the ones that did not.
+      # names each one that did not (scripts/lib/gate-verdict.ts).
       - name: Every check passed
         if: always()
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: |
-          set -euo pipefail
-          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<< "$NEEDS")
-          if [ -n "$failed" ]; then
-            echo "::error::checks that did not pass:"$'\n'"$failed"
-            exit 1
-          fi
+          MAC_APPS_FOUND: ${{ steps.mac-apps.outputs.cache-hit }}
+        run: pnpm exec tsx scripts/gate.ts build-url-handler
 
   build-rust:
     name: Build native binary (${{ matrix.platform }})
@@ -244,62 +272,83 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # GitHub's macOS pool can leave a job unrun until it cancels it, so a build
+  # that passed is saved under a hash of everything that decides it, and a
+  # push that changes none of that needs no macOS runner. The hash covers the
+  # composite action rather than this file: the action holds the steps and the
+  # toolchain that say what passing means, so an unrelated workflow edit
+  # changes nothing.
+  mac-apps-key:
+    name: Look up the Mac apps built from these sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    env:
+      # The macOS image line, part of the key: moving to another line is a
+      # commit, and it builds and checks the apps again. Its weekly updates
+      # cannot be seen from here, so a build that passed on a line stands for
+      # it.
+      RUNNER: macos-26
+    outputs:
+      runner: ${{ env.RUNNER }}
+      key: ${{ steps.lookup.outputs.cache-primary-key }}
+      found: ${{ steps.lookup.outputs.cache-hit }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Look up a passed build of these inputs
+        id: lookup
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.MAC_APPS }}
+          key: mac-apps-${{ env.RUNNER }}-${{ hashFiles('url-handler/**', 'bar-window-native/**', '.github/actions/mac-apps/**') }}
+          lookup-only: true
+
   # The URL handler app (url-handler/): a resident macOS agent that forwards a
   # cc-candybar:// link to the daemon and carries out what the click asked of
   # the Mac. Swift needs a macOS runner; one universal binary serves both
   # darwin packages, and its expectations run before it is built.
   build-url-handler:
     name: Build URL handler app (darwin universal)
-    runs-on: macos-latest
-    timeout-minutes: 4
+    needs: mac-apps-key
+    # [LAW:dataflow-not-control-flow] exception: a macOS runner is the scarce
+    # resource, so these inputs are built only when no passed build of them is
+    # saved.
+    if: needs.mac-apps-key.outputs.found != 'true'
+    runs-on: ${{ needs.mac-apps-key.outputs.runner }}
+    # Within the 4 the gate's chain allows after the lookup's 1.
+    timeout-minutes: 3
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check the handler's decisions
-        run: ./url-handler/check.sh
+      - name: Check and build the Mac apps
+        uses: ./.github/actions/mac-apps
 
-      - name: Build universal binary
-        run: ./url-handler/build.sh build/cc-candybar-url-handler
+      # [LAW:single-enforcer] The entry is the proof for every later run with
+      # these inputs, and cache/save stores whichever listed files exist, so
+      # this is where the files the action left and the list are held to be
+      # one set.
+      - name: The Mac apps built are the ones listed
+        run: diff <(printf '%s' "$MAC_APPS" | sort) <(find build -maxdepth 1 -type f | sort)
 
-      - name: Check terminal geometry
-        run: ./bar-window-native/check.sh
-
-      - name: Restore window helper built from these sources
-        uses: actions/cache@v4
+      # Last, so an entry exists only for inputs whose every check passed.
+      - name: Save the passed build under its inputs
+        uses: actions/cache/save@v4
         with:
-          path: |
-            build/cc-candybar-window
-            build/cc-candybar-window.source
-          key: window-helper-v1-${{ hashFiles('bar-window-native/*.swift', 'bar-window-native/build.sh') }}
-
-      - name: Build universal window helper when its source changes
-        run: ./bar-window-native/build.sh build/cc-candybar-window
-
-      - name: Upload window helper
-        uses: actions/upload-artifact@v4
-        with:
-          name: cc-candybar-window
-          path: |
-            build/cc-candybar-window
-            build/cc-candybar-window.source
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: cc-candybar-url-handler
-          path: build/cc-candybar-url-handler
-          if-no-files-found: error
-          retention-days: 1
+          path: ${{ env.MAC_APPS }}
+          key: ${{ needs.mac-apps-key.outputs.key }}
 
   release:
     name: Release
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [test, build-rust, build-url-handler]
-    if: github.ref == 'refs/heads/main'
+    # [LAW:single-enforcer] Runs on the gate's verdict, read as data. The macOS
+    # build skips whenever an earlier build is the Mac apps' proof, and
+    # GitHub's default condition is false after any skip up the needs chain,
+    # even past a gate that ran and passed.
+    needs: [test]
+    if: ${{ !cancelled() && needs.test.result == 'success' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
     steps:
@@ -319,7 +368,8 @@ jobs:
 
   # The tag is the release: semantic-release pushes it from the job above, and
   # a tag the repository refuses never starts this job, so nothing reaches npm
-  # for it. The binaries are built from the tagged commit.
+  # for it. The binaries are the tagged commit's: its native client is built in
+  # this run, and its Mac apps are the passed build of its inputs.
   publish:
     name: Publish
     runs-on: ubuntu-latest
@@ -328,8 +378,11 @@ jobs:
     # ours to set: v1.236.13's took over four. This only has to sit above that
     # wait, so a cap under it cancels a release the registry is still accepting.
     timeout-minutes: 15
-    needs: [test, build-rust, build-url-handler]
-    if: startsWith(github.ref, 'refs/tags/v')
+    # The gate's verdict, read as data as `release` reads it, and the key the
+    # Mac apps were saved under. On a tag the macOS build skips whenever main's
+    # run saved these inputs, as it does before pushing the tag.
+    needs: [test, mac-apps-key]
+    if: ${{ !cancelled() && needs.test.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     permissions:
       contents: read
       id-token: write
@@ -346,6 +399,19 @@ jobs:
           path: artifacts
           pattern: cc-candybar-*
 
+      # [LAW:one-source-of-truth] The Mac apps ship as the build that passed
+      # saved them, so the bytes published are the bytes checked. A tag reads
+      # only its own entries and main's, and only runs on those refs write
+      # them; a pull request's stay in its own scope. This job already runs
+      # package code restored from main's cache (Node setup), so this entry
+      # asks no trust a release did not already give.
+      - name: Restore the Mac apps that passed for these sources
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.MAC_APPS }}
+          key: ${{ needs.mac-apps-key.outputs.key }}
+          fail-on-cache-miss: true
+
       - name: Stage binaries into platform packages
         run: |
           set -euo pipefail
@@ -356,16 +422,16 @@ jobs:
             chmod 0755 "npm/cc-candybar-${platform}/bin/cc-candybar"
             file "npm/cc-candybar-${platform}/bin/cc-candybar"
           done
-          # The URL handler app's binary, which `cc-candybar install` wraps in
-          # an app bundle (src/install/index.ts FORWARDER_BIN names it).
+          # The Mac apps, with the modes their build gave them: the URL
+          # handler, which `cc-candybar install` wraps in an app bundle
+          # (src/install/index.ts FORWARDER_BIN names it), and the window
+          # helper beside its adapter.
           for platform in darwin-arm64 darwin-x64; do
             install -D -m 0644 resources/terminal-adapters/kitty_geometry.py "npm/cc-candybar-${platform}/bin/terminal-adapters/kitty_geometry.py"
-            install -m 0755 artifacts/cc-candybar-window/cc-candybar-window "npm/cc-candybar-${platform}/bin/"
-            install -m 0644 artifacts/cc-candybar-window/cc-candybar-window.source "npm/cc-candybar-${platform}/bin/"
-            cp "artifacts/cc-candybar-url-handler/cc-candybar-url-handler" \
-               "npm/cc-candybar-${platform}/bin/cc-candybar-url-handler"
-            chmod 0755 "npm/cc-candybar-${platform}/bin/cc-candybar-url-handler"
-            file "npm/cc-candybar-${platform}/bin/cc-candybar-url-handler"
+            for app in $MAC_APPS; do
+              cp -p "$app" "npm/cc-candybar-${platform}/bin/"
+              file "npm/cc-candybar-${platform}/bin/$(basename "$app")"
+            done
           done
 
       # [LAW:one-source-of-truth] npm holds who may publish: each @promptctl
