@@ -101,9 +101,13 @@ export const isCodeFile = (file) => CODE_EXTENSION.test(file);
 export const withoutExtension = (p) => p.replace(CODE_EXTENSION, "");
 const JS_EXTENSION = new RegExp(`\\.(?:${JS_EXTENSIONS.join("|")})$`);
 export const isJavaScript = (file) => JS_EXTENSION.test(file);
-const WEB_DECLARATION = /\.d\.[cm]?ts$/;
+// A declaration file's forms: TypeScript emits none for a tsx source.
+const DECLARATION_EXTENSIONS = ["ts", "mts", "cts"];
+const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
 export const BROWSER_FILES = [
-  PANEL_ROOT + CODE_GLOB, BAR_WEB_ROOT + JS_GLOB, BAR_WEB_ROOT + "**/*.d.{ts,mts,cts}",
+  PANEL_ROOT + CODE_GLOB,
+  BAR_WEB_ROOT + JS_GLOB,
+  `${BAR_WEB_ROOT}**/*.d.{${DECLARATION_EXTENSIONS.join(",")}}`,
 ];
 
 // Exact bootstrap configs are executed by their runners. Jest config can
