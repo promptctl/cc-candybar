@@ -4,46 +4,46 @@
     {
       "version": "pr-998",
       "ref": "refs/pull/998/merge",
-      "sha": "0c1fe106306be90d989e547831ae6cca8cc2cee7",
-      "timestamp": "2026-11-30T19:15:13.281Z",
+      "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
+      "timestamp": "2026-11-30T19:18:23.412Z",
       "commits": [
         {
-          "sha": "0c1fe106306be90d989e547831ae6cca8cc2cee7",
+          "sha": "48110651e6cf4acf894ece1f4643a7087924c0b5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T19:13:49Z",
-          "message": "Merge 68fb1c484d3fa4086e41eb8a9f563676a6400e67 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+          "timestamp": "2026-11-30T12:14:55-07:00",
+          "message": "Merge 75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e into ee529b17332e20941e2e038f4275a30fc760dcef\n"
         },
         {
-          "sha": "68fb1c484d3fa4086e41eb8a9f563676a6400e67",
+          "sha": "75d61a9cc9fbf1fe5b04f7e59820b8eb812c642e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T12:13:30-07:00",
           "message": "fix(pane-identity): review pass 4 minors — drive-bar reports ssh through the environment, the window lane names a missing request, one split of $TMUX, memory matches\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
         },
         {
-          "sha": "341c691b38e7f87e4dd88b74417f2276156f3c0f",
+          "sha": "711c4a3b5ff15863d5727ea58bff3b4795b29972",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T12:00:36-07:00",
           "message": "fix(pane-identity): review pass 3 — the host reads a session's tmux once, from its environment, into the state it stamps; no client sends a server\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
         },
         {
-          "sha": "dc714286c71c4527699de939d4cb9472d0306acf",
+          "sha": "6936a980972f8ab915be0441732c8f943c20ec9f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T11:24:32-07:00",
           "message": "fix(pane-identity): review pass 2 — a malformed $TMUX rides on the stamped hints, and every reason a session has no pane is one reading\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"
         },
         {
-          "sha": "6174d080d1e67969715b144b608e82f9a9264314",
+          "sha": "84c91dec0c23160f04cdfab6d377e6bb345989da",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T10:56:00-07:00",
           "message": "fix(pane-identity): review pass 1 — a malformed $TMUX is its own typed state, and every lookup of a hint's pane goes through one comparison\n\nThe host reads $TMUX once into a typed reading (outside, malformed, in) instead\nof sending a pseudo-hint through the wire sanitizer; the checked request\ncarries the malformed value, and the bar, the slash refusal, the bar pane and\nrecording privacy say it from one message. A client for an older host sends\nthe same facts the Rust client does.\n\nDeclared bar panes, the window lane and the source authority compare a hint's\nserver with a view through one sighting; the bar-pane edge reads the server\nfrom the hint; the window lane names a replaced server as the reason it has no\npane; sessionAt no longer counts a replaced server's leftover entry as a second\nholder.\n"
         },
         {
-          "sha": "cb419c3fb6c7b18e1399fe9e09b20af5660e61b5",
+          "sha": "7d54581ffa857b37f4e15c247e68e32a516e5285",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T10:05:00-07:00",
