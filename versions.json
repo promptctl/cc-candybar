@@ -4,15 +4,22 @@
     {
       "version": "pr-993",
       "ref": "refs/pull/993/merge",
-      "sha": "75b14a70477beb9be8c2023d5ce5fa0fd1ae5365",
-      "timestamp": "2026-11-30T19:55:21.411Z",
+      "sha": "2b2a3fc54f5b759d4d273e53ea738e8fa093535f",
+      "timestamp": "2026-11-30T20:10:48.630Z",
       "commits": [
         {
-          "sha": "75b14a70477beb9be8c2023d5ce5fa0fd1ae5365",
+          "sha": "2b2a3fc54f5b759d4d273e53ea738e8fa093535f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T19:53:49Z",
-          "message": "Merge 21af500e7e209420e1a7de5273276ad49bef1a6d into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+          "timestamp": "2026-11-30T20:09:27Z",
+          "message": "Merge 831e5a8efc39435a8f3dda29f774cc24c7ee17f1 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+        },
+        {
+          "sha": "831e5a8efc39435a8f3dda29f774cc24c7ee17f1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T13:09:11-07:00",
+          "message": "test(helpers): in-worker daemons stop at their end too\n\nstartDaemon registers its stop with the end of whatever started it, so\na daemon a cut-off body started after its hook's cleanup still puts the\nworker's env back before the next file's start needs it. A caller's own\nstop still chooses when that env returns; the end's is then a no-op.\n\nThe last caller-held stops of pooled daemons go: the boot-refusal\ntests', the recording-environment host's close, and two duplicate\nregistrations beside the spawner's own.\n"
         },
         {
           "sha": "21af500e7e209420e1a7de5273276ad49bef1a6d",
