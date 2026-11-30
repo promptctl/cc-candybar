@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "79ef89ce7335788cb9206348c0978edcba0bf9f7",
-      "timestamp": "2026-11-30T21:02:04.176Z",
-      "commits": [
-        {
-          "sha": "79ef89ce7335788cb9206348c0978edcba0bf9f7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:00:05-07:00",
-          "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing (#993)\n\nThe observer starvation the ticket's CI failure showed belonged to the earlier wake protocol. Under it, a peer's hook installation landing inside an observer's own read set the wait-for channel's sticky bit, and a second signal then removed it, so the observer blocked with dirty already set. The current protocol registers the waiter and checks for unread work in one queue turn, but nothing forced that interleaving.\n\n- A process-tier test now forces it. A tmux hook holds the real guardian's queue at the end of its first read. A peer's install or retirement lands in that gap and switches the window. The observer's first publication must show the new window, and no publication may come from a read a peer dirtied. Programs are classified by what they do to the hook table, through the observer naming in tmux-observer-hooks.\n- The jest environment owns each test's end and each file's end, from circus's own test events. Waits stop by name, and releases run newest first within the test's timeout. A body its timeout cut off can't leak into the next test.\n- Fixtures release themselves when made: private tmux servers, every daemon the suite starts (pooled or in-worker), and the daemon directories. Callers hold no cleanup of their own. An in-worker stop releases its log and env even when the close throws, and a log drains before its directory goes.\n- A budgeted wait owns its sleep and fails by name outside jest. A wait on what the machine decides ends at its answer or at its test's end.\n\nResolves candybar-tmux-events-y457.q34."
-        }
-      ]
-    },
-    {
       "version": "pr-999",
       "ref": "refs/pull/999/merge",
-      "sha": "52a822a10af77983a5c823c3e01ba54e68c73e7f",
-      "timestamp": "2026-11-30T20:58:35.556Z",
+      "sha": "12aa91583c601e35d7505a97e5d33b0dc6446a1a",
+      "timestamp": "2026-11-30T21:02:46.503Z",
       "commits": [
         {
-          "sha": "52a822a10af77983a5c823c3e01ba54e68c73e7f",
+          "sha": "12aa91583c601e35d7505a97e5d33b0dc6446a1a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T20:57:04Z",
-          "message": "Merge 846beb0dc99421f0a331424b4435fc3ce189a373 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+          "timestamp": "2026-11-30T21:00:26Z",
+          "message": "Merge 3a489f3e906032cfd349f3656dc7975e0690e3ad into 79ef89ce7335788cb9206348c0978edcba0bf9f7\n"
+        },
+        {
+          "sha": "3a489f3e906032cfd349f3656dc7975e0690e3ad",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T14:00:06-07:00",
+          "message": "ci: the gate's Mac build is documented as needing not run to pass\n"
         },
         {
           "sha": "846beb0dc99421f0a331424b4435fc3ce189a373",
@@ -63,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T12:17:59-07:00",
           "message": "ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "79ef89ce7335788cb9206348c0978edcba0bf9f7",
+      "timestamp": "2026-11-30T21:02:04.176Z",
+      "commits": [
+        {
+          "sha": "79ef89ce7335788cb9206348c0978edcba0bf9f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T14:00:05-07:00",
+          "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing (#993)\n\nThe observer starvation the ticket's CI failure showed belonged to the earlier wake protocol. Under it, a peer's hook installation landing inside an observer's own read set the wait-for channel's sticky bit, and a second signal then removed it, so the observer blocked with dirty already set. The current protocol registers the waiter and checks for unread work in one queue turn, but nothing forced that interleaving.\n\n- A process-tier test now forces it. A tmux hook holds the real guardian's queue at the end of its first read. A peer's install or retirement lands in that gap and switches the window. The observer's first publication must show the new window, and no publication may come from a read a peer dirtied. Programs are classified by what they do to the hook table, through the observer naming in tmux-observer-hooks.\n- The jest environment owns each test's end and each file's end, from circus's own test events. Waits stop by name, and releases run newest first within the test's timeout. A body its timeout cut off can't leak into the next test.\n- Fixtures release themselves when made: private tmux servers, every daemon the suite starts (pooled or in-worker), and the daemon directories. Callers hold no cleanup of their own. An in-worker stop releases its log and env even when the close throws, and a log drains before its directory goes.\n- A budgeted wait owns its sleep and fails by name outside jest. A wait on what the machine decides ends at its answer or at its test's end.\n\nResolves candybar-tmux-events-y457.q34."
         }
       ]
     },

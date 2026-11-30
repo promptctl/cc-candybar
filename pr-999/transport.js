@@ -44692,10 +44692,10 @@ function confirms(key, disarm, fires) {
   const gates = [...new Set(fires.map((f) => f.when))].filter(
     (g) => g !== "true"
   );
-  const nameOf3 = (held) => gates.length === 0 ? key : `${key}.${held}`;
+  const nameOf4 = (held) => gates.length === 0 ? key : `${key}.${held}`;
   const actions = {};
   for (let held = 0; held < 2 ** gates.length; held++)
-    actions[nameOf3(held)] = {
+    actions[nameOf4(held)] = {
       do: [
         disarm,
         ...fires.filter(
@@ -44703,7 +44703,7 @@ function confirms(key, disarm, fires) {
         ).map((f) => f.action)
       ]
     };
-  const link = (i, held) => i === gates.length ? `"${nameOf3(held)}"` : `(ternary ${link(i + 1, held | 1 << i)} ${link(i + 1, held)} (${gates[i]}))`;
+  const link = (i, held) => i === gates.length ? `"${nameOf4(held)}"` : `(ternary ${link(i + 1, held | 1 << i)} ${link(i + 1, held)} (${gates[i]}))`;
   return { link: link(0, 0), actions };
 }
 function confirmStep(key, labels, fires) {
@@ -89904,10 +89904,10 @@ function mainRenderer(parts, stores) {
     configs: []
   };
   let wake = null;
-  const opening = /* @__PURE__ */ new Set();
+  const opening2 = /* @__PURE__ */ new Set();
   const openWaiting = (session) => () => {
     openSession(parts, session);
-    opening.delete(session);
+    opening2.delete(session);
   };
   const commands = {
     stats: () => ({
@@ -89918,7 +89918,7 @@ function mainRenderer(parts, stores) {
         sessionState: parts.sessionStats(),
         menuIdle: menuIdle.stats(),
         rendererTurns: {
-          parked: opening.size,
+          parked: opening2.size,
           presents: deliveries.size,
           deferrals: time.deferrals()
         },
@@ -90002,7 +90002,7 @@ function mainRenderer(parts, stores) {
           const editMoved = parts.edits.moved(session, origin);
           if (editMoved || previous2 !== null && originKey(previous2.durable.origin) !== originKey(origin))
             parts.renderCache.retireSession(session);
-          opening.add(session);
+          opening2.add(session);
           if (!parts.renderCache.holdsConfig(origin)) {
             record3.push(["parked", "context"]);
             return;
@@ -90013,7 +90013,7 @@ function mainRenderer(parts, stores) {
       }
       case "config": {
         const key = originKey(event.origin);
-        const sessions = [...opening].filter(
+        const sessions = [...opening2].filter(
           (session) => originKey(parts.worldStates.requestOf(session).requested) === key
         );
         runEach([
@@ -90034,7 +90034,7 @@ function mainRenderer(parts, stores) {
             `config is pending for session ${JSON.stringify(current.hookData.session_id)}`
           );
         const { frame: frame2, delivery, displayedEvents, awaiting, trouble } = answerRequest(parts, current, event.context.hints, record3);
-        opening.delete(current.hookData.session_id);
+        opening2.delete(current.hookData.session_id);
         effects.push({
           kind: "present",
           id: prepare2(delivery),
@@ -90053,7 +90053,7 @@ function mainRenderer(parts, stores) {
           record3.push(["world-state", "no-live-session"]);
         return;
       case "retire":
-        opening.delete(event.session);
+        opening2.delete(event.session);
         parts.edits.retire(event.session);
         retireSession(parts, event.session);
         return;
@@ -99749,13 +99749,17 @@ function invocation(hint, category, args, stdinInput) {
     stdinInput
   };
 }
+var saysServerGone = (stderr2, socket) => [
+  `no server running on ${socket}`,
+  `error connecting to ${socket} (No such file or directory)`,
+  `error connecting to ${socket} (Connection refused)`
+].includes(stderr2.trim());
 function tmuxRun(result, args, socket) {
   if (result.ok) return { kind: "ok", stdout: result.stdout };
   if (result.reason === "rate-limited") {
     return { kind: "rate-limited", reason: failureText(result) };
   }
-  const detail = result.stderr.trim();
-  const serverGone = result.reason === "non-zero" && (detail === `no server running on ${socket}` || detail === `error connecting to ${socket} (No such file or directory)` || detail === `error connecting to ${socket} (Connection refused)`);
+  const serverGone = result.reason === "non-zero" && saysServerGone(result.stderr, socket);
   return {
     kind: "failed",
     ...serverGone && { serverGone: true },
@@ -102742,8 +102746,8 @@ var Collector = class {
   // or one retired again since, is not this retire's to remove.
   retire(record3, live) {
     release2(live);
-    const retiring = { kind: "retiring" };
-    runInAction(() => record3.phase = retiring);
+    const retiring2 = { kind: "retiring" };
+    runInAction(() => record3.phase = retiring2);
     this.deps.log(
       "info",
       `session retired sid=${JSON.stringify(record3.session)}`
@@ -102752,7 +102756,7 @@ var Collector = class {
       try {
         await this.deps.deliver({ kind: "retire", session: record3.session });
       } finally {
-        if (record3.phase === retiring && this.records.get(record3.session) === record3)
+        if (record3.phase === retiring2 && this.records.get(record3.session) === record3)
           runInAction(() => this.records.delete(record3.session));
         if (this.records.size === 0) this.disarmSweep();
       }
@@ -104335,7 +104339,7 @@ var WindowFollowers = class {
   }
   reconcile() {
     if (this.closing) return;
-    const retiring = /* @__PURE__ */ new Set();
+    const retiring2 = /* @__PURE__ */ new Set();
     for (const [sid, follower] of this.active) {
       const want = this.desired.get(sid);
       if (!want?.pane || paneKey(want.pane) !== follower.target) {
@@ -104346,7 +104350,7 @@ var WindowFollowers = class {
           JSON.stringify({ kind: "placement", value: want.placement }) + "\n"
         );
       }
-      if (follower.stopping) retiring.add(follower.target);
+      if (follower.stopping) retiring2.add(follower.target);
     }
     for (const [sid, want] of this.desired) {
       if (!want.pane) {
@@ -104360,7 +104364,7 @@ var WindowFollowers = class {
         this.report(sid, "The window surface requires macOS.");
         continue;
       }
-      if (!this.active.has(sid) && !this.waiting.has(sid) && !retiring.has(paneKey(want.pane)))
+      if (!this.active.has(sid) && !this.waiting.has(sid) && !retiring2.has(paneKey(want.pane)))
         this.start(sid, want.pane, want.placement);
     }
   }
@@ -108160,10 +108164,10 @@ function createDaemon(inputs) {
   );
   const renderers = /* @__PURE__ */ new Map();
   const routes = /* @__PURE__ */ new Map();
-  const nameOf3 = (session) => routes.get(session)?.name ?? inputs.rendererName;
+  const nameOf4 = (session) => routes.get(session)?.name ?? inputs.rendererName;
   const viewersOf = (name, viewers) => Object.fromEntries(
     Object.entries(viewers).filter(
-      ([session]) => nameOf3(session) === name
+      ([session]) => nameOf4(session) === name
     )
   );
   const rendererStates = () => [...renderers.values()].map(({ renderer, link }) => ({
@@ -108410,7 +108414,7 @@ function createDaemon(inputs) {
     deliver: (event) => {
       const session = event.kind === "retire" ? event.session : event.worldState.session;
       const route = routes.get(session);
-      const renderer = (renderers.get(nameOf3(session)) ?? primary).renderer;
+      const renderer = (renderers.get(nameOf4(session)) ?? primary).renderer;
       return renderer.deliver(() => ({ kind: "event", event }), []).finally(() => {
         if (event.kind === "retire" && routes.get(session) === route)
           routes.delete(session);
@@ -108437,13 +108441,13 @@ function createDaemon(inputs) {
     for (const [name, subscription2] of declared) {
       for (const folder of subscription2.managedFolders) folders.add(folder);
       for (const [id2, values2] of Object.entries(subscription2.sources)) {
-        if (nameOf3(id2) !== name) continue;
+        if (nameOf4(id2) !== name) continue;
         sources[id2] = values2.filter(
           (source) => source.kind !== "plugin" || subscription2.managedFolders.has(source.folder)
         );
       }
       for (const [id2, values2] of Object.entries(subscription2.lanes))
-        if (nameOf3(id2) === name) lanes[id2] = values2;
+        if (nameOf4(id2) === name) lanes[id2] = values2;
     }
     managedStorage.follow(folders);
     collector.subscribed({ sources });
@@ -108498,7 +108502,7 @@ function createDaemon(inputs) {
               kind: "start",
               viewers: viewersOf(name, viewers),
               sessions: collector.liveSessions().filter(
-                ({ worldState }) => nameOf3(worldState.session) === name
+                ({ worldState }) => nameOf4(worldState.session) === name
               )
             }
           };
@@ -108538,7 +108542,7 @@ function createDaemon(inputs) {
         },
         frames: (frames, settled3) => {
           const routed = frames.filter((frame2) => {
-            if (nameOf3(frame2.session) === name) return true;
+            if (nameOf4(frame2.session) === name) return true;
             settled3(frame2, false);
             return false;
           });
@@ -109420,6 +109424,13 @@ var events = /* @__PURE__ */ new Set([
 var globalContext = "%4294967296";
 var command = (...words3) => words3.map(singleQuoted).join(" ");
 var paneIds = "#{session_id} #{window_id} #{pane_id}";
+var nameOf3 = (token) => serverObserverHookPrefix + token;
+var actionOf = (token) => "@" + nameOf3(token);
+var opening = (action2) => 'run-shell -C "#{' + action2;
+var hookOpening = opening(actionOf(""));
+var observerHook = (token) => opening(actionOf(token)) + '}"';
+var installing = ["set-option", "-qo"];
+var retiring = ["set-hook", "-u"];
 var paneFacts = "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{pane_pid} #{?pane_tty,#{pane_tty},-}";
 function scopeArgs(scope) {
   switch (scope[0]) {
@@ -109443,14 +109454,14 @@ var ObserverServer = class {
     this.pid = pid2;
     if (!/^[0-9a-f]{32}$/.test(token) || !/^[1-9]\d*$/.test(pid2))
       throw new Error("invalid tmux observer identity");
-    this.prefix = serverObserverHookPrefix + token;
-    this.action = "@" + this.prefix;
+    this.prefix = nameOf3(token);
+    this.action = actionOf(token);
     this.live = this.action + "_live";
     this.dirty = this.action + "_dirty";
     this.scopesDirty = this.action + "_hooks";
     this.waiting = this.action + "_waiting";
     this.expected = this.action + "_body";
-    this.hook = 'run-shell -C "#{' + this.action + '}"';
+    this.hook = observerHook(token);
   }
   launcher;
   socket;
@@ -109549,7 +109560,7 @@ var ObserverServer = class {
     ))
       throw new Error(keys3.reason);
     const edit = "#{||:#{==:#{hook},after-set-hook},#{==:#{hook},after-set-option}}";
-    const observerEdit = `#{||:#{m:@${serverObserverHookPrefix}*,#{hook_argument_0}},#{m:*${serverObserverHookPrefix}*,#{hook_argument_1}}}`;
+    const observerEdit = `#{||:#{m:${actionOf("")}*,#{hook_argument_0}},#{m:*${nameOf3("")}*,#{hook_argument_1}}}`;
     const wake = `if-shell -F '#{${this.waiting}}' { set-option -su ${this.waiting} ; wait-for -S ${this.prefix} }`;
     const changed = `set-option -s ${this.scopesDirty} 1 ; set-option -s ${this.dirty} 1 ; ${wake}`;
     const external = `#{!:#{&&:${edit},${observerEdit}}}`;
@@ -109585,8 +109596,7 @@ var ObserverServer = class {
       const ref = name + "[" + keyAt(index) + "]";
       references.set(key, ref);
       const install = command(
-        "set-option",
-        "-qo",
+        ...installing,
         ...scopeArgs(scope),
         ref,
         this.hook
@@ -109637,9 +109647,10 @@ var ObserverServer = class {
     const r = await this.launcher.launch({
       ...OWNER_CONTEXT,
       bin: "tmux",
-      // A single non-yielding tmux command queue checks for unread work and
-      // subscribes. If work already exists it returns immediately. A wake
-      // after the check belongs to this waiter even if it has yet to block.
+      // [LAW:no-ambient-temporal-coupling] One command checks for unread work
+      // and sets the waiting flag before its queue can yield, and returns at
+      // once if work exists. The hooks that set-option fires yield before
+      // wait-for blocks; a wake in that gap stays on the channel's sticky bit.
       args: [
         "-N",
         "-S",
@@ -109679,7 +109690,7 @@ var ObserverServer = class {
         if (body !== this.hook || !/^\d+$/.test(suffix)) continue;
         const ref = name + "[" + index + "]", target = scope.startsWith("g") ? globalContext : scope;
         lines2.push(
-          "if-shell -F -t " + singleQuoted(target) + " '#{==:#{" + ref + "},#{" + this.expected + "}}' { " + command("set-hook", "-u", ...scopeArgs(scope), ref) + " }"
+          "if-shell -F -t " + singleQuoted(target) + " '#{==:#{" + ref + "},#{" + this.expected + "}}' { " + command(...retiring, ...scopeArgs(scope), ref) + " }"
         );
       }
     }
