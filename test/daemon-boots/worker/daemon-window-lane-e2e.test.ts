@@ -1,5 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   fakeLauncher,
@@ -21,6 +20,7 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
+import { testDir } from "../../helpers/test-end";
 
 type Events = Parameters<TmuxServerObserver["observe"]>[1];
 
@@ -42,7 +42,7 @@ async function windowLane(
   }) => Promise<void>,
 ) {
   const isolated = prepareIsolatedDaemonEnv("ccb-window-lane");
-  const projectDir = mkdtempSync(path.join(os.tmpdir(), "ccb-window-lane-"));
+  const projectDir = testDir("ccb-window-lane-");
   let daemon: InWorkerDaemon | undefined;
   try {
     const config = path.join(projectDir, "bar.json5");
@@ -89,8 +89,6 @@ async function windowLane(
     });
   } finally {
     await daemon?.stop();
-    rmSync(projectDir, { recursive: true, force: true });
-    isolated.removeTmpDirs();
   }
 }
 
