@@ -22,7 +22,7 @@ export interface Job {
 export interface Needs {
   /** The jobs that must each succeed, by name. */
   readonly jobs: ReadonlyArray<Job>;
-  /** The job that builds the Mac apps, whose own result is not their proof. */
+  /** The job that builds the Mac apps, which need not run to pass. */
   readonly macBuild: Job;
 }
 
