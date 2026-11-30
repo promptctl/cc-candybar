@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-996",
+      "ref": "refs/pull/996/merge",
+      "sha": "e7263bfe4d765e7a064319ee7f909dc2751c1b6f",
+      "timestamp": "2026-11-30T15:35:06.943Z",
+      "commits": [
+        {
+          "sha": "e7263bfe4d765e7a064319ee7f909dc2751c1b6f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T15:33:41Z",
+          "message": "Merge 62a441350c977a8e0c8ee1aa5143e17dd793dd5e into a36dd9367976fb4ef88b7124eb057f131537374f\n"
+        },
+        {
+          "sha": "62a441350c977a8e0c8ee1aa5143e17dd793dd5e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:33:22-07:00",
+          "message": "fix(click): sign the click bench's links, and say why the wire still reads direct ones\n\nThe click bench opened unsigned links and waited for an unknown-verb event\nthe daemon never writes: it refuses an unsigned link before it reads the\nverb, the same refusal that left the install's hello-world line dead. The\nbench now signs a direct link with the daemon's key, read from the state\ndirectory it reads the log from, and finds the click's event by the link it\nnames. A unit test holds the bench's link to what the daemon's click reading\nmakes of it.\n\nThe wire's header said direct URLs survive for old scrollback, which the\nsignature check refuses. They survive because a `{{ link }}` writes them and\nthe publisher signs what it writes. The header's claim that every producer\nuses the codec, and the parser's claim that `new URL` lowercases hosts, are\ncorrected too.\n\nThe forwarder takes its log subsystem from its bundle, so the Info.plist the\ninstall writes is the one spelling of the bundle id, as the install's comment\nsays. The render entry is one path: the flavor tag it carried had no reader.\n"
+        },
+        {
+          "sha": "d421957087c8e7ef9846a5d4f239e6871fb298d4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:12:22-07:00",
+          "message": "fix(install): stop printing a hello-world link test the daemon refuses\n\nThe daemon refuses a link that carries no signature, and only a bar can\ndraw a signed one, so `open 'cc-candybar://hello-world' && pbpaste` left\nthe clipboard as it was. The click that proves the handler works is a\nclick on the bar's settings menu, which the install's closing tip already\nnames, so the line goes rather than naming the same click twice.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-995",
       "ref": "refs/pull/995/merge",
       "sha": "194db8d3161810965a53a2b6f6f4df28ab08f4d7",
@@ -48,28 +77,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T07:28:11-07:00",
           "message": "perf(config-write): a click that writes a setting recompiles nothing and loads the prior file only when a layer above could hide it\n\nThe compile's identity covered the whole config, globals included, though a\ncompile reads globals only as its rules; so every colour-depth click\nrecompiled every template. The identity now carries the rules and not the\nglobals. A write to the top layer no longer loads the file before it, since\nnothing above can hide it. A click's event carries the time of each stage its\nslot passed, and `pnpm bench` gains click.config and click.menu to read them.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-996",
-      "ref": "refs/pull/996/merge",
-      "sha": "5dff6e93c5c0feb08005532e287ab319ae22ac73",
-      "timestamp": "2026-11-30T15:13:59.327Z",
-      "commits": [
-        {
-          "sha": "5dff6e93c5c0feb08005532e287ab319ae22ac73",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:12:42-07:00",
-          "message": "Merge d421957087c8e7ef9846a5d4f239e6871fb298d4 into a36dd9367976fb4ef88b7124eb057f131537374f\n"
-        },
-        {
-          "sha": "d421957087c8e7ef9846a5d4f239e6871fb298d4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:12:22-07:00",
-          "message": "fix(install): stop printing a hello-world link test the daemon refuses\n\nThe daemon refuses a link that carries no signature, and only a bar can\ndraw a signed one, so `open 'cc-candybar://hello-world' && pbpaste` left\nthe clipboard as it was. The click that proves the handler works is a\nclick on the bar's settings menu, which the install's closing tip already\nnames, so the line goes rather than naming the same click twice.\n"
         }
       ]
     },
