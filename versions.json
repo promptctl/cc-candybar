@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-998",
+      "ref": "refs/pull/998/merge",
+      "sha": "8e067aa57fb298fc368c36a352a15729168b2a27",
+      "timestamp": "2026-11-30T17:12:00.560Z",
+      "commits": [
+        {
+          "sha": "8e067aa57fb298fc368c36a352a15729168b2a27",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T10:10:30-07:00",
+          "message": "Merge cb419c3fb6c7b18e1399fe9e09b20af5660e61b5 into a66e7cd76a061e5f5111f98df1d5d10d0602d6d6\n"
+        },
+        {
+          "sha": "cb419c3fb6c7b18e1399fe9e09b20af5660e61b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T10:05:00-07:00",
+          "message": "feat(pane-identity): a tmux hint names its server, and a pane is known by it\n\ntmux numbers panes afresh in every server and a server can be replaced at the\nsame socket, so a socket and a pane id alone can be another server's pane. The\nhost now parses the server pid from the reported $TMUX once, for either client\nruntime, and the pane's identity includes it. Where the host resolves a hint's\npane in its view of a socket, another server there means the pane is gone, so a\nwindow session that died with its server no longer follows the replacement's\npane. A $TMUX that names no server takes the refused-hint path, which says so\nwith the value, and a slash command it blocks says the same.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-997",
       "ref": "refs/pull/997/merge",
       "sha": "e2a273fb459718fc872bf5f519ac806495c81590",
