@@ -29171,6 +29171,7 @@ var paneKey = ({
   pane
 }) => JSON.stringify([socket, server, pane]);
 var isServerPid = (pid2) => Number.isSafeInteger(pid2) && pid2 > 0;
+var SERVER_REPLACED = "tmux server was replaced";
 var sighting = (view, { server }) => !view ? { kind: "unobserved" } : view.serverPid === server ? { kind: "current", view } : { kind: "replaced" };
 var paneIn = (view, hint) => {
   const seen = sighting(view, hint);
@@ -29194,15 +29195,14 @@ function tmuxPaneOf(tmux2) {
     return { kind: "refused", reason: malformedTmuxError(tmux2.malformed) };
   return { kind: "pane", hint: tmux2 };
 }
-var tmuxHintOf = (reading) => reading.kind === "in" ? reading.hint : reading.kind === "outside" ? null : void 0;
 var SERVER_PID_TEXT = /^[1-9]\d*$/;
 function readTmux(env2) {
   const facts = detectTmuxHint(env2);
-  if (facts === null) return { kind: "outside" };
+  if (facts === null) return null;
   const tmux2 = env2[TMUX_ENV.socket] ?? "";
   const pid2 = tmux2.split(",")[1] ?? "";
   const server = SERVER_PID_TEXT.test(pid2) ? Number(pid2) : null;
-  return facts.socket === "" || !isServerPid(server) ? { kind: "malformed", tmux: tmux2 } : { kind: "in", hint: { ...facts, server } };
+  return facts.socket === "" || !isServerPid(server) ? { malformed: tmux2 } : { ...facts, server };
 }
 function detectTmuxHint(env2) {
   const tmux2 = env2[TMUX_ENV.socket] ?? "";
@@ -29337,16 +29337,7 @@ function sanitizeAbsolutePath(v) {
   return typeof v === "string" && import_path_browserify.default.isAbsolute(v) ? v : void 0;
 }
 function sanitizeTmux(v) {
-  if (v === null) return null;
-  if (typeof v !== "object") return void 0;
-  const o = v;
-  const { socket, server, pane, truecolor } = o;
-  if (typeof socket !== "string" || socket === "") return void 0;
-  if (!isServerPid(server)) return void 0;
-  if (typeof pane !== "string" || pane === "") return void 0;
-  if (truecolor !== null && (typeof truecolor !== "string" || truecolor === ""))
-    return void 0;
-  return { socket, server, pane, truecolor };
+  return v === null ? null : void 0;
 }
 var MAX_TERM_EXTENT = 1e4;
 function sanitizeTermExtent(v) {
@@ -90662,10 +90653,6 @@ init_globals();
 // src/proc/launch.ts
 init_globals();
 
-// src/proc/pipe.ts
-init_globals();
-var peerClosedPipe = (error) => error.code === "EPIPE" || error.code === "ECONNRESET";
-
 // site/shims/fs.ts
 init_globals();
 var import_memfs = __toESM(require_lib8(), 1);
@@ -91566,51 +91553,6 @@ function childVerdict(exitCode, signal, output) {
     signal
   };
 }
-function launchBlocking(state, opts) {
-  const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts.category);
-  if (refused2 !== null) return refused2;
-  const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
-  try {
-    const result = state.spawner.spawnSync(opts.bin, opts.args ?? [], {
-      cwd: childDirectory(opts.cwd),
-      env: childEnv(state.scope, opts),
-      input: opts.stdinInput,
-      timeout: opts.timeoutMs && opts.timeoutMs > 0 ? opts.timeoutMs : void 0,
-      stdio: ["pipe", "pipe", "pipe"],
-      encoding: "utf8"
-    });
-    stats?.onEnd(opts.category, elapsedMs(clock, t0));
-    const stdout2 = typeof result.stdout === "string" ? result.stdout : "";
-    const stderr2 = typeof result.stderr === "string" ? result.stderr : "";
-    const code = result.error?.code;
-    if (result.error && (!peerClosedPipe(result.error) || result.status === null && result.signal === null)) {
-      const reason = code === "ETIMEDOUT" ? "timeout" : "spawn-error";
-      return {
-        ok: false,
-        reason,
-        stdout: stdout2,
-        stderr: stderr2,
-        exitCode: null,
-        signal: result.signal ?? null,
-        error: reason === "timeout" ? timedOutError(opts.timeoutMs ?? 0) : spawnErrorText(result.error, opts.cwd)
-      };
-    }
-    return childVerdict(result.status, result.signal, { stdout: stdout2, stderr: stderr2 });
-  } catch (err) {
-    stats?.onEnd(opts.category, elapsedMs(clock, t0));
-    return {
-      ok: false,
-      reason: "spawn-error",
-      stdout: "",
-      stderr: "",
-      exitCode: null,
-      signal: null,
-      error: spawnErrorText(err, opts.cwd)
-    };
-  }
-}
 function launchOrphan(state, opts) {
   const { stats, clock } = state.scope;
   const refused2 = admit(state, opts.category);
@@ -91806,13 +91748,6 @@ function landVerdict(status, end) {
   }
 }
 function createLauncher(owner2, clock, spawner) {
-  return launcherWithState(owner2, clock, spawner).launcher;
-}
-function createOneShotLauncher(owner2, clock, spawner) {
-  const { launcher, state } = launcherWithState(owner2, clock, spawner);
-  return { ...launcher, launchSync: (opts) => launchBlocking(state, opts) };
-}
-function launcherWithState(owner2, clock, spawner) {
   const launcher = {
     clock,
     launch: (opts) => track(state, launchWaited(state, opts)),
@@ -91871,7 +91806,7 @@ function launcherWithState(owner2, clock, spawner) {
     },
     { once: true }
   );
-  return { launcher, state };
+  return launcher;
 }
 
 // src/proc/spawner.ts
@@ -91945,13 +91880,6 @@ function spawn(cmd, args = [], opts = {}) {
   }, 0);
   return child;
 }
-function spawnSync(cmd, args = [], opts = {}) {
-  const program2 = programs.get(cmd.split("/").pop());
-  if (program2 === void 0) return { pid: 0, status: null, signal: null, stdout: "", stderr: "", output: [], error: enoent(cmd) };
-  const run2 = program2(args, opts.cwd);
-  if (run2 === RESIDENT) throw new Error(`${cmd} runs as long as the page does; a sync run of it would never return`);
-  return { pid: nextPid++, status: run2.code, signal: null, stdout: run2.stdout, stderr: run2.stderr ?? "", output: [null, run2.stdout, run2.stderr ?? ""] };
-}
 
 // src/proc/spawner.ts
 function leaderRefuses(pid2) {
@@ -91964,7 +91892,6 @@ function leaderRefuses(pid2) {
 }
 var systemSpawner = {
   spawn: (bin, args, options) => spawn(bin, args, options),
-  spawnSync: (bin, args, options) => spawnSync(bin, args, options),
   signalGroup: (pid2, sig) => {
     try {
       process_default.kill(-pid2, sig);
@@ -91997,7 +91924,50 @@ var systemSpawner = {
 
 // src/proc/system-launcher.ts
 var systemLauncher = (owner2, clock) => createLauncher(owner2, clock, systemSpawner);
-var systemOneShotLauncher = (owner2, clock) => createOneShotLauncher(owner2, clock, systemSpawner);
+
+// src/proc/process-fingerprint.ts
+init_globals();
+var PROCESS_START_ENV = { LC_ALL: "C", TZ: "UTC" };
+function startTimeCommand(pid2) {
+  return {
+    ...OWNER_CONTEXT,
+    bin: "ps",
+    args: ["-o", "lstart=", "-p", String(pid2)],
+    category: "process-fingerprint",
+    timeoutMs: 2e3,
+    // [FRAMING:representation] Pin BOTH locale and timezone so the token is
+    // deterministic across daemons — the writer and reader must render the same
+    // process identically for opaque string equality to be sound. LC_ALL=C fixes
+    // the strftime format; TZ=UTC fixes localtime(), so DST / TZ / tzdata changes
+    // can't make one live process render two different start-time strings.
+    envOverlay: PROCESS_START_ENV
+  };
+}
+function startTimeOf(res) {
+  if (res.ok) {
+    const token = res.stdout.trim();
+    if (token.length > 0) return { kind: "start", token };
+    return { kind: "unavailable", detail: "ps produced no start-time" };
+  }
+  const detail = res.reason === "spawn-error" ? res.error ?? "ps spawn failed" : `ps ${res.reason} (exit ${res.exitCode})`;
+  return { kind: "unavailable", detail };
+}
+function processAlive(pid2) {
+  try {
+    process_default.kill(pid2, 0);
+    return true;
+  } catch (error) {
+    const code = error.code;
+    if (code === "ESRCH" || code === "EPERM") return false;
+    throw error;
+  }
+}
+function systemProbe(launcher) {
+  return {
+    alive: processAlive,
+    startTime: async (pid2) => startTimeOf(await launcher.launch(startTimeCommand(pid2)))
+  };
+}
 
 // src/daemon/task-throws.ts
 init_globals();
@@ -92058,12 +92028,14 @@ var machineHost = () => ({
   tmp: os_default.tmpdir()
 });
 function worldOver(clock) {
+  const launcher = systemLauncher(
+    { inherited: process_default.env, signal: AbortSignal.any([]) },
+    clock
+  );
   return {
     host: machineHost(),
-    launcher: systemOneShotLauncher(
-      { inherited: process_default.env, signal: AbortSignal.any([]) },
-      clock
-    ),
+    launcher,
+    probe: systemProbe(launcher),
     clock
   };
 }
@@ -95364,17 +95336,17 @@ function checkRenderRequest(req, stats, log, home, lookup) {
   }
   const keyed = env2.kind === "reported" && env2.key !== void 0 ? env2.env : void 0;
   const clientHome = keyed ? keyed.HOME ? (0, import_node_path8.resolve)(req.cwd, keyed.HOME) : lookup?.accountHome ?? home : home;
-  const tmux2 = keyed ? readTmux(keyed) : null;
   const rawHints = keyed ? {
     ...detectClientHints({ env: keyed, home: clientHome }, req.cwd, {}),
-    ...tmux2 && { tmux: tmuxHintOf(tmux2) },
     ...req.termCols !== void 0 && { termCols: req.termCols },
     ...req.termRows !== void 0 && { termRows: req.termRows },
     parentPid: req.parentPid,
     client: req.client
   } : req;
-  const parsedHints = parseClientHints(rawHints);
-  const hints = tmux2?.kind === "malformed" ? { ...parsedHints, tmux: { malformed: tmux2.tmux } } : parsedHints;
+  const hints = {
+    ...parseClientHints(rawHints),
+    ...keyed && { tmux: readTmux(keyed) }
+  };
   const parsedArgs = parseRenderArgs(
     req.args,
     req.cwd,
@@ -101346,7 +101318,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.245.5";
+var PACKAGE_VERSION = "1.245.6";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -103396,12 +103368,6 @@ init_globals();
 // src/daemon/tmux-source-edge.ts
 init_globals();
 var import_node_path21 = __toESM(require_path_browserify(), 1);
-
-// src/daemon/process-fingerprint.ts
-init_globals();
-var PROCESS_START_ENV = { LC_ALL: "C", TZ: "UTC" };
-
-// src/daemon/tmux-source-edge.ts
 var MAX_TTY_PROCESSES = 128;
 var MAX_RECORD_BYTES = 64 * 1024;
 var unknown = (reason) => ({ kind: "unknown", reason });
@@ -104367,7 +104333,7 @@ function lineSplitter(heard) {
 }
 
 // src/daemon/window-followers.ts
-var SERVER_REPLACED = "The window surface's tmux pane is gone: its tmux server was replaced.";
+var WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_REPLACED}.`;
 var paneOfDemand = (want) => want?.target.kind === "pane" ? want.target.hint : void 0;
 var WindowFollowers = class {
   constructor(launcher, host, clock, log, supported) {
@@ -104634,7 +104600,7 @@ var DeclaredSurfaces = class {
     for (const [sid, settings] of Object.entries(this.lanes)) {
       if (!settings.window) continue;
       const reported2 = this.deps.paneOf(sid);
-      const target = reported2.kind === "pane" && sighting(this.views.get(reported2.hint.socket), reported2.hint).kind === "replaced" ? { kind: "refused", reason: SERVER_REPLACED } : reported2;
+      const target = reported2.kind === "pane" && sighting(this.views.get(reported2.hint.socket), reported2.hint).kind === "replaced" ? { kind: "refused", reason: WINDOW_SERVER_REPLACED } : reported2;
       const owner2 = target.kind === "pane" && this.sources.get(paneKey(target.hint))?.session;
       if (!owner2 || owner2 === sid)
         windows2.set(sid, {
@@ -104660,7 +104626,7 @@ var DeclaredSurfaces = class {
     for (const state of [...this.sources.values()]) {
       if (state.source.socket !== socket) continue;
       if (sighting(view, state.source).kind === "replaced") {
-        this.end(state, "tmux server was replaced");
+        this.end(state, SERVER_REPLACED);
         continue;
       }
       if (view && !paneIn(view, state.source)) state.lost = true;
@@ -104697,7 +104663,7 @@ var DeclaredSurfaces = class {
     };
     const seen = sighting(this.views.get(hello.socket), source);
     if (seen.kind === "replaced") {
-      stream.refused("tmux server was replaced");
+      stream.refused(SERVER_REPLACED);
       return () => {
       };
     }
@@ -106627,8 +106593,9 @@ function contextProblem(request2) {
   if (validateHookData(hook).report.unknownTopLevelFields.length > 0 || hookCarriesEnvironment(hook))
     return "the client hook contains unrecognized data; record with a supported hook payload";
   const refused2 = refusedHints(request2, request2.hints);
-  if (refused2.some((r) => r.why === "malformed-tmux"))
-    return "the session's $TMUX names no tmux server; record from a session whose $TMUX reads socket,server-pid,session-id";
+  const malformed = refused2.find((r) => r.why === "malformed-tmux");
+  if (malformed)
+    return `${malformedTmuxError(malformed.sent)}; record from a session whose $TMUX names its server`;
   return refused2.length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
 }
 function configTextProblem(text6) {
