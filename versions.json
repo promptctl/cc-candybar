@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1000",
+      "ref": "refs/pull/1000/merge",
+      "sha": "f05cba97333cbc3d415f344c34aa3b61e60a78ce",
+      "timestamp": "2026-11-30T22:21:29.926Z",
+      "commits": [
+        {
+          "sha": "f05cba97333cbc3d415f344c34aa3b61e60a78ce",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T15:20:31-07:00",
+          "message": "Merge 63e626301ee413e0f7bd475536999f6870e6c246 into bd9766fdf5c5ed5e14456079f7ad3352816dfb59\n"
+        },
+        {
+          "sha": "63e626301ee413e0f7bd475536999f6870e6c246",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T15:19:42-07:00",
+          "message": "fix(ci): a release runs and ships nothing a job running third-party code can write\n\nAny job on a ref can write that ref's Actions cache whatever its token, and a\nrestore writes wherever its archive says. Publish and the release job ran\npackage code from a restored pnpm store, the native binaries were built from\na restored Cargo cache with an unchecked Zig, and publish shipped Mac apps\nrestored from the cache.\n\n- release.yml's jobs read by default, and each one that needs more asks.\n- node-setup restores the pnpm store only for a job that asks, so release and\n  publish install from the registry.\n- One job builds the native client for every platform in npm/platforms.json,\n  with no cache and a Zig checked against a pinned digest, and outputs each\n  binary's sha256. Publish stages a binary only if it matches.\n- The Mac build attests a manifest of its key and files. The gate and publish\n  each accept the files only if a passed build on main or the run's own ref\n  attested them, and publish takes them from the gate as an artifact.\n- check:workflows fails any job that holds a credential and restores the\n  cache, local actions' steps included.\n- The runtime's platform list is npm/platforms.json, the one the release\n  builds and publishes.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "bd9766fdf5c5ed5e14456079f7ad3352816dfb59",
