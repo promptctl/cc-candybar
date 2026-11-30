@@ -23,8 +23,8 @@
 // the caller resumes, so it cannot outlive its frame (the one
 // exception is a group the launcher was refused to signal: `signal-refused`).
 // `launchDetachedSync` is the *orphan*: it detaches and unrefs, deliberately
-// outliving its caller — the daemon-handoff escape hatch, used only by the
-// daemon-acquisition path. `launchJobSync` holds a job's gate until release.
+// outliving its caller, for a process meant to outlive the one that starts
+// it. `launchJobSync` holds a job's gate until release.
 // A released job outlives the launcher and writes its output and verdict to
 // files, so any process can read how it ended. There is no `detached: boolean` flag on
 // `LaunchOpts` ([LAW:no-mode-explosion]); the three lifetimes are three
@@ -985,8 +985,9 @@ function childVerdict(
 }
 
 // [LAW:single-enforcer] The one orphan operation: a detached, unref'd,
-// fire-and-forget launch that deliberately outlives its caller. This is the
-// only Node-side launch with that lifetime; everything else waits. It returns
+// fire-and-forget launch that deliberately outlives its caller. It is the only
+// launch nothing waits on from its start: a job outlives the launcher only once
+// released, and every other launch waits. It returns
 // the typed spawn outcome synchronously (so a failed spawn surfaces as
 // `ok: false` rather than a discarded Promise reporting success), and meters
 // through the stats handle so orphan spawns still show up in daemon-stats.

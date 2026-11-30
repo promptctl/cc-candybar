@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { sameProcess, type ProcessProbe } from "../daemon/process-fingerprint";
+import {
+  liveness,
+  readOwnStartTime,
+  type ProcessProbe,
+} from "../proc/process-fingerprint";
 
 // [LAW:no-ambient-temporal-coupling] Publish a unique claim before listing
 // other installers. Two contenders may both refuse, but they cannot both
@@ -16,10 +20,8 @@ export async function withInstallClaim<T>(
   probe: ProcessProbe,
   install: () => Promise<T>,
 ): Promise<T> {
-  const started = await probe.startTime(process.pid);
-  if (started.kind === "unavailable")
-    throw new Error(`cannot identify the installer: ${started.detail}`);
-  const token = Buffer.from(started.token).toString("base64url");
+  const started = await readOwnStartTime(process.pid, probe.startTime);
+  const token = Buffer.from(started).toString("base64url");
   const mine = `.cc-candybar-install.${process.pid}.${token}.${randomUUID()}.lock`;
   const file = path.join(home, mine);
   fs.writeFileSync(file, "", { flag: "wx", mode: 0o600 });
@@ -30,23 +32,21 @@ export async function withInstallClaim<T>(
       if (!match) continue;
       const pid = Number(match[1]);
       const claim = path.join(home, name);
-      if (probe.alive(pid)) {
-        const read = pid === process.pid ? started : await probe.startTime(pid);
-        const recorded = Buffer.from(match[2]!, "base64url").toString("utf8");
-        if (
-          read.kind === "unavailable" ||
-          sameProcess(
-            { pid, startTime: recorded },
-            { pid, startTime: read.token },
-          ) === "same"
-        )
-          throw new Error(
-            `Another install holds ${claim} (pid ${pid}). Retry after it finishes.`,
-          );
-      }
+      // [LAW:single-enforcer] Whether a claim's installer still runs is the
+      // one liveness verdict every owner record is judged by.
+      const holder = await liveness(
+        pid,
+        Buffer.from(match[2]!, "base64url").toString("utf8"),
+        probe,
+      );
+      if (holder.live)
+        throw new Error(
+          `Another install holds ${claim} (pid ${pid} ${holder.why}). Retry after it finishes.`,
+        );
       fs.rmSync(claim, { force: true });
     }
-    // Awaited here, so the claim stands until the install has finished.
+    // [LAW:no-ambient-temporal-coupling] Awaited here, so the claim stands
+    // until the install has finished.
     return await install();
   } finally {
     try {

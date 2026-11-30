@@ -7,8 +7,7 @@ import {
   stagedName,
 } from "../utils/atomic-write.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
-import type { Launcher } from "../proc/launcher";
-import { systemProbe } from "../daemon/process-fingerprint.js";
+import type { InstallWorld } from "./world.js";
 import { withInstallClaim } from "./claim.js";
 import { InstallJournal, contentsOf, fileIdentity } from "./journal.js";
 
@@ -59,7 +58,7 @@ export class InstallChanges {
     const staging = this.stage(dest);
     fs.writeFileSync(staging, bytes, { flag: "wx", mode });
     if (mode !== undefined) fs.chmodSync(staging, mode);
-    this.publish(dest, staging, false);
+    this.publish(dest, staging);
   }
 
   async replaceDir(
@@ -68,7 +67,7 @@ export class InstallChanges {
   ): Promise<void> {
     const staging = this.stage(dest);
     await build(staging);
-    this.publish(dest, staging, true);
+    this.publish(dest, staging);
   }
 
   private stage(dest: string): string {
@@ -77,7 +76,7 @@ export class InstallChanges {
     return staging;
   }
 
-  private publish(dest: string, staging: string, directory: boolean): void {
+  private publish(dest: string, staging: string): void {
     const contents = contentsOf(staging);
     const installed = fileIdentity(staging)!;
     this.land(() => {
@@ -92,8 +91,10 @@ export class InstallChanges {
         installed,
         contents,
       });
+      // A file's old self is linked aside, so its path never stands empty; a
+      // directory cannot be linked, so it is moved aside.
       if (old !== null) {
-        if (directory) fs.renameSync(dest, old);
+        if (fs.lstatSync(dest).isDirectory()) fs.renameSync(dest, old);
         else fs.linkSync(dest, old);
       }
       fs.renameSync(staging, dest);
@@ -142,14 +143,11 @@ export type Finish<T> = () => Promise<T>;
 // change it made, and its error says so, naming each it could not put back.
 // One that stands removes the old copies, and names each that would not go.
 export function changeInstallation<T>(
-  world: {
-    host: { home: string };
-    launcher: Pick<Launcher, "launch">;
-  },
+  world: { host: { home: string }; probe: InstallWorld["probe"] },
   install: (changes: InstallChanges) => Promise<Finish<T>>,
 ): Promise<T> {
   const { home } = world.host;
-  return withInstallClaim(home, systemProbe(world.launcher), async () => {
+  return withInstallClaim(home, world.probe, async () => {
     const journal = InstallJournal.start(home);
     const publications: Array<() => void> = [];
     const reports: Array<() => void> = [];

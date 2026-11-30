@@ -58,8 +58,9 @@ export async function stageWindow(
         category: "install.codesign",
       })
     ).ok;
-  // [LAW:single-enforcer] Preserve the executable already approved for
-  // Accessibility when its source and signed identity still match.
+  // [LAW:dataflow-not-control-flow] exception: replacing the executable revokes
+  // its Accessibility approval, so one whose source and signed identity still
+  // match is kept.
   if (
     !(
       fs.existsSync(target) &&

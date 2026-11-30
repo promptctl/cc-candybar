@@ -1,6 +1,7 @@
 import os from "node:os";
 import type { Launcher } from "./proc/launcher.js";
 import { systemLauncher } from "./proc/system-launcher.js";
+import { systemProbe, type ProcessProbe } from "./proc/process-fingerprint.js";
 import {
   clockOver,
   rethrowing,
@@ -16,11 +17,12 @@ export type { Host };
 
 // What a process main hands a command that acts on the machine: its facts, the
 // launcher over them (so a child inherits the same environment the process
-// itself reads) and the machine's clock, which real children and real files run
-// on.
+// itself reads), the process table read through that launcher, and the
+// machine's clock, which real children and real files run on.
 export interface World<C extends Timekeeper = Timekeeper> {
   readonly host: Host;
   readonly launcher: Launcher;
+  readonly probe: ProcessProbe;
   readonly clock: C;
 }
 
@@ -62,12 +64,14 @@ export const machineHost = (): Host => ({
 // A process main has no narrower shutdown signal. Its lifeline ends when the
 // process exits. The live environment is resolved separately at each spawn.
 function worldOver<C extends Timekeeper>(clock: C): World<C> {
+  const launcher = systemLauncher(
+    { inherited: process.env, signal: AbortSignal.any([]) },
+    clock,
+  );
   return {
     host: machineHost(),
-    launcher: systemLauncher(
-      { inherited: process.env, signal: AbortSignal.any([]) },
-      clock,
-    ),
+    launcher,
+    probe: systemProbe(launcher),
     clock,
   };
 }

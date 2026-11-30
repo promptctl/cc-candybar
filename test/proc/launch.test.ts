@@ -19,16 +19,7 @@ import type { LaunchStatsHandle } from "../../src/proc/stats-handle";
 import { until } from "../../scripts/lib/until";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { heldGrandchild } from "../helpers/held-grandchild";
-
-function processEnded(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ESRCH") return true;
-    throw err;
-  }
-}
+import { processProbe } from "../helpers/host";
 
 function makeSpyHandle(): {
   handle: LaunchStatsHandle;
@@ -221,7 +212,7 @@ describe("launch (async)", () => {
         );
         expect(r[stream]).toBe("a".repeat(MAX_CAPTURED_BYTES));
         const pid = Number(fs.readFileSync(pidFile, "utf8"));
-        await until(() => processEnded(pid), "the endless writer's end");
+        await until(() => !processProbe.alive(pid), "the endless writer's end");
       });
     },
   );
@@ -1138,7 +1129,7 @@ describe("a launcher's scope", () => {
     });
 
     expect(lifeline().pid).toBeUndefined();
-    await until(() => processEnded(pid!), "the lifeline exiting");
+    await until(() => !processProbe.alive(pid!), "the lifeline exiting");
     expect(heard.filter((fault) => fault !== null)).toEqual([]);
   });
 });

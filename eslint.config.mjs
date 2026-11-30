@@ -43,7 +43,7 @@ const KILL_EXCEPTIONS = [
 ];
 const KILL_OWNERS = [
   "src/proc/spawner.ts",
-  "src/daemon/process-fingerprint.ts",
+  "src/proc/process-fingerprint.ts",
   ...KILL_EXCEPTIONS,
 ];
 const KILL_PROPERTY = {
@@ -141,7 +141,7 @@ export const moduleOwnership = {
       "Take the disk from the daemon's inputs.",
     ),
     owned(
-      ["src/proc/spawner-fake", "src/daemon/process-probe-fake"],
+      ["src/proc/spawner-fake", "src/proc/process-probe-fake"],
       null,
       inApp,
       "A fake is a test's: src never imports one. [LAW:single-enforcer]",

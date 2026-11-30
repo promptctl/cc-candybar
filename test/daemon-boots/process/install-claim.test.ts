@@ -20,9 +20,8 @@ test("a live install excludes a second process, and its exit releases the claim"
       "-e",
       `import fs from "node:fs";
        import {processWorld} from "./src/host.ts";
-       import {systemProbe} from "./src/daemon/process-fingerprint.ts";
        import {withInstallClaim} from "./src/install/claim.ts";
-       withInstallClaim(process.argv[1], systemProbe(processWorld().launcher), async () => {
+       withInstallClaim(process.argv[1], processWorld().probe, async () => {
          fs.writeSync(1, "holding");
          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
        });`,
@@ -90,8 +89,8 @@ test.each([
     await install(force === "force"? ["--force"]:[],entry,{
       host:{home,tmp:home,env:{}},
       claudeSettings:{managedDir:path.join(home,"managed"),userFile:path.join(home,".claude","settings.json")},
+      probe:real.probe,
       launcher:{async launch(opts){
-        if(opts.bin==="ps") return real.launcher.launch(opts);
         if(when.startsWith("registration") && opts.category==="install.lsregister") die();
         return {ok:true,exitCode:0,stdout:"",stderr:""};
       }}
@@ -203,7 +202,7 @@ test.each(["file", "link", "directory"] as const)(
       import {changeInstallation} from "./src/install/changes.ts";
       import {processWorld} from "./src/host.ts";
       const [home,dir]=process.argv.slice(1);
-      await changeInstallation({host:{home},launcher:processWorld().launcher},async changes=>{ ${script}; return async () => {}; });
+      await changeInstallation({host:{home},probe:processWorld().probe},async changes=>{ ${script}; return async () => {}; });
     `,
           home,
           dir,

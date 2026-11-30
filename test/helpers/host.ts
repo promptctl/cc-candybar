@@ -3,7 +3,7 @@ import type { Host, World } from "../../src/host";
 import { HOST } from "../../scripts/lib/host";
 import { systemLauncher } from "../../src/proc/system-launcher";
 import type { LaunchOwner, TestableLauncher } from "../../src/proc/launch";
-import { systemProbe } from "../../src/daemon/process-fingerprint";
+import { systemProbe } from "../../src/proc/process-fingerprint";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import type { Timekeeper } from "../../src/time";
 
@@ -48,11 +48,8 @@ export function worldOf(
   host: Host,
   clock: Timekeeper = systemTimekeeper,
 ): World {
-  return {
-    host,
-    launcher: fixtureLauncher({ inherited: host.env }, clock),
-    clock,
-  };
+  const launcher = fixtureLauncher({ inherited: host.env }, clock);
+  return { host, launcher, probe: systemProbe(launcher), clock };
 }
 
 export const WORLD: World = worldOf(HOST);
@@ -61,7 +58,7 @@ export const WORLD: World = worldOf(HOST);
 export const processLauncher = WORLD.launcher;
 
 // The probe a test that means real processes holds: this worker's own machine.
-export const processProbe = systemProbe(processLauncher);
+export const processProbe = WORLD.probe;
 
 // Where config and plugins live for this worker's host, read when asked.
 export const locs = () => locations(HOST);

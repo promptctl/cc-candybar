@@ -416,7 +416,7 @@ rm -f ~/.local/state/cc-candybar/socket ~/.local/state/cc-candybar/spawn.lock
 ## File-by-file index of every `child_process` import (Node) and `Command::new` (Rust)
 
 ```
-src/proc/launch.ts              import { spawn, spawnSync } from "node:child_process";
+src/proc/spawner.ts             import { spawn } from "node:child_process";
 scripts/publish.mjs              import { execFileSync } from "node:child_process";  (build script, not runtime)
 rust-client/src/launch.rs       use std::process::{Command, Stdio};
 ```

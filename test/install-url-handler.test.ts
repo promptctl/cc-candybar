@@ -15,6 +15,7 @@ import {
   type InstallWorld,
 } from "../src/install/index";
 import type { LaunchOpts, LaunchResult } from "../src/proc/launcher";
+import { installerProbe } from "./helpers/installer-probe";
 import { URL_SCHEME } from "../src/click/wire";
 
 describe("assembling the URL handler app", () => {
@@ -70,13 +71,6 @@ describe("assembling the URL handler app", () => {
     const ran: string[] = [];
     const fake: InstallWorld["launcher"] = {
       launch: async (opts: LaunchOpts): Promise<LaunchResult> => {
-        if (opts.bin === "ps")
-          return {
-            ok: true,
-            stdout: "installer started",
-            stderr: "",
-            exitCode: 0,
-          };
         ran.push(`${path.basename(opts.bin)} ${(opts.args ?? []).join(" ")}`);
         return {
           ok: true,
@@ -93,6 +87,7 @@ describe("assembling the URL handler app", () => {
   const world = (l: InstallWorld["launcher"]): InstallWorld => ({
     host: { home, env: {}, tmp: home },
     launcher: l,
+    probe: installerProbe(),
   });
 
   const installHandler = (source: string, w: InstallWorld) =>

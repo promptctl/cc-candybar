@@ -356,11 +356,11 @@ async function runStageRuntime(
   sourceDist: string,
   dir: string,
   platform: NodeJS.Platform,
-  launcher: InstallWorld["launcher"],
+  { launcher, probe }: Pick<InstallWorld, "launcher" | "probe">,
 ): Promise<StagedRuntime> {
   const sources = runtimeSources(sourceDist, platform);
   return changeInstallation(
-    { host: { home: path.dirname(dir) }, launcher },
+    { host: { home: path.dirname(dir) }, probe },
     async (changes) => {
       const staged = await stageRuntime(
         sources,
@@ -764,8 +764,8 @@ export async function runInstall(
   process[fails ? "stderr" : "stdout"].write(installMessage(recording));
 
   // Last: a stale-version warning is the final thing on screen.
-  // [LAW:no-ambient-temporal-coupling] The staged runtime works either way;
-  // the verdict informs, it never fails the install. [LAW:no-silent-failure]
+  // [LAW:no-silent-failure] The staged runtime works either way; the verdict
+  // is shown, and it never fails the install.
   const report = currencyReport(
     PACKAGE_NAME,
     assessCurrency(

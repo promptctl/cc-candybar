@@ -17,6 +17,7 @@ import { readHostBundle } from "../src/daemon/host-bundle";
 import { printedBundle } from "../src/cli-flags";
 import { shellWord } from "../src/shell-word";
 import type { LaunchOpts, LaunchResult } from "../src/proc/launcher";
+import { installerProbe } from "./helpers/installer-probe";
 
 let root: string;
 let home: string;
@@ -83,13 +84,6 @@ function world(
   };
   const launcher: RecordWorld["launcher"] = {
     launch: async (opts: LaunchOpts): Promise<LaunchResult> => {
-      if (opts.bin === "ps")
-        return {
-          ok: true,
-          stdout: "installer started",
-          stderr: "",
-          exitCode: 0,
-        };
       const bin = path.basename(opts.bin);
       ran.push(bin);
       await during[bin]?.();
@@ -108,6 +102,7 @@ function world(
     world: {
       host: hostOf({}, { home, tmp: root }),
       launcher,
+      probe: installerProbe(),
       claudeSettings: { managedDir: managedDir(), userFile: settingsFile() },
     },
   };

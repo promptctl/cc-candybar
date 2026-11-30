@@ -86,10 +86,11 @@ function repoDefinitions(repo: string, source: string): readonly string[] {
 // [LAW:effects-at-boundaries] The one network edge: a shallow, blobless,
 // sparse clone that checks out only REPO_PLUGIN_DIR — a repo without it
 // checks out nothing, and repoDefinitions says so. `--` keeps a source
-// spelled like an option from being read as one. With terminal prompts off,
-// a repo that is not there (GitHub asks for credentials) fails rather than
-// waiting on a prompt; a credential helper still answers. `shown` stands for
-// `url` in messages.
+// spelled like an option from being read as one. Git's prompts are off, and a
+// launch has no terminal for ssh's, so a repo that is not there (GitHub asks
+// for credentials), an ssh host not yet in known_hosts and a key's passphrase
+// each fail the clone rather than wait; a credential helper and an ssh agent
+// still answer. `shown` stands for `url` in messages.
 async function cloneRepo(
   launcher: Pick<Launcher, "launch">,
   url: string,
@@ -149,7 +150,9 @@ async function withRepo<T>(
           source.shown,
           path.join(dir, "repo"),
         );
-        return use(path.join(dir, "repo"));
+        // [LAW:no-ambient-temporal-coupling] Awaited, so the clone stands
+        // until `use` has finished with it.
+        return await use(path.join(dir, "repo"));
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }

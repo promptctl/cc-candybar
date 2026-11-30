@@ -1,5 +1,5 @@
 import type { Timekeeper } from "../time";
-import type { ProcessProbe } from "./process-fingerprint";
+import type { ProcessProbe } from "../proc/process-fingerprint";
 
 // [LAW:single-enforcer] One owner of the invariant "I must not outlive the
 // process that spawned me." A *production* daemon is spawned detached and is

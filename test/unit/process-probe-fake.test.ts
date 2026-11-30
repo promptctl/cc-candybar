@@ -1,4 +1,4 @@
-import { fakeProbe } from "../../src/daemon/process-probe-fake";
+import { fakeProbe } from "../../src/proc/process-probe-fake";
 import { processProbeContract } from "../contract/process-probe.contract";
 
 processProbeContract("the fake probe", () => {
