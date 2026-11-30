@@ -90630,10 +90630,6 @@ init_globals();
 // src/proc/launch.ts
 init_globals();
 
-// src/proc/pipe.ts
-init_globals();
-var peerClosedPipe = (error) => error.code === "EPIPE" || error.code === "ECONNRESET";
-
 // site/shims/fs.ts
 init_globals();
 var import_memfs = __toESM(require_lib8(), 1);
@@ -91534,51 +91530,6 @@ function childVerdict(exitCode, signal, output) {
     signal
   };
 }
-function launchBlocking(state, opts) {
-  const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts.category);
-  if (refused2 !== null) return refused2;
-  const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
-  try {
-    const result = state.spawner.spawnSync(opts.bin, opts.args ?? [], {
-      cwd: childDirectory(opts.cwd),
-      env: childEnv(state.scope, opts),
-      input: opts.stdinInput,
-      timeout: opts.timeoutMs && opts.timeoutMs > 0 ? opts.timeoutMs : void 0,
-      stdio: ["pipe", "pipe", "pipe"],
-      encoding: "utf8"
-    });
-    stats?.onEnd(opts.category, elapsedMs(clock, t0));
-    const stdout2 = typeof result.stdout === "string" ? result.stdout : "";
-    const stderr2 = typeof result.stderr === "string" ? result.stderr : "";
-    const code = result.error?.code;
-    if (result.error && (!peerClosedPipe(result.error) || result.status === null && result.signal === null)) {
-      const reason = code === "ETIMEDOUT" ? "timeout" : "spawn-error";
-      return {
-        ok: false,
-        reason,
-        stdout: stdout2,
-        stderr: stderr2,
-        exitCode: null,
-        signal: result.signal ?? null,
-        error: reason === "timeout" ? timedOutError(opts.timeoutMs ?? 0) : spawnErrorText(result.error, opts.cwd)
-      };
-    }
-    return childVerdict(result.status, result.signal, { stdout: stdout2, stderr: stderr2 });
-  } catch (err) {
-    stats?.onEnd(opts.category, elapsedMs(clock, t0));
-    return {
-      ok: false,
-      reason: "spawn-error",
-      stdout: "",
-      stderr: "",
-      exitCode: null,
-      signal: null,
-      error: spawnErrorText(err, opts.cwd)
-    };
-  }
-}
 function launchOrphan(state, opts) {
   const { stats, clock } = state.scope;
   const refused2 = admit(state, opts.category);
@@ -91774,13 +91725,6 @@ function landVerdict(status, end) {
   }
 }
 function createLauncher(owner2, clock, spawner) {
-  return launcherWithState(owner2, clock, spawner).launcher;
-}
-function createOneShotLauncher(owner2, clock, spawner) {
-  const { launcher, state } = launcherWithState(owner2, clock, spawner);
-  return { ...launcher, launchSync: (opts) => launchBlocking(state, opts) };
-}
-function launcherWithState(owner2, clock, spawner) {
   const launcher = {
     clock,
     launch: (opts) => track(state, launchWaited(state, opts)),
@@ -91839,7 +91783,7 @@ function launcherWithState(owner2, clock, spawner) {
     },
     { once: true }
   );
-  return { launcher, state };
+  return launcher;
 }
 
 // src/proc/spawner.ts
@@ -91913,13 +91857,6 @@ function spawn(cmd, args = [], opts = {}) {
   }, 0);
   return child;
 }
-function spawnSync(cmd, args = [], opts = {}) {
-  const program2 = programs.get(cmd.split("/").pop());
-  if (program2 === void 0) return { pid: 0, status: null, signal: null, stdout: "", stderr: "", output: [], error: enoent(cmd) };
-  const run2 = program2(args, opts.cwd);
-  if (run2 === RESIDENT) throw new Error(`${cmd} runs as long as the page does; a sync run of it would never return`);
-  return { pid: nextPid++, status: run2.code, signal: null, stdout: run2.stdout, stderr: run2.stderr ?? "", output: [null, run2.stdout, run2.stderr ?? ""] };
-}
 
 // src/proc/spawner.ts
 function leaderRefuses(pid2) {
@@ -91932,7 +91869,6 @@ function leaderRefuses(pid2) {
 }
 var systemSpawner = {
   spawn: (bin, args, options) => spawn(bin, args, options),
-  spawnSync: (bin, args, options) => spawnSync(bin, args, options),
   signalGroup: (pid2, sig) => {
     try {
       process_default.kill(-pid2, sig);
@@ -91965,7 +91901,50 @@ var systemSpawner = {
 
 // src/proc/system-launcher.ts
 var systemLauncher = (owner2, clock) => createLauncher(owner2, clock, systemSpawner);
-var systemOneShotLauncher = (owner2, clock) => createOneShotLauncher(owner2, clock, systemSpawner);
+
+// src/proc/process-fingerprint.ts
+init_globals();
+var PROCESS_START_ENV = { LC_ALL: "C", TZ: "UTC" };
+function startTimeCommand(pid2) {
+  return {
+    ...OWNER_CONTEXT,
+    bin: "ps",
+    args: ["-o", "lstart=", "-p", String(pid2)],
+    category: "process-fingerprint",
+    timeoutMs: 2e3,
+    // [FRAMING:representation] Pin BOTH locale and timezone so the token is
+    // deterministic across daemons — the writer and reader must render the same
+    // process identically for opaque string equality to be sound. LC_ALL=C fixes
+    // the strftime format; TZ=UTC fixes localtime(), so DST / TZ / tzdata changes
+    // can't make one live process render two different start-time strings.
+    envOverlay: PROCESS_START_ENV
+  };
+}
+function startTimeOf(res) {
+  if (res.ok) {
+    const token = res.stdout.trim();
+    if (token.length > 0) return { kind: "start", token };
+    return { kind: "unavailable", detail: "ps produced no start-time" };
+  }
+  const detail = res.reason === "spawn-error" ? res.error ?? "ps spawn failed" : `ps ${res.reason} (exit ${res.exitCode})`;
+  return { kind: "unavailable", detail };
+}
+function processAlive(pid2) {
+  try {
+    process_default.kill(pid2, 0);
+    return true;
+  } catch (error) {
+    const code = error.code;
+    if (code === "ESRCH" || code === "EPERM") return false;
+    throw error;
+  }
+}
+function systemProbe(launcher) {
+  return {
+    alive: processAlive,
+    startTime: async (pid2) => startTimeOf(await launcher.launch(startTimeCommand(pid2)))
+  };
+}
 
 // src/daemon/task-throws.ts
 init_globals();
@@ -92026,12 +92005,14 @@ var machineHost = () => ({
   tmp: os_default.tmpdir()
 });
 function worldOver(clock) {
+  const launcher = systemLauncher(
+    { inherited: process_default.env, signal: AbortSignal.any([]) },
+    clock
+  );
   return {
     host: machineHost(),
-    launcher: systemOneShotLauncher(
-      { inherited: process_default.env, signal: AbortSignal.any([]) },
-      clock
-    ),
+    launcher,
+    probe: systemProbe(launcher),
     clock
   };
 }
@@ -103390,12 +103371,6 @@ init_globals();
 // src/daemon/tmux-source-edge.ts
 init_globals();
 var import_node_path21 = __toESM(require_path_browserify(), 1);
-
-// src/daemon/process-fingerprint.ts
-init_globals();
-var PROCESS_START_ENV = { LC_ALL: "C", TZ: "UTC" };
-
-// src/daemon/tmux-source-edge.ts
 var MAX_TTY_PROCESSES = 128;
 var MAX_RECORD_BYTES = 64 * 1024;
 var unknown = (reason) => ({ kind: "unknown", reason });

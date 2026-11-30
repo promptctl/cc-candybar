@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "023c773ee940ef657d53aaf20ec7eae84686a293",
+      "timestamp": "2026-11-30T18:36:40.765Z",
+      "commits": [
+        {
+          "sha": "023c773ee940ef657d53aaf20ec7eae84686a293",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T11:35:23-07:00",
+          "message": "fix(install): a timed-out or interrupted install question leaves nothing its command started running (#997)\n\nA waited launch had a blocking form. Its timeout reaped the command but left what the command started running, and a terminal's Ctrl-C left those processes with nothing to end them. The blocking form is deleted: every waited launch is the awaited `launch`, whose child leads its own process group. Its timeout and its caller's abort end the whole group, and the lifeline ends it when the caller dies.\n\nConverting the install also changed the install claim. It now judges another installer by the shared liveness check, reading processes through the probe `World` carries. The daemon's startup and the fork-bomb breaker read that probe too; socket arbitration probes through the daemon's own launcher. Process identity moves to src/proc. A file's replace links its old self aside, so it never replaces a directory; a directory's replace renames whatever stands there."
+        }
+      ]
+    },
+    {
       "version": "pr-998",
       "ref": "refs/pull/998/merge",
       "sha": "2115086df23807da629c152dbe09b6378c683c37",
@@ -34,49 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T10:05:00-07:00",
           "message": "feat(pane-identity): a tmux hint names its server, and a pane is known by it\n\ntmux numbers panes afresh in every server and a server can be replaced at the\nsame socket, so a socket and a pane id alone can be another server's pane. The\nhost now parses the server pid from the reported $TMUX once, for either client\nruntime, and the pane's identity includes it. Where the host resolves a hint's\npane in its view of a socket, another server there means the pane is gone, so a\nwindow session that died with its server no longer follows the replacement's\npane. A $TMUX that names no server takes the refused-hint path, which says so\nwith the value, and a slash command it blocks says the same.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-997",
-      "ref": "refs/pull/997/merge",
-      "sha": "9e7e411a0a46ee16bb5f481b6dd7d34641c4a0e1",
-      "timestamp": "2026-11-30T18:12:37.132Z",
-      "commits": [
-        {
-          "sha": "9e7e411a0a46ee16bb5f481b6dd7d34641c4a0e1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T18:11:27Z",
-          "message": "Merge a26b290c1941d53f125d30434fc7c9f64a016d04 into a66e7cd76a061e5f5111f98df1d5d10d0602d6d6\n"
-        },
-        {
-          "sha": "a26b290c1941d53f125d30434fc7c9f64a016d04",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T11:10:59-07:00",
-          "message": "docs(launch): two comments stop describing the deleted blocking launch\n"
-        },
-        {
-          "sha": "3bab8460a8c4a1c2df3ed96cfadf4b5b2be35ade",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T10:21:36-07:00",
-          "message": "fix(install): each replace sets its old path aside its own way, so a file never replaces a directory\n\nReview pass 2 found the pass 1 change to `publish` a regression. Choosing\nlink or rename by what stands at the path let a file be installed over a\ndirectory: the directory was renamed aside and deleted at commit. It also\nrefused a directory over a symlinked one on macOS, where link follows the\nlink. A file's replace links its old self aside, which refuses a\ndirectory. A directory's replace renames whatever stands there. Each\nhands `publish` that operation.\n\nAlso: launch.ts's header says a waited launch never blocks (a channel is\nits second form), childVerdict says which exits it judges, and the\naudit's install rows and import claim say what holds.\n"
-        },
-        {
-          "sha": "641f67db5673b57abaa3ff13ee1e45a6f553f0c2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T10:08:07-07:00",
-          "message": "fix(install): the claim judges a holder by the shared liveness check, through the world's probe\n\nThe install claim kept its own liveness fold after it took a process\nprobe: an unreadable start time refused the install without asking\nkill again, so a holder that exited between the two reads still held\nit. The claim now reads its own identity and each holder's liveness\nthrough the functions the daemon's lease and breaker use.\n\nThe probe is built once, beside the launcher it reads through, at the\nprocess world's composition root. The install, the daemon's startup\nand the fork-bomb breaker take it from there, and install tests name\ntheir processes with the fake probe instead of answering `ps`.\n\nProcess identity moves to src/proc, below the daemon and the install\nthat both use it.\n\nAlso from review pass 1: the plugin clone awaits its reader before\nremoving the clone, and says ssh cannot prompt; publish decides link or\nrename by what it replaces; comments that overclaimed (orphan launches,\nthe memory line, the audit's index, the liveness fold) say what holds.\n"
-        },
-        {
-          "sha": "ae0060c0c474e0da16a284f91ac8208308ebcff3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T09:40:54-07:00",
-          "message": "fix(install): a timed-out or interrupted install question leaves nothing its command started running\n\nThe install and the deploy's recorder ask the statusline's command which\nbundle it runs. That command is the user's own and can start other\nprocesses. When it hung past its bound, the blocking launch reaped the\nshell, but whatever the shell had started kept running after the install.\n\nEvery waited launch is now the awaited `launch`, the install's included.\nIts child leads its own process group: the bound signals the whole group,\nand the launcher's lifeline ends the group when the process that launched\nit dies, as it does on a terminal's Ctrl-C. A blocking form cannot do\neither, because nothing in the process runs while it waits. So it is gone,\ntogether with its spawner port, its fake, the synchronous start-time read\nand the lint rules that fenced it off. The install claim reads start times\nthrough the process probe.\n\n- A statusline that starts a process and hangs fails the recording as a\n  timeout, and the process it started has ended. The case holds the\n  launch's clock until that process is up, so the bound always ends a\n  process that exists.\n- A real installer sent SIGINT on its process group mid-question ends by\n  the signal, and the statusline's process ends with it.\n- Launched programs no longer share the terminal, as async launches\n  already didn't. Plugin install's git clone already turns prompts off.\n"
         }
       ]
     },
@@ -127,21 +99,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-29T09:04:30-07:00",
           "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a66e7cd76a061e5f5111f98df1d5d10d0602d6d6",
-      "timestamp": "2026-11-30T16:34:57.255Z",
-      "commits": [
-        {
-          "sha": "a66e7cd76a061e5f5111f98df1d5d10d0602d6d6",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-11-30T16:33:04Z",
-          "message": "chore(release): set `package.json` to 1.245.5\n\n## [1.245.5](https://github.com/promptctl/cc-candybar/compare/v1.245.4...v1.245.5) (2026-11-30)\n\n### Bug Fixes\n\n* **click:** stop sending links the daemon refuses as unsigned ([#996](https://github.com/promptctl/cc-candybar/issues/996)) ([2c1b35c](https://github.com/promptctl/cc-candybar/commit/2c1b35c6ed91ca64c9b0b7fc1e5bc34881780598))\n* **install:** record the bundle the statusline's client runs, through launchers and managed settings ([#994](https://github.com/promptctl/cc-candybar/issues/994)) ([a36dd93](https://github.com/promptctl/cc-candybar/commit/a36dd9367976fb4ef88b7124eb057f131537374f))\n\n### Performance Improvements\n\n* **config-write:** a click that writes a setting recompiles nothing and skips the prior-file load a top-layer write does not need ([#995](https://github.com/promptctl/cc-candybar/issues/995)) ([63e98f4](https://github.com/promptctl/cc-candybar/commit/63e98f41567638634eb3bc49ef5d55759a3ee3a8))\n"
         }
       ]
     },
