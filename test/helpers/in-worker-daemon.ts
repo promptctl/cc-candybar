@@ -48,6 +48,7 @@ import type { DaemonLogger } from "../../src/utils/logger";
 import type { DaemonEndpoint } from "../../scripts/lib/daemon/wire";
 import type { StartBarDaemon } from "../../scripts/lib/drive-bar";
 import { memoryConnection } from "./memory-connection";
+import { atTestEnd } from "./test-end";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
@@ -292,6 +293,36 @@ export function startDaemon(
     return client;
   };
 
+  // [LAW:single-enforcer] A close leaves a connection open because a process's
+  // exit ends it, so here the shell's end does: a subscriber hears the daemon
+  // go, and a request's backstop goes with its stream. What is logged by now
+  // is awaited and the log ended before the case's next daemon opens the same
+  // file. The teardown is awaited, so its session state is on disk before the
+  // next daemon reads it; a closed daemon's work needs no wait here, so what
+  // close settles goes unread: its launches are refused, by its own launcher,
+  // and a line of its says it came after the close.
+  const stop = async (): Promise<void> => {
+    // A second stop of one daemon (the case's own, then its end's) is no
+    // second daemon ending: only a first one counts down what is held.
+    if (stopped) return;
+    stopped = true;
+    await daemon.close();
+    for (const end of open) end.destroy();
+    await Promise.all(
+      servers.map((server) => new Promise((closed) => server.close(closed))),
+    );
+    await daemonLog.drained();
+    daemonLog.dispose();
+    if (held !== null && --held.starts === 0) {
+      placeEnv(held.before);
+      held = null;
+    }
+  };
+
+  // [LAW:single-enforcer] Stopped at the end of whatever started it, its test
+  // or its file, so a start that a timed-out body made after its hook's own
+  // cleanup still puts the worker's env back before the next file needs it.
+  atTestEnd("the daemon in this worker", stop);
   return {
     daemon,
     log: paths.log,
@@ -315,30 +346,6 @@ export function startDaemon(
         Date.now() + budgetMs,
         systemTimekeeper,
       ),
-    // [LAW:single-enforcer] A close leaves a connection open because a process's
-    // exit ends it, so here the shell's end does: a subscriber hears the daemon
-    // go, and a request's backstop goes with its stream. What is logged by now
-    // is awaited and the log ended before the case's next daemon opens the same
-    // file. The teardown is awaited, so its session state is on disk before the
-    // next daemon reads it; a closed daemon's work needs no wait here, so what
-    // close settles goes unread: its launches are refused, by its own launcher,
-    // and a line of its says it came after the close.
-    stop: async () => {
-      // A second stop of one daemon (inline, then the case's afterEach) is no
-      // second daemon ending: only a first one counts down what is held.
-      if (stopped) return;
-      stopped = true;
-      await daemon.close();
-      for (const end of open) end.destroy();
-      await Promise.all(
-        servers.map((server) => new Promise((closed) => server.close(closed))),
-      );
-      await daemonLog.drained();
-      daemonLog.dispose();
-      if (held !== null && --held.starts === 0) {
-        placeEnv(held.before);
-        held = null;
-      }
-    },
+    stop,
   };
 }

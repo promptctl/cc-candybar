@@ -11,7 +11,7 @@ import {
 import { textOf } from "../../../src/render/frame";
 import { configFlag, render } from "../../helpers/daemon-e2e";
 import { privateTmux } from "../../helpers/private-tmux";
-import { atTestEnd, testDir } from "../../helpers/test-end";
+import { testDir } from "../../helpers/test-end";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
@@ -23,8 +23,7 @@ test("an upgraded host restores its old status layout while drawing the ordinary
   const tmux = privateTmux(dir);
   const { env, sockPath } =
     prepareIsolatedDaemonEnv("ccb-tmux-restore");
-  const daemon = await spawnDaemonWithEnv(env);
-  atTestEnd("the daemon", () => daemon.stop());
+  await spawnDaemonWithEnv(env);
   tmux.run("set-option", "-t", "bar", "status", "on");
   tmux.run("set-option", "-t", "bar", "status-format[0]", "user status");
   const original = tmux.own();

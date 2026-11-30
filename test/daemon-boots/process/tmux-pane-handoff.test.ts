@@ -11,7 +11,6 @@ import { until } from "../../../scripts/lib/until";
 import { configFlag, frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { paneSessionRecord } from "../../helpers/pane-session-record";
 import { tmuxServer } from "../../helpers/private-tmux";
-import { atTestEnd } from "../../helpers/test-end";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
@@ -47,11 +46,10 @@ test("the packaged pane keeps the handoff while hidden and draws the new session
   };
   const when = (expected: string) => () =>
     expected + "\n" + logLines(world.env).slice(-14).join("\n");
-  const daemon = await spawnDaemonWithEnv(world.env, (env) => ({
+  await spawnDaemonWithEnv(world.env, (env) => ({
     bin: process.execPath,
     args: daemonArgs(path.resolve("dist/index.mjs"), env),
   }));
-  atTestEnd("the daemon", () => daemon.stop());
   const pid = Number(
     tmux.run("display-message", "-p", "-t", source.pane, "#{pane_pid}"),
   );
