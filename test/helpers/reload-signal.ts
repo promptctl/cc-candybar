@@ -5,9 +5,8 @@ import type {
 } from "../../src/renderer/render-cache";
 import { DEBOUNCE_MS } from "../../src/daemon/cache/watchers";
 import {
-  holdsWithin,
+  holdsWithinBudget,
   nameOf,
-  within,
   type Condition,
   type What,
 } from "../../scripts/lib/until";
@@ -141,7 +140,7 @@ export async function untilHeard(
   };
   for (let round = 1; round <= MAX_ROUNDS; round++) {
     await mutate();
-    if (await holdsWithin(answer, within(RETRY_MS))) return;
+    if (await holdsWithinBudget(answer, RETRY_MS)) return;
   }
   throw new Error(
     `${nameOf(what)} did not hold after ${MAX_ROUNDS} mutations ${RETRY_MS} ms apart`,

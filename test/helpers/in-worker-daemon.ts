@@ -276,7 +276,7 @@ export function startDaemon(
     throw e;
   }
   held = held ?? { env: { ...env }, before, starts: 0 };
-  let stopped = false;
+  let stopping: Promise<void> | undefined;
   held.starts++;
   const open = new Set<Duplex>();
   const servers: net.Server[] = [];
@@ -301,22 +301,33 @@ export function startDaemon(
   // next daemon reads it; a closed daemon's work needs no wait here, so what
   // close settles goes unread: its launches are refused, by its own launcher,
   // and a line of its says it came after the close.
-  const stop = async (): Promise<void> => {
-    // A second stop of one daemon (the case's own, then its end's) is no
-    // second daemon ending: only a first one counts down what is held.
-    if (stopped) return;
-    stopped = true;
-    await daemon.close();
-    for (const end of open) end.destroy();
-    await Promise.all(
-      servers.map((server) => new Promise((closed) => server.close(closed))),
-    );
-    await daemonLog.drained();
-    daemonLog.dispose();
-    if (held !== null && --held.starts === 0) {
-      placeEnv(held.before);
-      held = null;
+  const teardown = async (): Promise<void> => {
+    try {
+      await daemon.close();
+    } finally {
+      // All of it even when the close throws: otherwise the next start in
+      // this worker inherits the env, and the end removes the directories
+      // under lines still on their way to the log, which makes them again.
+      for (const end of open) end.destroy();
+      await Promise.all(
+        servers.map((server) => new Promise((closed) => server.close(closed))),
+      );
+      await daemonLog.drained();
+      daemonLog.dispose();
+      if (held !== null && --held.starts === 0) {
+        placeEnv(held.before);
+        held = null;
+      }
     }
+  };
+  // One stop of one daemon, whoever asks (the case's own, then its end's):
+  // only it counts down what is held, and every asker waits for it to finish.
+  // [LAW:no-silent-failure] Its failure is the first asker's to report, the
+  // case or its end, so a later asker hears no second copy of it.
+  const stop = (): Promise<void> => {
+    if (stopping !== undefined) return stopping.catch(() => {});
+    stopping = teardown();
+    return stopping;
   };
 
   // [LAW:single-enforcer] Stopped at the end of whatever started it, its test

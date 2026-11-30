@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
 import { holdsWithin, until } from "../scripts/lib/until";
 import { eventually } from "./helpers/test-end";
 
@@ -25,6 +29,29 @@ test("a wait its budget cuts off throws naming what it waited for and what it la
       1,
     ),
   ).rejects.toThrow("the guardian's answer; probes: 1 did not hold within 1ms");
+});
+
+// Outside jest nothing else keeps the process open, so a wait whose only
+// pending work is a probe that never answers is held open by its own budget.
+test("a script's wait on a probe that never answers fails by name at its budget, not by exiting", () => {
+  const lib = pathToFileURL(path.resolve("scripts/lib/until.ts")).href;
+  const script = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--input-type=module",
+      "-e",
+      `import { until } from ${JSON.stringify(lib)};
+       until(() => new Promise(() => {}), "the guardian's answer", 50).catch(
+         (error) => { console.error(error.message); process.exitCode = 1; });`,
+    ],
+    { encoding: "utf8" },
+  );
+  expect({ status: script.status, stderr: script.stderr.trim() }).toEqual({
+    status: 1,
+    stderr: "the guardian's answer did not hold within 50ms",
+  });
 });
 
 // A fixture torn down at a test's end answers nothing a probe could trust.

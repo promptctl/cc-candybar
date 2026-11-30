@@ -1,7 +1,6 @@
 // [LAW:verifiable-goals] A single real host launches two renderer entries,
 // and observations of the same file stay at that host.
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -56,13 +55,9 @@ let worktreeDir: string;
 let worktreeBuilt: string;
 
 beforeAll(() => {
-  worktreeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-alternate-renderer-"));
+  worktreeDir = testDir("ccb-alternate-renderer-");
   worktreeBuilt = path.join(worktreeDir, "index.mjs");
   execFileSync(process.execPath, [path.resolve("test/helpers/build-named-renderer.mjs"), worktreeBuilt]);
-});
-
-afterAll(() => {
-  fs.rmSync(worktreeDir, { recursive: true, force: true });
 });
 
 function cacheEntry(id: string, timestamp: string): string {

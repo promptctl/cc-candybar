@@ -18,23 +18,6 @@ export const nameOf = (what: What): string =>
 
 const limitOf = (budgetMs: number): string => `within ${budgetMs}ms`;
 
-// [LAW:single-enforcer] The one place a budget becomes a bound: a signal that
-// one real sleep aborts, with a reason that names the limit.
-// [LAW:no-ambient-temporal-coupling] The budget is one real sleep, never a
-// deadline read off a clock. Jest's fake timers freeze Date, hrtime and
-// performance, and sinon would fake node:timers/promises too were the clock
-// installed on the real global; jest installs it on the sandbox's global, so
-// the module keeps real time there, and a test that fakes the clock for the
-// code it drives still gets a real deadline on what it waits for. The sleep
-// is unref'd, so a budget still running holds no process open.
-export function within(budgetMs: number): AbortSignal {
-  const budget = new AbortController();
-  void sleep(budgetMs, undefined, { ref: false }).then(() =>
-    budget.abort(new Error(limitOf(budgetMs))),
-  );
-  return budget.signal;
-}
-
 // [LAW:dataflow-not-control-flow] A synchronous probe answers synchronously
 // and never enters a race. An asynchronous probe is raced against the
 // bound so one that never answers (a connect to a bound socket nobody
@@ -85,6 +68,35 @@ export async function holdsWithin(
   }
 }
 
+// [LAW:single-enforcer] The one place a budget becomes a bound: a signal that
+// one real sleep aborts, with a reason that names the limit. The sleep lives
+// exactly as long as the wait it bounds: it holds the process open, so a script
+// whose only work is a probe that never answers still ends at its budget, by
+// name, and it is cancelled when the wait ends, so one that ends early leaves
+// nothing behind. [LAW:no-ambient-temporal-coupling] The budget is one real
+// sleep, never a deadline read off a clock. Jest's fake timers freeze Date,
+// hrtime and performance, and sinon would fake node:timers/promises too were
+// the clock installed on the real global; jest installs it on the sandbox's
+// global, so the module keeps real time there, and a test that fakes the clock
+// for the code it drives still gets a real deadline on what it waits for.
+export async function holdsWithinBudget(
+  reached: Condition,
+  budgetMs: number,
+): Promise<boolean> {
+  const budget = new AbortController();
+  const waited = new AbortController();
+  void sleep(budgetMs, undefined, { signal: waited.signal }).then(
+    () => budget.abort(new Error(limitOf(budgetMs))),
+    // Cancelled: the wait it bounds ended first.
+    () => {},
+  );
+  try {
+    return await holdsWithin(reached, budget.signal);
+  } finally {
+    waited.abort();
+  }
+}
+
 // A named condition, polled until it holds or loudly failed at its budget —
 // never a sleep standing in for it, and never a silent give-up that leaves
 // the next assertion to fail without the cause.
@@ -95,7 +107,7 @@ export async function until(
   what: What,
   budgetMs = 5_000,
 ): Promise<void> {
-  if (await holdsWithin(reached, within(budgetMs))) return;
+  if (await holdsWithinBudget(reached, budgetMs)) return;
   throw new Error(`${nameOf(what)} did not hold ${limitOf(budgetMs)}`);
 }
 
@@ -110,6 +122,6 @@ export async function throughout(
   what: What,
   budgetMs: number,
 ): Promise<void> {
-  if (await holdsWithin(() => !holds(), within(budgetMs)))
+  if (await holdsWithinBudget(() => !holds(), budgetMs))
     throw new Error(`${nameOf(what)} stopped holding ${limitOf(budgetMs)}`);
 }

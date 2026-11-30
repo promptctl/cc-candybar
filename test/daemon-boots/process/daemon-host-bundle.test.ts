@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { seedHostBundle } from "../../helpers/host-bundle";
@@ -13,6 +12,7 @@ import {
 import { hostOf } from "../../../scripts/lib/host";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { type TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";
+import { testDir } from "../../helpers/test-end";
 import { until } from "../../../scripts/lib/until";
 
 // [LAW:behavior-not-structure] A statusline client finds no host and starts
@@ -31,9 +31,7 @@ beforeEach(() => {
   prepared = prepareIsolatedDaemonEnv("cc-candybar-hb");
   // Canonical, because the host reports the bundle it was loaded from by its
   // real path, and macOS's temporary directory is a link.
-  bundles = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), "cc-candybar-hb-bundles-")),
-  );
+  bundles = fs.realpathSync(testDir("cc-candybar-hb-bundles-"));
 });
 
 afterEach(async () => {
@@ -49,7 +47,6 @@ afterEach(async () => {
       8_000,
     );
   }
-  fs.rmSync(bundles, { recursive: true, force: true });
 });
 
 // A second copy of the build, as a worktree's own would be.
