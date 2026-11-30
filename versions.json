@@ -4,15 +4,22 @@
     {
       "version": "pr-994",
       "ref": "refs/pull/994/merge",
-      "sha": "b7f1928a37a8a81674983437490cbfe8c9155983",
-      "timestamp": "2026-11-30T14:35:51.198Z",
+      "sha": "9bf3ee9141d1908814a98d559e16a52af2611b6f",
+      "timestamp": "2026-11-30T14:51:44.280Z",
       "commits": [
         {
-          "sha": "b7f1928a37a8a81674983437490cbfe8c9155983",
+          "sha": "9bf3ee9141d1908814a98d559e16a52af2611b6f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:34:46Z",
-          "message": "Merge fe789909ea813432e849331cb0895f1773d7d8ab into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+          "timestamp": "2026-11-30T14:50:35Z",
+          "message": "Merge c905756c1b79dceecc5c3a403d095785e7fc9d26 into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+        },
+        {
+          "sha": "c905756c1b79dceecc5c3a403d095785e7fc9d26",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T07:50:25-07:00",
+          "message": "fix(install): a statusline that names no bundle is unanswered, and a symlinked native client finds its bundle\n\nReview pass 3 of #994. Asking the statusline settles one of three things:\nits client names this bundle, names another, or does not say. Only a\nnamed bundle says what the bar runs, so a command that fails, never\nfinishes or prints something else is no longer reported as running\nanother bundle. It leaves the install standing, as nothing else the\ninstall changed rests on the answer, and fails the command that asked, so\nan install or deploy that could not record exits non-zero. The answer is\nread from what the command printed, however it then ended. The native\nclient resolves its own executable before finding the bundle beside it,\nsince darwin names a symlinked executable by the link.\n"
         },
         {
           "sha": "fe789909ea813432e849331cb0895f1773d7d8ab",
