@@ -13,7 +13,7 @@ describe("the build job's digests", () => {
 
   test("are refused when a published platform is missing", () => {
     expect(() => parseDigests(JSON.stringify({ "darwin-arm64": A }), PLATFORMS)).toThrow(
-      "missing: linux-x64; unknown: none",
+      "native digests: none for linux-x64",
     );
   });
 
@@ -23,7 +23,7 @@ describe("the build job's digests", () => {
         JSON.stringify({ "darwin-arm64": A, "linux-x64": B, "win32-x64": A }),
         PLATFORMS,
       ),
-    ).toThrow("missing: none; unknown: win32-x64");
+    ).toThrow("native digests: not a sha256 of a published platform at win32-x64");
   });
 
   test.each([["short", "abc"], ["uppercase", A.toUpperCase()], ["not a string", 7]])(
@@ -31,12 +31,14 @@ describe("the build job's digests", () => {
     (_, digest) => {
       expect(() =>
         parseDigests(JSON.stringify({ "darwin-arm64": A, "linux-x64": digest }), PLATFORMS),
-      ).toThrow("linux-x64 has no sha256");
+      ).toThrow("native digests: not a sha256 of a published platform at linux-x64");
     },
   );
 
-  test.each(["", "[]", "null"])("are refused when not an object (%j)", (json) => {
-    expect(() => parseDigests(json, PLATFORMS)).toThrow();
+  test.each(["[]", "null"])("are refused when not an object (%j)", (json) => {
+    expect(() => parseDigests(json, PLATFORMS)).toThrow(
+      "native digests: not a sha256 of a published platform at the top",
+    );
   });
 });
 

@@ -53,11 +53,8 @@ describe("any other Mac build passes on Mac apps a passed build attested", () =>
 });
 
 describe("the Mac apps' check, as the workflow hands it over", () => {
-  test("a check that stopped before its finding says so", () => {
-    expect(parseMacApps("false", "")).toEqual({
-      verified: false,
-      finding: "their check stopped before it found anything; its step's log says why",
-    });
+  test.each(["true", "false"])("a check that wrote no finding is refused (%s)", (outcome) => {
+    expect(() => parseMacApps(outcome, "")).toThrow("the Mac apps' check wrote no finding");
   });
 
   test("an outcome that is neither true nor false is refused", () => {
@@ -92,10 +89,15 @@ test("a gate that does not wait on the Mac apps' build is refused", () => {
 });
 
 test.each([
-  [{ result: "neutral" }, "neutral"],
-  [null, "null"],
-])("a job with no result GitHub reports is refused by name: %j", (need, shown) => {
+  [{ result: "neutral" }, `${MAC}.result`],
+  [null, MAC],
+  ["success", MAC],
+])("a job with no result GitHub reports is refused by where: %j", (need, at) => {
   expect(() => parseNeeds(JSON.stringify({ [MAC]: need }), MAC)).toThrow(
-    `gate: ${MAC} has no known result: ${shown}`,
+    `gate: no result GitHub reports at ${at}:`,
   );
+});
+
+test("needs that are not a map of jobs are refused", () => {
+  expect(() => parseNeeds("[]", MAC)).toThrow("gate: no result GitHub reports at needs:");
 });

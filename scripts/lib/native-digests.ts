@@ -1,33 +1,25 @@
 // The native client's digests as its build job hands them to publish
 // (.github/workflows/release.yml), and publish's check of the binaries it
 // downloaded against them.
+import { entries, oneOf, parsedText, read } from "../../src/utils/wire-shape";
 
-const SHA256 = /^[0-9a-f]{64}$/;
+const SHA256 = parsedText((raw) => (/^[0-9a-f]{64}$/.test(raw) ? raw : null));
 
 /** Each platform's binary by its sha256, as the build job made it. */
 export type Digests = ReadonlyMap<string, string>;
 
 // [LAW:parse-dont-validate] The build job's `digests` output, `{platform:
-// sha256}`, over exactly the platforms the packages are published for.
+// sha256}`, over exactly the platforms the packages are published for, read
+// as every value another process wrote is.
 export function parseDigests(json: string, platforms: readonly string[]): Digests {
-  const parsed: unknown = JSON.parse(json);
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-    throw new Error(`native digests: not an object of platforms: ${json}`);
-  const entries = Object.entries(parsed);
-  const named = entries.map(([platform]) => platform);
-  const missing = platforms.filter((platform) => !named.includes(platform));
-  const unknown = named.filter((platform) => !platforms.includes(platform));
-  if (missing.length > 0 || unknown.length > 0)
+  const digests = read(entries<Record<string, string>>(oneOf(platforms), SHA256), JSON.parse(json));
+  if (digests.kind === "missed")
     throw new Error(
-      `native digests: they must name every published platform and no other (missing: ${missing.join(", ") || "none"}; unknown: ${unknown.join(", ") || "none"})`,
+      `native digests: not a sha256 of a published platform at ${digests.at.map((at) => at || "the top").join(", ")}: ${json}`,
     );
-  return new Map(
-    entries.map(([platform, digest]) => {
-      if (typeof digest !== "string" || !SHA256.test(digest))
-        throw new Error(`native digests: ${platform} has no sha256: ${String(digest)}`);
-      return [platform, digest];
-    }),
-  );
+  const missing = platforms.filter((platform) => !Object.hasOwn(digests.value, platform));
+  if (missing.length > 0) throw new Error(`native digests: none for ${missing.join(", ")}: ${json}`);
+  return new Map(Object.entries(digests.value));
 }
 
 // [LAW:single-enforcer] Publish ships a binary only if it is the one the build

@@ -34,11 +34,14 @@ runs:
       run: |
         set -euo pipefail
         workflow=${GITHUB_WORKFLOW_REF%@*}
-        # [LAW:no-silent-failure] Every way out says what it found, so the gate
-        # can say why the Mac apps did not pass. An output is one line.
+        # [LAW:no-silent-failure] Every way out says what it found, a command
+        # that failed included, so the gate can say why the Mac apps did not
+        # pass. An output is one line.
         found() { echo "finding=${1//$'\n'/ }" >> "$GITHUB_OUTPUT"; echo "$1"; }
         refuse() { found "$1"; echo "::error title=Mac apps not verified::$1"; exit 1; }
+        trap 'refuse "the check stopped: $BASH_COMMAND failed"' ERR
 
+        [[ -n $KEY ]] || refuse "no key to find the Mac apps by: the lookup of their sources gave none"
         # One path per line, none with a space.
         # shellcheck disable=SC2086
         set -- $FILES
@@ -51,24 +54,27 @@ runs:
         digest=$(shasum -a 256 "$manifest")
 
         # Asked before any is verified, so that no attestation and no answer
-        # are told apart.
-        asked="$RUNNER_TEMP/mac-apps.verify.asked"
-        if ! attested=$(gh api "repos/$GITHUB_REPOSITORY/attestations/sha256:${digest%% *}" --jq '.attestations | length' 2>"$asked"); then
-          [[ $(<"$asked") == *"(HTTP 404)"* ]] \
-            || refuse "could not ask GitHub for these files' attestations: $(<"$asked")"
+        # are told apart. What gh says on a refusal is the reason, and is
+        # quoted as it says it.
+        said="$RUNNER_TEMP/mac-apps.verify.said"
+        if ! attested=$(gh api "repos/$GITHUB_REPOSITORY/attestations/sha256:${digest%% *}" --jq '.attestations | length' 2>"$said"); then
+          [[ $(<"$said") == *"(HTTP 404)"* ]] \
+            || refuse "could not ask GitHub for these files' attestations: $(<"$said")"
           refuse "no build attested these files under $KEY. A passed build attests the files it saves, so if they came from the cache, another job wrote that entry: delete it (gh cache delete $KEY) and run again"
         fi
-        refs=$(printf '%s\n' "refs/heads/$DEFAULT_BRANCH" "$GITHUB_REF" | sort -u)
-        for ref in $refs; do
+        refused=""
+        for ref in $(printf '%s\n' "refs/heads/$DEFAULT_BRANCH" "$GITHUB_REF" | sort -u); do
           if runs=$(gh attestation verify "$manifest" \
               --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$workflow" \
               --source-ref "$ref" \
               --deny-self-hosted-runners \
               --format json \
-              --jq '[.[].verificationResult.signature.certificate.runInvocationURI] | unique | join(" ")'); then
+              --jq '[.[].verificationResult.signature.certificate.runInvocationURI] | unique | join(" ")' \
+              2>"$said"); then
             found "attested by $runs at $ref"
             exit 0
           fi
+          refused+="${refused:+; }at $ref, $(sed '/^$/d' "$said")"
         done
-        refuse "$attested attestation(s) of these files under $KEY, none by a passed build of $workflow at ${refs//$'\n'/ or }"
+        refuse "$attested attestation(s) of these files under $KEY, none verified as a passed build of $workflow: $refused"

@@ -1,4 +1,5 @@
 // The Test gate's verdict over the jobs it waits on (.github/workflows/release.yml).
+import { entries, object, oneOf, read, text } from "../../src/utils/wire-shape";
 
 // GitHub documents the first four. It reports `abandoned` for a job no runner
 // took before it gave up waiting.
@@ -10,9 +11,6 @@ const RESULTS = [
   "abandoned",
 ] as const;
 export type JobResult = (typeof RESULTS)[number];
-
-const isJobResult = (result: unknown): result is JobResult =>
-  (RESULTS as readonly unknown[]).includes(result);
 
 export interface Job {
   readonly job: string;
@@ -26,25 +24,27 @@ export interface Needs {
   readonly macBuild: Job;
 }
 
-// [LAW:parse-dont-validate] `toJSON(needs)` as the workflow hands it over:
-// every job with a result GitHub reports, the Mac apps' build among them.
+// [LAW:parse-dont-validate] `toJSON(needs)` as the workflow hands it over,
+// read as every value another process wrote is: every job with a result
+// GitHub reports, the Mac apps' build among them.
+const NEEDS = entries<Record<string, { readonly result: JobResult }>>(
+  text,
+  object({ result: oneOf(RESULTS) }),
+);
+
 export function parseNeeds(json: string, macBuild: string): Needs {
-  const parsed: unknown = JSON.parse(json);
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-    throw new Error(`gate: needs is not a map of jobs: ${json}`);
-  const entries = Object.entries(parsed).map(([job, need]: [string, unknown]): Job => {
-    const result =
-      typeof need === "object" && need !== null && "result" in need ? need.result : need;
-    if (!isJobResult(result))
-      throw new Error(`gate: ${job} has no known result: ${String(result)}`);
-    return { job, result };
-  });
-  const mac = entries.find(({ job }) => job === macBuild);
+  const needs = read(NEEDS, JSON.parse(json));
+  if (needs.kind === "missed")
+    throw new Error(
+      `gate: no result GitHub reports at ${needs.at.map((at) => at || "needs").join(", ")}: ${json}`,
+    );
+  const jobs = Object.entries(needs.value).map(([job, { result }]): Job => ({ job, result }));
+  const mac = jobs.find(({ job }) => job === macBuild);
   if (!mac)
     throw new Error(
       `gate: the gate does not wait on ${macBuild}, the Mac apps' build`,
     );
-  return { jobs: entries.filter((entry) => entry !== mac), macBuild: mac };
+  return { jobs: jobs.filter((entry) => entry !== mac), macBuild: mac };
 }
 
 // [LAW:types-are-the-program] The Mac apps the gate hands on, as the check of
@@ -56,18 +56,17 @@ export interface MacApps {
 }
 
 // [LAW:parse-dont-validate] The check's outcome and its finding, as the
-// workflow hands them over. A check that stopped before it found anything
-// leaves no finding, and says so.
+// workflow hands them over. The check writes a finding on every way out, so
+// one with none never ran, and the gate names that rather than a verdict.
 export function parseMacApps(
   outcome: string | undefined,
   finding: string | undefined,
 ): MacApps {
   if (outcome !== "true" && outcome !== "false")
     throw new Error(`gate: the Mac apps' check has no outcome: ${String(outcome)}`);
-  return {
-    verified: outcome === "true",
-    finding: finding || "their check stopped before it found anything; its step's log says why",
-  };
+  if (!finding)
+    throw new Error("gate: the Mac apps' check wrote no finding; its step's log says why");
+  return { verified: outcome === "true", finding };
 }
 
 // [LAW:single-enforcer] Every job must succeed, except the Mac apps' build: it

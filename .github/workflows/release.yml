@@ -272,7 +272,8 @@ jobs:
   # No macOS runners involved.
   #
   # Publish ships what this job makes, so it restores no cache: any job on the
-  # ref can write one. Its crates are Cargo.lock's, checked by cargo; the
+  # ref can write one, and check:workflows holds every job whose outputs reach
+  # a credential to that. Its crates are Cargo.lock's, checked by cargo; the
   # cargo-zigbuild that drives the link is the version pinned below, built
   # from its own lockfile; and its Zig is the tarball whose digest is pinned
   # here.
@@ -429,6 +430,19 @@ jobs:
           path: ${{ env.MAC_APPS }}
           key: ${{ needs.mac-apps-key.outputs.key }}
 
+      # [LAW:no-silent-failure] A save that fails only warns, and the gate
+      # takes the Mac apps from the entry, so this build fails here, where the
+      # cause is, when no entry holds its inputs. A save another run's build
+      # of the same inputs is still writing fails it too, and a rerun passes
+      # once that one has saved.
+      - name: An entry holds the passed build
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.MAC_APPS }}
+          key: ${{ needs.mac-apps-key.outputs.key }}
+          lookup-only: true
+          fail-on-cache-miss: true
+
   release:
     name: Release
     runs-on: ubuntu-latest
@@ -523,7 +537,8 @@ jobs:
       # (src/install/index.ts FORWARDER_BIN names it), and the window helper
       # beside its adapter, into each package built for a macOS target. An
       # artifact keeps no file modes, so each file's mode follows from what it
-      # is, and a file that is neither a program nor text stops the release.
+      # is: a program, Mach-O or a script `file` finds runnable, executes, other
+      # text does not, and anything else stops the release.
       - name: Stage the Mac apps into the darwin packages
         run: |
           set -euo pipefail
@@ -532,9 +547,9 @@ jobs:
             for app in $MAC_APPS; do
               kind=$(file -b "$app")
               case $kind in
-                Mach-O*) mode=0755 ;;
+                Mach-O* | *executable*) mode=0755 ;;
                 *text*) mode=0644 ;;
-                *) echo "::error::$app is $kind, neither a Mach-O program nor text, so its mode is unknown"; exit 1 ;;
+                *) echo "::error::$app is $kind, neither a program nor text, so its mode is unknown"; exit 1 ;;
               esac
               install -m "$mode" "$app" "npm/cc-candybar-${platform}/bin/$(basename "$app")"
               file "npm/cc-candybar-${platform}/bin/$(basename "$app")"
