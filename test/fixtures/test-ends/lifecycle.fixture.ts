@@ -1,0 +1,57 @@
+import { atTestEnd, untilTestEnds } from "../../helpers/test-end";
+
+// Run by test/integration/test-ends.test.ts, which reads each verdict.
+const order: string[] = [];
+
+describe("a describe whose boot fails", () => {
+  beforeAll(() => {
+    throw new Error("the boot failed");
+  });
+  test("fails with its boot's error", () => {});
+});
+
+describe("a later describe", () => {
+  let booted = "";
+  beforeAll(async () => {
+    booted = await untilTestEnds(async () => "booted", "the later boot");
+  });
+  test("still boots", () => {
+    expect(booted).toBe("booted");
+  });
+});
+
+describe("a test's fixture", () => {
+  afterEach(() => {
+    order.push("the describe's afterEach");
+  });
+  test("registers its release", () => {
+    order.length = 0;
+    atTestEnd("the fixture", () => {
+      order.push("the release");
+    });
+  });
+  test("is released after every afterEach of its test", () => {
+    expect(order).toEqual([
+      "the describe's afterEach",
+      "the root afterEach",
+      "the release",
+    ]);
+  });
+});
+
+describe("a body its timeout cuts off", () => {
+  test("fails its own test, naming its wait", async () => {
+    await untilTestEnds(
+      (ended) =>
+        new Promise((_, reject) =>
+          ended.addEventListener("abort", () => reject(ended.reason)),
+        ),
+      "the guardian",
+    );
+  }, 100);
+  test("leaves the next test alone", () => {});
+});
+
+afterEach(() => {
+  order.push("the root afterEach");
+});

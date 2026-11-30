@@ -11,14 +11,7 @@ import {
   type Launcher,
 } from "../../../src/proc/launcher";
 import { spawn, execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { throughout } from "../../../scripts/lib/until";
 import { watchTmuxEvents } from "../../../src/bar-window/tmux-events";
@@ -27,14 +20,19 @@ import { productionTmuxServerObserver } from "../../../src/daemon/tmux-server-ob
 import { serverObserverHookPrefix as prefix } from "../../../src/proc/tmux";
 import { WORLD } from "../../helpers/host";
 import { tmuxServer } from "../../helpers/private-tmux";
-import { atTestEnd, eventually, untilTestEnds } from "../../helpers/test-end";
+import {
+  atTestEnd,
+  eventually,
+  testDir,
+  untilTestEnds,
+} from "../../helpers/test-end";
 
 const bundle = path.resolve(__dirname, "../../../dist/index.mjs");
 // [LAW:no-ambient-temporal-coupling] A guardian or the tmux server answers
 // when the machine gets to it, so a wait on either ends at its answer or at its
 // test's end, never at a budget, and names what it last saw.
 function setup() {
-  const dir = mkdtempSync(path.join(tmpdir(), "ccb-obs-"));
+  const dir = testDir("ccb-obs-");
   const server = tmuxServer(dir, { cols: 100, rows: 30 });
   const { run, socket } = server;
   const pidFile = path.join(dir, "guardian.pid");
@@ -73,10 +71,30 @@ function setup() {
     };
     return { seen, failures, close, next };
   }
+  // Every hook table on the server: the global ones, and each session's,
+  // window's and pane's own.
+  const ids = (...list: string[]) =>
+    run(...list)
+      .trim()
+      .split("\n");
   const hooks = () =>
-    run("show-hooks", "-g") +
-    run("show-hooks", "-gw") +
-    run("show-hooks", "-t", "bar");
+    [
+      ["-g"],
+      ["-gw"],
+      ...ids("list-sessions", "-F", "#{session_id}").map((id) => ["-t", id]),
+      ...ids("list-windows", "-a", "-F", "#{window_id}").map((id) => [
+        "-w",
+        "-t",
+        id,
+      ]),
+      ...ids("list-panes", "-a", "-F", "#{pane_id}").map((id) => [
+        "-p",
+        "-t",
+        id,
+      ]),
+    ]
+      .map((table) => run("show-hooks", ...table))
+      .join("");
   let left: string[] = [];
   const gone = () =>
     eventually(
@@ -86,17 +104,11 @@ function setup() {
       },
       () => "observer hook retirement; left: " + left.join(" | "),
     );
-  // [LAW:single-enforcer] The test's end is the one owner of the server's
-  // release: every observation closes and its hooks retire, and the server
-  // ends whether or not they did.
-  atTestEnd("the private tmux server", async () => {
-    try {
-      for (const close of follows) close();
-      await gone();
-    } finally {
-      server.kill();
-      rmSync(dir, { recursive: true, force: true });
-    }
+  // Released before the server, which registered first: every observation
+  // closes and its hooks retire while the server still answers.
+  atTestEnd("the observations", async () => {
+    for (const close of follows) close();
+    await gone();
   });
   return {
     dir,
@@ -715,9 +727,9 @@ test("a replaced server at the same socket requires a new observation", async ()
     () => "server loss reached subscriber; last snapshot: " + first.seen.at(-1),
   );
   const count = first.seen.length;
-  const replacement = tmuxServer(r.dir, { cols: 80, rows: 24 });
+  r.server.start();
   const fresh = r.follow();
-  const next = replacement.run("display-message", "-p", "#{pid}").trim();
+  const next = r.run("display-message", "-p", "#{pid}").trim();
   expect(next).not.toBe(pid);
   await fresh.next(
     (s) =>

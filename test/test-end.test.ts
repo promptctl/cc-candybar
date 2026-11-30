@@ -1,107 +1,149 @@
-import { testEnds } from "./helpers/test-end";
+import { testEnds } from "./helpers/test-ends.cjs";
 
-// Each case drives its own owner of test ends, so what one test's end does is
-// read here, with no tmux and no runner hook in between.
+// Each case drives its own owner of test ends, as the environment does from
+// jest's test events, so what one test's end does is read here directly.
+
+// A wait that ends only when its scope stops it, as a node API given a
+// stopped signal ends at once.
+const stopped = (ended: AbortSignal) =>
+  new Promise<never>((_, reject) => {
+    if (ended.aborted) reject(ended.reason);
+    ended.addEventListener("abort", () => reject(ended.reason));
+  });
+const name = (what: string) => () => what;
 
 test("a test's releases run newest first, and a failed one is named while the rest still run", async () => {
   const ends = testEnds();
-  await ends.begin("the body");
+  ends.begin("t");
   const order: string[] = [];
-  ends.atTestEnd("the server", () => {
-    order.push("the server");
-  });
-  ends.atTestEnd("the peer", () => {
+  ends.atTestEnd("t", "the server", () => order.push("the server"));
+  ends.atTestEnd("t", "the peer", () => {
     throw new Error("no server running");
   });
-  ends.atTestEnd("the client", () => {
-    order.push("the client");
-  });
-  await expect(ends.finish()).rejects.toThrow(
-    'the test "the body" ended with:\nreleasing the peer failed: Error: no server running',
-  );
+  ends.atTestEnd("t", "the client", () => order.push("the client"));
+  expect(await ends.finish("t", 5_000)).toEqual([
+    "releasing the peer failed: Error: no server running",
+  ]);
   expect(order).toEqual(["the client", "the server"]);
 });
 
 test("a test's end stops its waits by name before any release runs", async () => {
   const ends = testEnds();
-  await ends.begin("the body");
+  ends.begin("t");
   const order: string[] = [];
   const waiting = ends.untilTestEnds(
-    (ended) =>
-      new Promise<never>((_, reject) =>
-        ended.addEventListener("abort", () => {
-          order.push("the wait stopped");
-          reject(ended.reason);
-        }),
-      ),
-    "the server's answer",
+    "t",
+    (ended: AbortSignal) => {
+      ended.addEventListener("abort", () => order.push("the wait stopped"));
+      return stopped(ended);
+    },
+    name("the server's answer"),
   );
-  const stopped =
-    'the server\'s answer: still waiting when the test "the body" ended';
-  const failed = expect(waiting).rejects.toThrow(stopped);
-  ends.atTestEnd("the server", () => {
-    order.push("the server released");
-  });
-  await expect(ends.finish()).rejects.toThrow(
-    'the test "the body" ended with:\n' + stopped,
-  );
+  const why = 'the server\'s answer: still waiting when the test "t" ended';
+  const failed = expect(waiting).rejects.toThrow(why);
+  ends.atTestEnd("t", "the server", () => order.push("the server released"));
+  expect(await ends.finish("t", 5_000)).toEqual([why]);
   await failed;
   expect(order).toEqual(["the wait stopped", "the server released"]);
 });
 
 test("a wait inside a release ends at its answer, not at its test's end", async () => {
   const ends = testEnds();
-  await ends.begin("the body");
-  let probes = 0;
-  ends.atTestEnd("the server", () =>
-    ends.eventually(() => ++probes === 2, "the hooks to retire"),
-  );
-  await expect(ends.finish()).resolves.toBeUndefined();
-  expect(probes).toBe(2);
+  ends.begin("t");
+  const answer = Promise.withResolvers<string>();
+  let heard = "";
+  ends.atTestEnd("t", "the server", async () => {
+    const waiting = ends.untilTestEnds(
+      "t",
+      () => answer.promise,
+      name("the hooks to retire"),
+    );
+    answer.resolve("retired");
+    heard = await waiting;
+  });
+  expect(await ends.finish("t", 5_000)).toEqual([]);
+  expect(heard).toBe("retired");
 });
 
-test("what registers outside a test is released when the file ends, not when a test does", async () => {
+test("a wait inside a release that never answers ends at the test's timeout, by name", async () => {
   const ends = testEnds();
-  const order: string[] = [];
-  ends.atTestEnd("the file's server", () => {
-    order.push("the file's server");
-  });
-  await ends.begin("the first");
-  ends.atTestEnd("the first's server", () => {
-    order.push("the first's server");
-  });
-  await ends.finish();
-  expect(order).toEqual(["the first's server"]);
-  await ends.close();
-  expect(order).toEqual(["the first's server", "the file's server"]);
+  ends.begin("t");
+  ends.atTestEnd("t", "the server", () =>
+    ends.untilTestEnds("t", stopped, name("the hooks to retire")),
+  );
+  expect(await ends.finish("t", 1)).toEqual([
+    'releasing the server failed: Error: the hooks to retire: still waiting when the teardown of the test "t" ended',
+  ]);
 });
 
-test("a teardown still running when the next test begins is stopped by name, and its release's cleanup still runs", async () => {
+test("a test's end leaves another running test's waits alone", async () => {
   const ends = testEnds();
-  await ends.begin("the first");
-  const releasing = Promise.withResolvers<void>();
-  let cleaned = false;
-  ends.atTestEnd("the server", async () => {
-    try {
-      await ends.eventually(() => {
-        releasing.resolve();
-        return false;
-      }, "the hooks to retire");
-    } finally {
-      cleaned = true;
-    }
+  ends.begin("a");
+  ends.begin("b");
+  const answer = Promise.withResolvers<string>();
+  const waiting = ends.untilTestEnds(
+    "b",
+    () => answer.promise,
+    name("b's answer"),
+  );
+  expect(await ends.finish("a", 5_000)).toEqual([]);
+  answer.resolve("answered");
+  await expect(waiting).resolves.toBe("answered");
+  expect(await ends.finish("b", 5_000)).toEqual([]);
+});
+
+test("a wait made outside every test is the file's, and the file's end stops it by name", async () => {
+  const ends = testEnds();
+  const waiting = ends.untilTestEnds(
+    undefined,
+    stopped,
+    name("the isolated daemon to start"),
+  );
+  ends.begin("t");
+  expect(await ends.finish("t", 5_000)).toEqual([]);
+  const why = "the isolated daemon to start: still waiting when the file ended";
+  const failed = expect(waiting).rejects.toThrow(why);
+  expect(await ends.close()).toEqual([why]);
+  await failed;
+});
+
+test("a fixture made outside every test is refused, naming the file's own release", () => {
+  const ends = testEnds();
+  expect(() => ends.atTestEnd(undefined, "the server", () => {})).toThrow(
+    "the server was made outside a test, so it is the file's fixture and registers with releaseTestFixture",
+  );
+});
+
+test("a release registered while its test's releases run runs at once, and its test's end names it", async () => {
+  const ends = testEnds();
+  ends.begin("t");
+  let released = false;
+  ends.atTestEnd("t", "the server", () =>
+    ends.atTestEnd("t", "a second server", () => {
+      released = true;
+    }),
+  );
+  expect(await ends.finish("t", 5_000)).toEqual([
+    'a second server registered a release while the teardown of the test "t" ran',
+  ]);
+  expect(released).toBe(true);
+});
+
+test("what a test's body registers after its test ended stops or runs at once, and the file's end names each", async () => {
+  const ends = testEnds();
+  ends.begin("t");
+  expect(await ends.finish("t", 5_000)).toEqual([]);
+  const waiting = ends.untilTestEnds("t", stopped, name("the guardian"));
+  await expect(waiting).rejects.toThrow(
+    'the guardian: still waiting when the test "t" ended',
+  );
+  let released = false;
+  ends.atTestEnd("t", "the server", () => {
+    released = true;
   });
-  // A finish its hook's timeout cut off: still running when the next begins.
-  const cutOff = expect(ends.finish()).rejects.toThrow(
-    "releasing the server failed",
-  );
-  await releasing.promise;
-  const began = ends.begin("the second");
-  await expect(began).rejects.toThrow(
-    'the test "the second" began by stopping an earlier end:\n' +
-      'the teardown of the test "the first" was still running\n' +
-      'the hooks to retire: still waiting when the teardown of the test "the first" ended',
-  );
-  await cutOff;
-  expect(cleaned).toBe(true);
+  expect(await ends.close()).toEqual([
+    'the guardian registered after the test "t" ended',
+    'the release of the server registered after the test "t" ended',
+  ]);
+  expect(released).toBe(true);
 });

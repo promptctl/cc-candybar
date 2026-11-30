@@ -925,7 +925,7 @@ export default [
   {
     files: TEST_ROOTS.map((root) => `${root}${CODE_GLOB}`),
     languageOptions: {
-      globals: { ...globals.jest, releaseTestFixture: "readonly" },
+      globals: { ...globals.jest, releaseTestFixture: "readonly", testEnds: "readonly" },
     },
   },
   // [LAW:one-way-deps] The app's environment is closed: a name it reads is

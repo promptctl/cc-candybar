@@ -11,6 +11,7 @@ import { until } from "../../../scripts/lib/until";
 import { configFlag, frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { paneSessionRecord } from "../../helpers/pane-session-record";
 import { tmuxServer } from "../../helpers/private-tmux";
+import { atTestEnd } from "../../helpers/test-end";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
@@ -18,9 +19,9 @@ import {
 
 test("the packaged pane keeps the handoff while hidden and draws the new session on return", async () => {
   const world = prepareIsolatedDaemonEnv("ccb-pane");
+  atTestEnd("the daemon's directories", () => world.removeTmpDirs());
   const tmux = tmuxServer(world.root, { cols: 100, rows: 32 });
   const terminal = path.join(world.root, "terminal.sock");
-  let daemon: Awaited<ReturnType<typeof spawnDaemonWithEnv>> | undefined;
   const { root, sockPath } = world;
   const source = { pane: tmux.pane, socket: tmux.socket, truecolor: null };
   const main = tmux
@@ -47,100 +48,95 @@ test("the packaged pane keeps the handoff while hidden and draws the new session
   };
   const when = (expected: string) => () =>
     expected + "\n" + logLines(world.env).slice(-14).join("\n");
-  try {
-    daemon = await spawnDaemonWithEnv(world.env, (env) => ({
-      bin: process.execPath,
-      args: daemonArgs(path.resolve("dist/index.mjs"), env),
-    }));
-    const pid = Number(
-      tmux.run("display-message", "-p", "-t", source.pane, "#{pane_pid}"),
+  const daemon = await spawnDaemonWithEnv(world.env, (env) => ({
+    bin: process.execPath,
+    args: daemonArgs(path.resolve("dist/index.mjs"), env),
+  }));
+  atTestEnd("the daemon", () => daemon.stop());
+  const pid = Number(
+    tmux.run("display-message", "-p", "-t", source.pane, "#{pane_pid}"),
+  );
+  const put = paneSessionRecord(root, pid);
+  const configs = ["first", "after-clear"].map((mark) => {
+    const file = path.join(root, mark + ".json5");
+    writeFileSync(
+      file,
+      JSON.stringify({
+        globals: { experimentalPane: true },
+        segments: { mark: { template: mark } },
+        root: { h: ["mark"] },
+      }),
     );
-    const put = paneSessionRecord(root, pid);
-    const configs = ["first", "after-clear"].map((mark) => {
-      const file = path.join(root, mark + ".json5");
-      writeFileSync(
-        file,
-        JSON.stringify({
-          globals: { experimentalPane: true },
-          segments: { mark: { template: mark } },
-          root: { h: ["mark"] },
-        }),
-      );
-      return file;
-    });
-    put("first");
-    execFileSync("tmux", [
-      "-f",
-      "/dev/null",
-      "-S",
-      terminal,
-      "new-session",
-      "-d",
-      "env",
-      "-u",
-      "TMUX",
-      "tmux",
-      "-S",
-      source.socket,
-      "attach-session",
-      "-t",
-      "bar",
-    ]);
-    await request("first", configs[0]!);
-    await until(
-      () => panes().length === 2,
-      when("physical split born from legacy render"),
-    );
-    const drawing = panes().find((id) => id !== source.pane)!;
-    await until(
-      () => capture(drawing).includes("first"),
-      when("first packaged frame"),
-    );
-    expect(await request("first", configs[0]!)).toContain(HANDOFF_BUTTON);
-    const away = tmux
-      .run("new-window", "-PF", "#{pane_id}", "-t", "bar", "-n", "away", "cat")
-      .trim();
-    await until(
-      () =>
-        logLines(world.env).some(
-          (s) =>
-            s.includes("visibility socket=") &&
-            s.trimEnd().endsWith("shown=" + away),
-        ),
-      when("only the newly selected window is visible"),
-    );
-    expect(await request("first", configs[0]!)).toContain(HANDOFF_BUTTON);
-    await request("after-clear", configs[1]!, pid);
-    await request("unrelated", configs[0]!, process.pid);
-    expect(await session()).toBe("first");
-    put("after-clear");
-    await until(
-      async () => (await session()) === "after-clear",
-      when("record replacement moves ownership"),
-    );
-    expect(await request("after-clear", configs[1]!, pid)).toContain(
-      HANDOFF_BUTTON,
-    );
-    expect(capture(drawing)).not.toContain("after-clear");
-    tmux.run("select-window", "-t", main);
-    await until(
-      () => capture(drawing).includes("after-clear"),
-      when("first frame on return without another render request"),
-    );
-    expect(panes()).toEqual(expect.arrayContaining([source.pane, drawing]));
-    tmux.run("kill-pane", "-t", source.pane);
-    await until(
-      () =>
-        !tmux
-          .run("list-panes", "-a", "-F", "#{pane_id}")
-          .trim()
-          .split("\n")
-          .includes(drawing),
-      when("source close retires follower"),
-    );
-  } finally {
-    tmux.kill();
-    await daemon?.stop();
-    world.removeTmpDirs();
-  }
+    return file;
+  });
+  put("first");
+  execFileSync("tmux", [
+    "-f",
+    "/dev/null",
+    "-S",
+    terminal,
+    "new-session",
+    "-d",
+    "env",
+    "-u",
+    "TMUX",
+    "tmux",
+    "-S",
+    source.socket,
+    "attach-session",
+    "-t",
+    "bar",
+  ]);
+  await request("first", configs[0]!);
+  await until(
+    () => panes().length === 2,
+    when("physical split born from legacy render"),
+  );
+  const drawing = panes().find((id) => id !== source.pane)!;
+  await until(
+    () => capture(drawing).includes("first"),
+    when("first packaged frame"),
+  );
+  expect(await request("first", configs[0]!)).toContain(HANDOFF_BUTTON);
+  const away = tmux
+    .run("new-window", "-PF", "#{pane_id}", "-t", "bar", "-n", "away", "cat")
+    .trim();
+  await until(
+    () =>
+      logLines(world.env).some(
+        (s) =>
+          s.includes("visibility socket=") &&
+          s.trimEnd().endsWith("shown=" + away),
+      ),
+    when("only the newly selected window is visible"),
+  );
+  expect(await request("first", configs[0]!)).toContain(HANDOFF_BUTTON);
+  await request("after-clear", configs[1]!, pid);
+  await request("unrelated", configs[0]!, process.pid);
+  expect(await session()).toBe("first");
+  put("after-clear");
+  await until(
+    async () => (await session()) === "after-clear",
+    when("record replacement moves ownership"),
+  );
+  expect(await request("after-clear", configs[1]!, pid)).toContain(
+    HANDOFF_BUTTON,
+  );
+  expect(capture(drawing)).not.toContain("after-clear");
+  tmux.run("select-window", "-t", main);
+  await until(
+    () => capture(drawing).includes("after-clear"),
+    when("first frame on return without another render request"),
+  );
+  expect(panes()).toEqual(expect.arrayContaining([source.pane, drawing]));
+  tmux.run("kill-pane", "-t", source.pane);
+  await until(
+    () =>
+      !tmux
+        .run("list-panes", "-a", "-F", "#{pane_id}")
+        .trim()
+        .split("\n")
+        .includes(drawing),
+    when("source close retires follower"),
+  );
 }, 45_000);
