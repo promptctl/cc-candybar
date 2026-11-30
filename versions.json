@@ -2,151 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-990",
-      "ref": "refs/pull/990/merge",
-      "sha": "43591927e520191c9e57cb2a25172d2ef4110542",
-      "timestamp": "2026-11-30T21:18:46.887Z",
-      "commits": [
-        {
-          "sha": "43591927e520191c9e57cb2a25172d2ef4110542",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T21:17:45Z",
-          "message": "Merge 397e41dcdf3d9873159a5ff6d9f9d93719b07502 into 16a3ae12c14198828a58d450d983d09102ee63dd\n"
-        },
-        {
-          "sha": "397e41dcdf3d9873159a5ff6d9f9d93719b07502",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:17:02-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/window-steady\n"
-        },
-        {
-          "sha": "3b73969729bb4d75c104d536020b8106bedcf1f6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:13:06-07:00",
-          "message": "test(daemon): a starved real client's busy line is run again like its blank\n\nA process-tier run failed with the real client printing \"Candybar timed out\"\nfor a warmed entry. The client's own clock (a 50 ms connect, a 150 ms round\ntrip) can run out on a loaded machine before it has run. It then prints its\nbusy line, not a blank, and the next tick replaces either one. The helper ran\nthe client again only for a blank, so it took the busy line as the bar. It\nnow reruns both, named in the test output, using the client's own text for\nthe busy line. A client that finds no daemon prints neither, so a dead daemon\nstill fails at once.\n"
-        },
-        {
-          "sha": "1ae425d745c003d7779b642090b5e0c0e40b1605",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:04:19-07:00",
-          "message": "test(bar-window): the window tests' fixtures release themselves at the test's end\n\nThe reservation tests and the window-lane harness were written against the\nfixtures main has since replaced. Their directories are made through the\nsuite and removed at the test's end. The tmux server kills itself, and the\nreservation holder process and the test's own reservation register their\nrelease when they are made. The waits on tmux removing a pane end at the\nanswer or at the test's end.\n"
-        },
-        {
-          "sha": "664103dcf280881ee248f0271fc64632e706a602",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:04:11-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/window-steady\n\n# Conflicts:\n#\tdocs/design/areas/tmux-events.md\n#\tsrc/daemon/tmux-observer-hooks.ts\n#\tsrc/daemon/tmux-source-edge.ts\n#\ttest/bar-window-target-selection.test.ts\n#\ttest/bar-window-tmux-events.test.ts\n#\ttest/daemon-boots/process/tmux-server-observer.test.ts\n"
-        },
-        {
-          "sha": "34b1b1a41a6d4b952f8c2244f37ff34387879a31",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T10:02:27-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/window-steady\n\n# Conflicts:\n#\tsrc/daemon/daemon.ts\n"
-        },
-        {
-          "sha": "6bfb21d3108763c3bebfd484d4f12c70c1aebc5c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T09:47:24-07:00",
-          "message": "fix(tmux): the first read after a lost tmux server wakes its window followers\n\nA loss wakes the followers on its server, and each reads whatever the\nserver holds then, which the host never saw. A new observation compared\nits first read with the host's last one, so a layout that moved before the\nloss and back during it woke nobody, and a follower kept the moved layout.\nA new observation now starts with no layout to compare, so its first read\nwakes the followers once.\n"
-        },
-        {
-          "sha": "d326e62fd025ec1cd004ffba81292b87c3d5e53a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T09:25:45-07:00",
-          "message": "fix(bar-window): a window follower that cannot follow costs almost nothing\n\nA parked session's own request lifted its park and started a follower at\nonce, so a live Claude whose pane the follower could not find, from a\nstale $TMUX or a deleted socket, spawned node, the Swift helper and\nWebKit on every request. A park now lifts on the session's request only\nwhile the host reads a process in that pane, and every start after a\nfollower ended goes through one restart wait: 5 s, doubling to a minute\nfor each follower in a row that never found Claude's pane. A follower\ntells the host when it finds the pane, which resets the wait.\n\nA pane kept after Claude's process exited counts as closed to the window\nfollower and to the pane lane's source, as it already did to the source\nauthority.\n"
-        },
-        {
-          "sha": "e78eafc05584d1e6a639ca5f11ff0638044f005c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T08:52:47-07:00",
-          "message": "fix(bar-window): a parked window session follows again only on its own word\n\nA follower's report that Claude's pane closed parks its session, and only\nthe session's own statusline request naming that pane lifts the park.\nOnly a live Claude sends one, so the outcome no longer depends on what the\nhost's view shows at the socket, which can be a new server reusing the\npane id, or on which process noticed a server's death first. The bound\nserver, the view-based unpark and the restart on a contradicted report\nare removed.\n"
-        },
-        {
-          "sha": "7ffa792ee0e0f20d353de40f6e68ea0b49e3aaca",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T08:34:21-07:00",
-          "message": "fix(bar-window): a parked window session follows a pane only on its own server or its own word\n\ntmux numbers panes afresh in every server, and Claude dies with its\nserver, so a pane id at a socket is not Claude's pane on a new server\nthere. A follower is bound to the first server the host reads its pane\non. A session parked on its follower's report that the pane closed\nfollows again once the host reads the pane on that server, or once the\nsession's own statusline request names the pane while the host reads it.\nA new server's pane with the same id no longer starts a follower for a\ndead session.\n"
-        },
-        {
-          "sha": "7425eb8bd07f8927fa1fd5cc7402fb588b64d64e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T08:14:24-07:00",
-          "message": "fix(bar-window): a lost tmux observation and a follower's failed read each recover on their own\n\nThe host's observer of a tmux server now owns its recovery. A lost\nobservation that is still wanted is observed again after 5 s, doubling to\na minute while it stays lost, through the shared backoff. A statusline\nrequest from that server brings a longer wait down to the first delay and\nnever restarts it directly, so requests at any rate start at most one\nguardian per delay. A loss wakes the followers there once, as it begins,\nand a restart compares against what they were last woken for.\n\nA follower's layout reads go through one scheduler. A wake during a read\nfolds into one more read, and a failed read is read again on the same\nwidening delays, since the host sends no wake while its fields stay equal.\n\nA follower's report that Claude's pane closed parks its session only while\nthe host's view of that server shows no such pane. Otherwise the follower\nrestarts after 5 s, and a parked session follows again once the host reads\nthe pane there.\n"
-        },
-        {
-          "sha": "394aa8aa88af5ee464d9a8ee03308b872811ae76",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T07:36:06-07:00",
-          "message": "test(window): the reservation test runs where tmux splits carry no title, and kills its holder on any failure\n"
-        },
-        {
-          "sha": "93528dc75d869554f741c29928c4ccb0175a4bfc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T07:30:56-07:00",
-          "message": "fix(window): a follower's reserved rows go with it, and only a layout change wakes it\n\n- A window follower holds a private unix socket, and its reservation pane\n  holds a connection to it. The pane turns remain-on-exit off for itself,\n  as the bar pane's does, and ends when the connection does, so the rows go\n  whenever the follower ends, the host's death included. The host's\n  removal, its retries and its \"could not remove\" issue are deleted.\n- The host's observer also reads the pane and client fields a follower\n  lays out from, and wakes the followers on a server only when those\n  differ, or when it loses the server. An option edit no longer costs a\n  tmux read per follower.\n- A follower treats a tmux server that ended as Claude's pane closing.\n- A session's window issue is derived from its demand, the observer's loss\n  of its server and what its follower last said, through MobX, per\n  session. The loss has one home in the observer and is held until a read\n  succeeds.\n- A change in the servers followers lay out on reconciles what the host\n  observes, whatever changed the demand.\n- The host-follower pipe is typed in both directions in one module.\n- A pane's pid and tty are read apart: a pane kept after its process\n  exited has a tty and no pid.\n- The bar pane and the reservation pane resolve tmux through one resolver.\n"
-        },
-        {
-          "sha": "18f30f326c36a73bf968fbe2d274966ffe399776",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T06:45:49-07:00",
-          "message": "docs(daemon): four law citations say what their code does\n\nThe stats record is not a cache, the payload providers are built once in\nthe daemon rather than by each renderer, the faults gate is an exception\ntaken for per-frame cost, and a bundle binding spelled otherwise than\nadmitted is resolved on each request.\n"
-        },
-        {
-          "sha": "da092ad545cb97848cda0ffad13c373a98ccd298",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T06:45:49-07:00",
-          "message": "fix(bar-window): the host removes a gone follower's reserved rows and says when it cannot hear tmux\n\nReview pass 1 on the window follower change.\n\nThe host now names each follower's reservation and removes it once the\nfollower is gone, however it ended, retrying on each read of that server\nuntil tmux confirms. The follower's own release covers only the host's\ndeath. A follower whose server the host cannot observe says so on the bar\nuntil that server is read again, and a reservation the host could not\nremove shows until it is removed.\n\nA viewport pan wakes a read (`after-refresh-client` with a viewport\nflag), and a status redraw does not. A pane's process is one optional\nfact, so a pane that runs nothing holds no Claude and is never compared\nas another process. The host-to-follower commands and the placement are\nparsed once into types.\n"
-        },
-        {
-          "sha": "e2dfe0b100204a4a20e132df2c6cf3769c74d858",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T04:17:49-07:00",
-          "message": "fix(bar-window): the host observes a window follower's tmux server and says when it read it\n\nA follower no longer watches tmux itself, so the host's one observer of\neach server now covers every server a wanted window follower lays out on,\nnot only servers with pane-lane interest. The docs stop describing the\nfollower's own watcher.\n"
-        },
-        {
-          "sha": "8f10e75ba64f708239efb2e2f16968234990b1aa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T04:10:13-07:00",
-          "message": "fix(bar-window): a window follower installs nothing on the tmux server\n\nEach window follower ran its own unattached tmux watcher: dozens of hooks\nper Claude session, a lease option, a blocking wait-for, and a re-read of\nevery pane and client on each event. With many sessions that load pinned\nthe tmux server and made the machine unusable.\n\nThe follower now installs nothing. The host's one observer of each tmux\nserver tells every follower on that server when it read the server again,\nand the follower re-lays out from that. The observer now also hears client\nand window resizes. A reservation is a plain empty split named by its\nsession, so a replacement follower finds the rows its predecessor left.\n"
-        },
-        {
-          "sha": "8be08d836660bae68f9e92d28dcc0ccaca0b2e7f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-28T03:53:23-07:00",
-          "message": "fix(tmux): a pane that runs no process keeps its server's visibility known\n\nThe window bar reserves its rows with an empty split, which has no pid.\nThe visibility snapshot refused the whole server on that row, and every\nstatusline request then respawned the observer, so a node process booted\nabout once a second while any reservation existed.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "16a3ae12c14198828a58d450d983d09102ee63dd",
-      "timestamp": "2026-11-30T21:07:50.095Z",
+      "sha": "c5432970cd2f184fdf81b0aece7d2cdd4945cf3b",
+      "timestamp": "2026-11-30T21:22:33.275Z",
       "commits": [
         {
-          "sha": "16a3ae12c14198828a58d450d983d09102ee63dd",
+          "sha": "c5432970cd2f184fdf81b0aece7d2cdd4945cf3b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:06:11-07:00",
-          "message": "ci: a push whose Mac apps already passed needs no macOS runner (#999)\n\n* ci: a push whose Mac apps already passed needs no macOS runner\n\nGitHub's arm64 macOS pool has been leaving jobs unrun until it cancels them,\nand the URL-handler build ran on every push, so about half of PR gates and\nreleases failed on a build that never started. Its answer depends only on\nthe Mac apps' inputs, which rarely change.\n\nA build that passed is now saved under a hash of those inputs: the Swift\nsources and scripts, the composite action holding the job's steps, and the\npinned image line. A lookup on ubuntu decides whether the macOS job runs at\nall. The Test gate's verdict, now a tested function, takes the saved entry as\nthe Mac apps' one proof, and publish ships the entry's bytes. Release no\nlonger waits on the macOS job, whose skip would skip it.\n\nTicket: brandon-unfiled-3248.vezi\n\n* ci: the Mac apps' proof judges a failed build, keeps the approved helper, and ships attested bytes\n\n- The gate knows `abandoned`, the result GitHub reports for a job no runner\n  took, and a Mac build that ran and failed fails the gate whatever entry\n  another run saved. Each failure is its own annotation.\n- The window helper starts from the published package, so its approved bytes\n  no longer depend on a cache that evicts after a week idle.\n- The Xcode is pinned in the hashed action, so the key names the toolchain.\n- The entry is saved only with every app present, attested on main and tags,\n  and publish ships it only after verifying the attestation, naming the run\n  that built it.\n- Builds of one key on one ref take turns, so a gate never races an upload.\n- actionlint checks every workflow's wiring in Static checks.\n\n* ci: the cache's scope is the Mac apps' trust boundary, and a build that ran answers for itself\n\n- Drop the attestation layer: it bound the bytes to neither the key nor a\n  trusted ref, and every job that can write main's cache already holds a\n  token that can write the repository.\n- A Mac build that passed in this run passes the gate on its own, so a gate\n  never races another run's upload; the concurrency group goes with it. A\n  build that did not run still defers to a passed build found.\n- The gate prints the two facts the Mac verdict rests on, and gates the\n  native builds too, so release needs only the gate.\n- The helper step names whether it kept the published bytes or rebuilt from\n  changed sources, and fails when unchanged sources were rebuilt. The\n  published package's name comes from its manifest.\n\n* ci: release and publish run on the gate's verdict, past a skipped Mac build\n\nGitHub's default job condition is false after any skip up the needs chain,\neven past a gate that ran under always() and passed. The macOS build skips\nwhenever an earlier build is the Mac apps' proof, so release would skip on\nevery push that leaves the Mac apps unchanged, and publish on every tag.\nBoth now read the gate's result as data. A probe run showed the default\ncondition skipped and the explicit one ran past a passing gate, and stayed\nskipped behind a failing one.\n\n* ci: the Mac apps built are exactly the ones listed, and the trust comment gives its true reason\n\n- The build job checks that the files the action left are the list, both\n  ways, so an app the list omits fails before a save instead of missing from\n  the package.\n- The key job's output says what it is: a passed build was found.\n- The verdict names every result, so a new one GitHub reports is a type\n  error rather than a silent default.\n- Publish's restore states the real reason its trust is not new: it already\n  runs package code restored from main's cache.\n\n* ci: the gate's Mac build is documented as needing not run to pass"
+          "timestamp": "2026-11-30T14:21:28-07:00",
+          "message": "fix(bar-window): a window follower installs nothing on the tmux server (#990)\n\nEach window follower ran its own unattached tmux watcher: hooks per Claude session, a lease option, a blocking wait-for, and a full re-read of every pane and client on every event. With many Claude sessions those hooks pinned the tmux server. A window follower now installs nothing on the server, and it hears the server only through the host's one observer of it.\n\n- The host observes every server a wanted window follower is on. Each read also takes the pane and client fields a follower lays out from. The followers on a server are woken when those fields change, once as the host loses the server, and once more at the first read after it. Client and window resizes and a viewport pan wake a read. An option edit or a status redraw wakes none.\n- The host owns recovery of a lost observation. It observes the server again after 5 s, doubling to a minute while it stays lost. A statusline request from that server brings a longer wait down to the first delay.\n- A follower's inset reservation is a pane whose process holds a connection to the follower's private socket, so its rows go whenever the follower ends, however it ends.\n- A follower that finds Claude's pane or its server gone exits, and its session is parked. A pane kept after Claude's process exited counts as gone. A parked session follows again only when its own statusline request names that pane while the host reads a process in it. Every restart of a session's follower waits 5 s, doubling to a minute for each follower in a row that never found Claude's pane. A follower that finds it resets the wait.\n- While the observer has lost a server, each window on it says so through the standard indicator.\n- A pane that runs no process no longer fails the host's snapshot parse. That failure had respawned the observer about once a second.\n- Tests: the window tests use the suite's fixtures, which release themselves at the test's end, and a starved real client's busy line is run again like its blank.\n\nResolves brandon-window-apps-tz22.my4."
         }
       ]
     },

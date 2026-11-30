@@ -2913,11 +2913,11 @@ var require_dist = __commonJS({
           value
         };
       };
-      var _hide = _descriptors ? function(object2, key2, value) {
-        return _objectDp.f(object2, key2, _propertyDesc(1, value));
-      } : function(object2, key2, value) {
-        object2[key2] = value;
-        return object2;
+      var _hide = _descriptors ? function(object3, key2, value) {
+        return _objectDp.f(object3, key2, _propertyDesc(1, value));
+      } : function(object3, key2, value) {
+        object3[key2] = value;
+        return object3;
       };
       var hasOwnProperty2 = {}.hasOwnProperty;
       var _has = function(it, key2) {
@@ -20077,10 +20077,10 @@ var require_writable = __commonJS({
     }
     ObjectDefineProperty(Writable, SymbolHasInstance, {
       __proto__: null,
-      value: function(object2) {
-        if (FunctionPrototypeSymbolHasInstance(this, object2)) return true;
+      value: function(object3) {
+        if (FunctionPrototypeSymbolHasInstance(this, object3)) return true;
         if (this !== Writable) return false;
-        return object2 && object2._writableState instanceof WritableState;
+        return object3 && object3._writableState instanceof WritableState;
       }
     });
     Writable.prototype.pipe = function() {
@@ -46044,16 +46044,16 @@ function isGenerator(obj) {
   }
   return false;
 }
-function addHiddenProp(object2, propName, value) {
-  defineProperty(object2, propName, {
+function addHiddenProp(object3, propName, value) {
+  defineProperty(object3, propName, {
     enumerable: false,
     writable: true,
     configurable: true,
     value
   });
 }
-function addHiddenFinalProp(object2, propName, value) {
-  defineProperty(object2, propName, {
+function addHiddenFinalProp(object3, propName, value) {
+  defineProperty(object3, propName, {
     enumerable: false,
     writable: false,
     configurable: true,
@@ -46079,13 +46079,13 @@ function isPlainES6Map(thing) {
 function isES6Set(thing) {
   return thing != null && Object.prototype.toString.call(thing) === "[object Set]";
 }
-function getPlainObjectKeys(object2) {
-  const keys3 = Object.keys(object2);
-  const symbols2 = Object.getOwnPropertySymbols(object2);
+function getPlainObjectKeys(object3) {
+  const keys3 = Object.keys(object3);
+  const symbols2 = Object.getOwnPropertySymbols(object3);
   if (!symbols2.length) {
     return keys3;
   }
-  return [...keys3, ...symbols2.filter((s) => objectPrototype.propertyIsEnumerable.call(object2, s))];
+  return [...keys3, ...symbols2.filter((s) => objectPrototype.propertyIsEnumerable.call(object3, s))];
 }
 var ownKeys = Reflect.ownKeys;
 function stringifyKey(key) {
@@ -63664,8 +63664,8 @@ var getLocaleOperations = localeOperations.get.bind(localeOperations);
 var setLocaleOperations = localeOperations.set.bind(localeOperations);
 var localeIntl = globalThis.Intl;
 var localeConstructor;
-function localeDescriptorMember(object2, key, member = "value") {
-  const descriptor = localeDescriptor$1(object2, key);
+function localeDescriptorMember(object3, key, member = "value") {
+  const descriptor = localeDescriptor$1(object3, key);
   return descriptor && localeDescriptor$1(descriptor, member)?.value;
 }
 function localeFieldReader(prototype, key) {
@@ -99766,6 +99766,19 @@ function tmuxRun(result, args, socket) {
     reason: `tmux ${args[0]} failed (${failureText(result)})`
   };
 }
+async function tmuxExecutable(launcher, category) {
+  const which = await launcher.launch({
+    ...OWNER_CONTEXT,
+    bin: "/bin/sh",
+    args: ["-c", "command -v tmux"],
+    category,
+    timeoutMs: 2e3
+  });
+  const binary = which.stdout.trim();
+  if (!which.ok || !binary.startsWith("/") || binary.includes("\n"))
+    throw new Error("cannot resolve the tmux executable");
+  return binary;
+}
 async function runTmuxAsync(launcher, hint, category, args, stdinInput) {
   return runTmuxIn(
     launcherIn(launcher, OWNER_CONTEXT),
@@ -103242,23 +103255,31 @@ var FrameFeeds = class {
 
 // src/daemon/pane-visibility.ts
 init_globals();
-function readServerView(raw) {
+function runsProcess(view, pane) {
+  return Boolean(view.panes.get(pane)?.process);
+}
+function readServer(raw) {
   const rows = raw.trimEnd().split("\n");
   const begin = /^B ([1-9]\d*)$/.exec(rows.shift() ?? "");
   if (!begin || rows.pop() !== `E ${begin[1]}` || !Number.isSafeInteger(Number(begin[1])))
     throw new Error("incomplete tmux server snapshot");
   const controlled = /* @__PURE__ */ new Set();
   const panes = [];
+  const layout = [];
   for (const row of rows) {
+    if (/^[LK] /.test(row)) {
+      layout.push(row);
+      continue;
+    }
     const client = /^C (\$\d+) ([01])$/.exec(row);
     if (client) {
       if (client[2] === "1") controlled.add(client[1]);
       continue;
     }
-    const pane = /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+) (\/[^\s]+|-)$/u.exec(
+    const pane = /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-)$/u.exec(
       row
     );
-    if (!pane || !Number.isSafeInteger(Number(pane[8])))
+    if (!pane || pane[8] !== "-" && (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
       throw new Error("unrecognized tmux snapshot row");
     panes.push(pane);
   }
@@ -103266,102 +103287,171 @@ function readServerView(raw) {
   for (const row of panes) {
     const [, id2, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
     const previous2 = result.get(id2);
+    const running = pid2 === "-" ? null : { pid: Number(pid2), tty };
     const shown = Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1");
-    if (previous2 && (previous2.pid !== Number(pid2) || previous2.tty !== tty || previous2.zoomed !== (zoomed === "1")))
+    if (previous2 && (previous2.process?.pid !== running?.pid || previous2.process?.tty !== running?.tty || previous2.zoomed !== (zoomed === "1")))
       throw new Error("inconsistent tmux pane identity or zoom");
     const mouseEnabled = previous2 && previous2.shown === shown ? previous2.mouse && mouse === "1" : previous2?.shown ? previous2.mouse : mouse === "1";
     result.set(id2, {
       shown: shown || previous2?.shown === true,
       zoomed: zoomed === "1",
       mouse: mouseEnabled,
-      pid: Number(pid2),
-      tty
+      process: running
     });
   }
-  return { serverPid: Number(begin[1]), panes: result };
+  return {
+    view: { serverPid: Number(begin[1]), panes: result },
+    layout: layout.join("\n")
+  };
 }
+var RETRY = { okMs: 0, failedMs: 5e3 };
+var RETRY_MAX_MS = 6e4;
 function sameServerView(a, b) {
   if (!a || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
     return false;
   for (const [id2, next2] of b.panes) {
     const pane = a.panes.get(id2);
-    if (!pane || pane.shown !== next2.shown || pane.zoomed !== next2.zoomed || pane.mouse !== next2.mouse || pane.pid !== next2.pid || pane.tty !== next2.tty)
+    if (!pane || pane.shown !== next2.shown || pane.zoomed !== next2.zoomed || pane.mouse !== next2.mouse || pane.process?.pid !== next2.process?.pid || pane.process?.tty !== next2.process?.tty)
       return false;
   }
   return true;
 }
 var PaneVisibility = class {
-  constructor(observer, changed, log) {
+  constructor(observer, heard, log, clock) {
     this.observer = observer;
-    this.changed = changed;
+    this.heard = heard;
     this.log = log;
+    this.clock = clock;
   }
   observer;
-  changed;
+  heard;
   log;
+  clock;
   servers = /* @__PURE__ */ new Map();
+  // [LAW:one-source-of-truth] Why the host cannot hear each server it
+  // observes, held from the observation's end until a read of the server
+  // succeeds, so restarting an observation does not hide its loss.
+  // Observable, so what derives from a loss follows it.
+  losses = observable.map();
+  loss(socket) {
+    return this.losses.get(socket);
+  }
+  // The panes of the server's last read, while it is heard.
+  view(socket) {
+    return this.servers.get(socket)?.view ?? null;
+  }
   shown(hint) {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;
     return !view || view.panes.get(hint.pane)?.shown === true;
   }
   unavailable(socket) {
-    return this.servers.get(socket)?.reason != null;
+    return this.servers.get(socket)?.ended === true;
   }
-  reconcile(wanted, retrySocket) {
+  // `live` is a server a statusline request just came from.
+  reconcile(wanted, live) {
     for (const [socket, observation] of this.servers) {
       if (wanted.has(socket)) continue;
       this.servers.delete(socket);
+      runInAction(() => this.losses.delete(socket));
+      observation.retry?.cancel();
       observation.close?.();
-      if (observation.view) this.changed(socket, null);
+      if (observation.view) this.heard.changed(socket, null);
     }
     for (const socket of wanted) {
       const held = this.servers.get(socket);
-      if (!held || socket === retrySocket && held.reason !== null)
-        this.start(socket);
+      if (!held) this.start(socket);
+      else if (socket === live && held.retry && held.retry.due - this.clock.monotonic() > RETRY.failedMs) {
+        held.lostInRow = 0;
+        this.retryAfter(socket, held, RETRY.failedMs);
+      }
     }
   }
+  // [LAW:single-enforcer] The observation owns its recovery: a server it lost
+  // is observed again while it is wanted, so a follower there is not left deaf
+  // until a statusline request happens to name the server. Dropping or
+  // replacing the observation cancels this.
+  retryAfter(socket, held, ms) {
+    held.retry?.cancel();
+    held.retry = {
+      due: this.clock.monotonic() + ms,
+      cancel: this.clock.after(
+        `tmux observation retry ${socket}`,
+        ms,
+        () => this.start(socket),
+        { unref: true }
+      )
+    };
+  }
   start(socket) {
-    const held = { view: null, reason: null, close: null };
     const prior = this.servers.get(socket);
+    const held = {
+      view: null,
+      // A new observation's first read always wakes the followers: before it
+      // came the loss's wake, after which each read whatever the server then
+      // held, which the host never saw.
+      layout: null,
+      lostInRow: prior?.ended ? prior.lostInRow : 0,
+      ended: false,
+      close: null,
+      retry: null
+    };
     this.servers.set(socket, held);
+    prior?.retry?.cancel();
     prior?.close?.();
     const lost = (reason) => {
-      if (this.servers.get(socket) !== held || held.reason !== null) return;
-      held.reason = reason;
+      if (this.servers.get(socket) !== held || held.ended) return;
+      held.ended = true;
       held.view = null;
-      if (prior?.reason !== reason)
+      held.lostInRow += 1;
+      const fresh = !this.losses.has(socket);
+      if (this.losses.get(socket) !== reason)
         this.log(
           "warn",
           `visibility socket=${JSON.stringify(socket)} unknown: ${reason}`
         );
+      runInAction(() => this.losses.set(socket, reason));
       const close = held.close;
       held.close = null;
       close?.();
-      this.changed(socket, null);
+      this.heard.changed(socket, null);
+      if (fresh) this.heard.moved(socket);
+      this.retryAfter(
+        socket,
+        held,
+        backedOffMs(RETRY, held.lostInRow, RETRY_MAX_MS)
+      );
     };
     try {
       const close = this.observer.observe(socket, {
         lost,
         snapshot: (raw) => {
-          if (this.servers.get(socket) !== held || held.reason !== null) return;
-          let view;
+          if (this.servers.get(socket) !== held || held.ended) return;
+          let read3;
           try {
-            view = readServerView(raw);
+            read3 = readServer(raw);
           } catch (err) {
             lost(err instanceof Error ? err.message : String(err));
             return;
           }
-          if (sameServerView(held.view, view)) return;
-          held.view = view;
-          this.log(
-            "info",
-            `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${[...view.panes].filter(([, p2]) => p2.shown).map(([id2]) => id2).join(",") || "-"}`
-          );
-          this.changed(socket, view);
+          runInAction(() => this.losses.delete(socket));
+          held.lostInRow = 0;
+          const { view } = read3;
+          if (!sameServerView(held.view, view)) {
+            held.view = view;
+            this.log(
+              "info",
+              `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${[...view.panes].filter(([, p2]) => p2.shown).map(([id2]) => id2).join(",") || "-"}`
+            );
+            this.heard.changed(socket, view);
+          }
+          if (held.layout !== read3.layout) {
+            held.layout = read3.layout;
+            this.heard.moved(socket);
+          }
         }
       });
-      if (held.reason !== null || this.servers.get(socket) !== held) close();
+      if (held.ended || this.servers.get(socket) !== held) close();
       else held.close = close;
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));
@@ -103602,11 +103692,12 @@ var TmuxSourceAuthority = class {
   }
   // A later request can lose its tmux hint while an earlier genuine
   // candidate awaits its process record. The host keeps observing that pane
-  // until it is positively absent or no interested session claims it.
+  // until it positively holds no Claude, being gone or running no process,
+  // or no interested session claims it.
   candidates(source, unavailable = false) {
     const held = this.held.get(paneKey(source));
     const view = this.views.get(source.socket);
-    if (!held || view && !view.panes.has(source.pane) || unavailable && !held.located)
+    if (!held || view && !view.panes.get(source.pane)?.process || unavailable && !held.located)
       return /* @__PURE__ */ new Set();
     const sessions = new Set([...held.claims.values()].map((c) => c.sid));
     if (held.owner) sessions.add(held.owner.sid);
@@ -103666,8 +103757,9 @@ var TmuxSourceAuthority = class {
     }
   }
   locate(held, view) {
-    const pane = view?.panes.get(held.source.pane);
-    if (view) held.located = pane !== void 0;
+    const fact = view?.panes.get(held.source.pane);
+    if (view) held.located = fact !== void 0;
+    const pane = fact?.process ?? null;
     const previous2 = held.physical;
     if (view && pane && previous2?.serverPid === view.serverPid && previous2.pid === pane.pid && previous2.tty === pane.tty)
       return;
@@ -104264,6 +104356,36 @@ init_globals();
 init_globals();
 var SOURCE_PANE_CLOSED = 66;
 
+// src/bar-window/wire.ts
+init_globals();
+
+// src/bar-window/presentation.ts
+init_globals();
+
+// src/bar-window/availability.ts
+init_globals();
+
+// src/bar-window/presentation.ts
+var object2 = (item) => item !== null && typeof item === "object" && !Array.isArray(item);
+function readMessage(line) {
+  const data = JSON.parse(line);
+  if (!object2(data) || typeof data.kind !== "string")
+    throw new Error("Expected a window message with a kind");
+  return data;
+}
+
+// src/bar-window/wire.ts
+function encodeHostCommand(command2) {
+  return JSON.stringify(command2) + "\n";
+}
+function readFollowerStatus(line) {
+  const message = readMessage(line);
+  if (message.kind === "following") return { kind: "following" };
+  if (message.kind !== "issue" || typeof message.reason !== "string")
+    throw new Error("Invalid window follower status");
+  return { kind: "issue", reason: message.reason };
+}
+
 // src/renderer-interface/wire.ts
 init_globals();
 var RENDERER_WIRE_VERSION = 25;
@@ -104292,49 +104414,145 @@ function lineSplitter(heard) {
 }
 
 // src/daemon/window-followers.ts
+var RESTART = { okMs: 0, failedMs: 5e3 };
+var RESTART_MAX_MS = 6e4;
 var WindowFollowers = class {
-  constructor(launcher, host, clock, log, supported) {
+  constructor(launcher, host, clock, log, supported, servers) {
     this.launcher = launcher;
     this.host = host;
     this.clock = clock;
-    this.log = log;
     this.supported = supported;
+    this.servers = servers;
+    this.stopLogging = reaction(
+      () => new Map([...this.desired.keys()].map((s) => [s, this.issue(s) ?? ""])),
+      (next2, prior) => {
+        for (const session of /* @__PURE__ */ new Set([...prior.keys(), ...next2.keys()])) {
+          const reason = next2.get(session) ?? "";
+          if ((prior.get(session) ?? "") !== reason)
+            log(
+              reason ? "warn" : "info",
+              `window sid=${JSON.stringify(session)} ${reason || "ready"}`
+            );
+        }
+      },
+      { equals: compareStructural }
+    );
   }
   launcher;
   host;
   clock;
-  log;
   supported;
-  desired = /* @__PURE__ */ new Map();
+  servers;
+  desired = observable.map(
+    {},
+    { deep: false }
+  );
+  // What each session's follower last said, or the host's account of how it
+  // ended, until the next one speaks.
+  said = observable.map();
   active = /* @__PURE__ */ new Map();
-  issues = observable.map();
   waiting = /* @__PURE__ */ new Map();
+  stopLogging;
   closing = false;
+  // [LAW:one-source-of-truth] A session's window issue is derived from its
+  // demand, the host's loss of its server and what its follower last said,
+  // so only its own cause's resolution clears it.
   issue(session) {
-    return this.issues.get(session);
+    const want = this.desired.get(session);
+    if (want === void 0) return void 0;
+    if (want.kind === "refuse") return want.reason;
+    const lost = this.servers.loss(want.pane.socket);
+    if (lost !== void 0)
+      return `The host cannot observe this tmux server: ${lost}`;
+    return this.said.get(session) || void 0;
   }
   report(session, reason) {
-    if ((this.issue(session) ?? "") === reason) return;
-    runInAction(() => {
-      if (reason) this.issues.set(session, reason);
-      else this.issues.delete(session);
+    runInAction(() => this.said.set(session, reason));
+  }
+  live(session, follower) {
+    return !this.closing && !follower.stopping && this.active.get(session) === follower;
+  }
+  // [LAW:single-enforcer] The host's one observer of a tmux server says when
+  // what a follower lays out from may have moved there. A follower installs
+  // nothing on the server to hear it.
+  tmuxMoved(socket) {
+    for (const [session, follower] of this.active)
+      if (this.live(session, follower) && follower.pane.socket === socket)
+        follower.channel.write(encodeHostCommand({ kind: "tmux" }));
+  }
+  // A session parked on its follower's report that Claude's pane closed
+  // follows again on its own word, a statusline request naming that pane,
+  // while the host reads a pane running a process there. Only a live Claude
+  // sends one, so a new server reusing the pane id lifts no dead session's
+  // park, and a follower is never started to find a pane the host reads
+  // nothing in.
+  heardFrom(session, pane) {
+    const wait = this.waiting.get(session);
+    if (wait?.kind === "parked" && paneKey(wait.pane) === paneKey(pane) && this.reads(pane))
+      this.restart(session, wait.pane, wait.ended);
+  }
+  reads(pane) {
+    const view = this.servers.view(pane.socket);
+    return view !== null && runsProcess(view, pane.pane);
+  }
+  // [LAW:single-enforcer] Every start of a session's follower after one
+  // ended waits here, longer for each in a row that never found Claude's
+  // pane, so a follower that cannot follow costs the machine almost nothing
+  // however long that lasts.
+  restart(sid, pane, ended) {
+    this.waiting.set(sid, {
+      kind: "restarting",
+      pane,
+      ended,
+      cancel: this.clock.after(
+        `window follower restart ${sid}`,
+        backedOffMs(RESTART, ended, RESTART_MAX_MS),
+        () => {
+          this.waiting.set(sid, { kind: "due", pane, ended });
+          this.reconcile();
+        },
+        { unref: true }
+      )
     });
-    this.log(
-      reason ? "warn" : "info",
-      `window sid=${JSON.stringify(session)} ${reason || "ready"}`
+  }
+  // The tmux servers a followed session lays out on, which the host observes.
+  sockets() {
+    return new Set(
+      [...this.desired.values()].flatMap(
+        (want) => want.kind === "follow" ? [want.pane.socket] : []
+      )
     );
   }
+  resolve(want) {
+    if (!want.pane)
+      return {
+        kind: "refuse",
+        reason: "The window surface requires an attached local tmux client."
+      };
+    if (!this.supported)
+      return { kind: "refuse", reason: "The window surface requires macOS." };
+    return { kind: "follow", pane: want.pane, placement: want.placement };
+  }
   declare(desired) {
-    this.desired = desired;
+    runInAction(() => {
+      for (const session of [...this.desired.keys()])
+        if (!desired.has(session)) this.desired.delete(session);
+      for (const [session, want] of desired) {
+        const next2 = this.resolve(want);
+        if (!compareStructural(this.desired.get(session), next2))
+          this.desired.set(session, next2);
+        if (next2.kind !== "follow") this.said.delete(session);
+      }
+      for (const session of [...this.said.keys()])
+        if (!desired.has(session)) this.said.delete(session);
+    });
     for (const [sid, wait] of this.waiting) {
-      const pane = desired.get(sid)?.pane;
-      if (!pane || paneKey(pane) !== wait.target) {
-        wait.cancelRetry?.();
+      const want = this.desired.get(sid);
+      if (want?.kind !== "follow" || paneKey(want.pane) !== paneKey(wait.pane)) {
+        if (wait.kind === "restarting") wait.cancel();
         this.waiting.delete(sid);
       }
     }
-    for (const session of [...this.issues.keys()])
-      if (!desired.has(session)) this.report(session, "");
     this.reconcile();
   }
   reconcile() {
@@ -104342,48 +104560,40 @@ var WindowFollowers = class {
     const retiring2 = /* @__PURE__ */ new Set();
     for (const [sid, follower] of this.active) {
       const want = this.desired.get(sid);
-      if (!want?.pane || paneKey(want.pane) !== follower.target) {
+      if (want?.kind !== "follow" || paneKey(want.pane) !== paneKey(follower.pane)) {
         follower.stop();
       } else if (!follower.stopping && want.placement !== follower.placement) {
         follower.placement = want.placement;
         follower.channel.write(
-          JSON.stringify({ kind: "placement", value: want.placement }) + "\n"
+          encodeHostCommand({ kind: "placement", value: want.placement })
         );
       }
-      if (follower.stopping) retiring2.add(follower.target);
+      if (follower.stopping) retiring2.add(paneKey(follower.pane));
     }
     for (const [sid, want] of this.desired) {
-      if (!want.pane) {
-        this.report(
-          sid,
-          "The window surface requires an attached local tmux client."
-        );
-        continue;
+      const wait = this.waiting.get(sid);
+      if (want.kind === "follow" && !this.active.has(sid) && (wait === void 0 || wait.kind === "due") && !retiring2.has(paneKey(want.pane))) {
+        this.waiting.delete(sid);
+        this.start(sid, want.pane, want.placement, wait?.ended ?? 0);
       }
-      if (!this.supported) {
-        this.report(sid, "The window surface requires macOS.");
-        continue;
-      }
-      if (!this.active.has(sid) && !this.waiting.has(sid) && !retiring2.has(paneKey(want.pane)))
-        this.start(sid, want.pane, want.placement);
     }
   }
-  start(sid, pane, placement) {
+  start(sid, pane, placement, ended) {
     let reason = "";
     const heard = (message) => {
       reason = message;
-      if (!this.closing && !follower.stopping && this.active.get(sid) === follower)
-        this.report(sid, message);
+      if (this.live(sid, follower)) this.report(sid, message);
     };
     const stdout2 = lineSplitter((line) => {
+      let status;
       try {
-        const event = JSON.parse(line);
-        if (event?.kind !== "issue" || typeof event.reason !== "string")
-          throw new Error("invalid window status");
-        heard(event.reason);
+        status = readFollowerStatus(line);
       } catch (e) {
         heard(String(e));
+        return;
       }
+      if (status.kind === "following") follower.found = true;
+      else heard(status.reason);
     });
     const stderr2 = lineSplitter(heard);
     const termination = new AbortController();
@@ -104405,9 +104615,13 @@ var WindowFollowers = class {
       category: "bar-window.follower",
       heard: { stdout: stdout2.push, stderr: stderr2.push }
     });
+    const gone = Promise.withResolvers();
     const follower = {
       channel,
-      target: paneKey(pane),
+      pane,
+      ended,
+      found: false,
+      gone: gone.promise,
       placement,
       stopping: false,
       stop: () => {
@@ -104424,44 +104638,39 @@ var WindowFollowers = class {
     };
     this.active.set(sid, follower);
     this.clock.detach(`window follower ${sid}`, async () => {
-      const result = await channel.ended;
-      cancelDeadline?.();
-      stdout2.end();
-      stderr2.end();
-      this.active.delete(sid);
-      if (this.closing) return;
-      if (!follower.stopping && this.desired.has(sid)) {
-        const target = follower.target;
-        if (!result.ok && result.reason === "non-zero" && result.exitCode === SOURCE_PANE_CLOSED) {
-          this.report(sid, "Claude's tmux pane closed");
-          this.waiting.set(sid, { target });
-        } else {
+      try {
+        const result = await channel.ended;
+        cancelDeadline?.();
+        stdout2.end();
+        stderr2.end();
+        this.active.delete(sid);
+        if (this.closing) return;
+        if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
+          const closed = !result.ok && result.reason === "non-zero" && result.exitCode === SOURCE_PANE_CLOSED;
           this.report(
             sid,
-            reason || (result.ok ? "Window follower exited" : whyFailed(result))
+            closed ? "Claude's tmux pane closed" : reason || (result.ok ? "Window follower exited" : whyFailed(result))
           );
-          const cancelRetry = this.clock.after(
-            `window follower restart ${sid}`,
-            5e3,
-            () => {
-              this.waiting.delete(sid);
-              this.reconcile();
-            },
-            { unref: true }
-          );
-          this.waiting.set(sid, { target, cancelRetry });
+          const inRow = follower.found ? 1 : ended + 1;
+          if (closed)
+            this.waiting.set(sid, { kind: "parked", pane, ended: inRow });
+          else this.restart(sid, pane, inRow);
         }
+        this.reconcile();
+      } finally {
+        gone.resolve();
       }
-      this.reconcile();
     });
   }
   async close() {
     this.closing = true;
-    for (const wait of this.waiting.values()) wait.cancelRetry?.();
+    for (const wait of this.waiting.values())
+      if (wait.kind === "restarting") wait.cancel();
     for (const follower of this.active.values()) follower.stop();
     await Promise.all(
-      [...this.active.values()].map((follower) => follower.channel.ended)
+      [...this.active.values()].map((follower) => follower.gone)
     );
+    this.stopLogging();
   }
 };
 
@@ -104587,7 +104796,7 @@ var DeclaredSurfaces = class {
         this.end(state, "tmux server was replaced");
         continue;
       }
-      if (view && !view.panes.has(state.source.pane)) state.lost = true;
+      if (view && !runsProcess(view, state.source.pane)) state.lost = true;
       const slot = state.slot;
       if (view && slot.kind === "legacy" && !view.panes.has(slot.pane.drawing))
         state.slot = { kind: "discover", allowOpen: true };
@@ -104619,8 +104828,8 @@ var DeclaredSurfaces = class {
       };
     }
     const drawing2 = view?.panes.get(hello.drawing);
-    if (drawing2 && drawing2.pid !== hello.followerPid) {
-      stream.refused("tmux drawing pane belongs to another process");
+    if (drawing2 && drawing2.process?.pid !== hello.followerPid) {
+      stream.refused("tmux drawing pane does not run this follower");
       return () => {
       };
     }
@@ -104777,9 +104986,9 @@ var DeclaredSurfaces = class {
           continue;
         }
         const fact = known ? view.panes.get(c.hello.drawing) : void 0;
-        if (fact && fact.pid !== c.hello.followerPid) {
+        if (fact && fact.process?.pid !== c.hello.followerPid) {
           this.remove(s, c);
-          c.stream.refused("tmux drawing pane belongs to another process");
+          c.stream.refused("tmux drawing pane does not run this follower");
           continue;
         }
         if ((enabled || slot.phase === "subscribed") && (fact || c.assignment)) {
@@ -108251,13 +108460,6 @@ function createDaemon(inputs) {
     clock,
     log
   );
-  const windowFollowers = new WindowFollowers(
-    launcher,
-    { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
-    clock,
-    log,
-    inputs.nativeWindowSupported
-  );
   const physical = /* @__PURE__ */ new Map();
   let enabledPanes = /* @__PURE__ */ new Set();
   const confirmedLocations = /* @__PURE__ */ new Map();
@@ -108305,6 +108507,7 @@ function createDaemon(inputs) {
     requestChanged: (session) => {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
+      if (req?.hints.tmux) windowFollowers.heardFrom(session, req.hints.tmux);
       reconcileTmux(req?.hints.tmux?.socket, req ?? void 0);
     },
     shown: (req) => paneVisibility.shown(req.hints.tmux),
@@ -108330,12 +108533,29 @@ function createDaemon(inputs) {
   });
   const paneVisibility = new PaneVisibility(
     inputs.tmuxObserver(launcher, bundle.node, bundle.path, host.tmp),
-    (socket, view) => {
-      authority.observed(socket, view);
-      declaredSurfaces.observed(socket, view);
-      frameFeeds.announce();
+    {
+      changed: (socket, view) => {
+        authority.observed(socket, view);
+        declaredSurfaces.observed(socket, view);
+        frameFeeds.announce();
+      },
+      moved: (socket) => windowFollowers.tmuxMoved(socket)
     },
-    log
+    log,
+    clock
+  );
+  const windowFollowers = new WindowFollowers(
+    launcher,
+    { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
+    clock,
+    log,
+    inputs.nativeWindowSupported,
+    paneVisibility
+  );
+  const stopObservingWindows = reaction(
+    () => windowFollowers.sockets(),
+    () => clock.defer("tmux reconcile", () => reconcileTmux()),
+    { equals: compareStructural }
   );
   function reportSource(req, incoming = false) {
     const pane = req.hints.tmux;
@@ -108362,7 +108582,7 @@ function createDaemon(inputs) {
         );
     }
   }
-  function reconcileTmux(retry, changed) {
+  function reconcileTmux(live, changed) {
     if (!serving()) return;
     const sources = /* @__PURE__ */ new Map();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
@@ -108387,7 +108607,8 @@ function createDaemon(inputs) {
     for (const req of frameFeeds.watchedRequests()) {
       if (req.hints.tmux) sockets.add(req.hints.tmux.socket);
     }
-    paneVisibility.reconcile(sockets, retry);
+    for (const socket of windowFollowers.sockets()) sockets.add(socket);
+    paneVisibility.reconcile(sockets, live);
     if ([...sources.keys()].some((key) => !previous2.has(key))) {
       for (const req of frameFeeds.knownRequests()) {
         if (req.hints.tmux && !previous2.has(paneKey(req.hints.tmux)))
@@ -108832,7 +109053,13 @@ function createDaemon(inputs) {
       ...rendererSteps("close-journal"),
       ["pane subscribers close", () => declaredSurfaces.close()],
       ["pane authority close", () => authority.close()],
-      ["tmux observations close", () => paneVisibility.reconcile(/* @__PURE__ */ new Set())],
+      [
+        "tmux observations close",
+        () => {
+          stopObservingWindows();
+          paneVisibility.reconcile(/* @__PURE__ */ new Set());
+        }
+      ],
       ["window followers close", () => windowFollowers.close()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what
       // is in flight is terminated, whichever owner's work it was, and the
@@ -109393,14 +109620,23 @@ var import_node_path31 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/tmux-observer-hooks.ts
 init_globals();
+
+// src/bar-window/layout-facts.ts
+init_globals();
+var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}";
+var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+
+// src/daemon/tmux-observer-hooks.ts
 var events = /* @__PURE__ */ new Set([
   "client-attached",
   "client-detached",
   "client-session-changed",
+  "client-resized",
   "session-created",
   "session-closed",
   "session-window-changed",
   "window-layout-changed",
+  "window-resized",
   "window-pane-changed",
   "window-linked",
   "window-unlinked",
@@ -109419,7 +109655,8 @@ var events = /* @__PURE__ */ new Set([
   "after-swap-window",
   "after-split-window",
   "after-set-hook",
-  "after-set-option"
+  "after-set-option",
+  "after-refresh-client"
 ]);
 var globalContext = "%4294967296";
 var command = (...words3) => words3.map(singleQuoted).join(" ");
@@ -109431,7 +109668,7 @@ var hookOpening = opening(actionOf(""));
 var observerHook = (token) => opening(actionOf(token)) + '}"';
 var installing = ["set-option", "-qo"];
 var retiring = ["set-hook", "-u"];
-var paneFacts = "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{pane_pid} #{?pane_tty,#{pane_tty},-}";
+var paneFacts = "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}";
 function scopeArgs(scope) {
   switch (scope[0]) {
     case "g":
@@ -109564,7 +109801,9 @@ var ObserverServer = class {
     const wake = `if-shell -F '#{${this.waiting}}' { set-option -su ${this.waiting} ; wait-for -S ${this.prefix} }`;
     const changed = `set-option -s ${this.scopesDirty} 1 ; set-option -s ${this.dirty} 1 ; ${wake}`;
     const external = `#{!:#{&&:${edit},${observerEdit}}}`;
-    const action2 = `if-shell -F '#{&&:${this.current},${external}}' { ${changed} }`;
+    const viewport = ["c", "C", "U", "D", "L", "R"].map((flag2) => `#{hook_flag_${flag2}}`).join("");
+    const moved = `#{||:#{!=:#{hook},after-refresh-client},${viewport}}`;
+    const action2 = `if-shell -F '#{&&:${this.current},#{&&:${external},${moved}}}' { ${changed} }`;
     await this.program([
       command("set-option", "-so", this.live, "1"),
       command("set-option", "-so", this.dirty, "1"),
@@ -109623,6 +109862,8 @@ var ObserverServer = class {
         command("display-message", "-p", "B #{pid}"),
         command("list-panes", "-a", "-F", paneFacts),
         command("list-clients", "-F", "C #{session_id} #{client_control_mode}"),
+        command("list-panes", "-a", "-F", `L ${PANE_LAYOUT}`),
+        command("list-clients", "-F", `K ${CLIENT_LAYOUT}`),
         command("display-message", "-p", "E #{pid}")
       ],
       this.current
@@ -110000,16 +110241,7 @@ function productionBarPaneEdge(launcher) {
     async open(source, serverPid, host, instance) {
       if (!INSTANCE.test(instance))
         throw new Error("invalid bar pane instance");
-      const which = await launcher.launch({
-        ...OWNER_CONTEXT,
-        bin: "/bin/sh",
-        args: ["-c", "command -v tmux"],
-        category: "lane.tmux",
-        timeoutMs: 2e3
-      });
-      const binary = which.stdout.trim();
-      if (!which.ok || !binary.startsWith("/") || binary.includes("\n"))
-        throw new Error("cannot resolve the tmux executable for the bar pane");
+      const binary = await tmuxExecutable(launcher, "lane.tmux");
       const argv2 = [
         ...host.node,
         host.bundle,
