@@ -4,15 +4,22 @@
     {
       "version": "pr-995",
       "ref": "refs/pull/995/merge",
-      "sha": "071aaa4ca76207d37953e1b8fd8a4019b7405e1a",
-      "timestamp": "2026-11-30T15:23:31.032Z",
+      "sha": "194db8d3161810965a53a2b6f6f4df28ab08f4d7",
+      "timestamp": "2026-11-30T15:33:18.422Z",
       "commits": [
         {
-          "sha": "071aaa4ca76207d37953e1b8fd8a4019b7405e1a",
+          "sha": "194db8d3161810965a53a2b6f6f4df28ab08f4d7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T15:22:10Z",
-          "message": "Merge da130c7fdba073c10675bc9bc167d0fc8656ae68 into a36dd9367976fb4ef88b7124eb057f131537374f\n"
+          "timestamp": "2026-11-30T15:31:59Z",
+          "message": "Merge ec19e305680cf8f8125151ba03aace0f1a4ad465 into a36dd9367976fb4ef88b7124eb057f131537374f\n"
+        },
+        {
+          "sha": "ec19e305680cf8f8125151ba03aace0f1a4ad465",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:31:46-07:00",
+          "message": "docs(click-stages): the preset floor's cast and the rounding say what they hold\n"
         },
         {
           "sha": "da130c7fdba073c10675bc9bc167d0fc8656ae68",
