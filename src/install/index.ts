@@ -302,13 +302,13 @@ function stageRenderer(
 // the contract — every entry flavor locates the bundle via ../dist/index.mjs.
 // `dir` is where it is staged — the user's stable path (`supportDir`), or a
 // test's own.
-function stageRuntime(
+async function stageRuntime(
   sources: RuntimeSources,
   dir: string,
   platform: NodeJS.Platform,
   changes: InstallChanges,
   launcher: InstallWorld["launcher"],
-): StagedRuntime {
+): Promise<StagedRuntime> {
   const distPath = stagedDistPath(dir);
   const binPath = stagedBinPath(dir);
   changes.mkdir(path.dirname(distPath));
@@ -319,10 +319,12 @@ function stageRuntime(
     sources.renderer.cli,
     fs.statSync(sources.dist).mode & 0o777,
   );
-  if (platform === "darwin") stageWindow(sources.dist, dir, changes, launcher);
+  if (platform === "darwin")
+    await stageWindow(sources.dist, dir, changes, launcher);
   // A directory staged whole, so no file of an older launcher outlives it.
-  changes.replaceDir(path.join(path.dirname(distPath), ATTACH_DIR), (staging) =>
-    fs.cpSync(sources.attach, staging, { recursive: true }),
+  await changes.replaceDir(
+    path.join(path.dirname(distPath), ATTACH_DIR),
+    async (staging) => fs.cpSync(sources.attach, staging, { recursive: true }),
   );
   stageFile(
     changes,
@@ -350,18 +352,24 @@ function stageRuntime(
 }
 
 // The runtime staged on its own, as one change that stands or is put back.
-function runStageRuntime(
+async function runStageRuntime(
   sourceDist: string,
   dir: string,
   platform: NodeJS.Platform,
   launcher: InstallWorld["launcher"],
-): StagedRuntime {
+): Promise<StagedRuntime> {
   const sources = runtimeSources(sourceDist, platform);
   return changeInstallation(
     { host: { home: path.dirname(dir) }, launcher },
-    (changes) => {
-      const staged = stageRuntime(sources, dir, platform, changes, launcher);
-      return () => staged;
+    async (changes) => {
+      const staged = await stageRuntime(
+        sources,
+        dir,
+        platform,
+        changes,
+        launcher,
+      );
+      return async () => staged;
     },
   );
 }
@@ -425,22 +433,22 @@ function prepareForwardDirectory(host: Host, changes: InstallChanges): void {
   checkOwnedPrivateDir(socketDir);
 }
 
-function buildUrlHandler(
+async function buildUrlHandler(
   forwarder: string,
   { host, launcher }: InstallWorld,
   changes: InstallChanges,
-): void {
+): Promise<void> {
   const bundle = appBundlePath(host);
   process.stdout.write(`Building ${bundle}\n`);
   changes.mkdir(path.dirname(bundle));
-  changes.replaceDir(bundle, (staging) => {
+  await changes.replaceDir(bundle, async (staging) => {
     const executable = forwarderExecutable(staging);
     fs.mkdirSync(path.dirname(executable), { recursive: true });
     fs.copyFileSync(forwarder, executable);
     fs.chmodSync(executable, 0o755);
     fs.writeFileSync(path.join(staging, "Contents", "Info.plist"), infoPlist());
 
-    const signed = launcher.launchSync({
+    const signed = await launcher.launch({
       ...OWNER_CONTEXT,
       bin: "/usr/bin/codesign",
       args: ["--force", "--sign", "-", staging],
@@ -457,14 +465,17 @@ function buildUrlHandler(
 // install's effects outside the user's files, so they run after every file
 // is written: a failure here still puts the files back, and no file step
 // fails after them.
-function registerUrlHandler({ host, launcher }: InstallWorld): void {
+async function registerUrlHandler({
+  host,
+  launcher,
+}: InstallWorld): Promise<void> {
   const bundle = appBundlePath(host);
   // [LAW:no-ambient-temporal-coupling] Launch Services reuses a running app,
   // so upgrading must quit the resident forwarder before registering its replacement.
   // killall exits 1 when no process matches, which is the other legal state
   // here: the app is only ever ours, in our own home, so no other exit 1 cause
   // (another user's process) applies.
-  const quit = launcher.launchSync({
+  const quit = await launcher.launch({
     ...OWNER_CONTEXT,
     bin: "/usr/bin/killall",
     args: [APP_NAME],
@@ -481,7 +492,7 @@ function registerUrlHandler({ host, launcher }: InstallWorld): void {
   );
 
   process.stdout.write(`Registering ${URL_SCHEME}:// with Launch Services\n`);
-  const lsr = launcher.launchSync({
+  const lsr = await launcher.launch({
     ...OWNER_CONTEXT,
     bin: "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
     args: ["-f", bundle],
@@ -497,19 +508,19 @@ function registerUrlHandler({ host, launcher }: InstallWorld): void {
 
 // Both installer commands prepare the same runtime and platform-owned app: the
 // runtime staged, and the app registered once it is in place.
-function prepareInstallation(
+async function prepareInstallation(
   bundle: string,
   world: InstallWorld,
   platform: NodeJS.Platform,
   changes: InstallChanges,
-): Finish<void> {
+): Promise<Finish<void>> {
   const forwarder =
     platform === "darwin"
       ? resolveForwarder(bundle, platform, world.host)
       : null;
   const sources = runtimeSources(bundle, platform);
   if (forwarder !== null) prepareForwardDirectory(world.host, changes);
-  stageRuntime(
+  await stageRuntime(
     sources,
     supportDir(world.host, platform),
     platform,
@@ -518,21 +529,21 @@ function prepareInstallation(
   );
   if (forwarder === null) {
     changes.report("Skipping URL handler (cmd-click verbs are macOS-only).\n");
-    return () => {};
+    return async () => {};
   }
-  buildUrlHandler(forwarder, world, changes);
+  await buildUrlHandler(forwarder, world, changes);
   return () => registerUrlHandler(world);
 }
 
-export function runInstallUrlHandler(
+export async function runInstallUrlHandler(
   bundle: string,
   world: InstallWorld,
   platform: NodeJS.Platform,
-): void {
+): Promise<void> {
   // Preconditions before any side effect: on a non-mac this fails with zero
   // files written, not after staging the runtime.
   ensureMacOS(platform);
-  changeInstallation(world, (changes) =>
+  await changeInstallation(world, (changes) =>
     prepareInstallation(bundle, world, platform, changes),
   );
 }
@@ -682,14 +693,14 @@ function installOptions(args: readonly string[]): { readonly force: boolean } {
 // first change, and a step that fails puts back each change before it
 // (src/install/changes.ts). Its last file is the host bundle's record, which
 // a statusline that runs another bundle, or does not say, leaves as it was.
-export function install(
+export async function install(
   args: readonly string[],
   bundle: string,
   world: RecordWorld,
   platform: NodeJS.Platform,
-): Recording {
+): Promise<Recording> {
   const { force } = installOptions(args);
-  return changeInstallation(world, (changes) => {
+  return changeInstallation(world, async (changes) => {
     const dir = supportDir(world.host, platform);
     const settingsPath = world.claudeSettings.userFile;
     const settings = planSettings(
@@ -708,7 +719,12 @@ export function install(
       changes,
     );
 
-    const register = prepareInstallation(bundle, world, platform, changes);
+    const register = await prepareInstallation(
+      bundle,
+      world,
+      platform,
+      changes,
+    );
 
     const { change } = settings;
     if (change.kind === "set") {
@@ -727,9 +743,9 @@ export function install(
     // [LAW:no-ambient-temporal-coupling] The record is a file, so it lands
     // before the app is registered: no file step follows an effect outside
     // the user's files.
-    return () => {
-      const recording = record();
-      register();
+    return async () => {
+      const recording = await record();
+      await register();
       return recording;
     };
   });
@@ -743,16 +759,13 @@ export async function runInstall(
   world: World & RecordWorld,
   platform: NodeJS.Platform,
 ): Promise<number> {
-  const recording = install(args, bundle, world, platform);
+  const recording = await install(args, bundle, world, platform);
   const fails = recordingFails(recording);
   process[fails ? "stderr" : "stdout"].write(installMessage(recording));
 
-  // Last: a stale-version warning is the final thing on screen, and the
-  // lookup starts only after the synchronous work above — spawnSync blocks
-  // the event loop, so a fetch started earlier could not progress and would
-  // burn its timeout budget idle. [LAW:no-ambient-temporal-coupling] The
-  // staged runtime works either way; the verdict informs, it never fails the
-  // install. [LAW:no-silent-failure]
+  // Last: a stale-version warning is the final thing on screen.
+  // [LAW:no-ambient-temporal-coupling] The staged runtime works either way;
+  // the verdict informs, it never fails the install. [LAW:no-silent-failure]
   const report = currencyReport(
     PACKAGE_NAME,
     assessCurrency(

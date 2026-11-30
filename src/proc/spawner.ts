@@ -11,11 +11,8 @@
 
 import {
   spawn,
-  spawnSync,
   type ChildProcess,
   type SpawnOptions,
-  type SpawnSyncOptionsWithStringEncoding,
-  type SpawnSyncReturns,
 } from "node:child_process";
 
 // The part of a child that a launch reads. A narrow type, so a fake child is
@@ -41,11 +38,6 @@ export interface Spawner {
     args: readonly string[],
     options: SpawnOptions,
   ): SpawnedChild;
-  spawnSync(
-    bin: string,
-    args: readonly string[],
-    options: SpawnSyncOptionsWithStringEncoding,
-  ): SpawnSyncReturns<string>;
   // Signals a waited child's whole process group (it leads its own).
   // [LAW:no-silent-failure] exception: ESRCH is the group already gone — the
   // state this call exists to reach; any other failure propagates, but for a
@@ -83,7 +75,6 @@ function leaderRefuses(pid: number): boolean {
 
 export const systemSpawner: Spawner = {
   spawn: (bin, args, options) => spawn(bin, args, options),
-  spawnSync: (bin, args, options) => spawnSync(bin, args, options),
   signalGroup: (pid, sig) => {
     try {
       process.kill(-pid, sig);

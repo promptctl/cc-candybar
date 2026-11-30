@@ -9,16 +9,18 @@
 // closed owner's work is refused by that owner however many others are running.
 //
 // [LAW:one-type-per-behavior] `exec`/`execFile`/`spawn` and their sync twins
-// are seven names for one act. `LaunchOpts` is the single shape; sync vs async
-// is a separate function pair, not a config flag.
+// are seven names for one act. `LaunchOpts` is the single shape, and a waited
+// launch has one form: it is awaited. A blocking form cannot end the child's
+// group, because nothing in the process runs while `spawnSync` holds it: no
+// timer can signal the group and no lifeline can be told the group's id.
 //
 // [LAW:dataflow-not-control-flow] Categories flow through one boundary as
 // data; the body is the same code path for every category. The metering layer
 // reads the category off the request, not off the call site.
 //
 // [LAW:types-are-the-program] (kz8.6) Process lifetime is encoded in the
-// operation, not in a flag. `launch`/`launchSync` are *waited*: the child is
-// reaped before the caller resumes, so it cannot outlive its frame (the one
+// operation, not in a flag. `launch` is *waited*: the child is reaped before
+// the caller resumes, so it cannot outlive its frame (the one
 // exception is a group the launcher was refused to signal: `signal-refused`).
 // `launchDetachedSync` is the *orphan*: it detaches and unrefs, deliberately
 // outliving its caller — the daemon-handoff escape hatch, used only by the
@@ -38,7 +40,6 @@
 // timeout, its caller's `signal`, its own exit, or the lifeline (below) when
 // the process that launched it ends.
 
-import { peerClosedPipe } from "./pipe";
 import { existsSync, readFileSync } from "node:fs";
 import type { Socket } from "node:net";
 import type { Readable, Writable } from "node:stream";
@@ -966,7 +967,7 @@ async function launchPiped(
   });
 }
 
-// [LAW:single-enforcer] Both captured launches report the same exit. A peer
+// [LAW:single-enforcer] Every captured launch reports its exit here. A peer
 // leaving its input unread can change how the pipe ends, never how it exited.
 function childVerdict(
   exitCode: number | null,
@@ -981,72 +982,6 @@ function childVerdict(
     exitCode,
     signal,
   };
-}
-
-// Sync variant. For callers that genuinely cannot be async — the spawn
-// outcome must be settled before the function returns.
-function launchBlocking(state: LaunchState, opts: LaunchOpts): LaunchResult {
-  const { stats, clock } = state.scope;
-  const refused = admit(state, opts.category);
-  if (refused !== null) return refused;
-  const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
-
-  try {
-    const result = state.spawner.spawnSync(opts.bin, opts.args ?? [], {
-      cwd: childDirectory(opts.cwd),
-      env: childEnv(state.scope, opts),
-      input: opts.stdinInput,
-      timeout:
-        opts.timeoutMs && opts.timeoutMs > 0 ? opts.timeoutMs : undefined,
-      stdio: ["pipe", "pipe", "pipe"],
-      encoding: "utf8",
-    });
-
-    stats?.onEnd(opts.category, elapsedMs(clock, t0));
-
-    const stdout = typeof result.stdout === "string" ? result.stdout : "";
-    const stderr = typeof result.stderr === "string" ? result.stderr : "";
-
-    // Node sets `error` for ETIMEDOUT and ENOENT; distinguish by code.
-    // [LAW:no-silent-failure] exception: EPIPE and ECONNRESET (macOS, a peer
-    // mid-close) are input the child left unread; its exit stays the verdict,
-    // as in `launch`.
-    const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
-    if (
-      result.error &&
-      (!peerClosedPipe(result.error) ||
-        (result.status === null && result.signal === null))
-    ) {
-      const reason: "timeout" | "spawn-error" =
-        code === "ETIMEDOUT" ? "timeout" : "spawn-error";
-      return {
-        ok: false,
-        reason,
-        stdout,
-        stderr,
-        exitCode: null,
-        signal: result.signal ?? null,
-        error:
-          reason === "timeout"
-            ? timedOutError(opts.timeoutMs ?? 0)
-            : spawnErrorText(result.error, opts.cwd),
-      };
-    }
-
-    return childVerdict(result.status, result.signal, { stdout, stderr });
-  } catch (err) {
-    stats?.onEnd(opts.category, elapsedMs(clock, t0));
-    return {
-      ok: false,
-      reason: "spawn-error",
-      stdout: "",
-      stderr: "",
-      exitCode: null,
-      signal: null,
-      error: spawnErrorText(err, opts.cwd),
-    };
-  }
 }
 
 // [LAW:single-enforcer] The one orphan operation: a detached, unref'd,
@@ -1332,17 +1267,6 @@ function landVerdict(
   }
 }
 
-// [LAW:types-are-the-program] The launch that holds its caller's loop until the
-// child's pipes close, so a detached descendant holding them holds the loop.
-// Only a process holding no loop that anyone waits on takes it: install, the
-// the daemon's tmux restore once serving has stopped. A
-// daemon's launcher has no such property at all. The process's launcher is
-// this one-shot launcher under a narrower type, so its owners are held to
-// `Launcher` by the type and the lint rule, not by the object's shape.
-export interface OneShotLauncher extends Launcher {
-  launchSync(opts: LaunchOpts): LaunchResult;
-}
-
 export interface Settled {
   // Launches the OS refused to end, whose children still run.
   readonly unreaped: readonly LaunchCategory[];
@@ -1369,35 +1293,11 @@ export type LaunchOwner = Pick<LaunchScope, "inherited" | "signal"> &
 
 // [LAW:no-ambient-temporal-coupling] An aborted scope ends what is in flight
 // and refuses what comes after, for good, whichever other launchers run.
-// [LAW:one-type-per-behavior] The daemon's launcher has no blocking form at
-// all, so no cast or `in` check reaches one.
 export function createLauncher(
   owner: LaunchOwner,
   clock: Timekeeper,
   spawner: Spawner,
 ): TestableLauncher {
-  return launcherWithState(owner, clock, spawner).launcher;
-}
-
-// The same launcher, with its blocking form added: for the process's one-shot
-// launcher and the tests of that form.
-export function createOneShotLauncher(
-  owner: LaunchOwner,
-  clock: Timekeeper,
-  spawner: Spawner,
-): TestableLauncher & OneShotLauncher {
-  const { launcher, state } = launcherWithState(owner, clock, spawner);
-  return { ...launcher, launchSync: (opts) => launchBlocking(state, opts) };
-}
-
-function launcherWithState(
-  owner: LaunchOwner,
-  clock: Timekeeper,
-  spawner: Spawner,
-): {
-  launcher: TestableLauncher;
-  state: LaunchState;
-} {
   const launcher: TestableLauncher = {
     clock,
     launch: (opts) => track(state, launchWaited(state, opts)),
@@ -1465,5 +1365,5 @@ function launcherWithState(
     },
     { once: true },
   );
-  return { launcher, state };
+  return launcher;
 }

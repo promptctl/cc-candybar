@@ -16,7 +16,6 @@ import type { SpawnedChild, Spawner } from "./spawner";
 
 // Read off the port, so this file names nothing of the OS's module.
 type SpawnOptions = Parameters<Spawner["spawn"]>[2];
-type SpawnSyncReturns = ReturnType<Spawner["spawnSync"]>;
 
 // What a program does once started.
 export interface Behaviour {
@@ -283,47 +282,6 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
       return { end: () => void (over = true) };
     },
     spawn: start,
-    spawnSync: (bin, args, options): SpawnSyncReturns => {
-      const behaviour = behaviourOf(bin, args);
-      const none = { pid: 0, output: [null, "", ""], stdout: "", stderr: "" };
-      if (behaviour === undefined) {
-        return {
-          ...none,
-          status: null,
-          signal: null,
-          error: errno("ENOENT", "spawnSync", bin),
-        };
-      }
-      if (
-        !Number.isFinite(behaviour.runsFor) ||
-        (options.timeout !== undefined && behaviour.runsFor > options.timeout)
-      ) {
-        // A blocking launch cannot wait on a clock: one that never ends has
-        // only its own timeout to end it.
-        if (options.timeout === undefined) {
-          throw new Error(
-            `spawnSync(${bin}): the program never exits and the call has no timeout, so it would block for good`,
-          );
-        }
-        return {
-          ...none,
-          status: null,
-          signal: "SIGTERM",
-          error: errno("ETIMEDOUT", "spawnSync", bin),
-        };
-      }
-      const input = options.input === undefined ? "" : String(options.input);
-      const stdout = `${behaviour.stdout ?? ""}${behaviour.stdin === "echo" ? input : ""}`;
-      const stderr = behaviour.stderr ?? "";
-      return {
-        pid: 0,
-        output: [null, stdout, stderr],
-        stdout,
-        stderr,
-        status: behaviour.exitCode,
-        signal: null,
-      };
-    },
     signalGroup: (pid, sig) => {
       const group = groups.get(pid);
       if (group === undefined || group.ended()) return;

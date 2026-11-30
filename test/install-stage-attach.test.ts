@@ -10,7 +10,7 @@ import path from "node:path";
 import { __test__ as installer } from "../src/install/index";
 const runStageRuntime = (source: string, dir: string, platform: NodeJS.Platform) =>
   installer.runStageRuntime(source, dir, platform, {
-    launchSync: () => ({ok:true, exitCode:0, stdout:"test installer start", stderr:""}),
+    launch: async () => ({ok:true, exitCode:0, stdout:"test installer start", stderr:""}),
   });
 import { attachLauncherOf, attachPreloadOf, ATTACH_DIR } from "../src/attach-launcher";
 
@@ -53,28 +53,28 @@ describe("staging the runtime", () => {
     return path.join(root, "dist", "index.mjs");
   };
 
-  test("the launcher is staged beside the staged bundle, and a stale one is replaced whole", () => {
-    const staged = runStageRuntime(pkg("// launcher v1\n"), stage, process.platform);
+  test("the launcher is staged beside the staged bundle, and a stale one is replaced whole", async () => {
+    const staged = await runStageRuntime(pkg("// launcher v1\n"), stage, process.platform);
     const stale = path.join(path.dirname(staged.distPath), ATTACH_DIR, "src", "gone.js");
     fs.writeFileSync(stale, "// from an older release\n");
     fs.writeFileSync(attachLauncherOf(path.join(home, "pkg", "dist", "index.mjs")), "// launcher v2\n");
-    runStageRuntime(path.join(home, "pkg", "dist", "index.mjs"), stage, process.platform);
+    await runStageRuntime(path.join(home, "pkg", "dist", "index.mjs"), stage, process.platform);
     expect(staged.distPath.startsWith(stage)).toBe(true);
     expect(fs.readFileSync(attachLauncherOf(staged.distPath), "utf8")).toBe("// launcher v2\n");
     expect(fs.existsSync(stale)).toBe(false);
   });
 
-  test("an installed executable is replaced without changing bytes held by old readers", () => {
+  test("an installed executable is replaced without changing bytes held by old readers", async () => {
     const sourceDist = pkg("// launcher\n");
     const source = path.join(home, "pkg", "bin", "cc-candybar");
     const old = "#!/bin/sh\necho first\n";
     const next = "#!/bin/sh\necho second\n";
     fs.writeFileSync(source, old);
-    const { binPath } = runStageRuntime(sourceDist, stage, process.platform);
+    const { binPath } = await runStageRuntime(sourceDist, stage, process.platform);
     const installed = fs.openSync(binPath, "r");
     try {
       fs.writeFileSync(source, next);
-      runStageRuntime(sourceDist, stage, process.platform);
+      await runStageRuntime(sourceDist, stage, process.platform);
       expect(fs.readFileSync(installed, "utf8")).toBe(old);
       expect(fs.readFileSync(binPath, "utf8")).toBe(next);
       const info = fs.statSync(binPath);
@@ -85,74 +85,74 @@ describe("staging the runtime", () => {
     }
   });
 
-  test("a package with no launcher is refused, naming where it looked", () => {
-    expect(() => runStageRuntime(pkg(null), stage, process.platform)).toThrow(
+  test("a package with no launcher is refused, naming where it looked", async () => {
+    await expect(runStageRuntime(pkg(null), stage, process.platform)).rejects.toThrow(
       /attach launcher was not found at .*dist\/cc-extra/,
     );
   });
 
-  test("staging from the staged runtime itself leaves the launcher in place", () => {
-    const staged = runStageRuntime(pkg("// launcher\n"), stage, process.platform);
-    runStageRuntime(staged.distPath, stage, process.platform);
+  test("staging from the staged runtime itself leaves the launcher in place", async () => {
+    const staged = await runStageRuntime(pkg("// launcher\n"), stage, process.platform);
+    await runStageRuntime(staged.distPath, stage, process.platform);
     expect(fs.readFileSync(attachLauncherOf(staged.distPath), "utf8")).toBe("// launcher\n");
   });
 
-  test("the preload that starts Claude Code under the launcher is staged beside the staged bundle", () => {
-    const staged = runStageRuntime(pkg("// launcher\n", "// preload v1\n"), stage, process.platform);
+  test("the preload that starts Claude Code under the launcher is staged beside the staged bundle", async () => {
+    const staged = await runStageRuntime(pkg("// launcher\n", "// preload v1\n"), stage, process.platform);
     fs.writeFileSync(attachPreloadOf(path.join(home, "pkg", "dist", "index.mjs")), "// preload v2\n");
-    runStageRuntime(path.join(home, "pkg", "dist", "index.mjs"), stage, process.platform);
+    await runStageRuntime(path.join(home, "pkg", "dist", "index.mjs"), stage, process.platform);
     expect(fs.readFileSync(attachPreloadOf(staged.distPath), "utf8")).toBe("// preload v2\n");
   });
 
-  test("an upgrade retains the previous renderer and collects older modules", () => {
+  test("an upgrade retains the previous renderer and collects older modules", async () => {
     const source = pkg("// launcher");
     const dist = path.join(stage, "dist");
-    const installVersion = (version: string) => {
+    const installVersion = async (version: string) => {
       packagedRuntime(path.dirname(path.dirname(source)), version);
-      runStageRuntime(source, stage, process.platform);
+      await runStageRuntime(source, stage, process.platform);
       return rendererAssetName(rendererAssetOf(dist).digest);
     };
-    const first = installVersion("first");
-    const previous = installVersion("previous");
-    const current = installVersion("current");
+    const first = await installVersion("first");
+    const previous = await installVersion("previous");
+    const current = await installVersion("current");
     expect(fs.existsSync(path.join(dist, first))).toBe(false);
     expect(fs.existsSync(path.join(dist, previous))).toBe(true);
     expect(fs.existsSync(path.join(dist, current))).toBe(true);
   });
 
-  test("a damaged renderer leaves the installed runtime intact", () => {
+  test("a damaged renderer leaves the installed runtime intact", async () => {
     const source = pkg("// launcher");
-    const destination = runStageRuntime(source, stage, process.platform);
+    const destination = await runStageRuntime(source, stage, process.platform);
     const dist = path.dirname(source);
     const asset = rendererAssetOf(dist);
     fs.writeFileSync(path.join(dist, rendererAssetName(asset.digest)), "damaged");
-    expect(() => runStageRuntime(source, stage, process.platform)).toThrow(/does not match its digest/);
+    await expect(runStageRuntime(source, stage, process.platform)).rejects.toThrow(/does not match its digest/);
     expect(rendererAssetOf(path.dirname(destination.distPath))).toEqual(asset);
     fs.unlinkSync(path.join(dist, RUNTIME_MANIFEST));
-    expect(() => runStageRuntime(source, stage, process.platform)).toThrow(/runtime\.json/);
+    await expect(runStageRuntime(source, stage, process.platform)).rejects.toThrow(/runtime\.json/);
     expect(rendererAssetOf(path.dirname(destination.distPath))).toEqual(asset);
   });
 
-  test("a CLI from another build cannot be staged with a valid renderer", () => {
+  test("a CLI from another build cannot be staged with a valid renderer", async () => {
     const source = pkg("// launcher");
-    const { distPath } = runStageRuntime(source, stage, process.platform);
+    const { distPath } = await runStageRuntime(source, stage, process.platform);
     const previous = rendererAssetOf(path.dirname(distPath));
     fs.writeFileSync(source, "// CLI from another build");
-    expect(() => runStageRuntime(source, stage, process.platform)).toThrow(/CLI content does not match/);
+    await expect(runStageRuntime(source, stage, process.platform)).rejects.toThrow(/CLI content does not match/);
     expect(rendererAssetOf(path.dirname(distPath))).toEqual(previous);
   });
 
-  test("a valid package repairs a damaged destination manifest", () => {
+  test("a valid package repairs a damaged destination manifest", async () => {
     const source = pkg("// launcher");
-    const { distPath } = runStageRuntime(source, stage, process.platform);
+    const { distPath } = await runStageRuntime(source, stage, process.platform);
     const dir = path.dirname(distPath);
     fs.writeFileSync(path.join(dir, RUNTIME_MANIFEST), "corrupt");
-    runStageRuntime(source, stage, process.platform);
+    await runStageRuntime(source, stage, process.platform);
     expect(rendererAssetOf(dir)).toEqual(rendererAssetOf(path.dirname(source)));
   });
 
-  test("a package with no preload is refused, naming where it looked", () => {
-    expect(() => runStageRuntime(pkg("// launcher\n", null), stage, process.platform)).toThrow(
+  test("a package with no preload is refused, naming where it looked", async () => {
+    await expect(runStageRuntime(pkg("// launcher\n", null), stage, process.platform)).rejects.toThrow(
       /attach preload was not found at .*dist\/attach-preload\.cjs/,
     );
   });

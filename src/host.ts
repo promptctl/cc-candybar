@@ -1,6 +1,6 @@
 import os from "node:os";
-import type { OneShotLauncher } from "./proc/launch.js";
-import { systemOneShotLauncher } from "./proc/system-launcher.js";
+import type { Launcher } from "./proc/launcher.js";
+import { systemLauncher } from "./proc/system-launcher.js";
 import {
   clockOver,
   rethrowing,
@@ -20,7 +20,7 @@ export type { Host };
 // on.
 export interface World<C extends Timekeeper = Timekeeper> {
   readonly host: Host;
-  readonly launcher: OneShotLauncher;
+  readonly launcher: Launcher;
   readonly clock: C;
 }
 
@@ -64,7 +64,7 @@ export const machineHost = (): Host => ({
 function worldOver<C extends Timekeeper>(clock: C): World<C> {
   return {
     host: machineHost(),
-    launcher: systemOneShotLauncher(
+    launcher: systemLauncher(
       { inherited: process.env, signal: AbortSignal.any([]) },
       clock,
     ),

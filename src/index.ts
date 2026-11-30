@@ -120,11 +120,17 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
   },
   "record-host-bundle": async () => {
     process.exit(
-      recordingFails(recordIfInstall(RUNNING_BUNDLE, recordingWorld())) ? 1 : 0,
+      recordingFails(await recordIfInstall(RUNNING_BUNDLE, recordingWorld()))
+        ? 1
+        : 0,
     );
   },
   "install-url-handler": async () => {
-    runInstallUrlHandler(RUNNING_BUNDLE, commandWorld(), process.platform);
+    await runInstallUrlHandler(
+      RUNNING_BUNDLE,
+      commandWorld(),
+      process.platform,
+    );
     process.exit(0);
   },
   "ssh-config": async (args) => {
@@ -157,7 +163,7 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
     await runFrames(process.argv, RUNNING_BUNDLE, commandWorld());
   },
   plugin: async (args) => {
-    process.exit(runPlugin(args, commandWorld()));
+    process.exit(await runPlugin(args, commandWorld()));
   },
   schema: async () => {
     await exitWith(schemaPlan());

@@ -119,15 +119,6 @@ export interface ProcessProbe {
   startTime(pid: number): Promise<StartTimeRead>;
 }
 
-// The synchronous install transaction reads the same kernel identity as
-// the daemon's asynchronous process probe.
-export function readStartTimeSync(
-  pid: number,
-  launch: (opts: LaunchOpts) => LaunchResult,
-): StartTimeRead {
-  return startTimeOf(launch(startTimeCommand(pid)));
-}
-
 export function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);

@@ -1,12 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import type { OneShotLauncher } from "../proc/launch";
-import {
-  processAlive,
-  readStartTimeSync,
-  sameProcess,
-} from "../daemon/process-fingerprint";
+import { sameProcess, type ProcessProbe } from "../daemon/process-fingerprint";
 
 // [LAW:no-ambient-temporal-coupling] Publish a unique claim before listing
 // other installers. Two contenders may both refuse, but they cannot both
@@ -16,14 +11,12 @@ import {
 const CLAIM =
   /^\.cc-candybar-install\.(\d+)\.([A-Za-z0-9_-]+)\.[0-9a-f-]{36}\.lock$/;
 
-export function withInstallClaim<T>(
+export async function withInstallClaim<T>(
   home: string,
-  launcher: Pick<OneShotLauncher, "launchSync">,
-  install: () => T,
-): T {
-  const started = readStartTimeSync(process.pid, (opts) =>
-    launcher.launchSync(opts),
-  );
+  probe: ProcessProbe,
+  install: () => Promise<T>,
+): Promise<T> {
+  const started = await probe.startTime(process.pid);
   if (started.kind === "unavailable")
     throw new Error(`cannot identify the installer: ${started.detail}`);
   const token = Buffer.from(started.token).toString("base64url");
@@ -37,11 +30,8 @@ export function withInstallClaim<T>(
       if (!match) continue;
       const pid = Number(match[1]);
       const claim = path.join(home, name);
-      if (processAlive(pid)) {
-        const read =
-          pid === process.pid
-            ? started
-            : readStartTimeSync(pid, (opts) => launcher.launchSync(opts));
+      if (probe.alive(pid)) {
+        const read = pid === process.pid ? started : await probe.startTime(pid);
         const recorded = Buffer.from(match[2]!, "base64url").toString("utf8");
         if (
           read.kind === "unavailable" ||
@@ -56,7 +46,8 @@ export function withInstallClaim<T>(
       }
       fs.rmSync(claim, { force: true });
     }
-    return install();
+    // Awaited here, so the claim stands until the install has finished.
+    return await install();
   } finally {
     try {
       fs.rmSync(file, { force: true });

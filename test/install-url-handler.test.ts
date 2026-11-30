@@ -69,7 +69,7 @@ describe("assembling the URL handler app", () => {
   ) => {
     const ran: string[] = [];
     const fake: InstallWorld["launcher"] = {
-      launchSync: (opts: LaunchOpts): LaunchResult => {
+      launch: async (opts: LaunchOpts): Promise<LaunchResult> => {
         if (opts.bin === "ps")
           return {
             ok: true,
@@ -103,11 +103,11 @@ describe("assembling the URL handler app", () => {
   // kept aside.
   const applications = () => fs.readdirSync(path.dirname(app()));
 
-  test("the app is the forwarder binary, an Info.plist claiming the scheme, signed, then the old instance quit, then registered", () => {
+  test("the app is the forwarder binary, an Info.plist claiming the scheme, signed, then the old instance quit, then registered", async () => {
     const { ran, launcher: l } = launcher({
       killall: { ok: false, reason: "non-zero", exitCode: 1 },
     });
-    installHandler(checkout("MACHO"), world(l));
+    await installHandler(checkout("MACHO"), world(l));
 
     const exe = forwarderExecutable(app());
     expect(fs.readFileSync(exe, "utf8")).toBe("MACHO");
@@ -143,15 +143,15 @@ describe("assembling the URL handler app", () => {
   // [LAW:effects-at-boundaries] The app is assembled and signed beside its
   // place and renamed over the old one, so a sign that fails leaves the
   // handler the user had, whole.
-  test("a sign that fails leaves the previous bundle whole and no staging behind", () => {
+  test("a sign that fails leaves the previous bundle whole and no staging behind", async () => {
     const { launcher: l } = launcher();
-    installHandler(checkout("OLD"), world(l));
+    await installHandler(checkout("OLD"), world(l));
     const { launcher: failing } = launcher({
       codesign: { ok: false, stderr: "no identity\n", reason: "non-zero" },
     });
-    expect(() => installHandler(checkout("NEW"), world(failing))).toThrow(
-      /codesign failed/,
-    );
+    await expect(
+      installHandler(checkout("NEW"), world(failing)),
+    ).rejects.toThrow(/codesign failed/);
     expect(fs.readFileSync(forwarderExecutable(app()), "utf8")).toBe("OLD");
     expect(applications()).toEqual(["CCCandybarURLHandler.app"]);
   });
@@ -159,16 +159,16 @@ describe("assembling the URL handler app", () => {
   // [LAW:no-ambient-temporal-coupling] Launch Services never relaunches a
   // running app, so a reinstall that left the old forwarder resident would
   // keep delivering through it until logout.
-  test("a resident instance is quit before the scheme is registered, and the user is told", () => {
+  test("a resident instance is quit before the scheme is registered, and the user is told", async () => {
     const { ran, launcher: l } = launcher();
-    installHandler(checkout("MACHO"), world(l));
+    await installHandler(checkout("MACHO"), world(l));
     expect(ran.indexOf("killall CCCandybarURLHandler")).toBeLessThan(
       ran.findIndex((c) => c.startsWith("lsregister")),
     );
     expect(out.join("")).toContain("Quit the running CCCandybarURLHandler");
   });
 
-  test("a previous bundle is replaced whole", () => {
+  test("a previous bundle is replaced whole", async () => {
     const stale = path.join(
       app(),
       "Contents",
@@ -179,26 +179,26 @@ describe("assembling the URL handler app", () => {
     fs.mkdirSync(path.dirname(stale), { recursive: true });
     fs.writeFileSync(stale, "applet");
     const { launcher: l } = launcher();
-    installHandler(checkout("MACHO"), world(l));
+    await installHandler(checkout("MACHO"), world(l));
     expect(fs.existsSync(stale)).toBe(false);
     expect(applications()).toEqual(["CCCandybarURLHandler.app"]);
   });
 
   // [LAW:no-silent-failure] No applet is built in the forwarder's place.
-  test("a checkout with no forwarder built is refused before anything is written", () => {
+  test("a checkout with no forwarder built is refused before anything is written", async () => {
     const { ran, launcher: l } = launcher();
-    expect(() => installHandler(checkout(null), world(l))).toThrow(
+    await expect(installHandler(checkout(null), world(l))).rejects.toThrow(
       /not built at .*bin\/cc-candybar-url-handler-native\. Run `just install-url-handler`/,
     );
     expect(fs.existsSync(path.dirname(app()))).toBe(false);
     expect(ran).toEqual([]);
   });
 
-  test("a failed signing, or a killall that failed for any reason but no process, is loud", () => {
+  test("a failed signing, or a killall that failed for any reason but no process, is loud", async () => {
     const err = process.stderr.write;
     process.stderr.write = (() => true) as typeof process.stderr.write;
     try {
-      expect(() =>
+      await expect(
         installHandler(
           checkout("MACHO"),
           world(
@@ -207,8 +207,8 @@ describe("assembling the URL handler app", () => {
             }).launcher,
           ),
         ),
-      ).toThrow("codesign failed (exited with code 1)");
-      expect(() =>
+      ).rejects.toThrow("codesign failed (exited with code 1)");
+      await expect(
         installHandler(
           checkout("MACHO"),
           world(
@@ -217,13 +217,13 @@ describe("assembling the URL handler app", () => {
             }).launcher,
           ),
         ),
-      ).toThrow("killall CCCandybarURLHandler failed (timeout)");
+      ).rejects.toThrow("killall CCCandybarURLHandler failed (timeout)");
     } finally {
       process.stderr.write = err;
     }
   });
 
-  test("the Info.plist is a whole, well-formed property list", () => {
+  test("the Info.plist is a whole, well-formed property list", async () => {
     const plist = install.infoPlist();
     expect(plist.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(
       true,

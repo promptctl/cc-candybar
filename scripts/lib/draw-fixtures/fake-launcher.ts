@@ -1,9 +1,8 @@
 import { manualWatcherRegistry } from "./directory-watches";
 import {
-  createOneShotLauncher,
+  createLauncher,
   LIFELINE_PROGRAM,
   type LaunchOwner,
-  type OneShotLauncher,
   type TestableLauncher,
 } from "../../../src/proc/launch";
 import {
@@ -17,7 +16,7 @@ import { systemTimekeeper } from "../system-clock";
 import { SourceRuns } from "../../../src/daemon/source-runs";
 
 export interface FakeLauncher {
-  readonly launcher: TestableLauncher & OneShotLauncher;
+  readonly launcher: TestableLauncher;
   // Where a test says what each program does, and reads what was started.
   readonly spawner: FakeSpawner;
   // The programs the test's own launches started: the launcher's lifeline is
@@ -53,7 +52,7 @@ export function fakeLauncher(
     (bin, args) => isLifeline({ bin, args }),
     readsStdin("until-end"),
   );
-  const launcher = createOneShotLauncher(owner, clock, spawner);
+  const launcher = createLauncher(owner, clock, spawner);
   return {
     launcher,
     spawner,

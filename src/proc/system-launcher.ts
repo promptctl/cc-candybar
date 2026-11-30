@@ -5,9 +5,7 @@
 
 import {
   createLauncher,
-  createOneShotLauncher,
   type LaunchOwner,
-  type OneShotLauncher,
   type TestableLauncher,
 } from "./launch";
 import { systemSpawner } from "./spawner";
@@ -17,9 +15,3 @@ export const systemLauncher = (
   owner: LaunchOwner,
   clock: Timekeeper,
 ): TestableLauncher => createLauncher(owner, clock, systemSpawner);
-
-export const systemOneShotLauncher = (
-  owner: LaunchOwner,
-  clock: Timekeeper,
-): TestableLauncher & OneShotLauncher =>
-  createOneShotLauncher(owner, clock, systemSpawner);

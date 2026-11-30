@@ -1,10 +1,11 @@
 import { locations } from "../../src/daemon/paths";
 import type { Host, World } from "../../src/host";
 import { HOST } from "../../scripts/lib/host";
-import { systemOneShotLauncher } from "../../src/proc/system-launcher";
+import { systemLauncher } from "../../src/proc/system-launcher";
 import type { LaunchOwner, TestableLauncher } from "../../src/proc/launch";
 import { systemProbe } from "../../src/daemon/process-fingerprint";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import type { Timekeeper } from "../../src/time";
 
 // A test file's environment (test/helpers/fixture-environment.cjs) hands
 // its runtime this hook and runs what it is given after the file's last hook.
@@ -22,11 +23,11 @@ const fixtureLaunchers: TestableLauncher[] = [];
 
 // [LAW:single-enforcer] The one way a test gets a real launcher it does not
 // end itself.
-export function fixtureLauncher(scope: Omit<LaunchOwner, "signal">) {
-  const launcher = systemOneShotLauncher(
-    { ...scope, signal: fileEnd.signal },
-    systemTimekeeper,
-  );
+export function fixtureLauncher(
+  scope: Omit<LaunchOwner, "signal">,
+  clock: Timekeeper = systemTimekeeper,
+) {
+  const launcher = systemLauncher({ ...scope, signal: fileEnd.signal }, clock);
   fixtureLaunchers.push(launcher);
   return launcher;
 }
@@ -42,11 +43,15 @@ releaseTestFixture(async () => {
 });
 
 // A process main's world over `host`: its launcher's children inherit `host.env`.
-export function worldOf(host: Host): World {
+// A case that forces when a launch's bound ends hands it a clock it holds.
+export function worldOf(
+  host: Host,
+  clock: Timekeeper = systemTimekeeper,
+): World {
   return {
     host,
-    launcher: fixtureLauncher({ inherited: host.env }),
-    clock: systemTimekeeper,
+    launcher: fixtureLauncher({ inherited: host.env }, clock),
+    clock,
   };
 }
 
