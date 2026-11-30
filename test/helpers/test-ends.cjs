@@ -203,11 +203,7 @@ function testEnds() {
     },
 
     atTestEnd(test, what, release) {
-      if (test === undefined)
-        throw new Error(
-          `${what} was made outside a test, so it is the file's fixture and registers with releaseTestFixture`,
-        );
-      const end = running.get(test);
+      const end = test === undefined ? file : running.get(test);
       if (end !== undefined) return register(end, what, release);
       lateFor(test, `the release of ${what}`);
       releaseNow(file, what, release);

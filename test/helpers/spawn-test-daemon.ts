@@ -16,7 +16,7 @@ import {
   type DaemonPool,
 } from "./daemon-pool";
 import { processProbe } from "./host";
-import { untilTestEnds } from "./test-end";
+import { atTestEnd, untilTestEnds } from "./test-end";
 
 // The shared, machine-global pool every real-daemon-spawning test file uses,
 // read through this worker's own probe.
@@ -45,9 +45,15 @@ export function spawnTestDaemon(
   pool: DaemonPool = daemonPool,
   entry: DaemonEntry = SOURCE_ENTRY,
 ): Promise<DaemonProcess> {
-  return untilTestEnds(
-    (ended) =>
-      spawnDaemonProcess(env, () => pool.acquire({ until: ended }), entry),
-    "the isolated daemon to start",
-  );
+  return untilTestEnds(async (ended) => {
+    const daemon = await spawnDaemonProcess(
+      env,
+      () => pool.acquire({ until: ended }),
+      entry,
+    );
+    // [LAW:single-enforcer] Stopped at the end of whatever spawned it, as
+    // every daemon the suite starts is (test/helpers/spawn-isolated-daemon.ts).
+    atTestEnd(`the daemon (pid ${daemon.child.pid})`, () => daemon.stop());
+    return daemon;
+  }, "the isolated daemon to start");
 }

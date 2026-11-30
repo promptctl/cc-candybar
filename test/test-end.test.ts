@@ -149,11 +149,17 @@ test("the file's fixtures are released at its end, newest first, within the file
   expect(order).toEqual(["the launchers"]);
 });
 
-test("a fixture made outside every test is refused, naming the file's own release", () => {
+test("a fixture made outside every test is the file's, released at the file's end and not a test's", async () => {
   const ends = testEnds();
-  expect(() => ends.atTestEnd(undefined, "the server", () => {})).toThrow(
-    "the server was made outside a test, so it is the file's fixture and registers with releaseTestFixture",
+  const order: string[] = [];
+  ends.atTestEnd(undefined, "the booted daemon", () =>
+    order.push("the booted daemon"),
   );
+  ends.begin("t");
+  expect(await ends.finish("t", 5_000)).toEqual([]);
+  expect(order).toEqual([]);
+  expect(await ends.close(5_000)).toEqual([]);
+  expect(order).toEqual(["the booted daemon"]);
 });
 
 test("a release registered while its test's releases run runs at once, and its test's end names it", async () => {

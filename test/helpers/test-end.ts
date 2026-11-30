@@ -52,9 +52,9 @@ export const eventually = (reached: Condition, what: What): Promise<void> =>
     if (!(await holdsWithin(reached, ended))) throw ended.reason;
   }, what);
 
-// A fixture's release, run at its test's end, the last registered first. A
-// fixture made outside a test is the file's, and registers with
-// releaseTestFixture.
+// A fixture's release, run at the end of what made it, the last registered
+// first: its test's end, or the file's for a fixture made outside every test,
+// such as in a beforeAll.
 export const atTestEnd = (what: string, release: () => unknown): void =>
   testEnds.atTestEnd(ownTest(), what, release);
 
