@@ -68,10 +68,10 @@ runs:
         FILES: ${{ inputs.files }}
       run: diff <(printf '%s' "$FILES" | sort) <(find build -maxdepth 1 -type f | sort)
 
-    # Last, so a build is vouched for only once its every check passed. The
-    # attestation names this workflow and this run's ref, and the readers
-    # (vouched/) take it from main's runs or their own run's ref, so no job
-    # running third-party code can vouch for files it placed in the cache.
+    # Last, so a build is attested only once its every check passed. The
+    # attestation names this workflow and this run's ref, and its readers
+    # (verify/) take it from main's runs or their own run's ref, so no job
+    # running third-party code can attest files it placed in the cache.
     - name: Write the manifest
       shell: bash
       env:
@@ -84,7 +84,15 @@ runs:
         "$GITHUB_ACTION_PATH/manifest.sh" "$KEY" $FILES > "$RUNNER_TEMP/mac-apps.manifest"
         cat "$RUNNER_TEMP/mac-apps.manifest"
 
-    - name: Vouch for this build
+    # The attest step's own error names only a missing token.
+    - name: A pull request from a fork cannot attest
+      if: github.event.pull_request.head.repo.fork
+      shell: bash
+      run: |
+        echo "::error title=Cannot attest from a fork::a pull request from a fork gets no OIDC token, so its Mac apps cannot be attested and its gate cannot pass. Push the branch to this repository and open the pull request from there."
+        exit 1
+
+    - name: Attest this build
       uses: actions/attest-build-provenance@v4
       with:
         subject-path: ${{ runner.temp }}/mac-apps.manifest

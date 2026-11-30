@@ -1,5 +1,6 @@
 import {
   gateFailures,
+  parseMacApps,
   parseNeeds,
   type JobResult,
 } from "../../scripts/lib/gate-verdict";
@@ -24,29 +25,46 @@ const needs = (
   );
 
 const NOT_FAILED = ["success", "skipped", "cancelled", "abandoned"] as const;
+const ATTESTED = parseMacApps("true", "attested by run 1 at refs/heads/main");
+const MISSING = parseMacApps("false", "nothing saved under k: build/app is missing");
 
-test.each([true, false])(
-  "a Mac build that failed fails the gate (vouched: %s)",
-  (vouched) => {
-    expect(gateFailures(needs("failure"), vouched)).toEqual([
+test.each([ATTESTED, MISSING])(
+  "a Mac build that failed fails the gate whatever the Mac apps handed on",
+  (macApps) => {
+    expect(gateFailures(needs("failure"), macApps)).toEqual([
       `${MAC}: failure`,
     ]);
   },
 );
 
-describe("any other Mac build passes on a build vouched for", () => {
-  test.each(NOT_FAILED)("a vouched build passes the gate (%s)", (result) => {
-    expect(gateFailures(needs(result), true)).toEqual([]);
+describe("any other Mac build passes on Mac apps a passed build attested", () => {
+  test.each(NOT_FAILED)("attested Mac apps pass the gate (%s)", (result) => {
+    expect(gateFailures(needs(result), ATTESTED)).toEqual([]);
   });
 
   test.each(NOT_FAILED)(
-    "with none vouched for, a %s build job fails the gate by name",
+    "unattested Mac apps fail the gate by what their check found, the build %s",
     (result) => {
-      expect(gateFailures(needs(result), false)).toEqual([
-        `${MAC}: ${result}, and no passed build vouched for the Mac apps saved under these sources`,
+      expect(gateFailures(needs(result), MISSING)).toEqual([
+        "Mac apps: nothing saved under k: build/app is missing",
       ]);
     },
   );
+});
+
+describe("the Mac apps' check, as the workflow hands it over", () => {
+  test("a check that stopped before its finding says so", () => {
+    expect(parseMacApps("false", "")).toEqual({
+      verified: false,
+      finding: "their check stopped before it found anything; its step's log says why",
+    });
+  });
+
+  test("an outcome that is neither true nor false is refused", () => {
+    expect(() => parseMacApps("", "attested")).toThrow(
+      "the Mac apps' check has no outcome",
+    );
+  });
 });
 
 test("every other job must succeed, and a skip is not a success", () => {
@@ -58,7 +76,7 @@ test("every other job must succeed, and a skip is not a success", () => {
         "mac-apps-key": "failure",
         "test-worker": "abandoned",
       }),
-      true,
+      ATTESTED,
     ),
   ).toEqual([
     "test-unit: skipped",
@@ -73,8 +91,11 @@ test("a gate that does not wait on the Mac apps' build is refused", () => {
   ).toThrow(`the gate does not wait on ${MAC}`);
 });
 
-test("a result GitHub never reports is refused", () => {
-  expect(() =>
-    parseNeeds(JSON.stringify({ [MAC]: { result: "neutral" } }), MAC),
-  ).toThrow("has no known result: neutral");
+test.each([
+  [{ result: "neutral" }, "neutral"],
+  [null, "null"],
+])("a job with no result GitHub reports is refused by name: %j", (need, shown) => {
+  expect(() => parseNeeds(JSON.stringify({ [MAC]: need }), MAC)).toThrow(
+    `gate: ${MAC} has no known result: ${shown}`,
+  );
 });

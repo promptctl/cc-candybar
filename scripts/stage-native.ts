@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import platforms from "../npm/platforms.json" with { type: "json" };
 import { digestFailures, parseDigests } from "./lib/native-digests";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -20,16 +21,15 @@ if (!downloads || !json)
   throw new Error(
     "usage: NATIVE_DIGESTS=<the build job's digests> stage-native.ts <download dir>",
   );
-// [LAW:one-source-of-truth] The published platforms, as the build job reads them.
-const platforms = Object.keys(
-  JSON.parse(readFileSync(path.join(ROOT, "npm", "platforms.json"), "utf8")) as Record<string, string>,
-);
-const built = parseDigests(json, platforms);
+// [LAW:one-source-of-truth] The published platforms, as the build job reads
+// them. Every platform staged below is one whose digest was checked, because
+// both are the digests' own platforms.
+const built = parseDigests(json, Object.keys(platforms));
 
 const binary = (platform: string) => path.join(downloads, platform, "cc-candybar");
 const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
 const downloaded = new Map(
-  platforms.map((platform) => [
+  [...built.keys()].map((platform) => [
     platform,
     existsSync(binary(platform)) ? sha256(binary(platform)) : undefined,
   ]),
@@ -41,10 +41,10 @@ const failed = digestFailures(built, downloaded);
 for (const line of failed) console.log(`::error title=Not the binary its build made::${line}`);
 if (failed.length > 0) process.exit(1);
 
-for (const platform of platforms) {
+for (const [platform, digest] of built) {
   const bin = path.join(ROOT, "npm", `cc-candybar-${platform}`, "bin");
   mkdirSync(bin, { recursive: true });
   copyFileSync(binary(platform), path.join(bin, "cc-candybar"));
   chmodSync(path.join(bin, "cc-candybar"), 0o755);
-  console.log(`${platform}: staged the binary its build made, sha256 ${built.get(platform)}`);
+  console.log(`${platform}: staged the binary its build made, sha256 ${digest}`);
 }

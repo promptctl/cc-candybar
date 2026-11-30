@@ -228,20 +228,25 @@ jobs:
           key: ${{ needs.mac-apps-key.outputs.key }}
 
       # Any job on the ref can write that entry, so the files pass only as a
-      # passed build attested them. Its outcome is the verdict's input.
-      - name: Find the build that vouched for them
-        id: vouched
+      # passed build attested them.
+      # [LAW:dataflow-not-control-flow] The check's outcome and finding are
+      # the verdict's input, so its failure is data the gate step reads, not a
+      # step that ends the job before the verdict is written.
+      - name: Verify a passed build attested them
+        id: attested
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/mac-apps/vouched
+        uses: ./.github/actions/mac-apps/verify
         with:
           key: ${{ needs.mac-apps-key.outputs.key }}
           files: ${{ env.MAC_APPS }}
 
       # Publish ships these, and checks them again: this job restored the
-      # cache, so what it found vouches for nothing outside it.
+      # cache, so what it found proves nothing outside it.
+      # [LAW:dataflow-not-control-flow] exception: files no passed build
+      # attested have no reader, since publish runs only on a gate that passed.
       - name: Hand the Mac apps to publish
-        if: always() && steps.vouched.outcome == 'success'
+        if: always() && steps.attested.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: mac-apps
@@ -255,19 +260,22 @@ jobs:
         if: always()
         env:
           NEEDS: ${{ toJSON(needs) }}
-          MAC_APPS_VOUCHED: ${{ steps.vouched.outcome == 'success' }}
+          MAC_APPS_VERIFIED: ${{ steps.attested.outcome == 'success' }}
+          MAC_APPS_FINDING: ${{ steps.attested.outputs.finding }}
         run: pnpm exec tsx scripts/gate.ts build-url-handler
 
-  # [LAW:one-source-of-truth] npm/platforms.json names each platform package
-  # and the target it is built for: this job builds them all, and publish
-  # stages them by it. All targets cross-compile from Linux via cargo-zigbuild.
+  # [LAW:one-source-of-truth] npm/platforms.json names each platform and the
+  # target it is built for: this job builds them all, and publish stages them
+  # by it. All targets cross-compile from Linux via cargo-zigbuild.
   # Zig acts as the linker and ships a stub macOS SDK sufficient for binaries
   # that only use libc + libSystem (this one does — see rust-client/Cargo.toml).
   # No macOS runners involved.
   #
   # Publish ships what this job makes, so it restores no cache: any job on the
-  # ref can write one. Its crates are Cargo.lock's, checked by cargo, and its
-  # Zig is the tarball whose digest is pinned here.
+  # ref can write one. Its crates are Cargo.lock's, checked by cargo; the
+  # cargo-zigbuild that drives the link is the version pinned below, built
+  # from its own lockfile; and its Zig is the tarball whose digest is pinned
+  # here.
   build-rust:
     name: Build the native client
     runs-on: ubuntu-latest
@@ -290,13 +298,14 @@ jobs:
 
       # ziglang.org asks CI to download from its community mirrors and come to
       # it last. A mirror is untrusted: whichever serves the tarball, it is
-      # used only if it has the pinned digest.
+      # used only if it has the pinned digest. Three at most are tried, so slow
+      # mirrors cannot spend the job's cap before ziglang.org is asked.
       - name: Setup Zig
         run: |
           set -euo pipefail
           tarball="zig-linux-x86_64-${ZIG_VERSION}.tar.xz"
           cd "$RUNNER_TEMP"
-          mirrors=$(curl -fsSL https://ziglang.org/download/community-mirrors.txt | shuf) \
+          mirrors=$(curl -fsSL https://ziglang.org/download/community-mirrors.txt | shuf -n 3) \
             || echo "::warning::no list of Zig's community mirrors; downloading from ziglang.org"
           for base in $mirrors "https://ziglang.org/download/${ZIG_VERSION}"; do
             if curl -fsSL --connect-timeout 10 --speed-limit 1048576 --speed-time 10 \
@@ -312,7 +321,7 @@ jobs:
           echo "$RUNNER_TEMP/zig-linux-x86_64-${ZIG_VERSION}" >> "$GITHUB_PATH"
 
       - name: Install cargo-zigbuild
-        run: cargo install --locked cargo-zigbuild
+        run: cargo install --locked cargo-zigbuild --version 0.24.1
 
       - name: Build the native client for every platform
         working-directory: rust-client
@@ -354,7 +363,7 @@ jobs:
   # composite action rather than this file: the action's directory holds the
   # steps, the toolchain and the attestation that say what passing means, so
   # an unrelated workflow edit changes nothing. This lookup only decides
-  # whether to build: the gate and publish trust an entry only as vouched for.
+  # whether to build: the gate and publish trust an entry only as attested.
   mac-apps-key:
     name: Look up the Mac apps built from these sources
     runs-on: ubuntu-latest
@@ -395,9 +404,10 @@ jobs:
     runs-on: ${{ needs.mac-apps-key.outputs.runner }}
     # Within the 4 the gate's chain allows after the lookup's 1.
     timeout-minutes: 3
-    # The attestation that vouches for this build: its signing identity, and
-    # where it is kept. npm trusted publishing accepts this job's identity
-    # too, so this job runs no package code.
+    # The attestation of this build: its signing identity, and where it is
+    # kept. npm trusted publishing accepts this identity from any job of this
+    # workflow, since the trusted publisher names no environment, so this job
+    # runs no package code.
     permissions:
       contents: read
       id-token: write
@@ -489,31 +499,38 @@ jobs:
           NATIVE_DIGESTS: ${{ needs.build-rust.outputs.digests }}
         run: pnpm exec tsx scripts/stage-native.ts "$RUNNER_TEMP/native"
 
+      # [LAW:one-source-of-truth] The Mac apps ship as a passed build attested
+      # them: publish checks the bytes it downloaded, since the gate that
+      # handed them on restored the cache, and any job in the run can replace
+      # an artifact.
       - name: Download the Mac apps the gate found
         uses: actions/download-artifact@v4
         with:
           name: mac-apps
           path: build
 
-      - name: Check a passed build vouched for them
-        uses: ./.github/actions/mac-apps/vouched
+      - name: Verify a passed build attested them
+        uses: ./.github/actions/mac-apps/verify
         with:
           key: ${{ needs.mac-apps-key.outputs.key }}
           files: ${{ env.MAC_APPS }}
 
       # The URL handler, which `cc-candybar install` wraps in an app bundle
       # (src/install/index.ts FORWARDER_BIN names it), and the window helper
-      # beside its adapter. An artifact keeps no file modes, so each file's
-      # mode follows from what it is.
+      # beside its adapter, into each package built for a macOS target. An
+      # artifact keeps no file modes, so each file's mode follows from what it
+      # is, and a file that is neither a program nor text stops the release.
       - name: Stage the Mac apps into the darwin packages
         run: |
           set -euo pipefail
-          for platform in $(jq -r 'keys[] | select(startswith("darwin-"))' npm/platforms.json); do
+          for platform in $(jq -r 'to_entries[] | select(.value | endswith("-apple-darwin")) | .key' npm/platforms.json); do
             install -D -m 0644 resources/terminal-adapters/kitty_geometry.py "npm/cc-candybar-${platform}/bin/terminal-adapters/kitty_geometry.py"
             for app in $MAC_APPS; do
-              case $(file -b "$app") in
+              kind=$(file -b "$app")
+              case $kind in
                 Mach-O*) mode=0755 ;;
-                *) mode=0644 ;;
+                *text*) mode=0644 ;;
+                *) echo "::error::$app is $kind, neither a Mach-O program nor text, so its mode is unknown"; exit 1 ;;
               esac
               install -m "$mode" "$app" "npm/cc-candybar-${platform}/bin/$(basename "$app")"
               file "npm/cc-candybar-${platform}/bin/$(basename "$app")"
@@ -525,9 +542,11 @@ jobs:
       # publisher, and the job's OIDC identity (id-token: write above) is the
       # credential. No token is stored, so none expires. Trusted publishing
       # needs npm 11.5.1 or newer, and Node 22 ships an older one; without it
-      # npm answers an unauthorized publish with a bare E404.
+      # npm answers an unauthorized publish with a bare E404. The version is
+      # exact, since every step here can mint that identity: a range runs
+      # whichever npm is newest when the release does.
       - name: Newer npm for trusted publishing
-        run: npm install --global npm@^11.5.1
+        run: npm install --global npm@11.21.3
 
       - name: Publish
         run: node scripts/publish.mjs "${{ github.ref_name }}"

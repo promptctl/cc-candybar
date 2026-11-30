@@ -5,17 +5,20 @@ import {
   parseAction,
   parseWorkflow,
   trustFailures,
-  type CompositeAction,
+  type LocalAction,
 } from "../../scripts/lib/workflow-trust";
 
-// A node setup whose store cache its caller chooses, as the repository's is.
+// A node setup whose store cache its caller chooses, as the repository's is,
+// and actions that call each other or run what this check cannot read.
 const NODE_SETUP = "./.github/actions/node-setup";
-const ACTIONS: ReadonlyMap<string, CompositeAction> = new Map([
-  [
+const action = (where: string, yaml: string): [string, LocalAction] => [
+  where,
+  parseAction(where, parse(yaml)),
+];
+const ACTIONS: ReadonlyMap<string, LocalAction> = new Map([
+  action(
     NODE_SETUP,
-    parseAction(
-      NODE_SETUP,
-      parse(`
+    `
 inputs:
   cache:
     default: ''
@@ -28,17 +31,33 @@ runs:
         cache: \${{ inputs.cache }}
     - shell: bash
       run: pnpm install --frozen-lockfile
-`),
-    ),
-  ],
+`,
+  ),
+  action(
+    "./.github/actions/store",
+    `
+inputs:
+  store:
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        cache: \${{ inputs.store == 'pnpm' }}
+`,
+  ),
+  action(
+    "./.github/actions/loop",
+    "runs:\n  using: composite\n  steps:\n    - uses: ./.github/actions/loop\n",
+  ),
+  action("./.github/actions/node", "runs:\n  using: node24\n  main: index.js\n"),
 ]);
 
-const failures = (yaml: string) =>
-  trustFailures(credentialedJobs([parseWorkflow("w.yml", parse(yaml))]), ACTIONS);
+const workflow = (yaml: string) => parseWorkflow("w.yml", parse(yaml));
+const failures = (yaml: string) => trustFailures(credentialedJobs([workflow(yaml)]), ACTIONS);
 const holders = (yaml: string) =>
-  credentialedJobs([parseWorkflow("w.yml", parse(yaml))]).map(
-    ({ job, holds }) => `${job.id}: ${holds.join(", ")}`,
-  );
+  credentialedJobs([workflow(yaml)]).map(({ job, holds }) => `${job.id}: ${holds.join(", ")}`);
 
 describe("a job holds a credential", () => {
   test("when its token can write a scope", () => {
@@ -92,8 +111,30 @@ jobs:
       - run: echo
         env:
           KEY: \${{ secrets['NPM_KEY'] }}
+  output:
+    steps:
+      - run: echo \${{ needs.build.outputs.secrets }}
 `),
     ).toEqual(["named: secrets.GH_TOKEN", "indexed: secrets.NPM_KEY"]);
+  });
+
+  test.each([
+    ["the whole context", "${{ toJSON(secrets) }}"],
+    ["a computed name", "${{ secrets[format('{0}_KEY', 'NPM')] }}"],
+    ["a name GitHub's expressions cannot quote", '${{ secrets["NPM_KEY"] }}'],
+  ])("when an expression reaches the secrets by %s", (_, reach) => {
+    expect(
+      holders(`
+permissions: read-all
+jobs:
+  j:
+    steps:
+      - run: echo
+        env:
+          ALL: |
+            ${reach}
+`),
+    ).toEqual(["j: secrets reached by an expression"]);
   });
 
   test("when the workflow's env names a secret every job then has", () => {
@@ -108,6 +149,18 @@ jobs:
 `),
     ).toEqual(["j: secrets.NPM_KEY"]);
   });
+
+  test("when it calls a workflow with every secret it has", () => {
+    expect(
+      holders(`
+permissions: read-all
+jobs:
+  call:
+    uses: ./.github/workflows/other.yml
+    secrets: inherit
+`),
+    ).toEqual(["call: every secret (inherit)"]);
+  });
 });
 
 describe("a job that holds a credential restores no cache entry", () => {
@@ -118,33 +171,45 @@ jobs:
       id-token: write
     steps:
 ${steps}`;
+  const refusal = (found: string) => [`w.yml publish: holds id-token: write, and ${found}`];
 
   test.each([
-    ["actions/cache", "      - uses: actions/cache@v4\n"],
-    ["a cache restore", "      - uses: actions/cache/restore@v4\n        with:\n          key: k\n"],
-    ["setup-node's store", "      - uses: actions/setup-node@v4\n        with:\n          cache: npm\n"],
-    ["pnpm's store", "      - uses: pnpm/action-setup@v4\n        with:\n          cache: true\n"],
-  ])("refused: %s", (_, steps) => {
-    expect(failures(job(steps))).toHaveLength(1);
+    ["setup-node's store", "actions/setup-node@v4", "cache: npm", "restores the package manager's store"],
+    ["pnpm's store", "pnpm/action-setup@v4", "cache: true", "restores the pnpm store"],
+    [
+      "a store turned on by an expression",
+      "pnpm/action-setup@v4",
+      "cache: ${{ true }}",
+      "may restore the pnpm store: its cache is ${{ true }}, an expression this check does not evaluate",
+    ],
+  ])("refused: %s", (_, uses, input, found) => {
+    expect(failures(job(`      - uses: ${uses}\n        with:\n          ${input}\n`))).toEqual(
+      refusal(`${uses} ${found}`),
+    );
   });
 
-  test("an action not known to leave the cache alone is refused", () => {
-    expect(failures(job("      - uses: someone/setup-thing@v1\n"))).toEqual([
-      "w.yml publish: holds id-token: write, and someone/setup-thing is not known to leave the cache alone",
-    ]);
+  test.each([
+    ["an action it has no rule for", "someone/setup-thing@v1"],
+    ["a known action at another ref", "actions/checkout@v5"],
+    ["a cache action", "actions/cache@v4"],
+    ["a docker image", "docker://alpine:3"],
+  ])("refused: %s, as not known to leave the cache alone", (_, uses) => {
+    expect(failures(job(`      - uses: ${uses}\n`))).toEqual(
+      refusal(`${uses} is not known to leave the cache alone`),
+    );
   });
 
-  test("a lookup that restores nothing, a save, and setups without a cache pass", () => {
+  test("a save, and setups whose store is off, given empty or left at its default, pass", () => {
     expect(
       failures(
         job(`      - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
-        with:
-          lookup-only: true
       - uses: actions/cache/save@v4
       - uses: actions/setup-node@v4
         with:
           cache: ''
+      - uses: actions/setup-node@v4
+        with:
+          cache:
       - uses: pnpm/action-setup@v4
       - run: npm publish
 `),
@@ -154,19 +219,50 @@ ${steps}`;
 
   test("a local action's steps are read with the inputs its caller gave", () => {
     expect(failures(job(`      - uses: ${NODE_SETUP}\n`))).toEqual([]);
-    expect(failures(job(`      - uses: ${NODE_SETUP}\n        with:\n          cache: pnpm\n`))).toEqual([
-      `w.yml publish: holds id-token: write, and ${NODE_SETUP} > actions/setup-node restores the pnpm store`,
+    expect(failures(job(`      - uses: ${NODE_SETUP}\n        with:\n          cache: pnpm\n`))).toEqual(
+      refusal(`${NODE_SETUP} > actions/setup-node@v4 restores the package manager's store`),
+    );
+  });
+
+  test("an input still an expression once its caller's inputs are bound is not read as off", () => {
+    expect(failures(job("      - uses: ./.github/actions/store\n"))).toEqual(
+      refusal(
+        `./.github/actions/store > pnpm/action-setup@v4 may restore the pnpm store: its cache is \${{ inputs.store == 'pnpm' }}, an expression this check does not evaluate`,
+      ),
+    );
+  });
+
+  test("a local action whose code this check cannot read is refused", () => {
+    expect(failures(job("      - uses: ./.github/actions/node\n"))).toEqual(
+      refusal("./.github/actions/node runs node24 code this check does not read"),
+    );
+  });
+
+  test("a called workflow is refused, since this check does not read it", () => {
+    expect(
+      failures(`
+jobs:
+  call:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/other.yml
+`),
+    ).toEqual([
+      "w.yml call: holds contents: write, and calls ./.github/workflows/other.yml, which this check does not read",
     ]);
   });
 
-  test("a local action that does not exist is refused", () => {
+  test("a local action that does not exist, or that uses itself, is named", () => {
     expect(() => failures(job("      - uses: ./.github/actions/missing\n"))).toThrow(
       "./.github/actions/missing: no such local action",
+    );
+    expect(() => failures(job("      - uses: ./.github/actions/loop\n"))).toThrow(
+      "./.github/actions/loop > ./.github/actions/loop: uses itself",
     );
   });
 });
 
-test("a job that holds no credential may restore the cache", () => {
+test("a job that holds no credential may restore the cache, call a workflow, and run any action", () => {
   expect(
     failures(`
 permissions:
@@ -177,14 +273,16 @@ jobs:
       - uses: ${NODE_SETUP}
         with:
           cache: pnpm
-      - uses: someone/setup-thing@v1
+      - uses: ./.github/actions/node
       - uses: actions/cache@v4
+  call:
+    uses: ./.github/workflows/other.yml
 `),
   ).toEqual([]);
 });
 
-test("a job without steps is refused rather than passed unread", () => {
-  expect(() =>
-    parseWorkflow("w.yml", parse("jobs:\n  call:\n    uses: ./.github/workflows/other.yml\n")),
-  ).toThrow("w.yml call: has no steps");
+test("a step that neither runs a command nor uses an action is refused rather than read as harmless", () => {
+  expect(() => workflow("jobs:\n  j:\n    steps:\n      - name: nothing\n")).toThrow(
+    "w.yml j step 1: neither runs a command nor uses an action",
+  );
 });

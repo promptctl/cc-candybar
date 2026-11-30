@@ -11,7 +11,7 @@
 // registry already serves.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,9 +28,9 @@ const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 
 // [LAW:one-source-of-truth] The platforms are the ones the native client is
-// built and staged for.
+// built and staged for, and each package's name is the one its own
+// package.json gives it, which is the name npm publishes.
 const PLATFORMS = Object.keys(readJson(resolve(ROOT, "npm", "platforms.json")));
-const platformPackage = (p) => `@promptctl/cc-candybar-${p}`;
 const platformDir = (p) => resolve(ROOT, "npm", `cc-candybar-${p}`);
 
 // [LAW:one-source-of-truth] The version is the one semantic-release committed in
@@ -59,17 +59,25 @@ function publish(name, dir) {
 }
 
 // 1. The platform packages, each around the binary its build made, which
-// scripts/stage-native.ts staged into it only once every one matched.
+// scripts/stage-native.ts staged into it only once every one matched. A
+// published version can never be replaced, so none goes out while any package
+// lacks its binary, whatever ran before this.
 for (const p of PLATFORMS) {
-  const pkgPath = resolve(platformDir(p), "package.json");
-  writeJson(pkgPath, { ...readJson(pkgPath), version });
-  publish(platformPackage(p), platformDir(p));
+  const binPath = resolve(platformDir(p), "bin", "cc-candybar");
+  if (!existsSync(binPath)) fail(`missing binary at ${binPath}: scripts/stage-native.ts must stage it before publishing`);
 }
+const platformPackages = PLATFORMS.map((p) => {
+  const pkgPath = resolve(platformDir(p), "package.json");
+  const pkg = { ...readJson(pkgPath), version };
+  writeJson(pkgPath, pkg);
+  publish(pkg.name, platformDir(p));
+  return pkg.name;
+});
 
 // 2. The main package names the platform packages as optional dependencies, so
 // it is published only once the registry serves all four: published sooner, an
 // install in the gap silently falls back to the node shim.
-const visibility = awaitRegistryVisibility(PLATFORMS.map(platformPackage), version, {
+const visibility = awaitRegistryVisibility(platformPackages, version, {
   budgetMs: 10 * 60 * 1000,
   pollMs: 10 * 1000,
   log: (m) => console.log(`publish.mjs: ${m}`),
@@ -83,6 +91,6 @@ if (visibility.kind === "timedOut") {
 }
 writeJson(rootPkgPath, {
   ...rootPkg,
-  optionalDependencies: Object.fromEntries(PLATFORMS.map((p) => [platformPackage(p), version])),
+  optionalDependencies: Object.fromEntries(platformPackages.map((name) => [name, version])),
 });
 publish(rootPkg.name, ROOT);

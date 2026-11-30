@@ -3,6 +3,8 @@
 // restores the Actions cache (scripts/lib/workflow-trust.ts says why). Reads
 // every workflow and every local action, so a credential granted or a cache
 // restored anywhere, a local action's steps included, fails the PR that adds it.
+// It reads actions, not commands: what a `run` step does is its author's to
+// keep off the cache.
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

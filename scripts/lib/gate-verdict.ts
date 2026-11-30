@@ -29,9 +29,12 @@ export interface Needs {
 // [LAW:parse-dont-validate] `toJSON(needs)` as the workflow hands it over:
 // every job with a result GitHub reports, the Mac apps' build among them.
 export function parseNeeds(json: string, macBuild: string): Needs {
-  const entries = Object.entries(
-    JSON.parse(json) as Record<string, { result: unknown }>,
-  ).map(([job, { result }]): Job => {
+  const parsed: unknown = JSON.parse(json);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+    throw new Error(`gate: needs is not a map of jobs: ${json}`);
+  const entries = Object.entries(parsed).map(([job, need]: [string, unknown]): Job => {
+    const result =
+      typeof need === "object" && need !== null && "result" in need ? need.result : need;
     if (!isJobResult(result))
       throw new Error(`gate: ${job} has no known result: ${String(result)}`);
     return { job, result };
@@ -44,14 +47,37 @@ export function parseNeeds(json: string, macBuild: string): Needs {
   return { jobs: entries.filter((entry) => entry !== mac), macBuild: mac };
 }
 
+// [LAW:types-are-the-program] The Mac apps the gate hands on, as the check of
+// their attestation found them.
+export interface MacApps {
+  readonly verified: boolean;
+  /** Which run attested them, or why they did not pass. */
+  readonly finding: string;
+}
+
+// [LAW:parse-dont-validate] The check's outcome and its finding, as the
+// workflow hands them over. A check that stopped before it found anything
+// leaves no finding, and says so.
+export function parseMacApps(
+  outcome: string | undefined,
+  finding: string | undefined,
+): MacApps {
+  if (outcome !== "true" && outcome !== "false")
+    throw new Error(`gate: the Mac apps' check has no outcome: ${String(outcome)}`);
+  return {
+    verified: outcome === "true",
+    finding: finding || "their check stopped before it found anything; its step's log says why",
+  };
+}
+
 // [LAW:single-enforcer] Every job must succeed, except the Mac apps' build: it
 // skips when an earlier build of these sources passed, and the macOS pool can
-// leave it unrun. So the Mac apps pass on files a passed build vouched for,
-// this run's or an earlier one's, and a build that failed here fails the gate
-// whatever an earlier one vouched for.
+// leave it unrun. So the Mac apps pass on files a passed build attested, this
+// run's or an earlier one's, and a build that failed here fails the gate
+// whatever an earlier one attested.
 export function gateFailures(
   { jobs, macBuild }: Needs,
-  macAppsVouched: boolean,
+  macApps: MacApps,
 ): string[] {
   const failed = jobs
     .filter(({ result }) => result !== "success")
@@ -64,11 +90,6 @@ export function gateFailures(
     case "skipped":
     case "cancelled":
     case "abandoned":
-      return macAppsVouched
-        ? failed
-        : [
-            ...failed,
-            `${job}: ${result}, and no passed build vouched for the Mac apps saved under these sources`,
-          ];
+      return macApps.verified ? failed : [...failed, `Mac apps: ${macApps.finding}`];
   }
 }
