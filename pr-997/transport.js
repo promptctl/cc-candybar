@@ -91902,6 +91902,50 @@ var systemSpawner = {
 // src/proc/system-launcher.ts
 var systemLauncher = (owner2, clock) => createLauncher(owner2, clock, systemSpawner);
 
+// src/proc/process-fingerprint.ts
+init_globals();
+var PROCESS_START_ENV = { LC_ALL: "C", TZ: "UTC" };
+function startTimeCommand(pid2) {
+  return {
+    ...OWNER_CONTEXT,
+    bin: "ps",
+    args: ["-o", "lstart=", "-p", String(pid2)],
+    category: "process-fingerprint",
+    timeoutMs: 2e3,
+    // [FRAMING:representation] Pin BOTH locale and timezone so the token is
+    // deterministic across daemons — the writer and reader must render the same
+    // process identically for opaque string equality to be sound. LC_ALL=C fixes
+    // the strftime format; TZ=UTC fixes localtime(), so DST / TZ / tzdata changes
+    // can't make one live process render two different start-time strings.
+    envOverlay: PROCESS_START_ENV
+  };
+}
+function startTimeOf(res) {
+  if (res.ok) {
+    const token = res.stdout.trim();
+    if (token.length > 0) return { kind: "start", token };
+    return { kind: "unavailable", detail: "ps produced no start-time" };
+  }
+  const detail = res.reason === "spawn-error" ? res.error ?? "ps spawn failed" : `ps ${res.reason} (exit ${res.exitCode})`;
+  return { kind: "unavailable", detail };
+}
+function processAlive(pid2) {
+  try {
+    process_default.kill(pid2, 0);
+    return true;
+  } catch (error) {
+    const code = error.code;
+    if (code === "ESRCH" || code === "EPERM") return false;
+    throw error;
+  }
+}
+function systemProbe(launcher) {
+  return {
+    alive: processAlive,
+    startTime: async (pid2) => startTimeOf(await launcher.launch(startTimeCommand(pid2)))
+  };
+}
+
 // src/daemon/task-throws.ts
 init_globals();
 
@@ -91961,12 +92005,14 @@ var machineHost = () => ({
   tmp: os_default.tmpdir()
 });
 function worldOver(clock) {
+  const launcher = systemLauncher(
+    { inherited: process_default.env, signal: AbortSignal.any([]) },
+    clock
+  );
   return {
     host: machineHost(),
-    launcher: systemLauncher(
-      { inherited: process_default.env, signal: AbortSignal.any([]) },
-      clock
-    ),
+    launcher,
+    probe: systemProbe(launcher),
     clock
   };
 }
@@ -103325,12 +103371,6 @@ init_globals();
 // src/daemon/tmux-source-edge.ts
 init_globals();
 var import_node_path21 = __toESM(require_path_browserify(), 1);
-
-// src/daemon/process-fingerprint.ts
-init_globals();
-var PROCESS_START_ENV = { LC_ALL: "C", TZ: "UTC" };
-
-// src/daemon/tmux-source-edge.ts
 var MAX_TTY_PROCESSES = 128;
 var MAX_RECORD_BYTES = 64 * 1024;
 var unknown = (reason) => ({ kind: "unknown", reason });

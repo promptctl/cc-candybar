@@ -4,15 +4,22 @@
     {
       "version": "pr-997",
       "ref": "refs/pull/997/merge",
-      "sha": "9b7365a857a228fb86b49eeb67444a82476016c9",
-      "timestamp": "2026-11-30T16:43:39.361Z",
+      "sha": "e2a273fb459718fc872bf5f519ac806495c81590",
+      "timestamp": "2026-11-30T17:09:51.050Z",
       "commits": [
         {
-          "sha": "9b7365a857a228fb86b49eeb67444a82476016c9",
+          "sha": "e2a273fb459718fc872bf5f519ac806495c81590",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T09:42:22-07:00",
-          "message": "Merge ae0060c0c474e0da16a284f91ac8208308ebcff3 into a66e7cd76a061e5f5111f98df1d5d10d0602d6d6\n"
+          "timestamp": "2026-11-30T17:08:22Z",
+          "message": "Merge 641f67db5673b57abaa3ff13ee1e45a6f553f0c2 into a66e7cd76a061e5f5111f98df1d5d10d0602d6d6\n"
+        },
+        {
+          "sha": "641f67db5673b57abaa3ff13ee1e45a6f553f0c2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T10:08:07-07:00",
+          "message": "fix(install): the claim judges a holder by the shared liveness check, through the world's probe\n\nThe install claim kept its own liveness fold after it took a process\nprobe: an unreadable start time refused the install without asking\nkill again, so a holder that exited between the two reads still held\nit. The claim now reads its own identity and each holder's liveness\nthrough the functions the daemon's lease and breaker use.\n\nThe probe is built once, beside the launcher it reads through, at the\nprocess world's composition root. The install, the daemon's startup\nand the fork-bomb breaker take it from there, and install tests name\ntheir processes with the fake probe instead of answering `ps`.\n\nProcess identity moves to src/proc, below the daemon and the install\nthat both use it.\n\nAlso from review pass 1: the plugin clone awaits its reader before\nremoving the clone, and says ssh cannot prompt; publish decides link or\nrename by what it replaces; comments that overclaimed (orphan launches,\nthe memory line, the audit's index, the liveness fold) say what holds.\n"
         },
         {
           "sha": "ae0060c0c474e0da16a284f91ac8208308ebcff3",
