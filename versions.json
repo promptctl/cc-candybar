@@ -2,38 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-996",
-      "ref": "refs/pull/996/merge",
-      "sha": "faf9b85a26bd1609ecce2a17eca0bfbae14c7259",
-      "timestamp": "2026-11-30T15:46:18.963Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2c1b35c6ed91ca64c9b0b7fc1e5bc34881780598",
+      "timestamp": "2026-11-30T15:52:28.236Z",
       "commits": [
         {
-          "sha": "faf9b85a26bd1609ecce2a17eca0bfbae14c7259",
+          "sha": "2c1b35c6ed91ca64c9b0b7fc1e5bc34881780598",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T15:44:55Z",
-          "message": "Merge b099b90b51c25865d00965ad0611623762a20af5 into a36dd9367976fb4ef88b7124eb057f131537374f\n"
-        },
-        {
-          "sha": "b099b90b51c25865d00965ad0611623762a20af5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:44:42-07:00",
-          "message": "fix(click): the click bench checks its key against the daemon's, and its test reads the event\n\nThe bench read a link key from this shell's state directory and took it for\nthe daemon's. A key from another directory signed every sample into a\nrefusal that names no link, so the run timed out as a lost click. The daemon's\nstats name the key it signs with; the bench now refuses a key whose id\ndiffers, naming both, before its first click.\n\nThe bench's header said its clicks change nothing. Each refusal reaches the\nscreen as the forwarder's \"Click refused\" notification; the header now says\nso beside the reason the link is direct.\n\nThe bench's test asserted the click reading's return value. It now runs the\nlink through the forwarder's frame and reads the `link` field off the event,\nas the bench does, and checks the refusal comes before any renderer.\n\nThe forwarder reads its bundle id once, for its log subsystem and its queue\nlabels, so the Swift source no longer spells it.\n"
-        },
-        {
-          "sha": "62a441350c977a8e0c8ee1aa5143e17dd793dd5e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:33:22-07:00",
-          "message": "fix(click): sign the click bench's links, and say why the wire still reads direct ones\n\nThe click bench opened unsigned links and waited for an unknown-verb event\nthe daemon never writes: it refuses an unsigned link before it reads the\nverb, the same refusal that left the install's hello-world line dead. The\nbench now signs a direct link with the daemon's key, read from the state\ndirectory it reads the log from, and finds the click's event by the link it\nnames. A unit test holds the bench's link to what the daemon's click reading\nmakes of it.\n\nThe wire's header said direct URLs survive for old scrollback, which the\nsignature check refuses. They survive because a `{{ link }}` writes them and\nthe publisher signs what it writes. The header's claim that every producer\nuses the codec, and the parser's claim that `new URL` lowercases hosts, are\ncorrected too.\n\nThe forwarder takes its log subsystem from its bundle, so the Info.plist the\ninstall writes is the one spelling of the bundle id, as the install's comment\nsays. The render entry is one path: the flavor tag it carried had no reader.\n"
-        },
-        {
-          "sha": "d421957087c8e7ef9846a5d4f239e6871fb298d4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:12:22-07:00",
-          "message": "fix(install): stop printing a hello-world link test the daemon refuses\n\nThe daemon refuses a link that carries no signature, and only a bar can\ndraw a signed one, so `open 'cc-candybar://hello-world' && pbpaste` left\nthe clipboard as it was. The click that proves the handler works is a\nclick on the bar's settings menu, which the install's closing tip already\nnames, so the line goes rather than naming the same click twice.\n"
+          "timestamp": "2026-11-30T08:51:17-07:00",
+          "message": "fix(click): stop sending links the daemon refuses as unsigned (#996)\n\nThe daemon refuses a link that carries no signature before it reads anything\nelse in it, and only its key signs one.\n\n- The install no longer prints `Test: open 'cc-candybar://hello-world' &&\n  pbpaste`, which could never work. The check that works is a click on a\n  running bar.\n- The click bench signs its direct, unknown-verb link with the daemon's key,\n  refuses a key whose id differs from the one the daemon's stats name, and\n  finds its event by the `link` field. A click-verdict test holds that event.\n  The header states the refusal notification each click raises.\n- The wire's header no longer says direct URLs survive for old scrollback: a\n  `{{ link }}` writes them and the publisher signs it. The other false claims\n  beside it are corrected, and the design docs list the bench as a URL built\n  outside the minter.\n- The forwarder reads its bundle id once, from its bundle. The render entry is\n  one path; its flavor tag had no reader."
         }
       ]
     },
@@ -84,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T07:28:11-07:00",
           "message": "perf(config-write): a click that writes a setting recompiles nothing and loads the prior file only when a layer above could hide it\n\nThe compile's identity covered the whole config, globals included, though a\ncompile reads globals only as its rules; so every colour-depth click\nrecompiled every template. The identity now carries the rules and not the\nglobals. A write to the top layer no longer loads the file before it, since\nnothing above can hide it. A click's event carries the time of each stage its\nslot passed, and `pnpm bench` gains click.config and click.menu to read them.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a36dd9367976fb4ef88b7124eb057f131537374f",
-      "timestamp": "2026-11-30T15:08:38.053Z",
-      "commits": [
-        {
-          "sha": "a36dd9367976fb4ef88b7124eb057f131537374f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:07:30-07:00",
-          "message": "fix(install): record the bundle the statusline's client runs, through launchers and managed settings (#994)\n\nThe host bundle record now follows the client the statusLine every session runs. The recorder reads managed settings over the user's file, runs that command with CC_CANDYBAR_PRINT_BUNDLE=1, and records only when its client names this bundle by real path. It runs as a step of the install's own journaled transaction. A client that names another bundle is reported, and the install stands. A command that does not say which bundle it runs leaves the install standing and exits 1. A symlinked native client finds the bundle beside its real file."
         }
       ]
     },
