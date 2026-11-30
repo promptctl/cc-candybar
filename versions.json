@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-997",
+      "ref": "refs/pull/997/merge",
+      "sha": "9b7365a857a228fb86b49eeb67444a82476016c9",
+      "timestamp": "2026-11-30T16:43:39.361Z",
+      "commits": [
+        {
+          "sha": "9b7365a857a228fb86b49eeb67444a82476016c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T09:42:22-07:00",
+          "message": "Merge ae0060c0c474e0da16a284f91ac8208308ebcff3 into a66e7cd76a061e5f5111f98df1d5d10d0602d6d6\n"
+        },
+        {
+          "sha": "ae0060c0c474e0da16a284f91ac8208308ebcff3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T09:40:54-07:00",
+          "message": "fix(install): a timed-out or interrupted install question leaves nothing its command started running\n\nThe install and the deploy's recorder ask the statusline's command which\nbundle it runs. That command is the user's own and can start other\nprocesses. When it hung past its bound, the blocking launch reaped the\nshell, but whatever the shell had started kept running after the install.\n\nEvery waited launch is now the awaited `launch`, the install's included.\nIts child leads its own process group: the bound signals the whole group,\nand the launcher's lifeline ends the group when the process that launched\nit dies, as it does on a terminal's Ctrl-C. A blocking form cannot do\neither, because nothing in the process runs while it waits. So it is gone,\ntogether with its spawner port, its fake, the synchronous start-time read\nand the lint rules that fenced it off. The install claim reads start times\nthrough the process probe.\n\n- A statusline that starts a process and hangs fails the recording as a\n  timeout, and the process it started has ended. The case holds the\n  launch's clock until that process is up, so the bound always ends a\n  process that exists.\n- A real installer sent SIGINT on its process group mid-question ends by\n  the signal, and the statusline's process ends with it.\n- Launched programs no longer share the terminal, as async launches\n  already didn't. Plugin install's git clone already turns prompts off.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a66e7cd76a061e5f5111f98df1d5d10d0602d6d6",
