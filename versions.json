@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a36dd9367976fb4ef88b7124eb057f131537374f",
-      "timestamp": "2026-11-30T15:08:38.053Z",
-      "commits": [
-        {
-          "sha": "a36dd9367976fb4ef88b7124eb057f131537374f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T08:07:30-07:00",
-          "message": "fix(install): record the bundle the statusline's client runs, through launchers and managed settings (#994)\n\nThe host bundle record now follows the client the statusLine every session runs. The recorder reads managed settings over the user's file, runs that command with CC_CANDYBAR_PRINT_BUNDLE=1, and records only when its client names this bundle by real path. It runs as a step of the install's own journaled transaction. A client that names another bundle is reported, and the install stands. A command that does not say which bundle it runs leaves the install standing and exits 1. A symlinked native client finds the bundle beside its real file."
-        }
-      ]
-    },
-    {
       "version": "pr-995",
       "ref": "refs/pull/995/merge",
-      "sha": "89d0338e415d955ce21f181b97d75ca7a038f7eb",
-      "timestamp": "2026-11-30T14:52:47.756Z",
+      "sha": "4ec632202f91dbf36cd1d691f232b02c510426c6",
+      "timestamp": "2026-11-30T15:10:24.780Z",
       "commits": [
         {
-          "sha": "89d0338e415d955ce21f181b97d75ca7a038f7eb",
+          "sha": "4ec632202f91dbf36cd1d691f232b02c510426c6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T14:51:29Z",
-          "message": "Merge 85bf230c3ab1ce2071dc70fefecb047865e3aeac into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
+          "timestamp": "2026-11-30T15:09:08Z",
+          "message": "Merge 9444202e7994818e7a5782f333c8f898d36d857a into a36dd9367976fb4ef88b7124eb057f131537374f\n"
+        },
+        {
+          "sha": "9444202e7994818e7a5782f333c8f898d36d857a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:08:55-07:00",
+          "message": "refactor(click-stages): only a click's slot carries stages, a compile cannot read a preset's globals, and the bench shares the pane observer\n\nReview pass 2: a recorder is built for a click's input alone, since only its\nevent reads stages; the config and effect-done helpers derive their stage\nprefix from the why they already take; the preset helpers on the compile path\nsee a preset's root only, so a read of its globals is a type error; one\nrounding of a duration (roundMs) serves spans and totals; a stage that ran and\ncould not be timed fails the bench instead of being dropped; the pane observer\nand link reader the process tests use now live in scripts/lib and the bench\nuses them with the shared click-event predicate.\n"
         },
         {
           "sha": "85bf230c3ab1ce2071dc70fefecb047865e3aeac",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T07:28:11-07:00",
           "message": "perf(config-write): a click that writes a setting recompiles nothing and loads the prior file only when a layer above could hide it\n\nThe compile's identity covered the whole config, globals included, though a\ncompile reads globals only as its rules; so every colour-depth click\nrecompiled every template. The identity now carries the rules and not the\nglobals. A write to the top layer no longer loads the file before it, since\nnothing above can hide it. A click's event carries the time of each stage its\nslot passed, and `pnpm bench` gains click.config and click.menu to read them.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a36dd9367976fb4ef88b7124eb057f131537374f",
+      "timestamp": "2026-11-30T15:08:38.053Z",
+      "commits": [
+        {
+          "sha": "a36dd9367976fb4ef88b7124eb057f131537374f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T08:07:30-07:00",
+          "message": "fix(install): record the bundle the statusline's client runs, through launchers and managed settings (#994)\n\nThe host bundle record now follows the client the statusLine every session runs. The recorder reads managed settings over the user's file, runs that command with CC_CANDYBAR_PRINT_BUNDLE=1, and records only when its client names this bundle by real path. It runs as a step of the install's own journaled transaction. A client that names another bundle is reported, and the install stands. A command that does not say which bundle it runs leaves the install standing and exits 1. A symlinked native client finds the bundle beside its real file."
         }
       ]
     },
