@@ -81971,7 +81971,7 @@ function registerCompiled(config, registry2, cwd2, compile, scopes = EVERY_SCOPE
   };
 }
 function compileInputOf(config, region) {
-  const { variables, globals: _globals, presets, ...rest2 } = config;
+  const { variables, presets } = config;
   const stateKeyToVar = /* @__PURE__ */ new Map();
   for (const [key, name] of SESSION_KEY_TO_EFFECTIVE_VAR) {
     if (name in variables) stateKeyToVar.set(key, name);
@@ -81985,12 +81985,13 @@ function compileInputOf(config, region) {
   return {
     region,
     config: {
-      ...rest2,
+      actions: config.actions,
+      helpers: config.helpers,
+      root: config.root,
+      segments: config.segments,
+      styles: config.styles,
       presets: Object.fromEntries(
-        Object.entries(presets).map(([name, { globals: _own, ...preset }]) => [
-          name,
-          preset
-        ])
+        Object.entries(presets).map(([name, { root }]) => [name, { root }])
       )
     },
     rules: authoredRules(config),
@@ -82203,9 +82204,9 @@ function compileDslConfig({
   );
   for (const { at, slot, rule: authored } of rules) {
     const where = at.join(".");
-    const rules2 = globalExpressions.get(slot);
-    const seen = rules2.get(authored);
-    rules2.set(
+    const slotRules = globalExpressions.get(slot);
+    const seen = slotRules.get(authored);
+    slotRules.set(
       authored,
       seen === void 0 ? { where, template: parseExpressionSlot(parse3, where, authored) } : { where: `${seen.where}, ${where}`, template: seen.template }
     );
@@ -90722,11 +90723,9 @@ function clockOver(source, report2) {
     failed: (task, thrown2) => settle3(task, Promise.reject(thrown2))
   };
 }
-function spanMs(from, to) {
-  return Math.round(to - from);
-}
-function stageMs(from, to) {
-  return Math.round((to - from) * 10) / 10;
+function spanMs(from, to, places = 0) {
+  const scale = 10 ** places;
+  return Math.round((to - from) * scale) / scale;
 }
 function elapsedMs(clock, since) {
   return spanMs(since, clock.monotonic());
@@ -95521,1878 +95520,59 @@ function parseClick(url, links) {
   }
 }
 
-// src/daemon/renderer-host.ts
+// src/daemon/foundations/stages.ts
 init_globals();
-
-// src/utils/keyed-serial-queue.ts
-init_globals();
-var FOREGROUND_BURST = 8;
-function next(waiting) {
-  const first2 = waiting.first.pop();
-  if (first2 !== void 0) return first2;
-  if (waiting.scheduled.length > 0 && (waiting.last.length === 0 || waiting.ordinary === FOREGROUND_BURST)) {
-    waiting.ordinary = 0;
-    return waiting.scheduled.shift();
-  }
-  const last2 = waiting.last.shift();
-  if (last2 !== void 0 && waiting.scheduled.length > 0) waiting.ordinary++;
-  return last2;
-}
-var KeyedSerialQueue = class {
-  constructor(detach, drainOf) {
-    this.detach = detach;
-    this.drainOf = drainOf;
-  }
-  detach;
-  drainOf;
-  waiting = /* @__PURE__ */ new Map();
-  run(key, task, at = "last") {
-    return new Promise((resolve2, reject2) => {
-      const entry = async () => {
+var STAGES = ["turn", "hop", "land", "stored", "discovery"];
+var STAGE_PREFIXES = ["subscribed", "config", "done"];
+function stagerOver(clock, taken2) {
+  const spans = [];
+  const scoped = (prefix2) => {
+    const named2 = (stage) => prefix2 === "" ? stage : `${prefix2}.${stage}`;
+    const add3 = (stage, ms) => {
+      spans.push([named2(stage), ms]);
+    };
+    return {
+      add: add3,
+      time: (stage, run2) => {
+        const since = taken2("stage clock", () => clock.monotonic());
         try {
-          resolve2(await task());
-        } catch (e) {
-          reject2(e);
+          return run2();
+        } finally {
+          add3(
+            stage,
+            since === null ? null : taken2(
+              "stage clock",
+              () => (
+                // Sub-millisecond, since most stages are too short for a
+                // whole one; the field rounds the total once.
+                spanMs(since, clock.monotonic(), 3)
+              )
+            )
+          );
         }
-      };
-      const behind = this.waiting.get(key);
-      if (behind !== void 0) {
-        behind[at].push(entry);
-        return;
-      }
-      const waiting = {
-        first: [],
-        last: [],
-        scheduled: [],
-        ordinary: 0
-      };
-      this.waiting.set(key, waiting);
-      this.detach(this.drainOf(key), async () => {
-        for (let each = entry; each !== void 0; each = next(waiting))
-          await each();
-        this.waiting.delete(key);
-      });
-    });
-  }
-};
-
-// src/daemon/foundations/inspection-reply.ts
-init_globals();
-
-// src/utils/wire-shape.ts
-init_globals();
-function read(shape, value) {
-  const at = shape.misses(value, "");
-  return at.length === 0 ? { kind: "read", value } : { kind: "missed", at };
-}
-var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var below = (at, key) => at === "" ? key : `${at}.${key}`;
-var leaf = (is2) => ({
-  misses: (value, at) => is2(value) ? [] : [at]
-});
-var number = leaf(
-  (value) => typeof value === "number" && Number.isFinite(value)
-);
-var text4 = leaf((value) => typeof value === "string");
-var flag = leaf((value) => typeof value === "boolean");
-var word = (members) => leaf((value) => typeof value === "string" && Object.hasOwn(members, value));
-var oneOf2 = (members) => leaf(
-  (value) => typeof value === "string" && members.includes(value)
-);
-var parsedText = (parse3) => leaf((value) => typeof value === "string" && parse3(value) !== null);
-var nullable = (of) => ({
-  misses: (value, at) => value === null ? [] : of.misses(value, at)
-});
-var list2 = (of) => ({
-  misses: (value, at) => Array.isArray(value) ? value.flatMap((item, i) => of.misses(item, `${at}[${i}]`)) : [at]
-});
-var entries = (key, of) => ({
-  misses: (value, at) => isRecord2(value) ? Object.entries(value).flatMap(([k, v]) => [
-    ...key.misses(k, below(at, k)),
-    ...of.misses(v, below(at, k))
-  ]) : [at]
-});
-function fieldMisses(fields3, value, at) {
-  return Object.entries(fields3).flatMap(
-    ([key, shape]) => shape.misses(value[key], below(at, key))
-  );
-}
-var object = (fields3) => ({
-  misses: (value, at) => isRecord2(value) ? fieldMisses(fields3, value, at) : [at]
-});
-var tagged = (arms) => ({
-  misses: (value, at) => {
-    if (!isRecord2(value)) return [at];
-    const tag = value.kind;
-    const arm3 = typeof tag === "string" && Object.hasOwn(arms, tag) ? arms[tag] : void 0;
-    return arm3 === void 0 ? [below(at, "kind")] : fieldMisses(arm3, value, at);
-  }
-});
-
-// src/daemon/foundations/stats-shape.ts
-init_globals();
-var DURATIONS = object({
-  count: number,
-  p50Ms: number,
-  p90Ms: number,
-  p99Ms: number,
-  p999Ms: number,
-  maxMs: number,
-  meanMs: number,
-  stddevMs: number
-});
-var REFRESHES = entries(
-  oneOf2(REFRESH_TRIGGERS),
-  number
-);
-var KEYED_SOURCE = object({
-  refreshes: REFRESHES,
-  failures: number,
-  abandoned: number,
-  lastMs: nullable(number),
-  entries: number,
-  held: number
-});
-var SCOPE = word({
-  daemon: true,
-  configDir: true,
-  repo: true,
-  directory: true,
-  session: true,
-  view: true,
-  pane: true
-});
-var DELIVERY = tagged({
-  delivering: { unreported: list2(number), missedSince: nullable(number) },
-  stalled: { missedSince: number },
-  unmeasured: { since: number, reason: text4, missedSince: nullable(number) }
-});
-var CLIENT_HINT = object({
-  kind: oneOf2(CLIENT_KINDS),
-  bundle: text4,
-  source: nullable(text4)
-});
-var SIGHTING = object({
-  client: nullable(CLIENT_HINT),
-  termCols: nullable(number),
-  rateLimits: oneOf2(RATE_LIMITS_SEEN),
-  claudeConfigDir: text4,
-  projectDir: text4,
-  transcript: object({ path: text4, answered: flag }),
-  frame: oneOf2(FRAMES_SEEN),
-  role: oneOf2(SIGHTING_ROLES),
-  sessionId: parsedText((raw) => {
-    const parsed2 = parseSessionId(raw);
-    return parsed2.ok ? parsed2.id : null;
-  }),
-  ago: number
-});
-var USAGE = tagged({
-  read: { sizes: object({ rss: number, heapTotal: number }) },
-  unread: { why: text4 }
-});
-var CHARGE = tagged({
-  charged: {
-    measure: word({ phys_footprint: true, rss: true }),
-    bytes: number
-  },
-  "stand-in": { rss: number, gap: number, unread: text4 },
-  unread: { gap: number, unread: text4 }
-});
-var READING = tagged({
-  unmeasured: {},
-  measured: { ageMs: number, charge: CHARGE, usage: USAGE }
-});
-var PROCESS_MEMORY = object({
-  pid: number,
-  memory: READING,
-  limit: number,
-  nearAt: number
-});
-var RENDERER_STATS_SHAPE = object({
-  renderCache: object({
-    size: number,
-    held: number,
-    retired: number,
-    compiles: number,
-    views: number,
-    pinned: number,
-    retiredViews: number,
-    passages: number,
-    accountedBytes: number,
-    budgetBytes: number
-  }),
-  effectCache: object({ sessions: number, effects: number }),
-  menuIdle: object({ sessions: number, armed: number }),
-  rendererTurns: object({
-    parked: number,
-    presents: number,
-    deferrals: number
-  }),
-  sessionState: object({
-    sessions: number,
-    observers: number,
-    revision: number
-  }),
-  framesDrawn: number
-});
-var PANEL = object({
-  name: parsedText(parsedRendererName),
-  process: tagged({
-    "in-host": {},
-    "not-running": { why: text4 },
-    process: { memory: PROCESS_MEMORY }
-  }),
-  mailbox: object({ holder: nullable(text4), heldMs: number, queued: number }),
-  stats: tagged({
-    ok: { value: RENDERER_STATS_SHAPE },
-    failed: { reason: text4 }
-  })
-});
-var STATS_SHAPE = object({
-  pid: number,
-  version: text4,
-  sourceDigest: nullable(text4),
-  protocolVersion: number,
-  startedAt: text4,
-  uptimeSec: number,
-  rssBytes: number,
-  heapUsedBytes: number,
-  heapTotalBytes: number,
-  externalBytes: number,
-  arrayBuffersBytes: number,
-  requests: object({
-    total: number,
-    environmentMisses: number,
-    errored: number,
-    plain: number,
-    written: number,
-    timedOut: number,
-    inFlight: number,
-    took: DURATIONS
-  }),
-  tasksThrew: number,
-  unknownHookFields: list2(text4),
-  gitCache: object({
-    size: number,
-    held: number,
-    hits: number,
-    misses: number,
-    changes: number,
-    watchers: number
-  }),
-  usageCache: object({
-    size: number,
-    hits: number,
-    misses: number,
-    sweeps: number
-  }),
-  sources: object({
-    records: list2(
-      object({
-        name: text4,
-        scope: SCOPE,
-        refreshes: REFRESHES,
-        failures: number,
-        abandoned: number,
-        lastMs: nullable(number)
-      })
-    ),
-    homes: object({
-      daemon: number,
-      configDir: number,
-      repo: number,
-      session: number,
-      pane: number
-    }),
-    held: object({
-      git: number,
-      tmux: number,
-      host: number,
-      today: number,
-      pluginStorage: number,
-      transcript: number
-    }),
-    pluginStorage: object({
-      folders: number,
-      faults: object({
-        unusable: number,
-        unreadable: number,
-        refused: number,
-        error: number
-      }),
-      lost: number
-    })
-  }),
-  fileEvents: object({
-    delivery: DELIVERY,
-    stalls: number,
-    catchUps: number,
-    probes: number,
-    probeFailures: number
-  }),
-  sourceRuns: object({
-    shell: KEYED_SOURCE,
-    file: KEYED_SOURCE,
-    watches: number
-  }),
-  transcriptReads: object({
-    reads: number,
-    bytes: number,
-    longLines: number,
-    largestLine: number
-  }),
-  collector: object({ sessions: number, retiring: number }),
-  runs: object({
-    started: number,
-    failed: number,
-    timedOut: number,
-    refused: number,
-    running: number
-  }),
-  frameFeeds: object({
-    feeds: number,
-    subscribers: number,
-    pushed: number,
-    refused: number,
-    lookups: number,
-    found: number
-  }),
-  watchers: object({
-    active: number,
-    opened: number,
-    closed: number,
-    refused: number,
-    errors: number,
-    dirs: object({ active: number, opened: number, closed: number }),
-    polled: number
-  }),
-  subprocesses: object({
-    total: number,
-    inFlight: number,
-    lastMinute: number,
-    byCategory: entries(text4, number),
-    refused: entries(text4, number),
-    draining: number,
-    drainedBytes: number,
-    drainsCut: number,
-    pipeErrors: number,
-    durations: entries(text4, DURATIONS)
-  }),
-  clients: list2(SIGHTING),
-  bundle: text4,
-  linkKeyId: tagged({
-    ok: { value: text4 },
-    failed: { reason: text4 }
-  }),
-  host: PROCESS_MEMORY,
-  renderers: list2(PANEL)
-});
-
-// src/daemon/foundations/inspection-reply.ts
-function variableRow(value) {
-  if (!isPlainObject(value)) return false;
-  const { name, source, type: type3, ageMs, lastError } = value;
-  return typeof name === "string" && (source === null || typeof source === "string") && typeof type3 === "string" && value.value !== void 0 && (ageMs === null || typeof ageMs === "number" && Number.isFinite(ageMs)) && (lastError === null || isPlainObject(lastError) && typeof lastError.message === "string");
-}
-function segmentRow(value) {
-  if (!isPlainObject(value)) return false;
-  const { name, description, template, referencedVars, placements } = value;
-  return typeof name === "string" && (description === null || typeof description === "string") && typeof template === "string" && Array.isArray(referencedVars) && referencedVars.every((name2) => typeof name2 === "string") && Array.isArray(placements) && placements.every(
-    (each) => isPlainObject(each) && typeof each.id === "string" && (each.lastRender === null || typeof each.lastRender === "string")
-  );
-}
-function inspectionPayloadProblem(reply) {
-  if (reply.kind === "stats") {
-    const stats = read(RENDERER_STATS_SHAPE, reply.stats);
-    return stats.kind === "read" ? null : `invalid stats snapshot: ${stats.at.map((at) => at || "<stats>").join(", ")}`;
-  }
-  if (reply.kind !== "debug") return null;
-  const { snapshot } = reply;
-  if (!isPlainObject(snapshot)) return "invalid debug snapshot";
-  switch (snapshot.what) {
-    case "vars":
-      return Array.isArray(snapshot.vars) && snapshot.vars.every(variableRow) ? null : "invalid vars snapshot";
-    case "segments":
-      return Array.isArray(snapshot.segments) && snapshot.segments.every(segmentRow) ? null : "invalid segments snapshot";
-    case "config":
-      return snapshot.config === null || isPlainObject(snapshot.config) ? null : "invalid config snapshot";
-    default:
-      return "invalid debug snapshot";
-  }
-}
-
-// src/daemon/effect-interpreter.ts
-init_globals();
-
-// src/daemon/config-discovery/repo-configs.ts
-init_globals();
-var import_node_path10 = __toESM(require_path_browserify(), 1);
-
-// src/utils/git-root.ts
-init_globals();
-var import_node_path9 = __toESM(require_path_browserify(), 1);
-function checkoutAt(start, files) {
-  let dir = import_node_path9.default.resolve(start);
-  for (; ; ) {
-    const found2 = gitEntryAt(dir, files);
-    if (found2.kind === "ok") return ok({ root: dir, entry: found2.value });
-    if (found2.kind === "failed") return found2;
-    const parent = import_node_path9.default.dirname(dir);
-    if (parent === dir) return ABSENT2;
-    dir = parent;
-  }
-}
-function gitEntryAt(dir, files = checkoutFiles) {
-  return files.stat(import_node_path9.default.join(dir, ".git"));
-}
-function gitRootOf(start, files = checkoutFiles) {
-  const found2 = checkoutAt(start, files);
-  return found2.kind === "ok" ? ok(found2.value.root) : found2;
-}
-function checkoutOf(cwd2, files = checkoutFiles) {
-  const root = gitRootOf(cwd2, files);
-  switch (root.kind) {
-    case "ok":
-      return ok({ root: root.value, git: true });
-    case "absent":
-      return ok({ root: import_node_path9.default.resolve(cwd2), git: false });
-    case "failed":
-      return root;
-  }
-}
-function probe(file, read3) {
-  try {
-    const value = read3();
-    return value === void 0 ? ABSENT2 : ok(value);
-  } catch (error) {
-    const native2 = types.isNativeError(error);
-    if (native2 && "code" in error && error.code === "ENOENT") return ABSENT2;
-    const detail = native2 ? error.message : String(error);
-    const named2 = native2 && "path" in error && error.path === file;
-    return failed(named2 ? detail : `${file}: ${detail}`, "read");
-  }
-}
-var checkoutFiles = {
-  stat: (file) => probe(file, () => fs_default.statSync(file, { throwIfNoEntry: false })),
-  lstat: (file) => probe(file, () => fs_default.lstatSync(file)),
-  realpath: (file) => probe(file, () => fs_default.realpathSync.native(file)),
-  text: (file) => probe(file, () => readRegularTextSync(file))
-};
-function gitDirNamed(root, files = checkoutFiles) {
-  const text6 = files.text(import_node_path9.default.join(root, ".git"));
-  if (text6.kind !== "ok") return text6;
-  const named2 = text6.value.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
-  return named2 === void 0 ? failed(`${import_node_path9.default.join(root, ".git")} names no gitdir`, "parse") : ok(import_node_path9.default.resolve(root, named2));
-}
-function sharedExcludeOf(root) {
-  const dotGit = import_node_path9.default.join(root, ".git");
-  const entry = gitEntryAt(root);
-  if (entry.kind !== "ok") return entry;
-  if (entry.value.isDirectory())
-    return ok(import_node_path9.default.join(dotGit, "info", "exclude"));
-  const gitDir = gitDirNamed(root);
-  if (gitDir.kind !== "ok") return gitDir;
-  const common = commonDirOf(gitDir.value);
-  if (common.kind === "failed") return common;
-  const shared = common.kind === "ok" ? common.value : gitDir.value;
-  return ok(import_node_path9.default.join(shared, "info", "exclude"));
-}
-function commonDirOf(gitDir, files = checkoutFiles) {
-  const text6 = files.text(import_node_path9.default.join(gitDir, "commondir"));
-  if (text6.kind !== "ok") return text6;
-  const common = text6.value.trim();
-  return common === "" ? failed(`${import_node_path9.default.join(gitDir, "commondir")} is empty`, "parse") : ok(import_node_path9.default.resolve(gitDir, common));
-}
-var UNLINKED = { kind: "unlinked" };
-var unproven = (reason) => ({
-  kind: "unproven",
-  reason
-});
-var unreadable = (reason) => ({
-  kind: "unreadable",
-  reason
-});
-function unverified(file, result) {
-  if (result.kind === "absent") return unproven(`${file} is not there`);
-  return result.failedAt === "parse" ? unproven(result.reason) : unreadable(result.reason);
-}
-function worktreeLink(dir, files = checkoutFiles) {
-  const found2 = checkoutAt(dir, files);
-  if (found2.kind === "absent") return UNLINKED;
-  if (found2.kind === "failed") return unreadable(found2.reason);
-  const link = worktreeLinkAt(found2.value, files);
-  return link.kind === "linked" ? {
-    kind: "linked",
-    main: import_node_path9.default.join(link.main, import_node_path9.default.relative(found2.value.root, dir))
-  } : link;
-}
-function worktreeLinkAt({ root, entry }, files) {
-  const dotGit = import_node_path9.default.join(root, ".git");
-  if (entry.isDirectory()) return UNLINKED;
-  const direct = files.lstat(dotGit);
-  if (direct.kind !== "ok") return unverified(dotGit, direct);
-  if (!direct.value.isFile()) return unproven(`${dotGit} is not a file`);
-  const named2 = gitDirNamed(root, files);
-  if (named2.kind !== "ok") return unverified(dotGit, named2);
-  const gitDir = files.realpath(named2.value);
-  if (gitDir.kind !== "ok") return unverified(named2.value, gitDir);
-  const common = commonDirOf(gitDir.value, files);
-  if (common.kind === "absent") return UNLINKED;
-  if (common.kind === "failed")
-    return unverified(import_node_path9.default.join(gitDir.value, "commondir"), common);
-  const realCommon = files.realpath(common.value);
-  if (realCommon.kind !== "ok") return unverified(common.value, realCommon);
-  if (import_node_path9.default.dirname(gitDir.value) !== import_node_path9.default.join(realCommon.value, "worktrees")) {
-    return unproven(`${gitDir.value} is not a worktree of ${realCommon.value}`);
-  }
-  const backFile = import_node_path9.default.join(gitDir.value, "gitdir");
-  const back2 = files.text(backFile);
-  if (back2.kind !== "ok") return unverified(backFile, back2);
-  const pointer = import_node_path9.default.resolve(gitDir.value, back2.value.trim());
-  if (import_node_path9.default.basename(pointer) !== ".git") {
-    return unproven(
-      `${gitDir.value} is the worktree at ${pointer}, not ${root}`
-    );
-  }
-  const parent = import_node_path9.default.dirname(pointer);
-  const pointerDir = files.realpath(parent);
-  if (pointerDir.kind !== "ok") return unverified(parent, pointerDir);
-  if (pointerDir.value !== root) {
-    return unproven(
-      `${gitDir.value} is the worktree at ${pointer}, not ${root}`
-    );
-  }
-  const main = import_node_path9.default.basename(realCommon.value) === ".git" ? import_node_path9.default.dirname(realCommon.value) : realCommon.value;
-  return { kind: "linked", main };
-}
-function checkoutLocation(dir, files = checkoutFiles) {
-  const real = files.realpath(dir);
-  if (real.kind === "failed") return real;
-  const at = real.kind === "ok" ? real.value : import_node_path9.default.resolve(dir);
-  const found2 = checkoutAt(at, files);
-  if (found2.kind !== "ok") return found2;
-  const { root } = found2.value;
-  const sub2 = import_node_path9.default.relative(root, at);
-  const subpath = sub2 === "" ? "" : `/${sub2.split(import_node_path9.default.sep).join("/")}`;
-  const link = worktreeLinkAt(found2.value, files);
-  if (link.kind === "unreadable") return failed(link.reason, "read");
-  return link.kind === "linked" ? ok({
-    main: link.main,
-    worktree: import_node_path9.default.basename(root),
-    subpath,
-    noRepo: false
-  }) : ok({ main: root, worktree: "", subpath, noRepo: false });
-}
-
-// src/utils/presence.ts
-init_globals();
-function presence(path32) {
-  try {
-    return fs_default.statSync(path32, { throwIfNoEntry: false }) === void 0 ? "absent" : "present";
-  } catch (e) {
-    return { path: path32, error: e.message };
-  }
-}
-
-// src/daemon/config-discovery/repo-configs.ts
-var REPO_CONFIGS_FILE = "repo-configs.json";
-var REPO_CONFIGS_DIR = "repo-configs";
-function repoConfigsDir(dir) {
-  return import_node_path10.default.join(dir, REPO_CONFIGS_DIR);
-}
-function repoConfigsPath(dir) {
-  return import_node_path10.default.join(repoConfigsDir(dir), REPO_CONFIGS_FILE);
-}
-function storedDirectory(written2) {
-  const dir = import_node_path10.default.sep === "\\" ? written2.replaceAll("/", import_node_path10.default.sep) : written2;
-  if (!import_node_path10.default.isAbsolute(dir) || dir.includes("\0") || dir.split(import_node_path10.default.sep).includes("..")) {
-    return null;
-  }
-  return import_node_path10.default.format(import_node_path10.default.parse(import_node_path10.default.normalize(dir)));
-}
-function parseRepoConfigBook(doc) {
-  if (typeof doc !== "object" || doc === null || Array.isArray(doc)) {
-    return { kind: "failed", reason: "is not an object" };
-  }
-  const book = /* @__PURE__ */ new Map();
-  for (const [written2, value] of Object.entries(doc)) {
-    const dir = storedDirectory(written2);
-    if (dir === null) {
-      return {
-        kind: "failed",
-        reason: `has invalid project directory ${JSON.stringify(written2)}: expected an absolute directory without ".." or NUL`
-      };
-    }
-    const answer2 = REPO_ANSWERS.find((known) => known === value);
-    if (answer2 === void 0) {
-      return {
-        kind: "failed",
-        reason: `answers ${JSON.stringify(written2)} ${JSON.stringify(value)}, not ${REPO_ANSWERS.join(" or ")}`
-      };
-    }
-    if (written2 !== dir && Object.hasOwn(doc, dir)) continue;
-    const prior = book.get(dir);
-    if (prior !== void 0 && prior !== answer2) {
-      return {
-        kind: "failed",
-        reason: `has conflicting answers for project directory ${JSON.stringify(dir)}`
-      };
-    }
-    book.set(dir, answer2);
-  }
-  return ok(Object.fromEntries(book));
-}
-var repoConfigs = (dir, readText) => stateFile(
-  [repoConfigsPath(dir), import_node_path10.default.join(dir, REPO_CONFIGS_FILE)],
-  {},
-  parseRepoConfigBook,
-  readText
-);
-function answering(book, dir, answer2) {
-  const others = Object.keys(book).filter((d) => d !== dir).map((d) => ({ d, found: presence(d) }));
-  const recorded2 = {
-    superseded: others.filter(
-      ({ d, found: found2 }) => found2 === "present" && answerDir({ dir: d, link: worktreeLink(d) }) === dir
-    ).map(({ d }) => d),
-    absent: others.filter(({ found: found2 }) => found2 === "absent").map(({ d }) => d),
-    unchecked: others.flatMap(
-      ({ found: found2 }) => typeof found2 === "object" ? [found2] : []
-    )
-  };
-  return {
-    book: withAnswer(book, dir, answer2, recorded2.superseded),
-    recorded: recorded2
-  };
-}
-function answeredBook(stateDir2, answers, readText) {
-  const said3 = [];
-  const planned = repoConfigs(stateDir2, readText).plan(
-    (current) => answers.reduce((book, { session, dir, answer: answer2 }) => {
-      const answered = answering(book, dir, answer2);
-      const { superseded, absent, unchecked } = answered.recorded;
-      said3.push(
-        `repo-config: ${dir} ${answer2} superseded=${superseded.join(",") || "-"} absent=${absent.join(",") || "-"} unchecked=${unchecked.length === 0 ? "-" : JSON.stringify(unchecked)} (session=${session})`
-      );
-      return answered.book;
-    }, current)
-  );
-  if (planned.kind === "failed") return planned;
-  if (planned.value.retire !== null)
-    said3.push(
-      `repo-config: retired ${planned.value.retire.from} to ${planned.value.retire.to} after updating ${repoConfigsPath(stateDir2)}`
-    );
-  return ok({ ...planned.value, said: said3 });
-}
-
-// src/daemon/effect-interpreter.ts
-var import_node_path12 = __toESM(require_path_browserify(), 1);
-
-// src/utils/directory-entry.ts
-init_globals();
-var import_node_path11 = __toESM(require_path_browserify(), 1);
-
-// src/utils/once-per-path.ts
-init_globals();
-function oncePerPath(read3) {
-  const readings = /* @__PURE__ */ new Map();
-  return (file) => {
-    const held = readings.get(file);
-    if (held !== void 0) return held.value;
-    const value = read3(file);
-    readings.set(file, { value });
-    return value;
-  };
-}
-
-// src/utils/directory-entry.ts
-function directoryEntries(realpath2 = canonicalDirectory) {
-  const directory = oncePerPath((at) => {
-    const actual = realpath2(at);
-    if (typeof actual === "string") return actual;
-    const parent = import_node_path11.default.dirname(at);
-    return at === parent ? at : import_node_path11.default.join(directory(parent), import_node_path11.default.basename(at));
-  });
-  return (file) => import_node_path11.default.join(directory(import_node_path11.default.dirname(file)), import_node_path11.default.basename(file));
-}
-
-// src/daemon/effect-interpreter.ts
-var said2 = (read3) => read3 === "object" ? "an object" : read3.kind === "absent" ? "nothing" : read3.kind === "file" ? "the file as it was read" : read3.text;
-function configEffectOutcome(landed) {
-  if (landed.kind === "ok") return { kind: "ok" };
-  if (landed.kind === "incomplete")
-    return { kind: "failed", reason: landed.reason };
-  return landed;
-}
-var refused = (reason) => ({
-  kind: "refused",
-  reason: `${reason} \u2014 nothing was written`
-});
-function landsIn(target, files) {
-  const file = files.path(target.origin, target.role);
-  if (file === void 0)
-    return {
-      kind: "refused",
-      reason: `a change names an origin config discovery does not follow (${originText(target.origin)})`
-    };
-  if (file === null)
-    return {
-      kind: "refused",
-      reason: `a change names the ${target.role} layer, and its origin's chain holds none (${originText(target.origin)})`
-    };
-  return { kind: "at", file };
-}
-var originText = (origin) => `projectDir=${origin.projectDir} cwd=${origin.cwd} configFile=${origin.target.path ?? "-"}`;
-function performChanges(changes, book, files, write) {
-  const entryOf4 = directoryEntries();
-  const rewrites = /* @__PURE__ */ new Map();
-  const local = /* @__PURE__ */ new Set();
-  let retire = null;
-  let setAside2 = null;
-  let answered = [];
-  for (const { origin, dir } of book?.answers ?? []) {
-    const asked = files.repoDir(origin);
-    if (asked === void 0)
-      return refused(
-        `the answer for ${dir} names an origin config discovery does not follow (${originText(origin)})`
-      );
-    if (asked !== dir)
-      return refused(
-        `the answer for ${dir} is not for the repository its origin asks about (${asked ?? "none"})`
-      );
-  }
-  try {
-    for (const { target, changes: list3 } of changes) {
-      const named2 = landsIn(target, files);
-      if (named2.kind === "refused") return refused(named2.reason);
-      const file = resolvedTarget(named2.file);
-      const entry = entryOf4(file);
-      if (target.role === "local") local.add(entry);
-      const prior = rewrites.get(entry);
-      const was = prior === void 0 ? files.readText(file) : prior.was;
-      const applied3 = applyChanges(
-        prior === void 0 ? was : prior.will,
-        list3,
-        JSON5_DIALECT
-      );
-      if (applied3.kind === "incomplete")
-        return refused(`${file}: ${applied3.reason}`);
-      if (applied3.kind === "moved")
-        return refused(
-          `${addressText(applied3.at)} in ${file} changed since it was read (it was ${said2(applied3.read)}, it is ${said2(applied3.found)})`
-        );
-      rewrites.set(entry, {
-        file: prior?.file ?? file,
-        was,
-        will: applied3.text
-      });
-    }
-    for (const [entry, { file, was, will }] of [...rewrites]) {
-      if (was !== null || will === null || !local.has(entry)) continue;
-      const excluded = excludeRewrite(entry, rewrites, files.readText, entryOf4);
-      if (excluded.kind === "failed")
-        return {
-          kind: "failed",
-          reason: `${file} could not be kept out of git: ${excluded.reason} \u2014 nothing was written`
-        };
-      if (excluded.kind === "ok")
-        rewrites.set(entryOf4(excluded.value.file), excluded.value);
-    }
-    if (book !== null && book.answers.length > 0) {
-      const planned = answeredBook(book.stateDir, book.answers, files.readText);
-      if (planned.kind === "failed")
-        return {
-          kind: "failed",
-          reason: `the repository answers were not recorded: ${planned.reason} \u2014 nothing was written`
-        };
-      const { rewrite } = planned.value;
-      retire = planned.value.retire;
-      setAside2 = planned.value.setAside;
-      answered = planned.value.said;
-      if (rewrite !== null) {
-        const file = resolvedTarget(rewrite.file);
-        rewrites.set(entryOf4(file), { ...rewrite, file });
-      }
-    }
-  } catch (e) {
-    return {
-      kind: "failed",
-      reason: `config read failed: ${asError(e).message}`
-    };
-  }
-  const landed = writeRevisions(
-    { setAside: setAside2, rewrites: rewrites.values(), retire },
-    write
-  );
-  if (landed.kind === "failed") {
-    return {
-      kind: "failed",
-      reason: `config write failed: ${landed.error.message} \u2014 no file changes kept`
-    };
-  }
-  if (landed.kind === "incomplete") {
-    return {
-      kind: "incomplete",
-      files: landed.unrestored.map(({ file }) => file),
-      reason: [
-        `config write failed: ${landed.error.message}`,
-        ...landed.unrestored.map(
-          ({ file, error }) => `could not restore ${file}: ${error.message}`
-        )
-      ].join("\n")
-    };
-  }
-  for (const line of answered) book?.said(line);
-  const reports = [landed.setAside].flatMap(
-    (aside) => aside === null ? [] : [
-      {
-        store: "Repository config answers",
-        file: aside.file,
-        found: { kind: "set-aside", reason: aside.reason, to: aside.to }
-      }
-    ]
-  );
-  return { kind: "ok", files: landed.files, reports };
-}
-function excludeRewrite(file, rewrites, readText, entryOf4) {
-  const checkout = gitRootOf(import_node_path12.default.dirname(file));
-  if (checkout.kind !== "ok") return checkout;
-  const root = checkout.value;
-  const at = sharedExcludeOf(root);
-  if (at.kind !== "ok") return at;
-  const exclude = resolvedTarget(at.value);
-  const prior = rewrites.get(entryOf4(exclude));
-  const was = prior === void 0 ? readText(exclude) : prior.was;
-  const text6 = prior === void 0 ? was ?? "" : prior.will ?? "";
-  const entry = `/${import_node_path12.default.relative(root, file).split(import_node_path12.default.sep).join("/").replace(/[\\*?[]/g, "\\$&")}`;
-  if (text6.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT2;
-  const lead = text6 === "" || text6.endsWith("\n") ? "" : "\n";
-  return ok({
-    file: prior?.file ?? exclude,
-    was,
-    will: `${text6}${lead}${entry}
-`
-  });
-}
-
-// src/daemon/acts.ts
-init_globals();
-
-// src/daemon/foundations/click-launch.ts
-init_globals();
-var CLICK_PROGRAM_TIMEOUT_MS = 5e3;
-var clickLaunchVia = (launcher) => (launch) => launcher.launch({
-  ...launch,
-  args: launch.args?.slice(),
-  timeoutMs: CLICK_PROGRAM_TIMEOUT_MS
-});
-async function clickLaunch(launch, opts, what, said3) {
-  const result = await launch(opts);
-  if (result.ok) return { outcome: { kind: "ok" }, said: said3 };
-  if (result.reason === "aborted") {
-    const reason2 = new DaemonClosing(what).message;
-    return { outcome: { kind: "closing", reason: reason2 }, said: reason2 };
-  }
-  const reason = result.reason === "rate-limited" ? `${what} not run: ${failureText(result)}` : `${what} failed (${failureText(result)})`;
-  return { outcome: { kind: "failed", reason }, said: reason };
-}
-
-// src/daemon/acts.ts
-async function desktopActOf(act) {
-  switch (act.kind) {
-    case "copy":
-      return { kind: "copy", text: act.text };
-    case "open": {
-      const entry = await stat(act.target);
-      if (!entry.isFile() && !entry.isDirectory())
-        throw new Error(
-          `cannot open ${act.target}: expected a file or directory`
-        );
-      return { kind: "open", target: act.target, file: entry.isFile() };
-    }
-    case "type-slash":
-    case "run":
-      return null;
-  }
-}
-var outlives = (act) => act.kind === "run";
-function nameOf(act) {
-  switch (act.kind) {
-    case "copy":
-    case "open":
-      return act.kind;
-    case "type-slash":
-      return act.line;
-    case "run":
-      return `run ${act.action}`;
-  }
-}
-var did = (said3) => ({ outcome: { kind: "ok" }, said: said3 });
-var not = (outcome) => ({
-  outcome,
-  said: outcome.reason
-});
-var actLine = (act, outcome, said3) => `act kind=${act.kind} sid=${valueOf(act.session ?? "-")} id=${act.id} outcome=${outcome} \u2014 ${nameOf(act)}: ${said3}`;
-var Acts = class {
-  constructor(deps) {
-    this.deps = deps;
-    this.inPane = new KeyedSerialQueue(
-      deps.detach,
-      (pane) => `acts in ${pane}`
-    );
-    this.performers = {
-      copy: (act) => clickLaunch(
-        deps.programsFor(act.session).launch,
-        {
-          bin: "/usr/bin/pbcopy",
-          stdinInput: act.text,
-          category: "click.pbcopy"
-        },
-        "pbcopy",
-        "copied"
-      ),
-      open: (act) => clickLaunch(
-        deps.programsFor(act.session).launch,
-        {
-          bin: "/usr/bin/open",
-          args: ["-a", "Visual Studio Code", act.target],
-          category: "click.open"
-        },
-        'open -a "Visual Studio Code"',
-        `opened ${act.target}`
-      ),
-      "type-slash": async (act) => {
-        const typed = await this.typed(act);
-        return typed.kind === "typed" ? did(`typed into ${typed.pane}`) : not({ kind: "refused", reason: typed.reason });
       },
-      run: (act) => deps.run(act)
+      under: (nested) => scoped(prefix2 === "" ? nested : `${prefix2}.${nested}`)
     };
-  }
-  deps;
-  // [LAW:no-ambient-temporal-coupling] Whatever acts in a pane, one at a
-  // time, in the order asked: a slash line or a bar pane change.
-  inPane;
-  performers;
-  // [LAW:single-enforcer] A bar-pane split and input typing share the
-  // pane's queue. Admission happens when the act reaches the head.
-  inPaneTurn(pane, act) {
-    return this.inPane.run(paneKey(pane), () => {
-      if (this.deps.closing()) throw new DaemonClosing("pane act");
-      return act();
-    });
-  }
-  typed(act) {
-    return this.inPaneTurn(
-      act.pane,
-      () => typeInPane(this.deps.programsFor(act.session).claudeInput)(
-        act.pane,
-        act.line
-      )
-    );
-  }
-  // [LAW:dataflow-not-control-flow] One act, by its kind's performer, or
-  // handed to the desktop when its click's writer runs there. A throw is
-  // classified once, here: a refusal the user can act on, the daemon's close,
-  // or a failure.
-  async perform(act, actsOn) {
-    const { outcome, said: said3 } = this.deps.closing() ? not({ kind: "closing", reason: "the daemon is closing" }) : await this.performed(act, actsOn);
-    this.deps.log(
-      outcome.kind === "ok" || outcome.kind === "closing" || outcome.kind === "desktop" ? "info" : "warn",
-      actLine(act, outcome.kind, said3)
-    );
-    return outcome.kind === "ok" || outcome.kind === "desktop" ? outcome : { ...outcome, reason: `${nameOf(act)}: ${outcome.reason}` };
-  }
-  async performed(act, actsOn) {
-    try {
-      const desktop = actsOn === ACTS_ON_DESKTOP ? await desktopActOf(act) : null;
-      if (desktop !== null)
-        return {
-          outcome: { kind: "desktop", act: desktop },
-          said: "handed to the desktop"
-        };
-      return await this.performers[act.kind](act);
-    } catch (thrown2) {
-      const failure2 = failureOf(thrown2);
-      switch (failure2.kind) {
-        case "bad-request":
-          return not({ kind: "refused", reason: failure2.message });
-        case "closing":
-          return not({ kind: "closing", reason: failure2.message });
-        default:
-          return not({ kind: "failed", reason: failure2.message });
-      }
-    }
-  }
-};
-
-// src/daemon/renderer-wake.ts
-init_globals();
-var FAILED_DUE_HOLD_S = 1;
-var LONGEST_TIMER_MS = 2 ** 31 - 1;
-var SUMMARY_EVERY_S2 = 60;
-var RendererWake = class {
-  constructor(deps) {
-    this.deps = deps;
-    this.opened = this.summarizedAt = tickAt(deps.clock);
-  }
-  deps;
-  state = { kind: "idle" };
-  // The tick the renderer last declared, whatever state the wake was in.
-  declared = null;
-  // The tick no wake is armed before, after a `due` failed declaring no later
-  // tick; null otherwise.
-  heldUntil = null;
-  // Whether the last `due` failed: a run of failures is said once.
-  failing = false;
-  // [LAW:nothing-unseen] Every `due` turn the renderer answered, by how long
-  // it took: what drawing the frames, closing idle menus and running held
-  // work costs, read from the log.
-  took = durationHistogram();
-  dues = 0;
-  failed = 0;
-  // A bound in slots still allows slow slots. Report the longest observed
-  // wait without logging every frame's turn.
-  queuedMaxMs = 0;
-  opened;
-  summarizedAt;
-  // [LAW:one-source-of-truth] The renderer's wake, whole, as an output
-  // declared it: re-declaring the armed tick keeps its timer.
-  declare(tick) {
-    this.declared = tick;
-    if (this.state.kind === "idle" || this.state.kind === "armed") this.arm();
-  }
-  // The wake's end: no timer stays armed, and no `due` is made after it.
-  close() {
-    if (this.state.kind === "armed") this.state.cancel();
-    this.state = { kind: "closed" };
-    this.summarize("closed");
-  }
-  closed() {
-    return this.state.kind === "closed";
-  }
-  arm() {
-    const tick = this.declared === null || this.heldUntil === null ? this.declared : Math.max(this.declared, this.heldUntil);
-    if (this.state.kind === "armed") {
-      if (this.state.tick === tick) return;
-      this.state.cancel();
-    }
-    this.state = tick === null ? { kind: "idle" } : { kind: "armed", tick, cancel: this.timer(tick) };
-  }
-  timer(tick) {
-    const { clock } = this.deps;
-    const ms = Math.min(
-      LONGEST_TIMER_MS,
-      Math.max(0, (tick - tickAt(clock)) * 1e3)
-    );
-    return clock.after(this.deps.task, ms, () => {
-      if (this.state.kind !== "armed" || this.state.tick !== tick) return;
-      if (tickAt(clock) < tick) {
-        this.state = { kind: "armed", tick, cancel: this.timer(tick) };
-        return;
-      }
-      this.state = { kind: "queued" };
-      clock.detach(this.deps.task, () => this.deliverDue(tick));
-    });
-  }
-  async deliverDue(tick) {
-    let ended;
-    try {
-      ended = await this.deps.due();
-    } catch (thrown2) {
-      ended = {
-        kind: "threw",
-        failure: failureOf(thrown2),
-        queuedMs: null,
-        turnMs: null
-      };
-    }
-    this.answered(tick, ended);
-  }
-  answered(tick, ended) {
-    if (this.state.kind === "closed") return;
-    this.state = { kind: "idle" };
-    const now3 = tickAt(this.deps.clock);
-    let problem = null;
-    if (ended.kind === "answered") {
-      this.failing = false;
-      this.heldUntil = null;
-      this.arm();
-    } else if (ended.failure.kind !== "down") {
-      this.failed++;
-      if (!this.failing)
-        problem = `the renderer's due turn failed: ${ended.failure.detail}`;
-      this.failing = true;
-      this.heldUntil = this.declared !== null && this.declared <= tick ? now3 + FAILED_DUE_HOLD_S : null;
-      this.arm();
-    }
-    if (ended.queuedMs !== null)
-      this.queuedMaxMs = Math.max(this.queuedMaxMs, ended.queuedMs);
-    if (ended.turnMs !== null) {
-      this.dues++;
-      recordMs(this.took, ended.turnMs);
-    }
-    if (now3 - this.summarizedAt >= SUMMARY_EVERY_S2) this.summarize("running");
-    if (problem !== null) this.deps.said(problem);
-  }
-  // [LAW:one-source-of-truth] The closing summary alone writes the whole
-  // histogram: it holds every `due` turn of the wake's life once.
-  summarize(state) {
-    const now3 = tickAt(this.deps.clock);
-    const histogram = state === "running" ? "" : ` tookHistogram=${encodedOf(this.took)}`;
-    this.deps.log(
-      `wake ${state} for=${Math.round(now3 - this.opened)}s dues=${this.dues} failed=${this.failed} took=${distributionOf(this.took)} queuedMaxMs=${Math.round(this.queuedMaxMs)}${histogram}`
-    );
-    this.summarizedAt = now3;
-  }
-};
-
-// src/daemon/renderer-host.ts
+  };
+  return { stager: scoped(""), stages: () => [...spans] };
+}
 function stageFields(stages) {
   const total = /* @__PURE__ */ new Map();
-  for (const [stage, ms] of stages)
-    total.set(stage, (total.get(stage) ?? 0) + ms);
-  return [...total].map(([stage, ms]) => [
-    stage,
-    `${Math.round(ms * 10) / 10}ms`
+  for (const [stage, ms] of stages) {
+    const seen = total.get(stage);
+    total.set(stage, {
+      ms: seen === void 0 ? ms : seen.ms === null || ms === null ? null : seen.ms + ms,
+      runs: (seen?.runs ?? 0) + 1
+    });
+  }
+  return [...total].flatMap(([stage, { ms, runs }]) => [
+    [stage, ms === null ? "-" : `${Math.round(ms * 10) / 10}ms`],
+    ...runs > 1 ? [[`${stage}.runs`, String(runs)]] : []
   ]);
 }
-var finalizationFields = (outcome) => outcome.kind === "threw" ? outcome.secondary?.map(({ stage, failure: failure2 }) => [
-  `finalize.${stage}`,
-  `${failure2.kind}: ${failure2.detail}`
-]) : void 0;
-var THREW_AS = {
-  "bad-request": "refused",
-  threw: "failed",
-  closing: "closing",
-  abandoned: "failed",
-  down: "failed"
-};
-function rendererHost(name, clock, renderer, log, collector, world) {
-  const mailbox = new KeyedSerialQueue(
-    clock.detach,
-    (name2) => `renderer ${name2} mailbox`
-  );
-  let generation = 0;
-  const stamped = stampedOf(clock);
-  let holder = null;
-  let queued = 0;
-  const pendingClicks = /* @__PURE__ */ new Map();
-  let configs = /* @__PURE__ */ new Map();
-  let declared;
-  let origins;
-  let followedOrigins = [];
-  let selected;
-  let followFailure = null;
-  let startFailure = null;
-  const endedStart = (result) => {
-    startFailure = result.kind === "threw" ? result.failure : null;
-    if (result.kind === "threw") return;
-    configs.clear();
-    for (const { origin, config } of result.event.configs)
-      configs.set(originKey(origin), { kind: "received", config });
-    declared = void 0;
-    origins = void 0;
-    selected = void 0;
-    followFailure = null;
-  };
-  const follow = (wanted) => {
-    world.configs.follow(wanted);
-    followedOrigins = wanted;
-  };
-  const prepareStart = (event, borrow) => {
-    const wanted = new Map(followedOrigins.map((o) => [originKey(o), o]));
-    for (const origin of origins ?? []) wanted.set(originKey(origin), origin);
-    for (const { context } of event.sessions)
-      wanted.set(originKey(context.requested), context.requested);
-    if (wanted.size > followedOrigins.length || followFailure !== null)
-      borrow([...wanted.values()]);
-    const configs2 = [...wanted].map(([key, origin]) => {
-      const config = world.configs.snapshotOf(origin);
-      if (config === null)
-        throw new Error(`no config snapshot for renderer start origin ${key}`);
-      const retained = world.configs.retainedOf(origin);
-      return {
-        origin,
-        config,
-        ...retained === void 0 ? {} : { retained }
-      };
-    });
-    return { ...event, configs: configs2 };
-  };
-  const inMailbox = (slot, at = "last") => {
-    const asked = clock.monotonic();
-    queued++;
-    return mailbox.run(
-      name,
-      async () => {
-        queued--;
-        const queuedMs = elapsedMs(clock, asked);
-        const held = { input: "-", since: clock.monotonic() };
-        holder = held;
-        try {
-          return await slot(queuedMs, (input) => void (held.input = input));
-        } finally {
-          holder = null;
-        }
-      },
-      at
-    );
-  };
-  const unanswered = (failure2, queuedMs) => ({
-    received: false,
-    turn: {
-      kind: "threw",
-      failure: failure2,
-      record: [],
-      effects: [],
-      settlePresentation: receiptFor(generation),
-      queuedMs,
-      turnMs: null,
-      hopMs: null,
-      stages: []
-    },
-    settled: Promise.resolve([])
-  });
-  const commandLabel = (event) => `renderer ${name} command ${event.kind}`;
-  const requireReply = (event, reply) => {
-    const label2 = commandLabel(event);
-    if (reply == null) throw new Error(`${label2} returned no reply`);
-    if (reply.kind !== event.kind)
-      throw new Error(`${label2} returned a ${reply.kind} reply`);
-    if (event.kind === "debug" && reply.kind === "debug" && reply.snapshot?.what !== event.what)
-      throw new Error(`${label2} returned no ${event.what} snapshot`);
-    if (reply.kind === "stats" && reply.stats == null)
-      throw new Error(`${label2} returned no stats snapshot`);
-    const problem = inspectionPayloadProblem(reply);
-    if (problem !== null) throw new Error(`${label2} returned ${problem}`);
-  };
-  const inSlot = async (input, queuedMs, actsOn, captures = []) => {
-    if (input.event.kind === "start") generation++;
-    const receipt = receiptFor(generation);
-    const session = sessionOfEvent(input.event);
-    let release3 = () => {
-    };
-    let output;
-    let sentAt;
-    try {
-      if (session !== null) release3 = collector.holding(session);
-      sentAt = clock.monotonic();
-      output = await renderer.answer(input);
-    } catch (thrown2) {
-      recordTaken("session release", release3);
-      const failure2 = failureOf(thrown2);
-      if (input.event.kind === "start") endedStart({ kind: "threw", failure: failure2 });
-      return unanswered(failure2, queuedMs);
-    }
-    recordDiagnostics(output.diagnostics);
-    if (isCommand(input.event)) {
-      if (output.kind === "answered") requireReply(input.event, output.reply);
-      if (output.frames.length > 0 || output.effects.length > 0) {
-        const problem = `${commandLabel(input.event)} returned a frame or effect`;
-        if (output.kind === "answered") throw new Error(problem);
-        recordDiagnostics([{ level: "error", line: problem }]);
-        output = { ...output, frames: [], effects: [] };
-      }
-    } else if (output.kind === "answered" && output.reply !== void 0) {
-      recordDiagnostics([
-        {
-          level: "error",
-          line: `renderer ${name} returned an unasked command reply to ${input.event.kind}`
-        }
-      ]);
-    }
-    if (input.event.kind === "config" && startFailure === null) {
-      const key = originKey(input.event.origin);
-      if (configs.has(key))
-        configs.set(key, { kind: "received", config: input.event.config });
-    }
-    const {
-      subscriptions,
-      wake: wake2,
-      frames,
-      stored,
-      diagnostics: _diagnostics,
-      turnMs,
-      ...answer3
-    } = output;
-    const finalization = finalizationFields(answer3);
-    const turn = {
-      ...answer3,
-      record: finalization === void 0 ? answer3.record : [...answer3.record, ...finalization],
-      settlePresentation: receipt,
-      queuedMs,
-      turnMs,
-      hopMs: turnMs === null ? null : recordTaken(
-        "renderer round-trip timing",
-        () => elapsedMs(clock, sentAt) - turnMs
-      ),
-      stages: []
-    };
-    if (input.event.kind === "start")
-      endedStart(
-        turn.kind === "threw" ? turn : { kind: "answered", event: input.event }
-      );
-    recordTaken("turn record", () => collector.recorded(turn.record));
-    const landing2 = [];
-    const { settled: settled3, configFailure } = await landInSlot(
-      input.event,
-      output,
-      captures,
-      receipt,
-      actsOn,
-      landing2
-    );
-    const stages = turn.turnMs === null || turn.hopMs === null ? landing2 : [["turn", turn.turnMs], ["hop", turn.hopMs], ...landing2];
-    return {
-      received: true,
-      turn: {
-        ...turn,
-        stages,
-        ...configFailure === null ? {} : { configFailure }
-      },
-      settled: settled3.finally(
-        () => void recordTaken("session release", release3)
-      )
-    };
-  };
-  const landInSlot = async (event, output, captures, receipt, actsOn, landing2) => {
-    const timed2 = (stage, run2) => {
-      const since = clock.monotonic();
-      try {
-        return run2();
-      } finally {
-        landing2.push([stage, stageMs(since, clock.monotonic())]);
-      }
-    };
-    const nested = (prefix2, stages) => {
-      for (const [stage, ms] of stages)
-        landing2.push([`${prefix2}.${stage}`, ms]);
-    };
-    const changes = output.effects.filter(
-      (effect) => effect.kind === "change"
-    );
-    const answers = output.effects.filter(
-      (effect) => effect.kind === "approve-repo"
-    );
-    const landed = timed2("land", () => landConfig(changes, answers));
-    if (landed.kind === "ok")
-      recordTaken("landed config report", () => world.reported(landed.reports));
-    const configOutcome = configEffectOutcome(landed);
-    const requested = event.kind === "context" ? event.context.requested : null;
-    const requestedKey = requested === null ? null : originKey(requested);
-    const retryOrigin = event.kind === "click" && event.coldConfig !== void 0 ? event.context?.durable.origin ?? null : requested;
-    const followed = took(
-      output.subscriptions,
-      output.wake,
-      output.frames,
-      output.stored,
-      retryOrigin,
-      receipt,
-      timed2
-    );
-    let configFailure = null;
-    const waited = [];
-    const unreceived = [];
-    if (followed.kind === "failed") {
-      if (requestedKey !== null && configs.get(requestedKey)?.kind !== "received")
-        configFailure = followed.failure;
-    } else {
-      for (const origin of followed.named) {
-        const config = await configInSlot(origin, "config-subscribed");
-        nested("subscribed", config.stages);
-        if (originKey(origin) === requestedKey) configFailure = config.failure;
-        if (config.kind === "unreceived") unreceived.push(origin);
-        waited.push(config.settled);
-      }
-    }
-    const moved2 = "files" in landed && landed.files.length > 0 ? timed2(
-      "discovery",
-      () => recordTaken(
-        "landed config discovery",
-        () => world.configs.landed(landed.files)
-      )
-    ) ?? [] : [];
-    const reloaded = [];
-    for (const origin of moved2) {
-      const reload = await configInSlot(origin, "config-landed");
-      nested("config", reload.stages);
-      reloaded.push(reload.settled);
-    }
-    const owed = [];
-    const acts = [];
-    for (const effect of output.effects) {
-      if (effect.kind === "present") {
-        if (event.kind !== "request") {
-          const done = await settleInSlot(effect, {
-            kind: "failed",
-            reason: `a ${event.kind} turn answers no request`
-          });
-          nested("done", done.stages);
-          owed.push(done.settled);
-        }
-      } else if (effect.kind === "change" || effect.kind === "approve-repo") {
-        const done = await settleInSlot(effect, configOutcome);
-        nested("done", done.stages);
-        owed.push(done.settled);
-      } else if (effect.kind === "run") {
-        const checked = world.authorizeRun(effect, captures);
-        if (checked.kind === "ok") acts.push(checked.value);
-        else {
-          const done = await settleInSlot(effect, {
-            kind: "refused",
-            reason: `run: ${checked.reason}`
-          });
-          nested("done", done.stages);
-          owed.push(done.settled);
-        }
-      } else acts.push(effect);
-    }
-    let before = Promise.resolve();
-    for (const act of acts) {
-      const acted = configOutcome.kind === "ok" ? before.then(() => world.perform(act, actsOn)).catch(
-        (error) => ({
-          kind: "failed",
-          reason: failureOf(error).detail
-        })
-      ) : Promise.resolve(
-        configOutcome.kind === "closing" ? configOutcome : {
-          kind: "skipped",
-          reason: `not performed: ${configOutcome.reason}`
-        }
-      );
-      const settled4 = acted.then((outcome) => settle3(act, outcome));
-      if (outlives(act)) unawaited("act", () => settled4);
-      else {
-        owed.push(settled4);
-        before = acted;
-      }
-    }
-    const settled3 = Promise.all([
-      Promise.all(waited),
-      Promise.all(reloaded),
-      Promise.all(owed)
-    ]).then(([caused, , own2]) => [...caused.flat(), ...own2]);
-    for (const origin of unreceived) markUnreceived(origin);
-    return { settled: settled3, configFailure };
-  };
-  const landConfig = (changes, answers) => {
-    try {
-      if (world.closing())
-        return { kind: "closing", reason: "the daemon is closing" };
-      if (changes.length + answers.length === 0)
-        return { kind: "ok", files: [], reports: [] };
-      return performChanges(
-        changes,
-        {
-          stateDir: world.stateDir,
-          answers,
-          said: (line) => void recordTaken("trust book record", () => log("info", line))
-        },
-        world.configs,
-        world.writeConfigFile
-      );
-    } catch (thrown2) {
-      return { kind: "failed", reason: failureOf(thrown2).detail };
-    }
-  };
-  const notTaken = (what, failure2) => {
-    const text6 = `renderer ${name}'s ${what} could not be taken: ${failure2.detail}`;
-    log("error", text6);
-    world.unheard(text6);
-  };
-  const recordTaken = (what, operation) => {
-    try {
-      return operation();
-    } catch (thrown2) {
-      notTaken(what, failureOf(thrown2));
-      return null;
-    }
-  };
-  const recordDiagnostics = (diagnostics) => {
-    for (const { level, line } of diagnostics ?? []) {
-      try {
-        log(level, line);
-      } catch (thrown2) {
-        world.unheard(
-          `renderer ${name} could not log ${line}: ${failureOf(thrown2).detail}`
-        );
-      }
-    }
-  };
-  const took = (subscriptions, nextWake, frames, stored, requested, receipt, timed2) => {
-    const adoptDemand = startFailure === null;
-    if (adoptDemand)
-      recordTaken("wake declaration", () => wake.declare(nextWake));
-    timed2(
-      "stored",
-      () => recordTaken("stored writes", () => collector.stored(stored))
-    );
-    if (frames.length > 0) {
-      const owed = new Set(
-        frames.flatMap(
-          ({ frame: frame2 }) => frame2.kind === "drawn" ? [frame2.receipt] : []
-        )
-      );
-      const settled3 = ({ session, frame: frame2 }, delivered) => {
-        if (frame2.kind === "drawn" && owed.delete(frame2.receipt))
-          receipt(
-            { session, id: frame2.receipt },
-            delivered ? null : "no subscriber took the frame"
-          );
-      };
-      if (recordTaken("frames", () => collector.frames(frames, settled3)) === null)
-        for (const frame2 of frames) settled3(frame2, false);
-    }
-    if (!adoptDemand) return { kind: "following", named: [] };
-    const named2 = [];
-    const moved2 = origins !== subscriptions.configs;
-    if (moved2) {
-      const next2 = /* @__PURE__ */ new Map();
-      for (const origin of subscriptions.configs) {
-        const key = originKey(origin);
-        const before = configs.get(key);
-        if (before === void 0) {
-          named2.push(origin);
-          next2.set(key, { kind: "scheduled" });
-        } else next2.set(key, before);
-      }
-      configs = next2;
-      origins = subscriptions.configs;
-    }
-    if (requested !== null) {
-      const key = originKey(requested);
-      if (configs.get(key)?.kind === "unreceived") {
-        named2.push(requested);
-        configs.set(key, { kind: "scheduled" });
-      }
-    }
-    try {
-      if (moved2 || requested !== null && followFailure !== null) {
-        if (subscriptions.configs.length > 0 || followedOrigins.length > 0 || followFailure !== null)
-          follow(subscriptions.configs);
-        followFailure = null;
-      }
-      if (followFailure !== null)
-        return { kind: "failed", failure: followFailure };
-      const entries2 = subscriptions.configSelections;
-      if (selected !== entries2) {
-        world.configs.selected(entries2, (origin) => {
-          const delivered = configs.get(originKey(origin));
-          return delivered?.kind === "received" ? delivered.config : void 0;
-        });
-        selected = entries2;
-      }
-      if ((declared?.sources !== subscriptions.sources || declared?.managedFolders !== subscriptions.managedFolders || declared?.lanes !== subscriptions.lanes) && recordTaken(
-        "subscriptions",
-        () => collector.subscribed(subscriptions)
-      ) !== null)
-        declared = subscriptions;
-      return { kind: "following", named: named2 };
-    } catch (thrown2) {
-      for (const origin of named2) markUnreceived(origin);
-      const failure2 = failureOf(thrown2);
-      followFailure = failure2;
-      notTaken("configs", failure2);
-      return { kind: "failed", failure: failure2 };
-    }
-  };
-  const markUnreceived = (origin) => {
-    const key = originKey(origin);
-    if (configs.get(key)?.kind === "scheduled")
-      configs.set(key, { kind: "unreceived" });
-  };
-  const configMade = (origin) => () => {
-    const config = world.configs.snapshotOf(origin);
-    return config === null ? {
-      kind: "abandoned",
-      message: "the renderer let the origin go",
-      detail: `origin ${JSON.stringify(originKey(origin))} is no longer followed`
-    } : { kind: "event", event: { kind: "config", origin, config } };
-  };
-  const configInSlot = async (origin, why) => {
-    let made;
-    try {
-      made = configMade(origin)();
-    } catch (thrown2) {
-      made = failureOf(thrown2);
-      record3(null, [["why", why]], unanswered(made, 0).turn);
-    }
-    if (made.kind !== "event")
-      return {
-        kind: "unreceived",
-        failure: made,
-        settled: Promise.resolve([{ kind: "failed", reason: made.message }]),
-        stages: []
-      };
-    const input = stamped(made);
-    const { received, turn, settled: settled3 } = await inSlot(input, 0, ACTS_ON_DAEMON);
-    record3(input.event, [["why", why]], turn);
-    const threw2 = turn.kind === "threw" ? [
-      {
-        kind: THREW_AS[turn.failure.kind],
-        reason: turn.failure.message
-      }
-    ] : [];
-    const outcomes = settled3.then((outcomes2) => [...threw2, ...outcomes2]);
-    return turn.kind === "threw" && !received ? {
-      kind: "unreceived",
-      failure: turn.failure,
-      settled: outcomes,
-      stages: turn.stages
-    } : {
-      kind: "received",
-      failure: turn.kind === "threw" ? turn.failure : null,
-      settled: outcomes,
-      stages: turn.stages
-    };
-  };
-  const doneOf = (effect, outcome) => ({
-    kind: "event",
-    event: {
-      kind: "effect-done",
-      session: effect.session,
-      of: effect.id,
-      outcome
-    }
-  });
-  const receiptFor = (issuer) => (effect, reason) => {
-    if (reason === null && effect.displayedEvents !== void 0)
-      world.acknowledgeDisplayed(effect.displayedEvents);
-    if (issuer !== generation) return;
-    const retired2 = "the renderer that drew the frame has ended";
-    unawaited(
-      "frame receipt",
-      () => deliver2(
-        () => issuer === generation ? doneOf(
-          effect,
-          reason === null ? { kind: "ok" } : { kind: "failed", reason }
-        ) : { kind: "down", message: retired2, detail: retired2 },
-        [["effect", String(effect.id)]]
-      )
-    );
-  };
-  const settle3 = async (effect, ended) => {
-    const outcome = ended.kind === "desktop" ? { kind: "ok" } : ended;
-    const failed3 = outcome.kind === "failed" || outcome.kind === "refused" ? outcome.reason : null;
-    const unheard = (reason) => {
-      if (isEnvironmentOutput(outcome)) world.unheard(reason, true);
-      else world.unheard(reason);
-    };
-    if (failed3 !== null && effect.session === null) unheard(failed3);
-    const delivered = await deliver2(
-      () => doneOf(effect, outcome),
-      [["effect", String(effect.id)]]
-    );
-    if (failed3 !== null && effect.session !== null && delivered.kind === "threw" && delivered.failure.kind === "down")
-      unheard(failed3);
-    return ended;
-  };
-  const settleInSlot = async (effect, outcome) => {
-    const input = stamped(doneOf(effect, outcome));
-    const { turn, settled: settled3 } = await inSlot(input, 0, ACTS_ON_DAEMON);
-    record3(input.event, [["effect", String(effect.id)]], turn);
-    return { settled: settled3.then(() => outcome), stages: turn.stages };
-  };
-  const record3 = (event, about, delivered) => {
-    const session = event === null ? null : sessionOfEvent(event);
-    const head = [
-      ["renderer", name],
-      ["input", event?.kind ?? "-"],
-      ...session === null ? [] : [["sid", session]],
-      ...about,
-      ...delivered.turnMs === null ? [] : [["took", `${delivered.turnMs}ms`]]
-    ];
-    switch (delivered.kind) {
-      case "answered":
-        if (delivered.record.length > 0)
-          log("info", eventLine("turn", [...head, ...delivered.record]));
-        return;
-      case "threw":
-        if (delivered.failure.kind === "down") return;
-        log(
-          LEVEL[delivered.failure.kind],
-          eventLine("turn", [
-            ...head,
-            ...delivered.record,
-            ["error", delivered.failure.detail]
-          ])
-        );
-    }
-  };
-  const throughSlot = (make, actsOn, at, click2 = null) => {
-    const held = click2 === null ? null : pendingClicks.get(click2) ?? { session: click2, count: 0 };
-    if (held !== null) {
-      held.count++;
-      pendingClicks.set(held.session, held);
-    }
-    return inMailbox(async (queuedMs, holds3) => {
-      let restore;
-      try {
-        let made;
-        let starting = at === "first";
-        try {
-          const captured2 = make();
-          if (captured2.kind === "event") {
-            const { event } = captured2;
-            if (event.kind === "start") {
-              starting = true;
-              const ready = prepareStart(event, (wanted) => {
-                restore = followedOrigins;
-                follow(wanted);
-              });
-              made = { ...captured2, event: ready };
-            } else if (event.kind === "click" && event.context !== null && configs.get(originKey(event.context.durable.origin))?.kind !== "received") {
-              const origin = event.context.durable.origin;
-              if (!followedOrigins.some(
-                (held2) => originKey(held2) === originKey(origin)
-              )) {
-                restore = followedOrigins;
-                follow([...followedOrigins, origin]);
-              }
-              const config = configMade(origin)();
-              if (config.kind !== "event") made = config;
-              else
-                made = {
-                  ...captured2,
-                  event: { ...event, coldConfig: config.event.config }
-                };
-            } else made = { ...captured2, event };
-          } else made = captured2;
-        } catch (thrown2) {
-          made = failureOf(thrown2);
-        }
-        if (made.kind !== "event") {
-          if (starting) endedStart({ kind: "threw", failure: made });
-          return { event: null, slotted: unanswered(made, queuedMs) };
-        }
-        if (!starting && startFailure !== null && made.event.kind !== "effect-done")
-          return { event: null, slotted: unanswered(startFailure, queuedMs) };
-        holds3(made.event.kind);
-        const slotted = await inSlot(
-          stamped(made),
-          queuedMs,
-          actsOn,
-          made.event.kind === "click" ? made.runEvidence : void 0
-        );
-        if (starting && slotted.turn.kind === "answered") restore = void 0;
-        if (made.event.kind === "click" && restore !== void 0)
-          restore = origins ?? restore;
-        return { event: made.event, slotted };
-      } finally {
-        if (restore !== void 0) {
-          const previous2 = restore;
-          recordTaken("restore config demand", () => follow(previous2));
-        }
-        if (held !== null && --held.count === 0)
-          pendingClicks.delete(held.session);
-      }
-    }, at);
-  };
-  const taken2 = async (make, actsOn, at = "last", click2 = null) => {
-    const { event, slotted } = await throughSlot(make, actsOn, at, click2);
-    return {
-      event,
-      turn: { ...slotted.turn, settled: await slotted.settled }
-    };
-  };
-  const answer2 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
-  const answerClick = async (session, actsOn, make) => (await taken2(make, actsOn, "last", session)).turn;
-  const recorded2 = (at) => async (make, about) => {
-    const { event, turn } = await taken2(make, ACTS_ON_DAEMON, at);
-    record3(event, about, turn);
-    return turn;
-  };
-  const deliver2 = recorded2("last");
-  const unawaited = (what, settling) => clock.detach(`renderer ${name} ${what}`, settling);
-  const command2 = async (event, until2) => {
-    let made = true;
-    const { turn } = await taken2(() => {
-      if (until2?.aborted !== true) return { kind: "event", event };
-      made = false;
-      return {
-        kind: "abandoned",
-        message: "its asker stopped waiting",
-        detail: `${commandLabel(event)} was not made: its asker stopped waiting`
-      };
-    }, ACTS_ON_DAEMON);
-    if (!made) throw until2?.reason;
-    if (turn.kind === "threw") {
-      const label2 = commandLabel(event);
-      const fields3 = finalizationFields(turn) ?? [];
-      if (turn.turnMs !== null) fields3.unshift(["took", `${turn.turnMs}ms`]);
-      fields3.push(["error", turn.failure.detail]);
-      throw new CrossedFailure({
-        ...turn.failure,
-        message: `${label2} threw: ${turn.failure.message}`,
-        detail: eventLine(`${label2} threw`, fields3)
-      });
-    }
-    return turn.reply;
-  };
-  const moved = (origins2) => {
-    for (const origin of origins2)
-      unawaited(
-        "config",
-        () => deliver2(configMade(origin), [["why", "config-moved"]])
-      );
-  };
-  const stats = () => ({
-    holder: holder?.input ?? null,
-    heldMs: holder === null ? 0 : elapsedMs(clock, holder.since),
-    queued
-  });
-  const wake = new RendererWake({
-    clock,
-    task: `renderer ${name} wake`,
-    due: async () => {
-      const {
-        event,
-        slotted: { turn, settled: settled3 }
-      } = await throughSlot(
-        () => wake.closed() ? {
-          kind: "closing",
-          message: "the daemon is closing",
-          detail: "a due made after the renderer's wake closed"
-        } : {
-          kind: "event",
-          event: {
-            kind: "due",
-            pendingClicks: [...pendingClicks.keys()]
-          }
-        },
-        ACTS_ON_DAEMON,
-        "scheduled"
-      );
-      unawaited("due acts", () => settled3);
-      record3(event, [], turn);
-      return turn;
-    },
-    // Each failed `due` is its own turn's line: the run is said once, on
-    // every bar.
-    said: (text6) => world.unheard(text6),
-    log: (text6) => log("info", text6)
-  });
-  return {
-    name,
-    recordingBoundary: (operation) => inMailbox(async (_queued, holds3) => {
-      holds3("recording");
-      return operation();
-    }),
-    answer: answer2,
-    answerClick,
-    deliver: deliver2,
-    start: recorded2("first"),
-    command: command2,
-    moved,
-    stats,
-    closeWake: () => wake.close()
-  };
-}
-var stampedOf = (clock) => (made) => ({
-  kind: "event",
-  event: made.event,
-  ...readingsAt(clock)
-});
+var STAGE_FIELD = new RegExp(
+  `^((${STAGE_PREFIXES.join("|")})\\.)*(${STAGES.join("|")})$`
+);
 
 // src/utils/transcript-fs.ts
 init_globals();
@@ -97703,7 +95883,7 @@ function isDebugWhat(v) {
 
 // src/daemon/foundations/recording-command.ts
 init_globals();
-var import_node_path13 = __toESM(require_path_browserify(), 1);
+var import_node_path9 = __toESM(require_path_browserify(), 1);
 function recordingCommandOf(value) {
   if (!isPlainObject(value) || typeof value.renderer !== "string")
     throw new BadVerbArgs("recording needs a renderer name");
@@ -97714,7 +95894,7 @@ function recordingCommandOf(value) {
     throw new BadVerbArgs(String(error));
   }
   if (value.action === "stop") return { action: "stop", renderer: name };
-  if (value.action === "start" && typeof value.file === "string" && (0, import_node_path13.isAbsolute)(value.file) && !value.file.includes("\0"))
+  if (value.action === "start" && typeof value.file === "string" && (0, import_node_path9.isAbsolute)(value.file) && !value.file.includes("\0"))
     return { action: "start", renderer: name, file: value.file };
   throw new BadVerbArgs(
     "recording needs stop, or start with an absolute output file"
@@ -98557,7 +96737,7 @@ init_globals();
 
 // src/daemon/cache/git.ts
 init_globals();
-var import_node_path14 = __toESM(require_path_browserify(), 1);
+var import_node_path10 = __toESM(require_path_browserify(), 1);
 
 // src/utils/trailing-edge.ts
 init_globals();
@@ -98652,8 +96832,8 @@ function holdKey(root) {
 }
 function watchSpec(gitDir, commonDir) {
   return specOf({
-    dirs: [{ path: import_node_path14.default.join(commonDir, "refs", "heads"), recursive: true }],
-    polled: [import_node_path14.default.join(gitDir, "HEAD"), import_node_path14.default.join(gitDir, "index")]
+    dirs: [{ path: import_node_path10.default.join(commonDir, "refs", "heads"), recursive: true }],
+    polled: [import_node_path10.default.join(gitDir, "HEAD"), import_node_path10.default.join(gitDir, "index")]
   });
 }
 function branchOf(outcome) {
@@ -99092,11 +97272,63 @@ var GitDataProvider = class {
 
 // src/daemon/cache/session-usage-store.ts
 init_globals();
-var import_node_path17 = __toESM(require_path_browserify(), 1);
+var import_node_path13 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/cache/pricing.ts
 init_globals();
-var import_node_path15 = __toESM(require_path_browserify(), 1);
+var import_node_path11 = __toESM(require_path_browserify(), 1);
+
+// src/utils/wire-shape.ts
+init_globals();
+function read(shape, value) {
+  const at = shape.misses(value, "");
+  return at.length === 0 ? { kind: "read", value } : { kind: "missed", at };
+}
+var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var below = (at, key) => at === "" ? key : `${at}.${key}`;
+var leaf = (is2) => ({
+  misses: (value, at) => is2(value) ? [] : [at]
+});
+var number = leaf(
+  (value) => typeof value === "number" && Number.isFinite(value)
+);
+var text4 = leaf((value) => typeof value === "string");
+var flag = leaf((value) => typeof value === "boolean");
+var word = (members) => leaf((value) => typeof value === "string" && Object.hasOwn(members, value));
+var oneOf2 = (members) => leaf(
+  (value) => typeof value === "string" && members.includes(value)
+);
+var parsedText = (parse3) => leaf((value) => typeof value === "string" && parse3(value) !== null);
+var nullable = (of) => ({
+  misses: (value, at) => value === null ? [] : of.misses(value, at)
+});
+var list2 = (of) => ({
+  misses: (value, at) => Array.isArray(value) ? value.flatMap((item, i) => of.misses(item, `${at}[${i}]`)) : [at]
+});
+var entries = (key, of) => ({
+  misses: (value, at) => isRecord2(value) ? Object.entries(value).flatMap(([k, v]) => [
+    ...key.misses(k, below(at, k)),
+    ...of.misses(v, below(at, k))
+  ]) : [at]
+});
+function fieldMisses(fields3, value, at) {
+  return Object.entries(fields3).flatMap(
+    ([key, shape]) => shape.misses(value[key], below(at, key))
+  );
+}
+var object = (fields3) => ({
+  misses: (value, at) => isRecord2(value) ? fieldMisses(fields3, value, at) : [at]
+});
+var tagged = (arms) => ({
+  misses: (value, at) => {
+    if (!isRecord2(value)) return [at];
+    const tag = value.kind;
+    const arm3 = typeof tag === "string" && Object.hasOwn(arms, tag) ? arms[tag] : void 0;
+    return arm3 === void 0 ? [below(at, "kind")] : fieldMisses(arm3, value, at);
+  }
+});
+
+// src/daemon/cache/pricing.ts
 var RATES = object({
   input: number,
   output: number,
@@ -99393,7 +97625,7 @@ var Pricing = class {
     const file = this.opts.cache;
     try {
       if (signal.aborted) return;
-      await fs_default.promises.mkdir(import_node_path15.default.dirname(file), { recursive: true });
+      await fs_default.promises.mkdir(import_node_path11.default.dirname(file), { recursive: true });
       if (signal.aborted) return;
       const written2 = {
         data: Object.fromEntries(table.models),
@@ -99419,7 +97651,7 @@ var Pricing = class {
 
 // src/utils/claude.ts
 init_globals();
-var import_node_path16 = __toESM(require_path_browserify(), 1);
+var import_node_path12 = __toESM(require_path_browserify(), 1);
 
 // src/utils/transcript-activity.ts
 init_globals();
@@ -99493,19 +97725,19 @@ function entryActivity(parsed2, userEntry) {
 // src/utils/claude.ts
 function getClaudePaths(detected, homeDir) {
   if (detected !== void 0) return [detected];
-  return [(0, import_node_path16.join)(homeDir, ".config", "claude"), (0, import_node_path16.join)(homeDir, ".claude")].filter(
+  return [(0, import_node_path12.join)(homeDir, ".config", "claude"), (0, import_node_path12.join)(homeDir, ".claude")].filter(
     (dir) => existsSync(dir)
   );
 }
 async function findProjectPaths(claudePaths) {
   const projectPaths = [];
   for (const claudePath of claudePaths) {
-    const projectsDir = (0, import_node_path16.join)(claudePath, "projects");
+    const projectsDir = (0, import_node_path12.join)(claudePath, "projects");
     const entries2 = await unlessGone(
       readdir2(projectsDir, { withFileTypes: true })
     );
     for (const entry of entries2 ?? []) {
-      if (entry.isDirectory()) projectPaths.push((0, import_node_path16.join)(projectsDir, entry.name));
+      if (entry.isDirectory()) projectPaths.push((0, import_node_path12.join)(projectsDir, entry.name));
     }
   }
   return projectPaths;
@@ -99522,7 +97754,7 @@ async function findAgentTranscripts(sessionId2, projectPath, verified) {
   const paths2 = [];
   const unowned = [];
   let longLines = [];
-  const subagentsDir = (0, import_node_path16.join)(projectPath, sessionId2, "subagents");
+  const subagentsDir = (0, import_node_path12.join)(projectPath, sessionId2, "subagents");
   let files;
   try {
     files = await unlessGone(readdir2(subagentsDir));
@@ -99536,7 +97768,7 @@ async function findAgentTranscripts(sessionId2, projectPath, verified) {
     (f) => f.startsWith("agent-") && f.endsWith(".jsonl")
   );
   for (const fileName2 of agentFileNames) {
-    const filePath2 = (0, import_node_path16.join)(subagentsDir, fileName2);
+    const filePath2 = (0, import_node_path12.join)(subagentsDir, fileName2);
     if (verified?.has(filePath2)) {
       paths2.push(filePath2);
       continue;
@@ -100304,7 +98536,7 @@ var SessionUsageStore = class {
     const key = claudePaths.join("\0");
     const known = this.daySets.get(key);
     if (known !== void 0) return known;
-    const roots = claudePaths.map((dir) => (0, import_node_path17.join)(dir, "projects") + import_node_path17.sep);
+    const roots = claudePaths.map((dir) => (0, import_node_path13.join)(dir, "projects") + import_node_path13.sep);
     const set2 = {
       roots,
       sums: new Kept(
@@ -100326,7 +98558,7 @@ var SessionUsageStore = class {
   async refold(sessionId2, transcriptPath, prior) {
     const found2 = await findAgentTranscripts(
       sessionId2,
-      (0, import_node_path17.dirname)(transcriptPath),
+      (0, import_node_path13.dirname)(transcriptPath),
       prior === void 0 ? void 0 : new Set(prior.files.keys())
     );
     if (found2.kind === "failed") return found2;
@@ -100396,7 +98628,7 @@ var SessionUsageStore = class {
         const files = await unlessGone(readdir2(dir));
         for (const file of files ?? []) {
           if (!file.endsWith(".jsonl")) continue;
-          const filePath2 = (0, import_node_path17.join)(dir, file);
+          const filePath2 = (0, import_node_path13.join)(dir, file);
           const st = await unlessGone(stat2(filePath2, { bigint: true }));
           if (st === void 0 || Number(st.mtimeMs) < cutoff) continue;
           const id2 = parseSessionId(file.slice(0, -".jsonl".length));
@@ -100490,7 +98722,165 @@ var SessionUsageStore = class {
 
 // src/daemon/cache/git-service.ts
 init_globals();
-var import_node_path18 = __toESM(require_path_browserify(), 1);
+var import_node_path15 = __toESM(require_path_browserify(), 1);
+
+// src/utils/git-root.ts
+init_globals();
+var import_node_path14 = __toESM(require_path_browserify(), 1);
+function checkoutAt(start, files) {
+  let dir = import_node_path14.default.resolve(start);
+  for (; ; ) {
+    const found2 = gitEntryAt(dir, files);
+    if (found2.kind === "ok") return ok({ root: dir, entry: found2.value });
+    if (found2.kind === "failed") return found2;
+    const parent = import_node_path14.default.dirname(dir);
+    if (parent === dir) return ABSENT2;
+    dir = parent;
+  }
+}
+function gitEntryAt(dir, files = checkoutFiles) {
+  return files.stat(import_node_path14.default.join(dir, ".git"));
+}
+function gitRootOf(start, files = checkoutFiles) {
+  const found2 = checkoutAt(start, files);
+  return found2.kind === "ok" ? ok(found2.value.root) : found2;
+}
+function checkoutOf(cwd2, files = checkoutFiles) {
+  const root = gitRootOf(cwd2, files);
+  switch (root.kind) {
+    case "ok":
+      return ok({ root: root.value, git: true });
+    case "absent":
+      return ok({ root: import_node_path14.default.resolve(cwd2), git: false });
+    case "failed":
+      return root;
+  }
+}
+function probe(file, read3) {
+  try {
+    const value = read3();
+    return value === void 0 ? ABSENT2 : ok(value);
+  } catch (error) {
+    const native2 = types.isNativeError(error);
+    if (native2 && "code" in error && error.code === "ENOENT") return ABSENT2;
+    const detail = native2 ? error.message : String(error);
+    const named2 = native2 && "path" in error && error.path === file;
+    return failed(named2 ? detail : `${file}: ${detail}`, "read");
+  }
+}
+var checkoutFiles = {
+  stat: (file) => probe(file, () => fs_default.statSync(file, { throwIfNoEntry: false })),
+  lstat: (file) => probe(file, () => fs_default.lstatSync(file)),
+  realpath: (file) => probe(file, () => fs_default.realpathSync.native(file)),
+  text: (file) => probe(file, () => readRegularTextSync(file))
+};
+function gitDirNamed(root, files = checkoutFiles) {
+  const text6 = files.text(import_node_path14.default.join(root, ".git"));
+  if (text6.kind !== "ok") return text6;
+  const named2 = text6.value.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
+  return named2 === void 0 ? failed(`${import_node_path14.default.join(root, ".git")} names no gitdir`, "parse") : ok(import_node_path14.default.resolve(root, named2));
+}
+function sharedExcludeOf(root) {
+  const dotGit = import_node_path14.default.join(root, ".git");
+  const entry = gitEntryAt(root);
+  if (entry.kind !== "ok") return entry;
+  if (entry.value.isDirectory())
+    return ok(import_node_path14.default.join(dotGit, "info", "exclude"));
+  const gitDir = gitDirNamed(root);
+  if (gitDir.kind !== "ok") return gitDir;
+  const common = commonDirOf(gitDir.value);
+  if (common.kind === "failed") return common;
+  const shared = common.kind === "ok" ? common.value : gitDir.value;
+  return ok(import_node_path14.default.join(shared, "info", "exclude"));
+}
+function commonDirOf(gitDir, files = checkoutFiles) {
+  const text6 = files.text(import_node_path14.default.join(gitDir, "commondir"));
+  if (text6.kind !== "ok") return text6;
+  const common = text6.value.trim();
+  return common === "" ? failed(`${import_node_path14.default.join(gitDir, "commondir")} is empty`, "parse") : ok(import_node_path14.default.resolve(gitDir, common));
+}
+var UNLINKED = { kind: "unlinked" };
+var unproven = (reason) => ({
+  kind: "unproven",
+  reason
+});
+var unreadable = (reason) => ({
+  kind: "unreadable",
+  reason
+});
+function unverified(file, result) {
+  if (result.kind === "absent") return unproven(`${file} is not there`);
+  return result.failedAt === "parse" ? unproven(result.reason) : unreadable(result.reason);
+}
+function worktreeLink(dir, files = checkoutFiles) {
+  const found2 = checkoutAt(dir, files);
+  if (found2.kind === "absent") return UNLINKED;
+  if (found2.kind === "failed") return unreadable(found2.reason);
+  const link = worktreeLinkAt(found2.value, files);
+  return link.kind === "linked" ? {
+    kind: "linked",
+    main: import_node_path14.default.join(link.main, import_node_path14.default.relative(found2.value.root, dir))
+  } : link;
+}
+function worktreeLinkAt({ root, entry }, files) {
+  const dotGit = import_node_path14.default.join(root, ".git");
+  if (entry.isDirectory()) return UNLINKED;
+  const direct = files.lstat(dotGit);
+  if (direct.kind !== "ok") return unverified(dotGit, direct);
+  if (!direct.value.isFile()) return unproven(`${dotGit} is not a file`);
+  const named2 = gitDirNamed(root, files);
+  if (named2.kind !== "ok") return unverified(dotGit, named2);
+  const gitDir = files.realpath(named2.value);
+  if (gitDir.kind !== "ok") return unverified(named2.value, gitDir);
+  const common = commonDirOf(gitDir.value, files);
+  if (common.kind === "absent") return UNLINKED;
+  if (common.kind === "failed")
+    return unverified(import_node_path14.default.join(gitDir.value, "commondir"), common);
+  const realCommon = files.realpath(common.value);
+  if (realCommon.kind !== "ok") return unverified(common.value, realCommon);
+  if (import_node_path14.default.dirname(gitDir.value) !== import_node_path14.default.join(realCommon.value, "worktrees")) {
+    return unproven(`${gitDir.value} is not a worktree of ${realCommon.value}`);
+  }
+  const backFile = import_node_path14.default.join(gitDir.value, "gitdir");
+  const back2 = files.text(backFile);
+  if (back2.kind !== "ok") return unverified(backFile, back2);
+  const pointer = import_node_path14.default.resolve(gitDir.value, back2.value.trim());
+  if (import_node_path14.default.basename(pointer) !== ".git") {
+    return unproven(
+      `${gitDir.value} is the worktree at ${pointer}, not ${root}`
+    );
+  }
+  const parent = import_node_path14.default.dirname(pointer);
+  const pointerDir = files.realpath(parent);
+  if (pointerDir.kind !== "ok") return unverified(parent, pointerDir);
+  if (pointerDir.value !== root) {
+    return unproven(
+      `${gitDir.value} is the worktree at ${pointer}, not ${root}`
+    );
+  }
+  const main = import_node_path14.default.basename(realCommon.value) === ".git" ? import_node_path14.default.dirname(realCommon.value) : realCommon.value;
+  return { kind: "linked", main };
+}
+function checkoutLocation(dir, files = checkoutFiles) {
+  const real = files.realpath(dir);
+  if (real.kind === "failed") return real;
+  const at = real.kind === "ok" ? real.value : import_node_path14.default.resolve(dir);
+  const found2 = checkoutAt(at, files);
+  if (found2.kind !== "ok") return found2;
+  const { root } = found2.value;
+  const sub2 = import_node_path14.default.relative(root, at);
+  const subpath = sub2 === "" ? "" : `/${sub2.split(import_node_path14.default.sep).join("/")}`;
+  const link = worktreeLinkAt(found2.value, files);
+  if (link.kind === "unreadable") return failed(link.reason, "read");
+  return link.kind === "linked" ? ok({
+    main: link.main,
+    worktree: import_node_path14.default.basename(root),
+    subpath,
+    noRepo: false
+  }) : ok({ main: root, worktree: "", subpath, noRepo: false });
+}
+
+// src/daemon/cache/git-service.ts
 function derived2(from, project) {
   if (from.kind !== "ok") return from;
   const value = project(from.value);
@@ -100660,17 +99050,17 @@ var GitService = class {
   // A `.git` that names nothing readable (a directory, an unreadable or
   // malformed file) watches the dotGit path, so callers always get a string.
   resolveGitDir(workingDir) {
-    return orElse(gitDirNamed(workingDir), import_node_path18.default.join(workingDir, ".git"));
+    return orElse(gitDirNamed(workingDir), import_node_path15.default.join(workingDir, ".git"));
   }
   getOngoingOperation(workingDir) {
     try {
       const gitDir = this.resolveGitDir(workingDir);
-      if (fs_default.existsSync(import_node_path18.default.join(gitDir, "MERGE_HEAD"))) return ok("MERGE");
-      if (fs_default.existsSync(import_node_path18.default.join(gitDir, "CHERRY_PICK_HEAD")))
+      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "MERGE_HEAD"))) return ok("MERGE");
+      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "CHERRY_PICK_HEAD")))
         return ok("CHERRY-PICK");
-      if (fs_default.existsSync(import_node_path18.default.join(gitDir, "REVERT_HEAD"))) return ok("REVERT");
-      if (fs_default.existsSync(import_node_path18.default.join(gitDir, "BISECT_LOG"))) return ok("BISECT");
-      if (fs_default.existsSync(import_node_path18.default.join(gitDir, "rebase-merge")) || fs_default.existsSync(import_node_path18.default.join(gitDir, "rebase-apply")))
+      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "REVERT_HEAD"))) return ok("REVERT");
+      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "BISECT_LOG"))) return ok("BISECT");
+      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "rebase-merge")) || fs_default.existsSync(import_node_path15.default.join(gitDir, "rebase-apply")))
         return ok("REBASE");
       return ABSENT2;
     } catch (e) {
@@ -100797,7 +99187,7 @@ var GitService = class {
   // unrepresentable. Sync, because reading one small file is not worth a
   // microtask: its former `Promise.all` partner is the only spawn left.
   getStashCount(workingDir) {
-    const reflog = import_node_path18.default.join(
+    const reflog = import_node_path15.default.join(
       this.resolveCommonGitDir(this.resolveGitDir(workingDir)),
       "logs",
       "refs",
@@ -100864,7 +99254,7 @@ var GitService = class {
   // yields no stamp and therefore no memo, so an unreadable config re-reads rather
   // than freezing an answer.
   async getRemotesAsync(workingDir) {
-    const configPath = import_node_path18.default.join(
+    const configPath = import_node_path15.default.join(
       this.resolveCommonGitDir(this.resolveGitDir(workingDir)),
       "config"
     );
@@ -100913,7 +99303,7 @@ var GitService = class {
   // remotes read stays failed at the call site instead of borrowing this rule.
   repoNameFrom(remotes, workingDir) {
     const url = repoRemoteUrl(remotes);
-    return (url === null ? null : repoNameFromUrl(url)) ?? import_node_path18.default.basename(workingDir);
+    return (url === null ? null : repoNameFromUrl(url)) ?? import_node_path15.default.basename(workingDir);
   }
   // [LAW:locality-or-seam] Public so the daemon's GitDataProvider can read the
   // remote to fold into its PR cache key (the PR value depends on the remote; a
@@ -101734,7 +100124,7 @@ var RefreshFaults = class {
 
 // src/daemon/cache/managed-storage.ts
 init_globals();
-var import_node_path19 = __toESM(require_path_browserify(), 1);
+var import_node_path16 = __toESM(require_path_browserify(), 1);
 
 // src/var-system/parse.ts
 init_globals();
@@ -101762,7 +100152,7 @@ var STORAGE_FILE_MAX_AGE_MS = 30 * DAY_MS3;
 var STORAGE_SWEEP_EVERY_MS = DAY_MS3;
 var MAX_ENTRIES3 = 256;
 var fileName = (sessionId2) => sessionFileName(sessionId2);
-var fileOf = (f) => import_node_path19.default.join(f.folder, fileName(f.sessionId));
+var fileOf = (f) => import_node_path16.default.join(f.folder, fileName(f.sessionId));
 var keyString = (key) => JSON.stringify([key.folder, key.generation]);
 function madeOnce(folder) {
   try {
@@ -102089,7 +100479,7 @@ var ManagedStorage = class {
     const { folder } = watching.key;
     if (this.folders.get(folder) !== watching) return;
     const inFolder = (f) => f.folder === folder;
-    if (invalidation.kind === "changed" && !invalidation.paths.includes(import_node_path19.default.join(folder, import_node_path19.default.basename(folder)))) {
+    if (invalidation.kind === "changed" && !invalidation.paths.includes(import_node_path16.default.join(folder, import_node_path16.default.basename(folder)))) {
       const paths2 = new Set(invalidation.paths);
       this.sessions.changed((f) => inFolder(f) && paths2.has(fileOf(f)));
       return;
@@ -102182,7 +100572,7 @@ var ManagedStorage = class {
       for (const entry of entries2) {
         if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
         scanned++;
-        const file = import_node_path19.default.join(key.folder, entry.name);
+        const file = import_node_path16.default.join(key.folder, entry.name);
         try {
           const { mtimeMs } = await fs_default.promises.stat(file);
           const held = this.sessions.isHeld(
@@ -102365,7 +100755,7 @@ function createPayloadProviders(opts) {
 
 // src/daemon/cache/watchers.ts
 init_globals();
-var import_node_path20 = __toESM(require_path_browserify(), 1);
+var import_node_path17 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/foundations/polled-entry.ts
 init_globals();
@@ -102400,7 +100790,7 @@ function folded(window2, next2) {
   return window2;
 }
 var heardOf = (window2) => window2.kind === "changed" ? { kind: "changed", paths: [...window2.paths].sort() } : window2;
-var namedOf = (dir, filename) => filename === null ? { kind: "unknown" } : { kind: "changed", paths: /* @__PURE__ */ new Set([import_node_path20.default.join(dir, filename)]) };
+var namedOf = (dir, filename) => filename === null ? { kind: "unknown" } : { kind: "changed", paths: /* @__PURE__ */ new Set([import_node_path17.default.join(dir, filename)]) };
 var failedOf = (d) => ({
   kind: "failed",
   reason: `${d.path}: ${d.reason}`
@@ -102409,7 +100799,7 @@ var heldBy2 = (state, handle) => state.kind === "listening" && state.handle === 
 var UNSEEN = /* @__PURE__ */ Symbol("unseen");
 var NO_OBSERVATIONS = /* @__PURE__ */ new Map();
 var dirId = (target) => `${target.recursive === true ? "tree" : "dir"}:${target.path}`;
-var isBelow = (at, root) => at.startsWith(root + import_node_path20.default.sep);
+var isBelow = (at, root) => at.startsWith(root + import_node_path17.default.sep);
 function dirsBelow(at, held, trusted, unlisted) {
   const heldIn = (dir) => [...held].filter((p2) => p2 === dir || isBelow(p2, dir));
   let entries2;
@@ -102422,7 +100812,7 @@ function dirsBelow(at, held, trusted, unlisted) {
     return [...held].filter((p2) => isBelow(p2, at));
   }
   return entries2.filter((e) => e.isDirectory()).flatMap((e) => {
-    const below2 = import_node_path20.default.join(at, e.name);
+    const below2 = import_node_path17.default.join(at, e.name);
     return trusted && held.has(below2) ? heldIn(below2) : [below2, ...dirsBelow(below2, held, false, unlisted)];
   });
 }
@@ -102745,7 +101135,7 @@ var WatcherRegistry = class {
     const { state } = dir;
     if (!heldBy2(state, handle)) return;
     this.tell(dir, namedOf(dir.path, changed));
-    if (changed === import_node_path20.default.basename(dir.path) && boundKey(boundOf(dir.path)) !== state.bound)
+    if (changed === import_node_path17.default.basename(dir.path) && boundKey(boundOf(dir.path)) !== state.bound)
       this.judged(dir, "moved");
     for (const slot of [...dir.listeners].map((l) => l.slot))
       this.reconciled(slot, "heard", dir.path);
@@ -103187,7 +101577,7 @@ var RuntimeStats = class {
 
 // src/daemon/limits.ts
 init_globals();
-var import_node_path21 = __toESM(require_path_browserify(), 1);
+var import_node_path18 = __toESM(require_path_browserify(), 1);
 
 // site/shims/unavailable.ts
 init_globals();
@@ -103367,7 +101757,7 @@ function gapOf(reading, before) {
 }
 function artifactFile(dir, kind, identity3) {
   const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
-  return import_node_path21.default.join(dir, `${prefix2}${identity3}${suffix}`);
+  return import_node_path18.default.join(dir, `${prefix2}${identity3}${suffix}`);
 }
 function breachArtifactOf(base) {
   for (const kind of Object.keys(BREACH_ARTIFACTS)) {
@@ -103554,17 +101944,17 @@ var rendererKey = ({
   name,
   generation
 }) => `renderer ${name}[${generation}]`;
-function nameOf2(process) {
+function nameOf(process) {
   return process.kind === "host" ? ["host"] : ["renderer", process.name];
 }
 function processWords(process) {
-  return nameOf2(process).join(" ");
+  return nameOf(process).join(" ");
 }
 function readingFields(read3, limit) {
   return [
     ["limit", `${mb(limit)}MB`],
     ...read3.flatMap(({ process, reading: { charge, usage } }) => {
-      const at = nameOf2(process.process).join(".");
+      const at = nameOf(process.process).join(".");
       return [
         [`${at}.pid`, String(process.pid)],
         [`${at}.measure`, measureOf(charge)],
@@ -103583,7 +101973,7 @@ function readingFields(read3, limit) {
 }
 function identityOf2(process, at, pid2) {
   const stamp2 = new Date(at).toISOString().replace(/[:.]/g, "-");
-  return [stamp2, ...nameOf2(process), String(pid2)].join("-");
+  return [stamp2, ...nameOf(process), String(pid2)].join("-");
 }
 var STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-/;
 function breachedOf(identity3) {
@@ -103619,12 +102009,12 @@ function breachArtifacts(dir) {
     if (e.code === "ENOENT") return [];
     throw e;
   }
-  return names.filter((f) => breachArtifactOf(f) !== null).map((f) => import_node_path21.default.join(dir, f));
+  return names.filter((f) => breachArtifactOf(f) !== null).map((f) => import_node_path18.default.join(dir, f));
 }
 function postMortemsOf(files) {
   const byIdentity = /* @__PURE__ */ new Map();
   for (const file of files) {
-    const base = import_node_path21.default.basename(file);
+    const base = import_node_path18.default.basename(file);
     const kind = breachArtifactOf(base);
     if (kind === null) continue;
     const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
@@ -103910,7 +102300,7 @@ function failedStamp(prior, reason, daemon2, windowIssue) {
 
 // src/daemon/foundations/judge-run.ts
 init_globals();
-var import_node_path22 = __toESM(require_path_browserify(), 1);
+var import_node_path19 = __toESM(require_path_browserify(), 1);
 var MIN_SHELL_TTL_MS = 500;
 function judgeRun(run2) {
   const parser = parserOf(run2.identity.parse);
@@ -103935,7 +102325,7 @@ function refusalOf2({ identity: { read: read3, refresh: refresh2 } }) {
   return (read3.kind === "file" ? absolute("file.path", read3.path) : null) ?? (refresh2.kind === "watch_file" ? absolute("cache.watch_file", refresh2.path) : null) ?? (read3.kind === "shell" && refresh2.kind === "ttl" && refresh2.durationMs < MIN_SHELL_TTL_MS ? `a shell source's cache.ttl must be at least ${MIN_SHELL_TTL_MS}ms, got ${refresh2.durationMs}ms` : null);
 }
 function absolute(where, path32) {
-  return (0, import_node_path22.isAbsolute)(path32) ? null : `${where} must be an absolute path (\`~\` and relative paths are not expanded), got ${JSON.stringify(path32)}`;
+  return (0, import_node_path19.isAbsolute)(path32) ? null : `${where} must be an absolute path (\`~\` and relative paths are not expanded), got ${JSON.stringify(path32)}`;
 }
 function capturing(pattern2) {
   let regex;
@@ -104986,7 +103376,7 @@ init_globals();
 
 // src/daemon/tmux-source-edge.ts
 init_globals();
-var import_node_path23 = __toESM(require_path_browserify(), 1);
+var import_node_path20 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/process-fingerprint.ts
 init_globals();
@@ -105131,7 +103521,7 @@ function createTmuxSourceEdges(launcher, watchers) {
           if (claim.parentPid !== void 0 && !rooted(claim.parentPid, member.pid, table))
             continue;
           candidates.set(
-            import_node_path23.default.join(claim.configDir, "sessions", `${member.pid}.json`),
+            import_node_path20.default.join(claim.configDir, "sessions", `${member.pid}.json`),
             member
           );
           if (candidates.size > MAX_TTY_PROCESSES)
@@ -105176,7 +103566,7 @@ function createTmuxSourceEdges(launcher, watchers) {
         };
       const [pid2, owner2] = outer[0];
       const matching = claims.some(
-        (c) => c.sid === owner2.sid && (c.parentPid === void 0 || c.parentPid === pid2) && owner2.files.has(import_node_path23.default.join(c.configDir, "sessions", `${pid2}.json`))
+        (c) => c.sid === owner2.sid && (c.parentPid === void 0 || c.parentPid === pid2) && owner2.files.has(import_node_path20.default.join(c.configDir, "sessions", `${pid2}.json`))
       );
       return matching ? { kind: "confirmed", sid: owner2.sid, outside } : {
         ...unknown(
@@ -105188,7 +103578,7 @@ function createTmuxSourceEdges(launcher, watchers) {
     watch(file, changed) {
       const spec = watchTargetsOf({
         named: [file],
-        whole: [import_node_path23.default.dirname(file)]
+        whole: [import_node_path20.default.dirname(file)]
       });
       let previous2;
       const handle = watchers.acquire(spec.key, spec.targets, () => {
@@ -105670,6 +104060,208 @@ var RetiredTmuxStatus = class {
       "info",
       `tmux status migration socket=${JSON.stringify(socket)} ${plan.said}`
     );
+  }
+};
+
+// src/daemon/foundations/click-launch.ts
+init_globals();
+var CLICK_PROGRAM_TIMEOUT_MS = 5e3;
+var clickLaunchVia = (launcher) => (launch) => launcher.launch({
+  ...launch,
+  args: launch.args?.slice(),
+  timeoutMs: CLICK_PROGRAM_TIMEOUT_MS
+});
+async function clickLaunch(launch, opts, what, said3) {
+  const result = await launch(opts);
+  if (result.ok) return { outcome: { kind: "ok" }, said: said3 };
+  if (result.reason === "aborted") {
+    const reason2 = new DaemonClosing(what).message;
+    return { outcome: { kind: "closing", reason: reason2 }, said: reason2 };
+  }
+  const reason = result.reason === "rate-limited" ? `${what} not run: ${failureText(result)}` : `${what} failed (${failureText(result)})`;
+  return { outcome: { kind: "failed", reason }, said: reason };
+}
+
+// src/daemon/acts.ts
+init_globals();
+
+// src/utils/keyed-serial-queue.ts
+init_globals();
+var FOREGROUND_BURST = 8;
+function next(waiting) {
+  const first2 = waiting.first.pop();
+  if (first2 !== void 0) return first2;
+  if (waiting.scheduled.length > 0 && (waiting.last.length === 0 || waiting.ordinary === FOREGROUND_BURST)) {
+    waiting.ordinary = 0;
+    return waiting.scheduled.shift();
+  }
+  const last2 = waiting.last.shift();
+  if (last2 !== void 0 && waiting.scheduled.length > 0) waiting.ordinary++;
+  return last2;
+}
+var KeyedSerialQueue = class {
+  constructor(detach, drainOf) {
+    this.detach = detach;
+    this.drainOf = drainOf;
+  }
+  detach;
+  drainOf;
+  waiting = /* @__PURE__ */ new Map();
+  run(key, task, at = "last") {
+    return new Promise((resolve2, reject2) => {
+      const entry = async () => {
+        try {
+          resolve2(await task());
+        } catch (e) {
+          reject2(e);
+        }
+      };
+      const behind = this.waiting.get(key);
+      if (behind !== void 0) {
+        behind[at].push(entry);
+        return;
+      }
+      const waiting = {
+        first: [],
+        last: [],
+        scheduled: [],
+        ordinary: 0
+      };
+      this.waiting.set(key, waiting);
+      this.detach(this.drainOf(key), async () => {
+        for (let each = entry; each !== void 0; each = next(waiting))
+          await each();
+        this.waiting.delete(key);
+      });
+    });
+  }
+};
+
+// src/daemon/acts.ts
+async function desktopActOf(act) {
+  switch (act.kind) {
+    case "copy":
+      return { kind: "copy", text: act.text };
+    case "open": {
+      const entry = await stat(act.target);
+      if (!entry.isFile() && !entry.isDirectory())
+        throw new Error(
+          `cannot open ${act.target}: expected a file or directory`
+        );
+      return { kind: "open", target: act.target, file: entry.isFile() };
+    }
+    case "type-slash":
+    case "run":
+      return null;
+  }
+}
+var outlives = (act) => act.kind === "run";
+function nameOf2(act) {
+  switch (act.kind) {
+    case "copy":
+    case "open":
+      return act.kind;
+    case "type-slash":
+      return act.line;
+    case "run":
+      return `run ${act.action}`;
+  }
+}
+var did = (said3) => ({ outcome: { kind: "ok" }, said: said3 });
+var not = (outcome) => ({
+  outcome,
+  said: outcome.reason
+});
+var actLine = (act, outcome, said3) => `act kind=${act.kind} sid=${valueOf(act.session ?? "-")} id=${act.id} outcome=${outcome} \u2014 ${nameOf2(act)}: ${said3}`;
+var Acts = class {
+  constructor(deps) {
+    this.deps = deps;
+    this.inPane = new KeyedSerialQueue(
+      deps.detach,
+      (pane) => `acts in ${pane}`
+    );
+    this.performers = {
+      copy: (act) => clickLaunch(
+        deps.programsFor(act.session).launch,
+        {
+          bin: "/usr/bin/pbcopy",
+          stdinInput: act.text,
+          category: "click.pbcopy"
+        },
+        "pbcopy",
+        "copied"
+      ),
+      open: (act) => clickLaunch(
+        deps.programsFor(act.session).launch,
+        {
+          bin: "/usr/bin/open",
+          args: ["-a", "Visual Studio Code", act.target],
+          category: "click.open"
+        },
+        'open -a "Visual Studio Code"',
+        `opened ${act.target}`
+      ),
+      "type-slash": async (act) => {
+        const typed = await this.typed(act);
+        return typed.kind === "typed" ? did(`typed into ${typed.pane}`) : not({ kind: "refused", reason: typed.reason });
+      },
+      run: (act) => deps.run(act)
+    };
+  }
+  deps;
+  // [LAW:no-ambient-temporal-coupling] Whatever acts in a pane, one at a
+  // time, in the order asked: a slash line or a bar pane change.
+  inPane;
+  performers;
+  // [LAW:single-enforcer] A bar-pane split and input typing share the
+  // pane's queue. Admission happens when the act reaches the head.
+  inPaneTurn(pane, act) {
+    return this.inPane.run(paneKey(pane), () => {
+      if (this.deps.closing()) throw new DaemonClosing("pane act");
+      return act();
+    });
+  }
+  typed(act) {
+    return this.inPaneTurn(
+      act.pane,
+      () => typeInPane(this.deps.programsFor(act.session).claudeInput)(
+        act.pane,
+        act.line
+      )
+    );
+  }
+  // [LAW:dataflow-not-control-flow] One act, by its kind's performer, or
+  // handed to the desktop when its click's writer runs there. A throw is
+  // classified once, here: a refusal the user can act on, the daemon's close,
+  // or a failure.
+  async perform(act, actsOn) {
+    const { outcome, said: said3 } = this.deps.closing() ? not({ kind: "closing", reason: "the daemon is closing" }) : await this.performed(act, actsOn);
+    this.deps.log(
+      outcome.kind === "ok" || outcome.kind === "closing" || outcome.kind === "desktop" ? "info" : "warn",
+      actLine(act, outcome.kind, said3)
+    );
+    return outcome.kind === "ok" || outcome.kind === "desktop" ? outcome : { ...outcome, reason: `${nameOf2(act)}: ${outcome.reason}` };
+  }
+  async performed(act, actsOn) {
+    try {
+      const desktop = actsOn === ACTS_ON_DESKTOP ? await desktopActOf(act) : null;
+      if (desktop !== null)
+        return {
+          outcome: { kind: "desktop", act: desktop },
+          said: "handed to the desktop"
+        };
+      return await this.performers[act.kind](act);
+    } catch (thrown2) {
+      const failure2 = failureOf(thrown2);
+      switch (failure2.kind) {
+        case "bad-request":
+          return not({ kind: "refused", reason: failure2.message });
+        case "closing":
+          return not({ kind: "closing", reason: failure2.message });
+        default:
+          return not({ kind: "failed", reason: failure2.message });
+      }
+    }
   }
 };
 
@@ -106399,6 +104991,1476 @@ function publishingFrames(signer) {
     };
   };
 }
+
+// src/daemon/renderer-host.ts
+init_globals();
+
+// src/daemon/foundations/inspection-reply.ts
+init_globals();
+
+// src/daemon/foundations/stats-shape.ts
+init_globals();
+var DURATIONS = object({
+  count: number,
+  p50Ms: number,
+  p90Ms: number,
+  p99Ms: number,
+  p999Ms: number,
+  maxMs: number,
+  meanMs: number,
+  stddevMs: number
+});
+var REFRESHES = entries(
+  oneOf2(REFRESH_TRIGGERS),
+  number
+);
+var KEYED_SOURCE = object({
+  refreshes: REFRESHES,
+  failures: number,
+  abandoned: number,
+  lastMs: nullable(number),
+  entries: number,
+  held: number
+});
+var SCOPE = word({
+  daemon: true,
+  configDir: true,
+  repo: true,
+  directory: true,
+  session: true,
+  view: true,
+  pane: true
+});
+var DELIVERY = tagged({
+  delivering: { unreported: list2(number), missedSince: nullable(number) },
+  stalled: { missedSince: number },
+  unmeasured: { since: number, reason: text4, missedSince: nullable(number) }
+});
+var CLIENT_HINT = object({
+  kind: oneOf2(CLIENT_KINDS),
+  bundle: text4,
+  source: nullable(text4)
+});
+var SIGHTING = object({
+  client: nullable(CLIENT_HINT),
+  termCols: nullable(number),
+  rateLimits: oneOf2(RATE_LIMITS_SEEN),
+  claudeConfigDir: text4,
+  projectDir: text4,
+  transcript: object({ path: text4, answered: flag }),
+  frame: oneOf2(FRAMES_SEEN),
+  role: oneOf2(SIGHTING_ROLES),
+  sessionId: parsedText((raw) => {
+    const parsed2 = parseSessionId(raw);
+    return parsed2.ok ? parsed2.id : null;
+  }),
+  ago: number
+});
+var USAGE = tagged({
+  read: { sizes: object({ rss: number, heapTotal: number }) },
+  unread: { why: text4 }
+});
+var CHARGE = tagged({
+  charged: {
+    measure: word({ phys_footprint: true, rss: true }),
+    bytes: number
+  },
+  "stand-in": { rss: number, gap: number, unread: text4 },
+  unread: { gap: number, unread: text4 }
+});
+var READING = tagged({
+  unmeasured: {},
+  measured: { ageMs: number, charge: CHARGE, usage: USAGE }
+});
+var PROCESS_MEMORY = object({
+  pid: number,
+  memory: READING,
+  limit: number,
+  nearAt: number
+});
+var RENDERER_STATS_SHAPE = object({
+  renderCache: object({
+    size: number,
+    held: number,
+    retired: number,
+    compiles: number,
+    views: number,
+    pinned: number,
+    retiredViews: number,
+    passages: number,
+    accountedBytes: number,
+    budgetBytes: number
+  }),
+  effectCache: object({ sessions: number, effects: number }),
+  menuIdle: object({ sessions: number, armed: number }),
+  rendererTurns: object({
+    parked: number,
+    presents: number,
+    deferrals: number
+  }),
+  sessionState: object({
+    sessions: number,
+    observers: number,
+    revision: number
+  }),
+  framesDrawn: number
+});
+var PANEL = object({
+  name: parsedText(parsedRendererName),
+  process: tagged({
+    "in-host": {},
+    "not-running": { why: text4 },
+    process: { memory: PROCESS_MEMORY }
+  }),
+  mailbox: object({ holder: nullable(text4), heldMs: number, queued: number }),
+  stats: tagged({
+    ok: { value: RENDERER_STATS_SHAPE },
+    failed: { reason: text4 }
+  })
+});
+var STATS_SHAPE = object({
+  pid: number,
+  version: text4,
+  sourceDigest: nullable(text4),
+  protocolVersion: number,
+  startedAt: text4,
+  uptimeSec: number,
+  rssBytes: number,
+  heapUsedBytes: number,
+  heapTotalBytes: number,
+  externalBytes: number,
+  arrayBuffersBytes: number,
+  requests: object({
+    total: number,
+    environmentMisses: number,
+    errored: number,
+    plain: number,
+    written: number,
+    timedOut: number,
+    inFlight: number,
+    took: DURATIONS
+  }),
+  tasksThrew: number,
+  unknownHookFields: list2(text4),
+  gitCache: object({
+    size: number,
+    held: number,
+    hits: number,
+    misses: number,
+    changes: number,
+    watchers: number
+  }),
+  usageCache: object({
+    size: number,
+    hits: number,
+    misses: number,
+    sweeps: number
+  }),
+  sources: object({
+    records: list2(
+      object({
+        name: text4,
+        scope: SCOPE,
+        refreshes: REFRESHES,
+        failures: number,
+        abandoned: number,
+        lastMs: nullable(number)
+      })
+    ),
+    homes: object({
+      daemon: number,
+      configDir: number,
+      repo: number,
+      session: number,
+      pane: number
+    }),
+    held: object({
+      git: number,
+      tmux: number,
+      host: number,
+      today: number,
+      pluginStorage: number,
+      transcript: number
+    }),
+    pluginStorage: object({
+      folders: number,
+      faults: object({
+        unusable: number,
+        unreadable: number,
+        refused: number,
+        error: number
+      }),
+      lost: number
+    })
+  }),
+  fileEvents: object({
+    delivery: DELIVERY,
+    stalls: number,
+    catchUps: number,
+    probes: number,
+    probeFailures: number
+  }),
+  sourceRuns: object({
+    shell: KEYED_SOURCE,
+    file: KEYED_SOURCE,
+    watches: number
+  }),
+  transcriptReads: object({
+    reads: number,
+    bytes: number,
+    longLines: number,
+    largestLine: number
+  }),
+  collector: object({ sessions: number, retiring: number }),
+  runs: object({
+    started: number,
+    failed: number,
+    timedOut: number,
+    refused: number,
+    running: number
+  }),
+  frameFeeds: object({
+    feeds: number,
+    subscribers: number,
+    pushed: number,
+    refused: number,
+    lookups: number,
+    found: number
+  }),
+  watchers: object({
+    active: number,
+    opened: number,
+    closed: number,
+    refused: number,
+    errors: number,
+    dirs: object({ active: number, opened: number, closed: number }),
+    polled: number
+  }),
+  subprocesses: object({
+    total: number,
+    inFlight: number,
+    lastMinute: number,
+    byCategory: entries(text4, number),
+    refused: entries(text4, number),
+    draining: number,
+    drainedBytes: number,
+    drainsCut: number,
+    pipeErrors: number,
+    durations: entries(text4, DURATIONS)
+  }),
+  clients: list2(SIGHTING),
+  bundle: text4,
+  linkKeyId: tagged({
+    ok: { value: text4 },
+    failed: { reason: text4 }
+  }),
+  host: PROCESS_MEMORY,
+  renderers: list2(PANEL)
+});
+
+// src/daemon/foundations/inspection-reply.ts
+function variableRow(value) {
+  if (!isPlainObject(value)) return false;
+  const { name, source, type: type3, ageMs, lastError } = value;
+  return typeof name === "string" && (source === null || typeof source === "string") && typeof type3 === "string" && value.value !== void 0 && (ageMs === null || typeof ageMs === "number" && Number.isFinite(ageMs)) && (lastError === null || isPlainObject(lastError) && typeof lastError.message === "string");
+}
+function segmentRow(value) {
+  if (!isPlainObject(value)) return false;
+  const { name, description, template, referencedVars, placements } = value;
+  return typeof name === "string" && (description === null || typeof description === "string") && typeof template === "string" && Array.isArray(referencedVars) && referencedVars.every((name2) => typeof name2 === "string") && Array.isArray(placements) && placements.every(
+    (each) => isPlainObject(each) && typeof each.id === "string" && (each.lastRender === null || typeof each.lastRender === "string")
+  );
+}
+function inspectionPayloadProblem(reply) {
+  if (reply.kind === "stats") {
+    const stats = read(RENDERER_STATS_SHAPE, reply.stats);
+    return stats.kind === "read" ? null : `invalid stats snapshot: ${stats.at.map((at) => at || "<stats>").join(", ")}`;
+  }
+  if (reply.kind !== "debug") return null;
+  const { snapshot } = reply;
+  if (!isPlainObject(snapshot)) return "invalid debug snapshot";
+  switch (snapshot.what) {
+    case "vars":
+      return Array.isArray(snapshot.vars) && snapshot.vars.every(variableRow) ? null : "invalid vars snapshot";
+    case "segments":
+      return Array.isArray(snapshot.segments) && snapshot.segments.every(segmentRow) ? null : "invalid segments snapshot";
+    case "config":
+      return snapshot.config === null || isPlainObject(snapshot.config) ? null : "invalid config snapshot";
+    default:
+      return "invalid debug snapshot";
+  }
+}
+
+// src/daemon/effect-interpreter.ts
+init_globals();
+
+// src/daemon/config-discovery/repo-configs.ts
+init_globals();
+var import_node_path21 = __toESM(require_path_browserify(), 1);
+
+// src/utils/presence.ts
+init_globals();
+function presence(path32) {
+  try {
+    return fs_default.statSync(path32, { throwIfNoEntry: false }) === void 0 ? "absent" : "present";
+  } catch (e) {
+    return { path: path32, error: e.message };
+  }
+}
+
+// src/daemon/config-discovery/repo-configs.ts
+var REPO_CONFIGS_FILE = "repo-configs.json";
+var REPO_CONFIGS_DIR = "repo-configs";
+function repoConfigsDir(dir) {
+  return import_node_path21.default.join(dir, REPO_CONFIGS_DIR);
+}
+function repoConfigsPath(dir) {
+  return import_node_path21.default.join(repoConfigsDir(dir), REPO_CONFIGS_FILE);
+}
+function storedDirectory(written2) {
+  const dir = import_node_path21.default.sep === "\\" ? written2.replaceAll("/", import_node_path21.default.sep) : written2;
+  if (!import_node_path21.default.isAbsolute(dir) || dir.includes("\0") || dir.split(import_node_path21.default.sep).includes("..")) {
+    return null;
+  }
+  return import_node_path21.default.format(import_node_path21.default.parse(import_node_path21.default.normalize(dir)));
+}
+function parseRepoConfigBook(doc) {
+  if (typeof doc !== "object" || doc === null || Array.isArray(doc)) {
+    return { kind: "failed", reason: "is not an object" };
+  }
+  const book = /* @__PURE__ */ new Map();
+  for (const [written2, value] of Object.entries(doc)) {
+    const dir = storedDirectory(written2);
+    if (dir === null) {
+      return {
+        kind: "failed",
+        reason: `has invalid project directory ${JSON.stringify(written2)}: expected an absolute directory without ".." or NUL`
+      };
+    }
+    const answer2 = REPO_ANSWERS.find((known) => known === value);
+    if (answer2 === void 0) {
+      return {
+        kind: "failed",
+        reason: `answers ${JSON.stringify(written2)} ${JSON.stringify(value)}, not ${REPO_ANSWERS.join(" or ")}`
+      };
+    }
+    if (written2 !== dir && Object.hasOwn(doc, dir)) continue;
+    const prior = book.get(dir);
+    if (prior !== void 0 && prior !== answer2) {
+      return {
+        kind: "failed",
+        reason: `has conflicting answers for project directory ${JSON.stringify(dir)}`
+      };
+    }
+    book.set(dir, answer2);
+  }
+  return ok(Object.fromEntries(book));
+}
+var repoConfigs = (dir, readText) => stateFile(
+  [repoConfigsPath(dir), import_node_path21.default.join(dir, REPO_CONFIGS_FILE)],
+  {},
+  parseRepoConfigBook,
+  readText
+);
+function answering(book, dir, answer2) {
+  const others = Object.keys(book).filter((d) => d !== dir).map((d) => ({ d, found: presence(d) }));
+  const recorded2 = {
+    superseded: others.filter(
+      ({ d, found: found2 }) => found2 === "present" && answerDir({ dir: d, link: worktreeLink(d) }) === dir
+    ).map(({ d }) => d),
+    absent: others.filter(({ found: found2 }) => found2 === "absent").map(({ d }) => d),
+    unchecked: others.flatMap(
+      ({ found: found2 }) => typeof found2 === "object" ? [found2] : []
+    )
+  };
+  return {
+    book: withAnswer(book, dir, answer2, recorded2.superseded),
+    recorded: recorded2
+  };
+}
+function answeredBook(stateDir2, answers, readText) {
+  const said3 = [];
+  const planned = repoConfigs(stateDir2, readText).plan(
+    (current) => answers.reduce((book, { session, dir, answer: answer2 }) => {
+      const answered = answering(book, dir, answer2);
+      const { superseded, absent, unchecked } = answered.recorded;
+      said3.push(
+        `repo-config: ${dir} ${answer2} superseded=${superseded.join(",") || "-"} absent=${absent.join(",") || "-"} unchecked=${unchecked.length === 0 ? "-" : JSON.stringify(unchecked)} (session=${session})`
+      );
+      return answered.book;
+    }, current)
+  );
+  if (planned.kind === "failed") return planned;
+  if (planned.value.retire !== null)
+    said3.push(
+      `repo-config: retired ${planned.value.retire.from} to ${planned.value.retire.to} after updating ${repoConfigsPath(stateDir2)}`
+    );
+  return ok({ ...planned.value, said: said3 });
+}
+
+// src/daemon/effect-interpreter.ts
+var import_node_path23 = __toESM(require_path_browserify(), 1);
+
+// src/utils/directory-entry.ts
+init_globals();
+var import_node_path22 = __toESM(require_path_browserify(), 1);
+
+// src/utils/once-per-path.ts
+init_globals();
+function oncePerPath(read3) {
+  const readings = /* @__PURE__ */ new Map();
+  return (file) => {
+    const held = readings.get(file);
+    if (held !== void 0) return held.value;
+    const value = read3(file);
+    readings.set(file, { value });
+    return value;
+  };
+}
+
+// src/utils/directory-entry.ts
+function directoryEntries(realpath2 = canonicalDirectory) {
+  const directory = oncePerPath((at) => {
+    const actual = realpath2(at);
+    if (typeof actual === "string") return actual;
+    const parent = import_node_path22.default.dirname(at);
+    return at === parent ? at : import_node_path22.default.join(directory(parent), import_node_path22.default.basename(at));
+  });
+  return (file) => import_node_path22.default.join(directory(import_node_path22.default.dirname(file)), import_node_path22.default.basename(file));
+}
+
+// src/daemon/effect-interpreter.ts
+var said2 = (read3) => read3 === "object" ? "an object" : read3.kind === "absent" ? "nothing" : read3.kind === "file" ? "the file as it was read" : read3.text;
+function configEffectOutcome(landed) {
+  if (landed.kind === "ok") return { kind: "ok" };
+  if (landed.kind === "incomplete")
+    return { kind: "failed", reason: landed.reason };
+  return landed;
+}
+var refused = (reason) => ({
+  kind: "refused",
+  reason: `${reason} \u2014 nothing was written`
+});
+function landsIn(target, files) {
+  const file = files.path(target.origin, target.role);
+  if (file === void 0)
+    return {
+      kind: "refused",
+      reason: `a change names an origin config discovery does not follow (${originText(target.origin)})`
+    };
+  if (file === null)
+    return {
+      kind: "refused",
+      reason: `a change names the ${target.role} layer, and its origin's chain holds none (${originText(target.origin)})`
+    };
+  return { kind: "at", file };
+}
+var originText = (origin) => `projectDir=${origin.projectDir} cwd=${origin.cwd} configFile=${origin.target.path ?? "-"}`;
+function performChanges(changes, book, files, write) {
+  const entryOf4 = directoryEntries();
+  const rewrites = /* @__PURE__ */ new Map();
+  const local = /* @__PURE__ */ new Set();
+  let retire = null;
+  let setAside2 = null;
+  let answered = [];
+  for (const { origin, dir } of book?.answers ?? []) {
+    const asked = files.repoDir(origin);
+    if (asked === void 0)
+      return refused(
+        `the answer for ${dir} names an origin config discovery does not follow (${originText(origin)})`
+      );
+    if (asked !== dir)
+      return refused(
+        `the answer for ${dir} is not for the repository its origin asks about (${asked ?? "none"})`
+      );
+  }
+  try {
+    for (const { target, changes: list3 } of changes) {
+      const named2 = landsIn(target, files);
+      if (named2.kind === "refused") return refused(named2.reason);
+      const file = resolvedTarget(named2.file);
+      const entry = entryOf4(file);
+      if (target.role === "local") local.add(entry);
+      const prior = rewrites.get(entry);
+      const was = prior === void 0 ? files.readText(file) : prior.was;
+      const applied3 = applyChanges(
+        prior === void 0 ? was : prior.will,
+        list3,
+        JSON5_DIALECT
+      );
+      if (applied3.kind === "incomplete")
+        return refused(`${file}: ${applied3.reason}`);
+      if (applied3.kind === "moved")
+        return refused(
+          `${addressText(applied3.at)} in ${file} changed since it was read (it was ${said2(applied3.read)}, it is ${said2(applied3.found)})`
+        );
+      rewrites.set(entry, {
+        file: prior?.file ?? file,
+        was,
+        will: applied3.text
+      });
+    }
+    for (const [entry, { file, was, will }] of [...rewrites]) {
+      if (was !== null || will === null || !local.has(entry)) continue;
+      const excluded = excludeRewrite(entry, rewrites, files.readText, entryOf4);
+      if (excluded.kind === "failed")
+        return {
+          kind: "failed",
+          reason: `${file} could not be kept out of git: ${excluded.reason} \u2014 nothing was written`
+        };
+      if (excluded.kind === "ok")
+        rewrites.set(entryOf4(excluded.value.file), excluded.value);
+    }
+    if (book !== null && book.answers.length > 0) {
+      const planned = answeredBook(book.stateDir, book.answers, files.readText);
+      if (planned.kind === "failed")
+        return {
+          kind: "failed",
+          reason: `the repository answers were not recorded: ${planned.reason} \u2014 nothing was written`
+        };
+      const { rewrite } = planned.value;
+      retire = planned.value.retire;
+      setAside2 = planned.value.setAside;
+      answered = planned.value.said;
+      if (rewrite !== null) {
+        const file = resolvedTarget(rewrite.file);
+        rewrites.set(entryOf4(file), { ...rewrite, file });
+      }
+    }
+  } catch (e) {
+    return {
+      kind: "failed",
+      reason: `config read failed: ${asError(e).message}`
+    };
+  }
+  const landed = writeRevisions(
+    { setAside: setAside2, rewrites: rewrites.values(), retire },
+    write
+  );
+  if (landed.kind === "failed") {
+    return {
+      kind: "failed",
+      reason: `config write failed: ${landed.error.message} \u2014 no file changes kept`
+    };
+  }
+  if (landed.kind === "incomplete") {
+    return {
+      kind: "incomplete",
+      files: landed.unrestored.map(({ file }) => file),
+      reason: [
+        `config write failed: ${landed.error.message}`,
+        ...landed.unrestored.map(
+          ({ file, error }) => `could not restore ${file}: ${error.message}`
+        )
+      ].join("\n")
+    };
+  }
+  for (const line of answered) book?.said(line);
+  const reports = [landed.setAside].flatMap(
+    (aside) => aside === null ? [] : [
+      {
+        store: "Repository config answers",
+        file: aside.file,
+        found: { kind: "set-aside", reason: aside.reason, to: aside.to }
+      }
+    ]
+  );
+  return { kind: "ok", files: landed.files, reports };
+}
+function excludeRewrite(file, rewrites, readText, entryOf4) {
+  const checkout = gitRootOf(import_node_path23.default.dirname(file));
+  if (checkout.kind !== "ok") return checkout;
+  const root = checkout.value;
+  const at = sharedExcludeOf(root);
+  if (at.kind !== "ok") return at;
+  const exclude = resolvedTarget(at.value);
+  const prior = rewrites.get(entryOf4(exclude));
+  const was = prior === void 0 ? readText(exclude) : prior.was;
+  const text6 = prior === void 0 ? was ?? "" : prior.will ?? "";
+  const entry = `/${import_node_path23.default.relative(root, file).split(import_node_path23.default.sep).join("/").replace(/[\\*?[]/g, "\\$&")}`;
+  if (text6.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT2;
+  const lead = text6 === "" || text6.endsWith("\n") ? "" : "\n";
+  return ok({
+    file: prior?.file ?? exclude,
+    was,
+    will: `${text6}${lead}${entry}
+`
+  });
+}
+
+// src/daemon/renderer-wake.ts
+init_globals();
+var FAILED_DUE_HOLD_S = 1;
+var LONGEST_TIMER_MS = 2 ** 31 - 1;
+var SUMMARY_EVERY_S2 = 60;
+var RendererWake = class {
+  constructor(deps) {
+    this.deps = deps;
+    this.opened = this.summarizedAt = tickAt(deps.clock);
+  }
+  deps;
+  state = { kind: "idle" };
+  // The tick the renderer last declared, whatever state the wake was in.
+  declared = null;
+  // The tick no wake is armed before, after a `due` failed declaring no later
+  // tick; null otherwise.
+  heldUntil = null;
+  // Whether the last `due` failed: a run of failures is said once.
+  failing = false;
+  // [LAW:nothing-unseen] Every `due` turn the renderer answered, by how long
+  // it took: what drawing the frames, closing idle menus and running held
+  // work costs, read from the log.
+  took = durationHistogram();
+  dues = 0;
+  failed = 0;
+  // A bound in slots still allows slow slots. Report the longest observed
+  // wait without logging every frame's turn.
+  queuedMaxMs = 0;
+  opened;
+  summarizedAt;
+  // [LAW:one-source-of-truth] The renderer's wake, whole, as an output
+  // declared it: re-declaring the armed tick keeps its timer.
+  declare(tick) {
+    this.declared = tick;
+    if (this.state.kind === "idle" || this.state.kind === "armed") this.arm();
+  }
+  // The wake's end: no timer stays armed, and no `due` is made after it.
+  close() {
+    if (this.state.kind === "armed") this.state.cancel();
+    this.state = { kind: "closed" };
+    this.summarize("closed");
+  }
+  closed() {
+    return this.state.kind === "closed";
+  }
+  arm() {
+    const tick = this.declared === null || this.heldUntil === null ? this.declared : Math.max(this.declared, this.heldUntil);
+    if (this.state.kind === "armed") {
+      if (this.state.tick === tick) return;
+      this.state.cancel();
+    }
+    this.state = tick === null ? { kind: "idle" } : { kind: "armed", tick, cancel: this.timer(tick) };
+  }
+  timer(tick) {
+    const { clock } = this.deps;
+    const ms = Math.min(
+      LONGEST_TIMER_MS,
+      Math.max(0, (tick - tickAt(clock)) * 1e3)
+    );
+    return clock.after(this.deps.task, ms, () => {
+      if (this.state.kind !== "armed" || this.state.tick !== tick) return;
+      if (tickAt(clock) < tick) {
+        this.state = { kind: "armed", tick, cancel: this.timer(tick) };
+        return;
+      }
+      this.state = { kind: "queued" };
+      clock.detach(this.deps.task, () => this.deliverDue(tick));
+    });
+  }
+  async deliverDue(tick) {
+    let ended;
+    try {
+      ended = await this.deps.due();
+    } catch (thrown2) {
+      ended = {
+        kind: "threw",
+        failure: failureOf(thrown2),
+        queuedMs: null,
+        turnMs: null
+      };
+    }
+    this.answered(tick, ended);
+  }
+  answered(tick, ended) {
+    if (this.state.kind === "closed") return;
+    this.state = { kind: "idle" };
+    const now3 = tickAt(this.deps.clock);
+    let problem = null;
+    if (ended.kind === "answered") {
+      this.failing = false;
+      this.heldUntil = null;
+      this.arm();
+    } else if (ended.failure.kind !== "down") {
+      this.failed++;
+      if (!this.failing)
+        problem = `the renderer's due turn failed: ${ended.failure.detail}`;
+      this.failing = true;
+      this.heldUntil = this.declared !== null && this.declared <= tick ? now3 + FAILED_DUE_HOLD_S : null;
+      this.arm();
+    }
+    if (ended.queuedMs !== null)
+      this.queuedMaxMs = Math.max(this.queuedMaxMs, ended.queuedMs);
+    if (ended.turnMs !== null) {
+      this.dues++;
+      recordMs(this.took, ended.turnMs);
+    }
+    if (now3 - this.summarizedAt >= SUMMARY_EVERY_S2) this.summarize("running");
+    if (problem !== null) this.deps.said(problem);
+  }
+  // [LAW:one-source-of-truth] The closing summary alone writes the whole
+  // histogram: it holds every `due` turn of the wake's life once.
+  summarize(state) {
+    const now3 = tickAt(this.deps.clock);
+    const histogram = state === "running" ? "" : ` tookHistogram=${encodedOf(this.took)}`;
+    this.deps.log(
+      `wake ${state} for=${Math.round(now3 - this.opened)}s dues=${this.dues} failed=${this.failed} took=${distributionOf(this.took)} queuedMaxMs=${Math.round(this.queuedMaxMs)}${histogram}`
+    );
+    this.summarizedAt = now3;
+  }
+};
+
+// src/daemon/renderer-host.ts
+var finalizationFields = (outcome) => outcome.kind === "threw" ? outcome.secondary?.map(({ stage, failure: failure2 }) => [
+  `finalize.${stage}`,
+  `${failure2.kind}: ${failure2.detail}`
+]) : void 0;
+var THREW_AS = {
+  "bad-request": "refused",
+  threw: "failed",
+  closing: "closing",
+  abandoned: "failed",
+  down: "failed"
+};
+function rendererHost(name, clock, renderer, log, collector, world) {
+  const mailbox = new KeyedSerialQueue(
+    clock.detach,
+    (name2) => `renderer ${name2} mailbox`
+  );
+  let generation = 0;
+  const stamped = stampedOf(clock);
+  let holder = null;
+  let queued = 0;
+  const pendingClicks = /* @__PURE__ */ new Map();
+  let configs = /* @__PURE__ */ new Map();
+  let declared;
+  let origins;
+  let followedOrigins = [];
+  let selected;
+  let followFailure = null;
+  let startFailure = null;
+  const endedStart = (result) => {
+    startFailure = result.kind === "threw" ? result.failure : null;
+    if (result.kind === "threw") return;
+    configs.clear();
+    for (const { origin, config } of result.event.configs)
+      configs.set(originKey(origin), { kind: "received", config });
+    declared = void 0;
+    origins = void 0;
+    selected = void 0;
+    followFailure = null;
+  };
+  const follow = (wanted) => {
+    world.configs.follow(wanted);
+    followedOrigins = wanted;
+  };
+  const prepareStart = (event, borrow) => {
+    const wanted = new Map(followedOrigins.map((o) => [originKey(o), o]));
+    for (const origin of origins ?? []) wanted.set(originKey(origin), origin);
+    for (const { context } of event.sessions)
+      wanted.set(originKey(context.requested), context.requested);
+    if (wanted.size > followedOrigins.length || followFailure !== null)
+      borrow([...wanted.values()]);
+    const configs2 = [...wanted].map(([key, origin]) => {
+      const config = world.configs.snapshotOf(origin);
+      if (config === null)
+        throw new Error(`no config snapshot for renderer start origin ${key}`);
+      const retained = world.configs.retainedOf(origin);
+      return {
+        origin,
+        config,
+        ...retained === void 0 ? {} : { retained }
+      };
+    });
+    return { ...event, configs: configs2 };
+  };
+  const inMailbox = (slot, at = "last") => {
+    const asked = clock.monotonic();
+    queued++;
+    return mailbox.run(
+      name,
+      async () => {
+        queued--;
+        const queuedMs = elapsedMs(clock, asked);
+        const held = { input: "-", since: clock.monotonic() };
+        holder = held;
+        try {
+          return await slot(queuedMs, (input) => void (held.input = input));
+        } finally {
+          holder = null;
+        }
+      },
+      at
+    );
+  };
+  const unanswered = (failure2, queuedMs) => ({
+    received: false,
+    turn: {
+      kind: "threw",
+      failure: failure2,
+      record: [],
+      effects: [],
+      settlePresentation: receiptFor(generation),
+      queuedMs,
+      turnMs: null,
+      hopMs: null
+    },
+    settled: Promise.resolve([])
+  });
+  const commandLabel = (event) => `renderer ${name} command ${event.kind}`;
+  const requireReply = (event, reply) => {
+    const label2 = commandLabel(event);
+    if (reply == null) throw new Error(`${label2} returned no reply`);
+    if (reply.kind !== event.kind)
+      throw new Error(`${label2} returned a ${reply.kind} reply`);
+    if (event.kind === "debug" && reply.kind === "debug" && reply.snapshot?.what !== event.what)
+      throw new Error(`${label2} returned no ${event.what} snapshot`);
+    if (reply.kind === "stats" && reply.stats == null)
+      throw new Error(`${label2} returned no stats snapshot`);
+    const problem = inspectionPayloadProblem(reply);
+    if (problem !== null) throw new Error(`${label2} returned ${problem}`);
+  };
+  const inSlot = async (input, queuedMs, actsOn, stages, captures = []) => {
+    if (input.event.kind === "start") generation++;
+    const receipt = receiptFor(generation);
+    const session = sessionOfEvent(input.event);
+    let release3 = () => {
+    };
+    let output;
+    let sentAt;
+    try {
+      if (session !== null) release3 = collector.holding(session);
+      sentAt = clock.monotonic();
+      output = await renderer.answer(input);
+    } catch (thrown2) {
+      recordTaken("session release", release3);
+      const failure2 = failureOf(thrown2);
+      if (input.event.kind === "start") endedStart({ kind: "threw", failure: failure2 });
+      return unanswered(failure2, queuedMs);
+    }
+    recordDiagnostics(output.diagnostics);
+    if (isCommand(input.event)) {
+      if (output.kind === "answered") requireReply(input.event, output.reply);
+      if (output.frames.length > 0 || output.effects.length > 0) {
+        const problem = `${commandLabel(input.event)} returned a frame or effect`;
+        if (output.kind === "answered") throw new Error(problem);
+        recordDiagnostics([{ level: "error", line: problem }]);
+        output = { ...output, frames: [], effects: [] };
+      }
+    } else if (output.kind === "answered" && output.reply !== void 0) {
+      recordDiagnostics([
+        {
+          level: "error",
+          line: `renderer ${name} returned an unasked command reply to ${input.event.kind}`
+        }
+      ]);
+    }
+    if (input.event.kind === "config" && startFailure === null) {
+      const key = originKey(input.event.origin);
+      if (configs.has(key))
+        configs.set(key, { kind: "received", config: input.event.config });
+    }
+    const {
+      subscriptions,
+      wake: wake2,
+      frames,
+      stored,
+      diagnostics: _diagnostics,
+      turnMs,
+      ...answer3
+    } = output;
+    const finalization = finalizationFields(answer3);
+    const turn = {
+      ...answer3,
+      record: finalization === void 0 ? answer3.record : [...answer3.record, ...finalization],
+      settlePresentation: receipt,
+      queuedMs,
+      turnMs,
+      hopMs: turnMs === null ? null : recordTaken(
+        "renderer round-trip timing",
+        () => elapsedMs(clock, sentAt) - turnMs
+      )
+    };
+    stages.add("turn", turn.turnMs);
+    stages.add("hop", turn.hopMs);
+    if (input.event.kind === "start")
+      endedStart(
+        turn.kind === "threw" ? turn : { kind: "answered", event: input.event }
+      );
+    recordTaken("turn record", () => collector.recorded(turn.record));
+    const { settled: settled3, configFailure } = await landInSlot(
+      input.event,
+      output,
+      captures,
+      receipt,
+      actsOn,
+      stages
+    );
+    return {
+      received: true,
+      turn: {
+        ...turn,
+        ...configFailure === null ? {} : { configFailure }
+      },
+      settled: settled3.finally(
+        () => void recordTaken("session release", release3)
+      )
+    };
+  };
+  const landInSlot = async (event, output, captures, receipt, actsOn, stages) => {
+    const changes = output.effects.filter(
+      (effect) => effect.kind === "change"
+    );
+    const answers = output.effects.filter(
+      (effect) => effect.kind === "approve-repo"
+    );
+    const landed = stages.time("land", () => landConfig(changes, answers));
+    if (landed.kind === "ok")
+      recordTaken("landed config report", () => world.reported(landed.reports));
+    const configOutcome = configEffectOutcome(landed);
+    const requested = event.kind === "context" ? event.context.requested : null;
+    const requestedKey = requested === null ? null : originKey(requested);
+    const retryOrigin = event.kind === "click" && event.coldConfig !== void 0 ? event.context?.durable.origin ?? null : requested;
+    const followed = took(
+      output.subscriptions,
+      output.wake,
+      output.frames,
+      output.stored,
+      retryOrigin,
+      receipt,
+      stages
+    );
+    let configFailure = null;
+    const waited = [];
+    const unreceived = [];
+    if (followed.kind === "failed") {
+      if (requestedKey !== null && configs.get(requestedKey)?.kind !== "received")
+        configFailure = followed.failure;
+    } else {
+      for (const origin of followed.named) {
+        const config = await configInSlot(
+          origin,
+          "config-subscribed",
+          stages.under("subscribed")
+        );
+        if (originKey(origin) === requestedKey) configFailure = config.failure;
+        if (config.kind === "unreceived") unreceived.push(origin);
+        waited.push(config.settled);
+      }
+    }
+    const moved2 = "files" in landed && landed.files.length > 0 ? stages.time(
+      "discovery",
+      () => recordTaken(
+        "landed config discovery",
+        () => world.configs.landed(landed.files)
+      )
+    ) ?? [] : [];
+    const reloaded = [];
+    for (const origin of moved2) {
+      const reload = await configInSlot(
+        origin,
+        "config-landed",
+        stages.under("config")
+      );
+      reloaded.push(reload.settled);
+    }
+    const owed = [];
+    const acts = [];
+    for (const effect of output.effects) {
+      if (effect.kind === "present") {
+        if (event.kind !== "request") {
+          const done = await settleInSlot(
+            effect,
+            {
+              kind: "failed",
+              reason: `a ${event.kind} turn answers no request`
+            },
+            stages.under("done")
+          );
+          owed.push(done.settled);
+        }
+      } else if (effect.kind === "change" || effect.kind === "approve-repo") {
+        const done = await settleInSlot(
+          effect,
+          configOutcome,
+          stages.under("done")
+        );
+        owed.push(done.settled);
+      } else if (effect.kind === "run") {
+        const checked = world.authorizeRun(effect, captures);
+        if (checked.kind === "ok") acts.push(checked.value);
+        else {
+          const done = await settleInSlot(
+            effect,
+            { kind: "refused", reason: `run: ${checked.reason}` },
+            stages.under("done")
+          );
+          owed.push(done.settled);
+        }
+      } else acts.push(effect);
+    }
+    let before = Promise.resolve();
+    for (const act of acts) {
+      const acted = configOutcome.kind === "ok" ? before.then(() => world.perform(act, actsOn)).catch(
+        (error) => ({
+          kind: "failed",
+          reason: failureOf(error).detail
+        })
+      ) : Promise.resolve(
+        configOutcome.kind === "closing" ? configOutcome : {
+          kind: "skipped",
+          reason: `not performed: ${configOutcome.reason}`
+        }
+      );
+      const settled4 = acted.then((outcome) => settle3(act, outcome));
+      if (outlives(act)) unawaited("act", () => settled4);
+      else {
+        owed.push(settled4);
+        before = acted;
+      }
+    }
+    const settled3 = Promise.all([
+      Promise.all(waited),
+      Promise.all(reloaded),
+      Promise.all(owed)
+    ]).then(([caused, , own2]) => [...caused.flat(), ...own2]);
+    for (const origin of unreceived) markUnreceived(origin);
+    return { settled: settled3, configFailure };
+  };
+  const landConfig = (changes, answers) => {
+    try {
+      if (world.closing())
+        return { kind: "closing", reason: "the daemon is closing" };
+      if (changes.length + answers.length === 0)
+        return { kind: "ok", files: [], reports: [] };
+      return performChanges(
+        changes,
+        {
+          stateDir: world.stateDir,
+          answers,
+          said: (line) => void recordTaken("trust book record", () => log("info", line))
+        },
+        world.configs,
+        world.writeConfigFile
+      );
+    } catch (thrown2) {
+      return { kind: "failed", reason: failureOf(thrown2).detail };
+    }
+  };
+  const notTaken = (what, failure2) => {
+    const text6 = `renderer ${name}'s ${what} could not be taken: ${failure2.detail}`;
+    log("error", text6);
+    world.unheard(text6);
+  };
+  const recordTaken = (what, operation) => {
+    try {
+      return operation();
+    } catch (thrown2) {
+      notTaken(what, failureOf(thrown2));
+      return null;
+    }
+  };
+  const recordDiagnostics = (diagnostics) => {
+    for (const { level, line } of diagnostics ?? []) {
+      try {
+        log(level, line);
+      } catch (thrown2) {
+        world.unheard(
+          `renderer ${name} could not log ${line}: ${failureOf(thrown2).detail}`
+        );
+      }
+    }
+  };
+  const took = (subscriptions, nextWake, frames, stored, requested, receipt, stages) => {
+    const adoptDemand = startFailure === null;
+    if (adoptDemand)
+      recordTaken("wake declaration", () => wake.declare(nextWake));
+    stages.time(
+      "stored",
+      () => recordTaken("stored writes", () => collector.stored(stored))
+    );
+    if (frames.length > 0) {
+      const owed = new Set(
+        frames.flatMap(
+          ({ frame: frame2 }) => frame2.kind === "drawn" ? [frame2.receipt] : []
+        )
+      );
+      const settled3 = ({ session, frame: frame2 }, delivered) => {
+        if (frame2.kind === "drawn" && owed.delete(frame2.receipt))
+          receipt(
+            { session, id: frame2.receipt },
+            delivered ? null : "no subscriber took the frame"
+          );
+      };
+      if (recordTaken("frames", () => collector.frames(frames, settled3)) === null)
+        for (const frame2 of frames) settled3(frame2, false);
+    }
+    if (!adoptDemand) return { kind: "following", named: [] };
+    const named2 = [];
+    const moved2 = origins !== subscriptions.configs;
+    if (moved2) {
+      const next2 = /* @__PURE__ */ new Map();
+      for (const origin of subscriptions.configs) {
+        const key = originKey(origin);
+        const before = configs.get(key);
+        if (before === void 0) {
+          named2.push(origin);
+          next2.set(key, { kind: "scheduled" });
+        } else next2.set(key, before);
+      }
+      configs = next2;
+      origins = subscriptions.configs;
+    }
+    if (requested !== null) {
+      const key = originKey(requested);
+      if (configs.get(key)?.kind === "unreceived") {
+        named2.push(requested);
+        configs.set(key, { kind: "scheduled" });
+      }
+    }
+    try {
+      if (moved2 || requested !== null && followFailure !== null) {
+        if (subscriptions.configs.length > 0 || followedOrigins.length > 0 || followFailure !== null)
+          follow(subscriptions.configs);
+        followFailure = null;
+      }
+      if (followFailure !== null)
+        return { kind: "failed", failure: followFailure };
+      const entries2 = subscriptions.configSelections;
+      if (selected !== entries2) {
+        world.configs.selected(entries2, (origin) => {
+          const delivered = configs.get(originKey(origin));
+          return delivered?.kind === "received" ? delivered.config : void 0;
+        });
+        selected = entries2;
+      }
+      if ((declared?.sources !== subscriptions.sources || declared?.managedFolders !== subscriptions.managedFolders || declared?.lanes !== subscriptions.lanes) && recordTaken(
+        "subscriptions",
+        () => collector.subscribed(subscriptions)
+      ) !== null)
+        declared = subscriptions;
+      return { kind: "following", named: named2 };
+    } catch (thrown2) {
+      for (const origin of named2) markUnreceived(origin);
+      const failure2 = failureOf(thrown2);
+      followFailure = failure2;
+      notTaken("configs", failure2);
+      return { kind: "failed", failure: failure2 };
+    }
+  };
+  const markUnreceived = (origin) => {
+    const key = originKey(origin);
+    if (configs.get(key)?.kind === "scheduled")
+      configs.set(key, { kind: "unreceived" });
+  };
+  const configMade = (origin) => () => {
+    const config = world.configs.snapshotOf(origin);
+    return config === null ? {
+      kind: "abandoned",
+      message: "the renderer let the origin go",
+      detail: `origin ${JSON.stringify(originKey(origin))} is no longer followed`
+    } : { kind: "event", event: { kind: "config", origin, config } };
+  };
+  const configInSlot = async (origin, why, stages) => {
+    let made;
+    try {
+      made = configMade(origin)();
+    } catch (thrown2) {
+      made = failureOf(thrown2);
+      record3(null, [["why", why]], unanswered(made, 0).turn);
+    }
+    if (made.kind !== "event")
+      return {
+        kind: "unreceived",
+        failure: made,
+        settled: Promise.resolve([{ kind: "failed", reason: made.message }])
+      };
+    const input = stamped(made);
+    const { received, turn, settled: settled3 } = await inSlot(
+      input,
+      0,
+      ACTS_ON_DAEMON,
+      stages
+    );
+    record3(input.event, [["why", why]], turn);
+    const threw2 = turn.kind === "threw" ? [
+      {
+        kind: THREW_AS[turn.failure.kind],
+        reason: turn.failure.message
+      }
+    ] : [];
+    const outcomes = settled3.then((outcomes2) => [...threw2, ...outcomes2]);
+    return turn.kind === "threw" && !received ? {
+      kind: "unreceived",
+      failure: turn.failure,
+      settled: outcomes
+    } : {
+      kind: "received",
+      failure: turn.kind === "threw" ? turn.failure : null,
+      settled: outcomes
+    };
+  };
+  const doneOf = (effect, outcome) => ({
+    kind: "event",
+    event: {
+      kind: "effect-done",
+      session: effect.session,
+      of: effect.id,
+      outcome
+    }
+  });
+  const receiptFor = (issuer) => (effect, reason) => {
+    if (reason === null && effect.displayedEvents !== void 0)
+      world.acknowledgeDisplayed(effect.displayedEvents);
+    if (issuer !== generation) return;
+    const retired2 = "the renderer that drew the frame has ended";
+    unawaited(
+      "frame receipt",
+      () => deliver2(
+        () => issuer === generation ? doneOf(
+          effect,
+          reason === null ? { kind: "ok" } : { kind: "failed", reason }
+        ) : { kind: "down", message: retired2, detail: retired2 },
+        [["effect", String(effect.id)]]
+      )
+    );
+  };
+  const settle3 = async (effect, ended) => {
+    const outcome = ended.kind === "desktop" ? { kind: "ok" } : ended;
+    const failed3 = outcome.kind === "failed" || outcome.kind === "refused" ? outcome.reason : null;
+    const unheard = (reason) => {
+      if (isEnvironmentOutput(outcome)) world.unheard(reason, true);
+      else world.unheard(reason);
+    };
+    if (failed3 !== null && effect.session === null) unheard(failed3);
+    const delivered = await deliver2(
+      () => doneOf(effect, outcome),
+      [["effect", String(effect.id)]]
+    );
+    if (failed3 !== null && effect.session !== null && delivered.kind === "threw" && delivered.failure.kind === "down")
+      unheard(failed3);
+    return ended;
+  };
+  const settleInSlot = async (effect, outcome, stages) => {
+    const input = stamped(doneOf(effect, outcome));
+    const { turn, settled: settled3 } = await inSlot(input, 0, ACTS_ON_DAEMON, stages);
+    record3(input.event, [["effect", String(effect.id)]], turn);
+    return { settled: settled3.then(() => outcome) };
+  };
+  const record3 = (event, about, delivered) => {
+    const session = event === null ? null : sessionOfEvent(event);
+    const head = [
+      ["renderer", name],
+      ["input", event?.kind ?? "-"],
+      ...session === null ? [] : [["sid", session]],
+      ...about,
+      ...delivered.turnMs === null ? [] : [["took", `${delivered.turnMs}ms`]]
+    ];
+    switch (delivered.kind) {
+      case "answered":
+        if (delivered.record.length > 0)
+          log("info", eventLine("turn", [...head, ...delivered.record]));
+        return;
+      case "threw":
+        if (delivered.failure.kind === "down") return;
+        log(
+          LEVEL[delivered.failure.kind],
+          eventLine("turn", [
+            ...head,
+            ...delivered.record,
+            ["error", delivered.failure.detail]
+          ])
+        );
+    }
+  };
+  const throughSlot = (make, actsOn, at, click2 = null) => {
+    const held = click2 === null ? null : pendingClicks.get(click2) ?? { session: click2, count: 0 };
+    if (held !== null) {
+      held.count++;
+      pendingClicks.set(held.session, held);
+    }
+    return inMailbox(async (queuedMs, holds3) => {
+      const { stager, stages } = stagerOver(clock, recordTaken);
+      let restore;
+      try {
+        let made;
+        let starting = at === "first";
+        try {
+          const captured2 = make();
+          if (captured2.kind === "event") {
+            const { event } = captured2;
+            if (event.kind === "start") {
+              starting = true;
+              const ready = prepareStart(event, (wanted) => {
+                restore = followedOrigins;
+                follow(wanted);
+              });
+              made = { ...captured2, event: ready };
+            } else if (event.kind === "click" && event.context !== null && configs.get(originKey(event.context.durable.origin))?.kind !== "received") {
+              const origin = event.context.durable.origin;
+              if (!followedOrigins.some(
+                (held2) => originKey(held2) === originKey(origin)
+              )) {
+                restore = followedOrigins;
+                follow([...followedOrigins, origin]);
+              }
+              const config = configMade(origin)();
+              if (config.kind !== "event") made = config;
+              else
+                made = {
+                  ...captured2,
+                  event: { ...event, coldConfig: config.event.config }
+                };
+            } else made = { ...captured2, event };
+          } else made = captured2;
+        } catch (thrown2) {
+          made = failureOf(thrown2);
+        }
+        if (made.kind !== "event") {
+          if (starting) endedStart({ kind: "threw", failure: made });
+          return {
+            event: null,
+            slotted: unanswered(made, queuedMs),
+            stages: stages()
+          };
+        }
+        if (!starting && startFailure !== null && made.event.kind !== "effect-done")
+          return {
+            event: null,
+            slotted: unanswered(startFailure, queuedMs),
+            stages: stages()
+          };
+        holds3(made.event.kind);
+        const slotted = await inSlot(
+          stamped(made),
+          queuedMs,
+          actsOn,
+          stager,
+          made.event.kind === "click" ? made.runEvidence : void 0
+        );
+        if (starting && slotted.turn.kind === "answered") restore = void 0;
+        if (made.event.kind === "click" && restore !== void 0)
+          restore = origins ?? restore;
+        return { event: made.event, slotted, stages: stages() };
+      } finally {
+        if (restore !== void 0) {
+          const previous2 = restore;
+          recordTaken("restore config demand", () => follow(previous2));
+        }
+        if (held !== null && --held.count === 0)
+          pendingClicks.delete(held.session);
+      }
+    }, at);
+  };
+  const taken2 = async (make, actsOn, at = "last", click2 = null) => {
+    const { event, slotted, stages } = await throughSlot(
+      make,
+      actsOn,
+      at,
+      click2
+    );
+    return {
+      event,
+      turn: { ...slotted.turn, settled: await slotted.settled, stages }
+    };
+  };
+  const answer2 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
+  const answerClick = async (session, actsOn, make) => (await taken2(make, actsOn, "last", session)).turn;
+  const recorded2 = (at) => async (make, about) => {
+    const { event, turn } = await taken2(make, ACTS_ON_DAEMON, at);
+    record3(event, about, turn);
+    return turn;
+  };
+  const deliver2 = recorded2("last");
+  const unawaited = (what, settling) => clock.detach(`renderer ${name} ${what}`, settling);
+  const command2 = async (event, until2) => {
+    let made = true;
+    const { turn } = await taken2(() => {
+      if (until2?.aborted !== true) return { kind: "event", event };
+      made = false;
+      return {
+        kind: "abandoned",
+        message: "its asker stopped waiting",
+        detail: `${commandLabel(event)} was not made: its asker stopped waiting`
+      };
+    }, ACTS_ON_DAEMON);
+    if (!made) throw until2?.reason;
+    if (turn.kind === "threw") {
+      const label2 = commandLabel(event);
+      const fields3 = finalizationFields(turn) ?? [];
+      if (turn.turnMs !== null) fields3.unshift(["took", `${turn.turnMs}ms`]);
+      fields3.push(["error", turn.failure.detail]);
+      throw new CrossedFailure({
+        ...turn.failure,
+        message: `${label2} threw: ${turn.failure.message}`,
+        detail: eventLine(`${label2} threw`, fields3)
+      });
+    }
+    return turn.reply;
+  };
+  const moved = (origins2) => {
+    for (const origin of origins2)
+      unawaited(
+        "config",
+        () => deliver2(configMade(origin), [["why", "config-moved"]])
+      );
+  };
+  const stats = () => ({
+    holder: holder?.input ?? null,
+    heldMs: holder === null ? 0 : elapsedMs(clock, holder.since),
+    queued
+  });
+  const wake = new RendererWake({
+    clock,
+    task: `renderer ${name} wake`,
+    due: async () => {
+      const {
+        event,
+        slotted: { turn, settled: settled3 }
+      } = await throughSlot(
+        () => wake.closed() ? {
+          kind: "closing",
+          message: "the daemon is closing",
+          detail: "a due made after the renderer's wake closed"
+        } : {
+          kind: "event",
+          event: {
+            kind: "due",
+            pendingClicks: [...pendingClicks.keys()]
+          }
+        },
+        ACTS_ON_DAEMON,
+        "scheduled"
+      );
+      unawaited("due acts", () => settled3);
+      record3(event, [], turn);
+      return turn;
+    },
+    // Each failed `due` is its own turn's line: the run is said once, on
+    // every bar.
+    said: (text6) => world.unheard(text6),
+    log: (text6) => log("info", text6)
+  });
+  return {
+    name,
+    recordingBoundary: (operation) => inMailbox(async (_queued, holds3) => {
+      holds3("recording");
+      return operation();
+    }),
+    answer: answer2,
+    answerClick,
+    deliver: deliver2,
+    start: recorded2("first"),
+    command: command2,
+    moved,
+    stats,
+    closeWake: () => wake.close()
+  };
+}
+var stampedOf = (clock) => (made) => ({
+  kind: "event",
+  event: made.event,
+  ...readingsAt(clock)
+});
 
 // src/daemon/held-stores.ts
 init_globals();
