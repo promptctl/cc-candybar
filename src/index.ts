@@ -8,7 +8,7 @@ import { json } from "node:stream/consumers";
 import { debug, setDebug } from "./utils/logger";
 import {
   daemonWorld,
-  machineHost,
+  machineEnv,
   machineReadings,
   processWorld,
   type Host,
@@ -185,7 +185,7 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
 async function main(): Promise<void> {
   // A process asked which bundle it runs answers that and nothing else, before
   // any argv a statusline command carries is read (src/cli-flags.ts).
-  if (machineHost().env[PRINT_BUNDLE_ENV]) {
+  if (machineEnv()[PRINT_BUNDLE_ENV]) {
     await exitWith({
       stdout: printedBundle(RUNNING_BUNDLE),
       stderr: "",
