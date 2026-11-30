@@ -513,9 +513,6 @@ function registerUrlHandler({ host, launcher }: InstallWorld): void {
   }
 
   process.stdout.write(`✓ ${APP_NAME}.app installed and registered.\n`);
-  process.stdout.write(
-    `  Test: open '${URL_SCHEME}://hello-world' && pbpaste\n`,
-  );
 }
 
 // Both installer commands prepare the same runtime and platform-owned app: the
