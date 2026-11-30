@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-993",
+      "ref": "refs/pull/993/merge",
+      "sha": "eabc7c80b013dc9252812e6707d0ab317e942853",
+      "timestamp": "2026-11-30T18:10:47.089Z",
+      "commits": [
+        {
+          "sha": "eabc7c80b013dc9252812e6707d0ab317e942853",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T18:09:40Z",
+          "message": "Merge a7da62943d6430eb66e0c7a1a4889177c856336b into a66e7cd76a061e5f5111f98df1d5d10d0602d6d6\n"
+        },
+        {
+          "sha": "a7da62943d6430eb66e0c7a1a4889177c856336b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T11:08:06-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/observer-race\n"
+        },
+        {
+          "sha": "85504addb6c7af9525f1aef239bc231186515ee2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T11:08:00-07:00",
+          "message": "test(observer): a test's end owns its fixtures' releases, and the crossing holds its read past its rows\n\n- One owner of a test's scope, held as a value each wait and release captures\n  when it registers. At a test's end its waits stop and fail by name first,\n  then its releases run newest first under a teardown scope of their own, so a\n  wait inside a release ends at its answer. A teardown still running when the\n  next test begins, or the file ends, is stopped and named, and its cleanup\n  still runs. What registers outside a test is released when the file ends.\n- The poll loop's bound is a signal. A budget becomes one in one place, as one\n  unref'd real sleep, and the tick between probes ends at the bound.\n- The crossing test holds the observer's read at its E line, after its rows, so\n  a dirtied read that is published fails the second assertion. It selects the\n  peer's edit and the observer's hooks through what the observer module\n  publishes, races the park against the edit's failure, and has one release.\n- Each observer fixture is released only by its test's end. The private tmux\n  helper's kill fails unless tmux ends the server or names it gone.\n- The until and test-end tests run in the worker tier, since both use real\n  ticks.\n"
+        },
+        {
+          "sha": "04e47530cd2e053dbad9089c664193e300113726",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T10:27:54-07:00",
+          "message": "test(observer): every wait on a guardian or the tmux server ends at its answer or its test's end\n\nThe one poll loop takes a bound that is either a budget, still one real\nsleep, or a signal its owner aborts. The test-end helper offers the named\nwait in that form, so a wait on what the machine decides fails by name at\nits test's end instead of at a 5000 ms guess.\n\nThe observer process file moves every such wait to it: hook retirement,\nthe overriding hook, the quiet source, guardian and server loss, the held\nvisibility steps, the output producer, the blocking waiter and the rest.\nThe hold that must keep holding keeps its budget.\n\nA fixture's release registers with the test's end, which runs it before\nthe test's waits are stopped. A release whose wait never answers is\nbounded by the hook's timeout, then stopped, and its cleanup still ends\nthe server and removes the directory.\n"
+        },
+        {
+          "sha": "70db2560b81bfc4b0b7bedbc9c613a52bcb1bd37",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T10:11:36-07:00",
+          "message": "test(tmux): the observer race test holds its read with no process start inside it\n\nThe forcing test held the observer's first read while the test started the\npeer's tmux commands, so on a loaded machine the guardian's 2000 ms tmux\ntimeout could kill the held read. The peer's hook-table edit now waits,\nalready connected, on a channel the read's B-line gate signals; that client\nmakes the edit, switches the window and releases the read, so only the server\nruns while the read is held. The retires case asserts the peer's hook is\npresent before retiring it.\n\nThe file's next helper ends at an arrival or at its test's end instead of an\n8000 ms budget of its own. Because such a wait leaves a timed-out test's body\nrunning after the file has aborted its launches, the test's end now owns each\nprivate server's release. The shared tmux helper ends the whole server, so a\ntest that adds a session no longer leaks one.\n\nThe design doc describes the waiting flag and the one wake it admits.\n"
+        },
+        {
+          "sha": "60e3ff3b1aee92cbff20722a30ac631bbc95ad1b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-29T09:04:30-07:00",
+          "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-998",
       "ref": "refs/pull/998/merge",
       "sha": "0c35e120f24cac09206c0395ffde745653ccc7e6",
@@ -78,42 +128,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-11-30T16:33:04Z",
           "message": "chore(release): set `package.json` to 1.245.5\n\n## [1.245.5](https://github.com/promptctl/cc-candybar/compare/v1.245.4...v1.245.5) (2026-11-30)\n\n### Bug Fixes\n\n* **click:** stop sending links the daemon refuses as unsigned ([#996](https://github.com/promptctl/cc-candybar/issues/996)) ([2c1b35c](https://github.com/promptctl/cc-candybar/commit/2c1b35c6ed91ca64c9b0b7fc1e5bc34881780598))\n* **install:** record the bundle the statusline's client runs, through launchers and managed settings ([#994](https://github.com/promptctl/cc-candybar/issues/994)) ([a36dd93](https://github.com/promptctl/cc-candybar/commit/a36dd9367976fb4ef88b7124eb057f131537374f))\n\n### Performance Improvements\n\n* **config-write:** a click that writes a setting recompiles nothing and skips the prior-file load a top-layer write does not need ([#995](https://github.com/promptctl/cc-candybar/issues/995)) ([63e98f4](https://github.com/promptctl/cc-candybar/commit/63e98f41567638634eb3bc49ef5d55759a3ee3a8))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-993",
-      "ref": "refs/pull/993/merge",
-      "sha": "429b031b765b69abffe08e6cad97254a46093c52",
-      "timestamp": "2026-11-29T17:29:19.961Z",
-      "commits": [
-        {
-          "sha": "429b031b765b69abffe08e6cad97254a46093c52",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T17:28:06Z",
-          "message": "Merge 04e47530cd2e053dbad9089c664193e300113726 into aa06120860a50a6c8758664211ed5355ba8c7b9f\n"
-        },
-        {
-          "sha": "04e47530cd2e053dbad9089c664193e300113726",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T10:27:54-07:00",
-          "message": "test(observer): every wait on a guardian or the tmux server ends at its answer or its test's end\n\nThe one poll loop takes a bound that is either a budget, still one real\nsleep, or a signal its owner aborts. The test-end helper offers the named\nwait in that form, so a wait on what the machine decides fails by name at\nits test's end instead of at a 5000 ms guess.\n\nThe observer process file moves every such wait to it: hook retirement,\nthe overriding hook, the quiet source, guardian and server loss, the held\nvisibility steps, the output producer, the blocking waiter and the rest.\nThe hold that must keep holding keeps its budget.\n\nA fixture's release registers with the test's end, which runs it before\nthe test's waits are stopped. A release whose wait never answers is\nbounded by the hook's timeout, then stopped, and its cleanup still ends\nthe server and removes the directory.\n"
-        },
-        {
-          "sha": "70db2560b81bfc4b0b7bedbc9c613a52bcb1bd37",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T10:11:36-07:00",
-          "message": "test(tmux): the observer race test holds its read with no process start inside it\n\nThe forcing test held the observer's first read while the test started the\npeer's tmux commands, so on a loaded machine the guardian's 2000 ms tmux\ntimeout could kill the held read. The peer's hook-table edit now waits,\nalready connected, on a channel the read's B-line gate signals; that client\nmakes the edit, switches the window and releases the read, so only the server\nruns while the read is held. The retires case asserts the peer's hook is\npresent before retiring it.\n\nThe file's next helper ends at an arrival or at its test's end instead of an\n8000 ms budget of its own. Because such a wait leaves a timed-out test's body\nrunning after the file has aborted its launches, the test's end now owns each\nprivate server's release. The shared tmux helper ends the whole server, so a\ntest that adds a session no longer leaks one.\n\nThe design doc describes the waiting flag and the one wake it admits.\n"
-        },
-        {
-          "sha": "60e3ff3b1aee92cbff20722a30ac631bbc95ad1b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-29T09:04:30-07:00",
-          "message": "test(tmux): a peer's hook edits inside an observer's first read leave it publishing\n\nThe intermittent \"second source; last snapshot: undefined\" failure ran on\nthe observer's earlier wake protocol. A peer's installation counted there as\nan external hook-table edit. Landing between an observer clearing its dirty\nbit and finishing its read (the read yields there, at the hooks its own\nset-option fires), it signalled the classic wait channel once, and the read's\ntrailing scope check signalled it again. A second unconsumed wait-for -S\nremoves the channel's sticky bit, so the observer discarded its read and\nblocked in wait-for with dirty already set, and no later event woke it.\n\nThe current protocol checks for unread work and registers the waiter in one\nqueue turn and signals only a registered waiter. The new test holds an\nobserver's first read at its published B line with a tmux hook while a peer\ninstalls or retires, beside a visibility change, and requires the current\nstate to be published.\n\nThe wait comment claimed its queue never yields; it does, at the hooks the\nwaiting flag's set-option fires, and the sticky bit is what makes that safe.\n"
         }
       ]
     },
