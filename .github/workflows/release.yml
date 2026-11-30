@@ -216,19 +216,32 @@ jobs:
           path: test-records/
           if-no-files-found: error
 
-      # The Mac apps, whether they were built in this run or an earlier one
-      # with the same inputs. The entry is saved on macOS and restored here on
-      # ubuntu, and its identity includes its compression, so the two find
-      # each other only while both images compress with zstd.
+      # [LAW:no-ambient-temporal-coupling] The Mac apps this run built, else
+      # the ones an earlier build saved under these sources. A run's own build
+      # comes from the run, never from the entry: two runs of new sources both
+      # build, and whichever saves second is refused while the first still
+      # writes. A skipped build means the lookup found the entry committed.
+      # [LAW:dataflow-not-control-flow] exception: which of the two holds this
+      # run's Mac apps is a fact of the run, and a step reads only one place.
+      - name: Take the Mac apps this run built
+        if: always() && needs.build-url-handler.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: mac-apps-built
+          path: build
+
+      # The entry is saved on macOS and restored here on ubuntu, and its
+      # identity includes its compression, so the two find each other only
+      # while both images compress with zstd.
       - name: Restore the Mac apps saved under these sources
-        if: always()
+        if: always() && needs.build-url-handler.result != 'success'
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.MAC_APPS }}
           key: ${{ needs.mac-apps-key.outputs.key }}
 
-      # Any job on the ref can write that entry, so the files pass only as a
-      # passed build attested them.
+      # Any job on the ref can write that entry, and any job in the run that
+      # artifact, so the files pass only as a passed build attested them.
       # [LAW:dataflow-not-control-flow] The check's outcome and finding are
       # the verdict's input, so its failure is data the gate step reads, not a
       # step that ends the job before the verdict is written.
@@ -423,25 +436,24 @@ jobs:
           key: ${{ needs.mac-apps-key.outputs.key }}
           files: ${{ env.MAC_APPS }}
 
-      # Last, so an entry exists only for inputs whose every check passed.
+      # This run's gate takes the build from here.
+      - name: Hand the build to the gate
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-apps-built
+          path: ${{ env.MAC_APPS }}
+          if-no-files-found: error
+          retention-days: 1
+
+      # Last, so an entry exists only for inputs whose every check passed. It
+      # serves later runs, which skip this build on it. A save refused while
+      # another run's build of these sources holds the key leaves that run's
+      # entry to serve them.
       - name: Save the passed build under its inputs
         uses: actions/cache/save@v4
         with:
           path: ${{ env.MAC_APPS }}
           key: ${{ needs.mac-apps-key.outputs.key }}
-
-      # [LAW:no-silent-failure] A save that fails only warns, and the gate
-      # takes the Mac apps from the entry, so this build fails here, where the
-      # cause is, when no entry holds its inputs. A save another run's build
-      # of the same inputs is still writing fails it too, and a rerun passes
-      # once that one has saved.
-      - name: An entry holds the passed build
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ env.MAC_APPS }}
-          key: ${{ needs.mac-apps-key.outputs.key }}
-          lookup-only: true
-          fail-on-cache-miss: true
 
   release:
     name: Release

@@ -94,6 +94,6 @@ On macOS, install assembles a URL-handler app for the `cc-candybar://` scheme ar
 
 Users approve the window helper for Accessibility by its code signature, and every rebuild re-signs it, so release CI starts from the published helper and keeps its bytes while the helper's sources match. Its build script is one of those sources: any edit to it, a comment included, rebuilds the helper and costs every user that approval.
 
-Every job on a ref can write that ref's Actions cache, whatever its token, and restoring an entry writes wherever its archive says, so a restore runs whatever the last writer put there. Any job in a run can replace that run's artifacts too. So a job that holds a credential restores nothing, and checks whatever another job hands it against something only that job could have written.
+Every job on a ref can write that ref's Actions cache, whatever its token, and restoring an entry writes wherever its archive says, so a restore runs whatever the last writer put there. Any job in a run can replace that run's artifacts too. So a job that holds a credential restores nothing, and the release checks whatever another job hands it against something only that job could have written.
 
 The attach launcher for the statusline lane is a verbatim, vendored copy of cc-extra. A script copies it in and records the source commit. Don't edit it here: change cc-extra and vendor it again.
