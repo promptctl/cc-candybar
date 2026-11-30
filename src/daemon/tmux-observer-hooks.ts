@@ -34,6 +34,25 @@ const events = new Set([
 const globalContext = "%4294967296"; // No uint32 pane id; only global formats resolve.
 const command = (...words: string[]) => words.map(singleQuoted).join(" ");
 const paneIds = "#{session_id} #{window_id} #{pane_id}";
+
+// The hook an observer installs in every table it watches. Every observer's
+// hook opens the same way, whatever its token, and a slot key or another
+// watcher's hook body may carry the prefix without being one.
+const hookOpening = 'run-shell -C "#{@' + serverObserverHookPrefix;
+export const observerHook = (token: string): string =>
+  hookOpening + token + '}"';
+export const holdsObserverHook = (line: string): boolean =>
+  line.includes(hookOpening);
+
+// [LAW:one-source-of-truth] An install sets hook slots and a retirement unsets
+// them, each with words no other program here sends, so these words both
+// write those edits and tell one apart from every other program.
+const installing = ["set-option", "-qo"] as const;
+const retiring = ["set-hook", "-u"] as const;
+export const editsHookTable = (program: string): boolean =>
+  [installing, retiring].some((words) =>
+    program.includes(command(...words) + " "),
+  );
 const paneFacts =
   "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{pane_pid} #{?pane_tty,#{pane_tty},-}";
 
@@ -84,7 +103,7 @@ export class ObserverServer {
     this.scopesDirty = this.action + "_hooks";
     this.waiting = this.action + "_waiting";
     this.expected = this.action + "_body";
-    this.hook = 'run-shell -C "#{' + this.action + '}"';
+    this.hook = observerHook(token);
   }
   private async run(args: string[], source?: string) {
     const result = await runTmuxAsync(
@@ -248,8 +267,7 @@ export class ObserverServer {
       const ref = name + "[" + keyAt(index) + "]";
       references.set(key, ref);
       const install = command(
-        "set-option",
-        "-qo",
+        ...installing,
         ...scopeArgs(scope),
         ref,
         this.hook,
@@ -363,7 +381,7 @@ export class ObserverServer {
             "},#{" +
             this.expected +
             "}}' { " +
-            command("set-hook", "-u", ...scopeArgs(scope), ref) +
+            command(...retiring, ...scopeArgs(scope), ref) +
             " }",
         );
       }

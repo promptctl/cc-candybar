@@ -73,9 +73,8 @@ function exitOf(child: ChildProcess): Promise<ExitResult> {
     (ended) =>
       new Promise((resolve, reject) => {
         void waitForExit(child).then(resolve);
-        ended.addEventListener("abort", () =>
-          reject(new Error("the daemon was still running when its test ended")),
-        );
+        // The test's end names the wait it stopped.
+        ended.addEventListener("abort", () => reject(ended.reason));
       }),
     "the daemon to exit",
   );

@@ -18,7 +18,6 @@ test("one panel follows a visible attachment and retires only its unusable reser
   const observations = new Map<string, Availability>();
   let attached = [a, b];
   let reservationCommands = 0;
-  let survivor = false;
   try {
     const [session, window] = tmux
       .run(
@@ -163,7 +162,6 @@ test("one panel follows a visible attachment and retires only its unusable reser
     expect(reserved()).toHaveLength(0);
     expect((await locate("inset", b)).selected).toEqual(b);
     tmux.run("new-session", "-d", "-s", "survivor");
-    survivor = true;
     tmux.run("kill-pane", "-t", tmux.pane);
     expect((await locate("inset", b)).closed).toBe(true);
     expect(reserved()).toHaveLength(0);
@@ -171,7 +169,6 @@ test("one panel follows a visible attachment and retires only its unusable reser
       "survivor",
     );
   } finally {
-    if (survivor) tmux.run("kill-session", "-t", "survivor");
     tmux.kill();
     rmSync(dir, { recursive: true, force: true });
   }

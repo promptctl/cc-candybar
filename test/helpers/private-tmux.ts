@@ -5,13 +5,15 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { ClientHints } from "../../src/daemon/foundations/protocol";
+import { saysServerGone } from "../../src/proc/tmux";
 
 export interface TmuxServer {
   readonly socket: string;
   // The session's one pane, until a test splits it.
   readonly pane: string;
   run(...args: string[]): string;
-  // Ends the server, whatever sessions a test added to it.
+  // Ends the server, whatever sessions a test added to it. A server already
+  // gone is the one other answer.
   kill(): void;
 }
 
@@ -58,7 +60,14 @@ export function tmuxServer(
     pane: run("list-panes", "-t", "bar", "-F", "#{pane_id}").trim(),
     run,
     kill: () => {
-      spawnSync("tmux", ["-S", socket, "kill-server"]);
+      const ran = spawnSync("tmux", ["-S", socket, "kill-server"], {
+        encoding: "utf8",
+      });
+      if (ran.error) throw ran.error;
+      // [LAW:no-silent-failure] Only a server tmux names as gone is ended
+      // already; anything else that refused the kill fails by name.
+      if (ran.status !== 0 && !saysServerGone(ran.stderr, socket))
+        throw new Error(`tmux kill-server: ${ran.stderr}`);
     },
   };
 }

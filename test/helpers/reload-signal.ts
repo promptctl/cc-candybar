@@ -4,7 +4,13 @@ import type {
   RenderCacheObservers,
 } from "../../src/renderer/render-cache";
 import { DEBOUNCE_MS } from "../../src/daemon/cache/watchers";
-import { holdsWithin, nameOf, type Condition, type What } from "../../scripts/lib/until";
+import {
+  holdsWithin,
+  nameOf,
+  within,
+  type Condition,
+  type What,
+} from "../../scripts/lib/until";
 
 // [LAW:no-ambient-temporal-coupling] A happens-after gate over RenderCache
 // reloads, in place of polling an entry's fields against a wall-clock
@@ -135,7 +141,7 @@ export async function untilHeard(
   };
   for (let round = 1; round <= MAX_ROUNDS; round++) {
     await mutate();
-    if (await holdsWithin(answer, RETRY_MS)) return;
+    if (await holdsWithin(answer, within(RETRY_MS))) return;
   }
   throw new Error(
     `${nameOf(what)} did not hold after ${MAX_ROUNDS} mutations ${RETRY_MS} ms apart`,
