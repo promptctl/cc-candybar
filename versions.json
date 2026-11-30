@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1001",
+      "ref": "refs/pull/1001/merge",
+      "sha": "810ad581c2dd401c8777f1aee66c4982467c5b9b",
+      "timestamp": "2026-11-30T23:52:40.561Z",
+      "commits": [
+        {
+          "sha": "810ad581c2dd401c8777f1aee66c4982467c5b9b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T16:51:30-07:00",
+          "message": "Merge e5459b3680ab6d91e27ba48f38f0bfc0e97079e5 into 848353a3f02aa1ab5f40b27db4ca5eacf48494db\n"
+        },
+        {
+          "sha": "e5459b3680ab6d91e27ba48f38f0bfc0e97079e5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T16:50:57-07:00",
+          "message": "fix(pane-identity): every tmux call that addresses a pane is made on the server its hint names\n\nA server can be replaced at one socket, and its panes are numbered afresh, so a\ncall by socket and pane id alone reached the replacement's pane of the same id\nwhenever the host had no view of the socket to refuse it.\n\nOne runner now sends each pane call as a single if-shell on the hint's server\npid; another server at the socket fails it as a server gone. A window follower\nends, a slash line is refused, a session-name lookup fails, and the bar pane's\nown checks in lane-edge fold into the same guard. The follower and the bar pane\nare told the source's server by the host that starts them.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1000",
       "ref": "refs/pull/1000/merge",
       "sha": "1546a3dd5b14af6c48c2ba2755d3d603a2d81516",
