@@ -12,7 +12,11 @@ const NPM = path.resolve(__dirname, "..", "..", "npm");
 const packageOf = (platform: string): unknown =>
   JSON.parse(readFileSync(path.join(NPM, `cc-candybar-${platform}`, "package.json"), "utf8"));
 
-// The platform half of each target triple, by the OS Node names it for.
+// Each target triple's halves, by the names Node gives the CPU and the OS.
+const TARGET_ARCH: Record<string, string> = {
+  x64: "x86_64",
+  arm64: "aarch64",
+};
 const TARGET_OS: Record<string, string> = {
   darwin: "-apple-darwin",
   linux: "-unknown-linux-gnu",
@@ -28,7 +32,7 @@ test("a package directory exists for every platform, and no other", () => {
 });
 
 test.each(Object.entries(platforms))(
-  "%s is published under the name install looks up, for its own os and cpu",
+  "%s is published under the name install looks up, built for its own os and cpu",
   (platform, target) => {
     const [os, cpu] = platform.split("-");
     expect(packageOf(platform)).toMatchObject({
@@ -36,6 +40,6 @@ test.each(Object.entries(platforms))(
       os: [os],
       cpu: [cpu],
     });
-    expect(target.endsWith(TARGET_OS[os!]!)).toBe(true);
+    expect(target).toBe(`${TARGET_ARCH[cpu!]}${TARGET_OS[os!]}`);
   },
 );

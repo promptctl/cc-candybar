@@ -89,7 +89,9 @@ export const ZONE_IMPORTS = {
 export const NO_ZONE = "unlisted";
 
 // [LAW:one-source-of-truth] All source forms have one extension vocabulary.
-const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
+// A declaration file's forms: TypeScript emits none for a tsx source.
+const DECLARATION_EXTENSIONS = ["ts", "mts", "cts"];
+const TS_EXTENSIONS = [...DECLARATION_EXTENSIONS, "tsx"];
 export const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
 export const CODE_EXTENSIONS = [...TS_EXTENSIONS, ...JS_EXTENSIONS];
 const globOf = (extensions) => `**/*.{${extensions.join(",")}}`;
@@ -101,8 +103,6 @@ export const isCodeFile = (file) => CODE_EXTENSION.test(file);
 export const withoutExtension = (p) => p.replace(CODE_EXTENSION, "");
 const JS_EXTENSION = new RegExp(`\\.(?:${JS_EXTENSIONS.join("|")})$`);
 export const isJavaScript = (file) => JS_EXTENSION.test(file);
-// A declaration file's forms: TypeScript emits none for a tsx source.
-const DECLARATION_EXTENSIONS = ["ts", "mts", "cts"];
 const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
 export const BROWSER_FILES = [
   PANEL_ROOT + CODE_GLOB,
