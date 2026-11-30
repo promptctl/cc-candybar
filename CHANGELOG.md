@@ -1,3 +1,14 @@
+## [1.245.5](https://github.com/promptctl/cc-candybar/compare/v1.245.4...v1.245.5) (2026-11-30)
+
+### Bug Fixes
+
+* **click:** stop sending links the daemon refuses as unsigned ([#996](https://github.com/promptctl/cc-candybar/issues/996)) ([2c1b35c](https://github.com/promptctl/cc-candybar/commit/2c1b35c6ed91ca64c9b0b7fc1e5bc34881780598))
+* **install:** record the bundle the statusline's client runs, through launchers and managed settings ([#994](https://github.com/promptctl/cc-candybar/issues/994)) ([a36dd93](https://github.com/promptctl/cc-candybar/commit/a36dd9367976fb4ef88b7124eb057f131537374f))
+
+### Performance Improvements
+
+* **config-write:** a click that writes a setting recompiles nothing and skips the prior-file load a top-layer write does not need ([#995](https://github.com/promptctl/cc-candybar/issues/995)) ([63e98f4](https://github.com/promptctl/cc-candybar/commit/63e98f41567638634eb3bc49ef5d55759a3ee3a8))
+
 ## [1.245.4](https://github.com/promptctl/cc-candybar/compare/v1.245.3...v1.245.4) (2026-11-29)
 
 ### Bug Fixes
