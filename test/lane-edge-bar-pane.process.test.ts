@@ -12,7 +12,7 @@ import { processLauncher } from "./helpers/host";
 import { tmuxServer, type TmuxServer } from "./helpers/private-tmux";
 import { testDir } from "./helpers/test-end";
 import { until } from "../scripts/lib/until";
-import type { TmuxHint } from "../src/tmux-hint";
+import { SERVER_REPLACED, type TmuxHint } from "../src/tmux-hint";
 
 describe("a managed drawing pane on its private server", () => {
   let dir: string, server: TmuxServer, source: TmuxHint;
@@ -74,8 +74,15 @@ describe("a managed drawing pane on its private server", () => {
         socket: host.socket + "-other",
       }),
     ).toBeNull();
-    await expect(edge().find({ ...source, server: source.server + 1 }, host)).rejects.toThrow(
-      "different server",
+    // The runner's guard, on every call the edge makes: another server at the
+    // socket neither finds, opens into nor retires a pane.
+    const replaced = { ...source, server: source.server + 1 };
+    await expect(edge().find(replaced, host)).rejects.toThrow(SERVER_REPLACED);
+    await expect(edge().open(replaced, host, randomUUID())).rejects.toThrow(
+      SERVER_REPLACED,
+    );
+    await expect(edge().retire(replaced, host, recovered)).rejects.toThrow(
+      SERVER_REPLACED,
     );
     await expect(
       edge().retire(source, host, {

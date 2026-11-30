@@ -57,7 +57,7 @@ import {
   type createTmuxSourceEdges,
 } from "./tmux-source-authority.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
-import { runTmuxAsync } from "../proc/tmux.js";
+import { runTmuxAtSocket } from "../proc/tmux.js";
 import { RetiredTmuxStatus } from "./retired-tmux-status.js";
 import {
   type Launcher,
@@ -676,7 +676,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const retiredTmuxStatus = new RetiredTmuxStatus(
     paths.socket,
     (socket, args, stdin) =>
-      runTmuxAsync(launcher, { socket }, "tmux-status-migration", args, stdin),
+      runTmuxAtSocket(launcher, socket, "tmux-status-migration", args, stdin),
     clock,
     log,
   );

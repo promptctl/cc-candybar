@@ -66,6 +66,20 @@ const application = {
     src('const {socketPath} = require("./paths");', "src/daemon/limits.ts"),
     "Only a client of the daemon reads its socket from the environment. [LAW:single-enforcer]",
   ],
+  socketLevelTmuxOwner: [
+    src(
+      'import { runTmuxAtSocket } from "../proc/tmux"; export const run = runTmuxAtSocket;',
+      "src/daemon/tmux-server-observer.ts",
+    ),
+    null,
+  ],
+  socketLevelTmuxCaller: [
+    src(
+      'import { runTmuxAtSocket } from "../proc/tmux"; export const run = runTmuxAtSocket;',
+      "src/daemon/lane-edge.ts",
+    ),
+    "It acts on whichever tmux server is at a socket. A call that holds a pane's hint goes through runTmuxAsync, which acts only on the server the hint names. [LAW:single-enforcer]",
+  ],
   computedAllowed: [
     src('import p from "node:process"; export const a = p[`pid`];'),
     null,

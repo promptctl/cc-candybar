@@ -15,6 +15,7 @@ import { parseSessionId } from "../daemon/foundations/session-id.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import { OWNER_CONTEXT, whyFailed } from "../proc/launcher.js";
 import { tmuxExecutable } from "../proc/tmux.js";
+import { parseServerPid } from "../tmux-hint.js";
 import type { WindowPlacement } from "../config/lanes.js";
 import { WindowLayout } from "./layout.js";
 import { LayoutReads } from "./layout-reads.js";
@@ -39,17 +40,21 @@ export async function runBarWindow(
   bundle: string,
   world: World,
 ): Promise<number> {
-  const [session, socket, pane, initial] = argv;
+  const [session, socket, serverText, pane, initial] = argv;
+  // [LAW:parse-dont-validate] The host names the server this follower is for
+  // (the hint's), so what it lays out from is never another server's pane.
+  const server = parseServerPid(serverText ?? "");
   if (
-    argv.length !== 4 ||
+    argv.length !== 5 ||
     !parseSessionId(session).ok ||
     !session ||
     !socket ||
+    server === null ||
     !pane ||
     !/^%\d+$/.test(pane)
   )
     throw new Error(
-      "usage: cc-candybar bar-window <session> <tmux-socket> <pane> <docked|inset>",
+      "usage: cc-candybar bar-window <session> <tmux-socket> <server-pid> <pane> <docked|inset>",
     );
   if (process.platform !== "darwin")
     throw new Error("The window surface requires macOS");
@@ -65,7 +70,7 @@ export async function runBarWindow(
       { session, hostSocket, dir, placement: readPlacement(initial) },
       new WindowLayout(
         world.launcher,
-        { socket, pane },
+        { socket, server, pane },
         held.reservation,
         executable,
       ),

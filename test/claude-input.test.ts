@@ -11,6 +11,7 @@ import { OWNER_CONTEXT } from "../src/proc/launcher";
 import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { instantAt } from "../src/utils/instant";
 import { heldClock } from "./helpers/held-clock";
+import { tmuxCall } from "./helpers/tmux-guard";
 import { exits } from "../src/proc/spawner-fake";
 import { linkUrls } from "./helpers/frame";
 import { parseAndValidate } from "../scripts/lib/draw-fixtures/parse-and-validate";
@@ -182,14 +183,14 @@ beforeEach(() => {
   clock = heldClock(new Date(1_000_000));
   programs = fixtureFakeLauncher(clock, {});
   programs.spawner.program(
-    (bin, args) => bin === "tmux" && args[2] === "load-buffer",
+    (bin, args) => bin === "tmux" && tmuxCall(args).flat[2] === "load-buffer",
     exits(),
   );
 });
 
 function serve(screen: readonly string[], inMode = false): void {
   programs.spawner.program(
-    (bin, args) => bin === "tmux" && args[2] === "display",
+    (bin, args) => bin === "tmux" && tmuxCall(args).flat[2] === "display",
     exits(0, [inMode ? "1" : "0", ...screen].join("\n")),
   );
 }
@@ -202,9 +203,12 @@ const typing = () => ({
     },
   }),
 });
-const invocations = () => programs.started().map((spawn) => spawn.args);
+const invocations = () =>
+  programs.started().map((spawn) => tmuxCall(spawn.args).flat);
 const pasted = () =>
-  programs.started().find((spawn) => spawn.args[2] === "load-buffer")?.stdin;
+  programs
+    .started()
+    .find((spawn) => tmuxCall(spawn.args).flat[2] === "load-buffer")?.stdin;
 
 function runtime(tmux: TmuxHint | null) {
   const config = parseAndValidate(
@@ -306,6 +310,11 @@ describe("a slash click", () => {
         "%7",
         "Enter",
       ],
+    ]);
+    // Both calls are made on the server the session's hint names.
+    expect(programs.started().map((s) => tmuxCall(s.args).server)).toEqual([
+      HINT.server,
+      HINT.server,
     ]);
     expect(pasted()).toBe(
       "/model opus",

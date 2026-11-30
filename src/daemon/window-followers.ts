@@ -310,6 +310,7 @@ export class WindowFollowers {
         "bar-window",
         sid,
         pane.socket,
+        String(pane.server),
         pane.pane,
         placement,
       ],

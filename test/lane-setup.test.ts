@@ -82,7 +82,10 @@ describe("tmux pane effects", () => {
       programsFor: () => ({
         launch: missing,
         claudeInput: {
-          read: async () => ({ inMode: false, screen: READY_SCREEN }),
+          read: async () => ({
+            kind: "screen",
+            snapshot: { inMode: false, screen: READY_SCREEN },
+          }),
           type: async () => ({ kind: "typed" }),
           ...input,
         },
@@ -127,8 +130,8 @@ describe("tmux pane effects", () => {
   test("only the pane act in progress reaches tmux when shutdown begins", async () => {
     let closing = false;
     const reads = jest.fn(async () => ({
-      inMode: false,
-      screen: READY_SCREEN,
+      kind: "screen" as const,
+      snapshot: { inMode: false, screen: READY_SCREEN },
     }));
     const typed = jest.fn(async () => ({ kind: "typed" }) as const);
     const removed = jest.fn(async () => {});

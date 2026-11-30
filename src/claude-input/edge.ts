@@ -1,46 +1,45 @@
 import type { LaunchCategory, ContextualLauncher } from "../proc/launcher.js";
-import { runTmuxIn, type TmuxRun } from "../proc/tmux.js";
+import { runTmuxIn, type Command, type TmuxRun } from "../proc/tmux.js";
 import type { TmuxHint } from "../tmux-hint.js";
 import { type PaneSnapshot } from "./prompt-screen.js";
 import type { SlashLine } from "./slash-line.js";
-import type { ClaudeInputEdge, Typed } from "./typing";
+import type { ClaudeInputEdge, PaneRead, Typed } from "./typing";
 
-// A command separator inside one tmux invocation: the commands run in order
-// in the server, so nothing lands between them.
-const THEN = ";";
 const BUFFER = "cc-candybar-slash";
+
+// A pane gone with its server, which the runner tells from every other
+// failure, is a refusal: there is nothing to read or type into. Any other
+// failure throws, naming tmux's own words.
+type Ran =
+  | Exclude<TmuxRun, { kind: "failed" }>
+  | { readonly kind: "gone"; readonly reason: string };
 
 async function tmux(
   launcher: ContextualLauncher,
   hint: TmuxHint,
   category: LaunchCategory,
-  args: string[],
-  stdinInput?: string,
-): Promise<Exclude<TmuxRun, { kind: "failed" }>> {
-  const run = await runTmuxIn(launcher, hint, category, args, stdinInput);
-  if (run.kind === "failed") throw new Error(run.reason);
-  return run;
+  commands: readonly Command[],
+  stdin?: string,
+): Promise<Ran> {
+  const run = await runTmuxIn(launcher, hint, category, commands, { stdin });
+  if (run.kind !== "failed") return run;
+  if (run.serverGone) return { kind: "gone", reason: run.reason };
+  throw new Error(run.reason);
 }
 
 async function read(
   launcher: ContextualLauncher,
   hint: TmuxHint,
-): Promise<PaneSnapshot> {
+): Promise<PaneRead> {
   const run = await tmux(launcher, hint, "claude-input.read", [
-    "display",
-    "-p",
-    "-t",
-    hint.pane,
-    "#{pane_in_mode}",
-    THEN,
-    "capture-pane",
-    "-p",
-    "-t",
-    hint.pane,
+    ["display", "-p", "-t", hint.pane, "#{pane_in_mode}"],
+    ["capture-pane", "-p", "-t", hint.pane],
   ]);
+  if (run.kind === "gone") return { kind: "refused", reason: run.reason };
   if (run.kind === "rate-limited") throw new Error(run.reason);
   const [mode = "", ...screen] = run.stdout.split("\n");
-  return { inMode: mode !== "0", screen };
+  const snapshot: PaneSnapshot = { inMode: mode !== "0", screen };
+  return { kind: "screen", snapshot };
 }
 
 // [LAW:one-source-of-truth] The one way a line is typed into a pane: it goes
@@ -51,30 +50,16 @@ async function read(
 // argument ending in `;` as a command separator and drops it, so
 // `/compact keep the api;` would be typed without its last character.
 // `before` are keys sent ahead of the paste.
-export function pasteLineArgs(
+export function pasteLineCommands(
   pane: string,
   buffer: string,
   before: readonly string[],
-): string[] {
+): Command[] {
   return [
-    "load-buffer",
-    "-b",
-    buffer,
-    "-",
-    THEN,
-    ...(before.length === 0 ? [] : ["send-keys", "-t", pane, ...before, THEN]),
-    "paste-buffer",
-    "-p",
-    "-d",
-    "-b",
-    buffer,
-    "-t",
-    pane,
-    THEN,
-    "send-keys",
-    "-t",
-    pane,
-    "Enter",
+    ["load-buffer", "-b", buffer, "-"],
+    ...(before.length === 0 ? [] : [["send-keys", "-t", pane, ...before]]),
+    ["paste-buffer", "-p", "-d", "-b", buffer, "-t", pane],
+    ["send-keys", "-t", pane, "Enter"],
   ];
 }
 
@@ -89,9 +74,10 @@ async function type(
     launcher,
     hint,
     "claude-input.type",
-    pasteLineArgs(hint.pane, BUFFER, ["C-s"]),
+    pasteLineCommands(hint.pane, BUFFER, ["C-s"]),
     line,
   );
+  if (run.kind === "gone") return { kind: "refused", reason: run.reason };
   return run.kind === "ok"
     ? { kind: "typed" }
     : {

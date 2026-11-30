@@ -60,6 +60,14 @@ test("placement changes reuse a follower and a new session waits for the pane's 
     new Map([[a, { target: { kind: "pane", hint: pane }, placement: "docked" }]]),
   );
   const first = channels[0]!;
+  // The follower is told the server its session's hint names, beside the pane.
+  expect(first.opts.args?.slice(-5)).toEqual([
+    a,
+    pane.socket,
+    String(pane.server),
+    pane.pane,
+    "docked",
+  ]);
   windows.declare(
     new Map([[a, { target: { kind: "pane", hint: pane }, placement: "inset" }]]),
   );

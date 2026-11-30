@@ -94,8 +94,11 @@ function runtime(read: Outcome<AutoCompactWindow>, contextWindow = 1_000_000) {
   const typed: string[] = [];
   const claudeInput: ClaudeInputEdge = {
     read: async () => ({
-      inMode: false,
-      screen: ["─".repeat(30), "❯ ", "─".repeat(30)],
+      kind: "screen",
+      snapshot: {
+        inMode: false,
+        screen: ["─".repeat(30), "❯ ", "─".repeat(30)],
+      },
     }),
     type: async (_hint, line) => {
       typed.push(line);

@@ -14,7 +14,12 @@ import {
 } from "../daemon/pane-subscription.js";
 import { socketPath } from "../daemon/paths";
 import { planOutcome } from "../outcome-plan";
-import { isMalformedTmux, malformedTmuxError, readTmux } from "../tmux-hint";
+import {
+  isMalformedTmux,
+  malformedTmuxError,
+  parseServerPid,
+  readTmux,
+} from "../tmux-hint";
 import type { World } from "../host";
 import { type Timekeeper } from "../time";
 import { runTmuxAsync, type TmuxRun } from "../proc/tmux";
@@ -28,7 +33,8 @@ import type { OwnerFacts } from "../daemon/foundations/protocol";
 import type { HitMap } from "../render/hit-map";
 
 const TMUX_PATIENCE_MS = 5000;
-const USAGE = "usage: cc-candybar bar-pane <source pane> <managed instance>";
+const USAGE =
+  "usage: cc-candybar bar-pane <source pane> <server pid> <managed instance>";
 type TmuxMissed = Exclude<TmuxRun, { kind: "ok" }>;
 
 // [LAW:one-type-per-behavior] How long one tmux call may go unanswered before
@@ -62,18 +68,23 @@ export function tmuxPatience(
 
 export function parseArgs(argv: readonly string[]): {
   pane: string;
+  server: number;
   instance: string;
 } {
-  const [pane, instance] = argv;
+  const [pane, serverText, instance] = argv;
+  // [LAW:parse-dont-validate] The host names the source's server: the pane is
+  // split on it, so it is also the server of this pane's own tmux calls.
+  const server = parseServerPid(serverText ?? "");
   if (
-    argv.length !== 2 ||
+    argv.length !== 3 ||
     !pane ||
     !PANE_ID.test(pane) ||
+    server === null ||
     !instance ||
     !INSTANCE.test(instance)
   )
     throw new Error(USAGE);
-  return { pane, instance };
+  return { pane, server, instance };
 }
 
 // The subcommand's own exit code: its failures are the bar pane's, named as
@@ -95,12 +106,14 @@ async function drawBarPane(
   argv: readonly string[],
   world: World,
 ): Promise<void> {
-  const { pane, instance } = parseArgs(argv);
-  const tmux = readTmux(world.host.env);
-  if (tmux === null)
-    throw new Error("cc-candybar bar-pane runs in a tmux pane");
-  if (isMalformedTmux(tmux))
-    throw new Error(malformedTmuxError(tmux.malformed));
+  const { pane, server, instance } = parseArgs(argv);
+  const own = readTmux(world.host.env);
+  if (own === null) throw new Error("cc-candybar bar-pane runs in a tmux pane");
+  if (isMalformedTmux(own)) throw new Error(malformedTmuxError(own.malformed));
+  // [LAW:one-source-of-truth] The server is the one the host named. This
+  // pane's own `$TMUX` gives its socket and pane id; its server is the same by
+  // construction, and where it is not every call here is refused.
+  const tmux = { ...own, server };
   if (!process.stdout.isTTY || !process.stdin.isTTY)
     throw new Error(
       "cc-candybar bar-pane draws on, and reads the mouse from, its pane's terminal",
@@ -186,12 +199,14 @@ async function drawBarPane(
       // Missed: the pane keeps its height, and the next draw asks again.
       resizeAnswered(
         await runTmuxAsync(world.launcher, tmux, "bar-pane.tmux", [
-          "if-shell",
-          "-F",
-          "-t",
-          tmux.pane,
-          "#{==:#{window_zoomed_flag},0}",
-          `resize-pane -t ${tmux.pane} -y ${next.rows}`,
+          [
+            "if-shell",
+            "-F",
+            "-t",
+            tmux.pane,
+            "#{==:#{window_zoomed_flag},0}",
+            `resize-pane -t ${tmux.pane} -y ${next.rows}`,
+          ],
         ]),
       );
     if (next.bytes !== painted) process.stdout.write(next.bytes);
@@ -223,12 +238,14 @@ async function drawBarPane(
       }
       focusAnswered(
         await runTmuxAsync(world.launcher, tmux, "bar-pane.tmux", [
-          "if-shell",
-          "-F",
-          "-t",
-          tmux.pane,
-          "#{pane_active}",
-          `last-pane -t ${tmux.pane}`,
+          [
+            "if-shell",
+            "-F",
+            "-t",
+            tmux.pane,
+            "#{pane_active}",
+            `last-pane -t ${tmux.pane}`,
+          ],
         ]),
       );
     });

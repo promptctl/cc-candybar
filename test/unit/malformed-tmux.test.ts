@@ -45,7 +45,7 @@ describe("a bar pane in a malformed $TMUX", () => {
         ...HOST,
         env: { TMUX: MALFORMED, TMUX_PANE: "%3" },
       });
-      expect(await runBarPane(["%1", randomUUID()], world)).toBe(1);
+      expect(await runBarPane(["%1", "42", randomUUID()], world)).toBe(1);
     } finally {
       stderr.mockRestore();
     }

@@ -194,12 +194,25 @@ describe("bar-pane pointer report", () => {
 });
 
 describe("bar-pane arguments", () => {
-  it("takes a source and exact managed instance", () => {
-    const instance="ef584b38-1144-4257-9bc2-7f1b01c773ec";
-    expect(parseArgs(["%3",instance])).toEqual({ pane: "%3", instance });
+  const instance = "ef584b38-1144-4257-9bc2-7f1b01c773ec";
+  it("takes a source, the server it is on, and an exact managed instance", () => {
+    expect(parseArgs(["%3", "4242", instance])).toEqual({
+      pane: "%3",
+      server: 4242,
+      instance,
+    });
   });
 
-  it.each([[[]], [["3"]], [["%3", "%4"]], [["%3", "--fps", "20"]]])(
+  it.each([
+    [[]],
+    [["3"]],
+    [["%3", "%4"]],
+    [["%3", "--fps", "20"]],
+    [["%3", instance]],
+    [["%3", "0", instance]],
+    [["%3", "12x", instance]],
+    [["%3", "-1", instance]],
+  ])(
     "refuse %j with the usage line",
     (argv) => {
       expect(() => parseArgs(argv)).toThrow(/usage: cc-candybar bar-pane/);

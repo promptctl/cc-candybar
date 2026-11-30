@@ -66,7 +66,10 @@ test("a click after a restart writes the session's own config, and types into no
   // The panes each typed line went to.
   const typed: string[] = [];
   const claudeInput = (): ClaudeInputEdge => ({
-    read: async () => ({ inMode: false, screen: READY_SCREEN }),
+    read: async () => ({
+      kind: "screen",
+      snapshot: { inMode: false, screen: READY_SCREEN },
+    }),
     type: async (hint) => {
       typed.push(hint.pane);
       return { kind: "typed" };

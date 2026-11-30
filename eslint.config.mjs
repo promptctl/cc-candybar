@@ -191,6 +191,14 @@ export const moduleOwnership = {
       ),
     ),
     named(
+      "src/proc/tmux",
+      ["runTmuxAtSocket"],
+      "It acts on whichever tmux server is at a socket. A call that holds a pane's hint goes through runTmuxAsync, which acts only on the server the hint names. [LAW:single-enforcer]",
+      "src/daemon/daemon.ts",
+      "src/daemon/tmux-server-observer.ts",
+      "src/daemon/tmux-observer-hooks.ts",
+    ),
+    named(
       "src/daemon/link-key",
       ["linkKeyFromFile"],
       "A daemon is handed its link signer (production-adapters.ts).",

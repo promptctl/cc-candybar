@@ -1,6 +1,6 @@
 import { matchesLegacyCommand, legacyPeerOn } from "./legacy-bar-pane.js";
 import { INSTANCE, PANE_ID } from "./pane-subscription.js";
-import { runTmuxAsync, tmuxExecutable } from "../proc/tmux.js";
+import { runTmuxAsync, tmuxExecutable, type Command } from "../proc/tmux.js";
 import type { Launcher } from "../proc/launcher.js";
 import { shellWord } from "../shell-word.js";
 import type { TmuxHint } from "../tmux-hint.js";
@@ -21,49 +21,30 @@ function owner(source: TmuxHint, host: BarPaneHost): string {
 }
 
 export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
-  const run = async (source: TmuxHint, args: string[]) => {
-    const result = await runTmuxAsync(launcher, source, "lane.tmux", args);
+  // [LAW:single-enforcer] Every call is made on the server the source's hint
+  // names; the runner refuses one that finds another at the socket.
+  const run = async (source: TmuxHint, commands: readonly Command[]) => {
+    const result = await runTmuxAsync(launcher, source, "lane.tmux", commands);
     if (result.kind !== "ok") throw new Error(result.reason);
     return result.stdout;
-  };
-  // Command-list braces received as distinct argv are literal words. The
-  // nested tmux command receives each argument quoted for tmux's parser.
-  const word = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
-  const guarded = async (source: TmuxHint, args: string[]) => {
-    const out = await run(source, [
-      "if-shell",
-      "-F",
-      "-t",
-      source.pane,
-      `#{==:#{pid},${source.server}}`,
-      args.map(word).join(" "),
-      "display-message -p changed-server",
-    ]);
-    if (out.trim() === "changed-server")
-      throw new Error("tmux server incarnation changed");
-    return out;
   };
   return {
     async find(source, host) {
       const marker = owner(source, host);
       const text = await run(source, [
-        "display-message",
-        "-p",
-        "#{pid}",
-        ";",
-        "list-panes",
-        "-a",
-        "-f",
-        `#{||:#{m:*${marker} *,#{pane_start_command}},#{m:* bar-pane *,#{pane_start_command}}}`,
-        "-F",
-        "#{pane_id} #{pane_pid} #{pane_start_command}",
+        [
+          "list-panes",
+          "-a",
+          "-f",
+          `#{||:#{m:*${marker} *,#{pane_start_command}},#{m:* bar-pane *,#{pane_start_command}}}`,
+          "-F",
+          "#{pane_id} #{pane_pid} #{pane_start_command}",
+        ],
       ]);
-      const [pid, ...rows] = text.trimEnd().split("\n");
-      if (pid !== String(source.server))
-        throw new Error("tmux returned a different server");
       const prefix = PRINTED_GATE + marker + " ";
       const found = new Map<string, FoundPane>();
-      for (const line of rows) {
+      const rows = text.trimEnd();
+      for (const line of rows === "" ? [] : rows.split("\n")) {
         const [drawing, root, ...rest] = line.split(" ");
         if (!drawing || !PANE_ID.test(drawing))
           throw new Error("tmux returned incomplete managed-pane metadata");
@@ -102,38 +83,42 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
       if (!INSTANCE.test(instance))
         throw new Error("invalid bar pane instance");
       const binary = await tmuxExecutable(launcher, "lane.tmux");
+      // The pane is told the server it is split on, which is the source's.
       const argv = [
         ...host.node,
         host.bundle,
         "bar-pane",
         source.pane,
+        String(source.server),
         instance,
       ];
       const drawing = (
-        await guarded(source, [
-          "split-window",
-          "-d",
-          "-v",
-          "-l",
-          "1",
-          "-t",
-          source.pane,
-          "-P",
-          "-F",
-          "#{pane_id}",
-          "-e",
-          "CC_CANDYBAR_SOCKET=" + host.socket,
-          "-e",
-          "CC_CANDYBAR_TMUX=" + binary,
-          "-e",
-          "CC_CANDYBAR_PANE_SOCKET=" + source.socket,
-          "-e",
-          "CC_CANDYBAR_PANE_EXEC=exec " + argv.map(shellWord).join(" "),
-          "/bin/sh",
-          "-c",
-          GATE,
-          owner(source, host),
-          instance,
+        await run(source, [
+          [
+            "split-window",
+            "-d",
+            "-v",
+            "-l",
+            "1",
+            "-t",
+            source.pane,
+            "-P",
+            "-F",
+            "#{pane_id}",
+            "-e",
+            "CC_CANDYBAR_SOCKET=" + host.socket,
+            "-e",
+            "CC_CANDYBAR_TMUX=" + binary,
+            "-e",
+            "CC_CANDYBAR_PANE_SOCKET=" + source.socket,
+            "-e",
+            "CC_CANDYBAR_PANE_EXEC=exec " + argv.map(shellWord).join(" "),
+            "/bin/sh",
+            "-c",
+            GATE,
+            owner(source, host),
+            instance,
+          ],
         ])
       ).trim();
       if (!PANE_ID.test(drawing) || drawing === source.pane)
@@ -141,8 +126,9 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
       return { drawing, instance };
     },
     async retire(source, host, pane) {
-      // [LAW:single-enforcer] Check the immutable command and server on the
-      // same tmux queue as the kill. A reused socket cannot name our pane.
+      // [LAW:single-enforcer] Check the immutable command on the same tmux
+      // queue as the kill, on the source's server (the runner's guard). A
+      // reused socket cannot name our pane.
       if (!PANE_ID.test(pane.drawing))
         throw new Error("invalid drawing pane ID");
       const legacy = "grant" in pane;
@@ -166,13 +152,15 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
       // tmux quotes the comparison's literal expansion via an environment-free
       // format. The fixed gate contains no format delimiters or commas.
       const result = await run(source, [
-        "if-shell",
-        "-F",
-        "-t",
-        pane.drawing,
-        `#{&&:#{==:#{pid},${source.server}},${physical}}`,
-        "kill-pane -t " + pane.drawing,
-        "display-message -p retirement-mismatch",
+        [
+          "if-shell",
+          "-F",
+          "-t",
+          pane.drawing,
+          physical,
+          "kill-pane -t " + pane.drawing,
+          "display-message -p retirement-mismatch",
+        ],
       ]);
       if (result.trim())
         throw new Error("tmux drawing pane changed before retirement");

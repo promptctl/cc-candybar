@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
-import { runTmuxAsync, serverObserverHookPrefix } from "../proc/tmux.js";
+import { runTmuxAtSocket, serverObserverHookPrefix } from "../proc/tmux.js";
 import { singleQuoted } from "../shell-word.js";
 import { CLIENT_LAYOUT, PANE_LAYOUT } from "../bar-window/layout-facts.js";
 
@@ -121,9 +121,9 @@ export class ObserverServer {
     this.hook = observerHook(token);
   }
   private async run(args: string[], source?: string) {
-    const result = await runTmuxAsync(
+    const result = await runTmuxAtSocket(
       this.launcher,
-      { socket: this.socket },
+      this.socket,
       "frames.visibility",
       ["-N", ...args],
       source,
@@ -208,9 +208,9 @@ export class ObserverServer {
   async arm() {
     // Probe the addressed server for named hook slots.
     const probe = "after-set-hook[" + serverObserverHookPrefix + "probe]";
-    const keys = await runTmuxAsync(
+    const keys = await runTmuxAtSocket(
       this.launcher,
-      { socket: this.socket },
+      this.socket,
       "frames.visibility",
       ["-N", "show-hooks", "-g", probe],
     );
@@ -374,9 +374,9 @@ export class ObserverServer {
   }
   async retire() {
     // An extinct or replaced server has no entries from this generation.
-    const identity = await runTmuxAsync(
+    const identity = await runTmuxAtSocket(
       this.launcher,
-      { socket: this.socket },
+      this.socket,
       "frames.visibility",
       ["-N", "display-message", "-p", "#{pid} #{" + this.live + "}"],
     );
