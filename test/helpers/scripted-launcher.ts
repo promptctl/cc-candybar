@@ -35,7 +35,7 @@ export function fixtureFakeLauncher(
     if (unreaped.length)
       throw new Error(`Scripted processes unreaped: ${unreaped.join(", ")}`);
   };
-  releaseTestFixture(close);
+  releaseTestFixture("a scripted launcher", close);
   return { ...fixture, ownerSignal: owner.signal, close };
 }
 

@@ -13,10 +13,8 @@ class FixtureEnvironment extends TestEnvironment {
       path.relative(config.projectConfig.rootDir, context.testPath),
       context.testPath,
     );
-    this.fixtureReleases = [];
-    this.global.releaseTestFixture = (release) =>
-      this.fixtureReleases.push(release);
     this.testEnds = testEnds();
+    this.global.releaseTestFixture = this.testEnds.atFileEnd;
     this.global.testEnds = {
       untilTestEnds: this.testEnds.untilTestEnds,
       atTestEnd: this.testEnds.atTestEnd,
@@ -28,6 +26,9 @@ class FixtureEnvironment extends TestEnvironment {
   // the async context jest runs it in, as a wait or release made inside it
   // names it.
   async handleTestEvent(event, state) {
+    // The file's own end is bounded as circus bounds its tests, by the
+    // timeout circus holds when the file's run ends.
+    this.testTimeout = state.testTimeout;
     if (event.name !== "test_started" && event.name !== "test_done") return;
     const sandboxed = /** @type {typeof expect} */ (this.global.expect);
     const test = sandboxed.getState().currentConcurrentTestName?.();
@@ -52,16 +53,12 @@ class FixtureEnvironment extends TestEnvironment {
   // file's own: its fixtures end here, and the sandbox goes even when one fails.
   /** @override */
   async teardown() {
-    // The file's waits stop and are named before its fixtures go.
-    const left = await this.testEnds.close();
-    const releases = await Promise.allSettled(
-      this.fixtureReleases.map((release) => Promise.resolve().then(release)),
-    );
-    const failures = releases
-      .filter((result) => result.status === "rejected")
-      .map((result) => result.reason);
-    if (left.length > 0)
-      failures.unshift(new Error(`the file ended with:\n${left.join("\n")}`));
+    const failed = await this.testEnds.close(this.testTimeout);
+    /** @type {unknown[]} */
+    const failures =
+      failed.length > 0
+        ? [new Error(`the file ended with:\n${failed.join("\n")}`)]
+        : [];
     for (const finish of [this.checkPeriods, () => super.teardown()]) {
       try {
         await finish();
@@ -73,7 +70,11 @@ class FixtureEnvironment extends TestEnvironment {
     if (failures.length > 1) {
       throw new AggregateError(
         failures,
-        failures.map((error) => error?.stack ?? String(error)).join("\n"),
+        failures
+          .map(
+            (error) => (error instanceof Error && error.stack) || String(error),
+          )
+          .join("\n"),
       );
     }
   }

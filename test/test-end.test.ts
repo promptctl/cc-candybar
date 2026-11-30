@@ -72,7 +72,32 @@ test("a wait inside a release that never answers ends at the test's timeout, by 
     ends.untilTestEnds("t", stopped, name("the hooks to retire")),
   );
   expect(await ends.finish("t", 1)).toEqual([
-    'releasing the server failed: Error: the hooks to retire: still waiting when the teardown of the test "t" ended',
+    'releasing the server failed: Error: the hooks to retire: still waiting when the teardown of the test "t" ran past its 1ms',
+  ]);
+});
+
+test("a release that never settles is named when its test's timeout passes, and the releases before it still run", async () => {
+  const ends = testEnds();
+  ends.begin("t");
+  const order: string[] = [];
+  ends.atTestEnd("t", "the server", () => order.push("the server"));
+  ends.atTestEnd("t", "the socket", () => new Promise(() => {}));
+  expect(await ends.finish("t", 1)).toEqual([
+    'releasing the socket: still running when the teardown of the test "t" ran past its 1ms',
+  ]);
+  expect(order).toEqual(["the server"]);
+});
+
+test("a wait that ignores its stop is named when its test's timeout passes", async () => {
+  const ends = testEnds();
+  ends.begin("t");
+  void ends.untilTestEnds(
+    "t",
+    () => new Promise(() => {}),
+    name("the child to close"),
+  );
+  expect(await ends.finish("t", 1)).toEqual([
+    'the child to close: still running when the teardown of the test "t" ran past its 1ms',
   ]);
 });
 
@@ -103,8 +128,25 @@ test("a wait made outside every test is the file's, and the file's end stops it 
   expect(await ends.finish("t", 5_000)).toEqual([]);
   const why = "the isolated daemon to start: still waiting when the file ended";
   const failed = expect(waiting).rejects.toThrow(why);
-  expect(await ends.close()).toEqual([why]);
+  expect(await ends.close(5_000)).toEqual([why]);
   await failed;
+});
+
+test("the file's fixtures are released at its end, newest first, within the file's timeout", async () => {
+  const ends = testEnds();
+  const order: string[] = [];
+  ends.atFileEnd("the launchers", async () => {
+    order.push("the launchers");
+  });
+  ends.atFileEnd("the refusing fixture", async () => {
+    throw new Error("fixture release refused");
+  });
+  ends.atFileEnd("the feed", () => new Promise(() => {}));
+  expect(await ends.close(1)).toEqual([
+    "releasing the feed: still running when the teardown of the file ran past its 1ms",
+    "releasing the refusing fixture failed: Error: fixture release refused",
+  ]);
+  expect(order).toEqual(["the launchers"]);
 });
 
 test("a fixture made outside every test is refused, naming the file's own release", () => {
@@ -141,7 +183,7 @@ test("what a test's body registers after its test ended stops or runs at once, a
   ends.atTestEnd("t", "the server", () => {
     released = true;
   });
-  expect(await ends.close()).toEqual([
+  expect(await ends.close(5_000)).toEqual([
     'the guardian registered after the test "t" ended',
     'the release of the server registered after the test "t" ended',
   ]);

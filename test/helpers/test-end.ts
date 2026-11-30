@@ -2,9 +2,9 @@
 // daemon's boot, a free slot in the machine-wide daemon pool, or a tmux server's
 // or its guardian's answer. How long any takes depends on whatever else the
 // machine runs, every other worktree's suite included, so such a wait ends when
-// it is answered or when its test ends, and the runner's timeout is the one
+// it is answered or when its test ends, and the test's own timeout is the one
 // bound on it. A fixture a test makes is released at that test's end too, after
-// its waits have stopped.
+// its waits have stopped, within that same timeout.
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
