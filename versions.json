@@ -4,15 +4,22 @@
     {
       "version": "pr-999",
       "ref": "refs/pull/999/merge",
-      "sha": "6b5e5cf7c515c0eaad18f2cbab8c11db8e45f638",
-      "timestamp": "2026-11-30T20:16:46.190Z",
+      "sha": "ef2156475c15430221f51e6d0c0ac2dbef3165c9",
+      "timestamp": "2026-11-30T20:34:21.380Z",
       "commits": [
         {
-          "sha": "6b5e5cf7c515c0eaad18f2cbab8c11db8e45f638",
+          "sha": "ef2156475c15430221f51e6d0c0ac2dbef3165c9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T20:15:21Z",
-          "message": "Merge f36dcee9dc16313968740417cbd3044c0f3db765 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+          "timestamp": "2026-11-30T20:33:05Z",
+          "message": "Merge 7f6351fdbe84dc75d3ccfaee6c0f0c4c83a71bb3 into ee529b17332e20941e2e038f4275a30fc760dcef\n"
+        },
+        {
+          "sha": "7f6351fdbe84dc75d3ccfaee6c0f0c4c83a71bb3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T13:32:53-07:00",
+          "message": "ci: the cache's scope is the Mac apps' trust boundary, and a build that ran answers for itself\n\n- Drop the attestation layer: it bound the bytes to neither the key nor a\n  trusted ref, and every job that can write main's cache already holds a\n  token that can write the repository.\n- A Mac build that passed in this run passes the gate on its own, so a gate\n  never races another run's upload; the concurrency group goes with it. A\n  build that did not run still defers to a passed build found.\n- The gate prints the two facts the Mac verdict rests on, and gates the\n  native builds too, so release needs only the gate.\n- The helper step names whether it kept the published bytes or rebuilt from\n  changed sources, and fails when unchanged sources were rebuilt. The\n  published package's name comes from its manifest.\n"
         },
         {
           "sha": "f36dcee9dc16313968740417cbd3044c0f3db765",
