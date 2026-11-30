@@ -54,7 +54,9 @@ test("a legacy render finds only the interactive record on its own private pane,
       };
       authority.observed(server.socket, {
         serverPid: Number(serverPid),
-        panes: new Map([[server.pane, { pid: Number(pid), tty: tty! }]]),
+        panes: new Map([
+          [server.pane, { process: { pid: Number(pid), tty: tty! } }],
+        ]),
       });
       return { source, pid: Number(pid) };
     });

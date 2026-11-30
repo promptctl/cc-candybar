@@ -51,6 +51,7 @@ import {
 } from "../../scripts/lib/daemon/requests";
 import { statusHook } from "../../scripts/lib/hook-data";
 import { detectClaudeConfigDir } from "../../src/claude-settings";
+import { RENDER_TIMED_OUT } from "../../src/outcome-plan";
 import { until } from "../../scripts/lib/until";
 export { findUrl, observePane, urlsOfAnsi };
 import {
@@ -259,11 +260,12 @@ export async function renderUntil(
 
 // [LAW:no-ambient-temporal-coupling] The real client answers within its own
 // wall-clock budgets (a 50 ms connect, a 150 ms round trip), and a client
-// starved by a loaded machine spends them before it has run. Its contract for
-// that is a blank line and a respawn kick, with the answer left to Claude
-// Code's next tick; a test has no next tick, so this is it: run the client
-// again until it draws something. A client that never draws fails at the
-// last run's output rather than passing on a blank.
+// starved by a loaded machine spends them before it has run. What it prints
+// then is a blank or its busy line, with the answer left to Claude Code's next
+// tick; a test has no next tick, so this is it: run the client again until it
+// draws something. A client that never draws fails at the last run's output
+// rather than passing on a placeholder. A client that finds no daemon prints
+// neither, so a daemon that died still fails at once.
 export function runRealClient(
   args: readonly string[],
   options: { cwd: string; env: NodeJS.ProcessEnv; input: string },
@@ -280,11 +282,15 @@ export function runRealClient(
         timeout: 10_000,
       },
     );
-    if (run.status !== 0 || run.stdout.trim() !== "") break;
-    // [LAW:no-silent-failure] A retry that absorbs a blank is named, so a
-    // client that needs several runs every time (a real latency regression)
+    const placeholder =
+      run.stdout.trim() === "" || run.stdout.includes(RENDER_TIMED_OUT);
+    if (run.status !== 0 || !placeholder) break;
+    // [LAW:no-silent-failure] A retry that absorbs a placeholder is named, so
+    // a client that needs several runs every time (a real latency regression)
     // shows in the log instead of passing unseen.
-    console.warn(`runRealClient: blank answer on run ${i + 1}/${attempts}`);
+    console.warn(
+      `runRealClient: ${JSON.stringify(run.stdout.trim())} on run ${i + 1}/${attempts}`,
+    );
   }
   return run;
 }

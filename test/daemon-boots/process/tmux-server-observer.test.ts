@@ -5,6 +5,7 @@ import {
   holdsObserverHook,
   observerHook,
 } from "../../../src/daemon/tmux-observer-hooks";
+import { readServer } from "../../../src/daemon/pane-visibility";
 import {
   OWNER_CONTEXT,
   whyFailed,
@@ -14,8 +15,6 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { throughout } from "../../../scripts/lib/until";
-import { watchTmuxEvents } from "../../../src/bar-window/tmux-events";
-import { reservationLease } from "../../../src/bar-window/reservation";
 import { productionTmuxServerObserver } from "../../../src/daemon/tmux-server-observer";
 import { serverObserverHookPrefix as prefix } from "../../../src/proc/tmux";
 import { WORLD } from "../../helpers/host";
@@ -713,6 +712,61 @@ test("the addressed server publishes linked and grouped panes, break/join and re
   expect(f.failures).toEqual([]);
 }, 25000);
 
+// A window follower re-lays out on every read, so what moves cells on screen
+// without changing topology must still wake one.
+test("a client resize and a viewport pan wake a read that moves the layout; a status redraw does not wake one", async () => {
+  const r = setup();
+  const bar = r
+    .run("display-message", "-p", "-t", "bar", "#{session_id}")
+    .trim();
+  // Another disposable tmux server supplies a real tty for an ordinary
+  // client of the observed server, and resizing its window resizes that client.
+  const terminal = tmuxServer(testDir("ccb-obs-terminal-"), {
+    cols: 100,
+    rows: 30,
+  });
+  terminal.run(
+    "respawn-pane",
+    "-k",
+    "-t",
+    terminal.pane,
+    `env -u TMUX tmux -S ${r.server.socket} attach-session -t bar`,
+  );
+  const f = r.follow();
+  await f.next((s) => s.includes("C " + bar + " 0"), "terminal attached");
+  const client = r.run("list-clients", "-F", "#{client_name}").trim();
+  const woken = (what: string) => {
+    const before = f.seen.length;
+    return eventually(() => f.seen.length > before, what);
+  };
+  let read = woken("a client resize wakes a read");
+  terminal.run("resize-window", "-t", "bar", "-x", "90");
+  await read;
+  read = woken("a window larger than its client wakes a read");
+  r.run("set-option", "-w", "-t", "bar", "window-size", "manual");
+  r.run("resize-window", "-t", "bar", "-x", "200");
+  await read;
+  const quiet = f.seen.length;
+  r.run("refresh-client", "-t", client, "-S");
+  await throughout(
+    () => f.seen.length === quiet,
+    "a status redraw wakes no read",
+    1000,
+  );
+  // What a follower lays out from, as the host compares it between reads.
+  const layout = () => readServer(f.seen.at(-1)!).layout;
+  const settled = layout();
+  read = woken("an option set wakes a read");
+  r.run("set-option", "-g", "@ccb-unrelated", "1");
+  await read;
+  expect(layout()).toBe(settled);
+  read = woken("a viewport pan wakes a read");
+  r.run("refresh-client", "-t", client, "-R", "10");
+  await read;
+  expect(layout()).not.toBe(settled);
+  expect(f.failures).toEqual([]);
+}, 20000);
+
 test("a replaced server at the same socket requires a new observation", async () => {
   const r = setup();
   const first = r.follow();
@@ -874,60 +928,3 @@ test.each(["direct", "sourced"])(
     );
   },
 );
-
-test("the host observer cannot release or renew the floating window's active reservation", async () => {
-  const r = setup();
-  let window: ReturnType<typeof watchTmuxEvents> | undefined;
-  atTestEnd("the floating window's watcher", () => window?.close());
-  try {
-    r.run("wait-for", "-El", "@candybar_private_contract");
-  } catch {
-    // This server has no floating-window reservation owner to coexist with.
-    expect(() => r.run("show-hooks", "-g", "client-closed")).toThrow();
-    return;
-  }
-  const title = "cc-candybar-window-observer-contract";
-  const lease = () =>
-    r.run("display-message", "-p", `#{${reservationLease(title)}}`).trim();
-  const ready = Promise.withResolvers<void>();
-  window = watchTmuxEvents(
-    WORLD,
-    r.server.socket,
-    title,
-    () => ready.resolve(),
-    (why) => ready.reject(new Error(why)),
-  );
-  await ready.promise;
-  const owner = lease();
-  const pane = r
-    .run(
-      "split-window",
-      "-d",
-      "-t",
-      r.server.pane,
-      "-l",
-      "1",
-      "-T",
-      title,
-      "-P",
-      "-F",
-      "#{pane_id}",
-      "",
-    )
-    .trim();
-  const f = r.follow();
-  await f.next((s) => s.includes("P " + pane + " "), "live reserved pane");
-  process.kill(r.pid(), "SIGKILL");
-  await eventually(
-    () => f.failures.length > 0,
-    () => "host observer lost; last snapshot: " + f.seen.at(-1),
-  );
-  await r.gone();
-  expect(r.run("list-panes", "-F", "#{pane_id}").split("\n")).toContain(pane);
-  expect(lease()).toBe(owner);
-  await window.close();
-  window = undefined;
-  expect(r.run("list-panes", "-F", "#{pane_id}").split("\n")).not.toContain(
-    pane,
-  );
-}, 15000);

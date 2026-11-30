@@ -1,8 +1,7 @@
-import {
-  PaneVisibility,
-  readServerView,
-} from "../../src/daemon/pane-visibility";
+import { autorun } from "mobx";
+import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
+import { handTimers } from "../helpers/hand-timers";
 
 const hint = (socket: string, pane: string) => ({
   socket,
@@ -13,6 +12,7 @@ const hint = (socket: string, pane: string) => ({
 const snapshot = (pid: number, ...rows: string[]) =>
   [`B ${pid}`, ...rows, `E ${pid}`].join("\n");
 const row = "P %1 $1 1 1 0 1 1 45 /dev/ttys001";
+const readServerView = (raw: string) => readServer(raw).view;
 
 test("the snapshot shows attached current windows and every control-mode window, respecting zoom", () => {
   const panes = (...clients: string[]) =>
@@ -42,8 +42,7 @@ test("linked panes are shown in the union of sessions; mouse describes visible c
     shown: true,
     zoomed: false,
     mouse: true,
-    pid: 45,
-    tty: "/dev/ttys001",
+    process: { pid: 45, tty: "/dev/ttys001" },
   });
   expect(panes(linked, row)).toEqual(panes(row, linked));
   expect(panes("C $2 1", linked, row)).toMatchObject({
@@ -53,11 +52,38 @@ test("linked panes are shown in the union of sessions; mouse describes visible c
 });
 
 test.each([
+  ["an empty split", "P %2 $1 1 1 0 0 1 - -"],
+  ["a pane kept after its process exited", "P %2 $1 1 1 0 0 1 - /dev/ttys002"],
+])("%s runs no process and is still a pane", (_, pane) => {
+  const view = readServerView(snapshot(7, row, pane));
+  expect(view.panes.get("%2")).toEqual({
+    shown: true,
+    zoomed: false,
+    mouse: true,
+    process: null,
+  });
+  expect(view.panes.get("%1")?.shown).toBe(true);
+});
+
+test("the layout rows are kept whole and apart from the view", () => {
+  const layout = [
+    "L %1|$1|@1|0|0|80|23|0|1",
+    "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on",
+  ];
+  const read = readServer(snapshot(7, row, ...layout, "C $1 0"));
+  expect(read.layout).toBe(layout.join("\n"));
+  expect(read.view).toEqual(readServer(snapshot(7, row, "C $1 0")).view);
+});
+
+test.each([
   "B 7\nP %1 $2 0 1 0 1 0 45 /dev/ttys001",
   "B 7\nE 8",
   snapshot(7, "P %1 $2 0 1 0"),
   snapshot(7, "C $2"),
   snapshot(7, row, row.replace("45", "46")),
+  // A pid with no tty is no state tmux reports.
+  snapshot(7, "P %1 $1 1 1 0 1 1 45 -"),
+  snapshot(7, "P %1 $1 1 1 0 1 1 -"),
 ])("incomplete or conflicting metadata cannot declare a pane gone", (raw) => {
   expect(() => readServerView(raw)).toThrow();
 });
@@ -70,7 +96,9 @@ function harness() {
     close: jest.Mock;
   }> = [];
   const changed = jest.fn();
+  const moved = jest.fn();
   const log = jest.fn();
+  const timers = handTimers();
   const visibility = new PaneVisibility(
     {
       observe(socket, events) {
@@ -79,10 +107,11 @@ function harness() {
         return close;
       },
     },
-    changed,
+    { changed, moved },
     log,
+    timers.clock,
   );
-  return { visibility, registrations, changed, log };
+  return { visibility, registrations, changed, moved, log, timers };
 }
 
 test("an observer belongs to each interested socket until it loses its last consumer", () => {
@@ -106,28 +135,60 @@ test("an observer belongs to each interested socket until it loses its last cons
   expect(visibility.shown(hint("/b", "%1"))).toBe(true);
   visibility.reconcile(new Set());
   expect(a!.close).toHaveBeenCalledTimes(1);
+  // Dropping a server nobody wants is not losing it.
+  expect(visibility.loss("/a")).toBeUndefined();
 });
 
-test("loss publishes unknown, external interest reconnects; the old observer cannot publish", () => {
-  const { visibility, registrations, changed } = harness();
+test("a follower is woken when its layout rows differ, not on every read", () => {
+  const { visibility, registrations, moved } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const [a] = registrations;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1`;
+  // The first read of an observation is news: nothing was read before it.
+  a!.events.snapshot(snapshot(7, row, pane(80)));
+  expect(moved.mock.calls).toEqual([["/a"]]);
+  // An option set or a title change wakes a read and moves nothing laid out.
+  a!.events.snapshot(snapshot(7, row, pane(80)));
+  expect(moved).toHaveBeenCalledTimes(1);
+  a!.events.snapshot(snapshot(7, row, pane(90)));
+  expect(moved).toHaveBeenCalledTimes(2);
+  a!.events.snapshot(
+    snapshot(7, row, pane(90), "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
+  );
+  expect(moved).toHaveBeenCalledTimes(3);
+});
+
+test("loss publishes unknown, its retry reconnects; the old observer cannot publish", () => {
+  const { visibility, registrations, changed, moved, timers } = harness();
   const wanted = new Set(["/a"]);
   visibility.reconcile(wanted);
   const previous = registrations[0]!;
   previous.events.snapshot(snapshot(7));
+  // A reader of the loss follows it as it changes.
+  const losses: Array<string | undefined> = [];
+  const stop = autorun(() => losses.push(visibility.loss("/a")));
+  moved.mockClear();
   previous.events.lost("server exited");
   expect(previous.close).toHaveBeenCalledTimes(1);
   expect(changed).toHaveBeenLastCalledWith("/a", null);
+  // The followers there are woken: their server may be gone.
+  expect(moved.mock.calls).toEqual([["/a"]]);
   expect(visibility.shown(hint("/a", "%1"))).toBe(true);
   visibility.reconcile(wanted);
   expect(registrations).toHaveLength(1);
-  visibility.reconcile(wanted, "/a");
+  timers.fire();
+  // Restarting the observation does not hide the loss; a read ends it.
+  expect(visibility.loss("/a")).toBe("server exited");
   previous.events.snapshot(snapshot(7));
   expect(changed).toHaveBeenCalledTimes(2);
   registrations[1]!.events.snapshot(snapshot(17, row));
   expect(changed.mock.lastCall?.[1].serverPid).toBe(17);
+  expect(visibility.loss("/a")).toBeUndefined();
   previous.events.lost("old completion");
   expect(changed).toHaveBeenCalledTimes(3);
   expect(previous.close).toHaveBeenCalledTimes(1);
+  expect(losses).toEqual([undefined, "server exited", undefined]);
+  stop();
 });
 
 test("synchronous failure at registration retires the returned observer", () => {
@@ -140,10 +201,88 @@ test("synchronous failure at registration retires the returned observer", () => 
         return close;
       },
     },
-    changed,
+    { changed, moved: jest.fn() },
     jest.fn(),
+    handTimers().clock,
   );
   visibility.reconcile(new Set(["/s"]));
   expect(close).toHaveBeenCalledTimes(1);
   expect(changed).toHaveBeenCalledWith("/s", null);
+  expect(visibility.loss("/s")).toBe("incomplete tmux server snapshot");
+});
+
+test("a lost server is observed again on its own, later each time it stays lost, and promptly again once read", () => {
+  const { visibility, registrations, timers } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const lose = () => registrations.at(-1)!.events.lost("guardian died");
+  const delays: number[] = [];
+  for (let attempt = 0; attempt < 6; attempt++) {
+    lose();
+    delays.push(...timers.due());
+    timers.fire();
+  }
+  expect(delays).toEqual([5000, 10_000, 20_000, 40_000, 60_000, 60_000]);
+  expect(registrations).toHaveLength(7);
+  registrations.at(-1)!.events.snapshot(snapshot(7, row));
+  expect(visibility.loss("/a")).toBeUndefined();
+  lose();
+  expect(visibility.loss("/a")).toBe("guardian died");
+  expect(timers.due()).toEqual([5000]);
+  // A server nobody wants any more is not observed again.
+  visibility.reconcile(new Set());
+  expect(timers.due()).toEqual([]);
+});
+
+test("a loss wakes the followers once as it begins, a failed restart wakes none, and the first read after it wakes them once more", () => {
+  const { visibility, registrations, moved, timers } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const layout = "L %1|$1|@1|0|0|80|23|0|1";
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  moved.mockClear();
+  registrations.at(-1)!.events.lost("guardian died");
+  expect(moved).toHaveBeenCalledTimes(1);
+  timers.fire();
+  registrations.at(-1)!.events.lost("guardian died");
+  timers.fire();
+  expect(moved).toHaveBeenCalledTimes(1);
+  // The layout matches the host's last read, but the followers read the
+  // server at the loss's wake, which may have moved since, so it wakes them.
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  expect(moved).toHaveBeenCalledTimes(2);
+  expect(visibility.loss("/a")).toBeUndefined();
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  expect(moved).toHaveBeenCalledTimes(2);
+  registrations.at(-1)!.events.lost("guardian died");
+  expect(moved).toHaveBeenCalledTimes(3);
+});
+
+test("a request from a lost server brings its backed-off retry forward to the first delay, and never puts one off", () => {
+  const { visibility, registrations, timers } = harness();
+  const wanted = new Set(["/a"]);
+  visibility.reconcile(wanted);
+  const lose = () => registrations.at(-1)!.events.lost("guardian died");
+  lose();
+  timers.fire();
+  lose();
+  timers.fire();
+  lose();
+  expect(timers.due()).toEqual([20_000]);
+  visibility.reconcile(wanted, "/a");
+  expect(timers.due()).toEqual([5000]);
+  expect(registrations).toHaveLength(3);
+  // Requests at any rate start it once a delay at most.
+  for (let second = 0; second < 5; second++) {
+    visibility.reconcile(wanted, "/a");
+    timers.pass(1000);
+  }
+  expect(registrations).toHaveLength(4);
+  // A failure after a request waits the first delay, as requests keep coming.
+  lose();
+  expect(timers.due()).toEqual([5000]);
+  // A request from another server moves nothing here.
+  timers.fire();
+  lose();
+  expect(timers.due()).toEqual([10_000]);
+  visibility.reconcile(wanted, "/b");
+  expect(timers.due()).toEqual([10_000]);
 });

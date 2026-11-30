@@ -1,9 +1,11 @@
+import path from "node:path";
 import { clientKey, type Availability } from "../src/bar-window/availability";
 import { WindowLayout } from "../src/bar-window/layout";
-import { reservationLease } from "../src/bar-window/reservation";
+import { holdReservation } from "../src/bar-window/reservation";
+import { tmuxExecutable } from "../src/proc/tmux";
 import { WORLD } from "./helpers/host";
 import { tmuxServer } from "./helpers/private-tmux";
-import { testDir } from "./helpers/test-end";
+import { atTestEnd, eventually, testDir } from "./helpers/test-end";
 
 // tmux owns the real reservation. Two synthetic terminal observations let
 // this test exercise minimize, restore and scrollback without a display.
@@ -12,10 +14,15 @@ test("one panel follows a visible attachment and retires only its unusable reser
   const tmux = tmuxServer(dir, { cols: 80, rows: 24 });
   const a = { tty: "/dev/ttys001", pid: 1001 },
     b = { tty: "/dev/ttys002", pid: 1002 };
-  const title = "cc-candybar-window-selection";
+  const held = await holdReservation(dir);
+  // Released before the server, which ends every session the test added.
+  atTestEnd("the reservation holder", () => held.release());
+  const { title } = held.reservation;
+  const executable = await tmuxExecutable(WORLD.launcher, "bar-window.tmux");
   const observations = new Map<string, Availability>();
   let attached = [a, b];
-  let reservationCommands = 0;
+  // Every tmux command the layout runs but its two reads changes the server.
+  let writes = 0;
   const [session, window] = tmux
     .run("display-message", "-p", "-t", tmux.pane, "#{session_id} #{window_id}")
     .trim()
@@ -23,7 +30,8 @@ test("one panel follows a visible attachment and retires only its unusable reser
   const layout = new WindowLayout(
     {
       launch: async (spec) => {
-        if (spec.args?.[2] === "if-shell") reservationCommands++;
+        if (!["list-panes", "list-clients"].includes(spec.args?.[2] ?? ""))
+          writes++;
         if (spec.args?.[2] !== "list-clients")
           return WORLD.launcher.launch(spec);
         const stdout = attached
@@ -34,11 +42,11 @@ test("one panel follows a visible attachment and retires only its unusable reser
               session,
               window,
               0,
-              10 - i,
               0,
               0,
               "bottom",
               "on",
+              10 - i,
             ].join("|"),
           )
           .join("\n");
@@ -46,7 +54,8 @@ test("one panel follows a visible attachment and retires only its unusable reser
       },
     },
     { socket: tmux.socket, pane: tmux.pane },
-    title,
+    held.reservation,
+    executable,
   );
   const visible = (client: typeof a) =>
     observations.set(clientKey(client), {
@@ -84,7 +93,6 @@ test("one panel follows a visible attachment and retires only its unusable reser
       ?.includes("[-T title]")
   )
     return;
-  tmux.run("set-option", "-g", reservationLease(title), "1");
   const reserved = () =>
     tmux
       .run("list-panes", "-a", "-F", "#{pane_title}")
@@ -98,6 +106,8 @@ test("one panel follows a visible attachment and retires only its unusable reser
     height: 2,
   });
   expect(reserved()).toHaveLength(1);
+  // The counter sees the split that reserved those rows.
+  expect(writes).toBeGreaterThan(0);
   observations.set(clientKey(a), {
     kind: "availability",
     ...a,
@@ -131,9 +141,9 @@ test("one panel follows a visible attachment and retires only its unusable reser
     issue: expect.stringMatching(/too small/),
     measureHeight: true,
   });
-  const before = reservationCommands;
+  const before = writes;
   expect((await locate("inset", b, 50)).measureHeight).toBe(true);
-  expect(reservationCommands).toBe(before);
+  expect(writes).toBe(before);
   observations.set(clientKey(b), {
     kind: "availability",
     ...b,
@@ -153,9 +163,22 @@ test("one panel follows a visible attachment and retires only its unusable reser
   expect(reserved()).toHaveLength(0);
   expect((await locate("inset", b)).selected).toEqual(b);
   tmux.run("new-session", "-d", "-s", "survivor");
+  // A pane kept after Claude's process exited holds no Claude.
+  tmux.run("set-option", "-p", "-t", tmux.pane, "remain-on-exit", "on");
+  tmux.run("respawn-pane", "-k", "-t", tmux.pane, "true");
+  await eventually(
+    () =>
+      tmux
+        .run("display-message", "-p", "-t", tmux.pane, "#{pane_dead}")
+        .trim() === "1",
+    "Claude's pane kept after its process exited",
+  );
+  expect((await locate("inset", b)).closed).toBe(true);
   tmux.run("kill-pane", "-t", tmux.pane);
   expect((await locate("inset", b)).closed).toBe(true);
-  expect(reserved()).toHaveLength(0);
+  // A closed source retires the follower, and its reservation goes with it.
+  await held.release();
+  await eventually(() => reserved().length === 0, "the reservation removed");
   expect(tmux.run("list-sessions", "-F", "#{session_name}").trim()).toBe(
     "survivor",
   );
@@ -167,8 +190,14 @@ test("closing the last docked source retires the follower when the tmux server e
   const layout = new WindowLayout(
     WORLD.launcher,
     server,
-    "cc-candybar-window-last",
+    { title: "cc-candybar-window-last", holder: path.join(dir, "w.sock") },
+    "tmux",
   );
   server.run("kill-pane", "-t", server.pane);
-  expect(await layout.clear()).toBe("server-ended");
+  expect(await layout.locate("docked", 2, undefined, new Map())).toEqual({
+    clients: [],
+    layout: { kind: "layout", placement: "hidden" },
+    closed: true,
+    issue: "Claude's tmux pane closed",
+  });
 });

@@ -2,15 +2,21 @@ import { createHash } from "node:crypto";
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, serverObserverHookPrefix } from "../proc/tmux.js";
 import { singleQuoted } from "../shell-word.js";
+import { CLIENT_LAYOUT, PANE_LAYOUT } from "../bar-window/layout-facts.js";
 
+// [LAW:dataflow-not-control-flow] Every observed server hears one event set.
+// Visibility needs its topology; a window follower's layout also moves with
+// resizes and viewport panning, so those are heard on every server too.
 const events = new Set([
   "client-attached",
   "client-detached",
   "client-session-changed",
+  "client-resized",
   "session-created",
   "session-closed",
   "session-window-changed",
   "window-layout-changed",
+  "window-resized",
   "window-pane-changed",
   "window-linked",
   "window-unlinked",
@@ -30,6 +36,7 @@ const events = new Set([
   "after-split-window",
   "after-set-hook",
   "after-set-option",
+  "after-refresh-client",
 ]);
 const globalContext = "%4294967296"; // No uint32 pane id; only global formats resolve.
 const command = (...words: string[]) => words.map(singleQuoted).join(" ");
@@ -58,8 +65,11 @@ export const editsHookTable = (program: string): boolean =>
   [installing, retiring].some((words) =>
     program.includes(command(...words) + " "),
   );
+
+// A pane's pid and tty are reported apart: a pane kept after its process
+// exited has a tty and no pid, and the reader decides what each half means.
 const paneFacts =
-  "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{pane_pid} #{?pane_tty,#{pane_tty},-}";
+  "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}";
 
 type Scope = string;
 function scopeArgs(scope: Scope): string[] {
@@ -196,8 +206,7 @@ export class ObserverServer {
     return [...slots.values()];
   }
   async arm() {
-    // Probe the addressed server. A keyed slot lets the floating-window
-    // owner distinguish host registration from a user's geometry-hook edits.
+    // Probe the addressed server for named hook slots.
     const probe = "after-set-hook[" + serverObserverHookPrefix + "probe]";
     const keys = await runTmuxAsync(
       this.launcher,
@@ -227,7 +236,13 @@ export class ObserverServer {
     // can hide its own edit. Any subsequent external event renews the scopes.
     const changed = `set-option -s ${this.scopesDirty} 1 ; set-option -s ${this.dirty} 1 ; ${wake}`;
     const external = `#{!:#{&&:${edit},${observerEdit}}}`;
-    const action = `if-shell -F '#{&&:${this.current},${external}}' { ${changed} }`;
+    // Of refresh-client, only a viewport pan or reset moves cells on screen;
+    // a status redraw is not a topology event.
+    const viewport = ["c", "C", "U", "D", "L", "R"]
+      .map((flag) => `#{hook_flag_${flag}}`)
+      .join("");
+    const moved = `#{||:#{!=:#{hook},after-refresh-client},${viewport}}`;
+    const action = `if-shell -F '#{&&:${this.current},#{&&:${external},${moved}}}' { ${changed} }`;
     await this.program([
       command("set-option", "-so", this.live, "1"),
       command("set-option", "-so", this.dirty, "1"),
@@ -306,6 +321,8 @@ export class ObserverServer {
         command("display-message", "-p", "B #{pid}"),
         command("list-panes", "-a", "-F", paneFacts),
         command("list-clients", "-F", "C #{session_id} #{client_control_mode}"),
+        command("list-panes", "-a", "-F", `L ${PANE_LAYOUT}`),
+        command("list-clients", "-F", `K ${CLIENT_LAYOUT}`),
         command("display-message", "-p", "E #{pid}"),
       ],
       this.current,

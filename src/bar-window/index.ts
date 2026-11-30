@@ -1,7 +1,6 @@
 import path from "node:path";
 import { SOURCE_PANE_CLOSED } from "./exit.js";
 import { createHash, randomUUID } from "node:crypto";
-import type { WindowPlacement } from "../config/lanes.js";
 import type { World } from "../host.js";
 import { windowHelper } from "../install/window-runtime.js";
 import { reportPointer } from "../bar-pane/report.js";
@@ -15,18 +14,25 @@ import { followFrames, type FrameFollower } from "../daemon/frame-follow.js";
 import { parseSessionId } from "../daemon/foundations/session-id.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import { OWNER_CONTEXT, whyFailed } from "../proc/launcher.js";
+import { tmuxExecutable } from "../proc/tmux.js";
+import type { WindowPlacement } from "../config/lanes.js";
 import { WindowLayout } from "./layout.js";
+import { LayoutReads } from "./layout-reads.js";
+import { holdReservation } from "./reservation.js";
 import { WindowIssues } from "./issues.js";
 import { clientKey, type Availability, type Client } from "./availability.js";
 import { renderFailedFrame } from "../render/frame.js";
 import {
   Presentation,
-  readMessage,
   readNativeMessage,
   type NativeEvent,
   type Message,
 } from "./presentation.js";
-import { watchTmuxEvents } from "./tmux-events.js";
+import {
+  encodeFollowerStatus,
+  readHostCommand,
+  readPlacement,
+} from "./wire.js";
 
 export async function runBarWindow(
   argv: readonly string[],
@@ -40,8 +46,7 @@ export async function runBarWindow(
     !session ||
     !socket ||
     !pane ||
-    !/^%\d+$/.test(pane) ||
-    (initial !== "docked" && initial !== "inset")
+    !/^%\d+$/.test(pane)
   )
     throw new Error(
       "usage: cc-candybar bar-window <session> <tmux-socket> <pane> <docked|inset>",
@@ -51,16 +56,42 @@ export async function runBarWindow(
   const hostSocket = socketPath(world.host);
   const dir = path.dirname(hostSocket);
   checkOwnedPrivateDir(dir);
+  const executable = await tmuxExecutable(world.launcher, "bar-window.tmux");
+  const held = await holdReservation(dir);
+  try {
+    return await follow(
+      world,
+      bundle,
+      { session, hostSocket, dir, placement: readPlacement(initial) },
+      new WindowLayout(
+        world.launcher,
+        { socket, pane },
+        held.reservation,
+        executable,
+      ),
+    );
+  } finally {
+    await held.release();
+  }
+}
+
+async function follow(
+  world: World,
+  bundle: string,
+  start: {
+    readonly session: string;
+    readonly hostSocket: string;
+    readonly dir: string;
+    readonly placement: WindowPlacement;
+  },
+  layout: WindowLayout,
+): Promise<number> {
+  const { session, hostSocket, dir } = start;
   const key = createHash("sha256")
     .update(JSON.stringify([hostSocket, session]))
     .digest("hex")
     .slice(0, 32);
-  const layout = new WindowLayout(
-    world.launcher,
-    { socket, pane },
-    `cc-candybar-window-${key}-${randomUUID()}`,
-  );
-  let placement: WindowPlacement = initial;
+  let placement = start.placement;
   let height = 1;
   let target: Client | undefined;
   let owned = false;
@@ -73,11 +104,14 @@ export async function runBarWindow(
   let watching = new Set<string>();
   let observedClients = "";
   let sourceRetired = false;
+  let following = false;
   let appliedLayout = "";
   let layoutCanDraw = false;
-  let refreshPending = false;
-  let refreshing: Promise<void> | undefined;
-  let watcher: ReturnType<typeof watchTmuxEvents> | undefined;
+  const reads = new LayoutReads(world.clock, {
+    read: readLayout,
+    failed: layoutFailed,
+    open: () => owned && !closed,
+  });
   let stopped!: () => void;
   const stopping = new Promise<void>((resolve) => {
     stopped = resolve;
@@ -89,7 +123,7 @@ export async function runBarWindow(
     hover,
   });
   const issues = new WindowIssues((reason) => {
-    process.stdout.write(JSON.stringify({ kind: "issue", reason }) + "\n");
+    process.stdout.write(encodeFollowerStatus({ kind: "issue", reason }));
   });
   const writeStatus = (reason: string) => issues.setSurface(reason);
   function stop() {
@@ -138,7 +172,7 @@ export async function runBarWindow(
     const next = Math.max(1, rows);
     if (height !== next) {
       height = next;
-      if (placement === "inset") refresh();
+      if (placement === "inset") reads.wake();
     }
   }
   const subscribe = (mode: "draw" | "measure") => {
@@ -199,23 +233,14 @@ export async function runBarWindow(
     switch (message.kind) {
       case "owned":
         owned = true;
-        watcher = watchTmuxEvents(
-          world,
-          layout.target.socket,
-          layout.reservationTitle,
-          refresh,
-          (reason) => {
-            writeStatus(reason);
-            stop();
-          },
-        );
+        reads.wake();
         break;
       case "availability": {
         const observation = message;
         const key = clientKey(observation);
         if (watching.has(key)) {
           observations.set(key, observation);
-          refresh();
+          reads.wake();
         }
         break;
       }
@@ -270,68 +295,62 @@ export async function runBarWindow(
         throw new Error("Unknown native window event");
     }
   }
-  function refresh() {
-    refreshPending = true;
-    if (refreshing || closed || !owned) return;
-    refreshing = (async () => {
-      while (refreshPending && !closed) {
-        refreshPending = false;
-        try {
-          const requested = placement;
-          const next = await layout.locate(
-            requested,
-            height,
-            target,
-            observations,
-          );
-          if (next.closed) sourceRetired = true;
-          if (requested !== placement || closed) continue;
-          watching = new Set(next.clients.map(clientKey));
-          for (const key of observations.keys())
-            if (!watching.has(key)) observations.delete(key);
-          const clients = JSON.stringify(next.clients);
-          if (clients !== observedClients) {
-            observedClients = clients;
-            send({ kind: "clients", clients: next.clients });
-          }
-          if (next.selected) target = next.selected;
-          else if (target && !watching.has(clientKey(target)))
-            target = undefined;
-          layoutCanDraw = next.selected !== undefined;
-          issues.setLayout(next.issue ?? "");
-          if (next.measureHeight) subscribe("measure");
-          else if (!layoutCanDraw || feedMode === "measure") unsubscribe();
-          const encoded = JSON.stringify(next.layout);
-          if (encoded !== appliedLayout) {
-            send(next.layout);
-            appliedLayout = encoded;
-          }
-          if (next.closed) stop();
-        } catch (error) {
-          layoutCanDraw = false;
-          issues.setLayout(String(error));
-          unsubscribe();
-          const hidden = { kind: "layout", placement: "hidden" };
-          const encoded = JSON.stringify(hidden);
-          if (encoded !== appliedLayout) send(hidden);
-          appliedLayout = encoded;
-        }
-      }
-    })().finally(() => {
-      refreshing = undefined;
-      if (refreshPending && !closed) refresh();
-    });
+  async function readLayout(): Promise<void> {
+    const requested = placement;
+    const next = await layout.locate(requested, height, target, observations);
+    if (next.closed) sourceRetired = true;
+    else if (!following) {
+      // The host paces this session's next follower by whether this one
+      // ever found Claude's pane.
+      following = true;
+      process.stdout.write(encodeFollowerStatus({ kind: "following" }));
+    }
+    // A placement that moved during the read has woken another.
+    if (requested !== placement || closed) return;
+    watching = new Set(next.clients.map(clientKey));
+    for (const key of observations.keys())
+      if (!watching.has(key)) observations.delete(key);
+    const clients = JSON.stringify(next.clients);
+    if (clients !== observedClients) {
+      observedClients = clients;
+      send({ kind: "clients", clients: next.clients });
+    }
+    if (next.selected) target = next.selected;
+    else if (target && !watching.has(clientKey(target))) target = undefined;
+    layoutCanDraw = next.selected !== undefined;
+    issues.setLayout(next.issue ?? "");
+    if (next.measureHeight) subscribe("measure");
+    else if (!layoutCanDraw || feedMode === "measure") unsubscribe();
+    const encoded = JSON.stringify(next.layout);
+    if (encoded !== appliedLayout) {
+      send(next.layout);
+      appliedLayout = encoded;
+    }
+    if (next.closed) stop();
+  }
+  function layoutFailed(error: unknown) {
+    layoutCanDraw = false;
+    issues.setLayout(String(error));
+    unsubscribe();
+    const hidden = { kind: "layout", placement: "hidden" };
+    const encoded = JSON.stringify(hidden);
+    if (encoded !== appliedLayout) send(hidden);
+    appliedLayout = encoded;
   }
   const commands = lineSplitter((line) => {
     try {
-      const message = readMessage(line);
-      if (
-        message.kind !== "placement" ||
-        (message.value !== "inset" && message.value !== "docked")
-      )
-        throw new Error("Invalid host window placement");
-      placement = message.value;
-      refresh();
+      const command = readHostCommand(line);
+      if (command.kind === "placement") placement = command.value;
+      // [LAW:single-enforcer] The host's one observer of this tmux server
+      // says when what this follower lays out from may have moved; this
+      // follower installs nothing on the server to hear it.
+      // [LAW:escape-local-minima] exception: the host has already read those
+      // facts, and this follower reads them again, so each layout change on
+      // the server costs a tmux read per follower. Handing them over instead
+      // would order the host's reads against this follower's own splits; the
+      // escape deletes the per-session follower and its reservation
+      // (brandon-window-apps-tz22.8j7).
+      reads.wake();
     } catch (error) {
       writeStatus(String(error));
       stop();
@@ -347,11 +366,9 @@ export async function runBarWindow(
   } finally {
     unsubscribe();
     try {
-      await watcher?.close();
-      await refreshing;
-      if (owned && !sourceRetired)
-        sourceRetired = (await layout.clear()) === "server-ended";
+      await reads.settled();
     } finally {
+      reads.close();
       panel.end();
       await panelEnd;
       process.stdin.off("data", commands.push).pause();

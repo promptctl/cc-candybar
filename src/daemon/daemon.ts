@@ -114,7 +114,7 @@ import {
   type DaemonEvent,
 } from "../utils/event-hold.js";
 import { HeldSlot, RecurringEvents } from "./held-slot.js";
-import { compareStructural, observable, runInAction } from "mobx";
+import { compareStructural, observable, reaction, runInAction } from "mobx";
 import type { DaemonFacts } from "../facts/world-state.js";
 import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
 import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
@@ -308,8 +308,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       level,
       phase.kind === "closed" ? `after close: ${msg}` : msg,
     );
-  // [LAW:one-source-of-truth] one cache instance per daemon process — multiple
-  // instances would defeat the share-across-sessions invariant.
+  // [LAW:one-source-of-truth] One stats record per daemon process, so a stats
+  // reply counts every session it serves.
   const stats = new RuntimeStats(clock);
   const recordings =
     inputs.openRecording &&
@@ -512,8 +512,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           shownEvent satisfies never;
       }
     }
-    // [LAW:dataflow-not-control-flow] Writers can confirm independently;
-    // publish new facts only when the first confirmation changes an owner.
+    // [LAW:dataflow-not-control-flow] exception: the faults are compared whole,
+    // so an unconditional restatement would move nothing. This runs for every
+    // frame a client delivers, so it restates only when a confirmation moved
+    // an owner.
     if (changed) restateFaults();
   };
   // [LAW:no-silent-failure] What the clock's tasks threw, taken as it comes,
@@ -597,10 +599,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
   const renderSightings = new RenderSightings();
   const statedTroubles = new StatedTroubles(inputs.daemonLog.breaks);
-  // [LAW:one-source-of-truth] One provider per data shape, shared across every
-  // render in this daemon, built by the one constructor every renderer uses
-  // (payload-providers.ts). The render cache owns DSL-state-per-config; these
-  // serve the augmented payload that flows through every render.
   // [LAW:single-enforcer] The daemon's one record of every source's refreshes:
   // the providers', and each config's user sources (the render cache's).
   const refreshLedger = new RefreshLedger(log);
@@ -625,6 +623,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     ledger: refreshLedger,
     logger: log,
   });
+  // [LAW:one-source-of-truth] One provider per data shape, built once here and
+  // shared across every render in this daemon. The render cache owns
+  // DSL-state-per-config; these serve the augmented payload that flows through
+  // every render.
   const payloadProviders = createPayloadProviders({
     timeZone: inputs.region.timeZone,
     launcher,
@@ -677,13 +679,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       runTmuxAsync(launcher, { socket }, "tmux-status-migration", args, stdin),
     clock,
     log,
-  );
-  const windowFollowers = new WindowFollowers(
-    launcher,
-    { bundle: bundle.path, node: bundle.node, socket: paths.socket },
-    clock,
-    log,
-    inputs.nativeWindowSupported,
   );
   // A physical follower can reconnect before a new renderer declaration.
   // Retain the server until its last physical or rendering consumer leaves.
@@ -738,6 +733,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     requestChanged: (session) => {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
+      // An evicted session's request is gone, which is no word from it.
+      if (req?.hints.tmux) windowFollowers.heardFrom(session, req.hints.tmux);
       reconcileTmux(req?.hints.tmux?.socket, req ?? undefined);
     },
     shown: (req) => paneVisibility.shown(req.hints.tmux),
@@ -763,12 +760,33 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
   const paneVisibility = new PaneVisibility(
     inputs.tmuxObserver(launcher, bundle.node, bundle.path, host.tmp),
-    (socket, view) => {
-      authority.observed(socket, view);
-      declaredSurfaces.observed(socket, view);
-      frameFeeds.announce();
+    {
+      changed: (socket, view) => {
+        authority.observed(socket, view);
+        declaredSurfaces.observed(socket, view);
+        frameFeeds.announce();
+      },
+      moved: (socket) => windowFollowers.tmuxMoved(socket),
     },
     log,
+    clock,
+  );
+  const windowFollowers = new WindowFollowers(
+    launcher,
+    { bundle: bundle.path, node: bundle.node, socket: paths.socket },
+    clock,
+    log,
+    inputs.nativeWindowSupported,
+    paneVisibility,
+  );
+  // [LAW:single-enforcer] A window follower hears its tmux server only
+  // through this host's one observer of it, so the servers followers lay out
+  // on are observed whatever changed their demand. The reconcile runs on a
+  // later turn, since a demand changes inside the work a reconcile drives.
+  const stopObservingWindows = reaction(
+    () => windowFollowers.sockets(),
+    () => clock.defer("tmux reconcile", () => reconcileTmux()),
+    { equals: compareStructural },
   );
 
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
@@ -798,7 +816,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
   }
 
-  function reconcileTmux(retry?: string, changed?: CheckedRenderRequest): void {
+  // `live` is a tmux server a statusline request just came from.
+  function reconcileTmux(live?: string, changed?: CheckedRenderRequest): void {
     if (!serving()) return;
     const sources = new Map<string, TmuxHint>();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
@@ -828,7 +847,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     for (const req of frameFeeds.watchedRequests()) {
       if (req.hints.tmux) sockets.add(req.hints.tmux.socket);
     }
-    paneVisibility.reconcile(sockets, retry);
+    for (const socket of windowFollowers.sockets()) sockets.add(socket);
+    paneVisibility.reconcile(sockets, live);
     // A saved switch or a returning physical hello can arrive after the
     // render. Replay cached candidates only when their source gains interest.
     if ([...sources.keys()].some((key) => !previous.has(key))) {
@@ -1073,7 +1093,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   renderers.set(inputs.rendererName, primary);
 
   // [LAW:effects-at-boundaries] Resolve and validate a worktree bundle here,
-  // once on its admission. Ordinary statusline ticks only find the binding.
+  // once on its admission, so a tick whose binding is spelled as admitted
+  // only finds it.
+  // [LAW:effects-at-boundaries] exception: a binding spelled otherwise is
+  // resolved again, with the bound entry, on each request it arrives in,
+  // because the primary renderer's entry is not spelled canonically.
   const canonicalEntry = (name: RendererName, bundlePath: string): string => {
     try {
       if (inputs.rendererEntryOf === undefined)
@@ -1383,7 +1407,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ...rendererSteps("close-journal"),
       ["pane subscribers close", () => declaredSurfaces.close()],
       ["pane authority close", () => authority.close()],
-      ["tmux observations close", () => paneVisibility.reconcile(new Set())],
+      [
+        "tmux observations close",
+        () => {
+          stopObservingWindows();
+          paneVisibility.reconcile(new Set());
+        },
+      ],
       ["window followers close", () => windowFollowers.close()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what
       // is in flight is terminated, whichever owner's work it was, and the

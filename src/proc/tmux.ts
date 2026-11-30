@@ -75,6 +75,26 @@ function tmuxRun(
   };
 }
 
+// [LAW:single-enforcer] What a tmux pane runs starts in the server's
+// environment, which need not find tmux where this process does, so a pane
+// that calls tmux back names the executable this process resolved.
+export async function tmuxExecutable(
+  launcher: Pick<Launcher, "launch">,
+  category: LaunchCategory,
+): Promise<string> {
+  const which = await launcher.launch({
+    ...OWNER_CONTEXT,
+    bin: "/bin/sh",
+    args: ["-c", "command -v tmux"],
+    category,
+    timeoutMs: 2000,
+  });
+  const binary = which.stdout.trim();
+  if (!which.ok || !binary.startsWith("/") || binary.includes("\n"))
+    throw new Error("cannot resolve the tmux executable");
+  return binary;
+}
+
 // One tmux invocation, off the loop.
 export async function runTmuxAsync(
   launcher: Pick<Launcher, "launch">,
