@@ -8,6 +8,7 @@ import { json } from "node:stream/consumers";
 import { debug, setDebug } from "./utils/logger";
 import {
   daemonWorld,
+  machineEnv,
   machineReadings,
   processWorld,
   type Host,
@@ -17,10 +18,12 @@ import type { Timekeeper } from "./time";
 import {
   runInstall,
   runInstallUrlHandler,
-  runRecordHostBundle,
   runUrlHandle,
   stableAttachPreload,
 } from "./install";
+import { recordIfInstall, recordingFails } from "./install/record";
+import type { RecordWorld } from "./install/world";
+import { claudeSettingsFiles } from "./claude-settings";
 import { runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
 import { tryRenderViaDaemon } from "./daemon/client";
@@ -36,7 +39,7 @@ import { HELP_TEXT } from "./help-text";
 import { attachCommandLine } from "./attach-launcher";
 import fs from "node:fs";
 import { LANES } from "./config/lanes";
-import { NODE_FLAGS } from "./cli-flags";
+import { NODE_FLAGS, PRINT_BUNDLE_ENV, printedBundle } from "./cli-flags";
 import { PACKAGE_VERSION } from "./version";
 import { terminalObservation } from "./client-hints";
 import { nodeClientHint } from "./client-hint";
@@ -61,6 +64,20 @@ function debugged<C extends Timekeeper>(world: World<C>): World<C> {
   return world;
 }
 const commandWorld = (): World => debugged(processWorld());
+
+// The world of a command that records the host's bundle: it also reads the
+// settings files Claude Code takes the statusline from.
+function recordingWorld(): World & RecordWorld {
+  const world = commandWorld();
+  return {
+    ...world,
+    claudeSettings: claudeSettingsFiles(
+      world.host,
+      process.platform,
+      process.cwd(),
+    ),
+  };
+}
 
 const hasFlag = (flags: readonly string[]): boolean =>
   flags.some((f) => process.argv.includes(f));
@@ -92,12 +109,19 @@ function showHelpText(host: Host): void {
 type Subcommand = (args: readonly string[]) => Promise<void>;
 const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
   install: async (args) => {
-    await runInstall(args, RUNNING_BUNDLE, commandWorld(), process.platform);
-    process.exit(0);
+    process.exit(
+      await runInstall(
+        args,
+        RUNNING_BUNDLE,
+        recordingWorld(),
+        process.platform,
+      ),
+    );
   },
   "record-host-bundle": async () => {
-    runRecordHostBundle(RUNNING_BUNDLE, commandWorld());
-    process.exit(0);
+    process.exit(
+      recordingFails(recordIfInstall(RUNNING_BUNDLE, recordingWorld())) ? 1 : 0,
+    );
   },
   "install-url-handler": async () => {
     runInstallUrlHandler(RUNNING_BUNDLE, commandWorld(), process.platform);
@@ -159,6 +183,15 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
 };
 
 async function main(): Promise<void> {
+  // A process asked which bundle it runs answers that and nothing else, before
+  // any argv a statusline command carries is read (src/cli-flags.ts).
+  if (machineEnv()[PRINT_BUNDLE_ENV]) {
+    await exitWith({
+      stdout: printedBundle(RUNNING_BUNDLE),
+      stderr: "",
+      code: 0,
+    });
+  }
   const subcommand = process.argv[2];
   const named =
     subcommand !== undefined && !subcommand.startsWith("-") ? subcommand : null;

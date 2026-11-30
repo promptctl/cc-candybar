@@ -9,7 +9,6 @@ export const JEST_TMP_PREFIX = "cc-candybar-jest-";
 type JestTmpKind =
   | "socket"
   | "claude"
-  | "managed"
   | "data"
   | "config"
   | "state"
