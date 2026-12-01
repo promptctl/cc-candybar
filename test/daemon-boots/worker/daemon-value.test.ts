@@ -484,8 +484,11 @@ describe("the daemon is a value", () => {
         read: async () => {
           paneReads++;
           return {
-            inMode: false,
-            screen: ["─".repeat(30), "❯ ", "─".repeat(30)],
+            kind: "screen",
+            snapshot: {
+              inMode: false,
+              screen: ["─".repeat(30), "❯ ", "─".repeat(30)],
+            },
           };
         },
         type: async (_pane, line) => {

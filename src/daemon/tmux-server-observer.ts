@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { createConnection, createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
-import { runTmuxAsync } from "../proc/tmux.js";
+import { runTmuxAtSocket } from "../proc/tmux.js";
+import { parseServerPid } from "../tmux-hint.js";
 import { ObserverServer } from "./tmux-observer-hooks.js";
 
 export interface TmuxServerObserver {
@@ -72,7 +73,7 @@ export function productionTmuxServerObserver(
               peer ||
               hello.length !== 2 ||
               hello[0] !== token ||
-              !/^(?:[1-9]\d*|-)$/.test(hello[1]!)
+              (hello[1] !== "-" && parseServerPid(hello[1]!) === null)
             ) {
               candidate.destroy();
               return;
@@ -199,9 +200,9 @@ export async function runTmuxObserver(
         once: true,
       });
     });
-    const identity = await runTmuxAsync(
+    const identity = await runTmuxAtSocket(
       launcher,
-      { socket },
+      socket,
       "frames.visibility",
       ["-N", "display-message", "-p", "#{pid}"],
     );

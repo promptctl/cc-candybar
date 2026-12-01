@@ -11,11 +11,11 @@ import { socketPath, checkOwnedPrivateDir } from "../daemon/paths.js";
 import { describeFailure } from "../daemon/client-transport.js";
 import { tryClickViaDaemon, tryPointerViaDaemon } from "../daemon/client.js";
 import { followFrames, type FrameFollower } from "../daemon/frame-follow.js";
-import { parseSessionId } from "../daemon/foundations/session-id.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import { OWNER_CONTEXT, whyFailed } from "../proc/launcher.js";
 import { tmuxExecutable } from "../proc/tmux.js";
 import type { WindowPlacement } from "../config/lanes.js";
+import { parseBarWindowArgv } from "./args.js";
 import { WindowLayout } from "./layout.js";
 import { LayoutReads } from "./layout-reads.js";
 import { holdReservation } from "./reservation.js";
@@ -28,29 +28,16 @@ import {
   type NativeEvent,
   type Message,
 } from "./presentation.js";
-import {
-  encodeFollowerStatus,
-  readHostCommand,
-  readPlacement,
-} from "./wire.js";
+import { encodeFollowerStatus, readHostCommand } from "./wire.js";
 
 export async function runBarWindow(
   argv: readonly string[],
   bundle: string,
   world: World,
 ): Promise<number> {
-  const [session, socket, pane, initial] = argv;
-  if (
-    argv.length !== 4 ||
-    !parseSessionId(session).ok ||
-    !session ||
-    !socket ||
-    !pane ||
-    !/^%\d+$/.test(pane)
-  )
-    throw new Error(
-      "usage: cc-candybar bar-window <session> <tmux-socket> <pane> <docked|inset>",
-    );
+  // The host names the server this follower is for (the hint's), so what it
+  // lays out from is never another server's pane.
+  const { session, target, placement } = parseBarWindowArgv(argv);
   if (process.platform !== "darwin")
     throw new Error("The window surface requires macOS");
   const hostSocket = socketPath(world.host);
@@ -62,13 +49,8 @@ export async function runBarWindow(
     return await follow(
       world,
       bundle,
-      { session, hostSocket, dir, placement: readPlacement(initial) },
-      new WindowLayout(
-        world.launcher,
-        { socket, pane },
-        held.reservation,
-        executable,
-      ),
+      { session, hostSocket, dir, placement },
+      new WindowLayout(world.launcher, target, held.reservation, executable),
     );
   } finally {
     await held.release();

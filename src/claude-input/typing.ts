@@ -7,18 +7,26 @@
 // over pure facts (the session's recorded tmux hint, promptState).
 //
 // [LAW:single-enforcer] tmux is the only route: the client reports the
-// session's tmux socket and pane (src/tmux-hint.ts), so the keys reach THAT
-// pane and nothing else. Outside tmux there is no pane to address, and typing
-// into whatever window has focus is exactly what this must never do.
+// session's tmux socket, server and pane (src/tmux-hint.ts), so the keys reach
+// THAT pane and nothing else: a server replaced at the socket refuses them.
+// Outside tmux there is no pane to address, and typing into whatever window
+// has focus is exactly what this must never do.
 
 import type { SessionPane, TmuxHint } from "../tmux-hint.js";
 import { promptState, REFUSALS, type PaneSnapshot } from "./prompt-screen.js";
 import type { SlashLine } from "./slash-line.js";
 
+// What reading a pane gives: its screen, or the reason there is none to read
+// (its server is gone or replaced).
+export type PaneRead =
+  | { readonly kind: "screen"; readonly snapshot: PaneSnapshot }
+  | { readonly kind: "refused"; readonly reason: string };
+
 export interface ClaudeInputEdge {
-  // Both throw naming tmux's own failure. `type` answers with the refusal
-  // when a line was typed into the session too recently to type another.
-  readonly read: (hint: TmuxHint) => Promise<PaneSnapshot>;
+  // Both throw naming tmux's own failure, and answer with a refusal for a pane
+  // whose server is gone. `type` also refuses when a line was typed into the session
+  // too recently to type another.
+  readonly read: (hint: TmuxHint) => Promise<PaneRead>;
   readonly type: (hint: TmuxHint, line: SlashLine) => Promise<Typed>;
 }
 
@@ -50,7 +58,9 @@ export async function typeSlash(
 export const typeInPane =
   (edge: ClaudeInputEdge) =>
   async (tmux: TmuxHint, line: SlashLine): Promise<TypeResult> => {
-    const state = promptState(await edge.read(tmux));
+    const read = await edge.read(tmux);
+    if (read.kind === "refused") return read;
+    const state = promptState(read.snapshot);
     if (state.kind !== "ready") {
       return { kind: "refused", reason: REFUSALS[state.kind] };
     }

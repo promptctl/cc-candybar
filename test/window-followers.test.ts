@@ -5,6 +5,7 @@ import {
   reaction,
   runInAction,
 } from "mobx";
+import { parseBarWindowArgv } from "../src/bar-window/args";
 import { SOURCE_PANE_CLOSED } from "../src/bar-window/exit";
 import type { TmuxServerView } from "../src/daemon/pane-visibility";
 import { WindowFollowers } from "../src/daemon/window-followers";
@@ -60,6 +61,12 @@ test("placement changes reuse a follower and a new session waits for the pane's 
     new Map([[a, { target: { kind: "pane", hint: pane }, placement: "docked" }]]),
   );
   const first = channels[0]!;
+  // The follower is told the server its session's hint names, beside the pane.
+  expect(parseBarWindowArgv(first.opts.args!.slice(-5))).toEqual({
+    session: a,
+    target: { socket: pane.socket, server: pane.server, pane: pane.pane },
+    placement: "docked",
+  });
   windows.declare(
     new Map([[a, { target: { kind: "pane", hint: pane }, placement: "inset" }]]),
   );
@@ -335,4 +342,21 @@ test("a session's followers that keep ending without finding Claude's pane start
   const ended = windows.close();
   channels.at(-1)!.finish();
   await ended;
+});
+
+test("a follower that closed for a reason of its own, a replaced server, reports that reason and not only that its pane closed", async () => {
+  const { clock, channels, windows } = followers();
+  const a = sessionIdOf("a");
+  const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
+  windows.declare(
+    new Map([[a, { target: { kind: "pane", hint: pane }, placement: "inset" }]]),
+  );
+  channels[0]!.opts.heard.stdout(
+    '{"kind":"issue","reason":"tmux list-panes failed (tmux server was replaced)"}\n',
+  );
+  channels[0]!.finish(CLOSED);
+  await clock.settle(0);
+  expect(windows.issue(a)).toBe(
+    "tmux list-panes failed (tmux server was replaced)",
+  );
 });

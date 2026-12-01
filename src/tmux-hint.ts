@@ -162,6 +162,14 @@ export function tmuxPaneOf(tmux: TmuxState | undefined): SessionPane {
 
 const SERVER_PID_TEXT = /^[1-9]\d*$/;
 
+// [LAW:single-enforcer] The one parse of a server pid's text, whichever hands
+// it over: `$TMUX`'s second field, or a process argument by which the host
+// tells a follower the server it was started for.
+export const parseServerPid = (text: string): number | null => {
+  const pid = SERVER_PID_TEXT.test(text) ? Number(text) : null;
+  return isServerPid(pid) ? pid : null;
+};
+
 // What a client's environment holds of its tmux, split once: the pane's socket
 // and server text come from the one split of `$TMUX`. In tmux iff both TMUX and
 // TMUX_PANE are non-empty — TMUX alone leaks into shells that were merely
@@ -193,8 +201,8 @@ export function readTmux(
   const parts = tmuxParts(env);
   if (parts === null) return null;
   const { tmux, socket, serverText, pane, truecolor } = parts;
-  const server = SERVER_PID_TEXT.test(serverText) ? Number(serverText) : null;
-  return socket === "" || !isServerPid(server)
+  const server = parseServerPid(serverText);
+  return socket === "" || server === null
     ? { malformed: tmux }
     : { socket, pane, truecolor, server };
 }

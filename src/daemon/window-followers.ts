@@ -1,4 +1,5 @@
 import { compareStructural, observable, reaction, runInAction } from "mobx";
+import { barWindowArgv } from "../bar-window/args.js";
 import { SOURCE_PANE_CLOSED } from "../bar-window/exit.js";
 import {
   encodeHostCommand,
@@ -308,10 +309,7 @@ export class WindowFollowers {
         ...this.host.node.slice(1),
         this.host.bundle,
         "bar-window",
-        sid,
-        pane.socket,
-        pane.pane,
-        placement,
+        ...barWindowArgv(sid, pane, placement),
       ],
       envOverlay: { CC_CANDYBAR_SOCKET: this.host.socket },
       category: "bar-window.follower",
@@ -352,12 +350,16 @@ export class WindowFollowers {
             !result.ok &&
             result.reason === "non-zero" &&
             result.exitCode === SOURCE_PANE_CLOSED;
+          // [LAW:no-silent-failure] What the follower last said is its cause,
+          // a replaced server included; the exit code only says it closed.
           this.report(
             sid,
-            closed
-              ? "Claude's tmux pane closed"
-              : reason ||
-                  (result.ok ? "Window follower exited" : whyFailed(result)),
+            reason ||
+              (closed
+                ? "Claude's tmux pane closed"
+                : result.ok
+                  ? "Window follower exited"
+                  : whyFailed(result)),
           );
           const inRow = follower.found ? 1 : ended + 1;
           if (closed)

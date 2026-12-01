@@ -41,8 +41,10 @@ const hint = (socket: string, pane: string): TmuxHint => ({
   server: 1,
   truecolor: null,
 });
+// The stub echoes its argv: the lookup is the runner's one `if-shell` on the
+// hint's server, which the stub does not decide.
 const asked = (h: TmuxHint): string =>
-  `-S ${h.socket} display-message -p -t ${h.pane} #S`;
+  `-S ${h.socket} if-shell -F #{==:#{pid},${h.server}} 'display-message' '-p' '-t' '${h.pane}' '#S' ccb-server-replaced`;
 
 let starts: LaunchCategory[];
 let launcher: Launcher;
@@ -197,7 +199,7 @@ describe("TmuxService", () => {
     expect(starts).toEqual(["tmux"]);
     expect(lines).toEqual([
       expect.stringMatching(
-        /^warn tmux refresh pane=%1 socket=\/client\/refuse.sock sharedBy=\d+ by=first outcome=failed reason=".*no server running on \/client\/refuse.sock.*" took=\d+ms$/,
+        /^warn tmux refresh pane=%1 server=1 socket=\/client\/refuse.sock sharedBy=\d+ by=first outcome=failed reason=".*no server running on \/client\/refuse.sock.*" took=\d+ms$/,
       ),
     ]);
 

@@ -15,14 +15,15 @@ import { valueOf } from "../../utils/logfmt";
 import { ABSENT, failed, ok, type Outcome } from "../../utils/outcome";
 
 // The period a held pane's session name is asked again on. A pane's session
-// can be renamed, the pane moved to another session, and a pane id reused by
-// a new server on the same socket; a failure may be a timeout on a loaded
-// machine. This bounds how late the bar learns of any of them.
+// can be renamed, or the pane moved to another session; a failure may be a
+// timeout on a loaded machine. This bounds how late the bar learns of any of
+// them. A pane id reused by a new server on the same socket is not one: the
+// lookup is made on the server the hint names, and fails there.
 export const NAME_PERIOD_MS = 30_000;
 const MAX_ENTRIES = 64;
 
 // The session name of the pane a session's CLIENT reported (src/tmux-hint.ts):
-// its server socket and its pane id. The daemon is detached, so its own
+// its server socket, server and pane id. The daemon is detached, so its own
 // TMUX/TMUX_PANE answer for whichever shell spawned it and are never read here
 // (brandon-tmux-tk7).
 //
@@ -48,7 +49,7 @@ export class TmuxService {
       scope: "pane",
       keyOf: paneKey,
       fields: (hint) =>
-        `pane=${valueOf(hint.pane)} socket=${valueOf(hint.socket)}`,
+        `pane=${valueOf(hint.pane)} server=${hint.server} socket=${valueOf(hint.socket)}`,
       read: (hint) => askSessionName(opts.launcher, hint),
       every: () => ({ okMs: NAME_PERIOD_MS, failedMs: NAME_PERIOD_MS }),
       watch: NO_WATCH,
@@ -85,11 +86,7 @@ async function askSessionName(
   hint: TmuxHint,
 ): Promise<Outcome<string>> {
   const run = await runTmuxAsync(launcher, hint, "tmux", [
-    "display-message",
-    "-p",
-    "-t",
-    hint.pane,
-    "#S",
+    ["display-message", "-p", "-t", hint.pane, "#S"],
   ]);
   if (run.kind !== "ok") return failed(run.reason, "read");
   const name = run.stdout.trim();

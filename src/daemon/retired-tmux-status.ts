@@ -1,7 +1,7 @@
 // Upgrade cleanup for the old tmux status renderer. Existing ownership
 // records live in tmux, so an upgraded daemon can undo its old writes even
 // when the previous process did not get to shut down.
-import type { TmuxRun } from "../proc/tmux";
+import { argvOf, type Command, type TmuxRun } from "../proc/tmux";
 import type { Timekeeper } from "../time";
 import type { DaemonLogger } from "../utils/logger";
 import { ObservableLru } from "../utils/observable-lru";
@@ -48,27 +48,11 @@ function sameFormats(a: Formats | null, b: Formats): boolean {
   );
 }
 
-// tmux reads an argument ending in `;` as the end of a command (measured,
-// tmux 3.6a), and `\;` as a `;` it keeps.
-function tmuxArg(value: string): string {
-  return value.endsWith(";") ? `${value.slice(0, -1)}\\;` : value;
-}
-
-type Command = readonly string[];
-
-// Commands run in one tmux invocation, `;` between them.
-function chain(commands: readonly Command[]): string[] {
-  return commands.flatMap((command, i) => [
-    ...(i === 0 ? [] : [";"]),
-    ...command,
-  ]);
-}
-
 // Reads run in one invocation, each answer told from the next by a line no
 // option holds (measured: `display-message -p` prints it as it is).
 const SEPARATOR = "ccb:separator";
 function readChain(queries: readonly Command[]): string[] {
-  return chain(
+  return argvOf(
     queries.flatMap((q, i) =>
       i === 0 ? [q] : [["display-message", "-p", SEPARATOR], q],
     ),
@@ -127,13 +111,15 @@ function ownOf(answers: readonly string[]): Own {
 function arrayWrite(session: string, formats: Formats | null): Command[] {
   return [
     ["set-option", "-u", "-t", session, "status-format"],
-    ...Object.entries(formats ?? {}).map(([i, value]) => [
-      "set-option",
-      "-t",
-      session,
-      formatOption(Number(i)),
-      tmuxArg(value),
-    ]),
+    ...Object.entries(formats ?? {}).map(
+      ([i, value]): Command => [
+        "set-option",
+        "-t",
+        session,
+        formatOption(Number(i)),
+        value,
+      ],
+    ),
   ];
 }
 
@@ -170,19 +156,14 @@ export function restorePlan(
       commands.push(
         prior.status === null
           ? ["set-option", "-u", "-t", session, "status"]
-          : ["set-option", "-t", session, "status", tmuxArg(prior.status)],
+          : ["set-option", "-t", session, "status", prior.status],
       );
     else kept.push("status");
   }
   commands.push(
-    ...INDICES.map((i) => [
-      "set-option",
-      "-q",
-      "-u",
-      "-t",
-      session,
-      rowOption(i),
-    ]),
+    ...INDICES.map(
+      (i): Command => ["set-option", "-q", "-u", "-t", session, rowOption(i)],
+    ),
     ["set-option", "-q", "-u", "-t", session, PRIOR_OPTION],
     ["set-option", "-q", "-u", "-t", session, WROTE_OPTION],
   );
@@ -242,7 +223,7 @@ function bindingRestorePlan(
   readonly steps: ReadonlyArray<{ command: Command; stdin?: string }>;
   readonly said: string;
 } {
-  const forget = {
+  const forget: { command: Command } = {
     command: ["set-option", "-g", "-q", "-u", BINDING_OPTION],
   };
   if (!isRetiredBinding(boundOf(listKeys), socket))
@@ -376,7 +357,7 @@ export class RetiredTmuxStatus {
         prior,
         await this.ask(socket, RESTORE_QUERIES(session)),
       );
-      await this.command(socket, chain(plan.commands));
+      await this.command(socket, argvOf(plan.commands));
       this.log(
         "info",
         `tmux status migration socket=${JSON.stringify(socket)} restored session=${session} kept=${plan.kept.join(",") || "-"}`,

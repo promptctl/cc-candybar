@@ -2,7 +2,8 @@
 // tmux, and the arguments it takes. The frames themselves are the daemon's push,
 // covered by test/frame-feed.test.ts and test/daemon-frame-feed-e2e.test.ts.
 
-import { parseArgs, tmuxPatience } from "../../src/bar-pane";
+import { tmuxPatience } from "../../src/bar-pane";
+import { parseBarPaneArgv as parseArgs } from "../../src/bar-pane/args";
 import { paint } from "../../src/bar-pane/paint";
 import { reportPointer } from "../../src/bar-pane/report";
 import { singleFlight } from "../../src/bar-pane/single-flight";
@@ -194,12 +195,25 @@ describe("bar-pane pointer report", () => {
 });
 
 describe("bar-pane arguments", () => {
-  it("takes a source and exact managed instance", () => {
-    const instance="ef584b38-1144-4257-9bc2-7f1b01c773ec";
-    expect(parseArgs(["%3",instance])).toEqual({ pane: "%3", instance });
+  const instance = "ef584b38-1144-4257-9bc2-7f1b01c773ec";
+  it("takes a source, the server it is on, and an exact managed instance", () => {
+    expect(parseArgs(["%3", "4242", instance])).toEqual({
+      pane: "%3",
+      server: 4242,
+      instance,
+    });
   });
 
-  it.each([[[]], [["3"]], [["%3", "%4"]], [["%3", "--fps", "20"]]])(
+  it.each([
+    [[]],
+    [["3"]],
+    [["%3", "%4"]],
+    [["%3", "--fps", "20"]],
+    [["%3", instance]],
+    [["%3", "0", instance]],
+    [["%3", "12x", instance]],
+    [["%3", "-1", instance]],
+  ])(
     "refuse %j with the usage line",
     (argv) => {
       expect(() => parseArgs(argv)).toThrow(/usage: cc-candybar bar-pane/);

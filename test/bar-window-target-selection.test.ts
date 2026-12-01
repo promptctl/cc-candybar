@@ -5,6 +5,7 @@ import { holdReservation } from "../src/bar-window/reservation";
 import { tmuxExecutable } from "../src/proc/tmux";
 import { WORLD } from "./helpers/host";
 import { tmuxServer } from "./helpers/private-tmux";
+import { tmuxCall } from "./helpers/tmux-guard";
 import { atTestEnd, eventually, testDir } from "./helpers/test-end";
 
 // tmux owns the real reservation. Two synthetic terminal observations let
@@ -30,10 +31,9 @@ test("one panel follows a visible attachment and retires only its unusable reser
   const layout = new WindowLayout(
     {
       launch: async (spec) => {
-        if (!["list-panes", "list-clients"].includes(spec.args?.[2] ?? ""))
-          writes++;
-        if (spec.args?.[2] !== "list-clients")
-          return WORLD.launcher.launch(spec);
+        const [name] = tmuxCall(spec.args ?? []).commands[0]!;
+        if (!["list-panes", "list-clients"].includes(name!)) writes++;
+        if (name !== "list-clients") return WORLD.launcher.launch(spec);
         const stdout = attached
           .map((c, i) =>
             [
@@ -53,7 +53,7 @@ test("one panel follows a visible attachment and retires only its unusable reser
         return { ok: true, stdout, stderr: "", exitCode: 0 };
       },
     },
-    { socket: tmux.socket, pane: tmux.pane },
+    { socket: tmux.socket, server: tmux.server, pane: tmux.pane },
     held.reservation,
     executable,
   );

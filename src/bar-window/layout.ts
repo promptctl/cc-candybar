@@ -5,15 +5,15 @@ import {
 } from "./reservation.js";
 import { CLIENT_LAYOUT, PANE_LAYOUT } from "./layout-facts.js";
 import type { Launcher } from "../proc/launcher.js";
-import { runTmuxAsync } from "../proc/tmux.js";
+import { runTmuxAsync, type Commands } from "../proc/tmux.js";
 import type { Message } from "./presentation.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
 
 import type { WindowPlacement } from "../config/lanes.js";
-export interface TmuxTarget {
-  socket: string;
-  pane: string;
-}
+import type { TmuxHint } from "../tmux-hint.js";
+
+// The pane Claude runs in, on the server the host started this follower for.
+export type TmuxTarget = Pick<TmuxHint, "socket" | "server" | "pane">;
 interface LayoutResult {
   clients: Client[];
   selected?: Client;
@@ -28,11 +28,12 @@ class ServerEnded extends Error {}
 
 // The follower's reservation goes with it, so a closed source leaves nothing
 // to remove here.
+const CLOSED = "Claude's tmux pane closed";
 const closed: LayoutResult = {
   clients: [],
   layout: { kind: "layout", placement: "hidden" },
   closed: true,
-  issue: "Claude's tmux pane closed",
+  issue: CLOSED,
 };
 
 // tmux sets a reserved pane's title in the same operation as the split.
@@ -66,15 +67,18 @@ export class WindowLayout {
     this.predicate = reservationPredicate(reservation.title);
   }
 
-  private async tmux(args: string[]): Promise<string> {
+  // [LAW:single-enforcer] Every read and change is made on the server the
+  // target names, so a server replaced at the socket is one that ended: the
+  // runner's `gone` covers it, whether or not the host observes it.
+  private async tmux(...commands: Commands): Promise<string> {
     const result = await runTmuxAsync(
       this.launcher,
       this.target,
       "bar-window.tmux",
-      args,
+      commands,
     );
-    if (result.kind === "failed" && result.serverGone)
-      throw new ServerEnded(result.reason);
+    if (result.kind === "gone")
+      throw new ServerEnded(result.why === "replaced" ? result.reason : CLOSED);
     if (result.kind !== "ok") throw new Error(result.reason);
     return result.stdout;
   }
@@ -181,8 +185,10 @@ export class WindowLayout {
     try {
       return await this.place(placement, height, preferred, observations);
     } catch (error) {
-      // A server that ended took Claude's pane with it.
-      if (error instanceof ServerEnded) return closed;
+      // A server that ended took Claude's pane with it; one replaced at the
+      // socket says so, so the session's ⚠ names the real cause.
+      if (error instanceof ServerEnded)
+        return { ...closed, issue: error.message };
       throw error;
     }
   }
@@ -197,10 +203,8 @@ export class WindowLayout {
       this.panes(),
       this.tmux(["list-clients", "-F", CLIENTS]).then(fields),
     ]);
-    // [LAW:escape-local-minima] exception: tmux numbers panes afresh in every
-    // server, and the hint names no server, so a server replaced at the
-    // socket between two reads offers its own pane with this id. The escape
-    // names the server in the hint (candybar-pane-identity-uns6).
+    // Both reads are on the target's server, so a replacement between them
+    // fails the later one and the two never describe different servers.
     const source = panes.filter((row) => row[0] === this.target.pane);
     const owned = panes.filter((row) => this.mine(row));
     if (placement === "docked") this.rejectedGeometry = undefined;
