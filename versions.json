@@ -4,15 +4,22 @@
     {
       "version": "pr-1008",
       "ref": "refs/pull/1008/merge",
-      "sha": "e9b26f872c0dc7c4b3fa41449c1226f7ccf7c7d2",
-      "timestamp": "2026-12-01T11:39:16.700Z",
+      "sha": "164eddf0dd8dd434555f2a595b5937aa8ec0651f",
+      "timestamp": "2026-12-01T11:50:03.906Z",
       "commits": [
         {
-          "sha": "e9b26f872c0dc7c4b3fa41449c1226f7ccf7c7d2",
+          "sha": "164eddf0dd8dd434555f2a595b5937aa8ec0651f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T11:38:19Z",
-          "message": "Merge 4efe9cf2b338f631563b491221b4ac58e2a6dfab into 6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983\n"
+          "timestamp": "2026-12-01T11:48:58Z",
+          "message": "Merge e2520fd35c6a0ee159f14d6a1524374ce43c0131 into 6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983\n"
+        },
+        {
+          "sha": "e2520fd35c6a0ee159f14d6a1524374ce43c0131",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T04:48:40-07:00",
+          "message": "docs(render): row-naming comments say what the code does\n\nLaw review pass 3 found no major finding and noted two claims wider than the\ncode: a drop's key is a picker's page cursor, not the picker, and a composed\nrow skips only edit chrome, so the settings door can name the first row. The\ncomments and the memory line now say so.\n"
         },
         {
           "sha": "4efe9cf2b338f631563b491221b4ac58e2a6dfab",
