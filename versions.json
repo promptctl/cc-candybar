@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1006",
+      "ref": "refs/pull/1006/merge",
+      "sha": "f189109d7087572f609a4facf35781850e61bcf2",
+      "timestamp": "2026-12-01T09:41:04.039Z",
+      "commits": [
+        {
+          "sha": "f189109d7087572f609a4facf35781850e61bcf2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T02:39:52-07:00",
+          "message": "Merge f07b46679c453610c65ba61e191e228913992e20 into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "f07b46679c453610c65ba61e191e228913992e20",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T02:38:48-07:00",
+          "message": "fix(bar-window): the bar stays over its terminal when a click raises the terminal\n\nThe panel was ordered above its terminal once, at normal level. A click into\nthe terminal while it is already frontmost raises its window over the panel\nwith no event delivered to this process, so the bar stayed hidden until the\nnext layout change re-ordered it.\n\nThe panel now holds the floating level while its terminal is the frontmost\nwindow of the terminal layer, and sits directly above the terminal at normal\nlevel otherwise. The WindowServer enforces a level, so a re-order cannot undo\nit. The choice is a pure function of the windows in front of the terminal and\nis checked by the geometry expectations.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1005",
       "ref": "refs/pull/1005/merge",
       "sha": "6c0b01942a584dea62cc3569c503a2286d556f38",
