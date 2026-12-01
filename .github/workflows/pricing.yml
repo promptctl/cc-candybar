@@ -5,20 +5,22 @@ on:
     - cron: '0 2 * * 0'
   workflow_dispatch:
 
+# The push authenticates with GH_TOKEN, so the job's own token only reads.
+permissions:
+  contents: read
+
 jobs:
   update-pricing:
     runs-on: ubuntu-latest
     
     steps:
+      # [LAW:dataflow-not-control-flow] Pricing lands on main from main's data,
+      # whichever ref a dispatch names.
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
 
       - name: Fetch LiteLLM pricing data
         id: fetch-pricing
@@ -47,10 +49,11 @@ jobs:
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # [LAW:locality-or-seam] GH_TOKEN is an admin's: it pushes past branch
-      # protection, and it can push the `v*` tag a publish runs on. So it
-      # reaches only this step, which runs git alone. A checkout that kept it
-      # would leave it in .git/config for every step after, setup-node's too.
+      # [LAW:effects-at-boundaries] GH_TOKEN is an admin's: it pushes past
+      # branch protection, and it can push the `v*` tag a publish runs on. So
+      # only this step is handed it. Every step shares the job's files and
+      # PATH, so the job runs no third-party code but the checkout, which
+      # keeps no credential, and the transform runs on the runner's own Node.
       - name: Commit and push changes
         if: steps.check-changes.outputs.has_changes == 'true'
         env:
@@ -60,4 +63,4 @@ jobs:
           git config --local user.name "GitHub Action"
           git add pricing.json
           git commit -m "chore: update pricing data $(date -u +%Y-%m-%d) [skip ci]"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/main"
