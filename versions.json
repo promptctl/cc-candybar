@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1008",
+      "ref": "refs/pull/1008/merge",
+      "sha": "4ff16ac2e77fe3f0c4619cdec770b54388051ff9",
+      "timestamp": "2026-12-01T10:56:47.658Z",
+      "commits": [
+        {
+          "sha": "4ff16ac2e77fe3f0c4619cdec770b54388051ff9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T03:55:28-07:00",
+          "message": "Merge 3e7af4bc2492cfa2c8bf6b47a26a41eca822790b into 6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983\n"
+        },
+        {
+          "sha": "3e7af4bc2492cfa2c8bf6b47a26a41eca822790b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T03:54:54-07:00",
+          "message": "fix(render): a row's effect follows the placement that laid it, not its line number\n\nA row's effect object and noise offset were keyed by its line number within its\nkind, so a line appearing above a row (a placement its when shows, a placement\na config edit adds, a line landing in an open body) handed every lower row its\nupper neighbour's effect, and rows whose content had not changed drew other\ncolours.\n\nA line now carries the placement that laid it, and a row is named by that\nplacement and its ordinal among that placement's lines. A composed row is named\nby the first placement an author put under its container: edit mode's chrome\nstands in every tree and its leading + follows a row's siblings, so naming a\nrow from it renamed the row when a placement was added above it.\n\nEvery effect-wearing row's noise offset changes once, so the frame-bytes\nsnapshots regenerate; with colour sequences stripped they are unchanged. The\nper-draw control test found its row by a run holding the control's tag whole,\nwhich an effect's colours can split, so it finds the row by its first word.\n"
+        },
+        {
+          "sha": "a6a824219b3038f732540c67b73d3c2003f2ea8d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T03:54:53-07:00",
+          "message": "test(until): a script's budget failure is judged by what it says, not by a loader's deprecation warning\n\nThe child runs under tsx, which prints a Node deprecation warning to stderr on\nnewer Node, so comparing the whole of stderr failed there with nothing wrong\nin the script. The child now runs without deprecation warnings.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983",
