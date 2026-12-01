@@ -4,15 +4,22 @@
     {
       "version": "pr-1002",
       "ref": "refs/pull/1002/merge",
-      "sha": "666381c203e813b628e683b29237243effac38a5",
-      "timestamp": "2026-12-01T06:41:39.989Z",
+      "sha": "7e5c906d7bae9be6087f64d51d80bd78affb7ee6",
+      "timestamp": "2026-12-01T06:52:27.851Z",
       "commits": [
         {
-          "sha": "666381c203e813b628e683b29237243effac38a5",
+          "sha": "7e5c906d7bae9be6087f64d51d80bd78affb7ee6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T06:40:27Z",
-          "message": "Merge 90ef2007790a6d099eb5e2c0f5c72d3ba7904a84 into ed0ee59353bf1942c040178949656570bf85559a\n"
+          "timestamp": "2026-12-01T06:51:06Z",
+          "message": "Merge b04087eeda704f0e9da0bb405a5731ccc64f72d5 into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "b04087eeda704f0e9da0bb405a5731ccc64f72d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T23:50:54-07:00",
+          "message": "fix(ci): each half of trusted-publishing keeps its verdict whatever the other does\n\nThe check reads its inputs (registry, environment, package list) before\neither half, prints each half's failures once it is judged, and reads an\nanswer's body only for the field a verdict compares, so a body that is\nJSON null fails the check by name instead of crashing it. The comments\nsay what npm's answer proves: no publisher takes release.yml outside an\nenvironment.\n"
         },
         {
           "sha": "90ef2007790a6d099eb5e2c0f5c72d3ba7904a84",
