@@ -91051,15 +91051,15 @@ function spawnErrorText(err, chosen) {
 }
 var RATE_LIMITS = {
   // Click verbs: a misbehaving template emitting many clickable links + a
-  // user rapid-clicking = unbounded helpers. One spawn per second is enough
-  // for any human click cadence.
-  "click.pbcopy": 1e3,
-  "click.open": 1e3,
-  // A double-click is refused rather than typing and submitting its command
-  // twice. Daemon-wide, so two sessions typing in one second collide. Only
-  // the typing is limited: a click the pane refused typed
-  // nothing, so clicking again once the dialog is closed goes through.
-  "claude-input.type": 1e3
+  // user rapid-clicking = unbounded helpers. A double-click lands well inside
+  // half a second, and no one clicks two things that fast.
+  "click.pbcopy": 500,
+  "click.open": 500,
+  // A double-click types and submits its command once: the second click is
+  // swallowed. Daemon-wide, so two sessions typing in half a second collide.
+  // Only the typing is limited: a click the pane refused typed nothing, so
+  // clicking again once the dialog is closed goes through.
+  "claude-input.type": 500
 };
 function checkRateLimit(lastStartAt, category, now3) {
   const minIntervalMs = RATE_LIMITS[category];
@@ -91095,7 +91095,7 @@ function rateLimitedResult(category, minIntervalMs, sinceLastMs) {
     stderr: "",
     exitCode: null,
     signal: null,
-    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last start ${Math.round(sinceLastMs)}ms ago`
+    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`
   };
 }
 function track(state, work) {
@@ -91107,6 +91107,8 @@ function admit(state, category, signal) {
   const refusal2 = refusalOf(state, category, signal);
   if (refusal2 !== null) {
     state.scope.stats?.onRefused(category);
+    if (refusal2.reason === "rate-limited")
+      state.lastStartAt.set(category, state.scope.clock.monotonic());
     return refusal2;
   }
   state.lastStartAt.set(category, state.scope.clock.monotonic());
@@ -104185,11 +104187,13 @@ var clickLaunchVia = (launcher) => (launch) => launcher.launch({
 async function clickLaunch(launch, opts, what, said3) {
   const result = await launch(opts);
   if (result.ok) return { outcome: { kind: "ok" }, said: said3 };
+  if (result.reason === "rate-limited")
+    return { outcome: { kind: "ok" }, said: failureText(result) };
   if (result.reason === "aborted") {
     const reason2 = new DaemonClosing(what).message;
     return { outcome: { kind: "closing", reason: reason2 }, said: reason2 };
   }
-  const reason = result.reason === "rate-limited" ? `${what} not run: ${failureText(result)}` : `${what} failed (${failureText(result)})`;
+  const reason = `${what} failed (${failureText(result)})`;
   return { outcome: { kind: "failed", reason }, said: reason };
 }
 
@@ -109598,10 +109602,7 @@ async function type2(launcher, hint, line) {
     line
   );
   if (run2.kind === "gone") return { kind: "refused", reason: run2.reason };
-  return run2.kind === "ok" ? { kind: "typed" } : {
-    kind: "refused",
-    reason: `cc-candybar typed a command moments ago \u2014 click again in a second (${run2.reason})`
-  };
+  return { kind: "typed" };
 }
 function productionClaudeInputEdge(launcher) {
   return {

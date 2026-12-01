@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "9e1e6bc1aa5b8a66096d108fb0aa81cf0cc2d5b1",
+      "timestamp": "2026-12-01T10:33:41.495Z",
+      "commits": [
+        {
+          "sha": "9e1e6bc1aa5b8a66096d108fb0aa81cf0cc2d5b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T03:32:29-07:00",
+          "message": "fix(click): a click the rate limit refused is handled, not a failure (#1007)\n\nA launch the rate limit refused settles as finished, so a double-click no longer shows a \"rate limited\" warning that the user could do nothing about. The limit is a 500 ms debounce per category: a refused click restarts the interval, so a burst starts one launch. The refusal is still counted in daemon stats."
+        }
+      ]
+    },
+    {
       "version": "pr-1006",
       "ref": "refs/pull/1006/merge",
       "sha": "c7a92f40751e1919fc0e5715905a6a54c24b9efc",
@@ -34,49 +49,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-01T02:38:48-07:00",
           "message": "fix(bar-window): the bar stays over its terminal when a click raises the terminal\n\nThe panel was ordered above its terminal once, at normal level. A click into\nthe terminal while it is already frontmost raises its window over the panel\nwith no event delivered to this process, so the bar stayed hidden until the\nnext layout change re-ordered it.\n\nThe panel now holds the floating level while its terminal is the frontmost\nwindow of the terminal layer, and sits directly above the terminal at normal\nlevel otherwise. The WindowServer enforces a level, so a re-order cannot undo\nit. The choice is a pure function of the windows in front of the terminal and\nis checked by the geometry expectations.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1007",
-      "ref": "refs/pull/1007/merge",
-      "sha": "9a51d13a6fe39087f53e424220f6588d291077d6",
-      "timestamp": "2026-12-01T10:26:34.603Z",
-      "commits": [
-        {
-          "sha": "9a51d13a6fe39087f53e424220f6588d291077d6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T10:25:10Z",
-          "message": "Merge 3f69339ee9929aec44205881736b43305e3b0f43 into ed0ee59353bf1942c040178949656570bf85559a\n"
-        },
-        {
-          "sha": "3f69339ee9929aec44205881736b43305e3b0f43",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T03:24:54-07:00",
-          "message": "fix(click): a click inside the rate limit's half second restarts it\n\nA double-click lands well inside half a second, and two different clicks never\ndo, so the limit is a 500 ms debounce rather than a one second throttle: a click\nthe interval refuses restarts it, and a burst of clicks starts one launch.\n\nThe in-worker daemon test now pins a repeated click answered with no warning\nand one launch, and the policy test pins that a refusal restarts the interval.\nThe docs and comments that named the one second limit say what it is now.\n"
-        },
-        {
-          "sha": "bb01eefed20723dc649c02e2d0f41e16f5a626ca",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T03:22:38-07:00",
-          "message": "Revert \"fix(click): only a repeat of the launch just served finishes without a warning\"\n\nThis reverts commit 3cfd914d4bdd05f02c029bb42c668a731e95fab9.\n"
-        },
-        {
-          "sha": "3cfd914d4bdd05f02c029bb42c668a731e95fab9",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T03:05:35-07:00",
-          "message": "fix(click): only a repeat of the launch just served finishes without a warning\n\nThe rate limit is per category and daemon-wide, so a refusal does not say the\nrefused launch repeats the one served: another copy text, another URL or\nanother session's slash line inside the second is refused too, and settling\nevery refusal as ok dropped those silently.\n\nThe limiter now records which launch it admitted (program, arguments, stdin)\nbeside when, and answers a launch identical to it with its own reason,\n`repeat`. A double-click finishes with no warning; a different launch the limit\nrefused fails and shows its warning as before.\n"
-        },
-        {
-          "sha": "9455b9f25d0eb8e863d245aa04314eb93fa548e4",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T02:21:53-07:00",
-          "message": "fix(click): a click the rate limit refused is handled, not a failure\n\nA throttled click repeats one the limiter just served, so it settles as\nfinished instead of a failed act: no warning on the bar, no error answer to the\nclick, and no \"click again in a second\" refusal for a typed line. The act line\nstill says why nothing ran, and the refusal is still counted in daemon stats.\n"
         }
       ]
     },
@@ -256,21 +228,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T22:10:59-07:00",
           "message": "test(config-discovery): the trust-book answer case holds the clock that polls the book\n\nThe case alternated its answer on every retry round and asserted the\nanswer written last, so a move from an earlier round that landed during\na later one read as a failure (main's Release run on 5ba4adc26). The\nbook reaches this rig's discovery only through the poll sweep, which\nruns on the rig's clock, so the case now holds that clock, records one\nanswer, and advances past one poll: no rounds, no late event.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ed0ee59353bf1942c040178949656570bf85559a",
-      "timestamp": "2026-12-01T05:14:50.295Z",
-      "commits": [
-        {
-          "sha": "ed0ee59353bf1942c040178949656570bf85559a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-01T05:13:04Z",
-          "message": "chore(release): set `package.json` to 1.246.1\n\n## [1.246.1](https://github.com/promptctl/cc-candybar/compare/v1.246.0...v1.246.1) (2026-12-01)\n\n### Bug Fixes\n\n* **pane-identity:** every tmux call that addresses a pane is made on the server its hint names ([#1001](https://github.com/promptctl/cc-candybar/issues/1001)) ([ef1d7a1](https://github.com/promptctl/cc-candybar/commit/ef1d7a10df2f7ac04b68e5a00c037e285f376fe2))\n"
         }
       ]
     },
