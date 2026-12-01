@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983",
+      "timestamp": "2026-12-01T10:37:37.156Z",
+      "commits": [
+        {
+          "sha": "6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-01T10:35:45Z",
+          "message": "chore(release): set `package.json` to 1.246.2\n\n## [1.246.2](https://github.com/promptctl/cc-candybar/compare/v1.246.1...v1.246.2) (2026-12-01)\n\n### Bug Fixes\n\n* **click:** a click the rate limit refused is handled, not a failure ([#1007](https://github.com/promptctl/cc-candybar/issues/1007)) ([9e1e6bc](https://github.com/promptctl/cc-candybar/commit/9e1e6bc1aa5b8a66096d108fb0aa81cf0cc2d5b1))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1005",
       "ref": "refs/pull/1005/merge",
       "sha": "9df08971bd0d2e2252981fa36c5f207c0f1e8605",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T23:41:52-07:00",
           "message": "fix(rules): a style or effect rule naming no member says so\n\nA globals.style or globals.effect rule whose result names no member drew the\nfloor in silence. Both floors change nothing, so the bar looked exactly as it\nwould had the rule chosen none. The miss is now a warning naming the rule's\npath and the name it produced, as a theme rule's already is.\n\nlit: candybar-later-fixes-nwu9.ozm\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9e1e6bc1aa5b8a66096d108fb0aa81cf0cc2d5b1",
-      "timestamp": "2026-12-01T10:33:41.495Z",
-      "commits": [
-        {
-          "sha": "9e1e6bc1aa5b8a66096d108fb0aa81cf0cc2d5b1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T03:32:29-07:00",
-          "message": "fix(click): a click the rate limit refused is handled, not a failure (#1007)\n\nA launch the rate limit refused settles as finished, so a double-click no longer shows a \"rate limited\" warning that the user could do nothing about. The limit is a 500 ms debounce per category: a refused click restarts the interval, so a burst starts one launch. The refusal is still counted in daemon stats."
         }
       ]
     },
