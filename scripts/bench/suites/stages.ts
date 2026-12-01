@@ -2,8 +2,9 @@
 // (scripts/lib/draw-fixtures/prepared-config.ts): load a config, compile and bind it, draw
 // it.
 //
-// This is NOT the cost of a tick. It has no render cache, no session state, no
-// client hints and no waiting on sources; it draws the check fixture's payload.
+// This is NOT the cost of a tick. It has no render cache, no session state and
+// no client hints, and it waits on sources only before a draw, never inside
+// one; it draws the check fixture's payload.
 // What it buys is the split: when a tick is slow, these say whether the
 // config load, the compile or the draw is where the time went, without a
 // daemon's scheduling in the way. The tick is `wire`.
@@ -19,8 +20,8 @@ import {
   settleSample,
   type DrawnSample,
   type PreparedConfig,
+  type SettledSample,
 } from "../../lib/draw-fixtures/prepared-config.js";
-import { drawnOver } from "../../lib/draw-fixtures/draw-payload.js";
 import { DEFAULT_DSL_CONFIG } from "../../../src/config/default-dsl-config.js";
 import { homeLayer, loadSnapshot } from "../../../src/config/dsl-loader.js";
 import {
@@ -29,13 +30,12 @@ import {
   snapshotOf,
 } from "../../../src/daemon/config-discovery/discover.js";
 import { diskFiles } from "../../../src/daemon/config-discovery/discovery-files.js";
-import { resolveEffectiveGlobals } from "../../../src/config/effective-globals.js";
 import { presetNames } from "../../../src/config/presets.js";
 import { ansiOf } from "../../../src/render/frame.js";
 import { instantOf, type Instant } from "../../../src/utils/instant.js";
 import { REPO } from "../../lib/repo.cjs";
 import { removeTree, scratchDir } from "../fixtures.js";
-import { repeat, WARMUP } from "../measure.js";
+import { repeat, repeatMeasured } from "../measure.js";
 import { measured, type Benchmark } from "../types.js";
 
 const ABOUT =
@@ -97,27 +97,20 @@ function drawnClean(drew: DrawnSample, what: string): number {
   return bytes;
 }
 
-// The time of `config`'s first draw, and the bytes it drew. The bind and the
-// wait on sources come before the timer: they are the prepare's cost, not the
-// draw's.
-// [LAW:no-silent-failure] A config that has drawn already would time a warm
-// draw as the first, the number this benchmark exists not to print, so it
-// stops instead.
-export async function timeFirstDraw(
-  config: PreparedConfig,
+// The time of a settled sample's first draw, and the bytes it drew. The caller
+// binds and settles the sample, so the only thing in here to time is the draw.
+// [LAW:no-silent-failure] A view that has drawn already would time a warm draw
+// as the first, the number this benchmark exists not to print, so it stops
+// instead.
+export function timeFirstDraw(
+  sample: SettledSample,
   at: Instant,
-): Promise<{ ms: number; bytes: number }> {
-  if (drawnOver(config.store)) {
+): { ms: number; bytes: number } {
+  if (sample.drawn()) {
     throw new Error(
-      "stages.draw.first would time a warm draw: the prepared config has drawn already",
+      "stages.draw.first would time a warm draw: the view has drawn already",
     );
   }
-  const effective = resolveEffectiveGlobals(
-    config.config,
-    () => null,
-    () => false,
-  );
-  const sample = await settleSample(config, effective, DRAW_WIDTH, at);
   const started = performance.now();
   const drew = sample.draw(at);
   const ms = performance.now() - started;
@@ -142,10 +135,8 @@ async function drawing(
   try {
     const config = await prepared(machine, draw.layers, cwd);
     try {
-      const effective = resolveEffectiveGlobals(
-        config.config,
-        (key) => (key === "preset" ? draw.preset : null),
-        () => false,
+      const effective = config.effective((key) =>
+        key === "preset" ? draw.preset : null,
       );
       const start = Date.now();
       let bytes = 0;
@@ -235,19 +226,27 @@ export const STAGES: readonly Benchmark[] = [
       const cwd = scratchDir("ccbn-stage");
       try {
         let bytes = 0;
-        const ms: number[] = [];
-        // A warm-up is a whole prepare and first draw, so a recorded sample is
-        // a fresh config's first draw in a process the JIT has already seen.
-        for (let i = -WARMUP; i < plan.samples; i++) {
+        // Each repetition is a whole prepare and first draw, so a recorded
+        // sample is a fresh config's first draw in a process the JIT has
+        // already seen. The bind at this stage's width and the wait on sources
+        // come before the timer, so the number is the draw alone.
+        const ms = await repeatMeasured(plan.samples, async () => {
           const config = await prepared(plan.world, [], cwd);
           try {
-            const drew = await timeFirstDraw(config, instantOf(new Date()));
-            bytes = drew.bytes;
-            if (i >= 0) ms.push(drew.ms);
+            const at = instantOf(new Date());
+            const sample = await settleSample(
+              config,
+              config.effective(),
+              DRAW_WIDTH,
+              at,
+            );
+            const first = timeFirstDraw(sample, at);
+            bytes = first.bytes;
+            return first.ms;
           } finally {
             config[Symbol.dispose]();
           }
-        }
+        });
         return measured([{ name: "first-draw", samples: ms }], { bytes });
       } finally {
         removeTree(cwd);

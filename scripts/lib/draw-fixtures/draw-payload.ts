@@ -92,10 +92,6 @@ export function drawPayload(
 // surface's.
 const records = new WeakMap<VariableStore, FrameRecord<RenderedLine>>();
 
-// Whether a draw has run over `store`: a view's first draw is the only one
-// that finds it undrawn, so a caller timing "the first" asks before it times.
-export const drawnOver = (store: VariableStore): boolean => records.has(store);
-
 // Each placement that drew its ⚠ cell, by the message that names it.
 export const segmentErrorsOf = (
   warnings: readonly RenderWarning[],

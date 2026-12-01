@@ -3,14 +3,17 @@
 // checkpoint. The wire and client groups need the built bundle and run under
 // `pnpm bench`, not here.
 
+import { checkoutAt } from "./helpers/checkout";
 import { WORLD } from "./helpers/host";
+import { atTestEnd, testDir } from "./helpers/test-end";
 import { BENCHMARKS } from "../scripts/bench/suites/index";
 import { timeFirstDraw } from "../scripts/bench/suites/stages";
 import {
   prepareConfig,
-  renderEffective,
+  settleSample,
+  type SettledSample,
 } from "../scripts/lib/draw-fixtures/prepared-config";
-import { instantOf } from "../src/utils/instant";
+import { instantOf, type Instant } from "../src/utils/instant";
 
 const SAMPLES = 3;
 
@@ -29,22 +32,29 @@ describe("the benchmark registry", () => {
 });
 
 describe("stages.draw.first", () => {
-  const prepare = (at: ReturnType<typeof instantOf>) =>
-    prepareConfig(WORLD, [], process.cwd(), [], at);
-
-  it("times the first draw of a prepared config", async () => {
+  // A bar a test draws from a checkout draws from one the test made.
+  const settled = async (): Promise<{ sample: SettledSample; at: Instant }> => {
+    const cwd = checkoutAt(testDir("ccb-first-draw-"));
     const at = instantOf(new Date());
-    using prepared = await prepare(at);
-    const first = await timeFirstDraw(prepared, at);
+    const prepared = await prepareConfig(WORLD, [], cwd, [], at);
+    atTestEnd("the prepared config", () => prepared[Symbol.dispose]());
+    return {
+      sample: await settleSample(prepared, prepared.effective(), 120, at),
+      at,
+    };
+  };
+
+  it("times the first draw of a settled sample", async () => {
+    const { sample, at } = await settled();
+    const first = timeFirstDraw(sample, at);
     expect(Number.isFinite(first.ms)).toBe(true);
     expect(first.bytes).toBeGreaterThan(0);
   });
 
-  it("refuses a config that has drawn, so a warm draw is never timed as the first", async () => {
-    const at = instantOf(new Date());
-    using prepared = await prepare(at);
-    await renderEffective(prepared, prepared.effective(), 200, at);
-    await expect(timeFirstDraw(prepared, at)).rejects.toThrow("warm draw");
+  it("refuses a view that has drawn, so a warm draw is never timed as the first", async () => {
+    const { sample, at } = await settled();
+    sample.draw(at);
+    expect(() => timeFirstDraw(sample, at)).toThrow("warm draw");
   });
 });
 

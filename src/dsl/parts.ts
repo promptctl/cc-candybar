@@ -456,6 +456,13 @@ export class ViewParts {
   // Which draw is in progress: a part that reads the instant answers once in it.
   private draws = 0;
 
+  // [LAW:one-source-of-truth] Whether a draw has begun over this view, whether
+  // or not it finished: a view's parts hold what its first draw computed, so
+  // whoever times "the first" asks the view, not a record kept beside it.
+  hasDrawn(): boolean {
+    return this.draws > 0;
+  }
+
   // The look the draw resolved, before its walk.
   publishLook(look: RenderLook): void {
     runInAction(() => this.look.set(look));

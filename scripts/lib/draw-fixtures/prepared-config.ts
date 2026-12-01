@@ -39,6 +39,7 @@ import { SessionState } from "../../../src/renderer/session-state";
 import { configFiles, userAuthoredRoots } from "../../../src/renderer/render-cache";
 import { timeoutSignal } from "../../../src/time";
 import type { Instant } from "../../../src/utils/instant";
+import { partsOf } from "../../../src/dsl/parts";
 import { SourceRegistry } from "../../../src/var-system/sources";
 import { VariableStore } from "../../../src/var-system/store";
 import { samplePayload } from "./sample-payload";
@@ -71,10 +72,11 @@ export interface PreparedConfig {
 // read, the installed plugins and the checkout of `cwd` — loaded, registered,
 // bound to a fresh session's payload, and settled on its sources' first runs.
 // Discovery's notices and the load's advisories land in `warnings`.
-// [LAW:one-source-of-truth] It draws nothing: the first draw of the config is
-// its caller's, reported by `renderEffective` as every draw is. The settle's
-// stragglers are not kept here either, because that draw settles over the same
-// runs and names whichever are still pending.
+// [LAW:no-silent-failure] It draws nothing: a draw here would be a first draw
+// no one reads, whose findings were dropped. The first draw is the caller's and
+// reports as every draw does. The settle's stragglers are not kept either,
+// because that draw settles over the same runs and names whichever are still
+// pending.
 export async function prepareConfig(
   world: World,
   chain: readonly ConfigLayer[],
@@ -179,11 +181,13 @@ export interface DrawnSample {
   readonly pending: readonly string[];
 }
 
-// A sample bound and settled, not yet drawn: a caller that times the draw
-// holds it apart from the bind and the wait. `pending` is the settle's, so it
-// is the same on every draw over this bind.
+// A sample bound and settled: a caller that times the draw holds it apart from
+// the bind and the wait. `pending` is the settle's, so it is the same on every
+// draw over this bind. `drawn` is the view's own answer, true once any draw has
+// begun over the view this sample bound.
 export interface SettledSample {
   draw(at: Instant): DrawnSample;
+  drawn(): boolean;
 }
 
 // Bind a sample of `prepared` at `width` and wait for the runs the bind
@@ -209,7 +213,9 @@ export async function settleSample(
     runs.readings,
   );
   const pending = await runs.settled(timeoutSignal(store.clock, "test settle deadline", SETTLE_MS));
+  const view = partsOf(compiled, store);
   return {
+    drawn: () => view.hasDrawn(),
     draw: (drawAt) => {
       const { frame, warnings } = draw(drawAt);
       return {

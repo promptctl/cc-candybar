@@ -6,11 +6,11 @@ import path from "node:path";
 
 import { homeLayer } from "../src/config/dsl-loader";
 import { textOf } from "../src/render/frame";
+import { registrySubscriptions } from "../src/renderer/render-cache";
 import { instantOf } from "../src/utils/instant";
-import { drawnOver } from "../scripts/lib/draw-fixtures/draw-payload";
 import {
   prepareConfig,
-  renderEffective,
+  settleSample,
 } from "../scripts/lib/draw-fixtures/prepared-config";
 import { WORLD } from "./helpers/host";
 import { expectClean, renderConfig, withTempConfig } from "./helpers/config-fixture";
@@ -32,12 +32,49 @@ test("a prepared config has not drawn, and its first draw reports what it finds"
         [],
         at,
       );
-      expect(drawnOver(prepared.store)).toBe(false);
-      const drew = await renderEffective(prepared, prepared.effective(), 200, at);
-      expect(drawnOver(prepared.store)).toBe(true);
+      const sample = await settleSample(prepared, prepared.effective(), 200, at);
+      expect(sample.drawn()).toBe(false);
+      const drew = sample.draw(at);
+      expect(sample.drawn()).toBe(true);
       expect(drew.failures.join("\n")).toContain("boom");
     },
   );
+});
+
+// [LAW:no-ambient-temporal-coupling] Every run a sample needs starts in its
+// bind, so the settle waits on all of them and a draw moves no subscription:
+// a prepare that draws nothing leaves no run for the first draw to start
+// unwaited.
+test("a draw starts no source run the bind did not", async () => {
+  await withTempConfig("", async (file) => {
+    const cwd = path.dirname(file);
+    const source = path.join(cwd, "reading.txt");
+    fs.writeFileSync(source, "current reading");
+    fs.writeFileSync(file, `{
+      variables: {
+        columns: { kind: 'input', path: 'term.cols', type: 'number' },
+        reading: {
+          kind: 'file', path: ${JSON.stringify(source)}, default: 'waiting',
+          cache: { depends_on: ['columns'] },
+        },
+      },
+      segments: { probe: { template: 'cols={{ .columns }} {{ .reading }}' } },
+      root: { h: ['probe'] },
+    }`);
+    const at = instantOf(new Date());
+    using prepared = await prepareConfig(
+      WORLD,
+      [homeLayer(file)],
+      cwd,
+      [],
+      at,
+    );
+    const sample = await settleSample(prepared, prepared.effective(), 120, at);
+    const bound = registrySubscriptions(prepared.registry);
+    expect(bound).not.toEqual([]);
+    sample.draw(at);
+    expect(registrySubscriptions(prepared.registry)).toEqual(bound);
+  });
 });
 
 // [LAW:behavior-not-structure] The file first names a run when the sampled
