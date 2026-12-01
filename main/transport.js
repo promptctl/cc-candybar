@@ -80238,7 +80238,7 @@ function pickerFuncs(runtime, activeSegment) {
         const band = bandFor(active2.palette, active2.disclosure, drawnAt);
         const [, ...rows] = apply5.library === void 0 ? [] : draw2(band.plane);
         if (rows.length === 0) return draw2(active2.bg)[0];
-        active2.drops.push(...rows);
+        active2.drops.push(...rows.map((row) => ({ key: page2.key, body: row })));
         return draw2(band.state)[0];
       },
       argTypes: ["string", "string", "bool"],
@@ -80676,7 +80676,9 @@ function renderMenu(applyName, displays, options, runtime) {
       closeOn(placement.palette, plane, drawnAt)
     );
   };
-  placement.drops.push(...open2 ? body() : []);
+  placement.drops.push(
+    ...(open2 ? body() : []).map((row) => ({ key: stateKey, body: row }))
+  );
   return glyph;
 }
 var isDict = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -80902,14 +80904,15 @@ function splitCellsIntoLines(cells) {
 }
 
 // src/dsl/node-registry.ts
-function rowIdentities(lines2) {
-  const counts = /* @__PURE__ */ new Map();
-  return lines2.map((line) => {
-    const kind = `${line.place}.${line.band}`;
-    const nth = counts.get(kind) ?? 0;
-    counts.set(kind, nth + 1);
-    return { line, row: `${kind}#${nth}` };
-  });
+var segmentRow = (id2, nth) => JSON.stringify(["seg", id2, nth]);
+var dropRow = (id2, key, nth) => JSON.stringify(["drop", id2, key, nth]);
+var composedRow = (id2) => JSON.stringify(["row", id2]);
+function composedRowOf(container) {
+  const placed2 = [...walkNodes(container)].filter(
+    (node) => node.kind === "segment"
+  );
+  const first2 = placed2.find((s) => !isEditNamespaced(s.name)) ?? placed2[0];
+  return first2 === void 0 ? void 0 : composedRow(placementId(first2));
 }
 var visibilityOf = (gate2) => gate2.kind === "failed" ? HIDDEN : gate2;
 function within2(parent, own2) {
@@ -80931,13 +80934,13 @@ function returnedBy(id2, lines2) {
 function heldLine(line) {
   return { ...line, cells: line.cells.map(heldCell) };
 }
-function composeBlocks(direction, blocks) {
+function composeBlocks(container, blocks) {
   const above = blocks.flatMap((b) => b.filter((l) => l.place === "above"));
   const flow3 = blocks.map((b) => b.filter((l) => l.place === "flow"));
-  return [...above, ...composeFlow(direction, flow3)];
+  return [...above, ...composeFlow(container, flow3)];
 }
-function composeFlow(direction, blocks) {
-  switch (direction) {
+function composeFlow(container, blocks) {
+  switch (container.direction) {
     case "vertical":
       return blocks.flatMap((b) => b);
     case "horizontal": {
@@ -80946,7 +80949,11 @@ function composeFlow(direction, blocks) {
       const row0 = {
         cells: blocks.flatMap((b) => b[0]?.cells ?? []),
         band: "own",
-        place: "flow"
+        place: "flow",
+        // [LAW:no-defensive-null-guards] Height above 0 means some placement
+        // drew a line, so one stands under this container; the `!` states
+        // that, it does not guard it.
+        row: container.row
       };
       const drops = blocks.flatMap((b) => b.slice(1));
       return [row0, ...drops];
@@ -80961,12 +80968,13 @@ function layoutRows(node, shown) {
         {
           cells: [{ name: n.name, address, settings: n.settings }],
           band: "own",
-          place: "flow"
+          place: "flow",
+          row: segmentRow(n.placement.id, 0)
         }
       ];
     }
     return composeBlocks(
-      n.direction,
+      n,
       n.children.map(
         (child, index) => lines2(child, [...address, childStep(n, index)])
       )
@@ -81026,6 +81034,7 @@ var containerType = {
       kind: "container",
       direction: node.direction,
       when: cctx.when,
+      row: composedRowOf(node),
       steps: steps2,
       children: node.children.map(
         (child, i) => cctx.compileChild(child, childPath(cctx.path, i), steps2[i])
@@ -81035,7 +81044,7 @@ var containerType = {
   render(node, ctx) {
     if (ctx.gate.kind === "failed") ctx.gate.report();
     return composeBlocks(
-      node.direction,
+      node,
       node.children.map(
         (child, index) => ctx.renderChild(child, visibilityOf(ctx.gate), childStep(node, index))
       )
@@ -81134,7 +81143,7 @@ function drawSegment(node, ctx) {
     const bodyOpen = bodyGate.kind === "shown";
     const waits = gate2.kind === "pending" ? gate2 : bodyGate;
     const own2 = waits.kind === "pending" ? waitingOn(waits) : ownAnswer(() => parts.evaluate(palette, ctx.region));
-    const drawn = own2.kind === "drawn" ? drawnRows2(own2.segment, layoutOf) : waitingRows(node, scope, ctx, own2, palette, bodyOpen, layoutOf);
+    const drawn = own2.kind === "drawn" ? drawnRows2(own2.segment, layoutOf, node.placement.id) : waitingRows(node, scope, ctx, own2, palette, bodyOpen, layoutOf);
     if (drawn === null) return [];
     const { styles, inline: inlineLines, drops: dropLines } = drawn;
     const opens = node.opens;
@@ -81163,7 +81172,8 @@ function drawSegment(node, ctx) {
     const ledBody = bodyLines.map((line, i) => ({
       cells: [...leadOf(line, i), ...line.cells],
       band: "deeper",
-      place: line.place
+      place: line.place,
+      row: line.row
     }));
     const laidLines = [...stays, ...dropLines];
     ctx.segments.set(
@@ -81197,7 +81207,7 @@ function ownAnswer(evaluate) {
     return waitingOn(pending2);
   }
 }
-function drawnRows2(segment, layoutOf) {
+function drawnRows2(segment, layoutOf, id2) {
   const { styles, fragments, lead, trail, drops, open: open2 } = segment;
   const baseStyle = open2 ? styles.trigger : styles.closed;
   const layout = layoutOf(baseStyle);
@@ -81210,18 +81220,24 @@ function drawnRows2(segment, layoutOf) {
       trail: i === 0 ? fragmentsToCells(trail, baseStyle) : []
     }),
     band: "own",
-    place: "flow"
+    place: "flow",
+    row: segmentRow(id2, i)
   }));
   return {
     styles,
     inline,
-    drops: drops.map((body) => ({
-      cells: applySegmentLayout(fragmentsToCells([body], styles.band), {
+    drops: drops.map((drop, i) => ({
+      cells: applySegmentLayout(fragmentsToCells([drop.body], styles.band), {
         ...layout,
         baseStyle: styles.band
       }),
       band: "deeper",
-      place: "flow"
+      place: "flow",
+      row: dropRow(
+        id2,
+        drop.key,
+        drops.slice(0, i).filter((each) => each.key === drop.key).length
+      )
     }))
   };
 }
@@ -81242,9 +81258,9 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
   );
   return {
     styles,
-    inline: rows.map((widths, row) => ({
+    inline: rows.map((widths, nth) => ({
       cells: widths.flatMap((width, i) => {
-        const first2 = row === 0 && i === 0;
+        const first2 = nth === 0 && i === 0;
         return applySegmentLayout(
           fragmentsToCells([new RichText(first2 ? LOADING_GLYPH : " ")], style),
           {
@@ -81258,7 +81274,8 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
         );
       }),
       band: "own",
-      place: "flow"
+      place: "flow",
+      row: segmentRow(node.placement.id, nth)
     })),
     drops: []
   };
@@ -81291,7 +81308,8 @@ function brokenSegment(node, scope, ctx, message) {
         }
       ),
       band: "own",
-      place: "flow"
+      place: "flow",
+      row: segmentRow(node.placement.id, 0)
     }
   ];
 }
@@ -82405,7 +82423,7 @@ function ruleName(slot, rule, outcome, warn, frame2) {
   }
 }
 function placementsUnder(node) {
-  return segmentsUnder(node).filter((segment) => !segment.name.startsWith(EDIT_NS)).map((segment) => segment.placement.id);
+  return segmentsUnder(node).filter((segment) => !isEditNamespaced(segment.name)).map((segment) => segment.placement.id);
 }
 function segmentsUnder(node) {
   if (node.kind === "container") return node.children.flatMap(segmentsUnder);
@@ -82581,7 +82599,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         `Preset "${preset}" has no compiled layout \u2014 the config compiler builds one per declared preset and effectivePresetName collapses unknown names to "${PRESET_FLOOR}"; a miss here is merge/policy drift (have: ${[...compiled.roots.keys()].join(", ")})`
       );
     }
-    const rendered = rowIdentities(renderNode(root, SHOWN, barRoot(decor))).map(({ line, row }) => {
+    const rendered = renderNode(root, SHOWN, barRoot(decor)).map((line) => {
       const items = fitRow(line.cells, drawOpts);
       const kind = line.band === "deeper" ? "menu" : "bar";
       return {
@@ -82590,7 +82608,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         ...drawStripCells(
           items.map((item) => item.owner),
           drawOpts,
-          motion.row(row, kind, items)
+          motion.row(line.row, kind, items)
         )
       };
     });
@@ -105525,7 +105543,7 @@ function variableRow(value) {
   const { name, source, type: type3, ageMs, lastError } = value;
   return typeof name === "string" && (source === null || typeof source === "string") && typeof type3 === "string" && value.value !== void 0 && (ageMs === null || typeof ageMs === "number" && Number.isFinite(ageMs)) && (lastError === null || isPlainObject(lastError) && typeof lastError.message === "string");
 }
-function segmentRow(value) {
+function segmentRow2(value) {
   if (!isPlainObject(value)) return false;
   const { name, description, template, referencedVars, placements } = value;
   return typeof name === "string" && (description === null || typeof description === "string") && typeof template === "string" && Array.isArray(referencedVars) && referencedVars.every((name2) => typeof name2 === "string") && Array.isArray(placements) && placements.every(
@@ -105544,7 +105562,7 @@ function inspectionPayloadProblem(reply) {
     case "vars":
       return Array.isArray(snapshot.vars) && snapshot.vars.every(variableRow) ? null : "invalid vars snapshot";
     case "segments":
-      return Array.isArray(snapshot.segments) && snapshot.segments.every(segmentRow) ? null : "invalid segments snapshot";
+      return Array.isArray(snapshot.segments) && snapshot.segments.every(segmentRow2) ? null : "invalid segments snapshot";
     case "config":
       return snapshot.config === null || isPlainObject(snapshot.config) ? null : "invalid config snapshot";
     default:

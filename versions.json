@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1008",
-      "ref": "refs/pull/1008/merge",
-      "sha": "164eddf0dd8dd434555f2a595b5937aa8ec0651f",
-      "timestamp": "2026-12-01T11:50:03.906Z",
-      "commits": [
-        {
-          "sha": "164eddf0dd8dd434555f2a595b5937aa8ec0651f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T11:48:58Z",
-          "message": "Merge e2520fd35c6a0ee159f14d6a1524374ce43c0131 into 6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983\n"
-        },
-        {
-          "sha": "e2520fd35c6a0ee159f14d6a1524374ce43c0131",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T04:48:40-07:00",
-          "message": "docs(render): row-naming comments say what the code does\n\nLaw review pass 3 found no major finding and noted two claims wider than the\ncode: a drop's key is a picker's page cursor, not the picker, and a composed\nrow skips only edit chrome, so the settings door can name the first row. The\ncomments and the memory line now say so.\n"
-        },
-        {
-          "sha": "4efe9cf2b338f631563b491221b4ac58e2a6dfab",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T04:38:02-07:00",
-          "message": "fix(render): a dropped menu's row is named by the menu that dropped it\n\nLaw review pass 2 found that a menu's rows were still named by their place among\nthe segment's open drops, so another menu opening before them renamed them and\nhanded them its motion. Edit mode reaches this with one authored menu: the\nconfigure menu drops after the segment's own.\n\nA drop now carries the state key of the `{{ menu }}` or `{{ picker }}` that\ndropped it, and its row is named from that key. Row names are JSON arrays, so no\ntwo spellings meet whatever an id or a key holds, and RowName lives beside the\neffect code so `motion.row` takes only a name a constructor made.\n\nTests add two menus in one segment, one opening before the other's open rows.\nframe-bytes snapshots regenerate: with SGR stripped they equal main's, and the\nSGR count is unchanged.\n"
-        },
-        {
-          "sha": "1475bf74c883b8cee40313392d051bb5c8fae18d",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T04:20:56-07:00",
-          "message": "fix(render): a row's name is fixed where its line is laid\n\nLaw review pass 1 found that naming rows from the finished root lines still\nrenamed them: a segment's dropped menu rows counted after its inline lines, so\nan inline line appearing shifted them, and an `above` body lifting a trigger's\nfirst line shifted the trigger's remaining ones.\n\nA line now carries its row name, built where the segment or container lays it\nand kept through every lift, merge and replay. A segment names its inline lines\nand its dropped menus apart; a composed row takes the first authored placement\nunder its container. lineNames and its counter are gone, and the second copy of\na segment's placement id with them.\n\nTests cover a composed row under a config edit, a head its `when` hides, and a\nmenu row beside a segment's own line. frame-bytes snapshots regenerate: with SGR\nstripped they equal main's, and the SGR count is unchanged.\n"
-        },
-        {
-          "sha": "3e7af4bc2492cfa2c8bf6b47a26a41eca822790b",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T03:54:54-07:00",
-          "message": "fix(render): a row's effect follows the placement that laid it, not its line number\n\nA row's effect object and noise offset were keyed by its line number within its\nkind, so a line appearing above a row (a placement its when shows, a placement\na config edit adds, a line landing in an open body) handed every lower row its\nupper neighbour's effect, and rows whose content had not changed drew other\ncolours.\n\nA line now carries the placement that laid it, and a row is named by that\nplacement and its ordinal among that placement's lines. A composed row is named\nby the first placement an author put under its container: edit mode's chrome\nstands in every tree and its leading + follows a row's siblings, so naming a\nrow from it renamed the row when a placement was added above it.\n\nEvery effect-wearing row's noise offset changes once, so the frame-bytes\nsnapshots regenerate; with colour sequences stripped they are unchanged. The\nper-draw control test found its row by a run holding the control's tag whole,\nwhich an effect's colours can split, so it finds the row by its first word.\n"
-        },
-        {
-          "sha": "a6a824219b3038f732540c67b73d3c2003f2ea8d",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T03:54:53-07:00",
-          "message": "test(until): a script's budget failure is judged by what it says, not by a loader's deprecation warning\n\nThe child runs under tsx, which prints a Node deprecation warning to stderr on\nnewer Node, so comparing the whole of stderr failed there with nothing wrong\nin the script. The child now runs without deprecation warnings.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983",
-      "timestamp": "2026-12-01T10:37:37.156Z",
+      "sha": "6faad76e0c506742b7cb0942c3188194143d94ff",
+      "timestamp": "2026-12-01T11:53:32.384Z",
       "commits": [
         {
-          "sha": "6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-01T10:35:45Z",
-          "message": "chore(release): set `package.json` to 1.246.2\n\n## [1.246.2](https://github.com/promptctl/cc-candybar/compare/v1.246.1...v1.246.2) (2026-12-01)\n\n### Bug Fixes\n\n* **click:** a click the rate limit refused is handled, not a failure ([#1007](https://github.com/promptctl/cc-candybar/issues/1007)) ([9e1e6bc](https://github.com/promptctl/cc-candybar/commit/9e1e6bc1aa5b8a66096d108fb0aa81cf0cc2d5b1))\n"
+          "sha": "6faad76e0c506742b7cb0942c3188194143d94ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T04:52:26-07:00",
+          "message": "fix(render): a row's effect follows the placement that laid it, not its line number (#1008)\n\n* test(until): a script's budget failure is judged by what it says, not by a loader's deprecation warning\n\nThe child runs under tsx, which prints a Node deprecation warning to stderr on\nnewer Node, so comparing the whole of stderr failed there with nothing wrong\nin the script. The child now runs without deprecation warnings.\n\n* fix(render): a row's effect follows the placement that laid it, not its line number\n\nA row's effect object and noise offset were keyed by its line number within its\nkind, so a line appearing above a row (a placement its when shows, a placement\na config edit adds, a line landing in an open body) handed every lower row its\nupper neighbour's effect, and rows whose content had not changed drew other\ncolours.\n\nA line now carries the placement that laid it, and a row is named by that\nplacement and its ordinal among that placement's lines. A composed row is named\nby the first placement an author put under its container: edit mode's chrome\nstands in every tree and its leading + follows a row's siblings, so naming a\nrow from it renamed the row when a placement was added above it.\n\nEvery effect-wearing row's noise offset changes once, so the frame-bytes\nsnapshots regenerate; with colour sequences stripped they are unchanged. The\nper-draw control test found its row by a run holding the control's tag whole,\nwhich an effect's colours can split, so it finds the row by its first word.\n\n* fix(render): a row's name is fixed where its line is laid\n\nLaw review pass 1 found that naming rows from the finished root lines still\nrenamed them: a segment's dropped menu rows counted after its inline lines, so\nan inline line appearing shifted them, and an `above` body lifting a trigger's\nfirst line shifted the trigger's remaining ones.\n\nA line now carries its row name, built where the segment or container lays it\nand kept through every lift, merge and replay. A segment names its inline lines\nand its dropped menus apart; a composed row takes the first authored placement\nunder its container. lineNames and its counter are gone, and the second copy of\na segment's placement id with them.\n\nTests cover a composed row under a config edit, a head its `when` hides, and a\nmenu row beside a segment's own line. frame-bytes snapshots regenerate: with SGR\nstripped they equal main's, and the SGR count is unchanged.\n\n* fix(render): a dropped menu's row is named by the menu that dropped it\n\nLaw review pass 2 found that a menu's rows were still named by their place among\nthe segment's open drops, so another menu opening before them renamed them and\nhanded them its motion. Edit mode reaches this with one authored menu: the\nconfigure menu drops after the segment's own.\n\nA drop now carries the state key of the `{{ menu }}` or `{{ picker }}` that\ndropped it, and its row is named from that key. Row names are JSON arrays, so no\ntwo spellings meet whatever an id or a key holds, and RowName lives beside the\neffect code so `motion.row` takes only a name a constructor made.\n\nTests add two menus in one segment, one opening before the other's open rows.\nframe-bytes snapshots regenerate: with SGR stripped they equal main's, and the\nSGR count is unchanged.\n\n* docs(render): row-naming comments say what the code does\n\nLaw review pass 3 found no major finding and noted two claims wider than the\ncode: a drop's key is a picker's page cursor, not the picker, and a composed\nrow skips only edit chrome, so the settings door can name the first row. The\ncomments and the memory line now say so.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
