@@ -2,6 +2,8 @@ import { SAMPLE_REGION } from "../scripts/lib/draw-fixtures/sample-region.js";
 import { plainOf, textOf, type Frame, type Run } from "../src/render/frame";
 import { unscriptedRuns } from "../scripts/lib/draw-fixtures/fake-launcher";
 import { runUnder, sameDraw } from "./helpers/frame";
+import { buildRig } from "./helpers/rig";
+import { effectsOf, menuTriggerOf } from "./helpers/click";
 // [LAW:verifiable-goals] brandon-effects-2gka.d2i: the whole bar wears a looping
 // effect chosen by `globals.effect`. An effect changes colours and nothing else,
 // starts calm when it comes into force, and `none` draws exactly what the bar
@@ -421,6 +423,102 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
       expectRowStill(drawing(bar, {}), drawing(bar, RUNNING), rowWith("deep row"));
     } finally {
       bar.dispose();
+    }
+  });
+
+  test("a composed row keeps its motion when a config edit adds a placement above it", () => {
+    const withRows = (rows: string): ValidatedConfig =>
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            head: { template: 'the head row' },
+            added: { template: 'a row the edit adds' },
+            left: { template: 'composed row', bg: '#336699' },
+            right: { template: 'and its right half', bg: '#996633' },
+          },
+          root: { v: ["head", ${rows}] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      );
+    const before = renderer(withRows(`{ h: ["left", "right"] }`));
+    const after = renderer(withRows(`"added", { h: ["left", "right"] }`));
+    try {
+      expectRowStill(drawing(before, {}), drawing(after, {}), rowWith("composed row"));
+    } finally {
+      before.dispose();
+      after.dispose();
+    }
+  });
+
+  test("a composed row keeps its effect when the head its `when` hides is shown or hidden", () => {
+    const bar = renderer(
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            head: { template: 'the head row' },
+            lead: { template: 'lead cell' },
+            tail: { template: 'tail cell' },
+          },
+          root: { v: ["head", { h: [{ seg: "lead", when: '${TOOL_RUNNING}' }, "tail"] }] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      ),
+    );
+    try {
+      const hidden = drawing(bar, {});
+      const shown = drawing(bar, RUNNING);
+      for (const [was, now] of [[hidden, shown], [shown, hidden]] as const) {
+        for (const loop of LOOPS) {
+          const effects = new SessionEffects<RenderedLine>("s");
+          was(loop, at(0), effects);
+          const before = was(loop, at(30), effects);
+          const after = now(loop, at(30), effects);
+          // [LAW:verifiable-goals] The same rows, the head cell gone or back.
+          expect(after.rows.length).toBe(before.rows.length);
+          expect(plainOf(after.rows.at(-1)!.runs)).not.toBe(plainOf(before.rows.at(-1)!.runs));
+          // Every row's effect was kept: none was made afresh under a new name.
+          expect(effects.lastFrame()).toMatchObject({ made: 0 });
+        }
+      }
+    } finally {
+      bar.dispose();
+    }
+  });
+
+  test("a segment's dropped menu keeps its motion when the segment draws a line of its own above it", async () => {
+    const rig = buildRig({
+      source: `{
+        actions: { applyTheme: { set: 'theme', from: 'themes' } },
+        segments: {
+          head: { template: 'the head row' },
+          m: { template: 'first{{ if .activity.tool.running }}\\nsecond{{ end }} {{ menu "applyTheme" "▸" "▾" }}' },
+        },
+        root: { v: ["head", "m"] },
+      }`,
+      base: DEFAULT_DSL_CONFIG,
+    });
+    try {
+      const opener = linkUrls(rig.draw().frame).find(
+        (url) => menuTriggerOf(rig.config, effectsOf(url)) !== undefined,
+      );
+      if (opener === undefined) throw new Error("the segment hosts no menu opener");
+      await rig.click(opener);
+      const draw =
+        (payload: object): Draw =>
+        (loop, when, effects) =>
+          rig.draw({
+            payload,
+            at: when,
+            selection: selectionFor(rig.config, { effect: decideEffectName(loop), effects }),
+          }).frame;
+      // The menu's row is the one that lists a theme.
+      expectRowStill(draw({}), draw(RUNNING), rowWith("textual-dark"));
+    } finally {
+      rig.dispose();
     }
   });
 });
