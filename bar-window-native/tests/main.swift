@@ -69,16 +69,29 @@ expect(stacking(presented: true, frontmost: false) == .aboveTerminal,
 expect(stacking(presented: false, frontmost: true) == .hidden,
        "Nothing shows before the first presented frame")
 let ours: pid_t = 100
-func windowRow(layer: Int, pid: pid_t) -> [String: Any] {
-    [kCGWindowLayer as String: layer, kCGWindowOwnerPID as String: pid]
+let called = "cc-candybar-window"
+func windowRow(layer: Int, pid: pid_t, owner: String? = "Safari") -> [String: Any] {
+    var row: [String: Any] = [kCGWindowLayer as String: layer, kCGWindowOwnerPID as String: pid]
+    row[kCGWindowOwnerName as String] = owner
+    return row
 }
-expect(frontmost(windowsAbove: [], ownPID: ours), "Nothing in front of a terminal is the front")
-expect(!frontmost(windowsAbove: [windowRow(layer: 0, pid: 7)], ownPID: ours),
+func front(_ rows: [[String: Any]]) -> Bool {
+    guard let parsed = windowRows(rows) else { fputs("The rows did not parse\n", stderr); exit(1) }
+    return frontmost(windowsAbove: parsed, ownPID: ours, ownName: called)
+}
+expect(front([]), "Nothing in front of a terminal is the front")
+expect(!front([windowRow(layer: 0, pid: 7)]),
        "Another window of the terminal's layer in front puts the bar behind it")
-expect(frontmost(windowsAbove: [windowRow(layer: 3, pid: 7), windowRow(layer: 25, pid: 8)], ownPID: ours),
+expect(front([windowRow(layer: 3, pid: 7), windowRow(layer: 25, pid: 8)]),
        "Menus and floating windows are not in the terminal's layer")
-expect(frontmost(windowsAbove: [windowRow(layer: 0, pid: ours)], ownPID: ours),
+expect(front([windowRow(layer: 0, pid: ours)]),
        "The bar's own window is not in front of its terminal")
-expect(frontmost(windowsAbove: [[kCGWindowOwnerPID as String: 7]], ownPID: ours),
-       "A row that names no layer is not known to be in the terminal's")
+expect(front([windowRow(layer: 0, pid: 201, owner: called)]),
+       "Another session's bar over the same terminal is not in front of it")
+expect(!front([windowRow(layer: 0, pid: 7, owner: nil)]),
+       "A window that names no owner is not a bar")
+expect(windowRows([[kCGWindowOwnerPID as String: pid_t(7)]]) == nil,
+       "A row that names no layer is not read as in front or behind")
+expect(windowRows([[kCGWindowLayer as String: 0]]) == nil,
+       "A row that names no pid is not read as in front or behind")
 print("Geometry expectations passed")

@@ -6,7 +6,10 @@ private enum Refresh: Int {
 }
 
 // The notices that bring another window of the terminal's app in front of the
-// terminal's window, or take one from in front of it.
+// terminal's window, or take one from in front of it. A window of another app
+// raised over the terminal without activating its app reaches none of them:
+// [LAW:no-ambient-temporal-coupling] exception: no notice announces it, so the
+// bar's level is corrected by the next sample, whichever event brings one.
 private let reordersWindows: Set<String> = [
     kAXMainWindowChangedNotification, kAXFocusedWindowChangedNotification, kAXWindowCreatedNotification,
     kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
@@ -34,11 +37,11 @@ func screenFrame(_ id: CGWindowID, pid: pid_t, onscreenOnly: Bool = true) throws
 
 // Whether no other window of the terminal's layer is in front of window `id`.
 func isFrontmost(_ id: CGWindowID) throws -> Bool {
-    guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], id)
-            as? [[String: Any]] else {
+    guard let listed = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], id)
+            as? [[String: Any]], let rows = windowRows(listed) else {
         throw LocationFailure("WindowServer could not list the windows over terminal window \(id)")
     }
-    return frontmost(windowsAbove: rows, ownPID: getpid())
+    return frontmost(windowsAbove: rows, ownPID: getpid(), ownName: ProcessInfo.processInfo.processName)
 }
 
 final class WindowObserver {

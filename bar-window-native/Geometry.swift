@@ -84,14 +84,35 @@ func stacking(presented: Bool, frontmost: Bool) -> Stacking {
     return frontmost ? .floating : .aboveTerminal
 }
 
-// [LAW:effects-at-boundaries] `rows` are the WindowServer's windows in front of
-// the terminal; what they mean is decided here. Terminals live in layer zero,
-// so menus, the Dock and floating windows are not in front of one, and the
-// bar's own windows are not in front of their terminal.
-func frontmost(windowsAbove rows: [[String: Any]], ownPID: pid_t) -> Bool {
-    !rows.contains { row in
-        row[kCGWindowLayer as String] as? Int == 0 && row[kCGWindowOwnerPID as String] as? pid_t != ownPID
+// One window in the WindowServer's list, as the bar reads it. The owner's name
+// is optional in that list; its pid and layer are not.
+struct WindowRow: Equatable {
+    let pid: pid_t
+    let owner: String?
+    let layer: Int
+}
+
+// [LAW:parse-dont-validate] The WindowServer's rows, parsed where they are
+// read. A row that cannot say whose window it is or which layer it is in has no
+// answer to give, so the list fails as a whole rather than counting it as in
+// front or behind by default.
+func windowRows(_ rows: [[String: Any]]) -> [WindowRow]? {
+    var parsed: [WindowRow] = []
+    for row in rows {
+        guard let pid = row[kCGWindowOwnerPID as String] as? pid_t,
+              let layer = row[kCGWindowLayer as String] as? Int else { return nil }
+        parsed.append(WindowRow(pid: pid, owner: row[kCGWindowOwnerName as String] as? String, layer: layer))
     }
+    return parsed
+}
+
+// Whether no other window of the terminal's layer is in front of it. Terminals
+// live in layer zero, so menus, the Dock and floating windows are not in front
+// of one. A bar is not in front of its terminal, and there is one helper per
+// session, so another session's bar over the same terminal is a bar too: a
+// bar is a window of this helper's process or of one running its program.
+func frontmost(windowsAbove rows: [WindowRow], ownPID: pid_t, ownName: String) -> Bool {
+    !rows.contains { $0.layer == 0 && $0.pid != ownPID && $0.owner != ownName }
 }
 
 // All rectangles are in WindowServer points. A full-width footer can be

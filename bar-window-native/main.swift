@@ -7,14 +7,14 @@ func writeObservation(_ observation: TerminalObservation) {
     let output: [String: Any]
     switch observation {
     case .locating: output = ["kind": "hidden", "reason": "Locating terminal tab"]
-    case let .visible(window, frame, measurement, _):
+    case let .visible(window, frame, measurement, frontmost):
         let grid: [String: Any]
         switch measurement {
         case let .measured(cells):
             grid = ["kind": "measured", "cell": rect(cells.firstCell), "rows": cells.rows, "columns": cells.columns]
         case let .remeasuring(reason), let .unavailable(reason): grid = ["kind": "unavailable", "reason": reason]
         }
-        output = ["kind": "visible", "window": window, "frame": rect(frame), "grid": grid]
+        output = ["kind": "visible", "window": window, "frame": rect(frame), "grid": grid, "frontmost": frontmost]
     case let .hidden(reason): output = ["kind": "hidden", "reason": reason]
     case let .unavailable(reason): output = ["kind": "unavailable", "reason": reason]
     }
