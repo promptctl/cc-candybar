@@ -4,15 +4,22 @@
     {
       "version": "pr-1009",
       "ref": "refs/pull/1009/merge",
-      "sha": "ee209b93cbf547e2c7ecbbbc9761443a56f43d6e",
-      "timestamp": "2026-12-01T12:04:27.810Z",
+      "sha": "d71f25e45f1d309ff2af8dd28ff7c9d0a20ef951",
+      "timestamp": "2026-12-01T12:15:16.573Z",
       "commits": [
         {
-          "sha": "ee209b93cbf547e2c7ecbbbc9761443a56f43d6e",
+          "sha": "d71f25e45f1d309ff2af8dd28ff7c9d0a20ef951",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T05:03:15-07:00",
-          "message": "Merge 6c716293c6be16635a05f5e4237f185b7187883d into 6faad76e0c506742b7cb0942c3188194143d94ff\n"
+          "timestamp": "2026-12-01T12:14:09Z",
+          "message": "Merge c42675c561f2ac00526fa88bacc65c2ee051cc8d into 6faad76e0c506742b7cb0942c3188194143d94ff\n"
+        },
+        {
+          "sha": "c42675c561f2ac00526fa88bacc65c2ee051cc8d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T05:13:51-07:00",
+          "message": "fix(bench): the first-draw guard asks the view, and nothing but the draw is timed\n\nA view knows whether it has drawn, so the guard reads that instead of a\nrecord the fixtures keep beside it. The timed step takes an already\nsettled sample, so it cannot time a settle, and the warm-up rule now lives\nin one repeat that every benchmark shares.\n\n- ViewParts.hasDrawn is the one fact; the fixture's drawnOver is gone.\n- timeFirstDraw is synchronous over a SettledSample: guard, then draw.\n- repeatMeasured owns the warm-up rule; repeat is composed from it.\n- The stages derive their globals from the prepared config's own\n  effective(), as the daemon does.\n- The bench tests draw from a checkout they made.\n- A draw is pinned not to start a run the bind did not, which is what\n  lets a prepare settle and leave the first draw to its caller.\n"
         },
         {
           "sha": "6c716293c6be16635a05f5e4237f185b7187883d",
