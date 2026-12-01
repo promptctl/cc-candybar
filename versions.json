@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1002",
+      "ref": "refs/pull/1002/merge",
+      "sha": "eecf653aec3c19ab9a2f021bd508955173d4fe16",
+      "timestamp": "2026-12-01T06:08:12.650Z",
+      "commits": [
+        {
+          "sha": "eecf653aec3c19ab9a2f021bd508955173d4fe16",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T06:07:07Z",
+          "message": "Merge c4a81ddc14a67dc27565724b92d83e577f2ddfed into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "c4a81ddc14a67dc27565724b92d83e577f2ddfed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T23:06:56-07:00",
+          "message": "fix(ci): every run asks npm to refuse an identity outside its environment\n\nThe npm half of who publishes was a one-time hand check at merge, on the\npremise that only the owner's login can read it. npm's CLI gets its\npublish token by POSTing the job's OIDC token to npm's exchange, so any\njob can ask. npm-trust holds an identity outside the npm environment and\nasks for each package publish ships; it passes only on npm's answer for\nno matching trusted publisher. A publisher that names no environment,\nleft after the switch or added later, now fails the gate on the next\nrun of any kind. A token npm hands back is never printed, and any other\nanswer, a network error or a fork run without an identity fails it.\n"
+        },
+        {
+          "sha": "d2d76b9cb8879ae13ee1594ba88d13e6fbd5c69a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:50:22-07:00",
+          "message": "fix(ci): every run's gate reads the npm environment's policy\n\nThe check moves from publish into the checks job, which every pull\nrequest, main push and tag runs, and which gates Test and so publish.\nThis PR's own CI now proves the job's token can read the policy, and a\ndeleted or widened environment fails the next run of any kind instead\nof the next release. The check also reads admin bypass, which is part\nof the applied protection, and the environment's name is one YAML\nanchor that publish and the check both read.\n\nThe publish header and the mac-apps attest comment claimed no job\nrunning third-party code can attest; the attesting job runs\nthird-party actions. They now say what publish checks against.\npricing.yml's checkout pin cites one-source-of-truth.\n"
+        },
+        {
+          "sha": "28d5e64c3aa56bd761c952c88e1c72e3f9a566b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:27:32-07:00",
+          "message": "fix(ci): the pricing push's admin token shares its job with no third-party code but the checkout\n\nEvery step in a job shares its files and PATH, so handing GH_TOKEN to\nthe push step alone left it within reach of setup-node, which could\nplant a `git` or a git config the push then runs. The transform needs\nonly `node:fs`, so it runs on the runner's own Node and setup-node is\ngone. The job's own token only reads, since the push authenticates with\nGH_TOKEN, and the push writes to main by name instead of to whatever ref\na dispatch named, which for a tag resolved to the tag.\n\nTicket: brandon-unfiled-3248.didw\n"
+        },
+        {
+          "sha": "c70abe36ef4b8db1ca8965aee57615e4d5a6f6ac",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:27:32-07:00",
+          "message": "fix(ci): a publish stops when the npm environment admits more than release tags\n\nThe npm environment's tag-only deployment policy is what keeps every\nref but a `v*` tag from the identity npm accepts, and it lives in\nGitHub's settings. GitHub recreates a deleted environment with no\npolicy the first time a job names it, so a deleted or widened\nenvironment would reopen publishing to any ref while every release\nstill passed. Publish now reads the policy first and stops the release\nwhen it is anything but `v*` tags alone.\n\nThe comments now say which setting holds which fact, and that whoever\ncan push a `v*` tag picks the workflow that publishes. The build URL\nhandler's comment no longer claims it takes nothing from npm, and the\nnpm pin keeps its law citation.\n\nTicket: brandon-unfiled-3248.didw\n"
+        },
+        {
+          "sha": "fef70f936c96329f29c12d977bd1457a9425bdaa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:02:44-07:00",
+          "message": "fix(ci): the pricing update's admin token reaches only its push\n\nThe pricing workflow checked out with GH_TOKEN, an admin's token, and the\ncheckout kept it in .git/config for every later step, setup-node included.\nThird-party code holding it could push a `v*` tag, and a tag is what the npm\nenvironment admits for a publish.\n\nThe checkout now keeps no credential, and the push step alone gets the token.\nThis is how the release job already handles it.\n"
+        },
+        {
+          "sha": "cf54611b2a2f5c5affd0646dd503d145cdeb1485",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:02:43-07:00",
+          "message": "fix(ci): npm takes a publish only from the publish job on a release tag\n\nnpm trusted publishing checks a token's repository and workflow file, and an\nenvironment only when the trusted publisher names one. None did, so every job\nof release.yml granted id-token: write, on any ref, held a token npm accepts:\nbuild-url-handler, which runs third-party actions, and any job a pushed pull\nrequest's own copy of release.yml grants it.\n\nPublish now runs in the npm environment, whose deployment policy admits only\na `v*` tag, with admin bypass off. Each @promptctl package's trusted publisher\nnames that environment, so npm refuses a token from any other job and from a\nrun on any other ref.\n\nbuild-url-handler still runs no package code, since publish ships the Mac\napps it attests.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1004",
       "ref": "refs/pull/1004/merge",
       "sha": "2e2429c1a943d34c998c749923f0c93a1f3a3504",
@@ -56,56 +113,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T22:10:59-07:00",
           "message": "test(config-discovery): the trust-book answer case holds the clock that polls the book\n\nThe case alternated its answer on every retry round and asserted the\nanswer written last, so a move from an earlier round that landed during\na later one read as a failure (main's Release run on 5ba4adc26). The\nbook reaches this rig's discovery only through the poll sweep, which\nruns on the rig's clock, so the case now holds that clock, records one\nanswer, and advances past one poll: no rounds, no late event.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1002",
-      "ref": "refs/pull/1002/merge",
-      "sha": "ad095a201e5dca2e4d7ec69637d4de734e74f8e0",
-      "timestamp": "2026-12-01T05:51:36.625Z",
-      "commits": [
-        {
-          "sha": "ad095a201e5dca2e4d7ec69637d4de734e74f8e0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T05:50:33Z",
-          "message": "Merge d2d76b9cb8879ae13ee1594ba88d13e6fbd5c69a into ed0ee59353bf1942c040178949656570bf85559a\n"
-        },
-        {
-          "sha": "d2d76b9cb8879ae13ee1594ba88d13e6fbd5c69a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T22:50:22-07:00",
-          "message": "fix(ci): every run's gate reads the npm environment's policy\n\nThe check moves from publish into the checks job, which every pull\nrequest, main push and tag runs, and which gates Test and so publish.\nThis PR's own CI now proves the job's token can read the policy, and a\ndeleted or widened environment fails the next run of any kind instead\nof the next release. The check also reads admin bypass, which is part\nof the applied protection, and the environment's name is one YAML\nanchor that publish and the check both read.\n\nThe publish header and the mac-apps attest comment claimed no job\nrunning third-party code can attest; the attesting job runs\nthird-party actions. They now say what publish checks against.\npricing.yml's checkout pin cites one-source-of-truth.\n"
-        },
-        {
-          "sha": "28d5e64c3aa56bd761c952c88e1c72e3f9a566b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T22:27:32-07:00",
-          "message": "fix(ci): the pricing push's admin token shares its job with no third-party code but the checkout\n\nEvery step in a job shares its files and PATH, so handing GH_TOKEN to\nthe push step alone left it within reach of setup-node, which could\nplant a `git` or a git config the push then runs. The transform needs\nonly `node:fs`, so it runs on the runner's own Node and setup-node is\ngone. The job's own token only reads, since the push authenticates with\nGH_TOKEN, and the push writes to main by name instead of to whatever ref\na dispatch named, which for a tag resolved to the tag.\n\nTicket: brandon-unfiled-3248.didw\n"
-        },
-        {
-          "sha": "c70abe36ef4b8db1ca8965aee57615e4d5a6f6ac",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T22:27:32-07:00",
-          "message": "fix(ci): a publish stops when the npm environment admits more than release tags\n\nThe npm environment's tag-only deployment policy is what keeps every\nref but a `v*` tag from the identity npm accepts, and it lives in\nGitHub's settings. GitHub recreates a deleted environment with no\npolicy the first time a job names it, so a deleted or widened\nenvironment would reopen publishing to any ref while every release\nstill passed. Publish now reads the policy first and stops the release\nwhen it is anything but `v*` tags alone.\n\nThe comments now say which setting holds which fact, and that whoever\ncan push a `v*` tag picks the workflow that publishes. The build URL\nhandler's comment no longer claims it takes nothing from npm, and the\nnpm pin keeps its law citation.\n\nTicket: brandon-unfiled-3248.didw\n"
-        },
-        {
-          "sha": "fef70f936c96329f29c12d977bd1457a9425bdaa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T22:02:44-07:00",
-          "message": "fix(ci): the pricing update's admin token reaches only its push\n\nThe pricing workflow checked out with GH_TOKEN, an admin's token, and the\ncheckout kept it in .git/config for every later step, setup-node included.\nThird-party code holding it could push a `v*` tag, and a tag is what the npm\nenvironment admits for a publish.\n\nThe checkout now keeps no credential, and the push step alone gets the token.\nThis is how the release job already handles it.\n"
-        },
-        {
-          "sha": "cf54611b2a2f5c5affd0646dd503d145cdeb1485",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T22:02:43-07:00",
-          "message": "fix(ci): npm takes a publish only from the publish job on a release tag\n\nnpm trusted publishing checks a token's repository and workflow file, and an\nenvironment only when the trusted publisher names one. None did, so every job\nof release.yml granted id-token: write, on any ref, held a token npm accepts:\nbuild-url-handler, which runs third-party actions, and any job a pushed pull\nrequest's own copy of release.yml grants it.\n\nPublish now runs in the npm environment, whose deployment policy admits only\na `v*` tag, with admin bypass off. Each @promptctl package's trusted publisher\nnames that environment, so npm refuses a token from any other job and from a\nrun on any other ref.\n\nbuild-url-handler still runs no package code, since publish ships the Mac\napps it attests.\n"
         }
       ]
     },
