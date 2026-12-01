@@ -26,14 +26,12 @@ import { SERVER_REPLACED, type TmuxHint } from "../tmux-hint.js";
 export const serverObserverHookPrefix = "ccb_observer_";
 
 // `rate-limited`: launch.ts refused to spawn, so tmux never ran — a fact about
-// the caller's cadence, not about tmux. `repeat` is that refusal of a call the
-// interval began with, so its work is done. `gone`: the server this call addresses
+// the caller's cadence, not about tmux. `gone`: the server this call addresses
 // is not at the socket, because none runs there (`absent`) or another does
 // (`replaced`); every other failure is `failed`.
 export type TmuxRun =
   | { readonly kind: "ok"; readonly stdout: string }
   | { readonly kind: "rate-limited"; readonly reason: string }
-  | { readonly kind: "repeat"; readonly reason: string }
   | {
       readonly kind: "gone";
       readonly why: "absent" | "replaced";
@@ -114,8 +112,8 @@ function tmuxRun(
   socket: string,
 ): TmuxRun {
   if (result.ok) return { kind: "ok", stdout: result.stdout };
-  if (result.reason === "rate-limited" || result.reason === "repeat") {
-    return { kind: result.reason, reason: failureText(result) };
+  if (result.reason === "rate-limited") {
+    return { kind: "rate-limited", reason: failureText(result) };
   }
   const refused = result.reason === "non-zero";
   const replaced = refused && guardMissed(result.stderr);

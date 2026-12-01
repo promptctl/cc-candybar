@@ -792,7 +792,7 @@ describe("launch — per-category rate-limit", () => {
   it("rate-limited rejection happens BEFORE the binary is invoked", async () => {
     // First call against a missing binary records a normal spawn-error and
     // arms the rate-limit timer. Second call must short-circuit with
-    // "repeat" — proving the gate runs before spawn-error attribution.
+    // "rate-limited" — proving the gate runs before spawn-error attribution.
     const first = await launch({
       ...OWNER_CONTEXT,
       bin: "/nonexistent/binary-rate-x9k7",
@@ -807,7 +807,7 @@ describe("launch — per-category rate-limit", () => {
       category: "click.pbcopy",
     });
     expect(second.ok).toBe(false);
-    if (!second.ok) expect(second.reason).toBe("repeat");
+    if (!second.ok) expect(second.reason).toBe("rate-limited");
   });
 });
 
@@ -1006,7 +1006,7 @@ describe("a launcher's scope", () => {
     expect(await launch(once)).toMatchObject({ ok: true });
     expect(await launch(once)).toMatchObject({
       ok: false,
-      reason: "repeat",
+      reason: "rate-limited",
     });
     scoped({});
     expect(await launch(once)).toMatchObject({ ok: true });
@@ -1025,7 +1025,7 @@ describe("a launcher's scope", () => {
       category: "click.open",
     } as const;
     expect(await launch(once)).toMatchObject({ ok: true });
-    expect(await launch(once)).toMatchObject({ reason: "repeat" });
+    expect(await launch(once)).toMatchObject({ reason: "rate-limited" });
     expect(refused).toEqual(["click.open"]);
 
     closing.abort();
@@ -1097,8 +1097,8 @@ describe("a launcher's scope", () => {
 
     expect(launchJobSync(once, files)).toEqual({
       ok: false,
-      reason: "repeat",
-      error: expect.stringContaining("click.open launch just served"),
+      reason: "rate-limited",
+      error: expect.stringContaining("rate-limited: click.open"),
     });
   });
 

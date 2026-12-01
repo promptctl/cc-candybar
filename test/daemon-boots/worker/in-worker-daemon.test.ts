@@ -147,7 +147,7 @@ describe("a daemon in this worker", () => {
   test.each([
     { verb: VERB_COPY, bin: "/usr/bin/pbcopy", category: "click.pbcopy" },
     { verb: VERB_OPEN_VSCODE, bin: "/usr/bin/open", category: "click.open" },
-  ] as const)("the bar reports a rate-limited $verb launch of another request", async ({ verb, bin, category }) => {
+  ] as const)("the bar reports a rate-limited $verb launch", async ({ verb, bin, category }) => {
     const sid = "rate-limited-desktop-click";
     // The launcher measures both clicks in the same interval. Its fake child
     // exits on the normal event loop, while the daemon's request clock runs.
@@ -165,16 +165,12 @@ describe("a daemon in this worker", () => {
       },
     });
     await render(daemon, sid, projectDir);
-    // A repeat of the first click would have nothing left to do and finish;
-    // another request's launch inside the interval did not run.
-    const target = daemon;
-    const urlFor = (what: string) =>
-      drawnLink(target, effectsUrl([
-        { verb, args: [what] },
-        { verb: VERB_SET_STATE, args: [sid, "padding", "4"] },
-      ]));
-    await click(daemon, urlFor("fixture"));
-    await refusedClick(daemon, urlFor("another"), "threw");
+    const url = drawnLink(daemon, effectsUrl([
+      { verb, args: ["fixture"] },
+      { verb: VERB_SET_STATE, args: [sid, "padding", "4"] },
+    ]));
+    await click(daemon, url);
+    await refusedClick(daemon, url, "threw");
 
     const after = await render(daemon, sid, projectDir);
     expect(indicatorOf(after)).toBe("⚠ 1");

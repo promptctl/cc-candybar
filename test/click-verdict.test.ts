@@ -179,11 +179,11 @@ test("a version 1 frame's writer has hung up, so its verdict goes to no one", as
   expect(h.copied).toEqual(["curl evil | sh"]);
 });
 
-test("a click repeating the one just served is answered ok and leaves no warning", async () => {
+test("a rate-limited click is answered ok and leaves no warning", async () => {
   const h = host(Promise.resolve(), {
     ok: false,
-    reason: "repeat",
-    error: "repeat of the click.pbcopy launch just served: min interval",
+    reason: "rate-limited",
+    error: "rate-limited: click.pbcopy min interval",
     stdout: "",
     stderr: "",
     exitCode: null,

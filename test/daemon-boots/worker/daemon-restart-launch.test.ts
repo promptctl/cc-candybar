@@ -151,7 +151,7 @@ esac
       ok: true,
     });
     expect(await first.daemon.launcher.launch(open)).toMatchObject({
-      reason: "repeat",
+      reason: "rate-limited",
     });
 
     await (await first.daemon.close()).settled;

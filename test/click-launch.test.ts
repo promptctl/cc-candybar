@@ -41,7 +41,7 @@ describe("clickLaunch", () => {
     });
   });
 
-  test("a launch the rate limit refused fails with its reason", async () => {
+  test("a launch the rate limit refused is a finished click, and its act line says why", async () => {
     await expect(
       clickLaunch(
         async () => ({
@@ -58,11 +58,8 @@ describe("clickLaunch", () => {
         "copied",
       ),
     ).resolves.toEqual({
-      outcome: {
-        kind: "failed",
-        reason: expect.stringMatching(/^pbcopy not run: /),
-      },
-      said: expect.stringMatching(/^pbcopy not run: /),
+      outcome: { kind: "ok" },
+      said: "too many click.pbcopy launches",
     });
   });
 
