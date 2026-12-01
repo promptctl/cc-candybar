@@ -5,10 +5,13 @@
 // Nor does a job whose outputs reach one: only that job can write its
 // outputs, so the job that reads them acts on whatever it ran.
 //
-// [LAW:no-silent-failure] What this cannot read counts against the job: a
-// secret reached by an expression, an input that is still an expression once
-// its caller's inputs are bound, an action at a ref it has no rule for, a
-// workflow a job calls. Each is reported, never passed as harmless.
+// It reads the actions a job uses, not the commands it runs: what a `run`
+// step does is its author's to keep off the cache.
+// [LAW:no-silent-failure] Within that, what this cannot read counts against
+// the job: a secret reached by an expression, an input that is still an
+// expression once its caller's inputs are bound, an action at a ref it has no
+// rule for, a workflow a job calls. Each is reported, never passed as
+// harmless.
 
 type Level = "read" | "write" | "none";
 
