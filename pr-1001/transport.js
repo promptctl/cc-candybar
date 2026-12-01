@@ -59209,9 +59209,12 @@ Subcommands:
                            the experimental lane this stream serves,
                            which streams only while its toggle in the settings
                            menu's ${LANE_PLACES} is on.
-  bar-pane PANE            Draw the bar of the Claude Code session in tmux
-                           pane PANE (e.g. %3) in this pane, as the daemon
-                           pushes it, while this pane is shown. The bar is
+  bar-pane PANE SERVER INSTANCE
+                           Draw the bar of the Claude Code session in tmux
+                           pane PANE (e.g. %3), whose tmux server has pid
+                           SERVER, in this pane, as the daemon pushes it,
+                           while this pane is shown. INSTANCE is the managed
+                           instance id the host starts it with. The bar is
                            drawn at PANE's width, so split PANE with -v for a
                            pane under it that fits. Experimental:
                            runs while ${LANES.pane.label} is on in the settings
@@ -99835,7 +99838,7 @@ var TmuxService = class {
       name: "tmux",
       scope: "pane",
       keyOf: paneKey,
-      fields: (hint) => `pane=${valueOf(hint.pane)} socket=${valueOf(hint.socket)}`,
+      fields: (hint) => `pane=${valueOf(hint.pane)} server=${hint.server} socket=${valueOf(hint.socket)}`,
       read: (hint) => askSessionName(opts.launcher, hint),
       every: () => ({ okMs: NAME_PERIOD_MS, failedMs: NAME_PERIOD_MS }),
       watch: NO_WATCH,
@@ -104717,7 +104720,7 @@ var WindowFollowers = class {
           const closed = !result.ok && result.reason === "non-zero" && result.exitCode === SOURCE_PANE_CLOSED;
           this.report(
             sid,
-            closed ? "Claude's tmux pane closed" : reason || (result.ok ? "Window follower exited" : whyFailed(result))
+            reason || (closed ? "Claude's tmux pane closed" : result.ok ? "Window follower exited" : whyFailed(result))
           );
           const inRow = follower.found ? 1 : ended + 1;
           if (closed)
@@ -109580,20 +109583,18 @@ async function read2(launcher, hint) {
   const snapshot = { inMode: mode !== "0", screen };
   return { kind: "screen", snapshot };
 }
-function pasteLineCommands(pane, buffer, before) {
-  return [
-    ["load-buffer", "-b", buffer, "-"],
-    ...before.length === 0 ? [] : [["send-keys", "-t", pane, ...before]],
-    ["paste-buffer", "-p", "-d", "-b", buffer, "-t", pane],
-    ["send-keys", "-t", pane, "Enter"]
-  ];
-}
+var pasteLineCommands = (pane) => [
+  ["load-buffer", "-b", BUFFER, "-"],
+  ["send-keys", "-t", pane, "C-s"],
+  ["paste-buffer", "-p", "-d", "-b", BUFFER, "-t", pane],
+  ["send-keys", "-t", pane, "Enter"]
+];
 async function type2(launcher, hint, line) {
   const run2 = await tmux(
     launcher,
     hint,
     "claude-input.type",
-    pasteLineCommands(hint.pane, BUFFER, ["C-s"]),
+    pasteLineCommands(hint.pane),
     line
   );
   if (run2.kind === "gone") return { kind: "refused", reason: run2.reason };

@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1001",
+      "ref": "refs/pull/1001/merge",
+      "sha": "b8a87eeadcd1f576b1e354707a0bf592558587f3",
+      "timestamp": "2026-12-01T05:06:30.875Z",
+      "commits": [
+        {
+          "sha": "b8a87eeadcd1f576b1e354707a0bf592558587f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T05:05:19Z",
+          "message": "Merge d71f36d537bbe0128b5a768a980917e4efdd7145 into 5ba4adc2685fcfeffef7ccbc242edb996efb578b\n"
+        },
+        {
+          "sha": "d71f36d537bbe0128b5a768a980917e4efdd7145",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:05:07-07:00",
+          "message": "fix(pane-identity): a follower that closed for a replaced server says so, and the bar pane ends on a server that is gone\n\nReview pass 2 of #1001. The host reported every exit-66 follower as 'pane closed', discarding the cause the follower had sent; it now reports what the follower last said. The bar pane's patience counted a gone server as a miss and waited out five seconds; it ends at once, and it checks that its own $TMUX names the server the host did. The name lookup's refresh line carries the server. `pasteLineCommands` loses its unvaried parameters. Each child argv codec has a round-trip test, and `--help` states the bar-pane argv.\n"
+        },
+        {
+          "sha": "d98ad67e6887510dbaa73229aa6ca8c88fbb8d0d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T21:48:02-07:00",
+          "message": "refactor(pane-identity): a server gone is its own tmux result, and each child's argv has one codec\n\nReview pass 1 of #1001. `TmuxRun` gains `gone` (absent or replaced) in place of an optional flag on `failed`, so every lane must handle it; the runner drops its `named` mode and the unused abort signal, takes non-empty command lists, quotes with the shared quoter, and owns the one command-list-to-argv encoder the status migration also uses. The window follower reports a replaced server as such rather than as a closed pane. The bar-pane and bar-window argv are spelled and read in one module each, and every server-pid text is read by `parseServerPid`.\n"
+        },
+        {
+          "sha": "e5459b3680ab6d91e27ba48f38f0bfc0e97079e5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T16:50:57-07:00",
+          "message": "fix(pane-identity): every tmux call that addresses a pane is made on the server its hint names\n\nA server can be replaced at one socket, and its panes are numbered afresh, so a\ncall by socket and pane id alone reached the replacement's pane of the same id\nwhenever the host had no view of the socket to refuse it.\n\nOne runner now sends each pane call as a single if-shell on the hint's server\npid; another server at the socket fails it as a server gone. A window follower\nends, a slash line is refused, a session-name lookup fails, and the bar pane's\nown checks in lane-edge fold into the same guard. The follower and the bar pane\nare told the source's server by the host that starts them.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1002",
       "ref": "refs/pull/1002/merge",
       "sha": "fe2aaaa6df684daebfb4164277ebd186c12f2fc4",
@@ -27,35 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T22:02:43-07:00",
           "message": "fix(ci): npm takes a publish only from the publish job on a release tag\n\nnpm trusted publishing checks a token's repository and workflow file, and an\nenvironment only when the trusted publisher names one. None did, so every job\nof release.yml granted id-token: write, on any ref, held a token npm accepts:\nbuild-url-handler, which runs third-party actions, and any job a pushed pull\nrequest's own copy of release.yml grants it.\n\nPublish now runs in the npm environment, whose deployment policy admits only\na `v*` tag, with admin bypass off. Each @promptctl package's trusted publisher\nnames that environment, so npm refuses a token from any other job and from a\nrun on any other ref.\n\nbuild-url-handler still runs no package code, since publish ships the Mac\napps it attests.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1001",
-      "ref": "refs/pull/1001/merge",
-      "sha": "4fcb44b363116b9a723e4ba2f0510521370b10b4",
-      "timestamp": "2026-12-01T04:49:18.755Z",
-      "commits": [
-        {
-          "sha": "4fcb44b363116b9a723e4ba2f0510521370b10b4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T04:48:10Z",
-          "message": "Merge d98ad67e6887510dbaa73229aa6ca8c88fbb8d0d into 5ba4adc2685fcfeffef7ccbc242edb996efb578b\n"
-        },
-        {
-          "sha": "d98ad67e6887510dbaa73229aa6ca8c88fbb8d0d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T21:48:02-07:00",
-          "message": "refactor(pane-identity): a server gone is its own tmux result, and each child's argv has one codec\n\nReview pass 1 of #1001. `TmuxRun` gains `gone` (absent or replaced) in place of an optional flag on `failed`, so every lane must handle it; the runner drops its `named` mode and the unused abort signal, takes non-empty command lists, quotes with the shared quoter, and owns the one command-list-to-argv encoder the status migration also uses. The window follower reports a replaced server as such rather than as a closed pane. The bar-pane and bar-window argv are spelled and read in one module each, and every server-pid text is read by `parseServerPid`.\n"
-        },
-        {
-          "sha": "e5459b3680ab6d91e27ba48f38f0bfc0e97079e5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T16:50:57-07:00",
-          "message": "fix(pane-identity): every tmux call that addresses a pane is made on the server its hint names\n\nA server can be replaced at one socket, and its panes are numbered afresh, so a\ncall by socket and pane id alone reached the replacement's pane of the same id\nwhenever the host had no view of the socket to refuse it.\n\nOne runner now sends each pane call as a single if-shell on the hint's server\npid; another server at the socket fails it as a server gone. A window follower\nends, a slash line is refused, a session-name lookup fails, and the bar pane's\nown checks in lane-edge fold into the same guard. The follower and the bar pane\nare told the source's server by the host that starts them.\n"
         }
       ]
     },
