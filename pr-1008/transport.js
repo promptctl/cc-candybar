@@ -80238,7 +80238,7 @@ function pickerFuncs(runtime, activeSegment) {
         const band = bandFor(active2.palette, active2.disclosure, drawnAt);
         const [, ...rows] = apply5.library === void 0 ? [] : draw2(band.plane);
         if (rows.length === 0) return draw2(active2.bg)[0];
-        active2.drops.push(...rows);
+        active2.drops.push(...rows.map((row) => ({ key: page2.key, body: row })));
         return draw2(band.state)[0];
       },
       argTypes: ["string", "string", "bool"],
@@ -80676,7 +80676,9 @@ function renderMenu(applyName, displays, options, runtime) {
       closeOn(placement.palette, plane, drawnAt)
     );
   };
-  placement.drops.push(...open2 ? body() : []);
+  placement.drops.push(
+    ...(open2 ? body() : []).map((row) => ({ key: stateKey, body: row }))
+  );
   return glyph;
 }
 var isDict = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -80902,8 +80904,9 @@ function splitCellsIntoLines(cells) {
 }
 
 // src/dsl/node-registry.ts
-var segmentRow = (id2, band, nth) => `seg:${id2}.${band}#${nth}`;
-var composedRow = (id2) => `row:${id2}`;
+var segmentRow = (id2, nth) => JSON.stringify(["seg", id2, nth]);
+var dropRow = (id2, key, nth) => JSON.stringify(["drop", id2, key, nth]);
+var composedRow = (id2) => JSON.stringify(["row", id2]);
 function composedRowOf(container) {
   const placed2 = [...walkNodes(container)].filter(
     (node) => node.kind === "segment"
@@ -80966,7 +80969,7 @@ function layoutRows(node, shown) {
           cells: [{ name: n.name, address, settings: n.settings }],
           band: "own",
           place: "flow",
-          row: segmentRow(n.placement.id, "own", 0)
+          row: segmentRow(n.placement.id, 0)
         }
       ];
     }
@@ -81218,19 +81221,23 @@ function drawnRows2(segment, layoutOf, id2) {
     }),
     band: "own",
     place: "flow",
-    row: segmentRow(id2, "own", i)
+    row: segmentRow(id2, i)
   }));
   return {
     styles,
     inline,
-    drops: drops.map((body, i) => ({
-      cells: applySegmentLayout(fragmentsToCells([body], styles.band), {
+    drops: drops.map((drop, i) => ({
+      cells: applySegmentLayout(fragmentsToCells([drop.body], styles.band), {
         ...layout,
         baseStyle: styles.band
       }),
       band: "deeper",
       place: "flow",
-      row: segmentRow(id2, "deeper", i)
+      row: dropRow(
+        id2,
+        drop.key,
+        drops.slice(0, i).filter((each) => each.key === drop.key).length
+      )
     }))
   };
 }
@@ -81268,7 +81275,7 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
       }),
       band: "own",
       place: "flow",
-      row: segmentRow(node.placement.id, "own", nth)
+      row: segmentRow(node.placement.id, nth)
     })),
     drops: []
   };
@@ -81302,7 +81309,7 @@ function brokenSegment(node, scope, ctx, message) {
       ),
       band: "own",
       place: "flow",
-      row: segmentRow(node.placement.id, "own", 0)
+      row: segmentRow(node.placement.id, 0)
     }
   ];
 }

@@ -4,15 +4,22 @@
     {
       "version": "pr-1008",
       "ref": "refs/pull/1008/merge",
-      "sha": "b92bee889c12fc5ab36bf19dca38550d6f9ed7ac",
-      "timestamp": "2026-12-01T11:22:47.067Z",
+      "sha": "e9b26f872c0dc7c4b3fa41449c1226f7ccf7c7d2",
+      "timestamp": "2026-12-01T11:39:16.700Z",
       "commits": [
         {
-          "sha": "b92bee889c12fc5ab36bf19dca38550d6f9ed7ac",
+          "sha": "e9b26f872c0dc7c4b3fa41449c1226f7ccf7c7d2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T11:21:24Z",
-          "message": "Merge 1475bf74c883b8cee40313392d051bb5c8fae18d into 6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983\n"
+          "timestamp": "2026-12-01T11:38:19Z",
+          "message": "Merge 4efe9cf2b338f631563b491221b4ac58e2a6dfab into 6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983\n"
+        },
+        {
+          "sha": "4efe9cf2b338f631563b491221b4ac58e2a6dfab",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T04:38:02-07:00",
+          "message": "fix(render): a dropped menu's row is named by the menu that dropped it\n\nLaw review pass 2 found that a menu's rows were still named by their place among\nthe segment's open drops, so another menu opening before them renamed them and\nhanded them its motion. Edit mode reaches this with one authored menu: the\nconfigure menu drops after the segment's own.\n\nA drop now carries the state key of the `{{ menu }}` or `{{ picker }}` that\ndropped it, and its row is named from that key. Row names are JSON arrays, so no\ntwo spellings meet whatever an id or a key holds, and RowName lives beside the\neffect code so `motion.row` takes only a name a constructor made.\n\nTests add two menus in one segment, one opening before the other's open rows.\nframe-bytes snapshots regenerate: with SGR stripped they equal main's, and the\nSGR count is unchanged.\n"
         },
         {
           "sha": "1475bf74c883b8cee40313392d051bb5c8fae18d",
