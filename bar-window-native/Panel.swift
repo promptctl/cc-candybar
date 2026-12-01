@@ -138,7 +138,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         case .locating: hide("hidden", "Locating terminal tab")
         case let .hidden(reason): hide("hidden", reason)
         case let .unavailable(reason): hide("unavailable", reason)
-        case let .visible(id, window, grid):
+        case let .visible(id, window, grid, frontmost):
             let cell: CGSize
             if case let .measured(cells) = grid { cell = cells.firstCell.size }
             else { cell = dockFontSize }
@@ -176,14 +176,13 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                     if case let .failure(error) = result { self?.fail(error.localizedDescription) }
                 }
             }
-            guard let above = windowsAbove(id, excluding: panel.windowNumber) else {
-                hide("unavailable", "WindowServer could not list the windows over the terminal"); return
-            }
-            // [LAW:effects-at-boundaries] `stacking` decides; this applies it.
-            switch stacking(terminal: id, presented: hasPresentedFrame, windowsAbove: above) {
+            // [LAW:effects-at-boundaries] `stacking` decides; this applies it. The
+            // floating level stays until the observer reports another window in
+            // front of the terminal, so that report is what ends it.
+            switch stacking(presented: hasPresentedFrame, frontmost: frontmost) {
             case .hidden: panel.orderOut(nil)
-            case .aboveAll: panel.isFloatingPanel = true; panel.order(.above, relativeTo: 0)
-            case let .above(window): panel.isFloatingPanel = false; panel.order(.above, relativeTo: Int(window))
+            case .floating: panel.isFloatingPanel = true; panel.order(.above, relativeTo: 0)
+            case .aboveTerminal: panel.isFloatingPanel = false; panel.order(.above, relativeTo: Int(id))
             }
             state("ready")
         }
@@ -215,7 +214,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         case .locating: message["state"] = "locating"
         case let .hidden(reason): message["state"] = "hidden"; message["reason"] = reason
         case let .unavailable(reason): message["state"] = "unavailable"; message["reason"] = reason
-        case let .visible(_, _, grid):
+        case let .visible(_, _, grid, _):
             message["state"] = "visible"
             switch grid {
             case let .measured(cells): message["columns"] = cells.columns; message["rows"] = cells.rows

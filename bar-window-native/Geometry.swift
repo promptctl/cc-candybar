@@ -57,28 +57,41 @@ enum GridMeasurement: Equatable {
 
 // [LAW:types-are-the-program] Docking requires a window; only the inset
 // placement requires the text grid. Losing the latter cannot erase the former.
+// `frontmost` is whether no other window of the terminal's layer is in front of
+// it: stacking is an observed fact, because the floating level it selects is
+// held by the WindowServer and only a report that it changed can end it.
 enum TerminalObservation: Equatable {
     case locating
-    case visible(window: UInt32, frame: CGRect, grid: GridMeasurement)
+    case visible(window: UInt32, frame: CGRect, grid: GridMeasurement, frontmost: Bool)
     case hidden(String)
     case unavailable(String)
 }
 
-// [LAW:types-are-the-program] Where the bar stands among the windows. A window
-// level is held by the WindowServer, so the bar over the front terminal stays
-// there when a click re-orders windows without telling this process; a one-shot
-// order is undone by that click and nothing observes it.
+// [LAW:types-are-the-program] Where the bar stands among the windows. Over the
+// frontmost terminal it holds the floating level, which the WindowServer keeps
+// through a click that re-orders windows without telling this process; a
+// one-shot order is undone by that click and nothing observes it. Behind
+// another window it sits at the normal level just over its terminal, because
+// the floating level would draw it over that window too.
 enum Stacking: Equatable {
     case hidden
-    case aboveAll
-    case above(CGWindowID)
+    case floating
+    case aboveTerminal
 }
 
-// `windowsAbove` are the terminal's window layer's windows in front of it, so
-// an empty list is a terminal at the front.
-func stacking(terminal: CGWindowID, presented: Bool, windowsAbove: [CGWindowID]) -> Stacking {
+func stacking(presented: Bool, frontmost: Bool) -> Stacking {
     if !presented { return .hidden }
-    return windowsAbove.isEmpty ? .aboveAll : .above(terminal)
+    return frontmost ? .floating : .aboveTerminal
+}
+
+// [LAW:effects-at-boundaries] `rows` are the WindowServer's windows in front of
+// the terminal; what they mean is decided here. Terminals live in layer zero,
+// so menus, the Dock and floating windows are not in front of one, and the
+// bar's own windows are not in front of their terminal.
+func frontmost(windowsAbove rows: [[String: Any]], ownPID: pid_t) -> Bool {
+    !rows.contains { row in
+        row[kCGWindowLayer as String] as? Int == 0 && row[kCGWindowOwnerPID as String] as? pid_t != ownPID
+    }
 }
 
 // All rectangles are in WindowServer points. A full-width footer can be

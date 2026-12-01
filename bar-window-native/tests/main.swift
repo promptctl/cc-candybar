@@ -62,10 +62,23 @@ expect(dockedFrame(window: crossing, height: 22, screens: [left.offsetBy(dx: -50
        CGRect(x: -200, y: 578, width: 600, height: 22), "A display gap cannot cover the footer")
 expect(dockedFrame(window: crossing, height: 22, screens: [right.offsetBy(dx: 2000, dy: 0)]) == nil,
        "Hide after the terminal's display is removed")
-expect(stacking(terminal: 7, presented: true, windowsAbove: []) == .aboveAll,
+expect(stacking(presented: true, frontmost: true) == .floating,
        "A click into the front terminal cannot raise it over the bar")
-expect(stacking(terminal: 7, presented: true, windowsAbove: [9]) == .above(7),
+expect(stacking(presented: true, frontmost: false) == .aboveTerminal,
        "Behind another window the bar sits just over its terminal, not over that window")
-expect(stacking(terminal: 7, presented: false, windowsAbove: []) == .hidden,
+expect(stacking(presented: false, frontmost: true) == .hidden,
        "Nothing shows before the first presented frame")
+let ours: pid_t = 100
+func windowRow(layer: Int, pid: pid_t) -> [String: Any] {
+    [kCGWindowLayer as String: layer, kCGWindowOwnerPID as String: pid]
+}
+expect(frontmost(windowsAbove: [], ownPID: ours), "Nothing in front of a terminal is the front")
+expect(!frontmost(windowsAbove: [windowRow(layer: 0, pid: 7)], ownPID: ours),
+       "Another window of the terminal's layer in front puts the bar behind it")
+expect(frontmost(windowsAbove: [windowRow(layer: 3, pid: 7), windowRow(layer: 25, pid: 8)], ownPID: ours),
+       "Menus and floating windows are not in the terminal's layer")
+expect(frontmost(windowsAbove: [windowRow(layer: 0, pid: ours)], ownPID: ours),
+       "The bar's own window is not in front of its terminal")
+expect(frontmost(windowsAbove: [[kCGWindowOwnerPID as String: 7]], ownPID: ours),
+       "A row that names no layer is not known to be in the terminal's")
 print("Geometry expectations passed")

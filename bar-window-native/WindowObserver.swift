@@ -2,8 +2,15 @@ import AppKit
 import ApplicationServices
 
 private enum Refresh: Int {
-    case position, grid, session
+    case position, order, grid, session
 }
+
+// The notices that bring another window of the terminal's app in front of the
+// terminal's window, or take one from in front of it.
+private let reordersWindows: Set<String> = [
+    kAXMainWindowChangedNotification, kAXFocusedWindowChangedNotification, kAXWindowCreatedNotification,
+    kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
+]
 
 private let onAXEvent: AXObserverCallback = { _, element, notification, context in
     guard let context else { return }
@@ -25,15 +32,13 @@ func screenFrame(_ id: CGWindowID, pid: pid_t, onscreenOnly: Bool = true) throws
     return frame
 }
 
-// The windows in front of `id` on screen, in layer zero where terminals live.
-// The bar's own window is not in front of its terminal.
-func windowsAbove(_ id: CGWindowID, excluding own: Int) -> [CGWindowID]? {
+// Whether no other window of the terminal's layer is in front of window `id`.
+func isFrontmost(_ id: CGWindowID) throws -> Bool {
     guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], id)
-            as? [[String: Any]] else { return nil }
-    return rows.compactMap { row in
-        guard row[kCGWindowLayer as String] as? Int == 0, row[kCGWindowNumber as String] as? Int != own else { return nil }
-        return row[kCGWindowNumber as String] as? CGWindowID
+            as? [[String: Any]] else {
+        throw LocationFailure("WindowServer could not list the windows over terminal window \(id)")
     }
+    return frontmost(windowsAbove: rows, ownPID: getpid())
 }
 
 final class WindowObserver {
@@ -184,7 +189,12 @@ final class WindowObserver {
             } else if let window = attribute(element, kAXWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID() {
                 notifiedWindow = unsafeBitCast(window, to: AXUIElement.self)
             } else { notifiedWindow = nil }
-            if let notifiedWindow, !CFEqual(targetWindow, notifiedWindow) { return }
+            if let notifiedWindow, !CFEqual(targetWindow, notifiedWindow) {
+                // Another window's own changes are not this terminal's, but
+                // its coming forward or going is who stands in front of it.
+                if reordersWindows.contains(notice) { invalidate(.order) }
+                return
+            }
         }
         switch notice {
         case kAXWindowMovedNotification: invalidate(.position)
@@ -263,7 +273,7 @@ final class WindowObserver {
         let display = Display.containing(frame)
         let sameDisplay = previousDisplay == display
         previousDisplay = display
-        if change == .position, sameDisplay, case let .visible(id, old, grid) = last,
+        if change == .position || change == .order, sameDisplay, case let .visible(id, old, grid, wasFrontmost) = last,
            id == session.window, old.size == frame.size {
             let translated: GridMeasurement
             if case let .measured(measurement) = grid {
@@ -271,24 +281,28 @@ final class WindowObserver {
                     dx: frame.minX - old.minX, dy: frame.minY - old.minY),
                     columns: measurement.columns, rows: measurement.rows))
             } else { translated = grid }
-            return .visible(window: id, frame: frame, grid: translated)
+            // A drag moves a window without changing who is in front of it.
+            return .visible(window: id, frame: frame, grid: translated,
+                            frontmost: change == .order ? try isFrontmost(id) : wasFrontmost)
+        }
+        let front = try isFrontmost(session.window)
+        func visible(_ grid: GridMeasurement) -> TerminalObservation {
+            .visible(window: session.window, frame: frame, grid: grid, frontmost: front)
         }
         guard let ttyGrid = TTYGrid(tty: tty, display: display) else {
-            return .visible(window: session.window, frame: frame, grid: .unavailable("Cannot read attaching tty grid dimensions"))
+            return visible(.unavailable("Cannot read attaching tty grid dimensions"))
         }
         if let reported = session.reportedGrid {
-            return .visible(window: session.window, frame: frame,
-                            grid: reported.measure(frame: frame, columns: ttyGrid.columns, rows: ttyGrid.rows))
+            return visible(reported.measure(frame: frame, columns: ttyGrid.columns, rows: ttyGrid.rows))
         }
         if let size = session.wezPaneSize {
-            return .visible(window: session.window, frame: frame,
-                            grid: size.measure(in: frame, scale: ttyGrid.backingScale, columns: ttyGrid.columns, rows: ttyGrid.rows))
+            return visible(size.measure(in: frame, scale: ttyGrid.backingScale, columns: ttyGrid.columns, rows: ttyGrid.rows))
         }
         targetWindow = axApp.flatMap { accessibleWindow(app: $0, frame: frame) }
         let grid = targetWindow.map {
             measureGrid(window: $0, frame: frame, session: session, terminal: terminal, tty: ttyGrid, watchScroll: observeScroll)
         } ?? .unavailable("Accessibility could not identify this terminal's cell grid")
-        return .visible(window: session.window, frame: frame, grid: grid)
+        return visible(grid)
     }
 
     private func refresh(_ change: Refresh) {
@@ -298,10 +312,10 @@ final class WindowObserver {
         // A single frame may be sampled across a resize. kitty supplies a
         // fresh native layout every half second; repeated disagreement cannot
         // keep a blank reservation indefinitely.
-        if case let .visible(id, frame, .remeasuring(reason)) = snapshot {
+        if case let .visible(id, frame, .remeasuring(reason), front) = snapshot {
             let now = ProcessInfo.processInfo.systemUptime
             if let began = remeasurementStarted {
-                if now - began >= 2 { snapshot = .visible(window: id, frame: frame, grid: .unavailable(reason)) }
+                if now - began >= 2 { snapshot = .visible(window: id, frame: frame, grid: .unavailable(reason), frontmost: front) }
             } else { remeasurementStarted = now }
         } else if case .locating = snapshot {
             // Discovery belongs to the same pending measurement.
