@@ -29196,6 +29196,10 @@ function tmuxPaneOf(tmux2) {
   return { kind: "pane", hint: tmux2 };
 }
 var SERVER_PID_TEXT = /^[1-9]\d*$/;
+var parseServerPid = (text6) => {
+  const pid2 = SERVER_PID_TEXT.test(text6) ? Number(text6) : null;
+  return isServerPid(pid2) ? pid2 : null;
+};
 function tmuxParts(env2) {
   const tmux2 = env2[TMUX_ENV.socket] ?? "";
   const pane = env2[TMUX_ENV.pane] ?? "";
@@ -29214,8 +29218,8 @@ function readTmux(env2) {
   const parts = tmuxParts(env2);
   if (parts === null) return null;
   const { tmux: tmux2, socket, serverText, pane, truecolor } = parts;
-  const server = SERVER_PID_TEXT.test(serverText) ? Number(serverText) : null;
-  return socket === "" || !isServerPid(server) ? { malformed: tmux2 } : { socket, pane, truecolor, server };
+  const server = parseServerPid(serverText);
+  return socket === "" || server === null ? { malformed: tmux2 } : { socket, pane, truecolor, server };
 }
 
 // src/terminal-hint.ts
@@ -42531,8 +42535,8 @@ function backspace(timing) {
   return transition(timing.seconds, ({ cells }) => {
     const { length, place } = text(cells);
     return Animation.continuous((t2) => {
-      const kept2 = length - arrived(length, ease(phase(t2)));
-      return (cell3) => (place.get(cell3.index) ?? -1) < kept2 ? cell3.glyph : blank(cell3.glyph);
+      const kept3 = length - arrived(length, ease(phase(t2)));
+      return (cell3) => (place.get(cell3.index) ?? -1) < kept3 ? cell3.glyph : blank(cell3.glyph);
     });
   });
 }
@@ -43128,13 +43132,13 @@ function windowAt(palette, hue, shade, drawnAt) {
       new Set(LADDER.map(drawn)).size
     );
     const [first2, ...rest2] = shade.tones;
-    const kept2 = [first2];
+    const kept3 = [first2];
     for (const tone of rest2) {
-      if (kept2.length < size && kept2.every((held) => drawn(held) !== drawn(tone)))
-        kept2.push(tone);
+      if (kept3.length < size && kept3.every((held) => drawn(held) !== drawn(tone)))
+        kept3.push(tone);
     }
     return inWalkOrder(
-      Array.from({ length: size - kept2.length }).reduce((window2) => {
+      Array.from({ length: size - kept3.length }).reduce((window2) => {
         const wider = widen(
           palette,
           hue,
@@ -43143,7 +43147,7 @@ function windowAt(palette, hue, shade, drawnAt) {
           drawnAt
         );
         return wider === void 0 ? window2 : [...window2, wider];
-      }, kept2)
+      }, kept3)
     );
   });
 }
@@ -43722,12 +43726,12 @@ function escapedIdent(name) {
     )
   ).join("");
 }
-function unescapedIdent(spelled3) {
-  const name = spelled3.replace(
+function unescapedIdent(spelled4) {
+  const name = spelled4.replace(
     new RegExp(`${ESCAPE}([0-9a-f]{6})`, "g"),
     (escape, hex) => parseInt(hex, 16) > MAX_CODE_POINT ? escape : String.fromCodePoint(parseInt(hex, 16))
   );
-  return escapedIdent(name) === spelled3 ? name : void 0;
+  return escapedIdent(name) === spelled4 ? name : void 0;
 }
 
 // src/config/dsl-types.ts
@@ -45184,8 +45188,8 @@ var COPIED_LENGTH = 60;
 var ELISION = "...";
 function saidCopy(text6) {
   const chars = [...text6];
-  const kept2 = Math.floor((COPIED_LENGTH - ELISION.length) / 2);
-  return chars.length <= COPIED_LENGTH ? text6 : `${chars.slice(0, kept2).join("")}${ELISION}${chars.slice(-kept2).join("")}`;
+  const kept3 = Math.floor((COPIED_LENGTH - ELISION.length) / 2);
+  return chars.length <= COPIED_LENGTH ? text6 : `${chars.slice(0, kept3).join("")}${ELISION}${chars.slice(-kept3).join("")}`;
 }
 var said = (words3, quoted2 = "") => ({ words: words3, quoted: quoted2 });
 var SAYS = {
@@ -45720,9 +45724,9 @@ var NO_MOTION = {
   }
 };
 var SessionEffects = class {
-  constructor(key, kept2 = NO_MOTION) {
+  constructor(key, kept3 = NO_MOTION) {
     this.key = key;
-    this.kept = kept2;
+    this.kept = kept3;
   }
   key;
   kept;
@@ -45768,16 +45772,16 @@ var SessionEffects = class {
   motion(name, clock, given2, flash = null) {
     const at = animationAt(clock);
     const onSession = (t2) => Timeline.seek(clock.timeline, clock.wall, t2);
-    const { kept: kept2 } = this;
-    const inForce = kept2.inForce?.name === name ? kept2.inForce : { name, since: at };
+    const { kept: kept3 } = this;
+    const inForce = kept3.inForce?.name === name ? kept3.inForce : { name, since: at };
     const bar = {
       scope: BAR_SCOPE,
       name,
       t: at - inForce.since
     };
-    const knownPlacements = kept2.placements;
+    const knownPlacements = kept3.placements;
     const placements = /* @__PURE__ */ new Map();
-    const known = kept2.made;
+    const known = kept3.made;
     const made = /* @__PURE__ */ new Map();
     const own2 = [];
     const { last: last2 } = given2;
@@ -58661,16 +58665,16 @@ function* helperCalls(code, dot, root) {
 }
 function* callGraphBlocks(template, helpers) {
   const walked = /* @__PURE__ */ new Set();
-  function* walk3(src, root, via, chain2) {
+  function* walk3(src, root, via, chain) {
     for (const { code, dot } of [...scopedBlocks(src, root)]) {
       yield { code, dot, root, via };
       for (const call of [...helperCalls(code, dot, root)]) {
         const body = Object.hasOwn(helpers, call.name) ? helpers[call.name] : void 0;
         const key = `${call.name}\0${call.at ?? "\0"}`;
-        if (body === void 0 || chain2.has(call.name) || walked.has(key))
+        if (body === void 0 || chain.has(call.name) || walked.has(key))
           continue;
         walked.add(key);
-        yield* walk3(body, call.at, call.name, /* @__PURE__ */ new Set([...chain2, call.name]));
+        yield* walk3(body, call.at, call.name, /* @__PURE__ */ new Set([...chain, call.name]));
       }
     }
   }
@@ -59205,9 +59209,12 @@ Subcommands:
                            the experimental lane this stream serves,
                            which streams only while its toggle in the settings
                            menu's ${LANE_PLACES} is on.
-  bar-pane PANE            Draw the bar of the Claude Code session in tmux
-                           pane PANE (e.g. %3) in this pane, as the daemon
-                           pushes it, while this pane is shown. The bar is
+  bar-pane PANE SERVER INSTANCE
+                           Draw the bar of the Claude Code session in tmux
+                           pane PANE (e.g. %3), whose tmux server has pid
+                           SERVER, in this pane, as the daemon pushes it,
+                           while this pane is shown. INSTANCE is the managed
+                           instance id the host starts it with. The bar is
                            drawn at PANE's width, so split PANE with -v for a
                            pane under it that fits. Experimental:
                            runs while ${LANES.pane.label} is on in the settings
@@ -73904,18 +73911,18 @@ function floorProblems(settings) {
         }
       ];
     }
-    const chain2 = [name];
+    const chain = [name];
     for (let next2 = floor3; next2 !== void 0; next2 = floorOf3(next2)) {
       if (next2 === name) {
-        return chain2.every((member) => name <= member) ? [
+        return chain.every((member) => name <= member) ? [
           {
             setting: name,
-            message: `atLeast closes a cycle (${[...chain2, name].join(" \u2265 ")}) \u2014 every setting on it could only ever equal the rest`
+            message: `atLeast closes a cycle (${[...chain, name].join(" \u2265 ")}) \u2014 every setting on it could only ever equal the rest`
           }
         ] : [];
       }
-      if (chain2.includes(next2)) return [];
-      chain2.push(next2);
+      if (chain.includes(next2)) return [];
+      chain.push(next2);
     }
     return [];
   });
@@ -76896,11 +76903,11 @@ init_globals();
 function revisionOf(snapshot) {
   return { snapshot, digest: digestOf(snapshot) };
 }
-function layerForRole(chain2, role) {
-  return chain2.find((layer) => layer.role === role);
+function layerForRole(chain, role) {
+  return chain.find((layer) => layer.role === role);
 }
-function layerAtPath(chain2, path34) {
-  return chain2.find((layer) => layer.path === path34);
+function layerAtPath(chain, path34) {
+  return chain.find((layer) => layer.path === path34);
 }
 function contentOfText(text6) {
   return text6 === null ? { kind: "absent" } : { kind: "text", text: text6 };
@@ -76970,7 +76977,7 @@ init_globals();
 init_globals();
 var KEPT_FAULTS = "kept";
 var spelledFaults = (faults) => JSON.stringify(faults);
-var faultsNote = (spelled3, last2) => last2 === spelled3 ? KEPT_FAULTS : spelled3;
+var faultsNote = (spelled4, last2) => last2 === spelled4 ? KEPT_FAULTS : spelled4;
 
 // src/renderer/menu-idle.ts
 init_globals();
@@ -77610,9 +77617,9 @@ var VariableStore = class {
   derive(name, derivation, deriver) {
     this.refuseDisposed(`Derived value "${name}"`);
     if (derivation === "projection") return new Projected(deriver);
-    const kept2 = new Kept(`Derived value "${name}"`, deriver);
-    this.kept.push(kept2);
-    return kept2;
+    const kept3 = new Kept(`Derived value "${name}"`, deriver);
+    this.kept.push(kept3);
+    return kept3;
   }
   kept = [];
   read(name) {
@@ -77747,7 +77754,7 @@ var VariableStore = class {
           released++;
         }
       }
-      for (const kept2 of this.kept) kept2.release();
+      for (const kept3 of this.kept) kept3.release();
     });
     return released + this.kept.length;
   }
@@ -83156,15 +83163,15 @@ function configPaths(snapshot) {
     ({ path: path34, content }) => content.kind === "text" ? [path34] : []
   );
 }
-function configFiles(chain2) {
+function configFiles(chain) {
   const textPath = (role) => {
-    const layer = layerForRole(chain2, role);
+    const layer = layerForRole(chain, role);
     return layer?.content.kind === "text" ? layer.path : null;
   };
   return {
     user: textPath("user"),
     project: textPath("project"),
-    writable: chain2.filter(({ content }) => writable(content)).map(({ role }) => role)
+    writable: chain.filter(({ content }) => writable(content)).map(({ role }) => role)
   };
 }
 function pluginLoadLine(layers, {
@@ -86332,8 +86339,8 @@ var Feeds = class {
   }
 };
 function noteSent(rate, tick) {
-  const kept2 = rate.filter((sent) => sent > tick - RATE_WINDOW_S);
-  rate.splice(0, rate.length, ...kept2, tick);
+  const kept3 = rate.filter((sent) => sent > tick - RATE_WINDOW_S);
+  rate.splice(0, rate.length, ...kept3, tick);
 }
 var lanesOf = (viewers) => Object.entries(viewers.lanes).map(([lane, seen]) => `${lane}:${seen.subscribers}`).join(",") || "-";
 
@@ -86448,8 +86455,8 @@ function rebuilds(text6, changes, at, written2) {
 }
 function diffMembers(at, beforeText, was, afterText, will) {
   const prior = new Map(was.entries.map((e) => [e.key, e.value]));
-  const kept2 = new Set(will.entries.map((e) => e.key));
-  const gone = was.entries.filter((e) => !kept2.has(e.key)).map(
+  const kept3 = new Set(will.entries.map((e) => e.key));
+  const gone = was.entries.filter((e) => !kept3.has(e.key)).map(
     (e) => ({
       op: "remove",
       at: [...at, e.key],
@@ -87308,9 +87315,9 @@ var SettingsHistory = class {
       throw new BadVerbArgs("redo: nothing to redo");
     }
     const all2 = [...past, step4];
-    const kept2 = capped(all2);
+    const kept3 = capped(all2);
     this.apply(click2, sessionId2, step4, "after", "redo", {
-      past: kept2,
+      past: kept3,
       future: future.slice(0, -1)
     });
     return step4;
@@ -88176,11 +88183,11 @@ function seenBy(layer, read3) {
     const text6 = requireLayerText(l.path, read3(l.path));
     return text6 === null ? [] : [heldLayer(l, text6)];
   });
-  const { chain: chain2 } = layer.snapshot;
+  const { chain } = layer.snapshot;
   return {
     ...layer,
-    below: held(chain2.filter((l) => rank(l.role) < rank(layer.role))),
-    above: held(chain2.filter((l) => rank(l.role) > rank(layer.role)))
+    below: held(chain.filter((l) => rank(l.role) < rank(layer.role))),
+    above: held(chain.filter((l) => rank(l.role) > rank(layer.role)))
   };
 }
 function heldLayer(layer, text6) {
@@ -88269,12 +88276,12 @@ function chainOver(into, text6) {
     } }
   );
 }
-function writtenConfig(into, chain2) {
+function writtenConfig(into, chain) {
   const upTo = /* @__PURE__ */ new Set([...into.below.map((l) => l.path), into.path]);
-  return chain2.layers.filter((l) => upTo.has(l.path)).at(-1)?.config ?? chain2.base;
+  return chain.layers.filter((l) => upTo.has(l.path)).at(-1)?.config ?? chain.base;
 }
-function topConfig(chain2) {
-  return chain2.layers.at(-1)?.config ?? chain2.base;
+function topConfig(chain) {
+  return chain.layers.at(-1)?.config ?? chain.base;
 }
 function changedPaths(a, b, at = "") {
   if (!isPlainObject4(a) || !isPlainObject4(b)) {
@@ -88304,7 +88311,7 @@ function refuseNewDrops(into, was, will) {
   if (will.dropped.length === 0) return;
   const prior = was();
   if (prior === null) return;
-  const issuesOf = (chain2) => chain2.dropped.flatMap(
+  const issuesOf = (chain) => chain.dropped.flatMap(
     (e) => e.issues.map((issue3) => ({ file: e.file, issue: issue3 }))
   );
   const held = new Set(
@@ -88362,21 +88369,21 @@ function withPlacements(text6, under2, file, placements, own2) {
   return placements.reduce((prior, { preset, id: id2, setting, value }) => {
     const acc = own2(prior, under2, preset, id2);
     const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id2);
-    const spelled3 = json5Text(value);
+    const spelled4 = json5Text(value);
     const slot = `${placement.path.join(".")}\0${id2}\0${setting}`;
     const rival = landed.get(slot);
-    if (rival !== void 0 && rival.value !== spelled3) {
+    if (rival !== void 0 && rival.value !== spelled4) {
       throw new BadVerbArgs(
         `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id2}.${setting}: reset one of the drafts`
       );
     }
-    landed.set(slot, { preset, value: spelled3 });
+    landed.set(slot, { preset, value: spelled4 });
     const set2 = setPlacementSetting(
       ensureAuthored(acc, placement),
       placement.path,
       id2,
       setting,
-      spelled3
+      spelled4
     );
     if (set2 === null) {
       throw new BadVerbArgs(
@@ -91012,10 +91019,10 @@ function whyFailed(r) {
 }
 var SAID_LINE_CHARS = 200;
 var clipped = (line) => {
-  const kept2 = [];
+  const kept3 = [];
   for (const ch of line) {
-    if (kept2.length === SAID_LINE_CHARS) return `${kept2.join("")}\u2026`;
-    kept2.push(ch);
+    if (kept3.length === SAID_LINE_CHARS) return `${kept3.join("")}\u2026`;
+    kept3.push(ch);
   }
   return line;
 };
@@ -92487,19 +92494,19 @@ function writeRevisions({ setAside: unread2, rewrites, retire }, write = writeCo
   let aside = null;
   try {
     if (unread2 !== null) {
-      const kept2 = {
+      const kept3 = {
         file: unread2.file,
         reason: unread2.reason,
         ...setAside(unread2.file)
       };
-      aside = kept2;
-      files.push(kept2.to);
-      log.landed(kept2.from, () => {
+      aside = kept3;
+      files.push(kept3.to);
+      log.landed(kept3.from, () => {
         try {
-          fs_default.renameSync(kept2.to, kept2.from);
+          fs_default.renameSync(kept3.to, kept3.from);
         } catch (rollback) {
           const { message } = asError(rollback);
-          throw new Error(`${message} \u2014 its bytes are kept at ${kept2.to}`);
+          throw new Error(`${message} \u2014 its bytes are kept at ${kept3.to}`);
         }
       });
     }
@@ -97585,10 +97592,10 @@ var Pricing = class {
   }
   fellBack(prior, cached) {
     const failures = (prior?.failures ?? 0) + 1;
-    const kept2 = prior ?? (cached === null ? { table: bundledTable(), source: "bundled" } : { table: cached.table, source: "cache" });
+    const kept3 = prior ?? (cached === null ? { table: bundledTable(), source: "bundled" } : { table: cached.table, source: "cache" });
     return {
-      table: kept2.table,
-      source: kept2.source,
+      table: kept3.table,
+      source: kept3.source,
       dueAt: this.opts.clock.monotonic() + backedOffMs(EVERY, failures, BACKOFF_CEILING_MS),
       failures
     };
@@ -99739,10 +99746,25 @@ init_globals();
 // src/proc/tmux.ts
 init_globals();
 var serverObserverHookPrefix = "ccb_observer_";
-function invocation(hint, category, args, stdinInput) {
+var GUARD_MISS = "ccb-server-replaced";
+var guardMissed = (stderr2) => stderr2.trim() === `unknown command: ${GUARD_MISS}`;
+var spelled3 = (commands) => commands.map((command2) => command2.map(singleQuoted).join(" ")).join(" ; ");
+var kept2 = (word2) => word2.endsWith(";") ? `${word2.slice(0, -1)}\\;` : word2;
+var argvOf = (commands) => commands.flatMap((command2, i) => [
+  ...i === 0 ? [] : [";"],
+  ...command2.map(kept2)
+]);
+var onServer = (server, commands) => [
+  "if-shell",
+  "-F",
+  `#{==:#{pid},${server}}`,
+  spelled3(commands),
+  GUARD_MISS
+];
+function invocation(socket, args, category, stdinInput) {
   return {
     bin: "tmux",
-    args: ["-S", hint.socket, ...args],
+    args: ["-S", socket, ...args],
     timeoutMs: 2e3,
     category,
     stdinInput
@@ -99753,17 +99775,16 @@ var saysServerGone = (stderr2, socket) => [
   `error connecting to ${socket} (No such file or directory)`,
   `error connecting to ${socket} (Connection refused)`
 ].includes(stderr2.trim());
-function tmuxRun(result, args, socket) {
+function tmuxRun(result, name, socket) {
   if (result.ok) return { kind: "ok", stdout: result.stdout };
   if (result.reason === "rate-limited") {
     return { kind: "rate-limited", reason: failureText(result) };
   }
-  const serverGone = result.reason === "non-zero" && saysServerGone(result.stderr, socket);
-  return {
-    kind: "failed",
-    ...serverGone && { serverGone: true },
-    reason: `tmux ${args[0]} failed (${failureText(result)})`
-  };
+  const refused2 = result.reason === "non-zero";
+  const replaced = refused2 && guardMissed(result.stderr);
+  const reason = `tmux ${name} failed (${replaced ? SERVER_REPLACED : failureText(result)})`;
+  if (replaced) return { kind: "gone", why: "replaced", reason };
+  return refused2 && saysServerGone(result.stderr, socket) ? { kind: "gone", why: "absent", reason } : { kind: "failed", reason };
 }
 async function tmuxExecutable(launcher, category) {
   const which = await launcher.launch({
@@ -99778,20 +99799,31 @@ async function tmuxExecutable(launcher, category) {
     throw new Error("cannot resolve the tmux executable");
   return binary;
 }
-async function runTmuxAsync(launcher, hint, category, args, stdinInput) {
+async function runTmuxAsync(launcher, on2, category, commands, stdin) {
   return runTmuxIn(
     launcherIn(launcher, OWNER_CONTEXT),
-    hint,
+    on2,
     category,
-    args,
-    stdinInput
+    commands,
+    stdin
   );
 }
-async function runTmuxIn(launcher, hint, category, args, stdinInput) {
+async function runTmuxIn(launcher, on2, category, commands, stdin) {
   return tmuxRun(
-    await launcher.launch(invocation(hint, category, args, stdinInput)),
-    args,
-    hint.socket
+    await launcher.launch(
+      invocation(on2.socket, onServer(on2.server, commands), category, stdin)
+    ),
+    commands[0][0],
+    on2.socket
+  );
+}
+async function runTmuxAtSocket(launcher, socket, category, args, stdinInput) {
+  return tmuxRun(
+    await launcherIn(launcher, OWNER_CONTEXT).launch(
+      invocation(socket, args, category, stdinInput)
+    ),
+    args[0],
+    socket
   );
 }
 
@@ -99806,7 +99838,7 @@ var TmuxService = class {
       name: "tmux",
       scope: "pane",
       keyOf: paneKey,
-      fields: (hint) => `pane=${valueOf(hint.pane)} socket=${valueOf(hint.socket)}`,
+      fields: (hint) => `pane=${valueOf(hint.pane)} server=${hint.server} socket=${valueOf(hint.socket)}`,
       read: (hint) => askSessionName(opts.launcher, hint),
       every: () => ({ okMs: NAME_PERIOD_MS, failedMs: NAME_PERIOD_MS }),
       watch: NO_WATCH,
@@ -99836,11 +99868,7 @@ var TmuxService = class {
 };
 async function askSessionName(launcher, hint) {
   const run2 = await runTmuxAsync(launcher, hint, "tmux", [
-    "display-message",
-    "-p",
-    "-t",
-    hint.pane,
-    "#S"
+    ["display-message", "-p", "-t", hint.pane, "#S"]
   ]);
   if (run2.kind !== "ok") return failed(run2.reason, "read");
   const name = run2.stdout.trim();
@@ -101337,7 +101365,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.246.0";
+var PACKAGE_VERSION = "1.246.1";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -102117,16 +102145,16 @@ var StatedTroubles = class {
     const notes = {
       checkoutError: checkoutError ?? "-"
     };
-    let kept2 = prior !== void 0 && prior.checkoutError === checkoutError;
+    let kept3 = prior !== void 0 && prior.checkoutError === checkoutError;
     if (trouble !== null) {
       const before = prior?.trouble ?? null;
       const moved = movedSources(trouble.failedSources, before?.failedSources);
       notes.faults = faultsNote(trouble.faults, before?.faults);
       notes.sourcesMoved = moved.join(",") || "-";
       notes.whole = before === null ? "Y" : "N";
-      kept2 &&= notes.faults === KEPT_FAULTS && moved.length === 0;
+      kept3 &&= notes.faults === KEPT_FAULTS && moved.length === 0;
     }
-    const plain = clean2 && delivered && kept2;
+    const plain = clean2 && delivered && kept3;
     putNewest(this.stated, session, {
       checkoutError,
       trouble: trouble ?? prior?.trouble ?? null
@@ -103259,8 +103287,9 @@ function runsProcess(view, hint) {
 }
 function readServer(raw) {
   const rows = raw.trimEnd().split("\n");
-  const begin = /^B ([1-9]\d*)$/.exec(rows.shift() ?? "");
-  if (!begin || rows.pop() !== `E ${begin[1]}` || !Number.isSafeInteger(Number(begin[1])))
+  const begin = /^B (\S+)$/.exec(rows.shift() ?? "");
+  const serverPid = parseServerPid(begin?.[1] ?? "");
+  if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
   const controlled = /* @__PURE__ */ new Set();
   const panes = [];
@@ -103299,7 +103328,7 @@ function readServer(raw) {
     });
   }
   return {
-    view: { serverPid: Number(begin[1]), panes: result },
+    view: { serverPid, panes: result },
     layout: layout.join("\n")
   };
 }
@@ -103909,18 +103938,9 @@ function sameFormats(a, b) {
   const keys3 = Object.keys(a);
   return keys3.length === Object.keys(b).length && keys3.every((k) => a[Number(k)] === b[Number(k)]);
 }
-function tmuxArg(value) {
-  return value.endsWith(";") ? `${value.slice(0, -1)}\\;` : value;
-}
-function chain(commands) {
-  return commands.flatMap((command2, i) => [
-    ...i === 0 ? [] : [";"],
-    ...command2
-  ]);
-}
 var SEPARATOR = "ccb:separator";
 function readChain(queries) {
-  return chain(
+  return argvOf(
     queries.flatMap(
       (q, i) => i === 0 ? [q] : [["display-message", "-p", SEPARATOR], q]
     )
@@ -103966,13 +103986,15 @@ function ownOf(answers) {
 function arrayWrite(session, formats) {
   return [
     ["set-option", "-u", "-t", session, "status-format"],
-    ...Object.entries(formats ?? {}).map(([i, value]) => [
-      "set-option",
-      "-t",
-      session,
-      formatOption(Number(i)),
-      tmuxArg(value)
-    ])
+    ...Object.entries(formats ?? {}).map(
+      ([i, value]) => [
+        "set-option",
+        "-t",
+        session,
+        formatOption(Number(i)),
+        value
+      ]
+    )
   ];
 }
 var RESTORE_QUERIES = (session) => [
@@ -103983,11 +104005,11 @@ function restorePlan(session, prior, answers) {
   const own2 = ownOf(answers.slice(0, -1));
   const wrote = answers.at(-1) ?? "";
   const commands = [];
-  const kept2 = [];
+  const kept3 = [];
   if (sameFormats(own2.formats, prior.wrote))
     commands.push(...arrayWrite(session, prior.formats));
   else {
-    kept2.push("status-format");
+    kept3.push("status-format");
     for (const [i, value] of Object.entries(own2.formats ?? {}))
       if (Number(i) >= prior.base && value === prior.wrote[Number(i)])
         commands.push(["set-option", "-u", "-t", session, formatOption(+i)]);
@@ -103995,23 +104017,18 @@ function restorePlan(session, prior, answers) {
   if (wrote !== "") {
     if (own2.status === wrote)
       commands.push(
-        prior.status === null ? ["set-option", "-u", "-t", session, "status"] : ["set-option", "-t", session, "status", tmuxArg(prior.status)]
+        prior.status === null ? ["set-option", "-u", "-t", session, "status"] : ["set-option", "-t", session, "status", prior.status]
       );
-    else kept2.push("status");
+    else kept3.push("status");
   }
   commands.push(
-    ...INDICES.map((i) => [
-      "set-option",
-      "-q",
-      "-u",
-      "-t",
-      session,
-      rowOption(i)
-    ]),
+    ...INDICES.map(
+      (i) => ["set-option", "-q", "-u", "-t", session, rowOption(i)]
+    ),
     ["set-option", "-q", "-u", "-t", session, PRIOR_OPTION],
     ["set-option", "-q", "-u", "-t", session, WROTE_OPTION]
   );
-  return { commands, kept: kept2 };
+  return { commands, kept: kept3 };
 }
 var BOUND = /^bind-key\s+(?:-r\s+)?(?:-N\s+(?:"(?:[^"\\]|\\.)*"|\S+)\s+)?-T\s+root\s+MouseDown1Status\s+(.+)$/m;
 var ROOT_KEYS = [["list-keys", "-T", "root"]];
@@ -104125,7 +104142,7 @@ var RetiredTmuxStatus = class {
         prior,
         await this.ask(socket, RESTORE_QUERIES(session))
       );
-      await this.command(socket, chain(plan2.commands));
+      await this.command(socket, argvOf(plan2.commands));
       this.log(
         "info",
         `tmux status migration socket=${JSON.stringify(socket)} restored session=${session} kept=${plan2.kept.join(",") || "-"}`
@@ -104208,7 +104225,9 @@ var REFUSALS = {
 
 // src/claude-input/typing.ts
 var typeInPane = (edge) => async (tmux2, line) => {
-  const state = promptState(await edge.read(tmux2));
+  const read3 = await edge.read(tmux2);
+  if (read3.kind === "refused") return read3;
+  const state = promptState(read3.snapshot);
   if (state.kind !== "ready") {
     return { kind: "refused", reason: REFUSALS[state.kind] };
   }
@@ -104399,9 +104418,8 @@ var Acts = class {
 // src/daemon/window-followers.ts
 init_globals();
 
-// src/bar-window/exit.ts
+// src/bar-window/args.ts
 init_globals();
-var SOURCE_PANE_CLOSED = 66;
 
 // src/bar-window/wire.ts
 init_globals();
@@ -104432,6 +104450,13 @@ function readFollowerStatus(line) {
     throw new Error("Invalid window follower status");
   return { kind: "issue", reason: message.reason };
 }
+
+// src/bar-window/args.ts
+var barWindowArgv = (session, { socket, server, pane }, placement) => [session, socket, String(server), pane, placement];
+
+// src/bar-window/exit.ts
+init_globals();
+var SOURCE_PANE_CLOSED = 66;
 
 // src/renderer-interface/wire.ts
 init_globals();
@@ -104655,10 +104680,7 @@ var WindowFollowers = class {
         ...this.host.node.slice(1),
         this.host.bundle,
         "bar-window",
-        sid,
-        pane.socket,
-        pane.pane,
-        placement
+        ...barWindowArgv(sid, pane, placement)
       ],
       envOverlay: { CC_CANDYBAR_SOCKET: this.host.socket },
       category: "bar-window.follower",
@@ -104698,7 +104720,7 @@ var WindowFollowers = class {
           const closed = !result.ok && result.reason === "non-zero" && result.exitCode === SOURCE_PANE_CLOSED;
           this.report(
             sid,
-            closed ? "Claude's tmux pane closed" : reason || (result.ok ? "Window follower exited" : whyFailed(result))
+            reason || (closed ? "Claude's tmux pane closed" : result.ok ? "Window follower exited" : whyFailed(result))
           );
           const inRow = follower.found ? 1 : ended + 1;
           if (closed)
@@ -106829,8 +106851,8 @@ function configTextProblem(text6) {
     return UNKNOWN_CONFIG;
   }
 }
-function configProblem({ chain: chain2, plugins: plugins2 }) {
-  for (const { content, listed } of chain2) {
+function configProblem({ chain, plugins: plugins2 }) {
+  for (const { content, listed } of chain) {
     if (content.kind === "text") {
       const problem = configTextProblem(content.text);
       if (problem !== null) return problem;
@@ -107670,9 +107692,9 @@ function pluginRefs(text6) {
   const json2 = syntax.value;
   return typeof json2 === "object" && json2 !== null && "plugins" in json2 ? pluginList(json2.plugins) ?? [] : [];
 }
-function snapshotOf(session, chain2) {
+function snapshotOf(session, chain) {
   return {
-    chain: chain2,
+    chain,
     repo: null,
     plugins: session.plugins,
     strays: session.strays,
@@ -107696,7 +107718,7 @@ function discover(query, shared) {
   const places = chainPlaces(resolution, locations2).map(
     (place) => contentAt(search, place, files)
   );
-  const chain2 = places.map(
+  const chain = places.map(
     (at) => layerOf(at.role, at.path, at.content, locs.home, shared)
   );
   const { unreadIdentity } = project;
@@ -107712,7 +107734,7 @@ function discover(query, shared) {
   ].filter((n) => n !== null);
   return {
     snapshot: {
-      ...snapshotOf(session, chain2),
+      ...snapshotOf(session, chain),
       repo: project.question,
       notices
     },
@@ -108494,7 +108516,7 @@ function createDaemon(inputs) {
   });
   const retiredTmuxStatus = new RetiredTmuxStatus(
     paths2.socket,
-    (socket, args, stdin) => runTmuxAsync(launcher, { socket }, "tmux-status-migration", args, stdin),
+    (socket, args, stdin) => runTmuxAtSocket(launcher, socket, "tmux-status-migration", args, stdin),
     clock,
     log
   );
@@ -109544,60 +109566,38 @@ async function openRecordingFile(file) {
 
 // src/claude-input/edge.ts
 init_globals();
-var THEN = ";";
 var BUFFER = "cc-candybar-slash";
-async function tmux(launcher, hint, category, args, stdinInput) {
-  const run2 = await runTmuxIn(launcher, hint, category, args, stdinInput);
+async function tmux(launcher, hint, category, commands, stdin) {
+  const run2 = await runTmuxIn(launcher, hint, category, commands, stdin);
   if (run2.kind === "failed") throw new Error(run2.reason);
   return run2;
 }
 async function read2(launcher, hint) {
   const run2 = await tmux(launcher, hint, "claude-input.read", [
-    "display",
-    "-p",
-    "-t",
-    hint.pane,
-    "#{pane_in_mode}",
-    THEN,
-    "capture-pane",
-    "-p",
-    "-t",
-    hint.pane
+    ["display", "-p", "-t", hint.pane, "#{pane_in_mode}"],
+    ["capture-pane", "-p", "-t", hint.pane]
   ]);
+  if (run2.kind === "gone") return { kind: "refused", reason: run2.reason };
   if (run2.kind === "rate-limited") throw new Error(run2.reason);
   const [mode = "", ...screen] = run2.stdout.split("\n");
-  return { inMode: mode !== "0", screen };
+  const snapshot = { inMode: mode !== "0", screen };
+  return { kind: "screen", snapshot };
 }
-function pasteLineArgs(pane, buffer, before) {
-  return [
-    "load-buffer",
-    "-b",
-    buffer,
-    "-",
-    THEN,
-    ...before.length === 0 ? [] : ["send-keys", "-t", pane, ...before, THEN],
-    "paste-buffer",
-    "-p",
-    "-d",
-    "-b",
-    buffer,
-    "-t",
-    pane,
-    THEN,
-    "send-keys",
-    "-t",
-    pane,
-    "Enter"
-  ];
-}
+var pasteLineCommands = (pane) => [
+  ["load-buffer", "-b", BUFFER, "-"],
+  ["send-keys", "-t", pane, "C-s"],
+  ["paste-buffer", "-p", "-d", "-b", BUFFER, "-t", pane],
+  ["send-keys", "-t", pane, "Enter"]
+];
 async function type2(launcher, hint, line) {
   const run2 = await tmux(
     launcher,
     hint,
     "claude-input.type",
-    pasteLineArgs(hint.pane, BUFFER, ["C-s"]),
+    pasteLineCommands(hint.pane),
     line
   );
+  if (run2.kind === "gone") return { kind: "refused", reason: run2.reason };
   return run2.kind === "ok" ? { kind: "typed" } : {
     kind: "refused",
     reason: `cc-candybar typed a command moments ago \u2014 click again in a second (${run2.reason})`
@@ -109736,7 +109736,7 @@ var ObserverServer = class {
     this.socket = socket;
     this.token = token;
     this.pid = pid2;
-    if (!/^[0-9a-f]{32}$/.test(token) || !/^[1-9]\d*$/.test(pid2))
+    if (!/^[0-9a-f]{32}$/.test(token) || parseServerPid(pid2) === null)
       throw new Error("invalid tmux observer identity");
     this.prefix = nameOf3(token);
     this.action = actionOf(token);
@@ -109761,9 +109761,9 @@ var ObserverServer = class {
   hook;
   namedSlots = false;
   async run(args, source) {
-    const result = await runTmuxAsync(
+    const result = await runTmuxAtSocket(
       this.launcher,
-      { socket: this.socket },
+      this.socket,
       "frames.visibility",
       ["-N", ...args],
       source
@@ -109832,9 +109832,9 @@ var ObserverServer = class {
   }
   async arm() {
     const probe2 = "after-set-hook[" + serverObserverHookPrefix + "probe]";
-    const keys3 = await runTmuxAsync(
+    const keys3 = await runTmuxAtSocket(
       this.launcher,
-      { socket: this.socket },
+      this.socket,
       "frames.visibility",
       ["-N", "show-hooks", "-g", probe2]
     );
@@ -109959,13 +109959,13 @@ var ObserverServer = class {
       throw new Error("unexpected bytes on tmux observer wake channel");
   }
   async retire() {
-    const identity3 = await runTmuxAsync(
+    const identity3 = await runTmuxAtSocket(
       this.launcher,
-      { socket: this.socket },
+      this.socket,
       "frames.visibility",
       ["-N", "display-message", "-p", "#{pid} #{" + this.live + "}"]
     );
-    if (identity3.kind === "failed" && identity3.serverGone) return;
+    if (identity3.kind === "gone") return;
     if (identity3.kind !== "ok") throw new Error(identity3.reason);
     if (![this.pid + " 1", this.pid + " 0"].includes(identity3.stdout.trim()))
       return;
@@ -110040,7 +110040,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
         reader.on("line", (line) => {
           if (peer !== candidate) {
             const hello = line.split(" ");
-            if (retired2 || peer || hello.length !== 2 || hello[0] !== token || !/^(?:[1-9]\d*|-)$/.test(hello[1])) {
+            if (retired2 || peer || hello.length !== 2 || hello[0] !== token || hello[1] !== "-" && parseServerPid(hello[1]) === null) {
               candidate.destroy();
               return;
             }
@@ -110131,6 +110131,10 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
 // src/daemon/lane-edge.ts
 init_globals();
 
+// src/bar-pane/args.ts
+init_globals();
+var barPaneArgv = ({ pane, server }, instance) => [pane, String(server), instance];
+
 // src/daemon/legacy-bar-pane.ts
 init_globals();
 function matchesLegacyCommand(text6, expected) {
@@ -110214,47 +110218,28 @@ function owner(source, host) {
   return "candybar-pane-" + digestOf([source.socket, source.pane, source.server, host.socket]);
 }
 function productionBarPaneEdge(launcher) {
-  const run2 = async (source, args) => {
-    const result = await runTmuxAsync(launcher, source, "lane.tmux", args);
+  const run2 = async (source, commands) => {
+    const result = await runTmuxAsync(launcher, source, "lane.tmux", commands);
     if (result.kind !== "ok") throw new Error(result.reason);
     return result.stdout;
-  };
-  const word2 = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
-  const guarded = async (source, args) => {
-    const out = await run2(source, [
-      "if-shell",
-      "-F",
-      "-t",
-      source.pane,
-      `#{==:#{pid},${source.server}}`,
-      args.map(word2).join(" "),
-      "display-message -p changed-server"
-    ]);
-    if (out.trim() === "changed-server")
-      throw new Error("tmux server incarnation changed");
-    return out;
   };
   return {
     async find(source, host) {
       const marker2 = owner(source, host);
       const text6 = await run2(source, [
-        "display-message",
-        "-p",
-        "#{pid}",
-        ";",
-        "list-panes",
-        "-a",
-        "-f",
-        `#{||:#{m:*${marker2} *,#{pane_start_command}},#{m:* bar-pane *,#{pane_start_command}}}`,
-        "-F",
-        "#{pane_id} #{pane_pid} #{pane_start_command}"
+        [
+          "list-panes",
+          "-a",
+          "-f",
+          `#{||:#{m:*${marker2} *,#{pane_start_command}},#{m:* bar-pane *,#{pane_start_command}}}`,
+          "-F",
+          "#{pane_id} #{pane_pid} #{pane_start_command}"
+        ]
       ]);
-      const [pid2, ...rows] = text6.trimEnd().split("\n");
-      if (pid2 !== String(source.server))
-        throw new Error("tmux returned a different server");
       const prefix2 = PRINTED_GATE + marker2 + " ";
       const found2 = /* @__PURE__ */ new Map();
-      for (const line of rows) {
+      const rows = text6.trimEnd();
+      for (const line of rows === "" ? [] : rows.split("\n")) {
         const [drawing2, root, ...rest2] = line.split(" ");
         if (!drawing2 || !PANE_ID.test(drawing2))
           throw new Error("tmux returned incomplete managed-pane metadata");
@@ -110267,14 +110252,14 @@ function productionBarPaneEdge(launcher) {
             source.pane
           ]))
             continue;
-          const pid3 = Number(root);
-          if (!Number.isSafeInteger(pid3) || pid3 <= 0)
+          const pid2 = Number(root);
+          if (!Number.isSafeInteger(pid2) || pid2 <= 0)
             throw new Error("legacy pane process is unavailable");
           found2.set(drawing2, {
             drawing: drawing2,
-            pid: pid3,
+            pid: pid2,
             command: cmd,
-            grant: await legacyPeerOn(launcher, pid3, host.socket) ? "connected" : "unknown"
+            grant: await legacyPeerOn(launcher, pid2, host.socket) ? "connected" : "unknown"
           });
           continue;
         }
@@ -110293,33 +110278,34 @@ function productionBarPaneEdge(launcher) {
         ...host.node,
         host.bundle,
         "bar-pane",
-        source.pane,
-        instance
+        ...barPaneArgv(source, instance)
       ];
-      const drawing2 = (await guarded(source, [
-        "split-window",
-        "-d",
-        "-v",
-        "-l",
-        "1",
-        "-t",
-        source.pane,
-        "-P",
-        "-F",
-        "#{pane_id}",
-        "-e",
-        "CC_CANDYBAR_SOCKET=" + host.socket,
-        "-e",
-        "CC_CANDYBAR_TMUX=" + binary,
-        "-e",
-        "CC_CANDYBAR_PANE_SOCKET=" + source.socket,
-        "-e",
-        "CC_CANDYBAR_PANE_EXEC=exec " + argv2.map(shellWord).join(" "),
-        "/bin/sh",
-        "-c",
-        GATE,
-        owner(source, host),
-        instance
+      const drawing2 = (await run2(source, [
+        [
+          "split-window",
+          "-d",
+          "-v",
+          "-l",
+          "1",
+          "-t",
+          source.pane,
+          "-P",
+          "-F",
+          "#{pane_id}",
+          "-e",
+          "CC_CANDYBAR_SOCKET=" + host.socket,
+          "-e",
+          "CC_CANDYBAR_TMUX=" + binary,
+          "-e",
+          "CC_CANDYBAR_PANE_SOCKET=" + source.socket,
+          "-e",
+          "CC_CANDYBAR_PANE_EXEC=exec " + argv2.map(shellWord).join(" "),
+          "/bin/sh",
+          "-c",
+          GATE,
+          owner(source, host),
+          instance
+        ]
       ])).trim();
       if (!PANE_ID.test(drawing2) || drawing2 === source.pane)
         throw new Error("tmux split returned no distinct drawing pane ID");
@@ -110340,13 +110326,15 @@ function productionBarPaneEdge(launcher) {
       const commandCheck = `#{==:#{pane_start_command},${literal}}`;
       const physical = legacy ? `#{&&:#{==:#{pane_pid},${pane.pid}},${commandCheck}}` : commandCheck;
       const result = await run2(source, [
-        "if-shell",
-        "-F",
-        "-t",
-        pane.drawing,
-        `#{&&:#{==:#{pid},${source.server}},${physical}}`,
-        "kill-pane -t " + pane.drawing,
-        "display-message -p retirement-mismatch"
+        [
+          "if-shell",
+          "-F",
+          "-t",
+          pane.drawing,
+          physical,
+          "kill-pane -t " + pane.drawing,
+          "display-message -p retirement-mismatch"
+        ]
       ]);
       if (result.trim())
         throw new Error("tmux drawing pane changed before retirement");
