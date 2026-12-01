@@ -210,8 +210,11 @@ test("a hand edit the origin's watch hears moves that origin", async () => {
   );
 });
 
-test("an answer to the trust book moves every origin with a repository to ask about", async () => {
-  const { discovery, moved } = discoveryRig();
+test("an answer to the trust book moves every origin with a repository to ask about", () => {
+  // [LAW:no-ambient-temporal-coupling] The book is a polled path, so the case
+  // holds the clock and decides when the sweep that hears the answer runs.
+  const clock = heldClock(new Date());
+  const { discovery, moved } = discoveryRig(diskFiles, clock);
   const dir = project("repo");
   fs.mkdirSync(path.join(dir, ".git"));
   fs.mkdirSync(path.join(dir, ".cc-candybar/plugins/p"), { recursive: true });
@@ -222,16 +225,10 @@ test("an answer to the trust book moves every origin with a repository to ask ab
   const origin = originOf(dir, dir);
   discovery.follow([origin]);
   expect(discovery.snapshotOf(origin)?.repo?.standing).toBe("awaiting");
-  let answer: "approved" | "declined" = "declined";
-  await untilHeard(
-    () => {
-      answer = answer === "approved" ? "declined" : "approved";
-      answerRepo(dir, answer);
-    },
-    () => moved.includes(originKey(origin)),
-    "the answers watch's move of the asking origin",
-  );
-  expect(discovery.snapshotOf(origin)?.repo?.standing).toBe(answer);
+  answerRepo(dir, "approved");
+  clock.advance(POLL_MS + DEBOUNCE_MS);
+  expect(moved).toEqual([originKey(origin)]);
+  expect(discovery.snapshotOf(origin)?.repo?.standing).toBe("approved");
 });
 
 test.each(["landed", "polled"] as const)(
