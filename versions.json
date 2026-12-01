@@ -4,15 +4,22 @@
     {
       "version": "pr-1008",
       "ref": "refs/pull/1008/merge",
-      "sha": "4ff16ac2e77fe3f0c4619cdec770b54388051ff9",
-      "timestamp": "2026-12-01T10:56:47.658Z",
+      "sha": "b92bee889c12fc5ab36bf19dca38550d6f9ed7ac",
+      "timestamp": "2026-12-01T11:22:47.067Z",
       "commits": [
         {
-          "sha": "4ff16ac2e77fe3f0c4619cdec770b54388051ff9",
+          "sha": "b92bee889c12fc5ab36bf19dca38550d6f9ed7ac",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T03:55:28-07:00",
-          "message": "Merge 3e7af4bc2492cfa2c8bf6b47a26a41eca822790b into 6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983\n"
+          "timestamp": "2026-12-01T11:21:24Z",
+          "message": "Merge 1475bf74c883b8cee40313392d051bb5c8fae18d into 6729ffb9e7e8b4e91f4ec6bd10223ba29fe58983\n"
+        },
+        {
+          "sha": "1475bf74c883b8cee40313392d051bb5c8fae18d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T04:20:56-07:00",
+          "message": "fix(render): a row's name is fixed where its line is laid\n\nLaw review pass 1 found that naming rows from the finished root lines still\nrenamed them: a segment's dropped menu rows counted after its inline lines, so\nan inline line appearing shifted them, and an `above` body lifting a trigger's\nfirst line shifted the trigger's remaining ones.\n\nA line now carries its row name, built where the segment or container lays it\nand kept through every lift, merge and replay. A segment names its inline lines\nand its dropped menus apart; a composed row takes the first authored placement\nunder its container. lineNames and its counter are gone, and the second copy of\na segment's placement id with them.\n\nTests cover a composed row under a config edit, a head its `when` hides, and a\nmenu row beside a segment's own line. frame-bytes snapshots regenerate: with SGR\nstripped they equal main's, and the SGR count is unchanged.\n"
         },
         {
           "sha": "3e7af4bc2492cfa2c8bf6b47a26a41eca822790b",

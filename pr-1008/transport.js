@@ -80902,20 +80902,14 @@ function splitCellsIntoLines(cells) {
 }
 
 // src/dsl/node-registry.ts
-var segmentOwner = (id2) => `seg:${id2}`;
-var rowOwner = (id2) => `row:${id2}`;
-function rowOwnerOf(container) {
-  const ids = placementIds(container);
-  const id2 = ids.find((each) => !isEditNamespaced(each)) ?? ids[0];
-  return id2 === void 0 ? void 0 : rowOwner(id2);
-}
-function lineNames(lines2) {
-  const counts = /* @__PURE__ */ new Map();
-  return lines2.map((line) => {
-    const nth = counts.get(line.owner) ?? 0;
-    counts.set(line.owner, nth + 1);
-    return { line, row: `${line.owner}#${nth}` };
-  });
+var segmentRow = (id2, band, nth) => `seg:${id2}.${band}#${nth}`;
+var composedRow = (id2) => `row:${id2}`;
+function composedRowOf(container) {
+  const placed2 = [...walkNodes(container)].filter(
+    (node) => node.kind === "segment"
+  );
+  const first2 = placed2.find((s) => !isEditNamespaced(s.name)) ?? placed2[0];
+  return first2 === void 0 ? void 0 : composedRow(placementId(first2));
 }
 var visibilityOf = (gate2) => gate2.kind === "failed" ? HIDDEN : gate2;
 function within2(parent, own2) {
@@ -80956,7 +80950,7 @@ function composeFlow(container, blocks) {
         // [LAW:no-defensive-null-guards] Height above 0 means some placement
         // drew a line, so one stands under this container; the `!` states
         // that, it does not guard it.
-        owner: container.owner
+        row: container.row
       };
       const drops = blocks.flatMap((b) => b.slice(1));
       return [row0, ...drops];
@@ -80972,7 +80966,7 @@ function layoutRows(node, shown) {
           cells: [{ name: n.name, address, settings: n.settings }],
           band: "own",
           place: "flow",
-          owner: n.owner
+          row: segmentRow(n.placement.id, "own", 0)
         }
       ];
     }
@@ -81037,7 +81031,7 @@ var containerType = {
       kind: "container",
       direction: node.direction,
       when: cctx.when,
-      owner: rowOwnerOf(node),
+      row: composedRowOf(node),
       steps: steps2,
       children: node.children.map(
         (child, i) => cctx.compileChild(child, childPath(cctx.path, i), steps2[i])
@@ -81067,13 +81061,11 @@ var OPEN_LEAD = {
 };
 var segmentType = {
   compile(node, cctx) {
-    const placement = placementIdentityOf(cctx.preset, node);
     return {
       kind: "segment",
       when: cctx.when,
       name: node.name,
-      placement,
-      owner: segmentOwner(placement.id),
+      placement: placementIdentityOf(cctx.preset, node),
       settings: cctx.placementSettings(node),
       slots: Object.values(node.drafts ?? {}).map(placementRow),
       // [LAW:one-source-of-truth] The body's openness is the ref, spelled as a
@@ -81148,7 +81140,7 @@ function drawSegment(node, ctx) {
     const bodyOpen = bodyGate.kind === "shown";
     const waits = gate2.kind === "pending" ? gate2 : bodyGate;
     const own2 = waits.kind === "pending" ? waitingOn(waits) : ownAnswer(() => parts.evaluate(palette, ctx.region));
-    const drawn = own2.kind === "drawn" ? drawnRows2(own2.segment, layoutOf, node.owner) : waitingRows(node, scope, ctx, own2, palette, bodyOpen, layoutOf);
+    const drawn = own2.kind === "drawn" ? drawnRows2(own2.segment, layoutOf, node.placement.id) : waitingRows(node, scope, ctx, own2, palette, bodyOpen, layoutOf);
     if (drawn === null) return [];
     const { styles, inline: inlineLines, drops: dropLines } = drawn;
     const opens = node.opens;
@@ -81178,7 +81170,7 @@ function drawSegment(node, ctx) {
       cells: [...leadOf(line, i), ...line.cells],
       band: "deeper",
       place: line.place,
-      owner: line.owner
+      row: line.row
     }));
     const laidLines = [...stays, ...dropLines];
     ctx.segments.set(
@@ -81212,7 +81204,7 @@ function ownAnswer(evaluate) {
     return waitingOn(pending2);
   }
 }
-function drawnRows2(segment, layoutOf, owner2) {
+function drawnRows2(segment, layoutOf, id2) {
   const { styles, fragments, lead, trail, drops, open: open2 } = segment;
   const baseStyle = open2 ? styles.trigger : styles.closed;
   const layout = layoutOf(baseStyle);
@@ -81226,19 +81218,19 @@ function drawnRows2(segment, layoutOf, owner2) {
     }),
     band: "own",
     place: "flow",
-    owner: owner2
+    row: segmentRow(id2, "own", i)
   }));
   return {
     styles,
     inline,
-    drops: drops.map((body) => ({
+    drops: drops.map((body, i) => ({
       cells: applySegmentLayout(fragmentsToCells([body], styles.band), {
         ...layout,
         baseStyle: styles.band
       }),
       band: "deeper",
       place: "flow",
-      owner: owner2
+      row: segmentRow(id2, "deeper", i)
     }))
   };
 }
@@ -81259,9 +81251,9 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
   );
   return {
     styles,
-    inline: rows.map((widths, row) => ({
+    inline: rows.map((widths, nth) => ({
       cells: widths.flatMap((width, i) => {
-        const first2 = row === 0 && i === 0;
+        const first2 = nth === 0 && i === 0;
         return applySegmentLayout(
           fragmentsToCells([new RichText(first2 ? LOADING_GLYPH : " ")], style),
           {
@@ -81276,7 +81268,7 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
       }),
       band: "own",
       place: "flow",
-      owner: node.owner
+      row: segmentRow(node.placement.id, "own", nth)
     })),
     drops: []
   };
@@ -81310,7 +81302,7 @@ function brokenSegment(node, scope, ctx, message) {
       ),
       band: "own",
       place: "flow",
-      owner: node.owner
+      row: segmentRow(node.placement.id, "own", 0)
     }
   ];
 }
@@ -82424,7 +82416,7 @@ function ruleName(slot, rule, outcome, warn, frame2) {
   }
 }
 function placementsUnder(node) {
-  return segmentsUnder(node).filter((segment) => !segment.name.startsWith(EDIT_NS)).map((segment) => segment.placement.id);
+  return segmentsUnder(node).filter((segment) => !isEditNamespaced(segment.name)).map((segment) => segment.placement.id);
 }
 function segmentsUnder(node) {
   if (node.kind === "container") return node.children.flatMap(segmentsUnder);
@@ -82600,7 +82592,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         `Preset "${preset}" has no compiled layout \u2014 the config compiler builds one per declared preset and effectivePresetName collapses unknown names to "${PRESET_FLOOR}"; a miss here is merge/policy drift (have: ${[...compiled.roots.keys()].join(", ")})`
       );
     }
-    const rendered = lineNames(renderNode(root, SHOWN, barRoot(decor))).map(({ line, row }) => {
+    const rendered = renderNode(root, SHOWN, barRoot(decor)).map((line) => {
       const items = fitRow(line.cells, drawOpts);
       const kind = line.band === "deeper" ? "menu" : "bar";
       return {
@@ -82609,7 +82601,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         ...drawStripCells(
           items.map((item) => item.owner),
           drawOpts,
-          motion.row(row, kind, items)
+          motion.row(line.row, kind, items)
         )
       };
     });
@@ -105544,7 +105536,7 @@ function variableRow(value) {
   const { name, source, type: type3, ageMs, lastError } = value;
   return typeof name === "string" && (source === null || typeof source === "string") && typeof type3 === "string" && value.value !== void 0 && (ageMs === null || typeof ageMs === "number" && Number.isFinite(ageMs)) && (lastError === null || isPlainObject(lastError) && typeof lastError.message === "string");
 }
-function segmentRow(value) {
+function segmentRow2(value) {
   if (!isPlainObject(value)) return false;
   const { name, description, template, referencedVars, placements } = value;
   return typeof name === "string" && (description === null || typeof description === "string") && typeof template === "string" && Array.isArray(referencedVars) && referencedVars.every((name2) => typeof name2 === "string") && Array.isArray(placements) && placements.every(
@@ -105563,7 +105555,7 @@ function inspectionPayloadProblem(reply) {
     case "vars":
       return Array.isArray(snapshot.vars) && snapshot.vars.every(variableRow) ? null : "invalid vars snapshot";
     case "segments":
-      return Array.isArray(snapshot.segments) && snapshot.segments.every(segmentRow) ? null : "invalid segments snapshot";
+      return Array.isArray(snapshot.segments) && snapshot.segments.every(segmentRow2) ? null : "invalid segments snapshot";
     case "config":
       return snapshot.config === null || isPlainObject(snapshot.config) ? null : "invalid config snapshot";
     default:
