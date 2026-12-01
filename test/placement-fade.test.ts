@@ -27,7 +27,7 @@ import type { ValidatedConfig } from "../src/config/dsl-types";
 import { SessionEffects, type RowItem } from "../src/render/effect";
 import { framed, surfaceRecord } from "./helpers/frames";
 import { drawnChars, shown } from "./helpers/seams";
-import type { RenderedLine } from "../src/dsl/node-registry";
+import { segmentRow, type RenderedLine } from "../src/dsl/node-registry";
 import {
   decideEffectName,
   paletteForThemeName,
@@ -421,14 +421,14 @@ describe("a render that throws leaves the last drawn frame to compare against", 
     const memory = surfaceRecord<string>();
     const first = framed(fx, memory, "none", fx.clockAt(at(0), 1), fades);
     first.placed("left", left);
-    first.row("r", "bar", [item("left")]);
+    first.row(segmentRow("r", 0), "bar", [item("left")]);
     first.drawn();
     // The next render's walk finds `left` gone, then it throws before its
     // first row: it is never drawn, so `left` never began leaving.
     framed(fx, memory, "none", fx.clockAt(at(1), 1), fades).placed("left", []);
     const after = framed(fx, memory, "none", fx.clockAt(at(2), 1), fades);
     after.placed("left", left);
-    after.row("r", "bar", [item("left")]);
+    after.row(segmentRow("r", 0), "bar", [item("left")]);
     after.drawn();
     expect(fx.lastFrame()).toMatchObject({
       basis: "compared",

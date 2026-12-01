@@ -37,7 +37,7 @@ import {
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import { PRESET_FLOOR, presetNames, presetRoot } from "../config/presets.js";
 import { configOptionDomains } from "../config/edit-chrome.js";
-import { EDIT_NS } from "../config/reserved-names.js";
+import { isEditNamespaced } from "../config/reserved-names.js";
 import { advisory, type Advisory } from "../config/loader/diagnostics.js";
 import { shellEnvOf } from "../config/shell-env.js";
 import type { Derivation, VariableStore } from "../var-system/store.js";
@@ -163,7 +163,6 @@ import {
   heldLine,
   nodeType,
   layoutRows,
-  rowIdentities,
   within,
   type Compiled,
   type CompiledNode,
@@ -1197,7 +1196,7 @@ function ruleName(
 // own cells are not the author's.
 function placementsUnder(node: CompiledNode): string[] {
   return segmentsUnder(node)
-    .filter((segment) => !segment.name.startsWith(EDIT_NS))
+    .filter((segment) => !isEditNamespaced(segment.name))
     .map((segment) => segment.placement.id);
 }
 
@@ -1639,14 +1638,14 @@ export function drawDsl(
         `(have: ${[...compiled.roots.keys()].join(", ")})`,
     );
   }
-  const rendered = rowIdentities(renderNode(root, SHOWN, barRoot(decor)))
+  const rendered = renderNode(root, SHOWN, barRoot(decor))
     // A row fits its width here and nowhere else: this is the one place a
     // composed row and that width are both in hand (brandon-layout-0c2).
     // [LAW:one-source-of-truth] A row's motion follows the row, not its line
     // number, so a menu opening over it does not move it onto another's.
     // Its items are what the strip stamps their cells with, each beside the
     // effect its cell demands.
-    .map(({ line, row }) => {
+    .map((line) => {
       const items = fitRow(line.cells, drawOpts);
       // At the root, a `deeper` line is one an open menu added.
       const kind: RowKind = line.band === "deeper" ? "menu" : "bar";
@@ -1656,7 +1655,7 @@ export function drawDsl(
         ...drawStripCells(
           items.map((item) => item.owner),
           drawOpts,
-          motion.row(row, kind, items),
+          motion.row(line.row, kind, items),
         ),
       };
     });

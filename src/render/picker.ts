@@ -646,7 +646,7 @@ export function pickerFuncs(
         // stays closed and the line is drawn on the segment's own ground.
         const [, ...rows] = apply.library === undefined ? [] : draw(band.plane);
         if (rows.length === 0) return draw(active.bg)[0]!;
-        active.drops.push(...rows);
+        active.drops.push(...rows.map((row) => ({ key: page.key, body: row })));
         return draw(band.state)[0]!;
       },
       argTypes: ["string", "string", "bool"],

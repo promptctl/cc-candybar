@@ -2,6 +2,8 @@ import { SAMPLE_REGION } from "../scripts/lib/draw-fixtures/sample-region.js";
 import { plainOf, textOf, type Frame, type Run } from "../src/render/frame";
 import { unscriptedRuns } from "../scripts/lib/draw-fixtures/fake-launcher";
 import { runUnder, sameDraw } from "./helpers/frame";
+import { buildRig } from "./helpers/rig";
+import { effectsOf, menuTriggerOf } from "./helpers/click";
 // [LAW:verifiable-goals] brandon-effects-2gka.d2i: the whole bar wears a looping
 // effect chosen by `globals.effect`. An effect changes colours and nothing else,
 // starts calm when it comes into force, and `none` draws exactly what the bar
@@ -27,7 +29,7 @@ import { registerDslConfig } from "../src/dsl/render";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import type { ValidatedConfig } from "../src/config/dsl-types";
 import { SessionEffects } from "../src/render/effect";
-import type { RenderedLine } from "../src/dsl/node-registry";
+import { segmentRow, type RenderedLine } from "../src/dsl/node-registry";
 import {
   decideEffectName,
   EFFECT_NAMES,
@@ -234,7 +236,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
         STILL_FRAME,
       );
       for (let row = 0; row < rows; row++) {
-        const moving = motion.row(`flow.own#${row}`, "bar", []);
+        const moving = motion.row(segmentRow("row", row), "bar", []);
         if (moving.kind !== "moving") throw new Error("shimmer is still");
         moving.wrap(new RichText("x"));
       }
@@ -254,7 +256,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
   test("a row says when it next changes: now while its loop moves, never while every part holds still", () => {
     const effects = new SessionEffects<RenderedLine>("s");
     const motion = effects.motion("shimmer", effects.clockAt(at(7), 1), STILL_FRAME);
-    const moving = motion.row("flow.own#0", "bar", []);
+    const moving = motion.row(segmentRow("row", 0), "bar", []);
     if (moving.kind !== "moving") throw new Error("shimmer is still");
     const row = moving.wrap(new RichText("abc"));
     const nextChange = (colorSystem: ColorDepth): number =>
@@ -302,6 +304,267 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
     } finally {
       closed.dispose();
       opened.dispose();
+    }
+  });
+
+  // A row is named by the placement that laid it, so a line of its own kind
+  // landing above it, however it comes to land, leaves its motion alone.
+  // Every loop, one session's effects: `before` is drawn from the start and
+  // again at 30 s, then `after` at 30 s, and the row `rowOf` finds must draw
+  // the same runs in both.
+  type Draw = (
+    loop: EffectName,
+    when: Instant,
+    effects: SessionEffects<RenderedLine>,
+  ) => Frame;
+  const drawing = (
+    { render }: ReturnType<typeof renderer>,
+    payload: object,
+  ): Draw => (loop, when, effects) => render(loop, when, effects, payload);
+  const rowWith =
+    (text: string) =>
+    ({ rows }: Frame): readonly Run[] =>
+      rows.find(({ runs }) => plainOf(runs).includes(text))!.runs;
+  function expectRowStill(
+    before: Draw,
+    after: Draw,
+    rowOf: (frame: Frame) => readonly Run[],
+  ): void {
+    for (const loop of LOOPS) {
+      const effects = new SessionEffects<RenderedLine>("s");
+      before(loop, at(0), effects);
+      const was = before(loop, at(30), effects);
+      const now = after(loop, at(30), effects);
+      // [LAW:verifiable-goals] A line really landed or left.
+      expect(now.rows.length).not.toBe(was.rows.length);
+      expect(rowOf(now)).toEqual(rowOf(was));
+    }
+  }
+  const TOOL_RUNNING = "{{ if .activity.tool.running }}true{{ else }}false{{ end }}";
+  // A bar's first row leads with the settings door, and a body's first row with
+  // its close: a row that stops being first changes what it draws, which is no
+  // fault of its motion. So each case holds a head row first, and the line
+  // under test lands between it and the row under test.
+
+  test("a row keeps its motion when a line its `when` shows appears above it, or goes", () => {
+    const bar = renderer(
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            head: { template: 'the head row' },
+            top: { template: 'a row the tool shows' },
+            bottom: { template: 'bottom row, the same in both renders' },
+          },
+          root: { v: ["head", { seg: "top", when: '${TOOL_RUNNING}' }, "bottom"] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      ),
+    );
+    try {
+      const hidden = drawing(bar, {});
+      const shown = drawing(bar, RUNNING);
+      expectRowStill(hidden, shown, rowWith("bottom row"));
+      expectRowStill(shown, hidden, rowWith("bottom row"));
+    } finally {
+      bar.dispose();
+    }
+  });
+
+  test("a row keeps its motion when a config edit adds a placement above it", () => {
+    const withRows = (rows: string): ValidatedConfig =>
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            head: { template: 'the head row' },
+            added: { template: 'a row the edit adds' },
+            // A placement's decoration follows its place among its siblings, which an
+            // added placement moves: pinned, only its effect can differ.
+            bottom: { template: 'bottom row, the same in both renders', bg: '#336699' },
+          },
+          root: { v: ["head", ${rows}] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      );
+    const before = renderer(withRows(`"bottom"`));
+    const after = renderer(withRows(`"added", "bottom"`));
+    try {
+      expectRowStill(drawing(before, {}), drawing(after, {}), rowWith("bottom row"));
+    } finally {
+      before.dispose();
+      after.dispose();
+    }
+  });
+
+  test("a row in an open body keeps its motion when a line appears above it in the body", () => {
+    const bar = renderer(
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            first: { template: 'the first row of the body' },
+            above: { template: 'a row the tool shows' },
+            deep: { template: 'deep row, the same in both renders' },
+          },
+          root: { v: [
+            { kind: "group", name: "g", label: "g", open: true, children: [
+              { v: ["first", { seg: "above", when: '${TOOL_RUNNING}' }, "deep"] },
+            ] },
+          ] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      ),
+    );
+    try {
+      expectRowStill(drawing(bar, {}), drawing(bar, RUNNING), rowWith("deep row"));
+    } finally {
+      bar.dispose();
+    }
+  });
+
+  test("a composed row keeps its motion when a config edit adds a placement above it", () => {
+    const withRows = (rows: string): ValidatedConfig =>
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            head: { template: 'the head row' },
+            added: { template: 'a row the edit adds' },
+            left: { template: 'composed row', bg: '#336699' },
+            right: { template: 'and its right half', bg: '#996633' },
+          },
+          root: { v: ["head", ${rows}] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      );
+    const before = renderer(withRows(`{ h: ["left", "right"] }`));
+    const after = renderer(withRows(`"added", { h: ["left", "right"] }`));
+    try {
+      expectRowStill(drawing(before, {}), drawing(after, {}), rowWith("composed row"));
+    } finally {
+      before.dispose();
+      after.dispose();
+    }
+  });
+
+  test("a composed row keeps its effect when the head its `when` hides is shown or hidden", () => {
+    const bar = renderer(
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            head: { template: 'the head row' },
+            lead: { template: 'lead cell' },
+            tail: { template: 'tail cell' },
+          },
+          root: { v: ["head", { h: [{ seg: "lead", when: '${TOOL_RUNNING}' }, "tail"] }] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      ),
+    );
+    try {
+      const hidden = drawing(bar, {});
+      const shown = drawing(bar, RUNNING);
+      for (const [was, now] of [[hidden, shown], [shown, hidden]] as const) {
+        for (const loop of LOOPS) {
+          const effects = new SessionEffects<RenderedLine>("s");
+          was(loop, at(0), effects);
+          const before = was(loop, at(30), effects);
+          const after = now(loop, at(30), effects);
+          // [LAW:verifiable-goals] The same rows, the head cell gone or back.
+          expect(after.rows.length).toBe(before.rows.length);
+          expect(plainOf(after.rows.at(-1)!.runs)).not.toBe(plainOf(before.rows.at(-1)!.runs));
+          // Every row's effect was kept: none was made afresh under a new name.
+          expect(effects.lastFrame()).toMatchObject({ made: 0 });
+        }
+      }
+    } finally {
+      bar.dispose();
+    }
+  });
+
+  test("a segment's dropped menu keeps its motion when the segment draws a line of its own above it", async () => {
+    const rig = buildRig({
+      source: `{
+        actions: { applyTheme: { set: 'theme', from: 'themes' } },
+        segments: {
+          head: { template: 'the head row' },
+          m: { template: 'first{{ if .activity.tool.running }}\\nsecond{{ end }} {{ menu "applyTheme" "▸" "▾" }}' },
+        },
+        root: { v: ["head", "m"] },
+      }`,
+      base: DEFAULT_DSL_CONFIG,
+    });
+    try {
+      const opener = linkUrls(rig.draw().frame).find(
+        (url) => menuTriggerOf(rig.config, effectsOf(url)) !== undefined,
+      );
+      if (opener === undefined) throw new Error("the segment hosts no menu opener");
+      await rig.click(opener);
+      const draw =
+        (payload: object): Draw =>
+        (loop, when, effects) =>
+          rig.draw({
+            payload,
+            at: when,
+            selection: selectionFor(rig.config, { effect: decideEffectName(loop), effects }),
+          }).frame;
+      // The menu's row is the one that lists a theme.
+      expectRowStill(draw({}), draw(RUNNING), rowWith("textual-dark"));
+    } finally {
+      rig.dispose();
+    }
+  });
+
+  test("a menu's row keeps its motion when another menu of its segment opens before it", async () => {
+    const rig = buildRig({
+      source: `{
+        actions: {
+          applyTheme: { set: 'theme', from: 'themes' },
+          applyEndcaps: { set: 'endcaps', from: 'endcaps' },
+        },
+        segments: {
+          head: { template: 'the head row' },
+          m: { template: 'T {{ menu "applyTheme" "▸" "▾" }} {{ menu "applyEndcaps" "▸" "▾" }}' },
+        },
+        root: { v: ["head", "m"] },
+      }`,
+      base: DEFAULT_DSL_CONFIG,
+    });
+    try {
+      const toggle = async (apply: string): Promise<void> => {
+        const url = linkUrls(rig.draw().frame).find(
+          (each) => menuTriggerOf(rig.config, effectsOf(each))?.member === apply,
+        );
+        if (url === undefined) throw new Error(`the segment hosts no ${apply} opener`);
+        await rig.click(url);
+      };
+      const draw: Draw = (loop, when, effects) =>
+        rig.draw({
+          at: when,
+          selection: selectionFor(rig.config, { effect: decideEffectName(loop), effects }),
+        }).frame;
+      const endcaps = rowWith("powerline");
+      await toggle("applyEndcaps");
+      for (const loop of LOOPS) {
+        const effects = new SessionEffects<RenderedLine>("s");
+        draw(loop, at(0), effects);
+        const was = draw(loop, at(30), effects);
+        // The theme menu drops its row above the endcaps menu's.
+        await toggle("applyTheme");
+        const now = draw(loop, at(30), effects);
+        await toggle("applyTheme");
+        expect(now.rows.length).toBeGreaterThan(was.rows.length);
+        expect(endcaps(now)).toEqual(endcaps(was));
+      }
+    } finally {
+      rig.dispose();
     }
   });
 });
