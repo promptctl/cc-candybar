@@ -7,9 +7,6 @@ import {
   type TimerSource,
 } from "../../src/time";
 
-// The longest delay Node's timers keep: a longer one runs after 1 ms.
-const TIMEOUT_MAX_MS = 2 ** 31 - 1;
-
 // A clock a test moves by hand. Both of its readings and every timer it hands
 // out stand still until `advance`, so it belongs on a daemon its case owns,
 // whose clients state their deadlines on it: a request's budget is that deadline
@@ -113,22 +110,14 @@ export function heldClock(
     timers.add(timer);
     return () => timers.delete(timer);
   };
-  // [LAW:single-enforcer] A delay the machine's timers run after 1 ms because
-  // it is no number up to their maximum (NaN, Infinity, past 2^31 - 1) does
-  // the same here, rather than never falling due. One under 1 already falls
-  // due at the next chance, which `advance(0)` is.
-  const delay = (ms: number): number => (ms <= TIMEOUT_MAX_MS ? ms : 1);
   // [LAW:single-enforcer] A source like the machine's, so the clock a case
   // holds is built as the process's is, and reports through the same guard.
   const source: TimerSource = {
     // Whole milliseconds, as `Date.now()` reads them.
     now: () => Math.trunc(start.getTime() + elapsed),
     monotonic: () => elapsed as Monotonic,
-    timer: (ms, fire) => arm(delay(ms), fire),
-    interval: (ms, fire) => {
-      const period = Math.max(1, delay(ms));
-      return arm(period, fire, period);
-    },
+    timer: (ms, fire) => arm(ms, fire),
+    interval: (ms, fire) => arm(Math.max(1, ms), fire, Math.max(1, ms)),
     turn: (fire) => arm(0, fire),
   };
   return {

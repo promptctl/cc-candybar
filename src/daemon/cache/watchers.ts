@@ -65,6 +65,10 @@ export const DEBOUNCE_MS = 50;
 // before its debounce window opens.
 export const POLL_MS = 1000;
 
+// [LAW:one-source-of-truth] The longest a change to a polled path waits before
+// its holders hear it: up to one sweep, then the debounce window.
+export const POLLED_LATENCY_MS = POLL_MS + DEBOUNCE_MS;
+
 // A debounce window's invalidation while it gathers: its paths are the
 // registry's own until the window closes and hands them to the holders.
 type Gathering =

@@ -171,7 +171,7 @@ function makeCache(
 function mkConfigDir(): { dir: string; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), "cc-candybar-cache-"));
   // The config the cache loads here is the directory's own.
-  answerRepo(dir);
+  answerRepo(stateDir(host), dir);
   return {
     dir,
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
@@ -743,7 +743,7 @@ describe("RenderCache", () => {
     const { cache, originAt, cleanups, reloads } = makeCache();
     try {
       mkdirSync(proj, { recursive: true });
-      answerRepo(proj);
+      answerRepo(stateDir(host), proj);
       const cfg = join(proj, ".cc-candybar.json5");
       const config = (value: string): string =>
         JSON.stringify({

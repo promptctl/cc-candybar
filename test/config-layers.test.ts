@@ -53,12 +53,12 @@ beforeEach(() => {
   project = path.join(dir, "repo");
   fs.mkdirSync(path.join(dir, "xdg", "cc-candybar"), { recursive: true });
   fs.mkdirSync(project);
-  // The project's config runs: these cases are about how it layers.
-  answerRepo(project);
   userFile = path.join(dir, "xdg", "cc-candybar", "config.json5");
   projectFile = path.join(project, ".cc-candybar.json5");
   host = hostOf({ ...process.env, XDG_CONFIG_HOME: path.join(dir, "xdg") });
   world = worldOf(host);
+  // The project's config runs: these cases are about how it layers.
+  answerRepo(stateDir(host), project);
   fs.writeFileSync(
     userFile,
     `{ globals: { menuGlyph: "U" }, segments: { mine: { template: "USERSEG" } }, root: { h: ["mine"] } }`,
@@ -317,7 +317,7 @@ test("the user's file is a layer even when the session's project is its director
   const xdgDir = path.dirname(userFile);
   const local = path.join(xdgDir, ".cc-candybar.json5");
   fs.writeFileSync(local, `{}`);
-  answerRepo(xdgDir);
+  answerRepo(stateDir(host), xdgDir);
   const resolved = resolutionOf(
     locations(host),
     repoConfigs(stateDir(host)).read(),
@@ -484,7 +484,7 @@ describe("a project layer inserting into the user's row", () => {
   test("an unapproved repo's cell is not drawn and its file is never named", async () => {
     userRow(`{ rows: { status: { h: ["mine", "other"] } } }`);
     writeProject(`[{ seg: "theirs", after: "mine" }]`);
-    answerRepo(project, "declined");
+    answerRepo(stateDir(host), project, "declined");
     const outcome = clean(await renderConfig(world, undefined, project));
     expect(textOf(outcome.rendered)).toContain("USERSEG");
     expect(textOf(outcome.rendered)).not.toContain("THEIRSEG");

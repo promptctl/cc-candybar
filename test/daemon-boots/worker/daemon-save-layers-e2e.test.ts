@@ -27,6 +27,8 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { answerRepo } from "../../helpers/repo-approval";
+import { hostOf } from "../../../scripts/lib/host";
+import { stateDir } from "../../../src/daemon/paths";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { until } from "../../../scripts/lib/until";
 
@@ -60,7 +62,7 @@ async function withProject(
   );
   git(project, "init", "-q");
   git(project, "commit", "-q", "--allow-empty", "-m", "root");
-  answerRepo(project, "approved", env);
+  answerRepo(stateDir(hostOf(env)), project);
   const userFile = path.join(
     env.XDG_CONFIG_HOME!,
     "cc-candybar",

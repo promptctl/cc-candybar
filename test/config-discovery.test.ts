@@ -14,8 +14,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HOST } from "../scripts/lib/host";
-import { heldClock, type HeldClock } from "./helpers/held-clock";
-import { answerRepo, recordAnswer } from "./helpers/repo-approval";
+import { heldClock } from "./helpers/held-clock";
+import { answerRepo } from "./helpers/repo-approval";
 import { untilHeard } from "./helpers/reload-signal";
 import { originOf } from "./helpers/config-host";
 import { originKey, requestedConfigTarget, type RenderOrigin } from "../src/config-hint";
@@ -38,14 +38,15 @@ import {
 import {
   DEBOUNCE_MS,
   POLL_MS,
+  POLLED_LATENCY_MS,
   WatcherRegistry,
   type WatcherCounters,
 } from "../src/daemon/cache/watchers";
-import { locations, stateDir } from "../src/daemon/paths";
+import { locations } from "../src/daemon/paths";
 import type { ConfigSnapshot } from "../src/config/config-snapshot";
 import { presence } from "../src/utils/presence";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
-import { clockOver } from "../src/time";
+import { clockOver, type Timekeeper } from "../src/time";
 import { withRegularTextFile } from "../src/utils/regular-text";
 import { ConfigText } from "../src/daemon/config-discovery/config-text";
 import { digestOf } from "../src/utils/plain";
@@ -90,21 +91,37 @@ function named(
   return { origin: originOf(dir, dir, file), file };
 }
 
-// [LAW:one-source-of-truth] One sweep heard: the poll period, then the
-// debounce a change it reads waits out before the rediscovery runs.
-const SWEPT_MS = POLL_MS + DEBOUNCE_MS;
-
-// A discovery over a real watcher registry; `moved` is every origin a watch
-// moved, by key, in order, and `logged` every line.
-// [LAW:no-ambient-temporal-coupling] Its directory watches are a fake nobody
-// fires, so a change reaches it only through the poll sweep, which runs on
-// `clock`. The clock is held, so a case advances it past the sweep rather than
-// waiting on the machine's.
+// A discovery over a real watcher registry, the two on one clock. `moved` is
+// every origin a watch moved, by key, in order, `delivered` each with the
+// renderer it went to, and `logged` every line, appended to the array a case
+// hands in to read lines in order with what it records itself. The trust book
+// and the data home are under the case's own root.
+// [LAW:no-ambient-temporal-coupling] The registry's sweep and debounce run on
+// `clock`, and so do the discovery's reports of what a batch threw. It is held
+// unless a case hands in another, so a case that moves time advances the clock
+// it handed in. The directory watches are a fake nobody fires unless a case
+// hands in real ones, so a change reaches the discovery only through the sweep.
 function discoveryRig({
-  files = diskFiles,
   clock = heldClock(new Date()),
-  state = stateDir(HOST),
-}: { files?: DiscoveryFiles; clock?: HeldClock; state?: string } = {}) {
+  state = path.join(root, "state"),
+  dataHome = path.join(root, "data"),
+  dataDirs = [],
+  watchDirectory = manualDirectoryWatches().open,
+  files = {},
+  openText,
+  reloaded,
+  logged = [],
+}: {
+  clock?: Timekeeper;
+  state?: string;
+  dataHome?: string;
+  dataDirs?: readonly string[];
+  watchDirectory?: ConstructorParameters<typeof WatcherRegistry>[0]["watchDirectory"];
+  files?: ReturnType<NonNullable<ConfigDiscoveryDeps["files"]>>;
+  openText?: ConfigDiscoveryDeps["openText"];
+  reloaded?: ConfigDiscoveryDeps["reloaded"];
+  logged?: string[];
+} = {}) {
   const counters: WatcherCounters = {
     watchersOpened: 0,
     watchersClosed: 0,
@@ -114,19 +131,19 @@ function discoveryRig({
     dirWatchesClosed: 0,
   };
   const watchers = new WatcherRegistry({
-    watchDirectory: manualDirectoryWatches().open,
+    watchDirectory,
     clock,
     counters,
     logger: () => {},
   });
   const moved: string[] = [];
-  const logged: string[] = [];
   const delivered: Array<readonly [RendererName, string]> = [];
   const service = new ConfigDiscovery({
-    locations: locations(HOST),
+    locations: { ...locations(HOST), dataHome, dataDirs },
     stateDir: state,
     watchers,
     files: () => files,
+    openText,
     clock,
     log: (_level, line) => logged.push(line),
     moved: (renderer, origins) => {
@@ -136,11 +153,12 @@ function discoveryRig({
         delivered.push([renderer, key]);
       }
     },
+    reloaded,
   });
   cleanups.push(() => watchers.closeAll());
   cleanups.push(() => service.close());
   const discovery = service.forRenderer(MAIN_RENDERER);
-  return { service, discovery, watchers, counters, moved, logged, delivered, clock };
+  return { service, discovery, watchers, counters, moved, logged, delivered };
 }
 
 const textOfLayer = (
@@ -208,11 +226,12 @@ test("a landing on the resolved target refreshes every origin holding an alias",
 });
 
 test("a hand edit the origin's watch hears moves that origin", () => {
-  const { discovery, moved, clock } = discoveryRig();
+  const clock = heldClock(new Date());
+  const { discovery, moved } = discoveryRig({ clock });
   const { origin, file } = named("a");
   discovery.follow([origin]);
   fs.writeFileSync(file, "{ globals: { n: 1 } }");
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   expect(moved).toEqual([originKey(origin)]);
   expect(textOfLayer(discovery, origin, file)).toBe("{ globals: { n: 1 } }");
 });
@@ -221,7 +240,8 @@ test.each(["approved", "declined"] as const)(
   "an answer, %s, to the trust book moves every origin with a repository to ask about",
   (answer) => {
     const state = project("answers");
-    const { discovery, moved, clock } = discoveryRig({ state });
+    const clock = heldClock(new Date());
+    const { discovery, moved } = discoveryRig({ clock, state });
     const dir = project("repo");
     fs.mkdirSync(path.join(dir, ".git"));
     fs.mkdirSync(path.join(dir, ".cc-candybar/plugins/p"), { recursive: true });
@@ -234,10 +254,8 @@ test.each(["approved", "declined"] as const)(
     const standings = () =>
       asking.map((origin) => discovery.snapshotOf(origin)?.repo?.standing);
     expect(standings()).toEqual(["awaiting", "awaiting"]);
-    expect(
-      recordAnswer(repoConfigs(state), fs.realpathSync.native(dir), answer).kind,
-    ).toBe("ok");
-    clock.advance(SWEPT_MS);
+    answerRepo(state, dir, answer);
+    clock.advance(POLLED_LATENCY_MS);
     expect(moved).toEqual(asking.map(originKey));
     expect(standings()).toEqual([answer, answer]);
   },
@@ -259,7 +277,8 @@ test.each(["landed", "polled"] as const)(
       ...main,
       target: requestedConfigTarget(file, undefined, "config-only"),
     };
-    const { service, discovery, delivered, clock } = discoveryRig({ state });
+    const clock = heldClock(new Date());
+    const { service, discovery, delivered } = discoveryRig({ clock, state });
     const name = rendererNameOf("worktree");
     const worker = service.forRenderer(name);
     const listed = (holder: RendererConfigs, origin: RenderOrigin) =>
@@ -277,7 +296,7 @@ test.each(["landed", "polled"] as const)(
       expect(discovery.landed([repoConfigsPath(state)])).toEqual([main]);
       expect(delivered).toEqual([[name, originKey(other)]]);
     } else {
-      clock.advance(SWEPT_MS);
+      clock.advance(POLLED_LATENCY_MS);
       expect(delivered).toEqual([
         [MAIN_RENDERER, originKey(main)],
         [name, originKey(other)],
@@ -295,21 +314,28 @@ test("a layered renderer follows the older repository book until the first answe
   const dir = project("project");
   fs.writeFileSync(path.join(dir, ".cc-candybar.json5"), "{}");
   const origin = originOf(dir, dir);
-  const { discovery, moved, clock } = discoveryRig({ state });
-  fs.writeFileSync(old, JSON.stringify({ [dir]: "declined" }));
+  const clock = heldClock(new Date());
+  const { discovery, moved } = discoveryRig({ clock, state });
+  // [LAW:no-ambient-temporal-coupling] Each answer renames a new file over the
+  // book, as the product's writes do, so the sweep reads a new identity. The
+  // two answers are one length, and an in-place rewrite inside one timestamp
+  // tick would keep the revision the sweep compares.
+  const answerOld = (answer: string) =>
+    writeConfigFile(old, JSON.stringify({ [dir]: answer }));
+  answerOld("declined");
   discovery.follow([origin]);
   const standing = () => discovery.snapshotOf(origin)?.repo?.standing;
   expect(standing()).toBe("declined");
 
-  fs.writeFileSync(old, JSON.stringify({ [dir]: "approved" }));
-  clock.advance(SWEPT_MS);
+  answerOld("approved");
+  clock.advance(POLLED_LATENCY_MS);
   expect(standing()).toBe("approved");
   writeStatePlan(repoConfigs(state).plan(() => ({ [dir]: "declined" })));
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   expect(standing()).toBe("declined");
   expect(fs.existsSync(old)).toBe(false);
   fs.unlinkSync(repoConfigsPath(state));
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   expect(standing()).toBe("awaiting");
   expect(moved).toEqual([originKey(origin), originKey(origin), originKey(origin)]);
 });
@@ -336,7 +362,9 @@ test.each([
     if (answer !== null) writeStatePlan(store.plan(() => ({ [dir]: answer })));
     const before = store.read();
     const reads: string[] = [];
-    const { discovery, service, clock } = discoveryRig({
+    const clock = heldClock(new Date());
+    const { discovery, service } = discoveryRig({
+      clock,
       files: {
         ...diskFiles,
         text(file) {
@@ -357,7 +385,7 @@ test.each([
 
     const projectFile = path.join(dir, ".cc-candybar.json5");
     fs.writeFileSync(projectFile, "{}");
-    clock.advance(SWEPT_MS);
+    clock.advance(POLLED_LATENCY_MS);
     expect(errors()).toEqual([expect.objectContaining({ message: expect.stringContaining("ENOTDIR") })]);
     expect(snapshot().repo).toMatchObject({ dir, standing });
     expect(snapshot().chain.filter((l) => l.role === "project").map((l) => l.content))
@@ -370,7 +398,7 @@ test.each([
     fs.mkdirSync(folder, { recursive: true });
     const definition = path.join(folder, "plugin.json5");
     fs.writeFileSync(definition, "{}");
-    clock.advance(SWEPT_MS);
+    clock.advance(POLLED_LATENCY_MS);
     expect(errors()).toEqual([]);
     expect(snapshot().repo).toMatchObject({ dir, standing });
     expect(snapshot().plugins.filter((p) => p.scope === "repo").map((p) => p.path))
@@ -437,13 +465,14 @@ test("two named renderers share one read and watch until the last releases", () 
   const name = rendererNameOf("next");
   const key = originKey(origin);
   let reads = 0;
+  const clock = heldClock(new Date());
   const {
     service,
     discovery: first,
     counters,
     delivered,
-    clock,
   } = discoveryRig({
+    clock,
     files: {
       ...diskFiles,
       text(read) {
@@ -466,7 +495,7 @@ test("two named renderers share one read and watch until the last releases", () 
   // Each edit changes the file's size: two writes inside one coarse kernel
   // tick share an mtime, and the sweep's revision would read them as one.
   fs.writeFileSync(file, "{ globals: { n: 1 } }");
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   expect(delivered).toEqual([
     [MAIN_RENDERER, key],
     [name, key],
@@ -479,7 +508,7 @@ test("two named renderers share one read and watch until the last releases", () 
   expect(second.path(origin, "user")).toBe(file);
   expect(counters.watchersClosed).toBe(closed);
   fs.writeFileSync(file, "{ globals: { n: 22 } }");
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   expect(delivered.slice(2)).toEqual([[name, key]]);
 
   second.follow([]);
@@ -593,7 +622,7 @@ test("a shared file's watch window reads it once for different held origins and 
 
   const next = "{ globals: { padding: 1 } }";
   fs.writeFileSync(file, next);
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   expect(reads).toBe(1);
   expect(delivered).toEqual([
     [MAIN_RENDERER, originKey(origin)],
@@ -683,7 +712,8 @@ test("a batch reads shared layer, plugin root and definition paths once", () => 
     fs.symlinkSync(config, link);
     return link;
   });
-  answerRepo(dir);
+  const state = path.join(root, "state");
+  answerRepo(state, dir);
   const texts: string[] = [];
   const roots: string[] = [];
   const candidates: string[] = [];
@@ -707,7 +737,7 @@ test("a batch reads shared layer, plugin root and definition paths once", () => 
       return diskFiles.folders(folder);
     },
   };
-  const world = { locations: locations(HOST), stateDir: stateDir(HOST) };
+  const world = { locations: locations(HOST), stateDir: state };
   const shared = readShared(world, files);
   for (const cwd of [dir, nested]) {
     const { snapshot } = discover({ kind: "chain", projectDir: dir, cwd }, shared);
@@ -841,54 +871,6 @@ function countingText(
     });
 }
 
-function physicalDiscovery(
-  dataHome: string,
-  reads: string[],
-  {
-    watchDirectory = manualDirectoryWatches().open,
-    opens,
-    dataDirs = [],
-    state = path.join(root, "state"),
-    clock = heldClock(new Date()),
-    reloaded,
-    files,
-    log = () => {},
-    moved = () => {},
-  }: {
-    watchDirectory?: ConstructorParameters<typeof WatcherRegistry>[0]["watchDirectory"];
-    opens?: string[];
-    dataDirs?: readonly string[];
-    state?: string;
-    clock?: ConstructorParameters<typeof WatcherRegistry>[0]["clock"];
-    reloaded?: (folders: ReadonlySet<string>) => void;
-    files?: ConfigDiscoveryDeps["files"];
-    log?: ConfigDiscoveryDeps["log"];
-    moved?: ConfigDiscoveryDeps["moved"];
-  } = {},
-) {
-  const watchers = new WatcherRegistry({
-    watchDirectory,
-    clock,
-    logger: () => {},
-  });
-  const service = new ConfigDiscovery({
-    locations: { ...locations(HOST), dataHome, dataDirs },
-    stateDir: state,
-    watchers,
-    openText: countingText(reads, opens),
-    files,
-    clock: systemTimekeeper,
-    log,
-    moved,
-    reloaded,
-  });
-  cleanups.push(
-    () => watchers.closeAll(),
-    () => service.close(),
-  );
-  return service;
-}
-
 test("managed folders are admitted by each renderer's own discoveries and remain only while declared", () => {
   const a = named("a", '{ plugins: ["widget/plugin.json5"] }');
   const b = named("b", '{ plugins: ["widget/plugin.json5"] }');
@@ -903,8 +885,9 @@ test("managed folders are admitted by each renderer's own discoveries and remain
   const reads: string[] = [];
   const reloaded: ReadonlySet<string>[] = [];
   const clock = heldClock(new Date());
-  const service = physicalDiscovery(project("empty-data"), reads, {
+  const { service } = discoveryRig({
     clock,
+    openText: countingText(reads),
     reloaded: (observed) => reloaded.push(observed),
   });
   const sibling = rendererNameOf("sibling");
@@ -932,7 +915,7 @@ test("managed folders are admitted by each renderer's own discoveries and remain
   reloaded.length = 0;
   const changedAt = new Date("2021-01-01T00:00:00.000Z");
   fs.utimesSync(a.file, changedAt, changedAt);
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   expect(main.snapshotOf(a.origin)).toBe(observed);
   expect(reloaded).toEqual([new Set([aFolder])]);
   expect(reads.slice(readCount)).toEqual([a.file]);
@@ -981,10 +964,11 @@ test("two renderers read the winning plugin and promote its shadowed copy when t
   const reads: string[] = [];
   const opens: string[] = [];
   const clock = heldClock(new Date());
-  const service = physicalDiscovery(data, reads, {
+  const { service } = discoveryRig({
+    dataHome: data,
     dataDirs: [packaged],
     clock,
-    opens,
+    openText: countingText(reads, opens),
   });
   const main = service.forRenderer(MAIN_RENDERER);
   const other = service.forRenderer(rendererNameOf("worktree"));
@@ -1003,7 +987,7 @@ test("two renderers read the winning plugin and promote its shadowed copy when t
   // The folder still wins when its definition cannot be read as a file.
   fs.unlinkSync(override);
   fs.mkdirSync(override);
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   for (const snap of snapshots())
     expect(snap?.plugins).toMatchObject([
       { path: override, definition: { kind: "unreadable" } },
@@ -1011,7 +995,7 @@ test("two renderers read the winning plugin and promote its shadowed copy when t
   expect(opens).not.toContain(lower);
 
   fs.rmSync(path.dirname(override), { recursive: true });
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   for (const snap of snapshots())
     expect(snap?.plugins).toMatchObject([
       { path: lower, definition: { kind: "text" } },
@@ -1044,7 +1028,7 @@ test("the two renderers and an answer written through the host read each book re
   };
   const reads: string[] = [];
   const opens: string[] = [];
-  const service = physicalDiscovery(project("data"), reads, { opens, state });
+  const { service } = discoveryRig({ state, openText: countingText(reads, opens) });
   const main = service.forRenderer(MAIN_RENDERER);
   const worker = service.forRenderer(rendererNameOf("worktree"));
   main.follow([only]);
@@ -1185,7 +1169,7 @@ test.each([
     const { origin, file } = named("shared-write", initial);
     const reads: string[] = [];
     const opens: string[] = [];
-    const service = physicalDiscovery(project("empty-data"), reads, { opens });
+    const { service } = discoveryRig({ openText: countingText(reads, opens) });
     const first = service.forRenderer(MAIN_RENDERER);
     const second = service.forRenderer(rendererNameOf("worktree"));
     first.follow([origin]);
@@ -1218,15 +1202,19 @@ test("a dangling plugin definition stays quiet until its target appears", () => 
   const origin = { ...base, target: requestedConfigTarget(file, undefined, "config-only") };
   const clock = heldClock(new Date());
   const opens: string[] = [];
-  const service = physicalDiscovery(data, [], { clock, opens });
+  const { service } = discoveryRig({
+    dataHome: data,
+    clock,
+    openText: countingText([], opens),
+  });
   const renderer = service.forRenderer(MAIN_RENDERER);
   renderer.follow([origin]);
   const definition = () => renderer.snapshotOf(origin)?.plugins.find((p) => p.path === plugin)?.definition;
   expect(definition()?.kind).toBe("unreadable");
-  clock.advance(2 * POLL_MS + SWEPT_MS);
+  clock.advance(2 * POLL_MS + POLLED_LATENCY_MS);
   expect(opens.filter((at) => at === file)).toEqual([file]);
   fs.writeFileSync(target, "{}");
-  clock.advance(SWEPT_MS);
+  clock.advance(POLLED_LATENCY_MS);
   expect(definition()).toMatchObject({ kind: "text", text: "{}" });
 });
 
@@ -1234,7 +1222,7 @@ test("a held layer replaced by a directory cannot be overwritten by an edit", ()
   const initial = '{ globals: { padding: 1 } }';
   const { origin, file } = named("directory-after-discovery", initial);
   const reads: string[] = [];
-  const service = physicalDiscovery(project("empty-data"), reads);
+  const { service } = discoveryRig({ openText: countingText(reads) });
   const renderer = service.forRenderer(MAIN_RENDERER);
   renderer.follow([origin]);
   fs.unlinkSync(file);
@@ -1272,7 +1260,10 @@ test("physical config and plugin text are shared across separate renderer discov
   fs.writeFileSync(plugin, "{ name: 'first' }");
 
   const reads: string[] = [];
-  const service = physicalDiscovery(path.join(root, "data"), reads);
+  const { service } = discoveryRig({
+    dataHome: path.join(root, "data"),
+    openText: countingText(reads),
+  });
   const first = service.forRenderer(MAIN_RENDERER);
   const next = service.forRenderer(rendererNameOf("other"));
   const a = originOf(left, left, config);
@@ -1348,30 +1339,26 @@ test("a plugin installed, renamed and removed in the shared root reaches each or
   const approved = repo("approved", "own");
   const awaiting = repo("awaiting", "theirs");
   const state = path.join(root, "state");
-  expect(recordAnswer(repoConfigs(state), approved.dir, "approved").kind).toBe("ok");
+  answerRepo(state, approved.dir);
   // What discovery observed, in order: each opened file and listed folder,
-  // and the line that ends each batch.
+  // and every line it logged, a batch's own line last.
   const observed: string[] = [];
-  const logged: string[] = [];
-  const delivered: string[] = [];
-  const service = physicalDiscovery(data, [], {
+  const { service, delivered } = discoveryRig({
+    dataHome: data,
     watchDirectory: systemWatchDirectory,
     state,
+    // Real directory events arrive on the kernel's schedule, so both services
+    // run on the machine's clock, and the shared retry helper waits for each
+    // change to be heard.
     clock: systemTimekeeper,
-    opens: observed,
-    files: () => ({
+    openText: countingText([], observed),
+    files: {
       folders: (at) => {
         observed.push(at);
         return diskFiles.folders(at);
       },
-    }),
-    log: (_level, line) => {
-      logged.push(line);
-      if (line.startsWith("config discovery why=")) observed.push(line);
     },
-    moved: (renderer, origins) => {
-      for (const origin of origins) delivered.push(`${renderer} ${originKey(origin)}`);
-    },
+    logged: observed,
   });
   const otherName = rendererNameOf("other");
   const main = service.forRenderer(MAIN_RENDERER);
@@ -1386,7 +1373,7 @@ test("a plugin installed, renamed and removed in the shared root reaches each or
   // The shared root's plugins reach both origins, each in its own delivery,
   // and only the approved origin adds its repository's plugin.
   const reached = async (step: string, change: () => void, shared: string[]) => {
-    const since = { delivered: delivered.length, logged: logged.length };
+    const since = { delivered: delivered.length, observed: observed.length };
     await untilHeard(
       change,
       () =>
@@ -1394,10 +1381,13 @@ test("a plugin installed, renamed and removed in the shared root reaches each or
         String(plugins(other.snapshotOf(b))) === String(shared),
       `${step} reaching both origins`,
     );
-    expect([...new Set(delivered.slice(since.delivered))].sort()).toEqual(own);
+    const heard = delivered
+      .slice(since.delivered)
+      .map(([renderer, key]) => `${renderer} ${key}`);
+    expect([...new Set(heard)].sort()).toEqual(own);
     expect(
-      logged
-        .slice(since.logged)
+      observed
+        .slice(since.observed)
         .filter((l) => l.startsWith("config discovery why=config-watch")),
     ).toContainEqual(expect.stringContaining("discovered=2"));
   };
@@ -1443,9 +1433,10 @@ test("a project cannot inherit another origin's approval through the same physic
   const same = path.join(other, ".cc-candybar.json5");
   fs.writeFileSync(config, "{}");
   fs.linkSync(config, same);
-  writeStatePlan(repoConfigs(path.join(root, "state")).plan(() => ({ [approved]: "approved" })));
+  const state = path.join(root, "state");
+  writeStatePlan(repoConfigs(state).plan(() => ({ [approved]: "approved" })));
   const reads: string[] = [];
-  const service = physicalDiscovery(project("empty-data"), reads);
+  const { service } = discoveryRig({ state, openText: countingText(reads) });
   const first = service.forRenderer(MAIN_RENDERER);
   const second = service.forRenderer(rendererNameOf("other"));
   const a = originOf(approved, approved);
@@ -1486,44 +1477,28 @@ test("a deleted layer heard through its descriptor revision retires on the first
     target: requestedConfigTarget(file, undefined, "config-only"),
   };
   const clock = heldClock(new Date());
-  const watchers = new WatcherRegistry({ clock, watchDirectory: manualDirectoryWatches().open, logger: () => {} });
   const reads: string[] = [];
-  const moved: RenderOrigin[] = [];
   const observe = countingText(reads);
-  const service = new ConfigDiscovery({
-    locations: {
-      ...locations(HOST),
-      dataHome: project("empty-data"),
-      dataDirs: [],
-    },
-    stateDir: stateDir(HOST),
-    watchers,
+  const { discovery: renderer, moved } = discoveryRig({
+    clock,
     openText(at, use) {
       const result = observe(at, use);
       if (at === file) fs.unlinkSync(file);
       return result;
     },
-    clock,
-    log: () => {},
-    moved: (_renderer, origins) => moved.push(...origins),
   });
-  cleanups.push(
-    () => watchers.closeAll(),
-    () => service.close(),
-  );
-  const renderer = service.forRenderer(MAIN_RENDERER);
   const content = () => renderer.snapshotOf(origin)?.chain[0]?.content.kind;
   renderer.follow([origin]);
   expect(content()).toBe("text");
   expect(fs.existsSync(file)).toBe(false);
   expect(moved).toEqual([]);
 
-  await clock.settle(SWEPT_MS);
+  await clock.settle(POLLED_LATENCY_MS);
   expect(content()).toBe("absent");
-  expect(moved).toEqual([origin]);
+  expect(moved).toEqual([originKey(origin)]);
   expect(reads).toEqual([file]);
-  await clock.settle(SWEPT_MS);
-  expect(moved).toEqual([origin]);
+  await clock.settle(POLLED_LATENCY_MS);
+  expect(moved).toEqual([originKey(origin)]);
 });
 
 test("an unchecked extension remains the unreadable layer at its actual path", () => {
@@ -1531,7 +1506,7 @@ test("an unchecked extension remains the unreadable layer at its actual path", (
   const locked = path.join(home, "cc-candybar", "config.json");
   const world = {
     locations: { ...locations(HOST), configHome: home },
-    stateDir: stateDir(HOST),
+    stateDir: path.join(root, "state"),
   };
   const files = {
     ...diskFiles,

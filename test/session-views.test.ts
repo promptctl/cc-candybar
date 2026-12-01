@@ -62,7 +62,7 @@ let cleanups: Array<() => void>;
 beforeEach(() => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ccb-views-")));
   // The configs these sessions draw are the directory's own.
-  answerRepo(dir);
+  answerRepo(stateDir(HOST), dir);
   cleanups = [() => fs.rmSync(dir, { recursive: true, force: true })];
 });
 afterEach(() => {
@@ -176,7 +176,7 @@ function configure(cwd: string, edition = 0): void {
     path.join(cwd, ".cc-candybar.json5"),
     JSON.stringify(config),
   );
-  answerRepo(cwd);
+  answerRepo(stateDir(HOST), cwd);
 }
 
 const drawViewFrame = (

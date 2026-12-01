@@ -18,7 +18,7 @@ import path from "path";
 import { heldGrandchild } from "./helpers/held-grandchild";
 import {
   DEBOUNCE_MS,
-  POLL_MS,
+  POLLED_LATENCY_MS,
   WatcherRegistry,
 } from "../src/daemon/cache/watchers";
 import type { Delivery } from "../src/daemon/foundations/stats-snapshot";
@@ -1434,11 +1434,11 @@ describe("SourceRegistry — shell: watch_file cache policy", () => {
       await ran(registry);
       expect(store.read("val")).toBe("(none)");
       fs.mkdirSync(path.dirname(f), { recursive: true });
-      clock.advance(POLL_MS + DEBOUNCE_MS);
+      clock.advance(POLLED_LATENCY_MS);
       await ran(registry);
       expect(store.read("val")).toBe("(none)");
       fs.writeFileSync(f, "v1");
-      clock.advance(POLL_MS + DEBOUNCE_MS);
+      clock.advance(POLLED_LATENCY_MS);
       await until(
         () => store.read("val") === "v1",
         "the changed value published",

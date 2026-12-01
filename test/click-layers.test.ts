@@ -57,7 +57,7 @@ beforeEach(() => {
   durable = durableConfig("cc-candybar-click-layers-");
   durable.write(USER);
   fs.writeFileSync(durable.projectPath, PROJECT);
-  answerRepo(durable.projectDir, "approved", durable.host.env);
+  answerRepo(stateDir(durable.host), durable.projectDir);
   local = path.join(durable.projectDir, ".cc-candybar.local.json5");
   origin = originOf(durable.projectDir, durable.projectDir);
   cleanups = [];
@@ -182,7 +182,7 @@ test("a hand edit the watch has not reached, to the setting the click writes, re
 });
 
 test("a write naming a layer the origin's chain has no place for is refused, and nothing is written", () => {
-  answerRepo(durable.projectDir, "declined", durable.host.env);
+  answerRepo(stateDir(durable.host), durable.projectDir, "declined");
   const { ctx } = session();
   expect(() => pin(ctx, "project", "nord")).toThrow(
     "the project layer is not writable: the project layer is the project's, and this session has no approved project",

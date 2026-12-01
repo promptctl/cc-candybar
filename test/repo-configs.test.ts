@@ -191,7 +191,7 @@ describe("the gate over a project's plugins", () => {
     expect(waiting.state!.plugins.loaded).toEqual([]);
     waiting.state!.registry.dispose();
 
-    answerRepo(project);
+    answerRepo(stateDir(host), project);
     const approved = loadDiscovered(project, project, undefined, deps);
     expect(approved.snapshot.repo).toEqual({
       dir: project,
@@ -252,7 +252,7 @@ describe("check", () => {
   test("an approved one loads and runs", async () => {
     const marker = path.join(project, "ran.marker");
     const file = write(".cc-candybar.json5", shellConfig(marker));
-    answerRepo(project);
+    answerRepo(stateDir(host), project);
     const outcome = await renderConfig(world, undefined, project);
     expect(outcome).toMatchObject({
       kind: "clean",

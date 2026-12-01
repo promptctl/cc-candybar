@@ -18,6 +18,8 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { answerRepo } from "../../helpers/repo-approval";
+import { hostOf } from "../../../scripts/lib/host";
+import { stateDir } from "../../../src/daemon/paths";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 
 jest.setTimeout(30_000);
@@ -63,7 +65,7 @@ test.each(["restored", "unrestored"] as const)(
       fs.writeFileSync(userFile, USER);
       fs.writeFileSync(projectFile, PROJECT);
       fs.writeFileSync(bundle, "// in-process renderer entry");
-      answerRepo(project, "approved", env);
+      answerRepo(stateDir(hostOf(env)), project);
       const writes: string[] = [];
       const clock = heldClock(new Date(), reportingClock);
       const running = startDaemon(env, {

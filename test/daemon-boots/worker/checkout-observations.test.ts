@@ -22,6 +22,8 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { answerRepo } from "../../helpers/repo-approval";
+import { hostOf } from "../../../scripts/lib/host";
+import { stateDir } from "../../../src/daemon/paths";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { type TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 
@@ -246,7 +248,7 @@ test("unreadable worktree proof does not ask for a second decision", async () =>
   const { main, linked } = linkedCheckout();
   const back = path.join(main, ".git", "worktrees", "linked", "gitdir");
   const pointer = fs.readFileSync(back, "utf8");
-  answerRepo(main, "approved", isolated.env);
+  answerRepo(stateDir(hostOf(isolated.env)), main);
   fs.writeFileSync(
     path.join(linked, ".cc-candybar.json5"),
     JSON.stringify({
@@ -297,7 +299,7 @@ test("unreadable worktree proof does not ask for a second decision", async () =>
 // no permission to load a config after the checkout stopped being linked.
 test("fresh config proof cannot borrow a cached worktree's repository approval", async () => {
   const { main, linked } = linkedCheckout();
-  answerRepo(main, "approved", isolated.env);
+  answerRepo(stateDir(hostOf(isolated.env)), main);
   fs.writeFileSync(
     path.join(linked, ".cc-candybar.json5"),
     JSON.stringify({

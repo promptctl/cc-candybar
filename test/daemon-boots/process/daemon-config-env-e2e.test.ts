@@ -4,6 +4,8 @@ import path from "node:path";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
 import { answerRepo } from "../../helpers/repo-approval";
+import { hostOf } from "../../../scripts/lib/host";
+import { stateDir } from "../../../src/daemon/paths";
 import { configFlag, hookData, render, renderBody, runRealClient } from "../../helpers/daemon-e2e";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
 import { testDir } from "../../helpers/test-end";
@@ -100,7 +102,7 @@ describe("brandon-config-5g8: a real client's config reaches a running daemon", 
       path.join(repo, ".cc-candybar.local.json5"),
       "{ segments: { a: { template: 'LOCAL-OVERRIDE' } } }",
     );
-    answerRepo(repo, "approved", env);
+    answerRepo(stateDir(hostOf(env)), repo);
     for (const [flag, expected, excluded] of [
       ["--config", ["LOCAL-OVERRIDE", "REPO-PLUGIN"], ["OVERRIDE-WINS"]],
       ["--config-only", ["OVERRIDE-WINS"], ["LOCAL-OVERRIDE", "REPO-PLUGIN"]],

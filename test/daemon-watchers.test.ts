@@ -11,7 +11,7 @@ import path from "node:path";
 import { execSync } from "node:child_process";
 import {
   DEBOUNCE_MS,
-  POLL_MS,
+  POLLED_LATENCY_MS,
   systemWatchDirectory,
   WatcherRegistry,
 } from "../src/daemon/cache/watchers";
@@ -77,7 +77,7 @@ describe("WatcherRegistry", () => {
       reg.closeAll();
       rmrf(dir);
     });
-    const swept = (): void => clock.advance(POLL_MS + DEBOUNCE_MS);
+    const swept = (): void => clock.advance(POLLED_LATENCY_MS);
     const polling = (at: string): Invalidation[] => {
       const seen: Invalidation[] = [];
       reg.acquire(`k:${at}`, { dirs: [], polled: [at] }, (inv) =>
