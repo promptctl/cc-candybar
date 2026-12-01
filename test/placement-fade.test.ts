@@ -9,7 +9,10 @@ import { SAMPLE_REGION } from "../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../scripts/lib/draw-fixtures/fake-launcher";
 import { plainOf, textOf, type Frame as DrawnFrame, type Run } from "../src/render/frame";
-import { selectionFor } from "../scripts/lib/draw-fixtures/selection";
+import {
+  effectNamed,
+  selectionFor,
+} from "../scripts/lib/draw-fixtures/selection";
 import {
   DEFAULT_TERMINAL_THEME,
   RichText,
@@ -29,7 +32,6 @@ import { framed, surfaceRecord } from "./helpers/frames";
 import { drawnChars, shown } from "./helpers/seams";
 import type { RenderedLine } from "../src/dsl/node-registry";
 import {
-  decideEffectName,
   paletteForThemeName,
   type EffectName,
 } from "../src/themes";
@@ -117,7 +119,7 @@ function renderer(
         when,
         opts,
         selectionFor(cfg, {
-          effect: decideEffectName(selection.bar ?? "none"),
+          effect: effectNamed(selection.bar ?? "none"),
           effects,
           ...(selection.transitions !== undefined && {
             transitions: selection.transitions,

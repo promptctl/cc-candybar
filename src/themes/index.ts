@@ -11,7 +11,6 @@ export {
   ruleFloorMessage,
   isExpression,
   resolveSelection,
-  finishSelection,
   decideStyleName,
   resolveStyleSelection,
   EFFECT_FLOOR,

@@ -664,9 +664,8 @@ export function compiledRule(
 }
 
 // [LAW:one-type-per-behavior] The name a rule wrote, decided in its slot's
-// domain: a theme naming nothing installed is the floor, reported; a style or
-// an effect naming nothing declared collapses to its floor in silence, its
-// floor being the identity.
+// domain: one naming no member there is the slot's floor, reported with the
+// path the rule was written at.
 export function decideSlot(
   source: Pick<PartsSource, "styles">,
   slot: ExpressionSlot,
@@ -678,9 +677,9 @@ export function decideSlot(
     case "palette":
       return decideThemeName(name, where, warn).name;
     case "style":
-      return decideStyleName(name, source.styles).name;
+      return decideStyleName(name, source.styles, where, warn).name;
     case "effect":
-      return decideEffectName(name).name;
+      return decideEffectName(name, where, warn).name;
   }
 }
 

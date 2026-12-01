@@ -11,7 +11,10 @@ import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../scripts/lib/draw-fixtures/fake-launcher";
 import { plainOf, textOf, type Frame as DrawnFrame, type Run } from "../src/render/frame";
 import { linkUrls } from "./helpers/frame";
-import { selectionFor } from "../scripts/lib/draw-fixtures/selection";
+import {
+  effectNamed,
+  selectionFor,
+} from "../scripts/lib/draw-fixtures/selection";
 
 import { SessionState } from "../src/renderer/session-state";
 import { VariableStore } from "../src/var-system/store";
@@ -21,7 +24,7 @@ import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import type { ValidatedConfig } from "../src/config/dsl-types";
 import type { RenderedLine } from "../src/dsl/node-registry";
 import { SessionEffects } from "../src/render/effect";
-import { decideEffectName, type EffectName } from "../src/themes";
+import type { EffectName } from "../src/themes";
 import type { Instant } from "../src/utils/instant";
 import { parseAndValidate } from "../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
@@ -100,7 +103,7 @@ function renderer(cfg: ValidatedConfig, session = new SessionState()) {
         { session_id: "s", shown, dark },
         when,
         { ...opts, width },
-        selectionFor(cfg, { effect: decideEffectName(bar), effects, transitions }),
+        selectionFor(cfg, { effect: effectNamed(bar), effects, transitions }),
       ).frame,
     dispose: () => registry.dispose(),
   };

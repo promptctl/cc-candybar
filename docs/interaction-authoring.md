@@ -1999,8 +1999,20 @@ Four things to know about that slot:
   outranks the expression; the expression is the *default*, one rung down. That
   includes picking `none` explicitly — a pick is a decision, so a hot bar does
   not override it.
-- **A result naming no declared style becomes `none`**, exactly as a stale
-  session pick does. A typo makes the bar plain, never broken.
+- **A result naming no declared style wears `none`, and says so.** A typo
+  leaves the bar plain, never broken, and the diagnostic above it names the
+  slot and the name the rule produced:
+
+```json5 check:fail
+{
+  globals: { style: '{{ if true }}mutted{{ end }}' },   // a doubled letter
+}
+```
+
+```error
+globals.style rendered "none": "mutted" names no declared style
+```
+
 - **A template that fails when it runs also wears `none`, and says so** — a
   `fail`, or a field the payload does not carry. The bar still renders, the
   diagnostic above it names the slot:
@@ -2085,8 +2097,8 @@ temperature — which checkout you are in, which cluster you are pointed at:
 Everything the `style` slot promises holds here — a plain name still works, a
 session pick or an edit-mode staging outranks the expression, a malformed
 template is a load error against `globals.palette` rather than a per-repaint
-throw, and a template that fails when it runs wears the default theme under a
-reason above the bar. `.theme.effective` reads back whatever the expression chose, so a
+throw, and a result naming no theme, or a template that fails when it runs,
+wears the default theme under a reason above the bar. `.theme.effective` reads back whatever the expression chose, so a
 `🎨 {{ .theme.effective }}` label always names the theme you are looking at.
 
 Both rules may also live in a preset's own `globals` (`presets.<name>.globals.palette`),
@@ -2094,11 +2106,9 @@ where they are the default while that preset is active. `editGlobals` takes
 names only: edit mode's staging outranks every rule, so a rule there is a load
 error.
 
-One thing differs, and it is worth knowing before you write the expression. A
-style naming nothing goes quietly to `none`, because a bar wearing no style is a
-perfectly sensible bar. A *theme* naming nothing cannot be quiet: there is no
-"no theme", so the bar falls back to the default theme **and says so above the
-bar**:
+One thing differs, and it is worth knowing before you write the expression.
+There is no "no theme", so a theme naming nothing falls back to the default
+theme, a bar in colours nobody asked for, **and says so above the bar**:
 
 ```json5 check:fail
 {
@@ -2132,9 +2142,9 @@ pick here.
 ```
 
 It is the same slot as `style`: a template there picks the effect from live
-data, a session pick outranks it, a result naming no effect becomes `none`
-in silence, and a template that fails when it runs becomes `none` under a
-reason above the bar. Shimmer while a tool runs, still otherwise:
+data, a session pick outranks it, and a result naming no effect, or a template
+that fails when it runs, becomes `none` under a reason above the bar. Shimmer
+while a tool runs, still otherwise:
 
 ```json5 check:pass
 {

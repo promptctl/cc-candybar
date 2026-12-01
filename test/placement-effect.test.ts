@@ -9,7 +9,10 @@ import { sameDraw } from "./helpers/frame";
 
 import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { linkUrls } from "./helpers/frame";
-import { selectionFor } from "../scripts/lib/draw-fixtures/selection";
+import {
+  effectNamed,
+  selectionFor,
+} from "../scripts/lib/draw-fixtures/selection";
 
 import { SessionState } from "../src/renderer/session-state";
 import { VariableStore } from "../src/var-system/store";
@@ -20,7 +23,7 @@ import { settingsOf, type ValidatedConfig } from "../src/config/dsl-types";
 import { SessionEffects } from "../src/render/effect";
 import type { RenderedLine } from "../src/dsl/node-registry";
 import { menuStateKey } from "../src/config/menu-keys";
-import { decideEffectName, EFFECT_NAMES, type EffectName } from "../src/themes";
+import { EFFECT_NAMES, type EffectName } from "../src/themes";
 import type { Instant } from "../src/utils/instant";
 import { parseAndValidate } from "../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
@@ -91,7 +94,7 @@ function renderer(
   };
   return {
     render: (bar, when, effects) =>
-      drawPayload(config, compiled, store, registry, PAYLOAD, when, opts, selectionFor(config, { effect: decideEffectName(bar), effects }),
+      drawPayload(config, compiled, store, registry, PAYLOAD, when, opts, selectionFor(config, { effect: effectNamed(bar), effects }),
       ).frame,
     dispose: () => registry.dispose(),
   };

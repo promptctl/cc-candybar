@@ -1477,11 +1477,11 @@ export function drawDsl(
   const style =
     decidedStyle.kind === "decided"
       ? decidedStyle
-      : decideStyleName(slotted("style"), config.styles);
+      : decideStyleName(slotted("style"), config.styles, "", unreachable);
   const effect =
     decidedEffect.kind === "decided"
       ? decidedEffect
-      : decideEffectName(slotted("effect"));
+      : decideEffectName(slotted("effect"), "", unreachable);
   // [LAW:one-source-of-truth] The render's BASE palette: a picker over a
   // colour-valued domain paints each option in the palette picking it would put
   // in force, and a style's answer is this base transposed by that style's key —

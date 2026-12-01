@@ -98,9 +98,8 @@ export function installedThemesNote(): string {
 // [LAW:one-source-of-truth] The theme domain's floor: the palette a render wears
 // when nothing above it decided. Spelled once because three things reach it — a
 // config declaring no `palette`, a session pick naming nothing installed, and an
-// EXPRESSION whose result names nothing (brandon-themes-dzl) — and, unlike the
-// style's floor, it is a SPECIFIC theme rather than an identity, which is why the
-// third of those reports itself (see `decideThemeName`).
+// EXPRESSION whose result names nothing (brandon-themes-dzl), which reports
+// itself (see `decideThemeName`).
 export const THEME_FLOOR = "textual-dark";
 
 // --- The one globals resolution ---
@@ -365,23 +364,6 @@ export function resolveSelection<T>(
   );
 }
 
-// The value a render actually uses, whichever way the fold got there. Returns
-// the selection ITSELF when it was already decided — identity, so the caller can
-// tell "the fold finished here" from "it had already finished" without
-// re-testing the discriminator [LAW:dataflow-not-control-flow].
-//
-// `settle` is TOTAL, and each field supplies its own: it evaluates the rule it
-// is handed and decides the name — a style whose rule named nothing collapses to
-// the identity adaptation in silence, a theme's collapses to a floor that is a
-// SPECIFIC theme and must therefore say so, naming where that rule was written.
-// That difference is a value passed in here, never an arm of this function.
-export function finishSelection<T>(
-  selected: Selection<T>,
-  settle: (source: string) => Decided<T>,
-): Decided<T> {
-  return selected.kind === "decided" ? selected : settle(selected.source);
-}
-
 // --- Style (theme-adaptation) identifiers ---
 
 // [LAW:one-source-of-truth] The style domain's floor: the name of the identity
@@ -409,35 +391,50 @@ export function namedStyle(
   return { kind: "decided", name, value: declaredStyles[name]! };
 }
 
-// [LAW:single-enforcer] The membership policy for a style NAME, wherever the name
-// came from — a config default, a session pick, or an expression's RESULT. A
-// declared style decides; anything else is the floor. This is the one place the
-// forgiveness for an expression's result lives, and it is the same forgiveness a
-// stale session pick has always had.
-//
-// Silent, unlike the theme's counterpart, and the asymmetry is the floor itself:
-// this floor is the IDENTITY adaptation, so collapsing to it means the bar wears
-// no style — a benign answer an author reading the bar can see. A theme's floor is
-// a specific palette nobody asked for, which is why `decideThemeName` reports.
-//
-// The floor is looked up too, because `styles` merges BY NAME and a user may
-// declare their own `none` — the floor is whatever this config says it is. Only
-// a config declaring no `none` at all (no merge with the bundled stdlib: a
-// compile-only caller) falls back to the identity key, which is what the stdlib
-// would have declared anyway; the NAME reported is `STYLE_FLOOR` either way, so
-// nothing downstream can tell the two apart or needs to.
-export function decideStyleName(
-  name: string,
+// [LAW:one-source-of-truth] THE floor as a decided selection: what a rule's
+// miss collapses to and the rung below every other. It is looked up, because
+// `styles` merges BY NAME and a user may declare their own `none`. Only a
+// config declaring no `none` at all (no merge with the bundled stdlib: a
+// compile-only caller) falls back to the identity key, which is what the
+// stdlib would have declared; the NAME is `STYLE_FLOOR` either way.
+function styleFloor(
   declaredStyles: Readonly<Record<string, ThemeKey>>,
 ): DecidedStyle {
   return (
-    namedStyle(name, declaredStyles) ??
     namedStyle(STYLE_FLOOR, declaredStyles) ?? {
       kind: "decided",
       name: STYLE_FLOOR,
       value: IDENTITY,
     }
   );
+}
+
+// [LAW:single-enforcer] The membership policy for the name a style RULE
+// produced: a declared style decides, and anything else is the floor, which
+// SAYS SO, as `decideThemeName` does for a theme rule.
+//
+// [LAW:no-silent-failure] The floor is the identity adaptation, so a bar
+// that fell to it looks exactly like one whose rule chose `none`. Only the
+// report tells the two apart: the rule asked for a name and did not get it.
+// It is reported, never thrown, because the result is data: a rule can be
+// right for a week and name nothing when a threshold moves.
+//
+// `where` names the path(s) the rule was written at; `onUnresolvable` is the
+// caller's channel [LAW:effects-at-boundaries].
+export function decideStyleName(
+  name: string,
+  declaredStyles: Readonly<Record<string, ThemeKey>>,
+  where: string,
+  onUnresolvable: (message: string) => void,
+): DecidedStyle {
+  const floor = styleFloor(declaredStyles);
+  // The floor's own name is a member whatever the config declares.
+  const named = name === STYLE_FLOOR ? floor : namedStyle(name, declaredStyles);
+  if (named !== null) return named;
+  onUnresolvable(
+    ruleFloorMessage(where, "style", `"${name}" names no declared style`),
+  );
+  return floor;
 }
 
 // The style a render should use, as far as it can be known before the render runs
@@ -453,7 +450,7 @@ export function resolveStyleSelection(
     stagedStyle,
     sessionStyle,
     globalsStyle,
-    decideStyleName(STYLE_FLOOR, declaredStyles),
+    styleFloor(declaredStyles),
     (raw) => namedStyle(raw, declaredStyles),
   );
 }
@@ -477,7 +474,7 @@ export const SLOT_FLOORS: Readonly<Record<ExpressionSlot, string>> = {
 
 // [LAW:one-source-of-truth] The one spelling of "this slot's rule could not be
 // honoured": where the rule was written, the floor it wears instead, and why —
-// a template that threw, or a palette result naming no installed theme.
+// a template that threw, or a result naming no member of the slot's domain.
 export function ruleFloorMessage(
   where: string,
   slot: ExpressionSlot,
@@ -537,17 +534,29 @@ export function namedEffect(name: string): DecidedEffect | null {
   return value === undefined ? null : { kind: "decided", name, value };
 }
 
-// [LAW:single-enforcer] The membership policy for an effect NAME, wherever it
-// came from. Silent, as the style's is and for the same reason: the floor is the
-// identity, so a rule that named nothing leaves a still bar, which is right.
-export function decideEffectName(name: string): DecidedEffect {
-  return (
-    namedEffect(name) ?? {
-      kind: "decided",
-      name: EFFECT_FLOOR,
-      value: EFFECT_FLOOR,
-    }
+// [LAW:one-source-of-truth] THE floor as a decided selection: what a rule's
+// miss collapses to and the rung below every other.
+const EFFECT_FLOOR_DECIDED: DecidedEffect = {
+  kind: "decided",
+  name: EFFECT_FLOOR,
+  value: EFFECT_FLOOR,
+};
+
+// [LAW:single-enforcer] The membership policy for the name an effect RULE
+// produced: a catalogue effect decides, and anything else is the floor, which
+// says so [LAW:no-silent-failure] for the reason `decideStyleName` gives: a
+// still bar is also what a rule choosing `none` draws.
+export function decideEffectName(
+  name: string,
+  where: string,
+  onUnresolvable: (message: string) => void,
+): DecidedEffect {
+  const named = namedEffect(name);
+  if (named !== null) return named;
+  onUnresolvable(
+    ruleFloorMessage(where, "effect", `"${name}" names no effect`),
   );
+  return EFFECT_FLOOR_DECIDED;
 }
 
 // The effect a render should wear, as far as it can be known before the render
@@ -562,7 +571,7 @@ export function resolveEffectSelection(
     stagedEffect,
     sessionEffect,
     globalsEffect,
-    decideEffectName(EFFECT_FLOOR),
+    EFFECT_FLOOR_DECIDED,
     namedEffect,
   );
 }

@@ -28,6 +28,7 @@ import {
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { deriveActionValidators } from "../src/daemon/foundations/state-validators";
 import { resolveStyleSelection } from "../src/themes";
+import type { RenderWarning } from "../src/dsl/render";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
 
 const SID = sessionIdOf("s-looks");
@@ -440,8 +441,10 @@ describe("globals.style as an expression — a style chosen by data", () => {
       sessionId: SID,
     });
     const { config, sessionState } = rig;
-    const render = (pct: number, staged?: string): Frame =>
-      rig.draw({
+    // Every warning the renders raised, in the order they were raised.
+    const warnings: RenderWarning[] = [];
+    const render = (pct: number, staged?: string): Frame => {
+      const drawn = rig.draw({
         payload: {
           session_id: SID,
           ctx: { pct },
@@ -460,8 +463,11 @@ describe("globals.style as an expression — a style chosen by data", () => {
           },
           (key) => sessionState.get(SID, key),
         ),
-      }).frame;
-    return { ...rig, render };
+      });
+      warnings.push(...drawn.warnings);
+      return drawn.frame;
+    };
+    return { ...rig, warnings, render };
   }
 
   // What the same bar looks like under a style chosen by NAME — the reference
@@ -479,7 +485,7 @@ describe("globals.style as an expression — a style chosen by data", () => {
   };
 
   test("the expression is evaluated per render, and its result transposes the whole bar", () => {
-    const { render, dispose } = styleExpressionBar();
+    const { render, warnings, dispose } = styleExpressionBar();
     try {
       // Each band lands on the SAME colour the named style produces — not merely
       // a different colour from its neighbour.
@@ -488,6 +494,8 @@ describe("globals.style as an expression — a style chosen by data", () => {
       expect(bgOf(render(90), "◆ here")).toBe(byName("inverted"));
       // Per render, not once per config: the same runtime moves both ways.
       expect(bgOf(render(10), "◆ here")).toBe(byName("none"));
+      // Every band named a declared style, `none` among them: nothing to say.
+      expect(warnings).toEqual([]);
     } finally {
       dispose();
     }
@@ -532,17 +540,26 @@ describe("globals.style as an expression — a style chosen by data", () => {
     }
   });
 
-  // [LAW:no-silent-failure] but also: not a throw. A typo in an expression's
-  // result is the same class of mistake as a stale session style, and collapses
-  // the same way — the bar keeps rendering.
-  test("a result naming no declared style collapses to the none floor, and the bar renders", () => {
-    const { render, dispose } = styleExpressionBar(
+  // [LAW:no-silent-failure] Reported, and not a throw: the result is data, so
+  // the bar keeps rendering. The floor is the identity, so the bar looks exactly
+  // as it would had the rule chosen `none`; the report is the only difference,
+  // and it names the rule's path and the name the rule produced.
+  test("a result naming no declared style renders the none floor and says so", () => {
+    const { render, warnings, dispose } = styleExpressionBar(
       SRC.replace(/style: '\{\{[^']*\}\}',/, `style: '{{ "vapor" }}',`),
     );
     try {
       const out = render(90);
       expect(bgOf(out, "◆ here")).toBe(byName("none"));
       expect(textOf(out)).toContain("L=none");
+      expect(warnings).toEqual([
+        {
+          kind: "rule",
+          slot: "style",
+          message:
+            'globals.style rendered "none": "vapor" names no declared style',
+        },
+      ]);
     } finally {
       dispose();
     }

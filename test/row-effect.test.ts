@@ -9,7 +9,10 @@ import { runUnder, sameDraw } from "./helpers/frame";
 
 import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { linkUrls } from "./helpers/frame";
-import { selectionFor } from "../scripts/lib/draw-fixtures/selection";
+import {
+  effectNamed,
+  selectionFor,
+} from "../scripts/lib/draw-fixtures/selection";
 import {
   ColorSpec,
   DEFAULT_TERMINAL_THEME,
@@ -23,13 +26,12 @@ import {
 import { SessionState } from "../src/renderer/session-state";
 import { VariableStore } from "../src/var-system/store";
 import { SourceRegistry } from "../src/var-system/sources";
-import { registerDslConfig } from "../src/dsl/render";
+import { registerDslConfig, type RenderWarning } from "../src/dsl/render";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import type { ValidatedConfig } from "../src/config/dsl-types";
 import { SessionEffects } from "../src/render/effect";
 import type { RenderedLine } from "../src/dsl/node-registry";
 import {
-  decideEffectName,
   EFFECT_NAMES,
   type ColorCompatibility,
   type EffectName,
@@ -72,6 +74,20 @@ const RULED = parseAndValidate(
 
 const RUNNING = { activity: { tool: { running: "Bash:1" } } };
 
+// The same bar under a rule whose running branch names no effect.
+const MISNAMED = parseAndValidate(
+  "<test>",
+  `{
+    segments: { fx: { template: 'fx={{ .effect.effective }}' } },
+    root: { rows: { fx: { h: ["fx"] } } },
+    globals: {
+      effect: '{{ if .activity.tool.running }}shimer{{ else }}pulse{{ end }}',
+    },
+  }`,
+  undefined,
+  DEFAULT_DSL_CONFIG,
+);
+
 function renderer(
   config: ValidatedConfig,
   colorCompatibility: ColorCompatibility = "truecolor",
@@ -82,8 +98,11 @@ function renderer(
     effects?: SessionEffects<RenderedLine>,
     payload?: object,
   ) => Frame;
+  // Every warning the renders raised, in the order they were raised.
+  readonly warnings: RenderWarning[];
   readonly dispose: () => void;
 } {
+  const warnings: RenderWarning[] = [];
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   const compiled = registerDslConfig(config, registry, { cwd: "/tmp" });
@@ -95,12 +114,16 @@ function renderer(
     width: 160,
   };
   return {
-    render: (effect, when, effects, payload = {}) =>
-      drawPayload(config, compiled, store, registry, payload, when, opts, selectionFor(config, {
-          ...(effect === undefined ? {} : { effect: decideEffectName(effect) }),
+    render: (effect, when, effects, payload = {}) => {
+      const drawn = drawPayload(config, compiled, store, registry, payload, when, opts, selectionFor(config, {
+          ...(effect === undefined ? {} : { effect: effectNamed(effect) }),
           ...(effects === undefined ? {} : { effects }),
         }),
-      ).frame,
+      );
+      warnings.push(...drawn.warnings);
+      return drawn.frame;
+    },
+    warnings,
     dispose: () => registry.dispose(),
   };
 }
@@ -220,6 +243,28 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
       const after = render(undefined, at(200), effects);
       expect(textOf(after)).toContain("fx=none");
       expect(after.rows).toEqual(render("none", at(200)).rows);
+    } finally {
+      dispose();
+    }
+  });
+
+  // [LAW:no-silent-failure] A still bar is also what a rule choosing `none`
+  // draws, so the report is the only thing that tells a miss from a choice.
+  test("a rule naming no effect leaves the bar still and says so; one naming an effect says nothing", () => {
+    const { render, warnings, dispose } = renderer(MISNAMED);
+    try {
+      const effects = new SessionEffects<RenderedLine>("s");
+      expect(textOf(render(undefined, at(0), effects))).toContain("fx=pulse");
+      expect(warnings).toEqual([]);
+      const missed = render(undefined, at(10), effects, RUNNING);
+      expect(textOf(missed)).toContain("fx=none");
+      expect(warnings).toEqual([
+        {
+          kind: "rule",
+          slot: "effect",
+          message: 'globals.effect rendered "none": "shimer" names no effect',
+        },
+      ]);
     } finally {
       dispose();
     }

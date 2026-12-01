@@ -14,6 +14,7 @@ import {
 } from "../../../src/config/effective-globals";
 import type { DrawSelection } from "../../../src/dsl/render";
 import type { Selections } from "../../../src/dsl/view-source";
+import type { DecidedEffect, EffectName } from "../../../src/themes";
 
 export type RenderSelection = DrawSelection & Selections;
 
@@ -43,3 +44,10 @@ export const picked =
   (picks: Readonly<Record<string, string>>) =>
   (key: string): string | null =>
     picks[key] ?? null;
+
+// A bar effect a fixture names, as a decided selection: an `over` field.
+export const effectNamed = (name: EffectName): DecidedEffect => ({
+  kind: "decided",
+  name,
+  value: name,
+});

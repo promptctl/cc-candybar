@@ -197,16 +197,16 @@ export function validateCrossReferences(
   // member of the MERGED block (a user's default may be a bundled style — same
   // reason every cross-ref runs post-merge). Same existence-check shape as
   // layout→segments; an unknown name is a load error, never a silent identity
-  // fallback. A typo'd DEFAULT is a load error even though a stale SESSION pick
-  // collapses silently to the floor: the config file is authored and
+  // fallback [LAW:no-silent-failure]. A typo'd DEFAULT is refused where a stale
+  // SESSION pick is a warning over a drawn bar: the config file is authored and
   // re-readable, so naming a style or preset that does not exist is a mistake
   // we can point at; a session pick is a click made against a config that has
-  // since changed, which is not [LAW:no-silent-failure].
+  // since changed, so the bar keeps drawing and says what it wears instead.
   //
   // An EXPRESSION in that slot is exempt (brandon-looks-pe6): it names no
   // member, it names the RULE for choosing one per render, so there is nothing
-  // here to check membership of. Its result gets the same forgiveness a stale
-  // session pick does (`decideStyleName` collapses a non-member to the floor),
+  // here to check membership of. Its result is checked at each render
+  // (`decideStyleName` draws the floor for a non-member and reports it),
   // and its own well-formedness is checked where every other template's is —
   // parsed eagerly by registerDslConfig, so a malformed one is still a load
   // error. `isExpression` is the ONE predicate every reader uses, so this
