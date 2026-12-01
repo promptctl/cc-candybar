@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1002",
+      "ref": "refs/pull/1002/merge",
+      "sha": "fe2aaaa6df684daebfb4164277ebd186c12f2fc4",
+      "timestamp": "2026-12-01T05:04:20.801Z",
+      "commits": [
+        {
+          "sha": "fe2aaaa6df684daebfb4164277ebd186c12f2fc4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:03:08-07:00",
+          "message": "Merge fef70f936c96329f29c12d977bd1457a9425bdaa into 5ba4adc2685fcfeffef7ccbc242edb996efb578b\n"
+        },
+        {
+          "sha": "fef70f936c96329f29c12d977bd1457a9425bdaa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:02:44-07:00",
+          "message": "fix(ci): the pricing update's admin token reaches only its push\n\nThe pricing workflow checked out with GH_TOKEN, an admin's token, and the\ncheckout kept it in .git/config for every later step, setup-node included.\nThird-party code holding it could push a `v*` tag, and a tag is what the npm\nenvironment admits for a publish.\n\nThe checkout now keeps no credential, and the push step alone gets the token.\nThis is how the release job already handles it.\n"
+        },
+        {
+          "sha": "cf54611b2a2f5c5affd0646dd503d145cdeb1485",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:02:43-07:00",
+          "message": "fix(ci): npm takes a publish only from the publish job on a release tag\n\nnpm trusted publishing checks a token's repository and workflow file, and an\nenvironment only when the trusted publisher names one. None did, so every job\nof release.yml granted id-token: write, on any ref, held a token npm accepts:\nbuild-url-handler, which runs third-party actions, and any job a pushed pull\nrequest's own copy of release.yml grants it.\n\nPublish now runs in the npm environment, whose deployment policy admits only\na `v*` tag, with admin bypass off. Each @promptctl package's trusted publisher\nnames that environment, so npm refuses a token from any other job and from a\nrun on any other ref.\n\nbuild-url-handler still runs no package code, since publish ships the Mac\napps it attests.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1001",
       "ref": "refs/pull/1001/merge",
       "sha": "4fcb44b363116b9a723e4ba2f0510521370b10b4",
