@@ -4,15 +4,22 @@
     {
       "version": "pr-1007",
       "ref": "refs/pull/1007/merge",
-      "sha": "5b91291b03581f252886f6c67a95c806c69922cd",
-      "timestamp": "2026-12-01T09:42:12.598Z",
+      "sha": "3ec422f67a95fd40a9f4c575716c2fefe58e40f9",
+      "timestamp": "2026-12-01T10:07:15.427Z",
       "commits": [
         {
-          "sha": "5b91291b03581f252886f6c67a95c806c69922cd",
+          "sha": "3ec422f67a95fd40a9f4c575716c2fefe58e40f9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T02:40:37-07:00",
-          "message": "Merge 9455b9f25d0eb8e863d245aa04314eb93fa548e4 into ed0ee59353bf1942c040178949656570bf85559a\n"
+          "timestamp": "2026-12-01T10:05:50Z",
+          "message": "Merge 3cfd914d4bdd05f02c029bb42c668a731e95fab9 into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "3cfd914d4bdd05f02c029bb42c668a731e95fab9",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T03:05:35-07:00",
+          "message": "fix(click): only a repeat of the launch just served finishes without a warning\n\nThe rate limit is per category and daemon-wide, so a refusal does not say the\nrefused launch repeats the one served: another copy text, another URL or\nanother session's slash line inside the second is refused too, and settling\nevery refusal as ok dropped those silently.\n\nThe limiter now records which launch it admitted (program, arguments, stdin)\nbeside when, and answers a launch identical to it with its own reason,\n`repeat`. A double-click finishes with no warning; a different launch the limit\nrefused fails and shows its warning as before.\n"
         },
         {
           "sha": "9455b9f25d0eb8e863d245aa04314eb93fa548e4",
