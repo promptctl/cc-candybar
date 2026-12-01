@@ -30,7 +30,8 @@ async function read(
     ["capture-pane", "-p", "-t", hint.pane],
   ]);
   if (run.kind === "gone") return { kind: "refused", reason: run.reason };
-  if (run.kind === "rate-limited") throw new Error(run.reason);
+  if (run.kind === "rate-limited" || run.kind === "repeat")
+    throw new Error(run.reason);
   const [mode = "", ...screen] = run.stdout.split("\n");
   const snapshot: PaneSnapshot = { inMode: mode !== "0", screen };
   return { kind: "screen", snapshot };
@@ -63,9 +64,20 @@ async function type(
     pasteLineCommands(hint.pane),
     line,
   );
-  if (run.kind === "gone") return { kind: "refused", reason: run.reason };
-  // A click the rate limit refused repeats the one that typed this line.
-  return { kind: "typed" };
+  switch (run.kind) {
+    case "gone":
+      return { kind: "refused", reason: run.reason };
+    // A repeat of the click that typed this line moments ago: it is typed.
+    case "ok":
+    case "repeat":
+      return { kind: "typed" };
+    // Another line, or another pane's, inside the second: nothing was typed.
+    case "rate-limited":
+      return {
+        kind: "refused",
+        reason: `cc-candybar typed a command moments ago — click again in a second (${run.reason})`,
+      };
+  }
 }
 
 export function productionClaudeInputEdge(

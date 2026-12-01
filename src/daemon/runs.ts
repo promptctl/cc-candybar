@@ -69,6 +69,7 @@ function outcomeOf(result: LaunchResult): RunOutcome {
       return "aborted";
     case "spawn-error":
     case "rate-limited":
+    case "repeat":
     case "signal-refused":
       return "launch";
     case "output-limit":

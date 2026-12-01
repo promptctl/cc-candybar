@@ -193,7 +193,7 @@ describe("a launch over a scripted OS", () => {
     });
     expect(await r.launcher.launch(click)).toMatchObject({
       ok: false,
-      reason: "rate-limited",
+      reason: "repeat",
     });
     expect(r.started()).toHaveLength(1);
     await r.advance(1000);

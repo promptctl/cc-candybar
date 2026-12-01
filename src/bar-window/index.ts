@@ -267,7 +267,10 @@ async function follow(
                 category: "click.open",
                 timeoutMs: 2000,
               });
-              if (!result.ok && result.reason !== "rate-limited")
+              // [LAW:one-type-per-behavior] A repeat of the launch just served
+              // finishes here as it does in `clickLaunch`; another refused
+              // launch did not run, and says so.
+              if (!result.ok && result.reason !== "repeat")
                 writeStatus(whyFailed(result));
             }
           })

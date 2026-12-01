@@ -102,30 +102,66 @@ const RATE_LIMITS: Partial<Record<LaunchCategory, number>> = {
   // for any human click cadence.
   "click.pbcopy": 1000,
   "click.open": 1000,
-  // A double-click is refused rather than typing and submitting its command
-  // twice. Daemon-wide, so two sessions typing in one second collide. Only
-  // the typing is limited: a click the pane refused typed
-  // nothing, so clicking again once the dialog is closed goes through.
+  // A double-click must not type and submit its command twice. Daemon-wide,
+  // so two sessions typing in one second collide. Only the typing is limited:
+  // a click the pane refused typed nothing, so clicking again once the dialog
+  // is closed goes through.
   "claude-input.type": 1000,
 };
 
+// What a category's last admitted launch was: when, and which launch. The
+// limit refuses within its interval either way; whether the refused launch is
+// the one just served or another request is the one thing only this record
+// can say.
+interface Start {
+  readonly at: Monotonic;
+  readonly launch: string;
+}
+
+// [LAW:one-source-of-truth] A launch's identity: the program, its arguments
+// and what it reads on stdin. Two launches with the same identity do the same
+// thing, so the second has nothing left to do.
+const launchOf = ({
+  bin,
+  args,
+  stdinInput,
+}: Pick<LaunchOpts, "bin" | "args" | "stdinInput">): string =>
+  JSON.stringify([
+    bin,
+    args ?? [],
+    stdinInput === undefined
+      ? null
+      : Buffer.from(stdinInput).toString("base64"),
+  ]);
+
 // [LAW:dataflow-not-control-flow] The rate-limit decision is a pure function
-// of (category, now, last-start, policy). Same code path every call; the
-// result type carries which branch fired.
+// of (category, launch, now, last start, policy). Same code path every call;
+// the result type carries which branch fired.
 function checkRateLimit(
-  lastStartAt: ReadonlyMap<LaunchCategory, Monotonic>,
+  lastStart: ReadonlyMap<LaunchCategory, Start>,
   category: LaunchCategory,
+  launch: string,
   now: number,
 ):
   | { allowed: true }
-  | { allowed: false; minIntervalMs: number; sinceLastMs: number } {
+  | {
+      allowed: false;
+      repeat: boolean;
+      minIntervalMs: number;
+      sinceLastMs: number;
+    } {
   const minIntervalMs = RATE_LIMITS[category];
   if (minIntervalMs === undefined) return { allowed: true };
-  const last = lastStartAt.get(category);
+  const last = lastStart.get(category);
   if (last === undefined) return { allowed: true };
-  const sinceLastMs = now - last;
+  const sinceLastMs = now - last.at;
   if (sinceLastMs >= minIntervalMs) return { allowed: true };
-  return { allowed: false, minIntervalMs, sinceLastMs };
+  return {
+    allowed: false,
+    repeat: last.launch === launch,
+    minIntervalMs,
+    sinceLastMs,
+  };
 }
 
 // [LAW:one-source-of-truth] The environment every child gets, the lifeline's
@@ -165,17 +201,21 @@ const refusedAsAborted = ({ reason }: AbortSignal): Refusal => ({
 
 function rateLimitedResult(
   category: LaunchCategory,
+  repeat: boolean,
   minIntervalMs: number,
   sinceLastMs: number,
 ): Refusal {
+  const interval = `min interval ${minIntervalMs}ms, last start ${Math.round(sinceLastMs)}ms ago`;
   return {
     ok: false,
-    reason: "rate-limited",
+    reason: repeat ? "repeat" : "rate-limited",
     stdout: "",
     stderr: "",
     exitCode: null,
     signal: null,
-    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last start ${Math.round(sinceLastMs)}ms ago`,
+    error: repeat
+      ? `repeat of the ${category} launch just served: ${interval}`
+      : `rate-limited: ${category} ${interval}`,
   };
 }
 
@@ -209,10 +249,10 @@ interface LaunchState {
   readonly scope: LaunchScope;
   // The OS this launcher's children live on.
   readonly spawner: Spawner;
-  // Last-attempt timestamp per category: the data the rate-limit decision
-  // reads. Recorded for every attempted spawn (success or spawn-error);
+  // Last attempt per category: the data the rate-limit decision reads.
+  // Recorded for every attempted spawn (success or spawn-error);
   // rate-limit rejections do NOT update this, because no spawn was attempted.
-  readonly lastStartAt: Map<LaunchCategory, Monotonic>;
+  readonly lastStart: Map<LaunchCategory, Start>;
   // What ends each launch in flight, on the scope's abort.
   // [LAW:no-silent-failure] One listener, on a signal as long-lived as its
   // owner: `AbortSignal.any` over it grows the heap launch by launch on Node 20
@@ -255,33 +295,46 @@ function track<T>(state: LaunchState, work: Promise<T>): Promise<T> {
 // so a launch that did nothing reads apart from one nobody tried.
 function admit(
   state: LaunchState,
-  category: LaunchCategory,
-  signal?: AbortSignal,
+  opts: Pick<
+    AsyncLaunchOpts,
+    "category" | "bin" | "args" | "stdinInput" | "signal"
+  >,
 ): Refusal | null {
-  const refusal = refusalOf(state, category, signal);
+  const launch = launchOf(opts);
+  const refusal = refusalOf(state, opts.category, launch, opts.signal);
   if (refusal !== null) {
-    state.scope.stats?.onRefused(category);
+    state.scope.stats?.onRefused(opts.category);
     return refusal;
   }
-  state.lastStartAt.set(category, state.scope.clock.monotonic());
+  state.lastStart.set(opts.category, {
+    at: state.scope.clock.monotonic(),
+    launch,
+  });
   return null;
 }
 
 function refusalOf(
   state: LaunchState,
   category: LaunchCategory,
+  launch: string,
   signal: AbortSignal | undefined,
 ): Refusal | null {
   if (state.scope.signal.aborted) return refusedAsAborted(state.scope.signal);
   if (signal?.aborted) return refusedAsAborted(signal);
   const gate = checkRateLimit(
-    state.lastStartAt,
+    state.lastStart,
     category,
+    launch,
     state.scope.clock.monotonic(),
   );
   return gate.allowed
     ? null
-    : rateLimitedResult(category, gate.minIntervalMs, gate.sinceLastMs);
+    : rateLimitedResult(
+        category,
+        gate.repeat,
+        gate.minIntervalMs,
+        gate.sinceLastMs,
+      );
 }
 
 // [LAW:types-are-the-program] Grace between SIGTERM and SIGKILL on the timeout
@@ -588,6 +641,8 @@ function feed(input: Writable, text: string | Buffer | undefined): void {
 // and writes its stdin once; a channel relays its output as it comes and
 // hands its stdin to the caller.
 interface Pipes {
+  // What the launch writes on stdin up front: part of which launch it is.
+  readonly stdin: string | Buffer | undefined;
   readonly read: (
     state: LaunchState,
     category: LaunchCategory,
@@ -599,6 +654,7 @@ interface Pipes {
 }
 
 const captured = (stdinInput: string | Buffer | undefined): Pipes => ({
+  stdin: stdinInput,
   read: (state, category, stream, ends) =>
     capture(state, category, stream, ends),
   opened: (input) => {
@@ -646,6 +702,7 @@ function launchChannel(state: LaunchState, opts: ChannelOpts): Channel {
   const ended = track(
     state,
     launchPiped(state, opts, {
+      stdin: undefined,
       read: (s, category, stream, ends, which) =>
         relay(s, category, stream, ends, opts.heard[which]),
       opened: (opened, spawned) => {
@@ -685,7 +742,7 @@ async function launchPiped(
   pipes: Pipes,
 ): Promise<LaunchResult> {
   const { stats, clock } = state.scope;
-  const refused = admit(state, opts.category, opts.signal);
+  const refused = admit(state, { ...opts, stdinInput: pipes.stdin });
   if (refused !== null) return refused;
   const t0 = clock.monotonic();
   stats?.onStart(opts.category);
@@ -994,7 +1051,7 @@ function childVerdict(
 // through the stats handle so orphan spawns still show up in daemon-stats.
 function launchOrphan(state: LaunchState, opts: LaunchOpts): LaunchResult {
   const { stats, clock } = state.scope;
-  const refused = admit(state, opts.category);
+  const refused = admit(state, opts);
   if (refused !== null) return refused;
   const t0 = clock.monotonic();
   stats?.onStart(opts.category);
@@ -1072,7 +1129,7 @@ function launchJob(
   files: JobFiles,
 ): JobLaunch {
   const { stats, clock } = state.scope;
-  const refused = admit(state, opts.category);
+  const refused = admit(state, opts);
   if (refused !== null)
     return { ok: false, reason: refused.reason, error: refused.error };
   const t0 = clock.monotonic();
@@ -1345,7 +1402,7 @@ export function createLauncher(
       ...owner,
       clock,
     },
-    lastStartAt: new Map(),
+    lastStart: new Map(),
     inFlight: new Set(),
     liveGroups: new Set(),
     lifeline: null,

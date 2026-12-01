@@ -140,7 +140,9 @@ export type LaunchResult =
       // clean exit with a non-zero code; "spawn-error" is a failure before
       // the child started; "rate-limited" means the primitive refused to
       // spawn because the per-category minimum interval was not yet elapsed
-      // — no child process was launched. "signal-refused" means the OS
+      // — no child process was launched. "repeat" is that refusal when the
+      // launch is the one the interval began with, program, arguments and
+      // stdin alike: there was nothing left to do. "signal-refused" means the OS
       // refused the termination signal (EPERM: the child changed its real
       // uid), so the child is NOT reaped; `error` carries the errno.
       // "output-limit" means a stream passed MAX_CAPTURED_BYTES: the child was
@@ -155,6 +157,7 @@ export type LaunchResult =
         | "spawn-error"
         | "non-zero"
         | "rate-limited"
+        | "repeat"
         | "signal-refused"
         | "output-limit"
         | "pipe-error";
@@ -202,6 +205,7 @@ export function whyFailed(r: Failed): string {
     case "timeout":
     case "output-limit":
     case "rate-limited":
+    case "repeat":
     case "pipe-error":
     case "spawn-error":
       return r.error ?? r.reason;
