@@ -775,7 +775,7 @@ test("a replaced server at the same socket requires a new observation", async ()
     (s) => s.startsWith("B " + pid + "\n"),
     "first server answers",
   );
-  r.server.kill();
+  await r.server.kill();
   await eventually(
     () => first.failures.length > 0,
     () => "server loss reached subscriber; last snapshot: " + first.seen.at(-1),

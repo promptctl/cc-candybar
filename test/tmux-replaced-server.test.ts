@@ -17,7 +17,7 @@ import { atTestEnd, testDir } from "./helpers/test-end";
 // Two real tmux servers started one after the other at one socket. tmux
 // numbers panes afresh in every server, so the second one's pane has the id the
 // first one's had, and a hint of the first server must never reach it.
-function twoServers() {
+async function twoServers() {
   const server = tmuxServer(testDir("ccb-replaced-"), { cols: 80, rows: 24 });
   const first: TmuxHint = {
     socket: server.socket,
@@ -25,7 +25,7 @@ function twoServers() {
     pane: server.pane,
     truecolor: null,
   };
-  server.kill();
+  await server.kill();
   server.start();
   const second: TmuxHint = {
     ...first,
@@ -52,7 +52,7 @@ const line = (text: string) => {
 
 describe("a hint's pane on a server that replaced its own", () => {
   test("the runner answers the named server only, with stdin and quoted words intact", async () => {
-    const { first, second } = twoServers();
+    const { first, second } = await twoServers();
     const run = (hint: TmuxHint, ...commands: Commands) =>
       runTmuxAsync(WORLD.launcher, hint, "tmux", commands);
     expect(
@@ -81,7 +81,7 @@ describe("a hint's pane on a server that replaced its own", () => {
   });
 
   test("a window follower of the first server ends, and never lays out on the second server's pane", async () => {
-    const { server, first, second } = twoServers();
+    const { server, first, second } = await twoServers();
     const dir = testDir("ccb-replaced-reservation-");
     const held = await holdReservation(dir);
     atTestEnd("the reservation holder", () => held.release());
@@ -106,7 +106,7 @@ describe("a hint's pane on a server that replaced its own", () => {
   });
 
   test("a slash line for a session of the first server is refused, and the second server's pane is typed nothing", async () => {
-    const { server, first, second } = twoServers();
+    const { server, first, second } = await twoServers();
     expect(await edge().read(first)).toEqual({
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
@@ -125,7 +125,7 @@ describe("a hint's pane on a server that replaced its own", () => {
   });
 
   test("the session name of a pane of the first server reads nothing from the second", async () => {
-    const { first, second } = twoServers();
+    const { first, second } = await twoServers();
     const names = new TmuxService({
       launcher: WORLD.launcher,
       clock: systemTimekeeper,

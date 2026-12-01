@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { saysServerGone } from "../../src/proc/tmux";
 import type { ReportedHints } from "./daemon-e2e";
-import { atTestEnd } from "./test-end";
+import { atTestEnd, eventually } from "./test-end";
 
 export interface TmuxServer {
   readonly socket: string;
@@ -15,9 +15,10 @@ export interface TmuxServer {
   // The session's one pane, until a test splits it.
   readonly pane: string;
   run(...args: string[]): string;
-  // Ends the server, whatever sessions a test added to it. A server already
-  // gone is the one other answer. Its test's end calls it too.
-  kill(): void;
+  // Ends the server, whatever sessions a test added to it, and settles once
+  // tmux says no server runs at the socket. A server already gone is the one
+  // other answer.
+  kill(): Promise<void>;
   // A new server at the same socket, once kill() ended the one before. The
   // socket is what the test owns, so its end ends whichever server runs there.
   start(): void;
@@ -47,7 +48,10 @@ export function tmuxServer(
     if (ran.status !== 0) throw new Error(`tmux ${args[0]}: ${ran.stderr}`);
     return ran.stdout;
   };
-  const kill = () => {
+  // tmux answers kill-server before the server has ended: until its last
+  // client goes, the server keeps its socket and drops every connection it
+  // accepts, so a start then reads "server exited unexpectedly".
+  const ask = () => {
     const ran = spawnSync("tmux", ["-S", socket, "kill-server"], {
       encoding: "utf8",
     });
@@ -57,11 +61,30 @@ export function tmuxServer(
     if (ran.status !== 0 && !saysServerGone(ran.stderr, socket))
       throw new Error(`tmux kill-server: ${ran.stderr}`);
   };
+  let said = "";
+  const gone = () => {
+    const ran = spawnSync("tmux", ["-S", socket, "list-sessions"], {
+      encoding: "utf8",
+    });
+    if (ran.error) throw ran.error;
+    said = ran.stderr.trim();
+    return saysServerGone(said, socket);
+  };
+  // [LAW:no-ambient-temporal-coupling] A kill is done when tmux says the
+  // server is, so a start after it begins a new server.
+  const kill = async () => {
+    ask();
+    await eventually(
+      gone,
+      () => `the tmux server at ${socket} to end; tmux last said: ${said}`,
+    );
+  };
   const config = path.join(dir, "tmux.conf");
   writeFileSync(config, CONFIG);
   // [LAW:single-enforcer] The server's test ends it, before the directory its
   // socket is in goes: an absent socket reads as a server already gone.
-  atTestEnd(`the tmux server at ${socket}`, kill);
+  // Nothing starts at the socket after its test, so its end only asks.
+  atTestEnd(`the tmux server at ${socket}`, ask);
   const start = () => {
     run(
       "-f",
