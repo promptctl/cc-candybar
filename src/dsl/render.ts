@@ -163,7 +163,7 @@ import {
   heldLine,
   nodeType,
   layoutRows,
-  rowIdentities,
+  lineNames,
   within,
   type Compiled,
   type CompiledNode,
@@ -1639,7 +1639,7 @@ export function drawDsl(
         `(have: ${[...compiled.roots.keys()].join(", ")})`,
     );
   }
-  const rendered = rowIdentities(renderNode(root, SHOWN, barRoot(decor)))
+  const rendered = lineNames(renderNode(root, SHOWN, barRoot(decor)))
     // A row fits its width here and nowhere else: this is the one place a
     // composed row and that width are both in hand (brandon-layout-0c2).
     // [LAW:one-source-of-truth] A row's motion follows the row, not its line

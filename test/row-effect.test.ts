@@ -234,7 +234,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
         STILL_FRAME,
       );
       for (let row = 0; row < rows; row++) {
-        const moving = motion.row(`flow.own#${row}`, "bar", []);
+        const moving = motion.row(`row${row}`, "bar", []);
         if (moving.kind !== "moving") throw new Error("shimmer is still");
         moving.wrap(new RichText("x"));
       }
@@ -254,7 +254,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
   test("a row says when it next changes: now while its loop moves, never while every part holds still", () => {
     const effects = new SessionEffects<RenderedLine>("s");
     const motion = effects.motion("shimmer", effects.clockAt(at(7), 1), STILL_FRAME);
-    const moving = motion.row("flow.own#0", "bar", []);
+    const moving = motion.row("row0", "bar", []);
     if (moving.kind !== "moving") throw new Error("shimmer is still");
     const row = moving.wrap(new RichText("abc"));
     const nextChange = (colorSystem: ColorDepth): number =>
@@ -302,6 +302,125 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
     } finally {
       closed.dispose();
       opened.dispose();
+    }
+  });
+
+  // A row is named by the placement that laid it, so a line of its own kind
+  // landing above it, however it comes to land, leaves its motion alone.
+  // Every loop, one session's effects: `before` is drawn from the start and
+  // again at 30 s, then `after` at 30 s, and the row `rowOf` finds must draw
+  // the same runs in both.
+  type Draw = (
+    loop: EffectName,
+    when: Instant,
+    effects: SessionEffects<RenderedLine>,
+  ) => Frame;
+  const drawing = (
+    { render }: ReturnType<typeof renderer>,
+    payload: object,
+  ): Draw => (loop, when, effects) => render(loop, when, effects, payload);
+  const rowWith =
+    (text: string) =>
+    ({ rows }: Frame): readonly Run[] =>
+      rows.find(({ runs }) => plainOf(runs).includes(text))!.runs;
+  function expectRowStill(
+    before: Draw,
+    after: Draw,
+    rowOf: (frame: Frame) => readonly Run[],
+  ): void {
+    for (const loop of LOOPS) {
+      const effects = new SessionEffects<RenderedLine>("s");
+      before(loop, at(0), effects);
+      const was = before(loop, at(30), effects);
+      const now = after(loop, at(30), effects);
+      // [LAW:verifiable-goals] A line really landed or left.
+      expect(now.rows.length).not.toBe(was.rows.length);
+      expect(rowOf(now)).toEqual(rowOf(was));
+    }
+  }
+  const TOOL_RUNNING = "{{ if .activity.tool.running }}true{{ else }}false{{ end }}";
+  // A bar's first row leads with the settings door, and a body's first row with
+  // its close: a row that stops being first changes what it draws, which is no
+  // fault of its motion. So each case holds a head row first, and the line
+  // under test lands between it and the row under test.
+
+  test("a row keeps its motion when a line its `when` shows appears above it, or goes", () => {
+    const bar = renderer(
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            head: { template: 'the head row' },
+            top: { template: 'a row the tool shows' },
+            bottom: { template: 'bottom row, the same in both renders' },
+          },
+          root: { v: ["head", { seg: "top", when: '${TOOL_RUNNING}' }, "bottom"] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      ),
+    );
+    try {
+      const hidden = drawing(bar, {});
+      const shown = drawing(bar, RUNNING);
+      expectRowStill(hidden, shown, rowWith("bottom row"));
+      expectRowStill(shown, hidden, rowWith("bottom row"));
+    } finally {
+      bar.dispose();
+    }
+  });
+
+  test("a row keeps its motion when a config edit adds a placement above it", () => {
+    const withRows = (rows: string): ValidatedConfig =>
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            head: { template: 'the head row' },
+            added: { template: 'a row the edit adds' },
+            // A placement's decoration follows its place among its siblings, which an
+            // added placement moves: pinned, only its effect can differ.
+            bottom: { template: 'bottom row, the same in both renders', bg: '#336699' },
+          },
+          root: { v: ["head", ${rows}] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      );
+    const before = renderer(withRows(`"bottom"`));
+    const after = renderer(withRows(`"added", "bottom"`));
+    try {
+      expectRowStill(drawing(before, {}), drawing(after, {}), rowWith("bottom row"));
+    } finally {
+      before.dispose();
+      after.dispose();
+    }
+  });
+
+  test("a row in an open body keeps its motion when a line appears above it in the body", () => {
+    const bar = renderer(
+      parseAndValidate(
+        "<test>",
+        `{
+          segments: {
+            first: { template: 'the first row of the body' },
+            above: { template: 'a row the tool shows' },
+            deep: { template: 'deep row, the same in both renders' },
+          },
+          root: { v: [
+            { kind: "group", name: "g", label: "g", open: true, children: [
+              { v: ["first", { seg: "above", when: '${TOOL_RUNNING}' }, "deep"] },
+            ] },
+          ] },
+        }`,
+        undefined,
+        DEFAULT_DSL_CONFIG,
+      ),
+    );
+    try {
+      expectRowStill(drawing(bar, {}), drawing(bar, RUNNING), rowWith("deep row"));
+    } finally {
+      bar.dispose();
     }
   });
 });

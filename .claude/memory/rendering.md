@@ -54,7 +54,7 @@ The indicator and viewer depend on the `cc-candybar://` handler, and that is acc
 ## Effects
 
 - An effect's clock is per session and kept only in memory, so a restart starts every effect at zero.
-- rich-js reuses a frame's settled colour shares only when it gets the same effect object, so effect objects are kept per row across renders. Rows are identified by place, band and position among rows of that kind, so a menu opening over a bar row leaves that row's motion where it was.
+- rich-js reuses a frame's settled colour shares only when it gets the same effect object, so effect objects are kept per row across renders. A row is named by the placement that laid it, never by a position, because any position (a line number, a count of lines of a kind, an index among siblings) shifts when a line or placement comes before it and hands the row its upper neighbour's effect. A composed row is named by the first placement an author put under its container, not by edit chrome: chrome stands in the tree whether or not edit mode is open, and a row's leading `+` follows its siblings, so a row named from it would be renamed by a placement added above it.
 - A placement with its own effect is drawn confined: the loop gets the whole row's cells but paints only that placement's items. Confining narrows the extent a loop uses to place itself, so without this a placement at a row's edge would shift the bar's effect on every other cell.
 - Animation speed changes the slope of an animation clock anchored at the last drawn frame. So a speed change never jumps phase, and a render that throws doesn't move the clock. Real-time readouts (the lane spinner, the menu-timeout flash) stay on the wall clock.
 

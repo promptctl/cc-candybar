@@ -9,7 +9,7 @@
 
 import { linksOf, effectsOf } from "../src/click/read";
 import { VERB_SET_STATE, VERB_TURN_PAGE } from "../src/click/wire";
-import { textOf, type Frame, type Row } from "../src/render/frame";
+import { plainOf, textOf, type Frame, type Row } from "../src/render/frame";
 import { instantOf, type Instant } from "../src/utils/instant";
 import { EFFECT_NAMES } from "../src/themes/policy";
 import { CAROUSEL_NEXT, CAROUSEL_PREV } from "../src/render/carousel";
@@ -29,11 +29,15 @@ const AT_03 = instantOf(new Date(2026, 5, 4, 12, 0, 3));
 const rule = (at02: string, other: string): string =>
   `{{ if eq (date "05" now) "02" }}${at02}{{ else }}${other}{{ end }}`;
 
-// The row the control `tag` leads. A row opens on its endcap, so the tag is
-// found as a run of its own.
+// The row the control `tag` leads. A row opens on its endcap, so the tag is its
+// first word once the glyphs before it are left out: an effect worn at the
+// instant may colour its letters apart, and no run holds it whole.
 const rowOf = (frame: Frame, tag: string): Row => {
-  const row = frame.rows.find(({ runs }) =>
-    runs.some((r) => r.text.trim() === tag),
+  const row = frame.rows.find(
+    ({ runs }) =>
+      plainOf(runs)
+        .replace(/^[^\p{L}\p{N}]+/u, "")
+        .split(/\s+/)[0] === tag,
   );
   if (row === undefined)
     throw new Error(`no "${tag}" row in: ${textOf(frame)}`);

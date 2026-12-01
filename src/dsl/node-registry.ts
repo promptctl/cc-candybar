@@ -39,8 +39,10 @@ import {
   bodyPath,
   childPath,
   placementIdentityOf,
+  placementIds,
 } from "../config/dsl-types.js";
 import type { PlacementIdentity } from "../config/placement-identity.js";
+import { isEditNamespaced } from "../config/reserved-names.js";
 import { placementRow, type PlacementRow } from "../config/setting-table.js";
 import { placementPalette } from "../themes/palette-resolvers.js";
 import { groundOf } from "../template-engine/colors.js";
@@ -83,6 +85,8 @@ export interface CompiledSegmentNode {
   // (`placementIdentityOf`): what session state it owns is filed under, and
   // its id is the placement's name wherever the render says which it drew.
   readonly placement: PlacementIdentity;
+  // The owner of every line it lays (`Line.owner`), spelled once here.
+  readonly owner: string;
   // Its settings resolved against its segment's declaration — every declared
   // setting present, the placement's value else the default — so the render
   // reads a finished object, never a fallback.
@@ -110,6 +114,9 @@ export interface CompiledContainerNode {
   readonly direction: Direction;
   readonly when?: Template<RichText>;
   readonly children: readonly CompiledNode[];
+  // The owner of the row this container composes (`Line.owner`). Absent only
+  // when no placement stands anywhere under it, and then it lays no line.
+  readonly owner: string | undefined;
   // [LAW:parse-dont-validate] The step each child is placed at, by index,
   // worked out ONCE from the authored tree (`placeChildren`): its place among
   // the rows, or on its row's line, with the distribution that places it —
@@ -155,26 +162,50 @@ export type CompiledSegments = Readonly<Record<string, CompiledSegment>>;
 // And it carries where it goes: `flow` — where the composition puts it; `above`
 // — a row of an `above` body, lifted over every container up to the root, so
 // the bar's own rows render as they would with the body closed.
+//
+// And who laid it: `owner`, the placement behind the row. A segment's own lines
+// are owned by the segment, and a container's composed row by the first
+// placement an author put under the container — first in the tree, not in the
+// drawing, so a head its `when` hides does not rename the row.
 export interface Line<C> {
   readonly cells: readonly C[];
   readonly band: "own" | "deeper";
   readonly place: "flow" | "above";
+  readonly owner: string;
 }
 export type RenderedLine = Line<LaidCell>;
 
-// Which row each line is, as a name stable while lines of other kinds come and
-// go: its place and band, and how many lines of that kind came before it. A bar
-// row stays `flow.own#1` whether the settings door's body (`above`) or a dropped
-// menu (`deeper`) is drawn over it or not.
-export function rowIdentities<C>(
+// [LAW:one-source-of-truth] The two spellings of an owner. The prefixes keep a
+// segment apart from a container whose first placement is that same segment.
+const segmentOwner = (id: string): string => `seg:${id}`;
+const rowOwner = (id: string): string => `row:${id}`;
+
+// The owner of the row a container composes: the first placement an author put
+// under it, in tree order. Edit mode's chrome stands in every tree, open or
+// not, and whether a row leads with a `+` follows its siblings, so a row named
+// from its chrome would be renamed by a placement added above it, and by edit
+// mode opening. A container holding nothing but chrome is named by its first.
+function rowOwnerOf(container: ContainerNode): string | undefined {
+  const ids = placementIds(container);
+  const id = ids.find((each) => !isEditNamespaced(each)) ?? ids[0];
+  return id === undefined ? undefined : rowOwner(id);
+}
+
+// [LAW:one-source-of-truth] Which row each line is, as a name that follows the
+// placement that laid it and nothing about where it stands: its owner, and how
+// many lines of that owner came before it. A line shown, hidden or added above
+// a row, a menu or body opened over it, a value changing in it: none renames
+// it, so it keeps the effect object and noise offset its motion is keyed by
+// (`motion.row`). A position (a line number, a count of lines of one kind)
+// would hand every lower row its upper neighbour's name.
+export function lineNames<C>(
   lines: ReadonlyArray<Line<C>>,
 ): Array<{ readonly line: Line<C>; readonly row: string }> {
   const counts = new Map<string, number>();
   return lines.map((line) => {
-    const kind = `${line.place}.${line.band}`;
-    const nth = counts.get(kind) ?? 0;
-    counts.set(kind, nth + 1);
-    return { line, row: `${kind}#${nth}` };
+    const nth = counts.get(line.owner) ?? 0;
+    counts.set(line.owner, nth + 1);
+    return { line, row: `${line.owner}#${nth}` };
   });
 }
 
@@ -435,19 +466,19 @@ export interface PlacementParts {
 // [LAW:one-source-of-truth] Generic over what a line's cells ARE, so the walk's
 // rendered cells and `layoutRows`' placed segments are composed by this one rule.
 function composeBlocks<C>(
-  direction: Direction,
+  container: CompiledContainerNode,
   blocks: ReadonlyArray<ReadonlyArray<Line<C>>>,
 ): ReadonlyArray<Line<C>> {
   const above = blocks.flatMap((b) => b.filter((l) => l.place === "above"));
   const flow = blocks.map((b) => b.filter((l) => l.place === "flow"));
-  return [...above, ...composeFlow(direction, flow)];
+  return [...above, ...composeFlow(container, flow)];
 }
 
 function composeFlow<C>(
-  direction: Direction,
+  container: CompiledContainerNode,
   blocks: ReadonlyArray<ReadonlyArray<Line<C>>>,
 ): ReadonlyArray<Line<C>> {
-  switch (direction) {
+  switch (container.direction) {
     case "vertical":
       return blocks.flatMap((b) => b);
     case "horizontal": {
@@ -461,6 +492,10 @@ function composeFlow<C>(
         cells: blocks.flatMap((b) => b[0]?.cells ?? []),
         band: "own",
         place: "flow",
+        // [LAW:no-defensive-null-guards] Height above 0 means some placement
+        // drew a line, so one stands under this container; the `!` states
+        // that, it does not guard it.
+        owner: container.owner!,
       };
       const drops = blocks.flatMap((b) => b.slice(1));
       return [row0, ...drops];
@@ -498,11 +533,12 @@ export function layoutRows(
           cells: [{ name: n.name, address, settings: n.settings }],
           band: "own",
           place: "flow",
+          owner: n.owner,
         },
       ];
     }
     return composeBlocks(
-      n.direction,
+      n,
       n.children.map((child, index) =>
         lines(child, [...address, childStep(n, index)]),
       ),
@@ -657,6 +693,7 @@ const containerType: NodeType<"container"> = {
       kind: "container",
       direction: node.direction,
       when: cctx.when,
+      owner: rowOwnerOf(node),
       steps,
       children: node.children.map((child, i) =>
         cctx.compileChild(child, childPath(cctx.path, i), steps[i]),
@@ -674,7 +711,7 @@ const containerType: NodeType<"container"> = {
     // child's address step is the one the compile placed it at — unchanged by
     // any sibling's `when`.
     return composeBlocks(
-      node.direction,
+      node,
       node.children.map((child, index) =>
         ctx.renderChild(child, visibilityOf(ctx.gate), childStep(node, index)),
       ),
@@ -713,11 +750,13 @@ const OPEN_LEAD: Record<
 
 const segmentType: NodeType<"segment"> = {
   compile(node, cctx) {
+    const placement = placementIdentityOf(cctx.preset, node);
     return {
       kind: "segment",
       when: cctx.when,
       name: node.name,
-      placement: placementIdentityOf(cctx.preset, node),
+      placement,
+      owner: segmentOwner(placement.id),
       settings: cctx.placementSettings(node),
       slots: Object.values(node.drafts ?? {}).map(placementRow),
       // [LAW:one-source-of-truth] The body's openness is the ref, spelled as a
@@ -856,7 +895,7 @@ function drawSegment(
         : ownAnswer(() => parts.evaluate(palette, ctx.region));
     const drawn =
       own.kind === "drawn"
-        ? drawnRows(own.segment, layoutOf)
+        ? drawnRows(own.segment, layoutOf, node.owner)
         : waitingRows(node, scope, ctx, own, palette, bodyOpen, layoutOf);
     if (drawn === null) return [];
     const { styles, inline: inlineLines, drops: dropLines } = drawn;
@@ -918,6 +957,7 @@ function drawSegment(
       cells: [...leadOf(line, i), ...line.cells],
       band: "deeper",
       place: line.place,
+      owner: line.owner,
     }));
 
     const laidLines = [...stays, ...dropLines];
@@ -986,6 +1026,7 @@ interface OwnRows {
 function drawnRows(
   segment: EvaluatedSegment,
   layoutOf: (baseStyle: Style) => Layout,
+  owner: string,
 ): OwnRows {
   // [LAW:dataflow-not-control-flow] `open` is the PRESENCE of something
   // under the segment: a dropped menu body, or an open disclosure body.
@@ -1014,6 +1055,7 @@ function drawnRows(
     }),
     band: "own",
     place: "flow",
+    owner,
   }));
   // [LAW:decomposition] The open menu bodies (`drops`) come back beside
   // the fragments, never inside them — invisible to the inline render, so
@@ -1034,6 +1076,7 @@ function drawnRows(
       }),
       band: "deeper",
       place: "flow",
+      owner,
     })),
   };
 }
@@ -1102,6 +1145,7 @@ function waitingRows(
       }),
       band: "own",
       place: "flow",
+      owner: node.owner,
     })),
     drops: [],
   };
@@ -1149,6 +1193,7 @@ function brokenSegment(
       ),
       band: "own",
       place: "flow",
+      owner: node.owner,
     },
   ];
 }
