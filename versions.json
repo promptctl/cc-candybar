@@ -4,15 +4,22 @@
     {
       "version": "pr-1002",
       "ref": "refs/pull/1002/merge",
-      "sha": "eecf653aec3c19ab9a2f021bd508955173d4fe16",
-      "timestamp": "2026-12-01T06:08:12.650Z",
+      "sha": "6697f2274fa2d76847689921d95e2e81d6a6c1a1",
+      "timestamp": "2026-12-01T06:25:17.569Z",
       "commits": [
         {
-          "sha": "eecf653aec3c19ab9a2f021bd508955173d4fe16",
+          "sha": "6697f2274fa2d76847689921d95e2e81d6a6c1a1",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T06:07:07Z",
-          "message": "Merge c4a81ddc14a67dc27565724b92d83e577f2ddfed into ed0ee59353bf1942c040178949656570bf85559a\n"
+          "timestamp": "2026-12-01T06:24:08Z",
+          "message": "Merge 615f1cad720433f688ad39a71822659964a522f3 into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "615f1cad720433f688ad39a71822659964a522f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T23:23:57-07:00",
+          "message": "fix(ci): npm-trust reads publish's own packages and its verdict is tested\n\nThe check asked npm about names it derived with its own path template,\nand a manifest without a name became \"null\", which npm refuses as an\nunknown package: a silent pass. publish.mjs and the check now read one\npackage list (scripts/npm-packages.mjs), which throws on a manifest\nthat names no package. The exchange and its verdict move from inline\nbash into scripts/npm-trust.mjs, run on the runner's own Node with\nnothing installed, and test/npm-trust.test.ts drives it against a local\nOIDC endpoint and registry: every refusal passes; a token handed back,\na malformed identity, another 404, an outage, an unreachable registry\nand a run with no identity each fail, and a token never reaches the\noutput.\n"
         },
         {
           "sha": "c4a81ddc14a67dc27565724b92d83e577f2ddfed",
