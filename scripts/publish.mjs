@@ -15,6 +15,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { platformDir as platformDirOf, platforms } from "./npm-packages.mjs";
 import { awaitRegistryVisibility, registryState } from "./npm-registry.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -27,11 +28,10 @@ function fail(msg) {
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 
-// [LAW:one-source-of-truth] The platforms are the ones the native client is
-// built and staged for, and each package's name is the one its own
-// package.json gives it, which is the name npm publishes.
-const PLATFORMS = Object.keys(readJson(resolve(ROOT, "npm", "platforms.json")));
-const platformDir = (p) => resolve(ROOT, "npm", `cc-candybar-${p}`);
+// [LAW:one-source-of-truth] The packages are npm-packages.mjs's, the ones
+// the npm-trust check asks npm about.
+const PLATFORMS = platforms(ROOT);
+const platformDir = (p) => platformDirOf(ROOT, p);
 
 // [LAW:one-source-of-truth] The version is the one semantic-release committed in
 // the tagged package.json; the tag must name it, or this is not that release.

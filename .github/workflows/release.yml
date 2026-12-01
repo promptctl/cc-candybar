@@ -116,44 +116,18 @@ jobs:
       contents: read
       id-token: write
     steps:
-      # Only the files that name the packages publish ships.
+      # The packages publish ships, and the check, which runs on the
+      # runner's own Node and needs nothing installed.
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
           sparse-checkout: |
-            package.json
             npm
+            scripts
 
-      # The exchange npm's CLI makes before a publish (lib/utils/oidc.js).
       - name: npm refuses an identity outside its environment
-        run: |
-          set -euo pipefail
-          [[ -n ${ACTIONS_ID_TOKEN_REQUEST_URL:-} ]] || {
-            echo "::error title=No identity to ask npm with::a pull request from a fork gets no OIDC token, so its run cannot check who npm takes a publish from. Push the branch to this repository and open the pull request from there."
-            exit 1
-          }
-          identity=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | jq -er .value)
-          # publish.mjs's packages: the root, and each platform's by its own package.json.
-          names=$(jq -r .name package.json; jq -r 'keys[] | "npm/cc-candybar-\(.)/package.json"' npm/platforms.json | xargs jq -r .name)
-          accepted=""
-          for name in $names; do
-            answer=$(curl -sS -X POST -H "Authorization: Bearer $identity" -w '\n%{http_code}' "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${name/\//%2f}")
-            status=${answer##*$'\n'}
-            body=${answer%$'\n'*}
-            if jq -e 'has("token")' <<<"$body" >/dev/null 2>&1; then
-              accepted+=" $name"
-            elif [[ $status == 404 ]] && jq -e '.message == "OIDC token exchange error - package not found"' <<<"$body" >/dev/null 2>&1; then
-              echo "$name: refused"
-            else
-              echo "::error::$name: npm answered $status, not a refusal: ${body:0:300}"
-              exit 1
-            fi
-          done
-          [[ -z $accepted ]] || {
-            echo "::error::npm takes a publish of$accepted from a job outside the $NPM_ENVIRONMENT environment: a trusted publisher names no environment"
-            exit 1
-          }
+        run: node scripts/npm-trust.mjs https://registry.npmjs.org
 
   # Each test job keeps its run's records (test-records/<run>.jsonl) as an
   # artifact, red or green, and `Test` reports over all of them. The three runs
