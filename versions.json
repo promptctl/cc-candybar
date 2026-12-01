@@ -4,32 +4,32 @@
     {
       "version": "pr-1001",
       "ref": "refs/pull/1001/merge",
-      "sha": "b8a87eeadcd1f576b1e354707a0bf592558587f3",
-      "timestamp": "2026-12-01T05:06:30.875Z",
+      "sha": "108b62961f84742bb6d5000a8dc5351cb3287fb7",
+      "timestamp": "2026-12-01T05:07:54.488Z",
       "commits": [
         {
-          "sha": "b8a87eeadcd1f576b1e354707a0bf592558587f3",
+          "sha": "108b62961f84742bb6d5000a8dc5351cb3287fb7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T05:05:19Z",
-          "message": "Merge d71f36d537bbe0128b5a768a980917e4efdd7145 into 5ba4adc2685fcfeffef7ccbc242edb996efb578b\n"
+          "timestamp": "2026-12-01T05:06:50Z",
+          "message": "Merge dd34e49d081b828e8a990074f71985e1e630bdb9 into 5ba4adc2685fcfeffef7ccbc242edb996efb578b\n"
         },
         {
-          "sha": "d71f36d537bbe0128b5a768a980917e4efdd7145",
+          "sha": "dd34e49d081b828e8a990074f71985e1e630bdb9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T22:05:07-07:00",
           "message": "fix(pane-identity): a follower that closed for a replaced server says so, and the bar pane ends on a server that is gone\n\nReview pass 2 of #1001. The host reported every exit-66 follower as 'pane closed', discarding the cause the follower had sent; it now reports what the follower last said. The bar pane's patience counted a gone server as a miss and waited out five seconds; it ends at once, and it checks that its own $TMUX names the server the host did. The name lookup's refresh line carries the server. `pasteLineCommands` loses its unvaried parameters. Each child argv codec has a round-trip test, and `--help` states the bar-pane argv.\n"
         },
         {
-          "sha": "d98ad67e6887510dbaa73229aa6ca8c88fbb8d0d",
+          "sha": "af65dfb60539ca82d739d1af1af5d071749c29fb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T21:48:02-07:00",
           "message": "refactor(pane-identity): a server gone is its own tmux result, and each child's argv has one codec\n\nReview pass 1 of #1001. `TmuxRun` gains `gone` (absent or replaced) in place of an optional flag on `failed`, so every lane must handle it; the runner drops its `named` mode and the unused abort signal, takes non-empty command lists, quotes with the shared quoter, and owns the one command-list-to-argv encoder the status migration also uses. The window follower reports a replaced server as such rather than as a closed pane. The bar-pane and bar-window argv are spelled and read in one module each, and every server-pid text is read by `parseServerPid`.\n"
         },
         {
-          "sha": "e5459b3680ab6d91e27ba48f38f0bfc0e97079e5",
+          "sha": "2da286cba6682485e95066556d1ebdb25b98e2c2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T16:50:57-07:00",
