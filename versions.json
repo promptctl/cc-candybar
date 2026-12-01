@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1003",
+      "ref": "refs/pull/1003/merge",
+      "sha": "bc9223ed4889ae12418a040bd21550954b7ef656",
+      "timestamp": "2026-12-01T05:31:44.744Z",
+      "commits": [
+        {
+          "sha": "bc9223ed4889ae12418a040bd21550954b7ef656",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T05:30:29Z",
+          "message": "Merge d06eb79e3a67af055b7af151006e21b2a9952d5b into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "d06eb79e3a67af055b7af151006e21b2a9952d5b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:30:11-07:00",
+          "message": "test(config-discovery): the discovery rig holds the clock its poll sweep runs on\n\nThe rig's directory watches are a fake nobody fires, so a change reaches\nits discovery only through the poll sweep, and the rig ran that sweep on\nthe machine's clock. Cases on the default heard a write only on a real\none-second sweep, through retry rounds that could run out under load or\nread a late move against a later write. The rig now takes its clock as a\nheld clock, defaulting to one, and every case advances one sweep heard\nand asserts the deliveries its own write caused.\n\nThe trust-book case runs for both answers and follows two asking origins\nof one repository, so it checks the \"every origin\" its name claims, and\nfiles the answer into the rig's own state directory.\n\nThe held clock runs a delay Node's timers would run after 1 ms (NaN,\nInfinity, past 2^31 - 1) after 1 ms, where it never fell due before.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
+        },
+        {
+          "sha": "d3d9e49e628ceecb34caf016493ab20c09c60cf7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:10:59-07:00",
+          "message": "test(config-discovery): the trust-book answer case holds the clock that polls the book\n\nThe case alternated its answer on every retry round and asserted the\nanswer written last, so a move from an earlier round that landed during\na later one read as a failure (main's Release run on 5ba4adc26). The\nbook reaches this rig's discovery only through the poll sweep, which\nruns on the rig's clock, so the case now holds that clock, records one\nanswer, and advances past one poll: no rounds, no late event.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1002",
       "ref": "refs/pull/1002/merge",
       "sha": "e99b2233c2965ead9796b6c06302e1efdbb63f0d",
@@ -56,28 +85,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-01T05:13:04Z",
           "message": "chore(release): set `package.json` to 1.246.1\n\n## [1.246.1](https://github.com/promptctl/cc-candybar/compare/v1.246.0...v1.246.1) (2026-12-01)\n\n### Bug Fixes\n\n* **pane-identity:** every tmux call that addresses a pane is made on the server its hint names ([#1001](https://github.com/promptctl/cc-candybar/issues/1001)) ([ef1d7a1](https://github.com/promptctl/cc-candybar/commit/ef1d7a10df2f7ac04b68e5a00c037e285f376fe2))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1003",
-      "ref": "refs/pull/1003/merge",
-      "sha": "fcd50c08e4e7c438bb6042782123c32ecd598782",
-      "timestamp": "2026-12-01T05:12:44.175Z",
-      "commits": [
-        {
-          "sha": "fcd50c08e4e7c438bb6042782123c32ecd598782",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T22:11:24-07:00",
-          "message": "Merge d3d9e49e628ceecb34caf016493ab20c09c60cf7 into ef1d7a10df2f7ac04b68e5a00c037e285f376fe2\n"
-        },
-        {
-          "sha": "d3d9e49e628ceecb34caf016493ab20c09c60cf7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T22:10:59-07:00",
-          "message": "test(config-discovery): the trust-book answer case holds the clock that polls the book\n\nThe case alternated its answer on every retry round and asserted the\nanswer written last, so a move from an earlier round that landed during\na later one read as a failure (main's Release run on 5ba4adc26). The\nbook reaches this rig's discovery only through the poll sweep, which\nruns on the rig's clock, so the case now holds that clock, records one\nanswer, and advances past one poll: no rounds, no late event.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
         }
       ]
     },
