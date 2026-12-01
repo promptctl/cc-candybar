@@ -983,18 +983,6 @@ export class SourceRegistry {
     });
   }
 
-  // The raw spelling the bound view's session holds at `key`, before any
-  // variable's default or fold reads it. [LAW:no-silent-failure] A registry with no session state cannot
-  // be asked, as `declareState` cannot be.
-  held(key: string): string | null {
-    if (!this.sessionState) {
-      throw new Error(
-        `held("${key}"): SourceRegistry was constructed without a SessionState`,
-      );
-    }
-    return this.sessionState.get(this.session(), key);
-  }
-
   // [LAW:one-source-of-truth] The revision of the session state this render's
   // `state` variables read (SessionStateReader.revision), found the way they
   // find it: through the session id the render was handed. A registry with no

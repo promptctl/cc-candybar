@@ -23,6 +23,7 @@ import {
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
 import type { ValidatedConfig } from "../config/dsl-types.js";
+import { stalePicks, type StalePick } from "../config/stale-picks.js";
 import type { ViewSource } from "../dsl/view-source.js";
 import {
   type WorldState,
@@ -50,6 +51,9 @@ import { layerFlags } from "../config/layer-role.js";
 export interface SessionSource extends ViewSource {
   readonly payload: () => ViewPayload;
   readonly effective: () => EffectiveGlobals;
+  // The picks the session holds that their settings cannot hold and that
+  // decide what the bar draws (src/config/stale-picks.ts).
+  readonly stale: () => readonly StalePick[];
   // The session's world state (src/facts/world-state.ts), as the host last
   // handed it in.
   readonly facts: () => WorldState;
@@ -96,6 +100,12 @@ export function sessionSource(
         state.authoredRoots.has(preset),
       ),
     );
+    // [LAW:one-source-of-truth] Folded from the picks and the globals a draw
+    // is handed, when a pick moves and never per draw: the ⚠ a draw lists and
+    // the picks it draws from cannot be a frame apart.
+    const stale = store.derive("session.stale", "computed", () =>
+      stalePicks(state.config, effective.read(), pick),
+    );
     // Derivations, so each keeps its identity until an input of it moves.
     const compose = store.derive(
       "session.compose",
@@ -130,6 +140,7 @@ export function sessionSource(
       session: sessionId,
       payload: () => payload.read(),
       effective: () => draw.read().effective,
+      stale: () => stale.read(),
       facts: document,
       // [LAW:types-are-the-program] A digest the document does not carry is a
       // run the host has not read for this session yet.

@@ -59,6 +59,7 @@ import {
   type LayoutNode,
   type PresetDecl,
   type SegmentDecl,
+  type StateWrite,
   type VariableDecl,
 } from "./dsl-types.js";
 import {
@@ -497,6 +498,24 @@ const CONTROLS = Object.values(CONTROL_BY_NAME);
 // What a place holds, the controls inside its submenus included.
 const controlsUnder = (place: Place): readonly MenuControl[] =>
   CONTROLS.filter((c) => within(c.place, place));
+// [LAW:one-source-of-truth] The session writes that put a setting's control
+// in front of the user from any view: the door, the tab, each submenu down to
+// the control's place, then the control's own. One batch, outer to inner: a
+// write that moves a key closes what is open inside the disclosure it leaves,
+// except the keys the same batch writes (disclosure-nest.ts).
+const placeOpening = (place: Place): readonly StateWrite[] => {
+  if (!isSubmenu(place)) return [{ key: TAB_KEY, value: place }];
+  const { key, member } = submenuRef(place);
+  return [
+    ...placeOpening(PLACE[SUBMENUS[place].beside]),
+    { key, value: member },
+  ];
+};
+export const settingOpening = (name: SettingName): readonly StateWrite[] => [
+  { key: SETTINGS_ANCHOR, value: SETTINGS_OPEN },
+  ...placeOpening(PLACE[name]),
+  ...CONTROL_BY_NAME[name].control.opening,
+];
 // [LAW:one-source-of-truth] A trigger that opens a place — a tab, a submenu —
 // is marked `•` while a control inside it would change on reset
 // (brandon-menu-ia-q30.nk8), open or closed, so drift is findable without

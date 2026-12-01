@@ -562,7 +562,8 @@ over the built-in floor.**
 A session value outside the field's domain — a stale entry from when the range
 or vocabulary was wider — is treated as no session value at all and falls
 through to the default, rather than throwing or rendering something the label
-disagrees with.
+disagrees with. The `⚠` beside the settings door names it, and offers the one
+click that repairs it.
 
 ```json5 check:pass
 {

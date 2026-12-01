@@ -144,6 +144,7 @@ import {
   VERB_UNDO,
   VERB_SLASH,
   VERB_COPY_DIAGNOSTIC,
+  VERB_RELEASE_PICK,
   type AdmittedClick,
   type StateWriteEffect,
   type ClickStep,
@@ -313,6 +314,36 @@ const copyDiagnostic: VerbHandler = (args, ctx) => {
       `that message is no longer listed in session ${sid}'s diagnostics — open the indicator beside the settings door again and copy from there`,
     );
   ask(ctx, { kind: "copy", session: sid, text });
+};
+
+// Release the pick a link was drawn over, so its setting draws what lies
+// beneath it. The clear goes through the click's own view of the session, so
+// an open edit holds it as a step undo restores, and no config file is
+// written.
+//
+// [LAW:no-ambient-temporal-coupling] The link names the spelling it was drawn
+// over, and releases only that. A link from a frame drawn before the user
+// picked again, or clicked twice, finds its pick gone: the stale pick it
+// repairs no longer exists, so it writes nothing and the log says so.
+// [LAW:no-silent-failure] A key that is no setting's is a link this config
+// never drew, refused loudly.
+const releasePick: VerbHandler = (args, ctx) => {
+  const [key = "", held = ""] = args;
+  const sid = ctx.session;
+  if (!settingTable(sessionConfig(ctx)).rows.has(key))
+    throw new BadVerbArgs(
+      `no setting holds a pick at ${JSON.stringify(key)} (shape: <sessionId>/<key>/<held>)`,
+    );
+  const holds = ctx.sessionState.get(sid, key);
+  if (holds !== held) {
+    ctx.log(
+      "info",
+      `release-pick: ${key} holds ${JSON.stringify(holds)}, no longer ${JSON.stringify(held)}; nothing released (session=${sid})`,
+    );
+    return;
+  }
+  ctx.sessionState.clear(sid, key);
+  ctx.log("info", `release-pick: ${key} released ${held} (session=${sid})`);
 };
 
 // [LAW:single-enforcer] One verb writes SessionState — for every key the
@@ -1544,6 +1575,7 @@ const SESSION_HANDLERS: Record<
   [VERB_REWIND]: rewind,
   [VERB_SLASH]: slash,
   [VERB_COPY_DIAGNOSTIC]: copyDiagnostic,
+  [VERB_RELEASE_PICK]: releasePick,
 };
 
 // A failure as the bar reports it: under its step's verb. A run of state writes

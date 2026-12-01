@@ -28,6 +28,7 @@ import type {
   DisclosureRef,
   SettingDecl,
   SettingRange,
+  StateWrite,
   VariableDecl,
 } from "./dsl-types.js";
 import {
@@ -78,6 +79,12 @@ interface AffordanceParts {
   readonly template: string;
   readonly actions: Readonly<Record<string, ActionDecl>>;
   readonly variables: Readonly<Record<string, VariableDecl>>;
+  // [LAW:dataflow-not-control-flow] The session writes that put the control's
+  // options in front of the user, as its own open click does: a picker's list,
+  // on the page holding the option in force. An inline control shows all it
+  // has in its cell, so it opens nothing. What must be open around the control
+  // for it to be drawn is its caller's to add.
+  readonly opening: readonly StateWrite[];
 }
 export interface PickerList {
   readonly ref: DisclosureRef;
@@ -146,6 +153,7 @@ export function settingControl(
       template: `{{ action "${name}" "☑ ${label}" "☐ ${label}" }}`,
       actions: { [name]: { set: key, cycle: [...BOOLEAN_MEMBERS] } },
       variables: {},
+      opening: [],
     };
   }
   if ("from" in domain) {
@@ -186,6 +194,7 @@ export function settingControl(
       [`${name}.up`]: step(domain.step),
     },
     variables: {},
+    opening: [],
   };
 }
 
@@ -244,6 +253,13 @@ function optionPicker(
       [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED),
       [page]: { kind: "state", key: page, default: FIRST_PAGE },
     },
+    // [LAW:one-source-of-truth] What `open` writes on a closed list, as the
+    // values themselves. Each is a value one of the actions above declares
+    // for its key, so the click gate admits both.
+    opening: [
+      { key: listKey, value: name },
+      { key: page, value: PAGE_HOLDING_CURRENT },
+    ],
     list: { ref, rows },
   };
 }

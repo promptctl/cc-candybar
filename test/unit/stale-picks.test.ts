@@ -1,12 +1,17 @@
 // [LAW:behavior-not-structure] A session's pick reads through its setting's
 // one parse into unset, held or stale, and folds under the one precedence; a
 // stale pick that decided gets one message naming the setting, the spelling,
-// what the bar wears and what the setting can hold, and asking for a pick.
+// what the bar wears and what the setting can hold, and one repair: a reset to
+// what lies beneath it, or, for a theme, another pick.
 
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { placementDraftKey } from "../../src/config/edit-chrome";
+import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
 import { settingTable, placementFold } from "../../src/config/setting-table";
-import { staleWarnings } from "../../src/dsl/stale-warnings";
+import { settingOpening } from "../../src/config/settings-menu";
+import { repairSpan, stalePicks } from "../../src/config/stale-picks";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { hrefOfDrawnLink } from "../../src/render/drawn-link";
 import {
   BOOLEAN_MEMBERS,
   foldSetting,
@@ -14,7 +19,11 @@ import {
   listResolvablePaletteNames,
   placementThemeNames,
 } from "../../src/themes/policy";
-import { parseSettingSpelling } from "../../src/config/dsl-types";
+import {
+  parseSettingSpelling,
+  settingSpelling,
+  type DslConfig,
+} from "../../src/config/dsl-types";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 
 const ALLOWED = new Set(listResolvablePaletteNames());
@@ -133,48 +142,117 @@ describe("the fold", () => {
   });
 });
 
-describe("the stale warning", () => {
-  const domains = () => new Map();
+// A config whose style is a rule's to name.
+const RULED = parseAndValidate(
+  "<user>",
+  `{ globals: { style: '{{ if eq .session.id "x" }}muted{{ else }}none{{ end }}' } }`,
+  ALLOWED,
+  DEFAULT_DSL_CONFIG,
+);
 
-  test("names the setting, the spelling, what the bar wears and what it can hold, and asks for a pick", () => {
-    const [warning] = staleWarnings(
-      [{ row: TABLE.globals.padding, raw: "99", wears: "1" }],
-      domains,
-    );
-    expect(warning).toEqual({
-      kind: "stale",
-      key: "padding",
-      setting: "padding",
-      message:
-        'Setting padding holds "99", which it cannot hold, so the bar wears "1". ' +
-        "It can hold an integer from 0 to 16. Pick it again.",
-    });
+// The stale picks of a session holding `picks`, as its draw reads them: from
+// the picks and the globals they resolve to.
+function staleOf(picks: Record<string, string>, config: DslConfig = CONFIG) {
+  const held = new Map(Object.entries(picks));
+  const pick = (key: string) => held.get(key) ?? null;
+  return stalePicks(
+    config,
+    resolveEffectiveGlobals(config, pick, () => false),
+    pick,
+  );
+}
+
+describe("a session's stale picks", () => {
+  test("a pick its setting holds, or none, is no stale pick", () => {
+    expect(staleOf({})).toEqual([]);
+    expect(staleOf({ padding: "4", style: "vapor" })).toEqual([]);
   });
 
-  test("names a retired theme's successor and never asks for a save", () => {
-    const [warning] = staleWarnings(
-      [{ row: TABLE.globals.theme, raw: "dark", wears: "textual-dark" }],
-      domains,
+  test("names the setting, the spelling, what the bar wears and what it can hold, and resets to what lies beneath", () => {
+    const beneath = settingSpelling(
+      resolveEffectiveGlobals(
+        CONFIG,
+        () => null,
+        () => false,
+      ).padding,
     );
-    expect(warning!.message).toContain(
+    expect(staleOf({ padding: "99" })).toEqual([
+      {
+        key: "padding",
+        held: "99",
+        setting: "padding",
+        message:
+          `Setting padding holds "99", which it cannot hold, so the bar wears "${beneath}". ` +
+          "It can hold an integer from 0 to 16.",
+        repair: { kind: "reset", to: { kind: "value", spelling: beneath } },
+      },
+    ]);
+  });
+
+  // A rule's answer is the draw's to settle, so neither the message nor the
+  // reset states one.
+  test("a pick over a rule in the config resets to the rule", () => {
+    const [stale, ...others] = staleOf({ style: "vapor" }, RULED);
+    expect(others).toEqual([]);
+    expect(stale!.message).toContain(
+      `holds "vapor", which it cannot hold, so the bar wears what the config's rule names. It can hold one of "none"`,
+    );
+    expect(stale!.repair).toEqual({ kind: "reset", to: { kind: "rule" } });
+  });
+
+  test("a stale theme says what the setting can hold, opens its control, and never asks for a save", () => {
+    const [retired] = staleOf({ theme: "dark" });
+    expect(retired!.message).toContain(
       '"dark" was retired; write "textual-dark"',
     );
-    expect(warning!.message).not.toMatch(/\bsave\b/i);
-  });
-
-  test("an uninstalled theme lists what is installed", () => {
-    const [warning] = staleWarnings(
-      [{ row: TABLE.globals.theme, raw: "no-such-theme", wears: "x" }],
-      domains,
+    expect(retired!.message).not.toMatch(/\bsave\b/i);
+    expect(retired!.repair).toEqual({
+      kind: "pick-another",
+      opens: settingOpening("theme"),
+    });
+    const [uninstalled] = staleOf({ theme: "no-such-theme" });
+    expect(uninstalled!.message).toMatch(
+      /It can hold one of \d+ values, such as /,
     );
-    expect(warning!.message).toMatch(/It can hold one of \d+ values, such as /);
+    expect(uninstalled!.repair.kind).toBe("pick-another");
   });
 
-  test("one warning per setting, however often the frame met it", () => {
-    const pick = { row: sizeRow(), raw: "9", wears: "3" };
-    expect(staleWarnings([pick, pick], domains)).toHaveLength(1);
-    expect(staleWarnings([pick, pick], domains)[0]!.setting).toBe(
-      '"size" of placement "probe"',
+  test("a placement's stale pick decides only in the preset the session is on", () => {
+    expect(staleOf({ [SIZE]: "9" })).toEqual([
+      {
+        key: SIZE,
+        held: "9",
+        setting: '"size" of placement "probe"',
+        message:
+          'Setting "size" of placement "probe" holds "9", which it cannot hold, so the bar wears "3". ' +
+          "It can hold an integer from 0 to 5.",
+        repair: { kind: "reset", to: { kind: "value", spelling: "3" } },
+      },
+    ]);
+    expect(staleOf({ preset: "roomy", [SIZE]: "9" })).toEqual([]);
+  });
+});
+
+describe("the repair as the viewer draws it", () => {
+  const SID = sessionIdOf("stale-repair");
+  const drawn = (picks: Record<string, string>, config?: DslConfig) =>
+    staleOf(picks, config).map((stale) => repairSpan(SID, stale));
+
+  test("a reset names what lies beneath the pick", () => {
+    expect(drawn({ [SIZE]: "9" }).map(({ text }) => text)).toEqual([
+      "[Reset to 3]",
+    ]);
+    expect(drawn({ style: "gone" }, RULED).map(({ text }) => text)).toEqual([
+      "[Reset to the config's rule]",
+    ]);
+  });
+
+  test("a theme's is another pick, and its click says which setting's", () => {
+    const [repair, ...others] = drawn({ theme: "no-such-theme" });
+    expect(others).toEqual([]);
+    expect(repair!.text).toBe("[Pick another]");
+    expect(hrefOfDrawnLink(repair!.link!)).toContain(
+      "does=pick+another+theme&",
     );
   });
 });

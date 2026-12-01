@@ -41,11 +41,16 @@ import {
   type DraftSlot,
   type PlacementSlot,
   type SettingDecl,
+  type StateWrite,
   type VariableDecl,
 } from "./dsl-types.js";
 import { presetByName, presetNames, presetRoot } from "./presets.js";
 import { perConfigDomainsFor, type ResolvedDomain } from "./option-domain.js";
-import { controlDeclOf, settingControl } from "./setting-control.js";
+import {
+  controlDeclOf,
+  settingControl,
+  type Affordance,
+} from "./setting-control.js";
 import { presetRootKey } from "./loader/persist-target.js";
 import { escapedIdent } from "./ident.js";
 import {
@@ -356,25 +361,73 @@ interface ConfigureParts {
   readonly drafts: Readonly<Record<string, DraftSlot>>;
 }
 
+// [LAW:one-source-of-truth] The names configure mode mints for one placement,
+// from its identity alone: the action that enters it, the accordion its
+// controls' lists share, and each control's segment. The list key is a shared
+// `{{ menu }}` key's spelling, in edit mode's own namespace since `enter` is.
+function configureNames(placement: PlacementIdentity): {
+  readonly enter: string;
+  readonly listKey: string;
+  readonly control: (setting: string) => string;
+} {
+  const prefix = `${EDIT_NS}${escapedIdent(placement.preset)}`;
+  const id = escapedIdent(placement.id);
+  const enter = `${prefix}.configure.${id}`;
+  return {
+    enter,
+    listKey: sharedMenuStateKey(enter),
+    control: (setting) => `${prefix}.setting.${id}.${setting}`,
+  };
+}
+
+// [LAW:one-type-per-behavior] The control of one placement's setting, made by
+// the settings menu's generator; the lists of one placement's pickers share
+// one accordion. Configure mode lays it and a repair opens it, from this one
+// call, so the two name the same keys.
+function slotControl(slot: PlacementSlot): {
+  readonly name: string;
+  readonly control: Affordance;
+} {
+  const names = configureNames(slot);
+  const name = names.control(slot.setting);
+  return {
+    name,
+    // The variable a slot is read through is named by its key (configureParts).
+    control: settingControl(
+      controlDeclOf(slot.decl),
+      slot.key,
+      slot.key,
+      name,
+      names.listKey,
+    ),
+  };
+}
+
+// [LAW:one-source-of-truth] The session writes that put one placement
+// setting's control in front of the user, inside the open edit a placement's
+// pick lives in: its configure panel, then the control's own. One batch, outer
+// to inner (see `settingOpening`, settings-menu.ts).
+export function placementOpening(slot: PlacementSlot): readonly StateWrite[] {
+  return [
+    { key: EDIT_CONFIGURE_KEY, value: configureMember(slot) },
+    ...slotControl(slot).control.opening,
+  ];
+}
+
 function configureParts(
   ctx: SpliceCtx,
   node: SegmentNode,
   decls: Readonly<Record<string, SettingDecl>>,
 ): ConfigureParts {
-  const id = placementId(node);
   const identity = placementIdentityOf(ctx.preset, node);
-  const placement = escapedIdent(id);
-  const prefix = `${EDIT_NS}${ctx.presetIdent}`;
   const member = configureMember(identity);
   ctx.configured.push(member);
-  const enter = `${prefix}.configure.${placement}`;
-  // A shared `{{ menu }}` key's spelling, in edit mode's own namespace since
-  // `enter` is. Entering configure folds it, so each visit starts with every
+  // Entering configure folds the list key, so each visit starts with every
   // list closed.
   // [LAW:single-enforcer] exception: closing configure folds this list too
   // (disclosure-nest.ts), but a placement a layout edit removed nests
   // nothing on the reloaded config.
-  const listKey = sharedMenuStateKey(enter);
+  const { enter, listKey } = configureNames(identity);
   const fold = `${enter}.fold`;
   ctx.artifacts.actions[fold] = { set: listKey, to: DISCLOSURE_CLOSED };
   ctx.artifacts.actions[enter] = {
@@ -392,8 +445,7 @@ function configureParts(
     // parts keep legal (placement-identity.ts).
     const variable = key;
     const slot: PlacementSlot = {
-      preset: ctx.preset,
-      id,
+      ...identity,
       setting: name,
       decl,
       key,
@@ -403,16 +455,7 @@ function configureParts(
     // placement, its control's mark and its step all read one value.
     ctx.artifacts.variables[variable] = { kind: "setting", slot };
     drafts[name] = { ...slot, variable };
-    const segName = `${prefix}.setting.${placement}.${name}`;
-    // [LAW:one-type-per-behavior] The settings menu's generator; the lists of
-    // one placement's pickers share one accordion.
-    const control = settingControl(
-      controlDeclOf(decl),
-      key,
-      variable,
-      segName,
-      listKey,
-    );
+    const { name: segName, control } = slotControl(slot);
     Object.assign(ctx.artifacts.actions, control.actions);
     Object.assign(ctx.artifacts.variables, control.variables);
     if (control.kind === "inline") {

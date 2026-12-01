@@ -171,15 +171,13 @@ export interface InsertCell {
 }
 
 // [LAW:types-are-the-program] One placement's setting as a session may pick
-// it: the preset and placement it belongs to, the setting and its
-// declaration, the session key a pick is held at, and the value the file
-// gives the placement — what lies beneath a pick. Minted together by edit
-// chrome, so a reader of the key never looks the declaration up.
-export interface PlacementSlot {
-  readonly preset: string;
-  // The placement whose value it is. A name label carries its placement's
-  // `theme` slot too, so the node holding a slot is not always its owner.
-  readonly id: string;
+// it: the placement it belongs to, the setting and its declaration, the
+// session key a pick is held at, and the value the file gives the placement —
+// what lies beneath a pick. Minted together by edit chrome, so a reader of the
+// key never looks the declaration up. The identity is the placement whose
+// value it is: a name label carries its placement's `theme` slot too, so the
+// node holding a slot is not always its owner.
+export interface PlacementSlot extends PlacementIdentity {
   readonly setting: string;
   readonly decl: SettingDecl;
   readonly key: string;
@@ -757,6 +755,12 @@ export interface StateVarDecl {
   // returns what hangs in it (src/config/disclosure-nest.ts). Synthesis-only,
   // like `SegmentNode.opens`: the loader's variable schema does not list it.
   readonly within?: readonly DisclosureRef[];
+}
+
+// One write to a session's state: a key and the value it takes.
+export interface StateWrite {
+  readonly key: string;
+  readonly value: string;
 }
 
 // [LAW:dataflow-not-control-flow] The discriminator is "which key is present"

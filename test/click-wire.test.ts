@@ -14,6 +14,7 @@ import {
   VERB_BACK,
   VERB_COPY,
   VERB_COPY_DIAGNOSTIC,
+  VERB_RELEASE_PICK,
   VERB_DELETE_PRESET,
   VERB_DISPATCH,
   VERB_NAMES,
@@ -229,6 +230,10 @@ describe("a link says in words what its click does", () => {
     [
       { verb: VERB_COPY_DIAGNOSTIC, args: [SID, "request", "42"] },
       "copy diagnostic",
+    ],
+    [
+      { verb: VERB_RELEASE_PICK, args: [SID, "padding", "99"] },
+      "release 99 from padding",
     ],
     [
       { verb: VERB_OPEN_VSCODE, args: ["/tmp/a.ts"] },

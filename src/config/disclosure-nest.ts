@@ -20,6 +20,7 @@ import {
   type DslConfig,
   type LayoutNode,
   type SegmentNode,
+  type StateWrite,
 } from "./dsl-types.js";
 import {
   hostedMenus,
@@ -182,11 +183,6 @@ export function disclosureNest(config: DslConfig): DisclosureNest {
   const nest = buildDisclosureNest(config);
   NESTS.set(config, nest);
   return nest;
-}
-
-export interface StateWrite {
-  readonly key: string;
-  readonly value: string;
 }
 
 // [LAW:single-enforcer] What a batch of session writes closes: each written

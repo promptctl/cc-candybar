@@ -43,6 +43,13 @@ import {
   EDIT_CONFIGURE_KEY,
 } from "../src/config/loader/edit-mode";
 import { placementDraftKey } from "../src/config/edit-chrome";
+import { resolveEffectiveGlobals } from "../src/config/effective-globals";
+import {
+  repairSpan,
+  stalePicks,
+  type StalePick,
+} from "../src/config/stale-picks";
+import { hrefOfDrawnLink } from "../src/render/drawn-link";
 import {
   ADD_GLYPH,
   CONFIGURE_GLYPH,
@@ -128,9 +135,16 @@ function configureBar(src: string, preset?: string) {
           : selectionFor(config, {}, picked({ preset })),
     });
   const render = (): Frame => drawn().frame;
-  // The settings the frame warns of as holding a pick they cannot hold.
-  const staleSettings = (): string[] =>
-    drawn().warnings.flatMap((w) => (w.kind === "stale" ? [w.setting] : []));
+  // The session's stale picks, folded as its draw folds them: from the picks
+  // its open edit shows and the globals they resolve to.
+  const stale = (): readonly StalePick[] => {
+    const pick = (key: string) => rig.ctx.edits.view.get(SID, key);
+    return stalePicks(
+      config,
+      resolveEffectiveGlobals(config, pick, () => false),
+      pick,
+    );
+  };
   // The config a click reads, re-read from the file on a reload — as the
   // daemon's render cache does.
   let current = config;
@@ -185,7 +199,7 @@ function configureBar(src: string, preset?: string) {
     config,
     sessionState,
     render,
-    staleSettings,
+    stale,
     click,
     urlWriting,
     stepUrl,
@@ -772,7 +786,7 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
 
   // A placement's pick is an edit's own, so a stale one exists only inside an
   // open edit (a domain that shrank under a draft); nothing on disk holds one.
-  test("a stale draft draws what lies beneath it under one ⚠, and a step moves from what the bar shows", async () => {
+  test("a stale draft draws what lies beneath it under one ⚠; a step moves from what the bar shows, and its reset releases the draft", async () => {
     const src = SRC.replace("globals: {},", "globals: {}, presets: { b: {} },");
     durable.write(src);
     const rt = configureBar(src);
@@ -789,10 +803,55 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
     );
     const bar = textOf(rt.render());
     expect(bar).toContain("d-long-2");
-    expect(rt.staleSettings()).toHaveLength(2);
+    const form = draftKey("vcs2", "form");
+    expect(rt.stale().map(({ key }) => key)).toEqual([form, depth]);
     await rt.click(rt.urlWriting(rt.render(), depth, "1"));
     expect(textOf(rt.render())).toContain("d-long-3");
-    expect(rt.staleSettings()).toHaveLength(1);
+    // The reset the remaining ⚠ offers, clicked as the viewer draws it: the
+    // draft is released and the placement draws its own value again.
+    const [left, ...others] = rt.stale();
+    expect(others).toEqual([]);
+    expect(left).toMatchObject({
+      key: form,
+      held: "wide",
+      repair: { kind: "reset", to: { kind: "value", spelling: "long" } },
+    });
+    await rt.click(hrefOfDrawnLink(repairSpan(SID, left!).link!));
+    expect(rt.ctx.edits.view.get(SID, form)).toBeNull();
+    expect(textOf(rt.render())).toContain("d-long-3");
+    expect(rt.stale()).toEqual([]);
+  });
+
+  test("a stale theme draft offers another pick: its click opens that placement's theme picker and releases nothing", async () => {
+    durable.write(SRC);
+    const rt = configureBar(SRC);
+    arrange(rt.ctx, SID);
+    configurePlacement(rt.ctx, SID, "default", "vcs2", "vcs");
+    const theme = draftKey("plain", "theme");
+    rt.ctx.sessionState.set(SID, theme, "no-such-theme");
+    // The themes `plain`'s picker offers, each a link writing its draft.
+    const offered = (out: Frame): string[] =>
+      linkUrls(out).filter((u) =>
+        effectsOf(u).some((e) => e.verb === "set-state" && e.args[1] === theme),
+      );
+    expect(offered(rt.render())).toEqual([]);
+    const [only, ...others] = rt.stale();
+    expect(others).toEqual([]);
+    expect(only).toMatchObject({ key: theme, held: "no-such-theme" });
+    const repair = repairSpan(SID, only!);
+    expect(repair.text).toBe("[Pick another]");
+    await rt.click(hrefOfDrawnLink(repair.link!));
+    // The panel moved to `plain` and its theme list is open; the draft stands.
+    expect(rt.ctx.edits.view.get(SID, EDIT_CONFIGURE_KEY)).toBe(
+      memberOf("plain"),
+    );
+    expect(rt.ctx.edits.view.get(SID, theme)).toBe("no-such-theme");
+    expect(rt.stale().map(({ key }) => key)).toEqual([theme]);
+    const picks = offered(rt.render());
+    expect(picks.length).toBeGreaterThan(1);
+    // A pick there is what releases the stale one.
+    await rt.click(picks[0]!);
+    expect(rt.stale()).toEqual([]);
   });
 
   test("configure mode names its preset: another preset's placement of the id stays closed", () => {

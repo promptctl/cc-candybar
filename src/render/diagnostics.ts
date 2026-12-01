@@ -99,11 +99,13 @@ const colorsOf = (severity: DiagnosticSeverity): DiagnosticColors =>
   DIAGNOSTIC_LEVELS[severity.level].colors;
 
 // [LAW:parse-dont-validate] A run of words sharing one click, or none: a plain
-// message's first line copies what ⧉ copies and its other lines carry no
-// click, while a repository question's answers each carry their own. A copy click names its message by key, never by the text
-// it copies, so a frame's bytes do not grow with that text. The text
-// is sanitized at construction — `diagnosticSpan` is the only constructor — so
-// every span the viewer meets is already safe to emit, whatever produced it.
+// message's first line copies what ⧉ copies, its repair is one click on a line
+// of its own and its other lines carry none, while a repository question's
+// answers each carry their own. A copy click names its message by key, never
+// by the text it copies, so a frame's bytes do not grow with that text. The
+// text is sanitized at construction — `diagnosticSpan` is the only constructor
+// — so every span the viewer meets is already safe to emit, whatever produced
+// it.
 export interface DiagnosticSpan {
   readonly text: string;
   readonly link: DrawnLink | null;
@@ -142,11 +144,13 @@ export type DiagnosticList = readonly ListedMessage[] & {
   readonly [worstFirst]: true;
 };
 
-// A message's text and what it is about (see DiagnosticMessage).
+// A message's text and what it is about (see DiagnosticMessage), and the one
+// click that repairs what it reports, where its producer has one.
 export interface SourcedText {
   readonly about: About;
   readonly text: string;
   readonly copy: string;
+  readonly repair?: DiagnosticSpan;
 }
 
 // [LAW:parse-dont-validate] The one place a draw's diagnostics become a list,
@@ -212,10 +216,10 @@ export function collectDiagnostics(
 }
 
 // A plain message: every visible line one span with no click (its first
-// gains the copy click once the list stands). Blank lines are dropped; a
-// message with no visible line is none.
+// gains the copy click once the list stands), then its repair on a line of
+// its own. Blank lines are dropped; a message with no visible line is none.
 function plainMessage(
-  { about, text: message, copy }: SourcedText,
+  { about, text: message, copy, repair }: SourcedText,
   severity: DiagnosticSeverity,
 ): DiagnosticMessage[] {
   const [first, ...rest] = message
@@ -223,9 +227,18 @@ function plainMessage(
     .map((line) => diagnosticSpan(line, null))
     .filter((span) => span.text !== "")
     .map((span): DiagnosticLine => [span]);
+  const repairLine: DiagnosticLine[] = repair === undefined ? [] : [[repair]];
   return first === undefined
     ? []
-    : [{ severity, about, message, copy, lines: [first, ...rest] }];
+    : [
+        {
+          severity,
+          about,
+          message,
+          copy,
+          lines: [first, ...rest, ...repairLine],
+        },
+      ];
 }
 
 // [LAW:one-source-of-truth] The key a copy click names each message by: the

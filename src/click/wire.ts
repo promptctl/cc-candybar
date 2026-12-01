@@ -202,6 +202,13 @@ export function repoAnswerFields(
 // refused loudly.
 export const VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
 
+// Release the pick a session holds at a setting's key, so the setting draws
+// what lies beneath it (src/config/stale-picks.ts). Args: `[sessionId, key,
+// held]` — the spelling the link was drawn over. A pick made since the link
+// was drawn is another pick, so a link that names one no longer held releases
+// nothing.
+export const VERB_RELEASE_PICK = "release-pick";
+
 // [LAW:types-are-the-program] What a `run` link carries of the draw's
 // evaluation: the argv, program first, and the variables laid over the
 // session's process environment.
@@ -391,6 +398,7 @@ const SAYS = {
     said(`mark config in ${dir} ${answer}`, dir),
   ],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")],
+  [VERB_RELEASE_PICK]: ([, key, held]) => [said(`release ${held} from ${key}`)],
 } satisfies Record<string, (args: readonly string[]) => Said[]>;
 
 // [LAW:types-are-the-program] A verb the table does not say is no effect, so a
@@ -599,6 +607,7 @@ export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([
   VERB_RUN,
   VERB_REPO_CONFIG,
   VERB_COPY_DIAGNOSTIC,
+  VERB_RELEASE_PICK,
 ]);
 
 // [LAW:types-are-the-program] Only copy and open carry no session of their own.

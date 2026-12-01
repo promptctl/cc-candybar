@@ -8,7 +8,8 @@
 
 import { linksOf } from "../src/click/read";
 import { linkUrls } from "./helpers/frame";
-import { hrefOfDrawnLink } from "../src/render/drawn-link";
+import { actionTarget, hrefOfDrawnLink } from "../src/render/drawn-link";
+import { VERB_RELEASE_PICK } from "../src/click/wire";
 import {
   RichText,
   Segment,
@@ -399,6 +400,41 @@ describe("the viewer", () => {
     }
     // The key is the one the viewer opens the message at.
     expect(diagnosticCopies(list).get(viewerKey(list, 0, 0))).toBe(ERROR);
+  });
+
+  test("a message's repair is one click on a line of its own, after its words, and ⧉ copies the words alone", () => {
+    const releases = {
+      verb: VERB_RELEASE_PICK,
+      args: [SID, "padding", "99"],
+    } as const;
+    const text = "Setting padding holds a pick it cannot hold.";
+    const list = collectSourced(
+      SID,
+      "request",
+      [],
+      [],
+      [
+        {
+          about: aboutSubject("stale", "padding"),
+          text,
+          copy: text,
+          repair: diagnosticSpan("[Reset to 1]", actionTarget([releases])),
+        },
+      ],
+    );
+    const out = viewer(list, at(1), SID, "request", geometry(80));
+    const [, words, repair, ...more] = rowsOf(out).map((row) => row.trim());
+    expect(words).toBe(`⚠ ${text}`);
+    expect(repair).toBe("[Reset to 1]");
+    expect(more).toEqual([]);
+    expect(
+      linksOf(out)
+        .map((l) => ({ text: l.text, effects: effectsOf(l.url) }))
+        .filter(({ effects }) =>
+          effects.some((e) => e.verb === VERB_RELEASE_PICK),
+        ),
+    ).toEqual([{ text: "[Reset to 1]", effects: [releases] }]);
+    expect(diagnosticCopies(list).get(viewerKey(list, 0, 0))).toBe(text);
   });
 
   test("a copy link names its message, never the text it copies, so a long prompt costs a frame nothing", () => {

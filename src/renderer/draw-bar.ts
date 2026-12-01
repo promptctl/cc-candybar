@@ -20,6 +20,7 @@ import {
 import { type SessionId } from "../daemon/foundations/session-id";
 import type { EffectId } from "../renderer-interface/interface";
 import { repoQuestions } from "../config/repo-question";
+import { repairSpan } from "../config/stale-picks.js";
 import {
   writableRoles,
   type CacheEntry,
@@ -100,6 +101,7 @@ import {
   diagnosticsProjection,
   handoffRows,
   type DiagnosticList,
+  type DiagnosticSpan,
   viewedIndex,
   viewerRowCap,
   viewerRows,
@@ -611,6 +613,16 @@ export function drawRender(
         about: aboutSubject("transcript", loss.path),
       }),
     ),
+    // [LAW:one-source-of-truth] The picks this draw reads and that their
+    // settings cannot hold, each with its one repair: read from the session's
+    // picks, so the draw after a repair lists none for it.
+    ...view.source.stale().map(
+      (pick): Standing => ({
+        warning: { kind: "stale", message: pick.message },
+        about: aboutSubject("stale", pick.key),
+        repair: repairSpan(sessionId, pick),
+      }),
+    ),
   ];
   // [LAW:one-source-of-truth] ONE list per draw, built before it: the door's
   // indicator reads it as the `diagnostics` projection and the viewer pages
@@ -625,10 +637,11 @@ export function drawRender(
     errors,
     questions,
     [
-      ...standing.map(({ about, warning }) => ({
+      ...standing.map(({ about, warning, repair }) => ({
         about,
         text: warning.message,
         copy: warning.message,
+        repair,
       })),
       // A render warning is about its whole description.
       ...presentations
@@ -936,10 +949,17 @@ const faultAbout = (
 // the warning a load carried, beside what a draw could not honour
 // (`load`); what the config's watch cannot hear, so an edit may not reload
 // (`config-watch`); the facts the bar is drawn from being behind, the latest
-// turn not stamped (`facts`); and what a transcript gave the session's folds
-// less of (`transcript`).
+// turn not stamped (`facts`); what a transcript gave the session's folds
+// less of (`transcript`); and a pick the session holds that its setting
+// cannot, so the bar draws what lies beneath it (`stale`).
 interface MessageWarning {
-  readonly kind: "load" | "config-watch" | "facts" | "transcript" | "window";
+  readonly kind:
+    | "load"
+    | "config-watch"
+    | "facts"
+    | "transcript"
+    | "window"
+    | "stale";
   readonly message: string;
 }
 
@@ -999,6 +1019,8 @@ type StandingWarning =
 interface Standing<Warning extends StandingWarning = StandingWarning> {
   readonly warning: Warning;
   readonly about: About<StandingWarning["kind"]>;
+  // The one click that repairs what the warning reports, where it has one.
+  readonly repair?: DiagnosticSpan;
 }
 
 const alone = (warning: StandingWarning): Standing => ({

@@ -116,9 +116,10 @@ export const THEME_FLOOR = "textual-dark";
 // three facts apart: nothing held, a member held, or a spelling held that the
 // domain does not admit (a theme since retired, a style the config dropped, a
 // number past a narrowed range). A stale pick is not "no pick": the bar wears
-// what lies beneath it and says so (src/dsl/stale-warnings.ts), and the
+// what lies beneath it and says so (src/config/stale-picks.ts), and the
 // session keeps it, so it comes back when its domain does — until the user
-// picks again, or saves, which releases every pick that is no draft.
+// picks again, resets it from its ⚠, or saves, which releases every pick that
+// is no draft.
 //
 // [LAW:one-source-of-truth] `staged` is the RIGHTMOST rung of the precedence
 // chain documented in src/config/presets.ts — a fragment some transient MODE of

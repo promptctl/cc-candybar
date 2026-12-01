@@ -7,11 +7,8 @@
 // already includes the result of closing its nested menus.
 
 import { runInAction } from "mobx";
-import {
-  closeNested,
-  type DisclosureNest,
-  type StateWrite,
-} from "../config/disclosure-nest";
+import { closeNested, type DisclosureNest } from "../config/disclosure-nest";
+import type { StateWrite } from "../config/dsl-types";
 import type { SessionStateRW } from "../renderer-interface/session-state";
 import type { SessionId } from "../daemon/foundations/session-id";
 
