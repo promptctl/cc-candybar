@@ -176,7 +176,15 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                     if case let .failure(error) = result { self?.fail(error.localizedDescription) }
                 }
             }
-            if hasPresentedFrame { panel.order(.above, relativeTo: Int(id)) }
+            guard let above = windowsAbove(id, excluding: panel.windowNumber) else {
+                hide("unavailable", "WindowServer could not list the windows over the terminal"); return
+            }
+            // [LAW:effects-at-boundaries] `stacking` decides; this applies it.
+            switch stacking(terminal: id, presented: hasPresentedFrame, windowsAbove: above) {
+            case .hidden: panel.orderOut(nil)
+            case .aboveAll: panel.isFloatingPanel = true; panel.order(.above, relativeTo: 0)
+            case let .above(window): panel.isFloatingPanel = false; panel.order(.above, relativeTo: Int(window))
+            }
             state("ready")
         }
     }

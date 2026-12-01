@@ -25,6 +25,17 @@ func screenFrame(_ id: CGWindowID, pid: pid_t, onscreenOnly: Bool = true) throws
     return frame
 }
 
+// The windows in front of `id` on screen, in layer zero where terminals live.
+// The bar's own window is not in front of its terminal.
+func windowsAbove(_ id: CGWindowID, excluding own: Int) -> [CGWindowID]? {
+    guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], id)
+            as? [[String: Any]] else { return nil }
+    return rows.compactMap { row in
+        guard row[kCGWindowLayer as String] as? Int == 0, row[kCGWindowNumber as String] as? Int != own else { return nil }
+        return row[kCGWindowNumber as String] as? CGWindowID
+    }
+}
+
 final class WindowObserver {
     private let client: AttachedClient
     private var tty: String { client.tty }

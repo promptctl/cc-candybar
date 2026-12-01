@@ -62,4 +62,10 @@ expect(dockedFrame(window: crossing, height: 22, screens: [left.offsetBy(dx: -50
        CGRect(x: -200, y: 578, width: 600, height: 22), "A display gap cannot cover the footer")
 expect(dockedFrame(window: crossing, height: 22, screens: [right.offsetBy(dx: 2000, dy: 0)]) == nil,
        "Hide after the terminal's display is removed")
+expect(stacking(terminal: 7, presented: true, windowsAbove: []) == .aboveAll,
+       "A click into the front terminal cannot raise it over the bar")
+expect(stacking(terminal: 7, presented: true, windowsAbove: [9]) == .above(7),
+       "Behind another window the bar sits just over its terminal, not over that window")
+expect(stacking(terminal: 7, presented: false, windowsAbove: []) == .hidden,
+       "Nothing shows before the first presented frame")
 print("Geometry expectations passed")

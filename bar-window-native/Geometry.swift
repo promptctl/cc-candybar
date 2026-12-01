@@ -64,6 +64,23 @@ enum TerminalObservation: Equatable {
     case unavailable(String)
 }
 
+// [LAW:types-are-the-program] Where the bar stands among the windows. A window
+// level is held by the WindowServer, so the bar over the front terminal stays
+// there when a click re-orders windows without telling this process; a one-shot
+// order is undone by that click and nothing observes it.
+enum Stacking: Equatable {
+    case hidden
+    case aboveAll
+    case above(CGWindowID)
+}
+
+// `windowsAbove` are the terminal's window layer's windows in front of it, so
+// an empty list is a terminal at the front.
+func stacking(terminal: CGWindowID, presented: Bool, windowsAbove: [CGWindowID]) -> Stacking {
+    if !presented { return .hidden }
+    return windowsAbove.isEmpty ? .aboveAll : .above(terminal)
+}
+
 // All rectangles are in WindowServer points. A full-width footer can be
 // covered by two displays even when neither display contains it alone.
 func dockedFrame(window: CGRect, height: CGFloat, screens: [CGRect]) -> CGRect? {
