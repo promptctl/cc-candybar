@@ -91010,7 +91010,6 @@ function whyFailed(r) {
     case "timeout":
     case "output-limit":
     case "rate-limited":
-    case "repeat":
     case "pipe-error":
     case "spawn-error":
       return r.error ?? r.reason;
@@ -91052,38 +91051,24 @@ function spawnErrorText(err, chosen) {
 }
 var RATE_LIMITS = {
   // Click verbs: a misbehaving template emitting many clickable links + a
-  // user rapid-clicking = unbounded helpers. One spawn per second is enough
-  // for any human click cadence.
-  "click.pbcopy": 1e3,
-  "click.open": 1e3,
-  // A double-click must not type and submit its command twice. Daemon-wide,
-  // so two sessions typing in one second collide. Only the typing is limited:
-  // a click the pane refused typed nothing, so clicking again once the dialog
-  // is closed goes through.
-  "claude-input.type": 1e3
+  // user rapid-clicking = unbounded helpers. A double-click lands well inside
+  // half a second, and no one clicks two things that fast.
+  "click.pbcopy": 500,
+  "click.open": 500,
+  // A double-click types and submits its command once: the second click is
+  // swallowed. Daemon-wide, so two sessions typing in half a second collide.
+  // Only the typing is limited: a click the pane refused typed nothing, so
+  // clicking again once the dialog is closed goes through.
+  "claude-input.type": 500
 };
-var launchOf = ({
-  bin,
-  args,
-  stdinInput
-}) => JSON.stringify([
-  bin,
-  args ?? [],
-  stdinInput === void 0 ? null : import_buffer.Buffer.from(stdinInput).toString("base64")
-]);
-function checkRateLimit(lastStart, category, launch, now3) {
+function checkRateLimit(lastStartAt, category, now3) {
   const minIntervalMs = RATE_LIMITS[category];
   if (minIntervalMs === void 0) return { allowed: true };
-  const last2 = lastStart.get(category);
+  const last2 = lastStartAt.get(category);
   if (last2 === void 0) return { allowed: true };
-  const sinceLastMs = now3 - last2.at;
+  const sinceLastMs = now3 - last2;
   if (sinceLastMs >= minIntervalMs) return { allowed: true };
-  return {
-    allowed: false,
-    repeat: last2.launch === launch,
-    minIntervalMs,
-    sinceLastMs
-  };
+  return { allowed: false, minIntervalMs, sinceLastMs };
 }
 function childEnv(scope, opts) {
   const env2 = {
@@ -91102,16 +91087,15 @@ var refusedAsAborted = ({ reason }) => ({
   signal: null,
   error: reason instanceof Error ? reason.message : String(reason)
 });
-function rateLimitedResult(category, repeat2, minIntervalMs, sinceLastMs) {
-  const interval = `min interval ${minIntervalMs}ms, last start ${Math.round(sinceLastMs)}ms ago`;
+function rateLimitedResult(category, minIntervalMs, sinceLastMs) {
   return {
     ok: false,
-    reason: repeat2 ? "repeat" : "rate-limited",
+    reason: "rate-limited",
     stdout: "",
     stderr: "",
     exitCode: null,
     signal: null,
-    error: repeat2 ? `repeat of the ${category} launch just served: ${interval}` : `rate-limited: ${category} ${interval}`
+    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`
   };
 }
 function track(state, work) {
@@ -91119,34 +91103,26 @@ function track(state, work) {
   state.ending.add(entry);
   return entry;
 }
-function admit(state, opts) {
-  const launch = launchOf(opts);
-  const refusal2 = refusalOf(state, opts.category, launch, opts.signal);
+function admit(state, category, signal) {
+  const refusal2 = refusalOf(state, category, signal);
   if (refusal2 !== null) {
-    state.scope.stats?.onRefused(opts.category);
+    state.scope.stats?.onRefused(category);
+    if (refusal2.reason === "rate-limited")
+      state.lastStartAt.set(category, state.scope.clock.monotonic());
     return refusal2;
   }
-  state.lastStart.set(opts.category, {
-    at: state.scope.clock.monotonic(),
-    launch
-  });
+  state.lastStartAt.set(category, state.scope.clock.monotonic());
   return null;
 }
-function refusalOf(state, category, launch, signal) {
+function refusalOf(state, category, signal) {
   if (state.scope.signal.aborted) return refusedAsAborted(state.scope.signal);
   if (signal?.aborted) return refusedAsAborted(signal);
   const gate2 = checkRateLimit(
-    state.lastStart,
+    state.lastStartAt,
     category,
-    launch,
     state.scope.clock.monotonic()
   );
-  return gate2.allowed ? null : rateLimitedResult(
-    category,
-    gate2.repeat,
-    gate2.minIntervalMs,
-    gate2.sinceLastMs
-  );
+  return gate2.allowed ? null : rateLimitedResult(category, gate2.minIntervalMs, gate2.sinceLastMs);
 }
 var TIMEOUT_KILL_GRACE_MS = 250;
 var GROUP_END_POLL_MIN_MS = 25;
@@ -91306,7 +91282,6 @@ function feed(input, text6) {
   input.end(text6);
 }
 var captured = (stdinInput) => ({
-  stdin: stdinInput,
   read: (state, category, stream, ends) => capture3(state, category, stream, ends),
   opened: (input) => {
     if (input !== null) feed(input, stdinInput);
@@ -91340,7 +91315,6 @@ function launchChannel(state, opts) {
   const ended = track(
     state,
     launchPiped(state, opts, {
-      stdin: void 0,
       read: (s, category, stream, ends, which) => relay(s, category, stream, ends, opts.heard[which]),
       opened: (opened, spawned) => {
         input = opened;
@@ -91369,7 +91343,7 @@ function launchWaited(state, opts) {
 }
 async function launchPiped(state, opts, pipes) {
   const { stats, clock } = state.scope;
-  const refused2 = admit(state, { ...opts, stdinInput: pipes.stdin });
+  const refused2 = admit(state, opts.category, opts.signal);
   if (refused2 !== null) return refused2;
   const t0 = clock.monotonic();
   stats?.onStart(opts.category);
@@ -91592,7 +91566,7 @@ function childVerdict(exitCode, signal, output) {
 }
 function launchOrphan(state, opts) {
   const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts);
+  const refused2 = admit(state, opts.category);
   if (refused2 !== null) return refused2;
   const t0 = clock.monotonic();
   stats?.onStart(opts.category);
@@ -91640,7 +91614,7 @@ var formatJobEnd = (end) => end.kind === "exit" ? `exit ${end.code}` : "timeout"
 var JOB_SCRIPT = `out=$1 err=$2 status=$3; shift 3; read go || exit 0; "$@" >"$out" 2>"$err" </dev/null; echo "exit $?" >"$status.$$" && ln "$status.$$" "$status"; rm -f "$status.$$"`;
 function launchJob(state, opts, files) {
   const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts);
+  const refused2 = admit(state, opts.category);
   if (refused2 !== null)
     return { ok: false, reason: refused2.reason, error: refused2.error };
   const t0 = clock.monotonic();
@@ -91825,7 +91799,7 @@ function createLauncher(owner2, clock, spawner) {
       ...owner2,
       clock
     },
-    lastStart: /* @__PURE__ */ new Map(),
+    lastStartAt: /* @__PURE__ */ new Map(),
     inFlight: /* @__PURE__ */ new Set(),
     liveGroups: /* @__PURE__ */ new Set(),
     lifeline: null,
@@ -93038,7 +93012,6 @@ function outcomeOf(result) {
       return "aborted";
     case "spawn-error":
     case "rate-limited":
-    case "repeat":
     case "signal-refused":
       return "launch";
     case "output-limit":
@@ -99806,8 +99779,8 @@ var saysServerGone = (stderr2, socket) => [
 ].includes(stderr2.trim());
 function tmuxRun(result, name, socket) {
   if (result.ok) return { kind: "ok", stdout: result.stdout };
-  if (result.reason === "rate-limited" || result.reason === "repeat") {
-    return { kind: result.reason, reason: failureText(result) };
+  if (result.reason === "rate-limited") {
+    return { kind: "rate-limited", reason: failureText(result) };
   }
   const refused2 = result.reason === "non-zero";
   const replaced = refused2 && guardMissed(result.stderr);
@@ -104214,13 +104187,13 @@ var clickLaunchVia = (launcher) => (launch) => launcher.launch({
 async function clickLaunch(launch, opts, what, said3) {
   const result = await launch(opts);
   if (result.ok) return { outcome: { kind: "ok" }, said: said3 };
-  if (result.reason === "repeat")
+  if (result.reason === "rate-limited")
     return { outcome: { kind: "ok" }, said: failureText(result) };
   if (result.reason === "aborted") {
     const reason2 = new DaemonClosing(what).message;
     return { outcome: { kind: "closing", reason: reason2 }, said: reason2 };
   }
-  const reason = result.reason === "rate-limited" ? `${what} not run: ${failureText(result)}` : `${what} failed (${failureText(result)})`;
+  const reason = `${what} failed (${failureText(result)})`;
   return { outcome: { kind: "failed", reason }, said: reason };
 }
 
@@ -109609,8 +109582,7 @@ async function read2(launcher, hint) {
     ["capture-pane", "-p", "-t", hint.pane]
   ]);
   if (run2.kind === "gone") return { kind: "refused", reason: run2.reason };
-  if (run2.kind === "rate-limited" || run2.kind === "repeat")
-    throw new Error(run2.reason);
+  if (run2.kind === "rate-limited") throw new Error(run2.reason);
   const [mode = "", ...screen] = run2.stdout.split("\n");
   const snapshot = { inMode: mode !== "0", screen };
   return { kind: "screen", snapshot };
@@ -109629,20 +109601,8 @@ async function type2(launcher, hint, line) {
     pasteLineCommands(hint.pane),
     line
   );
-  switch (run2.kind) {
-    case "gone":
-      return { kind: "refused", reason: run2.reason };
-    // A repeat of the click that typed this line moments ago: it is typed.
-    case "ok":
-    case "repeat":
-      return { kind: "typed" };
-    // Another line, or another pane's, inside the second: nothing was typed.
-    case "rate-limited":
-      return {
-        kind: "refused",
-        reason: `cc-candybar typed a command moments ago \u2014 click again in a second (${run2.reason})`
-      };
-  }
+  if (run2.kind === "gone") return { kind: "refused", reason: run2.reason };
+  return { kind: "typed" };
 }
 function productionClaudeInputEdge(launcher) {
   return {
