@@ -179,7 +179,7 @@ describe("a launch over a scripted OS", () => {
     );
   });
 
-  test("a category's minimum interval refuses a second start without starting one", async () => {
+  test("a category's interval refuses a start inside it, restarts on the refusal, and starts nothing", async () => {
     const r = rig();
     r.spawner.program(shell("pbcopy"), exits(0));
     const click = {
@@ -195,8 +195,20 @@ describe("a launch over a scripted OS", () => {
       ok: false,
       reason: "rate-limited",
     });
+    // Each refusal restarts the interval: 800 ms after the start, 400 ms
+    // after the last click, the third is refused as well.
+    await r.advance(400);
+    expect(await r.launcher.launch(click)).toMatchObject({
+      ok: false,
+      reason: "rate-limited",
+    });
+    await r.advance(400);
+    expect(await r.launcher.launch(click)).toMatchObject({
+      ok: false,
+      reason: "rate-limited",
+    });
     expect(r.started()).toHaveLength(1);
-    await r.advance(1000);
+    await r.advance(500);
     expect(await settled(r, r.launcher.launch(click))).toMatchObject({
       ok: true,
     });

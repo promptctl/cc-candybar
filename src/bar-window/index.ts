@@ -267,6 +267,8 @@ async function follow(
                 category: "click.open",
                 timeoutMs: 2000,
               });
+              // [LAW:one-type-per-behavior] A launch the rate limit swallowed
+              // finishes here as it does in `clickLaunch`.
               if (!result.ok && result.reason !== "rate-limited")
                 writeStatus(whyFailed(result));
             }

@@ -145,9 +145,9 @@ describe("a daemon in this worker", () => {
   });
 
   test.each([
-    { verb: VERB_COPY, bin: "/usr/bin/pbcopy", category: "click.pbcopy" },
-    { verb: VERB_OPEN_VSCODE, bin: "/usr/bin/open", category: "click.open" },
-  ] as const)("the bar reports a rate-limited $verb launch", async ({ verb, bin, category }) => {
+    { verb: VERB_COPY, bin: "/usr/bin/pbcopy" },
+    { verb: VERB_OPEN_VSCODE, bin: "/usr/bin/open" },
+  ] as const)("the bar swallows a repeated $verb click without a warning", async ({ verb, bin }) => {
     const sid = "rate-limited-desktop-click";
     // The launcher measures both clicks in the same interval. Its fake child
     // exits on the normal event loop, while the daemon's request clock runs.
@@ -170,12 +170,10 @@ describe("a daemon in this worker", () => {
       { verb: VERB_SET_STATE, args: [sid, "padding", "4"] },
     ]));
     await click(daemon, url);
-    await refusedClick(daemon, url, "threw");
+    await click(daemon, url);
 
     const after = await render(daemon, sid, projectDir);
-    expect(indicatorOf(after)).toBe("⚠ 1");
-    const messages = await readDiagnostics(daemon, sid, projectDir, after);
-    expect(messages.map(({ text }) => text).join(" ")).toContain(`rate-limited: ${category}`);
+    expect(indicatorOf(after)).toBeNull();
     expect(fake?.started().filter((item) => item.bin === bin)).toHaveLength(1);
   });
 
