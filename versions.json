@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1003",
+      "ref": "refs/pull/1003/merge",
+      "sha": "2357c4c2c7dc1796767a85c1fcd534aecd198510",
+      "timestamp": "2026-12-01T06:04:12.475Z",
+      "commits": [
+        {
+          "sha": "2357c4c2c7dc1796767a85c1fcd534aecd198510",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T06:02:53Z",
+          "message": "Merge 1b27f582c0cdf5efaaf5c9e7f96dfc65edacab5f into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "1b27f582c0cdf5efaaf5c9e7f96dfc65edacab5f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T23:02:38-07:00",
+          "message": "test(config-discovery): one rig holds one clock for the registry and the discovery\n\nThe physical rig gave its discovery the machine's clock while its\nregistry held a held one, and the hand-built descriptor case was a third\nbuilder. One rig now builds both services on one clock, held unless a\ncase hands in another, with the trust book and data home under the\ncase's own root rather than the per-file state every default case\nshared.\n\nThe legacy-book case renamed nothing: its two answers are one length, so\nan in-place rewrite inside one timestamp tick kept the revision the\nsweep compares. Each answer now goes through the product's atomic write.\n\nThe latency from a polled change to its delivery is exported beside the\npoll period and debounce, and every test that advanced past a sweep\nreads it. answerRepo takes the state directory the code under test\nreads, rather than finding one through the environment.\n\nThe held clock's delay coercion is gone: the timer maximum and bad\ndelays belong to src/time.ts, which a ticket of their own fixes.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
+        },
+        {
+          "sha": "bbcb09f69bc9ab09787f65dec5fc0febc8e5ce25",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:30:11-07:00",
+          "message": "test(config-discovery): the discovery rig holds the clock its poll sweep runs on\n\nThe rig's directory watches are a fake nobody fires, so a change reaches\nits discovery only through the poll sweep, and the rig ran that sweep on\nthe machine's clock. Cases on the default heard a write only on a real\none-second sweep, through retry rounds that could run out under load or\nread a late move against a later write. The rig now takes its clock as a\nheld clock, defaulting to one, and every case advances one sweep heard\nand asserts the deliveries its own write caused.\n\nThe trust-book case runs for both answers and follows two asking origins\nof one repository, so it checks the \"every origin\" its name claims, and\nfiles the answer into the rig's own state directory.\n\nThe held clock runs a delay Node's timers would run after 1 ms (NaN,\nInfinity, past 2^31 - 1) after 1 ms, where it never fell due before.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
+        },
+        {
+          "sha": "479309bc52aea0c1ebfacbd0dbd9b27514bec9c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:10:59-07:00",
+          "message": "test(config-discovery): the trust-book answer case holds the clock that polls the book\n\nThe case alternated its answer on every retry round and asserted the\nanswer written last, so a move from an earlier round that landed during\na later one read as a failure (main's Release run on 5ba4adc26). The\nbook reaches this rig's discovery only through the poll sweep, which\nruns on the rig's clock, so the case now holds that clock, records one\nanswer, and advances past one poll: no rounds, no late event.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1002",
       "ref": "refs/pull/1002/merge",
       "sha": "ad095a201e5dca2e4d7ec69637d4de734e74f8e0",
@@ -48,35 +84,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-30T22:02:43-07:00",
           "message": "fix(ci): npm takes a publish only from the publish job on a release tag\n\nnpm trusted publishing checks a token's repository and workflow file, and an\nenvironment only when the trusted publisher names one. None did, so every job\nof release.yml granted id-token: write, on any ref, held a token npm accepts:\nbuild-url-handler, which runs third-party actions, and any job a pushed pull\nrequest's own copy of release.yml grants it.\n\nPublish now runs in the npm environment, whose deployment policy admits only\na `v*` tag, with admin bypass off. Each @promptctl package's trusted publisher\nnames that environment, so npm refuses a token from any other job and from a\nrun on any other ref.\n\nbuild-url-handler still runs no package code, since publish ships the Mac\napps it attests.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1003",
-      "ref": "refs/pull/1003/merge",
-      "sha": "bc9223ed4889ae12418a040bd21550954b7ef656",
-      "timestamp": "2026-12-01T05:31:44.744Z",
-      "commits": [
-        {
-          "sha": "bc9223ed4889ae12418a040bd21550954b7ef656",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T05:30:29Z",
-          "message": "Merge d06eb79e3a67af055b7af151006e21b2a9952d5b into ed0ee59353bf1942c040178949656570bf85559a\n"
-        },
-        {
-          "sha": "d06eb79e3a67af055b7af151006e21b2a9952d5b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T22:30:11-07:00",
-          "message": "test(config-discovery): the discovery rig holds the clock its poll sweep runs on\n\nThe rig's directory watches are a fake nobody fires, so a change reaches\nits discovery only through the poll sweep, and the rig ran that sweep on\nthe machine's clock. Cases on the default heard a write only on a real\none-second sweep, through retry rounds that could run out under load or\nread a late move against a later write. The rig now takes its clock as a\nheld clock, defaulting to one, and every case advances one sweep heard\nand asserts the deliveries its own write caused.\n\nThe trust-book case runs for both answers and follows two asking origins\nof one repository, so it checks the \"every origin\" its name claims, and\nfiles the answer into the rig's own state directory.\n\nThe held clock runs a delay Node's timers would run after 1 ms (NaN,\nInfinity, past 2^31 - 1) after 1 ms, where it never fell due before.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
-        },
-        {
-          "sha": "d3d9e49e628ceecb34caf016493ab20c09c60cf7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T22:10:59-07:00",
-          "message": "test(config-discovery): the trust-book answer case holds the clock that polls the book\n\nThe case alternated its answer on every retry round and asserted the\nanswer written last, so a move from an earlier round that landed during\na later one read as a failure (main's Release run on 5ba4adc26). The\nbook reaches this rig's discovery only through the poll sweep, which\nruns on the rig's clock, so the case now holds that clock, records one\nanswer, and advances past one poll: no rounds, no late event.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
         }
       ]
     },

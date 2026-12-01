@@ -100815,6 +100815,7 @@ function readPolledEntry(at) {
 var defaultLogger = (_level, message) => debug(message);
 var DEBOUNCE_MS = 50;
 var POLL_MS = 1e3;
+var POLLED_LATENCY_MS = POLL_MS + DEBOUNCE_MS;
 var systemWatchDirectory = (directory, recursive, changed) => fs_default.watch(
   directory,
   { persistent: false, recursive },
