@@ -350,12 +350,16 @@ export class WindowFollowers {
             !result.ok &&
             result.reason === "non-zero" &&
             result.exitCode === SOURCE_PANE_CLOSED;
+          // [LAW:no-silent-failure] What the follower last said is its cause,
+          // a replaced server included; the exit code only says it closed.
           this.report(
             sid,
-            closed
-              ? "Claude's tmux pane closed"
-              : reason ||
-                  (result.ok ? "Window follower exited" : whyFailed(result)),
+            reason ||
+              (closed
+                ? "Claude's tmux pane closed"
+                : result.ok
+                  ? "Window follower exited"
+                  : whyFailed(result)),
           );
           const inRow = follower.found ? 1 : ended + 1;
           if (closed)

@@ -42,24 +42,15 @@ async function read(
 // paste's end marker makes the Enter a keystroke whatever the timing. The
 // line reaches the buffer over stdin, never as an argument, so no byte of it
 // is read by a tmux command parser (a `;`, `#{` or quote in a slash line is
-// text, never syntax). `before` are keys sent ahead of the paste.
-export function pasteLineCommands(
-  pane: string,
-  buffer: string,
-  before: readonly string[],
-): Commands {
-  return [
-    ["load-buffer", "-b", buffer, "-"],
-    ...(before.length === 0
-      ? []
-      : ([["send-keys", "-t", pane, ...before]] as const)),
-    ["paste-buffer", "-p", "-d", "-b", buffer, "-t", pane],
-    ["send-keys", "-t", pane, "Enter"],
-  ];
-}
+// text, never syntax). ctrl+s is sent ahead of the paste: it stashes a draft (a
+// no-op on an empty input) and Claude Code restores it after the submit.
+const pasteLineCommands = (pane: string): Commands => [
+  ["load-buffer", "-b", BUFFER, "-"],
+  ["send-keys", "-t", pane, "C-s"],
+  ["paste-buffer", "-p", "-d", "-b", BUFFER, "-t", pane],
+  ["send-keys", "-t", pane, "Enter"],
+];
 
-// ctrl+s stashes a draft (a no-op on an empty input) and Claude Code restores
-// it after the submit.
 async function type(
   launcher: ContextualLauncher,
   hint: TmuxHint,
@@ -69,7 +60,7 @@ async function type(
     launcher,
     hint,
     "claude-input.type",
-    pasteLineCommands(hint.pane, BUFFER, ["C-s"]),
+    pasteLineCommands(hint.pane),
     line,
   );
   if (run.kind === "gone") return { kind: "refused", reason: run.reason };

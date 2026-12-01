@@ -286,11 +286,13 @@ describe("a slash click", () => {
         ["send-keys", "-t", "%7", "Enter"],
       ],
     ]);
-    // Both calls are made on the server the session's hint names.
-    expect(programs.started().map((s) => tmuxCall(s.args).server)).toEqual([
-      HINT.server,
-      HINT.server,
-    ]);
+    // Both calls are made on the socket and server the session's hint names.
+    expect(
+      programs.started().map((s) => {
+        const { socket, server } = tmuxCall(s.args);
+        return { socket, server };
+      }),
+    ).toEqual(Array(2).fill({ socket: HINT.socket, server: HINT.server }));
     expect(pasted()).toBe("/model opus");
     expect(rt.logged).toContainEqual(
       expect.stringMatching(

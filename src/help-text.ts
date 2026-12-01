@@ -171,9 +171,12 @@ Subcommands:
                            the experimental lane this stream serves,
                            which streams only while its toggle in the settings
                            menu's ${LANE_PLACES} is on.
-  bar-pane PANE            Draw the bar of the Claude Code session in tmux
-                           pane PANE (e.g. %3) in this pane, as the daemon
-                           pushes it, while this pane is shown. The bar is
+  bar-pane PANE SERVER INSTANCE
+                           Draw the bar of the Claude Code session in tmux
+                           pane PANE (e.g. %3), whose tmux server has pid
+                           SERVER, in this pane, as the daemon pushes it,
+                           while this pane is shown. INSTANCE is the managed
+                           instance id the host starts it with. The bar is
                            drawn at PANE's width, so split PANE with -v for a
                            pane under it that fits. Experimental:
                            runs while ${LANES.pane.label} is on in the settings

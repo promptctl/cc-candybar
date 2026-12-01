@@ -51,4 +51,24 @@ describe("a bar pane in a malformed $TMUX", () => {
     }
     expect(written.join("")).toContain(malformedTmuxError(MALFORMED));
   });
+
+  test("a pane on another server than the host named refuses to start, naming both", async () => {
+    const written: string[] = [];
+    const stderr = jest
+      .spyOn(process.stderr, "write")
+      .mockImplementation((chunk) => {
+        written.push(String(chunk));
+        return true;
+      });
+    try {
+      const world = worldOf({
+        ...HOST,
+        env: { TMUX: "/tmp/tmux.sock,43,0", TMUX_PANE: "%3" },
+      });
+      expect(await runBarPane(["%1", "42", randomUUID()], world)).toBe(1);
+    } finally {
+      stderr.mockRestore();
+    }
+    expect(written.join("")).toContain("runs on tmux server 43, not the 42");
+  });
 });

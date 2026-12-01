@@ -35,8 +35,8 @@ const TMUX_PATIENCE_MS = 5000;
 type TmuxMissed = Exclude<TmuxRun, { kind: "ok" }>;
 
 // [LAW:one-type-per-behavior] How long one tmux call may go unanswered before
-// the bar pane gives up: a loaded machine misses a call now and then, a tmux
-// server that is gone misses them all. One per call the bar pane makes, so a
+// the bar pane gives up: a loaded machine misses a call now and then. A tmux
+// server that is gone ends it at once. One per call the bar pane makes, so a
 // call that keeps failing is not excused by another that answers. The time
 // counts from the first miss of a run of misses, and a miss that comes more
 // than the patience after the one before it starts a run of its own, so a call
@@ -52,6 +52,8 @@ export function tmuxPatience(
       missingSince = null;
       return;
     }
+    // A server that is not there, or is another one, answers no call later.
+    if (run.kind === "gone") throw new Error(run.reason);
     const now = clock.monotonic();
     if (missingSince === null || now - lastMiss > TMUX_PATIENCE_MS)
       missingSince = now;
@@ -86,15 +88,15 @@ async function drawBarPane(
   const own = readTmux(world.host.env);
   if (own === null) throw new Error("cc-candybar bar-pane runs in a tmux pane");
   if (isMalformedTmux(own)) throw new Error(malformedTmuxError(own.malformed));
-  // [LAW:one-source-of-truth] The server is the one the host named, and only
-  // that: this pane's own `$TMUX` gives its socket, pane id and colour, and
-  // its server field is never carried on.
-  const tmux: TmuxHint = {
-    socket: own.socket,
-    pane: own.pane,
-    truecolor: own.truecolor,
-    server,
-  };
+  // [LAW:one-source-of-truth] The server is the one the host named, and every
+  // call here is made on it. This pane's `$TMUX` must say the same: a pane
+  // split on that server cannot be elsewhere, and if it were, each call would
+  // miss and report a replaced server for a healthy one.
+  if (own.server !== server)
+    throw new Error(
+      `this pane runs on tmux server ${own.server}, not the ${server} the host named`,
+    );
+  const tmux: TmuxHint = own;
   if (!process.stdout.isTTY || !process.stdin.isTTY)
     throw new Error(
       "cc-candybar bar-pane draws on, and reads the mouse from, its pane's terminal",

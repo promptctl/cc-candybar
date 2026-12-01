@@ -49,7 +49,7 @@ export class TmuxService {
       scope: "pane",
       keyOf: paneKey,
       fields: (hint) =>
-        `pane=${valueOf(hint.pane)} socket=${valueOf(hint.socket)}`,
+        `pane=${valueOf(hint.pane)} server=${hint.server} socket=${valueOf(hint.socket)}`,
       read: (hint) => askSessionName(opts.launcher, hint),
       every: () => ({ okMs: NAME_PERIOD_MS, failedMs: NAME_PERIOD_MS }),
       watch: NO_WATCH,
