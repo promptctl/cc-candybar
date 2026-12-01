@@ -173,6 +173,15 @@ describe("only a release tag can publish", () => {
     expect(asked).toEqual({ audience: "npm:127.0.0.1", packages: NAMES });
   });
 
+  test("stops by name, before either half, when it is not told which registry to ask", async () => {
+    const { origin, asked } = await services({});
+    expect(await check("", origin)).toEqual({
+      ended: 1,
+      output: "::error::name the registry to ask, as argv[2]\n",
+    });
+    expect(asked.packages).toEqual([]);
+  });
+
   describe("GitHub's half: the environment admits only a v* tag", () => {
     test.each<[string, Settings, string]>([
       [
@@ -220,6 +229,11 @@ describe("only a release tag can publish", () => {
           }),
         },
         `the npm environment admits [{"name":"v*","type":"branch"}], not the tag v* alone`,
+      ],
+      [
+        "is answered with a body that holds no environment",
+        { environment: { status: 200, body: "null" } },
+        "the npm environment admits refs by undefined, not by its own policies alone",
       ],
       [
         "is missing",

@@ -547,9 +547,10 @@ jobs:
     # environment, and takes the job's OIDC identity (id-token: write below)
     # in place of a stored token. GitHub's deployment policy for the
     # environment admits only a `v*` tag, so no run on a branch or a pull
-    # request holds that identity. The trusted-publishing job holds both
-    # settings to that. Whoever can push a `v*` tag picks the commit, and so
-    # the workflow, that runs here.
+    # request holds that identity. The trusted-publishing job reads GitHub's
+    # policy back on every run, and asks npm whether it takes this workflow's
+    # identity outside the environment. Whoever can push a `v*` tag picks the
+    # commit, and so the workflow, that runs here.
     environment: *npm-environment
     permissions:
       contents: read
