@@ -93,6 +93,18 @@ describe("the held clock", () => {
     },
   );
 
+  test.each([Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31])(
+    "a delay of %s falls due after 1 ms, as Node's timers run it",
+    (ms) => {
+      const clock = heldClock(new Date(1_000_000));
+      const at: number[] = [];
+      clock.after("test task", ms, () => at.push(clock.monotonic()));
+      clock.every("test task", ms, () => at.push(clock.monotonic()));
+      clock.advance(2);
+      expect(at).toEqual([1, 1, 2]);
+    },
+  );
+
   test("counts the timers armed, not those fired or cancelled", () => {
     const clock = heldClock(new Date(1_000_000));
     expect(clock.pending()).toBe(0);
