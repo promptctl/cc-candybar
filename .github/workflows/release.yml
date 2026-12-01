@@ -25,7 +25,7 @@ env:
     build/cc-candybar-window
     build/cc-candybar-window.source
   # [LAW:one-source-of-truth] The environment publish runs in, as publish
-  # names it and as the checks job reads its policy.
+  # names it and as the trusted-publishing job checks it.
   NPM_ENVIRONMENT: &npm-environment npm
 
 jobs:
@@ -72,24 +72,6 @@ jobs:
       - name: No job that holds a credential reads the cache
         run: pnpm run check:workflows
 
-      # [LAW:no-silent-failure] Publish holds the identity npm accepts only
-      # because its environment admits nothing but a `v*` tag, and GitHub
-      # creates a missing environment with no policy the first time a job
-      # names it. So a deleted or widened environment fails this gate on the
-      # next run of any kind, a release's included. The policy is public, so
-      # the job's token reads it with no added permission.
-      - name: Only a release tag can publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          api="repos/${GITHUB_REPOSITORY}/environments/${NPM_ENVIRONMENT}"
-          custom=$(gh api "$api" --jq '.deployment_branch_policy == {"protected_branches": false, "custom_branch_policies": true} and .can_admins_bypass == false')
-          tags=$(gh api "$api/deployment-branch-policies" --jq '[.branch_policies[] | {name, type}] == [{"name": "v*", "type": "tag"}]')
-          test "$custom $tags" = "true true" || {
-            echo "::error::The $NPM_ENVIRONMENT environment must admit only v* tags, with no admin bypass (custom policy without bypass: $custom, v* tag alone: $tags)"
-            exit 1
-          }
-
       # Covers the Rust client, the vendored statusline push and the Swift
       # URL handler, by reading their sources: no toolchain needed here.
       - name: Protocol-version guard
@@ -101,15 +83,13 @@ jobs:
       - name: Rust tests (spawn-boundary guard)
         run: cargo test --manifest-path rust-client/Cargo.toml
 
-  # [LAW:verifiable-goals] The npm half of who publishes. This job holds an
-  # OIDC identity outside the npm environment and asks npm to exchange it for
-  # a publish token, for each package publish ships; npm must refuse with the
-  # answer it gives when no trusted publisher matches. A publisher that names
-  # no environment would let every job granted id-token publish, so this
-  # fails on the next run of any kind. A token npm hands back is never
-  # printed, and any other answer or a network error fails the job.
-  npm-trust:
-    name: npm takes a publish only from its environment
+  # [LAW:verifiable-goals] Who can publish is decided by two settings outside
+  # this repository, so every run of any kind, a release's included, reads
+  # both back: GitHub's policy for the npm environment, and npm's answer to
+  # this job's OIDC identity, which is outside that environment. The policy
+  # is public, so the job's token reads it with no added permission.
+  trusted-publishing:
+    name: Only a release tag can publish
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -126,8 +106,10 @@ jobs:
             npm
             scripts
 
-      - name: npm refuses an identity outside its environment
-        run: node scripts/npm-trust.mjs https://registry.npmjs.org
+      - name: GitHub admits only a v* tag, and npm refuses any other identity
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/trusted-publishing.mjs https://registry.npmjs.org
 
   # Each test job keeps its run's records (test-records/<run>.jsonl) as an
   # artifact, red or green, and `Test` reports over all of them. The three runs
@@ -221,7 +203,7 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 1
-    needs: [checks, npm-trust, test-unit, test-worker, test-process, build-rust, mac-apps-key, build-url-handler]
+    needs: [checks, trusted-publishing, test-unit, test-worker, test-process, build-rust, mac-apps-key, build-url-handler]
     # Runs after a red job too: a red run is the one whose records matter most.
     if: always()
     permissions:
@@ -563,10 +545,10 @@ jobs:
     # publishes, each holding one fact. npm's trusted publisher for each
     # @promptctl package names this repo, this workflow file and this
     # environment, and takes the job's OIDC identity (id-token: write below)
-    # in place of a stored token; npm-trust holds npm to that. GitHub's
-    # deployment policy for the environment admits only a `v*` tag, so no run
-    # on a branch or a pull request holds that identity; the checks job holds
-    # the policy to that. Whoever can push a `v*` tag picks the commit, and so
+    # in place of a stored token. GitHub's deployment policy for the
+    # environment admits only a `v*` tag, so no run on a branch or a pull
+    # request holds that identity. The trusted-publishing job holds both
+    # settings to that. Whoever can push a `v*` tag picks the commit, and so
     # the workflow, that runs here.
     environment: *npm-environment
     permissions:

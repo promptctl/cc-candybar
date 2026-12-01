@@ -15,7 +15,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { platformDir as platformDirOf, platforms } from "./npm-packages.mjs";
+import { releasePackages } from "./npm-packages.mjs";
 import { awaitRegistryVisibility, registryState } from "./npm-registry.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,9 +29,8 @@ const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 
 // [LAW:one-source-of-truth] The packages are npm-packages.mjs's, the ones
-// the npm-trust check asks npm about.
-const PLATFORMS = platforms(ROOT);
-const platformDir = (p) => platformDirOf(ROOT, p);
+// the trusted-publishing check asks npm about.
+const RELEASE = releasePackages(ROOT);
 
 // [LAW:one-source-of-truth] The version is the one semantic-release committed in
 // the tagged package.json; the tag must name it, or this is not that release.
@@ -68,16 +67,15 @@ execFileSync("npm", ["run", "prepublishOnly"], { cwd: ROOT, stdio: "inherit" });
 // scripts/stage-native.ts staged into it only once every one matched. A
 // published version can never be replaced, so none goes out while any package
 // lacks its binary, whatever ran before this.
-for (const p of PLATFORMS) {
-  const binPath = resolve(platformDir(p), "bin", "cc-candybar");
+for (const { dir } of RELEASE.platforms) {
+  const binPath = resolve(dir, "bin", "cc-candybar");
   if (!existsSync(binPath)) fail(`missing binary at ${binPath}: scripts/stage-native.ts must stage it before publishing`);
 }
-const platformPackages = PLATFORMS.map((p) => {
-  const pkgPath = resolve(platformDir(p), "package.json");
-  const pkg = { ...readJson(pkgPath), version };
-  writeJson(pkgPath, pkg);
-  publish(pkg.name, platformDir(p));
-  return pkg.name;
+const platformPackages = RELEASE.platforms.map(({ name, dir }) => {
+  const pkgPath = resolve(dir, "package.json");
+  writeJson(pkgPath, { ...readJson(pkgPath), version });
+  publish(name, dir);
+  return name;
 });
 
 // 2. The main package names the platform packages as optional dependencies, so
@@ -99,4 +97,4 @@ writeJson(rootPkgPath, {
   ...rootPkg,
   optionalDependencies: Object.fromEntries(platformPackages.map((name) => [name, version])),
 });
-publish(rootPkg.name, ROOT);
+publish(RELEASE.main.name, RELEASE.main.dir);
