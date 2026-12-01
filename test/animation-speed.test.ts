@@ -17,7 +17,7 @@ import { registerDslConfig } from "../src/dsl/render";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { SessionEffects, type RowItem } from "../src/render/effect";
 import { framed, surfaceRecord, type SurfaceRecord } from "./helpers/frames";
-import type { RenderedLine } from "../src/dsl/node-registry";
+import { segmentRow, type RenderedLine } from "../src/dsl/node-registry";
 import {
   ANIMATION_SPEED_NAMES,
   ANIMATION_SPEEDS,
@@ -138,7 +138,7 @@ describe("a fade runs at the session's animation speed", () => {
       fades,
     );
     motion.placed("left", shown ? ["left"] : []);
-    motion.row("r", "bar", shown ? [item("left")] : []);
+    motion.row(segmentRow("r", 0), "bar", shown ? [item("left")] : []);
     motion.drawn();
     return fx.lastFrame().fades;
   };

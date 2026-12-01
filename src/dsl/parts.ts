@@ -43,6 +43,7 @@ import {
   inSegment,
   outsideSegments,
   type ActiveSegmentRef,
+  type Drop,
 } from "../render/active-segment.js";
 import {
   bindRender,
@@ -850,7 +851,7 @@ type Dealt = Omit<Colours, "style">;
 
 interface Body {
   readonly fragments: readonly RichText[];
-  readonly drops: readonly RichText[];
+  readonly drops: readonly Drop[];
   // [LAW:one-source-of-truth] Open is the PRESENCE of something under the
   // segment: a dropped menu body, known only once the body has evaluated, or
   // an open disclosure body. The walk picks the cell's Style by this value.
@@ -860,7 +861,7 @@ interface Body {
 interface Affixes {
   readonly lead: readonly RichText[];
   readonly trail: readonly RichText[];
-  readonly drops: readonly RichText[];
+  readonly drops: readonly Drop[];
 }
 
 // The segment's record as its region deals it, its background `bg`.

@@ -214,7 +214,9 @@ function renderMenu(
       closeOn(placement.palette, plane, drawnAt),
     );
   };
-  placement.drops.push(...(open ? body() : []));
+  placement.drops.push(
+    ...(open ? body() : []).map((row) => ({ key: stateKey, body: row })),
+  );
   return glyph;
 }
 

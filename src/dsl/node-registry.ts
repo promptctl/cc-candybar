@@ -50,6 +50,8 @@ import { groundOf } from "../template-engine/colors.js";
 import { FOLLOW_BAR, type PlacementEffect } from "../themes/policy.js";
 import { disclosureGate } from "../config/disclosure.js";
 import { splitCellsIntoLines } from "../render/split-lines.js";
+import type { Drop } from "../render/active-segment.js";
+import type { RowName } from "../render/effect.js";
 import {
   placedBy,
   type Address,
@@ -174,24 +176,19 @@ export interface Line<C> {
 }
 export type RenderedLine = Line<LaidCell>;
 
-// [LAW:types-are-the-program] A row's name follows the placement that laid it,
-// never where the row stands: a line number, a count of lines of one kind or an
-// index among siblings shifts when a line lands before the row, and hands every
-// lower row its upper neighbour's effect object and noise offset. Only the two
-// constructors below make one, so no line is named another way. The prefixes
-// keep a segment apart from a container whose first placement is that segment.
-export type RowName = string & { readonly __rowName: unique symbol };
-
-// A segment's line: the placement, which channel it is on (its own inline lines
-// or the menus it drops, which an inline line must not shift), and its place in
-// that channel as the segment laid it.
-export const segmentRow = (
-  id: string,
-  band: Line<unknown>["band"],
-  nth: number,
-): RowName => `seg:${id}.${band}#${nth}` as RowName;
-
-const composedRow = (id: string): RowName => `row:${id}` as RowName;
+// [LAW:types-are-the-program] The constructors of a row's name (`RowName`): one
+// per thing that lays a row, each a JSON array so no two spellings meet whatever
+// an id or a key holds. A segment's inline line is named by the placement and
+// its place among the segment's inline lines. A dropped menu row is named by
+// the menu that dropped it, so an inline line appearing, or another menu
+// opening, cannot rename it; `nth` counts only the rows of one menu, which
+// nothing else tells apart.
+export const segmentRow = (id: string, nth: number): RowName =>
+  JSON.stringify(["seg", id, nth]) as RowName;
+export const dropRow = (id: string, key: string, nth: number): RowName =>
+  JSON.stringify(["drop", id, key, nth]) as RowName;
+const composedRow = (id: string): RowName =>
+  JSON.stringify(["row", id]) as RowName;
 
 // The name of the row a container composes: its first placement an author put
 // there, in the tree and not in the drawing, so a head its `when` hides does not
@@ -411,13 +408,13 @@ export interface SegmentStyles {
 }
 
 // What evaluating one segment's templates produced: the Styles it can wear,
-// its inline fragments, and the bodies its open `{{ menu }}`s dropped.
+// its inline fragments, and the rows its open `{{ menu }}`s dropped.
 export interface EvaluatedSegment {
   readonly styles: SegmentStyles;
   readonly fragments: readonly RichText[];
   readonly lead: readonly RichText[];
   readonly trail: readonly RichText[];
-  readonly drops: readonly RichText[];
+  readonly drops: readonly Drop[];
   // Whether anything hangs open under the segment — a dropped menu body or
   // its open disclosure body — so it wears its band's state colour.
   readonly open: boolean;
@@ -531,7 +528,7 @@ export function layoutRows(
           cells: [{ name: n.name, address, settings: n.settings }],
           band: "own",
           place: "flow",
-          row: segmentRow(n.placement.id, "own", 0),
+          row: segmentRow(n.placement.id, 0),
         },
       ];
     }
@@ -1051,7 +1048,7 @@ function drawnRows(
     }),
     band: "own",
     place: "flow",
-    row: segmentRow(id, "own", i),
+    row: segmentRow(id, i),
   }));
   // [LAW:decomposition] The open menu bodies (`drops`) come back beside
   // the fragments, never inside them — invisible to the inline render, so
@@ -1065,14 +1062,18 @@ function drawnRows(
   return {
     styles,
     inline,
-    drops: drops.map((body, i) => ({
-      cells: applySegmentLayout(fragmentsToCells([body], styles.band), {
+    drops: drops.map((drop, i) => ({
+      cells: applySegmentLayout(fragmentsToCells([drop.body], styles.band), {
         ...layout,
         baseStyle: styles.band,
       }),
       band: "deeper",
       place: "flow",
-      row: segmentRow(id, "deeper", i),
+      row: dropRow(
+        id,
+        drop.key,
+        drops.slice(0, i).filter((each) => each.key === drop.key).length,
+      ),
     })),
   };
 }
@@ -1141,7 +1142,7 @@ function waitingRows(
       }),
       band: "own",
       place: "flow",
-      row: segmentRow(node.placement.id, "own", nth),
+      row: segmentRow(node.placement.id, nth),
     })),
     drops: [],
   };
@@ -1189,7 +1190,7 @@ function brokenSegment(
       ),
       band: "own",
       place: "flow",
-      row: segmentRow(node.placement.id, "own", 0),
+      row: segmentRow(node.placement.id, 0),
     },
   ];
 }

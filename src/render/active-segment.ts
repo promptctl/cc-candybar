@@ -75,18 +75,30 @@ export interface ActiveSegment {
    */
   bg: ColorRgba | undefined;
   /**
-   * The bodies this segment's open `{{ menu }}`s drop below its row, in the
-   * order the template evaluated them. A menu appends here and the walk reads
-   * the list when the segment exits. Evaluating a `{{ menu }}` IS placing it —
-   * whatever the template then does with the glyph — so a menu that should
-   * not show is gated by not calling it (`{{ if … }}{{ menu … }}{{ end }}`).
+   * The rows this segment's open `{{ menu }}`s and `{{ picker }}`s drop below
+   * its row, in the order the template evaluated them. A menu appends here and
+   * the walk reads the list when the segment exits. Evaluating a `{{ menu }}`
+   * IS placing it — whatever the template then does with the glyph — so a menu
+   * that should not show is gated by not calling it
+   * (`{{ if … }}{{ menu … }}{{ end }}`).
    *
    * [LAW:types-are-the-program] The body travels on this declared record, not
    * on the glyph the menu returns: a template function's result is handed to
    * whatever wraps it (`fg`, `bg`, `bold`, `link`, `style`), which returns a
    * new RichText, so anything riding the glyph outside its type is lost there.
    */
-  readonly drops: RichText[];
+  readonly drops: Drop[];
+}
+
+/**
+ * One row an open `{{ menu }}` or `{{ picker }}` drops, with the state key of
+ * the one that dropped it. The key is what tells its row from another menu's,
+ * however many are open: a row named by its place among the drops would be
+ * renamed by a menu opening or closing before it.
+ */
+export interface Drop {
+  readonly key: string;
+  readonly body: RichText;
 }
 
 /** The published pointer. Null between segments. */

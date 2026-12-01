@@ -29,7 +29,7 @@ import { registerDslConfig } from "../src/dsl/render";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import type { ValidatedConfig } from "../src/config/dsl-types";
 import { SessionEffects } from "../src/render/effect";
-import type { RenderedLine } from "../src/dsl/node-registry";
+import { segmentRow, type RenderedLine } from "../src/dsl/node-registry";
 import {
   decideEffectName,
   EFFECT_NAMES,
@@ -236,7 +236,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
         STILL_FRAME,
       );
       for (let row = 0; row < rows; row++) {
-        const moving = motion.row(`row${row}`, "bar", []);
+        const moving = motion.row(segmentRow("row", row), "bar", []);
         if (moving.kind !== "moving") throw new Error("shimmer is still");
         moving.wrap(new RichText("x"));
       }
@@ -256,7 +256,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
   test("a row says when it next changes: now while its loop moves, never while every part holds still", () => {
     const effects = new SessionEffects<RenderedLine>("s");
     const motion = effects.motion("shimmer", effects.clockAt(at(7), 1), STILL_FRAME);
-    const moving = motion.row("row0", "bar", []);
+    const moving = motion.row(segmentRow("row", 0), "bar", []);
     if (moving.kind !== "moving") throw new Error("shimmer is still");
     const row = moving.wrap(new RichText("abc"));
     const nextChange = (colorSystem: ColorDepth): number =>
@@ -517,6 +517,52 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
           }).frame;
       // The menu's row is the one that lists a theme.
       expectRowStill(draw({}), draw(RUNNING), rowWith("textual-dark"));
+    } finally {
+      rig.dispose();
+    }
+  });
+
+  test("a menu's row keeps its motion when another menu of its segment opens before it", async () => {
+    const rig = buildRig({
+      source: `{
+        actions: {
+          applyTheme: { set: 'theme', from: 'themes' },
+          applyEndcaps: { set: 'endcaps', from: 'endcaps' },
+        },
+        segments: {
+          head: { template: 'the head row' },
+          m: { template: 'T {{ menu "applyTheme" "▸" "▾" }} {{ menu "applyEndcaps" "▸" "▾" }}' },
+        },
+        root: { v: ["head", "m"] },
+      }`,
+      base: DEFAULT_DSL_CONFIG,
+    });
+    try {
+      const toggle = async (apply: string): Promise<void> => {
+        const url = linkUrls(rig.draw().frame).find(
+          (each) => menuTriggerOf(rig.config, effectsOf(each))?.member === apply,
+        );
+        if (url === undefined) throw new Error(`the segment hosts no ${apply} opener`);
+        await rig.click(url);
+      };
+      const draw: Draw = (loop, when, effects) =>
+        rig.draw({
+          at: when,
+          selection: selectionFor(rig.config, { effect: decideEffectName(loop), effects }),
+        }).frame;
+      const endcaps = rowWith("powerline");
+      await toggle("applyEndcaps");
+      for (const loop of LOOPS) {
+        const effects = new SessionEffects<RenderedLine>("s");
+        draw(loop, at(0), effects);
+        const was = draw(loop, at(30), effects);
+        // The theme menu drops its row above the endcaps menu's.
+        await toggle("applyTheme");
+        const now = draw(loop, at(30), effects);
+        await toggle("applyTheme");
+        expect(now.rows.length).toBeGreaterThan(was.rows.length);
+        expect(endcaps(now)).toEqual(endcaps(was));
+      }
     } finally {
       rig.dispose();
     }

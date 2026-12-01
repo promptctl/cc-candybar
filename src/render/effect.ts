@@ -95,7 +95,7 @@ export interface FrameMotion<Line> {
   // its template errors on), beside the deeper lines it returned.
   readonly placed: (id: string, lines: readonly Line[]) => readonly Line[];
   readonly row: (
-    row: string,
+    row: RowName,
     kind: RowKind,
     items: readonly RowItem[],
   ) => RowMotion;
@@ -128,6 +128,15 @@ export const STILL: RowMotion = { kind: "still" };
 // or one an open menu added — a disclosure body, a dropped `{{ menu }}` —
 // which is what flashes before the menus close.
 export type RowKind = "bar" | "menu";
+
+// [LAW:types-are-the-program] The name a row's effect object and noise offset
+// are kept under, so what names a row decides whether its motion survives the
+// next frame. It follows the placement or menu that laid the row, never where
+// the row stands: a line number, a count of lines of one kind or an index among
+// siblings shifts when a line lands before the row, and hands every lower row
+// its upper neighbour's motion. Only the constructors beside the walk that lays
+// the lines make one (src/dsl/node-registry.ts), so no row is named another way.
+export type RowName = string & { readonly __rowName: unique symbol };
 
 // [LAW:types-are-the-program] The flash an idle session's menus wear before
 // they close on their own (src/config/menu-timeout.ts): none while no idle
@@ -703,7 +712,7 @@ export class SessionEffects<Line> {
       kind === "menu" ? flashPart : [];
 
     const row = (
-      rowName: string,
+      rowName: RowName,
       kind: RowKind,
       items: readonly RowItem[],
     ): RowMotion => {
