@@ -1,3 +1,9 @@
+## [1.246.1](https://github.com/promptctl/cc-candybar/compare/v1.246.0...v1.246.1) (2026-12-01)
+
+### Bug Fixes
+
+* **pane-identity:** every tmux call that addresses a pane is made on the server its hint names ([#1001](https://github.com/promptctl/cc-candybar/issues/1001)) ([ef1d7a1](https://github.com/promptctl/cc-candybar/commit/ef1d7a10df2f7ac04b68e5a00c037e285f376fe2))
+
 ## [1.246.0](https://github.com/promptctl/cc-candybar/compare/v1.245.7...v1.246.0) (2026-12-01)
 
 ### Features
