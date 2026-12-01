@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1003",
+      "ref": "refs/pull/1003/merge",
+      "sha": "fcd50c08e4e7c438bb6042782123c32ecd598782",
+      "timestamp": "2026-12-01T05:12:44.175Z",
+      "commits": [
+        {
+          "sha": "fcd50c08e4e7c438bb6042782123c32ecd598782",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:11:24-07:00",
+          "message": "Merge d3d9e49e628ceecb34caf016493ab20c09c60cf7 into ef1d7a10df2f7ac04b68e5a00c037e285f376fe2\n"
+        },
+        {
+          "sha": "d3d9e49e628ceecb34caf016493ab20c09c60cf7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T22:10:59-07:00",
+          "message": "test(config-discovery): the trust-book answer case holds the clock that polls the book\n\nThe case alternated its answer on every retry round and asserted the\nanswer written last, so a move from an earlier round that landed during\na later one read as a failure (main's Release run on 5ba4adc26). The\nbook reaches this rig's discovery only through the poll sweep, which\nruns on the rig's clock, so the case now holds that clock, records one\nanswer, and advances past one poll: no rounds, no late event.\n\nTicket: candybar-later-fixes-nwu9.tep\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ef1d7a10df2f7ac04b68e5a00c037e285f376fe2",
