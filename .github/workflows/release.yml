@@ -419,9 +419,9 @@ jobs:
     # Within the 4 the gate's chain allows after the lookup's 1.
     timeout-minutes: 3
     # The attestation of this build: its signing identity, and where it is
-    # kept. npm trusted publishing accepts this identity from any job of this
-    # workflow, since the trusted publisher names no environment, so this job
-    # runs no package code.
+    # kept. Publish ships Mac apps attested by this workflow at main or at its
+    # own ref, so whatever this job runs could attest bytes for publish to
+    # ship, and it runs no package code.
     permissions:
       contents: read
       id-token: write
@@ -507,6 +507,13 @@ jobs:
     # before pushing the tag.
     needs: [test, build-rust, mac-apps-key]
     if: ${{ !cancelled() && needs.test.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
+    # [LAW:one-source-of-truth] npm holds who may publish: each @promptctl package
+    # names this repo, this workflow file and this environment as its trusted
+    # publisher, and the job's OIDC identity (id-token: write below) is the
+    # credential, so no token is stored and none expires. The environment's
+    # deployment policy admits only a `v*` tag, so no other job of this
+    # workflow, and no run on any other ref, holds an identity npm accepts.
+    environment: npm
     permissions:
       contents: read
       id-token: write
@@ -568,14 +575,11 @@ jobs:
             done
           done
 
-      # [LAW:one-source-of-truth] npm holds who may publish: each @promptctl
-      # package names this repo and this workflow file as its trusted
-      # publisher, and the job's OIDC identity (id-token: write above) is the
-      # credential. No token is stored, so none expires. Trusted publishing
-      # needs npm 11.5.1 or newer, and Node 22 ships an older one; without it
-      # npm answers an unauthorized publish with a bare E404. The version is
-      # exact, since every step here can mint that identity: a range runs
-      # whichever npm is newest when the release does.
+      # Trusted publishing needs npm 11.5.1 or newer, and Node 22 ships an
+      # older one; without it npm answers an unauthorized publish with a bare
+      # E404. The version is exact, since every step here can mint the
+      # identity npm publishes for: a range runs whichever npm is newest when
+      # the release does.
       - name: Newer npm for trusted publishing
         run: npm install --global npm@11.21.3
 
