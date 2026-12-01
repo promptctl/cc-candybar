@@ -24,6 +24,9 @@ env:
     build/cc-candybar-url-handler
     build/cc-candybar-window
     build/cc-candybar-window.source
+  # [LAW:one-source-of-truth] The environment publish runs in, as publish
+  # names it and as the checks job reads its policy.
+  NPM_ENVIRONMENT: &npm-environment npm
 
 jobs:
   # [LAW:single-enforcer] The checks a commit must pass run as parallel jobs,
@@ -68,6 +71,24 @@ jobs:
 
       - name: No job that holds a credential reads the cache
         run: pnpm run check:workflows
+
+      # [LAW:no-silent-failure] Publish holds the identity npm accepts only
+      # because its environment admits nothing but a `v*` tag, and GitHub
+      # creates a missing environment with no policy the first time a job
+      # names it. So a deleted or widened environment fails this gate on the
+      # next run of any kind, a release's included. The policy is public, so
+      # the job's token reads it with no added permission.
+      - name: Only a release tag can publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/${GITHUB_REPOSITORY}/environments/${NPM_ENVIRONMENT}"
+          custom=$(gh api "$api" --jq '.deployment_branch_policy == {"protected_branches": false, "custom_branch_policies": true} and .can_admins_bypass == false')
+          tags=$(gh api "$api/deployment-branch-policies" --jq '[.branch_policies[] | {name, type}] == [{"name": "v*", "type": "tag"}]')
+          test "$custom $tags" = "true true" || {
+            echo "::error::The $NPM_ENVIRONMENT environment must admit only v* tags, with no admin bypass (custom policy without bypass: $custom, v* tag alone: $tags)"
+            exit 1
+          }
 
       # Covers the Rust client, the vendored statusline push and the Swift
       # URL handler, by reading their sources: no toolchain needed here.
@@ -492,8 +513,10 @@ jobs:
   # for it. The binaries are the tagged commit's: its native client is built in
   # this run, and its Mac apps are the passed build of its inputs. This job
   # holds the identity npm publishes for, so what it runs comes from the
-  # registry and this checkout, and what it ships is checked against what no
-  # job running third-party code can write.
+  # registry and this checkout. What it ships is checked against the job that
+  # built it: the native client against the digests build-rust gave this run,
+  # and the Mac apps against an attestation this workflow made on main or on
+  # this tag.
   publish:
     name: Publish
     runs-on: ubuntu-latest
@@ -514,32 +537,15 @@ jobs:
     # environment, and takes the job's OIDC identity (id-token: write below)
     # in place of a stored token. GitHub's deployment policy for the
     # environment admits only a `v*` tag, so no run on a branch or a pull
-    # request holds that identity; the first step stops a release if the
-    # policy has changed. Whoever can push a `v*` tag picks the commit, and so
-    # the workflow, that runs here.
-    environment: npm
+    # request holds that identity, and the checks job holds the policy to
+    # that. Whoever can push a `v*` tag picks the commit, and so the workflow,
+    # that runs here.
+    environment: *npm-environment
     permissions:
       contents: read
       id-token: write
       attestations: read
     steps:
-      # [LAW:no-silent-failure] GitHub creates a missing environment with no
-      # policy the first time a job names it, so a deleted or widened `npm`
-      # environment would let any ref publish while every release still
-      # passed. The policy is public, so the job's token reads it with no
-      # added permission.
-      - name: The npm environment admits only release tags
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          api="repos/${GITHUB_REPOSITORY}/environments/npm"
-          custom=$(gh api "$api" --jq '.deployment_branch_policy == {"protected_branches": false, "custom_branch_policies": true}')
-          tags=$(gh api "$api/deployment-branch-policies" --jq '[.branch_policies[] | {name, type}] == [{"name": "v*", "type": "tag"}]')
-          test "$custom $tags" = "true true" || {
-            echo "::error::The npm environment must admit only v* tags (custom policy: $custom, v* tag alone: $tags)"
-            exit 1
-          }
-
       - name: Checkout
         uses: actions/checkout@v4
 

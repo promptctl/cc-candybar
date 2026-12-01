@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-      # [LAW:dataflow-not-control-flow] Pricing lands on main from main's data,
-      # whichever ref a dispatch names.
+      # [LAW:one-source-of-truth] The pricing this reads and the branch it
+      # pushes are both main.
       - name: Checkout repository
         uses: actions/checkout@v4
         with:

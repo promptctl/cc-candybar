@@ -70,8 +70,9 @@ runs:
 
     # Last, so a build is attested only once its every check passed. The
     # attestation names this workflow and this run's ref, and its readers
-    # (verify/) take it from main's runs or their own run's ref, so no job
-    # running third-party code can attest files it placed in the cache.
+    # (verify/) take it from main's runs or their own run's ref. Only the job
+    # that runs this action may attest, so a job that runs the packages' code
+    # can place files in the cache but cannot attest them.
     - name: Write the manifest
       shell: bash
       env:
