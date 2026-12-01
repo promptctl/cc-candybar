@@ -8,9 +8,6 @@ export interface TmuxCall {
   readonly server: number;
   // The commands, each its name and words.
   readonly commands: readonly (readonly string[])[];
-  // The same commands as one argv with `;` between them, the way the runner's
-  // callers spell them.
-  readonly flat: readonly string[];
 }
 
 const GUARD = /^#\{==:#\{pid\},(\d+)\}$/;
@@ -33,14 +30,5 @@ export function tmuxCall(argv: readonly string[]): TmuxCall {
     if (word === undefined) commands.push([]);
     else commands.at(-1)!.push(word.replaceAll("'\\''", "'"));
   }
-  return {
-    socket,
-    server: Number(server),
-    commands,
-    flat: [
-      "-S",
-      socket,
-      ...commands.flatMap((command, i) => [...(i ? [";"] : []), ...command]),
-    ],
-  };
+  return { socket, server: Number(server), commands };
 }

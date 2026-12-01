@@ -8,22 +8,23 @@
 //
 // [LAW:single-enforcer] tmux is the only route: the client reports the
 // session's tmux socket, server and pane (src/tmux-hint.ts), so the keys reach
-// THAT pane and nothing else: a server replaced at the socket refuses them. Outside tmux there is no pane to address, and typing
-// into whatever window has focus is exactly what this must never do.
+// THAT pane and nothing else: a server replaced at the socket refuses them.
+// Outside tmux there is no pane to address, and typing into whatever window
+// has focus is exactly what this must never do.
 
 import type { SessionPane, TmuxHint } from "../tmux-hint.js";
 import { promptState, REFUSALS, type PaneSnapshot } from "./prompt-screen.js";
 import type { SlashLine } from "./slash-line.js";
 
 // What reading a pane gives: its screen, or the reason there is none to read
-// (the pane went with its server).
+// (its server is gone or replaced).
 export type PaneRead =
   | { readonly kind: "screen"; readonly snapshot: PaneSnapshot }
   | { readonly kind: "refused"; readonly reason: string };
 
 export interface ClaudeInputEdge {
   // Both throw naming tmux's own failure, and answer with a refusal for a pane
-  // that is gone. `type` also refuses when a line was typed into the session
+  // whose server is gone. `type` also refuses when a line was typed into the session
   // too recently to type another.
   readonly read: (hint: TmuxHint) => Promise<PaneRead>;
   readonly type: (hint: TmuxHint, line: SlashLine) => Promise<Typed>;

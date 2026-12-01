@@ -2,9 +2,10 @@
 //
 // [LAW:one-source-of-truth] The slash edge, pane renderer and tmux
 // segment's session lookup all address the pane a client reported
-// (src/tmux-hint.ts); this is the one place that spells `tmux -S <socket>`,
-// its timeout, how a failure reads, and that a pane is addressed only on the
-// server its hint names.
+// (src/tmux-hint.ts); this is the one place that spells `tmux -S <socket>` for
+// a call that answers, its timeout, how a failure reads, and that a pane is
+// addressed only on the server its hint names. The observer's wake channel is
+// a process held open, not a call, and launches itself.
 
 import {
   failureText,
@@ -17,6 +18,7 @@ import {
   type LaunchResult,
   type Launcher,
 } from "./launcher.js";
+import { singleQuoted } from "../shell-word.js";
 import { SERVER_REPLACED, type TmuxHint } from "../tmux-hint.js";
 
 // The host's named hook slots are internal. Window observers can distinguish
@@ -24,18 +26,24 @@ import { SERVER_REPLACED, type TmuxHint } from "../tmux-hint.js";
 export const serverObserverHookPrefix = "ccb_observer_";
 
 // `rate-limited`: launch.ts refused to spawn, so tmux never ran — a fact about
-// the caller's cadence, not about tmux.
+// the caller's cadence, not about tmux. `gone`: the server this call addresses
+// is not at the socket, because none runs there (`absent`) or another does
+// (`replaced`); every other failure is `failed`.
 export type TmuxRun =
   | { readonly kind: "ok"; readonly stdout: string }
   | { readonly kind: "rate-limited"; readonly reason: string }
   | {
-      readonly kind: "failed";
+      readonly kind: "gone";
+      readonly why: "absent" | "replaced";
       readonly reason: string;
-      readonly serverGone?: true;
-    };
+    }
+  | { readonly kind: "failed"; readonly reason: string };
 
-// One tmux command: its name, then its words.
-export type Command = readonly string[];
+// [LAW:types-are-the-program] One tmux command: its name, then its words. A
+// call runs at least one, so an empty list never reaches tmux, which would
+// start a session for a bare `tmux -S <socket>`.
+export type Command = readonly [string, ...string[]];
+export type Commands = readonly [Command, ...Command[]];
 
 // [LAW:single-enforcer] A pane is only ever addressed on the server its hint
 // names. tmux numbers panes afresh in every server, and a server can be
@@ -52,14 +60,21 @@ const guardMissed = (stderr: string): boolean =>
 
 // The commands as tmux's own parser reads them: every word quoted, so a word
 // ending in `;` stays a word, and a `;` between commands separates them.
-const quoted = (word: string): string => `'${word.replaceAll("'", "'\\''")}'`;
-const spelled = (commands: readonly Command[]): string =>
-  commands.map((command) => command.map(quoted).join(" ")).join(" ; ");
+const spelled = (commands: Commands): string =>
+  commands.map((command) => command.map(singleQuoted).join(" ")).join(" ; ");
 
-const onServer = (
-  server: number,
-  commands: readonly Command[],
-): readonly string[] => [
+// The commands as tmux reads them in argv, where an argument ending in `;`
+// ends a command (measured, tmux 3.6a), `\;` is a `;` it keeps, and a lone `;`
+// argument separates commands.
+const kept = (word: string): string =>
+  word.endsWith(";") ? `${word.slice(0, -1)}\\;` : word;
+export const argvOf = (commands: readonly Command[]): string[] =>
+  commands.flatMap((command, i) => [
+    ...(i === 0 ? [] : [";"]),
+    ...command.map(kept),
+  ]);
+
+const onServer = (server: number, commands: Commands): readonly string[] => [
   "if-shell",
   "-F",
   `#{==:#{pid},${server}}`,
@@ -72,7 +87,6 @@ function invocation(
   args: readonly string[],
   category: LaunchCategory,
   stdinInput?: string,
-  signal?: AbortSignal,
 ): Omit<LaunchOpts, keyof LaunchContext> {
   return {
     bin: "tmux",
@@ -80,7 +94,6 @@ function invocation(
     timeoutMs: 2000,
     category,
     stdinInput,
-    ...(signal && { signal }),
   };
 }
 
@@ -93,28 +106,22 @@ export const saysServerGone = (stderr: string, socket: string): boolean =>
     `error connecting to ${socket} (Connection refused)`,
   ].includes(stderr.trim());
 
-// `serverGone`: the server this call addresses is not at the socket, because
-// none runs there or, for a call that names one, another does.
 function tmuxRun(
   result: LaunchResult,
   name: string | undefined,
   socket: string,
-  named: boolean,
 ): TmuxRun {
   if (result.ok) return { kind: "ok", stdout: result.stdout };
   if (result.reason === "rate-limited") {
     return { kind: "rate-limited", reason: failureText(result) };
   }
-  const replaced =
-    named && result.reason === "non-zero" && guardMissed(result.stderr);
-  const serverGone =
-    replaced ||
-    (result.reason === "non-zero" && saysServerGone(result.stderr, socket));
-  return {
-    kind: "failed",
-    ...(serverGone && { serverGone: true }),
-    reason: `tmux ${name} failed (${replaced ? SERVER_REPLACED : failureText(result)})`,
-  };
+  const refused = result.reason === "non-zero";
+  const replaced = refused && guardMissed(result.stderr);
+  const reason = `tmux ${name} failed (${replaced ? SERVER_REPLACED : failureText(result)})`;
+  if (replaced) return { kind: "gone", why: "replaced", reason };
+  return refused && saysServerGone(result.stderr, socket)
+    ? { kind: "gone", why: "absent", reason }
+    : { kind: "failed", reason };
 }
 
 // [LAW:single-enforcer] What a tmux pane runs starts in the server's
@@ -137,25 +144,20 @@ export async function tmuxExecutable(
   return binary;
 }
 
-export interface TmuxCallOptions {
-  readonly stdin?: string;
-  readonly signal?: AbortSignal;
-}
-
 // One tmux invocation on a pane's server, off the loop.
 export async function runTmuxAsync(
   launcher: Pick<Launcher, "launch">,
   on: Pick<TmuxHint, "socket" | "server">,
   category: LaunchCategory,
-  commands: readonly Command[],
-  options: TmuxCallOptions = {},
+  commands: Commands,
+  stdin?: string,
 ): Promise<TmuxRun> {
   return runTmuxIn(
     launcherIn(launcher, OWNER_CONTEXT),
     on,
     category,
     commands,
-    options,
+    stdin,
   );
 }
 
@@ -163,22 +165,15 @@ export async function runTmuxIn(
   launcher: ContextualLauncher,
   on: Pick<TmuxHint, "socket" | "server">,
   category: LaunchCategory,
-  commands: readonly Command[],
-  { stdin, signal }: TmuxCallOptions = {},
+  commands: Commands,
+  stdin?: string,
 ): Promise<TmuxRun> {
   return tmuxRun(
     await launcher.launch(
-      invocation(
-        on.socket,
-        onServer(on.server, commands),
-        category,
-        stdin,
-        signal,
-      ),
+      invocation(on.socket, onServer(on.server, commands), category, stdin),
     ),
-    commands[0]?.[0],
+    commands[0][0],
     on.socket,
-    true,
   );
 }
 
@@ -199,6 +194,5 @@ export async function runTmuxAtSocket(
     ),
     args[0],
     socket,
-    false,
   );
 }

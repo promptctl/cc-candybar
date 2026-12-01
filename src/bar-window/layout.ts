@@ -5,7 +5,7 @@ import {
 } from "./reservation.js";
 import { CLIENT_LAYOUT, PANE_LAYOUT } from "./layout-facts.js";
 import type { Launcher } from "../proc/launcher.js";
-import { runTmuxAsync, type Command } from "../proc/tmux.js";
+import { runTmuxAsync, type Commands } from "../proc/tmux.js";
 import type { Message } from "./presentation.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
 
@@ -28,11 +28,12 @@ class ServerEnded extends Error {}
 
 // The follower's reservation goes with it, so a closed source leaves nothing
 // to remove here.
+const CLOSED = "Claude's tmux pane closed";
 const closed: LayoutResult = {
   clients: [],
   layout: { kind: "layout", placement: "hidden" },
   closed: true,
-  issue: "Claude's tmux pane closed",
+  issue: CLOSED,
 };
 
 // tmux sets a reserved pane's title in the same operation as the split.
@@ -68,16 +69,16 @@ export class WindowLayout {
 
   // [LAW:single-enforcer] Every read and change is made on the server the
   // target names, so a server replaced at the socket is one that ended: the
-  // runner's `serverGone` covers it, whether or not the host observes it.
-  private async tmux(...commands: Command[]): Promise<string> {
+  // runner's `gone` covers it, whether or not the host observes it.
+  private async tmux(...commands: Commands): Promise<string> {
     const result = await runTmuxAsync(
       this.launcher,
       this.target,
       "bar-window.tmux",
       commands,
     );
-    if (result.kind === "failed" && result.serverGone)
-      throw new ServerEnded(result.reason);
+    if (result.kind === "gone")
+      throw new ServerEnded(result.why === "replaced" ? result.reason : CLOSED);
     if (result.kind !== "ok") throw new Error(result.reason);
     return result.stdout;
   }
@@ -184,8 +185,10 @@ export class WindowLayout {
     try {
       return await this.place(placement, height, preferred, observations);
     } catch (error) {
-      // A server that ended took Claude's pane with it.
-      if (error instanceof ServerEnded) return closed;
+      // A server that ended took Claude's pane with it; one replaced at the
+      // socket says so, so the session's ⚠ names the real cause.
+      if (error instanceof ServerEnded)
+        return { ...closed, issue: error.message };
       throw error;
     }
   }

@@ -1,7 +1,7 @@
 import { observable, runInAction } from "mobx";
 import type { Timekeeper } from "../time.js";
 import { backedOffMs, type Every } from "../utils/period.js";
-import { paneIn, type TmuxHint } from "../tmux-hint.js";
+import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
 
@@ -46,12 +46,9 @@ export interface TmuxServerView {
 // removal. Only a complete read from one incarnation can establish absence.
 export function readServer(raw: string): ServerRead {
   const rows = raw.trimEnd().split("\n");
-  const begin = /^B ([1-9]\d*)$/.exec(rows.shift() ?? "");
-  if (
-    !begin ||
-    rows.pop() !== `E ${begin[1]}` ||
-    !Number.isSafeInteger(Number(begin[1]))
-  )
+  const begin = /^B (\S+)$/.exec(rows.shift() ?? "");
+  const serverPid = parseServerPid(begin?.[1] ?? "");
+  if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
   const controlled = new Set<string>();
   const panes: RegExpExecArray[] = [];
@@ -114,7 +111,7 @@ export function readServer(raw: string): ServerRead {
     });
   }
   return {
-    view: { serverPid: Number(begin[1]), panes: result },
+    view: { serverPid, panes: result },
     layout: layout.join("\n"),
   };
 }

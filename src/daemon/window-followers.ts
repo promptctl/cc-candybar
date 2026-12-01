@@ -1,4 +1,5 @@
 import { compareStructural, observable, reaction, runInAction } from "mobx";
+import { barWindowArgv } from "../bar-window/args.js";
 import { SOURCE_PANE_CLOSED } from "../bar-window/exit.js";
 import {
   encodeHostCommand,
@@ -308,11 +309,7 @@ export class WindowFollowers {
         ...this.host.node.slice(1),
         this.host.bundle,
         "bar-window",
-        sid,
-        pane.socket,
-        String(pane.server),
-        pane.pane,
-        placement,
+        ...barWindowArgv(sid, pane, placement),
       ],
       envOverlay: { CC_CANDYBAR_SOCKET: this.host.socket },
       category: "bar-window.follower",

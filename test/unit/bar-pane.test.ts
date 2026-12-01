@@ -2,7 +2,8 @@
 // tmux, and the arguments it takes. The frames themselves are the daemon's push,
 // covered by test/frame-feed.test.ts and test/daemon-frame-feed-e2e.test.ts.
 
-import { parseArgs, tmuxPatience } from "../../src/bar-pane";
+import { tmuxPatience } from "../../src/bar-pane";
+import { parseBarPaneArgv as parseArgs } from "../../src/bar-pane/args";
 import { paint } from "../../src/bar-pane/paint";
 import { reportPointer } from "../../src/bar-pane/report";
 import { singleFlight } from "../../src/bar-pane/single-flight";

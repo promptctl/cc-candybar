@@ -183,14 +183,16 @@ beforeEach(() => {
   clock = heldClock(new Date(1_000_000));
   programs = fixtureFakeLauncher(clock, {});
   programs.spawner.program(
-    (bin, args) => bin === "tmux" && tmuxCall(args).flat[2] === "load-buffer",
+    (bin, args) =>
+      bin === "tmux" && tmuxCall(args).commands[0]![0] === "load-buffer",
     exits(),
   );
 });
 
 function serve(screen: readonly string[], inMode = false): void {
   programs.spawner.program(
-    (bin, args) => bin === "tmux" && tmuxCall(args).flat[2] === "display",
+    (bin, args) =>
+      bin === "tmux" && tmuxCall(args).commands[0]![0] === "display",
     exits(0, [inMode ? "1" : "0", ...screen].join("\n")),
   );
 }
@@ -204,11 +206,14 @@ const typing = () => ({
   }),
 });
 const invocations = () =>
-  programs.started().map((spawn) => tmuxCall(spawn.args).flat);
+  programs.started().map((spawn) => tmuxCall(spawn.args).commands);
+// The first command each invocation ran.
+const firstCommands = () => invocations().map(([first]) => first![0]);
 const pasted = () =>
   programs
     .started()
-    .find((spawn) => tmuxCall(spawn.args).flat[2] === "load-buffer")?.stdin;
+    .find((spawn) => tmuxCall(spawn.args).commands[0]![0] === "load-buffer")
+    ?.stdin;
 
 function runtime(tmux: TmuxHint | null) {
   const config = parseAndValidate(
@@ -271,44 +276,14 @@ describe("a slash click", () => {
     await clickActing(rt.urls[1]!, rt.ctx, rt.host);
     expect(invocations()).toEqual([
       [
-        "-S",
-        HINT.socket,
-        "display",
-        "-p",
-        "-t",
-        "%7",
-        "#{pane_in_mode}",
-        ";",
-        "capture-pane",
-        "-p",
-        "-t",
-        "%7",
+        ["display", "-p", "-t", "%7", "#{pane_in_mode}"],
+        ["capture-pane", "-p", "-t", "%7"],
       ],
       [
-        "-S",
-        HINT.socket,
-        "load-buffer",
-        "-b",
-        "cc-candybar-slash",
-        "-",
-        ";",
-        "send-keys",
-        "-t",
-        "%7",
-        "C-s",
-        ";",
-        "paste-buffer",
-        "-p",
-        "-d",
-        "-b",
-        "cc-candybar-slash",
-        "-t",
-        "%7",
-        ";",
-        "send-keys",
-        "-t",
-        "%7",
-        "Enter",
+        ["load-buffer", "-b", "cc-candybar-slash", "-"],
+        ["send-keys", "-t", "%7", "C-s"],
+        ["paste-buffer", "-p", "-d", "-b", "cc-candybar-slash", "-t", "%7"],
+        ["send-keys", "-t", "%7", "Enter"],
       ],
     ]);
     // Both calls are made on the server the session's hint names.
@@ -316,9 +291,7 @@ describe("a slash click", () => {
       HINT.server,
       HINT.server,
     ]);
-    expect(pasted()).toBe(
-      "/model opus",
-    );
+    expect(pasted()).toBe("/model opus");
     expect(rt.logged).toContainEqual(
       expect.stringMatching(
         /^act kind=type-slash sid=s1 id=\d+ outcome=ok — \/model opus: typed into %7$/,
@@ -330,10 +303,8 @@ describe("a slash click", () => {
     serve(SCREENS.idle);
     const rt = runtime(HINT);
     await clickActing(rt.urls[2]!, rt.ctx, rt.host);
-    expect(pasted()).toBe(
-      "/compact keep the api;",
-    );
-    expect(invocations()[1]).not.toContain("/compact keep the api;");
+    expect(pasted()).toBe("/compact keep the api;");
+    expect(invocations()[1]!.flat()).not.toContain("/compact keep the api;");
   });
 
   test("a double-click types once: the second is refused in the bar, typing nothing", async () => {
@@ -351,11 +322,7 @@ describe("a slash click", () => {
     expect(lastClickError(rt.sessionState, S1)?.text ?? null).toMatch(
       /^\/compact: /,
     );
-    expect(invocations().map((argv) => argv[2])).toEqual([
-      "display",
-      "load-buffer",
-      "display",
-    ]);
+    expect(firstCommands()).toEqual(["display", "load-buffer", "display"]);
   });
 
   test("a click the pane refused types nothing, so clicking again at once goes through", async () => {
@@ -366,11 +333,7 @@ describe("a slash click", () => {
     ]);
     serve(SCREENS.idle);
     await clickActing(rt.urls[0]!, rt.ctx, rt.host);
-    expect(invocations().map((argv) => argv[2])).toEqual([
-      "display",
-      "display",
-      "load-buffer",
-    ]);
+    expect(firstCommands()).toEqual(["display", "display", "load-buffer"]);
   });
 
   test("outside tmux: refused in the bar, and tmux is never run", async () => {
@@ -400,10 +363,12 @@ describe("a slash click", () => {
     expect(await clickActing(rt.urls[0]!, rt.ctx, rt.host)).toEqual([
       { kind: "refused", reason: expect.stringMatching(reason) },
     ]);
-    expect(invocations()).toEqual([[
-      "-S", HINT.socket, "display", "-p", "-t", HINT.pane, "#{pane_in_mode}",
-      ";", "capture-pane", "-p", "-t", HINT.pane,
-    ]]);
+    expect(invocations()).toEqual([
+      [
+        ["display", "-p", "-t", HINT.pane, "#{pane_in_mode}"],
+        ["capture-pane", "-p", "-t", HINT.pane],
+      ],
+    ]);
   });
 
   test("a line no action declares is refused before tmux is asked", async () => {
@@ -487,10 +452,7 @@ describe("the command tray: /compact, /model, /clear from the bar", () => {
         { verb: VERB_SLASH, args: ["s1", line] },
       ]);
       await clickActing(button.url, rt.ctx, rt.host);
-      expect(invocations().map((argv) => argv[2])).toEqual([
-        "display",
-        "load-buffer",
-      ]);
+      expect(firstCommands()).toEqual(["display", "load-buffer"]);
       expect(pasted()).toBe(line);
     },
   );

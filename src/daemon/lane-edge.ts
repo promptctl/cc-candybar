@@ -1,6 +1,7 @@
+import { barPaneArgv } from "../bar-pane/args.js";
 import { matchesLegacyCommand, legacyPeerOn } from "./legacy-bar-pane.js";
 import { INSTANCE, PANE_ID } from "./pane-subscription.js";
-import { runTmuxAsync, tmuxExecutable, type Command } from "../proc/tmux.js";
+import { runTmuxAsync, tmuxExecutable, type Commands } from "../proc/tmux.js";
 import type { Launcher } from "../proc/launcher.js";
 import { shellWord } from "../shell-word.js";
 import type { TmuxHint } from "../tmux-hint.js";
@@ -23,7 +24,7 @@ function owner(source: TmuxHint, host: BarPaneHost): string {
 export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
   // [LAW:single-enforcer] Every call is made on the server the source's hint
   // names; the runner refuses one that finds another at the socket.
-  const run = async (source: TmuxHint, commands: readonly Command[]) => {
+  const run = async (source: TmuxHint, commands: Commands) => {
     const result = await runTmuxAsync(launcher, source, "lane.tmux", commands);
     if (result.kind !== "ok") throw new Error(result.reason);
     return result.stdout;
@@ -88,9 +89,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
         ...host.node,
         host.bundle,
         "bar-pane",
-        source.pane,
-        String(source.server),
-        instance,
+        ...barPaneArgv(source, instance),
       ];
       const drawing = (
         await run(source, [

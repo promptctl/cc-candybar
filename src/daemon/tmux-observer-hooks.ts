@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import { runTmuxAtSocket, serverObserverHookPrefix } from "../proc/tmux.js";
 import { singleQuoted } from "../shell-word.js";
+import { parseServerPid } from "../tmux-hint.js";
 import { CLIENT_LAYOUT, PANE_LAYOUT } from "../bar-window/layout-facts.js";
 
 // [LAW:dataflow-not-control-flow] Every observed server hears one event set.
@@ -109,7 +110,7 @@ export class ObserverServer {
     readonly token: string,
     readonly pid: string,
   ) {
-    if (!/^[0-9a-f]{32}$/.test(token) || !/^[1-9]\d*$/.test(pid))
+    if (!/^[0-9a-f]{32}$/.test(token) || parseServerPid(pid) === null)
       throw new Error("invalid tmux observer identity");
     this.prefix = nameOf(token);
     this.action = actionOf(token);
@@ -380,7 +381,7 @@ export class ObserverServer {
       "frames.visibility",
       ["-N", "display-message", "-p", "#{pid} #{" + this.live + "}"],
     );
-    if (identity.kind === "failed" && identity.serverGone) return;
+    if (identity.kind === "gone") return;
     if (identity.kind !== "ok") throw new Error(identity.reason);
     if (![this.pid + " 1", this.pid + " 0"].includes(identity.stdout.trim()))
       return;

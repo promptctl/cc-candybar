@@ -1,5 +1,5 @@
 import type { LaunchCategory, ContextualLauncher } from "../proc/launcher.js";
-import { runTmuxIn, type Command, type TmuxRun } from "../proc/tmux.js";
+import { runTmuxIn, type Commands, type TmuxRun } from "../proc/tmux.js";
 import type { TmuxHint } from "../tmux-hint.js";
 import { type PaneSnapshot } from "./prompt-screen.js";
 import type { SlashLine } from "./slash-line.js";
@@ -7,24 +7,18 @@ import type { ClaudeInputEdge, PaneRead, Typed } from "./typing";
 
 const BUFFER = "cc-candybar-slash";
 
-// A pane gone with its server, which the runner tells from every other
-// failure, is a refusal: there is nothing to read or type into. Any other
-// failure throws, naming tmux's own words.
-type Ran =
-  | Exclude<TmuxRun, { kind: "failed" }>
-  | { readonly kind: "gone"; readonly reason: string };
-
+// A pane whose server is gone is a refusal: there is nothing to read or type
+// into. Any other failure throws, naming tmux's own words.
 async function tmux(
   launcher: ContextualLauncher,
   hint: TmuxHint,
   category: LaunchCategory,
-  commands: readonly Command[],
+  commands: Commands,
   stdin?: string,
-): Promise<Ran> {
-  const run = await runTmuxIn(launcher, hint, category, commands, { stdin });
-  if (run.kind !== "failed") return run;
-  if (run.serverGone) return { kind: "gone", reason: run.reason };
-  throw new Error(run.reason);
+): Promise<Exclude<TmuxRun, { kind: "failed" }>> {
+  const run = await runTmuxIn(launcher, hint, category, commands, stdin);
+  if (run.kind === "failed") throw new Error(run.reason);
+  return run;
 }
 
 async function read(
@@ -46,18 +40,19 @@ async function read(
 // in as a BRACKETED paste then Enter, in one tmux call. Sent as keys, a long
 // line reads as a paste and swallows the Enter after it as a newline; the
 // paste's end marker makes the Enter a keystroke whatever the timing. The
-// line reaches the buffer over stdin, never as an argument: tmux reads an
-// argument ending in `;` as a command separator and drops it, so
-// `/compact keep the api;` would be typed without its last character.
-// `before` are keys sent ahead of the paste.
+// line reaches the buffer over stdin, never as an argument, so no byte of it
+// is read by a tmux command parser (a `;`, `#{` or quote in a slash line is
+// text, never syntax). `before` are keys sent ahead of the paste.
 export function pasteLineCommands(
   pane: string,
   buffer: string,
   before: readonly string[],
-): Command[] {
+): Commands {
   return [
     ["load-buffer", "-b", buffer, "-"],
-    ...(before.length === 0 ? [] : [["send-keys", "-t", pane, ...before]]),
+    ...(before.length === 0
+      ? []
+      : ([["send-keys", "-t", pane, ...before]] as const)),
     ["paste-buffer", "-p", "-d", "-b", buffer, "-t", pane],
     ["send-keys", "-t", pane, "Enter"],
   ];

@@ -5,7 +5,7 @@ import { productionClaudeInputEdge } from "../src/claude-input/edge";
 import { parseSlashLine } from "../src/claude-input/slash-line";
 import { typeInPane } from "../src/claude-input/typing";
 import { OWNER_CONTEXT } from "../src/proc/launcher";
-import { runTmuxAsync, tmuxExecutable } from "../src/proc/tmux";
+import { runTmuxAsync, tmuxExecutable, type Commands } from "../src/proc/tmux";
 import { SERVER_REPLACED, type TmuxHint } from "../src/tmux-hint";
 import { Holds } from "../src/utils/holds";
 import { laneOutcome } from "../src/utils/reading";
@@ -53,11 +53,14 @@ const line = (text: string) => {
 describe("a hint's pane on a server that replaced its own", () => {
   test("the runner answers the named server only, with stdin and quoted words intact", async () => {
     const { first, second } = twoServers();
-    const run = (hint: TmuxHint, ...commands: string[][]) =>
+    const run = (hint: TmuxHint, ...commands: Commands) =>
       runTmuxAsync(WORLD.launcher, hint, "tmux", commands);
     expect(
       await run(first, ["display-message", "-p", "-t", first.pane, "#S"]),
-    ).toMatchObject({ kind: "failed", serverGone: true });
+    ).toMatchObject({
+      kind: "gone",
+      reason: expect.stringContaining(SERVER_REPLACED),
+    });
     expect(
       await run(second, ["display-message", "-p", "-t", second.pane, "#S"]),
     ).toEqual({ kind: "ok", stdout: "bar\n" });
@@ -72,7 +75,7 @@ describe("a hint's pane on a server that replaced its own", () => {
           ["show-buffer", "-b", "t"],
           ["delete-buffer", "-b", "t"],
         ],
-        { stdin },
+        stdin,
       ),
     ).toEqual({ kind: "ok", stdout: stdin });
   });
@@ -90,7 +93,10 @@ describe("a hint's pane on a server that replaced its own", () => {
     for (const placement of ["docked", "inset"] as const) {
       expect(
         await layoutOn(first).locate(placement, 1, undefined, new Map()),
-      ).toMatchObject({ closed: true });
+      ).toMatchObject({
+        closed: true,
+        issue: expect.stringContaining(SERVER_REPLACED),
+      });
       expect(panes()).toEqual([second.pane]);
     }
     // The same layout on the server it is for reads the pane, not a closed one.
