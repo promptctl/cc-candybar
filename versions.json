@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1005",
+      "ref": "refs/pull/1005/merge",
+      "sha": "9df08971bd0d2e2252981fa36c5f207c0f1e8605",
+      "timestamp": "2026-12-01T10:34:31.099Z",
+      "commits": [
+        {
+          "sha": "9df08971bd0d2e2252981fa36c5f207c0f1e8605",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T10:33:32Z",
+          "message": "Merge f719d51d49fa834300ca518f38044569f22efba0 into 9e1e6bc1aa5b8a66096d108fb0aa81cf0cc2d5b1\n"
+        },
+        {
+          "sha": "f719d51d49fa834300ca518f38044569f22efba0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T03:33:19-07:00",
+          "message": "fix(settings): a stale release checks the pick is still stale, and a rule's name is decided once\n\nLaw review pass 1 of the setting fold.\n\n- A rule's name is decided in its slot's domain by one function, which\n  returns the decision and its warning; a frame's record keeps what each\n  slot wore.\n- The stale fold reads what lies beneath a pick from the fold and the\n  domain's life from the row; its viewer spans live with the renderer.\n- release-pick parses its link to a named pick, refuses a missing, empty\n  or extra segment, and releases only a pick its setting still cannot\n  hold.\n- A stale ⚠ says what its setting falls back to; a placement its `when`\n  hides is listed.\n- The draw's inputs carry the `.effective` projection, built when they\n  move and not per composition.\n"
+        },
+        {
+          "sha": "2a1156f0619442770e5a6b486865886b0a0c2632",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T01:19:11-07:00",
+          "message": "fix(staging): a control edit mode's staging holds says so\n\nIn edit mode, a click on the control of a setting `editGlobals` also sets\nwrote a pick the staging outranks. The bar kept drawing the staged value\nand nothing said why, so the control looked broken.\n\nThe payload now carries `staged.<setting>`, the fold's own answer to who\ndecided the setting, and the control wears `✎ holds this` exactly while\nit is true.\n\nThe control keeps taking clicks. A pick made under the mark moves the\nsetting's own value, beneath the staging, and belongs to the open edit:\na save writes it, and leaving without one drops it.\n\nlit: candybar-later-fixes-nwu9.ozm\n"
+        },
+        {
+          "sha": "75f9c3ec98626f47e44bbde196cd3edef17b47e9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T00:55:33-07:00",
+          "message": "fix(stale-picks): a stale ⚠ offers the one click that repairs it\n\nA stale pick's ⚠ told the user to pick again and left the pick stored\nuntil they found the setting's control or saved.\n\nEach stale ⚠ now ends in one repair on a line of its own, by its\nsetting's domain. A fixed domain's is \"Reset to <what lies beneath>\":\nits click releases the pick (`release-pick`), naming the spelling it was\ndrawn over so an older link never drops a pick made since. A theme's is\n\"Pick another\": one batch of session writes that closes the viewer and\nopens the theme's picker, releasing nothing, because the theme held may\nbe installed again. Neither writes a config file.\n\nThe stale picks are folded from the session's picks and the globals they\nresolve to, beside the globals, instead of gathered by the walk: a\nwarning the walk records shows a frame late, so the draw after a release\nwould still have shown its ⚠. Under a rule in the config the message and\nthe reset name the rule, since a rule's answer is the draw's to settle.\n"
+        },
+        {
+          "sha": "2c7eac9473dc6809d16afae9a7007ea45757e768",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T23:41:52-07:00",
+          "message": "fix(rules): a style or effect rule naming no member says so\n\nA globals.style or globals.effect rule whose result names no member drew the\nfloor in silence. Both floors change nothing, so the bar looked exactly as it\nwould had the rule chosen none. The miss is now a warning naming the rule's\npath and the name it produced, as a theme rule's already is.\n\nlit: candybar-later-fixes-nwu9.ozm\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9e1e6bc1aa5b8a66096d108fb0aa81cf0cc2d5b1",
@@ -49,42 +92,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-01T02:38:48-07:00",
           "message": "fix(bar-window): the bar stays over its terminal when a click raises the terminal\n\nThe panel was ordered above its terminal once, at normal level. A click into\nthe terminal while it is already frontmost raises its window over the panel\nwith no event delivered to this process, so the bar stayed hidden until the\nnext layout change re-ordered it.\n\nThe panel now holds the floating level while its terminal is the frontmost\nwindow of the terminal layer, and sits directly above the terminal at normal\nlevel otherwise. The WindowServer enforces a level, so a re-order cannot undo\nit. The choice is a pure function of the windows in front of the terminal and\nis checked by the geometry expectations.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1005",
-      "ref": "refs/pull/1005/merge",
-      "sha": "6c0b01942a584dea62cc3569c503a2286d556f38",
-      "timestamp": "2026-12-01T08:20:54.387Z",
-      "commits": [
-        {
-          "sha": "6c0b01942a584dea62cc3569c503a2286d556f38",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T01:19:35-07:00",
-          "message": "Merge 2a1156f0619442770e5a6b486865886b0a0c2632 into ed0ee59353bf1942c040178949656570bf85559a\n"
-        },
-        {
-          "sha": "2a1156f0619442770e5a6b486865886b0a0c2632",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T01:19:11-07:00",
-          "message": "fix(staging): a control edit mode's staging holds says so\n\nIn edit mode, a click on the control of a setting `editGlobals` also sets\nwrote a pick the staging outranks. The bar kept drawing the staged value\nand nothing said why, so the control looked broken.\n\nThe payload now carries `staged.<setting>`, the fold's own answer to who\ndecided the setting, and the control wears `✎ holds this` exactly while\nit is true.\n\nThe control keeps taking clicks. A pick made under the mark moves the\nsetting's own value, beneath the staging, and belongs to the open edit:\na save writes it, and leaving without one drops it.\n\nlit: candybar-later-fixes-nwu9.ozm\n"
-        },
-        {
-          "sha": "75f9c3ec98626f47e44bbde196cd3edef17b47e9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T00:55:33-07:00",
-          "message": "fix(stale-picks): a stale ⚠ offers the one click that repairs it\n\nA stale pick's ⚠ told the user to pick again and left the pick stored\nuntil they found the setting's control or saved.\n\nEach stale ⚠ now ends in one repair on a line of its own, by its\nsetting's domain. A fixed domain's is \"Reset to <what lies beneath>\":\nits click releases the pick (`release-pick`), naming the spelling it was\ndrawn over so an older link never drops a pick made since. A theme's is\n\"Pick another\": one batch of session writes that closes the viewer and\nopens the theme's picker, releasing nothing, because the theme held may\nbe installed again. Neither writes a config file.\n\nThe stale picks are folded from the session's picks and the globals they\nresolve to, beside the globals, instead of gathered by the walk: a\nwarning the walk records shows a frame late, so the draw after a release\nwould still have shown its ⚠. Under a rule in the config the message and\nthe reset name the rule, since a rule's answer is the draw's to settle.\n"
-        },
-        {
-          "sha": "2c7eac9473dc6809d16afae9a7007ea45757e768",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T23:41:52-07:00",
-          "message": "fix(rules): a style or effect rule naming no member says so\n\nA globals.style or globals.effect rule whose result names no member drew the\nfloor in silence. Both floors change nothing, so the bar looked exactly as it\nwould had the rule chosen none. The miss is now a warning naming the rule's\npath and the name it produced, as a theme rule's already is.\n\nlit: candybar-later-fixes-nwu9.ozm\n"
         }
       ]
     },

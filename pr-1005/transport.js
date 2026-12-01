@@ -37858,18 +37858,18 @@ function firstReaching(near, reached) {
       lo = mid;
   }
 }
-function beat(holds3) {
-  if (holds3.length === 0)
+function beat(holds2) {
+  if (holds2.length === 0)
     throw new RangeError("a beat needs at least one hold");
-  holds3.forEach((hold2, i) => positiveSeconds(`beat hold ${i}`, hold2));
-  const period = holds3.reduce((sum, hold2) => sum + hold2, 0);
+  holds2.forEach((hold2, i) => positiveSeconds(`beat hold ${i}`, hold2));
+  const period = holds2.reduce((sum, hold2) => sum + hold2, 0);
   const starts = [];
   let elapsed = 0;
-  for (const hold2 of holds3) {
+  for (const hold2 of holds2) {
     starts.push(elapsed);
     elapsed += hold2;
   }
-  const own2 = [...holds3];
+  const own2 = [...holds2];
   const index = (into) => {
     let i = own2.length - 1;
     while (starts[i] > into)
@@ -41883,7 +41883,7 @@ function shares({ pairs: pairs2, depth, theme: theme24 }, colors, touch) {
     const hex = own2(pair, side);
     return hex === void 0 ? [] : [[hex, pair[side]]];
   })));
-  const settled3 = new Map([...colors].filter((hex) => !rgba.has(hex)).map((hex) => [hex, 1]));
+  const settled2 = new Map([...colors].filter((hex) => !rgba.has(hex)).map((hex) => [hex, 1]));
   const lightness2 = (hex) => Oklch.fromRgba(rgba.get(hex)).l;
   for (const hex of [...colors].filter((hex3) => rgba.has(hex3)).sort((a, b) => lightness2(b) - lightness2(a))) {
     const facing = pairs2.flatMap((pair) => {
@@ -41891,9 +41891,9 @@ function shares({ pairs: pairs2, depth, theme: theme24 }, colors, touch) {
       if (mine === void 0)
         return [];
       const partner = own2(pair, mine === "fg" ? "bg" : "fg");
-      return [[pair, mine, partner === void 0 ? 0 : settled3.get(partner) ?? 0]];
+      return [[pair, mine, partner === void 0 ? 0 : settled2.get(partner) ?? 0]];
     });
-    const holds3 = (share) => facing.every(([pair, mine, theirs]) => {
+    const holds2 = (share) => facing.every(([pair, mine, theirs]) => {
       const floor3 = floorOf(pair, depth);
       const at = (side, w) => touchedAt(touch, pair[side], (side === mine ? share : theirs) * w);
       return STRENGTHS.every((w) => {
@@ -41901,21 +41901,21 @@ function shares({ pairs: pairs2, depth, theme: theme24 }, colors, touch) {
         return contrastRatio(shown.fg, shown.bg) >= floor3;
       });
     });
-    let [lo, hi] = holds3(1) ? [1, 1] : [0, 1];
+    let [lo, hi] = holds2(1) ? [1, 1] : [0, 1];
     for (let i = 0; i < 20 && hi - lo > 1e-3; i++) {
       const mid = (lo + hi) / 2;
-      [lo, hi] = holds3(mid) ? [mid, hi] : [lo, mid];
+      [lo, hi] = holds2(mid) ? [mid, hi] : [lo, mid];
     }
-    settled3.set(hex, lo);
+    settled2.set(hex, lo);
   }
-  return settled3;
+  return settled2;
 }
 function onColors(loop, colors) {
-  const settled3 = new WeakMemo();
+  const settled2 = new WeakMemo();
   const settle3 = (drawn) => {
     const lit = colors ?? drawn.colors;
     const key = [drawnKey(drawn), "|", ...lit].join(" ");
-    return settled3.get(drawn.theme, () => new Memo()).get(key, () => shares(drawn, lit, loop.touch));
+    return settled2.get(drawn.theme, () => new Memo()).get(key, () => shares(drawn, lit, loop.touch));
   };
   return stillOnSlots(atShares(loop, settle3));
 }
@@ -42300,13 +42300,13 @@ function wheel(curve, z) {
   const P2 = curve.seconds;
   const stray = ({ row, centre }, t2) => noise(t2 / STRAY_PERIODS[0], centre / STRAY_SPREAD + 5.9, z + row / STRAY_SPREAD + 2.3) + 0.5 * noise(t2 / STRAY_PERIODS[1], centre / STRAY_SPREAD + 97.3, z + row / STRAY_SPREAD + 7.1);
   const turned = (place, t2) => 360 * t2 / P2 + curve.swing * STRAY * ((stray(place, t2) - stray(place, 0)) / 1.5);
-  const settled3 = new WeakMemo();
+  const settled2 = new WeakMemo();
   return stillOnSlots((drawn) => {
     const { colors, fills, depth, theme: theme24 } = drawn;
     const own2 = (terminal, color) => !terminal && colors.has(color.hex);
     const boundWith = (color, other, theirs) => fills.has(color.hex) || !theirs ? color.hex : other.hex;
     const keyOf = (color, bound) => `${color.hex} ${bound}`;
-    const bounds = settled3.get(theme24, () => new Memo()).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, (pair, side) => {
+    const bounds = settled2.get(theme24, () => new Memo()).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, (pair, side) => {
       const other = side === "fg" ? "bg" : "fg";
       return own2(pair.terminal[side], pair[side]) ? keyOf(pair[side], boundWith(pair[side], pair[other], own2(pair.terminal[other], pair[other]))) : void 0;
     }));
@@ -42908,6 +42908,9 @@ function disclosureStateVar(key, def) {
 }
 function disclosureCycleAction(key, member) {
   return { set: key, cycle: [DISCLOSURE_CLOSED, member] };
+}
+function disclosureOpening({ key, member }) {
+  return { key, value: member };
 }
 function disclosureOfAction(decl) {
   if (!("set" in decl && "cycle" in decl)) return void 0;
@@ -43514,16 +43517,13 @@ var RETIRED_THEMES = /* @__PURE__ */ new Map([
   ["dark", "textual-dark"],
   ["light", "textual-light"]
 ]);
-function successorOf(name) {
-  return RETIRED_THEMES.get(name);
-}
 function retiredThemeSentence(name) {
-  const to = typeof name === "string" ? successorOf(name) : void 0;
-  return to === void 0 ? "" : `"${name}" was retired; write "${to}", the same palette`;
+  const successor = RETIRED_THEMES.get(name);
+  return successor === void 0 ? null : `"${name}" was retired; write "${successor}", the same palette`;
 }
 function retiredThemeNote(name) {
-  const sentence = retiredThemeSentence(name);
-  return sentence === "" ? "" : ` \u2014 ${sentence}`;
+  const sentence = typeof name === "string" ? retiredThemeSentence(name) : null;
+  return sentence === null ? "" : ` \u2014 ${sentence}`;
 }
 function oneOf(members) {
   return `one of ${members.map((m) => JSON.stringify(m)).join(", ")}`;
@@ -43592,7 +43592,7 @@ var EXPRESSION_SLOTS = ["style", "palette", "effect"];
 function isExpression(globalsValue) {
   return globalsValue !== void 0 && globalsValue.includes("{{");
 }
-function resolveSelection(stagedName2, sessionPick, globalsValue, floor3, named2) {
+function resolveSelection(stagedName2, sessionPick, globalsValue, { floor: floor3, named: named2 }) {
   const configRung = isExpression(globalsValue) ? { kind: "expression", source: globalsValue } : named2(globalsValue ?? floor3.name);
   return effectiveGlobal(
     stagedName2 === void 0 ? null : named2(stagedName2),
@@ -43602,45 +43602,37 @@ function resolveSelection(stagedName2, sessionPick, globalsValue, floor3, named2
     named2
   );
 }
-var STYLE_FLOOR = "none";
-function namedStyle(name, declaredStyles) {
-  if (!Object.hasOwn(declaredStyles, name)) return null;
-  return { kind: "decided", name, value: declaredStyles[name] };
+function ruleFloorMessage(where, floor3, why) {
+  return `${where} rendered "${floor3.name}": ${why}`;
 }
-function styleFloor(declaredStyles) {
-  return namedStyle(STYLE_FLOOR, declaredStyles) ?? {
-    kind: "decided",
-    name: STYLE_FLOOR,
-    value: IDENTITY
+function decideRuleName(domain2, name, where) {
+  const named2 = domain2.named(name);
+  return named2 !== null ? { decided: named2, warning: null } : {
+    decided: domain2.floor,
+    warning: ruleFloorMessage(where, domain2.floor, domain2.refusal(name))
   };
 }
-function decideStyleName(name, declaredStyles, where, onUnresolvable) {
-  const floor3 = styleFloor(declaredStyles);
-  const named2 = name === STYLE_FLOOR ? floor3 : namedStyle(name, declaredStyles);
-  if (named2 !== null) return named2;
-  onUnresolvable(
-    ruleFloorMessage(where, "style", `"${name}" names no declared style`)
-  );
-  return floor3;
+var STYLE_FLOOR = "none";
+function styleDomain(declaredStyles) {
+  const styles = { [STYLE_FLOOR]: IDENTITY, ...declaredStyles };
+  return {
+    named: (name) => {
+      const value = Object.hasOwn(styles, name) ? styles[name] : void 0;
+      return value === void 0 ? null : { kind: "decided", name, value };
+    },
+    floor: { kind: "decided", name: STYLE_FLOOR, value: styles[STYLE_FLOOR] },
+    refusal: (name) => `"${name}" names no declared style`
+  };
 }
 function resolveStyleSelection(stagedStyle, sessionStyle, globalsStyle, declaredStyles) {
   return resolveSelection(
     stagedStyle,
     sessionStyle,
     globalsStyle,
-    styleFloor(declaredStyles),
-    (raw) => namedStyle(raw, declaredStyles)
+    styleDomain(declaredStyles)
   );
 }
 var EFFECT_FLOOR = "none";
-var SLOT_FLOORS = {
-  style: STYLE_FLOOR,
-  palette: THEME_FLOOR,
-  effect: EFFECT_FLOOR
-};
-function ruleFloorMessage(where, slot, why) {
-  return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
-}
 var EFFECT_NAMES = Object.freeze([
   EFFECT_FLOOR,
   ...Object.keys(EFFECT_CATALOGUE.loops)
@@ -43658,30 +43650,20 @@ var PLACEMENT_EFFECTS = Object.freeze([
   FOLLOW_BAR,
   ...EFFECT_NAMES
 ]);
-function namedEffect(name) {
-  const value = EFFECT_NAMES.find((member) => member === name);
-  return value === void 0 ? null : { kind: "decided", name, value };
-}
-var EFFECT_FLOOR_DECIDED = {
-  kind: "decided",
-  name: EFFECT_FLOOR,
-  value: EFFECT_FLOOR
+var EFFECT_DOMAIN = {
+  named: (name) => {
+    const value = EFFECT_NAMES.find((member) => member === name);
+    return value === void 0 ? null : { kind: "decided", name, value };
+  },
+  floor: { kind: "decided", name: EFFECT_FLOOR, value: EFFECT_FLOOR },
+  refusal: (name) => `"${name}" names no effect`
 };
-function decideEffectName(name, where, onUnresolvable) {
-  const named2 = namedEffect(name);
-  if (named2 !== null) return named2;
-  onUnresolvable(
-    ruleFloorMessage(where, "effect", `"${name}" names no effect`)
-  );
-  return EFFECT_FLOOR_DECIDED;
-}
 function resolveEffectSelection(stagedEffect, sessionEffect, globalsEffect) {
   return resolveSelection(
     stagedEffect,
     sessionEffect,
     globalsEffect,
-    EFFECT_FLOOR_DECIDED,
-    namedEffect
+    EFFECT_DOMAIN
   );
 }
 var ENDCAPS_SHAPES = Object.freeze(
@@ -43741,12 +43723,12 @@ function escapedIdent(name) {
     )
   ).join("");
 }
-function unescapedIdent(spelled4) {
-  const name = spelled4.replace(
+function unescapedIdent(spelled3) {
+  const name = spelled3.replace(
     new RegExp(`${ESCAPE}([0-9a-f]{6})`, "g"),
     (escape, hex) => parseInt(hex, 16) > MAX_CODE_POINT ? escape : String.fromCodePoint(parseInt(hex, 16))
   );
-  return escapedIdent(name) === spelled4 ? name : void 0;
+  return escapedIdent(name) === spelled3 ? name : void 0;
 }
 
 // src/config/dsl-types.ts
@@ -43888,10 +43870,10 @@ function settingSpelling(value) {
 function parseSettingSpelling(decl, raw) {
   const { domain: domain2 } = decl;
   if (typeof domain2 === "object" && "min" in domain2) {
-    return parseSessionInt(raw, domain2) ?? void 0;
+    return parseSessionInt(raw, domain2);
   }
-  if (domain2 === "bool") return parseSessionBoolean(raw) ?? void 0;
-  return inSettingDomain(decl, raw) ? raw : void 0;
+  if (domain2 === "bool") return parseSessionBoolean(raw);
+  return inSettingDomain(decl, raw) ? raw : null;
 }
 function describeSettingDomain(decl) {
   const { domain: domain2 } = decl;
@@ -45167,6 +45149,13 @@ function repoAnswerFields(sessionId2, dir, answer2) {
 }
 var VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
 var VERB_RELEASE_PICK = "release-pick";
+function releasePickEffect(session, { key, held }) {
+  return { verb: VERB_RELEASE_PICK, args: [session, key, held] };
+}
+function namedPick(args) {
+  const [key, held, ...more] = args;
+  return !key || held === void 0 || more.length > 0 ? null : { key, held };
+}
 function runLinkFields({
   session,
   action: action2,
@@ -45716,11 +45705,11 @@ function closingFlash(fill, text6, begins) {
     fg: terminal.fg ? look.fg : terminal.bg ? fill : text6
   });
   const dark = (colors) => colors;
-  const holds3 = CLOSING_FLASH.reduceRight(
+  const holds2 = CLOSING_FLASH.reduceRight(
     (after, { lit: on2, seconds }) => Animation.sequence(Animation.constant(on2 ? lit : dark), seconds, after),
     Animation.constant(dark)
   );
-  const idle = Animation.sequence(Animation.constant(dark), begins, holds3);
+  const idle = Animation.sequence(Animation.constant(dark), begins, holds2);
   return () => idle;
 }
 var NO_MOTION = {
@@ -50482,16 +50471,19 @@ function collectDiagnostics(sessionId2, by, errors2, notices, warnings) {
   );
   return minted;
 }
-function plainMessage({ about, text: message, copy: copy2, repair }, severity) {
+function plainMessage({ about, text: message, copy: copy2, repairs }, severity) {
   const [first2, ...rest2] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span) => span.text !== "").map((span) => [span]);
-  const repairLine = repair === void 0 ? [] : [[repair]];
   return first2 === void 0 ? [] : [
     {
       severity,
       about,
       message,
       copy: copy2,
-      lines: [first2, ...rest2, ...repairLine]
+      lines: [
+        first2,
+        ...rest2,
+        ...repairs.map((repair) => [repair])
+      ]
     }
   ];
 }
@@ -50678,12 +50670,70 @@ function repoQuestions(question, sessionId2) {
   });
 }
 
-// src/config/stale-picks.ts
+// src/renderer/render-cache.ts
+init_globals();
+
+// src/config-hint.ts
+init_globals();
+
+// src/utils/user-path.ts
+init_globals();
+var import_path_browserify2 = __toESM(require_path_browserify(), 1);
+function expandHome(p2, home) {
+  return p2 === "~" || p2.startsWith("~/") || p2.startsWith("~\\") ? (typeof home === "function" ? home() : home) + p2.slice(1) : p2;
+}
+function resolveFrom(base, value) {
+  if (!import_path_browserify2.default.isAbsolute(value) && !import_path_browserify2.default.isAbsolute(base))
+    throw new Error(
+      `relative path ${JSON.stringify(value)} needs an absolute base, got ${JSON.stringify(base)}`
+    );
+  return import_path_browserify2.default.resolve(base, value);
+}
+function resolveUserPath(base, p2, home) {
+  return resolveFrom(base, expandHome(p2, home));
+}
+function explicitConfigPath(base, p2, home) {
+  return typeof p2 === "string" && p2 !== "" ? resolveUserPath(base, p2, home) : void 0;
+}
+
+// src/config-hint.ts
+var CONFIG_ENV = "CC_CANDYBAR_CONFIG";
+function detectConfigEnv({ env: env2, home }, cwd2) {
+  return explicitConfigPath(cwd2, env2[CONFIG_ENV], home);
+}
+var CONFIG_FLAGS = {
+  config: { type: "string" },
+  "config-only": { type: "string" }
+};
+var isConfigFlag = (name) => Object.hasOwn(CONFIG_FLAGS, name);
+function requestedConfigTarget(argument, environment2, flag2 = "config") {
+  if (argument !== void 0)
+    return {
+      source: flag2 === "config-only" ? "argument-only" : "argument",
+      path: argument
+    };
+  if (environment2 !== void 0) {
+    return { source: "environment", path: environment2 };
+  }
+  return { source: "search" };
+}
+function originKey({ projectDir, cwd: cwd2, target }) {
+  const scope = target.source === "argument-only" ? "\0only" : "";
+  return `${projectDir}\0${cwd2}\0${target.path ?? ""}${scope}`;
+}
+function chainName(paths2, none2 = "bundled default (no config file loaded)") {
+  return paths2.join(" < ") || none2;
+}
+
+// src/renderer/setting-drafts.ts
+init_globals();
+
+// src/config/setting-table.ts
 init_globals();
 
 // src/config/edit-chrome.ts
 init_globals();
-var import_path_browserify3 = __toESM(require_path_browserify(), 1);
+var import_path_browserify4 = __toESM(require_path_browserify(), 1);
 
 // src/config/presets.ts
 init_globals();
@@ -50978,37 +51028,35 @@ function transposedPalette(base, key) {
   );
 }
 var TRANSPOSED = memoPerPalette();
-function namedTheme(name) {
-  const installed = installedTheme(name);
-  return installed === null ? null : { kind: "decided", name, value: paletteForThemeName(installed) };
+var themes;
+function themeDomain() {
+  return themes ??= {
+    named: (name) => {
+      const installed = installedTheme(name);
+      return installed === null ? null : { kind: "decided", name, value: paletteForThemeName(installed) };
+    },
+    floor: {
+      kind: "decided",
+      name: THEME_FLOOR,
+      value: paletteForThemeName(THEME_FLOOR)
+    },
+    refusal: (name) => `"${name}" names no installed theme${retiredThemeNote(name)}`
+  };
 }
-function decideThemeName(name, where, onUnresolvable) {
-  const named2 = namedTheme(name);
-  if (named2 !== null) return named2;
-  onUnresolvable(
-    ruleFloorMessage(
-      where,
-      "palette",
-      `"${name}" names no installed theme${retiredThemeNote(name)}`
-    )
-  );
-  return themeFloor();
+function slotDomains(declaredStyles) {
+  return {
+    palette: themeDomain(),
+    style: styleDomain(declaredStyles),
+    effect: EFFECT_DOMAIN
+  };
 }
 function resolveThemeSelection(stagedPalette, sessionTheme, globalsPalette) {
   return resolveSelection(
     stagedPalette,
     sessionTheme,
     globalsPalette,
-    themeFloor(),
-    namedTheme
+    themeDomain()
   );
-}
-function themeFloor() {
-  return {
-    kind: "decided",
-    name: THEME_FLOOR,
-    value: paletteForThemeName(THEME_FLOOR)
-  };
 }
 
 // src/config/option-domain.ts
@@ -51083,6 +51131,13 @@ function unknownOptionDomain(from, perConfigDomains) {
 
 // src/config/setting-control.ts
 init_globals();
+var FIXED = { kind: "fixed" };
+var LIVE_THEMES = { kind: "live", retired: retiredThemeSentence };
+function domainLife(domain2) {
+  if (domain2 === "bool" || "min" in domain2 || "from" in domain2) return FIXED;
+  if ("themes" in domain2) return LIVE_THEMES;
+  return domain2;
+}
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS.join(" or ");
@@ -51153,28 +51208,23 @@ function optionPicker(key, name, listKey, from, face) {
   const open2 = `${name}.open`;
   const page2 = menuPageKey(listKey);
   const currentPage = `${page2}.current`;
+  const onCurrentPage = { key: page2, value: PAGE_HOLDING_CURRENT };
   const { template, rows } = face({ apply: name, open: open2, page: page2 });
   return {
     kind: "picker",
     template,
     actions: {
       [name]: { set: key, from },
-      [toggle]: disclosureCycleAction(listKey, name),
+      [toggle]: disclosureCycleAction(ref.key, ref.member),
       [page2]: { set: page2, int: true },
-      [currentPage]: { set: page2, to: PAGE_HOLDING_CURRENT },
+      [currentPage]: { set: onCurrentPage.key, to: onCurrentPage.value },
       [open2]: { do: [toggle, currentPage] }
     },
     variables: {
       [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED),
       [page2]: { kind: "state", key: page2, default: FIRST_PAGE }
     },
-    // [LAW:one-source-of-truth] What `open` writes on a closed list, as the
-    // values themselves. Each is a value one of the actions above declares
-    // for its key, so the click gate admits both.
-    opening: [
-      { key: listKey, value: name },
-      { key: page2, value: PAGE_HOLDING_CURRENT }
-    ],
+    opening: [disclosureOpening(ref), onCurrentPage],
     list: { ref, rows }
   };
 }
@@ -57746,7 +57796,7 @@ var CONFIGURE_GLYPH = "\u{1F527}";
 
 // src/cli-flags.ts
 init_globals();
-var import_path_browserify2 = __toESM(require_path_browserify(), 1);
+var import_path_browserify3 = __toESM(require_path_browserify(), 1);
 var NODE_FLAGS = {
   help: ["-h", "--help"],
   version: ["-V", "--version"]
@@ -58243,16 +58293,12 @@ var menuControl = (name) => {
 var CONTROL_BY_NAME = perSetting(menuControl);
 var CONTROLS = Object.values(CONTROL_BY_NAME);
 var controlsUnder = (place) => CONTROLS.filter((c) => within(c.place, place));
-var placeOpening = (place) => {
-  if (!isSubmenu(place)) return [{ key: TAB_KEY, value: place }];
-  const { key, member } = submenuRef(place);
-  return [
-    ...placeOpening(PLACE[SUBMENUS[place].beside]),
-    { key, value: member }
-  ];
-};
+var placeOpening = (place) => isSubmenu(place) ? [
+  ...placeOpening(PLACE[SUBMENUS[place].beside]),
+  disclosureOpening(submenuRef(place))
+] : [disclosureOpening(tabRef(place))];
 var settingOpening = (name) => [
-  { key: SETTINGS_ANCHOR, value: SETTINGS_OPEN },
+  disclosureOpening(SETTINGS_REF),
   ...placeOpening(PLACE[name]),
   ...CONTROL_BY_NAME[name].control.opening
 ];
@@ -58494,7 +58540,10 @@ function settingsArtifacts(doorGlyph) {
       }
     },
     actions: {
-      [DOOR_TOGGLE]: disclosureCycleAction(SETTINGS_ANCHOR, SETTINGS_OPEN),
+      [DOOR_TOGGLE]: disclosureCycleAction(
+        SETTINGS_REF.key,
+        SETTINGS_REF.member
+      ),
       [DIAGNOSTICS_VIEWING]: {
         set: DIAGNOSTICS_VIEWING,
         int: true,
@@ -58611,9 +58660,10 @@ function settingsArtifacts(doorGlyph) {
   }
   artifacts.variables[TAB_KEY] = disclosureStateVar(TAB_KEY, DISCLOSURE_CLOSED);
   for (const { member, label: label2 } of TABS) {
+    const ref = tabRef(member);
     artifacts.actions[tabToggle(member)] = disclosureCycleAction(
-      TAB_KEY,
-      member
+      ref.key,
+      ref.member
     );
     artifacts.actions[tabSeg(member)] = {
       do: [tabToggle(member), ...TAB_DISARMS]
@@ -58811,26 +58861,28 @@ function slotControl(slot) {
     )
   };
 }
+var configureRef = (placement) => ({
+  variable: EDIT_CONFIGURE_KEY,
+  key: EDIT_CONFIGURE_KEY,
+  member: configureMember(placement)
+});
 function placementOpening(slot) {
   return [
-    { key: EDIT_CONFIGURE_KEY, value: configureMember(slot) },
+    disclosureOpening(configureRef(slot)),
     ...slotControl(slot).control.opening
   ];
 }
 function configureParts(ctx, node, decls) {
   const identity3 = placementIdentityOf(ctx.preset, node);
-  const member = configureMember(identity3);
-  ctx.configured.push(member);
+  const ref = configureRef(identity3);
+  ctx.configured.push(ref.member);
   const { enter, listKey } = configureNames(identity3);
   const fold = `${enter}.fold`;
   ctx.artifacts.actions[fold] = { set: listKey, to: DISCLOSURE_CLOSED };
   ctx.artifacts.actions[enter] = {
     do: [`${enter}.open`, fold]
   };
-  ctx.artifacts.actions[`${enter}.open`] = {
-    set: EDIT_CONFIGURE_KEY,
-    to: member
-  };
+  ctx.artifacts.actions[`${enter}.open`] = { set: ref.key, to: ref.member };
   const drafts = {};
   const controls = Object.entries(decls).map(([name, decl]) => {
     const key = placementDraftKey(identity3, name);
@@ -58866,7 +58918,7 @@ function configureParts(ctx, node, decls) {
   });
   return {
     term: `{{ action "${enter}" "${CONFIGURE_GLYPH}" }}`,
-    ref: { variable: EDIT_CONFIGURE_KEY, key: EDIT_CONFIGURE_KEY, member },
+    ref,
     // One control per row, its list dropping below it when opened.
     body: { kind: "container", direction: "vertical", children: controls },
     drafts
@@ -58938,7 +58990,7 @@ function editableUnit(child, spliced, first2, ctx) {
   ];
 }
 function fileLabel(file) {
-  return import_path_browserify3.default.join(import_path_browserify3.default.basename(import_path_browserify3.default.dirname(file)), import_path_browserify3.default.basename(file));
+  return import_path_browserify4.default.join(import_path_browserify4.default.basename(import_path_browserify4.default.dirname(file)), import_path_browserify4.default.basename(file));
 }
 function insertedUnit(child, insertedBy, spliced, ctx) {
   const decl = ctx.segments[child.name];
@@ -59186,7 +59238,6 @@ function synthesizeEditChrome(config) {
 }
 
 // src/config/setting-table.ts
-init_globals();
 function globalParse(config, field) {
   const row = GLOBAL_FIELDS[field];
   if (row.kind === "session") return row.parse;
@@ -59194,9 +59245,9 @@ function globalParse(config, field) {
     case "theme":
       return installedTheme;
     case "style":
-      return (raw) => namedStyle(raw, config.styles);
+      return styleDomain(config.styles).named;
     case "effect":
-      return namedEffect;
+      return EFFECT_DOMAIN.named;
     case "preset":
       return presetMember(config.presets);
   }
@@ -59204,9 +59255,10 @@ function globalParse(config, field) {
 function placementRow(slot) {
   return {
     ...slot,
+    kind: "placement",
     name: `"${slot.setting}" of placement "${slot.id}"`,
     domain: controlDeclOf(slot.decl).domain,
-    parse: (raw) => parseSettingSpelling(slot.decl, raw) ?? null
+    parse: (raw) => parseSettingSpelling(slot.decl, raw)
   };
 }
 function placementFold(row, raw) {
@@ -59216,18 +59268,16 @@ var TABLES = /* @__PURE__ */ new WeakMap();
 function settingTable(config) {
   const known = TABLES.get(config);
   if (known !== void 0) return known;
-  const globals = Object.fromEntries(
-    CONTROLLED_FIELDS.map((field) => {
-      const name = settingNameOf(field);
-      const row = {
-        key: name,
-        name,
-        domain: settingControlDomain(field),
-        parse: globalParse(config, field)
-      };
-      return [name, row];
-    })
-  );
+  const globals = perSetting((name) => {
+    const field = SETTINGS[name].configKey;
+    return {
+      kind: "global",
+      key: name,
+      name,
+      domain: settingControlDomain(field),
+      parse: globalParse(config, field)
+    };
+  });
   const placements = [
     ...new Map(
       presetNames(config.presets).flatMap(
@@ -59240,164 +59290,16 @@ function settingTable(config) {
     ).values()
   ];
   const table = {
-    rows: new Map([
-      ...Object.values(globals).map((row) => [row.key, row]),
-      ...placements.map((row) => [row.key, row])
-    ]),
+    rows: new Map(
+      [...Object.values(globals), ...placements].map((row) => [row.key, row])
+    ),
     globals,
-    placements
+    placementsOf: (preset) => placements.filter((row) => row.preset === preset),
+    domains: configOptionDomains(config)
   };
   TABLES.set(config, table);
   return table;
 }
-
-// src/config/stale-picks.ts
-var RULE = { kind: "rule" };
-var valued = (spelling) => ({ kind: "value", spelling });
-var rangesThemes = (domain2) => typeof domain2 === "object" && "themes" in domain2;
-function globalBeneath(effective, name) {
-  switch (name) {
-    case "theme":
-    case "style":
-    case "effect": {
-      const selection2 = effective[name];
-      return selection2.kind === "decided" ? valued(selection2.name) : RULE;
-    }
-    case "preset":
-      return valued(effective.preset);
-    default:
-      return valued(settingSpelling(effective[name]));
-  }
-}
-function holds({ row, raw }, domains) {
-  const retired2 = rangesThemes(row.domain) ? retiredThemeSentence(raw) : "";
-  return retired2 === "" ? `It can hold ${describeControlDomain(row.domain, domains, sampledOneOf)}` : retired2;
-}
-var wears = (beneath) => beneath.kind === "value" ? `"${beneath.spelling}"` : "what the config's rule names";
-var NONE = [];
-function stalePicks(config, effective, pick2) {
-  const table = settingTable(config);
-  const decided = [
-    ...SETTING_NAMES.flatMap((name) => {
-      const by = effective.decidedBy[name];
-      return by.kind === "stale" ? [
-        {
-          row: table.globals[name],
-          raw: by.raw,
-          beneath: globalBeneath(effective, name),
-          opens: () => settingOpening(name)
-        }
-      ] : [];
-    }),
-    ...table.placements.flatMap((row) => {
-      if (row.preset !== effective.preset) return [];
-      const folded2 = placementFold(row, pick2(row.key));
-      return folded2.decidedBy.kind === "stale" ? [
-        {
-          row,
-          raw: folded2.decidedBy.raw,
-          beneath: valued(settingSpelling(folded2.value)),
-          opens: () => placementOpening(row)
-        }
-      ] : [];
-    })
-  ];
-  if (decided.length === 0) return NONE;
-  const domains = configOptionDomains(config);
-  return decided.map((pick3) => {
-    const { row, raw, beneath } = pick3;
-    return {
-      key: row.key,
-      held: raw,
-      setting: row.name,
-      message: `Setting ${row.name} holds "${raw}", which it cannot hold, so the bar wears ${wears(beneath)}. ${holds(pick3, domains)}.`,
-      repair: rangesThemes(row.domain) ? { kind: "pick-another", opens: pick3.opens() } : { kind: "reset", to: beneath }
-    };
-  });
-}
-function repairSpan(sessionId2, { key, held, setting, repair }) {
-  if (repair.kind === "pick-another")
-    return diagnosticSpan(
-      "[Pick another]",
-      actionTarget(
-        [
-          {
-            verb: VERB_SET_STATE,
-            args: [
-              sessionId2,
-              DIAGNOSTICS_VIEWING,
-              DIAGNOSTICS_CLOSED,
-              ...repair.opens.flatMap((write) => [write.key, write.value])
-            ]
-          }
-        ],
-        `pick another ${setting}`
-      )
-    );
-  const to = repair.to.kind === "value" ? repair.to.spelling : "the config's rule";
-  return diagnosticSpan(
-    `[Reset to ${to}]`,
-    actionTarget([{ verb: VERB_RELEASE_PICK, args: [sessionId2, key, held] }])
-  );
-}
-
-// src/renderer/render-cache.ts
-init_globals();
-
-// src/config-hint.ts
-init_globals();
-
-// src/utils/user-path.ts
-init_globals();
-var import_path_browserify4 = __toESM(require_path_browserify(), 1);
-function expandHome(p2, home) {
-  return p2 === "~" || p2.startsWith("~/") || p2.startsWith("~\\") ? (typeof home === "function" ? home() : home) + p2.slice(1) : p2;
-}
-function resolveFrom(base, value) {
-  if (!import_path_browserify4.default.isAbsolute(value) && !import_path_browserify4.default.isAbsolute(base))
-    throw new Error(
-      `relative path ${JSON.stringify(value)} needs an absolute base, got ${JSON.stringify(base)}`
-    );
-  return import_path_browserify4.default.resolve(base, value);
-}
-function resolveUserPath(base, p2, home) {
-  return resolveFrom(base, expandHome(p2, home));
-}
-function explicitConfigPath(base, p2, home) {
-  return typeof p2 === "string" && p2 !== "" ? resolveUserPath(base, p2, home) : void 0;
-}
-
-// src/config-hint.ts
-var CONFIG_ENV = "CC_CANDYBAR_CONFIG";
-function detectConfigEnv({ env: env2, home }, cwd2) {
-  return explicitConfigPath(cwd2, env2[CONFIG_ENV], home);
-}
-var CONFIG_FLAGS = {
-  config: { type: "string" },
-  "config-only": { type: "string" }
-};
-var isConfigFlag = (name) => Object.hasOwn(CONFIG_FLAGS, name);
-function requestedConfigTarget(argument, environment2, flag2 = "config") {
-  if (argument !== void 0)
-    return {
-      source: flag2 === "config-only" ? "argument-only" : "argument",
-      path: argument
-    };
-  if (environment2 !== void 0) {
-    return { source: "environment", path: environment2 };
-  }
-  return { source: "search" };
-}
-function originKey({ projectDir, cwd: cwd2, target }) {
-  const scope = target.source === "argument-only" ? "\0only" : "";
-  return `${projectDir}\0${cwd2}\0${target.path ?? ""}${scope}`;
-}
-function chainName(paths2, none2 = "bundled default (no config file loaded)") {
-  return paths2.join(" < ") || none2;
-}
-
-// src/renderer/setting-drafts.ts
-init_globals();
 
 // src/renderer/bundled-presets.ts
 init_globals();
@@ -76774,6 +76676,13 @@ function underThemeDefault(globals, fragment) {
 }
 
 // src/config/effective-globals.ts
+function settingFold(effective, name) {
+  return { value: effective[name], decidedBy: effective.decidedBy[name] };
+}
+function foldedSpelling(value) {
+  if (typeof value !== "object") return settingSpelling(value);
+  return value.kind === "decided" ? value.name : null;
+}
 var laneSwitches = (effective) => perLane((lane) => effective[LANES[lane].switch.setting]);
 function declaredLanes(effective) {
   const switches = laneSwitches(effective);
@@ -76814,8 +76723,11 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
     declared,
     themeDefaultsOf(theme24.value, config.themeDefaults)
   );
-  const valued2 = VALUED_FIELDS.map(
-    (field) => [field, resolveValued(field, staged, sessionPick, globals)]
+  const valued = Object.fromEntries(
+    VALUED_FIELDS.map((field) => [
+      field,
+      resolveValued(field, staged, sessionPick, globals)
+    ])
   );
   const style = resolveStyleSelection(
     staged.style,
@@ -76828,26 +76740,30 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
     sessionPick(settingNameOf("effect")),
     globals.effect
   );
+  const foldOf3 = (name) => {
+    switch (name) {
+      case "preset":
+        return preset;
+      case "theme":
+        return theme24;
+      case "style":
+        return style;
+      case "effect":
+        return effect;
+      default:
+        return valued[name];
+    }
+  };
   return {
     ...Object.fromEntries(
-      valued2.map(([field, folded2]) => [field, folded2.value])
+      VALUED_FIELDS.map((field) => [field, valued[field].value])
     ),
     preset: preset.value,
     presetCustomized: presetCustomized(preset.value),
     theme: theme24.value,
     style: style.value,
     effect: effect.value,
-    decidedBy: {
-      ...Object.fromEntries(
-        valued2.flatMap(
-          ([field, folded2]) => valuedRow(field).kind === "session" ? [[settingNameOf(field), folded2.decidedBy]] : []
-        )
-      ),
-      [settingNameOf("preset")]: preset.decidedBy,
-      [settingNameOf("palette")]: theme24.decidedBy,
-      [settingNameOf("style")]: style.decidedBy,
-      [settingNameOf("effect")]: effect.decidedBy
-    },
+    decidedBy: perSetting((name) => foldOf3(name).decidedBy),
     // [LAW:one-source-of-truth] The separator has no SessionState half, so its chain is `staged ??
     // config` — the same `??`, minus the rungs it does not have.
     separator: staged.default_separator ?? globals.default_separator
@@ -76855,19 +76771,6 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
 }
 
 // src/renderer/setting-drafts.ts
-function spelled(e, name) {
-  const value = e[name];
-  switch (typeof value) {
-    case "boolean":
-      return value ? BOOLEAN_TRUE : BOOLEAN_FALSE;
-    case "number":
-      return String(value);
-    case "string":
-      return value;
-    default:
-      return value.kind === "decided" ? value.name : null;
-  }
-}
 var SETTING_ROWS = Object.entries(SETTINGS);
 var SETTING_KEYS = new Set(
   SETTING_PROJECTIONS.map((p2) => p2.sessionKey)
@@ -76903,12 +76806,12 @@ function baseOf(config, sessionPick) {
 }
 function differing(rows, session, baseOf2, targetOf) {
   return rows.flatMap(([name, row]) => {
-    const value = spelled(session, name);
-    return value === null || value === spelled(baseOf2(name), name) ? [] : [{ ...row, value, target: targetOf(row) }];
+    const value = foldedSpelling(session[name]);
+    return value === null || value === foldedSpelling(baseOf2(name)[name]) ? [] : [{ ...row, value, target: targetOf(row) }];
   });
 }
 function sessionSettingValue(config, sessionPick, name) {
-  return spelled(sessionGlobals(config, sessionPick), name);
+  return foldedSpelling(sessionGlobals(config, sessionPick)[name]);
 }
 function settingDrafts(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
@@ -76931,7 +76834,7 @@ function durableLanding(config, sessionPick, key) {
   };
 }
 function placementDraftsIn(config, preset, sessionPick) {
-  return slotsOf(config, preset).flatMap((row) => {
+  return settingTable(config).placementsOf(preset).flatMap((row) => {
     const { value } = placementFold(row, sessionPick(row.key));
     return settingSpelling(value) === settingSpelling(row.beneath) ? [] : [{ preset, id: row.id, setting: row.setting, key: row.key, value }];
   });
@@ -76944,7 +76847,7 @@ function placementDrafts(config, sessionPick) {
 function placementPickProblems(config, sessionPick, writes2) {
   const written2 = new Map(writes2.map((w) => [w.key, w.value]));
   return presetNames(config.presets).flatMap((preset) => {
-    const slots = slotsOf(config, preset);
+    const slots = settingTable(config).placementsOf(preset);
     const touched = new Set(
       slots.filter((s) => written2.has(s.key)).map((s) => s.id)
     );
@@ -76962,9 +76865,6 @@ function placementPickProblems(config, sessionPick, writes2) {
       );
     });
   });
-}
-function slotsOf(config, preset) {
-  return settingTable(config).placements.filter((p2) => p2.preset === preset);
 }
 function presetSnapshot(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
@@ -76993,21 +76893,23 @@ function themeOwnLook(config, theme24) {
 }
 function themeDefaultSave(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
-  const theme24 = spelled(session, "theme");
+  const theme24 = foldedSpelling(session.theme);
   if (theme24 === null) return { kind: "rule" };
   const own2 = themeOwnLook(config, theme24);
   const declared = presetGlobals(config, session.preset);
   const look = Object.fromEntries(
     THEME_DEFAULT_FIELDS.map((f) => [
       f,
-      spelled(declared[f] === void 0 ? session : own2, f)
+      foldedSpelling((declared[f] === void 0 ? session : own2)[f])
     ])
   );
   return {
     kind: "look",
     theme: theme24,
     look,
-    differs: THEME_DEFAULT_FIELDS.some((f) => look[f] !== spelled(own2, f))
+    differs: THEME_DEFAULT_FIELDS.some(
+      (f) => look[f] !== foldedSpelling(own2[f])
+    )
   };
 }
 function resetLayers(key) {
@@ -77027,7 +76929,7 @@ function fileHeldSettings(raw) {
   return new Set(
     SETTING_PROJECTIONS.map((p2) => p2.configKey).filter(
       (key) => resetLayers(key).fileKeys.some(
-        (fileKey) => holds2(raw, filePath(fileKey))
+        (fileKey) => holds(raw, filePath(fileKey))
       )
     )
   );
@@ -77055,10 +76957,10 @@ function filePath(fileKey) {
   }
   return persistPath(target);
 }
-function holds2(doc, path34) {
+function holds(doc, path34) {
   const [step4, ...rest2] = path34;
   if (step4 === void 0) return doc !== void 0;
-  return typeof doc === "object" && doc !== null && holds2(doc[step4], rest2);
+  return typeof doc === "object" && doc !== null && holds(doc[step4], rest2);
 }
 
 // src/config/config-snapshot.ts
@@ -77140,7 +77042,7 @@ init_globals();
 init_globals();
 var KEPT_FAULTS = "kept";
 var spelledFaults = (faults) => JSON.stringify(faults);
-var faultsNote = (spelled4, last2) => last2 === spelled4 ? KEPT_FAULTS : spelled4;
+var faultsNote = (spelled3, last2) => last2 === spelled3 ? KEPT_FAULTS : spelled3;
 
 // src/renderer/menu-idle.ts
 init_globals();
@@ -78054,7 +77956,7 @@ var shortDigest = (digest2) => digest2.slice(0, SHORT_DIGEST_LENGTH);
 // src/facts/awaited.ts
 init_globals();
 var awaits = (why) => why === "unread";
-var spelled2 = (reading) => reading.kind === "pending" && reading.why === "unread" ? pendingOf("deferred") : reading;
+var spelled = (reading) => reading.kind === "pending" && reading.why === "unread" ? pendingOf("deferred") : reading;
 function awaitingOf(pending2, document) {
   const { seq: seq2 } = document;
   const names = pending2.filter(({ why }) => awaits(why)).map(({ variable }) => variable);
@@ -79045,7 +78947,6 @@ function recordFrom(last2, source) {
 }
 function beginRecord(source, returned2) {
   const placements = /* @__PURE__ */ new Map();
-  const rules = /* @__PURE__ */ new Map();
   return {
     placed: (id2, lines2) => {
       const { drawing: drawing2 } = returned2(id2, lines2);
@@ -79055,8 +78956,7 @@ function beginRecord(source, returned2) {
       );
       return lines2;
     },
-    rule: (slot, name) => rules.set(slot, name),
-    record: (passages) => ({ source, placements, rules, passages })
+    record: (wore, passages) => ({ source, placements, wore, passages })
   };
 }
 var HIDDEN_RECORD = { kind: "hidden" };
@@ -81449,9 +81349,9 @@ function nodeType(kind) {
 
 // src/dsl/parts.ts
 var SELECTION_OF = {
-  palette: "theme",
-  style: "style",
-  effect: "effect"
+  palette: (selections) => selections.theme,
+  style: (selections) => selections.style,
+  effect: (selections) => selections.effect
 };
 var COLOR_PATH = CONFIG_KEY_TO_EFFECTIVE_VAR.get("colorCompatibility");
 var COLOR_FLOOR = "truecolor";
@@ -81485,6 +81385,11 @@ var ViewParts = class {
     this.registry = registry2;
     this.source = source;
     this.view = observable.box(view, { deep: false });
+    this.slots = {
+      palette: this.settling("palette"),
+      style: this.settling("style"),
+      effect: this.settling("effect")
+    };
     this.scope = buildScope(store);
     this.depth = store.derive("drawn depth", "computed", () => {
       const said3 = this.inputAt(COLOR_PATH);
@@ -81516,7 +81421,7 @@ var ViewParts = class {
       get layout() {
         return phase.ruling ? void 0 : layout;
       },
-      ruled: (slot) => this.selections()[SELECTION_OF[slot]].kind !== "decided"
+      ruled: (slot) => SELECTION_OF[slot](this.selections()).kind !== "decided"
     };
     this.layout = this.derive("layout", source.layoutReadsInstant, () => {
       const root = source.roots.get(drawn.preset);
@@ -81568,7 +81473,7 @@ var ViewParts = class {
   gates = /* @__PURE__ */ new Map();
   placements = /* @__PURE__ */ new Map();
   rules = /* @__PURE__ */ new Map();
-  slots = /* @__PURE__ */ new Map();
+  slots;
   // [LAW:one-source-of-truth] What the view draws from (`bind`): its inputs
   // and its slots read it as it stands, never a copy a draw wrote.
   view;
@@ -81629,68 +81534,48 @@ var ViewParts = class {
   colorCompatibility() {
     return this.depth.read();
   }
-  // [LAW:one-source-of-truth] A selection slot's node: the decided name, or
-  // the rule's answer. A rule that reads no instant is kept: settled in the
+  // [LAW:one-source-of-truth] A selection slot's node: the decided selection,
+  // or the rule's answer. A rule that reads no instant is kept: settled in the
   // turn what it reads changes, so a cache policy over the slot's
   // `.effective` re-runs then, never at a draw. A pending answer keeps the
-  // name last settled (the floor before any); a failure is the floor with
+  // member last settled (the floor before any); a failure is the floor with
   // its warning, which every draw reading the slot reports.
   slot(slot) {
-    let node = this.slots.get(slot);
-    if (node === void 0) {
-      let last2;
-      const settle3 = () => {
-        const selection2 = this.selections()[SELECTION_OF[slot]];
-        if (selection2.kind === "decided")
-          return settled2(selection2.name, null, null);
-        const rule = compiledRule(this.source, slot, selection2.source);
-        if (this.source.instant.has(rule.template))
-          return { kind: "per-draw", rule };
-        const outcome = this.rule(rule.template);
-        switch (outcome.kind) {
-          case "named": {
-            let warning = null;
-            last2 = decideSlot(
-              this.source,
-              slot,
-              outcome.name,
-              rule.where,
-              (m) => {
-                warning = m;
-              }
-            );
-            return settled2(last2, warning, null);
-          }
-          case "pending":
-            return settled2(last2 ?? SLOT_FLOORS[slot], null, outcome);
-          case "failed":
-            last2 = SLOT_FLOORS[slot];
-            return settled2(
-              last2,
-              ruleFloorMessage(
-                rule.where,
-                slot,
-                `the rule failed \u2014 ${outcome.error}`
-              ),
-              null
-            );
-        }
-      };
-      let held;
-      node = this.store.derive(`slot ${slot}`, "computed", () => {
-        const next2 = settle3();
-        if (held === void 0 || !sameSlot(held, next2)) held = next2;
-        return held;
-      });
-      this.slots.set(slot, node);
-    }
-    return node.read();
+    return this.slots[slot].read();
+  }
+  settling(slot) {
+    const domain2 = this.source.domains[slot];
+    let last2 = domain2.floor;
+    const settle3 = () => {
+      const selection2 = SELECTION_OF[slot](this.selections());
+      if (selection2.kind === "decided")
+        return { kind: "decided", decided: selection2 };
+      const rule = compiledRule(this.source, slot, selection2.source);
+      if (this.source.instant.has(rule.template))
+        return { kind: "per-draw", rule };
+      const answer2 = ruleAnswer(domain2, rule, this.rule(rule.template), last2);
+      last2 = answer2.decided;
+      return { kind: "kept", answer: answer2 };
+    };
+    let held;
+    return this.store.derive(`slot ${slot}`, "computed", () => {
+      const next2 = settle3();
+      if (held === void 0 || !sameSlot(held, next2)) held = next2;
+      return held;
+    });
   }
   // The name a slot's `.effective` reads: its settled name, or what this
   // draw's rule settled on.
   slotName(slot) {
     const state = this.slot(slot);
-    return state.kind === "settled" ? state.name : this.drawnSlots.get(slot) ?? SLOT_FLOORS[slot];
+    switch (state.kind) {
+      case "decided":
+        return state.decided.name;
+      case "kept":
+        return state.answer.decided.name;
+      case "per-draw":
+        return this.drawnSlots.get(slot) ?? this.source.domains[slot].floor.name;
+    }
   }
   // What a per-draw rule settled on in the draw in progress.
   drawnSlot(slot, name) {
@@ -81830,14 +81715,43 @@ function partsOf(source, store) {
   }
   return parts;
 }
-var settled2 = (name, warning, waited) => ({
-  kind: "settled",
-  name,
-  warning,
-  // Only what the read found: the variable and what it is pending for.
-  waited: waited === null ? null : { variable: waited.variable, why: waited.why }
-});
-var sameSlot = (a, b) => a.kind === "settled" ? b.kind === "settled" && a.name === b.name && a.warning === b.warning && a.waited?.variable === b.waited?.variable && a.waited?.why === b.waited?.why : b.kind === "per-draw" && a.rule === b.rule;
+function ruleAnswer(domain2, rule, outcome, held) {
+  switch (outcome.kind) {
+    case "named":
+      return {
+        ...decideRuleName(domain2, outcome.name, rule.where),
+        waited: null
+      };
+    case "pending":
+      return {
+        decided: held,
+        warning: null,
+        // Only what the read found: the variable and what it is pending for.
+        waited: { variable: outcome.variable, why: outcome.why }
+      };
+    case "failed":
+      return {
+        decided: domain2.floor,
+        warning: ruleFloorMessage(
+          rule.where,
+          domain2.floor,
+          `the rule failed \u2014 ${outcome.error}`
+        ),
+        waited: null
+      };
+  }
+}
+var sameDecided = (a, b) => a.name === b.name && a.value === b.value;
+function sameSlot(a, b) {
+  switch (a.kind) {
+    case "decided":
+      return b.kind === "decided" && sameDecided(a.decided, b.decided);
+    case "kept":
+      return b.kind === "kept" && sameDecided(a.answer.decided, b.answer.decided) && a.answer.warning === b.answer.warning && a.answer.waited?.variable === b.answer.waited?.variable && a.answer.waited?.why === b.answer.waited?.why;
+    case "per-draw":
+      return b.kind === "per-draw" && a.rule === b.rule;
+  }
+}
 function compiledRule(source, slot, rule) {
   const compiled = source.globalExpressions.get(slot)?.get(rule);
   if (compiled === void 0) {
@@ -81846,16 +81760,6 @@ function compiledRule(source, slot, rule) {
     );
   }
   return compiled;
-}
-function decideSlot(source, slot, name, where, warn) {
-  switch (slot) {
-    case "palette":
-      return decideThemeName(name, where, warn).name;
-    case "style":
-      return decideStyleName(name, source.styles, where, warn).name;
-    case "effect":
-      return decideEffectName(name, where, warn).name;
-  }
 }
 var Placement = class {
   // What the walk hands each part: where it draws the placement, then what
@@ -82473,7 +82377,7 @@ function compileDslConfig({
     globalExpressions,
     instant,
     layoutReadsInstant,
-    styles: config.styles,
+    domains: slotDomains(config.styles),
     runtime: actionRuntime,
     views: /* @__PURE__ */ new WeakMap()
   };
@@ -82503,34 +82407,6 @@ function parseExpressionSlot(parse3, path34, source) {
     throw new Error(
       `${path34} is not a valid template: ${e instanceof Error ? e.message : String(e)}`
     );
-  }
-}
-var unreachable = (message) => {
-  throw new Error(`a slot settled on a name its domain refuses: ${message}`);
-};
-function evalRule(slot, rule, parts, warn, frame2) {
-  const name = ruleName(slot, rule, parts.rule(rule.template), warn, frame2);
-  frame2.settled(slot, name);
-  return name;
-}
-function ruleName(slot, rule, outcome, warn, frame2) {
-  switch (outcome.kind) {
-    case "named":
-      return outcome.name;
-    case "pending":
-      frame2.waited(outcome);
-      return frame2.held(slot) ?? SLOT_FLOORS[slot];
-    case "failed":
-      warn({
-        kind: "rule",
-        slot,
-        message: ruleFloorMessage(
-          rule.where,
-          slot,
-          `the rule failed \u2014 ${outcome.error}`
-        )
-      });
-      return SLOT_FLOORS[slot];
   }
 }
 function placementsUnder(node) {
@@ -82583,40 +82459,32 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
     const record3 = beginRecord(source, returnedBy);
     const last2 = recordFrom(selection2.record ?? null, source);
     const waited = /* @__PURE__ */ new Map();
-    const ruleFrame = {
-      held: (slot) => last2?.rules.get(slot),
-      waited: ({ variable, why }) => waited.set(variable, why),
-      settled: record3.rule
+    const perDraw = (slot, rule) => {
+      const domain2 = compiled.domains[slot];
+      const answer2 = ruleAnswer(
+        domain2,
+        rule,
+        parts.rule(rule.template),
+        last2?.wore[slot] ?? domain2.floor
+      );
+      parts.drawnSlot(slot, answer2.decided.name);
+      return answer2;
     };
     const rules = /* @__PURE__ */ new Map();
     const slotted = (slot) => {
       const state = parts.slot(slot);
-      rules.set(slot, state.kind === "settled" ? "kept" : "per-draw");
-      if (state.kind === "settled") {
-        if (state.warning !== null)
-          warn({ kind: "rule", slot, message: state.warning });
-        if (state.waited !== null)
-          waited.set(state.waited.variable, state.waited.why);
-        return state.name;
-      }
-      const name = decideSlot(
-        compiled,
-        slot,
-        evalRule(slot, state.rule, parts, warn, ruleFrame),
-        state.rule.where,
-        (message) => warn({ kind: "rule", slot, message })
-      );
-      parts.drawnSlot(slot, name);
-      return name;
+      if (state.kind === "decided") return state.decided;
+      rules.set(slot, state.kind);
+      const answer2 = state.kind === "kept" ? state.answer : perDraw(slot, state.rule);
+      if (answer2.warning !== null)
+        warn({ kind: "rule", slot, message: answer2.warning });
+      if (answer2.waited !== null)
+        waited.set(answer2.waited.variable, answer2.waited.why);
+      return answer2.decided;
     };
-    const {
-      theme: decidedTheme,
-      style: decidedStyle,
-      effect: decidedEffect
-    } = parts.selections();
-    const theme24 = decidedTheme.kind === "decided" ? decidedTheme : decideThemeName(slotted("palette"), "", unreachable);
-    const style = decidedStyle.kind === "decided" ? decidedStyle : decideStyleName(slotted("style"), config.styles, "", unreachable);
-    const effect = decidedEffect.kind === "decided" ? decidedEffect : decideEffectName(slotted("effect"), "", unreachable);
+    const theme24 = slotted("palette");
+    const style = slotted("style");
+    const effect = slotted("effect");
     const basePalette = theme24.value;
     const palette = transposedPalette(basePalette, style.value);
     parts.publishLook({ basePalette, palette, decor });
@@ -82719,7 +82587,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       };
     });
     const left = motion.memory();
-    const memory = { record: record3.record(left.passages), motion: left.motion };
+    const memory = {
+      record: record3.record({ palette: theme24, style, effect }, left.passages),
+      motion: left.motion
+    };
     const armed = () => rendered.some((row) => row.kind === "menu") || parts.selections().effect.kind === "expression" || transitions || segmentsUnder(root).some(
       ({ settings }) => settings.effect !== FOLLOW_BAR && settings.effect !== EFFECT_FLOOR
     );
@@ -83285,10 +83156,10 @@ function pluginLoadLine(layers, {
   const pluginVariables = declared.length - sources;
   return `config load ${chainName(layers, "<default>")}: projections=${[...projectionsOf(config).keys()].join(",") || "-"} instantSegments=${instantSegments(compiled).join(",") || "-"} instantTemplates=${compiled.instant.size} plugins loaded=${loaded.length} sources=${sources} pluginVariables=${pluginVariables} dropped=${dropped2.length} unplaced=${unreached.length} checkout=${checkoutField}` + loaded.map((p2) => ` +${p2.path} data=${dataOf(p2)}`).join("") + dropped2.map((d) => ` -${d.path} (${d.reason})`).join("") + unreached.map((d) => ` ~${d.path} (${d.reason})`).join("");
 }
-function configLoadedLine(entry, cause, settled3) {
+function configLoadedLine(entry, cause, settled2) {
   const { repo: repo2 } = entry.revision.snapshot;
   const { projectDir, cwd: cwd2 } = entry.origin;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled3} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled2} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 function configDisposeLine(teardown, released) {
   return `config disposed reason=${teardown.reason} released=${released} held=${teardown.held}`;
@@ -84924,7 +84795,7 @@ var unstamped = (fact) => {
 function composePayload(facts, inputs, draw2) {
   const { hookData: hookData2, hints } = inputs;
   const sessionId2 = hookData2.session_id;
-  const { effective, configFacts } = draw2;
+  const { configFacts } = draw2;
   const { configPath, ...settingCounts2 } = configFacts;
   const built = facts.builtins;
   const lanes = {
@@ -84936,7 +84807,7 @@ function composePayload(facts, inputs, draw2) {
     speed: unstamped(built.speed),
     autoCompact: unstamped(built.autocompact),
     git: unstamped(built.git),
-    pr: spelled2(unstamped(built.pr)),
+    pr: spelled(unstamped(built.pr)),
     tmux: unstamped(built.tmux),
     hostName: unstamped(built.hostName),
     hostUser: unstamped(built.hostUser)
@@ -85025,7 +84896,7 @@ function composePayload(facts, inputs, draw2) {
     // one of these each render (for BuildLineOptions/basePalette), and these
     // are those exact values, so a config reading e.g. `.padding.effective`
     // always finds it.
-    ...effectiveInputs(effective),
+    ...draw2.effective,
     history: draw2.history,
     navigation: { back: draw2.back },
     // The live width for feeds and source keys. A waiting request can
@@ -85120,7 +84991,7 @@ function speedPayloadOf(obs) {
   return rates !== void 0 || history !== void 0 ? { ...rates, ...history !== void 0 && { history } } : void 0;
 }
 function instantFacts(builtins, at, calendar) {
-  return { today: todayOf(spelled2(builtins.today), at, calendar) };
+  return { today: todayOf(spelled(builtins.today), at, calendar) };
 }
 function todayOf(fact, at, calendar) {
   if (fact.kind === "pending") return pendingOf(fact.why);
@@ -85562,7 +85433,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
   const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
   const questions = repoQuestions(entry.revision.snapshot.repo, sessionId2);
-  const said3 = (kind, text6) => text6 == null ? [] : [{ about: aboutText(kind, text6), text: text6, copy: text6 }];
+  const said3 = (kind, text6) => text6 == null ? [] : [{ about: aboutText(kind, text6), text: text6, copy: text6, repairs: [] }];
   const { daemon: daemon2 } = document;
   const daemonEvents = daemonEventsAt(daemon2.held, at, drawing2.by);
   const threw2 = daemonEvents.filter(isThrew);
@@ -85577,14 +85448,16 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
       {
         about: aboutKind("load"),
         text: configAccess.error,
-        copy: configAccess.error
+        copy: configAccess.error,
+        repairs: []
       }
     ] : [],
     ...state.dropped.map(
       (e) => ({
         about: aboutSubject("dropped", e.file),
         text: e.message,
-        copy: e.prompt
+        copy: e.prompt,
+        repairs: []
       })
     ),
     ...said3("click", clickShown?.text),
@@ -85595,7 +85468,8 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
       ({ shown }) => ({
         about: aboutSubject("task-threw", shown.about),
         text: shown.event.text,
-        copy: shown.event.text
+        copy: shown.event.text,
+        repairs: []
       })
     )
   ];
@@ -85650,10 +85524,9 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     // settings cannot hold, each with its one repair: read from the session's
     // picks, so the draw after a repair lists none for it.
     ...view.source.stale().map(
-      (pick2) => ({
-        warning: { kind: "stale", message: pick2.message },
-        about: aboutSubject("stale", pick2.key),
-        repair: repairSpan(sessionId2, pick2)
+      ({ pick: pick2, repair }) => ({
+        warning: { kind: "stale", message: pick2.message, repair },
+        about: aboutSubject("stale", pick2.row.key)
       })
     )
   ];
@@ -85665,17 +85538,18 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     errors2,
     questions,
     [
-      ...standing2.map(({ about, warning, repair }) => ({
+      ...standing2.map(({ about, warning }) => ({
         about,
         text: warning.message,
         copy: warning.message,
-        repair
+        repairs: repairsOf(warning)
       })),
       // A render warning is about its whole description.
       ...presentations.warnings(sessionId2, drawing2.by, config).map(({ key, warning }) => ({
         about: aboutText(warning.kind, key),
         text: warning.message,
-        copy: warning.message
+        copy: warning.message,
+        repairs: []
       }))
     ]
   );
@@ -85810,8 +85684,8 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     // How many repositories the bar asked about.
     ask: String(questions.length),
     warn: warned,
-    // What the indicator counted, and whether this frame's warnings moved
-    // its renderer's record (`new`) or matched it (`kept`).
+    // What the indicator counted, and whether this frame's walk warnings
+    // moved its renderer's record (`new`) or matched it (`kept`).
     diag: String(diagnostics.length),
     warnRecord: warningsNew ? "new" : "kept",
     // The message the viewer showed in the body's place, `-` while closed.
@@ -85873,6 +85747,7 @@ function daemonEventsAt(held, at, render3) {
     return hold2 === "over" ? [] : [{ shown, hold: hold2 }];
   });
 }
+var repairsOf = (warning) => warning.kind === "stale" ? [warning.repair] : [];
 var alone = (warning) => ({
   warning,
   about: aboutKind(warning.kind)
@@ -87911,9 +87786,9 @@ function stateKeyShown(config, sessionPick, key) {
   if (setting !== void 0) {
     return sessionSettingValue(config, sessionPick, setting);
   }
-  const placement = settingTable(config).placements.find((p2) => p2.key === key);
-  if (placement !== void 0) {
-    return settingSpelling(placementFold(placement, sessionPick(key)).value);
+  const row = settingTable(config).rows.get(key);
+  if (row?.kind === "placement") {
+    return settingSpelling(placementFold(row, sessionPick(key)).value);
   }
   for (const [, decl] of stateVarDecls(config)) {
     if (decl.key === key) return sessionPick(key) ?? decl.default ?? null;
@@ -88447,7 +88322,7 @@ function writeDrafts(store, layer, pairs2, placements) {
   const before = requireLayerText(into.path, store.read(into.path));
   const { text: text6 } = editedText(into.path, before);
   const under2 = inheritedOf(into);
-  const valued2 = pairs2.reduce(
+  const valued = pairs2.reduce(
     (text7, [key, raw]) => setValue(
       text7,
       valuePathOf(parseDocument(text7), under2, requireValueTarget(key)),
@@ -88462,7 +88337,7 @@ function writeDrafts(store, layer, pairs2, placements) {
     before,
     writtenOnly(
       into,
-      () => withPlacements(valued2, under2, into.path, placements, (text7) => text7)
+      () => withPlacements(valued, under2, into.path, placements, (text7) => text7)
     ),
     refuseHidden
   );
@@ -88472,21 +88347,21 @@ function withPlacements(text6, under2, file, placements, own2) {
   return placements.reduce((prior, { preset, id: id2, setting, value }) => {
     const acc = own2(prior, under2, preset, id2);
     const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id2);
-    const spelled4 = json5Text(value);
+    const spelled3 = json5Text(value);
     const slot = `${placement.path.join(".")}\0${id2}\0${setting}`;
     const rival = landed.get(slot);
-    if (rival !== void 0 && rival.value !== spelled4) {
+    if (rival !== void 0 && rival.value !== spelled3) {
       throw new BadVerbArgs(
         `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id2}.${setting}: reset one of the drafts`
       );
     }
-    landed.set(slot, { preset, value: spelled4 });
+    landed.set(slot, { preset, value: spelled3 });
     const set2 = setPlacementSetting(
       ensureAuthored(acc, placement),
       placement.path,
       id2,
       setting,
-      spelled4
+      spelled3
     );
     if (set2 === null) {
       throw new BadVerbArgs(
@@ -88721,22 +88596,31 @@ var copyDiagnostic = (args, ctx) => {
   ask(ctx, { kind: "copy", session: sid, text: text6 });
 };
 var releasePick = (args, ctx) => {
-  const [key = "", held = ""] = args;
+  const named2 = namedPick(args);
+  if (named2 === null)
+    throw new BadVerbArgs(
+      "release-pick names a setting's key and the spelling held there (shape: <sessionId>/<key>/<held>)"
+    );
+  const { key, held } = named2;
   const sid = ctx.session;
-  if (!settingTable(sessionConfig(ctx)).rows.has(key))
+  const row = settingTable(sessionConfig(ctx)).rows.get(key);
+  if (row === void 0)
     throw new BadVerbArgs(
       `no setting holds a pick at ${JSON.stringify(key)} (shape: <sessionId>/<key>/<held>)`
     );
-  const holds3 = ctx.sessionState.get(sid, key);
-  if (holds3 !== held) {
+  const holds2 = heldBy(ctx.sessionState.get(sid, key), row.parse);
+  if (holds2.kind !== "stale" || holds2.raw !== held) {
     ctx.log(
       "info",
-      `release-pick: ${key} holds ${JSON.stringify(holds3)}, no longer ${JSON.stringify(held)}; nothing released (session=${sid})`
+      `release-pick: ${key} no longer holds the stale ${JSON.stringify(held)}; nothing released (session=${sid})`
     );
     return;
   }
   ctx.sessionState.clear(sid, key);
-  ctx.log("info", `release-pick: ${key} released ${held} (session=${sid})`);
+  ctx.log(
+    "info",
+    `release-pick: ${key} released ${JSON.stringify(held)} (session=${sid})`
+  );
 };
 var setState = (rest2, ctx) => {
   const sid = ctx.session;
@@ -89203,17 +89087,17 @@ var save = (args, ctx) => {
     ].join(" ")} \u2192 ${into.path} (session=${sid})`
   );
 };
-function releaseSaved(ctx, written2, settled3 = {}) {
+function releaseSaved(ctx, written2, settled2 = {}) {
   const sid = ctx.session;
-  const pick2 = settled3.read ?? ((key) => ctx.sessionState.get(sid, key));
+  const pick2 = settled2.read ?? ((key) => ctx.sessionState.get(sid, key));
   const drafted = /* @__PURE__ */ new Set([
     ...settingDrafts(written2, pick2).map((d) => d.sessionKey),
     ...placementDrafts(written2, pick2).map((p2) => p2.key)
   ]);
-  for (const key of settled3.movedOn ?? []) drafted.delete(key);
+  for (const key of settled2.movedOn ?? []) drafted.delete(key);
   const released = [...settingTable(written2).rows].flatMap(([key, row]) => {
-    const raw = pick2(key);
-    return drafted.has(key) || raw === null ? [] : [{ key, stale: row.parse(raw) === null }];
+    const held = heldBy(pick2(key), row.parse);
+    return drafted.has(key) || held.kind === "unset" ? [] : [{ key, stale: held.kind === "stale" }];
   });
   for (const { key } of released) ctx.sessionState.clear(sid, key);
   if (released.length > 0)
@@ -89808,6 +89692,99 @@ function nextDocument(document, held) {
 
 // src/renderer/session-source.ts
 init_globals();
+
+// src/config/stale-picks.ts
+init_globals();
+var RULE = "the config's rule";
+function foldOf2(row, effective, sessionPick) {
+  switch (row.kind) {
+    case "global":
+      return settingFold(effective, row.key);
+    case "placement":
+      return placementFold(row, sessionPick(row.key));
+  }
+}
+function opening(row) {
+  switch (row.kind) {
+    case "global":
+      return settingOpening(row.key);
+    case "placement":
+      return placementOpening(row);
+  }
+}
+function stalePick(row, held, beneath, domains) {
+  const [fallback, resetTo] = beneath === null ? [RULE, RULE] : [`"${beneath}"`, beneath];
+  const can = `It can hold ${describeControlDomain(row.domain, domains, sampledOneOf)}`;
+  const said3 = (holds2) => `Setting ${row.name} holds "${held}", which it cannot hold, so it falls back to ${fallback}. ${holds2}.`;
+  const life = domainLife(row.domain);
+  switch (life.kind) {
+    case "fixed":
+      return {
+        row,
+        held,
+        message: said3(can),
+        repair: { kind: "release", label: `Reset to ${resetTo}` }
+      };
+    case "live":
+      return {
+        row,
+        held,
+        message: said3(life.retired(held) ?? can),
+        repair: {
+          kind: "pick-another",
+          label: "Pick another",
+          opens: opening(row)
+        }
+      };
+  }
+}
+function stalePicks(config, effective, sessionPick) {
+  const table = settingTable(config);
+  return [
+    ...Object.values(table.globals),
+    ...table.placementsOf(effective.preset)
+  ].flatMap((row) => {
+    const { value, decidedBy } = foldOf2(row, effective, sessionPick);
+    return decidedBy.kind === "stale" ? [stalePick(row, decidedBy.raw, foldedSpelling(value), table.domains)] : [];
+  });
+}
+
+// src/renderer/stale-repair.ts
+init_globals();
+function repairClick(sessionId2, { row, held, repair }) {
+  switch (repair.kind) {
+    case "release":
+      return actionTarget([
+        releasePickEffect(sessionId2, { key: row.key, held })
+      ]);
+    case "pick-another":
+      return actionTarget(
+        [
+          {
+            verb: VERB_SET_STATE,
+            args: [
+              sessionId2,
+              DIAGNOSTICS_VIEWING,
+              DIAGNOSTICS_CLOSED,
+              ...repair.opens.flatMap((write) => [write.key, write.value])
+            ]
+          }
+        ],
+        `pick another ${row.name}`
+      );
+  }
+}
+function staleOffer(sessionId2, pick2) {
+  return {
+    pick: pick2,
+    repair: diagnosticSpan(
+      `[${pick2.repair.label}]`,
+      repairClick(sessionId2, pick2)
+    )
+  };
+}
+
+// src/renderer/session-source.ts
 function sessionSource(deps) {
   return ({ sessionId: sessionId2, state, store, requested, configAccess }) => {
     const pick2 = (key) => deps.sessionState.get(sessionId2, key);
@@ -89823,7 +89800,9 @@ function sessionSource(deps) {
     const stale = store.derive(
       "session.stale",
       "computed",
-      () => stalePicks(state.config, effective.read(), pick2)
+      () => stalePicks(state.config, effective.read(), pick2).map(
+        (held) => staleOffer(sessionId2, held)
+      )
     );
     const compose = store.derive(
       "session.compose",
@@ -89838,7 +89817,7 @@ function sessionSource(deps) {
       "computed",
       () => ({
         sources: [...state.sources.keys()],
-        effective: effective.read(),
+        effective: effectiveInputs(effective.read()),
         configFacts: {
           ...settingCounts(state.config, state.fileHeldSettings, pick2),
           configPath: state.configPath,
@@ -89857,7 +89836,7 @@ function sessionSource(deps) {
     return {
       session: sessionId2,
       payload: () => payload.read(),
-      effective: () => draw2.read().effective,
+      effective: () => effective.read(),
       stale: () => stale.read(),
       facts: document,
       // [LAW:types-are-the-program] A digest the document does not carry is a
@@ -89868,7 +89847,7 @@ function sessionSource(deps) {
       env: (name) => ownValue(document().env, name) ?? UNREAD_ENV,
       hints: () => compose.read().hints,
       failure: () => document().stampFailure,
-      selections: () => draw2.read().effective
+      selections: () => effective.read()
     };
   };
 }
@@ -90064,10 +90043,10 @@ function mainRenderer(parts, stores) {
     configs: []
   };
   let wake = null;
-  const opening2 = /* @__PURE__ */ new Set();
+  const opening3 = /* @__PURE__ */ new Set();
   const openWaiting = (session) => () => {
     openSession(parts, session);
-    opening2.delete(session);
+    opening3.delete(session);
   };
   const commands = {
     stats: () => ({
@@ -90078,7 +90057,7 @@ function mainRenderer(parts, stores) {
         sessionState: parts.sessionStats(),
         menuIdle: menuIdle.stats(),
         rendererTurns: {
-          parked: opening2.size,
+          parked: opening3.size,
           presents: deliveries.size,
           deferrals: time.deferrals()
         },
@@ -90162,7 +90141,7 @@ function mainRenderer(parts, stores) {
           const editMoved = parts.edits.moved(session, origin);
           if (editMoved || previous2 !== null && originKey(previous2.durable.origin) !== originKey(origin))
             parts.renderCache.retireSession(session);
-          opening2.add(session);
+          opening3.add(session);
           if (!parts.renderCache.holdsConfig(origin)) {
             record3.push(["parked", "context"]);
             return;
@@ -90173,7 +90152,7 @@ function mainRenderer(parts, stores) {
       }
       case "config": {
         const key = originKey(event.origin);
-        const sessions = [...opening2].filter(
+        const sessions = [...opening3].filter(
           (session) => originKey(parts.worldStates.requestOf(session).requested) === key
         );
         runEach([
@@ -90194,7 +90173,7 @@ function mainRenderer(parts, stores) {
             `config is pending for session ${JSON.stringify(current.hookData.session_id)}`
           );
         const { frame: frame2, delivery, displayedEvents, awaiting, trouble } = answerRequest(parts, current, event.context.hints, record3);
-        opening2.delete(current.hookData.session_id);
+        opening3.delete(current.hookData.session_id);
         effects.push({
           kind: "present",
           id: prepare2(delivery),
@@ -90213,7 +90192,7 @@ function mainRenderer(parts, stores) {
           record3.push(["world-state", "no-live-session"]);
         return;
       case "retire":
-        opening2.delete(event.session);
+        opening3.delete(event.session);
         parts.edits.retire(event.session);
         retireSession(parts, event.session);
         return;
@@ -90513,8 +90492,8 @@ function build(inputs, turnLog) {
         // daemon.log with its cause — the operator's only record of why a load
         // ran, and whether a save was picked up cleanly, kept rendering
         // last-known-good behind an error, or resolved to a different file.
-        onReload: (entry, sessions, cause, settled3) => {
-          log("info", configLoadedLine(entry, cause, settled3));
+        onReload: (entry, sessions, cause, settled2) => {
+          log("info", configLoadedLine(entry, cause, settled2));
           for (const sessionId2 of sessions)
             feeds.wake(sessionId2, "reload", time.tick);
         },
@@ -90845,18 +90824,18 @@ var import_node_string_decoder = __toESM(require_string_decoder(), 1);
 init_globals();
 init_timers();
 function clockOver(source, report2) {
-  const settle3 = (task, settled3) => void Promise.resolve(settled3).catch(
+  const settle3 = (task, settled2) => void Promise.resolve(settled2).catch(
     (thrown2) => report2(task, thrown2, source.now())
   );
   const run2 = (task, fire) => () => {
-    let settled3;
+    let settled2;
     try {
-      settled3 = fire();
+      settled2 = fire();
     } catch (thrown2) {
       report2(task, thrown2, source.now());
       return;
     }
-    settle3(task, settled3);
+    settle3(task, settled2);
   };
   return {
     now: () => source.now(),
@@ -90870,13 +90849,13 @@ function clockOver(source, report2) {
     },
     defer: (task, fire) => source.turn(run2(task, fire)),
     detach: (task, fire) => {
-      let settled3;
+      let settled2;
       try {
-        settled3 = fire();
+        settled2 = fire();
       } catch (thrown2) {
-        settled3 = Promise.reject(thrown2);
+        settled2 = Promise.reject(thrown2);
       }
-      settle3(task, settled3);
+      settle3(task, settled2);
     },
     failed: (task, thrown2) => settle3(task, Promise.reject(thrown2))
   };
@@ -91179,15 +91158,15 @@ function spawnErrorText(err, chosen) {
 }
 var RATE_LIMITS = {
   // Click verbs: a misbehaving template emitting many clickable links + a
-  // user rapid-clicking = unbounded helpers. One spawn per second is enough
-  // for any human click cadence.
-  "click.pbcopy": 1e3,
-  "click.open": 1e3,
-  // A double-click is refused rather than typing and submitting its command
-  // twice. Daemon-wide, so two sessions typing in one second collide. Only
-  // the typing is limited: a click the pane refused typed
-  // nothing, so clicking again once the dialog is closed goes through.
-  "claude-input.type": 1e3
+  // user rapid-clicking = unbounded helpers. A double-click lands well inside
+  // half a second, and no one clicks two things that fast.
+  "click.pbcopy": 500,
+  "click.open": 500,
+  // A double-click types and submits its command once: the second click is
+  // swallowed. Daemon-wide, so two sessions typing in half a second collide.
+  // Only the typing is limited: a click the pane refused typed nothing, so
+  // clicking again once the dialog is closed goes through.
+  "claude-input.type": 500
 };
 function checkRateLimit(lastStartAt, category, now3) {
   const minIntervalMs = RATE_LIMITS[category];
@@ -91223,7 +91202,7 @@ function rateLimitedResult(category, minIntervalMs, sinceLastMs) {
     stderr: "",
     exitCode: null,
     signal: null,
-    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last start ${Math.round(sinceLastMs)}ms ago`
+    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`
   };
 }
 function track(state, work) {
@@ -91235,6 +91214,8 @@ function admit(state, category, signal) {
   const refusal2 = refusalOf(state, category, signal);
   if (refusal2 !== null) {
     state.scope.stats?.onRefused(category);
+    if (refusal2.reason === "rate-limited")
+      state.lastStartAt.set(category, state.scope.clock.monotonic());
     return refusal2;
   }
   state.lastStartAt.set(category, state.scope.clock.monotonic());
@@ -91530,7 +91511,7 @@ async function launchPiped(state, opts, pipes) {
       "stderr"
     );
     const output = () => ({ stdout: stdout2.take(), stderr: stderr2.take() });
-    let settled3 = false;
+    let settled2 = false;
     let timer = null;
     let killTimer = null;
     let groupEndTimer = null;
@@ -91542,8 +91523,8 @@ async function launchPiped(state, opts, pipes) {
       state.inFlight.delete(onAbort);
     };
     const finish = (deliver2) => {
-      if (settled3) return;
-      settled3 = true;
+      if (settled2) return;
+      settled2 = true;
       timer?.();
       killTimer?.();
       groupEndTimer?.();
@@ -91588,7 +91569,7 @@ async function launchPiped(state, opts, pipes) {
     };
     const concludeWithGroup = () => conclude(child.exitCode, child.signalCode);
     const concludeNextTurn = () => {
-      if (!settled3)
+      if (!settled2)
         concludeTurn ??= clock.defer(tasks.conclude, concludeWithGroup);
     };
     const groupEnded = () => {
@@ -91599,7 +91580,7 @@ async function launchPiped(state, opts, pipes) {
     };
     if (group !== void 0) {
       const awaitGroupEnd = (delayMs) => {
-        if (settled3 || guarded === void 0) return;
+        if (settled2 || guarded === void 0) return;
         if (spawner.groupGone(group)) {
           groupEnded();
           return;
@@ -91611,7 +91592,7 @@ async function launchPiped(state, opts, pipes) {
         );
       };
       afterExit(tasks.groupEnd, () => {
-        if (settled3) return;
+        if (settled2) return;
         if (terminated !== null) awaitGroupEnd(GROUP_END_POLL_MIN_MS);
         else
           groupEndTimer = clock.defer(
@@ -94019,12 +94000,12 @@ var KeyedSource = class {
   // and a refresh that throws past it is its clock task's, which every bar
   // shows, so its caller reports none. A declaration that THROWS is a bug
   // neither saw, reported by the session's declaration (declareLanes).
-  declare(holds3, input) {
+  declare(holds2, input) {
     if (this.closed)
       return settledLane(failed(`${this.spec.name} closed`, "read"));
     const key = this.spec.keyOf(input);
     const entry = this.touched(key) ?? this.firstRead(this.created(key, input));
-    holds3.take(`${this.spec.name}:${key}`, () => this.hold(entry));
+    holds2.take(`${this.spec.name}:${key}`, () => this.hold(entry));
     return { current: () => currentOf(entry) };
   }
   // [LAW:one-source-of-truth] The one supersede rule (SOURCES-AND-FRAMES.md):
@@ -94570,7 +94551,7 @@ var SourceRuns = class {
   // standing fault, so the bar draws the source's fallback beside a ⚠ that
   // says why. A shell run for a session whose environment the host does not
   // hold is refused the same way: the host's own is never a session's.
-  declare(holds3, judged, environment2) {
+  declare(holds2, judged, environment2) {
     const { digest: digest2 } = judged;
     const run2 = sessionRunOf(judged, environment2);
     if (run2.kind === "failed") {
@@ -94578,7 +94559,7 @@ var SourceRuns = class {
       return { digest: digest2, current: () => lane2.current(), fault: () => run2.reason };
     }
     const held = run2.value;
-    const lane = this.byKind[held.run.identity.read.kind].declare(holds3, held);
+    const lane = this.byKind[held.run.identity.read.kind].declare(holds2, held);
     return environmentOutput(
       {
         digest: digest2,
@@ -94602,11 +94583,11 @@ var SourceRuns = class {
     this.watchMgr.dispose();
   }
 };
-function declareRuns(sourceRuns, holds3, runs, environment2, take) {
+function declareRuns(sourceRuns, holds2, runs, environment2, take) {
   return new Map(
     [...runs].map(([digest2, judged]) => [
       digest2,
-      take(digest2, () => sourceRuns.declare(holds3, judged, environment2))
+      take(digest2, () => sourceRuns.declare(holds2, judged, environment2))
     ])
   );
 }
@@ -94671,7 +94652,7 @@ function gitAt({
     hookData2.workspace?.project_dir
   ];
 }
-function declareLanes(owners, holds3, facts, sources) {
+function declareLanes(owners, holds2, facts, sources) {
   const { environment: environment2 } = facts;
   const pane = paneHint(facts.hints.tmux);
   const faults = [];
@@ -94686,18 +94667,18 @@ function declareLanes(owners, holds3, facts, sources) {
   const lanes = {
     git: declare(
       "git",
-      () => owners.gitProvider.declare(holds3, ...gitAt(facts))
+      () => owners.gitProvider.declare(holds2, ...gitAt(facts))
     ),
-    tmux: pane === null ? settledLane(ABSENT2) : declare("tmux", () => owners.tmuxService.declare(holds3, pane)),
-    hostName: declare("host.name", () => owners.hostService.declareName(holds3)),
-    hostUser: declare("host.user", () => owners.hostService.declareUser(holds3)),
+    tmux: pane === null ? settledLane(ABSENT2) : declare("tmux", () => owners.tmuxService.declare(holds2, pane)),
+    hostName: declare("host.name", () => owners.hostService.declareName(holds2)),
+    hostUser: declare("host.user", () => owners.hostService.declareUser(holds2)),
     today: declare(
       "today",
-      () => owners.usageStore.declareToday(holds3, facts.hints.claudeConfigDir)
+      () => owners.usageStore.declareToday(holds2, facts.hints.claudeConfigDir)
     ),
     transcript: declare(
       "transcript",
-      () => owners.transcriptLanes.declare(holds3, {
+      () => owners.transcriptLanes.declare(holds2, {
         session: facts.hookData.session_id,
         transcript: facts.hookData.transcript_path,
         settings: settingsPathOf(facts.hints, owners.home)
@@ -94711,7 +94692,7 @@ function declareLanes(owners, holds3, facts, sources) {
         declare(
           name,
           () => owners.managedStorage.declare(
-            holds3,
+            holds2,
             folder,
             facts.hookData.session_id
           )
@@ -94722,7 +94703,7 @@ function declareLanes(owners, holds3, facts, sources) {
     // a declared run's own lane carries its watch's fault.
     runs: declareRuns(
       owners.sourceRuns,
-      holds3,
+      holds2,
       sources.runs,
       environment2,
       (digest2, take) => ({
@@ -96030,9 +96011,9 @@ function recordingCommandOf(value) {
 
 // src/daemon/reply.ts
 var toldAtOnce = (urlV, verdict, land) => awaitsVerdict(urlV) ? { when: "at-once", verdict, land } : { when: "never", land };
-function replyOf(resp, exitAfterFlush = null, settled3 = NOTHING_TO_SETTLE) {
+function replyOf(resp, exitAfterFlush = null, settled2 = NOTHING_TO_SETTLE) {
   const { sent, frame: frame2, unsent } = framedResponse(resp);
-  return { resp: sent, frame: frame2, unsent, exitAfterFlush, settled: settled3 };
+  return { resp: sent, frame: frame2, unsent, exitAfterFlush, settled: settled2 };
 }
 var stay = (resp) => replyOf(resp);
 function renderRecord(rendered) {
@@ -96753,10 +96734,10 @@ async function handleClick(parts, {
     desktop
   };
 }
-function apartDesktop(settled3) {
+function apartDesktop(settled2) {
   const desktop = [];
   const answered = [];
-  for (const outcome of settled3)
+  for (const outcome of settled2)
     if (outcome.kind === "desktop") desktop.push(outcome.act);
     else answered.push(outcome);
   return { desktop, answered };
@@ -97097,8 +97078,8 @@ var GitDataProvider = class {
   // lane carries; one that throws past that is its clock task's, which every
   // bar shows. So its caller reports none. A declaration that THROWS is a bug
   // neither saw, reported by the view's declaration (declareLanes).
-  declare(holds3, workingDir, projectDir) {
-    const asked = this.asked(holds3, workingDir, projectDir);
+  declare(holds2, workingDir, projectDir) {
+    const asked = this.asked(holds2, workingDir, projectDir);
     if (asked.kind === "settled") return settledLane(asked.outcome);
     const { state } = asked;
     if (state.value.reading.get().kind === "pending") this.misses++;
@@ -97112,11 +97093,11 @@ var GitDataProvider = class {
   // that was mid-wait) would otherwise build a repo, and its watch, that
   // nothing drops, whose period re-arms after every pass while that home
   // holds it.
-  asked(holds3, workingDir, projectDir) {
+  asked(holds2, workingDir, projectDir) {
     if (this.closed) return { kind: "settled", outcome: CLOSED };
     const dir = this.resolution(workingDir, projectDir);
     if (dir.kind !== "ok") return { kind: "settled", outcome: dir };
-    return { kind: "asked", state: this.ask(dir.value, holds3) };
+    return { kind: "asked", state: this.ask(dir.value, holds2) };
   }
   // A watch's window, whatever it says: the repo changed since any read in
   // flight began.
@@ -97248,13 +97229,13 @@ var GitDataProvider = class {
   // first ask, held by `holds` before any pass is queued, so the pass sees its
   // reader, and a first value and the PR's first key ride one pass (which reads
   // the remote beside the value).
-  ask(root, holds3) {
+  ask(root, holds2) {
     const known = this.repos.get(root);
     if (known !== void 0) this.touch(known);
     const state = known ?? this.built(root);
     const before = state.asked.size;
     if (known === void 0) state.asked.add("first");
-    holds3.take(holdKey(root), () => this.hold(state));
+    holds2.take(holdKey(root), () => this.hold(state));
     this.queue(state, before);
     return state;
   }
@@ -98515,10 +98496,10 @@ var SessionUsageStore = class {
   // no scan has answered starts its first one now — before the request or the
   // frame that reads it. The lane answers the set's day sums once a scan has
   // answered; which day of them is the draw's (`projectToday`).
-  declareToday(holds3, claudeConfigDir2) {
+  declareToday(holds2, claudeConfigDir2) {
     if (this.closed) return settledLane(failed("usage store closed", "read"));
     const claudePaths = getClaudePaths(claudeConfigDir2, this.host.home);
-    const scans = this.scans.declare(holds3, claudePaths);
+    const scans = this.scans.declare(holds2, claudePaths);
     const set2 = this.daySet(claudePaths);
     return {
       current: () => {
@@ -99876,7 +99857,7 @@ init_globals();
 var serverObserverHookPrefix = "ccb_observer_";
 var GUARD_MISS = "ccb-server-replaced";
 var guardMissed = (stderr2) => stderr2.trim() === `unknown command: ${GUARD_MISS}`;
-var spelled3 = (commands) => commands.map((command2) => command2.map(singleQuoted).join(" ")).join(" ; ");
+var spelled2 = (commands) => commands.map((command2) => command2.map(singleQuoted).join(" ")).join(" ; ");
 var kept2 = (word2) => word2.endsWith(";") ? `${word2.slice(0, -1)}\\;` : word2;
 var argvOf = (commands) => commands.flatMap((command2, i) => [
   ...i === 0 ? [] : [";"],
@@ -99886,7 +99867,7 @@ var onServer = (server, commands) => [
   "if-shell",
   "-F",
   `#{==:#{pid},${server}}`,
-  spelled3(commands),
+  spelled2(commands),
   GUARD_MISS
 ];
 function invocation(socket, args, category, stdinInput) {
@@ -99984,8 +99965,8 @@ var TmuxService = class {
   // [LAW:types-are-the-program] Takes the pane to ask about. "Not in tmux" is
   // the caller's fact (the hint is null), so there is no pane-less call to
   // answer.
-  declare(holds3, hint) {
-    return this.names.declare(holds3, hint);
+  declare(holds2, hint) {
+    return this.names.declare(holds2, hint);
   }
   getStats() {
     return this.names.stats();
@@ -100053,11 +100034,11 @@ var HostService = class {
       read: () => syscall("user", opts.reads.username)
     });
   }
-  declareName(holds3) {
-    return this.name.declare(holds3, null);
+  declareName(holds2) {
+    return this.name.declare(holds2, null);
   }
-  declareUser(holds3) {
-    return this.user.declare(holds3, null);
+  declareUser(holds2) {
+    return this.user.declare(holds2, null);
   }
   // How many of its two sources a view holds now.
   held() {
@@ -100489,8 +100470,8 @@ var ManagedStorage = class {
   // A session's declaration of one session's file: held at (folder, session
   // id) until the session's next declaration takes it no more. If its folder
   // demand leaves first, the remaining lane refreshes as absent.
-  declare(holds3, folder, sessionId2) {
-    return this.sessions.declare(holds3, { folder, sessionId: sessionId2 });
+  declare(holds2, folder, sessionId2) {
+    return this.sessions.declare(holds2, { folder, sessionId: sessionId2 });
   }
   // [LAW:one-source-of-truth] The keyed source's one supersede: a program run
   // for the session is about to write this file.
@@ -100790,8 +100771,8 @@ var TranscriptLanes = class {
   source;
   // [LAW:single-enforcer] A session's declaration of its lanes: `holds` takes
   // the entry, so a session no entry follows yet starts its first read now.
-  declare(holds3, followed) {
-    return this.source.declare(holds3, followed);
+  declare(holds2, followed) {
+    return this.source.declare(holds2, followed);
   }
   stats() {
     return this.source.stats();
@@ -102541,10 +102522,10 @@ var sourcesOf2 = (subscriptions, prior) => ({
 var sameSources = (a, b) => a.plugins.size === b.plugins.size && [...a.plugins].every(([name, folder]) => b.plugins.get(name) === folder) && a.runs.size === b.runs.size && [...a.runs.keys()].every((digest2) => b.runs.has(digest2)) && a.env.length === b.env.length && a.env.every((name, i) => b.env[i] === name);
 function release2({
   stop: stop2,
-  holds: holds3
+  holds: holds2
 }) {
   stop2();
-  holds3.close();
+  holds2.close();
 }
 var Collector = class {
   constructor(deps) {
@@ -102766,13 +102747,13 @@ var Collector = class {
     );
   }
   reader(keys3) {
-    const holds3 = new Holds();
-    const declared = observable.box(this.declared(keys3, holds3), {
+    const holds2 = new Holds();
+    const declared = observable.box(this.declared(keys3, holds2), {
       deep: false
     });
     const owners = computed(() => this.read(declared.get()));
     return {
-      holds: holds3,
+      holds: holds2,
       declared,
       inputs: computed(() => ({
         owners: owners.get(),
@@ -102815,17 +102796,17 @@ var Collector = class {
   // is released (`Holds.declare`).
   // [LAW:no-silent-failure] A declaration that throws keeps the holds it had,
   // and its lanes answer its failure, naming the cause, which is logged here.
-  declared({ session, request: request2, subscriptions }, holds3) {
+  declared({ session, request: request2, subscriptions }, holds2) {
     const sid = JSON.stringify(session);
     try {
       const {
         result: { lanes, faults },
         acquired,
         released
-      } = holds3.declare(
+      } = holds2.declare(
         () => declareLanes(
           this.deps.owners,
-          holds3,
+          holds2,
           locatorOf(request2),
           subscriptions
         )
@@ -102835,7 +102816,7 @@ var Collector = class {
       if (acquired + released > 0)
         this.deps.log(
           "info",
-          `session declared sid=${sid} acquired=${acquired} released=${released} held=${holds3.size}`
+          `session declared sid=${sid} acquired=${acquired} released=${released} held=${holds2.size}`
         );
       return { ...request2, lanes };
     } catch (e) {
@@ -103241,12 +103222,12 @@ var FrameFeeds = class {
   }
   // The frames a renderer's turn drew: each kept as its session's last, and
   // sent to each of its subscribers whose lane's answer it changed.
-  took(renderer, frames, settled3) {
+  took(renderer, frames, settled2) {
     for (const pushed of frames) {
       const { session, frame: frame2 } = pushed;
       const watched = this.watched.get(session);
       if (watched === void 0) {
-        settled3(pushed, false);
+        settled2(pushed, false);
         continue;
       }
       let encoded;
@@ -103269,25 +103250,25 @@ var FrameFeeds = class {
       }
       watched.last = encoded;
       if (drawn) {
-        this.publish(session, watched, encoded, (ok3) => settled3(pushed, ok3));
+        this.publish(session, watched, encoded, (ok3) => settled2(pushed, ok3));
       } else {
         this.publish(session, watched, encoded);
-        settled3(pushed, false);
+        settled2(pushed, false);
       }
     }
   }
-  publish(session, watched, encoded, settled3) {
+  publish(session, watched, encoded, settled2) {
     const subscribers = [...watched.followers.keys()];
     let remaining = subscribers.length;
     let complete = false;
-    const done = settled3 && ((delivered) => {
+    const done = settled2 && ((delivered) => {
       if (complete) return;
       if (delivered || --remaining === 0) {
         complete = true;
-        settled3(delivered);
+        settled2(delivered);
       }
     });
-    if (remaining === 0) settled3?.(false);
+    if (remaining === 0) settled2?.(false);
     for (const sub2 of subscribers)
       this.send(session, watched, sub2, encoded, done);
   }
@@ -104313,11 +104294,13 @@ var clickLaunchVia = (launcher) => (launch) => launcher.launch({
 async function clickLaunch(launch, opts, what, said3) {
   const result = await launch(opts);
   if (result.ok) return { outcome: { kind: "ok" }, said: said3 };
+  if (result.reason === "rate-limited")
+    return { outcome: { kind: "ok" }, said: failureText(result) };
   if (result.reason === "aborted") {
     const reason2 = new DaemonClosing(what).message;
     return { outcome: { kind: "closing", reason: reason2 }, said: reason2 };
   }
-  const reason = result.reason === "rate-limited" ? `${what} not run: ${failureText(result)}` : `${what} failed (${failureText(result)})`;
+  const reason = `${what} failed (${failureText(result)})`;
   return { outcome: { kind: "failed", reason }, said: reason };
 }
 
@@ -106276,7 +106259,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         turn.kind === "threw" ? turn : { kind: "answered", event: input.event }
       );
     recordTaken("turn record", () => collector.recorded(turn.record));
-    const { settled: settled3, configFailure } = await landInSlot(
+    const { settled: settled2, configFailure } = await landInSlot(
       input.event,
       output,
       captures,
@@ -106290,7 +106273,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         ...turn,
         ...configFailure === null ? {} : { configFailure }
       },
-      settled: settled3.finally(
+      settled: settled2.finally(
         () => void recordTaken("session release", release3)
       )
     };
@@ -106388,20 +106371,20 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           reason: `not performed: ${configOutcome.reason}`
         }
       );
-      const settled4 = acted.then((outcome) => settle3(act, outcome));
-      if (outlives(act)) unawaited("act", () => settled4);
+      const settled3 = acted.then((outcome) => settle3(act, outcome));
+      if (outlives(act)) unawaited("act", () => settled3);
       else {
-        owed.push(settled4);
+        owed.push(settled3);
         before = acted;
       }
     }
-    const settled3 = Promise.all([
+    const settled2 = Promise.all([
       Promise.all(waited),
       Promise.all(reloaded),
       Promise.all(owed)
     ]).then(([caused, , own2]) => [...caused.flat(), ...own2]);
     for (const origin of unreceived) markUnreceived(origin);
-    return { settled: settled3, configFailure };
+    return { settled: settled2, configFailure };
   };
   const landConfig = (changes, answers) => {
     try {
@@ -106461,15 +106444,15 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           ({ frame: frame2 }) => frame2.kind === "drawn" ? [frame2.receipt] : []
         )
       );
-      const settled3 = ({ session, frame: frame2 }, delivered) => {
+      const settled2 = ({ session, frame: frame2 }, delivered) => {
         if (frame2.kind === "drawn" && owed.delete(frame2.receipt))
           receipt(
             { session, id: frame2.receipt },
             delivered ? null : "no subscriber took the frame"
           );
       };
-      if (recordTaken("frames", () => collector.frames(frames, settled3)) === null)
-        for (const frame2 of frames) settled3(frame2, false);
+      if (recordTaken("frames", () => collector.frames(frames, settled2)) === null)
+        for (const frame2 of frames) settled2(frame2, false);
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named2 = [];
@@ -106552,7 +106535,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         settled: Promise.resolve([{ kind: "failed", reason: made.message }])
       };
     const input = stamped(made);
-    const { received, turn, settled: settled3 } = await inSlot(
+    const { received, turn, settled: settled2 } = await inSlot(
       input,
       0,
       ACTS_ON_DAEMON,
@@ -106565,7 +106548,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         reason: turn.failure.message
       }
     ] : [];
-    const outcomes = settled3.then((outcomes2) => [...threw2, ...outcomes2]);
+    const outcomes = settled2.then((outcomes2) => [...threw2, ...outcomes2]);
     return turn.kind === "threw" && !received ? {
       kind: "unreceived",
       failure: turn.failure,
@@ -106619,14 +106602,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const settleInSlot = async (effect, outcome, slot) => {
     const input = stamped(doneOf(effect, outcome));
-    const { turn, settled: settled3 } = await inSlot(
+    const { turn, settled: settled2 } = await inSlot(
       input,
       0,
       ACTS_ON_DAEMON,
       slot.under("done")
     );
     record3(input.event, [["effect", String(effect.id)]], turn);
-    return { settled: settled3.then(() => outcome) };
+    return { settled: settled2.then(() => outcome) };
   };
   const record3 = (event, about, delivered) => {
     const session = event === null ? null : sessionOfEvent(event);
@@ -106660,7 +106643,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       held.count++;
       pendingClicks.set(held.session, held);
     }
-    return inMailbox(async (queuedMs, holds3) => {
+    return inMailbox(async (queuedMs, holds2) => {
       let restore;
       try {
         let made;
@@ -106702,7 +106685,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         }
         if (!starting && startFailure !== null && made.event.kind !== "effect-done")
           return { event: null, slotted: unanswered(startFailure, queuedMs) };
-        holds3(made.event.kind);
+        holds2(made.event.kind);
         const slotted = await inSlot(
           stamped(made),
           queuedMs,
@@ -106793,7 +106776,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     due: async () => {
       const {
         event,
-        slotted: { turn, settled: settled3 }
+        slotted: { turn, settled: settled2 }
       } = await throughSlot(
         () => wake.closed() ? {
           kind: "closing",
@@ -106809,7 +106792,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         ACTS_ON_DAEMON,
         "scheduled"
       );
-      unawaited("due acts", () => settled3);
+      unawaited("due acts", () => settled2);
       record3(event, [], turn);
       return turn;
     },
@@ -106820,8 +106803,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   });
   return {
     name,
-    recordingBoundary: (operation) => inMailbox(async (_queued, holds3) => {
-      holds3("recording");
+    recordingBoundary: (operation) => inMailbox(async (_queued, holds2) => {
+      holds2("recording");
       return operation();
     }),
     answer: answer2,
@@ -108958,13 +108941,13 @@ function createDaemon(inputs) {
           });
           aggregate();
         },
-        frames: (frames, settled3) => {
+        frames: (frames, settled2) => {
           const routed = frames.filter((frame2) => {
             if (nameOf4(frame2.session) === name) return true;
-            settled3(frame2, false);
+            settled2(frame2, false);
             return false;
           });
-          frameFeeds.took(name, routed, settled3);
+          frameFeeds.took(name, routed, settled2);
         },
         stored: (writes2) => stores.take(writes2),
         holding: (session) => collector.holding(session),
@@ -109726,10 +109709,7 @@ async function type2(launcher, hint, line) {
     line
   );
   if (run2.kind === "gone") return { kind: "refused", reason: run2.reason };
-  return run2.kind === "ok" ? { kind: "typed" } : {
-    kind: "refused",
-    reason: `cc-candybar typed a command moments ago \u2014 click again in a second (${run2.reason})`
-  };
+  return { kind: "typed" };
 }
 function productionClaudeInputEdge(launcher) {
   return {
@@ -109838,9 +109818,9 @@ var command = (...words3) => words3.map(singleQuoted).join(" ");
 var paneIds = "#{session_id} #{window_id} #{pane_id}";
 var nameOf3 = (token) => serverObserverHookPrefix + token;
 var actionOf = (token) => "@" + nameOf3(token);
-var opening = (action2) => 'run-shell -C "#{' + action2;
-var hookOpening = opening(actionOf(""));
-var observerHook = (token) => opening(actionOf(token)) + '}"';
+var opening2 = (action2) => 'run-shell -C "#{' + action2;
+var hookOpening = opening2(actionOf(""));
+var observerHook = (token) => opening2(actionOf(token)) + '}"';
 var installing = ["set-option", "-qo"];
 var retiring = ["set-hook", "-u"];
 var paneFacts = "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}";
@@ -111111,13 +111091,13 @@ function hookData() {
   };
 }
 async function daemon(request2) {
-  const { resp, settled: settled3 } = await pageDaemon.reply(
+  const { resp, settled: settled2 } = await pageDaemon.reply(
     request2,
     () => false,
     pageDaemon.stats.accept(),
     () => false
   );
-  settled3(TAKEN);
+  settled2(TAKEN);
   if (!resp.ok) throw new Error(`${resp.error} (${resp.code})`);
   return resp;
 }
