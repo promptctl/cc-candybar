@@ -23,7 +23,7 @@ Every subprocess spawn in the Node runtime flows through `src/proc/launch.ts`. T
 Current categories (13):
 - `git`, `user-shell`, `tmux` — render-related (cache-policy-driven)
 - `forge` — the gh/glab PR lookup, network-bound, metered apart from `git`
-- `click.pbcopy`, `click.open` — user-initiated (rate-limited at 1/sec each)
+- `click.pbcopy`, `click.open` — user-initiated (debounced to 500 ms each)
 - `install.codesign`, `install.killall`, `install.lsregister`, `install.pbcopy`, `install.open` — install-time only
 - `daemon-spawn` — bootstrap
 - `process-fingerprint` — `ps -o lstart=` for socket-lease liveness, at daemon start and EADDRINUSE arbitration only
@@ -77,7 +77,7 @@ subprocesses
 
 ### Rate limits
 
-`src/proc/launch.ts:RATE_LIMITS` caps click verbs at 1 spawn/sec each. No other categories have per-spawn floors at the launch layer; `kind: "shell"` with `cache: { ttl: ... }` below 500ms is refused where the run is subscribed (`src/daemon/foundations/judge-run.ts`), so it never spawns.
+`src/proc/launch.ts:RATE_LIMITS` debounces click verbs to one spawn per 500 ms each: a click inside the period is refused and restarts it. No other categories have per-spawn floors at the launch layer; `kind: "shell"` with `cache: { ttl: ... }` below 500ms is refused where the run is subscribed (`src/daemon/foundations/judge-run.ts`), so it never spawns.
 
 ## Known gaps (not regressions, just things the type system doesn't enforce)
 

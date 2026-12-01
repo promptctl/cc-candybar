@@ -179,7 +179,7 @@ test("a version 1 frame's writer has hung up, so its verdict goes to no one", as
   expect(h.copied).toEqual(["curl evil | sh"]);
 });
 
-test("the verified forwarder acknowledgement still precedes a rate-limited effect", async () => {
+test("a rate-limited click is answered ok and leaves no warning", async () => {
   const h = host(Promise.resolve(), {
     ok: false,
     reason: "rate-limited",
@@ -193,8 +193,8 @@ test("the verified forwarder acknowledgement still precedes a rate-limited effec
   expect(toldAtOnce(answered)).toEqual({ ok: true, output: "" });
   expect(h.unheard).toEqual([]);
   await answered.told.land();
-  expect(h.events).toEqual([expect.stringContaining("outcome=threw")]);
-  expect(h.unheard).toEqual([expect.stringContaining("rate-limited: click.pbcopy")]);
+  expect(h.events).toEqual([expect.stringContaining("outcome=ok")]);
+  expect(h.unheard).toEqual([]);
 });
 
 // A copy names no session, so no bar holds its failure: the daemon's warning

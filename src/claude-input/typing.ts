@@ -24,8 +24,8 @@ export type PaneRead =
 
 export interface ClaudeInputEdge {
   // Both throw naming tmux's own failure, and answer with a refusal for a pane
-  // whose server is gone. `type` also refuses when a line was typed into the session
-  // too recently to type another.
+  // whose server is gone. A `type` the launcher swallows as a repeat of a click
+  // moments ago is typed: the line is in the pane once.
   readonly read: (hint: TmuxHint) => Promise<PaneRead>;
   readonly type: (hint: TmuxHint, line: SlashLine) => Promise<Typed>;
 }

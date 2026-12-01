@@ -34,8 +34,8 @@ export const clickLaunchVia =
     });
 
 // [LAW:one-type-per-behavior] These launches either finish, fail to perform
-// the requested action, or end with the daemon. A rate limit is a failure of
-// the launch itself, so it uses the same settlement and warnings as a timeout.
+// the requested action, or end with the daemon. A launch the rate limit
+// refused is a click that repeats one just served, so it finishes.
 type ClickLaunchOutcome = Extract<
   EffectOutcome,
   { readonly kind: "ok" | "failed" | "closing" }
@@ -49,13 +49,13 @@ export async function clickLaunch(
 ): Promise<{ readonly outcome: ClickLaunchOutcome; readonly said: string }> {
   const result = await launch(opts);
   if (result.ok) return { outcome: { kind: "ok" }, said };
+  // [LAW:nothing-unseen] The act line still says why nothing ran.
+  if (result.reason === "rate-limited")
+    return { outcome: { kind: "ok" }, said: failureText(result) };
   if (result.reason === "aborted") {
     const reason = new DaemonClosing(what).message;
     return { outcome: { kind: "closing", reason }, said: reason };
   }
-  const reason =
-    result.reason === "rate-limited"
-      ? `${what} not run: ${failureText(result)}`
-      : `${what} failed (${failureText(result)})`;
+  const reason = `${what} failed (${failureText(result)})`;
   return { outcome: { kind: "failed", reason }, said: reason };
 }

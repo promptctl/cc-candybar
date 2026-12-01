@@ -89,24 +89,26 @@ function spawnErrorText(err: unknown, chosen: LaunchOpts["cwd"]): string {
     : err.message;
 }
 
-// [LAW:single-enforcer] Per-category minimum interval between spawn attempts
-// (start timestamps). The limiter records on attempt, not on success — a
-// failed spawn still arms the timer so a broken binary can't be retried in a
-// tight loop. Sparse map: categories without entries have no rate limit.
+// [LAW:single-enforcer] Per-category quiet period between spawn attempts, a
+// debounce on the leading edge: the first launch runs, and one inside the
+// period is refused and restarts it, so a burst of launches is one launch. The
+// limiter records on attempt, not on success — a failed spawn still arms the
+// timer so a broken binary can't be retried in a tight loop. Sparse map:
+// categories without entries have no rate limit.
 // [LAW:no-mode-explosion] Bounds are constants here, not config knobs — the
 // caps protect the host from misbehaving renderers/templates and don't need
 // user tuning. Bump these if a legitimate workload starts hitting them.
 const RATE_LIMITS: Partial<Record<LaunchCategory, number>> = {
   // Click verbs: a misbehaving template emitting many clickable links + a
-  // user rapid-clicking = unbounded helpers. One spawn per second is enough
-  // for any human click cadence.
-  "click.pbcopy": 1000,
-  "click.open": 1000,
-  // A double-click is refused rather than typing and submitting its command
-  // twice. Daemon-wide, so two sessions typing in one second collide. Only
-  // the typing is limited: a click the pane refused typed
-  // nothing, so clicking again once the dialog is closed goes through.
-  "claude-input.type": 1000,
+  // user rapid-clicking = unbounded helpers. A double-click lands well inside
+  // half a second, and no one clicks two things that fast.
+  "click.pbcopy": 500,
+  "click.open": 500,
+  // A double-click types and submits its command once: the second click is
+  // swallowed. Daemon-wide, so two sessions typing in half a second collide.
+  // Only the typing is limited: a click the pane refused typed nothing, so
+  // clicking again once the dialog is closed goes through.
+  "claude-input.type": 500,
 };
 
 // [LAW:dataflow-not-control-flow] The rate-limit decision is a pure function
@@ -175,7 +177,7 @@ function rateLimitedResult(
     stderr: "",
     exitCode: null,
     signal: null,
-    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last start ${Math.round(sinceLastMs)}ms ago`,
+    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`,
   };
 }
 
@@ -210,8 +212,9 @@ interface LaunchState {
   // The OS this launcher's children live on.
   readonly spawner: Spawner;
   // Last-attempt timestamp per category: the data the rate-limit decision
-  // reads. Recorded for every attempted spawn (success or spawn-error);
-  // rate-limit rejections do NOT update this, because no spawn was attempted.
+  // reads. Recorded for every attempted spawn (success or spawn-error) and
+  // for every launch the interval refuses, which restarts it. A launch refused
+  // for another reason (a closed scope, an aborted caller) leaves it.
   readonly lastStartAt: Map<LaunchCategory, Monotonic>;
   // What ends each launch in flight, on the scope's abort.
   // [LAW:no-silent-failure] One listener, on a signal as long-lived as its
@@ -261,6 +264,9 @@ function admit(
   const refusal = refusalOf(state, category, signal);
   if (refusal !== null) {
     state.scope.stats?.onRefused(category);
+    // [LAW:single-enforcer] The debounce: a refusal by the interval restarts it.
+    if (refusal.reason === "rate-limited")
+      state.lastStartAt.set(category, state.scope.clock.monotonic());
     return refusal;
   }
   state.lastStartAt.set(category, state.scope.clock.monotonic());
