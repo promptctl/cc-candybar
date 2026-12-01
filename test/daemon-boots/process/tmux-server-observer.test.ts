@@ -775,13 +775,13 @@ test("a replaced server at the same socket requires a new observation", async ()
     (s) => s.startsWith("B " + pid + "\n"),
     "first server answers",
   );
-  await r.server.kill();
+  const ended = await r.server.kill();
   await eventually(
     () => first.failures.length > 0,
     () => "server loss reached subscriber; last snapshot: " + first.seen.at(-1),
   );
   const count = first.seen.length;
-  r.server.start();
+  ended.start();
   const fresh = r.follow();
   const next = r.run("display-message", "-p", "#{pid}").trim();
   expect(next).not.toBe(pid);

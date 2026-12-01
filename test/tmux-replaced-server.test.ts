@@ -11,29 +11,22 @@ import { Holds } from "../src/utils/holds";
 import { laneOutcome } from "../src/utils/reading";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { WORLD } from "./helpers/host";
-import { tmuxServer } from "./helpers/private-tmux";
+import { tmuxServer, type TmuxServer } from "./helpers/private-tmux";
 import { atTestEnd, testDir } from "./helpers/test-end";
 
 // Two real tmux servers started one after the other at one socket. tmux
 // numbers panes afresh in every server, so the second one's pane has the id the
 // first one's had, and a hint of the first server must never reach it.
 async function twoServers() {
-  const server = tmuxServer(testDir("ccb-replaced-"), { cols: 80, rows: 24 });
-  const first: TmuxHint = {
-    socket: server.socket,
-    server: server.server,
-    pane: server.pane,
+  const old = tmuxServer(testDir("ccb-replaced-"), { cols: 80, rows: 24 });
+  const server = (await old.kill()).start();
+  const hint = ({ socket, server, pane }: TmuxServer): TmuxHint => ({
+    socket,
+    server,
+    pane,
     truecolor: null,
-  };
-  await server.kill();
-  server.start();
-  const second: TmuxHint = {
-    ...first,
-    server: Number(
-      server.run("display-message", "-p", "-t", "bar", "#{pid}").trim(),
-    ),
-    pane: server.run("list-panes", "-t", "bar", "-F", "#{pane_id}").trim(),
-  };
+  });
+  const [first, second] = [hint(old), hint(server)];
   expect(second.pane).toBe(first.pane);
   expect(second.server).not.toBe(first.server);
   return { server, first, second };

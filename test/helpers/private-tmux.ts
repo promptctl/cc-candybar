@@ -4,25 +4,36 @@ import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { saysServerGone } from "../../src/proc/tmux";
+import { saysServerEnding, saysServerGone } from "../../src/proc/tmux";
 import type { ReportedHints } from "./daemon-e2e";
 import { atTestEnd, eventually } from "./test-end";
 
+// One server's life at the test's socket.
 export interface TmuxServer {
   readonly socket: string;
-  // The server's pid, the second field of the `$TMUX` its clients carry.
+  // This server's pid, the second field of the `$TMUX` its clients carry.
   readonly server: number;
-  // The session's one pane, until a test splits it.
+  // This server's one pane, until a test splits it.
   readonly pane: string;
+  // A tmux command, run against whichever server answers at the socket.
   run(...args: string[]): string;
+  // What tmux says of the socket now.
+  state(): TmuxState;
   // Ends the server, whatever sessions a test added to it, and settles once
-  // tmux says no server runs at the socket. A server already gone is the one
-  // other answer.
-  kill(): Promise<void>;
-  // A new server at the same socket, once kill() ended the one before. The
-  // socket is what the test owns, so its end ends whichever server runs there.
-  start(): void;
+  // tmux says no server runs at the socket.
+  kill(): Promise<EndedTmux>;
 }
+
+// [LAW:types-are-the-program] A socket no server runs at, the one state a
+// new server can start in, so only a settled kill can start the next one.
+export interface EndedTmux {
+  start(): TmuxServer;
+}
+
+// [LAW:parse-dont-validate] tmux's answer at the socket: a server answered,
+// a server told to end is still waiting for its last client to go, or no
+// server runs there. Any other answer fails by name.
+export type TmuxState = "answered" | "ending" | "gone";
 
 // tmux takes its shell from the environment of whoever starts the server, and
 // starts a session's pane as that shell's login, so a pane left to its default
@@ -39,53 +50,45 @@ export function tmuxServer(
   size: { readonly cols: number; readonly rows: number },
 ): TmuxServer {
   const socket = path.join(dir, "tmux.sock");
-  const run = (...args: string[]): string => {
+  const tmux = (...args: string[]) => {
     const ran = spawnSync("tmux", ["-S", socket, ...args], {
       encoding: "utf8",
     });
     // [LAW:no-silent-failure] A machine without tmux fails here by name.
     if (ran.error) throw ran.error;
+    return ran;
+  };
+  const run = (...args: string[]): string => {
+    const ran = tmux(...args);
     if (ran.status !== 0) throw new Error(`tmux ${args[0]}: ${ran.stderr}`);
     return ran.stdout;
   };
-  // tmux answers kill-server before the server has ended: until its last
-  // client goes, the server keeps its socket and drops every connection it
-  // accepts, so a start then reads "server exited unexpectedly".
-  const ask = () => {
-    const ran = spawnSync("tmux", ["-S", socket, "kill-server"], {
-      encoding: "utf8",
-    });
-    if (ran.error) throw ran.error;
-    // [LAW:no-silent-failure] Only a server tmux names as gone is ended
-    // already; anything else that refused the kill fails by name.
-    if (ran.status !== 0 && !saysServerGone(ran.stderr, socket))
-      throw new Error(`tmux kill-server: ${ran.stderr}`);
+  const answer = (...args: string[]): TmuxState => {
+    const ran = tmux(...args);
+    if (ran.status === 0) return "answered";
+    if (saysServerGone(ran.stderr, socket)) return "gone";
+    if (saysServerEnding(ran.stderr)) return "ending";
+    throw new Error(`tmux ${args[0]}: ${ran.stderr}`);
   };
-  let said = "";
-  const gone = () => {
-    const ran = spawnSync("tmux", ["-S", socket, "list-sessions"], {
-      encoding: "utf8",
-    });
-    if (ran.error) throw ran.error;
-    said = ran.stderr.trim();
-    return saysServerGone(said, socket);
-  };
-  // [LAW:no-ambient-temporal-coupling] A kill is done when tmux says the
-  // server is, so a start after it begins a new server.
-  const kill = async () => {
-    ask();
+  const state = () => answer("list-sessions");
+  // [LAW:no-ambient-temporal-coupling] A kill-server is answered before the
+  // server has ended, so the end is done only when tmux says no server runs
+  // at the socket. A kill aimed at a server already ending or gone is
+  // already asked.
+  const end = async () => {
+    answer("kill-server");
+    let last: TmuxState = "answered";
     await eventually(
-      gone,
-      () => `the tmux server at ${socket} to end; tmux last said: ${said}`,
+      () => (last = state()) === "gone",
+      () => `the tmux server at ${socket} to end; tmux says it is ${last}`,
     );
   };
   const config = path.join(dir, "tmux.conf");
   writeFileSync(config, CONFIG);
-  // [LAW:single-enforcer] The server's test ends it, before the directory its
-  // socket is in goes: an absent socket reads as a server already gone.
-  // Nothing starts at the socket after its test, so its end only asks.
-  atTestEnd(`the tmux server at ${socket}`, ask);
-  const start = () => {
+  // [LAW:single-enforcer] The test owns the socket, so its end ends
+  // whichever server runs there, before the directory the socket is in goes.
+  atTestEnd(`the tmux server at ${socket}`, end);
+  const start = (): TmuxServer => {
     run(
       "-f",
       config,
@@ -98,16 +101,21 @@ export function tmuxServer(
       "-y",
       String(size.rows),
     );
+    return {
+      socket,
+      server: Number(
+        run("display-message", "-p", "-t", "bar", "#{pid}").trim(),
+      ),
+      pane: run("list-panes", "-t", "bar", "-F", "#{pane_id}").trim(),
+      run,
+      state,
+      kill: async () => {
+        await end();
+        return { start };
+      },
+    };
   };
-  start();
-  return {
-    socket,
-    server: Number(run("display-message", "-p", "-t", "bar", "#{pid}").trim()),
-    pane: run("list-panes", "-t", "bar", "-F", "#{pane_id}").trim(),
-    run,
-    kill,
-    start,
-  };
+  return start();
 }
 
 export interface PrivateTmux extends TmuxServer {

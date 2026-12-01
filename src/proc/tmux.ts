@@ -106,6 +106,11 @@ export const saysServerGone = (stderr: string, socket: string): boolean =>
     `error connecting to ${socket} (Connection refused)`,
   ].includes(stderr.trim());
 
+// A server told to end keeps its socket until its last client goes, and
+// drops every connection it takes meanwhile, which a client reads as this.
+export const saysServerEnding = (stderr: string): boolean =>
+  stderr.trim() === "server exited unexpectedly";
+
 function tmuxRun(
   result: LaunchResult,
   name: string | undefined,
