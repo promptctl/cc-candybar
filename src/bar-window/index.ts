@@ -267,7 +267,8 @@ async function follow(
                 category: "click.open",
                 timeoutMs: 2000,
               });
-              if (!result.ok) writeStatus(whyFailed(result));
+              if (!result.ok && result.reason !== "rate-limited")
+                writeStatus(whyFailed(result));
             }
           })
           .catch((error) => writeStatus(String(error)));

@@ -309,21 +309,14 @@ describe("a slash click", () => {
     expect(invocations()[1]!.flat()).not.toContain("/compact keep the api;");
   });
 
-  test("a double-click types once: the second is refused in the bar, typing nothing", async () => {
+  test("a double-click types once: the second is no error, typing nothing", async () => {
     serve(SCREENS.idle);
     const rt = runtime(HINT);
     await clickActing(rt.urls[0]!, rt.ctx, rt.host);
     expect(await clickActing(rt.urls[0]!, rt.ctx, rt.host)).toEqual([
-      {
-        kind: "refused",
-        reason: expect.stringMatching(
-          /^\/compact: .*typed a command moments ago/,
-        ),
-      },
+      { kind: "ok" },
     ]);
-    expect(lastClickError(rt.sessionState, S1)?.text ?? null).toMatch(
-      /^\/compact: /,
-    );
+    expect(lastClickError(rt.sessionState, S1)?.text ?? null).toBeNull();
     expect(firstCommands()).toEqual(["display", "load-buffer", "display"]);
   });
 

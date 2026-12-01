@@ -64,12 +64,8 @@ async function type(
     line,
   );
   if (run.kind === "gone") return { kind: "refused", reason: run.reason };
-  return run.kind === "ok"
-    ? { kind: "typed" }
-    : {
-        kind: "refused",
-        reason: `cc-candybar typed a command moments ago — click again in a second (${run.reason})`,
-      };
+  // A click the rate limit refused repeats the one that typed this line.
+  return { kind: "typed" };
 }
 
 export function productionClaudeInputEdge(
