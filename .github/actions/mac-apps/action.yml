@@ -1,5 +1,13 @@
 name: Mac apps
-description: Checks the URL handler and the window helper with a pinned Xcode, and builds each as one universal binary under build/. Runs on macOS after checkout. The window helper keeps the published bytes while its sources match theirs.
+description: Checks the URL handler and the window helper with a pinned Xcode, builds each as one universal binary under build/, and attests what it built under its key. Runs on macOS after checkout, in a job that may attest. The window helper keeps the published bytes while its sources match theirs.
+
+inputs:
+  key:
+    description: The key the build is saved under, which its attestation binds to its files.
+    required: true
+  files:
+    description: The files the build must leave, one per line.
+    required: true
 
 runs:
   using: composite
@@ -50,3 +58,41 @@ runs:
         else
           echo "window helper: rebuilt, sources $(cat "$published/cc-candybar-window.source") -> $(cat build/cc-candybar-window.source)"
         fi
+
+    # [LAW:single-enforcer] The entry is the proof for every later run with
+    # these inputs, and cache/save stores whichever listed files exist, so
+    # this is where the files built and the list are held to be one set.
+    - name: The Mac apps built are the ones listed
+      shell: bash
+      env:
+        FILES: ${{ inputs.files }}
+      run: diff <(printf '%s' "$FILES" | sort) <(find build -maxdepth 1 -type f | sort)
+
+    # Last, so a build is attested only once its every check passed. The
+    # attestation names this workflow and this run's ref, and its readers
+    # (verify/) take it from main's runs or their own run's ref, so no job
+    # running third-party code can attest files it placed in the cache.
+    - name: Write the manifest
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+        FILES: ${{ inputs.files }}
+      run: |
+        set -euo pipefail
+        # One path per line, none with a space.
+        # shellcheck disable=SC2086
+        "$GITHUB_ACTION_PATH/manifest.sh" "$KEY" $FILES > "$RUNNER_TEMP/mac-apps.manifest"
+        cat "$RUNNER_TEMP/mac-apps.manifest"
+
+    # The attest step's own error names only a missing token.
+    - name: A pull request from a fork cannot attest
+      if: github.event.pull_request.head.repo.fork
+      shell: bash
+      run: |
+        echo "::error title=Cannot attest from a fork::a pull request from a fork gets no OIDC token, so its Mac apps cannot be attested and its gate cannot pass. Push the branch to this repository and open the pull request from there."
+        exit 1
+
+    - name: Attest this build
+      uses: actions/attest-build-provenance@v4
+      with:
+        subject-path: ${{ runner.temp }}/mac-apps.manifest

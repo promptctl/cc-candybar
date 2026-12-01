@@ -19,10 +19,6 @@ import { awaitRegistryVisibility, registryState } from "./npm-registry.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const PLATFORMS = ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64"];
-const platformPackage = (p) => `@promptctl/cc-candybar-${p}`;
-const platformDir = (p) => resolve(ROOT, "npm", `cc-candybar-${p}`);
-
 function fail(msg) {
   console.error(`publish.mjs: ${msg}`);
   process.exit(1);
@@ -30,6 +26,12 @@ function fail(msg) {
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+
+// [LAW:one-source-of-truth] The platforms are the ones the native client is
+// built and staged for, and each package's name is the one its own
+// package.json gives it, which is the name npm publishes.
+const PLATFORMS = Object.keys(readJson(resolve(ROOT, "npm", "platforms.json")));
+const platformDir = (p) => resolve(ROOT, "npm", `cc-candybar-${p}`);
 
 // [LAW:one-source-of-truth] The version is the one semantic-release committed in
 // the tagged package.json; the tag must name it, or this is not that release.
@@ -56,21 +58,32 @@ function publish(name, dir) {
   execFileSync("npm", ["publish", "--access", "public"], { cwd: dir, stdio: "inherit" });
 }
 
-// 1. The platform packages, each around the binary CI staged into it.
+// 0. The checks every publish of the main package runs (its prepublishOnly),
+// before any package goes out: a platform package published ahead of a failed
+// check spends the version, which can never be published again. The main
+// package's own publish runs them again.
+execFileSync("npm", ["run", "prepublishOnly"], { cwd: ROOT, stdio: "inherit" });
+
+// 1. The platform packages, each around the binary its build made, which
+// scripts/stage-native.ts staged into it only once every one matched. A
+// published version can never be replaced, so none goes out while any package
+// lacks its binary, whatever ran before this.
 for (const p of PLATFORMS) {
   const binPath = resolve(platformDir(p), "bin", "cc-candybar");
-  if (!existsSync(binPath)) fail(`missing binary at ${binPath} — CI must stage it before publishing`);
+  if (!existsSync(binPath)) fail(`missing binary at ${binPath}: scripts/stage-native.ts must stage it before publishing`);
 }
-for (const p of PLATFORMS) {
+const platformPackages = PLATFORMS.map((p) => {
   const pkgPath = resolve(platformDir(p), "package.json");
-  writeJson(pkgPath, { ...readJson(pkgPath), version });
-  publish(platformPackage(p), platformDir(p));
-}
+  const pkg = { ...readJson(pkgPath), version };
+  writeJson(pkgPath, pkg);
+  publish(pkg.name, platformDir(p));
+  return pkg.name;
+});
 
 // 2. The main package names the platform packages as optional dependencies, so
 // it is published only once the registry serves all four: published sooner, an
 // install in the gap silently falls back to the node shim.
-const visibility = awaitRegistryVisibility(PLATFORMS.map(platformPackage), version, {
+const visibility = awaitRegistryVisibility(platformPackages, version, {
   budgetMs: 10 * 60 * 1000,
   pollMs: 10 * 1000,
   log: (m) => console.log(`publish.mjs: ${m}`),
@@ -79,11 +92,11 @@ if (visibility.kind === "timedOut") {
   fail(
     `the registry did not serve ${visibility.pending.length} platform package(s) at ${version} within 10 minutes: ` +
       visibility.pending.map(({ name, state }) => `${name} (${state.kind}: ${state.reason})`).join(", ") +
-      `. Rerunning the publish job is safe: it skips versions the registry already serves.`,
+      `. Rerunning all of this tag's jobs is safe: publish skips versions the registry already serves.`,
   );
 }
 writeJson(rootPkgPath, {
   ...rootPkg,
-  optionalDependencies: Object.fromEntries(PLATFORMS.map((p) => [platformPackage(p), version])),
+  optionalDependencies: Object.fromEntries(platformPackages.map((name) => [name, version])),
 });
 publish(rootPkg.name, ROOT);

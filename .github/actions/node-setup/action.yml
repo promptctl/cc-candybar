@@ -1,5 +1,14 @@
 name: Node setup
-description: pnpm, Node 22 with the pnpm store cached, and the locked install. Runs after checkout.
+description: pnpm, Node 22, and the locked install. Runs after checkout.
+
+inputs:
+  # [LAW:single-enforcer] Any job on the ref can write the cache this restores,
+  # whatever its token, so only a job that holds no credential passes one
+  # (check:workflows refuses the rest), and a job that holds one installs from
+  # the registry.
+  cache:
+    description: The package manager whose store to restore from the Actions cache, or empty for none.
+    default: ''
 
 runs:
   using: composite
@@ -13,7 +22,7 @@ runs:
     - uses: actions/setup-node@v4
       with:
         node-version: 22
-        cache: 'pnpm'
+        cache: ${{ inputs.cache }}
         registry-url: 'https://registry.npmjs.org'
 
     - shell: bash

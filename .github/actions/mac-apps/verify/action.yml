@@ -1,0 +1,80 @@
+name: Verify the Mac apps' attestation
+description: Fails, naming why, unless a passed build of this workflow on the default branch or this run's own ref attested these files under this key. Its finding output says what it found either way. Runs in a job whose token may read attestations.
+
+inputs:
+  key:
+    description: The key the files were saved under.
+    required: true
+  files:
+    description: The files to check, one per line, each where its build left it.
+    required: true
+
+outputs:
+  finding:
+    description: What the check found, in one line.
+    value: ${{ steps.verify.outputs.finding }}
+
+runs:
+  using: composite
+  steps:
+    # [LAW:single-enforcer] The one test of a passed build's attestation: the
+    # gate runs it on what it restored, and publish on what it downloaded,
+    # since any job on the ref can write the cache and any job in the run can
+    # replace an artifact. A run on a branch other than the default attests at
+    # its own ref, which no other ref's run accepts. A pull request from a fork
+    # cannot attest, so one that changes the Mac apps' sources fails its gate.
+    - name: Verify a passed build attested these files
+      id: verify
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+        FILES: ${{ inputs.files }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        workflow=${GITHUB_WORKFLOW_REF%@*}
+        # [LAW:no-silent-failure] Every way out says what it found, a command
+        # that failed included, so the gate can say why the Mac apps did not
+        # pass. An output is one line.
+        found() { echo "finding=${1//$'\n'/ }" >> "$GITHUB_OUTPUT"; echo "$1"; }
+        refuse() { found "$1"; echo "::error title=Mac apps not verified::$1"; exit 1; }
+        trap 'refuse "the check stopped: $BASH_COMMAND failed"' ERR
+
+        [[ -n $KEY ]] || refuse "no key to find the Mac apps by: the lookup of their sources gave none"
+        # One path per line, none with a space.
+        # shellcheck disable=SC2086
+        set -- $FILES
+        for file; do
+          [[ -f $file ]] || refuse "nothing saved under $KEY: $file is missing"
+        done
+        manifest="$RUNNER_TEMP/mac-apps.verify.manifest"
+        "$GITHUB_ACTION_PATH/../manifest.sh" "$KEY" "$@" > "$manifest"
+        cat "$manifest"
+        digest=$(shasum -a 256 "$manifest")
+
+        # Asked before any is verified, so that no attestation and no answer
+        # are told apart. What gh says on a refusal is the reason, and is
+        # quoted as it says it.
+        said="$RUNNER_TEMP/mac-apps.verify.said"
+        if ! attested=$(gh api "repos/$GITHUB_REPOSITORY/attestations/sha256:${digest%% *}" --jq '.attestations | length' 2>"$said"); then
+          [[ $(<"$said") == *"(HTTP 404)"* ]] \
+            || refuse "could not ask GitHub for these files' attestations: $(<"$said")"
+          refuse "no build attested these files under $KEY. A passed build attests the files it saves, so if they came from the cache, another job wrote that entry: delete it (gh cache delete $KEY) and run again"
+        fi
+        refused=""
+        for ref in $(printf '%s\n' "refs/heads/$DEFAULT_BRANCH" "$GITHUB_REF" | sort -u); do
+          if runs=$(gh attestation verify "$manifest" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$workflow" \
+              --source-ref "$ref" \
+              --deny-self-hosted-runners \
+              --format json \
+              --jq '[.[].verificationResult.signature.certificate.runInvocationURI] | unique | join(" ")' \
+              2>"$said"); then
+            found "attested by $runs at $ref"
+            exit 0
+          fi
+          refused+="${refused:+; }at $ref, $(sed '/^$/d' "$said")"
+        done
+        refuse "$attested attestation(s) of these files under $KEY, none verified as a passed build of $workflow: $refused"

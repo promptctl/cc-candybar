@@ -50,6 +50,8 @@ const ZONE_ROWS = {
   "src/help-text.ts": "shared",
   // The package's manifest is data that imports nothing, so every side reads it.
   "package.json": "shared",
+  // The platforms the native client is built and published for, data too.
+  "npm/platforms.json": "shared",
   "src/": "rest",
   "src/index.ts": "root",
   // The renderer process's composition root, the counterpart of the daemon's.
@@ -87,7 +89,9 @@ export const ZONE_IMPORTS = {
 export const NO_ZONE = "unlisted";
 
 // [LAW:one-source-of-truth] All source forms have one extension vocabulary.
-const TS_EXTENSIONS = ["ts", "mts", "cts", "tsx"];
+// A declaration file's forms: TypeScript emits none for a tsx source.
+const DECLARATION_EXTENSIONS = ["ts", "mts", "cts"];
+const TS_EXTENSIONS = [...DECLARATION_EXTENSIONS, "tsx"];
 export const JS_EXTENSIONS = ["js", "mjs", "cjs", "jsx"];
 export const CODE_EXTENSIONS = [...TS_EXTENSIONS, ...JS_EXTENSIONS];
 const globOf = (extensions) => `**/*.{${extensions.join(",")}}`;
@@ -99,9 +103,11 @@ export const isCodeFile = (file) => CODE_EXTENSION.test(file);
 export const withoutExtension = (p) => p.replace(CODE_EXTENSION, "");
 const JS_EXTENSION = new RegExp(`\\.(?:${JS_EXTENSIONS.join("|")})$`);
 export const isJavaScript = (file) => JS_EXTENSION.test(file);
-const WEB_DECLARATION = /\.d\.[cm]?ts$/;
+const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
 export const BROWSER_FILES = [
-  PANEL_ROOT + CODE_GLOB, BAR_WEB_ROOT + JS_GLOB, BAR_WEB_ROOT + "**/*.d.{ts,mts,cts}",
+  PANEL_ROOT + CODE_GLOB,
+  BAR_WEB_ROOT + JS_GLOB,
+  `${BAR_WEB_ROOT}**/*.d.{${DECLARATION_EXTENSIONS.join(",")}}`,
 ];
 
 // Exact bootstrap configs are executed by their runners. Jest config can

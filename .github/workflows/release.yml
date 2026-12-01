@@ -7,6 +7,14 @@ on:
   pull_request:
     branches: [main]
 
+# [LAW:single-enforcer] Every job reads, and a job that needs more asks for it
+# below. Any job on a ref can write that ref's cache whatever its token, so a
+# job that holds more than read restores no cache entry, and none that
+# restores one can rerun a release (check:workflows holds every workflow to
+# that).
+permissions:
+  contents: read
+
 # [LAW:one-source-of-truth] The Mac apps' files, as every job names them: what
 # their build must leave, what one cache entry holds, and what publish ships.
 # The paths are part of the entry's identity too. The mac-apps action spells
@@ -35,7 +43,7 @@ jobs:
       # [LAW:verifiable-goals] The workflows' wiring (expressions, job outputs,
       # needs, the shell in each step) is checked here, not first by a run
       # that skips or misroutes a job. actionlint 1.7.12, pinned by digest: the
-      # image reads a workspace whose checkout holds a token that can write.
+      # image reads a workspace whose checkout holds the job's token.
       - name: Workflow lint
         uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
         with:
@@ -43,6 +51,8 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/node-setup
+        with:
+          cache: pnpm
 
       - name: Lint
         run: pnpm run lint
@@ -55,6 +65,9 @@ jobs:
       # job may regenerate it before the guard reads it.
       - name: Schema drift guard
         run: pnpm run check:schema
+
+      - name: No job that holds a credential reads the cache
+        run: pnpm run check:workflows
 
       # Covers the Rust client, the vendored statusline push and the Swift
       # URL handler, by reading their sources: no toolchain needed here.
@@ -80,6 +93,8 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/node-setup
+        with:
+          cache: pnpm
 
       - name: Test the unit tier
         run: pnpm test:unit
@@ -110,6 +125,8 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/node-setup
+        with:
+          cache: pnpm
 
       - name: Test outside the process tier
         run: pnpm test:worker --shard=${{ matrix.shard }}/${{ strategy.job-total }}
@@ -133,6 +150,8 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/node-setup
+        with:
+          cache: pnpm
 
       - name: Build
         run: pnpm run build
@@ -156,12 +175,17 @@ jobs:
     needs: [checks, test-unit, test-worker, test-process, build-rust, mac-apps-key, build-url-handler]
     # Runs after a red job too: a red run is the one whose records matter most.
     if: always()
+    permissions:
+      contents: read
+      attestations: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Node setup
         uses: ./.github/actions/node-setup
+        with:
+          cache: pnpm
 
       - name: Download the test records
         uses: actions/download-artifact@v4
@@ -192,18 +216,56 @@ jobs:
           path: test-records/
           if-no-files-found: error
 
-      # The Mac apps' proof, whether they were built in this run or an
-      # earlier one with the same inputs. The entry is saved on macOS and
-      # looked up here on ubuntu, and its identity includes its compression,
-      # so the two find each other only while both images compress with zstd.
-      - name: Look up the Mac apps' passed build
-        id: mac-apps
-        if: always()
+      # [LAW:no-ambient-temporal-coupling] The Mac apps this run built, else
+      # the ones an earlier build saved under these sources. A run's own build
+      # comes from the run, never from the entry: two runs of new sources both
+      # build, and whichever saves second is refused while the first still
+      # writes. A skipped build means the lookup found the entry committed.
+      # [LAW:dataflow-not-control-flow] exception: which of the two holds this
+      # run's Mac apps is a fact of the run, and a step reads only one place.
+      - name: Take the Mac apps this run built
+        if: always() && needs.build-url-handler.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: mac-apps-built
+          path: build
+
+      # The entry is saved on macOS and restored here on ubuntu, and its
+      # identity includes its compression, so the two find each other only
+      # while both images compress with zstd.
+      - name: Restore the Mac apps saved under these sources
+        if: always() && needs.build-url-handler.result != 'success'
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.MAC_APPS }}
           key: ${{ needs.mac-apps-key.outputs.key }}
-          lookup-only: true
+
+      # Any job on the ref can write that entry, and any job in the run that
+      # artifact, so the files pass only as a passed build attested them.
+      # [LAW:dataflow-not-control-flow] The check's outcome and finding are
+      # the verdict's input, so its failure is data the gate step reads, not a
+      # step that ends the job before the verdict is written.
+      - name: Verify a passed build attested them
+        id: attested
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/mac-apps/verify
+        with:
+          key: ${{ needs.mac-apps-key.outputs.key }}
+          files: ${{ env.MAC_APPS }}
+
+      # Publish ships these, and checks them again: this job restored the
+      # cache, so what it found proves nothing outside it.
+      # [LAW:dataflow-not-control-flow] exception: files no passed build
+      # attested have no reader, since publish runs only on a gate that passed.
+      - name: Hand the Mac apps to publish
+        if: always() && steps.attested.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-apps
+          path: ${{ env.MAC_APPS }}
+          if-no-files-found: error
+          retention-days: 1
 
       # [LAW:no-silent-failure] The gate: every job above passed, or this
       # names each one that did not (scripts/lib/gate-verdict.ts).
@@ -211,73 +273,111 @@ jobs:
         if: always()
         env:
           NEEDS: ${{ toJSON(needs) }}
-          MAC_APPS_FOUND: ${{ steps.mac-apps.outputs.cache-hit }}
+          MAC_APPS_VERIFIED: ${{ steps.attested.outcome == 'success' }}
+          MAC_APPS_FINDING: ${{ steps.attested.outputs.finding }}
         run: pnpm exec tsx scripts/gate.ts build-url-handler
 
+  # [LAW:one-source-of-truth] npm/platforms.json names each platform and the
+  # target it is built for: this job builds them all, and publish stages them
+  # by it. All targets cross-compile from Linux via cargo-zigbuild.
+  # Zig acts as the linker and ships a stub macOS SDK sufficient for binaries
+  # that only use libc + libSystem (this one does — see rust-client/Cargo.toml).
+  # No macOS runners involved.
+  #
+  # Publish ships what this job makes, so it restores no cache: any job on the
+  # ref can write one, and check:workflows holds every job whose outputs reach
+  # a credential to that. Its crates are Cargo.lock's, checked by cargo; the
+  # cargo-zigbuild that drives the link is the version pinned below, built
+  # from its own lockfile; and its Zig is the tarball whose digest is pinned
+  # here.
   build-rust:
-    name: Build native binary (${{ matrix.platform }})
+    name: Build the native client
     runs-on: ubuntu-latest
     timeout-minutes: 4
-    # All targets cross-compiled from Linux via cargo-zigbuild. Zig acts as
-    # the linker and ships a stub macOS SDK sufficient for binaries that
-    # only use libc + libSystem (this one does — see rust-client/Cargo.toml).
-    # No macOS runners involved.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux-x64
-            target: x86_64-unknown-linux-gnu
-          - platform: linux-arm64
-            target: aarch64-unknown-linux-gnu
-          - platform: darwin-x64
-            target: x86_64-apple-darwin
-          - platform: darwin-arm64
-            target: aarch64-apple-darwin
+    env:
+      ZIG_VERSION: 0.13.0
+      # The x86_64-linux tarball's shasum in ziglang.org/download/index.json.
+      ZIG_SHA256: d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea
+    outputs:
+      digests: ${{ steps.stage.outputs.digests }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
 
+      - name: Add the targets
+        run: jq -r '.[]' npm/platforms.json | xargs rustup target add
+
+      # ziglang.org asks CI to download from its community mirrors and come to
+      # it last. A mirror is untrusted: whichever serves the tarball, it is
+      # used only if it has the pinned digest. Three at most are tried, so slow
+      # mirrors cannot spend the job's cap before ziglang.org is asked.
       - name: Setup Zig
-        uses: mlugg/setup-zig@v1
-        with:
-          version: 0.13.0
+        run: |
+          set -euo pipefail
+          tarball="zig-linux-x86_64-${ZIG_VERSION}.tar.xz"
+          cd "$RUNNER_TEMP"
+          mirrors=$(curl -fsSL https://ziglang.org/download/community-mirrors.txt | shuf -n 3) \
+            || echo "::warning::no list of Zig's community mirrors; downloading from ziglang.org"
+          for base in $mirrors "https://ziglang.org/download/${ZIG_VERSION}"; do
+            if curl -fsSL --connect-timeout 10 --speed-limit 1048576 --speed-time 10 \
+                -o "$tarball" "${base}/${tarball}?source=cc-candybar-ci" \
+              && echo "${ZIG_SHA256}  ${tarball}" | sha256sum --check --quiet -; then
+              echo "Zig ${ZIG_VERSION} from ${base}"
+              break
+            fi
+            echo "::warning::${base} did not serve Zig ${ZIG_VERSION} with the pinned digest"
+          done
+          echo "${ZIG_SHA256}  ${tarball}" | sha256sum --check -
+          tar -xJf "$tarball"
+          echo "$RUNNER_TEMP/zig-linux-x86_64-${ZIG_VERSION}" >> "$GITHUB_PATH"
 
       - name: Install cargo-zigbuild
-        run: cargo install --locked cargo-zigbuild
+        run: cargo install --locked cargo-zigbuild --version 0.24.1
 
-      - name: Cache Cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            rust-client/target
-          key: cargo-${{ matrix.platform }}-${{ hashFiles('rust-client/Cargo.lock') }}
-
-      - name: Build release binary
+      - name: Build the native client for every platform
         working-directory: rust-client
-        run: cargo zigbuild --release --target ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          mapfile -t targets < <(jq -r '.[]' ../npm/platforms.json)
+          cargo zigbuild --release --locked "${targets[@]/#/--target=}"
 
-      - name: Upload artifact
+      # [LAW:single-enforcer] The digests are this job's outputs, which no
+      # other job can write, and publish ships a binary only if it has the
+      # digest here. The artifact only carries them: any job in the run can
+      # replace it.
+      - name: Stage the binaries and their digests
+        id: stage
+        run: |
+          set -euo pipefail
+          digests='{}'
+          while IFS=$'\t' read -r platform target; do
+            mkdir -p "native/${platform}"
+            cp "rust-client/target/${target}/release/cc-candybar" "native/${platform}/cc-candybar"
+            file "native/${platform}/cc-candybar"
+            sum=$(sha256sum "native/${platform}/cc-candybar")
+            digests=$(jq -c --arg platform "$platform" --arg digest "${sum%% *}" '. + {($platform): $digest}' <<<"$digests")
+          done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' npm/platforms.json)
+          jq . <<<"$digests"
+          echo "digests=$digests" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the native client to publish
         uses: actions/upload-artifact@v4
         with:
-          name: cc-candybar-${{ matrix.platform }}
-          path: rust-client/target/${{ matrix.target }}/release/cc-candybar
+          name: native-client
+          path: native/
           if-no-files-found: error
           retention-days: 1
 
   # GitHub's macOS pool can leave a job unrun until it cancels it, so a build
   # that passed is saved under a hash of everything that decides it, and a
   # push that changes none of that needs no macOS runner. The hash covers the
-  # composite action rather than this file: the action holds the steps and the
-  # toolchain that say what passing means, so an unrelated workflow edit
-  # changes nothing.
+  # composite action rather than this file: the action's directory holds the
+  # steps, the toolchain and the attestation that say what passing means, so
+  # an unrelated workflow edit changes nothing. This lookup only decides
+  # whether to build: the gate and publish trust an entry only as attested.
   mac-apps-key:
     name: Look up the Mac apps built from these sources
     runs-on: ubuntu-latest
@@ -318,21 +418,37 @@ jobs:
     runs-on: ${{ needs.mac-apps-key.outputs.runner }}
     # Within the 4 the gate's chain allows after the lookup's 1.
     timeout-minutes: 3
+    # The attestation of this build: its signing identity, and where it is
+    # kept. npm trusted publishing accepts this identity from any job of this
+    # workflow, since the trusted publisher names no environment, so this job
+    # runs no package code.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check and build the Mac apps
+      - name: Check, build and attest the Mac apps
         uses: ./.github/actions/mac-apps
+        with:
+          key: ${{ needs.mac-apps-key.outputs.key }}
+          files: ${{ env.MAC_APPS }}
 
-      # [LAW:single-enforcer] The entry is the proof for every later run with
-      # these inputs, and cache/save stores whichever listed files exist, so
-      # this is where the files the action left and the list are held to be
-      # one set.
-      - name: The Mac apps built are the ones listed
-        run: diff <(printf '%s' "$MAC_APPS" | sort) <(find build -maxdepth 1 -type f | sort)
+      # This run's gate takes the build from here.
+      - name: Hand the build to the gate
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-apps-built
+          path: ${{ env.MAC_APPS }}
+          if-no-files-found: error
+          retention-days: 1
 
-      # Last, so an entry exists only for inputs whose every check passed.
+      # Last, so an entry exists only for inputs whose every check passed. It
+      # serves later runs, which skip this build on it. A save refused while
+      # another run's build of these sources holds the key leaves that run's
+      # entry to serve them.
       - name: Save the passed build under its inputs
         uses: actions/cache/save@v4
         with:
@@ -352,11 +468,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      # [LAW:locality-or-seam] The token that pushes past branch protection is
+      # the Release step's alone. A checkout that keeps its credential leaves
+      # it in .git/config for the install below, and one that keeps this job's
+      # own token sends it on semantic-release's push in place of GH_TOKEN.
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: false
 
       - name: Node setup
         uses: ./.github/actions/node-setup
@@ -369,7 +489,10 @@ jobs:
   # The tag is the release: semantic-release pushes it from the job above, and
   # a tag the repository refuses never starts this job, so nothing reaches npm
   # for it. The binaries are the tagged commit's: its native client is built in
-  # this run, and its Mac apps are the passed build of its inputs.
+  # this run, and its Mac apps are the passed build of its inputs. This job
+  # holds the identity npm publishes for, so what it runs comes from the
+  # registry and this checkout, and what it ships is checked against what no
+  # job running third-party code can write.
   publish:
     name: Publish
     runs-on: ubuntu-latest
@@ -378,14 +501,16 @@ jobs:
     # ours to set: v1.236.13's took over four. This only has to sit above that
     # wait, so a cap under it cancels a release the registry is still accepting.
     timeout-minutes: 15
-    # The gate's verdict, read as data as `release` reads it, and the key the
-    # Mac apps were saved under. On a tag the macOS build skips whenever main's
-    # run saved these inputs, as it does before pushing the tag.
-    needs: [test, mac-apps-key]
+    # The gate's verdict, read as data as `release` reads it; the native
+    # client's digests; and the key the Mac apps were saved under. On a tag the
+    # macOS build skips whenever main's run saved these inputs, as it does
+    # before pushing the tag.
+    needs: [test, build-rust, mac-apps-key]
     if: ${{ !cancelled() && needs.test.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     permissions:
       contents: read
       id-token: write
+      attestations: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -393,43 +518,52 @@ jobs:
       - name: Node setup
         uses: ./.github/actions/node-setup
 
-      - name: Download all binary artifacts
+      - name: Download the native client
         uses: actions/download-artifact@v4
         with:
-          path: artifacts
-          pattern: cc-candybar-*
+          name: native-client
+          path: ${{ runner.temp }}/native
 
-      # [LAW:one-source-of-truth] The Mac apps ship as the build that passed
-      # saved them, so the bytes published are the bytes checked. A tag reads
-      # only its own entries and main's, and only runs on those refs write
-      # them; a pull request's stay in its own scope. This job already runs
-      # package code restored from main's cache (Node setup), so this entry
-      # asks no trust a release did not already give.
-      - name: Restore the Mac apps that passed for these sources
-        uses: actions/cache/restore@v4
+      - name: Stage the native client its build made
+        env:
+          NATIVE_DIGESTS: ${{ needs.build-rust.outputs.digests }}
+        run: pnpm exec tsx scripts/stage-native.ts "$RUNNER_TEMP/native"
+
+      # [LAW:one-source-of-truth] The Mac apps ship as a passed build attested
+      # them: publish checks the bytes it downloaded, since the gate that
+      # handed them on restored the cache, and any job in the run can replace
+      # an artifact.
+      - name: Download the Mac apps the gate found
+        uses: actions/download-artifact@v4
         with:
-          path: ${{ env.MAC_APPS }}
-          key: ${{ needs.mac-apps-key.outputs.key }}
-          fail-on-cache-miss: true
+          name: mac-apps
+          path: build
 
-      - name: Stage binaries into platform packages
+      - name: Verify a passed build attested them
+        uses: ./.github/actions/mac-apps/verify
+        with:
+          key: ${{ needs.mac-apps-key.outputs.key }}
+          files: ${{ env.MAC_APPS }}
+
+      # The URL handler, which `cc-candybar install` wraps in an app bundle
+      # (src/install/index.ts FORWARDER_BIN names it), and the window helper
+      # beside its adapter, into each package built for a macOS target. An
+      # artifact keeps no file modes, so each file's mode follows from what it
+      # is: a program, Mach-O or a script `file` finds runnable, executes, other
+      # text does not, and anything else stops the release.
+      - name: Stage the Mac apps into the darwin packages
         run: |
           set -euo pipefail
-          for platform in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do
-            mkdir -p "npm/cc-candybar-${platform}/bin"
-            cp "artifacts/cc-candybar-${platform}/cc-candybar" \
-               "npm/cc-candybar-${platform}/bin/cc-candybar"
-            chmod 0755 "npm/cc-candybar-${platform}/bin/cc-candybar"
-            file "npm/cc-candybar-${platform}/bin/cc-candybar"
-          done
-          # The Mac apps, with the modes their build gave them: the URL
-          # handler, which `cc-candybar install` wraps in an app bundle
-          # (src/install/index.ts FORWARDER_BIN names it), and the window
-          # helper beside its adapter.
-          for platform in darwin-arm64 darwin-x64; do
+          for platform in $(jq -r 'to_entries[] | select(.value | endswith("-apple-darwin")) | .key' npm/platforms.json); do
             install -D -m 0644 resources/terminal-adapters/kitty_geometry.py "npm/cc-candybar-${platform}/bin/terminal-adapters/kitty_geometry.py"
             for app in $MAC_APPS; do
-              cp -p "$app" "npm/cc-candybar-${platform}/bin/"
+              kind=$(file -b "$app")
+              case $kind in
+                Mach-O* | *executable*) mode=0755 ;;
+                *text*) mode=0644 ;;
+                *) echo "::error::$app is $kind, neither a program nor text, so its mode is unknown"; exit 1 ;;
+              esac
+              install -m "$mode" "$app" "npm/cc-candybar-${platform}/bin/$(basename "$app")"
               file "npm/cc-candybar-${platform}/bin/$(basename "$app")"
             done
           done
@@ -439,9 +573,11 @@ jobs:
       # publisher, and the job's OIDC identity (id-token: write above) is the
       # credential. No token is stored, so none expires. Trusted publishing
       # needs npm 11.5.1 or newer, and Node 22 ships an older one; without it
-      # npm answers an unauthorized publish with a bare E404.
+      # npm answers an unauthorized publish with a bare E404. The version is
+      # exact, since every step here can mint that identity: a range runs
+      # whichever npm is newest when the release does.
       - name: Newer npm for trusted publishing
-        run: npm install --global npm@^11.5.1
+        run: npm install --global npm@11.21.3
 
       - name: Publish
         run: node scripts/publish.mjs "${{ github.ref_name }}"
