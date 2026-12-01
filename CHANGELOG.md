@@ -1,3 +1,9 @@
+## [1.246.2](https://github.com/promptctl/cc-candybar/compare/v1.246.1...v1.246.2) (2026-12-01)
+
+### Bug Fixes
+
+* **click:** a click the rate limit refused is handled, not a failure ([#1007](https://github.com/promptctl/cc-candybar/issues/1007)) ([9e1e6bc](https://github.com/promptctl/cc-candybar/commit/9e1e6bc1aa5b8a66096d108fb0aa81cf0cc2d5b1))
+
 ## [1.246.1](https://github.com/promptctl/cc-candybar/compare/v1.246.0...v1.246.1) (2026-12-01)
 
 ### Bug Fixes
