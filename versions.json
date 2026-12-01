@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1006",
+      "ref": "refs/pull/1006/merge",
+      "sha": "c7a92f40751e1919fc0e5715905a6a54c24b9efc",
+      "timestamp": "2026-12-01T10:30:17.977Z",
+      "commits": [
+        {
+          "sha": "c7a92f40751e1919fc0e5715905a6a54c24b9efc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T10:28:54Z",
+          "message": "Merge 1325c533861375b63fac806d660a55d0b9082016 into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "1325c533861375b63fac806d660a55d0b9082016",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T03:28:38-07:00",
+          "message": "fix(bar-window): another session's bar over the same terminal is not a window in front of it\n\nThere is one helper per session, so a bar excluded only by this process's pid\nleft a second session's bar over the same terminal counting as a window in\nfront: both stayed at the normal level and the click that raises the terminal\nhid them again. A bar is now a window of this process or of one running the same\nprogram.\n\nThe WindowServer's rows are parsed where they are read, into typed rows: the\nowner's name is optional in that list and its pid and layer are not, so a row\nmissing either fails the list instead of counting as in front or behind. The\nobserve command reports whether the terminal is frontmost, and the notices that\ncannot announce a window raised without activating its app are named.\n"
+        },
+        {
+          "sha": "b6473772c6aa61aa55728808712d78d5e4c475fc",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T03:08:48-07:00",
+          "message": "fix(bar-window): the bar leaves the floating level when another window of its terminal's app comes forward\n\nThe floating level is held by the WindowServer, so only a report that the\nterminal is no longer frontmost can end it. That fact was read when the panel\naligned, and the observer drops accessibility events from any window but the\nterminal's own, so focusing or opening a second window of the same app left the\nbar floating over it.\n\nWhether the terminal is frontmost is now part of what the observer reports. It\nis sampled with the rest of the observation, kept across a drag, and re-sampled\nwhen another window of the app comes forward, appears or goes. The decision and\nthe reading of the WindowServer's rows are pure and checked by the expectations.\n"
+        },
+        {
+          "sha": "f07b46679c453610c65ba61e191e228913992e20",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T02:38:48-07:00",
+          "message": "fix(bar-window): the bar stays over its terminal when a click raises the terminal\n\nThe panel was ordered above its terminal once, at normal level. A click into\nthe terminal while it is already frontmost raises its window over the panel\nwith no event delivered to this process, so the bar stayed hidden until the\nnext layout change re-ordered it.\n\nThe panel now holds the floating level while its terminal is the frontmost\nwindow of the terminal layer, and sits directly above the terminal at normal\nlevel otherwise. The WindowServer enforces a level, so a re-order cannot undo\nit. The choice is a pure function of the windows in front of the terminal and\nis checked by the geometry expectations.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1007",
       "ref": "refs/pull/1007/merge",
       "sha": "9a51d13a6fe39087f53e424220f6588d291077d6",
@@ -41,35 +77,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-01T02:21:53-07:00",
           "message": "fix(click): a click the rate limit refused is handled, not a failure\n\nA throttled click repeats one the limiter just served, so it settles as\nfinished instead of a failed act: no warning on the bar, no error answer to the\nclick, and no \"click again in a second\" refusal for a typed line. The act line\nstill says why nothing ran, and the refusal is still counted in daemon stats.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1006",
-      "ref": "refs/pull/1006/merge",
-      "sha": "86520037d680bcd89099c3d641be5e9209f43376",
-      "timestamp": "2026-12-01T10:10:30.147Z",
-      "commits": [
-        {
-          "sha": "86520037d680bcd89099c3d641be5e9209f43376",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T10:09:04Z",
-          "message": "Merge b6473772c6aa61aa55728808712d78d5e4c475fc into ed0ee59353bf1942c040178949656570bf85559a\n"
-        },
-        {
-          "sha": "b6473772c6aa61aa55728808712d78d5e4c475fc",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T03:08:48-07:00",
-          "message": "fix(bar-window): the bar leaves the floating level when another window of its terminal's app comes forward\n\nThe floating level is held by the WindowServer, so only a report that the\nterminal is no longer frontmost can end it. That fact was read when the panel\naligned, and the observer drops accessibility events from any window but the\nterminal's own, so focusing or opening a second window of the same app left the\nbar floating over it.\n\nWhether the terminal is frontmost is now part of what the observer reports. It\nis sampled with the rest of the observation, kept across a drag, and re-sampled\nwhen another window of the app comes forward, appears or goes. The decision and\nthe reading of the WindowServer's rows are pure and checked by the expectations.\n"
-        },
-        {
-          "sha": "f07b46679c453610c65ba61e191e228913992e20",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-01T02:38:48-07:00",
-          "message": "fix(bar-window): the bar stays over its terminal when a click raises the terminal\n\nThe panel was ordered above its terminal once, at normal level. A click into\nthe terminal while it is already frontmost raises its window over the panel\nwith no event delivered to this process, so the bar stayed hidden until the\nnext layout change re-ordered it.\n\nThe panel now holds the floating level while its terminal is the frontmost\nwindow of the terminal layer, and sits directly above the terminal at normal\nlevel otherwise. The WindowServer enforces a level, so a re-order cannot undo\nit. The choice is a pure function of the windows in front of the terminal and\nis checked by the geometry expectations.\n"
         }
       ]
     },
