@@ -38,6 +38,9 @@ test("a script's wait on a probe that never answers fails by name at its budget,
   const script = spawnSync(
     process.execPath,
     [
+      // The loader's own deprecation warning, which newer Node prints, is not
+      // what the script says at its budget.
+      "--no-deprecation",
       "--import",
       "tsx",
       "--input-type=module",
