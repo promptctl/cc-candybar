@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1004",
+      "ref": "refs/pull/1004/merge",
+      "sha": "2e2429c1a943d34c998c749923f0c93a1f3a3504",
+      "timestamp": "2026-12-01T06:07:16.731Z",
+      "commits": [
+        {
+          "sha": "2e2429c1a943d34c998c749923f0c93a1f3a3504",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T23:06:02-07:00",
+          "message": "Merge 66747d7443c9434ac84d9dd4c96321e7b429b835 into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "66747d7443c9434ac84d9dd4c96321e7b429b835",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T23:05:01-07:00",
+          "message": "test(tmux): a test server's kill settles once tmux says no server runs at its socket\n\ntmux answers kill-server as soon as the server has the command, and the\nserver keeps its socket afterwards, accepting and dropping every\nconnection until its last client goes. The test-owned server's kill\nreturned with kill-server, so a start right after it could reach the old\nserver and read \"server exited unexpectedly\", as the replaced-server\ntest did on CI. The kill now waits, through the suite's one poll loop\nbounded by the test's end, until tmux says no server runs at the socket.\n\nA new test holds a client connected to the old server so its end is\nslow by construction; without the wait it fails with CI's message.\n\nTicket: candybar-later-fixes-nwu9.mjy\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1003",
       "ref": "refs/pull/1003/merge",
       "sha": "2357c4c2c7dc1796767a85c1fcd534aecd198510",
