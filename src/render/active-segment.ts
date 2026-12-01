@@ -91,10 +91,10 @@ export interface ActiveSegment {
 }
 
 /**
- * One row an open `{{ menu }}` or `{{ picker }}` drops, with the state key of
- * the one that dropped it. The key is what tells its row from another menu's,
- * however many are open: a row named by its place among the drops would be
- * renamed by a menu opening or closing before it.
+ * One row an open `{{ menu }}` or `{{ picker }}` drops, with the key of the one
+ * that dropped it: a menu's state key, a picker's page cursor. The key is what
+ * tells its row from another menu's, however many are open: a row named by its
+ * place among the drops would be renamed by a menu opening or closing before it.
  */
 export interface Drop {
   readonly key: string;

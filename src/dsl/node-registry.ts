@@ -190,12 +190,12 @@ export const dropRow = (id: string, key: string, nth: number): RowName =>
 const composedRow = (id: string): RowName =>
   JSON.stringify(["row", id]) as RowName;
 
-// The name of the row a container composes: its first placement an author put
-// there, in the tree and not in the drawing, so a head its `when` hides does not
+// The name of the row a container composes: its first placement that is not edit
+// chrome, in the tree and not in the drawing, so a head its `when` hides does not
 // rename the row. Edit mode's chrome stands in every tree, open or not, and
 // whether a row leads with a `+` follows its siblings, so a row named from its
-// chrome would be renamed by a placement added above it and by edit mode
-// opening: a container holding nothing but chrome is named by its first cell.
+// chrome would be renamed by a placement added above it: a container holding
+// nothing but chrome is named by its first placement.
 function composedRowOf(container: ContainerNode): RowName | undefined {
   const placed = [...walkNodes(container)].filter(
     (node): node is SegmentNode => node.kind === "segment",
