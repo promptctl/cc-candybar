@@ -420,8 +420,9 @@ jobs:
     timeout-minutes: 3
     # The attestation of this build: its signing identity, and where it is
     # kept. Publish ships Mac apps attested by this workflow at main or at its
-    # own ref, so whatever this job runs could attest bytes for publish to
-    # ship, and it runs no package code.
+    # own ref, so whatever this job runs can attest bytes for publish to ship.
+    # It installs no package dependencies. The window helper it keeps comes
+    # from the published package while that package's sources match.
     permissions:
       contents: read
       id-token: write
@@ -468,8 +469,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      # [LAW:locality-or-seam] The token that pushes past branch protection is
-      # the Release step's alone. A checkout that keeps its credential leaves
+      # [LAW:effects-at-boundaries] The token that pushes past branch protection
+      # is the Release step's alone. A checkout that keeps its credential leaves
       # it in .git/config for the install below, and one that keeps this job's
       # own token sends it on semantic-release's push in place of GH_TOKEN.
       - name: Checkout
@@ -507,18 +508,38 @@ jobs:
     # before pushing the tag.
     needs: [test, build-rust, mac-apps-key]
     if: ${{ !cancelled() && needs.test.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
-    # [LAW:one-source-of-truth] npm holds who may publish: each @promptctl package
-    # names this repo, this workflow file and this environment as its trusted
-    # publisher, and the job's OIDC identity (id-token: write below) is the
-    # credential, so no token is stored and none expires. The environment's
-    # deployment policy admits only a `v*` tag, so no other job of this
-    # workflow, and no run on any other ref, holds an identity npm accepts.
+    # [LAW:one-source-of-truth] Two settings outside this file decide who
+    # publishes, each holding one fact. npm's trusted publisher for each
+    # @promptctl package names this repo, this workflow file and this
+    # environment, and takes the job's OIDC identity (id-token: write below)
+    # in place of a stored token. GitHub's deployment policy for the
+    # environment admits only a `v*` tag, so no run on a branch or a pull
+    # request holds that identity; the first step stops a release if the
+    # policy has changed. Whoever can push a `v*` tag picks the commit, and so
+    # the workflow, that runs here.
     environment: npm
     permissions:
       contents: read
       id-token: write
       attestations: read
     steps:
+      # [LAW:no-silent-failure] GitHub creates a missing environment with no
+      # policy the first time a job names it, so a deleted or widened `npm`
+      # environment would let any ref publish while every release still
+      # passed. The policy is public, so the job's token reads it with no
+      # added permission.
+      - name: The npm environment admits only release tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/${GITHUB_REPOSITORY}/environments/npm"
+          custom=$(gh api "$api" --jq '.deployment_branch_policy == {"protected_branches": false, "custom_branch_policies": true}')
+          tags=$(gh api "$api/deployment-branch-policies" --jq '[.branch_policies[] | {name, type}] == [{"name": "v*", "type": "tag"}]')
+          test "$custom $tags" = "true true" || {
+            echo "::error::The npm environment must admit only v* tags (custom policy: $custom, v* tag alone: $tags)"
+            exit 1
+          }
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -575,11 +596,11 @@ jobs:
             done
           done
 
-      # Trusted publishing needs npm 11.5.1 or newer, and Node 22 ships an
-      # older one; without it npm answers an unauthorized publish with a bare
-      # E404. The version is exact, since every step here can mint the
-      # identity npm publishes for: a range runs whichever npm is newest when
-      # the release does.
+      # [LAW:no-ambient-temporal-coupling] Trusted publishing needs npm 11.5.1
+      # or newer, and Node 22 ships an older one; without it npm answers an
+      # unauthorized publish with a bare E404. The version is exact, since
+      # every step here can mint the identity npm publishes for: a range runs
+      # whichever npm is newest when the release does.
       - name: Newer npm for trusted publishing
         run: npm install --global npm@11.21.3
 
