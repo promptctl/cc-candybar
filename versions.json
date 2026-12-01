@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1001",
+      "ref": "refs/pull/1001/merge",
+      "sha": "4fcb44b363116b9a723e4ba2f0510521370b10b4",
+      "timestamp": "2026-12-01T04:49:18.755Z",
+      "commits": [
+        {
+          "sha": "4fcb44b363116b9a723e4ba2f0510521370b10b4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T04:48:10Z",
+          "message": "Merge d98ad67e6887510dbaa73229aa6ca8c88fbb8d0d into 5ba4adc2685fcfeffef7ccbc242edb996efb578b\n"
+        },
+        {
+          "sha": "d98ad67e6887510dbaa73229aa6ca8c88fbb8d0d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T21:48:02-07:00",
+          "message": "refactor(pane-identity): a server gone is its own tmux result, and each child's argv has one codec\n\nReview pass 1 of #1001. `TmuxRun` gains `gone` (absent or replaced) in place of an optional flag on `failed`, so every lane must handle it; the runner drops its `named` mode and the unused abort signal, takes non-empty command lists, quotes with the shared quoter, and owns the one command-list-to-argv encoder the status migration also uses. The window follower reports a replaced server as such rather than as a closed pane. The bar-pane and bar-window argv are spelled and read in one module each, and every server-pid text is read by `parseServerPid`.\n"
+        },
+        {
+          "sha": "e5459b3680ab6d91e27ba48f38f0bfc0e97079e5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-11-30T16:50:57-07:00",
+          "message": "fix(pane-identity): every tmux call that addresses a pane is made on the server its hint names\n\nA server can be replaced at one socket, and its panes are numbered afresh, so a\ncall by socket and pane id alone reached the replacement's pane of the same id\nwhenever the host had no view of the socket to refuse it.\n\nOne runner now sends each pane call as a single if-shell on the hint's server\npid; another server at the socket fails it as a server gone. A window follower\nends, a slash line is refused, a session-name lookup fails, and the bar pane's\nown checks in lane-edge fold into the same guard. The follower and the bar pane\nare told the source's server by the host that starts them.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "5ba4adc2685fcfeffef7ccbc242edb996efb578b",
@@ -13,28 +42,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-01T00:10:02Z",
           "message": "chore(release): set `package.json` to 1.246.0\n\n## [1.246.0](https://github.com/promptctl/cc-candybar/compare/v1.245.7...v1.246.0) (2026-12-01)\n\n### Features\n\n* **pane-identity:** a tmux hint names its server, and a pane is known by it ([#998](https://github.com/promptctl/cc-candybar/issues/998)) ([848353a](https://github.com/promptctl/cc-candybar/commit/848353a3f02aa1ab5f40b27db4ca5eacf48494db))\n\n### Bug Fixes\n\n* **ci:** a release runs and ships nothing a job running third-party code can write ([#1000](https://github.com/promptctl/cc-candybar/issues/1000)) ([aa8dbc9](https://github.com/promptctl/cc-candybar/commit/aa8dbc97f5fe8981395b67b12d42fb9cc5f7d953))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1001",
-      "ref": "refs/pull/1001/merge",
-      "sha": "810ad581c2dd401c8777f1aee66c4982467c5b9b",
-      "timestamp": "2026-11-30T23:52:40.561Z",
-      "commits": [
-        {
-          "sha": "810ad581c2dd401c8777f1aee66c4982467c5b9b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T16:51:30-07:00",
-          "message": "Merge e5459b3680ab6d91e27ba48f38f0bfc0e97079e5 into 848353a3f02aa1ab5f40b27db4ca5eacf48494db\n"
-        },
-        {
-          "sha": "e5459b3680ab6d91e27ba48f38f0bfc0e97079e5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-30T16:50:57-07:00",
-          "message": "fix(pane-identity): every tmux call that addresses a pane is made on the server its hint names\n\nA server can be replaced at one socket, and its panes are numbered afresh, so a\ncall by socket and pane id alone reached the replacement's pane of the same id\nwhenever the host had no view of the socket to refuse it.\n\nOne runner now sends each pane call as a single if-shell on the hint's server\npid; another server at the socket fails it as a server gone. A window follower\nends, a slash line is refused, a session-name lookup fails, and the bar pane's\nown checks in lane-edge fold into the same guard. The follower and the bar pane\nare told the source's server by the host that starts them.\n"
         }
       ]
     },
