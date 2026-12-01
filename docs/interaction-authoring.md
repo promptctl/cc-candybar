@@ -1371,6 +1371,13 @@ Leaving edit mode needs no undo. The fragment is applied at resolution time
 while the mode is on; it is never written to session state or the config
 file, so whatever governed before governs again the moment you toggle off.
 
+While the mode is on, the settings menu marks the control of every setting
+the fragment decides with `✎ holds this`. The bar draws the staged value
+whatever that control picks. A pick made meanwhile moves the setting's own
+value, the one beneath the fragment, and belongs to the open edit: `✓ save`
+writes it, for the bar to wear once the mode is off, and leaving without a
+save drops it.
+
 **Clicks land in the SAME `presets.<name>.root` tree** `removeSegment`/
 `insertSegmentFrom` already write to — the preset's `root` in your config
 file — so `undo`/`redo` (above) cover an edit-mode click for free, and a
@@ -1604,7 +1611,8 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   a value your own preset pins is not marked, since a reset leaves it. A tab
   or submenu holding such a control is marked `•` (`🎨 look •`, `⚙ •`), open
   or closed, so what differs from the default is findable without opening
-  each one. The
+  each one. In edit mode a control whose setting `editGlobals` decides is
+  marked `✎ holds this` (see "Edit mode's own display settings" above). The
   controls are generated from the `globals` declarations: a field with a list
   of values gets a `◀ label ▶` picker, a boolean a `☑`/`☐` toggle, a bounded number a
   `◀ ▶` stepper — the same controls configure mode generates for a

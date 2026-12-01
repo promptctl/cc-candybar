@@ -310,9 +310,35 @@ const controlRow = (name: string, row: number): string =>
 // brandon-menu-ia-q30.nk8): the one fact its `↺`, the `•` on every trigger
 // opening a place it is under, and `⟲` read.
 const controlResettable = (name: string): string =>
-  `${SETTINGS_NS}resettable.${name}`;
+  controlFlag("resettable", name);
+// Whether edit mode's staged globals decide what the bar draws for the setting
+// (RenderPayload.staged): the fact its control's mark reads.
+const controlStaged = (name: string): string => controlFlag("staged", name);
+// [LAW:one-source-of-truth] A boolean the payload carries for every setting,
+// as the menu reads it: the variable a control's cell names and the input
+// that declares it are both spelled from the flag.
+const SETTING_FLAGS = ["resettable", "staged"] as const;
+type SettingFlag = (typeof SETTING_FLAGS)[number];
+function controlFlag(flag: SettingFlag, name: string): string {
+  return `${SETTINGS_NS}${flag}.${name}`;
+}
+const flagInput = (flag: SettingFlag, name: string): VariableDecl => ({
+  kind: "input",
+  path: `${flag}.${name}`,
+  type: "boolean",
+  default: false,
+});
 // What a marked trigger carries after its label.
 const DRIFT_MARK = " •";
+// The glyph edit mode's trigger wears: the menu's name for the mode.
+const EDIT_GLYPH = "✎";
+// [LAW:no-silent-failure] What a control wears while edit mode's staged
+// globals decide its setting, so a click the bar does not answer has its
+// reason beside it. The control keeps taking clicks: a pick lands in the
+// session's own layer, beneath the staging, as the open edit's (a save writes
+// it and leaving without one drops it). So the mark says who holds the setting
+// now, and nothing of when the pick will show.
+const STAGED_MARK = `${EDIT_GLYPH} holds this`;
 // A boolean `or` over the controls' resettable flags, each only while its
 // control is offered to the session — `false` over none, so a tab holding no
 // control is never marked, and a mark never points at a control not drawn.
@@ -1039,7 +1065,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         // Entering or leaving edit mode is a click like every other in the
         // menu: the menu stays as it was, so `◁ back` and the tabs stay in
         // reach while the bar is arranged.
-        template: `{{ action "${EDIT_TOGGLE_ACTION}" "✎ arrange" "✎ done" }}`,
+        template: `{{ action "${EDIT_TOGGLE_ACTION}" "${EDIT_GLYPH} arrange" "${EDIT_GLYPH} done" }}`,
       },
     },
   };
@@ -1126,20 +1152,17 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
     Object.assign(artifacts.actions, c.control.actions);
     const reset = controlReset(c.name);
     artifacts.actions[reset] = { reset: c.configKey };
+    for (const flag of SETTING_FLAGS)
+      artifacts.variables[controlFlag(flag, c.name)] = flagInput(flag, c.name);
     // The ↺ shows only while its reset would change something — a draft, or
     // a value the file holds at a layer the reset clears (brandon-menu-ia-q30.nk8).
-    artifacts.variables[controlResettable(c.name)] = {
-      kind: "input",
-      path: `resettable.${c.name}`,
-      type: "boolean",
-      default: false,
-    };
     const resetCell = `{{ if and ${USER_LAYER_WRITABLE} .${controlResettable(c.name)} }} {{ action "${reset}" "↺" }}{{ end }}`;
+    const stagedCell = `{{ if .${controlStaged(c.name)} }} {{ fg (${QUIET_TEXT}) ${templateLiteral(STAGED_MARK)} }}{{ end }}`;
     Object.assign(artifacts.variables, c.control.variables);
     // Whom a control is offered to gates where it is laid (`nodesForControl`); its
     // list hangs on it, so hiding it hides the list.
     artifacts.segments[controlSeg(c.name)] = {
-      template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}`,
+      template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}${stagedCell}`,
     };
     if (c.control.kind === "picker") {
       [

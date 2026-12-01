@@ -26,7 +26,7 @@ import {
   type BuildLineOptions,
 } from "../render/strip.js";
 import { applyClaudeCodeReserve } from "../utils/terminal-width.js";
-import type { SettingName } from "../config/setting-projections.js";
+import { perSetting, type SettingName } from "../config/setting-projections.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { LaneFeeds } from "../config/lanes.js";
 import {
@@ -116,9 +116,11 @@ export type ValuedInputs = {
 };
 
 // The `.effective` inputs a render reads back — the resolved globals, as the
-// payload fields a settings label or a carousel reads.
+// payload fields a settings label or a carousel reads — and, per setting,
+// whether the staging decided it.
 // [LAW:one-source-of-truth] All labels read the same projection of the effective globals.
-export type EffectiveInputs = ValuedInputs & Pick<RenderPayload, "preset">;
+export type EffectiveInputs = ValuedInputs &
+  Pick<RenderPayload, "preset" | "staged">;
 
 export function effectiveInputs(effective: EffectiveGlobals): EffectiveInputs {
   return {
@@ -130,6 +132,7 @@ export function effectiveInputs(effective: EffectiveGlobals): EffectiveInputs {
       customized: effective.presetCustomized,
       bundled: isBundledPreset(effective.preset),
     },
+    staged: perSetting((name) => effective.decidedBy[name].kind === "staged"),
   };
 }
 
@@ -221,6 +224,11 @@ export interface RenderPayloadOf<P> extends ClaudeHookData, ValuedInputs {
   // (src/renderer/setting-drafts.ts), derived every render so the menu's
   // `💾 save N` exists exactly while there is something to save.
   readonly unsaved: number;
+  // [LAW:one-source-of-truth] Per setting, whether edit mode's staged globals
+  // decide what the bar draws for it: the fold's own answer to who decided
+  // (`decidedBy`, src/themes/policy.ts). A pick made meanwhile lies beneath the
+  // staging, so the setting's control says the staging holds it.
+  readonly staged: Readonly<Record<SettingName, boolean>>;
   // Per setting, whether its reset would change anything: it has a draft, or
   // the config file holds a value at a layer a reset clears (settingCounts
   // over fileHeldSettings, src/renderer/setting-drafts.ts). Total over SETTINGS,
