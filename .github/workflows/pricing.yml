@@ -13,7 +13,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -47,11 +47,17 @@ jobs:
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # [LAW:locality-or-seam] GH_TOKEN is an admin's: it pushes past branch
+      # protection, and it can push the `v*` tag a publish runs on. So it
+      # reaches only this step, which runs git alone. A checkout that kept it
+      # would leave it in .git/config for every step after, setup-node's too.
       - name: Commit and push changes
         if: steps.check-changes.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add pricing.json
           git commit -m "chore: update pricing data $(date -u +%Y-%m-%d) [skip ci]"
-          git push
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
