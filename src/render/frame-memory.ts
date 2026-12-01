@@ -1,9 +1,9 @@
 // What a surface's last drawn frame of a view showed
 // (brandon-unfiled-3248.8ro6): each placement's drawing — or that it drew
-// nothing — the name each globals rule settled on, and the transitions in
-// flight. A frame is otherwise a pure reading of the view's values. The draw
-// receives its surface's last accepted record and returns a candidate for the
-// renderer to keep when the host confirms delivery.
+// nothing — what each selection slot wore, and the transitions in flight. A
+// frame is otherwise a pure reading of the view's values. The draw receives
+// its surface's last accepted record and returns a candidate for the renderer
+// to keep when the host confirms delivery.
 //
 // [LAW:one-source-of-truth] It is THE record of what a placement last drew. A
 // placement whose value is not answered yet draws its loading cell from it,
@@ -17,7 +17,7 @@
 
 import type { AnimationTime } from "../utils/instant.js";
 import type { ColorRgba, Effect, TransitionName } from "@promptctl/rich-js";
-import type { ExpressionSlot } from "../themes/policy.js";
+import type { Decided, ExpressionSlot, SlotValues } from "../themes/policy.js";
 
 // What a frame is drawn from. A placement appears only between two frames
 // drawn from the same config — one object per load, so a reload is another —
@@ -75,11 +75,18 @@ export interface Passage {
   readonly effect: Effect;
 }
 
+// [LAW:types-are-the-program] What each selection slot wore in a frame: the
+// member a pick decided or its rule settled on, the name with what it names.
+export type SlotsWorn = {
+  readonly [S in ExpressionSlot]: Decided<SlotValues[S]>;
+};
+
 export interface FrameRecord<Line> {
   readonly source: FrameSource;
   readonly placements: ReadonlyMap<string, PlacementRecord<Line>>;
-  // Each globals rule's settled name, by slot.
-  readonly rules: ReadonlyMap<ExpressionSlot, string>;
+  // What a rule evaluated at the next frame's instant keeps while it waits on
+  // a value.
+  readonly wore: SlotsWorn;
   // [LAW:types-are-the-program] The transitions in flight at this frame, by
   // placement — what a placement's appearing and leaving go on from when the
   // next frame is drawn from the same source — or null: drawn with
@@ -92,11 +99,11 @@ export interface FrameRecord<Line> {
 export interface FrameWrite<Line> {
   // Records what the bar shows of the placement `id`, and returns it.
   readonly placed: (id: string, lines: readonly Line[]) => readonly Line[];
-  readonly rule: (slot: ExpressionSlot, name: string) => void;
   // [LAW:no-ambient-temporal-coupling] Read after the rows serialize: a row's
   // fill grows its cells in place, so a drawing is the width it was drawn at
   // only then.
   readonly record: (
+    wore: SlotsWorn,
     passages: ReadonlyMap<string, Passage> | null,
   ) => FrameRecord<Line>;
 }
@@ -126,7 +133,6 @@ export function beginRecord<Line>(
   returned: (id: string, lines: readonly Line[]) => Returned<Line>,
 ): FrameWrite<Line> {
   const placements = new Map<string, PlacementRecord<Line>>();
-  const rules = new Map<ExpressionSlot, string>();
   return {
     placed: (id, lines) => {
       const { drawing } = returned(id, lines);
@@ -136,8 +142,7 @@ export function beginRecord<Line>(
       );
       return lines;
     },
-    rule: (slot, name) => rules.set(slot, name),
-    record: (passages) => ({ source, placements, rules, passages }),
+    record: (wore, passages) => ({ source, placements, wore, passages }),
   };
 }
 

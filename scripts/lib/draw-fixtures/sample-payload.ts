@@ -19,6 +19,7 @@ import {
 import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import {
   composePayload,
+  effectiveInputs,
   instantFacts,
   type RenderPayload,
   type ViewPayload,
@@ -79,7 +80,7 @@ export function samplePayload(
     },
     {
       sources: Object.keys(document.sources),
-      effective,
+      effective: effectiveInputs(effective),
       configFacts: {
         unsaved: 1,
         resettable: perSetting(

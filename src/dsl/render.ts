@@ -14,7 +14,7 @@
 
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
-import type { ColorDepth, RichText, ThemeKey } from "@promptctl/rich-js";
+import type { ColorDepth, RichText } from "@promptctl/rich-js";
 import { Defines, type Engine, type Template } from "@promptctl/go-template-js";
 import type { Instant } from "../utils/instant.js";
 import {
@@ -69,15 +69,15 @@ import {
   type FrameRecord,
 } from "../render/frame-memory.js";
 import {
-  decideEffectName,
-  decideStyleName,
-  decideThemeName,
-  ruleFloorMessage,
   EXPRESSION_SLOTS,
-  type ExpressionSlot,
-  SLOT_FLOORS,
   EFFECT_FLOOR,
+  slotDomains,
   transposedPalette,
+  type Decided,
+  type ExpressionSlot,
+  type SelectionDomain,
+  type SlotDomains,
+  type SlotValues,
 } from "../themes/index.js";
 import { ANIMATION_SPEEDS, FOLLOW_BAR } from "../themes/policy.js";
 import type { DrawnMotion } from "../render/drawn-motion.js";
@@ -113,13 +113,12 @@ import {
 import { segmentColorFuncs } from "../render/segment-color.js";
 import { variableScopes, type VarScope } from "./variable-scope.js";
 import {
-  decideSlot,
   decoratedStyles,
   evaluateOnce,
   partsOf,
+  ruleAnswer,
   type CompiledRule,
-  type RuleOutcome,
-  type SlotState,
+  type RuleAnswer,
   type ViewParts,
 } from "./parts.js";
 import { declaredVariables } from "../config/loader/refs.js";
@@ -231,10 +230,10 @@ export interface CompiledConfig {
   // the layout `{{ layoutPreview }}` lays out reads it, through its gates.
   readonly instant: ReadonlySet<Template<RichText>>;
   readonly layoutReadsInstant: boolean;
-  // The styles a style rule's answer is decided against, and the runtime the
-  // compile's template functions read the render through — what a view's
-  // slots settle outside a draw by.
-  readonly styles: Readonly<Record<string, ThemeKey>>;
+  // The domain each slot's rule is answered in, and the runtime the compile's
+  // template functions read the render through — what a view's slots settle
+  // outside a draw by.
+  readonly domains: SlotDomains;
   readonly runtime: ActionRuntime;
   // [LAW:single-enforcer] Each store this compile draws from, with the parts it
   // keeps there. A store is drawn by one compile, and releases its parts with
@@ -1058,7 +1057,7 @@ export function compileDslConfig({
     globalExpressions,
     instant,
     layoutReadsInstant,
-    styles: config.styles,
+    domains: slotDomains(config.styles),
     runtime: actionRuntime,
     views: new WeakMap(),
   };
@@ -1111,70 +1110,6 @@ function parseExpressionSlot(
     throw new Error(
       `${path} is not a valid template: ${e instanceof Error ? e.message : String(e)}`,
     );
-  }
-}
-
-// [LAW:no-silent-failure] A slot's settled name is a member of its domain by
-// construction (decideSlot): one that is not is drift, named.
-const unreachable = (message: string): never => {
-  throw new Error(`a slot settled on a name its domain refuses: ${message}`);
-};
-
-// What a draw keeps of its globals rules: the name each slot settled on in
-// the view's last frame, and where this frame's go.
-interface RuleFrame {
-  readonly held: (slot: ExpressionSlot) => string | undefined;
-  readonly waited: (read: PendingRead) => void;
-  readonly settled: (slot: ExpressionSlot, name: string) => void;
-}
-
-// [LAW:single-enforcer] THE reading of a globals rule: the name it wrote, or —
-// when its template threw (a `fail`, a missing field) — its slot's floor,
-// reported. Thrown on, a rule's own fault would take the whole statusline away
-// (brandon-unfiled-3248.2gq), where a failing segment costs one ⚠ cell; a
-// globals slot has no cell of its own, so the strip is where it says so
-// [LAW:no-silent-failure]. A rule reading a value not answered yet decides
-// nothing and is no fault: the slot keeps the name this view last settled on,
-// or its floor in a view that has settled none, and nothing is reported. The
-// floor is a NAME, so each slot's `decide` turns it into that slot's floor
-// value exactly as it would a rule naming it. The rule itself is a part of the
-// view (`ViewParts.rule`).
-function evalRule(
-  slot: ExpressionSlot,
-  rule: CompiledRule,
-  parts: ViewParts,
-  warn: (warning: RenderWarning) => void,
-  frame: RuleFrame,
-): string {
-  const name = ruleName(slot, rule, parts.rule(rule.template), warn, frame);
-  frame.settled(slot, name);
-  return name;
-}
-
-function ruleName(
-  slot: ExpressionSlot,
-  rule: CompiledRule,
-  outcome: RuleOutcome,
-  warn: (warning: RenderWarning) => void,
-  frame: RuleFrame,
-): string {
-  switch (outcome.kind) {
-    case "named":
-      return outcome.name;
-    case "pending":
-      frame.waited(outcome);
-      return frame.held(slot) ?? SLOT_FLOORS[slot];
-    case "failed":
-      warn({
-        kind: "rule",
-        slot,
-        message: ruleFloorMessage(
-          rule.where,
-          slot,
-          `the rule failed — ${outcome.error}`,
-        ),
-      });
-      return SLOT_FLOORS[slot];
   }
 }
 
@@ -1315,7 +1250,9 @@ export type RenderWarning =
 // [LAW:one-source-of-truth] Each field IS the field `resolveEffectiveGlobals`
 // resolves (see EffectiveGlobals for how): a Pick, not a restatement, so the
 // selection cannot hold a field the resolution does not, and every one is
-// required — a caller hands over the whole resolution.
+// required. The fields picked are the ones the walk itself reads. Every other
+// setting reaches a frame through the draw's options or the payload, so one
+// listed here would be a value the walk is handed and never reads.
 export type DrawSelection = Pick<
   EffectiveGlobals,
   | "preset"
@@ -1417,57 +1354,45 @@ export function drawDsl(
   const record = beginRecord(source, returnedBy);
   const last = recordFrom(selection.record ?? null, source);
   const waited = new Map<string, PendingWhy>();
-  const ruleFrame: RuleFrame = {
-    held: (slot) => last?.rules.get(slot),
-    waited: ({ variable, why }) => waited.set(variable, why),
-    settled: record.rule,
-  };
-  // [LAW:one-source-of-truth] Each slot's name is its view node's: settled
-  // there, or — for a rule reading the instant — evaluated here, at this
-  // draw's instant, and published for the projections reading it. Its value
-  // is its slot's domain's reading of that name.
-  const rules = new Map<ExpressionSlot, "kept" | "per-draw">();
-  const slotted = (slot: ExpressionSlot): string => {
-    const state: SlotState = parts.slot(slot);
-    rules.set(slot, state.kind === "settled" ? "kept" : "per-draw");
-    if (state.kind === "settled") {
-      if (state.warning !== null)
-        warn({ kind: "rule", slot, message: state.warning });
-      if (state.waited !== null)
-        waited.set(state.waited.variable, state.waited.why);
-      return state.name;
-    }
-    const name = decideSlot(
-      compiled,
-      slot,
-      evalRule(slot, state.rule, parts, warn, ruleFrame),
-      state.rule.where,
-      (message) => warn({ kind: "rule", slot, message }),
+  // A rule reading the instant, answered at this draw's: while it waits it
+  // keeps what its slot wore in the surface's last frame, and the name it
+  // settles on is published for the projections reading it.
+  const perDraw = <S extends ExpressionSlot>(
+    slot: S,
+    rule: CompiledRule,
+  ): RuleAnswer<SlotValues[S]> => {
+    const domain: SelectionDomain<SlotValues[S]> = compiled.domains[slot];
+    const answer = ruleAnswer(
+      domain,
+      rule,
+      parts.rule(rule.template),
+      last?.wore[slot] ?? domain.floor,
     );
-    parts.drawnSlot(slot, name);
-    return name;
+    parts.drawnSlot(slot, answer.decided.name);
+    return answer;
   };
-  // [LAW:one-source-of-truth] A decided selection carries its value — the
-  // name a higher rung settled AND what it names — so it is drawn as decided,
-  // a value no declaration names (a staged look) included. Only a rule's
-  // answer is a bare name, read through its slot's domain.
-  const {
-    theme: decidedTheme,
-    style: decidedStyle,
-    effect: decidedEffect,
-  } = parts.selections();
-  const theme =
-    decidedTheme.kind === "decided"
-      ? decidedTheme
-      : decideThemeName(slotted("palette"), "", unreachable);
-  const style =
-    decidedStyle.kind === "decided"
-      ? decidedStyle
-      : decideStyleName(slotted("style"), config.styles, "", unreachable);
-  const effect =
-    decidedEffect.kind === "decided"
-      ? decidedEffect
-      : decideEffectName(slotted("effect"), "", unreachable);
+  // [LAW:one-source-of-truth] Each slot's selection is its view node's: the
+  // name AND what it names, from one reading of its domain — decided by a
+  // higher rung (a value no declaration names included), or a rule's answer,
+  // with what the rule reported.
+  const rules = new Map<ExpressionSlot, "kept" | "per-draw">();
+  const slotted = <S extends ExpressionSlot>(
+    slot: S,
+  ): Decided<SlotValues[S]> => {
+    const state = parts.slot(slot);
+    if (state.kind === "decided") return state.decided;
+    rules.set(slot, state.kind);
+    const answer =
+      state.kind === "kept" ? state.answer : perDraw(slot, state.rule);
+    if (answer.warning !== null)
+      warn({ kind: "rule", slot, message: answer.warning });
+    if (answer.waited !== null)
+      waited.set(answer.waited.variable, answer.waited.why);
+    return answer.decided;
+  };
+  const theme = slotted("palette");
+  const style = slotted("style");
+  const effect = slotted("effect");
   // [LAW:one-source-of-truth] The render's BASE palette: a picker over a
   // colour-valued domain paints each option in the palette picking it would put
   // in force, and a style's answer is this base transposed by that style's key —
@@ -1643,7 +1568,10 @@ export function drawDsl(
       };
     });
   const left = motion.memory();
-  const memory = { record: record.record(left.passages), motion: left.motion };
+  const memory = {
+    record: record.record({ palette: theme, style, effect }, left.passages),
+    motion: left.motion,
+  };
   // What the frame arms under the settings in force, drawn or not: a menu this
   // frame is the first to draw, whose idle period — and the flash before it
   // closes on its own — begins with it, an effect rule, fades, or a placement

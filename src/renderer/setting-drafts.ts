@@ -20,11 +20,7 @@ import {
   type RawDslConfig,
   type SettingValue,
 } from "../config/dsl-types.js";
-import {
-  placementFold,
-  settingTable,
-  type PlacementRow,
-} from "../config/setting-table.js";
+import { placementFold, settingTable } from "../config/setting-table.js";
 import {
   THEME_DEFAULT_FIELDS,
   type ThemeDefaultField,
@@ -48,14 +44,10 @@ import {
   type SettingName,
   type SettingProjection,
 } from "../config/setting-projections.js";
-import {
-  BOOLEAN_FALSE,
-  BOOLEAN_TRUE,
-  listResolvablePaletteNames,
-  type Selection,
-} from "../themes/policy.js";
+import { listResolvablePaletteNames } from "../themes/policy.js";
 import { type SettingCounts } from "./render-payload.js";
 import {
+  foldedSpelling,
   presetOf,
   resolveEffectiveGlobals,
   type EffectiveGlobals,
@@ -67,29 +59,6 @@ export interface SettingDraft extends SettingProjection {
   // The persist key the value lands at: the layer that wins for this field
   // under the preset being saved.
   readonly target: string;
-}
-
-// [LAW:one-source-of-truth] A setting's resolved value in the spelling its
-// SessionState key uses — the spelling a pick writes, decided by the value's
-// own primitive, so a setting declared in its row compares with no edit here.
-// A theme or style chosen by RULE has no name until a render evaluates it, so
-// it is `null`: it equals only the same rule, and saving a picked name
-// replaces the rule with it.
-function spelled(
-  e: EffectiveGlobals,
-  name: SettingName | ConfigOnlyField,
-): string | null {
-  const value: string | number | boolean | Selection<unknown> = e[name];
-  switch (typeof value) {
-    case "boolean":
-      return value ? BOOLEAN_TRUE : BOOLEAN_FALSE;
-    case "number":
-      return String(value);
-    case "string":
-      return value;
-    default:
-      return value.kind === "decided" ? value.name : null;
-  }
 }
 
 const SETTING_ROWS = Object.entries(SETTINGS) as ReadonlyArray<
@@ -170,8 +139,8 @@ function differing(
   targetOf: (row: SettingProjection) => string,
 ): readonly SettingDraft[] {
   return rows.flatMap(([name, row]) => {
-    const value = spelled(session, name);
-    return value === null || value === spelled(baseOf(name), name)
+    const value = foldedSpelling(session[name]);
+    return value === null || value === foldedSpelling(baseOf(name)[name])
       ? []
       : [{ ...row, value, target: targetOf(row) }];
   });
@@ -189,7 +158,7 @@ export function sessionSettingValue(
   sessionPick: (key: string) => string | null,
   name: SettingName | ConfigOnlyField,
 ): string | null {
-  return spelled(sessionGlobals(config, sessionPick), name);
+  return foldedSpelling(sessionGlobals(config, sessionPick)[name]);
 }
 
 // Every setting the session renders differently from the config file. The
@@ -272,12 +241,14 @@ export function placementDraftsIn(
   preset: string,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
-  return slotsOf(config, preset).flatMap((row) => {
-    const { value } = placementFold(row, sessionPick(row.key));
-    return settingSpelling(value) === settingSpelling(row.beneath)
-      ? []
-      : [{ preset, id: row.id, setting: row.setting, key: row.key, value }];
-  });
+  return settingTable(config)
+    .placementsOf(preset)
+    .flatMap((row) => {
+      const { value } = placementFold(row, sessionPick(row.key));
+      return settingSpelling(value) === settingSpelling(row.beneath)
+        ? []
+        : [{ preset, id: row.id, setting: row.setting, key: row.key, value }];
+    });
 }
 
 // [LAW:no-silent-failure] A save writes every placement draft the edit holds,
@@ -305,7 +276,7 @@ export function placementPickProblems(
 ): readonly string[] {
   const written = new Map(writes.map((w) => [w.key, w.value]));
   return presetNames(config.presets).flatMap((preset) => {
-    const slots = slotsOf(config, preset);
+    const slots = settingTable(config).placementsOf(preset);
     const touched = new Set(
       slots.filter((s) => written.has(s.key)).map((s) => s.id),
     );
@@ -323,11 +294,6 @@ export function placementPickProblems(
       );
     });
   });
-}
-
-// The placement settings of one preset's layout (src/config/setting-table.ts).
-function slotsOf(config: DslConfig, preset: string): readonly PlacementRow[] {
-  return settingTable(config).placements.filter((p) => p.preset === preset);
 }
 
 // Save as preset (brandon-save-undo-bwi.o6u): the bar the session renders, as
@@ -414,21 +380,23 @@ export function themeDefaultSave(
   sessionPick: (key: string) => string | null,
 ): ThemeDefaultSave {
   const session = sessionGlobals(config, sessionPick);
-  const theme = spelled(session, "theme");
+  const theme = foldedSpelling(session.theme);
   if (theme === null) return { kind: "rule" };
   const own = themeOwnLook(config, theme);
   const declared = presetGlobals(config, session.preset);
   const look = Object.fromEntries(
     THEME_DEFAULT_FIELDS.map((f) => [
       f,
-      spelled(declared[f] === undefined ? session : own, f),
+      foldedSpelling((declared[f] === undefined ? session : own)[f]),
     ]),
   ) as Record<ThemeDefaultField, string>;
   return {
     kind: "look",
     theme,
     look,
-    differs: THEME_DEFAULT_FIELDS.some((f) => look[f] !== spelled(own, f)),
+    differs: THEME_DEFAULT_FIELDS.some(
+      (f) => look[f] !== foldedSpelling(own[f]),
+    ),
   };
 }
 

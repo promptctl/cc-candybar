@@ -9,10 +9,7 @@ import { sameDraw } from "./helpers/frame";
 
 import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { linkUrls } from "./helpers/frame";
-import {
-  effectNamed,
-  selectionFor,
-} from "../scripts/lib/draw-fixtures/selection";
+import { picked, selectionFor } from "../scripts/lib/draw-fixtures/selection";
 
 import { SessionState } from "../src/renderer/session-state";
 import { VariableStore } from "../src/var-system/store";
@@ -94,7 +91,7 @@ function renderer(
   };
   return {
     render: (bar, when, effects) =>
-      drawPayload(config, compiled, store, registry, PAYLOAD, when, opts, selectionFor(config, { effect: effectNamed(bar), effects }),
+      drawPayload(config, compiled, store, registry, PAYLOAD, when, opts, selectionFor(config, { effects }, picked({ effect: bar })),
       ).frame,
     dispose: () => registry.dispose(),
   };

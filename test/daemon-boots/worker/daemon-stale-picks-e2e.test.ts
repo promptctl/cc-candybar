@@ -5,7 +5,7 @@
 // drew.
 //
 // - Each stale pick draws what lies beneath it under a ⚠ naming the setting,
-//   the spelling held, what the bar wears and what the setting can hold, with
+//   the spelling held, what it falls back to and what the setting can hold, with
 //   its one repair on a line of its own: in the draw that reads the pick.
 // - A reset releases the pick and writes no config file; "Pick another" opens
 //   the setting's control and releases nothing; viewing releases nothing.
@@ -188,20 +188,20 @@ describe("a pick its setting cannot hold", () => {
         const messages = await messagesOf(rig, ALL);
         const [theme] = staleAbout(messages, "theme");
         expect(theme).toMatch(
-          /holds "no-such-theme", which it cannot hold, so the bar wears "[a-z-]+"\. It can hold one of \d+ values, such as /,
+          /holds "no-such-theme", which it cannot hold, so it falls back to "[a-z-]+"\. It can hold one of \d+ values, such as /,
         );
         // The themes are a live domain: its one repair is another pick.
         expect(theme).toMatch(/\. \[Pick another\]$/);
         expect(theme).not.toContain("[Reset");
-        // The label names the theme the message says the bar wears.
-        const wears = /so the bar wears "([^"]+)"/.exec(theme!)![1];
+        // The label names the theme the message says the setting falls back to.
+        const wears = /so it falls back to "([^"]+)"/.exec(theme!)![1];
         expect(text).toContain(`THEME=${wears}`);
         // A fixed domain's one repair is a reset naming what lies beneath.
         expect(staleAbout(messages, "style")[0]).toMatch(
-          /holds "vapor", which it cannot hold, so the bar wears "none"\. It can hold one of "none".*\. \[Reset to none\]$/,
+          /holds "vapor", which it cannot hold, so it falls back to "none"\. It can hold one of "none".*\. \[Reset to none\]$/,
         );
         expect(staleAbout(messages, "preset")[0]).toMatch(
-          /holds "gone", which it cannot hold, so the bar wears "default"\. It can hold one of "default", "compact".*\. \[Reset to default\]$/,
+          /holds "gone", which it cannot hold, so it falls back to "default"\. It can hold one of "default", "compact".*\. \[Reset to default\]$/,
         );
         expect(staleAbout(messages, "effect")[0]).toMatch(
           /holds "glitter".*\. \[Reset to none\]$/,
@@ -210,7 +210,7 @@ describe("a pick its setting cannot hold", () => {
           /holds "bogus".*\. \[Reset to [a-z]+\]$/,
         );
         expect(staleAbout(messages, "padding")[0]).toMatch(
-          /holds "99", which it cannot hold, so the bar wears "1"\. It can hold an integer from 0 to 16\. \[Reset to 1\]$/,
+          /holds "99", which it cannot hold, so it falls back to "1"\. It can hold an integer from 0 to 16\. \[Reset to 1\]$/,
         );
         // One repair each, and none of them a save.
         for (const message of messages) {
@@ -351,7 +351,7 @@ describe("the repair a stale ⚠ offers", () => {
         expect(indicatorOf(bar)).toBe("⚠ 1");
         const shown = await viewing(rig, RULED, "style");
         expect(pageOf(shown).text).toMatch(
-          /holds "vapor", which it cannot hold, so the bar wears what the config's rule names\. It can hold one of "none".*\. \[Reset to the config's rule\]$/,
+          /holds "vapor", which it cannot hold, so it falls back to the config's rule\. It can hold one of "none".*\. \[Reset to the config's rule\]$/,
         );
         await click(rig.daemon, linkTo(shown, "[Reset to the config's rule]"));
         const after = await draw(rig, RULED);

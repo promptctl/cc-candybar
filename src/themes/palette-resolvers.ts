@@ -18,15 +18,18 @@ import { transposePalette, getThemePalette } from "@promptctl/rich-js";
 import type { ThemeKey, Palette } from "@promptctl/rich-js";
 import { memoPerPalette } from "./palette-memo.js";
 import {
+  EFFECT_DOMAIN,
   FOLLOW_BAR,
   installedTheme,
   resolveSelection,
-  type Folded,
   retiredThemeNote,
-  ruleFloorMessage,
+  styleDomain,
   THEME_FLOOR,
   type Decided,
+  type Folded,
   type Selection,
+  type SelectionDomain,
+  type SlotDomains,
 } from "./policy.js";
 
 const baseCache = new Map<string, Palette>();
@@ -105,55 +108,47 @@ const TRANSPOSED = memoPerPalette<Palette>();
 export type ThemeSelection = Selection<Palette>;
 export type DecidedTheme = Decided<Palette>;
 
-// One rung's contribution: the theme this name selects, or null when it names
-// nothing installed — which is not a member, so the fold moves on.
-// [LAW:single-enforcer] Membership is `installedTheme`'s; an installed name
-// is then built, and one the registry lists but cannot build throws there.
-function namedTheme(name: string): DecidedTheme | null {
-  const installed = installedTheme(name);
-  return installed === null
-    ? null
-    : { kind: "decided", name, value: paletteForThemeName(installed) };
+// [LAW:single-enforcer] THE theme domain: every installed theme by name, over
+// one palette this package ships. Membership is `installedTheme`'s; an
+// installed name is then built, and one the registry lists but cannot build
+// throws there, the floor included. Built on first ask — never at import, so a
+// module's import never depends on the registry.
+let themes: SelectionDomain<Palette> | undefined;
+export function themeDomain(): SelectionDomain<Palette> {
+  return (themes ??= {
+    named: (name) => {
+      const installed = installedTheme(name);
+      return installed === null
+        ? null
+        : { kind: "decided", name, value: paletteForThemeName(installed) };
+    },
+    floor: {
+      kind: "decided",
+      name: THEME_FLOOR,
+      value: paletteForThemeName(THEME_FLOOR),
+    },
+    refusal: (name) =>
+      `"${name}" names no installed theme${retiredThemeNote(name)}`,
+  });
 }
 
-// [LAW:single-enforcer] The membership policy for a theme NAME, wherever the
-// name came from — a config default, a session pick, or an expression's RESULT.
-// An installed theme decides; anything else is the floor, and SAYS SO.
-//
-// This floor is a specific palette, so a silent collapse would leave the bar in
-// a theme nobody asked for with nothing to point at [LAW:no-silent-failure]. It
-// is reported rather than thrown because the value is DATA-driven: an expression
-// can be correct for a week and then name nothing when a threshold moves, and a
-// throw would take the whole statusline away (the error alone, no bar) at
-// exactly that moment.
-//
-// [LAW:effects-at-boundaries] `onUnresolvable` is a capability the caller hands
-// in — the message belongs to this domain, the channel does not.
-//
-// `where` names the path(s) the rule was written at, since a rule may live in the
-// config's own globals or in a preset's — the report must send the reader to the
-// fragment that holds it (brandon-themes-owl).
-export function decideThemeName(
-  name: string,
-  where: string,
-  onUnresolvable: (message: string) => void,
-): DecidedTheme {
-  const named = namedTheme(name);
-  if (named !== null) return named;
-  onUnresolvable(
-    ruleFloorMessage(
-      where,
-      "palette",
-      `"${name}" names no installed theme${retiredThemeNote(name)}`,
-    ),
-  );
-  return themeFloor();
+// [LAW:one-source-of-truth] Each rule slot's domain under one config's declared
+// styles: what a compile hands its views, so the name a rule wrote is read by
+// the same domain the fold above it reads a pick by.
+export function slotDomains(
+  declaredStyles: Readonly<Record<string, ThemeKey>>,
+): SlotDomains {
+  return {
+    palette: themeDomain(),
+    style: styleDomain(declaredStyles),
+    effect: EFFECT_DOMAIN,
+  };
 }
 
 // The theme a render should use, as far as it can be known before the render
-// runs [LAW:one-type-per-behavior] — `resolveSelection` with the theme's own two
-// values. The floor cannot report, because no name failed to resolve: reaching it
-// is the ordinary "nothing was declared" answer.
+// runs [LAW:one-type-per-behavior] — `resolveSelection` over the theme domain.
+// Reaching the floor here reports nothing, because no name failed to resolve:
+// it is the ordinary "nothing was declared" answer.
 export function resolveThemeSelection(
   stagedPalette: string | undefined,
   sessionTheme: string | null,
@@ -163,20 +158,6 @@ export function resolveThemeSelection(
     stagedPalette,
     sessionTheme,
     globalsPalette,
-    themeFloor(),
-    namedTheme,
+    themeDomain(),
   );
-}
-
-// [LAW:one-source-of-truth] THE floor as a decided selection — what
-// `decideThemeName` collapses to and what the rung below every other rung is.
-// Spelled once so the two do not drift. The floor is a palette this package
-// ships, so it resolves as a pre-validated name does: through
-// `paletteForThemeName`, which names it if the registry ever stops installing it.
-function themeFloor(): DecidedTheme {
-  return {
-    kind: "decided",
-    name: THEME_FLOOR,
-    value: paletteForThemeName(THEME_FLOOR),
-  };
 }

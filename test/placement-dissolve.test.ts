@@ -11,10 +11,7 @@ import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../scripts/lib/draw-fixtures/fake-launcher";
 import { plainOf, textOf, type Frame as DrawnFrame, type Run } from "../src/render/frame";
 import { linkUrls } from "./helpers/frame";
-import {
-  effectNamed,
-  selectionFor,
-} from "../scripts/lib/draw-fixtures/selection";
+import { picked, selectionFor } from "../scripts/lib/draw-fixtures/selection";
 
 import { SessionState } from "../src/renderer/session-state";
 import { VariableStore } from "../src/var-system/store";
@@ -103,7 +100,7 @@ function renderer(cfg: ValidatedConfig, session = new SessionState()) {
         { session_id: "s", shown, dark },
         when,
         { ...opts, width },
-        selectionFor(cfg, { effect: effectNamed(bar), effects, transitions }),
+        selectionFor(cfg, { effects, transitions }, picked({ effect: bar })),
       ).frame,
     dispose: () => registry.dispose(),
   };

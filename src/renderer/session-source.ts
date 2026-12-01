@@ -23,7 +23,7 @@ import {
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
 import type { ValidatedConfig } from "../config/dsl-types.js";
-import { stalePicks, type StalePick } from "../config/stale-picks.js";
+import { stalePicks } from "../config/stale-picks.js";
 import type { ViewSource } from "../dsl/view-source.js";
 import {
   type WorldState,
@@ -35,6 +35,7 @@ import type { WorldStates } from "./world-states.js";
 import { writableRoles, type SourceOf } from "./render-cache.js";
 import {
   composePayload,
+  effectiveInputs,
   type ComposeInputs,
   type DrawInputs,
   type ViewPayload,
@@ -42,6 +43,7 @@ import {
 import type { SessionStateReader } from "../renderer-interface/session-state.js";
 import type { HistoryDepth } from "./settings-history.js";
 import { settingCounts } from "./setting-drafts.js";
+import { staleOffer, type StaleOffer } from "./stale-repair.js";
 import { layerFlags } from "../config/layer-role.js";
 
 // What a session's view draws from: the selections its slots settle and the
@@ -52,8 +54,9 @@ export interface SessionSource extends ViewSource {
   readonly payload: () => ViewPayload;
   readonly effective: () => EffectiveGlobals;
   // The picks the session holds that their settings cannot hold and that
-  // decide what the bar draws (src/config/stale-picks.ts).
-  readonly stale: () => readonly StalePick[];
+  // decide their settings (src/config/stale-picks.ts), each beside the click
+  // that repairs it.
+  readonly stale: () => readonly StaleOffer[];
   // The session's world state (src/facts/world-state.ts), as the host last
   // handed it in.
   readonly facts: () => WorldState;
@@ -104,7 +107,9 @@ export function sessionSource(
     // is handed, when a pick moves and never per draw: the ⚠ a draw lists and
     // the picks it draws from cannot be a frame apart.
     const stale = store.derive("session.stale", "computed", () =>
-      stalePicks(state.config, effective.read(), pick),
+      stalePicks(state.config, effective.read(), pick).map((held) =>
+        staleOffer(sessionId, held),
+      ),
     );
     // Derivations, so each keeps its identity until an input of it moves.
     const compose = store.derive(
@@ -120,7 +125,7 @@ export function sessionSource(
       "computed",
       (): DrawInputs => ({
         sources: [...state.sources.keys()],
-        effective: effective.read(),
+        effective: effectiveInputs(effective.read()),
         configFacts: {
           ...settingCounts(state.config, state.fileHeldSettings, pick),
           configPath: state.configPath,
@@ -139,7 +144,7 @@ export function sessionSource(
     return {
       session: sessionId,
       payload: () => payload.read(),
-      effective: () => draw.read().effective,
+      effective: () => effective.read(),
       stale: () => stale.read(),
       facts: document,
       // [LAW:types-are-the-program] A digest the document does not carry is a
@@ -150,7 +155,7 @@ export function sessionSource(
       env: (name) => ownValue(document().env, name) ?? UNREAD_ENV,
       hints: () => compose.read().hints,
       failure: () => document().stampFailure,
-      selections: () => draw.read().effective,
+      selections: () => effective.read(),
     };
   };
 }

@@ -524,7 +524,7 @@ export interface ActivityTodoPayload {
   readonly active?: string;
 }
 
-// [LAW:series-crosses-var-seam-as-string, in this repo's terms] A VarValue is a
+// [LAW:one-type-per-behavior] A VarValue is a
 // scalar, so a tally crosses as `"Bash:3,Read:1"` — the SAME
 // `"<name>:<count>"` spelling `cascade` and `gauge` stops already use, which
 // sprig's `splitList` reads back into a real list inside a template. Both fields
@@ -685,14 +685,17 @@ export type ConfigFileFacts = SettingCounts & {
 };
 
 // What a view's payload reads of its view besides the world state and the
-// request: the plugin sources its config declares, every globals field a menu/stepper can persist, resolved ONCE per change of the
-// session's picks (src/renderer/session-source.ts) and read by BOTH the draw AND
-// these payload fields — so a trigger label can never disagree with what was
-// drawn — the save cell's counts (src/renderer/setting-drafts.ts) with the
-// config file they count against, and the depths of the session's histories.
+// request: the plugin sources its config declares; the payload's projection
+// of every globals field a menu or stepper can persist, built when one of
+// these inputs moves and never per composition
+// (src/renderer/session-source.ts), from the resolution the draw reads, so a
+// trigger label can never disagree with what was drawn and a tick whose
+// session stands still projects nothing; the save cell's counts
+// (src/renderer/setting-drafts.ts) with the config file they count against;
+// and the depths of the session's histories.
 export interface DrawInputs {
   readonly sources: readonly string[];
-  readonly effective: EffectiveGlobals;
+  readonly effective: EffectiveInputs;
   readonly configFacts: ConfigFileFacts;
   readonly history: HistoryDepth;
   readonly back: number;
@@ -750,7 +753,7 @@ export function composePayload(
 ): ViewPayload {
   const { hookData, hints } = inputs;
   const sessionId = hookData.session_id;
-  const { effective, configFacts } = draw;
+  const { configFacts } = draw;
   const { configPath, ...settingCounts } = configFacts;
   const built = facts.builtins;
   // [LAW:one-source-of-truth] The hook's instantaneous fields are laid over
@@ -900,7 +903,7 @@ export function composePayload(
     // one of these each render (for BuildLineOptions/basePalette), and these
     // are those exact values, so a config reading e.g. `.padding.effective`
     // always finds it.
-    ...effectiveInputs(effective),
+    ...draw.effective,
     history: draw.history,
     navigation: { back: draw.back },
     // The live width for feeds and source keys. A waiting request can

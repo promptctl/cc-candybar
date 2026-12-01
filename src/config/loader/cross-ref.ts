@@ -206,7 +206,7 @@ export function validateCrossReferences(
   // An EXPRESSION in that slot is exempt (brandon-looks-pe6): it names no
   // member, it names the RULE for choosing one per render, so there is nothing
   // here to check membership of. Its result is checked at each render
-  // (`decideStyleName` draws the floor for a non-member and reports it),
+  // (`decideRuleName` draws the floor for a non-member and warns of it),
   // and its own well-formedness is checked where every other template's is —
   // parsed eagerly by registerDslConfig, so a malformed one is still a load
   // error. `isExpression` is the ONE predicate every reader uses, so this

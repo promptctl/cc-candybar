@@ -314,7 +314,7 @@ const colorCompatibilitySpec: FieldSpec<ColorCompatibility> = {
 // one per render — so there is nothing for the name check to check; its own
 // well-formedness is checked where every other template's is (parsed eagerly by
 // registerDslConfig, so a malformed one is still a LOAD error), and its result
-// is checked at each render by `decideThemeName`, which reports a miss.
+// is checked at each render by `decideRuleName`, which warns of a miss.
 //
 // [LAW:one-type-per-behavior] A spec of its own rather than a flag on the shared
 // `paletteSpec`, because the two slots genuinely differ in behaviour: a
@@ -339,8 +339,8 @@ const paletteOrRuleSpec: FieldSpec<string> = {
 // [LAW:types-are-the-program] `globals.effect` admits a NAME of the closed
 // effect domain or a RULE, `globals.palette`'s two shapes over an enum: a name
 // is checked by membership here, a rule is parsed eagerly by registerDslConfig
-// and its result is checked at each render by `decideEffectName`, which
-// reports a miss.
+// and its result is checked at each render by `decideRuleName`, which warns
+// of a miss.
 const effectOrRuleSpec: FieldSpec<string> = {
   required: false,
   json: {

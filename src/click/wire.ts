@@ -202,12 +202,38 @@ export function repoAnswerFields(
 // refused loudly.
 export const VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
 
-// Release the pick a session holds at a setting's key, so the setting draws
-// what lies beneath it (src/config/stale-picks.ts). Args: `[sessionId, key,
-// held]` — the spelling the link was drawn over. A pick made since the link
-// was drawn is another pick, so a link that names one no longer held releases
-// nothing.
+// Release the stale pick a session holds at a setting's key, so the setting
+// draws what lies beneath it (src/config/stale-picks.ts). A pick made since
+// the link was drawn is another pick, so a link that names one no longer held
+// releases nothing.
 export const VERB_RELEASE_PICK = "release-pick";
+
+// [LAW:types-are-the-program] The pick a release names: the session key it is
+// held at and the spelling the link was drawn over. A release's args after
+// its session are these two, in this order: the emitter writes them and the
+// handler's parse reads them, so neither counts positions its own way.
+export interface NamedPick {
+  readonly key: string;
+  readonly held: string;
+}
+
+export function releasePickEffect(
+  session: SessionId,
+  { key, held }: NamedPick,
+): {
+  readonly verb: typeof VERB_RELEASE_PICK;
+  readonly args: readonly [SessionId, string, string];
+} {
+  return { verb: VERB_RELEASE_PICK, args: [session, key, held] };
+}
+
+// [LAW:parse-dont-validate] A release's args after its session, parsed: a
+// link with a segment missing, an empty key or a segment too many names no
+// pick. The spelling held may be empty, since a session can hold "".
+export function namedPick(args: readonly string[]): NamedPick | null {
+  const [key, held, ...more] = args;
+  return !key || held === undefined || more.length > 0 ? null : { key, held };
+}
 
 // [LAW:types-are-the-program] What a `run` link carries of the draw's
 // evaluation: the argv, program first, and the variables laid over the

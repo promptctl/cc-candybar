@@ -10,7 +10,12 @@ import {
 } from "./lanes.js";
 import { effectivePresetName, presetGlobals } from "./presets.js";
 import { EDIT_MODE_ARRANGE, EDIT_MODE_KEY } from "./loader/edit-mode.js";
-import type { DslConfig, Globals } from "./dsl-types.js";
+import {
+  settingSpelling,
+  type DslConfig,
+  type Globals,
+  type SettingValue,
+} from "./dsl-types.js";
 import {
   settingNameOf,
   VALUED_FIELDS,
@@ -20,6 +25,7 @@ import {
   type ValuedField,
   type ValuedGlobals,
 } from "./globals-fields.js";
+import { perSetting } from "./setting-projections.js";
 import {
   resolveStyleSelection,
   type StyleSelection,
@@ -28,6 +34,7 @@ import {
   effectiveGlobal,
   type DecidedBy,
   type Folded,
+  type Selection,
 } from "../themes/policy.js";
 import {
   resolveThemeSelection,
@@ -92,6 +99,30 @@ export type EffectiveGlobals = ValuedGlobals & {
   // pick matters is read here and never re-derived from the precedence.
   readonly decidedBy: Readonly<Record<SettingName, DecidedBy>>;
 };
+
+// What a setting resolves to: a value, or a slot's selection.
+export type Resolved = SettingValue | Selection<unknown>;
+
+// [LAW:one-source-of-truth] One setting's fold as the resolution left it: the
+// value the bar draws beside the rung that decided it, the same pair a
+// placement's fold answers with. What lies beneath a stale pick is this value,
+// so no reader works it out from the precedence again.
+export function settingFold(
+  effective: EffectiveGlobals,
+  name: SettingName,
+): Folded<Resolved> {
+  return { value: effective[name], decidedBy: effective.decidedBy[name] };
+}
+
+// [LAW:one-source-of-truth] A setting's resolved value in the spelling its
+// SessionState key uses, the spelling a pick writes. A theme, style or effect
+// chosen by RULE has no name until a render evaluates it, so it is `null`: it
+// equals only the same rule, and saving a picked name replaces the rule with
+// it.
+export function foldedSpelling(value: Resolved): string | null {
+  if (typeof value !== "object") return settingSpelling(value);
+  return value.kind === "decided" ? value.name : null;
+}
 
 // [LAW:single-enforcer] A display's checkbox admits its feed through its
 // effective configuration, however that configuration was authored.
@@ -185,10 +216,12 @@ export function resolveEffectiveGlobals(
     declared,
     themeDefaultsOf(theme.value, config.themeDefaults),
   );
-  const valued = VALUED_FIELDS.map(
-    (field) =>
-      [field, resolveValued(field, staged, sessionPick, globals)] as const,
-  );
+  const valued = Object.fromEntries(
+    VALUED_FIELDS.map((field) => [
+      field,
+      resolveValued(field, staged, sessionPick, globals),
+    ]),
+  ) as { readonly [K in ValuedField]: Folded<ValuedGlobals[K]> };
   const style = resolveStyleSelection(
     staged.style,
     sessionPick(settingNameOf("style")),
@@ -200,28 +233,33 @@ export function resolveEffectiveGlobals(
     sessionPick(settingNameOf("effect")),
     globals.effect,
   );
+  // [LAW:types-are-the-program] Each setting's fold by its name, total over
+  // the names: a session field's name is its own, so a setting with no fold
+  // here does not compile.
+  const foldOf = (name: SettingName): Folded<unknown> => {
+    switch (name) {
+      case "preset":
+        return preset;
+      case "theme":
+        return theme;
+      case "style":
+        return style;
+      case "effect":
+        return effect;
+      default:
+        return valued[name];
+    }
+  };
   return {
     ...(Object.fromEntries(
-      valued.map(([field, folded]) => [field, folded.value]),
+      VALUED_FIELDS.map((field) => [field, valued[field].value]),
     ) as ValuedGlobals),
     preset: preset.value,
     presetCustomized: presetCustomized(preset.value),
     theme: theme.value,
     style: style.value,
     effect: effect.value,
-    decidedBy: {
-      ...(Object.fromEntries(
-        valued.flatMap(([field, folded]) =>
-          valuedRow(field).kind === "session"
-            ? [[settingNameOf(field as SessionField), folded.decidedBy]]
-            : [],
-        ),
-      ) as Record<SessionField, DecidedBy>),
-      [settingNameOf("preset")]: preset.decidedBy,
-      [settingNameOf("palette")]: theme.decidedBy,
-      [settingNameOf("style")]: style.decidedBy,
-      [settingNameOf("effect")]: effect.decidedBy,
-    },
+    decidedBy: perSetting((name) => foldOf(name).decidedBy),
     // [LAW:one-source-of-truth] The separator has no SessionState half, so its chain is `staged ??
     // config` — the same `??`, minus the rungs it does not have.
     separator: staged.default_separator ?? globals.default_separator,

@@ -62,6 +62,7 @@ import { settledWorld } from "./settled";
 import { spelled } from "../../../src/facts/awaited";
 import {
   composePayload,
+  effectiveInputs,
   todayOf,
   type ConfigFileFacts,
   type DrawInputs,
@@ -465,7 +466,7 @@ export async function requestPayload(
   };
   await settleLanes(inputs);
   const payload = payloadOf(inputs, {
-    effective,
+    effective: effectiveInputs(effective),
     configFacts,
     history: EMPTY_HISTORY_DEPTH,
     back: 0,

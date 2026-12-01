@@ -57,8 +57,10 @@ export function frameWarnings(
   return { warnings, faults: spelledFaults(faults) };
 }
 
-// Whether a frame's warnings moved from the last accepted frame's on its
-// surface, which the bar's ⚠ count is the record of.
+// Whether a frame's walk warnings moved from the last accepted frame's on its
+// surface. A standing warning is no surface's (every surface lists the same
+// ones), so it is not asked here: the frame's faults say when one came or
+// went.
 export function warningsMoved(
   next: FrameWarnings,
   prior: FrameWarnings | undefined,

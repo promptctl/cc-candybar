@@ -199,9 +199,9 @@ describe("the viewer", () => {
         collectSourced(
           SID,
           "request",
-          errors.map((e) => ({ ...e, copy: e.text })),
+          errors.map((e) => ({ ...e, copy: e.text, repairs: [] })),
           [],
-          warnings.map((w) => ({ ...w, copy: w.text })),
+          warnings.map((w) => ({ ...w, copy: w.text, repairs: [] })),
         ),
         0,
         0,
@@ -224,7 +224,7 @@ describe("the viewer", () => {
         collectSourced(
           SID,
           "request",
-          [{ about, text: "same", copy: "same" }],
+          [{ about, text: "same", copy: "same", repairs: [] }],
           [],
           [],
         ),
@@ -254,6 +254,7 @@ describe("the viewer", () => {
           about: aboutSubject("load", subject),
           text,
           copy: text,
+          repairs: [],
         })),
       );
     const both = warned(
@@ -418,7 +419,7 @@ describe("the viewer", () => {
           about: aboutSubject("stale", "padding"),
           text,
           copy: text,
-          repair: diagnosticSpan("[Reset to 1]", actionTarget([releases])),
+          repairs: [diagnosticSpan("[Reset to 1]", actionTarget([releases]))],
         },
       ],
     );
@@ -447,6 +448,7 @@ describe("the viewer", () => {
           about: aboutSubject("dropped", "/x.json5"),
           text: 'root entry "x" is broken\nmore',
           copy: prompt,
+          repairs: [],
         },
       ],
       [],

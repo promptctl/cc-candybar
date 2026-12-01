@@ -9,10 +9,7 @@ import { runUnder, sameDraw } from "./helpers/frame";
 
 import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { linkUrls } from "./helpers/frame";
-import {
-  effectNamed,
-  selectionFor,
-} from "../scripts/lib/draw-fixtures/selection";
+import { picked, selectionFor } from "../scripts/lib/draw-fixtures/selection";
 import {
   ColorSpec,
   DEFAULT_TERMINAL_THEME,
@@ -115,10 +112,11 @@ function renderer(
   };
   return {
     render: (effect, when, effects, payload = {}) => {
-      const drawn = drawPayload(config, compiled, store, registry, payload, when, opts, selectionFor(config, {
-          ...(effect === undefined ? {} : { effect: effectNamed(effect) }),
-          ...(effects === undefined ? {} : { effects }),
-        }),
+      const drawn = drawPayload(config, compiled, store, registry, payload, when, opts, selectionFor(
+          config,
+          effects === undefined ? {} : { effects },
+          picked(effect === undefined ? {} : { effect }),
+        ),
       );
       warnings.push(...drawn.warnings);
       return drawn.frame;

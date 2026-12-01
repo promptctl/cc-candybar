@@ -14,7 +14,11 @@
 import { SAMPLE_CALENDAR } from "../scripts/lib/draw-fixtures/sample-region.js";
 import { EMPTY_HISTORY_DEPTH } from "../src/renderer/settings-history";
 import { sumsOf } from "./helpers/today";
-import { renderWidth, todayOf } from "../src/renderer/render-payload";
+import {
+  effectiveInputs,
+  renderWidth,
+  todayOf,
+} from "../src/renderer/render-payload";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { globalsFor } from "../scripts/lib/draw-fixtures/selection";
 import { NO_CONFIG_FILE } from "./helpers/config-file-facts";
@@ -43,9 +47,8 @@ import {
 } from "../scripts/lib/draw-fixtures/payload-owners";
 import { TEST_ENVIRONMENT } from "./helpers/session-environment";
 
-const EFFECTIVE = globalsFor(DEFAULT_DSL_CONFIG);
 const DRAW = {
-  effective: EFFECTIVE,
+  effective: effectiveInputs(globalsFor(DEFAULT_DSL_CONFIG)),
   configFacts: NO_CONFIG_FILE,
   history: EMPTY_HISTORY_DEPTH,
   back: 0,

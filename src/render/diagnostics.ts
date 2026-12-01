@@ -144,13 +144,14 @@ export type DiagnosticList = readonly ListedMessage[] & {
   readonly [worstFirst]: true;
 };
 
-// A message's text and what it is about (see DiagnosticMessage), and the one
-// click that repairs what it reports, where its producer has one.
+// A message's text and what it is about (see DiagnosticMessage), and the
+// clicks that repair what it reports, each drawn on a line of its own after
+// the text: none where its producer has no repair.
 export interface SourcedText {
   readonly about: About;
   readonly text: string;
   readonly copy: string;
-  readonly repair?: DiagnosticSpan;
+  readonly repairs: readonly DiagnosticSpan[];
 }
 
 // [LAW:parse-dont-validate] The one place a draw's diagnostics become a list,
@@ -216,10 +217,10 @@ export function collectDiagnostics(
 }
 
 // A plain message: every visible line one span with no click (its first
-// gains the copy click once the list stands), then its repair on a line of
+// gains the copy click once the list stands), then each repair on a line of
 // its own. Blank lines are dropped; a message with no visible line is none.
 function plainMessage(
-  { about, text: message, copy, repair }: SourcedText,
+  { about, text: message, copy, repairs }: SourcedText,
   severity: DiagnosticSeverity,
 ): DiagnosticMessage[] {
   const [first, ...rest] = message
@@ -227,7 +228,6 @@ function plainMessage(
     .map((line) => diagnosticSpan(line, null))
     .filter((span) => span.text !== "")
     .map((span): DiagnosticLine => [span]);
-  const repairLine: DiagnosticLine[] = repair === undefined ? [] : [[repair]];
   return first === undefined
     ? []
     : [
@@ -236,7 +236,11 @@ function plainMessage(
           about,
           message,
           copy,
-          lines: [first, ...rest, ...repairLine],
+          lines: [
+            first,
+            ...rest,
+            ...repairs.map((repair): DiagnosticLine => [repair]),
+          ],
         },
       ];
 }
@@ -280,7 +284,9 @@ export function worstLevel(list: DiagnosticList): DiagnosticLevel | null {
 // viewer would otherwise show another message under the same position, and
 // one that shrank and grew again would reopen it. The identity is the
 // severity and what the message is about, digested, and which of
-// the list's messages of that identity it is, so two alike are two stops. The
+// the list's messages of that identity it is, so two alike are two stops: up
+// to OCCURRENCES of them, since the key has no room past that and any further
+// share the last stop. The
 // page of the message shown rides in the same key, so a message has at most
 // PAGES pages: the viewer never draws a page its key cannot name.
 const IDENTITY_BITS = 32;

@@ -40,7 +40,7 @@ const drawn = () => {
   const list = collectDiagnostics(
     SID,
     "request",
-    [{ about: aboutSubject("dropped", "/x.json5"), text: "first line\nsecond", copy: PROMPT }],
+    [{ about: aboutSubject("dropped", "/x.json5"), text: "first line\nsecond", copy: PROMPT, repairs: [] }],
     [],
     [],
   );

@@ -28,6 +28,7 @@ import type {
   Placement,
   SegmentNode,
   StateVarDecl,
+  StateWrite,
 } from "./dsl-types.js";
 
 // The "nothing open" sentinel a disclosure's key starts from and returns to on
@@ -248,6 +249,14 @@ export function disclosureCycleAction(key: string, member: string): ActionDecl {
 // One disclosure's open state: the key and the member it holds while open —
 // a `DisclosureRef` less the variable a template reads it through.
 export type Disclosure = Pick<DisclosureRef, "key" | "member">;
+
+// [LAW:one-source-of-truth] The write that opens a disclosure, whatever its
+// key holds: what its toggle writes on a closed key. A batch that opens a view
+// reads it off the same `Disclosure` the toggle was made from, so the two
+// cannot name different keys or members.
+export function disclosureOpening({ key, member }: Disclosure): StateWrite {
+  return { key, value: member };
+}
 
 // [LAW:one-source-of-truth] The inverse of `disclosureCycleAction`: the
 // disclosure an action toggles, read off the one shape every disclosure's

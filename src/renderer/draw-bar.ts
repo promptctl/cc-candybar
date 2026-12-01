@@ -20,7 +20,6 @@ import {
 import { type SessionId } from "../daemon/foundations/session-id";
 import type { EffectId } from "../renderer-interface/interface";
 import { repoQuestions } from "../config/repo-question";
-import { repairSpan } from "../config/stale-picks.js";
 import {
   writableRoles,
   type CacheEntry,
@@ -508,7 +507,9 @@ export function drawRender(
     kind: DrawErrorKind,
     text: string | null | undefined,
   ): readonly DrawError[] =>
-    text == null ? [] : [{ about: aboutText(kind, text), text, copy: text }];
+    text == null
+      ? []
+      : [{ about: aboutText(kind, text), text, copy: text, repairs: [] }];
   const { daemon } = document;
   // [LAW:no-ambient-temporal-coupling] The daemon's events at this draw's
   // instant and for whom it draws, by the same event hold as the click error.
@@ -527,6 +528,7 @@ export function drawRender(
             about: aboutKind("load"),
             text: configAccess.error,
             copy: configAccess.error,
+            repairs: [],
           },
         ]
       : []),
@@ -535,6 +537,7 @@ export function drawRender(
         about: aboutSubject("dropped", e.file),
         text: e.message,
         copy: e.prompt,
+        repairs: [],
       }),
     ),
     ...said("click", clickShown?.text),
@@ -546,6 +549,7 @@ export function drawRender(
         about: aboutSubject("task-threw", shown.about),
         text: shown.event.text,
         copy: shown.event.text,
+        repairs: [],
       }),
     ),
   ];
@@ -617,10 +621,9 @@ export function drawRender(
     // settings cannot hold, each with its one repair: read from the session's
     // picks, so the draw after a repair lists none for it.
     ...view.source.stale().map(
-      (pick): Standing => ({
-        warning: { kind: "stale", message: pick.message },
-        about: aboutSubject("stale", pick.key),
-        repair: repairSpan(sessionId, pick),
+      ({ pick, repair }): Standing => ({
+        warning: { kind: "stale", message: pick.message, repair },
+        about: aboutSubject("stale", pick.row.key),
       }),
     ),
   ];
@@ -637,11 +640,11 @@ export function drawRender(
     errors,
     questions,
     [
-      ...standing.map(({ about, warning, repair }) => ({
+      ...standing.map(({ about, warning }) => ({
         about,
         text: warning.message,
         copy: warning.message,
-        repair,
+        repairs: repairsOf(warning),
       })),
       // A render warning is about its whole description.
       ...presentations
@@ -650,6 +653,7 @@ export function drawRender(
           about: aboutText(warning.kind, key),
           text: warning.message,
           copy: warning.message,
+          repairs: [],
         })),
     ],
   );
@@ -849,8 +853,8 @@ export function drawRender(
     // How many repositories the bar asked about.
     ask: String(questions.length),
     warn: warned,
-    // What the indicator counted, and whether this frame's warnings moved
-    // its renderer's record (`new`) or matched it (`kept`).
+    // What the indicator counted, and whether this frame's walk warnings
+    // moved its renderer's record (`new`) or matched it (`kept`).
     diag: String(diagnostics.length),
     warnRecord: warningsNew ? "new" : "kept",
     // The message the viewer showed in the body's place, `-` while closed.
@@ -949,18 +953,21 @@ const faultAbout = (
 // the warning a load carried, beside what a draw could not honour
 // (`load`); what the config's watch cannot hear, so an edit may not reload
 // (`config-watch`); the facts the bar is drawn from being behind, the latest
-// turn not stamped (`facts`); what a transcript gave the session's folds
-// less of (`transcript`); and a pick the session holds that its setting
-// cannot, so the bar draws what lies beneath it (`stale`).
+// turn not stamped (`facts`); and what a transcript gave the session's folds
+// less of (`transcript`).
 interface MessageWarning {
-  readonly kind:
-    | "load"
-    | "config-watch"
-    | "facts"
-    | "transcript"
-    | "window"
-    | "stale";
+  readonly kind: "load" | "config-watch" | "facts" | "transcript" | "window";
   readonly message: string;
+}
+
+// [LAW:types-are-the-program] A pick the session holds that its setting
+// cannot, so the setting falls back to what lies beneath it. Every one ends
+// in the click that repairs it, so a stale warning without one is no value
+// of this type.
+interface StaleWarning {
+  readonly kind: "stale";
+  readonly message: string;
+  readonly repair: DiagnosticSpan;
 }
 
 type ThrewEvent = Extract<DaemonEvent, { kind: "task-threw" }>;
@@ -1011,7 +1018,12 @@ type StandingWarning =
   | LifelineWarning
   | StoreUnsavedWarning
   | DaemonEventWarning
-  | MessageWarning;
+  | MessageWarning
+  | StaleWarning;
+
+// The clicks that repair what a standing warning reports.
+const repairsOf = (warning: StandingWarning): readonly DiagnosticSpan[] =>
+  warning.kind === "stale" ? [warning.repair] : [];
 
 // A standing warning and what it is about: a kind that recurs (a pipe event's
 // count, a load's file) is about its subject, so its words change while it
@@ -1019,8 +1031,6 @@ type StandingWarning =
 interface Standing<Warning extends StandingWarning = StandingWarning> {
   readonly warning: Warning;
   readonly about: About<StandingWarning["kind"]>;
-  // The one click that repairs what the warning reports, where it has one.
-  readonly repair?: DiagnosticSpan;
 }
 
 const alone = (warning: StandingWarning): Standing => ({

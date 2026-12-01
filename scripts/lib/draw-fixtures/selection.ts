@@ -5,8 +5,9 @@
 // effect memory). A fixture states only what it varies; every other field is
 // the config's own, read the one way the bar reads it. An `over` field is laid
 // on the finished resolution, so nothing is re-resolved under it: an installed
-// theme or a preset is a `sessionPick`, which the resolution reads, never an
-// `over` field, or its theme default and the preset's globals would not follow.
+// theme, a preset or an effect is a `sessionPick`, which the resolution reads,
+// never an `over` field, or its theme default and the preset's globals would
+// not follow.
 import type { DslConfig } from "../../../src/config/dsl-types";
 import {
   resolveEffectiveGlobals,
@@ -14,7 +15,6 @@ import {
 } from "../../../src/config/effective-globals";
 import type { DrawSelection } from "../../../src/dsl/render";
 import type { Selections } from "../../../src/dsl/view-source";
-import type { DecidedEffect, EffectName } from "../../../src/themes";
 
 export type RenderSelection = DrawSelection & Selections;
 
@@ -44,10 +44,3 @@ export const picked =
   (picks: Readonly<Record<string, string>>) =>
   (key: string): string | null =>
     picks[key] ?? null;
-
-// A bar effect a fixture names, as a decided selection: an `over` field.
-export const effectNamed = (name: EffectName): DecidedEffect => ({
-  kind: "decided",
-  name,
-  value: name,
-});

@@ -5,7 +5,8 @@
 // list of words, an integer range, the placement themes — and its row holds
 // that domain and the one parse a pick crosses into it. The fold, the step
 // click, the loader's checks and the stale warning all read a pick through
-// its row, so none of them reads a raw spelling its own way.
+// its row, so none of them reads a raw spelling its own way. Beside the rows
+// are the config's option domains, which a row's named domain resolves in.
 //
 // A plain `state` variable declares no domain: whatever a click wrote is its
 // value, read as stored. One key has one owner, so a `state` variable over a
@@ -22,22 +23,23 @@ import {
   type PlacementSlot,
   type SettingValue,
 } from "./dsl-types.js";
+import { configOptionDomains } from "./edit-chrome.js";
 import {
   GLOBAL_FIELDS,
-  CONTROLLED_FIELDS,
   settingControlDomain,
-  settingNameOf,
   type ControlledField,
   type SettingName,
 } from "./globals-fields.js";
+import type { ResolvedDomain } from "./option-domain.js";
 import { controlDeclOf, type ControlDomain } from "./setting-control.js";
+import { perSetting, SETTINGS } from "./setting-projections.js";
 import { presetMember, presetNames, presetRoot } from "./presets.js";
 import {
+  EFFECT_DOMAIN,
   foldSetting,
   heldBy,
   installedTheme,
-  namedEffect,
-  namedStyle,
+  styleDomain,
   type Folded,
 } from "../themes/policy.js";
 
@@ -45,29 +47,42 @@ import {
 // own type. Never null, which is the parse's "outside the domain".
 export type Admitted = string | number | boolean | object;
 
-// One setting: the key a pick is held at, how a message names it, what it
-// can hold, and the parse a pick crosses into that domain.
-export interface SettingRow {
-  readonly key: string;
+// [LAW:types-are-the-program] One setting: the key a pick is held at, how a
+// message names it, what it can hold, and the parse a pick crosses into that
+// domain. Its kind says where its fold is read and what opens its control, the
+// two things a globals setting and a placement's do differently.
+interface Row {
   readonly name: string;
   readonly domain: ControlDomain;
+}
+
+// A globals setting, whose session key is its name.
+export interface GlobalRow extends Row {
+  readonly kind: "global";
+  readonly key: SettingName;
   readonly parse: (raw: string) => Admitted | null;
 }
 
 // A placement's setting: its row, beside the slot it was minted from — the
 // preset and placement it belongs to and the value its file gives it, which
 // is what lies beneath a pick.
-export interface PlacementRow extends SettingRow, PlacementSlot {
+export interface PlacementRow extends Row, PlacementSlot {
+  readonly kind: "placement";
   readonly parse: (raw: string) => SettingValue | null;
 }
+
+export type SettingRow = GlobalRow | PlacementRow;
 
 export interface SettingTable {
   // Every setting's row by its session key.
   readonly rows: ReadonlyMap<string, SettingRow>;
-  // The globals settings, each by its name — which is its session key.
-  readonly globals: Readonly<Record<SettingName, SettingRow>>;
-  // The placement settings of every preset's layout, each once.
-  readonly placements: readonly PlacementRow[];
+  // The globals settings, each by its name.
+  readonly globals: Readonly<Record<SettingName, GlobalRow>>;
+  // The placement settings of one preset's layout, each once. A session's
+  // picks decide only the placements of the preset it is on.
+  readonly placementsOf: (preset: string) => readonly PlacementRow[];
+  // The option domains a row's named domain resolves in.
+  readonly domains: ReadonlyMap<string, ResolvedDomain>;
 }
 
 // [LAW:parse-dont-validate] The parse of each globals setting, by its field:
@@ -84,9 +99,9 @@ function globalParse(
     case "theme":
       return installedTheme;
     case "style":
-      return (raw) => namedStyle(raw, config.styles);
+      return styleDomain(config.styles).named;
     case "effect":
-      return namedEffect;
+      return EFFECT_DOMAIN.named;
     case "preset":
       return presetMember(config.presets);
   }
@@ -96,9 +111,10 @@ function globalParse(
 export function placementRow(slot: PlacementSlot): PlacementRow {
   return {
     ...slot,
+    kind: "placement",
     name: `"${slot.setting}" of placement "${slot.id}"`,
     domain: controlDeclOf(slot.decl).domain,
-    parse: (raw) => parseSettingSpelling(slot.decl, raw) ?? null,
+    parse: (raw) => parseSettingSpelling(slot.decl, raw),
   };
 }
 
@@ -119,18 +135,16 @@ const TABLES = new WeakMap<DslConfig, SettingTable>();
 export function settingTable(config: DslConfig): SettingTable {
   const known = TABLES.get(config);
   if (known !== undefined) return known;
-  const globals = Object.fromEntries(
-    CONTROLLED_FIELDS.map((field) => {
-      const name: SettingName = settingNameOf(field);
-      const row: SettingRow = {
-        key: name,
-        name,
-        domain: settingControlDomain(field),
-        parse: globalParse(config, field),
-      };
-      return [name, row];
-    }),
-  ) as Record<SettingName, SettingRow>;
+  const globals = perSetting((name): GlobalRow => {
+    const field = SETTINGS[name].configKey;
+    return {
+      kind: "global",
+      key: name,
+      name,
+      domain: settingControlDomain(field),
+      parse: globalParse(config, field),
+    };
+  });
   // A name label reads its placement's slots, so one slot can sit on two
   // nodes; the key names one value, so it is one row.
   const placements = [
@@ -147,12 +161,12 @@ export function settingTable(config: DslConfig): SettingTable {
     ).values(),
   ];
   const table: SettingTable = {
-    rows: new Map<string, SettingRow>([
-      ...Object.values(globals).map((row) => [row.key, row] as const),
-      ...placements.map((row) => [row.key, row] as const),
-    ]),
+    rows: new Map(
+      [...Object.values(globals), ...placements].map((row) => [row.key, row]),
+    ),
     globals,
-    placements,
+    placementsOf: (preset) => placements.filter((row) => row.preset === preset),
+    domains: configOptionDomains(config),
   };
   TABLES.set(config, table);
   return table;

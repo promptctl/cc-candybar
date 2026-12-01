@@ -87,6 +87,7 @@ import {
   escapeTemplateLiteral,
   disclosureCycleAction,
   disclosureNode,
+  disclosureOpening,
   disclosureStateVar,
   disclosureTerm,
   disclosureTrigger,
@@ -403,13 +404,22 @@ function slotControl(slot: PlacementSlot): {
   };
 }
 
+// [LAW:one-source-of-truth] One placement's configure panel as a disclosure:
+// the action that enters it, the body hung on it and a repair that opens it
+// read this one ref.
+const configureRef = (placement: PlacementIdentity): DisclosureRef => ({
+  variable: EDIT_CONFIGURE_KEY,
+  key: EDIT_CONFIGURE_KEY,
+  member: configureMember(placement),
+});
+
 // [LAW:one-source-of-truth] The session writes that put one placement
 // setting's control in front of the user, inside the open edit a placement's
 // pick lives in: its configure panel, then the control's own. One batch, outer
 // to inner (see `settingOpening`, settings-menu.ts).
 export function placementOpening(slot: PlacementSlot): readonly StateWrite[] {
   return [
-    { key: EDIT_CONFIGURE_KEY, value: configureMember(slot) },
+    disclosureOpening(configureRef(slot)),
     ...slotControl(slot).control.opening,
   ];
 }
@@ -420,8 +430,8 @@ function configureParts(
   decls: Readonly<Record<string, SettingDecl>>,
 ): ConfigureParts {
   const identity = placementIdentityOf(ctx.preset, node);
-  const member = configureMember(identity);
-  ctx.configured.push(member);
+  const ref = configureRef(identity);
+  ctx.configured.push(ref.member);
   // Entering configure folds the list key, so each visit starts with every
   // list closed.
   // [LAW:single-enforcer] exception: closing configure folds this list too
@@ -433,10 +443,7 @@ function configureParts(
   ctx.artifacts.actions[enter] = {
     do: [`${enter}.open`, fold],
   };
-  ctx.artifacts.actions[`${enter}.open`] = {
-    set: EDIT_CONFIGURE_KEY,
-    to: member,
-  };
+  ctx.artifacts.actions[`${enter}.open`] = { set: ref.key, to: ref.member };
   const drafts: Record<string, DraftSlot> = {};
   const controls: LayoutNode[] = Object.entries(decls).map(([name, decl]) => {
     const key = placementDraftKey(identity, name);
@@ -477,7 +484,7 @@ function configureParts(
   });
   return {
     term: `{{ action "${enter}" "${CONFIGURE_GLYPH}" }}`,
-    ref: { variable: EDIT_CONFIGURE_KEY, key: EDIT_CONFIGURE_KEY, member },
+    ref,
     // One control per row, its list dropping below it when opened.
     body: { kind: "container", direction: "vertical", children: controls },
     drafts,

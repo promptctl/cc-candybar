@@ -9,10 +9,7 @@ import { SAMPLE_REGION } from "../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../scripts/lib/draw-fixtures/fake-launcher";
 import { plainOf, textOf, type Frame as DrawnFrame, type Run } from "../src/render/frame";
-import {
-  effectNamed,
-  selectionFor,
-} from "../scripts/lib/draw-fixtures/selection";
+import { picked, selectionFor } from "../scripts/lib/draw-fixtures/selection";
 import {
   DEFAULT_TERMINAL_THEME,
   RichText,
@@ -118,13 +115,16 @@ function renderer(
         { session_id: "s", shown },
         when,
         opts,
-        selectionFor(cfg, {
-          effect: effectNamed(selection.bar ?? "none"),
-          effects,
-          ...(selection.transitions !== undefined && {
-            transitions: selection.transitions,
-          }),
-        }),
+        selectionFor(
+          cfg,
+          {
+            effects,
+            ...(selection.transitions !== undefined && {
+              transitions: selection.transitions,
+            }),
+          },
+          picked({ effect: selection.bar ?? "none" }),
+        ),
       ).frame,
     dispose: () => registry.dispose(),
   };

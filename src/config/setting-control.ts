@@ -15,6 +15,7 @@ import type { ActionDecl } from "./action.js";
 import {
   DISCLOSURE_CLOSED,
   disclosureCycleAction,
+  disclosureOpening,
   disclosureStateVar,
   escapeTemplateLiteral,
 } from "./disclosure.js";
@@ -37,7 +38,11 @@ import {
   type OptionDomain,
   type ResolvedDomain,
 } from "./option-domain.js";
-import { BOOLEAN_MEMBERS, oneOf } from "../themes/policy.js";
+import {
+  BOOLEAN_MEMBERS,
+  oneOf,
+  retiredThemeSentence,
+} from "../themes/policy.js";
 
 // [LAW:types-are-the-program] What a control can range: a flag, a bounded
 // integer, the members of an option domain — a registered name ("styles",
@@ -53,6 +58,29 @@ export type ControlDomain =
   | SettingRange
   | { readonly from: OptionDomain }
   | { readonly themes: ThemeDomain };
+
+// [LAW:types-are-the-program] Whether a domain's members can change beneath a
+// pick the session holds. A fixed domain is what the config declares, so a
+// spelling outside it stays outside. The themes are live: the registry
+// installs and retires them, so one outside the domain may be installed again,
+// and a retired one has a successor to name.
+export type DomainLife =
+  | { readonly kind: "fixed" }
+  | {
+      readonly kind: "live";
+      // What became of a member the domain no longer has, when that is known.
+      readonly retired: (member: string) => string | null;
+    };
+
+const FIXED: DomainLife = { kind: "fixed" };
+const LIVE_THEMES: DomainLife = { kind: "live", retired: retiredThemeSentence };
+
+// Total over the arms by narrowing, so a new arm is a compile error here.
+export function domainLife(domain: ControlDomain): DomainLife {
+  if (domain === "bool" || "min" in domain || "from" in domain) return FIXED;
+  if ("themes" in domain) return LIVE_THEMES;
+  return domain satisfies never;
+}
 
 // The option domain a control over named options ranges.
 const optionsOf = (
@@ -238,28 +266,26 @@ function optionPicker(
   const open = `${name}.open`;
   const page = menuPageKey(listKey);
   const currentPage = `${page}.current`;
+  // [LAW:one-source-of-truth] What `open` writes on a closed list, each stated
+  // once: the list's own opening is the ref's, and this is the page holding
+  // the option in force. The actions and `opening` below read the same two.
+  const onCurrentPage: StateWrite = { key: page, value: PAGE_HOLDING_CURRENT };
   const { template, rows } = face({ apply: name, open, page });
   return {
     kind: "picker",
     template,
     actions: {
       [name]: { set: key, from },
-      [toggle]: disclosureCycleAction(listKey, name),
+      [toggle]: disclosureCycleAction(ref.key, ref.member),
       [page]: { set: page, int: true },
-      [currentPage]: { set: page, to: PAGE_HOLDING_CURRENT },
+      [currentPage]: { set: onCurrentPage.key, to: onCurrentPage.value },
       [open]: { do: [toggle, currentPage] },
     },
     variables: {
       [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED),
       [page]: { kind: "state", key: page, default: FIRST_PAGE },
     },
-    // [LAW:one-source-of-truth] What `open` writes on a closed list, as the
-    // values themselves. Each is a value one of the actions above declares
-    // for its key, so the click gate admits both.
-    opening: [
-      { key: listKey, value: name },
-      { key: page, value: PAGE_HOLDING_CURRENT },
-    ],
+    opening: [disclosureOpening(ref), onCurrentPage],
     list: { ref, rows },
   };
 }

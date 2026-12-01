@@ -15,7 +15,10 @@ import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { SessionUsageStore } from "../src/daemon/cache/session-usage-store";
 import { settledPrices } from "./helpers/prices";
 import { assembleFacts } from "../src/daemon/facts-assembly";
-import { composePayload } from "../src/renderer/render-payload";
+import {
+  composePayload,
+  effectiveInputs,
+} from "../src/renderer/render-payload";
 import {
   readingsOf,
   settledLanes,
@@ -44,7 +47,7 @@ const SID = sessionIdOf("hook-split");
 const AT = instantOf(new Date(1_700_000_000_000));
 const DRAW = {
   sources: [],
-  effective: globalsFor(DEFAULT_DSL_CONFIG),
+  effective: effectiveInputs(globalsFor(DEFAULT_DSL_CONFIG)),
   configFacts: NO_CONFIG_FILE,
   history: EMPTY_HISTORY_DEPTH,
   back: 0,

@@ -44,11 +44,8 @@ import {
 } from "../src/config/loader/edit-mode";
 import { placementDraftKey } from "../src/config/edit-chrome";
 import { resolveEffectiveGlobals } from "../src/config/effective-globals";
-import {
-  repairSpan,
-  stalePicks,
-  type StalePick,
-} from "../src/config/stale-picks";
+import { stalePicks, type StalePick } from "../src/config/stale-picks";
+import { staleOffer } from "../src/renderer/stale-repair";
 import { hrefOfDrawnLink } from "../src/render/drawn-link";
 import {
   ADD_GLYPH,
@@ -804,7 +801,7 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
     const bar = textOf(rt.render());
     expect(bar).toContain("d-long-2");
     const form = draftKey("vcs2", "form");
-    expect(rt.stale().map(({ key }) => key)).toEqual([form, depth]);
+    expect(rt.stale().map(({ row }) => row.key)).toEqual([form, depth]);
     await rt.click(rt.urlWriting(rt.render(), depth, "1"));
     expect(textOf(rt.render())).toContain("d-long-3");
     // The reset the remaining ⚠ offers, clicked as the viewer draws it: the
@@ -812,11 +809,11 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
     const [left, ...others] = rt.stale();
     expect(others).toEqual([]);
     expect(left).toMatchObject({
-      key: form,
+      row: { key: form },
       held: "wide",
-      repair: { kind: "reset", to: { kind: "value", spelling: "long" } },
+      repair: { kind: "release", label: "Reset to long" },
     });
-    await rt.click(hrefOfDrawnLink(repairSpan(SID, left!).link!));
+    await rt.click(hrefOfDrawnLink(staleOffer(SID, left!).repair.link!));
     expect(rt.ctx.edits.view.get(SID, form)).toBeNull();
     expect(textOf(rt.render())).toContain("d-long-3");
     expect(rt.stale()).toEqual([]);
@@ -837,8 +834,8 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
     expect(offered(rt.render())).toEqual([]);
     const [only, ...others] = rt.stale();
     expect(others).toEqual([]);
-    expect(only).toMatchObject({ key: theme, held: "no-such-theme" });
-    const repair = repairSpan(SID, only!);
+    expect(only).toMatchObject({ row: { key: theme }, held: "no-such-theme" });
+    const { repair } = staleOffer(SID, only!);
     expect(repair.text).toBe("[Pick another]");
     await rt.click(hrefOfDrawnLink(repair.link!));
     // The panel moved to `plain` and its theme list is open; the draft stands.
@@ -846,7 +843,7 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
       memberOf("plain"),
     );
     expect(rt.ctx.edits.view.get(SID, theme)).toBe("no-such-theme");
-    expect(rt.stale().map(({ key }) => key)).toEqual([theme]);
+    expect(rt.stale().map(({ row }) => row.key)).toEqual([theme]);
     const picks = offered(rt.render());
     expect(picks.length).toBeGreaterThan(1);
     // A pick there is what releases the stale one.

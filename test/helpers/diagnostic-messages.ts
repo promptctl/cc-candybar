@@ -12,6 +12,7 @@ export const sourced = (text: string) => ({
   about: aboutText("test", text),
   text,
   copy: text,
+  repairs: [],
 });
 
 export const shaped = (

@@ -13,8 +13,10 @@ import {
   beginRecord,
   recordFrom,
   type FrameRecord,
+  type SlotsWorn,
 } from "../../src/render/frame-memory.js";
-import type { EffectName } from "../../src/themes/policy.js";
+import { themeDomain } from "../../src/themes/index.js";
+import { styleDomain, type EffectName } from "../../src/themes/policy.js";
 
 // What a surface keeps of its last frame, as a view keeps it.
 export interface SurfaceRecord<Line> {
@@ -22,6 +24,14 @@ export interface SurfaceRecord<Line> {
 }
 export const surfaceRecord = <Line>(): SurfaceRecord<Line> => ({
   last: undefined,
+});
+
+// What a frame of a config with no rule and no style wears under `effect`:
+// its theme's and style's floors.
+const worn = (effect: EffectName): SlotsWorn => ({
+  palette: themeDomain().floor,
+  style: styleDomain({}).floor,
+  effect: { kind: "decided", name: effect, value: effect },
 });
 
 export function framed<Line>(
@@ -46,7 +56,7 @@ export function framed<Line>(
     drawn: () => {
       const left = motion.memory();
       fx.keep(left.motion);
-      surface.last = record.record(left.passages);
+      surface.last = record.record(worn(name), left.passages);
     },
   };
 }

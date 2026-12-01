@@ -19,7 +19,10 @@ import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { resolveEffectiveGlobals } from "../src/config/effective-globals";
 import { presetNames } from "../src/config/presets";
 import { assembleFacts } from "../src/daemon/facts-assembly";
-import { composePayload } from "../src/renderer/render-payload";
+import {
+  composePayload,
+  effectiveInputs,
+} from "../src/renderer/render-payload";
 import { settledWorld } from "../scripts/lib/draw-fixtures/settled";
 import type { Readings } from "../src/daemon/readings";
 import { readTranscriptLanes } from "../scripts/lib/draw-fixtures/payload-owners";
@@ -327,7 +330,7 @@ describe("the all-pending document", () => {
             },
             {
               sources: [],
-              effective,
+              effective: effectiveInputs(effective),
               configFacts: {
                 unsaved: 0,
                 resettable: perSetting(() => false),

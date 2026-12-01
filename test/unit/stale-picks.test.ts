@@ -1,17 +1,18 @@
 // [LAW:behavior-not-structure] A session's pick reads through its setting's
 // one parse into unset, held or stale, and folds under the one precedence; a
 // stale pick that decided gets one message naming the setting, the spelling,
-// what the bar wears and what the setting can hold, and one repair: a reset to
-// what lies beneath it, or, for a theme, another pick.
+// what it falls back to and what the setting can hold, and one repair: a reset
+// to what lies beneath it, or, for a theme, another pick.
 
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { placementDraftKey } from "../../src/config/edit-chrome";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
 import { settingTable, placementFold } from "../../src/config/setting-table";
 import { settingOpening } from "../../src/config/settings-menu";
-import { repairSpan, stalePicks } from "../../src/config/stale-picks";
+import { stalePicks } from "../../src/config/stale-picks";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { hrefOfDrawnLink } from "../../src/render/drawn-link";
+import { staleOffer } from "../../src/renderer/stale-repair";
 import {
   BOOLEAN_MEMBERS,
   foldSetting,
@@ -51,7 +52,7 @@ const SIZE = placementDraftKey(
 );
 
 const sizeRow = () => {
-  const row = TABLE.placements.find((p) => p.key === SIZE);
+  const row = TABLE.placementsOf("default").find((p) => p.key === SIZE);
   if (row === undefined) throw new Error(`no row for ${SIZE}`);
   return row;
 };
@@ -72,7 +73,7 @@ describe("a pick read through its setting's parse", () => {
     for (const name of placementThemeNames()) {
       expect(parseSettingSpelling(decl, name)).toBe(name);
     }
-    expect(parseSettingSpelling(decl, "no-such-theme")).toBeUndefined();
+    expect(parseSettingSpelling(decl, "no-such-theme")).toBeNull();
   });
 
   test("a boolean setting spells its members as the session store does", () => {
@@ -80,7 +81,7 @@ describe("a pick read through its setting's parse", () => {
     for (const member of BOOLEAN_MEMBERS) {
       expect(String(parseSettingSpelling(decl, member))).toBe(member);
     }
-    expect(parseSettingSpelling(decl, "yes")).toBeUndefined();
+    expect(parseSettingSpelling(decl, "yes")).toBeNull();
   });
 
   test("each setting's row admits its domain and nothing else", () => {
@@ -168,7 +169,7 @@ describe("a session's stale picks", () => {
     expect(staleOf({ padding: "4", style: "vapor" })).toEqual([]);
   });
 
-  test("names the setting, the spelling, what the bar wears and what it can hold, and resets to what lies beneath", () => {
+  test("names the setting, the spelling, what it falls back to and what it can hold, and resets to what lies beneath", () => {
     const beneath = settingSpelling(
       resolveEffectiveGlobals(
         CONFIG,
@@ -178,13 +179,12 @@ describe("a session's stale picks", () => {
     );
     expect(staleOf({ padding: "99" })).toEqual([
       {
-        key: "padding",
+        row: TABLE.globals.padding,
         held: "99",
-        setting: "padding",
         message:
-          `Setting padding holds "99", which it cannot hold, so the bar wears "${beneath}". ` +
+          `Setting padding holds "99", which it cannot hold, so it falls back to "${beneath}". ` +
           "It can hold an integer from 0 to 16.",
-        repair: { kind: "reset", to: { kind: "value", spelling: beneath } },
+        repair: { kind: "release", label: `Reset to ${beneath}` },
       },
     ]);
   });
@@ -195,9 +195,12 @@ describe("a session's stale picks", () => {
     const [stale, ...others] = staleOf({ style: "vapor" }, RULED);
     expect(others).toEqual([]);
     expect(stale!.message).toContain(
-      `holds "vapor", which it cannot hold, so the bar wears what the config's rule names. It can hold one of "none"`,
+      `holds "vapor", which it cannot hold, so it falls back to the config's rule. It can hold one of "none"`,
     );
-    expect(stale!.repair).toEqual({ kind: "reset", to: { kind: "rule" } });
+    expect(stale!.repair).toEqual({
+      kind: "release",
+      label: "Reset to the config's rule",
+    });
   });
 
   test("a stale theme says what the setting can hold, opens its control, and never asks for a save", () => {
@@ -208,6 +211,7 @@ describe("a session's stale picks", () => {
     expect(retired!.message).not.toMatch(/\bsave\b/i);
     expect(retired!.repair).toEqual({
       kind: "pick-another",
+      label: "Pick another",
       opens: settingOpening("theme"),
     });
     const [uninstalled] = staleOf({ theme: "no-such-theme" });
@@ -220,23 +224,44 @@ describe("a session's stale picks", () => {
   test("a placement's stale pick decides only in the preset the session is on", () => {
     expect(staleOf({ [SIZE]: "9" })).toEqual([
       {
-        key: SIZE,
+        row: sizeRow(),
         held: "9",
-        setting: '"size" of placement "probe"',
         message:
-          'Setting "size" of placement "probe" holds "9", which it cannot hold, so the bar wears "3". ' +
+          'Setting "size" of placement "probe" holds "9", which it cannot hold, so it falls back to "3". ' +
           "It can hold an integer from 0 to 5.",
-        repair: { kind: "reset", to: { kind: "value", spelling: "3" } },
+        repair: { kind: "release", label: "Reset to 3" },
       },
     ]);
     expect(staleOf({ preset: "roomy", [SIZE]: "9" })).toEqual([]);
+  });
+
+  // Whether the bar shows a setting's cell is a frame's fact, and the pick
+  // decides the setting the moment its placement shows.
+  test("a placement its `when` hides is listed", () => {
+    const hidden = parseAndValidate(
+      "<user>",
+      `{
+        segments: {
+          probe: {
+            template: "{{ .settings.size }}",
+            settings: { size: { label: "Size", domain: { min: 0, max: 5 }, default: 1 } },
+          },
+        },
+        root: { h: [{ seg: "probe", id: "probe", when: "{{ false }}", settings: { size: 3 } }] },
+      }`,
+      ALLOWED,
+      DEFAULT_DSL_CONFIG,
+    );
+    expect(
+      staleOf({ [SIZE]: "9" }, hidden).map(({ row, held }) => [row.key, held]),
+    ).toEqual([[SIZE, "9"]]);
   });
 });
 
 describe("the repair as the viewer draws it", () => {
   const SID = sessionIdOf("stale-repair");
   const drawn = (picks: Record<string, string>, config?: DslConfig) =>
-    staleOf(picks, config).map((stale) => repairSpan(SID, stale));
+    staleOf(picks, config).map((stale) => staleOffer(SID, stale).repair);
 
   test("a reset names what lies beneath the pick", () => {
     expect(drawn({ [SIZE]: "9" }).map(({ text }) => text)).toEqual([

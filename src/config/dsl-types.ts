@@ -757,7 +757,10 @@ export interface StateVarDecl {
   readonly within?: readonly DisclosureRef[];
 }
 
-// One write to a session's state: a key and the value it takes.
+// [LAW:one-way-deps] One write to a session's state: a key and the value it
+// takes. Declared with the config's types, beneath both the disclosures that
+// spell an opening and the nest that closes one, so neither reaches into the
+// other for it.
 export interface StateWrite {
   readonly key: string;
   readonly value: string;
@@ -1093,8 +1096,8 @@ export function inSettingDomain(
 
 // [LAW:one-source-of-truth] A setting value as a SessionState string, and
 // back. A session holds strings, so a pick crosses the click wire in this
-// spelling and the render parses it against the declaration — `undefined` for
-// a string the domain does not hold (a pick made before the declaration
+// spelling and the render parses it against the declaration — null for a
+// string the domain does not hold (a pick made before the declaration
 // changed). That is a stale pick, not "no pick": the caller keeps the three
 // apart (unset, held, stale — `heldBy` in src/themes/policy.ts).
 export function settingSpelling(value: SettingValue): string {
@@ -1104,15 +1107,15 @@ export function settingSpelling(value: SettingValue): string {
 export function parseSettingSpelling(
   decl: SettingDecl,
   raw: string,
-): SettingValue | undefined {
+): SettingValue | null {
   const { domain } = decl;
   if (typeof domain === "object" && "min" in domain) {
-    return parseSessionInt(raw, domain) ?? undefined;
+    return parseSessionInt(raw, domain);
   }
   // [LAW:one-source-of-truth] A boolean is spelled in the session store as
   // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
-  if (domain === "bool") return parseSessionBoolean(raw) ?? undefined;
-  return inSettingDomain(decl, raw) ? raw : undefined;
+  if (domain === "bool") return parseSessionBoolean(raw);
+  return inSettingDomain(decl, raw) ? raw : null;
 }
 
 // How a domain reads in a message: `true or false`, `one of "a", "b"`, or

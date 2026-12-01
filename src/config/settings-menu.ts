@@ -69,6 +69,7 @@ import {
   DOOR_GLYPH,
   disclosureCycleAction,
   disclosureNode,
+  disclosureOpening,
   disclosureStateVar,
   disclosureTerm,
   disclosureTriggerCall,
@@ -87,12 +88,7 @@ import {
   LAYER_ROLES,
   type LayerRole,
 } from "./layer-role.js";
-import {
-  DIAGNOSTICS_VIEWING,
-  SETTINGS_ANCHOR,
-  SETTINGS_OPEN,
-  SETTINGS_REF,
-} from "./door.js";
+import { DIAGNOSTICS_VIEWING, SETTINGS_ANCHOR, SETTINGS_REF } from "./door.js";
 import {
   SETTINGS,
   perSetting,
@@ -330,7 +326,8 @@ const flagInput = (flag: SettingFlag, name: string): VariableDecl => ({
 });
 // What a marked trigger carries after its label.
 const DRIFT_MARK = " •";
-// The glyph edit mode's trigger wears: the menu's name for the mode.
+// [LAW:one-source-of-truth] The glyph edit mode's trigger wears, and the
+// staged mark after it: the menu's one name for the mode.
 const EDIT_GLYPH = "✎";
 // [LAW:no-silent-failure] What a control wears while edit mode's staged
 // globals decide its setting, so a click the bar does not answer has its
@@ -528,17 +525,17 @@ const controlsUnder = (place: Place): readonly MenuControl[] =>
 // in front of the user from any view: the door, the tab, each submenu down to
 // the control's place, then the control's own. One batch, outer to inner: a
 // write that moves a key closes what is open inside the disclosure it leaves,
-// except the keys the same batch writes (disclosure-nest.ts).
-const placeOpening = (place: Place): readonly StateWrite[] => {
-  if (!isSubmenu(place)) return [{ key: TAB_KEY, value: place }];
-  const { key, member } = submenuRef(place);
-  return [
-    ...placeOpening(PLACE[SUBMENUS[place].beside]),
-    { key, value: member },
-  ];
-};
+// except the keys the same batch writes (disclosure-nest.ts). Each write is
+// read off the ref its trigger's toggle was made from.
+const placeOpening = (place: Place): readonly StateWrite[] =>
+  isSubmenu(place)
+    ? [
+        ...placeOpening(PLACE[SUBMENUS[place].beside]),
+        disclosureOpening(submenuRef(place)),
+      ]
+    : [disclosureOpening(tabRef(place))];
 export const settingOpening = (name: SettingName): readonly StateWrite[] => [
-  { key: SETTINGS_ANCHOR, value: SETTINGS_OPEN },
+  disclosureOpening(SETTINGS_REF),
   ...placeOpening(PLACE[name]),
   ...CONTROL_BY_NAME[name].control.opening,
 ];
@@ -983,7 +980,10 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       },
     },
     actions: {
-      [DOOR_TOGGLE]: disclosureCycleAction(SETTINGS_ANCHOR, SETTINGS_OPEN),
+      [DOOR_TOGGLE]: disclosureCycleAction(
+        SETTINGS_REF.key,
+        SETTINGS_REF.member,
+      ),
       [DIAGNOSTICS_VIEWING]: {
         set: DIAGNOSTICS_VIEWING,
         int: true,
@@ -1112,9 +1112,10 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
   // face, and switching tabs drops a half-made confirm it took out of view.
   artifacts.variables[TAB_KEY] = disclosureStateVar(TAB_KEY, DISCLOSURE_CLOSED);
   for (const { member, label } of TABS) {
+    const ref = tabRef(member);
     artifacts.actions[tabToggle(member)] = disclosureCycleAction(
-      TAB_KEY,
-      member,
+      ref.key,
+      ref.member,
     );
     artifacts.actions[tabSeg(member)] = {
       do: [tabToggle(member), ...TAB_DISARMS],
@@ -1157,6 +1158,8 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
     // The ↺ shows only while its reset would change something — a draft, or
     // a value the file holds at a layer the reset clears (brandon-menu-ia-q30.nk8).
     const resetCell = `{{ if and ${USER_LAYER_WRITABLE} .${controlResettable(c.name)} }} {{ action "${reset}" "↺" }}{{ end }}`;
+    // [LAW:dataflow-not-control-flow] Every control carries the mark's cell,
+    // and the payload's flag for its setting decides whether it shows.
     const stagedCell = `{{ if .${controlStaged(c.name)} }} {{ fg (${QUIET_TEXT}) ${templateLiteral(STAGED_MARK)} }}{{ end }}`;
     Object.assign(artifacts.variables, c.control.variables);
     // Whom a control is offered to gates where it is laid (`nodesForControl`); its

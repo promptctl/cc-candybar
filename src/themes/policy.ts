@@ -21,6 +21,7 @@ import {
   EFFECT_CATALOGUE,
   listThemePalettes,
   type LoopName,
+  type Palette,
   type ThemeKey,
 } from "@promptctl/rich-js";
 import {
@@ -48,25 +49,20 @@ const RETIRED_THEMES: ReadonlyMap<string, string> = new Map([
   ["light", "textual-light"],
 ]);
 
-// The theme a retired name was renamed to, if it was.
-export function successorOf(name: string): string | undefined {
-  return RETIRED_THEMES.get(name);
+// [LAW:single-enforcer] THE sentence saying a retired theme's successor, so a
+// refusal and a warning spell it the same way. None for a name never retired.
+export function retiredThemeSentence(name: string): string | null {
+  const successor = RETIRED_THEMES.get(name);
+  return successor === undefined
+    ? null
+    : `"${name}" was retired; write "${successor}", the same palette`;
 }
 
-// [LAW:single-enforcer] THE sentence saying a retired theme's successor,
-// empty for a name that was never retired, so a refusal and a warning spell
-// it the same way.
-export function retiredThemeSentence(name: unknown): string {
-  const to = typeof name === "string" ? successorOf(name) : undefined;
-  return to === undefined
-    ? ""
-    : `"${name as string}" was retired; write "${to}", the same palette`;
-}
-
-// The sentence appended to an unknown-theme refusal.
+// What an unknown-theme refusal appends: that sentence for a retired name,
+// nothing for any other value.
 export function retiredThemeNote(name: unknown): string {
-  const sentence = retiredThemeSentence(name);
-  return sentence === "" ? "" : ` — ${sentence}`;
+  const sentence = typeof name === "string" ? retiredThemeSentence(name) : null;
+  return sentence === null ? "" : ` — ${sentence}`;
 }
 
 // [LAW:single-enforcer] THE spelling of a listed domain in a refusal: every
@@ -99,7 +95,7 @@ export function installedThemesNote(): string {
 // when nothing above it decided. Spelled once because three things reach it — a
 // config declaring no `palette`, a session pick naming nothing installed, and an
 // EXPRESSION whose result names nothing (brandon-themes-dzl), which reports
-// itself (see `decideThemeName`).
+// itself (see `decideRuleName`).
 export const THEME_FLOOR = "textual-dark";
 
 // --- The one globals resolution ---
@@ -315,6 +311,31 @@ export type Decided<T> = Extract<Selection<T>, { kind: "decided" }>;
 export const EXPRESSION_SLOTS = ["style", "palette", "effect"] as const;
 export type ExpressionSlot = (typeof EXPRESSION_SLOTS)[number];
 
+// [LAW:one-type-per-behavior] A name-or-rule field's domain, as data: what a
+// name from ANY rung denotes there (or that it names nothing), the floor —
+// already decided, because a floor that could fail would be no floor — and
+// how a rule's warning says a name is no member. The three fields are this
+// one shape with different values, so the fold and the rule's decider are
+// each written once.
+export interface SelectionDomain<T> {
+  readonly named: (name: string) => Decided<T> | null;
+  readonly floor: Decided<T>;
+  readonly refusal: (name: string) => string;
+}
+
+// [LAW:types-are-the-program] What a settled name denotes in each slot, and
+// each slot's domain. Keyed by every `ExpressionSlot`, so a new slot is a
+// compile error until it says what it denotes, and a reader given a slot gets
+// that slot's own value type.
+export interface SlotValues {
+  readonly palette: Palette;
+  readonly style: ThemeKey;
+  readonly effect: EffectName;
+}
+export type SlotDomains = {
+  readonly [S in ExpressionSlot]: SelectionDomain<SlotValues[S]>;
+};
+
 // Shape-detection, the same way a template is told from a literal everywhere
 // else in this config language: a declared NAME can never contain braces, so
 // there is no ambiguity to resolve and no second declaration an author has to
@@ -339,15 +360,12 @@ export function isExpression(
 // is allowed to hold, which is why this is not a second resolver beside the old
 // one.
 //
-// The per-field variability is two arguments: the floor (already decided,
-// because a floor that could fail would be no floor) and `named`, which turns a
-// name from ANY rung into that field's value or reports that it names nothing.
+// The per-field variability is the field's domain.
 export function resolveSelection<T>(
   stagedName: string | undefined,
   sessionPick: string | null,
   globalsValue: string | undefined,
-  floor: Decided<T>,
-  named: (raw: string) => Decided<T> | null,
+  { floor, named }: SelectionDomain<T>,
 ): Folded<Selection<T>> {
   // [LAW:dataflow-not-control-flow] The expression is a VALUE occupying the
   // config-default rung, so the fold enforces the precedence: the one test of
@@ -365,6 +383,52 @@ export function resolveSelection<T>(
   );
 }
 
+// [LAW:one-source-of-truth] The one spelling of "this rule could not be
+// honoured": where the rule was written, the floor it wears instead, and why —
+// a template that threw, or a result naming no member of the domain.
+export function ruleFloorMessage(
+  where: string,
+  floor: Decided<unknown>,
+  why: string,
+): string {
+  return `${where} rendered "${floor.name}": ${why}`;
+}
+
+// What the name a rule wrote decided: the member it names, or the floor with
+// the warning saying so.
+export interface RuleDecision<T> {
+  readonly decided: Decided<T>;
+  readonly warning: string | null;
+}
+
+// [LAW:single-enforcer] The membership policy for the name a RULE produced, in
+// any domain: a member decides, and anything else is the floor, which SAYS SO.
+//
+// [LAW:no-silent-failure] A floor is a real member — the identity style, a
+// still bar, one specific palette — so a bar that fell to it looks exactly
+// like one whose rule chose it. Only the warning tells the two apart: the rule
+// asked for a name and did not get it. It is returned, never thrown, because
+// the result is data: a rule can be right for a week and name nothing when a
+// threshold moves, and a throw would take the whole statusline away at
+// exactly that moment.
+//
+// `where` names the path(s) the rule was written at, since a rule may live in
+// the config's own globals or in a preset's — the warning must send the reader
+// to the fragment that holds it (brandon-themes-owl).
+export function decideRuleName<T>(
+  domain: SelectionDomain<T>,
+  name: string,
+  where: string,
+): RuleDecision<T> {
+  const named = domain.named(name);
+  return named !== null
+    ? { decided: named, warning: null }
+    : {
+        decided: domain.floor,
+        warning: ruleFloorMessage(where, domain.floor, domain.refusal(name)),
+      };
+}
+
 // --- Style (theme-adaptation) identifiers ---
 
 // [LAW:one-source-of-truth] The style domain's floor: the name of the identity
@@ -379,68 +443,34 @@ export const STYLE_FLOOR = "none";
 export type StyleSelection = Selection<ThemeKey>;
 export type DecidedStyle = Decided<ThemeKey>;
 
-// One rung's contribution: the style this name selects, or null when it names no
-// declared style — which is not a pick at all, so the fold moves on.
+// [LAW:single-enforcer] THE style domain of one config: its declared styles,
+// over the identity adaptation under the floor's name. The floor is a member
+// by construction — `styles` merges BY NAME, so a config's own `none` is the
+// one looked up, and a config declaring none at all (no merge with the bundled
+// stdlib: a compile-only caller) holds the identity key the stdlib would have
+// declared — so no reader asks whether the floor resolves.
 // [LAW:parse-dont-validate] Membership is by own key: a plain record also
 // answers for `constructor` and the rest of Object.prototype, which are no
 // declared style and must not decide one.
-export function namedStyle(
-  name: string,
+export function styleDomain(
   declaredStyles: Readonly<Record<string, ThemeKey>>,
-): DecidedStyle | null {
-  if (!Object.hasOwn(declaredStyles, name)) return null;
-  return { kind: "decided", name, value: declaredStyles[name]! };
-}
-
-// [LAW:one-source-of-truth] THE floor as a decided selection: what a rule's
-// miss collapses to and the rung below every other. It is looked up, because
-// `styles` merges BY NAME and a user may declare their own `none`. Only a
-// config declaring no `none` at all (no merge with the bundled stdlib: a
-// compile-only caller) falls back to the identity key, which is what the
-// stdlib would have declared; the NAME is `STYLE_FLOOR` either way.
-function styleFloor(
-  declaredStyles: Readonly<Record<string, ThemeKey>>,
-): DecidedStyle {
-  return (
-    namedStyle(STYLE_FLOOR, declaredStyles) ?? {
-      kind: "decided",
-      name: STYLE_FLOOR,
-      value: IDENTITY,
-    }
-  );
-}
-
-// [LAW:single-enforcer] The membership policy for the name a style RULE
-// produced: a declared style decides, and anything else is the floor, which
-// SAYS SO, as `decideThemeName` does for a theme rule.
-//
-// [LAW:no-silent-failure] The floor is the identity adaptation, so a bar
-// that fell to it looks exactly like one whose rule chose `none`. Only the
-// report tells the two apart: the rule asked for a name and did not get it.
-// It is reported, never thrown, because the result is data: a rule can be
-// right for a week and name nothing when a threshold moves.
-//
-// `where` names the path(s) the rule was written at; `onUnresolvable` is the
-// caller's channel [LAW:effects-at-boundaries].
-export function decideStyleName(
-  name: string,
-  declaredStyles: Readonly<Record<string, ThemeKey>>,
-  where: string,
-  onUnresolvable: (message: string) => void,
-): DecidedStyle {
-  const floor = styleFloor(declaredStyles);
-  // The floor's own name is a member whatever the config declares.
-  const named = name === STYLE_FLOOR ? floor : namedStyle(name, declaredStyles);
-  if (named !== null) return named;
-  onUnresolvable(
-    ruleFloorMessage(where, "style", `"${name}" names no declared style`),
-  );
-  return floor;
+): SelectionDomain<ThemeKey> {
+  const styles: Readonly<Record<string, ThemeKey>> & {
+    readonly [STYLE_FLOOR]: ThemeKey;
+  } = { [STYLE_FLOOR]: IDENTITY, ...declaredStyles };
+  return {
+    named: (name) => {
+      const value = Object.hasOwn(styles, name) ? styles[name] : undefined;
+      return value === undefined ? null : { kind: "decided", name, value };
+    },
+    floor: { kind: "decided", name: STYLE_FLOOR, value: styles[STYLE_FLOOR] },
+    refusal: (name) => `"${name}" names no declared style`,
+  };
 }
 
 // The style a render should use, as far as it can be known before the render runs
-// [LAW:one-type-per-behavior] — `resolveSelection` with the style's own two
-// values.
+// [LAW:one-type-per-behavior] — `resolveSelection` over the config's style
+// domain.
 export function resolveStyleSelection(
   stagedStyle: string | undefined,
   sessionStyle: string | null,
@@ -451,8 +481,7 @@ export function resolveStyleSelection(
     stagedStyle,
     sessionStyle,
     globalsStyle,
-    styleFloor(declaredStyles),
-    (raw) => namedStyle(raw, declaredStyles),
+    styleDomain(declaredStyles),
   );
 }
 
@@ -463,26 +492,6 @@ export function resolveStyleSelection(
 // default naming nothing, and a rule whose result names nothing — and they must
 // all land on the same name.
 export const EFFECT_FLOOR = "none";
-
-// [LAW:one-source-of-truth] Each rule slot's floor, by slot: what a render draws
-// when that slot's rule cannot be honoured. Keyed by every `ExpressionSlot`, so
-// a new slot is a compile error here until it names its floor.
-export const SLOT_FLOORS: Readonly<Record<ExpressionSlot, string>> = {
-  style: STYLE_FLOOR,
-  palette: THEME_FLOOR,
-  effect: EFFECT_FLOOR,
-};
-
-// [LAW:one-source-of-truth] The one spelling of "this slot's rule could not be
-// honoured": where the rule was written, the floor it wears instead, and why —
-// a template that threw, or a result naming no member of the slot's domain.
-export function ruleFloorMessage(
-  where: string,
-  slot: ExpressionSlot,
-  why: string,
-): string {
-  return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
-}
 
 // [LAW:one-source-of-truth][LAW:types-are-the-program] The looping effects a bar
 // can wear are rich-js's catalogue, by name: this list is the floor and the
@@ -530,39 +539,19 @@ export const PLACEMENT_EFFECTS: readonly PlacementEffect[] = Object.freeze([
 export type EffectSelection = Selection<EffectName>;
 export type DecidedEffect = Decided<EffectName>;
 
-export function namedEffect(name: string): DecidedEffect | null {
-  const value = EFFECT_NAMES.find((member) => member === name);
-  return value === undefined ? null : { kind: "decided", name, value };
-}
-
-// [LAW:one-source-of-truth] THE floor as a decided selection: what a rule's
-// miss collapses to and the rung below every other.
-const EFFECT_FLOOR_DECIDED: DecidedEffect = {
-  kind: "decided",
-  name: EFFECT_FLOOR,
-  value: EFFECT_FLOOR,
+// [LAW:single-enforcer] THE effect domain: the catalogue's effects by name,
+// over no effect at all.
+export const EFFECT_DOMAIN: SelectionDomain<EffectName> = {
+  named: (name) => {
+    const value = EFFECT_NAMES.find((member) => member === name);
+    return value === undefined ? null : { kind: "decided", name, value };
+  },
+  floor: { kind: "decided", name: EFFECT_FLOOR, value: EFFECT_FLOOR },
+  refusal: (name) => `"${name}" names no effect`,
 };
 
-// [LAW:single-enforcer] The membership policy for the name an effect RULE
-// produced: a catalogue effect decides, and anything else is the floor, which
-// says so [LAW:no-silent-failure] for the reason `decideStyleName` gives: a
-// still bar is also what a rule choosing `none` draws.
-export function decideEffectName(
-  name: string,
-  where: string,
-  onUnresolvable: (message: string) => void,
-): DecidedEffect {
-  const named = namedEffect(name);
-  if (named !== null) return named;
-  onUnresolvable(
-    ruleFloorMessage(where, "effect", `"${name}" names no effect`),
-  );
-  return EFFECT_FLOOR_DECIDED;
-}
-
 // The effect a render should wear, as far as it can be known before the render
-// runs [LAW:one-type-per-behavior] — `resolveSelection` with the effect's own two
-// values.
+// runs [LAW:one-type-per-behavior] — `resolveSelection` over the effect domain.
 export function resolveEffectSelection(
   stagedEffect: string | undefined,
   sessionEffect: string | null,
@@ -572,8 +561,7 @@ export function resolveEffectSelection(
     stagedEffect,
     sessionEffect,
     globalsEffect,
-    EFFECT_FLOOR_DECIDED,
-    namedEffect,
+    EFFECT_DOMAIN,
   );
 }
 

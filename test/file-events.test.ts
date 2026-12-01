@@ -535,6 +535,7 @@ describe("the bar's row and daemon-stats' line", () => {
         about: aboutKind(w.kind),
         text: w.message,
         copy: w.message,
+        repairs: [],
       })),
     );
     expect(diagnostics).toEqual([

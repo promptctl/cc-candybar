@@ -33,9 +33,9 @@ export function stateKeyShown(
   if (setting !== undefined) {
     return sessionSettingValue(config, sessionPick, setting);
   }
-  const placement = settingTable(config).placements.find((p) => p.key === key);
-  if (placement !== undefined) {
-    return settingSpelling(placementFold(placement, sessionPick(key)).value);
+  const row = settingTable(config).rows.get(key);
+  if (row?.kind === "placement") {
+    return settingSpelling(placementFold(row, sessionPick(key)).value);
   }
   for (const [, decl] of stateVarDecls(config)) {
     if (decl.key === key) return sessionPick(key) ?? decl.default ?? null;

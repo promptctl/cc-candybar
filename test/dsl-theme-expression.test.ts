@@ -39,9 +39,10 @@ import { lastBinding } from "./helpers/render-binding";
 import { SessionState } from "../src/renderer/session-state";
 import { ConfigError } from "../src/config/dsl-loader";
 import {
-  decideThemeName,
+  decideRuleName,
   resolveThemeSelection,
   THEME_FLOOR,
+  themeDomain,
 } from "../src/themes";
 import { resolvedStyle } from "../src/render/rich-theme.js";
 import {
@@ -470,34 +471,29 @@ describe("resolveThemeSelection", () => {
   });
 });
 
-describe("decideThemeName", () => {
-  test("an installed name decides and reports nothing", () => {
-    const said: string[] = [];
-    expect(
-      decideThemeName("nord", "globals.palette", (m) => said.push(m)),
-    ).toMatchObject({
-      kind: "decided",
-      name: "nord",
+describe("the name a theme rule produced", () => {
+  const decide = (name: string) =>
+    decideRuleName(themeDomain(), name, "globals.palette");
+
+  test("an installed name decides and warns of nothing", () => {
+    expect(decide("nord")).toMatchObject({
+      decided: { kind: "decided", name: "nord" },
+      warning: null,
     });
-    expect(said).toEqual([]);
   });
 
-  test("an unresolvable name yields the floor and reports once, naming the slot, the value and the consequence", () => {
-    const said: string[] = [];
-    const decided = decideThemeName("nope", "globals.palette", (m) =>
-      said.push(m),
-    );
+  test("an unresolvable name yields the floor and one warning naming the slot, the value and the consequence", () => {
+    const { decided, warning } = decide("nope");
     expect(decided).toMatchObject({ kind: "decided", name: THEME_FLOOR });
-    expect(said).toHaveLength(1);
-    expect(said[0]).toContain("globals.palette");
-    expect(said[0]).toContain("nope");
-    expect(said[0]).toContain(THEME_FLOOR);
+    expect(warning).toContain("globals.palette");
+    expect(warning).toContain("nope");
+    expect(warning).toContain(THEME_FLOOR);
   });
 
   test("a rule rendering a retired name is told the theme that replaced it", () => {
-    const said: string[] = [];
-    decideThemeName("light", "globals.palette", (m) => said.push(m));
-    expect(said[0]).toMatch(/"light" was retired; write "textual-light"/);
+    expect(decide("light").warning).toMatch(
+      /"light" was retired; write "textual-light"/,
+    );
   });
 });
 
