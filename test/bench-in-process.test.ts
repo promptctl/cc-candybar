@@ -5,6 +5,12 @@
 
 import { WORLD } from "./helpers/host";
 import { BENCHMARKS } from "../scripts/bench/suites/index";
+import { timeFirstDraw } from "../scripts/bench/suites/stages";
+import {
+  prepareConfig,
+  renderEffective,
+} from "../scripts/lib/draw-fixtures/prepared-config";
+import { instantOf } from "../src/utils/instant";
 
 const SAMPLES = 3;
 
@@ -22,8 +28,29 @@ describe("the benchmark registry", () => {
   });
 });
 
+describe("stages.draw.first", () => {
+  const prepare = (at: ReturnType<typeof instantOf>) =>
+    prepareConfig(WORLD, [], process.cwd(), [], at);
+
+  it("times the first draw of a prepared config", async () => {
+    const at = instantOf(new Date());
+    using prepared = await prepare(at);
+    const first = await timeFirstDraw(prepared, at);
+    expect(Number.isFinite(first.ms)).toBe(true);
+    expect(first.bytes).toBeGreaterThan(0);
+  });
+
+  it("refuses a config that has drawn, so a warm draw is never timed as the first", async () => {
+    const at = instantOf(new Date());
+    using prepared = await prepare(at);
+    await renderEffective(prepared, prepared.effective(), 200, at);
+    await expect(timeFirstDraw(prepared, at)).rejects.toThrow("warm draw");
+  });
+});
+
 describe.each([
   "stages.config.load",
+  "stages.draw.first",
   "stages.draw.width.120",
   "stages.draw.example.showcase",
   "sources.usage.cold.100",

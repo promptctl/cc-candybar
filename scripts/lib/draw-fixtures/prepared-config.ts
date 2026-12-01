@@ -71,6 +71,10 @@ export interface PreparedConfig {
 // read, the installed plugins and the checkout of `cwd` — loaded, registered,
 // bound to a fresh session's payload, and settled on its sources' first runs.
 // Discovery's notices and the load's advisories land in `warnings`.
+// [LAW:one-source-of-truth] It draws nothing: the first draw of the config is
+// its caller's, reported by `renderEffective` as every draw is. The settle's
+// stragglers are not kept here either, because that draw settles over the same
+// runs and names whichever are still pending.
 export async function prepareConfig(
   world: World,
   chain: readonly ConfigLayer[],
@@ -85,7 +89,7 @@ export async function prepareConfig(
   );
   const prepared = prepareSnapshot(world, snapshot, cwd, warnings);
   try {
-    await renderEffective(prepared, prepared.effective(), 200, at);
+    await settleSample(prepared, prepared.effective(), 200, at);
     return prepared;
   } catch (error) {
     prepared[Symbol.dispose]();
@@ -167,18 +171,29 @@ export function prepareSnapshot(
   }
 }
 
-// Draw after the source wait, retaining both the renderer's diagnostics and
-// the names of any sources the collector is still waiting for.
-export async function renderEffective(
+// What a draw found: its frame, what the renderer reported of it, and the
+// sources the settle before it still waited on.
+export interface DrawnSample {
+  readonly rendered: Frame;
+  readonly failures: readonly string[];
+  readonly pending: readonly string[];
+}
+
+// A sample bound and settled, not yet drawn: a caller that times the draw
+// holds it apart from the bind and the wait. `pending` is the settle's, so it
+// is the same on every draw over this bind.
+export interface SettledSample {
+  draw(at: Instant): DrawnSample;
+}
+
+// Bind a sample of `prepared` at `width` and wait for the runs the bind
+// started, without drawing.
+export async function settleSample(
   prepared: PreparedConfig,
   effective: EffectiveGlobals,
   width: number,
   at: Instant,
-): Promise<{
-  rendered: Frame;
-  failures: readonly string[];
-  pending: readonly string[];
-}> {
+): Promise<SettledSample> {
   const { config, compiled, store, registry, runs, layers } = prepared;
   const payload = samplePayload(config, effective, layers.at(-1) ?? null, at);
   const opts = renderOptionsOf(effective, width);
@@ -194,10 +209,25 @@ export async function renderEffective(
     runs.readings,
   );
   const pending = await runs.settled(timeoutSignal(store.clock, "test settle deadline", SETTLE_MS));
-  const { frame, warnings } = draw(at);
   return {
-    rendered: frame,
-    failures: [...prepared.droppedPlacements, ...warnings.map((warning) => warning.message)],
-    pending,
+    draw: (drawAt) => {
+      const { frame, warnings } = draw(drawAt);
+      return {
+        rendered: frame,
+        failures: [...prepared.droppedPlacements, ...warnings.map((warning) => warning.message)],
+        pending,
+      };
+    },
   };
+}
+
+// Draw after the source wait, retaining both the renderer's diagnostics and
+// the names of any sources the collector is still waiting for.
+export async function renderEffective(
+  prepared: PreparedConfig,
+  effective: EffectiveGlobals,
+  width: number,
+  at: Instant,
+): Promise<DrawnSample> {
+  return (await settleSample(prepared, effective, width, at)).draw(at);
 }

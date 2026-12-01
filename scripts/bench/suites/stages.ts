@@ -16,8 +16,11 @@ import path from "node:path";
 import {
   prepareConfig,
   renderEffective,
+  settleSample,
+  type DrawnSample,
   type PreparedConfig,
 } from "../../lib/draw-fixtures/prepared-config.js";
+import { drawnOver } from "../../lib/draw-fixtures/draw-payload.js";
 import { DEFAULT_DSL_CONFIG } from "../../../src/config/default-dsl-config.js";
 import { homeLayer, loadSnapshot } from "../../../src/config/dsl-loader.js";
 import {
@@ -29,10 +32,10 @@ import { diskFiles } from "../../../src/daemon/config-discovery/discovery-files.
 import { resolveEffectiveGlobals } from "../../../src/config/effective-globals.js";
 import { presetNames } from "../../../src/config/presets.js";
 import { ansiOf } from "../../../src/render/frame.js";
-import { instantOf } from "../../../src/utils/instant.js";
+import { instantOf, type Instant } from "../../../src/utils/instant.js";
 import { REPO } from "../../lib/repo.cjs";
 import { removeTree, scratchDir } from "../fixtures.js";
-import { repeat } from "../measure.js";
+import { repeat, WARMUP } from "../measure.js";
 import { measured, type Benchmark } from "../types.js";
 
 const ABOUT =
@@ -84,10 +87,7 @@ async function prepared(
 // a segment into its ⚠ cell, or drew nothing, is not a fast draw. The draw
 // reports these rather than throwing, which is why a sample cannot vouch for
 // itself.
-function drawnClean(
-  drew: Awaited<ReturnType<typeof renderEffective>>,
-  what: string,
-): number {
+function drawnClean(drew: DrawnSample, what: string): number {
   const bytes = ansiOf(drew.rendered).length;
   if (drew.failures.length > 0 || drew.pending.length > 0 || bytes === 0) {
     throw new Error(
@@ -95,6 +95,33 @@ function drawnClean(
     );
   }
   return bytes;
+}
+
+// The time of `config`'s first draw, and the bytes it drew. The bind and the
+// wait on sources come before the timer: they are the prepare's cost, not the
+// draw's.
+// [LAW:no-silent-failure] A config that has drawn already would time a warm
+// draw as the first, the number this benchmark exists not to print, so it
+// stops instead.
+export async function timeFirstDraw(
+  config: PreparedConfig,
+  at: Instant,
+): Promise<{ ms: number; bytes: number }> {
+  if (drawnOver(config.store)) {
+    throw new Error(
+      "stages.draw.first would time a warm draw: the prepared config has drawn already",
+    );
+  }
+  const effective = resolveEffectiveGlobals(
+    config.config,
+    () => null,
+    () => false,
+  );
+  const sample = await settleSample(config, effective, DRAW_WIDTH, at);
+  const started = performance.now();
+  const drew = sample.draw(at);
+  const ms = performance.now() - started;
+  return { ms, bytes: drawnClean(drew, "stages.draw.first") };
 }
 
 interface Draw {
@@ -209,23 +236,14 @@ export const STAGES: readonly Benchmark[] = [
       try {
         let bytes = 0;
         const ms: number[] = [];
-        for (let i = 0; i < plan.samples; i++) {
+        // A warm-up is a whole prepare and first draw, so a recorded sample is
+        // a fresh config's first draw in a process the JIT has already seen.
+        for (let i = -WARMUP; i < plan.samples; i++) {
           const config = await prepared(plan.world, [], cwd);
           try {
-            const effective = resolveEffectiveGlobals(
-              config.config,
-              () => null,
-              () => false,
-            );
-            const started = performance.now();
-            const drew = await renderEffective(
-              config,
-              effective,
-              DRAW_WIDTH,
-              instantOf(new Date()),
-            );
-            ms.push(performance.now() - started);
-            bytes = drawnClean(drew, "stages.draw.first");
+            const drew = await timeFirstDraw(config, instantOf(new Date()));
+            bytes = drew.bytes;
+            if (i >= 0) ms.push(drew.ms);
           } finally {
             config[Symbol.dispose]();
           }
