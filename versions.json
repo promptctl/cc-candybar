@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1007",
+      "ref": "refs/pull/1007/merge",
+      "sha": "5b91291b03581f252886f6c67a95c806c69922cd",
+      "timestamp": "2026-12-01T09:42:12.598Z",
+      "commits": [
+        {
+          "sha": "5b91291b03581f252886f6c67a95c806c69922cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T02:40:37-07:00",
+          "message": "Merge 9455b9f25d0eb8e863d245aa04314eb93fa548e4 into ed0ee59353bf1942c040178949656570bf85559a\n"
+        },
+        {
+          "sha": "9455b9f25d0eb8e863d245aa04314eb93fa548e4",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T02:21:53-07:00",
+          "message": "fix(click): a click the rate limit refused is handled, not a failure\n\nA throttled click repeats one the limiter just served, so it settles as\nfinished instead of a failed act: no warning on the bar, no error answer to the\nclick, and no \"click again in a second\" refusal for a typed line. The act line\nstill says why nothing ran, and the refusal is still counted in daemon stats.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1006",
       "ref": "refs/pull/1006/merge",
       "sha": "f189109d7087572f609a4facf35781850e61bcf2",
