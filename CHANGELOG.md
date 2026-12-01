@@ -1,3 +1,13 @@
+## [1.246.0](https://github.com/promptctl/cc-candybar/compare/v1.245.7...v1.246.0) (2026-12-01)
+
+### Features
+
+* **pane-identity:** a tmux hint names its server, and a pane is known by it ([#998](https://github.com/promptctl/cc-candybar/issues/998)) ([848353a](https://github.com/promptctl/cc-candybar/commit/848353a3f02aa1ab5f40b27db4ca5eacf48494db))
+
+### Bug Fixes
+
+* **ci:** a release runs and ships nothing a job running third-party code can write ([#1000](https://github.com/promptctl/cc-candybar/issues/1000)) ([aa8dbc9](https://github.com/promptctl/cc-candybar/commit/aa8dbc97f5fe8981395b67b12d42fb9cc5f7d953))
+
 ## [1.245.7](https://github.com/promptctl/cc-candybar/compare/v1.245.6...v1.245.7) (2026-11-30)
 
 ### Bug Fixes
