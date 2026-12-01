@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1009",
+      "ref": "refs/pull/1009/merge",
+      "sha": "ee209b93cbf547e2c7ecbbbc9761443a56f43d6e",
+      "timestamp": "2026-12-01T12:04:27.810Z",
+      "commits": [
+        {
+          "sha": "ee209b93cbf547e2c7ecbbbc9761443a56f43d6e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-01T05:03:15-07:00",
+          "message": "Merge 6c716293c6be16635a05f5e4237f185b7187883d into 6faad76e0c506742b7cb0942c3188194143d94ff\n"
+        },
+        {
+          "sha": "6c716293c6be16635a05f5e4237f185b7187883d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-01T05:02:41-07:00",
+          "message": "fix(bench): a prepared config draws nothing, so the bench's first draw is the first\n\nprepareConfig drew once to warm the view and threw that draw's result away,\nso whatever the first draw found was reported by no one, and stages.draw.first\ntimed what was in fact the second draw.\n\nThe prepare now binds and settles and stops there. renderEffective is the\nbind-and-settle (settleSample) composed with a draw, so its other callers are\nunchanged, and the first draw of a prepared config is its caller's, reported\nas any draw is. stages.draw.first times only that draw, refuses a config that\nhas drawn already, and takes the shared warm-up cycles so its first recorded\nsample is not the process's cold JIT.\n\nbrandon-unfiled-3248.nras\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "6faad76e0c506742b7cb0942c3188194143d94ff",
