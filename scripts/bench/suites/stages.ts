@@ -17,6 +17,7 @@ import {
   prepareConfig,
   renderEffective,
   type PreparedConfig,
+  type InitialDraw,
 } from "../../lib/draw-fixtures/prepared-config.js";
 import { DEFAULT_DSL_CONFIG } from "../../../src/config/default-dsl-config.js";
 import { homeLayer, loadSnapshot } from "../../../src/config/dsl-loader.js";
@@ -56,6 +57,7 @@ async function prepared(
   machine: World,
   layers: readonly string[],
   cwd: string,
+  initial?: InitialDraw,
 ): Promise<PreparedConfig> {
   const warnings: string[] = [];
   // An example file is explicit: no repository supplies it.
@@ -65,6 +67,7 @@ async function prepared(
     cwd,
     warnings,
     instantOf(new Date()),
+    initial,
   );
   if (warnings.length > 0 || config.droppedPlugins.length > 0) {
     config[Symbol.dispose]();
@@ -113,7 +116,9 @@ async function drawing(
 ): Promise<{ ms: number[]; bytes: number }> {
   const cwd = scratchDir("ccbn-stage");
   try {
-    const config = await prepared(machine, draw.layers, cwd);
+    const config = await prepared(machine, draw.layers, cwd, {
+      ready: (drawDefault) => drawnClean(drawDefault(), `${what} warm-up`),
+    });
     try {
       const effective = resolveEffectiveGlobals(
         config.config,
@@ -210,25 +215,15 @@ export const STAGES: readonly Benchmark[] = [
         let bytes = 0;
         const ms: number[] = [];
         for (let i = 0; i < plan.samples; i++) {
-          const config = await prepared(plan.world, [], cwd);
-          try {
-            const effective = resolveEffectiveGlobals(
-              config.config,
-              () => null,
-              () => false,
-            );
-            const started = performance.now();
-            const drew = await renderEffective(
-              config,
-              effective,
-              DRAW_WIDTH,
-              instantOf(new Date()),
-            );
-            ms.push(performance.now() - started);
-            bytes = drawnClean(drew, "stages.draw.first");
-          } finally {
-            config[Symbol.dispose]();
-          }
+          using config = await prepared(plan.world, [], cwd, {
+            width: DRAW_WIDTH,
+            ready: (drawFirst) => {
+              const started = performance.now();
+              const drew = drawFirst();
+              ms.push(performance.now() - started);
+              bytes = drawnClean(drew, "stages.draw.first");
+            },
+          });
         }
         return measured([{ name: "first-draw", samples: ms }], { bytes });
       } finally {
