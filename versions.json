@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1022",
+      "ref": "refs/pull/1022/merge",
+      "sha": "0341ce282967d0eed62209ceaf44d3e29af8a241",
+      "timestamp": "2026-12-02T21:44:56.346Z",
+      "commits": [
+        {
+          "sha": "0341ce282967d0eed62209ceaf44d3e29af8a241",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:43:34-07:00",
+          "message": "Merge 3038f1fa282806c96bc350f9a477672ce620710b into 1d2fdb9cdf07339b2c69372af51ee2e10b3e1cc5\n"
+        },
+        {
+          "sha": "3038f1fa282806c96bc350f9a477672ce620710b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:43:10-07:00",
+          "message": "Separate watcher scheduling from renderer pacing in daemon fixtures\n"
+        },
+        {
+          "sha": "78d73e5735b29113901225eb784ba1ad1872725e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:39:52-07:00",
+          "message": "Restrict native watch retries to fixed file writes and prove nested ref delivery\n"
+        },
+        {
+          "sha": "ac206d12c6173f2793e4212e676fbdf4618ddc2a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:32:14-07:00",
+          "message": "Drive named file reloads from one edit and a controlled watcher sweep\n"
+        },
+        {
+          "sha": "7f83cb0655784cbe450925e712163170583b90c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:27:19-07:00",
+          "message": "Drive git and config discovery poll checks with a held watcher clock\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "1d2fdb9cdf07339b2c69372af51ee2e10b3e1cc5",
