@@ -4,15 +4,22 @@
     {
       "version": "pr-1021",
       "ref": "refs/pull/1021/merge",
-      "sha": "4dc233382c2d4260f8feff1943dcc806b5870cdf",
-      "timestamp": "2026-12-02T21:14:30.256Z",
+      "sha": "3a4efc3d69b9ebd017848c84c552ae0a1da8fcb3",
+      "timestamp": "2026-12-02T21:16:25.515Z",
       "commits": [
         {
-          "sha": "4dc233382c2d4260f8feff1943dcc806b5870cdf",
+          "sha": "3a4efc3d69b9ebd017848c84c552ae0a1da8fcb3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T21:13:12Z",
-          "message": "Merge bbc5893acecfa3ff9639f9d59c2594d1e619247a into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
+          "timestamp": "2026-12-02T21:15:14Z",
+          "message": "Merge aedbafb59dc1a1ded4337b5cfed7c1737f5de2df into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
+        },
+        {
+          "sha": "aedbafb59dc1a1ded4337b5cfed7c1737f5de2df",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:14:58-07:00",
+          "message": "Close a test request transport when decoding its reply fails\n"
         },
         {
           "sha": "bbc5893acecfa3ff9639f9d59c2594d1e619247a",
