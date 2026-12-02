@@ -3,8 +3,14 @@
 // test/spawn-isolated-daemon.test.ts, which says why no case here times anything.
 
 import fs from "node:fs";
+import net from "node:net";
+import { once } from "node:events";
+import { startDaemonWithEnv } from "../../../scripts/lib/daemon/isolated";
+import { fromThePool } from "../../helpers/spawn-test-daemon";
+import { untilTestEnds } from "../../helpers/test-end";
 import path from "node:path";
 
+import { encodeFrame } from "../../../src/daemon/foundations/protocol";
 import { waitForExit } from "../../../scripts/lib/daemon/wire";
 import {
   prepareIsolatedDaemonEnv,
@@ -68,4 +74,68 @@ test("a spawn against a live incumbent is accepted: the wire carries no identity
   expect(
     fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8"),
   ).toMatch(/EADDRINUSE: .+ exiting/);
+});
+
+test("ending startup closes the unanswered stats connection and releases the child's slot", async () => {
+  const iso = prepareIsolatedDaemonEnv("ccb-held");
+  const server = net.createServer();
+  const end = new AbortController();
+  const listening = once(server, "listening");
+  server.listen(iso.sockPath);
+  await listening;
+  try {
+    await untilTestEnds(async (owner) => {
+      const bound = AbortSignal.any([end.signal, owner]);
+      const peer = once(server, "connection", { signal: bound });
+      let released = false;
+      const starting = startDaemonWithEnv(
+        iso.env,
+        async () => {
+          const slot = await fromThePool(bound)();
+          return {
+            release() {
+              slot.release();
+              released = true;
+            },
+          };
+        },
+        bound,
+        () => ({
+          bin: process.execPath,
+          args: ["-e", "setInterval(() => {}, 60000)"],
+        }),
+      );
+      const [sock] = (await Promise.race([
+        peer,
+        starting.then(async (daemon) => {
+          await daemon.stop();
+          throw new Error("startup succeeded without a stats request");
+        }),
+      ])) as [net.Socket];
+      try {
+        await once(sock, "data", { signal: bound });
+        const closed = once(sock, "close", { signal: owner });
+        // Both actions run in this turn. The client can read the reply only
+        // after its owner has stopped waiting.
+        sock.write(encodeFrame({ ok: true, output: "" }));
+        end.abort(new Error("the owner ended during stats"));
+        await expect(starting).rejects.toThrow(
+          /bound .+ but never answered a stats round trip/,
+        );
+        await closed;
+        expect(released).toBe(true);
+      } finally {
+        end.abort();
+        sock.destroy();
+        await starting.then(
+          (daemon) => daemon.stop(),
+          () => {},
+        );
+      }
+    }, "the unanswered stats request to disconnect and the daemon to stop");
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
 });

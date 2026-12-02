@@ -10,7 +10,10 @@ import net from "node:net";
 
 import { logPath } from "../../../src/daemon/paths";
 import { sendOne } from "../../../src/daemon/foundations/protocol";
-import type { Request, Response } from "../../../src/daemon/foundations/protocol";
+import type {
+  Request,
+  Response,
+} from "../../../src/daemon/foundations/protocol";
 import { systemTimekeeper } from "../system-clock";
 import { stateHomeOf } from "./layout";
 
@@ -64,13 +67,15 @@ export function sendDaemonRequest(
 // instead of re-deriving is the fix, not patching the duplicate to match. `req`
 // is narrowed at this one boundary, mirroring how the daemon's own request
 // handler treats incoming JSON.
-function overSocket(
+export function overSocket(
   sockPath: string,
   req: Record<string, unknown>,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
-    const sock = net.connect(sockPath);
+    signal?.throwIfAborted();
+    const sock = net.connect({ path: sockPath, signal });
     // [LAW:no-ambient-temporal-coupling] Covers the connect phase, which
     // sendOne (entered only after "connect") does not budget for — a hung
     // connect() would otherwise wait forever with neither "error" nor

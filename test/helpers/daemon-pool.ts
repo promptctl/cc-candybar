@@ -26,6 +26,8 @@
 // over a shape it wasn't designed for" the carrying-cost law warns against.
 
 import fs from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+import { beforeEnd } from "../../scripts/lib/before-end";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -53,7 +55,7 @@ export interface AcquireOpts {
   // When the caller stops waiting for a slot. The slots are held by every
   // suite on the machine, so how long one takes to free is theirs, and no
   // deadline here could say when a wait has gone on too long.
-  until: AbortSignal;
+  until: AbortSignal | "one pass";
   retryIntervalMs?: number;
 }
 
@@ -136,8 +138,10 @@ export function createDaemonPool(
   async function tryClaim(
     i: number,
     myPid: number,
-    myStartTime: string | null,
+    myStartTime: string,
+    end: AbortSignal,
   ): Promise<boolean> {
+    end.throwIfAborted();
     const p = slotPath(i);
     const payload = JSON.stringify({ pid: myPid, startTime: myStartTime });
     try {
@@ -147,7 +151,9 @@ export function createDaemonPool(
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
     }
     const existing = readSlot(p);
-    if (existing !== null && (await isSlotLive(existing))) return false;
+    if (existing !== null && (await beforeEnd(isSlotLive(existing), end)))
+      return false;
+    end.throwIfAborted();
     // Another acquire of this worker may have reclaimed it during that await,
     // and the read-back below can't tell it from this one: same pid.
     if (JSON.stringify(readSlot(p)) !== JSON.stringify(existing)) return false;
@@ -161,34 +167,39 @@ export function createDaemonPool(
   async function acquire(opts: AcquireOpts): Promise<DaemonSlot> {
     const retryIntervalMs = opts.retryIntervalMs ?? DEFAULT_RETRY_INTERVAL_MS;
     const myPid = process.pid;
-    const myStartTime = await readOwnStartTime(myPid, probe.startTime);
-    // [LAW:no-silent-failure] Never spawn past the ceiling by falling back
-    // silently — a full pool means the caller MUST fail loudly so the
-    // regression (more concurrent real daemons than the asserted ceiling)
-    // is visible instead of quietly re-opening the storm.
-    const refusal = (): Error =>
+    const once = opts.until === "one pass";
+    const end =
+      opts.until === "one pass" ? new AbortController().signal : opts.until;
+    const refusal = () =>
       new Error(
         `daemon-pool: no free slot among ${size} (${dir}) when the wait ` +
-          `ended (${String((opts.until.reason as Error).message)}) — too many ` +
-          `concurrent real daemon spawns on this machine`,
+          `ended (${once ? "asked once" : String(end.reason)})`,
       );
     let claimed: number | null = null;
-    // Every slot is tried before the wait's end is read, so a wait that has
-    // already ended still takes a slot that is free.
-    for (;;) {
-      for (let i = 0; i < size; i++) {
-        if (await tryClaim(i, myPid, myStartTime)) {
-          claimed = i;
-          break;
+    try {
+      end.throwIfAborted();
+      const myStartTime = await beforeEnd(
+        readOwnStartTime(myPid, probe.startTime),
+        end,
+      );
+      for (;;) {
+        for (let i = 0; i < size; i++) {
+          if (await tryClaim(i, myPid, myStartTime, end)) {
+            claimed = i;
+            break;
+          }
         }
+        if (claimed !== null) break;
+        if (once) throw refusal();
+        await sleep(retryIntervalMs, undefined, { signal: end });
       }
-      if (claimed !== null) break;
-      if (opts.until.aborted) throw refusal();
-      await new Promise((r) => setTimeout(r, retryIntervalMs));
+    } catch (error) {
+      if (end.aborted) throw refusal();
+      throw error;
     }
     const slotIndex = claimed;
     let released = false;
-    return {
+    const slot = {
       release(): void {
         if (released) return;
         released = true;
@@ -203,6 +214,11 @@ export function createDaemonPool(
         }
       },
     };
+    if (end.aborted) {
+      slot.release();
+      throw refusal();
+    }
+    return slot;
   }
 
   async function sweepStale(): Promise<void> {
@@ -232,4 +248,3 @@ export const DEFAULT_POOL_DIR = path.join(
   "cc-candybar-jest-daemon-pool",
 );
 export const DEFAULT_POOL_SIZE = 4;
-

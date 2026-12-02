@@ -24,11 +24,8 @@ const slotOf = (pool: DaemonPool) =>
     "a daemon pool slot",
   );
 
-// An ask whose wait has already ended: one pass over every slot, so it takes
-// a free one and refuses a full pool, on no clock.
-const passOver = (pool: DaemonPool) =>
-  pool.acquire({ until: AbortSignal.abort(new Error("asked once")) });
-
+// A nonwaiting probe examines each slot once.
+const passOver = (pool: DaemonPool) => pool.acquire({ until: "one pass" });
 
 describe("daemon pool", () => {
   test("acquires up to `size` slots concurrently, then blocks", async () => {
@@ -54,6 +51,30 @@ describe("daemon pool", () => {
     b.release();
   });
 
+  test("an owner ending during its identity lookup cannot later claim a slot", async () => {
+    const entered = Promise.withResolvers<void>();
+    const read =
+      Promise.withResolvers<
+        Awaited<ReturnType<typeof processProbe.startTime>>
+      >();
+    const dir = tmpPoolDir();
+    const pool = createDaemonPool(dir, 1, {
+      ...processProbe,
+      startTime: () => {
+        entered.resolve();
+        return read.promise;
+      },
+    });
+    const end = new AbortController();
+    const waiting = pool.acquire({ until: end.signal });
+    await entered.promise;
+    end.abort(new Error("owner ended"));
+    await expect(waiting).rejects.toThrow(/no free slot.*owner ended/);
+    read.resolve({ kind: "start", token: "test" });
+    await read.promise;
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
   // [LAW:behavior-not-structure] The reclaim path is what stops a single
   // crashed test daemon from permanently consuming a slot. Uses a REAL dead
   // pid (spawned, killed, awaited) rather than a fabricated number — a
@@ -72,7 +93,8 @@ describe("daemon pool", () => {
     });
     const deadPid = dead.pid!;
     const startTimeRead = await processProbe.startTime(deadPid);
-    const deadStartTime = startTimeRead.kind === "start" ? startTimeRead.token : null;
+    const deadStartTime =
+      startTimeRead.kind === "start" ? startTimeRead.token : null;
     dead.kill("SIGKILL");
     await new Promise<void>((resolve) => dead.once("exit", () => resolve()));
 
@@ -213,7 +235,10 @@ describe("the pool holds a spawn to its ceiling", () => {
       createDaemonPool(tmpPoolDir(), 1, processProbe),
       () => ({
         bin: "/bin/sh",
-        args: ["-c", `trap '' TERM; : > ${JSON.stringify(ready)}; exec sleep 60`],
+        args: [
+          "-c",
+          `trap '' TERM; : > ${JSON.stringify(ready)}; exec sleep 60`,
+        ],
       }),
     );
     await until(() => fs.existsSync(ready), "the stand-in ignoring SIGTERM");
