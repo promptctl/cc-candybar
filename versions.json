@@ -4,15 +4,22 @@
     {
       "version": "pr-1024",
       "ref": "refs/pull/1024/merge",
-      "sha": "e8434320373b7f0848c5ce455227ac80bf6bf07e",
-      "timestamp": "2026-12-02T22:18:39.025Z",
+      "sha": "60e9b5660caf4522fb9aa0c755773061ed53628a",
+      "timestamp": "2026-12-02T22:22:32.989Z",
       "commits": [
         {
-          "sha": "e8434320373b7f0848c5ce455227ac80bf6bf07e",
+          "sha": "60e9b5660caf4522fb9aa0c755773061ed53628a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:17:23-07:00",
-          "message": "Merge f957468f6fe089745b3ad616b9e55f8524bff4ae into 872b64ef52080e60a3358b278467e72843f6dfba\n"
+          "timestamp": "2026-12-02T22:21:19Z",
+          "message": "Merge 65fb103f9f4c79739af09cf0fdee809212407c98 into 872b64ef52080e60a3358b278467e72843f6dfba\n"
+        },
+        {
+          "sha": "65fb103f9f4c79739af09cf0fdee809212407c98",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T15:21:05-07:00",
+          "message": "test: verify contract routing and preserve guarded integration suites\n"
         },
         {
           "sha": "f957468f6fe089745b3ad616b9e55f8524bff4ae",
