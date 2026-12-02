@@ -105232,573 +105232,6 @@ function createPayloadProviders(opts) {
   };
 }
 
-// src/daemon/cache/watchers.ts
-init_globals();
-var import_node_path18 = __toESM(require_path_browserify(), 1);
-
-// src/daemon/foundations/polled-entry.ts
-init_globals();
-var failedEntry = (code) => `error:${code}`;
-var absentPolledEntry = failedEntry("ENOENT");
-function polledEntryOf(stat3) {
-  const identity3 = `${stat3.mode}:${identityKey(stat3)}`;
-  return stat3.isDirectory() ? identity3 : `${identity3}:${stat3.size}:${stat3.mtimeNs}:${stat3.ctimeNs}`;
-}
-function readPolledEntry(at) {
-  try {
-    return polledEntryOf(lstatSync(at, { bigint: true }));
-  } catch (error) {
-    return failedEntry(error.code);
-  }
-}
-
-// src/daemon/cache/watchers.ts
-var defaultLogger = (_level, message) => debug(message);
-var DEBOUNCE_MS = 50;
-var POLL_MS = 1e3;
-var systemWatchDirectory = (directory, recursive, changed) => fs_default.watch(
-  directory,
-  { persistent: false, recursive },
-  (_event, name) => changed(name)
-);
-function folded(window2, next2) {
-  if (next2.kind === "failed") return next2;
-  if (window2.kind !== "changed") return window2;
-  if (next2.kind === "unknown") return next2;
-  for (const p2 of next2.paths) window2.paths.add(p2);
-  return window2;
-}
-var heardOf = (window2) => window2.kind === "changed" ? { kind: "changed", paths: [...window2.paths].sort() } : window2;
-var namedOf = (dir, filename) => filename === null ? { kind: "unknown" } : { kind: "changed", paths: /* @__PURE__ */ new Set([import_node_path18.default.join(dir, filename)]) };
-var failedOf = (d) => ({
-  kind: "failed",
-  reason: `${d.path}: ${d.reason}`
-});
-var watchedBy = (state, handle) => state.kind === "listening" && state.handle === handle;
-var UNSEEN = /* @__PURE__ */ Symbol("unseen");
-var NO_OBSERVATIONS = /* @__PURE__ */ new Map();
-var dirId = (target) => `${target.recursive === true ? "tree" : "dir"}:${target.path}`;
-var isBelow = (at, root) => at.startsWith(root + import_node_path18.default.sep);
-function dirsBelow(at, watchedPaths, trusted, unlisted) {
-  const watchedIn = (dir) => [...watchedPaths].filter((p2) => p2 === dir || isBelow(p2, dir));
-  let entries2;
-  try {
-    entries2 = fs_default.readdirSync(at, { withFileTypes: true });
-  } catch (e) {
-    const code = e.code;
-    if (code === "ENOENT" || code === "ENOTDIR") return [];
-    unlisted.push(at);
-    return [...watchedPaths].filter((p2) => isBelow(p2, at));
-  }
-  return entries2.filter((e) => e.isDirectory()).flatMap((e) => {
-    const below2 = import_node_path18.default.join(at, e.name);
-    return trusted && watchedPaths.has(below2) ? watchedIn(below2) : [below2, ...dirsBelow(below2, watchedPaths, false, unlisted)];
-  });
-}
-var WatcherRegistry = class {
-  slots = /* @__PURE__ */ new Map();
-  dirs = /* @__PURE__ */ new Map();
-  polled = /* @__PURE__ */ new Map();
-  // The next sweep's cancel, armed exactly while a path is polled.
-  sweep = null;
-  counters;
-  logger;
-  clock;
-  closed = false;
-  nodeWalksTrees;
-  watchDirectory;
-  constructor(opts) {
-    this.clock = opts.clock;
-    this.watchDirectory = opts.watchDirectory;
-    this.counters = opts.counters;
-    this.logger = opts.logger ?? defaultLogger;
-    this.nodeWalksTrees = opts.nodeWalksTrees ?? process_default.platform === "linux";
-  }
-  // [LAW:single-enforcer] A consumer that reloads several slots together can
-  // share their delivery window. Each slot still receives only its own paths.
-  // Keys acquired in this window belong to it until their last release.
-  batch(completed) {
-    const window2 = { pending: null, completed };
-    const acquire = (key, targets, onInvalidate, observed2) => this.acquired(key, targets, onInvalidate, observed2, window2);
-    return {
-      acquire,
-      follow: (reference, spec, onInvalidate, observed2 = NO_OBSERVATIONS) => this.followed(
-        reference,
-        spec,
-        observed2,
-        (key, targets) => acquire(key, targets, onInvalidate, observed2)
-      )
-    };
-  }
-  // Acquire (or share) the watch keyed by `key`. Every acquire of a key is a
-  // reader of one slot, and each reader's callback hears every window.
-  // `targets` from the first acquire wins; subsequent acquires keep the
-  // original target set (consumers must use a fresh key if they need different
-  // targets). A consumer that needs no more than "something changed" ignores
-  // the invalidation's value.
-  acquire(key, targets, onInvalidate, observed2) {
-    return this.acquired(key, targets, onInvalidate, observed2);
-  }
-  acquired(key, targets, onInvalidate, observed2 = NO_OBSERVATIONS, window2) {
-    if (this.closed) {
-      return {
-        release: () => {
-        },
-        observed: () => {
-        },
-        deaf: [...targets.dirs.map((d) => d.path), ...targets.polled].map(
-          (path34) => ({
-            kind: "refused",
-            path: path34,
-            reason: "the watcher registry is closed"
-          })
-        ),
-        ridesStream: ridesStream(targets)
-      };
-    }
-    const shared = this.slots.get(key);
-    if (shared !== void 0 && (window2 === void 0 ? shared.window.completed !== void 0 : shared.window !== window2))
-      throw new Error(
-        `watch ${valueOf(key)} belongs to another delivery window`
-      );
-    if (shared !== void 0) {
-      for (const { dir } of shared.listeners.values())
-        this.judged(dir, "acquire");
-      this.reconciled(shared, "acquire", null);
-    }
-    this.sighted(
-      shared?.polled ?? targets.polled.flatMap((at) => this.polled.get(at) ?? []),
-      observed2
-    );
-    const slot = shared ?? this.opened(key, targets, window2 ?? { pending: null }, observed2);
-    const reference = { onInvalidate, observed: /* @__PURE__ */ new Map() };
-    slot.references.add(reference);
-    const handle = this.makeHandle(slot, reference);
-    handle.observed(observed2);
-    return handle;
-  }
-  // The referenced watch following `spec` (`followWatch`).
-  follow(reference, spec, onInvalidate, observed2 = NO_OBSERVATIONS) {
-    return this.followed(
-      reference,
-      spec,
-      observed2,
-      (key, targets) => this.acquire(key, targets, onInvalidate, observed2)
-    );
-  }
-  followed(reference, spec, observed2, acquire) {
-    const followed = followWatch(reference, spec, acquire);
-    if (followed.move === "kept") {
-      this.sighted(this.slots.get(followed.watch.key)?.polled ?? [], observed2);
-      followed.watch.handle.observed(observed2);
-    }
-    return followed;
-  }
-  // [LAW:no-ambient-temporal-coupling] A reader acquiring or following may
-  // have read a polled path since the last sweep, and read a state no sweep
-  // saw. Where the disk differs from the swept entry now, the next sweep
-  // fires it whatever it reads, so a change undone before the sweep is still
-  // heard. Only the sweep fires, so the work a path drives stays once a
-  // period; a change undone before the reader acquired or followed is one no
-  // poll sees.
-  // [LAW:escape-local-minima] exception: a child that does its own reads
-  // cannot supply descriptor evidence to its parent. Its reference still compares
-  // against the registry's best available observation.
-  sighted(records, observed2) {
-    for (const record3 of records)
-      if (!observed2.has(record3.path) && record3.entry !== UNSEEN && readPolledEntry(record3.path) !== record3.entry)
-        record3.entry = UNSEEN;
-  }
-  opened(key, targets, window2, observed2) {
-    const slot = {
-      key,
-      targets: targets.dirs,
-      listeners: /* @__PURE__ */ new Map(),
-      polled: [],
-      references: /* @__PURE__ */ new Set(),
-      window: window2
-    };
-    this.reconciled(slot, "acquire", null);
-    for (const at of targets.polled) {
-      const record3 = this.polledAt(at, observed2.get(at));
-      record3.slots.add(slot);
-      slot.polled.push(record3);
-    }
-    this.armSweep();
-    this.slots.set(key, slot);
-    if (this.counters) {
-      if ([...slot.listeners.values()].every(
-        (l) => l.dir.state.kind === "listening"
-      ))
-        this.counters.watchersOpened++;
-      else this.counters.watchRefusals++;
-    }
-    return slot;
-  }
-  // [LAW:single-enforcer] How a tree is heard is decided here, by what the
-  // runtime's recursive watch is. Native (macOS's FSEvents), it is one watch.
-  // Node's own walk (Linux) stops at the first entry it cannot watch and says
-  // nothing, and where it fails cannot be predicted, so a tree there is a
-  // plain watch on the root and on each directory below it, each refused or
-  // heard by the OS on its own. `heardIn` is the directory an event was heard
-  // in, or null for the whole of every target: an event moves only what its
-  // own directory lists, so only that listing is read again.
-  dirsOf(targets, heardIn, watchedPaths, unlisted) {
-    return targets.flatMap((target) => {
-      if (target.recursive !== true || !this.nodeWalksTrees) return [target];
-      const at = heardIn ?? target.path;
-      if (at !== target.path && !isBelow(at, target.path)) return [];
-      const below2 = dirsBelow(at, watchedPaths, heardIn !== null, unlisted);
-      return [...heardIn === null ? [at] : [], ...below2].map((dir) => ({
-        path: dir
-      }));
-    });
-  }
-  // [LAW:dataflow-not-control-flow] A slot references a watch on exactly the
-  // directories its targets name now, below the directory listed again: one
-  // it lacks joins, one no longer named leaves. Run whole at its acquire and
-  // on every period, and for the directory each event its watches hear is
-  // heard in, so a tree's new directory is heard from the event that made it.
-  reconciled(slot, cause, heardIn) {
-    const watchedPaths = new Set(
-      [...slot.listeners.values()].map((l) => l.dir.path)
-    );
-    const unlisted = [];
-    const named2 = new Map(
-      this.dirsOf(slot.targets, heardIn, watchedPaths, unlisted).map((t2) => [
-        dirId(t2),
-        t2
-      ])
-    );
-    for (const [id2, listener] of slot.listeners)
-      if (!named2.has(id2) && (heardIn === null || isBelow(listener.dir.path, heardIn))) {
-        slot.listeners.delete(id2);
-        this.left(listener, cause);
-      }
-    for (const [id2, target] of named2)
-      if (!slot.listeners.has(id2)) {
-        const dir = this.dirFor(target, cause);
-        const listener = { slot, dir };
-        dir.listeners.add(listener);
-        slot.listeners.set(id2, listener);
-        if (slot.references.size > 0 && dir.state.kind === "deaf")
-          this.fire(slot, failedOf(dir.state.deafness));
-      }
-    for (const at of unlisted) {
-      const dir = this.dirs.get(dirId({ path: at }));
-      if (dir?.state.kind === "listening")
-        this.reopen(dir, "it cannot be listed");
-    }
-  }
-  // A directory watch closes with the last slot on it.
-  left(listener, cause) {
-    const { dir } = listener;
-    dir.listeners.delete(listener);
-    if (dir.listeners.size > 0) return;
-    if (dir.state.kind === "listening")
-      this.closeHandle(dir.path, dir.state.handle, cause);
-    this.dirs.delete(dir.id);
-  }
-  // The directory watch a slot's target joins: the one already open there,
-  // judged, or a new one.
-  dirFor(target, cause) {
-    const id2 = dirId(target);
-    const existing = this.dirs.get(id2);
-    if (existing !== void 0) {
-      this.judged(existing, cause);
-      return existing;
-    }
-    const where = { path: target.path, recursive: target.recursive === true };
-    const dir = {
-      id: id2,
-      ...where,
-      listeners: /* @__PURE__ */ new Set(),
-      state: this.open(where, () => dir, cause, null)
-    };
-    this.dirs.set(id2, dir);
-    return dir;
-  }
-  // [LAW:single-enforcer] The one rule that a directory watch names the
-  // folder at its path, applied whenever a reader acquires the directory,
-  // whenever an event says the folder there moved, and on every period
-  // (`judge`). A deaf one is opened again; a listening one whose path holds
-  // another folder than the one it bound (removed and made again, or a strict
-  // ancestor renamed away and another tree put at its path: inotify hears the
-  // old inode, and the bound folder is what an event naming the directory is
-  // judged against) is reopened in place. A path that binds nothing right now
-  // keeps the listening handle, as `follow` keeps a referenced watch: a macOS watch
-  // on the path hears the folder come back.
-  judged(dir, cause) {
-    if (dir.state.kind === "deaf") {
-      this.reopen(dir, cause);
-      return;
-    }
-    const now3 = boundOf(dir.path);
-    if (bindsFolder(now3) && boundKey(now3) !== dir.state.bound)
-      this.reopen(dir, "another folder is at its path");
-  }
-  // [LAW:no-ambient-temporal-coupling] Every directory watch judged against
-  // the disk, on the period the file-event delivery owner keeps (the daemon
-  // wires it). It is the one trigger for a replacement no event reaches a
-  // handle for (a strict ancestor renamed away and another tree put at its
-  // path: inotify reports a directory's own removal or self-move, never its
-  // parent's), and the retry of a directory the OS refused or whose handle
-  // errored while no reader newly acquires it. A directory staying as it is
-  // costs one stat, or one refused open, and tells nothing; a tree heard
-  // directory by directory costs a listing of each directory too.
-  judge() {
-    for (const slot of this.slots.values())
-      this.reconciled(slot, "period", null);
-    for (const dir of this.dirs.values()) this.judged(dir, "period");
-  }
-  // [LAW:no-silent-failure] Every slot on the directory hears it change
-  // state. Going deaf, or deaf for another reason, it hears the fault.
-  // Listening again, it hears an `unknown` window: whatever changed while the
-  // directory was deaf or bound to another folder went unheard, and a reader
-  // that re-derives on it reports its fault cleared. Deaf for the same reason
-  // is no change and tells nothing.
-  reopen(dir, cause) {
-    const was = dir.state;
-    if (was.kind === "listening") this.closeHandle(dir.path, was.handle, cause);
-    const now3 = this.open(dir, () => dir, cause, was);
-    dir.state = now3;
-    if (now3.kind === "listening") this.tell(dir, { kind: "unknown" });
-    else if (was.kind === "listening" || !compareStructural(was.deafness, now3.deafness))
-      this.tell(dir, failedOf(now3.deafness));
-  }
-  // `dirOf` names the watch the handle belongs to; its callbacks run only
-  // after the open returns, once the watch holds the state returned here.
-  open(where, dirOf, cause, was) {
-    const at = where.path;
-    const bound = boundKey(boundOf(at));
-    try {
-      fs_default.opendirSync(at).closeSync();
-      const handle = this.watchDirectory(
-        at,
-        where.recursive,
-        (changed) => this.heard(dirOf(), handle, changed)
-      );
-      handle.on("error", (e) => {
-        const dir = dirOf();
-        this.logger("warn", `watcher error ${at}: ${e.message}`);
-        if (this.counters) this.counters.watchErrors++;
-        if (!watchedBy(dir.state, handle)) return;
-        this.closeHandle(at, handle, "error");
-        const deafness = {
-          kind: "failed",
-          path: at,
-          reason: e.message
-        };
-        dir.state = { kind: "deaf", deafness };
-        this.tell(dir, failedOf(deafness));
-      });
-      if (this.counters) this.counters.dirWatchesOpened++;
-      this.logger(
-        "info",
-        `dir watch opened path=${valueOf(at)} cause=${valueOf(cause)}`
-      );
-      return { kind: "listening", handle, bound };
-    } catch (e) {
-      const reason = e.message;
-      const deafness = { kind: "refused", path: at, reason };
-      if (was?.kind !== "deaf" || !compareStructural(was.deafness, deafness))
-        this.logger("warn", `watch failed ${at}: ${reason}`);
-      return { kind: "deaf", deafness };
-    }
-  }
-  // [LAW:dataflow-not-control-flow] Every event reaches every slot on the
-  // watch. One naming the directory itself, while the folder at the path is
-  // no longer the one this handle bound (its removal or replacement, which
-  // macOS reports as a change and Linux as a rename), is then judged, so a
-  // handle never stays bound to a folder no longer at its path and every later
-  // event naming the directory is judged against the folder there.
-  heard(dir, handle, changed) {
-    const { state } = dir;
-    if (!watchedBy(state, handle)) return;
-    this.tell(dir, namedOf(dir.path, changed));
-    if (changed === import_node_path18.default.basename(dir.path) && boundKey(boundOf(dir.path)) !== state.bound)
-      this.judged(dir, "moved");
-    for (const slot of [...dir.listeners].map((l) => l.slot))
-      this.reconciled(slot, "heard", dir.path);
-  }
-  tell(dir, invalidation) {
-    for (const { slot } of dir.listeners) this.fire(slot, invalidation);
-  }
-  // [LAW:no-silent-failure] Every reader hears the window, whatever one before
-  // it threw: each hearing is a clock task named for its watch, so what it
-  // throws reaches the bar as that watch's, in its own words.
-  // [LAW:no-ambient-temporal-coupling] A slot an earlier reader closed, or a
-  // reader it released, hears nothing: each is judged as its turn comes.
-  deliver(changes, completed) {
-    for (const [changed, gathered] of changes) {
-      if (this.slots.get(changed.key) !== changed) continue;
-      const heard = heardOf(gathered);
-      for (const reference of changed.references)
-        this.clock.detach(
-          `watch ${changed.key} reader`,
-          () => reference.onInvalidate(heard)
-        );
-    }
-    completed?.();
-  }
-  fire(slot, invalidation) {
-    const { window: window2 } = slot;
-    if (window2.pending === null) {
-      const changes2 = /* @__PURE__ */ new Map();
-      window2.pending = {
-        changes: changes2,
-        cancel: this.clock.after(
-          "watch delivery",
-          DEBOUNCE_MS,
-          () => {
-            window2.pending = null;
-            this.deliver(changes2, window2.completed);
-          },
-          { unref: true }
-        )
-      };
-    }
-    const { changes } = window2.pending;
-    const gathered = changes.get(slot);
-    changes.set(
-      slot,
-      gathered !== void 0 ? folded(gathered, invalidation) : invalidation.kind === "changed" ? { kind: "changed", paths: new Set(invalidation.paths) } : invalidation
-    );
-  }
-  makeHandle(slot, reference) {
-    return {
-      get deaf() {
-        return [...slot.listeners.values()].flatMap(
-          ({ dir }) => dir.state.kind === "deaf" ? [dir.state.deafness] : []
-        );
-      },
-      // [LAW:one-source-of-truth] The slot's OS watches are what ride it.
-      ridesStream: slot.listeners.size > 0,
-      observed: (files) => {
-        if (!slot.references.has(reference)) return;
-        reference.observed.clear();
-        for (const { path: path34 } of slot.polled) {
-          const seen = files.get(path34);
-          if (seen !== void 0) reference.observed.set(path34, seen);
-        }
-      },
-      release: () => {
-        if (!slot.references.delete(reference) || slot.references.size > 0)
-          return;
-        if (this.slots.get(slot.key) !== slot) return;
-        this.closeSlot(slot, "last release");
-        this.slots.delete(slot.key);
-      }
-    };
-  }
-  closeHandle(at, handle, cause) {
-    try {
-      handle.close();
-    } catch {
-    }
-    if (this.counters) this.counters.dirWatchesClosed++;
-    this.logger(
-      "info",
-      `dir watch closed path=${valueOf(at)} cause=${valueOf(cause)}`
-    );
-  }
-  // A directory watch closes, and a polled path is forgotten, with the last
-  // slot on it: a slot that names the path again starts from what is there at
-  // its own acquire.
-  closeSlot(slot, cause) {
-    const { window: window2 } = slot;
-    const { pending: pending2 } = window2;
-    if (pending2 !== null && pending2.changes.delete(slot) && pending2.changes.size === 0) {
-      pending2.cancel();
-      window2.pending = null;
-    }
-    for (const listener of slot.listeners.values()) this.left(listener, cause);
-    for (const record3 of slot.polled) {
-      record3.slots.delete(slot);
-      if (record3.slots.size === 0) this.polled.delete(record3.path);
-    }
-    if (this.polled.size === 0) this.disarmSweep();
-    if (this.counters) this.counters.watchersClosed++;
-  }
-  polledAt(at, observed2) {
-    const held = this.polled.get(at);
-    if (held !== void 0) return held;
-    const record3 = {
-      path: at,
-      entry: observed2 ?? readPolledEntry(at),
-      slots: /* @__PURE__ */ new Set()
-    };
-    this.polled.set(at, record3);
-    return record3;
-  }
-  // [LAW:no-ambient-temporal-coupling] The sweep runs every period while a
-  // path is polled and the registry is open. The reads are synchronous, so no
-  // two sweeps overlap and no older read lands over a newer one.
-  // [LAW:effects-at-boundaries] exception: an lstat runs on the thread that
-  // renders, once a period per path and once per acquire or follow naming it,
-  // so a mount under a polled path that stops answering stops every bar until
-  // it answers. The paths are a session's own files (its transcript, its
-  // settings, its config, its git directory), which the daemon reads on this
-  // thread to render anyway.
-  armSweep() {
-    if (this.sweep !== null || this.closed || this.polled.size === 0) return;
-    this.sweep = this.clock.every(
-      "polled paths read",
-      POLL_MS,
-      () => this.readPolled(),
-      {
-        unref: true
-      }
-    );
-  }
-  disarmSweep() {
-    this.sweep?.();
-    this.sweep = null;
-  }
-  // [LAW:dataflow-not-control-flow] The same read for every polled path each
-  // sweep. A path whose entry differs fires every slot that names it, by its
-  // path, through the slot's debounce, as a directory watch reports a child.
-  readPolled() {
-    for (const record3 of this.polled.values()) {
-      const now3 = readPolledEntry(record3.path);
-      const previous2 = record3.entry;
-      record3.entry = now3;
-      for (const slot of record3.slots) {
-        let changed = false;
-        for (const reference of slot.references) {
-          const seen = reference.observed.get(record3.path) ?? previous2;
-          reference.observed.delete(record3.path);
-          changed ||= now3 !== seen;
-        }
-        if (changed)
-          this.fire(slot, { kind: "changed", paths: /* @__PURE__ */ new Set([record3.path]) });
-      }
-    }
-  }
-  // The slots referenced now.
-  size() {
-    return this.slots.size;
-  }
-  // The paths polled now: no OS watch each.
-  polledPaths() {
-    return this.polled.size;
-  }
-  // The OS directory watches open now.
-  dirWatches() {
-    return [...this.dirs.values()].filter((d) => d.state.kind === "listening").length;
-  }
-  // Every directory a referenced watch targets.
-  watchedDirs() {
-    return [...this.dirs.values()].map((d) => d.path);
-  }
-  closeAll() {
-    this.closed = true;
-    this.disarmSweep();
-    for (const slot of this.slots.values()) this.closeSlot(slot, "close");
-    this.slots.clear();
-  }
-};
-
 // src/daemon/stats.ts
 init_globals();
 
@@ -106059,7 +105492,7 @@ var RuntimeStats = class {
 
 // src/daemon/limits.ts
 init_globals();
-var import_node_path19 = __toESM(require_path_browserify(), 1);
+var import_node_path18 = __toESM(require_path_browserify(), 1);
 
 // site/shims/unavailable.ts
 init_globals();
@@ -106239,7 +105672,7 @@ function gapOf(reading, before) {
 }
 function artifactFile(dir, kind, identity3) {
   const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
-  return import_node_path19.default.join(dir, `${prefix2}${identity3}${suffix}`);
+  return import_node_path18.default.join(dir, `${prefix2}${identity3}${suffix}`);
 }
 function breachArtifactOf(base) {
   for (const kind of Object.keys(BREACH_ARTIFACTS)) {
@@ -106491,12 +105924,12 @@ function breachArtifacts(dir) {
     if (e.code === "ENOENT") return [];
     throw e;
   }
-  return names.filter((f) => breachArtifactOf(f) !== null).map((f) => import_node_path19.default.join(dir, f));
+  return names.filter((f) => breachArtifactOf(f) !== null).map((f) => import_node_path18.default.join(dir, f));
 }
 function postMortemsOf(files) {
   const byIdentity = /* @__PURE__ */ new Map();
   for (const file of files) {
-    const base = import_node_path19.default.basename(file);
+    const base = import_node_path18.default.basename(file);
     const kind = breachArtifactOf(base);
     if (kind === null) continue;
     const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
@@ -106782,7 +106215,7 @@ function failedStamp(prior, reason, daemon2, windowIssue) {
 
 // src/daemon/foundations/judge-run.ts
 init_globals();
-var import_node_path20 = __toESM(require_path_browserify(), 1);
+var import_node_path19 = __toESM(require_path_browserify(), 1);
 var MIN_SHELL_TTL_MS = 500;
 function judgeRun(run2) {
   const parser = parserOf(run2.identity.parse);
@@ -106807,7 +106240,7 @@ function refusalOf3({ identity: { read: read3, refresh: refresh2 } }) {
   return (read3.kind === "file" ? absolute("file.path", read3.path) : null) ?? (refresh2.kind === "watch_file" ? absolute("cache.watch_file", refresh2.path) : null) ?? (read3.kind === "shell" && refresh2.kind === "ttl" && refresh2.durationMs < MIN_SHELL_TTL_MS ? `a shell source's cache.ttl must be at least ${MIN_SHELL_TTL_MS}ms, got ${refresh2.durationMs}ms` : null);
 }
 function absolute(where, path34) {
-  return (0, import_node_path20.isAbsolute)(path34) ? null : `${where} must be an absolute path (\`~\` and relative paths are not expanded), got ${JSON.stringify(path34)}`;
+  return (0, import_node_path19.isAbsolute)(path34) ? null : `${where} must be an absolute path (\`~\` and relative paths are not expanded), got ${JSON.stringify(path34)}`;
 }
 function capturing(pattern2) {
   let regex;
@@ -107938,7 +107371,7 @@ init_globals();
 
 // src/daemon/tmux-source-edge.ts
 init_globals();
-var import_node_path21 = __toESM(require_path_browserify(), 1);
+var import_node_path20 = __toESM(require_path_browserify(), 1);
 var MAX_TTY_PROCESSES = 128;
 var MAX_RECORD_BYTES = 64 * 1024;
 var unknown = (reason) => ({ kind: "unknown", reason });
@@ -108077,7 +107510,7 @@ function createTmuxSourceEdges(launcher, watchers) {
           if (claim.parentPid !== void 0 && !rooted(claim.parentPid, member.pid, table))
             continue;
           candidates.set(
-            import_node_path21.default.join(claim.configDir, "sessions", `${member.pid}.json`),
+            import_node_path20.default.join(claim.configDir, "sessions", `${member.pid}.json`),
             member
           );
           if (candidates.size > MAX_TTY_PROCESSES)
@@ -108122,7 +107555,7 @@ function createTmuxSourceEdges(launcher, watchers) {
         };
       const [pid2, owner2] = outer[0];
       const matching = claims.some(
-        (c) => c.sid === owner2.sid && (c.parentPid === void 0 || c.parentPid === pid2) && owner2.files.has(import_node_path21.default.join(c.configDir, "sessions", `${pid2}.json`))
+        (c) => c.sid === owner2.sid && (c.parentPid === void 0 || c.parentPid === pid2) && owner2.files.has(import_node_path20.default.join(c.configDir, "sessions", `${pid2}.json`))
       );
       return matching ? { kind: "confirmed", sid: owner2.sid, outside } : {
         ...unknown(
@@ -108134,7 +107567,7 @@ function createTmuxSourceEdges(launcher, watchers) {
     watch(file, changed) {
       const spec = watchTargetsOf({
         named: [file],
-        whole: [import_node_path21.default.dirname(file)]
+        whole: [import_node_path20.default.dirname(file)]
       });
       let previous2;
       const handle = watchers.acquire(spec.key, spec.targets, () => {
@@ -110001,7 +109434,7 @@ init_globals();
 
 // src/daemon/config-discovery/repo-configs.ts
 init_globals();
-var import_node_path22 = __toESM(require_path_browserify(), 1);
+var import_node_path21 = __toESM(require_path_browserify(), 1);
 
 // src/utils/presence.ts
 init_globals();
@@ -110017,17 +109450,17 @@ function presence(path34) {
 var REPO_CONFIGS_FILE = "repo-configs.json";
 var REPO_CONFIGS_DIR = "repo-configs";
 function repoConfigsDir(dir) {
-  return import_node_path22.default.join(dir, REPO_CONFIGS_DIR);
+  return import_node_path21.default.join(dir, REPO_CONFIGS_DIR);
 }
 function repoConfigsPath(dir) {
-  return import_node_path22.default.join(repoConfigsDir(dir), REPO_CONFIGS_FILE);
+  return import_node_path21.default.join(repoConfigsDir(dir), REPO_CONFIGS_FILE);
 }
 function storedDirectory(written2) {
-  const dir = import_node_path22.default.sep === "\\" ? written2.replaceAll("/", import_node_path22.default.sep) : written2;
-  if (!import_node_path22.default.isAbsolute(dir) || dir.includes("\0") || dir.split(import_node_path22.default.sep).includes("..")) {
+  const dir = import_node_path21.default.sep === "\\" ? written2.replaceAll("/", import_node_path21.default.sep) : written2;
+  if (!import_node_path21.default.isAbsolute(dir) || dir.includes("\0") || dir.split(import_node_path21.default.sep).includes("..")) {
     return null;
   }
-  return import_node_path22.default.format(import_node_path22.default.parse(import_node_path22.default.normalize(dir)));
+  return import_node_path21.default.format(import_node_path21.default.parse(import_node_path21.default.normalize(dir)));
 }
 function parseRepoConfigBook(doc) {
   if (typeof doc !== "object" || doc === null || Array.isArray(doc)) {
@@ -110062,7 +109495,7 @@ function parseRepoConfigBook(doc) {
   return ok(Object.fromEntries(book));
 }
 var repoConfigs = (dir, readText) => stateFile(
-  [repoConfigsPath(dir), import_node_path22.default.join(dir, REPO_CONFIGS_FILE)],
+  [repoConfigsPath(dir), import_node_path21.default.join(dir, REPO_CONFIGS_FILE)],
   {},
   parseRepoConfigBook,
   readText
@@ -110104,11 +109537,11 @@ function answeredBook(stateDir2, answers, readText) {
 }
 
 // src/daemon/effect-interpreter.ts
-var import_node_path24 = __toESM(require_path_browserify(), 1);
+var import_node_path23 = __toESM(require_path_browserify(), 1);
 
 // src/utils/directory-entry.ts
 init_globals();
-var import_node_path23 = __toESM(require_path_browserify(), 1);
+var import_node_path22 = __toESM(require_path_browserify(), 1);
 
 // src/utils/once-per-path.ts
 init_globals();
@@ -110128,10 +109561,10 @@ function directoryEntries(realpath2 = canonicalDirectory) {
   const directory = oncePerPath((at) => {
     const actual = realpath2(at);
     if (typeof actual === "string") return actual;
-    const parent = import_node_path23.default.dirname(at);
-    return at === parent ? at : import_node_path23.default.join(directory(parent), import_node_path23.default.basename(at));
+    const parent = import_node_path22.default.dirname(at);
+    return at === parent ? at : import_node_path22.default.join(directory(parent), import_node_path22.default.basename(at));
   });
-  return (file) => import_node_path23.default.join(directory(import_node_path23.default.dirname(file)), import_node_path23.default.basename(file));
+  return (file) => import_node_path22.default.join(directory(import_node_path22.default.dirname(file)), import_node_path22.default.basename(file));
 }
 
 // src/daemon/effect-interpreter.ts
@@ -110273,7 +109706,7 @@ function performChanges(changes, book, files, write) {
   return { kind: "ok", files: landed.files, reports };
 }
 function excludeRewrite(file, rewrites, readText, entryOf4) {
-  const checkout = gitRootOf(import_node_path24.default.dirname(file));
+  const checkout = gitRootOf(import_node_path23.default.dirname(file));
   if (checkout.kind !== "ok") return checkout;
   const root = checkout.value;
   const at = sharedExcludeOf(root);
@@ -110282,7 +109715,7 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
   const prior = rewrites.get(entryOf4(exclude));
   const was = prior === void 0 ? readText(exclude) : prior.was;
   const text6 = prior === void 0 ? was ?? "" : prior.will ?? "";
-  const entry = `/${import_node_path24.default.relative(root, file).split(import_node_path24.default.sep).join("/").replace(/[\\*?[]/g, "\\$&")}`;
+  const entry = `/${import_node_path23.default.relative(root, file).split(import_node_path23.default.sep).join("/").replace(/[\\*?[]/g, "\\$&")}`;
   if (text6.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT2;
   const lead = text6 === "" || text6.endsWith("\n") ? "" : "\n";
   return ok({
@@ -111810,27 +111243,27 @@ init_globals();
 
 // src/daemon/config-discovery/discover.ts
 init_globals();
-var import_node_path28 = __toESM(require_path_browserify(), 1);
+var import_node_path27 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/config-discovery/config-search.ts
 init_globals();
-var import_node_path27 = __toESM(require_path_browserify(), 1);
+var import_node_path26 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/config-discovery/plugin-folders.ts
 init_globals();
-var import_node_path25 = __toESM(require_path_browserify(), 1);
+var import_node_path24 = __toESM(require_path_browserify(), 1);
 function installedPluginDirs(locs) {
   const installed = [
-    ...[...locs.dataDirs].reverse().map((d) => import_node_path25.default.join(d, "cc-candybar", "plugins")),
+    ...[...locs.dataDirs].reverse().map((d) => import_node_path24.default.join(d, "cc-candybar", "plugins")),
     userPluginRoot(locs)
   ];
   return installed.filter((r, i) => installed.lastIndexOf(r) === i);
 }
 function userPluginRoot(locs) {
-  return import_node_path25.default.join(locs.dataHome, "cc-candybar", "plugins");
+  return import_node_path24.default.join(locs.dataHome, "cc-candybar", "plugins");
 }
-var REPO_PLUGIN_DIR = import_node_path25.default.join(".cc-candybar", "plugins");
-var repoPluginDir = (project) => import_node_path25.default.join(project, REPO_PLUGIN_DIR);
+var REPO_PLUGIN_DIR = import_node_path24.default.join(".cc-candybar", "plugins");
+var repoPluginDir = (project) => import_node_path24.default.join(project, REPO_PLUGIN_DIR);
 function listedRepoRoot(approved, entries2) {
   if (entries2 === null) return null;
   if ("error" in entries2)
@@ -111854,7 +111287,7 @@ function listFolders(root) {
 function isDirectoryLink(root, e) {
   if (!e.isSymbolicLink()) return false;
   try {
-    return fs_default.statSync(import_node_path25.default.join(root, e.name)).isDirectory();
+    return fs_default.statSync(import_node_path24.default.join(root, e.name)).isDirectory();
   } catch {
     return true;
   }
@@ -111862,7 +111295,7 @@ function isDirectoryLink(root, e) {
 
 // src/daemon/config-discovery/discovery-files.ts
 init_globals();
-var import_node_path26 = __toESM(require_path_browserify(), 1);
+var import_node_path25 = __toESM(require_path_browserify(), 1);
 function textFrom(read3) {
   return (file) => {
     try {
@@ -111891,7 +111324,7 @@ var diskFiles = {
   checkout: checkoutOf
 };
 function readNamedText(files, directory, name) {
-  const entry = import_node_path26.default.join(directory, import_node_path26.default.basename(name));
+  const entry = import_node_path25.default.join(directory, import_node_path25.default.basename(name));
   const resolved = files.realpath(entry);
   const physical = typeof resolved === "string" ? resolved : entry;
   const read3 = files.text(physical);
@@ -111925,7 +111358,7 @@ function observeConfigLocations(locations2, files, selectedBase = null) {
         unchecked.push(observed2);
         continue;
       }
-      const dir = files.realpath(import_node_path27.default.dirname(candidate.file));
+      const dir = files.realpath(import_node_path26.default.dirname(candidate.file));
       if (typeof dir !== "string") {
         unchecked.push({ path: candidate.file, error: dir.error });
         continue;
@@ -112060,7 +111493,7 @@ function readDefinition(file, scope, files = diskFiles) {
       path: file,
       definition: { kind: "unreadable", error: badPath }
     };
-  const dir = files.realpath(import_node_path28.default.dirname(file));
+  const dir = files.realpath(import_node_path27.default.dirname(file));
   if (typeof dir !== "string")
     return {
       scope,
@@ -112071,7 +111504,7 @@ function readDefinition(file, scope, files = diskFiles) {
   return {
     scope,
     path: file,
-    definition: read3.kind === "text" ? { ...read3, dir, storage: import_node_path28.default.join(dir, STORAGE_FOLDER) } : read3
+    definition: read3.kind === "text" ? { ...read3, dir, storage: import_node_path27.default.join(dir, STORAGE_FOLDER) } : read3
   };
 }
 function sessionPlugins(roots, checkout, files = discoveryFiles()) {
@@ -112091,10 +111524,10 @@ function sessionPlugins(roots, checkout, files = discoveryFiles()) {
     for (const name of listed.folders) {
       const key = `${scope}\0${name}`;
       byNs.delete(key);
-      byNs.set(key, { scope, path: import_node_path28.default.join(root, name, DEFINITION_FILE) });
+      byNs.set(key, { scope, path: import_node_path27.default.join(root, name, DEFINITION_FILE) });
     }
     for (const name of listed.files)
-      strays.push({ path: import_node_path28.default.join(root, name), scope });
+      strays.push({ path: import_node_path27.default.join(root, name), scope });
   }
   if (checkout.kind === "failed")
     notices.push(
@@ -112209,6 +111642,24 @@ function contentAt({ resolution, locations: locations2 }, place, files) {
 
 // src/daemon/config-discovery/config-text.ts
 init_globals();
+
+// src/daemon/foundations/polled-entry.ts
+init_globals();
+var failedEntry = (code) => `error:${code}`;
+var absentPolledEntry = failedEntry("ENOENT");
+function polledEntryOf(stat3) {
+  const identity3 = `${stat3.mode}:${identityKey(stat3)}`;
+  return stat3.isDirectory() ? identity3 : `${identity3}:${stat3.size}:${stat3.mtimeNs}:${stat3.ctimeNs}`;
+}
+function readPolledEntry(at) {
+  try {
+    return polledEntryOf(lstatSync(at, { bigint: true }));
+  } catch (error) {
+    return failedEntry(error.code);
+  }
+}
+
+// src/daemon/config-discovery/config-text.ts
 var MAX_ENTRIES4 = 256;
 var MAX_BYTES2 = 4 * 1024 * 1024;
 var ConfigText = class {
@@ -112703,8 +112154,7 @@ function createDaemon(inputs) {
   );
   const stats = new RuntimeStats(clock);
   const recordings = inputs.openRecording && new RendererRecordings(inputs.openRecording, log, clock.detach);
-  const watcherRegistry = new WatcherRegistry({
-    watchDirectory: inputs.watchDirectory,
+  const watcherRegistry = inputs.watchers({
     clock,
     counters: stats,
     logger: log
@@ -113667,7 +113117,7 @@ function createDaemon(inputs) {
 
 // src/daemon/log.ts
 init_globals();
-var import_node_path29 = __toESM(require_path_browserify(), 1);
+var import_node_path28 = __toESM(require_path_browserify(), 1);
 var MAX_BYTES3 = 5 * 1024 * 1024;
 var KEEP_GENERATIONS = 3;
 var MAX_WAITING_BYTES = 4 * 1024 * 1024;
@@ -113837,7 +113287,7 @@ var DaemonLog = class {
       return { held: this.sink, size: st.size };
     }
     this.closeSink();
-    await fs_default.promises.mkdir(import_node_path29.default.dirname(this.filePath), { recursive: true });
+    await fs_default.promises.mkdir(import_node_path28.default.dirname(this.filePath), { recursive: true });
     const fd = await new Promise(
       (resolve2, reject2) => fs_default.open(
         this.filePath,
@@ -113956,7 +113406,7 @@ var DaemonLog = class {
     if (first2.length === 0 && this.waiting.length === 0) return;
     const lines2 = import_buffer.Buffer.concat([first2, import_buffer.Buffer.from(this.take())]);
     try {
-      fs_default.mkdirSync(import_node_path29.default.dirname(this.filePath), { recursive: true });
+      fs_default.mkdirSync(import_node_path28.default.dirname(this.filePath), { recursive: true });
       fs_default.appendFileSync(this.filePath, lines2);
       if (stillOut !== null && out !== null && idOf3(fs_default.fstatSync(stillOut.fd)) === idOf3(fs_default.statSync(this.filePath))) {
         out.state = {
@@ -113973,6 +113423,557 @@ var DaemonLog = class {
 
 // src/daemon/production-adapters.ts
 init_globals();
+
+// src/daemon/cache/watchers.ts
+init_globals();
+var import_node_path29 = __toESM(require_path_browserify(), 1);
+var defaultLogger = (_level, message) => debug(message);
+var DEBOUNCE_MS = 50;
+var POLL_MS = 1e3;
+var systemWatchDirectory = (directory, recursive, changed) => fs_default.watch(
+  directory,
+  { persistent: false, recursive },
+  (_event, name) => changed(name)
+);
+function folded(window2, next2) {
+  if (next2.kind === "failed") return next2;
+  if (window2.kind !== "changed") return window2;
+  if (next2.kind === "unknown") return next2;
+  for (const p2 of next2.paths) window2.paths.add(p2);
+  return window2;
+}
+var heardOf = (window2) => window2.kind === "changed" ? { kind: "changed", paths: [...window2.paths].sort() } : window2;
+var namedOf = (dir, filename) => filename === null ? { kind: "unknown" } : { kind: "changed", paths: /* @__PURE__ */ new Set([import_node_path29.default.join(dir, filename)]) };
+var failedOf = (d) => ({
+  kind: "failed",
+  reason: `${d.path}: ${d.reason}`
+});
+var watchedBy = (state, handle) => state.kind === "listening" && state.handle === handle;
+var UNSEEN = /* @__PURE__ */ Symbol("unseen");
+var NO_OBSERVATIONS = /* @__PURE__ */ new Map();
+var dirId = (target) => `${target.recursive === true ? "tree" : "dir"}:${target.path}`;
+var isBelow = (at, root) => at.startsWith(root + import_node_path29.default.sep);
+function dirsBelow(at, watchedPaths, trusted, unlisted) {
+  const watchedIn = (dir) => [...watchedPaths].filter((p2) => p2 === dir || isBelow(p2, dir));
+  let entries2;
+  try {
+    entries2 = fs_default.readdirSync(at, { withFileTypes: true });
+  } catch (e) {
+    const code = e.code;
+    if (code === "ENOENT" || code === "ENOTDIR") return [];
+    unlisted.push(at);
+    return [...watchedPaths].filter((p2) => isBelow(p2, at));
+  }
+  return entries2.filter((e) => e.isDirectory()).flatMap((e) => {
+    const below2 = import_node_path29.default.join(at, e.name);
+    return trusted && watchedPaths.has(below2) ? watchedIn(below2) : [below2, ...dirsBelow(below2, watchedPaths, false, unlisted)];
+  });
+}
+var WatcherRegistry = class {
+  slots = /* @__PURE__ */ new Map();
+  dirs = /* @__PURE__ */ new Map();
+  polled = /* @__PURE__ */ new Map();
+  // The next sweep's cancel, armed exactly while a path is polled.
+  sweep = null;
+  counters;
+  logger;
+  clock;
+  closed = false;
+  nodeWalksTrees;
+  watchDirectory;
+  constructor(opts) {
+    this.clock = opts.clock;
+    this.watchDirectory = opts.watchDirectory;
+    this.counters = opts.counters;
+    this.logger = opts.logger ?? defaultLogger;
+    this.nodeWalksTrees = opts.nodeWalksTrees ?? process_default.platform === "linux";
+  }
+  // [LAW:single-enforcer] A consumer that reloads several slots together can
+  // share their delivery window. Each slot still receives only its own paths.
+  // Keys acquired in this window belong to it until their last release.
+  batch(completed) {
+    const window2 = { pending: null, completed };
+    const acquire = (key, targets, onInvalidate, observed2) => this.acquired(key, targets, onInvalidate, observed2, window2);
+    return {
+      acquire,
+      follow: (reference, spec, onInvalidate, observed2 = NO_OBSERVATIONS) => this.followed(
+        reference,
+        spec,
+        observed2,
+        (key, targets) => acquire(key, targets, onInvalidate, observed2)
+      )
+    };
+  }
+  // Acquire (or share) the watch keyed by `key`. Every acquire of a key is a
+  // reader of one slot, and each reader's callback hears every window.
+  // `targets` from the first acquire wins; subsequent acquires keep the
+  // original target set (consumers must use a fresh key if they need different
+  // targets). A consumer that needs no more than "something changed" ignores
+  // the invalidation's value.
+  acquire(key, targets, onInvalidate, observed2) {
+    return this.acquired(key, targets, onInvalidate, observed2);
+  }
+  acquired(key, targets, onInvalidate, observed2 = NO_OBSERVATIONS, window2) {
+    if (this.closed) {
+      return {
+        release: () => {
+        },
+        observed: () => {
+        },
+        deaf: [...targets.dirs.map((d) => d.path), ...targets.polled].map(
+          (path34) => ({
+            kind: "refused",
+            path: path34,
+            reason: "the watcher registry is closed"
+          })
+        ),
+        ridesStream: ridesStream(targets)
+      };
+    }
+    const shared = this.slots.get(key);
+    if (shared !== void 0 && (window2 === void 0 ? shared.window.completed !== void 0 : shared.window !== window2))
+      throw new Error(
+        `watch ${valueOf(key)} belongs to another delivery window`
+      );
+    if (shared !== void 0) {
+      for (const { dir } of shared.listeners.values())
+        this.judged(dir, "acquire");
+      this.reconciled(shared, "acquire", null);
+    }
+    this.sighted(
+      shared?.polled ?? targets.polled.flatMap((at) => this.polled.get(at) ?? []),
+      observed2
+    );
+    const slot = shared ?? this.opened(key, targets, window2 ?? { pending: null }, observed2);
+    const reference = { onInvalidate, observed: /* @__PURE__ */ new Map() };
+    slot.references.add(reference);
+    const handle = this.makeHandle(slot, reference);
+    handle.observed(observed2);
+    return handle;
+  }
+  // The referenced watch following `spec` (`followWatch`).
+  follow(reference, spec, onInvalidate, observed2 = NO_OBSERVATIONS) {
+    return this.followed(
+      reference,
+      spec,
+      observed2,
+      (key, targets) => this.acquire(key, targets, onInvalidate, observed2)
+    );
+  }
+  followed(reference, spec, observed2, acquire) {
+    const followed = followWatch(reference, spec, acquire);
+    if (followed.move === "kept") {
+      this.sighted(this.slots.get(followed.watch.key)?.polled ?? [], observed2);
+      followed.watch.handle.observed(observed2);
+    }
+    return followed;
+  }
+  // [LAW:no-ambient-temporal-coupling] A reader acquiring or following may
+  // have read a polled path since the last sweep, and read a state no sweep
+  // saw. Where the disk differs from the swept entry now, the next sweep
+  // fires it whatever it reads, so a change undone before the sweep is still
+  // heard. Only the sweep fires, so the work a path drives stays once a
+  // period; a change undone before the reader acquired or followed is one no
+  // poll sees.
+  // [LAW:escape-local-minima] exception: a child that does its own reads
+  // cannot supply descriptor evidence to its parent. Its reference still compares
+  // against the registry's best available observation.
+  sighted(records, observed2) {
+    for (const record3 of records)
+      if (!observed2.has(record3.path) && record3.entry !== UNSEEN && readPolledEntry(record3.path) !== record3.entry)
+        record3.entry = UNSEEN;
+  }
+  opened(key, targets, window2, observed2) {
+    const slot = {
+      key,
+      targets: targets.dirs,
+      listeners: /* @__PURE__ */ new Map(),
+      polled: [],
+      references: /* @__PURE__ */ new Set(),
+      window: window2
+    };
+    this.reconciled(slot, "acquire", null);
+    for (const at of targets.polled) {
+      const record3 = this.polledAt(at, observed2.get(at));
+      record3.slots.add(slot);
+      slot.polled.push(record3);
+    }
+    this.armSweep();
+    this.slots.set(key, slot);
+    if (this.counters) {
+      if ([...slot.listeners.values()].every(
+        (l) => l.dir.state.kind === "listening"
+      ))
+        this.counters.watchersOpened++;
+      else this.counters.watchRefusals++;
+    }
+    return slot;
+  }
+  // [LAW:single-enforcer] How a tree is heard is decided here, by what the
+  // runtime's recursive watch is. Native (macOS's FSEvents), it is one watch.
+  // Node's own walk (Linux) stops at the first entry it cannot watch and says
+  // nothing, and where it fails cannot be predicted, so a tree there is a
+  // plain watch on the root and on each directory below it, each refused or
+  // heard by the OS on its own. `heardIn` is the directory an event was heard
+  // in, or null for the whole of every target: an event moves only what its
+  // own directory lists, so only that listing is read again.
+  dirsOf(targets, heardIn, watchedPaths, unlisted) {
+    return targets.flatMap((target) => {
+      if (target.recursive !== true || !this.nodeWalksTrees) return [target];
+      const at = heardIn ?? target.path;
+      if (at !== target.path && !isBelow(at, target.path)) return [];
+      const below2 = dirsBelow(at, watchedPaths, heardIn !== null, unlisted);
+      return [...heardIn === null ? [at] : [], ...below2].map((dir) => ({
+        path: dir
+      }));
+    });
+  }
+  // [LAW:dataflow-not-control-flow] A slot references a watch on exactly the
+  // directories its targets name now, below the directory listed again: one
+  // it lacks joins, one no longer named leaves. Run whole at its acquire and
+  // on every period, and for the directory each event its watches hear is
+  // heard in, so a tree's new directory is heard from the event that made it.
+  reconciled(slot, cause, heardIn) {
+    const watchedPaths = new Set(
+      [...slot.listeners.values()].map((l) => l.dir.path)
+    );
+    const unlisted = [];
+    const named2 = new Map(
+      this.dirsOf(slot.targets, heardIn, watchedPaths, unlisted).map((t2) => [
+        dirId(t2),
+        t2
+      ])
+    );
+    for (const [id2, listener] of slot.listeners)
+      if (!named2.has(id2) && (heardIn === null || isBelow(listener.dir.path, heardIn))) {
+        slot.listeners.delete(id2);
+        this.left(listener, cause);
+      }
+    for (const [id2, target] of named2)
+      if (!slot.listeners.has(id2)) {
+        const dir = this.dirFor(target, cause);
+        const listener = { slot, dir };
+        dir.listeners.add(listener);
+        slot.listeners.set(id2, listener);
+        if (slot.references.size > 0 && dir.state.kind === "deaf")
+          this.fire(slot, failedOf(dir.state.deafness));
+      }
+    for (const at of unlisted) {
+      const dir = this.dirs.get(dirId({ path: at }));
+      if (dir?.state.kind === "listening")
+        this.reopen(dir, "it cannot be listed");
+    }
+  }
+  // A directory watch closes with the last slot on it.
+  left(listener, cause) {
+    const { dir } = listener;
+    dir.listeners.delete(listener);
+    if (dir.listeners.size > 0) return;
+    if (dir.state.kind === "listening")
+      this.closeHandle(dir.path, dir.state.handle, cause);
+    this.dirs.delete(dir.id);
+  }
+  // The directory watch a slot's target joins: the one already open there,
+  // judged, or a new one.
+  dirFor(target, cause) {
+    const id2 = dirId(target);
+    const existing = this.dirs.get(id2);
+    if (existing !== void 0) {
+      this.judged(existing, cause);
+      return existing;
+    }
+    const where = { path: target.path, recursive: target.recursive === true };
+    const dir = {
+      id: id2,
+      ...where,
+      listeners: /* @__PURE__ */ new Set(),
+      state: this.open(where, () => dir, cause, null)
+    };
+    this.dirs.set(id2, dir);
+    return dir;
+  }
+  // [LAW:single-enforcer] The one rule that a directory watch names the
+  // folder at its path, applied whenever a reader acquires the directory,
+  // whenever an event says the folder there moved, and on every period
+  // (`judge`). A deaf one is opened again; a listening one whose path holds
+  // another folder than the one it bound (removed and made again, or a strict
+  // ancestor renamed away and another tree put at its path: inotify hears the
+  // old inode, and the bound folder is what an event naming the directory is
+  // judged against) is reopened in place. A path that binds nothing right now
+  // keeps the listening handle, as `follow` keeps a referenced watch: a macOS watch
+  // on the path hears the folder come back.
+  judged(dir, cause) {
+    if (dir.state.kind === "deaf") {
+      this.reopen(dir, cause);
+      return;
+    }
+    const now3 = boundOf(dir.path);
+    if (bindsFolder(now3) && boundKey(now3) !== dir.state.bound)
+      this.reopen(dir, "another folder is at its path");
+  }
+  // [LAW:no-ambient-temporal-coupling] Every directory watch judged against
+  // the disk, on the period the file-event delivery owner keeps (the daemon
+  // wires it). It is the one trigger for a replacement no event reaches a
+  // handle for (a strict ancestor renamed away and another tree put at its
+  // path: inotify reports a directory's own removal or self-move, never its
+  // parent's), and the retry of a directory the OS refused or whose handle
+  // errored while no reader newly acquires it. A directory staying as it is
+  // costs one stat, or one refused open, and tells nothing; a tree heard
+  // directory by directory costs a listing of each directory too.
+  judge() {
+    for (const slot of this.slots.values())
+      this.reconciled(slot, "period", null);
+    for (const dir of this.dirs.values()) this.judged(dir, "period");
+  }
+  // [LAW:no-silent-failure] Every slot on the directory hears it change
+  // state. Going deaf, or deaf for another reason, it hears the fault.
+  // Listening again, it hears an `unknown` window: whatever changed while the
+  // directory was deaf or bound to another folder went unheard, and a reader
+  // that re-derives on it reports its fault cleared. Deaf for the same reason
+  // is no change and tells nothing.
+  reopen(dir, cause) {
+    const was = dir.state;
+    if (was.kind === "listening") this.closeHandle(dir.path, was.handle, cause);
+    const now3 = this.open(dir, () => dir, cause, was);
+    dir.state = now3;
+    if (now3.kind === "listening") this.tell(dir, { kind: "unknown" });
+    else if (was.kind === "listening" || !compareStructural(was.deafness, now3.deafness))
+      this.tell(dir, failedOf(now3.deafness));
+  }
+  // `dirOf` names the watch the handle belongs to; its callbacks run only
+  // after the open returns, once the watch holds the state returned here.
+  open(where, dirOf, cause, was) {
+    const at = where.path;
+    const bound = boundKey(boundOf(at));
+    try {
+      fs_default.opendirSync(at).closeSync();
+      const handle = this.watchDirectory(
+        at,
+        where.recursive,
+        (changed) => this.heard(dirOf(), handle, changed)
+      );
+      handle.on("error", (e) => {
+        const dir = dirOf();
+        this.logger("warn", `watcher error ${at}: ${e.message}`);
+        if (this.counters) this.counters.watchErrors++;
+        if (!watchedBy(dir.state, handle)) return;
+        this.closeHandle(at, handle, "error");
+        const deafness = {
+          kind: "failed",
+          path: at,
+          reason: e.message
+        };
+        dir.state = { kind: "deaf", deafness };
+        this.tell(dir, failedOf(deafness));
+      });
+      if (this.counters) this.counters.dirWatchesOpened++;
+      this.logger(
+        "info",
+        `dir watch opened path=${valueOf(at)} cause=${valueOf(cause)}`
+      );
+      return { kind: "listening", handle, bound };
+    } catch (e) {
+      const reason = e.message;
+      const deafness = { kind: "refused", path: at, reason };
+      if (was?.kind !== "deaf" || !compareStructural(was.deafness, deafness))
+        this.logger("warn", `watch failed ${at}: ${reason}`);
+      return { kind: "deaf", deafness };
+    }
+  }
+  // [LAW:dataflow-not-control-flow] Every event reaches every slot on the
+  // watch. One naming the directory itself, while the folder at the path is
+  // no longer the one this handle bound (its removal or replacement, which
+  // macOS reports as a change and Linux as a rename), is then judged, so a
+  // handle never stays bound to a folder no longer at its path and every later
+  // event naming the directory is judged against the folder there.
+  heard(dir, handle, changed) {
+    const { state } = dir;
+    if (!watchedBy(state, handle)) return;
+    this.tell(dir, namedOf(dir.path, changed));
+    if (changed === import_node_path29.default.basename(dir.path) && boundKey(boundOf(dir.path)) !== state.bound)
+      this.judged(dir, "moved");
+    for (const slot of [...dir.listeners].map((l) => l.slot))
+      this.reconciled(slot, "heard", dir.path);
+  }
+  tell(dir, invalidation) {
+    for (const { slot } of dir.listeners) this.fire(slot, invalidation);
+  }
+  // [LAW:no-silent-failure] Every reader hears the window, whatever one before
+  // it threw: each hearing is a clock task named for its watch, so what it
+  // throws reaches the bar as that watch's, in its own words.
+  // [LAW:no-ambient-temporal-coupling] A slot an earlier reader closed, or a
+  // reader it released, hears nothing: each is judged as its turn comes.
+  deliver(changes, completed) {
+    for (const [changed, gathered] of changes) {
+      if (this.slots.get(changed.key) !== changed) continue;
+      const heard = heardOf(gathered);
+      for (const reference of changed.references)
+        this.clock.detach(
+          `watch ${changed.key} reader`,
+          () => reference.onInvalidate(heard)
+        );
+    }
+    completed?.();
+  }
+  fire(slot, invalidation) {
+    const { window: window2 } = slot;
+    if (window2.pending === null) {
+      const changes2 = /* @__PURE__ */ new Map();
+      window2.pending = {
+        changes: changes2,
+        cancel: this.clock.after(
+          "watch delivery",
+          DEBOUNCE_MS,
+          () => {
+            window2.pending = null;
+            this.deliver(changes2, window2.completed);
+          },
+          { unref: true }
+        )
+      };
+    }
+    const { changes } = window2.pending;
+    const gathered = changes.get(slot);
+    changes.set(
+      slot,
+      gathered !== void 0 ? folded(gathered, invalidation) : invalidation.kind === "changed" ? { kind: "changed", paths: new Set(invalidation.paths) } : invalidation
+    );
+  }
+  makeHandle(slot, reference) {
+    return {
+      get deaf() {
+        return [...slot.listeners.values()].flatMap(
+          ({ dir }) => dir.state.kind === "deaf" ? [dir.state.deafness] : []
+        );
+      },
+      // [LAW:one-source-of-truth] The slot's OS watches are what ride it.
+      ridesStream: slot.listeners.size > 0,
+      observed: (files) => {
+        if (!slot.references.has(reference)) return;
+        reference.observed.clear();
+        for (const { path: path34 } of slot.polled) {
+          const seen = files.get(path34);
+          if (seen !== void 0) reference.observed.set(path34, seen);
+        }
+      },
+      release: () => {
+        if (!slot.references.delete(reference) || slot.references.size > 0)
+          return;
+        if (this.slots.get(slot.key) !== slot) return;
+        this.closeSlot(slot, "last release");
+        this.slots.delete(slot.key);
+      }
+    };
+  }
+  closeHandle(at, handle, cause) {
+    try {
+      handle.close();
+    } catch {
+    }
+    if (this.counters) this.counters.dirWatchesClosed++;
+    this.logger(
+      "info",
+      `dir watch closed path=${valueOf(at)} cause=${valueOf(cause)}`
+    );
+  }
+  // A directory watch closes, and a polled path is forgotten, with the last
+  // slot on it: a slot that names the path again starts from what is there at
+  // its own acquire.
+  closeSlot(slot, cause) {
+    const { window: window2 } = slot;
+    const { pending: pending2 } = window2;
+    if (pending2 !== null && pending2.changes.delete(slot) && pending2.changes.size === 0) {
+      pending2.cancel();
+      window2.pending = null;
+    }
+    for (const listener of slot.listeners.values()) this.left(listener, cause);
+    for (const record3 of slot.polled) {
+      record3.slots.delete(slot);
+      if (record3.slots.size === 0) this.polled.delete(record3.path);
+    }
+    if (this.polled.size === 0) this.disarmSweep();
+    if (this.counters) this.counters.watchersClosed++;
+  }
+  polledAt(at, observed2) {
+    const held = this.polled.get(at);
+    if (held !== void 0) return held;
+    const record3 = {
+      path: at,
+      entry: observed2 ?? readPolledEntry(at),
+      slots: /* @__PURE__ */ new Set()
+    };
+    this.polled.set(at, record3);
+    return record3;
+  }
+  // [LAW:no-ambient-temporal-coupling] The sweep runs every period while a
+  // path is polled and the registry is open. The reads are synchronous, so no
+  // two sweeps overlap and no older read lands over a newer one.
+  // [LAW:effects-at-boundaries] exception: an lstat runs on the thread that
+  // renders, once a period per path and once per acquire or follow naming it,
+  // so a mount under a polled path that stops answering stops every bar until
+  // it answers. The paths are a session's own files (its transcript, its
+  // settings, its config, its git directory), which the daemon reads on this
+  // thread to render anyway.
+  armSweep() {
+    if (this.sweep !== null || this.closed || this.polled.size === 0) return;
+    this.sweep = this.clock.every(
+      "polled paths read",
+      POLL_MS,
+      () => this.readPolled(),
+      {
+        unref: true
+      }
+    );
+  }
+  disarmSweep() {
+    this.sweep?.();
+    this.sweep = null;
+  }
+  // [LAW:dataflow-not-control-flow] The same read for every polled path each
+  // sweep. A path whose entry differs fires every slot that names it, by its
+  // path, through the slot's debounce, as a directory watch reports a child.
+  readPolled() {
+    for (const record3 of this.polled.values()) {
+      const now3 = readPolledEntry(record3.path);
+      const previous2 = record3.entry;
+      record3.entry = now3;
+      for (const slot of record3.slots) {
+        let changed = false;
+        for (const reference of slot.references) {
+          const seen = reference.observed.get(record3.path) ?? previous2;
+          reference.observed.delete(record3.path);
+          changed ||= now3 !== seen;
+        }
+        if (changed)
+          this.fire(slot, { kind: "changed", paths: /* @__PURE__ */ new Set([record3.path]) });
+      }
+    }
+  }
+  // The slots referenced now.
+  size() {
+    return this.slots.size;
+  }
+  // The paths polled now: no OS watch each.
+  polledPaths() {
+    return this.polled.size;
+  }
+  // The OS directory watches open now.
+  dirWatches() {
+    return [...this.dirs.values()].filter((d) => d.state.kind === "listening").length;
+  }
+  // Every directory a referenced watch targets.
+  watchedDirs() {
+    return [...this.dirs.values()].map((d) => d.path);
+  }
+  closeAll() {
+    this.closed = true;
+    this.disarmSweep();
+    for (const slot of this.slots.values()) this.closeSlot(slot, "close");
+    this.slots.clear();
+  }
+};
+
+// src/daemon/production-adapters.ts
 init_os();
 
 // src/daemon/recording-file.ts
@@ -114890,7 +114891,7 @@ function fetchPricing(clock, get3 = get2, url = PRICING_URL) {
 function productionAdapters(paths2, daemonLog, machine) {
   let accountHome;
   return {
-    watchDirectory: systemWatchDirectory,
+    watchers: (owner2) => new WatcherRegistry({ ...owner2, watchDirectory: systemWatchDirectory }),
     openRecording: openRecordingFile,
     accountHome: () => accountHome ??= userInfo().homedir,
     daemonLog,
