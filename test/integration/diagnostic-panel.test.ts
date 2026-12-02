@@ -30,7 +30,7 @@ const geometry = {
   colorCompatibility: "truecolor",
 } as const;
 
-function reader(count: number, maxLines = 4) {
+function reader(count: number, maxLines = 4, width = 88) {
   const message = Array.from(
     { length: count },
     (_, i) => `line ${i + 1}.`,
@@ -60,7 +60,7 @@ function reader(count: number, maxLines = 4) {
       viewedIndex(state.get(sid, DIAGNOSTICS_VIEWING), list)!,
       sid,
       "request",
-      { ...geometry, rows: maxLines },
+      { ...geometry, width, rows: maxLines },
       { at: (2000 + tick) as Instant, tick: tick as Tick },
     );
   const links = () => linksOf(draw());
@@ -145,4 +145,23 @@ test("auto-scroll starts at click time and stops checked; reopening the same mes
   await panel.activate(panel.indicator.url);
   expect(panel.draw().top.line).toBe(0);
   expect(panel.draw().nextChange).toBe(Infinity);
+});
+
+test("a narrow diagnostic panel keeps complete controls wherever they fit", () => {
+  for (const [width, rows] of [
+    [11, 4],
+    [15, 1],
+  ]) {
+    const panel = reader(15, rows, width);
+    expect(panel.links().some(({ text }) => text === "⧉")).toBe(true);
+    expect(plainOf(panel.draw().rows.at(-1)!.runs)).toContain("[1/1]");
+  }
+  expect(
+    reader(15, 3, 4)
+      .links()
+      .some(({ text }) => text === "✕"),
+  ).toBe(true);
+  expect(plainOf(reader(15, 4, 10).draw().rows.at(-1)!.runs)).not.toMatch(
+    /\[1\/1[^\]]/u,
+  );
 });

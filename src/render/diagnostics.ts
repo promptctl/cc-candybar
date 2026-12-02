@@ -24,6 +24,7 @@ import {
   MANUAL_SCROLL,
   textPanel,
   type PanelScroll,
+  type PanelMove,
   type TextPosition,
 } from "./text-panel.js";
 import type { Readings } from "../utils/instant.js";
@@ -308,8 +309,9 @@ export interface ViewerPosition {
 export function scrollKey(key: string, scroll: PanelScroll): string {
   return [
     key,
-    scroll.top.line,
-    scroll.top.offset,
+    scroll.anchor.line,
+    scroll.anchor.offset,
+    scroll.pages,
     scroll.speed,
     scroll.since ?? "off",
   ].join(":");
@@ -319,22 +321,26 @@ export function scrollOf(
   raw: string | null,
 ): { key: string; scroll: PanelScroll } | null {
   const match =
-    /^([1-9]\d*)(?::(\d+):(\d+):([12]):(off|\d+(?:\.\d+)?))?$/u.exec(raw ?? "");
+    /^([1-9]\d*)(?::(\d+):(\d+):(-?\d+):([12]):(off|\d+(?:\.\d+)?))?$/u.exec(
+      raw ?? "",
+    );
   if (!match) return null;
-  const [, key, line, offset, speed, since] = match;
+  const [, key, line, offset, pages, speed, since] = match;
   if (!Number.isSafeInteger(Number(key))) return null;
   if (line === undefined) return { key: key!, scroll: MANUAL_SCROLL };
   const top = { line: Number(line), offset: Number(offset) };
   if (
     !Number.isSafeInteger(top.line) ||
     !Number.isSafeInteger(top.offset) ||
+    !Number.isSafeInteger(Number(pages)) ||
     (since !== "off" && !Number.isFinite(Number(since)))
   )
     return null;
   return {
     key: key!,
     scroll: {
-      top,
+      anchor: top,
+      pages: Number(pages),
       speed: speed === "2" ? 2 : 1,
       since: since === "off" ? null : Number(since),
     },
@@ -424,12 +430,7 @@ export function diagnosticPanel(
       end: "",
       style: link ? styleWithLink(style, link) : style,
     });
-  const control = (
-    top: TextPosition,
-    speed: 1 | 2,
-    auto: boolean,
-    says: string,
-  ) =>
+  const control = (move: PanelMove, says: string) =>
     actionTarget(
       [
         {
@@ -437,10 +438,11 @@ export function diagnosticPanel(
           args: [
             sessionId,
             key,
-            String(top.line),
-            String(top.offset),
-            String(speed),
-            auto ? "on" : "off",
+            String(move.anchor.line),
+            String(move.anchor.offset),
+            String(move.pages),
+            String(move.speed),
+            move.auto ? "on" : "off",
           ],
         },
       ],
@@ -465,7 +467,7 @@ export function diagnosticPanel(
       .append(" " + shown.severity.glyph + " "),
     button: (label, to, says) =>
       to
-        ? text(label, control(to.top, to.speed, to.auto, says))
+        ? text(label, control(to, says))
         : new RichText(label, {
             end: "",
             style: style.add(new Style({ dim: true })),

@@ -11,21 +11,30 @@ export interface TextPosition {
 
 export const TEXT_START: TextPosition = { line: 0, offset: 0 };
 export type ScrollSpeed = 1 | 2;
-export interface PanelScroll {
-  readonly top: TextPosition;
+// Paging is relative to the last line or track move. Adding and removing a
+// page traverses the same fitted windows, including partial toolbar rows.
+export interface PanelLocation {
+  readonly anchor: TextPosition;
+  readonly pages: number;
+}
+export const atText = (anchor: TextPosition): PanelLocation => ({
+  anchor,
+  pages: 0,
+});
+
+export interface PanelScroll extends PanelLocation {
   readonly speed: ScrollSpeed;
   // Monotonic seconds at the control click. Null means manual scrolling.
   readonly since: number | null;
 }
 
 export const MANUAL_SCROLL: PanelScroll = {
-  top: TEXT_START,
+  ...atText(TEXT_START),
   speed: 1,
   since: null,
 };
 
-export interface PanelMove {
-  readonly top: TextPosition;
+export interface PanelMove extends PanelLocation {
   readonly speed: ScrollSpeed;
   readonly auto: boolean;
 }
@@ -65,13 +74,13 @@ function toolbar(
 ): RichText {
   const { speed, since } = o.scroll;
   const auto = since !== null;
-  function make(compact: boolean): RichText {
+  function make(compact: boolean): RichText[] {
     const controls: RichText[] = [];
     if (ordered(top, TEXT_START) !== 0)
       controls.push(
         o.button(
           compact ? "⤒" : "return to top",
-          { top: TEXT_START, speed, auto },
+          { ...atText(TEXT_START), speed, auto },
           "return to top",
         ),
       );
@@ -79,27 +88,41 @@ function toolbar(
     controls.push(
       o.button(
         compact ? box : box + " auto-scroll",
-        { top, speed, auto: !auto },
+        { ...atText(top), speed, auto: !auto },
         "toggle auto-scroll",
       ),
     );
     controls.push(
       o.button(
         compact ? String(speed) : speed === 1 ? "normal" : "slow",
-        { top, speed: speed === 1 ? 2 : 1, auto },
+        { ...atText(top), speed: speed === 1 ? 2 : 1, auto },
         "change auto-scroll speed",
       ),
     );
     controls.push(...(o.extraControls?.(compact) ?? []));
-    return controls.reduce(
-      (row, control) => row.append(compact ? "" : " ").append(control),
-      o.background.blankCopy(),
-    );
+    return controls;
   }
-  const full = make(false);
-  return full.cellLength <= width
-    ? full
-    : make(true).truncate(width, { marker: "" });
+  const full = make(false).reduce(
+    (row, c) => row.append(" ").append(c),
+    o.background.blankCopy(),
+  );
+  if (full.cellLength <= width) return full;
+  const compact = make(true);
+  // Keep controls whole. Prefer the checkbox and the host's last action
+  // (copy in diagnostics) when even the compact toolbar cannot fit.
+  const checkbox = ordered(top, TEXT_START) === 0 ? 0 : 1;
+  const priority = new Set([compact[checkbox]!, compact.at(-1)!, ...compact]);
+  const kept = new Set<RichText>();
+  let room = width;
+  for (const c of priority) {
+    if (c.cellLength <= room) {
+      kept.add(c);
+      room -= c.cellLength;
+    }
+  }
+  return compact
+    .filter((c) => kept.has(c))
+    .reduce((row, c) => row.append(c), o.background.blankCopy());
 }
 
 // Only the toolbar row has a variable right edge. Break at source whitespace
@@ -166,10 +189,20 @@ export function textPanel(
   if (!lines.length) lines.push(o.background.blankCopy());
   const prefix = o.leading
     ?.copy()
-    .truncate(Math.max(0, inner - 2), { marker: "" });
+    .truncate(Math.max(0, inner - (height === 1 ? 1 : 0)), { marker: "" });
   const leadWidth = prefix?.cellLength ?? 0;
-  const toolAt = (top: TextPosition) =>
-    toolbar(o, top, Math.max(0, inner - 2 - (height === 1 ? leadWidth : 0)));
+  const toolAt = (top: TextPosition) => {
+    // Even a one-row panel needs room to make progress through its text.
+    const rest = lines[top.line]?.plain.slice(top.offset) ?? "";
+    const glyphWidth = rest && !cellFit(rest, asCellCol(1)).length ? 2 : 1;
+    const reserve =
+      height === 1
+        ? leadWidth + glyphWidth
+        : height === 2 && inner - leadWidth < 2
+          ? Math.min(inner, 2)
+          : 0;
+    return toolbar(o, top, Math.max(0, inner - reserve));
+  };
   const firstTools = toolAt(TEXT_START);
   const tools = toolAt({ line: 1, offset: 0 });
   // Reserve room before taking text. The same pass supplies the next page
@@ -198,7 +231,11 @@ export function textPanel(
             : room;
       const read = line && takeRow(line, from, room, nextRoom);
       if (read) next = read.next;
-      const clipped = !!line && inner === 1 && ordered(from, next) === 0;
+      const clipped =
+        !!line &&
+        room === 1 &&
+        (inner === 1 || height === 1) &&
+        ordered(from, next) === 0;
       if (clipped) next = pastGrapheme(line!, from);
       if (ordered(nextLine, start) === 0) nextLine = next;
       if (paint) {
@@ -216,7 +253,7 @@ export function textPanel(
   }
   const atTop = (pos: TextPosition) => ordered(pos, TEXT_START) === 0;
   const measure = (pos: TextPosition) =>
-    windowAt(pos, atTop(pos) ? firstTools : tools);
+    windowAt(pos, height === 1 ? toolAt(pos) : atTop(pos) ? firstTools : tools);
   // Track and page-up destinations are physical rows of the document, even
   // when a single logical line is a whole paragraph. Each stop comes from
   // the same source-consuming fit that draws a row.
@@ -252,7 +289,36 @@ export function textPanel(
   };
   const { since, speed } = o.scroll;
   const elapsed = since === null ? 0 : Math.max(0, o.tick - since);
-  let top = clamp(o.scroll.top);
+  function backFrom(pos: TextPosition): TextPosition {
+    let back = starts[Math.max(0, rowOf(pos) - height)]!;
+    for (;;) {
+      const prior = measure(back);
+      if (
+        ordered(prior.next, pos) >= 0 ||
+        ordered(prior.nextLine, back) <= 0 ||
+        ordered(prior.nextLine, pos) >= 0
+      )
+        return back;
+      back = prior.nextLine;
+    }
+  }
+  // The same diagnostic may have new text since its link was drawn.
+  const anchor = clamp(o.scroll.anchor);
+  let offset = 0;
+  if (anchor.offset) {
+    for (const cluster of graphemes(lines[anchor.line]!.plain)) {
+      if (offset + cluster.length > anchor.offset) break;
+      offset += cluster.length;
+      if (offset === anchor.offset) break;
+    }
+  }
+  let top = { line: anchor.line, offset };
+  for (let n = 0; n < Math.abs(o.scroll.pages); ++n) {
+    const page = o.scroll.pages > 0 ? clamp(measure(top).next) : backFrom(top);
+    if (!ordered(page, top)) break;
+    top = page;
+  }
+  const beforeAuto = top;
   for (
     let steps = Math.floor(elapsed / speed);
     steps > 0 && ordered(top, end) < 0;
@@ -262,30 +328,20 @@ export function textPanel(
     if (ordered(next, top) <= 0) break;
     top = clamp(next);
   }
+  const pageBase = ordered(beforeAuto, top) === 0 ? o.scroll : atText(top);
+  const relativePage = (by: number): PanelLocation => ({
+    anchor: pageBase.anchor,
+    pages: pageBase.pages + by,
+  });
   const rows: RichText[] = [];
-  const view = windowAt(top, toolAt(top), rows);
-  const forward = ordered(top, end) < 0 ? clamp(view.next) : null;
-  // Find a screenful ending at the current top. A page's last physical row
-  // may have read only the prefix that fit beside its toolbar.
-  let back: TextPosition | null = null;
-  if (!atTop(top)) {
-    back = starts[Math.max(0, rowOf(top) - height)]!;
-    for (;;) {
-      const prior = measure(back);
-      if (
-        ordered(prior.next, top) >= 0 ||
-        ordered(prior.nextLine, back) <= 0 ||
-        ordered(prior.nextLine, top) >= 0
-      )
-        break;
-      back = prior.nextLine;
-    }
-  }
+  windowAt(top, toolAt(top), rows);
+  const forward = ordered(top, end) < 0 ? relativePage(1) : null;
+  const back = atTop(top) ? null : relativePage(-1);
   if (gutterWidth) {
-    const gutter = (glyph: string, to: TextPosition | null) =>
+    const gutter = (glyph: string, to: PanelLocation | null) =>
       o.button(
         glyph,
-        to && { top: to, speed, auto: since !== null },
+        to && { ...to, speed, auto: since !== null },
         "scroll text",
       );
     rows.forEach((row, i) => {
@@ -297,7 +353,7 @@ export function textPanel(
         const fraction = track === 1 ? 0.5 : (i - 1) / (track - 1);
         const to =
           fraction === 1 ? end : starts[Math.round(fraction * rowOf(end))]!;
-        row.append(gutter("│", atTop(end) ? null : to));
+        row.append(gutter("│", atTop(end) ? null : atText(to)));
       }
     });
   }

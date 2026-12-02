@@ -70,7 +70,7 @@ const collectDiagnostics = (
   notices: readonly DiagnosticMessage[],
   warnings: readonly string[],
 ) => collectSourced(SID, "request", errors.map(sourced), notices, warnings.map(sourced));
-const at = (index: number, line = 0) => ({ index, scroll: { ...MANUAL_SCROLL, top: { line, offset: 0 } } });
+const at = (index: number, line = 0) => ({ index, scroll: { ...MANUAL_SCROLL, anchor: { line, offset: 0 } } });
 const time = { at: 100, tick: 10 } as Readings;
 const geometry = (width: number): DiagnosticGeometry => ({
   width,
@@ -296,7 +296,7 @@ describe("the viewer", () => {
     expect(rowsOf(first)[0]).toContain("✕");
     expect(rowsOf(first).at(-1)).toContain("[1/2]");
     const down = linksOf(first).find((link) => link.text === "▼")!;
-    expect(effectsOf(down.url)[0]!.args.slice(2, 4)).toEqual(["5", "0"]);
+    expect(effectsOf(down.url)[0]!.args.slice(2, 5)).toEqual(["0", "0", "1"]);
     const last = viewer(list, at(1, 29), SID, "request", bounds);
     expect(rowsOf(last).at(-1)).toContain("issue 29");
     expect(linksOf(last).some((link) => link.text === "▼")).toBe(false);

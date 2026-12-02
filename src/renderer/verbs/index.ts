@@ -320,10 +320,10 @@ const copyDiagnostic: VerbHandler = (args, ctx) => {
 };
 
 const scrollDiagnostic: VerbHandler = (args, ctx) => {
-  const [key, line, offset, speed, auto] = args;
-  if (args.length !== 5 || (auto !== "on" && auto !== "off"))
+  const [key, line, offset, pages, speed, auto] = args;
+  if (args.length !== 6 || (auto !== "on" && auto !== "off"))
     throw new BadVerbArgs("invalid diagnostic scroll control");
-  const state = scrollOf([key, line, offset, speed, "off"].join(":"));
+  const state = scrollOf([key, line, offset, pages, speed, "off"].join(":"));
   if (!state) throw new BadVerbArgs("invalid diagnostic scroll position");
   const current = scrollOf(
     ctx.sessionState.get(ctx.session, DIAGNOSTICS_VIEWING),

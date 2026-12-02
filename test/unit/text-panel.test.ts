@@ -1,6 +1,8 @@
 import { RichText, Style, cellLen } from "@promptctl/rich-js";
 import {
   MANUAL_SCROLL,
+  atText,
+  type PanelLocation,
   textPanel,
   type PanelMove,
   type TextPosition,
@@ -12,13 +14,13 @@ function show(
   source: RichText[],
   width: number,
   maxLines: number,
-  top: TextPosition = MANUAL_SCROLL.top,
+  location: PanelLocation = MANUAL_SCROLL,
 ) {
   const targets = new Map<string, PanelMove>();
   const panel = textPanel(source, {
     width,
     maxLines,
-    scroll: { ...MANUAL_SCROLL, top },
+    scroll: { ...MANUAL_SCROLL, ...location },
     tick: 0,
     background: new RichText(""),
     button: (label, to) => {
@@ -37,10 +39,10 @@ test("the right edge and toolbar leave the last text row its own word budget", (
   const link = new Style({ link: "https://example.test/message" });
   const text = new RichText(words.join(" "), { style: link });
   const width = 47;
-  let top = MANUAL_SCROLL.top;
+  let location: PanelLocation = MANUAL_SCROLL;
   const seen = new Set<string>();
   for (let i = 0; i < words.length; ++i) {
-    const view = show([text], width, 4, top);
+    const view = show([text], width, 4, location);
     expect(view.rows).toHaveLength(4);
     view.rows.forEach((row) => {
       expect(cellLen(row)).toBe(width);
@@ -64,8 +66,7 @@ test("the right edge and toolbar leave the last text row its own word budget", (
     }
     const down = view.targets.get("▼");
     if (!down) break;
-    expect(down.top).not.toEqual(top);
-    top = down.top;
+    location = down;
   }
   expect([...seen]).toEqual(words);
 });
@@ -91,6 +92,47 @@ test("a word displaced by the toolbar starts whole on the following page", () =>
   ].map((s) => new RichText(s));
   const first = show(lines, 31, 4);
   expect(first.rows[3]).not.toContain("extra");
-  const next = show(lines, 31, 4, first.targets.get("▼")!.top);
+  const next = show(lines, 31, 4, first.targets.get("▼")!);
   expect(next.rows[0]).toContain("extraordinary");
+});
+
+test("paging back over a wrapped paragraph uses the same screenful it advanced from", () => {
+  const paragraph = new RichText(
+    Array.from({ length: 70 }, (_, i) => `ab${i}${"c".repeat(i % 5)}`).join(
+      " ",
+    ),
+  );
+  function page(location: PanelLocation) {
+    const arrows = new Map<string, PanelMove>();
+    const rendered = textPanel([paragraph], {
+      width: 30,
+      maxLines: 3,
+      tick: 0,
+      scroll: { ...MANUAL_SCROLL, ...location },
+      leading: new RichText("✕ ⚠ "),
+      background: new RichText(""),
+      button: (label, move) => {
+        if (move) arrows.set(label, move);
+        return new RichText(label);
+      },
+    });
+    return { rendered, arrows };
+  }
+  const first = page(MANUAL_SCROLL);
+  const second = page(first.arrows.get("▼")!);
+  const third = page(second.arrows.get("▼")!);
+  expect(third.rendered.top.offset).toBeGreaterThan(second.rendered.top.offset);
+  expect(second.rendered.top.offset).toBeGreaterThan(0);
+  const back = page(third.arrows.get("▲")!);
+  expect(back.rendered.top).toEqual(second.rendered.top);
+  expect(back.rendered.rows.map((r) => r.plain)).toEqual(
+    second.rendered.rows.map((r) => r.plain),
+  );
+});
+
+test("a held source offset snaps to the start of a changed grapheme", () => {
+  const source = new RichText("a".repeat(88) + "🍫" + "b".repeat(300));
+  const view = show([source], 40, 3, atText({ line: 0, offset: 89 }));
+  expect(view.panel.top).toEqual({ line: 0, offset: 88 });
+  expect(view.rows[0]!.trimStart().startsWith("🍫")).toBe(true);
 });
