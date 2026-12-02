@@ -195,20 +195,19 @@ test("legacy retirement requires a current connection to this host's socket", as
   r.connectedTo("/different/daemon");
   const foreign = await r.edge().find(source, host);
   expect(foreign).toMatchObject({ drawing: "%8", grant: "unknown" });
-  await expect(r.edge().retire(source, host, foreign!)).rejects.toThrow(
-    "unverified",
-  );
+  expect(r.panes.has("%8")).toBe(true);
   r.connectedTo(host.socket);
   const found = await r.edge().find(source, host);
   if (!found || !("grant" in found)) throw Error("legacy pane missing");
   if (process.platform === "darwin") {
-    expect(found.grant).toBe("connected");
+    if (found.grant !== "connected") throw Error("expected connected follower");
+    const verified = { ...found, grant: found.grant };
     r.connectedTo("/different/daemon");
-    await expect(r.edge().retire(source, host, found)).rejects.toThrow(
+    await expect(r.edge().retire(source, host, verified)).rejects.toThrow(
       "changed",
     );
     r.connectedTo(host.socket);
-    await r.edge().retire(source, host, found);
+    await r.edge().retire(source, host, verified);
     expect(r.panes.has("%8")).toBe(false);
   } else {
     expect(found.grant).toBe("unknown");

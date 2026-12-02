@@ -124,9 +124,33 @@ export function prepareDaemon(
   const clock = overrides.clock ?? daemonClock();
   const daemonLog = overrides.daemonLog ?? new DaemonLog(paths.log, clock);
   try {
+    const adapters = productionAdapters(paths, daemonLog, clock);
     const daemon = createDaemon({
       region: systemRegion(),
-      ...productionAdapters(paths, daemonLog, clock),
+      ...adapters,
+      // The default fixture has no tmux server. Session-name and migration
+      // reads can still be triggered by a reported pane even with a fake
+      // observer. Cases with a server supply their command replies.
+      launcher: (owner) => {
+        const launcher = adapters.launcher(owner);
+        return {
+          ...launcher,
+          async launch(request) {
+            if (request.bin !== "tmux") return launcher.launch(request);
+            const [flag, socket] = request.args ?? [];
+            if (flag !== "-S" || !socket)
+              throw Error("unexpected unaddressed tmux call in daemon fixture");
+            return {
+              ok: false,
+              reason: "non-zero",
+              exitCode: 1,
+              signal: null,
+              stdout: "",
+              stderr: "no server running on " + socket,
+            };
+          },
+        };
+      },
       watchDirectory: manualDirectoryWatches().open,
       tmuxObserver: () => ({
         observe(_socket, events) {

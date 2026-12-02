@@ -1,16 +1,16 @@
-// The host and the guardian have independent lifetimes. The test kills this
-// real host after the observer's first publication on its private server.
+// Killed by the test independently of the recorded guardian.
 import { processWorld } from "../../src/host";
 import { productionTmuxServerObserver } from "../../src/daemon/tmux-server-observer";
-const [socket, bundle, tmp] = process.argv.slice(2);
+const [socket, bundle, tmp, guardian] = process.argv.slice(2);
 const stop = productionTmuxServerObserver(
   processWorld().launcher,
-  [process.execPath],
+  [guardian!],
   bundle!,
   tmp!,
 ).observe(socket!, {
-  snapshot: () => process.stdout.write("snapshot\n"),
-  lost: (why) => process.stderr.write(why + "\n"),
+  snapshot: (raw) =>
+    process.stdout.write(JSON.stringify(["snapshot", raw]) + "\n"),
+  lost: (why) => process.stdout.write(JSON.stringify(["lost", why]) + "\n"),
 });
 process.stdin.resume();
 process.stdin.on("end", stop);
