@@ -27,7 +27,7 @@ import {
   renderBody,
 } from "../../helpers/daemon-e2e";
 import { logLines } from "../../../scripts/lib/daemon/log";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import {
   startDaemon,
   type InWorkerDaemon,

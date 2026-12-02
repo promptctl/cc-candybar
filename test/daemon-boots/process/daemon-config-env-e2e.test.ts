@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { answerRepo } from "../../helpers/repo-approval";
 import { configFlag, hookData, render, renderBody, runRealClient } from "../../helpers/daemon-e2e";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";

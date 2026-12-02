@@ -32,7 +32,7 @@ import {
   EDIT_MODE_ARRANGE,
   EDIT_MODE_KEY,
 } from "../../../src/config/loader/edit-mode";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { eventually, testChanges, testDir } from "../../helpers/test-end";
 import { readProbe, readsOf, type Read } from "../../helpers/daemon-read-probe";
 import { TEST_ENV } from "../../helpers/session-environment";

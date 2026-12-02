@@ -25,7 +25,7 @@ import { sharedMenuStateKey } from "../../../src/config/menu-keys";
 import { linksOf } from "../../../src/click/read";
 import { LANE_NAMES, LANES, type Lane } from "../../../src/config/lanes";
 import { GLOBAL_FIELDS } from "../../../src/config/globals-fields";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import {
   PROTOCOL_VERSION,
   parseResponse,

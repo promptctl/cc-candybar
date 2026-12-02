@@ -5,10 +5,8 @@ import path from "node:path";
 import { seedHostBundle } from "../../helpers/host-bundle";
 import { spawnCooldownPath } from "../../../src/daemon/paths";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
-import {
-  isConnectable,
-  sendDaemonRequest,
-} from "../../../scripts/lib/daemon/wire";
+import { isConnectable } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { hostOf } from "../../../scripts/lib/host";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { type TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";

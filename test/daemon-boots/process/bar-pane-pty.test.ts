@@ -12,7 +12,7 @@ import { tmuxEnvOf } from "../../../src/tmux-hint";
 import { ObservedChanges } from "../../../scripts/lib/observed-changes";
 import { tmuxCall } from "../../helpers/tmux-guard";
 import { tmuxCommandPeer } from "../../helpers/tmux-command-peer";
-import { testDir, untilTestEnds } from "../../helpers/test-end";
+import { testAnswer, testDir, untilTestEnds } from "../../helpers/test-end";
 test("the live follower handles resize, zoom, mouse and refusal on one addressed stream", async () => {
   const dir = testDir("ccb-pane-pty-");
   const instance = randomUUID();
@@ -234,7 +234,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
         error: "setting disabled",
       }),
     );
-    const [status] = await ended;
+    const [status] = await testAnswer(ended, "the packaged pane to exit after SWITCHED_OFF");
     expect(status).toBe(0);
     expect(enrollments).toBe(1);
   } finally {

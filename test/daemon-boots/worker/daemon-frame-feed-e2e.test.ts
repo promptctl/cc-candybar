@@ -55,7 +55,7 @@ import {
   urlWriting,
   drawnLink,
 } from "../../helpers/daemon-e2e";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { HANDOFF_BUTTON } from "../../../src/renderer/lane-handoff";
 import { linksOf } from "../../../src/click/read";
 import { decodeAnsi, Style } from "@promptctl/rich-js";
@@ -815,19 +815,18 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     }
     // The owner's subscription ended: its report is refused, and the bar is
     // drawn for a link again.
-    await eventually(async () => {
-      const late = await sendDaemonRequest(
-        sockPath,
-        {
-          v: PROTOCOL_VERSION,
-          kind: "pointer",
-          sessionId: sid,
-          owner: owner("late"),
-        },
-        5_000,
-      );
-      return !late.ok;
-    }, "the owner's end");
+    await closedSummary(sid);
+    const late = await sendDaemonRequest(sockPath, {
+      v: PROTOCOL_VERSION,
+      kind: "pointer",
+      sessionId: sid,
+      owner: owner("late"),
+    });
+    expect(late).toMatchObject({
+      ok: false,
+      code: "BAD_REQUEST",
+      error: expect.stringContaining(`no owner "pane-a" follows session "${sid}"`),
+    });
     expect(textOf(await render(sockPath, sid, projectDir, {}, args("pointed")))).toContain(
       "no hover on left",
     );

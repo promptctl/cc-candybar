@@ -33,7 +33,6 @@ import type { DslConfig } from "../../src/config/dsl-types";
 import {
   endpointOf,
   REPLY_BUDGET_MS,
-  sendDaemonRequest,
   type DaemonTarget,
 } from "../../scripts/lib/daemon/wire";
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
