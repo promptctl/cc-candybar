@@ -151,7 +151,7 @@ export function settingsLevel(
 export function readSessionStatusLine(
   files: ClaudeSettingsFiles,
 ): SessionStatusLine {
-  return sessionStatusLine(files, levelsAt([files.userFile]));
+  return sessionStatusLine(files, levelsAt("user", [files.userFile]));
 }
 
 // [LAW:one-source-of-truth] Claude Code's precedence over the files every
@@ -168,7 +168,7 @@ export function sessionStatusLine(
   user: readonly SettingsLevel[],
 ): SessionStatusLine {
   const dropIns = path.join(files.managedDir, "managed-settings.d");
-  const managed = levelsAt([
+  const managed = levelsAt("managed", [
     path.join(files.managedDir, "managed-settings.json"),
     ...visibleJsonFiles(dropIns).map((name) => path.join(dropIns, name)),
   ]);
@@ -190,13 +190,15 @@ export function sessionStatusLine(
     : { kind: "no-command", from: set.from };
 }
 
-// The files of one level that exist, in merge order. A file that does not
-// read, or does not parse as settings, throws naming it: Claude Code is not
-// running with whatever a guess would say.
-function levelsAt(paths: readonly string[]): SettingsLevel[] {
+// Claude Code skips zero-byte managed files. All other present files must
+// parse as settings before their values can take precedence.
+function levelsAt(
+  level: "user" | "managed",
+  paths: readonly string[],
+): SettingsLevel[] {
   return paths.flatMap((file) => {
     const text = readClaudeSettingsText(file);
-    return text === null
+    return text === null || (level === "managed" && text === "")
       ? []
       : [settingsLevel(file, parseClaudeSettings(file, text).document)];
   });

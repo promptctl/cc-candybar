@@ -433,6 +433,17 @@ describe("the statusline's client says which bundle is recorded", () => {
       );
     });
 
+    test("a zero-byte managed base lets the user's statusline be recorded", async () => {
+      const { root, world, userFile, managedDir } = machine();
+      const { bundle, client } = checkoutClient(root, "checkout");
+      writeJson(userFile, running(client));
+      fs.mkdirSync(managedDir);
+      const managed = path.join(managedDir, "managed-settings.json");
+      fs.writeFileSync(managed, "");
+      expect((await recordIfInstall(bundle, world)).kind).toBe("recorded");
+      expect(fs.readFileSync(managed, "utf8")).toBe("");
+    });
+
     test("the managed files merge in order, each visible drop-in over the base, key by key", async () => {
       const { root, world, userFile, managedDir } = machine();
       const base = checkoutClient(root, "base");
@@ -451,6 +462,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       });
       writeJson(path.join(dropIns, ".30-hidden.json"), running(hidden.client));
       writeJson(path.join(dropIns, "40-notes.txt"), running(hidden.client));
+      fs.writeFileSync(path.join(dropIns, "50-empty.json"), "");
       expect((await recordIfInstall(later.bundle, world)).kind).toBe(
         "recorded",
       );
@@ -488,7 +500,18 @@ describe("the statusline's client says which bundle is recorded", () => {
       );
     });
 
-    test("a managed file that does not parse refuses, naming it, and records nothing", async () => {
+    test("malformed nonempty managed JSON refuses, naming the file, and records nothing", async () => {
+      const { root, world, userFile, managedDir } = machine();
+      const { bundle, client } = checkoutClient(root, "checkout");
+      writeJson(userFile, running(client));
+      fs.mkdirSync(managedDir);
+      const broken = path.join(managedDir, "managed-settings.json");
+      fs.writeFileSync(broken, "{");
+      await expect(recordIfInstall(bundle, world)).rejects.toThrow(`cannot read ${broken}:`);
+      expect(recorded(world).kind).toBe("absent");
+    });
+
+    test("an invalid managed env refuses, naming the file, and records nothing", async () => {
       const { root, world, userFile, managedDir } = machine();
       const { bundle, client } = checkoutClient(root, "checkout");
       writeJson(userFile, running(client));
