@@ -1,0 +1,9 @@
+#!/bin/sh
+# The dev tools render with a fixture pane hint and no server at its socket.
+# An addressed tmux command reports that absence to the packaged daemon.
+if [ "$1" != "-S" ] || [ -z "$2" ]; then
+    echo "unexpected tmux command in the dev-tool fixture" >&2
+    exit 2
+fi
+printf 'no server running on %s\n' "$2" >&2
+exit 1
