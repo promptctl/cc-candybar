@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1015",
+      "ref": "refs/pull/1015/merge",
+      "sha": "fdd0f7022ab3321e4b840e90e21b45196d241409",
+      "timestamp": "2026-12-02T18:30:30.277Z",
+      "commits": [
+        {
+          "sha": "fdd0f7022ab3321e4b840e90e21b45196d241409",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T10:46:50-07:00",
+          "message": "Merge 2e1e059ef2889416c52533f5649c6ef209635e17 into b7f483e99b7d1eec50c6192f57e43e082e6f5de3\n"
+        },
+        {
+          "sha": "2e1e059ef2889416c52533f5649c6ef209635e17",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T10:45:55-07:00",
+          "message": "fix: check native intervals against their monotonic deadline\n"
+        },
+        {
+          "sha": "374be8f5a9fbe43823f29f23be99be9a659707fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T10:41:44-07:00",
+          "message": "fix: honor multi-week timer deadlines at the clock boundary\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "b7f483e99b7d1eec50c6192f57e43e082e6f5de3",
