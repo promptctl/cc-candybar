@@ -18,6 +18,7 @@ import { daemonClock } from "../../../src/host";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
 import {
   PROTOCOL_VERSION,
+  parseResponse,
   type ReaderRenderRequest,
   type Request,
   type Response,
@@ -57,7 +58,7 @@ import {
 } from "../../helpers/request-event";
 import { hearingEvents, holdable } from "../../helpers/renderers";
 import { fakeLauncher } from "../../../scripts/lib/draw-fixtures/fake-launcher";
-import { eventually } from "../../helpers/test-end";
+import { eventually, testChanges } from "../../helpers/test-end";
 import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
 import { rendererPanelOf } from "../../../src/daemon/foundations/stats-snapshot";
 import { lostBecause, TAKEN } from "../../../src/daemon/foundations/delivery";
@@ -334,30 +335,89 @@ describe("a connection to a daemon built in this worker", () => {
     expect(await held()).toMatchObject({ revision: 3, answered: true });
   });
 
-  test("the pane connection acknowledges its own confirmed warning frame", async () => {
-    const { running, reply, held, report } = daemonWithWarning();
-    const initial = await reply("pane-warning");
-    initial.settled(TAKEN);
-    report();
-    expect(await held()).toMatchObject({ revision: 1, answered: false });
+  test.each(["before subscription", "after a clean offer"] as const)(
+    "only the warning frame's completed pane write answers a warning reported %s",
+    async (order) => {
+      const { running, reply, held, report } = daemonWithWarning();
+      const sid = "pane-warning";
+      if (order === "before subscription") report();
+      const initial = await reply(sid);
+      initial.settled(lostBecause("setup did not display the reply"));
+      const { daemonEnd, client } = memoryConnection();
+      const feed = openedOn(client);
+      const changes = testChanges();
+      type PaneFrame = "clean" | "warning";
+      const offered = new Set<PaneFrame>();
+      const flushed = new Set<PaneFrame>();
+      let refusal: string | undefined;
+      const waitFor = (condition: () => boolean, what: string) =>
+        changes.waitFor(() => {
+          if (refusal !== undefined) throw new Error(refusal);
+          return condition();
+        }, what);
+      const warningIn = (text: string) => /⚠\s+1/.test(text);
+      // [LAW:no-ambient-temporal-coupling] Hold the actual socket callback.
+      // newestWins flushes its pending write after completing the active one,
+      // so corking again inside the clean receipt releases just that frame.
+      daemonEnd.cork();
+      handleConnection(
+        {
+          ...running.daemon,
+          // A stalled test runner cannot expire the socket before it reads the subscription.
+          clock: heldClock(new Date(), reportingClock),
+          subscribe: (session, subscriber) => running.daemon.subscribe(session, {
+            ...subscriber,
+            frame(json, done) {
+              const frame = warningIn(drawn(parseResponse(JSON.parse(json)))) ? "warning" : "clean";
+              subscriber.frame(json, (delivered) => {
+                if (delivered && frame === "clean" && !flushed.has(frame) &&
+                    order === "after a clean offer") {
+                  daemonEnd.cork();
+                }
+                done(delivered);
+                if (delivered) flushed.add(frame);
+                changes.notify();
+              });
+              offered.add(frame);
+              changes.notify();
+            },
+            refused(response) {
+              refusal = response.error;
+              subscriber.refused(response);
+              changes.notify();
+            },
+          }),
+        },
+        daemonEnd,
+      );
 
-    const feed = openedOn(running.connect());
-    try {
-      feed.send({
-        ...SUBSCRIBE,
-        sessionId: "pane-warning",
-        lane: "pane",
-      } as Request);
-      const pane = await showing(feed, "a drawn mark");
-      expect(pane).toMatch(/⚠\s+1/);
-      await eventually(async () => {
-        const warning = await held();
-        return warning?.revision === 1 && warning.answered;
-      }, "the daemon to confirm the pane's displayed warning");
-    } finally {
-      feed.client.destroy();
-    }
-  });
+      const occurrence = { text: "the renderer stopped", revision: 1 };
+      try {
+        feed.send({ ...SUBSCRIBE, sessionId: sid, lane: "pane" } as Request);
+        if (order === "after a clean offer") {
+          await waitFor(() => offered.has("clean"), "a clean pane frame queued for the socket");
+          report();
+        }
+        await waitFor(() => offered.has("warning"), "the warning frame queued for the pane");
+        expect(await held()).toMatchObject({ ...occurrence, answered: false });
+        if (order === "after a clean offer") {
+          daemonEnd.uncork();
+          await waitFor(() => flushed.has("clean"), "the earlier pane write completing");
+          expect(flushed.has("warning")).toBe(false);
+          expect(await held()).toMatchObject({ ...occurrence, answered: false });
+        }
+        daemonEnd.uncork();
+        await waitFor(() => flushed.has("warning"), "the warning pane write completing");
+        await feed.waitFor(
+          () => feed.received.some((answer) => warningIn(drawn(answer))),
+          "the warning reaching the pane client",
+        );
+        expect(await held()).toMatchObject({ ...occurrence, answered: true });
+      } finally {
+        client.destroy();
+      }
+    },
+  );
 
   test("an already answered event stays visible without rereading daemon warnings", async () => {
     const { reply, report, standingReads } = daemonWithWarning();
