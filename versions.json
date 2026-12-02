@@ -4,15 +4,22 @@
     {
       "version": "pr-1020",
       "ref": "refs/pull/1020/merge",
-      "sha": "9871bba5a3964155058cd185601bd3bb99ee354c",
-      "timestamp": "2026-12-02T20:28:35.356Z",
+      "sha": "7450a4c4222984af7143c96a65038dce96834e92",
+      "timestamp": "2026-12-02T20:33:25.877Z",
       "commits": [
         {
-          "sha": "9871bba5a3964155058cd185601bd3bb99ee354c",
+          "sha": "7450a4c4222984af7143c96a65038dce96834e92",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T13:27:25-07:00",
-          "message": "Merge cf93d6eab72d0b21d1912f79785428d49a8fc4ca into b6f714fb41f599a0fd3f64e0de546dde0060eb27\n"
+          "timestamp": "2026-12-02T20:32:23Z",
+          "message": "Merge 25ed547b3e01793a31cbc6b0a92b191a3920dc81 into b6f714fb41f599a0fd3f64e0de546dde0060eb27\n"
+        },
+        {
+          "sha": "25ed547b3e01793a31cbc6b0a92b191a3920dc81",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T13:32:06-07:00",
+          "message": "test: check the tmux commands and run the emitted pane launch\n"
         },
         {
           "sha": "cf93d6eab72d0b21d1912f79785428d49a8fc4ca",
