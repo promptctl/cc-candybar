@@ -115,30 +115,36 @@ export function clockOver(
       throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
     const delay = Math.max(repeat ? 1 : 0, ms);
     const callback = run(task, fire);
-    // An ordinary interval retains its native cadence and diagnostic name.
-    if (repeat && Number.isInteger(delay) && delay <= MAX_TIMER_MS) {
-      Object.defineProperty(callback, "name", { value: task });
-      return source.interval(delay, callback, options);
-    }
-
     let deadline = source.monotonic() + delay;
-    const next = (wait: number) =>
-      source.timer(Math.min(wait, MAX_TIMER_MS), due, options);
+    let armedFor: number | undefined;
+    let cancel: (() => void) | undefined;
+    function schedule(wait: number) {
+      const span = Math.min(wait, MAX_TIMER_MS);
+      // A native interval is already armed for the same span. Replace it
+      // only when an early callback or a multi-week period needs a new span.
+      if (repeat && span === armedFor) return;
+      if (repeat) cancel?.();
+      armedFor = span;
+      cancel = repeat
+        ? source.interval(span, due, options)
+        : source.timer(span, due, options);
+    }
     function due() {
       const now = source.monotonic();
       const remaining = deadline - now;
       if (remaining > 0) {
-        cancel = next(remaining);
+        schedule(remaining);
         return;
       }
       if (repeat) {
         deadline = now + delay;
-        cancel = next(delay);
+        schedule(delay);
       }
       callback();
     }
-    let cancel = next(delay);
-    return () => cancel();
+    if (repeat) Object.defineProperty(due, "name", { value: task });
+    schedule(delay);
+    return () => cancel?.();
   }
   return {
     now: () => source.now(),
