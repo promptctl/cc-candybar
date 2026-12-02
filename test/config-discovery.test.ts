@@ -195,19 +195,16 @@ test("a landing on the resolved target refreshes every origin holding an alias",
   );
 });
 
-test("a hand edit the origin's watch hears moves that origin", async () => {
-  const { discovery, moved } = discoveryRig();
+test("a hand edit the origin's watch hears moves that origin", () => {
+  const clock = heldClock(new Date(0));
+  const { discovery, moved } = discoveryRig(diskFiles, clock);
   const { origin, file } = named("a");
   discovery.follow([origin]);
-  let n = 0;
-  await untilHeard(
-    () => fs.writeFileSync(file, `{ globals: { n: ${++n} } }`),
-    () => moved.includes(originKey(origin)),
-    "the watch's move of the edited origin",
-  );
-  expect(textOfLayer(discovery, origin, file)).toMatch(
-    /^\{ globals: \{ n: \d+ \} \}$/,
-  );
+  const edited = "{ globals: { n: 1 } }";
+  fs.writeFileSync(file, edited);
+  clock.advance(POLL_MS + DEBOUNCE_MS);
+  expect(moved).toContain(originKey(origin));
+  expect(textOfLayer(discovery, origin, file)).toBe(edited);
 });
 
 test("an answer to the trust book moves every origin with a repository to ask about", () => {
@@ -424,11 +421,12 @@ test("once closed, it follows nothing and lets every watch go", () => {
   expect(discovery.snapshotOf(origin)).toBeNull();
 });
 
-test("two named renderers share one read and watch until the last releases", async () => {
+test("two named renderers share one read and watch until the last releases", () => {
   const { origin, file } = named("shared-origin");
   const name = rendererNameOf("next");
   const key = originKey(origin);
   let reads = 0;
+  const clock = heldClock(new Date(0));
   const {
     service,
     discovery: first,
@@ -440,7 +438,7 @@ test("two named renderers share one read and watch until the last releases", asy
       if (read === file) reads++;
       return diskFiles.text(read);
     },
-  });
+  }, clock);
   const second = service.forRenderer(name);
   first.follow([origin]);
   const opened = counters.watchersOpened;
@@ -452,9 +450,8 @@ test("two named renderers share one read and watch until the last releases", asy
   expect(counters.watchersOpened).toBe(opened);
   expect(reads).toBe(1);
 
-  let n = 0;
-  const edit = () => fs.writeFileSync(file, `{ globals: { n: ${++n} } }`);
-  await untilHeard(edit, () => delivered.length >= 2, "both renderer names");
+  fs.writeFileSync(file, "{ globals: { n: 1 } }");
+  clock.advance(POLL_MS + DEBOUNCE_MS);
   expect(delivered.slice(0, 2)).toEqual([
     [MAIN_RENDERER, key],
     [name, key],
@@ -467,11 +464,8 @@ test("two named renderers share one read and watch until the last releases", asy
   expect(second.path(origin, "user")).toBe(file);
   expect(counters.watchersClosed).toBe(closed);
   const began = delivered.length;
-  await untilHeard(
-    edit,
-    () => delivered.length > began,
-    "the remaining renderer",
-  );
+  fs.writeFileSync(file, "{ globals: { n: 22 } }");
+  clock.advance(POLL_MS + DEBOUNCE_MS);
   expect(new Set(delivered.slice(began).map(([renderer]) => renderer))).toEqual(
     new Set([name]),
   );
