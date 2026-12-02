@@ -175,7 +175,7 @@ describe("VERSION_MISMATCH wire → permanent outcome → glyph", () => {
 
     const outcome = await exchangeOutcome(
       client,
-      heldClock(new Date()),
+      heldClock(new Date(0)),
       (deadline) => ({
         kind: "render",
         hookData: {

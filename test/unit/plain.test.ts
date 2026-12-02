@@ -26,7 +26,7 @@ test("a value JSON would write as {} or drop is not a digest's input", () => {
   // @ts-expect-error a function is dropped
   digestOf({ read: () => 1 });
   // @ts-expect-error a Date is written as a string it no longer is
-  digestOf({ at: new Date() });
+  digestOf({ at: new Date(0) });
   // @ts-expect-error a symbol is dropped
   digestOf({ tag: Symbol("x") });
   // @ts-expect-error a bigint is refused at runtime

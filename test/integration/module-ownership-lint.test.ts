@@ -331,6 +331,13 @@ const suite = {
     ),
     null,
   ],
+  ordinaryIntegration: [
+    testFile(
+      'import {fixtureLauncher} from "../helpers/host";',
+      "test/integration/clock-lint-rule.test.ts",
+    ),
+    fakeLauncher,
+  ],
   scoped: [
     testFile(
       'const x = require("../helpers/host").fixtureLauncher;',

@@ -1,4 +1,4 @@
-import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
+import { SAMPLE_REGION } from "../../../scripts/lib/draw-fixtures/sample-region.js";
 // [LAW:one-type-per-behavior] The lines are a transport, not a second
 // renderer: it answers the same inputs in process and over lines.
 
@@ -10,7 +10,7 @@ import {
   serveRenderer,
   type HostLine,
   type RendererLine,
-} from "../../src/renderer-interface/wire";
+} from "../../../src/renderer-interface/wire";
 import {
   timed,
   type EventInput,
@@ -19,13 +19,13 @@ import {
   type RequestId,
   type Subscriptions,
   type TimedRenderer,
-} from "../../src/renderer-interface/interface";
-import type { Instant, Tick } from "../../src/utils/instant";
-import { joinedEvent, type DaemonEvent } from "../../src/utils/event-hold";
-import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { CrossedFailure } from "../../src/daemon/foundations/verb-error";
-import { failureOf } from "../../src/daemon/foundations/host-failure";
-import { unexpectedTimingProblem, NO_TROUBLE } from "../helpers/renderers";
+} from "../../../src/renderer-interface/interface";
+import type { Instant, Tick } from "../../../src/utils/instant";
+import { joinedEvent, type DaemonEvent } from "../../../src/utils/event-hold";
+import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
+import { CrossedFailure } from "../../../src/daemon/foundations/verb-error";
+import { failureOf } from "../../../src/daemon/foundations/host-failure";
+import { unexpectedTimingProblem, NO_TROUBLE } from "../../helpers/renderers";
 
 // A renderer that answers with a diagnostic. Its turns
 // take no time, so both ends time them alike.

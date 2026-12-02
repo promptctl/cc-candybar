@@ -74,6 +74,9 @@ test("every tier is run by its script, by pnpm test and by CI", () => {
 
 test("the unit and process runs select all suites in their directories and the worker run selects neither", async () => {
   const lists = await listAll();
+  // The two sides check one contract, with different infrastructure permissions.
+  expect(lists.unit).toContain("test/contract/unit/spawner-fake.test.ts");
+  expect(lists.worker).toContain("test/contract/system-spawner.test.ts");
   const within = (...dirs: string[]) => (file: string) => dirs.some((dir) => file.startsWith(`${dir}/`));
   for (const dir of UNIT_DIRS) expect(lists.unit.some(within(dir))).toBe(true);
   expect(lists.unit.every(within(...UNIT_DIRS))).toBe(true);
