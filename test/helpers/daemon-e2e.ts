@@ -52,10 +52,13 @@ import { statusHook } from "../../scripts/lib/hook-data";
 import { detectClaudeConfigDir } from "../../src/claude-settings";
 import { RENDER_TIMED_OUT } from "../../src/outcome-plan";
 import { until } from "../../scripts/lib/until";
-export { findUrl, observePane, urlsOfAnsi };
+import { untilTestEnds } from "./test-end";
+export { findUrl, urlsOfAnsi };
+export const observePane = (socket: string, session: string) =>
+  observePaneWithin(socket, session, untilTestEnds);
 import {
   findUrl,
-  observePane,
+  observePane as observePaneWithin,
   urlsOfAnsi,
 } from "../../scripts/lib/pane-observer";
 import { TEST_ENV, tmuxReport } from "./session-environment";

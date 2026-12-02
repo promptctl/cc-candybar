@@ -86,7 +86,7 @@ test("a click whose frame the daemon reads after the guard answered is told TIME
     const opened = openedOn(daemon.connect());
     opened.send(clickBody(pin));
     clock.advance(REQUEST_TIMEOUT_MS + 1);
-    await until(() => opened.received.length > 0, "the click's answer");
+    await opened.waitFor(() => opened.received.length > 0, "the click's answer");
     const [answer] = opened.received;
     expect(answer).toMatchObject({ ok: false, code: "TIMEOUT" });
     const { request } = answer as Extract<Response, { code: "TIMEOUT" }>;
@@ -169,7 +169,7 @@ test("a click the daemon has read is answered with its own outcome though its tu
     expect(held.daemon.daemon.stats.requestsTimedOut).toBe(0);
 
     held.release();
-    await until(() => held.opened.received.length > 0, "the click's own answer");
+    await held.opened.waitFor(() => held.opened.received.length > 0, "the click's own answer");
     expect(held.opened.received).toEqual([{ ok: true, output: "" }]);
     expect(held.bar.pinned()).toBe(PALETTE);
   } finally {

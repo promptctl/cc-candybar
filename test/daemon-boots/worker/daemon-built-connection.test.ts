@@ -57,6 +57,7 @@ import {
 import { hearingEvents, holdable } from "../../helpers/renderers";
 import { fakeLauncher } from "../../../scripts/lib/draw-fixtures/fake-launcher";
 import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
 import { rendererPanelOf } from "../../../src/daemon/foundations/stats-snapshot";
 import { lostBecause, TAKEN } from "../../../src/daemon/foundations/delivery";
@@ -106,7 +107,7 @@ describe("a connection to a daemon built in this worker", () => {
   };
 
   const answered = async (opened: Opened): Promise<Response> => {
-    await until(() => opened.received.length > 0, "the connection's answer");
+    await opened.waitFor(() => opened.received.length > 0, "the connection's answer");
     return opened.received[0]!;
   };
 
@@ -123,7 +124,7 @@ describe("a connection to a daemon built in this worker", () => {
   const showing = async (opened: Opened, text: string): Promise<string> => {
     const frames = () => opened.received.map(drawn);
     let shown: string | undefined;
-    await until(
+    await opened.waitFor(
       () =>
         (shown = frames().find((frame) => frame.includes(text))) !== undefined,
       () => `a frame showing "${text}"; received:\n${frames().join("\n")}`,
@@ -326,7 +327,7 @@ describe("a connection to a daemon built in this worker", () => {
     // once the answer has flushed, which may be after its client read it, so
     // the case waits for the confirmation itself.
     await rendered(running, "warning-draw");
-    await until(
+    await eventually(
       async () => (await held())?.answered === true,
       "the delivered reply's answer of the third report",
     );
@@ -349,7 +350,10 @@ describe("a connection to a daemon built in this worker", () => {
       } as Request);
       const pane = await showing(feed, "a drawn mark");
       expect(pane).toMatch(/⚠\s+1/);
-      expect(await held()).toMatchObject({ revision: 1, answered: true });
+      await eventually(async () => {
+        const warning = await held();
+        return warning?.revision === 1 && warning.answered;
+      }, "the daemon to confirm the pane's displayed warning");
     } finally {
       feed.client.destroy();
     }

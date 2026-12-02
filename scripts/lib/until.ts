@@ -83,6 +83,13 @@ export async function holdsWithinBudget(
   reached: Condition,
   budgetMs: number,
 ): Promise<boolean> {
+  return withBudget((end) => holdsWithin(reached, end), budgetMs);
+}
+
+export async function withBudget<T>(
+  wait: (end: AbortSignal) => Promise<T>,
+  budgetMs: number,
+): Promise<T> {
   const budget = new AbortController();
   const waited = new AbortController();
   void sleep(budgetMs, undefined, { signal: waited.signal }).then(
@@ -91,7 +98,7 @@ export async function holdsWithinBudget(
     () => {},
   );
   try {
-    return await holdsWithin(reached, budget.signal);
+    return await wait(budget.signal);
   } finally {
     waited.abort();
   }

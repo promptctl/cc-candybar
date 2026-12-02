@@ -2,7 +2,8 @@ import { writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 
-import { until } from "../../scripts/lib/until";
+import { ObservedChanges } from "../../scripts/lib/observed-changes";
+import { untilTestEnds } from "./test-end";
 
 // Reads the tmux session name, which the payload awaits from a `tmux` spawn
 // (src/daemon/cache/tmux.ts): the stub below.
@@ -55,17 +56,23 @@ export async function tmuxStub(dir: string): Promise<TmuxStub> {
   // [LAW:no-silent-failure] A stub that hangs up before its gate opens says
   // how, for the open that finds it gone.
   const asks: Ask[] = [];
+  const connections = new ObservedChanges();
   const server = net.createServer((socket) => {
     const ask: Ask = { socket, hungUp: null };
     socket.on("error", (err) => (ask.hungUp = err.message));
     socket.on("close", () => (ask.hungUp ??= "hung up"));
     asks.push(ask);
+    connections.notify();
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject).listen(path.join(dir, "gate"), resolve);
   });
   return {
-    asked: (n) => until(() => asks.length >= n, `tmux stub #${n} asking`),
+    asked: (n) =>
+      untilTestEnds(
+        (end) => connections.until(() => asks.length >= n, end),
+        `tmux stub #${n} asking`,
+      ),
     open: (n) =>
       new Promise((resolve, reject) => {
         const ask = asks[n - 1];

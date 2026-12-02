@@ -28,7 +28,7 @@ import { COLOR_COMPATIBILITIES } from "../../../src/themes/policy.js";
 import { fieldsOf } from "../../../src/utils/logfmt.js";
 import { measured, type Benchmark, type Series } from "../types.js";
 import { msOf } from "../log-event.js";
-import { until } from "../../lib/until.js";
+import { until, withBudget } from "../../lib/until.js";
 import { inWorld, type Session, type World } from "../world.js";
 
 const COLUMNS = 120;
@@ -109,6 +109,18 @@ async function run(world: World, { field, shows }: Case, samples: number) {
   const pane = observePane(
     world.clientEnv(COLUMNS).CC_CANDYBAR_SOCKET!,
     session.id,
+    (wait, what) =>
+      withBudget(async (end) => {
+        try {
+          await wait(end);
+        } catch (error) {
+          if (!end.aborted) throw error;
+          throw new Error(
+            `${what()} did not arrive within ${REPLY_BUDGET_MS}ms`,
+            { cause: error },
+          );
+        }
+      }, REPLY_BUDGET_MS),
   );
   // The time of the first frame at or after `since` that shows `text`.
   const shown = async (text: string, since: number): Promise<number> =>

@@ -12,24 +12,38 @@ import {
 } from "../../src/daemon/client-frames.js";
 import type { Response } from "../../src/daemon/foundations/protocol.js";
 import { systemTimekeeper } from "./system-clock.js";
-import { until } from "./until.js";
+import { ObservedChanges } from "./observed-changes.js";
+
+type FrameWait = (
+  wait: (end: AbortSignal) => Promise<void>,
+  what: () => string,
+) => Promise<void>;
 
 export const urlsOfAnsi = (output: string): string[] =>
   decodeAnsi(output).spans.flatMap(({ style }) =>
     style instanceof Style && style.link !== undefined ? [style.link] : [],
   );
 
-export function observePane(sockPath: string, session: string) {
+export function observePane(
+  sockPath: string,
+  session: string,
+  within: FrameWait,
+) {
   // Each message with the time it arrived, on the machine's monotonic clock.
   const frames: Array<{ readonly message: Response; readonly at: number }> = [];
+  const changes = new ObservedChanges();
   let ended: StreamEnd | null = null;
   const stream = openFrameStream(
     sockPath,
     session,
     "pane",
-    (message) => frames.push({ message, at: systemTimekeeper.monotonic() }),
+    (message) => {
+      frames.push({ message, at: systemTimekeeper.monotonic() });
+      changes.notify();
+    },
     (end) => {
       ended = end;
+      changes.notify();
     },
   );
   const outputs = () =>
@@ -48,7 +62,11 @@ export function observePane(sockPath: string, session: string) {
       );
     const seen = () =>
       `${wanted} (last pane message: ${JSON.stringify(ended ?? frames.at(-1)?.message)})`;
-    await until(() => found() !== undefined || ended !== null, seen);
+    await within(
+      (end) =>
+        changes.until(() => found() !== undefined || ended !== null, end),
+      seen,
+    );
     const match = found();
     if (match === undefined) throw new Error(seen());
     return match;

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { ObservedChanges } from "../scripts/lib/observed-changes";
 import { holdsWithin, until } from "../scripts/lib/until";
 import { eventually } from "./helpers/test-end";
 
@@ -80,4 +81,25 @@ test("a probe that throws fails the wait with its own error", async () => {
   await expect(
     eventually(() => Promise.reject(lost), "the server's answer"),
   ).rejects.toBe(lost);
+});
+
+test("readers of one notification see retained answers, and aborting one reader leaves the others waiting", async () => {
+  const changes = new ObservedChanges();
+  const end = new AbortController();
+  const gone = new AbortController();
+  let count = 1;
+  await changes.until(() => count === 1, end.signal);
+  const second = changes.until(() => count >= 2, end.signal);
+  const third = changes.until(() => count >= 3, end.signal);
+  const interrupted = expect(
+    changes.until(() => false, gone.signal),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  gone.abort();
+  await interrupted;
+  count = 2;
+  changes.notify();
+  await second;
+  count = 3;
+  changes.notify();
+  await third;
 });
