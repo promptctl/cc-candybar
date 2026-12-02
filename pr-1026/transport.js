@@ -62889,6 +62889,8 @@ function* templateBlocks(template) {
     }
     if (i >= template.length) return;
     yield {
+      open: open2,
+      after: i + 2,
       text: block,
       at: (index) => {
         let [from, to] = spans[0];
@@ -62901,20 +62903,24 @@ function* templateBlocks(template) {
 }
 var PATH = `${IDENTIFIER_TOKEN}(?:\\.${IDENTIFIER_TOKEN})*`;
 var OPERAND_RE = new RegExp(
-  `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)]|$)`
+  `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)|]|$)`
 );
 function operandAt(text6, dot, root) {
-  const m = OPERAND_RE.exec(text6.trimStart());
+  const input = text6.trimStart();
+  const wrapped2 = /^(\(+)\s*([^() |]+)\s*(\)+)(?=[\s)|]|$)/.exec(input);
+  const path34 = wrapped2 && wrapped2[1].length === wrapped2[3].length ? wrapped2[2] : input;
+  const m = OPERAND_RE.exec(path34);
   if (m === null) return null;
   const [base, field] = m[1] !== void 0 ? [root, m[2]] : [dot, m[3]];
   if (base === null) return null;
   return field === void 0 ? base : `${base}${field}.`;
 }
 var KEYWORD_RE = /^(\w+)\b\s*([\s\S]*)$/;
+var codeOf = (block) => block.text.replace(/^-(?=\s)|(?<=\s)-$/g, "").trim();
 function* scopedBlocks(template, root) {
   const stack = [root];
   for (const block of templateBlocks(template)) {
-    const code = block.text.replace(/^-(?=\s)/, "").trim();
+    const code = codeOf(block);
     const [, keyword = "", rest2 = ""] = KEYWORD_RE.exec(code) ?? [];
     const top = stack[stack.length - 1];
     const outer = stack.length > 1 ? stack[stack.length - 2] : top;
@@ -62935,6 +62941,13 @@ function* scopedBlocks(template, root) {
       stack.push(null);
   }
 }
+function literalName(spelling) {
+  if (spelling[0] === "`" || !spelling.includes("\\"))
+    return spelling.slice(1, -1);
+  return SYNTAX_ENGINE.parse(
+    `{{ include ${spelling} . }}`
+  ).referencedCalls()[0].args[0];
+}
 var HELPER_KEYWORD_RE = /(?<![.$])\b(template|include)\s+$/;
 var PIPED_PATH_RE = new RegExp(
   `(?:^|\\(|:=|=|\\b(?:if|with|range)\\s+)\\s*((?:\\$?\\.(?:${PATH})?|\\$))\\s*\\|\\s*$`
@@ -62949,7 +62962,8 @@ function* helperCalls(code, dot, root) {
       const fromPipe = keyword[1] === "include" && /^(?:$|[)|])/.test(after);
       const data = fromPipe ? PIPED_PATH_RE.exec(code.slice(0, cursor + keyword.index))?.[1] ?? "" : after;
       yield {
-        name: s[0].slice(1, -1),
+        name: literalName(s[0]),
+        spelling: s[0],
         at: operandAt(data, dot, root),
         index: s.index
       };
@@ -62957,13 +62971,57 @@ function* helperCalls(code, dot, root) {
     cursor = s.index + s[0].length;
   }
 }
+function declaredBodies(template) {
+  const bodies = /* @__PURE__ */ new Map();
+  if (!template.includes("define")) return { entry: template, bodies };
+  let current = { entry: "", start: 0 };
+  const stack = [];
+  for (const block of templateBlocks(template)) {
+    const [, keyword, rest2] = KEYWORD_RE.exec(codeOf(block)) ?? [];
+    if (keyword === "end") {
+      const closed2 = stack.pop();
+      if (closed2) {
+        bodies.set(
+          closed2.name,
+          current.entry + template.slice(current.start, block.open)
+        );
+        current = closed2.parent;
+        current.start = block.after;
+      }
+    } else if (keyword === "define") {
+      const literal = rest2?.match(STRING_LITERAL_RE)?.[0];
+      if (!literal) continue;
+      current.entry += template.slice(current.start, block.open);
+      stack.push({ name: literalName(literal), parent: current });
+      current = { entry: "", start: block.after };
+    } else if (keyword === "range" || keyword === "if" || keyword === "with" || keyword === "block") {
+      stack.push(null);
+    }
+  }
+  return { entry: current.entry + template.slice(current.start), bodies };
+}
+var inheritedBodies = /* @__PURE__ */ new WeakMap();
+function bodiesOf(helpers) {
+  const known = inheritedBodies.get(helpers);
+  if (known) return known;
+  const bodies = /* @__PURE__ */ new Map();
+  for (const [name, source] of Object.entries(helpers)) {
+    const split4 = declaredBodies(source);
+    bodies.set(name, split4.entry);
+    for (const [nested, body] of split4.bodies) bodies.set(nested, body);
+  }
+  inheritedBodies.set(helpers, bodies);
+  return bodies;
+}
 function* callGraphBlocks(template, helpers) {
   const walked = /* @__PURE__ */ new Set();
+  const local = declaredBodies(template);
+  const shared = bodiesOf(helpers);
   function* walk3(src, root, via, chain) {
     for (const { code, dot } of [...scopedBlocks(src, root)]) {
       yield { code, dot, root, via };
       for (const call of [...helperCalls(code, dot, root)]) {
-        const body = Object.hasOwn(helpers, call.name) ? helpers[call.name] : void 0;
+        const body = local.bodies.get(call.name) ?? shared.get(call.name);
         const key = `${call.name}\0${call.at ?? "\0"}`;
         if (body === void 0 || chain.has(call.name) || walked.has(key))
           continue;
@@ -62972,7 +63030,7 @@ function* callGraphBlocks(template, helpers) {
       }
     }
   }
-  yield* walk3(template, "", null, /* @__PURE__ */ new Set());
+  yield* walk3(local.entry, "", null, /* @__PURE__ */ new Set());
 }
 function perTemplate(answer2) {
   const answers = /* @__PURE__ */ new Map();
@@ -63085,7 +63143,7 @@ var SELF_REF_RE = (self2) => new RegExp(`(?<![A-Za-z0-9_)$])(\\$?)\\.${self2}(?!
 function bindSelf(template, self2, ns) {
   const refRe = SELF_REF_RE(self2);
   const named2 = ownedBy(self2);
-  const starts = [];
+  const edits = /* @__PURE__ */ new Map();
   for (const { dot, block } of scopedBlocks(template, "")) {
     const code = block.text.replace(
       STRING_LITERAL_RE,
@@ -63093,17 +63151,26 @@ function bindSelf(template, self2, ns) {
     );
     for (const r of code.matchAll(refRe)) {
       const base = r[1] === "$" ? "" : dot;
-      if (base === "") starts.push(block.at(r.index + r[1].length + 1));
+      if (base === "")
+        edits.set(block.at(r.index + r[1].length + 1), {
+          length: self2.length,
+          value: ns
+        });
     }
-    for (const { name, index } of [
-      ...helperCalls(block.text, dot, ""),
-      ...actionBindings(block.text)
-    ]) {
-      if (named2(name)) starts.push(block.at(index + 1));
+    for (const { name, index, spelling } of helperCalls(block.text, dot, "")) {
+      if (named2(name))
+        edits.set(block.at(index), {
+          length: spelling.length,
+          value: JSON.stringify(ns + name.slice(self2.length))
+        });
+    }
+    for (const { name, index } of actionBindings(block.text)) {
+      if (named2(name))
+        edits.set(block.at(index + 1), { length: self2.length, value: ns });
     }
   }
-  return [...new Set(starts)].sort((a, b) => b - a).reduce(
-    (t2, start) => t2.slice(0, start) + ns + t2.slice(start + self2.length),
+  return [...edits].sort(([a], [b]) => b - a).reduce(
+    (text6, [at, edit]) => text6.slice(0, at) + edit.value + text6.slice(at + edit.length),
     template
   );
 }
@@ -81668,6 +81735,69 @@ var PresentedFrames = class {
 // src/dsl/render.ts
 init_globals();
 
+// src/config/loader/template-scope.ts
+init_globals();
+function literalIncludes(template) {
+  return template.referencedCalls().flatMap(
+    (call) => call.name === "include" && typeof call.args[0] === "string" ? [call.args[0]] : []
+  );
+}
+function compileHelpers(bodies, errorPath, inherit) {
+  let defines = inherit?.defines ?? Defines.EMPTY;
+  const includes3 = new Map(inherit?.literalIncludes);
+  for (const [name, body] of Object.entries(bodies)) {
+    try {
+      const parsed2 = SYNTAX_ENGINE.parse(
+        `{{ define "${name}" }}${body}{{ end }}`,
+        defines
+      );
+      defines = parsed2.defines();
+      const names = literalIncludes(parsed2);
+      if (names.length)
+        includes3.set(name, { path: `${errorPath}.${name}`, names });
+    } catch (e) {
+      throw new Error(
+        `Template parse error in ${errorPath}.${name}: ${e.message}`,
+        { cause: e }
+      );
+    }
+  }
+  return {
+    defines,
+    localNames: inherit ? Object.keys(bodies) : [],
+    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
+    literalIncludes: includes3
+  };
+}
+var sharedScopes = /* @__PURE__ */ new WeakMap();
+function sharedHelpers(bodies) {
+  const known = sharedScopes.get(bodies);
+  if (known) return known;
+  const scope = compileHelpers(bodies, "helpers");
+  sharedScopes.set(bodies, scope);
+  return scope;
+}
+function parseInScope(engine, src, scope) {
+  const parsed2 = engine.parse(src, scope?.defines);
+  const defines = parsed2.defines();
+  const check = (names, via) => {
+    for (const name of names) {
+      if (!defines.has(name))
+        throw new Error(`include: template "${name}" is not defined${via}`);
+    }
+  };
+  check(literalIncludes(parsed2), "");
+  if (scope?.literalIncludes.size) {
+    const names = templateHelperCalls(src, scope.bodies);
+    const reachable = includesComputedName(src, scope.bodies) ? /* @__PURE__ */ new Set([...names, ...scope.localNames]) : names;
+    for (const name of reachable) {
+      const called2 = scope.literalIncludes.get(name);
+      if (called2) check(called2.names, ` in ${called2.path}`);
+    }
+  }
+  return parsed2;
+}
+
 // src/config/shell-env.ts
 init_globals();
 var SHELL_BASE_ENV = [
@@ -82811,7 +82941,7 @@ var SourceRegistry = class _SourceRegistry {
   // (one that reads the instant: src/config/loader/projections.ts) is derived
   // again by every read, at the draw in progress.
   declareTemplate(name, template, opts) {
-    const parsedTpl = this.engine.parse(template);
+    const parsedTpl = parseInScope(this.engine, template, opts.helpers);
     this.declareDerived(
       name,
       opts.type,
@@ -82976,7 +83106,11 @@ var SourceRegistry = class _SourceRegistry {
       case "watch_file":
         return () => ok({ kind: "watch_file", path: policy.path });
       case "key": {
-        const parsedKey = this.engine.parse(policy.template);
+        const parsedKey = parseInScope(
+          this.engine,
+          policy.template,
+          policy.helpers
+        );
         return this.answeredUnder(name, () => {
           try {
             return ok(
@@ -86335,14 +86469,14 @@ function decoratedStyles(ref, node, palette, region, drawnAt) {
 }
 
 // src/dsl/render.ts
-function toCachePolicy(cache2) {
+function toCachePolicy(cache2, helpers) {
   if ("ttl" in cache2)
     return { kind: "ttl", durationMs: parseDuration(cache2.ttl) };
   if ("watch_file" in cache2)
     return { kind: "watch_file", path: cache2.watch_file };
   if ("depends_on" in cache2)
     return { kind: "depends_on", varNames: cache2.depends_on };
-  if ("key" in cache2) return { kind: "key", template: cache2.key };
+  if ("key" in cache2) return { kind: "key", template: cache2.key, helpers };
   if ("never" in cache2) return { kind: "never" };
   throw new Error(
     `Unknown CacheDecl discriminator \u2014 loader invariant violated: ${JSON.stringify(cache2)}`
@@ -86362,7 +86496,7 @@ function toSourceParse(parse3, dflt) {
       return { kind: "text", default: dflt };
   }
 }
-function declareOne(registry2, name, decl, cwd2, derivation) {
+function declareOne(registry2, name, decl, cwd2, derivation, helpers) {
   switch (decl.kind) {
     case "literal":
       registry2.declareLiteral(name, decl.value);
@@ -86391,7 +86525,7 @@ function declareOne(registry2, name, decl, cwd2, derivation) {
     case "file":
       registry2.declareFile(name, decl.path, {
         readMode: decl.readMode,
-        cache: toCachePolicy(decl.cache),
+        cache: toCachePolicy(decl.cache, helpers),
         parse: toSourceParse(decl.parse, decl.default)
       });
       break;
@@ -86399,12 +86533,13 @@ function declareOne(registry2, name, decl, cwd2, derivation) {
       registry2.declareShell(name, decl.command, {
         cwd: cwd2,
         env: shellEnvOf(decl.env),
-        cache: toCachePolicy(decl.cache),
+        cache: toCachePolicy(decl.cache, helpers),
         parse: toSourceParse(decl.parse, decl.default)
       });
       break;
     case "template":
       registry2.declareTemplate(name, decl.template, {
+        helpers,
         type: decl.type,
         varDefault: decl.default,
         derivation
@@ -86433,37 +86568,6 @@ function declareOne(registry2, name, decl, cwd2, derivation) {
       break;
     }
   }
-}
-function literalIncludes(template) {
-  return template.referencedCalls().flatMap(
-    (call) => call.name === "include" && typeof call.args[0] === "string" ? [call.args[0]] : []
-  );
-}
-function compileHelpers(engine, bodies, errorPath, inherit) {
-  let defines = inherit?.defines ?? Defines.EMPTY;
-  const includes3 = new Map(inherit?.literalIncludes);
-  for (const [name, body] of Object.entries(bodies)) {
-    try {
-      const parsed2 = engine.parse(
-        `{{ define "${name}" }}${body}{{ end }}`,
-        defines
-      );
-      defines = parsed2.defines();
-      const names = literalIncludes(parsed2);
-      if (names.length)
-        includes3.set(name, { path: `${errorPath}.${name}`, names });
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${errorPath}.${name}: ${e.message}`,
-        { cause: e }
-      );
-    }
-  }
-  return {
-    defines,
-    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
-    literalIncludes: includes3
-  };
 }
 var compileAlone = (_key, input) => compileDslConfig(input);
 function registerCompiled(config, registry2, cwd2, compile, scopes = EVERY_SCOPE) {
@@ -86512,6 +86616,7 @@ function compileKey(input) {
 function declareDslVariables(config, registry2, cwd2, scopes) {
   const scopeOf3 = variableScopes(config);
   const projections = projectionsOf(config);
+  const helpers = sharedHelpers(config.helpers);
   const loadWarnings = [];
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf3.get(name))) continue;
@@ -86521,7 +86626,8 @@ function declareDslVariables(config, registry2, cwd2, scopes) {
         name,
         decl,
         cwd2,
-        projections.has(name) ? "projection" : "computed"
+        projections.has(name) ? "projection" : "computed",
+        helpers
       );
     } catch (err) {
       loadWarnings.push(
@@ -86597,24 +86703,10 @@ function compileDslConfig({
     },
     drawnAt
   });
-  const helpers = compileHelpers(engine, config.helpers, "helpers");
+  const helpers = sharedHelpers(config.helpers);
   const sources = /* @__PURE__ */ new Map();
   const parse3 = (src, scope = helpers) => {
-    const parsed2 = engine.parse(src, scope.defines);
-    const defines = parsed2.defines();
-    const check = (names, via) => {
-      for (const name of names) {
-        if (!defines.has(name))
-          throw new Error(`include: template "${name}" is not defined${via}`);
-      }
-    };
-    check(literalIncludes(parsed2), "");
-    if (scope.literalIncludes.size) {
-      for (const name of templateHelperCalls(src, scope.bodies)) {
-        const called2 = scope.literalIncludes.get(name);
-        if (called2) check(called2.names, ` in ${called2.path}`);
-      }
-    }
+    const parsed2 = parseInScope(engine, src, scope);
     sources.set(parsed2, src);
     return parsed2;
   };
@@ -86637,12 +86729,7 @@ function compileDslConfig({
     null
   );
   for (const [segName, seg2] of Object.entries(config.segments)) {
-    const segDefines = seg2.partials === void 0 ? helpers : compileHelpers(
-      engine,
-      seg2.partials,
-      `segments.${segName}.partials`,
-      helpers
-    );
+    const segDefines = seg2.partials === void 0 ? helpers : compileHelpers(seg2.partials, `segments.${segName}.partials`, helpers);
     const segParse = (src) => parse3(src, segDefines);
     const parseField = (src, field, read3 = seg2.partials === void 0 ? parseShared : segParse) => {
       try {
