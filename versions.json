@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f2180d17bd1b6c22749c289c262e88c2dff31d20",
-      "timestamp": "2026-12-02T19:05:15.923Z",
+      "sha": "9f2f7c924d31a8ffcb0c21430e6ac78b9e98c527",
+      "timestamp": "2026-12-02T19:14:40.800Z",
       "commits": [
         {
-          "sha": "f2180d17bd1b6c22749c289c262e88c2dff31d20",
+          "sha": "9f2f7c924d31a8ffcb0c21430e6ac78b9e98c527",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T11:38:01-07:00",
-          "message": "fix: explain failures with empty error messages (#1016)"
+          "timestamp": "2026-12-02T12:02:25-07:00",
+          "message": "fix: ignore zero-byte managed settings when recording the host bundle (#1017)"
         }
       ]
     }
