@@ -1010,8 +1010,8 @@ describe("ManagedStorage cleanup", () => {
       "the sweep's event",
     );
     expect(fs.readdirSync(r.folder).sort()).toEqual([
-      "referenced-old.json",
       "old-notes.txt",
+      "referenced-old.json",
       "young.json",
     ]);
     expect(r.lines).toContainEqual(
