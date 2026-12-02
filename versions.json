@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1027",
+      "ref": "refs/pull/1027/merge",
+      "sha": "c4887b4a61f800a6da021bace662180d953be511",
+      "timestamp": "2026-12-02T23:19:56.072Z",
+      "commits": [
+        {
+          "sha": "c4887b4a61f800a6da021bace662180d953be511",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T16:18:47-07:00",
+          "message": "Merge 4c4009d5b8e052ccebf66db24fb8975d9b86806e into a21088fc1fa4b06c908ca28f70c9e57dca66dd43\n"
+        },
+        {
+          "sha": "4c4009d5b8e052ccebf66db24fb8975d9b86806e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T16:18:24-07:00",
+          "message": "docs: align authoring and source comments with current behavior\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1026",
       "ref": "refs/pull/1026/merge",
       "sha": "f7169637e2b0159d54c0b4c42f8fd8aa6b9dbe73",
