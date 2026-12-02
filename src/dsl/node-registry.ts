@@ -355,6 +355,7 @@ export interface NodeRenderCtx {
   // A source whose value this frame drew as not answered yet, and what it is
   // pending for.
   waited(read: PendingRead): void;
+  wrappedWidths(cell: LaidCell): readonly number[] | undefined;
   // The styles the placement's region deals it in `palette`, its authored
   // colours unread.
   decorations(node: CompiledSegmentNode, palette: Palette): SegmentStyles;
@@ -1117,18 +1118,18 @@ function waitingRows(
   // the lead and trail it lays around it. One that drew no row of its own — a
   // trigger whose row rose to lead the body it opens `above` — stands as one
   // cell, as in a cold view, so it still leads that body.
-  const rows: ReadonlyArray<ReadonlyArray<number | "auto">> =
+  const rows: ReadonlyArray<ReadonlyArray<LaidCell | undefined>> =
     last === undefined || last.drawing.own.length === 0
-      ? [["auto"]]
-      : last.drawing.own.map((line) =>
-          line.cells.map((cell) => cell.text.cellLength),
-        );
+      ? [[undefined]]
+      : last.drawing.own.map((line) => line.cells);
   return {
     styles,
-    inline: rows.map((widths, nth) => ({
-      cells: widths.flatMap((width, i) => {
+    inline: rows.map((cells, nth) => ({
+      cells: cells.flatMap((previous, i) => {
         const first = nth === 0 && i === 0;
-        return applySegmentLayout(
+        const widths = previous && ctx.wrappedWidths(previous);
+        const width = widths ? "auto" : (previous?.text.cellLength ?? "auto");
+        const laid = applySegmentLayout(
           fragmentsToCells([new RichText(first ? LOADING_GLYPH : " ")], style),
           {
             ...layoutOf(style),
@@ -1139,6 +1140,9 @@ function waitingRows(
             trail: first ? trail : [],
           },
         );
+        return widths
+          ? laid.map((cell) => ({ ...cell, pendingWidths: widths }))
+          : laid;
       }),
       band: "own",
       place: "flow",

@@ -172,6 +172,8 @@ export function sizeCell(cell: RichText, width: number, how: CellSizing): void {
 // shape in the walk: `composeBlocks` is generic over what a line's cells are, so
 // it carries the demand through every container level without knowing it exists.
 export interface LaidCell {
+  // A waiting cell holds the widths of its last presented strip items.
+  readonly pendingWidths?: readonly number[];
   readonly text: RichText;
   readonly fill?: CellSizing;
   // The placement the cell belongs to and the effect it wears — the bar's or
