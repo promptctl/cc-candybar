@@ -2,88 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1021",
-      "ref": "refs/pull/1021/merge",
-      "sha": "239704560e4a1b43cd2cd75158c86ad70f295a65",
-      "timestamp": "2026-12-02T21:17:37.389Z",
-      "commits": [
-        {
-          "sha": "239704560e4a1b43cd2cd75158c86ad70f295a65",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T21:15:43Z",
-          "message": "Merge 0d193258dd829adc9ebb3a26df63d898de64409d into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
-        },
-        {
-          "sha": "0d193258dd829adc9ebb3a26df63d898de64409d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T14:15:32-07:00",
-          "message": "Accept typed protocol requests at the test exchange boundary\n"
-        },
-        {
-          "sha": "aedbafb59dc1a1ded4337b5cfed7c1737f5de2df",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T14:14:58-07:00",
-          "message": "Close a test request transport when decoding its reply fails\n"
-        },
-        {
-          "sha": "bbc5893acecfa3ff9639f9d59c2594d1e619247a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T14:12:58-07:00",
-          "message": "Release request cancellation when the client receives its reply\n"
-        },
-        {
-          "sha": "4d47113d7a9c8c13af6f182f4a719b10edc18441",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T14:09:00-07:00",
-          "message": "Tie raw test requests and pane exit observations to the test lifetime\n"
-        },
-        {
-          "sha": "8141ec8d3fc8f3f3f65fc3e20dd8729eb425e420",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T14:06:48-07:00",
-          "message": "Stop in-flight render sockets and hook waits at their actual owner’s end\n"
-        },
-        {
-          "sha": "acc0193ab35d32b766fb7684814dfdb5508794ae",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T14:01:14-07:00",
-          "message": "Bind test waits to their producer, clock, or owning Jest scope\n"
-        },
-        {
-          "sha": "a3d2fbb0c2303ba7b9422d19a0e44f5d4a5b8100",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T13:45:18-07:00",
-          "message": "Await recorded pane frames and connection replies at their source\n"
-        },
-        {
-          "sha": "2f6f9867747bd63d2b74d2058789b2fca01ae107",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T13:42:33-07:00",
-          "message": "Stop pending test daemon acquisition and readiness at the owner’s end\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7cd7a3de6a2aa853e5fe443261d0f18e38c92da9",
-      "timestamp": "2026-12-02T20:36:52.276Z",
+      "sha": "1d2fdb9cdf07339b2c69372af51ee2e10b3e1cc5",
+      "timestamp": "2026-12-02T21:19:54.563Z",
       "commits": [
         {
-          "sha": "7cd7a3de6a2aa853e5fe443261d0f18e38c92da9",
+          "sha": "1d2fdb9cdf07339b2c69372af51ee2e10b3e1cc5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T13:35:30-07:00",
-          "message": "test: verify tmux behavior without starting a server (#1020)\n\n* test: drive pane and window behavior without tmux servers\n\n* test: exercise tmux observer lifetimes at the command boundary\n\n* test: give packaged dev tools an absent tmux server\n\n* test: check the tmux commands and run the emitted pane launch"
+          "timestamp": "2026-12-02T14:18:38-07:00",
+          "message": "test: bind asynchronous waits to their owner and completion signal (#1021)\n\n* Stop pending test daemon acquisition and readiness at the owner’s end\n\n* Await recorded pane frames and connection replies at their source\n\n* Bind test waits to their producer, clock, or owning Jest scope\n\n* Stop in-flight render sockets and hook waits at their actual owner’s end\n\n* Tie raw test requests and pane exit observations to the test lifetime\n\n* Release request cancellation when the client receives its reply\n\n* Close a test request transport when decoding its reply fails\n\n* Accept typed protocol requests at the test exchange boundary"
         }
       ]
     }
