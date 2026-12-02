@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "7fd7a868511489c2dac2db59823c9b5f4a94cc5b",
+      "timestamp": "2026-12-02T19:27:36.822Z",
+      "commits": [
+        {
+          "sha": "7fd7a868511489c2dac2db59823c9b5f4a94cc5b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-02T19:17:59Z",
+          "message": "chore(release): set `package.json` to 1.246.6\n\n## [1.246.6](https://github.com/promptctl/cc-candybar/compare/v1.246.5...v1.246.6) (2026-12-02)\n\n### Bug Fixes\n\n* explain failures with empty error messages ([#1016](https://github.com/promptctl/cc-candybar/issues/1016)) ([f2180d1](https://github.com/promptctl/cc-candybar/commit/f2180d17bd1b6c22749c289c262e88c2dff31d20))\n* honor multi-week timer deadlines at the clock boundary ([#1015](https://github.com/promptctl/cc-candybar/issues/1015)) ([b00c2b7](https://github.com/promptctl/cc-candybar/commit/b00c2b73c1350d993c69fd0caaf84124a38261b0))\n* ignore zero-byte managed settings when recording the host bundle ([#1017](https://github.com/promptctl/cc-candybar/issues/1017)) ([9f2f7c9](https://github.com/promptctl/cc-candybar/commit/9f2f7c924d31a8ffcb0c21430e6ac78b9e98c527))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1018",
       "ref": "refs/pull/1018/merge",
       "sha": "5f8b3d5a222b7344f16f0616327965e951aa2b67",
@@ -20,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-02T12:14:05-07:00",
           "message": "fix: hold wrapped placement geometry while pending\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9f2f7c924d31a8ffcb0c21430e6ac78b9e98c527",
-      "timestamp": "2026-12-02T19:14:40.800Z",
-      "commits": [
-        {
-          "sha": "9f2f7c924d31a8ffcb0c21430e6ac78b9e98c527",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T12:02:25-07:00",
-          "message": "fix: ignore zero-byte managed settings when recording the host bundle (#1017)"
         }
       ]
     }
