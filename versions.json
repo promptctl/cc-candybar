@@ -4,15 +4,22 @@
     {
       "version": "pr-1021",
       "ref": "refs/pull/1021/merge",
-      "sha": "3a4efc3d69b9ebd017848c84c552ae0a1da8fcb3",
-      "timestamp": "2026-12-02T21:16:25.515Z",
+      "sha": "239704560e4a1b43cd2cd75158c86ad70f295a65",
+      "timestamp": "2026-12-02T21:17:37.389Z",
       "commits": [
         {
-          "sha": "3a4efc3d69b9ebd017848c84c552ae0a1da8fcb3",
+          "sha": "239704560e4a1b43cd2cd75158c86ad70f295a65",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T21:15:14Z",
-          "message": "Merge aedbafb59dc1a1ded4337b5cfed7c1737f5de2df into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
+          "timestamp": "2026-12-02T21:15:43Z",
+          "message": "Merge 0d193258dd829adc9ebb3a26df63d898de64409d into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
+        },
+        {
+          "sha": "0d193258dd829adc9ebb3a26df63d898de64409d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:15:32-07:00",
+          "message": "Accept typed protocol requests at the test exchange boundary\n"
         },
         {
           "sha": "aedbafb59dc1a1ded4337b5cfed7c1737f5de2df",
