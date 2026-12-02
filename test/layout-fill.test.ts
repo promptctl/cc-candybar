@@ -341,11 +341,33 @@ describe("a cell wider than a line wraps across lines", () => {
     const trail = new RichText("✕ ");
     const link = new Style({ link: "cc-candybar://remove" });
     trail.stylize(link, 0, 1);
-    const pending = { ...painted(" …         "), trail, pendingWidths: [6, 7] };
+    const pending = { ...painted(" … "), trail, pendingWidths: [6, 7] };
     const pieces = fitRow([pending], opts({ width: 10 }));
     expect(pieces.map(({ owner }) => owner.plain)).toEqual([" …    ", "     ✕ "]);
     expect(pieces[0]!.owner.spans.some(({ style }) => style === link)).toBe(false);
     expect(pieces[1]!.owner.spans.some(({ style }) => style === link)).toBe(true);
+  });
+
+  test("a wide clickable suffix fits from the trailing edge of its pending footprint", () => {
+    const trail = new RichText("界界X");
+    const link = new Style({ link: "cc-candybar://last" });
+    trail.stylize(link, 2, 3);
+    const options = opts({ width: 6, padding: 1 });
+    const ready = fitRow([{ ...painted("aaaaaaaa"), trail }], options);
+    const widths = ready.map(({ owner }) => owner.cellLength);
+    const pending = fitRow([{ ...painted("…"), trail, pendingWidths: widths }], options);
+    expect(pending.map(({ owner }) => owner.cellLength)).toEqual(widths);
+    expect(pending.map(({ owner }) => owner.plain).join("").replace(/ /g, "")).toBe("…界界X");
+    expect(pending.at(-1)!.owner.spans.some(({ style }) => style === link)).toBe(true);
+  });
+
+  test("current controls can outgrow the held widths without losing a hit target", () => {
+    const trail = new RichText("new control");
+    const link = new Style({ link: "cc-candybar://new" });
+    trail.stylize(link, 4, 11);
+    const pieces = fitRow([{ ...painted("…"), trail, pendingWidths: [3, 3] }], opts({ width: 10 }));
+    expect(pieces.map(({ owner }) => owner.plain).join("").replace(/ /g, "")).toBe("…newcontrol");
+    expect(pieces.some(({ owner }) => owner.spans.some(({ style }) => style === link))).toBe(true);
   });
 
   test("an unpainted cell that fits as drawn stays whole", () => {

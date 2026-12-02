@@ -87,21 +87,37 @@ function dividedToLine(
   });
 }
 
-// The placeholder already carries this frame's marker and clickable affixes.
-// Slice it into the column widths the accepted strip actually drew; blank
-// continuations then reach FlexStrip as real items, like the words they replace.
+// A pending value wears its current controls. Anchor the trail at the right
+// edge: a wide control that straddles a piece boundary moves left whole, with
+// the space on its left. Fill from the other edge with the lead and marker.
 function placeholderPieces(
-  item: RowItem,
+  cell: LaidCell,
   widths: readonly number[],
-): RowItem[] {
-  const text = item.owner;
+): RowItem[] | undefined {
+  const { text, placement, lead } = cell;
+  let trail = cell.trail?.copy().expandTabs();
+  const tails = widths.map(() => text.blankCopy());
+  for (let i = widths.length - 1; i >= 0 && trail?.plain; --i) {
+    const tail = trail
+      .copy()
+      .truncate(widths[i]!, { mode: "left", marker: "" });
+    tails[i] = tail;
+    trail = trail.slice(0, trail.plain.length - tail.plain.length);
+  }
+  const head = stripItem({ text, placement, lead }).copy().expandTabs();
   let at = 0;
-  return widths.map((width) => {
-    const end = at + cellFit(text.plain.slice(at), asCellCol(width)).length;
-    const piece = text.slice(at, end);
+  const pieces = widths.map((width, i) => {
+    const tail = tails[i]!;
+    const room = width - tail.cellLength;
+    const end = at + cellFit(head.plain.slice(at), asCellCol(room)).length;
+    const owner = text.blankCopy().append(head.slice(at, end));
+    owner.padRight(room - owner.cellLength).append(tail);
     at = end;
-    return { ...item, owner: piece.padRight(width - piece.cellLength) };
+    return { owner, placement };
   });
+  // The current controls can grow after a state write. If they no longer
+  // fit the previous footprint, lay them out at their new natural width.
+  return !trail?.plain && at === head.plain.length ? pieces : undefined;
 }
 
 /**
@@ -131,9 +147,9 @@ export function fitRow(
   const fitted: RowItem[] = [];
   filled(row, options).forEach((item, i) => {
     const cell = row[i]!;
-    const pieces = cell.pendingWidths
-      ? placeholderPieces(item, cell.pendingWidths)
-      : dividedToLine(item, line, fitted, options);
+    const held =
+      cell.pendingWidths && placeholderPieces(cell, cell.pendingWidths);
+    const pieces = held ?? dividedToLine(item, line, fitted, options);
     if (pieces.length > 1)
       wrapped?.set(
         cell,

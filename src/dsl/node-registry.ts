@@ -1140,18 +1140,9 @@ function waitingRows(
             trail: first ? trail : [],
           },
         );
-        if (!widths) return laid;
-        const total = widths.reduce((sum, part) => sum + part, 0);
-        return laid.map((cell) => {
-          const content = Math.max(
-            0,
-            total -
-              (cell.lead?.cellLength ?? 0) -
-              (cell.trail?.cellLength ?? 0),
-          );
-          cell.text.truncate(content, { marker: "" }).align("left", content);
-          return { ...cell, pendingWidths: widths };
-        });
+        return widths
+          ? laid.map((cell) => ({ ...cell, pendingWidths: widths }))
+          : laid;
       }),
       band: "own",
       place: "flow",
