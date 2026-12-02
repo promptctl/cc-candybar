@@ -80478,7 +80478,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
   //
   // [LAW:verifiable-goals] Every entry here is asserted error-cell-free at
   // 80/120/200 columns against a RICH payload in
-  // test/default-dsl-config.test.ts — curated by actually rendering each arrangement, not by reading
+  // test/integration/default-dsl-config.test.ts — curated by actually rendering each arrangement, not by reading
   // the segment names off the page.
   // Each bundled theme's default look — data in its own file
   // (src/config/bundled-theme-defaults.ts), since it is chosen theme by theme
@@ -81746,7 +81746,7 @@ var Kept = class {
   // settled when the outermost batch ends.
   // [LAW:single-enforcer] exception: two MobX internals (`keepAlive_`,
   // `suspend_`) are reached here and nowhere else; the constructor refuses a
-  // MobX without them, and test/var-store-dispose.test.ts pins the effect.
+  // MobX without them, and test/integration/var-store-dispose.test.ts pins the effect.
   release() {
     this.cell.keepAlive_ = false;
     this.cell.suspend_();
@@ -103354,7 +103354,7 @@ var GitService = class {
   // [LAW:locality-or-seam] `protected`, not private: the per-fetch spawn COUNT
   // is a property this class is now accountable for (brandon-git-cache-y9h), and
   // the only way to assert it is to be able to see every invocation go past. A
-  // counting subclass in test/git-spawn-budget.test.ts is that seam; the
+  // counting subclass in test/integration/git-spawn-budget.test.ts is that seam; the
   // daemon's own GitDataProvider already extends this class.
   async execGitAsync(args, options) {
     return this.launcher.launch({

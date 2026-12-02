@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1024",
-      "ref": "refs/pull/1024/merge",
-      "sha": "60e9b5660caf4522fb9aa0c755773061ed53628a",
-      "timestamp": "2026-12-02T22:22:32.989Z",
-      "commits": [
-        {
-          "sha": "60e9b5660caf4522fb9aa0c755773061ed53628a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T22:21:19Z",
-          "message": "Merge 65fb103f9f4c79739af09cf0fdee809212407c98 into 872b64ef52080e60a3358b278467e72843f6dfba\n"
-        },
-        {
-          "sha": "65fb103f9f4c79739af09cf0fdee809212407c98",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:21:05-07:00",
-          "message": "test: verify contract routing and preserve guarded integration suites\n"
-        },
-        {
-          "sha": "f957468f6fe089745b3ad616b9e55f8524bff4ae",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:16:52-07:00",
-          "message": "test: organize suites by the architectural layer they verify\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "872b64ef52080e60a3358b278467e72843f6dfba",
-      "timestamp": "2026-12-02T22:06:16.913Z",
+      "sha": "6f0ed0d0ee0b49e7e01949f775673179566a5b3d",
+      "timestamp": "2026-12-02T22:25:45.740Z",
       "commits": [
         {
-          "sha": "872b64ef52080e60a3358b278467e72843f6dfba",
+          "sha": "6f0ed0d0ee0b49e7e01949f775673179566a5b3d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:05:01-07:00",
-          "message": "test: prove the pane confirms the warning carried by its own write (#1023)"
+          "timestamp": "2026-12-02T15:24:35-07:00",
+          "message": "test: organize suites by the architectural layer they verify (#1024)\n\n* test: organize suites by the architectural layer they verify\n\n* test: verify contract routing and preserve guarded integration suites"
         }
       ]
     }
