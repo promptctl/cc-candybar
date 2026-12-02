@@ -67,7 +67,6 @@ describe("a probe that outlives its round", () => {
   });
 });
 
-
 it("publishes the original file and bytes again when a caller changes its batch", async () => {
   const write = fixture();
   const target = write.path;
@@ -84,4 +83,22 @@ it("publishes the original file and bytes again when a caller changes its batch"
     return false;
   }, "a second atomic publish of the original bytes");
   expect(fs.existsSync(write.path)).toBe(false);
+});
+
+it("stops before another write when the owner ends during a pending probe", async () => {
+  const write = fixture();
+  const owner = new AbortController();
+  const wait = jest.spyOn(testEnds, "untilTestEnds")
+    .mockImplementation((_test, during) => during(owner.signal));
+  try {
+    const result = untilWritten(write, () => {
+      fs.writeFileSync(write.path, "next owner");
+      owner.abort(new Error("the test ended"));
+      return new Promise<boolean>(() => {});
+    }, "delivery");
+    await expect(result).rejects.toThrow("the test ended");
+    expect(fs.readFileSync(write.path, "utf8")).toBe("next owner");
+  } finally {
+    wait.mockRestore();
+  }
 });

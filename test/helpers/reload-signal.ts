@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { publishByRename } from "../../src/utils/atomic-write";
+import { untilTestEnds } from "./test-end";
 import { watchClock } from "./watch-clock";
 import type {
   ReloadedEntry,
@@ -7,7 +8,8 @@ import type {
 } from "../../src/renderer/render-cache";
 import { DEBOUNCE_MS } from "../../src/daemon/cache/watchers";
 import {
-  holdsWithinBudget,
+  holdsWithin,
+  withBudget,
   nameOf,
   type Condition,
   type What,
@@ -82,11 +84,21 @@ export async function untilWritten(
     });
     return asked;
   };
-  for (let round = 1; round <= MAX_ROUNDS; round++) {
-    fixed.forEach(applyWatchWrite);
-    if (await holdsWithinBudget(answer, RETRY_MS)) return;
-  }
-  throw new Error(
-    `${nameOf(what)} did not hold after ${MAX_ROUNDS} mutations ${RETRY_MS} ms apart`,
-  );
+  // [LAW:no-ambient-temporal-coupling] A round may expire while this test
+  // still owns the files. Its teardown ends every round and every later write.
+  return untilTestEnds(async (owner) => {
+    for (let round = 1; round <= MAX_ROUNDS; round++) {
+      owner.throwIfAborted();
+      fixed.forEach(applyWatchWrite);
+      const heard = await withBudget(
+        (roundEnd) => holdsWithin(answer, AbortSignal.any([owner, roundEnd])),
+        RETRY_MS,
+      );
+      owner.throwIfAborted();
+      if (heard) return;
+    }
+    throw new Error(
+      `${nameOf(what)} did not hold after ${MAX_ROUNDS} mutations ${RETRY_MS} ms apart`,
+    );
+  }, what);
 }
