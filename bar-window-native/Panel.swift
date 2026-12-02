@@ -34,6 +34,7 @@ private final class WatchedViewer {
 
 final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private let panel: NSPanel
+    private lazy var stacking = PanelStacking(panel)
     private let page: URL
     private let web: WKWebView
     private let lock: Int32
@@ -130,7 +131,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private func align() {
         func hide(_ kind: String, _ reason: String) {
             hasPresentedFrame = false
-            if panel.isVisible { panel.orderOut(nil) }
+            stacking.hide()
             state(kind, reason)
         }
         guard loaded else { return }
@@ -176,7 +177,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                     if case let .failure(error) = result { self?.fail(error.localizedDescription) }
                 }
             }
-            if hasPresentedFrame { panel.order(.above, relativeTo: Int(id)) }
+            if hasPresentedFrame { stacking.attach(to: id) }
             state("ready")
         }
     }
