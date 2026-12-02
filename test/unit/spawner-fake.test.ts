@@ -1,45 +1,6 @@
-import {
-  fakeSpawner,
-  program,
-  shell,
-  exits,
-  hangs,
-  readsStdin,
-} from "../../src/proc/spawner-fake";
+import { fakeSpawner, program, shell, exits, hangs, readsStdin } from "../../src/proc/spawner-fake";
+import { turns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
-import { spawnerContract, type Program } from "../contract/spawner.contract";
-
-// Letting the stream events a fired timer caused run. A stream finishes its
-// work on the next-tick queue, which a chain of resolved promises never leaves
-// room for, so each turn waits on that queue itself.
-const turns = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) {
-    await new Promise<void>((resolve) => process.nextTick(resolve));
-  }
-};
-
-spawnerContract("the fake spawner", () => {
-  const clock = heldClock(new Date(1_000_000));
-  const spawner = fakeSpawner(clock);
-  let made = 0;
-  return {
-    spawner,
-    monotonic: clock.monotonic,
-    realise: (behaviour): Program => {
-      const bin = `fake-program-${made++}`;
-      spawner.program(program(bin), behaviour);
-      return { bin, args: [] };
-    },
-    missing: { bin: "fake-program-never-registered", args: [] },
-    advance: async (ms) => {
-      // Stream writes and EOF can arm a zero-delay exit on their next tick.
-      await turns();
-      clock.advance(ms);
-      await turns();
-      while (clock.advanceNext(clock.monotonic())) await turns();
-    },
-  };
-});
 
 describe("the fake spawner", () => {
   test("the most recent registration that matches serves a start", async () => {

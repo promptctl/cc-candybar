@@ -180,7 +180,7 @@ export async function runTmuxIn(
 // [LAW:single-enforcer] An invocation that acts on whichever server runs at a
 // socket: reading which that is, and the migration of what an earlier
 // server's settings left. It takes tmux's own argv, `;` and all. Nothing that
-// holds a pane's hint comes here (test/module-ownership-lint.test.ts).
+// holds a pane's hint comes here (test/integration/module-ownership-lint.test.ts).
 export async function runTmuxAtSocket(
   launcher: Pick<Launcher, "launch">,
   socket: string,

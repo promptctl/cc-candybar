@@ -821,7 +821,7 @@ export class SessionUsageStore {
     // covering exactly [0, cursor), the next refold folds each byte once.
     // `foldFile` returns a fresh FileFold without mutating its input, so the shared
     // prior can't corrupt. Pinned by the concurrency test in
-    // test/transcript-incremental.test.ts.
+    // test/integration/transcript-incremental.test.ts.
     // [LAW:no-silent-failure] ingest MUST stay total — every caller reads
     // `.kind`, so a rejected promise from the refold (a throw inside its
     // reads or its fold) would escape the Outcome contract entirely; any

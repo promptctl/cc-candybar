@@ -181,7 +181,7 @@ mod tests {
     const OPEN: &str = "\x1b[48;2;200;40;40m\x1b[38;2;255;255;255m";
     const TAIL: &str = "\x1b[0m\n";
 
-    // The bytes test/host-bundle-record.test.ts holds the Node client to.
+    // The bytes test/integration/host-bundle-record.test.ts holds the Node client to.
     #[test]
     fn a_refused_host_start_names_the_install() {
         assert_eq!(
@@ -239,7 +239,7 @@ mod tests {
     }
 
     // [LAW:one-source-of-truth] [LAW:one-type-per-behavior] The pass's
-    // behaviour, from the one table test/diagnostic-text-cases.test.ts asserts
+    // behaviour, from the one table test/contract/unit/diagnostic-text-cases.test.ts asserts
     // against the TS sanitizeText, sanitizeAndTruncate and formatPermanentGlyph,
     // so a collapse, neutralize, clip or label rule changed in one runtime fails
     // the other's test.

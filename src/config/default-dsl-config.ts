@@ -1182,7 +1182,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
   //
   // [LAW:verifiable-goals] Every entry here is asserted error-cell-free at
   // 80/120/200 columns against a RICH payload in
-  // test/default-dsl-config.test.ts — curated by actually rendering each arrangement, not by reading
+  // test/integration/default-dsl-config.test.ts — curated by actually rendering each arrangement, not by reading
   // the segment names off the page.
   // Each bundled theme's default look — data in its own file
   // (src/config/bundled-theme-defaults.ts), since it is chosen theme by theme
@@ -1688,7 +1688,7 @@ const AUTHORED_PALETTE_NAMES = new Set(
 // and src/config/loader/merge.ts) would ship an UNSYNTHESIZED default: a
 // synthesis that only ever ran over TEXT a user typed, never over this TS
 // literal. Round-tripping through JSON is exactly what
-// test/default-dsl-config.test.ts's SERIALIZED-based tests already exercise,
+// test/integration/default-dsl-config.test.ts's SERIALIZED-based tests already exercise,
 // so this is the same well-tested path, run once here instead of skipped.
 export const DEFAULT_DSL_CONFIG: DslConfig = mergeWithDefault(
   parseDslConfig(

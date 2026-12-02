@@ -1,19 +1,7 @@
-import { spawn } from "node:child_process";
 import { processLauncher } from "../helpers/host";
 import { systemProbe } from "../../src/proc/process-fingerprint";
-import { processProbeContract } from "../contract/process-probe.contract";
 
 const probe = systemProbe(processLauncher);
-
-processProbeContract("the system probe", () => ({
-  probe,
-  live: async () => process.pid,
-  gone: async () => {
-    const child = spawn(process.execPath, ["-e", "0"], { stdio: "ignore" });
-    await new Promise<void>((resolve) => child.once("exit", () => resolve()));
-    return child.pid!;
-  },
-}));
 
 describe("the system probe", () => {
   test("a pid the kernel refuses to signal is not ours", () => {

@@ -1,22 +1,5 @@
 import net from "node:net";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import { timekeeperContract } from "../contract/timekeeper.contract";
-
-timekeeperContract(
-  "the system timekeeper",
-  () => ({
-    clock: systemTimekeeper,
-    settle: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  }),
-  () => {
-    jest.useFakeTimers();
-    return {
-      clock: systemTimekeeper,
-      settle: async (ms) => { jest.advanceTimersByTime(ms); },
-      restore: () => { jest.useRealTimers(); },
-    };
-  },
-);
 
 describe("the system timekeeper", () => {
   test("a real Node timer can cross its next tick without a multi-week task firing", async () => {

@@ -2,7 +2,7 @@
 // round-trips every legal op and rejects anything a name with `:`/`/` could
 // produce ambiguously. The ops themselves are applied to the authored tree in
 // the config file (candybar-config-dqe) — test/json5-edit.test.ts proves
-// removeSegmentRef/insertSegmentRef, and test/dsl-layout-edit.test.ts drives
+// removeSegmentRef/insertSegmentRef, and test/integration/dsl-layout-edit.test.ts drives
 // them through the click.
 
 import {

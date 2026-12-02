@@ -210,7 +210,7 @@ const READINESS_POLL_MS = 25;
 // own child has reached its EADDRINUSE decision at all (measured), so an
 // exit-based check would catch that case only when the scheduler happened to
 // cooperate. A coin-flip detector for a race is worse than a documented one —
-// see the accepted-incumbent case in test/daemon-boots/process/spawn-isolated-daemon.test.ts.
+// see the accepted-incumbent case in test/integration/process/spawn-isolated-daemon.test.ts.
 //
 // A bound socket that never answered carries why its last stats probe did not:
 // while the daemon boots, a refused connect, a dying incumbent's closed

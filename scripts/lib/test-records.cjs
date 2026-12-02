@@ -6,7 +6,7 @@
 const path = require("node:path");
 
 // A file's layer is the first directory under test/ that holds it, and `root`
-// for a file directly in test/, the transitional layer the layered plan empties.
+// for a file directly in test/, which makes a misplaced suite visible in a partial run.
 // The names are not listed here: which directories are layers is the plan's to
 // say, and a directory nobody named shows in the report as a layer of its own
 // rather than reading as root.

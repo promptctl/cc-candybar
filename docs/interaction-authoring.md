@@ -1,7 +1,7 @@
 <!--
   Interaction authoring reference — written for an AGENT config author.
 
-  Snippet contract (enforced by test/doc-snippets.test.ts):
+  Snippet contract (enforced by test/integration/doc-snippets.test.ts):
     ```json5 check:pass   — a complete config expected to load and draw in the fixture.
     ```json5 check:fail   — a complete config expected to report a diagnostic.
     ```error              — the expected text of that diagnostic.
