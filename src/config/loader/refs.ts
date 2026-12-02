@@ -1,3 +1,4 @@
+import { SYNTAX_ENGINE } from "./syntax-engine.js";
 import { IDENTIFIER_TOKEN } from "../ident.js";
 // [LAW:dataflow-not-control-flow] Best-effort extraction of the references a
 // template string makes — dotted variable refs, and the actions an `action`,
@@ -23,6 +24,8 @@ const STRING_LITERAL_RE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g;
 // blocks from here, and each block says where each of its characters sits in
 // the template, so a rewrite lands on the template's own text.
 interface Block {
+  readonly open: number;
+  readonly after: number;
   readonly text: string;
   readonly at: (index: number) => number;
 }
@@ -54,6 +57,8 @@ function* templateBlocks(template: string): IterableIterator<Block> {
     }
     if (i >= template.length) return;
     yield {
+      open,
+      after: i + 2,
       text: block,
       at: (index) => {
         let [from, to] = spans[0]!;
@@ -77,10 +82,16 @@ type Dot = string | null;
 // anything else — a `dict`, a pipeline, `$x`, nothing — is null.
 const PATH = `${IDENTIFIER_TOKEN}(?:\\.${IDENTIFIER_TOKEN})*`;
 const OPERAND_RE = new RegExp(
-  `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)]|$)`,
+  `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)|]|$)`,
 );
 function operandAt(text: string, dot: Dot, root: Dot): Dot {
-  const m = OPERAND_RE.exec(text.trimStart());
+  const input = text.trimStart();
+  // Parentheses around a single path preserve its dot. A pipeline or call
+  // inside those parentheses computes a value and has no named root.
+  const wrapped = /^(\(+)\s*([^() |]+)\s*(\)+)(?=[\s)|]|$)/.exec(input);
+  const path =
+    wrapped && wrapped[1]!.length === wrapped[3]!.length ? wrapped[2]! : input;
+  const m = OPERAND_RE.exec(path);
   if (m === null) return null;
   const [base, field] = m[1] !== undefined ? [root, m[2]] : [dot, m[3]];
   if (base === null) return null;
@@ -94,13 +105,16 @@ function operandAt(text: string, dot: Dot, root: Dot): Dot {
 // there), `end` closes. A header (`range .items`) is evaluated at the dot
 // OUTSIDE the body it opens.
 const KEYWORD_RE = /^(\w+)\b\s*([\s\S]*)$/;
+const codeOf = (block: Block): string =>
+  block.text.replace(/^-(?=\s)|(?<=\s)-$/g, "").trim();
+
 function* scopedBlocks(
   template: string,
   root: Dot,
 ): IterableIterator<{ code: string; dot: Dot; block: Block }> {
   const stack: Dot[] = [root];
   for (const block of templateBlocks(template)) {
-    const code = block.text.replace(/^-(?=\s)/, "").trim();
+    const code = codeOf(block);
     const [, keyword = "", rest = ""] = KEYWORD_RE.exec(code) ?? [];
     const top = stack[stack.length - 1]!;
     const outer = stack.length > 1 ? stack[stack.length - 2]! : top;
@@ -126,6 +140,16 @@ function* scopedBlocks(
 // Direct emission and literal capture both enter the named body with its data
 // as dot. A pipe supplies include's last argument; a computed pipeline has
 // no path that can be rebased to the enclosing root.
+function literalName(spelling: string): string {
+  if (spelling[0] === "`" || !spelling.includes("\\"))
+    return spelling.slice(1, -1);
+  // The template parser owns Go string escapes. Its public call projection
+  // gives the decoded name even before a real evaluator has been configured.
+  return SYNTAX_ENGINE.parse(
+    `{{ include ${spelling} . }}`,
+  ).referencedCalls()[0]!.args[0]!;
+}
+
 const HELPER_KEYWORD_RE = /(?<![.$])\b(template|include)\s+$/;
 const PIPED_PATH_RE = new RegExp(
   `(?:^|\\(|:=|=|\\b(?:if|with|range)\\s+)\\s*((?:\\$?\\.(?:${PATH})?|\\$))\\s*\\|\\s*$`,
@@ -134,7 +158,12 @@ function* helperCalls(
   code: string,
   dot: Dot,
   root: Dot,
-): IterableIterator<{ name: string; at: Dot; index: number }> {
+): IterableIterator<{
+  name: string;
+  at: Dot;
+  index: number;
+  spelling: string;
+}> {
   let cursor = 0;
   for (const s of code.matchAll(STRING_LITERAL_RE)) {
     const prefix = code.slice(cursor, s.index);
@@ -146,13 +175,72 @@ function* helperCalls(
         ? (PIPED_PATH_RE.exec(code.slice(0, cursor + keyword.index))?.[1] ?? "")
         : after;
       yield {
-        name: s[0].slice(1, -1),
+        name: literalName(s[0]),
+        spelling: s[0],
         at: operandAt(data, dot, root),
         index: s.index,
       };
     }
     cursor = s.index + s[0].length;
   }
+}
+
+// A define declares a body. Only a call enters it, with the call's own dot.
+// Use the same action boundaries and control keywords as the scope walk.
+function declaredBodies(template: string): {
+  entry: string;
+  bodies: Map<string, string>;
+} {
+  const bodies = new Map<string, string>();
+  if (!template.includes("define")) return { entry: template, bodies };
+  let current = { entry: "", start: 0 };
+  const stack: Array<{ name: string; parent: typeof current } | null> = [];
+  for (const block of templateBlocks(template)) {
+    const [, keyword, rest] = KEYWORD_RE.exec(codeOf(block)) ?? [];
+    if (keyword === "end") {
+      const closed = stack.pop();
+      if (closed) {
+        bodies.set(
+          closed.name,
+          current.entry + template.slice(current.start, block.open),
+        );
+        current = closed.parent;
+        current.start = block.after;
+      }
+    } else if (keyword === "define") {
+      const literal = rest?.match(STRING_LITERAL_RE)?.[0];
+      if (!literal) continue;
+      current.entry += template.slice(current.start, block.open);
+      stack.push({ name: literalName(literal), parent: current });
+      current = { entry: "", start: block.after };
+    } else if (
+      keyword === "range" ||
+      keyword === "if" ||
+      keyword === "with" ||
+      keyword === "block"
+    ) {
+      stack.push(null);
+    }
+  }
+  return { entry: current.entry + template.slice(current.start), bodies };
+}
+
+// Named helper bodies can themselves declare inline definitions, which the
+// evaluator adds to the same inherited Defines when the config compiles.
+const inheritedBodies = new WeakMap<object, ReadonlyMap<string, string>>();
+function bodiesOf(
+  helpers: Readonly<Record<string, string>>,
+): ReadonlyMap<string, string> {
+  const known = inheritedBodies.get(helpers);
+  if (known) return known;
+  const bodies = new Map<string, string>();
+  for (const [name, source] of Object.entries(helpers)) {
+    const split = declaredBodies(source);
+    bodies.set(name, split.entry);
+    for (const [nested, body] of split.bodies) bodies.set(nested, body);
+  }
+  inheritedBodies.set(helpers, bodies);
+  return bodies;
 }
 
 // One action of a template's call graph: its text, the Dot it is evaluated
@@ -179,6 +267,8 @@ function* callGraphBlocks(
   helpers: Readonly<Record<string, string>>,
 ): IterableIterator<GraphBlock> {
   const walked = new Set<string>();
+  const local = declaredBodies(template);
+  const shared = bodiesOf(helpers);
   function* walk(
     src: string,
     root: Dot,
@@ -188,11 +278,7 @@ function* callGraphBlocks(
     for (const { code, dot } of [...scopedBlocks(src, root)]) {
       yield { code, dot, root, via };
       for (const call of [...helperCalls(code, dot, root)]) {
-        // An own key only: `helpers` is a plain object, and a call naming
-        // `toString` must find no helper, not Object.prototype's.
-        const body = Object.hasOwn(helpers, call.name)
-          ? helpers[call.name]
-          : undefined;
+        const body = local.bodies.get(call.name) ?? shared.get(call.name);
         const key = `${call.name}\0${call.at ?? "\0"}`;
         if (body === undefined || chain.has(call.name) || walked.has(key))
           continue;
@@ -201,7 +287,7 @@ function* callGraphBlocks(
       }
     }
   }
-  yield* walk(template, "", null, new Set());
+  yield* walk(local.entry, "", null, new Set());
 }
 
 // One answer per template text: a gate's text recurs at every node of every
@@ -441,26 +527,36 @@ const SELF_REF_RE = (self: string): RegExp =>
 export function bindSelf(template: string, self: string, ns: string): string {
   const refRe = SELF_REF_RE(self);
   const named = ownedBy(self);
-  const starts: number[] = [];
+  const edits = new Map<number, { length: number; value: string }>();
   for (const { dot, block } of scopedBlocks(template, "")) {
     const code = block.text.replace(STRING_LITERAL_RE, (s) =>
       " ".repeat(s.length),
     );
     for (const r of code.matchAll(refRe)) {
       const base = r[1] === "$" ? "" : dot;
-      if (base === "") starts.push(block.at(r.index + r[1]!.length + 1));
+      if (base === "")
+        edits.set(block.at(r.index + r[1]!.length + 1), {
+          length: self.length,
+          value: ns,
+        });
     }
-    for (const { name, index } of [
-      ...helperCalls(block.text, dot, ""),
-      ...actionBindings(block.text),
-    ]) {
-      if (named(name)) starts.push(block.at(index + 1));
+    for (const { name, index, spelling } of helperCalls(block.text, dot, "")) {
+      if (named(name))
+        edits.set(block.at(index), {
+          length: spelling.length,
+          value: JSON.stringify(ns + name.slice(self.length)),
+        });
+    }
+    for (const { name, index } of actionBindings(block.text)) {
+      if (named(name))
+        edits.set(block.at(index + 1), { length: self.length, value: ns });
     }
   }
-  return [...new Set(starts)]
-    .sort((a, b) => b - a)
+  return [...edits]
+    .sort(([a], [b]) => b - a)
     .reduce(
-      (t, start) => t.slice(0, start) + ns + t.slice(start + self.length),
+      (text, [at, edit]) =>
+        text.slice(0, at) + edit.value + text.slice(at + edit.length),
       template,
     );
 }

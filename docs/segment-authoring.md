@@ -442,7 +442,8 @@ another segment's partial):
 Use `{{ template "name" ctx }}` to emit a named piece directly. Use `include`
 when you need its output as a value. Both see the current segment’s partials
 and the shared helpers. Passing `.` passes the caller’s scope, including its
-placement settings.
+placement settings. Template variables and source cache keys can call the shared
+helpers. Each segment’s private partials belong to that segment.
 
 ```gotemplate
 {{ $badge := include "badge" . }}{{ with $badge }} · {{ . }}{{ end }}

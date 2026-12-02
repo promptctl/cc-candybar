@@ -2305,6 +2305,10 @@ describe("binding self", () => {
       '{{ $x := include "self.h" .self.data }}',
       '{{ $x := include "repo.lit.h" .repo.lit.data }}',
     ],
+    [
+      String.raw`{{ include "s\u0065lf.h" . }}`,
+      '{{ include "repo.lit.h" . }}',
+    ],
     ['{{ action "self.go" "[go]" }}', '{{ action "repo.lit.go" "[go]" }}'],
     [
       '{{ picker "self.apply" "self.page" true true }}',

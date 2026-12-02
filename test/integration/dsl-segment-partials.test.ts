@@ -358,4 +358,64 @@ describe("capturing the current segment's named pieces", () => {
     expect(textOf(render(source, { selected: "timepiece" }))).toMatch(/\d{2}:\d{2}/);
     expect(textOf(render(source, { selected: "missing" }))).toContain('template "missing" is not defined');
   });
+  test.each([
+    '{{ . | include "part" -}}',
+    '{{include "part" (.)}}',
+    '{{include "part" .|toString}}',
+    String.raw`{{include "p\u0061rt" .}}`,
+    '{{define "inline"}}{{ .clock }}{{end}}{{include "inline" .}}',
+  ])("evaluates the named piece's clock on the frame: %s", (template) => {
+    const source = JSON.stringify({
+      helpers: { part: "{{ .clock }}" },
+      variables: { clock: { kind: "time", layout: "15:04" } },
+      segments: { s: { template } }, root: "s",
+    });
+    expect(textOf(render(source, {}))).toMatch(/\d{2}:\d{2}/);
+  });
+
+  test("a setting read in an inline definition is checked on the calling segment", () => {
+    const source = JSON.stringify({
+      segments: { s: { template: '{{define "part"}}{{ .settings.undeclared }}{{end}}{{include "part" .}}' } },
+      root: "s",
+    });
+    expect(issuesOf(source)).toMatch(/segment "s" has no setting "undeclared"/);
+  });
+
+  test("a computed local target still has its own literal references checked", () => {
+    const source = JSON.stringify({
+      variables: { choice: { kind: "literal", value: "bad" } },
+      segments: { s: { template: '{{ include .choice . }}', partials: { bad: '{{include "missing" .}}' } } },
+      root: "s",
+    });
+    expect(issuesOf(source)).toMatch(/template "missing" is not defined in segments\.s\.partials\.bad/);
+  });
+
+  test("a template variable sees its config's shared definitions", () => {
+    const source = JSON.stringify({
+      helpers: { piece: "value from helper" },
+      variables: { v: { kind: "template", template: '{{include "piece" .}}' } },
+      segments: { s: { template: "{{.v}}" } }, root: "s",
+    });
+    expect(textOf(render(source, {}))).toContain("value from helper");
+  });
+
+
+  test("a shell source cache key sees its config's shared definitions", () => {
+    const { registry } = build(JSON.stringify({
+      helpers: { piece: "stable key" },
+      variables: {
+        probe: { kind: "shell", command: "echo yes", cache: { key: '{{include "piece" .}}' } },
+        plain: { kind: "shell", command: "echo yes", cache: { key: "stable key" } },
+      },
+      segments: { s: { template: "{{.probe}}" } }, root: "s",
+    }));
+    try {
+      const runs = registry.namedRuns();
+      expect(runs.get("plain")?.identity.refresh.kind).toBe("key");
+      expect(runs.get("probe")?.identity.refresh).toEqual(runs.get("plain")!.identity.refresh);
+    } finally {
+      registry.dispose();
+    }
+  });
+
 });
