@@ -82842,27 +82842,15 @@ function dividedToLine(item, line, before, options) {
     return [{ ...item, owner: piece.padLeft(i > 0 ? options.padding : 0) }];
   });
 }
-function placeholderPieces(cell3, widths) {
-  const { text: text6, placement, lead } = cell3;
-  let trail = cell3.trail?.copy().expandTabs();
-  const tails2 = widths.map(() => text6.blankCopy());
-  for (let i = widths.length - 1; i >= 0 && trail?.plain; --i) {
-    const tail = trail.copy().truncate(widths[i], { mode: "left", marker: "" });
-    tails2[i] = tail;
-    trail = trail.slice(0, trail.plain.length - tail.plain.length);
-  }
-  const head = stripItem({ text: text6, placement, lead }).copy().expandTabs();
+function placeholderPieces(item, widths) {
+  const text6 = item.owner;
   let at = 0;
-  const pieces = widths.map((width, i) => {
-    const tail = tails2[i];
-    const room = width - tail.cellLength;
-    const end = at + cellFit(head.plain.slice(at), asCellCol(room)).length;
-    const owner2 = text6.blankCopy().append(head.slice(at, end));
-    owner2.padRight(room - owner2.cellLength).append(tail);
+  return widths.map((width) => {
+    const end = at + cellFit(text6.plain.slice(at), asCellCol(width)).length;
+    const piece = text6.slice(at, end);
     at = end;
-    return { owner: owner2, placement };
+    return { ...item, owner: piece.padRight(width - piece.cellLength) };
   });
-  return !trail?.plain && at === head.plain.length ? pieces : void 0;
 }
 function fitRow(row, options, wrapped2) {
   const line = Math.max(
@@ -82872,8 +82860,7 @@ function fitRow(row, options, wrapped2) {
   const fitted2 = [];
   filled2(row, options).forEach((item, i) => {
     const cell3 = row[i];
-    const held = cell3.pendingWidths && placeholderPieces(cell3, cell3.pendingWidths);
-    const pieces = held ?? dividedToLine(item, line, fitted2, options);
+    const pieces = cell3.pendingWidths ? placeholderPieces(item, cell3.pendingWidths) : dividedToLine(item, line, fitted2, options);
     if (pieces.length > 1)
       wrapped2?.set(
         cell3,
@@ -85290,7 +85277,16 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
             trail: first2 ? trail : []
           }
         );
-        return widths ? laid.map((cell3) => ({ ...cell3, pendingWidths: widths })) : laid;
+        if (!widths) return laid;
+        const total = widths.reduce((sum, part) => sum + part, 0);
+        return laid.map((cell3) => {
+          const content = Math.max(
+            0,
+            total - (cell3.lead?.cellLength ?? 0) - (cell3.trail?.cellLength ?? 0)
+          );
+          cell3.text.truncate(content, { marker: "" }).align("left", content);
+          return { ...cell3, pendingWidths: widths };
+        });
       }),
       band: "own",
       place: "flow",
@@ -105481,7 +105477,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.246.6";
+var PACKAGE_VERSION = "1.246.5";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
