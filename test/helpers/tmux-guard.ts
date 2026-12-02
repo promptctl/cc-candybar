@@ -14,7 +14,7 @@ const GUARD = /^#\{==:#\{pid\},(\d+)\}$/;
 const WORDS = /'((?:[^']|'\\'')*)'|;/g;
 
 export function tmuxCall(argv: readonly string[]): TmuxCall {
-  const [flag, socket, ifShell, f, condition, spelled] = argv;
+  const [flag, socket, ifShell, f, condition, spelled, miss] = argv;
   const server = GUARD.exec(condition ?? "")?.[1];
   if (
     flag !== "-S" ||
@@ -22,7 +22,9 @@ export function tmuxCall(argv: readonly string[]): TmuxCall {
     ifShell !== "if-shell" ||
     f !== "-F" ||
     server === undefined ||
-    spelled === undefined
+    spelled === undefined ||
+    miss !== "ccb-server-replaced" ||
+    argv.length !== 7
   )
     throw new Error(`not a tmux invocation on a server: ${argv.join(" ")}`);
   const commands: string[][] = [[]];

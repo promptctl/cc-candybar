@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import { randomUUID } from "node:crypto";
+import { HANDOFF_BUTTON } from "../../../src/renderer/lane-handoff";
 import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import path from "node:path";
 
@@ -24,7 +25,11 @@ import { sharedMenuStateKey } from "../../../src/config/menu-keys";
 import { linksOf } from "../../../src/click/read";
 import { LANE_NAMES, LANES, type Lane } from "../../../src/config/lanes";
 import { GLOBAL_FIELDS } from "../../../src/config/globals-fields";
-import { parseResponse } from "../../../src/daemon/foundations/protocol";
+import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import {
+  PROTOCOL_VERSION,
+  parseResponse,
+} from "../../../src/daemon/foundations/protocol";
 import {
   click,
   render,
@@ -66,6 +71,8 @@ describe("tmux panes follow effective display settings", () => {
     instance: string | null;
     opened: number;
     text?: string;
+    placement?: boolean;
+    view?: "hidden" | "closed";
     fail: boolean;
     snapshot?: (raw: string) => void;
     changed?: () => void;
@@ -90,12 +97,14 @@ describe("tmux panes follow effective display settings", () => {
     return found;
   }
   function publish(s: Fixture): void {
-    const rows = [
-      `B ${s.serverPid}`,
-      `P %7 $0 1 1 0 1 1 ${s.root} /dev/pts/${s.root}`,
-    ];
+    const shown = s.view === "hidden" ? 0 : 1;
+    const rows = [`B ${s.serverPid}`];
+    if (s.view !== "closed")
+      rows.push(`P %7 $0 1 ${shown} 0 1 1 ${s.root} /dev/pts/${s.root}`);
     if (s.instance)
-      rows.push(`P %9 $0 1 1 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1}`);
+      rows.push(
+        `P %9 $0 1 ${shown} 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1}`,
+      );
     s.snapshot?.([...rows, "C $0 0", `E ${s.serverPid}`].join("\n"));
   }
   function enroll(s: Fixture, instance: string): void {
@@ -110,7 +119,8 @@ describe("tmux panes follow effective display settings", () => {
         instance,
       },
       {
-        update: (_placement, frame, done) => {
+        update: (placement, frame, done) => {
+          s.placement = placement.shown;
           if (frame) {
             const message = parseResponse(JSON.parse(frame));
             if (message.ok && "output" in message)
@@ -307,6 +317,85 @@ describe("tmux panes follow effective display settings", () => {
     await until(
       () => source.instance === null,
       "the next session's disabled bar pane setting",
+    );
+  });
+
+  test("a hidden pane keeps its handoff and shows the cleared session on return", async () => {
+    const sid = "handoff-start";
+    const next = "handoff-next";
+    const source = server(sid);
+    const files = [sid, next].map((mark) => {
+      const file = path.join(projectDir, mark + ".json5");
+      writeFileSync(
+        file,
+        JSON.stringify({
+          globals: { experimentalPane: true },
+          segments: { mark: { template: mark } },
+          root: { h: ["mark"] },
+        }),
+      );
+      return ["cc-candybar", "--config", file];
+    });
+    const ask = async (session: string, config: string[], parentPid?: number) =>
+      textOf(
+        await render(
+          daemon,
+          session,
+          projectDir,
+          { ...inTmux(sid), parentPid },
+          config,
+        ),
+      );
+    await ask(sid, files[0]!);
+    await until(
+      () => source.text?.includes(sid) === true,
+      "the original session's first pane frame",
+    );
+    const session = async () => {
+      const reply = await sendDaemonRequest(daemon, {
+        v: PROTOCOL_VERSION,
+        kind: "pane-session",
+        socket: source.socket,
+        pane: "%7",
+        server: source.serverPid,
+        truecolor: null,
+      });
+      return reply.ok && "paneSession" in reply ? reply.paneSession : null;
+    };
+    const instance = source.instance;
+    expect(instance).not.toBeNull();
+    expect(await ask(sid, files[0]!)).toContain(HANDOFF_BUTTON);
+    source.view = "hidden";
+    publish(source);
+    await until(
+      () => source.placement === false,
+      "the enrolled pane is hidden",
+    );
+    expect(await ask(sid, files[0]!)).toContain(HANDOFF_BUTTON);
+    await ask(next, files[1]!, source.root);
+    await ask("unrelated-handoff", files[0]!, process.pid);
+    expect(await session()).toBe(sid);
+    source.session = next;
+    source.changed?.();
+    await until(
+      async () => (await session()) === next,
+      "the changed session record claims the pane",
+    );
+    expect(await ask(next, files[1]!, source.root)).toContain(HANDOFF_BUTTON);
+    expect(source.text).not.toContain(next);
+    delete source.view;
+    publish(source);
+    await until(
+      () => source.text?.includes(next) === true,
+      "the new session draws on return",
+    );
+    expect(source.instance).toBe(instance);
+    expect(source.opened).toBe(1);
+    source.view = "closed";
+    publish(source);
+    await until(
+      () => source.instance === null,
+      "source closure retires the drawing pane",
     );
   });
 
