@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1025",
-      "ref": "refs/pull/1025/merge",
-      "sha": "721b19c593b88795185b3cbfa62b737193f96d8e",
-      "timestamp": "2026-12-02T22:38:25.731Z",
-      "commits": [
-        {
-          "sha": "721b19c593b88795185b3cbfa62b737193f96d8e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T22:37:08Z",
-          "message": "Merge f5a7614f019bf821d9e4e4c7c597d05d37a472e1 into 6f0ed0d0ee0b49e7e01949f775673179566a5b3d\n"
-        },
-        {
-          "sha": "f5a7614f019bf821d9e4e4c7c597d05d37a472e1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:36:55-07:00",
-          "message": "test: verify today retries and quiet cache reads in owner stats\n"
-        },
-        {
-          "sha": "e80c18fe710518a8887b663f6390aa3660e70333",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:34:51-07:00",
-          "message": "fix: require sources to record refreshes in their owner’s ledger\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "6f0ed0d0ee0b49e7e01949f775673179566a5b3d",
-      "timestamp": "2026-12-02T22:25:45.740Z",
+      "sha": "ead687b81ea1850fc9e66a6141a160bc150595a2",
+      "timestamp": "2026-12-02T22:41:55.114Z",
       "commits": [
         {
-          "sha": "6f0ed0d0ee0b49e7e01949f775673179566a5b3d",
+          "sha": "ead687b81ea1850fc9e66a6141a160bc150595a2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:24:35-07:00",
-          "message": "test: organize suites by the architectural layer they verify (#1024)\n\n* test: organize suites by the architectural layer they verify\n\n* test: verify contract routing and preserve guarded integration suites"
+          "timestamp": "2026-12-02T15:40:36-07:00",
+          "message": "fix: require sources to share the daemon refresh ledger (#1025)\n\n* fix: require sources to record refreshes in their owner’s ledger\n\n* test: verify today retries and quiet cache reads in owner stats"
         }
       ]
     }

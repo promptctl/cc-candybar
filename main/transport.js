@@ -98810,8 +98810,6 @@ var SourceRuns = class {
     deep: false
   });
   constructor(deps) {
-    const logger = deps.logger ?? quietLogger;
-    const ledger = deps.ledger ?? new RefreshLedger(logger);
     this.watchMgr = new PathWatches(
       deps.watchers,
       deps.fileEvents ?? NO_FILE_EVENTS
@@ -98855,7 +98853,7 @@ var SourceRuns = class {
       // watch, so a key that moves every tick leaves no child behind.
       maxEntries: 0,
       lines: REFRESH_TRIGGERS,
-      ledger,
+      ledger: deps.ledger,
       clock: deps.clock
     });
     this.byKind = { shell: source("shell"), file: source("file") };
@@ -101324,7 +101322,7 @@ var GitDataProvider = class {
     this.maxRepos = opts.maxRepos ?? DEFAULT_MAX_REPOS;
     this.forgeLookups = new Limiter(opts.maxPrLookups ?? DEFAULT_PR_LOOKUPS);
     this.logger = opts.logger ?? quietLogger;
-    const ledger = opts.ledger ?? new RefreshLedger(this.logger);
+    const ledger = opts.ledger;
     this.gitRefreshes = ledger.declare({
       name: "git",
       scope: "repo",
@@ -102678,7 +102676,6 @@ var SessionUsageStore = class {
   prices;
   log;
   refreshTally = { hits: 0, misses: 0 };
-  ledger;
   // The session record's refresh, which its transcript lanes make; a
   // rescan's reads are its `today` scan's.
   usage;
@@ -102692,8 +102689,7 @@ var SessionUsageStore = class {
     this.prices = opts.prices;
     this.clock = opts.clock;
     this.log = opts.logger ?? quietLogger;
-    this.ledger = opts.ledger ?? new RefreshLedger(this.log);
-    this.usage = this.ledger.declare({
+    this.usage = opts.ledger.declare({
       name: "usage",
       scope: "session",
       refresh: ["first", "period", "change"],
@@ -102710,7 +102706,7 @@ var SessionUsageStore = class {
       watch: NO_WATCH,
       maxEntries: MAX_UNREFERENCED_SCANS,
       lines: REFRESH_TRIGGERS,
-      ledger: this.ledger,
+      ledger: opts.ledger,
       clock: this.clock
     });
     const interval = opts.sweepIntervalMs ?? DEFAULT_SWEEP_INTERVAL_MS;
@@ -103960,7 +103956,7 @@ var ContextProvider = class {
     this.fold = new TranscriptFold(
       void 0,
       step,
-      (opts.ledger ?? new RefreshLedger(logger)).declare({
+      opts.ledger.declare({
         name: "context",
         scope: "session",
         refresh: ["first", "period", "change"],
@@ -104037,7 +104033,7 @@ var MetricsProvider = class {
     this.fold = new TranscriptFold(
       EMPTY3,
       step2,
-      (opts.ledger ?? new RefreshLedger(logger)).declare({
+      opts.ledger.declare({
         name: "metrics",
         scope: "session",
         refresh: ["first", "period", "change"],
@@ -104148,7 +104144,7 @@ var ActivityProvider = class {
     this.fold = new TranscriptFold(
       EMPTY4,
       step3,
-      (opts.ledger ?? new RefreshLedger(logger)).declare({
+      opts.ledger.declare({
         name: "activity",
         scope: "session",
         refresh: ["first", "period", "change"],
@@ -104272,7 +104268,6 @@ var MAX_ENTRIES2 = 64;
 var TmuxService = class {
   names;
   constructor(opts) {
-    const logger = opts.logger ?? quietLogger;
     this.names = new KeyedSource({
       name: "tmux",
       scope: "pane",
@@ -104283,7 +104278,7 @@ var TmuxService = class {
       watch: NO_WATCH,
       maxEntries: MAX_ENTRIES2,
       lines: REFRESH_TRIGGERS,
-      ledger: opts.ledger ?? new RefreshLedger(logger),
+      ledger: opts.ledger,
       clock: opts.clock
     });
   }
@@ -104339,8 +104334,6 @@ var HostService = class {
   name;
   user;
   constructor(opts) {
-    const logger = opts.logger ?? quietLogger;
-    const ledger = opts.ledger ?? new RefreshLedger(logger);
     const one = {
       scope: "daemon",
       keyOf: () => "",
@@ -104349,8 +104342,7 @@ var HostService = class {
       watch: NO_WATCH,
       maxEntries: 1,
       lines: REFRESH_TRIGGERS,
-      logger,
-      ledger,
+      ledger: opts.ledger,
       clock: opts.clock
     };
     this.name = new KeyedSource({
@@ -104425,7 +104417,7 @@ var messageOf = (e) => types.isNativeError(e) ? e.message : String(e);
 // src/daemon/cache/autocompact.ts
 var MAX_FILES = 64;
 var AutoCompactProvider = class {
-  constructor(clock, logger = quietLogger, ledger = new RefreshLedger(logger)) {
+  constructor(clock, ledger) {
     this.clock = clock;
     this.refreshes = ledger.declare({
       name: "autocompact",
@@ -104501,7 +104493,7 @@ function cacheActivityTs(line) {
 }
 var MAX_SESSIONS6 = 256;
 var CacheExpiryProvider = class {
-  constructor(clock, logger = quietLogger, ledger = new RefreshLedger(logger)) {
+  constructor(clock, ledger) {
     this.clock = clock;
     this.refreshes = ledger.declare({
       name: "cache",
@@ -104743,7 +104735,7 @@ var ManagedStorage = class {
       watch: NO_WATCH,
       maxEntries: MAX_ENTRIES3,
       lines: REFRESH_TRIGGERS,
-      ledger: opts.ledger ?? new RefreshLedger(opts.logger),
+      ledger: opts.ledger,
       clock: opts.clock
     });
   }
@@ -105175,14 +105167,13 @@ function createPayloadProviders(opts) {
     contextProvider: new ContextProvider({ clock, logger, ledger }),
     metricsProvider: new MetricsProvider({ clock, logger, ledger }),
     activityProvider: new ActivityProvider({ clock, logger, ledger }),
-    autoCompact: new AutoCompactProvider(clock, logger, ledger),
-    cacheExpiry: new CacheExpiryProvider(clock, logger, ledger),
+    autoCompact: new AutoCompactProvider(clock, ledger),
+    cacheExpiry: new CacheExpiryProvider(clock, ledger),
     faults: new RefreshFaults()
   };
   const owners = {
     hostService: new HostService({
       clock,
-      logger,
       ledger,
       reads: MACHINE_HOST_READS
     }),
@@ -105193,7 +105184,7 @@ function createPayloadProviders(opts) {
       logger,
       ledger
     }),
-    tmuxService: new TmuxService({ launcher, clock, logger, ledger }),
+    tmuxService: new TmuxService({ launcher, clock, ledger }),
     transcriptLanes: new TranscriptLanes({
       owners: lanes,
       watchers: opts.watchers,
@@ -112359,7 +112350,6 @@ function createDaemon(inputs) {
   const sourceRuns = new SourceRuns({
     launcher,
     clock,
-    logger: log,
     ledger: refreshLedger,
     watchers: watcherRegistry,
     fileEvents
