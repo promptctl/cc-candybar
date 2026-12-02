@@ -76,7 +76,7 @@ interface SampleDraw {
 // Consume the bound draw before another sample can rebind this view.
 export interface InitialDraw {
   readonly width?: number;
-  readonly ready: (draw: () => SampleDraw) => void;
+  readonly ready: (draw: () => SampleDraw) => void | Promise<void>;
 }
 
 // A chain named outright, discovered as the daemon discovers one — each file
@@ -101,7 +101,7 @@ export async function prepareConfig(
   const prepared = prepareSnapshot(world, snapshot, cwd, warnings);
   try {
     const sample = await readySample(prepared, prepared.effective(), initial?.width ?? 200, at);
-    if (initial) initial.ready(sample.draw);
+    if (initial) await initial.ready(sample.draw);
     else warnings.push(...sample.pending.map((name) => `source still pending: ${name}`));
     return prepared;
   } catch (error) {

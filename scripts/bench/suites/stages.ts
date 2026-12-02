@@ -117,7 +117,7 @@ async function drawing(
   const cwd = scratchDir("ccbn-stage");
   try {
     const config = await prepared(machine, draw.layers, cwd, {
-      ready: (drawDefault) => drawnClean(drawDefault(), `${what} warm-up`),
+      ready: (drawDefault) => { drawnClean(drawDefault(), `${what} warm-up`); },
     });
     try {
       const effective = resolveEffectiveGlobals(

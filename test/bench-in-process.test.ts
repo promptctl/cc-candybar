@@ -9,6 +9,9 @@ import { homeLayer } from "../src/config/dsl-loader";
 import { instantOf } from "../src/utils/instant";
 import { prepareConfig } from "../scripts/lib/draw-fixtures/prepared-config";
 import * as renderer from "../src/dsl/render";
+import { heldClock } from "./helpers/held-clock";
+import { fixtureFakeLauncher } from "./helpers/scripted-launcher";
+import { hangs, shell } from "../src/proc/spawner-fake";
 import { WORLD } from "./helpers/host";
 import { BENCHMARKS } from "../scripts/bench/suites/index";
 
@@ -73,21 +76,34 @@ test("stages.draw.first times one first draw at 120 columns per prepared config"
   }
 });
 
-test("the ready draw reports its first template failure and rule warning together", async () => {
+test("the first draw reports a template failure, a rule warning and an unsettled source", async () => {
   const text = `{
     globals: { palette: '{{ fail "palette unavailable" }}' },
-    segments: { broken: { template: '{{ fail "segment unavailable" }}' } },
-    root: { h: ["broken"] },
+    variables: { slow: { kind: "shell", command: "slow source", cache: { never: true } } },
+    segments: { broken: { template: '{{ fail "segment unavailable" }}' }, waiting: { template: "{{ .slow }}" } },
+    root: { h: ["broken", "waiting"] },
   }`;
+  const clock = heldClock(new Date(0));
+  const { launcher, spawner } = fixtureFakeLauncher(clock, {});
+  spawner.program(shell("slow source"), hangs());
   await withTempConfig(text, async (file) => {
-    const reports: string[][] = [];
-    using prepared = await prepareConfig(
-      WORLD, [homeLayer(file)], path.dirname(file), [], instantOf(new Date(0)),
-      { ready: (draw) => reports.push([...draw().failures]) },
+    const prepared = prepareConfig(
+      { ...WORLD, clock, launcher }, [homeLayer(file)], path.dirname(file), [], instantOf(new Date(0)),
+      {
+        ready: async (draw) => {
+          await Promise.resolve();
+          const { failures, pending } = draw();
+          expect(failures).toEqual(expect.arrayContaining([
+            expect.stringContaining("palette unavailable"),
+            expect.stringContaining("segment unavailable"),
+          ]));
+          expect(pending).toContain("slow");
+          throw new Error("first draw refused");
+        },
+      },
     );
-    expect(reports).toEqual([expect.arrayContaining([
-      expect.stringContaining("palette unavailable"),
-      expect.stringContaining("segment unavailable"),
-    ])]);
+    const refused = expect(prepared).rejects.toThrow("first draw refused");
+    await clock.settle(5_000);
+    await refused;
   });
 });
