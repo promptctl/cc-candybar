@@ -353,6 +353,7 @@ describe("a request's wait", () => {
     const began = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const sourceRuns = new SourceRuns({
+      ledger: rig.providers.ledger,
       watchers: manualWatcherRegistry(systemTimekeeper),
       launcher: { launch: async () => {
         began.resolve();

@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
@@ -71,11 +72,11 @@ afterEach(() => {
 
 // What references each view's runs, over the one owner the test's cache was made
 // with.
-let runFixture: { sourceRuns: SourceRuns; references: Map<SessionView, CollectedRuns> };
+let runFixture: { ledger: RefreshLedger; sourceRuns: SourceRuns; references: Map<SessionView, CollectedRuns> };
 const runsOf = (view: SessionView): CollectedRuns => {
   let reference = runFixture.references.get(view);
   if (reference === undefined) {
-    reference = collectedRuns(runFixture.sourceRuns, view.registry, TEST_ENVIRONMENT);
+    reference = collectedRuns(runFixture, view.registry, TEST_ENVIRONMENT);
     runFixture.references.set(view, reference);
   }
   return reference;
@@ -122,12 +123,14 @@ function makeCache(
     { budgetBytes: () => opts.budgetBytes ?? 1024 * 1024 * 1024 },
   );
   cleanups.push(() => cache.close());
+  const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({
+    ledger,
     watchers,
     launcher,
     clock: systemTimekeeper,
   });
-  runFixture = { sourceRuns, references: new Map() };
+  runFixture = { sourceRuns, ledger, references: new Map() };
   const reference = runFixture.references;
   cleanups.push(() => {
     for (const h of reference.values()) h.close();

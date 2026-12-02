@@ -225,7 +225,9 @@ function rig(): Rig {
   // would share it with the storage folders these cases count: the trigger
   // hears nothing here, as in every rig.
   const fileEvents = handDelivery();
+  const ledger = new RefreshLedger(log);
   const providers = withTranscriptLanes({
+    ledger,
     environment: TEST_ENVIRONMENT,
     ...createPayloadProviders({
       timeZone: SAMPLE_REGION.timeZone,
@@ -236,8 +238,9 @@ function rig(): Rig {
       watchers,
       fileEvents,
       logger: log,
-      ledger: new RefreshLedger(log),
+      ledger,
       sourceRuns: new SourceRuns({
+        ledger,
         watchers,
         launcher: world.launcher,
         clock: systemTimekeeper,

@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import {
   sessionIdOf,
@@ -167,6 +168,7 @@ function hook(path: string, session: string): ClaudeHookData {
 async function activityOf(...lines: string[]) {
   const { path, session } = transcript(...lines);
   const outcome = await new ActivityProvider({
+    ledger: new RefreshLedger(),
     clock: systemTimekeeper,
   }).refresh(session, path, "change");
   if (outcome.kind !== "ok")
@@ -479,7 +481,8 @@ describe("the fold reports what is happening now", () => {
       userText("go"),
       toolUse({ id: "a", name: "Bash" }),
     );
-    const provider = new ActivityProvider({ clock: systemTimekeeper });
+    const ledger = new RefreshLedger();
+    const provider = new ActivityProvider({ ledger, clock: systemTimekeeper });
     const first = await provider.refresh(session, path, "change");
     expect(first.kind === "ok" && first.value.running).toEqual([
       { name: "Bash", count: 1 },
@@ -494,12 +497,16 @@ describe("the fold reports what is happening now", () => {
     utimesSync(path, future, future);
 
     const second = await provider.refresh(session, path, "change");
+    expect(ledger.snapshot()).toMatchObject([
+      { name: "activity", refreshes: { change: 2 } },
+    ]);
     expect(second.kind === "ok" && second.value).toMatchObject({
       running: [{ name: "Read", count: 1 }],
       done: [{ name: "Bash", count: 1 }],
     });
 
     const whole = await new ActivityProvider({
+      ledger: new RefreshLedger(),
       clock: systemTimekeeper,
     }).refresh(session, path, "change");
     expect(whole.kind === "ok" && whole.value).toEqual(
@@ -510,6 +517,7 @@ describe("the fold reports what is happening now", () => {
   test("a session with no transcript yet is an empty record, not a failure", async () => {
     const session = sessionIdOf("missing");
     const outcome = await new ActivityProvider({
+      ledger: new RefreshLedger(),
       clock: systemTimekeeper,
     }).refresh(session, join(dir, "nope.jsonl"), "change");
     expect(outcome).toEqual({

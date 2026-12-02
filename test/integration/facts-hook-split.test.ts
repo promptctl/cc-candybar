@@ -122,7 +122,10 @@ afterEach(() => {
 // A request under `hookData` over owners of its own, so what one hook's
 // refresh stores cannot reach the other's document.
 function inputsOf(hookData: CheckedHookData) {
+  const owners = absentOwners(TEST_ENVIRONMENT);
+  const { ledger } = owners;
   const usageStore = new SessionUsageStore({
+    ledger,
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
     clock: systemTimekeeper,
@@ -131,10 +134,10 @@ function inputsOf(hookData: CheckedHookData) {
   });
   stores.push(usageStore);
   const deps = withTranscriptLanes({
-    ...absentOwners(TEST_ENVIRONMENT),
+    ...owners,
     usageStore,
-    contextProvider: new ContextProvider({ clock: systemTimekeeper }),
-    metricsProvider: new MetricsProvider({ clock: systemTimekeeper }),
+    contextProvider: new ContextProvider({ ledger, clock: systemTimekeeper }),
+    metricsProvider: new MetricsProvider({ ledger, clock: systemTimekeeper }),
     log: () => {},
   } satisfies FixtureOwners);
   return { hookData, deps, cwd: "/tmp", hints: {} } satisfies PayloadInputs;

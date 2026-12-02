@@ -486,6 +486,7 @@ describe("the renderer's subscriptions", () => {
     const { collector, handedIn, logged } = collectorOver({
       ...owners,
       sourceRuns: new SourceRuns({
+        ledger: owners.ledger,
         watchers: manualWatcherRegistry(clock),
         launcher: unscriptedLauncher(),
         clock,
@@ -731,8 +732,10 @@ describe("over the real repository owner", () => {
   });
 
   test("a referenced repo's PR is looked up with no draw, and the next request finds the repo's value stored", async () => {
+    const base = absentOwners(TEST_ENVIRONMENT);
     const inner = new OneRepo(unscriptedLauncher());
     const git = new GitDataProvider({
+      ledger: base.ledger,
       watchers: manualWatcherRegistry(systemTimekeeper),
       clock: systemTimekeeper,
       inner,
@@ -740,7 +743,7 @@ describe("over the real repository owner", () => {
     });
     cleanups.push(() => git.close());
     const owners = {
-      ...absentOwners(TEST_ENVIRONMENT),
+      ...base,
       gitProvider: git,
       tmuxService: { declare: () => settledLane(ABSENT) },
       hostService: {
@@ -748,7 +751,7 @@ describe("over the real repository owner", () => {
         declareUser: () => settledLane(ABSENT),
       },
       usageStore: {
-        ...absentOwners(TEST_ENVIRONMENT).usageStore,
+        ...base.usageStore,
         declareToday: () => settledLane(ABSENT),
       },
       log: () => {},

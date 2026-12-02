@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "./sample-region.js";
 import {
   WatcherRegistry,
@@ -130,7 +131,9 @@ export function prepareSnapshot(
   );
   deriveActionGates(createGates(), config);
   const store = new VariableStore(world.clock);
+  const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({
+    ledger,
     watchers: new WatcherRegistry({
       clock: world.clock,
       watchDirectory: systemWatchDirectory,
@@ -145,7 +148,7 @@ export function prepareSnapshot(
     null,
   );
   const runs = collectedRuns(
-    sourceRuns,
+    { sourceRuns, ledger },
     registry,
     ok(plainEnvironment(world.host.env)),
     { cwd },

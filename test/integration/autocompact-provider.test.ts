@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -14,15 +15,15 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 let dir: string;
 let settings: string;
 let lines: string[];
+let ledger: RefreshLedger;
 let provider: AutoCompactProvider;
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-autocompact-"));
   settings = path.join(dir, "settings.json");
   lines = [];
-  provider = new AutoCompactProvider(systemTimekeeper, (level, msg) =>
-    lines.push(`${level} ${msg}`),
-  );
+  ledger = new RefreshLedger((level, msg) => lines.push(`${level} ${msg}`));
+  provider = new AutoCompactProvider(systemTimekeeper, ledger);
 });
 
 afterEach(() => {
@@ -40,6 +41,9 @@ describe("AutoCompactProvider", () => {
   test("no file is Claude Code's own window, read once", () => {
     expect(provider.window(settings, "change")).toEqual(ok("auto"));
     expect(provider.window(settings, "change")).toEqual(ok("auto"));
+    expect(ledger.snapshot()).toMatchObject([
+      { name: "autocompact", refreshes: { change: 1 } },
+    ]);
     expect(provider.getStats().refreshes).toEqual({ first: 0, period: 0, change: 1 });
   });
 

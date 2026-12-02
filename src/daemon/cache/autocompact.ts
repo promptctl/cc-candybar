@@ -14,13 +14,12 @@
 
 import fs from "node:fs";
 import { ObservableLru } from "../../utils/observable-lru.js";
-import {
+import type {
   RefreshLedger,
-  type RefreshTrigger,
-  type Refreshes,
+  RefreshTrigger,
+  Refreshes,
 } from "../../utils/refresh-ledger.js";
 import type { SourceStats } from "../../utils/keyed-source.js";
-import { quietLogger, type DaemonLogger } from "../../utils/logger.js";
 import { valueOf } from "../../utils/logfmt.js";
 import {
   failed,
@@ -62,8 +61,7 @@ export class AutoCompactProvider {
   constructor(
     // [LAW:effects-at-boundaries] Times each read of the settings file.
     private readonly clock: Pick<Timekeeper, "monotonic">,
-    logger: DaemonLogger = quietLogger,
-    ledger: RefreshLedger = new RefreshLedger(logger),
+    ledger: RefreshLedger,
   ) {
     this.refreshes = ledger.declare<RefreshTrigger>({
       name: "autocompact",

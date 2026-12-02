@@ -4,6 +4,7 @@
 // it forward by the 1h TTL. These assert the BEHAVIOR (which timestamp wins,
 // when the outcome is absent), not the tail-read mechanics.
 
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import {
   chmodSync,
   mkdtempSync,
@@ -154,14 +155,14 @@ describe("CacheExpiryProvider", () => {
   const B = "2026-01-01T00:00:09.000Z"; // same length as A
 
   test("a draw before any request reads it as not answered yet", () => {
-    expect(new CacheExpiryProvider(systemTimekeeper).expiryOf("s")).toEqual(
+    expect(new CacheExpiryProvider(systemTimekeeper, new RefreshLedger()).expiryOf("s")).toEqual(
       pendingOf("unread"),
     );
   });
 
   test("a transcript is read again when its permissions let it be read", async () => {
     const path = writeTranscript([entry({ ts: A, cacheRead: 1 })]);
-    const provider = new CacheExpiryProvider(systemTimekeeper);
+    const provider = new CacheExpiryProvider(systemTimekeeper, new RefreshLedger());
     chmodSync(path, 0o000);
     try {
       expect((await provider.refresh("s", path, "change")).kind).toBe("failed");
@@ -177,11 +178,13 @@ describe("CacheExpiryProvider", () => {
   test("each read of the tail is one refresh, counted but not said; an answer believed under its stamp is none", async () => {
     const lines: string[] = [];
     const path = writeTranscript([entry({ ts: A, cacheRead: 1 })]);
-    const provider = new CacheExpiryProvider(systemTimekeeper, (level, msg) =>
-      lines.push(`${level} ${msg}`),
-    );
+    const ledger = new RefreshLedger((level, msg) => lines.push(`${level} ${msg}`));
+    const provider = new CacheExpiryProvider(systemTimekeeper, ledger);
     await provider.refresh("s", path, "change");
     await provider.refresh("s", path, "change");
+    expect(ledger.snapshot()).toMatchObject([
+      { name: "cache", refreshes: { change: 1 } },
+    ]);
     expect(lines).toEqual([]);
     expect(provider.getStats()).toEqual({
       entries: 1,
@@ -196,7 +199,7 @@ describe("CacheExpiryProvider", () => {
     const MTIME = 1_700_000_000;
     const path = writeTranscript([entry({ ts: A, cacheRead: 1 })]);
     utimesSync(path, MTIME, MTIME);
-    const provider = new CacheExpiryProvider(systemTimekeeper);
+    const provider = new CacheExpiryProvider(systemTimekeeper, new RefreshLedger());
     expect(await provider.refresh("s", path, "change")).toEqual(ok(at(A)));
     expect(provider.expiryOf("s")).toEqual(ok(at(A)));
 

@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualWatcherRegistry } from "../../scripts/lib/draw-fixtures/directory-watches";
 // brandon-unfiled-3248.8ro6, step 4e (the data half): a view's payload is
@@ -57,12 +58,14 @@ function viewOver(
     cwd: os.tmpdir(),
   });
   const answer = observable.box(payload, { deep: false });
+  const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({
+    ledger,
     watchers: manualWatcherRegistry(systemTimekeeper),
     launcher: processLauncher,
     clock: systemTimekeeper,
   });
-  const reference = collectedRuns(sourceRuns, registry, TEST_ENVIRONMENT);
+  const reference = collectedRuns({ sourceRuns, ledger }, registry, TEST_ENVIRONMENT);
   const selections = resolveEffectiveGlobals(
     config,
     () => null,
@@ -310,8 +313,9 @@ test("a run whose declaration throws reads as its failure, naming the throw", as
   });
   const reference = collectedRuns(
     {
-      declare: () => {
-        throw new Error("watch bug");
+      ledger: new RefreshLedger(),
+      sourceRuns: {
+        declare: () => { throw new Error("watch bug"); },
       },
     },
     registry,

@@ -616,7 +616,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const sourceRuns = new SourceRuns({
     launcher,
     clock,
-    logger: log,
     ledger: refreshLedger,
     watchers: watcherRegistry,
     fileEvents,

@@ -20,7 +20,10 @@ import { KeyedSource, NO_WATCH, type Resume } from "../../utils/keyed-source";
 import type { Lane } from "../../utils/reading";
 import { ABSENT, failed, type Outcome } from "../../utils/outcome";
 import type { DaemonLogger } from "../../utils/logger";
-import { RefreshLedger, REFRESH_TRIGGERS } from "../../utils/refresh-ledger";
+import {
+  type RefreshLedger,
+  REFRESH_TRIGGERS,
+} from "../../utils/refresh-ledger";
 import { valueOf } from "../../utils/logfmt";
 import { jsonDocumentParser } from "../../var-system/parse";
 import { SourceFiles } from "../source-files";
@@ -258,7 +261,7 @@ export class ManagedStorage {
       "now" | "monotonic" | "after" | "every" | "detach"
     >;
     readonly identityOf?: IdentityRead;
-    readonly ledger?: RefreshLedger;
+    readonly ledger: RefreshLedger;
   }) {
     this.watchers = opts.watchers;
     this.logger = opts.logger;
@@ -281,7 +284,7 @@ export class ManagedStorage {
       watch: NO_WATCH,
       maxEntries: MAX_ENTRIES,
       lines: REFRESH_TRIGGERS,
-      ledger: opts.ledger ?? new RefreshLedger(opts.logger),
+      ledger: opts.ledger,
       clock: opts.clock,
     });
   }

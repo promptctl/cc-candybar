@@ -224,6 +224,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     clock: systemTimekeeper,
     logger: log,
   });
+  const ledger = new RefreshLedger(log);
   const providers = createPayloadProviders({
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
@@ -237,8 +238,9 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
       logger: log,
     }),
     logger: log,
-    ledger: new RefreshLedger(log),
+    ledger,
     sourceRuns: new SourceRuns({
+      ledger,
       watchers,
       launcher: processLauncher,
       clock: systemTimekeeper,

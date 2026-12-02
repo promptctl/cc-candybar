@@ -11,6 +11,7 @@
 // open, or idle time between turns, yields ABSENCE (missing field → -1
 // default → "—"), never a stale or divide-by-zero number.
 
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { textOf } from "../../src/render/frame";
 import { HOST } from "../../scripts/lib/host";
@@ -146,6 +147,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
     writeFileSync(t, usageLine("a", 10, 5));
     utimesSync(t, new Date(1000), new Date(1000));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -179,6 +181,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
   test("a sample says whether its turn is open: a prompt opens it, a tool call keeps it, a final message closes it", async () => {
     const t = join(dir, "T.jsonl");
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -214,6 +217,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
     writeFileSync(t, usageLine("a", 10, 5));
     utimesSync(t, new Date(1000), new Date(1000));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -236,6 +240,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
     writeFileSync(t, usageLine("a", 10, 5));
     utimesSync(t, new Date(1000), new Date(1000));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -269,6 +274,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
   test("the ring accumulates recent samples oldest→newest", async () => {
     const t = join(dir, "R.jsonl");
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -308,6 +314,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
     // order the samples were inserted.
     const t = join(dir, "O.jsonl");
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,

@@ -3,8 +3,10 @@ import os from "node:os";
 import { ABSENT, failed, ok, type Outcome } from "../../utils/outcome.js";
 import type { References } from "../../utils/references.js";
 import { KeyedSource, NO_WATCH } from "../../utils/keyed-source.js";
-import { quietLogger, type DaemonLogger } from "../../utils/logger.js";
-import { RefreshLedger, REFRESH_TRIGGERS } from "../../utils/refresh-ledger.js";
+import {
+  type RefreshLedger,
+  REFRESH_TRIGGERS,
+} from "../../utils/refresh-ledger.js";
 import type { Lane } from "../../utils/reading.js";
 import type { Timekeeper } from "../../time.js";
 
@@ -72,11 +74,8 @@ export class HostService {
     // [LAW:effects-at-boundaries] Times each refresh and arms each period.
     readonly clock: Pick<Timekeeper, "monotonic" | "after" | "detach">;
     readonly reads: HostReads;
-    readonly logger?: DaemonLogger;
-    readonly ledger?: RefreshLedger;
+    readonly ledger: RefreshLedger;
   }) {
-    const logger = opts.logger ?? quietLogger;
-    const ledger = opts.ledger ?? new RefreshLedger(logger);
     const one = {
       scope: "daemon",
       keyOf: () => "",
@@ -85,8 +84,7 @@ export class HostService {
       watch: NO_WATCH,
       maxEntries: 1,
       lines: REFRESH_TRIGGERS,
-      logger,
-      ledger,
+      ledger: opts.ledger,
       clock: opts.clock,
     } as const;
     this.name = new KeyedSource({

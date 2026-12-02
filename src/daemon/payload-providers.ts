@@ -74,14 +74,13 @@ export function createPayloadProviders(opts: {
     contextProvider: new ContextProvider({ clock, logger, ledger }),
     metricsProvider: new MetricsProvider({ clock, logger, ledger }),
     activityProvider: new ActivityProvider({ clock, logger, ledger }),
-    autoCompact: new AutoCompactProvider(clock, logger, ledger),
-    cacheExpiry: new CacheExpiryProvider(clock, logger, ledger),
+    autoCompact: new AutoCompactProvider(clock, ledger),
+    cacheExpiry: new CacheExpiryProvider(clock, ledger),
     faults: new RefreshFaults(),
   } satisfies LaneOwners;
   const owners = {
     hostService: new HostService({
       clock,
-      logger,
       ledger,
       reads: MACHINE_HOST_READS,
     }),
@@ -92,7 +91,7 @@ export function createPayloadProviders(opts: {
       logger,
       ledger,
     }),
-    tmuxService: new TmuxService({ launcher, clock, logger, ledger }),
+    tmuxService: new TmuxService({ launcher, clock, ledger }),
     transcriptLanes: new TranscriptLanes({
       owners: lanes,
       watchers: opts.watchers,

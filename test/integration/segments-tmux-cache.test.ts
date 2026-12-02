@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -50,6 +51,7 @@ const asked = (h: TmuxHint): string =>
 let starts: LaunchCategory[];
 let launches: ReturnType<typeof testChanges>;
 let launcher: Launcher;
+let ledger: RefreshLedger;
 let svc: TmuxService;
 let references: References;
 
@@ -82,7 +84,8 @@ beforeEach(() => {
     onPipeError: () => {},
   };
   launcher = fixtureLauncher({ inherited: INHERITED, stats: handle });
-  svc = new TmuxService({ launcher, clock: systemTimekeeper });
+  ledger = new RefreshLedger();
+  svc = new TmuxService({ ledger, launcher, clock: systemTimekeeper });
   references = new References();
 });
 
@@ -105,6 +108,9 @@ describe("TmuxService", () => {
     await laneOutcome(svc.declare(references, h));
     await laneOutcome(svc.declare(references, h));
     await laneOutcome(svc.declare(references, { ...h, truecolor: "1" }));
+    expect(ledger.snapshot()).toMatchObject([
+      { name: "tmux", refreshes: { first: 1 } },
+    ]);
     expect(starts).toEqual(["tmux"]);
   });
 
@@ -194,7 +200,7 @@ describe("TmuxService", () => {
     svc = new TmuxService({
       launcher,
       clock: systemTimekeeper,
-      logger: (level, msg) => lines.push(`${level} ${msg}`),
+      ledger: new RefreshLedger((level, msg) => lines.push(`${level} ${msg}`)),
     });
     const h = hint("/client/refuse.sock", "%1");
     const first = await laneOutcome(svc.declare(references, h));

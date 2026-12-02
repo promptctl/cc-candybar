@@ -4,9 +4,9 @@ import type { Timekeeper } from "../../time.js";
 import type { ParsedEntry, UserEntry } from "../../utils/claude.js";
 import { debug, quietLogger, type DaemonLogger } from "../../utils/logger.js";
 import { failed, ok, type Outcome, type Reading } from "../../utils/outcome.js";
-import {
+import type {
   RefreshLedger,
-  type RefreshTrigger,
+  RefreshTrigger,
 } from "../../utils/refresh-ledger.js";
 import {
   TranscriptFold,
@@ -82,13 +82,13 @@ export class MetricsProvider {
   constructor(opts: {
     readonly clock: Pick<Timekeeper, "monotonic">;
     readonly logger?: DaemonLogger;
-    readonly ledger?: RefreshLedger;
+    readonly ledger: RefreshLedger;
   }) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold<MetricsState>(
       EMPTY,
       step,
-      (opts.ledger ?? new RefreshLedger(logger)).declare<RefreshTrigger>({
+      opts.ledger.declare<RefreshTrigger>({
         name: "metrics",
         scope: "session",
         refresh: ["first", "period", "change"],

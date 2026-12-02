@@ -352,7 +352,7 @@ export function fakeAutoCompact(
 // with the refreshes its transcript lanes' trigger calls, and no trigger yet:
 // `withTranscriptLanes` builds it over them.
 export type FixtureOwners = Omit<RenderPayloadDeps, "transcriptLanes"> &
-  LaneOwners & { readonly environment: SessionEnvironment };
+  LaneOwners & { readonly environment: SessionEnvironment; readonly ledger: RefreshLedger };
 
 // `owners` with the trigger of their transcript lanes built over them, as the
 // daemon builds its own over its providers (createPayloadProviders): built
@@ -385,7 +385,7 @@ export function withTranscriptLanes<O extends FixtureOwners>(
       },
       clock,
       logger: owners.log,
-      ledger: new RefreshLedger(),
+      ledger: owners.ledger,
     }),
   });
 }
@@ -395,11 +395,12 @@ const NO_LOG: DaemonLogger = () => {};
 
 // Every lane answering ABSENT: a payload whose sources have nothing, for a
 // session started in `environment`.
-export function absentOwners(environment: SessionEnvironment) {
+export function absentOwners(environment: SessionEnvironment, ledger = new RefreshLedger()) {
   return {
     // The environment the session's client reported, which its lanes are
     // declared in.
     environment,
+    ledger,
     // No plugin source, and a log nobody reads.
     managedStorage: NO_STORAGE,
     log: NO_LOG,
@@ -407,7 +408,7 @@ export function absentOwners(environment: SessionEnvironment) {
     // directory come from.
     home: HOST.home,
     // The one lane reading a real file the tests write, as the daemon's does.
-    cacheExpiry: new CacheExpiryProvider(systemTimekeeper),
+    cacheExpiry: new CacheExpiryProvider(systemTimekeeper, ledger),
     gitProvider: fakeGit(() => ABSENT),
     usageStore: fakeUsage(),
     contextProvider: fakeContext(() => ABSENT),
@@ -416,12 +417,13 @@ export function absentOwners(environment: SessionEnvironment) {
     tmuxService: fakeTmux(() => ABSENT),
     // An owner whose runs fail to start, as a missing program does: a case
     // that subscribes one says what it runs.
-    sourceRuns: unscriptedRuns(),
+    sourceRuns: unscriptedRuns(ledger),
     autoCompact: fakeAutoCompact(() => ABSENT),
     faults: new RefreshFaults(),
     // A machine's identity, read as the daemon reads it, over the one stated
     // here rather than the host's.
     hostService: new HostService({
+      ledger,
       clock: systemTimekeeper,
       reads: FIXTURE_HOST_READS,
     }),

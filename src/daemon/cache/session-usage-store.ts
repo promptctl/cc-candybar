@@ -47,7 +47,7 @@ import {
   type KeyedSourceStats,
 } from "../../utils/keyed-source";
 import {
-  RefreshLedger,
+  type RefreshLedger,
   REFRESH_TRIGGERS,
   type RefreshTrigger,
   type Refreshes,
@@ -485,7 +485,6 @@ export class SessionUsageStore {
   private readonly prices: Prices;
   private readonly log: DaemonLogger;
   private readonly refreshTally: IngestTally = { hits: 0, misses: 0 };
-  private readonly ledger: RefreshLedger;
   // The session record's refresh, which its transcript lanes make; a
   // rescan's reads are its `today` scan's.
   private readonly usage: Refreshes<RefreshTrigger>;
@@ -512,15 +511,14 @@ export class SessionUsageStore {
     // daemon passes its log; every other consumer keeps the debug-routed
     // default and never writes daemon.log.
     logger?: DaemonLogger;
-    ledger?: RefreshLedger;
+    ledger: RefreshLedger;
   }) {
     this.calendar = new ZonedCalendar(opts.timeZone);
     this.host = opts.host;
     this.prices = opts.prices;
     this.clock = opts.clock;
     this.log = opts.logger ?? quietLogger;
-    this.ledger = opts.ledger ?? new RefreshLedger(this.log);
-    this.usage = this.ledger.declare<RefreshTrigger>({
+    this.usage = opts.ledger.declare<RefreshTrigger>({
       name: "usage",
       scope: "session",
       refresh: ["first", "period", "change"],
@@ -537,7 +535,7 @@ export class SessionUsageStore {
       watch: NO_WATCH,
       maxEntries: MAX_UNREFERENCED_SCANS,
       lines: REFRESH_TRIGGERS,
-      ledger: this.ledger,
+      ledger: opts.ledger,
       clock: this.clock,
     });
     const interval = opts.sweepIntervalMs ?? DEFAULT_SWEEP_INTERVAL_MS;

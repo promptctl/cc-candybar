@@ -9,9 +9,9 @@ import {
   type Outcome,
   type Reading,
 } from "../../utils/outcome.js";
-import {
+import type {
   RefreshLedger,
-  type RefreshTrigger,
+  RefreshTrigger,
 } from "../../utils/refresh-ledger.js";
 import {
   TranscriptFold,
@@ -43,13 +43,13 @@ export class ContextProvider {
   constructor(opts: {
     readonly clock: Pick<Timekeeper, "monotonic">;
     readonly logger?: DaemonLogger;
-    readonly ledger?: RefreshLedger;
+    readonly ledger: RefreshLedger;
   }) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold<ContextState>(
       undefined,
       step,
-      (opts.ledger ?? new RefreshLedger(logger)).declare<RefreshTrigger>({
+      opts.ledger.declare<RefreshTrigger>({
         name: "context",
         scope: "session",
         refresh: ["first", "period", "change"],

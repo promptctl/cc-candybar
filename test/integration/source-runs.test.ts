@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
 import { manualWatcherRegistry } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -45,7 +46,9 @@ interface Held {
 function rig(inherited: NodeJS.ProcessEnv = {}) {
   const clock = heldClock(new Date(0));
   const { launcher, spawner, started } = fixtureFakeLauncher(clock, inherited);
+  const ledger = new RefreshLedger();
   const runs = new SourceRuns({
+    ledger,
     watchers: manualWatcherRegistry(clock),
     launcher,
     clock,
@@ -55,7 +58,7 @@ function rig(inherited: NodeJS.ProcessEnv = {}) {
   const registry = (environment: Environment = {}): Held => {
     const store = new VariableStore(clock);
     const r = new SourceRegistry(store, SAMPLE_REGION, "");
-    const reference = collectedRuns(runs, r, ok(environment));
+    const reference = collectedRuns({ sourceRuns: runs, ledger }, r, ok(environment));
     r.bindInputs({
       session: () => {
         throw new Error("no session is read");
