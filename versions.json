@@ -4,15 +4,22 @@
     {
       "version": "pr-1022",
       "ref": "refs/pull/1022/merge",
-      "sha": "0341ce282967d0eed62209ceaf44d3e29af8a241",
-      "timestamp": "2026-12-02T21:44:56.346Z",
+      "sha": "a1ec63d825ef60b3584a99bd5ec499e74f83eba6",
+      "timestamp": "2026-12-02T21:49:07.781Z",
       "commits": [
         {
-          "sha": "0341ce282967d0eed62209ceaf44d3e29af8a241",
+          "sha": "a1ec63d825ef60b3584a99bd5ec499e74f83eba6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T14:43:34-07:00",
-          "message": "Merge 3038f1fa282806c96bc350f9a477672ce620710b into 1d2fdb9cdf07339b2c69372af51ee2e10b3e1cc5\n"
+          "timestamp": "2026-12-02T21:48:00Z",
+          "message": "Merge a00cfce20234c68bd2f34841d70efe12338f7a89 into 1d2fdb9cdf07339b2c69372af51ee2e10b3e1cc5\n"
+        },
+        {
+          "sha": "a00cfce20234c68bd2f34841d70efe12338f7a89",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:47:40-07:00",
+          "message": "Stop native watch writes when their owning test ends\n"
         },
         {
           "sha": "3038f1fa282806c96bc350f9a477672ce620710b",
