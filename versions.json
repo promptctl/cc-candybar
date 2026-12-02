@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1011",
+      "ref": "refs/pull/1011/merge",
+      "sha": "eded64d03cf6caec579cb7115a326d77a452e673",
+      "timestamp": "2026-12-02T15:57:19.196Z",
+      "commits": [
+        {
+          "sha": "eded64d03cf6caec579cb7115a326d77a452e673",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T08:55:51-07:00",
+          "message": "Merge 6c71dbd56a69d0bee99e540062e408d324e8836c into e62d32b5b5eb93554c4cccabab0dbd2f0ad4cdef\n"
+        },
+        {
+          "sha": "6c71dbd56a69d0bee99e540062e408d324e8836c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T08:54:42-07:00",
+          "message": "fix: schedule redraws from visible animation on rich-js 0.30\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e62d32b5b5eb93554c4cccabab0dbd2f0ad4cdef",
