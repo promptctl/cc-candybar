@@ -1,9 +1,10 @@
 # Render-path subprocess accounting
 
 Run `cc-candybar daemon-stats` and read the `subprocesses` section. It shows
-the daemon's total launches, children in flight, launches in the last minute,
-and activity by category. Use the category to identify which work started a
-process. A change in the total alone cannot attribute a launch to a draw.
+how many spawn attempts the daemon has recorded, how many it recorded in the
+last minute, and their categories. `inFlight` counts metered launch operations
+that have started and have yet to end. A detached child can outlive that
+operation. Use the category to see which work attempted a spawn.
 [Stats output](../src/daemon/client-stats.ts)
 
 ## Where processes start

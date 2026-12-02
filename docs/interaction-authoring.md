@@ -225,8 +225,8 @@ click whose change a layer above would hide (that file sets the same value) is
 refused, naming the file, rather than writing a value the bar would not show.
 The payload's `layers.user`, `layers.project` and `layers.local` say which
 layers this session can write. Use these flags to gate layer choices in
-authored menus. A click from a session that has never rendered fails with
-`session <id> has not rendered yet — no config to act on`.
+authored menus. If a click needs the session's config before its first render,
+it fails with `session <id> has not rendered yet — no config to act on`.
 
 The `active preset` layer is a whole alternative arrangement: a named `root`
 and/or display-`globals` fragment, declared in a top-level `presets:` block and
