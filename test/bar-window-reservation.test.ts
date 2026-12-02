@@ -38,11 +38,20 @@ test("a killed follower releases only its own connected reservation", async () =
   atTestEnd("the other holder", () => other.release());
   const kept = await connect(other.reservation);
   const ended = await connect(JSON.parse(line.toString()) as Reservation);
-  const end = once(ended, "end");
+  // A hard kill may reset an accepted Unix connection. The surviving
+  // holder must keep its own peer open until released.
+  const disconnected = (socket: net.Socket) =>
+    new Promise<void>((resolve, reject) => {
+      socket.once("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "ECONNRESET") reject(error);
+      });
+      socket.once("close", () => resolve());
+    });
+  const end = disconnected(ended);
+  const release = disconnected(kept);
   holder.kill("SIGKILL");
   await Promise.all([exited, end]);
-  expect(kept.readableEnded).toBe(false);
-  const release = once(kept, "end");
+  expect(kept.destroyed).toBe(false);
   await other.release();
   await release;
 });

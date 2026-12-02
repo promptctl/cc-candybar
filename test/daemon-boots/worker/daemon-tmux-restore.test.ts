@@ -129,16 +129,28 @@ test("an upgraded host restores its old status layout while drawing the ordinary
         ),
     );
     const [layout, rebind, forget] = writes();
-    expect(layout!.args).toEqual(
-      expect.arrayContaining([
-        "$0",
-        "on",
-        original,
+    const mutations = [
+      ["set-option", "-u", "-t", "$0", "status-format"],
+      ["set-option", "-t", "$0", "status-format[0]", original],
+      ["set-option", "-t", "$0", "status", "on"],
+      ...[
+        rowOption(0),
+        rowOption(1),
+        rowOption(2),
+        rowOption(3),
+        rowOption(4),
         PRIOR_OPTION,
         WROTE_OPTION,
-        rowOption(0),
-      ]),
-    );
+      ].map((option) => ["set-option", "-q", "-u", "-t", "$0", option]),
+    ];
+    expect(layout!.args).toEqual([
+      "-S",
+      socket,
+      ...mutations.flatMap((command, i) =>
+        i === 0 ? command : [";", ...command],
+      ),
+    ]);
+    expect(rebind!.args).toEqual(["-S", socket, "source-file", "-"]);
     expect(rebind!.stdin).toBe(originalBinding + "\n");
     expect(forget!.args.slice(2)).toEqual([
       "set-option",

@@ -28,9 +28,16 @@ export function tmuxCall(argv: readonly string[]): TmuxCall {
   )
     throw new Error(`not a tmux invocation on a server: ${argv.join(" ")}`);
   const commands: string[][] = [[]];
-  for (const [, word] of spelled.matchAll(WORDS)) {
+  let end = 0;
+  for (const match of spelled.matchAll(WORDS)) {
+    if (match.index !== (end ? end + 1 : 0) || (end && spelled[end] !== " "))
+      throw Error("unexpected text in guarded tmux command: " + spelled);
+    end = match.index + match[0].length;
+    const word = match[1];
     if (word === undefined) commands.push([]);
     else commands.at(-1)!.push(word.replaceAll("'\\''", "'"));
   }
+  if (end !== spelled.length || commands.some((command) => !command.length))
+    throw Error("incomplete guarded tmux command: " + spelled);
   return { socket, server: Number(server), commands };
 }

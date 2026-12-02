@@ -1,5 +1,6 @@
 import { clientKey, type Availability } from "../src/bar-window/availability";
 import { WindowLayout } from "../src/bar-window/layout";
+import { paneColumns, clientColumns } from "./helpers/tmux-layout-formats";
 import { tmuxCall } from "./helpers/tmux-guard";
 
 const target = { socket: "/fixture/server", server: 71, pane: "%0" };
@@ -29,6 +30,11 @@ test("one panel follows a visible attachment and retires only its unusable reser
         let stdout = "";
         switch (cmd![0]) {
           case "list-clients":
+            expect(cmd).toEqual([
+              "list-clients",
+              "-F",
+              clientColumns + "|#{client_activity}",
+            ]);
             stdout = attached
               .map((c, i) =>
                 [
@@ -47,6 +53,12 @@ test("one panel follows a visible attachment and retires only its unusable reser
               .join("\n");
             break;
           case "list-panes": {
+            expect(cmd).toEqual([
+              "list-panes",
+              "-a",
+              "-F",
+              paneColumns + "|#{==:#{pane_title}," + reservation.title + "}",
+            ]);
             const height = reservedRows ? 23 - reservedRows : 24;
             const rows = ["%8|$1|@1|0|0|80|24|0|1|1|0"];
             if (source !== "gone")

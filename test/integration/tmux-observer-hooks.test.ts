@@ -63,13 +63,6 @@ test.each([true, false])(
     expect(pane).toContain("#{==:#{pane_id},%0}");
     expect(pane).toContain(`#{!=:#{${ownGlobal}},#{@${prefix}_body}}`);
     expect(pane).not.toContain("'pane-exited[18]'");
-    const action = commands.inputs.find((s) =>
-      s.includes("'set-option' '-so'"),
-    )!;
-    expect(action).toContain("after-refresh-client");
-    for (const flag of ["c", "C", "U", "D", "L", "R"])
-      expect(action).toContain(`#{hook_flag_${flag}}`);
-    expect(action).not.toContain("#{hook_flag_S}");
     // A direct or sourced edit can replace the prior slot. Renewal must
     // choose a different one; inherited peer and user bodies survive cleanup.
     commands.tables = [
@@ -151,4 +144,27 @@ test("the installed hooks cover the pane, client and window changes that move a 
   await server.arm();
   const installs = commands.inputs.at(-1)!;
   for (const event of changes) expect(installs).toContain(`'-g' '${event}[`);
+});
+
+test("only an external topology change wakes a registered waiter and marks the snapshot and scopes dirty", async () => {
+  const { commands, server } = fixture(true);
+  await server.arm();
+  const key = "@" + prefix;
+  // The outer tmux program quotes this entire action as one option value.
+  const arm = commands.inputs.find((s) => s.includes("'set-option' '-so'"))!;
+  const head = `'set-option' '-so' '${key}' '`;
+  const line = arm.split("\n").find((s) => s.startsWith(head))!;
+  const action = line.slice(head.length, -1).replaceAll("'\\''", "'");
+  const generation = `#{&&:#{==:#{pid},71},#{${key}_live}}`;
+  const edited =
+    "#{||:#{==:#{hook},after-set-hook},#{==:#{hook},after-set-option}}";
+  const ownEdit =
+    "#{||:#{m:@ccb_observer_*,#{hook_argument_0}},#{m:*ccb_observer_*,#{hook_argument_1}}}";
+  const external = `#{!:#{&&:${edited},${ownEdit}}}`;
+  const moved =
+    "#{||:#{!=:#{hook},after-refresh-client},#{hook_flag_c}#{hook_flag_C}#{hook_flag_U}#{hook_flag_D}#{hook_flag_L}#{hook_flag_R}}";
+  const wake = `if-shell -F '#{${key}_waiting}' { set-option -su ${key}_waiting ; wait-for -S ${prefix} }`;
+  expect(action).toBe(
+    `if-shell -F '#{&&:${generation},#{&&:${external},${moved}}}' { set-option -s ${key}_hooks 1 ; set-option -s ${key}_dirty 1 ; ${wake} }`,
+  );
 });

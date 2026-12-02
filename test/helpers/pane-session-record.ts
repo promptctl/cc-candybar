@@ -5,7 +5,7 @@ import path from "node:path";
 import { PROCESS_START_ENV } from "../../src/proc/process-fingerprint";
 import { writeAtomic } from "../../src/utils/atomic-write";
 
-export function processRecordIdentity(pid: number) {
+export function paneSessionRecord(root: string, pid: number) {
   if (!Number.isSafeInteger(pid) || pid <= 0)
     throw Error("missing test pane pid");
   const linux = process.platform === "linux";
@@ -22,11 +22,6 @@ export function processRecordIdentity(pid: number) {
         encoding: "utf8",
       }).trim();
   if (!start) throw Error("missing test process start");
-  return { pidDomain, start };
-}
-
-export function paneSessionRecord(root: string, pid: number) {
-  const { pidDomain, start } = processRecordIdentity(pid);
   const sessions = path.join(root, "sessions");
   mkdirSync(sessions, { recursive: true });
   return (sessionId: string, procStart = start) =>

@@ -1,7 +1,8 @@
-import {
-  paneSessionRecord,
-  processRecordIdentity,
-} from "../helpers/pane-session-record";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { paneSessionRecord } from "../helpers/pane-session-record";
+import { privatePty } from "../helpers/private-pty";
+import { processLauncher } from "../helpers/host";
 import path from "node:path";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import {
@@ -27,44 +28,41 @@ test("a legacy render finds only the interactive record on its own private pane,
   const confirmed = jest.fn((_source, _sid) => {
     if (_sid === next) handoff.resolve();
   });
-  // A snapshot already identifies the foreground process on each pane.
-  // Supply its tty listing at the ps boundary. Kernel identity and the
-  // watched Claude record are real; neither needs a terminal session.
-  const targets = [process.pid, process.ppid].map((pid, i) => ({
-    pid,
-    start: processRecordIdentity(pid).start,
-    tty: `ttys00${i}`,
-    source: {
-      socket: path.join(root, String(i)),
-      server: 100 + i,
-      pane: "%0",
-      truecolor: null,
-    },
-  }));
-  const authority = new TmuxSourceAuthority({
-    ...createTmuxSourceEdges(
-      {
-        launch: async ({ bin, args }) => {
-          expect(bin).toBe("ps");
-          const target = targets.find(({ tty }) => tty === args?.[1]);
-          if (!target) throw Error("unexpected tty: " + args?.[1]);
-          expect(args).toEqual([
-            "-t",
-            target.tty,
-            "-o",
-            "pid=,ppid=,pgid=,tpgid=,tty=,lstart=",
-          ]);
-          const { pid, start, tty } = target;
-          return {
-            ok: true,
-            exitCode: 0,
-            stderr: "",
-            stdout: `${pid} 1 ${pid} ${pid} ${tty} ${start}\n`,
-          };
+  // Linux verifies the caller's real parent, process group and terminal
+  // foreground group in /proc. Each source names its own foreground child.
+  const targets = await Promise.all(
+    ["one", "two"].map(async (name, i) => {
+      const { child, closed } = privatePty([
+        "/bin/sh",
+        "-c",
+        'printf "%s %s\\n" "$$" "$(tty)"; exec cat',
+      ]);
+      const lines = createInterface({ input: child.stdout });
+      const line = await Promise.race([
+        once(lines, "line").then(([s]) => String(s)),
+        closed.then(([code, signal]) => {
+          throw Error(
+            `pane exited before reporting its tty: ${code} ${signal}`,
+          );
+        }),
+      ]);
+      lines.close();
+      const fact = /^(\d+) (\/dev\/\S+)$/.exec(line);
+      if (!fact) throw Error("invalid child tty: " + line);
+      return {
+        pid: Number(fact[1]),
+        tty: fact[2]!,
+        source: {
+          socket: path.join(root, name),
+          server: 100 + i,
+          pane: "%0",
+          truecolor: null,
         },
-      },
-      registry,
-    ),
+      };
+    }),
+  );
+  const authority = new TmuxSourceAuthority({
+    ...createTmuxSourceEdges(processLauncher, registry),
     confirmed,
     log: () => {},
   });
@@ -72,9 +70,7 @@ test("a legacy render finds only the interactive record on its own private pane,
     for (const { source, pid, tty } of targets) {
       authority.observed(source.socket, {
         serverPid: source.server,
-        panes: new Map([
-          [source.pane, { process: { pid, tty: "/dev/" + tty } }],
-        ]),
+        panes: new Map([[source.pane, { process: { pid, tty } }]]),
       });
     }
     const [a, b] = targets;
@@ -89,7 +85,12 @@ test("a legacy render finds only the interactive record on its own private pane,
     expect(authority.session(b!.source)).toBeNull();
     expect(authority.session(a!.source)).toBe(first);
     await authority.report(a!.source, next, pid, root);
-    await authority.report(a!.source, sessionIdOf("unrelated"), b!.pid, root);
+    await authority.report(
+      a!.source,
+      sessionIdOf("unrelated"),
+      process.pid,
+      root,
+    );
     expect(authority.session(a!.source)).toBe(first);
     put(next);
     await handoff.promise;

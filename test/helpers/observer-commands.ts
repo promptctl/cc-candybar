@@ -1,3 +1,4 @@
+import { paneColumns, clientColumns } from "./tmux-layout-formats";
 import type { TmuxRequest, TmuxReply } from "./tmux-command-peer";
 
 // Replies at the tmux command boundary. The test supplies the membership,
@@ -91,16 +92,15 @@ export class ObserverCommands {
     expect(input.split("\n")[0]).toContain("#{==:#{pid},71}");
     if (this.generation !== 71) return { stdout: "OBSERVER_RETIRED\n" };
     if (input.includes("'B #{pid}'")) {
-      expect(input).toContain("'E #{pid}'");
-      expect(input).toContain(
-        "'list-panes' '-a' '-F' 'P #{pane_id} #{session_id}",
-      );
-      expect(input).toContain(
+      expect(input.split("\n").slice(1, -2)).toEqual([
+        `'set-option' '-su' '@ccb_observer_${this.token}_dirty'`,
+        "'display-message' '-p' 'B #{pid}'",
+        "'list-panes' '-a' '-F' 'P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}'",
         "'list-clients' '-F' 'C #{session_id} #{client_control_mode}'",
-      );
-      expect(input).toContain("'list-panes' '-a' '-F' 'L #{pane_id}|");
-      expect(input).toContain("'list-clients' '-F' 'K #{client_tty}|");
-      expect(input).not.toMatch(/capture-pane|attach-session|%output/);
+        `'list-panes' '-a' '-F' 'L ${paneColumns}'`,
+        `'list-clients' '-F' 'K ${clientColumns}'`,
+        "'display-message' '-p' 'E #{pid}'",
+      ]);
       const snapshot = this.rows;
       this.dirty = false;
       const hold = this.afterSnapshot;

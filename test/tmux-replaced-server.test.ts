@@ -57,10 +57,15 @@ function twoServers() {
         ]);
         stdout = "bar\n";
         break;
-      case "load-buffer show-buffer delete-buffer":
+      case "load-buffer show-buffer delete-buffer": {
+        const quoted = String.raw`'a'\''b;'`;
+        expect(opts.args?.[5]).toBe(
+          `'load-buffer' '-b' ${quoted} '-' ; 'show-buffer' '-b' ${quoted} ; 'delete-buffer' '-b' ${quoted}`,
+        );
         for (const cmd of call.commands) expect(cmd[2]).toBe("a'b;");
         stdout = String(opts.stdinInput);
         break;
+      }
       case "list-panes":
         stdout = "%0|$0|@0|0|0|80|24|0|1|1|0\n";
         break;
