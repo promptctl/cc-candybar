@@ -194,7 +194,7 @@ export interface RenderDeps<
 // What building one config's state needs.
 export interface StateDeps {
   readonly region: RegionalSettings;
-  // The clock its variables' ages run on, and its sources' held work: the
+  // The clock its variables' ages run on, and its sources' referenced work: the
   // renderer's turn time, or the clock of a command that draws once.
   readonly clock: TurnClock;
   // Where the user's home is: a `~` in a plugin's data path names it.
@@ -302,8 +302,8 @@ export interface DslRenderState {
   // The plugin definitions this load merged, and those it dropped.
   readonly plugins: LoadedPlugins;
   // [LAW:no-ambient-temporal-coupling] Each plugin source the config
-  // declares, at its storage folder. The cache holds these folders for as
-  // long as it serves the state, so a reload, which holds its successor's
+  // declares, at its storage folder. The cache references these folders for as
+  // long as it serves the state, so a reload, which references its successor's
   // first, never closes and reopens a watch, and no view touches one.
   readonly sources: DeclaredSources;
 }
@@ -389,9 +389,9 @@ export function pluginLoadLine(
 // — beside the load line of what replaced it.
 export interface Teardown {
   readonly reason: "reload" | "evict" | "close";
-  // Renders holding the state when it was retired: 0 is a teardown at
+  // Renders referencing the state when it was retired: 0 is a teardown at
   // retirement, more is one deferred to the last release.
-  readonly held: number;
+  readonly references: number;
 }
 
 // [LAW:types-are-the-program] Why an entry loaded: its first load, or a
@@ -418,7 +418,7 @@ export function configDisposeLine(
   teardown: Teardown,
   released: number,
 ): string {
-  return `config disposed reason=${teardown.reason} released=${released} held=${teardown.held}`;
+  return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
 }
 
 // [LAW:one-source-of-truth] Each entry tracks the last *valid* DSL state +
@@ -475,37 +475,37 @@ type SelectedState =
   | { readonly kind: "bundled"; readonly state: DslRenderState };
 
 // [LAW:no-ambient-temporal-coupling] A state's lifetime is a fact the cache
-// owns: the renders holding it across their
+// owns: the renders referencing it across their
 // payload await, and the teardown it is due once the cache stopped serving
 // it — evicted, or replaced by a reload. Deferred reclamation, RCU-style:
 // the map moves at once (the cap stays a bound, a reload swaps at once) and
-// a retired state is disposed when its last holder returns, never under a
+// a retired state is disposed when the last render releases it, never under a
 // render — which otherwise resumed on a disposed store, every chained read
 // recomputed untracked.
-interface StateHold {
-  holders: number;
+interface StateReferences {
+  count: number;
   retired: Teardown | null;
 }
 
-// A render's hold on the state it draws with: the state, the entry it was
+// A render's reference on the state it draws with: the state, the entry it was
 // served from, and the release that `using` runs on every exit of the
-// holder's scope (return and throw alike). Released exactly once.
-export interface Hold extends Disposable {
+// reader's scope (return and throw alike). Released exactly once.
+export interface RenderReference extends Disposable {
   readonly entry: CacheEntry;
   readonly state: DslRenderState;
 }
 
-// A render's hold on the session's view it draws through, and the state the
+// A render's reference on the session's view it draws through, and the state the
 // view is of — both released by the one `using`.
-export interface SessionHold<
+export interface SessionReference<
   S extends ViewSource = ViewSource,
   F extends ViewFacts = ViewFacts,
-> extends Hold {
+> extends RenderReference {
   readonly view: SessionView<S, F>;
 }
 
 // What opened a view: a request, or a reload's successor. Never a frame
-// (`holdView`).
+// (`referenceView`).
 export type ViewOpening = "request" | "reload";
 
 // Why a view stopped being served: its state did (reload, evict, close), its
@@ -514,13 +514,13 @@ export type ViewOpening = "request" | "reload";
 export type ViewClose = Teardown["reason"] | "moved" | "idle";
 
 // A view's lifetime, as a state's (StateHold), and the entry it opened over.
-interface ViewHold {
+interface ViewReferences {
   // [LAW:one-source-of-truth] The entry whose state the view is of: an entry
   // whose state changes or that is dropped retires its views first
   // (`retire`), so a served view's entry is this one.
   readonly entry: CacheEntry;
-  holders: number;
-  retired: { readonly reason: ViewClose; readonly held: number } | null;
+  count: number;
+  retired: { readonly reason: ViewClose; readonly references: number } | null;
 }
 
 // [LAW:one-source-of-truth] The preset names whose layout the raw file
@@ -943,8 +943,8 @@ export function writableRoles(access: ConfigAccess): readonly LayerRole[] {
 // reads, or reports them.
 //
 // What the session reads of the daemon's shared entries (a repo, a pane, a
-// plugin's session file) is held by the host's collector at the session's
-// keys and reaches the view as its world state, so a view holds none.
+// plugin's session file) is referenced by the host's collector at the session's
+// keys and reaches the view as its world state, so a view references none.
 //
 // Each surface keeps its frame record and segment cells together. The debug
 // command encodes the delivered cells on demand. A hidden segment has no entry.
@@ -969,9 +969,9 @@ export interface SessionView<
   readonly presentationTargets: Record<Drawing["by"], symbol>;
   // The view is no session's bar from now on (a successor took it, or it
   // closed): it stops saying what it draws from moved, though a render that
-  // holds it still draws from it.
+  // references it still draws from it.
   retire(): void;
-  // [LAW:single-enforcer] The view's one teardown: its holds close and its
+  // [LAW:single-enforcer] The view's one teardown: its references close and its
   // registry is disposed, so no caller of openView can release one and leak
   // the other. Returns how many computeds the registry's store released.
   dispose(): number;
@@ -1029,7 +1029,7 @@ function standaloneRequest<F>(facts: F) {
 // declared into it, in `cwd` — the entry's, where its shells run. What the
 // session reads of the world is the host's: its collector declares the
 // session's keys and hands in its world state (src/daemon/collector.ts), so a
-// view holds no lane.
+// view references no lane.
 export function openView<S extends ViewSource, F extends ViewFacts>(
   state: DslRenderState,
   cwd: string,
@@ -1174,12 +1174,12 @@ export class RenderCache<
     return this.closing.aborted;
   }
   // Every state the map serves or served, until reclaimed.
-  private readonly holds = observable.map<DslRenderState, StateHold>(
-    undefined,
-    {
-      deep: false,
-    },
-  );
+  private readonly stateReferences = observable.map<
+    DslRenderState,
+    StateReferences
+  >(undefined, {
+    deep: false,
+  });
   // [LAW:one-source-of-truth] Each session's ONE view: of the entry its latest
   // render resolved to. A render from another entry replaces it.
   private readonly views = observable.map<SessionId, SessionView<S, F>>(
@@ -1194,7 +1194,10 @@ export class RenderCache<
     }
   });
   // Every view the cache serves or served, until reclaimed.
-  private readonly viewHolds = new Map<SessionView<S, F>, ViewHold>();
+  private readonly viewReferences = new Map<
+    SessionView<S, F>,
+    ViewReferences
+  >();
   // [LAW:no-ambient-temporal-coupling] The sessions an open feed draws, by
   // how many pins each holds: their entries are never evicted (`fit`), for as
   // long as the feed is open. The collector asks the feeds themselves whether
@@ -1355,11 +1358,11 @@ export class RenderCache<
       fault: observable,
       lastWarnings: observableRef,
     });
-    // [LAW:single-enforcer] Hold, insert, then bound and notify. From the
+    // [LAW:single-enforcer] Reference, insert, then bound and notify. From the
     // moment the entry is in the map it is reachable for eviction and
     // dispose, so no later step can strand a registry outside it, and a
     // reentrant getOrCreate for this key finds the entry rather than building
-    // a duplicate. The hold precedes the bound: an eviction there releases
+    // a duplicate. The reference precedes the bound: an eviction there releases
     // another state's folders, which this one may name too. Every step after
     // the insertion runs whatever another throws, so a throwing log line
     // cannot skip the bound.
@@ -1383,61 +1386,64 @@ export class RenderCache<
     return entry;
   }
 
-  // [LAW:no-ambient-temporal-coupling] A render holds the state it draws
+  // [LAW:no-ambient-temporal-coupling] A render references the state it draws
   // with for as long as it runs — across the payload await, where another
   // session's first render can evict its entry and a saved file can reload
-  // it. Either retires the state; the cache disposes it when this hold is
+  // it. Either retires the state; the cache disposes it when this reference is
   // released, so the render finishes on the state it resolved its payload
   // from. `using` at the call site releases on
   // every exit, a throw included.
-  hold(origin: RenderOrigin): Hold {
+  reference(origin: RenderOrigin): RenderReference {
     const entry = this.getOrCreate(origin);
-    return this.holdState(entry, entry.state);
+    return this.referenceState(entry, entry.state);
   }
 
-  // The hold on `entry`'s state that `hold` and `holdView` hand out.
-  private holdState(entry: CacheEntry, state: DslRenderState): Hold {
-    const hold = this.holdOf(state);
-    hold.holders++;
+  // The reference on `entry`'s state that `reference` and `referenceView` hand out.
+  private referenceState(
+    entry: CacheEntry,
+    state: DslRenderState,
+  ): RenderReference {
+    const reference = this.referencesOf(state);
+    reference.count++;
     let released = false;
     return {
       entry,
       state,
       [disposeSymbol]: () => {
         // [LAW:no-silent-failure] A second release would count a render that
-        // is not there, and a later render's hold would then read as none.
-        if (released) throw new Error("render-cache hold released twice");
+        // is not there, and a later render's reference would then read as none.
+        if (released) throw new Error("render-cache reference released twice");
         released = true;
-        hold.holders--;
-        this.reclaim(state, hold);
+        reference.count--;
+        this.reclaim(state, reference);
       },
     };
   }
 
-  // [LAW:no-ambient-temporal-coupling] A render's hold on the session's view
-  // of the state it draws with, for the same reason as `hold`: a move, a
+  // [LAW:no-ambient-temporal-coupling] A render's reference on the session's view
+  // of the state it draws with, for the same reason as `reference`: a move, a
   // reload, an eviction or the host's retire retires the view, and the cache
-  // disposes it when this hold is released.
+  // disposes it when this reference is released.
   //
   // [LAW:single-enforcer] `facts` is the request the render is drawn for: the
   // view draws by it from here, opened (openView) or kept (`requested`), so
   // no view is drawn for another request.
-  holdSession(origin: RenderOrigin, facts: F): SessionHold<S, F> {
+  referenceSession(origin: RenderOrigin, facts: F): SessionReference<S, F> {
     const entry = this.getOrCreate(origin, facts.hookData.session_id);
-    const held = this.holdState(entry, entry.state);
+    const reference = this.referenceState(entry, entry.state);
     let view: SessionView<S, F>;
-    let lease: ViewHold;
+    let lease: ViewReferences;
     try {
-      view = this.viewOf(held.entry, held.state, facts, "request");
+      view = this.viewOf(reference.entry, reference.state, facts, "request");
       lease = this.leaseOf(view);
     } catch (err) {
-      // [LAW:no-ambient-temporal-coupling] The state hold is this call's
-      // until the returned hold carries it: a throw before then releases it,
+      // [LAW:no-ambient-temporal-coupling] The state reference is this call's
+      // until the returned reference carries it: a throw before then releases it,
       // or the state could never be reclaimed.
-      held[disposeSymbol]();
+      reference[disposeSymbol]();
       throw err;
     }
-    return this.holdViewOf(held, view, lease);
+    return this.referenceViewOf(reference, view, lease);
   }
 
   // The edit turn switched the session's config input. Move its existing
@@ -1467,19 +1473,19 @@ export class RenderCache<
     if (entry !== undefined) this.drop(key, entry, "evict");
   }
 
-  // [LAW:single-enforcer] The door to a session's current view, held for a
-  // synchronous read as `holdSession` holds one, or none: a frame's draw and
+  // [LAW:single-enforcer] The door to a session's current view, referenced for a
+  // synchronous read as `referenceSession` references one, or none: a frame's draw and
   // the lane declaration's read of each view. It creates nothing — no entry,
   // no view, no declaration — so a frame performs no I/O; only an event opens
   // a view (ViewOpening).
-  holdView(sessionId: SessionId): SessionHold<S, F> | null {
+  referenceView(sessionId: SessionId): SessionReference<S, F> | null {
     const view = this.views.get(sessionId);
     if (view === undefined) return null;
-    // Taken before the state hold, so a throw leaves nothing held.
+    // Taken before the state reference, so a throw leaves nothing referenced.
     const lease = this.leaseOf(view);
-    // [LAW:one-source-of-truth] The state held is the one the view is of.
-    return this.holdViewOf(
-      this.holdState(lease.entry, view.state),
+    // [LAW:one-source-of-truth] The state referenced is the one the view is of.
+    return this.referenceViewOf(
+      this.referenceState(lease.entry, view.state),
       view,
       lease,
     );
@@ -1490,31 +1496,32 @@ export class RenderCache<
     return this.entries.get(originKey(origin))?.state ?? null;
   }
 
-  // `held` with `lease` on `view` beside it, both released by the one
-  // `using`. Nothing in it throws, so `held` is never stranded.
-  private holdViewOf(
-    held: Hold,
+  // `referenced` with `lease` on `view` beside it, both released by the one
+  // `using`. Nothing in it throws, so `referenced` is never stranded.
+  private referenceViewOf(
+    reference: RenderReference,
     view: SessionView<S, F>,
-    lease: ViewHold,
-  ): SessionHold<S, F> {
-    lease.holders++;
+    lease: ViewReferences,
+  ): SessionReference<S, F> {
+    lease.count++;
     let released = false;
     return {
-      entry: held.entry,
-      state: held.state,
+      entry: reference.entry,
+      state: reference.state,
       view,
       [disposeSymbol]: () => {
-        if (released) throw new Error("render-cache view hold released twice");
+        if (released)
+          throw new Error("render-cache view reference released twice");
         released = true;
-        lease.holders--;
+        lease.count--;
         this.reclaimView(view, lease);
-        held[disposeSymbol]();
+        reference[disposeSymbol]();
       },
     };
   }
 
   // Why the session has no view, when its last opening threw: what a frame
-  // draws in place of the view `holdView` found none of.
+  // draws in place of the view `referenceView` found none of.
   openFailure(sessionId: SessionId): { readonly error: unknown } | null {
     return this.openFailures.get(sessionId) ?? null;
   }
@@ -1630,7 +1637,7 @@ export class RenderCache<
     }
     this.openFailures.delete(sessionId);
     runInAction(() => this.views.set(sessionId, view));
-    this.viewHolds.set(view, { entry, holders: 0, retired: null });
+    this.viewReferences.set(view, { entry, count: 0, retired: null });
     this.log(
       "info",
       `session view opened sid=${JSON.stringify(sessionId)} by=${by} cwd=${cwd} views=${this.views.size}`,
@@ -1662,15 +1669,15 @@ export class RenderCache<
     return { kind: "available", roles: state.writable };
   }
 
-  private leaseOf(view: SessionView<S, F>): ViewHold {
-    const lease = this.viewHolds.get(view);
+  private leaseOf(view: SessionView<S, F>): ViewReferences {
+    const lease = this.viewReferences.get(view);
     // [LAW:no-silent-failure] As holdOf: every view handed out was entered.
     if (lease === undefined) throw new Error("render-cache view never served");
     return lease;
   }
 
   // The cache stopped serving `view`; its teardown is due now, or when the
-  // last render holding it returns.
+  // last render referencing it returns.
   private retireView(view: SessionView<S, F>, reason: ViewClose): void {
     if (this.views.get(view.sessionId) === view)
       runInAction(() => this.views.delete(view.sessionId));
@@ -1682,17 +1689,17 @@ export class RenderCache<
     );
     view.retire();
     const lease = this.leaseOf(view);
-    lease.retired = { reason, held: lease.holders };
+    lease.retired = { reason, references: lease.count };
     this.reclaimView(view, lease);
   }
 
-  // [LAW:single-enforcer] The one place a view is disposed: retired and unheld.
-  private reclaimView(view: SessionView<S, F>, lease: ViewHold): void {
-    if (lease.retired === null || lease.holders > 0) return;
-    this.viewHolds.delete(view);
+  // [LAW:single-enforcer] The one place a view is disposed: retired and unreferenced.
+  private reclaimView(view: SessionView<S, F>, lease: ViewReferences): void {
+    if (lease.retired === null || lease.count > 0) return;
+    this.viewReferences.delete(view);
     this.log(
       "info",
-      `session view closed sid=${JSON.stringify(view.sessionId)} reason=${lease.retired.reason} released=${view.dispose()} held=${lease.retired.held} views=${this.views.size}`,
+      `session view closed sid=${JSON.stringify(view.sessionId)} reason=${lease.retired.reason} released=${view.dispose()} references=${lease.retired.references} views=${this.views.size}`,
     );
   }
 
@@ -1725,10 +1732,10 @@ export class RenderCache<
   }
 
   // [LAW:one-source-of-truth] A retired state can still serve an in-flight
-  // draw. Its folders go with its last holder, just like its compile.
+  // draw. Its folders go with its last reader, just like its compile.
   managedFolders(): readonly string[] {
     const folders = new Set<string>();
-    for (const state of this.holds.keys())
+    for (const state of this.stateReferences.keys())
       for (const folder of state.sources.values()) folders.add(folder);
     return [...folders].sort();
   }
@@ -1755,7 +1762,7 @@ export class RenderCache<
   }
 
   // The cache's teardown: every entry is dropped, so its state is disposed now
-  // or when the render holding it returns. The entries' registries would
+  // or when the render referencing it returns. The entries' registries would
   // otherwise keep the cache, and every compile it serves, alive for as long
   // as the process runs.
   close(): void {
@@ -1764,7 +1771,7 @@ export class RenderCache<
     const entries = this.entries.size;
     for (const [key, entry] of this.entries) this.drop(key, entry, "close");
     runInAction(() => this.configDeliveries.clear());
-    // [LAW:one-source-of-truth] Every state left in `holds` is retired and
+    // [LAW:one-source-of-truth] Every state left in `stateReferences` is retired and
     // waits on a render, so `retired` is the count of teardowns deferred.
     this.log(
       "info",
@@ -1848,19 +1855,19 @@ export class RenderCache<
   }
 
   get stats(): RenderCacheStats {
-    let held = 0;
+    let referenced = 0;
     let retired = 0;
-    for (const hold of this.holds.values()) {
-      if (hold.holders > 0) held++;
-      if (hold.retired !== null) retired++;
+    for (const reference of this.stateReferences.values()) {
+      if (reference.count > 0) referenced++;
+      if (reference.retired !== null) retired++;
     }
     let retiredViews = 0;
-    for (const lease of this.viewHolds.values()) {
+    for (const lease of this.viewReferences.values()) {
       if (lease.retired !== null) retiredViews++;
     }
     return {
       size: this.entries.size,
-      held,
+      referenced,
       retired,
       compiles: this.compiles.size,
       views: this.views.size,
@@ -1882,7 +1889,7 @@ export class RenderCache<
       this.entries.size <= this.maxEntries &&
       this.accountedBytes() <= this.budgetBytes();
     // [LAW:no-ambient-temporal-coupling] An open feed protects the entry its
-    // view draws or will retry. A frame never rebuilds it (`holdView`).
+    // view draws or will retry. A frame never rebuilds it (`referenceView`).
     const pinned = new Set(
       [...this.pins.keys()].flatMap((sessionId) => {
         const state =
@@ -1926,7 +1933,7 @@ export class RenderCache<
     return chosen;
   }
 
-  // The cache starts serving `state`: unheld, and not yet retired — and the
+  // The cache starts serving `state`: unreferenced, and not yet retired — and the
   // compile it carries is the table's for its key. Whatever can throw runs
   // before the cache holds it, so a throw leaves nothing entered.
   private serve(state: DslRenderState): void {
@@ -1943,21 +1950,24 @@ export class RenderCache<
         "info",
         `render-cache compile built key=${state.compileKey.slice(0, 12)} compiles=${this.compiles.size + 1}`,
       );
-    runInAction(() => this.holds.set(state, { holders: 0, retired: null }));
+    runInAction(() =>
+      this.stateReferences.set(state, { count: 0, retired: null }),
+    );
     this.compiles.set(state.compileKey, state.compiled);
   }
 
-  private holdOf(state: DslRenderState): StateHold {
-    const hold = this.holds.get(state);
+  private referencesOf(state: DslRenderState): StateReferences {
+    const reference = this.stateReferences.get(state);
     // [LAW:no-silent-failure] Every state the map serves was entered at its
     // creation or its reload; one that was not is a cache bug, not a miss.
-    if (hold === undefined) throw new Error("render-cache state never served");
-    return hold;
+    if (reference === undefined)
+      throw new Error("render-cache state never served");
+    return reference;
   }
 
   // The cache stopped serving `state`: it left the map, or a reload
   // replaced it with `successor`. Its teardown is due — now, or at its last
-  // holder's return.
+  // reader's return.
   private retire(
     state: DslRenderState,
     reason: Teardown["reason"],
@@ -1975,9 +1985,9 @@ export class RenderCache<
         this.reopen(successor, view.sessionId, view.facts);
       this.retireView(view, reason);
     }
-    const hold = this.holdOf(state);
-    hold.retired = { reason, held: hold.holders };
-    this.reclaim(state, hold);
+    const reference = this.referencesOf(state);
+    reference.retired = { reason, references: reference.count };
+    this.reclaim(state, reference);
   }
 
   // [LAW:single-enforcer] A reload opens a successor once. A failed opening
@@ -1998,16 +2008,23 @@ export class RenderCache<
   }
 
   // [LAW:single-enforcer] The one place a state is disposed: once it is
-  // retired AND unheld, from whichever of the two transitions came last. The
+  // retired AND unreferenced, from whichever of the two transitions came last. The
   // registry owns timers, fs watchers and MobX reactions — dropping it
   // without dispose leaks every handle the config declared.
-  private reclaim(state: DslRenderState, hold: StateHold): void {
-    if (hold.retired === null || hold.holders > 0) return;
-    runInAction(() => this.holds.delete(state));
-    this.log("info", configDisposeLine(hold.retired, state.registry.dispose()));
-    // [LAW:one-source-of-truth] `holds` lists every state not yet reclaimed,
+  private reclaim(state: DslRenderState, reference: StateReferences): void {
+    if (reference.retired === null || reference.count > 0) return;
+    runInAction(() => this.stateReferences.delete(state));
+    this.log(
+      "info",
+      configDisposeLine(reference.retired, state.registry.dispose()),
+    );
+    // [LAW:one-source-of-truth] `stateReferences` lists every state not yet reclaimed,
     // so a compile no state left there carries has no render to draw it.
-    if (![...this.holds.keys()].some((s) => s.compileKey === state.compileKey))
+    if (
+      ![...this.stateReferences.keys()].some(
+        (s) => s.compileKey === state.compileKey,
+      )
+    )
       this.compiles.delete(state.compileKey);
   }
 
@@ -2027,7 +2044,7 @@ export class RenderCache<
   //
   // [LAW:single-enforcer] hot-reload contract: any reload that produces a
   // new DslConfig retires the old state, and `reclaim` disposes its
-  // SourceRegistry — at once when no render holds it, else when the last
+  // SourceRegistry — at once when no render references it, else when the last
   // one returns. Dropping the reference without that would leak every
   // timer, watcher and MobX reaction it owns.
   //

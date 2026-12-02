@@ -28,7 +28,7 @@ import {
   RenderCache,
   type CacheEntry,
   type LoadCause,
-  type Hold,
+  type RenderReference,
   type RenderCacheObservers,
   type SessionView,
   SOURCES_NOTHING,
@@ -41,7 +41,7 @@ import { SessionState } from "../src/renderer/session-state";
 import { parseClientHints } from "../src/daemon/foundations/protocol";
 import type { ViewFacts } from "../src/renderer-interface/request-context";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
-import type { Holds } from "../src/utils/holds";
+import type { References } from "../src/utils/references";
 import { stateGate } from "./helpers/gates";
 import {
   WatcherRegistry,
@@ -296,11 +296,11 @@ describe("RenderCache", () => {
       cleanups.push(() => rmSync(a, { recursive: true, force: true }));
       cleanups.push(() => rmSync(b, { recursive: true, force: true }));
       const cwdOf = (at: string, sid: string) => {
-        using held = cache.holdSession(
+        using reference = cache.referenceSession(
           originAt(at, at, cfg),
           viewFacts(at, sid),
         );
-        return held.view.registry
+        return reference.view.registry
           .subscriptions()
           .map(({ identity }) => identity.read);
       };
@@ -1133,7 +1133,7 @@ describe("RenderCache", () => {
       boom = false;
       expect(entry.revision.snapshot).toBe(edited);
       expect(entry.state).not.toBe(before);
-      // The build it replaced was unheld, so it is already disposed.
+      // The build it replaced was unreferenced, so it is already disposed.
       expect(cache.stats.retired).toBe(0);
       expect(cache.getOrCreate(origin).state).toBe(entry.state);
     } finally {
@@ -1228,7 +1228,7 @@ describe("RenderCache", () => {
   // nothing was found in a heap snapshot because no teardown said what it
   // did. Both teardown sites log the count the store returns — the state's
   // (its directory's sources: none of the bundled default's computeds) and,
-  // with it, each session's view of it, which holds them.
+  // with it, each session's view of it, which references them.
   test("eviction and reload each log the teardown and how many computeds it released", () => {
     const lines: string[] = [];
     const { cache, originAt, configs, cleanups } = makeCache(
@@ -1241,19 +1241,19 @@ describe("RenderCache", () => {
     const fileOf = (i: number) => (i === 4 ? cfg.file : undefined);
     try {
       cache
-        .holdSession(originAt("/p0", "/p0", undefined), viewFacts("/p0", "s0"))
+        .referenceSession(originAt("/p0", "/p0", undefined), viewFacts("/p0", "s0"))
         [Symbol.dispose]();
       for (let i = 0; i < 5; i++)
         cache.getOrCreate(originAt(`/p${i}`, `/p${i}`, fileOf(i)));
       const evict = lines.filter((l) => l.startsWith("config disposed "));
       expect(evict).toHaveLength(1);
       expect(evict[0]).toMatch(
-        /^config disposed reason=evict released=\d+ held=0$/,
+        /^config disposed reason=evict released=\d+ references=0$/,
       );
       expect(lines.filter((l) => l.startsWith("session view closed "))).toEqual(
         [
           expect.stringMatching(
-            /^session view closed sid="s0" reason=evict released=[1-9]\d* held=0 /,
+            /^session view closed sid="s0" reason=evict released=[1-9]\d* references=0 /,
           ),
         ],
       );
@@ -1265,12 +1265,12 @@ describe("RenderCache", () => {
       );
       expect(reload).toHaveLength(1);
       expect(reload[0]).toMatch(
-        /^config disposed reason=reload released=\d+ held=0$/,
+        /^config disposed reason=reload released=\d+ references=0$/,
       );
 
       // A close tears every entry down at once, but a state a render still
-      // holds waits for it, as an eviction's does.
-      const hold = cache.hold(originAt("/p4", "/p4", cfg.file));
+      // references waits for it, as an eviction's does.
+      const reference = cache.reference(originAt("/p4", "/p4", cfg.file));
       const closes = () =>
         lines.filter((l) => l.startsWith("config disposed reason=close"));
       cache.close();
@@ -1285,12 +1285,12 @@ describe("RenderCache", () => {
       expect(closes()).toHaveLength(3);
       for (const line of closes())
         expect(line).toMatch(
-          /^config disposed reason=close released=\d+ held=0$/,
+          /^config disposed reason=close released=\d+ references=0$/,
         );
-      hold[Symbol.dispose]();
+      reference[Symbol.dispose]();
       expect(closes()).toHaveLength(4);
       expect(closes()[3]).toMatch(
-        /^config disposed reason=close released=\d+ held=1$/,
+        /^config disposed reason=close released=\d+ references=1$/,
       );
     } finally {
       for (const fn of cleanups) fn();
@@ -1298,10 +1298,10 @@ describe("RenderCache", () => {
   });
 
   // [LAW:no-ambient-temporal-coupling] brandon-unfiled-3248.6rc: a render
-  // holds the state it draws with across its payload await. The map moves
+  // references the state it draws with across its payload await. The map moves
   // at once — the cap stays a bound, a reload swaps at once — and a retired
-  // state is disposed when its last holder returns, never under the render.
-  test("a held state survives its entry's eviction and is disposed at the release", () => {
+  // state is disposed when its last reader returns, never under the render.
+  test("a referenced state survives its entry's eviction and is disposed at the release", () => {
     const lines: string[] = [];
     const { cache, originAt, cleanups } = makeCache(undefined, (_level, msg) =>
       lines.push(msg),
@@ -1309,37 +1309,37 @@ describe("RenderCache", () => {
     const disposals = () =>
       lines.filter((l) => l.startsWith("config disposed reason=evict"));
     try {
-      // maxEntries=4. /p0 is the oldest, and held.
-      const hold = cache.hold(originAt("/p0", "/p0", undefined));
-      expect(cache.stats).toMatchObject({ size: 1, held: 1, retired: 0 });
+      // maxEntries=4. /p0 is the oldest, and referenced.
+      const reference = cache.reference(originAt("/p0", "/p0", undefined));
+      expect(cache.stats).toMatchObject({ size: 1, referenced: 1, retired: 0 });
       for (let i = 1; i < 5; i++)
         cache.getOrCreate(originAt(`/p${i}`, `/p${i}`, undefined));
       // The cap held: /p0 left the map. Its state is retired, not disposed —
       // the render still draws with it, and its store still answers.
-      expect(cache.stats).toMatchObject({ size: 4, held: 1, retired: 1 });
+      expect(cache.stats).toMatchObject({ size: 4, referenced: 1, retired: 1 });
       expect(disposals()).toEqual([]);
-      expect(hold.state.store.names().length).toBeGreaterThan(0);
+      expect(reference.state.store.names().length).toBeGreaterThan(0);
       // Asking for /p0 again is a new entry with a state of its own — and a
-      // fifth insertion, so unheld /p1 goes at once.
+      // fifth insertion, so unreferenced /p1 goes at once.
       const again = cache.getOrCreate(originAt("/p0", "/p0", undefined));
-      expect(again).not.toBe(hold.entry);
-      expect(again.state).not.toBe(hold.state);
-      expect(disposals()).toEqual([expect.stringMatching(/ held=0$/)]);
-      // The release is the teardown, and the line says one render held it.
-      hold[Symbol.dispose]();
+      expect(again).not.toBe(reference.entry);
+      expect(again.state).not.toBe(reference.state);
+      expect(disposals()).toEqual([expect.stringMatching(/ references=0$/)]);
+      // The release is the teardown, and the line says one render referenced it.
+      reference[Symbol.dispose]();
       expect(disposals()).toEqual([
-        expect.stringMatching(/ held=0$/),
+        expect.stringMatching(/ references=0$/),
         expect.stringMatching(
-          /^config disposed reason=evict released=\d+ held=1$/,
+          /^config disposed reason=evict released=\d+ references=1$/,
         ),
       ]);
-      expect(cache.stats).toMatchObject({ size: 4, held: 0, retired: 0 });
+      expect(cache.stats).toMatchObject({ size: 4, referenced: 0, retired: 0 });
     } finally {
       for (const fn of cleanups) fn();
     }
   });
 
-  test("a reload under a held state swaps the entry and defers the old state's teardown", () => {
+  test("a reload under a referenced state swaps the entry and defers the old state's teardown", () => {
     const lines: string[] = [];
     const { cache, originAt, configs, cleanups } = makeCache(
       undefined,
@@ -1350,35 +1350,35 @@ describe("RenderCache", () => {
     const cfg = editedConfig();
     cleanups.push(cfg.cleanup);
     try {
-      const hold = cache.hold(originAt("/p0", "/p0", cfg.file));
+      const reference = cache.reference(originAt("/p0", "/p0", cfg.file));
       cfg.edit();
       configs.again();
       // The entry serves the fresh state; the render keeps the one it
       // started on, undisposed, until it returns.
-      expect(hold.entry.state).not.toBe(hold.state);
+      expect(reference.entry.state).not.toBe(reference.state);
       expect(cache.getOrCreate(originAt("/p0", "/p0", cfg.file))).toBe(
-        hold.entry,
+        reference.entry,
       );
       expect(disposals()).toEqual([]);
-      expect(cache.stats).toMatchObject({ size: 1, held: 1, retired: 1 });
-      hold[Symbol.dispose]();
+      expect(cache.stats).toMatchObject({ size: 1, referenced: 1, retired: 1 });
+      reference[Symbol.dispose]();
       expect(disposals()).toEqual([
         expect.stringMatching(
-          /^config disposed reason=reload released=\d+ held=1$/,
+          /^config disposed reason=reload released=\d+ references=1$/,
         ),
       ]);
-      expect(cache.stats).toMatchObject({ size: 1, held: 0, retired: 0 });
+      expect(cache.stats).toMatchObject({ size: 1, referenced: 0, retired: 0 });
       // The fresh state is served and torn down like any other.
       cfg.edit();
       configs.again();
       expect(disposals()).toHaveLength(2);
-      expect(disposals()[1]).toMatch(/ held=0$/);
+      expect(disposals()[1]).toMatch(/ references=0$/);
     } finally {
       for (const fn of cleanups) fn();
     }
   });
 
-  test("two renders holding one state: the teardown waits for the last", () => {
+  test("two renders referencing one state: the teardown waits for the last", () => {
     const lines: string[] = [];
     const { cache, originAt, configs, cleanups } = makeCache(
       undefined,
@@ -1387,25 +1387,25 @@ describe("RenderCache", () => {
     const cfg = editedConfig();
     cleanups.push(cfg.cleanup);
     try {
-      const holds: Hold[] = [
-        cache.hold(originAt("/p0", "/p0", cfg.file)),
-        cache.hold(originAt("/p0", "/p0", cfg.file)),
+      const references: RenderReference[] = [
+        cache.reference(originAt("/p0", "/p0", cfg.file)),
+        cache.reference(originAt("/p0", "/p0", cfg.file)),
       ];
-      expect(holds[1]!.state).toBe(holds[0]!.state);
-      expect(cache.stats).toMatchObject({ size: 1, held: 1, retired: 0 });
+      expect(references[1]!.state).toBe(references[0]!.state);
+      expect(cache.stats).toMatchObject({ size: 1, referenced: 1, retired: 0 });
       cfg.edit();
       configs.again();
-      holds[0]![Symbol.dispose]();
+      references[0]![Symbol.dispose]();
       expect(lines.filter((l) => l.startsWith("config disposed "))).toEqual([]);
-      holds[1]![Symbol.dispose]();
+      references[1]![Symbol.dispose]();
       expect(lines.filter((l) => l.startsWith("config disposed "))).toEqual([
-        expect.stringMatching(/ held=2$/),
+        expect.stringMatching(/ references=2$/),
       ]);
       // [LAW:no-silent-failure] A second release is a bug, said so.
-      expect(() => holds[1]![Symbol.dispose]()).toThrow(
-        "render-cache hold released twice",
+      expect(() => references[1]![Symbol.dispose]()).toThrow(
+        "render-cache reference released twice",
       );
-      expect(cache.stats).toMatchObject({ size: 1, held: 0, retired: 0 });
+      expect(cache.stats).toMatchObject({ size: 1, referenced: 0, retired: 0 });
     } finally {
       for (const fn of cleanups) fn();
     }
@@ -1515,7 +1515,7 @@ describe("RenderCache close", () => {
     const originAt = configs.at;
     try {
       {
-        using _hold = cache.holdSession(
+        using _hold = cache.referenceSession(
           originAt(dir, dir, undefined),
           viewFacts(dir, "s1"),
         );
@@ -1544,7 +1544,7 @@ describe("RenderCache close", () => {
 });
 
 // [LAW:effects-at-boundaries] A frame's door into the cache (brandon-unfiled-
-// 3248.8ro6, step 5): `holdView` only finds the session's view, an open feed's
+// 3248.8ro6, step 5): `referenceView` only finds the session's view, an open feed's
 // pin keeps that view and its entry. Only an event opens a view.
 describe("RenderCache frames and pins", () => {
   function pinCache(source = SOURCES_NOTHING) {
@@ -1582,11 +1582,11 @@ describe("RenderCache frames and pins", () => {
       for (const d of dirs) d.cleanup();
     };
     const request = (sessionId: string, dir: string): SessionView => {
-      using hold = cache.holdSession(
+      using reference = cache.referenceSession(
         originAt(dir, dir, undefined),
         viewFacts(dir, sessionId),
       );
-      return hold.view;
+      return reference.view;
     };
     const opened = (): string[] =>
       logs.filter((l) => l.startsWith("session view opened"));
@@ -1602,30 +1602,30 @@ describe("RenderCache frames and pins", () => {
     };
   }
 
-  test("holdView opens nothing: no entry, no view, before or after a session's request", () => {
+  test("referenceView opens nothing: no entry, no view, before or after a session's request", () => {
     const { cache, dirs, close, request, logs } = pinCache();
     try {
-      expect(cache.holdView(S1)).toBeNull();
+      expect(cache.referenceView(S1)).toBeNull();
       expect(cache.size).toBe(0);
       expect(cache.stats.views).toBe(0);
       const view = request("s1", dirs[0]!);
       const before = logs.length;
       for (let i = 0; i < 5; i++) {
-        using hold = cache.holdView(S1);
-        expect(hold?.view).toBe(view);
-        expect(hold?.entry.origin.cwd).toBe(dirs[0]);
+        using reference = cache.referenceView(S1);
+        expect(reference?.view).toBe(view);
+        expect(reference?.entry.origin.cwd).toBe(dirs[0]);
       }
       // A frame wrote no line: it opened no view, built no entry, declared
       // nothing.
       expect(logs.slice(before)).toEqual([]);
-      expect(cache.holdView(S2)).toBeNull();
+      expect(cache.referenceView(S2)).toBeNull();
       expect(cache.size).toBe(1);
     } finally {
       close();
     }
   });
 
-  test("a pinned session's entry is never evicted while the pin is held, and the host's retire closes its view", () => {
+  test("a pinned session's entry is never evicted while the pin is referenced, and the host's retire closes its view", () => {
     const { cache, originAt, dirs, close, request } = pinCache();
     try {
       const view = request("s1", dirs[0]!);
@@ -1637,15 +1637,15 @@ describe("RenderCache frames and pins", () => {
         cache.getOrCreate(originAt(dir, dir, undefined));
       expect(cache.size).toBeLessThan(dirs.length);
       {
-        using hold = cache.holdView(S1);
-        expect(hold?.view).toBe(view);
-        expect(hold?.entry.origin.cwd).toBe(dirs[0]);
+        using reference = cache.referenceView(S1);
+        expect(reference?.view).toBe(view);
+        expect(reference?.entry.origin.cwd).toBe(dirs[0]);
       }
       // The feed closed, and the host retired the session.
       unpin();
       expect(cache.stats.pinned).toBe(0);
       cache.retireSession(S1);
-      expect(cache.holdView(S1)).toBeNull();
+      expect(cache.referenceView(S1)).toBeNull();
       expect(() => unpin()).toThrow("render-cache pin released twice");
     } finally {
       close();
@@ -1658,7 +1658,7 @@ describe("RenderCache frames and pins", () => {
       request("s1", dirs[0]!);
       for (const dir of dirs.slice(1))
         cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(cache.holdView(S1)).toBeNull();
+      expect(cache.referenceView(S1)).toBeNull();
     } finally {
       close();
     }
@@ -1717,7 +1717,7 @@ describe("RenderCache frames and pins", () => {
         const origin = originAt(dir, dir, undefined);
         if (which === "draft") draft = cache.snapshotFor(origin);
         {
-          using _request = cache.holdSession(origin, latest);
+          using _request = cache.referenceSession(origin, latest);
         }
         const unpin = cache.pin(S1);
         editProjectConfig(dir);
@@ -1728,8 +1728,8 @@ describe("RenderCache frames and pins", () => {
           ),
         );
         // Frames find nothing, and open nothing; they find the error instead.
-        expect(cache.holdView(S1)).toBeNull();
-        expect(cache.holdView(S1)).toBeNull();
+        expect(cache.referenceView(S1)).toBeNull();
+        expect(cache.referenceView(S1)).toBeNull();
         expect(opens).toBe(2);
         expect(String(cache.openFailure(S1)?.error)).toBe(
           "Error: the successor broke",
@@ -1743,7 +1743,7 @@ describe("RenderCache frames and pins", () => {
           },
         };
         {
-          using _pressure = cache.hold(
+          using _pressure = cache.reference(
             originAt(other.dir, other.dir, undefined),
           );
           expect(cache.size).toBe(2);
@@ -1755,16 +1755,16 @@ describe("RenderCache frames and pins", () => {
         );
         edit();
         {
-          using recovered = cache.holdView(S1);
+          using recovered = cache.referenceView(S1);
           expect(recovered?.view.facts()).toBe(latest);
           expect(recovered?.state.config.segments.recovered).toBeDefined();
         }
         expect(opens).toBe(3);
         expect(cache.openFailure(S1)).toBeNull();
         unpin();
-        using _pressure = cache.hold(originAt(other.dir, other.dir, undefined));
+        using _pressure = cache.reference(originAt(other.dir, other.dir, undefined));
         expect(cache.size).toBe(1);
-        expect(cache.holdView(S1)).toBeNull();
+        expect(cache.referenceView(S1)).toBeNull();
       } finally {
         cache.close();
         configs.close();
@@ -1812,7 +1812,7 @@ describe("RenderCache frames and pins", () => {
     const unpin = cache.pin(S1);
     try {
       expect(() =>
-        cache.holdSession(originAt(dir, dir, undefined), viewFacts(dir, "s1")),
+        cache.referenceSession(originAt(dir, dir, undefined), viewFacts(dir, "s1")),
       ).toThrow("the view broke");
       expect(cache.openFailure(S1)).not.toBeNull();
       cache.retireSession(S1);
@@ -1821,8 +1821,8 @@ describe("RenderCache frames and pins", () => {
       editProjectConfig(dir);
       configs.again();
       expect(opens).toBe(1);
-      expect(cache.holdView(S1)).toBeNull();
-      using renewed = cache.holdSession(
+      expect(cache.referenceView(S1)).toBeNull();
+      using renewed = cache.referenceSession(
         originAt(dir, dir, undefined),
         viewFacts(dir, "s1"),
       );

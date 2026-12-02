@@ -14,9 +14,9 @@ import type { KeyedSourceStats } from "../../utils/keyed-source";
 import type { RendererStats } from "../../renderer-interface/renderer-stats.js";
 
 // The keyed sources whose entries a view holds, so a period visits only
-// those held: a repo's, a pane's, the host's name and user, a directory
+// those referenced: a repo's, a pane's, the host's name and user, a directory
 // set's scans, a plugin's session files, a session's transcript lanes.
-export type HeldSource =
+export type ReferencedSource =
   | "git"
   | "tmux"
   | "host"
@@ -34,7 +34,7 @@ export interface SourceSnapshots {
   // directory and view homes, which its panel's render cache counts.
   readonly homes: Readonly<Record<HostScope, number>>;
   // How many entries of each keyed source a view holds now.
-  readonly held: Readonly<Record<HeldSource, number>>;
+  readonly referenced: Readonly<Record<ReferencedSource, number>>;
   // Every plugin's managed storage: the folders watched now, watch faults by
   // cause, and folders found gone or replaced.
   readonly pluginStorage: Pick<
@@ -134,10 +134,10 @@ export interface StatsSnapshot {
   };
   sources: SourceSnapshots;
   // [LAW:nothing-unseen] Whether the OS is delivering file events, and since
-  // when the daemon cannot vouch that it heard every one.
+  // when the daemon may have missed one.
   fileEvents: FileEventsStats;
   // [LAW:nothing-unseen] The declared sources' runs: per read kind, the
-  // entries, how many are held, and the ledger's tallies; and the path
+  // entries, how many are referenced, and the ledger's tallies; and the path
   // watches armed for them.
   sourceRuns: SourceRunsStats;
   // [LAW:nothing-unseen] Every forward transcript read since start: gated
@@ -161,7 +161,7 @@ export interface StatsSnapshot {
   // `dirs`: the OS directory watches the slots share, open now, opened and
   // closed, a reopen counting one of each; on macOS each open or close
   // rebuilds the one FSEvents stream, so this is the churn that costs.
-  // `polled`: the paths the sweep reads now, which hold no OS watch.
+  // `polled`: the paths the sweep reads directly without an OS watch.
   watchers: {
     active: number;
     opened: number;
@@ -231,11 +231,11 @@ export interface FeedStats {
   readonly found: number;
 }
 
-// `held` counts the repos a home holds — the ones the period visits.
+// `referenced` counts the repos a home references — the ones the period visits.
 // `changes` counts the watch fires on a known repo.
 export interface GitCacheStats {
   size: number;
-  held: number;
+  referenced: number;
   hits: number;
   misses: number;
   changes: number;
@@ -284,8 +284,8 @@ export type FaultCause = "unusable" | "unreadable" | "refused" | "error";
 // reported. `stalled`: STALL_AFTER probes in a row went unreported.
 // `unmeasured`: the daemon cannot check, since a time and for a reason.
 //
-// `missedSince` is the start of the span in which the daemon cannot vouch
-// that it heard every event: opened by a stall's first unreported probe or by
+// `missedSince` is the start of the span in which the daemon may have missed
+// an event: opened by a stall's first unreported probe or by
 // a move into `unmeasured`, whichever comes first, carried through every
 // later state, and closed only by an event the watch reports. Closing it is
 // the catch-up, so the catch-up runs however the span ended. A stall always

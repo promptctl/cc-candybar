@@ -140,7 +140,7 @@ function hostOver(
     {
       subscribed: (value) => void declarations.push(value),
       frames: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
       stored: () => {},
       recorded: () => {},
     },

@@ -159,8 +159,8 @@ export class DaemonLog {
   // Every time the log broke off since it began, never reset: a line it was
   // handed reached no file (dropped while too much waited, or refused by the
   // disk), or it opened a file again (rotated, or replaced at its path).
-  // After a break, the file being written may not hold a line a record of
-  // what the log said vouches for.
+  // After a break, the current file may omit a line the render record
+  // counts as written.
   private broke = 0;
   // Whether the log has opened a file yet.
   private everOpened = false;

@@ -274,7 +274,7 @@ export function rendererHost(
     // [LAW:single-enforcer] [LAW:no-ambient-temporal-coupling] Every turn
     // holds the session its event names until it settles, so no sweep retires
     // a session under a turn on it.
-    readonly holding: (session: SessionId) => () => void;
+    readonly referenceSession: (session: SessionId) => () => void;
     // [LAW:single-enforcer] Where every turn's record goes as the renderer
     // answered it, whatever input the turn took.
     readonly recorded: (record: TurnRecord) => void;
@@ -445,7 +445,7 @@ export function rendererHost(
     let output: Timed<RendererOutput>;
     let sentAt: Monotonic;
     try {
-      if (session !== null) release = collector.holding(session);
+      if (session !== null) release = collector.referenceSession(session);
       sentAt = clock.monotonic();
       output = await renderer.answer(input);
     } catch (thrown) {

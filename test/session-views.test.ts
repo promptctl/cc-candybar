@@ -38,7 +38,7 @@ import { SourceRuns } from "../src/daemon/source-runs";
 import {
   collectedRuns,
   type CollectedRuns,
-} from "../scripts/lib/draw-fixtures/held-runs";
+} from "../scripts/lib/draw-fixtures/referenced-runs";
 import { TEST_ENV, TEST_ENVIRONMENT } from "./helpers/session-environment";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
 import { DiscoveringCache, originOf } from "./helpers/config-host";
@@ -54,8 +54,8 @@ const S_COPY = sessionIdOf("s-copy");
 // whichever ran last.
 //
 // The host runs a view's `shell` and `file` sources from the runs its registry
-// names. Here each view's runs are held for the view's life over one owner, as
-// the collector holds a session's, so views naming one digest share its run.
+// names. Here each view's runs are referenced for the view's life over one owner, as
+// the collector references a session's, so views naming one digest share its run.
 
 let dir: string;
 let cleanups: Array<() => void>;
@@ -69,16 +69,16 @@ afterEach(() => {
   for (const fn of cleanups.reverse()) fn();
 });
 
-// What holds each view's runs, over the one owner the test's cache was made
+// What references each view's runs, over the one owner the test's cache was made
 // with.
-let holding: { sourceRuns: SourceRuns; held: Map<SessionView, CollectedRuns> };
+let runFixture: { sourceRuns: SourceRuns; references: Map<SessionView, CollectedRuns> };
 const runsOf = (view: SessionView): CollectedRuns => {
-  let held = holding.held.get(view);
-  if (held === undefined) {
-    held = collectedRuns(holding.sourceRuns, view.registry, TEST_ENVIRONMENT);
-    holding.held.set(view, held);
+  let reference = runFixture.references.get(view);
+  if (reference === undefined) {
+    reference = collectedRuns(runFixture.sourceRuns, view.registry, TEST_ENVIRONMENT);
+    runFixture.references.set(view, reference);
   }
-  return held;
+  return reference;
 };
 
 function makeCache(
@@ -127,10 +127,10 @@ function makeCache(
     launcher,
     clock: systemTimekeeper,
   });
-  holding = { sourceRuns, held: new Map() };
-  const held = holding.held;
+  runFixture = { sourceRuns, references: new Map() };
+  const reference = runFixture.references;
   cleanups.push(() => {
-    for (const h of held.values()) h.close();
+    for (const h of reference.values()) h.close();
     sourceRuns.close();
   });
   return { cache, lines };
@@ -206,7 +206,7 @@ const drawn = (view: SessionView, sid?: string, at?: Date) =>
   textOf(drawViewFrame(view, sid, at).frame);
 
 // One render of session `sid` from `cwd`, as the daemon draws one: through the
-// session's view, held for the render. The first draw owes the runs its view
+// session's view, referenced for the render. The first draw owes the runs its view
 // names, which settle, and the draw that answers reads them.
 async function render(
   cache: RenderCache,
@@ -214,15 +214,15 @@ async function render(
   cwd = dir,
   at = new Date(),
 ): Promise<{ text: string; view: SessionView }> {
-  using held = cache.holdSession(
+  using reference = cache.referenceSession(
     originOf(cwd, cwd, undefined),
     viewFacts(cwd, sid),
   );
-  drawn(held.view, sid, at);
-  expect(await runsOf(held.view).settled(AbortSignal.timeout(5000))).toEqual(
+  drawn(reference.view, sid, at);
+  expect(await runsOf(reference.view).settled(AbortSignal.timeout(5000))).toEqual(
     [],
   );
-  return { text: drawn(held.view, sid, at), view: held.view };
+  return { text: drawn(reference.view, sid, at), view: reference.view };
 }
 
 test("two sessions alternating on one directory each keep their own values", async () => {
@@ -304,22 +304,22 @@ test("a session the host retired has its view closed, and its next render opens 
 // [LAW:no-ambient-temporal-coupling] MobX holds a reaction created inside a
 // batch until the batch ends: a kept view takes the request it is given
 // before it is handed back.
-test("a kept view draws by each request holdSession is given, inside a batch too", () => {
+test("a kept view draws by each request referenceSession is given, inside a batch too", () => {
   configure(dir);
   const { cache } = makeCache();
   const first = viewFacts(dir, "s-a");
-  cache.holdSession(originOf(dir, dir, undefined), first)[Symbol.dispose]();
+  cache.referenceSession(originOf(dir, dir, undefined), first)[Symbol.dispose]();
   const next = viewFacts(dir, "s-a");
   runInAction(() => {
-    using held = cache.holdSession(originOf(dir, dir, undefined), next);
-    expect(held.view.facts()).toBe(next);
+    using reference = cache.referenceSession(originOf(dir, dir, undefined), next);
+    expect(reference.view.facts()).toBe(next);
   });
 });
 
-test("a view held by a render in flight is disposed only when the render returns", async () => {
+test("a view referenced by a render in flight is disposed only when the render returns", async () => {
   configure(dir);
   const { cache, lines } = makeCache();
-  const held = cache.holdSession(
+  const reference = cache.referenceSession(
     originOf(dir, dir, undefined),
     viewFacts(dir, "s-a"),
   );
@@ -329,16 +329,16 @@ test("a view held by a render in flight is disposed only when the render returns
   // Retired, not disposed: the render still draws through it, and what its
   // sources answer is its own session's.
   expect(lines.some((l) => l.startsWith("session view closed"))).toBe(false);
-  drawn(held.view);
-  expect(await runsOf(held.view).settled(AbortSignal.timeout(5000))).toEqual(
+  drawn(reference.view);
+  expect(await runsOf(reference.view).settled(AbortSignal.timeout(5000))).toEqual(
     [],
   );
-  expect(drawn(held.view)).toContain("who=s-a");
-  held[Symbol.dispose]();
+  expect(drawn(reference.view)).toContain("who=s-a");
+  reference[Symbol.dispose]();
   expect(cache.stats.retiredViews).toBe(0);
   expect(lines).toContainEqual(
     expect.stringMatching(
-      /^session view closed sid="s-a" reason=reload .* held=1 /,
+      /^session view closed sid="s-a" reason=reload .* references=1 /,
     ),
   );
 });
@@ -369,7 +369,7 @@ test("a source keyed on the instant is refused at load, naming the period that r
 
 // A key over the depth reads a session's setting, which only its view holds:
 // the source is each view's own, floored at the depth that view draws at. Two
-// views drawing at one depth hash one key value, so they hold one digest and
+// views drawing at one depth hash one key value, so they reference one digest and
 // share its one run (source-runs.ts).
 test("a source keyed on the drawn depth is each view's own, and one run where their depths agree", async () => {
   fs.writeFileSync(
@@ -418,10 +418,10 @@ test("a move whose new view fails to open still retires the view it replaces", (
     },
   });
   cache
-    .holdSession(originOf(dir, dir, undefined), viewFacts(dir, "s-a"))
+    .referenceSession(originOf(dir, dir, undefined), viewFacts(dir, "s-a"))
     [Symbol.dispose]();
   expect(() =>
-    cache.holdSession(
+    cache.referenceSession(
       originOf(other, other, undefined),
       viewFacts(other, "s-a"),
     ),
@@ -432,7 +432,7 @@ test("a move whose new view fails to open still retires the view it replaces", (
   expect(cache.stats.retiredViews).toBe(0);
 });
 
-test("a view that fails to open releases the state hold it was opened under", () => {
+test("a view that fails to open releases the state reference it was opened under", () => {
   configure(dir);
   let boom = true;
   const { cache } = makeCache({
@@ -444,9 +444,9 @@ test("a view that fails to open releases the state hold it was opened under", ()
     },
   });
   expect(() =>
-    cache.holdSession(originOf(dir, dir, undefined), viewFacts(dir, "s-a")),
+    cache.referenceSession(originOf(dir, dir, undefined), viewFacts(dir, "s-a")),
   ).toThrow("log boom");
-  // Retired by the reload and held by nothing, the state is reclaimed now.
+  // Retired by the reload and referenced by nothing, the state is reclaimed now.
   configure(dir, 1);
   cache.configs.again();
   expect(cache.stats.retired).toBe(0);

@@ -268,7 +268,7 @@ export async function settledRequest(
     args: ["cc-candybar", "--config", configFile],
   });
   const held = rig.served.config(request, () =>
-    rig.cache.holdSession(originOf(dir, dir, configFile), request),
+    rig.cache.referenceSession(originOf(dir, dir, configFile), request),
   );
   cleanups.push(() => held[Symbol.dispose]());
   await settledWorld(

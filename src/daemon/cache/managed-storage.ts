@@ -15,7 +15,7 @@ import {
   type FolderIdentity,
   type IdentityRead,
 } from "../../utils/folder-identity";
-import type { Holds, Release } from "../../utils/holds";
+import type { References, Release } from "../../utils/references";
 import { KeyedSource, NO_WATCH, type Resume } from "../../utils/keyed-source";
 import type { Lane } from "../../utils/reading";
 import { ABSENT, failed, type Outcome } from "../../utils/outcome";
@@ -36,7 +36,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // is gone.
 export const STORAGE_FILE_MAX_AGE_MS = 30 * DAY_MS;
 export const STORAGE_SWEEP_EVERY_MS = DAY_MS;
-// Entries nobody holds that are kept, so a session back from idle draws its
+// Entries nobody references that are kept, so a session back from idle draws its
 // last value while it is re-read.
 const MAX_ENTRIES = 256;
 
@@ -87,7 +87,7 @@ function madeOnce(folder: string): void {
   }
 }
 
-// [LAW:types-are-the-program] What the owner knows of one folder a hold
+// [LAW:types-are-the-program] What the owner knows of one folder a reference
 // names, each state carrying only what is true of it. `unmade`: it could not
 // be made, so there is no folder to watch. `unreadable`: a folder is there,
 // with no identity to watch it by. `lost`: the folder its generation watched
@@ -204,7 +204,7 @@ type Trigger = "config" | "period" | "caught-up";
 // the whole daemon (design-docs/PLUGIN-API.md, "Managed storage"). A plugin's
 // program writes `<storage>/<session id>.json` whole, by rename; this owner
 // creates the folder, watches it once per generation, reads only the files of
-// sessions something holds, and removes files nobody has written for 30 days.
+// sessions something references, and removes files nobody has written for 30 days.
 //
 // [LAW:no-ambient-temporal-coupling] A folder's watch lives as long as a
 // retained config in any renderer declares it. A folder gone or replaced
@@ -276,7 +276,7 @@ export class ManagedStorage {
       fields: (f) => `file=${valueOf(fileOf(f))}`,
       read: (f, signal) => this.read(f, signal),
       // [LAW:types-are-the-program] A plugin source has no period: its watch
-      // is its trigger, and a hold's return re-reads a kept entry.
+      // is its trigger, and a reference's return re-reads a kept entry.
       every: () => null,
       watch: NO_WATCH,
       maxEntries: MAX_ENTRIES,
@@ -302,14 +302,16 @@ export class ManagedStorage {
   }
 
   // A physical config observation retries only the retained plugin folders it
-  // observed. A renderer redraw or another holder joining reads no directory.
+  // observed. A renderer redraw or another reader joining reads no directory.
   recheck(observed: ReadonlySet<string>): void {
     if (this.closed) return;
-    const held = [...observed].filter((folder) => this.folders.has(folder));
-    this.refreshFolders(this.reconcile(held, "config"));
+    const referenced = [...observed].filter((folder) =>
+      this.folders.has(folder),
+    );
+    this.refreshFolders(this.reconcile(referenced, "config"));
   }
 
-  // [LAW:single-enforcer] The one way a trigger asks again of a held folder.
+  // [LAW:single-enforcer] The one way a trigger asks again of a referenced folder.
   // A generation's folder is read, never made: a stat that fails keeps the
   // generation, and the registry judges its watch again, as it does for an
   // acquire joining the slot, so a deaf watch reopens on the owner's own
@@ -345,11 +347,15 @@ export class ManagedStorage {
     return changed;
   }
 
-  // A session's declaration of one session's file: held at (folder, session
+  // A session's declaration of one session's file: referenced at (folder, session
   // id) until the session's next declaration takes it no more. If its folder
   // demand leaves first, the remaining lane refreshes as absent.
-  declare(holds: Holds, folder: string, sessionId: SessionId): Lane<JsonValue> {
-    return this.sessions.declare(holds, { folder, sessionId });
+  declare(
+    references: References,
+    folder: string,
+    sessionId: SessionId,
+  ): Lane<JsonValue> {
+    return this.sessions.declare(references, { folder, sessionId });
   }
 
   // [LAW:one-source-of-truth] The keyed source's one supersede: a program run
@@ -375,7 +381,7 @@ export class ManagedStorage {
     for (const folder of this.folders.keys()) this.moved(folder, undefined);
   }
 
-  // What a folder's path holds once made: the storage folder is made first,
+  // What a folder's path references once made: the storage folder is made first,
   // so its program has somewhere to write before any session reads it.
   // [LAW:no-silent-failure] A folder that cannot be made or read is a standing
   // fault of every source in it, never a throw: one plugin's folder fails only
@@ -431,7 +437,7 @@ export class ManagedStorage {
       kind: "watching",
       key,
       identity,
-      // [LAW:single-enforcer] The only holder of this registry key past an
+      // [LAW:single-enforcer] The only reader of this registry key past an
       // acquire, so the slot's one lasting callback is this generation's own.
       handle: this.watchers.acquire(
         watchKey(key),
@@ -468,7 +474,7 @@ export class ManagedStorage {
       was.stopSweep();
       was.handle.release();
     }
-    // A folder no hold names leaves its faults untold: nothing asked the OS or
+    // A folder no reference names leaves its faults untold: nothing asked the OS or
     // the disk again, so none of them cleared.
     if (now === undefined) this.told.delete(folder);
     return this.settle(folder) || !sameFolder(was, now);
@@ -506,10 +512,10 @@ export class ManagedStorage {
   }
 
   // [LAW:dataflow-not-control-flow] Routing by what the window named: the
-  // held files it names re-read; the folder's own name or an error is judged
+  // referenced files it names re-read; the folder's own name or an error is judged
   // against the disk. An `unknown` window may hold the folder's own event (an
   // unnamed one, or a named one the window folded), so it is judged as the
-  // folder's own name is, re-reading every held file in the folder still
+  // folder's own name is, re-reading every referenced file in the folder still
   // there. The OS reports a change to the watched folder itself under the
   // folder's own name, as though it were a child, so that path is the folder
   // joined with its own name. A generation no longer the folder's state has
@@ -559,10 +565,10 @@ export class ManagedStorage {
   }
 
   // [LAW:one-source-of-truth] What the delivery owner says reaches every
-  // folder. Each period and each catch-up asks again of every held folder:
+  // folder. Each period and each catch-up asks again of every referenced folder:
   // the event naming a removed folder can drop without a stall, and a fault
   // stands only while its answer does. Every change of delivery and every
-  // catch-up re-reads every held file, so no lane keeps a stall after
+  // catch-up re-reads every referenced file, so no lane keeps a stall after
   // delivery moves on, and a file written during a span lands.
   private noticed(notice: DeliveryNotice): void {
     switch (notice.kind) {
@@ -603,7 +609,7 @@ export class ManagedStorage {
     signal: AbortSignal,
   ): Promise<Outcome<JsonValue>> {
     // [LAW:single-enforcer] A remaining file lane cannot keep reading after
-    // the last config holding its folder leaves.
+    // the last config referencing its folder leaves.
     const state = this.folders.get(f.folder);
     if (state === undefined) return ABSENT;
     const fault = this.standing(f.folder, state);
@@ -621,7 +627,7 @@ export class ManagedStorage {
   }
 
   // Removes every `*.json` file nobody has written for 30 days, unless a
-  // session holds it now. One event per sweep.
+  // session references it now. One event per sweep.
   private async sweep(key: StorageKey): Promise<void> {
     const startedAt = this.clock.monotonic();
     const cutoff = this.clock.now() - STORAGE_FILE_MAX_AGE_MS;
@@ -639,11 +645,11 @@ export class ManagedStorage {
         const file = path.join(key.folder, entry.name);
         try {
           const { mtimeMs } = await fs.promises.stat(file);
-          const held = this.sessions.isHeld(
+          const referenced = this.sessions.isReferenced(
             (f) =>
               f.folder === key.folder && fileName(f.sessionId) === entry.name,
           );
-          if (mtimeMs >= cutoff || held) continue;
+          if (mtimeMs >= cutoff || referenced) continue;
           await fs.promises.unlink(file);
           removed++;
         } catch (e) {

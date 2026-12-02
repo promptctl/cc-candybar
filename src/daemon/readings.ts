@@ -42,7 +42,7 @@ import type { AutoCompactProvider } from "./cache/autocompact.js";
 import type { AutoCompactWindow } from "../segments/autocompact.js";
 import { claudeConfigDir, claudeSettingsPath } from "../claude-settings.js";
 import type { GitDataProvider } from "./cache/git.js";
-import type { Holds } from "../utils/holds.js";
+import type { References } from "../utils/references.js";
 import type { RefreshFaults } from "./refresh-faults.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { ManagedStorage } from "./cache/managed-storage.js";
@@ -89,11 +89,11 @@ export interface RenderPayloadDeps {
   readonly activityProvider: Pick<ActivityProvider, "activityOf">;
   readonly tmuxService: Pick<TmuxService, "declare">;
   // [LAW:single-enforcer] The one owner of every plugin's session files: a
-  // session's declaration holds each source its renderer subscribes to there,
-  // and a render state's build holds the folders its config declares.
+  // session's declaration references each source its renderer subscribes to there,
+  // and a render state's build references the folders its config declares.
   readonly managedStorage: Pick<ManagedStorage, "declare">;
   // [LAW:single-enforcer] The one owner of every `shell` and `file` run: a
-  // session's declaration holds each run its renderer subscribes to there,
+  // session's declaration references each run its renderer subscribes to there,
   // so one digest is one run however many sessions name it.
   readonly sourceRuns: Pick<SourceRuns, "declare">;
   // Claude Code's auto-compact window, read from the user settings file at
@@ -104,7 +104,7 @@ export interface RenderPayloadDeps {
   // The machine's identity: its host name and the daemon's user.
   readonly hostService: Pick<HostService, "declareName" | "declareUser">;
   // [LAW:single-enforcer] The one trigger of every session's transcript
-  // lanes: a session's declaration holds its entry, whose watch and period
+  // lanes: a session's declaration references its entry, whose watch and period
   // refresh the providers above.
   readonly transcriptLanes: Pick<TranscriptLanes, "declare">;
   // The log for a read that threw: a bug no owner saw.
@@ -184,7 +184,7 @@ export interface Readings {
   readonly losses: readonly TranscriptLoss[];
 }
 
-// The owners of the keyed lanes, which a declaration takes its holds in.
+// The owners of the keyed lanes, which a declaration takes its references in.
 // [LAW:types-are-the-program] Of the usage store a declaration calls only its
 // day's declare, so a fixture of the keyed lanes owes nothing more.
 export type KeyedOwners = Pick<
@@ -266,20 +266,20 @@ function gitAt({
 }
 
 // [LAW:single-enforcer] A session's declaration (brandon-unfiled-3248.8ro6,
-// steps 3 and 4), the one taker of holds: every keyed entry of the session, at
-// the keys its request names, taken in `holds` — an entry not read yet is
+// steps 3 and 4), the one taker of references: every keyed entry of the session, at
+// the keys its request names, taken in `references` — an entry not read yet is
 // created and its first read started — and handed back as the lanes its stamps
 // read. The host's collector runs it on every request and every move of the
 // renderer's subscriptions (src/daemon/collector.ts), so a moved key starts
 // its read before any draw asks for it, and the key it left is released at
-// once (`Holds.declare`).
+// once (`References.declare`).
 //
 // [LAW:dataflow-not-control-flow] Every lane is a lane: a session outside tmux
 // has no pane to name a session by, so its tmux lane answers `ABSENT`, and one
-// whose declaration threw answers that failure and takes no hold.
+// whose declaration threw answers that failure and takes no reference.
 export function declareLanes(
   owners: KeyedOwners,
-  holds: Holds,
+  references: References,
   facts: Locator,
   sources: Subscribed,
 ): Declaration {
@@ -298,32 +298,36 @@ export function declareLanes(
   };
   const lanes: DeclaredLanes = {
     git: declare("git", () =>
-      owners.gitProvider.declare(holds, ...gitAt(facts)),
+      owners.gitProvider.declare(references, ...gitAt(facts)),
     ),
     tmux:
       pane === null
         ? settledLane(ABSENT)
-        : declare("tmux", () => owners.tmuxService.declare(holds, pane)),
-    hostName: declare("host.name", () => owners.hostService.declareName(holds)),
-    hostUser: declare("host.user", () => owners.hostService.declareUser(holds)),
+        : declare("tmux", () => owners.tmuxService.declare(references, pane)),
+    hostName: declare("host.name", () =>
+      owners.hostService.declareName(references),
+    ),
+    hostUser: declare("host.user", () =>
+      owners.hostService.declareUser(references),
+    ),
     today: declare("today", () =>
-      owners.usageStore.declareToday(holds, facts.hints.claudeConfigDir),
+      owners.usageStore.declareToday(references, facts.hints.claudeConfigDir),
     ),
     transcript: declare("transcript", () =>
-      owners.transcriptLanes.declare(holds, {
+      owners.transcriptLanes.declare(references, {
         session: facts.hookData.session_id,
         transcript: facts.hookData.transcript_path,
         settings: settingsPathOf(facts.hints, owners.home),
       }),
     ),
-    // [LAW:one-source-of-truth] Each source's hold at (its storage folder,
+    // [LAW:one-source-of-truth] Each source's reference at (its storage folder,
     // the session the checkpoint parsed).
     sources: new Map(
       [...sources.plugins].map(([name, folder]) => [
         name,
         declare(name, () =>
           owners.managedStorage.declare(
-            holds,
+            references,
             folder,
             facts.hookData.session_id,
           ),
@@ -334,7 +338,7 @@ export function declareLanes(
     // a declared run's own lane carries its watch's fault.
     runs: declareRuns(
       owners.sourceRuns,
-      holds,
+      references,
       sources.runs,
       environment,
       (digest, take) => ({
@@ -363,7 +367,7 @@ export function declareLanes(
 // owner stored, so the world state stamped over it (src/daemon/collector.ts)
 // is stamped again in the turn an owner stores a new value. `lanes` are the
 // ones the session's declaration took, read at each read: a read takes
-// nothing, so the session holds exactly what its latest declaration took.
+// nothing, so the session references exactly what its latest declaration took.
 export function readingsOf(
   inputs: PayloadInputs,
   lanes: DeclaredLanes,

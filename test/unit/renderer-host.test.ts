@@ -79,7 +79,7 @@ function hostOver(
       frames: (frames) => void framed.push(...frames),
       stored: (writes) => void stored.push(...writes),
       recorded: () => {},
-      holding: () => {
+      referenceSession: () => {
         throw new Error("a command holds no session");
       },
     },
@@ -276,7 +276,7 @@ test("a command whose asker stopped waiting before its slot is not made, and rej
       frames: () => {},
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     NO_ACTS,
   );
@@ -315,7 +315,7 @@ test("a start heads the mailbox, behind only the slot in progress", async () => 
       frames: () => {},
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     { ...NO_ACTS, configs: { ...NO_ACTS.configs, follow: followed } },
   );
@@ -357,7 +357,7 @@ test("every turn's record reaches `recorded`, whatever input it took and however
       stored: () => {},
       recorded: (record) =>
         void records.push(record.map(([k, v]) => `${k}=${v}`).join(" ")),
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     NO_ACTS,
   );
@@ -402,7 +402,7 @@ test("an input carries the clock's two readings as its slot comes, never as it w
       frames: () => {},
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     NO_ACTS,
   );
@@ -463,7 +463,7 @@ test("a taker that throws fails no turn that answered: it is said on every bar, 
       frames: (taken) => void frames.push(...taken),
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     { ...NO_ACTS, unheard: (text) => void unheard.push(text) },
   );
@@ -509,7 +509,7 @@ test("a delayed presentation receipt belongs to the worker that drew the frame",
     () => {},
     {
       subscribed: () => {}, stored: () => {}, recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
       frames: (frames, settle) => {
         for (const frame of frames) writes.push(ok => settle(frame, ok));
       },
@@ -569,7 +569,7 @@ test("a failed record and a rejected act leave the answer and both effect acknow
       recorded: () => {
         throw new Error("record sink failed");
       },
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     {
       ...NO_ACTS,
@@ -635,7 +635,7 @@ test("a config named by a command reaches the renderer before the next queued ev
       frames: () => {},
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     {
       ...NO_ACTS,
@@ -762,7 +762,7 @@ test("failed replacement starts leave the accepted declaration until a complete 
       stored: (writes) => void stored.push(...writes),
       recorded: (record) =>
         void recorded.push(...record.map(([key, value]) => `${key}=${value}`)),
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     {
       ...NO_ACTS,
@@ -908,7 +908,7 @@ test("a declared wake is handed in as a `due`, and none is made after the wake c
       frames: () => {},
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     NO_ACTS,
   );
@@ -961,7 +961,7 @@ test("the wake arms its next `due` once the renderer answered, while an act its 
       frames: () => {},
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     {
       ...NO_ACTS,
@@ -1017,7 +1017,7 @@ test("a scheduled turn gives a short burst of queued input its turn first", asyn
       frames: () => {},
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     NO_ACTS,
   );
@@ -1101,7 +1101,7 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
       },
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     NO_ACTS,
   );

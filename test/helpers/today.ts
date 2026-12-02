@@ -6,7 +6,7 @@ import type {
 import { oneDay, projectToday } from "../../src/daemon/foundations/today-facts";
 import { todayReading } from "../../src/daemon/readings";
 import type { ClaudeHookData } from "../../src/utils/claude";
-import type { Holds } from "../../src/utils/holds";
+import type { References } from "../../src/utils/references";
 import type { Instant } from "../../src/utils/instant";
 import { pendingOf } from "../../src/utils/outcome";
 import { laneOutcome } from "../../src/utils/reading";
@@ -17,12 +17,12 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 // refresh), then the day of the fact at `at`.
 export async function todayInfo(
   store: SessionUsageStore,
-  holds: Holds,
+  references: References,
   hookData: ClaudeHookData,
   claudeConfigDir: string | undefined,
   at: Instant,
 ) {
-  const lane = store.declareToday(holds, claudeConfigDir);
+  const lane = store.declareToday(references, claudeConfigDir);
   await store
     .refresh(sessionIdOf(hookData.session_id), hookData.transcript_path, "change")
     .usage();
@@ -34,12 +34,12 @@ export async function todayInfo(
 // answered being not answered yet.
 export function todayNow(
   store: SessionUsageStore,
-  holds: Holds,
+  references: References,
   hookData: ClaudeHookData,
   claudeConfigDir: string | undefined,
   at: Instant,
 ) {
-  const lane = store.declareToday(holds, claudeConfigDir);
+  const lane = store.declareToday(references, claudeConfigDir);
   if (lane.current().kind === "pending") return pendingOf("unread");
   return projected(store, lane, hookData, at);
 }

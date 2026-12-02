@@ -1,6 +1,6 @@
 // What a watch is asked to cover, and what it reached: the targets a consumer
 // names, OS-watched or polled, and the faults a bound watch reports. The
-// registry that holds the watches and reads the polled paths is the host's
+// registry that references the watches and reads the polled paths is the host's
 // (src/daemon/cache/watchers.ts).
 
 import { walkLinks } from "../../utils/atomic-write";
@@ -95,7 +95,7 @@ export function watchTargetsOf(paths: {
 // [LAW:one-source-of-truth] The one derivation of a spec from its targets, for
 // every consumer that watches. The key spells the targets and the identity of
 // the folder at each OS-watched one, read now: inotify follows a folder's
-// inode, so a folder made again at its path is a new key the held watch
+// inode, so a folder made again at its path is a new key the referenced watch
 // rebinds to. A polled path is read where it is, so a folder replaced under
 // it is a read that changes, and no folder of its is in the key.
 export function specOf(targets: WatchTargets): WatchSpec {
@@ -110,12 +110,12 @@ export function specOf(targets: WatchTargets): WatchSpec {
   };
 }
 
-// A watch as a consumer holds it: where its paths can change, as last derived
-// from disk, and the watch the registry holds for it (the one bound before,
+// A watch as a consumer references it: where its paths can change, as last derived
+// from disk, and the watch the registry references for it (the one bound before,
 // while a directory the derive names is briefly gone).
 export interface BoundWatch {
   readonly derived: PathsWatch;
-  readonly held: HeldWatch;
+  readonly reference: WatchReference;
 }
 
 // [LAW:single-enforcer] Why a watch may be missing changes, for every
@@ -133,7 +133,7 @@ export function watchFault(
       // Every reason names the path it stopped at, the kernel's and the loop's.
       (u) => `cannot follow a link chain — ${u.reason}`,
     ),
-    ...watch.held.handle.deaf.map((d) =>
+    ...watch.reference.handle.deaf.map((d) =>
       d.kind === "refused"
         ? `cannot watch ${d.path} — ${d.reason}`
         : `watching ${d.path} failed — ${d.reason}`,
@@ -157,7 +157,7 @@ export interface Deafness {
 // (`ridesStream`, of the targets it was acquired with).
 export interface WatcherHandle {
   release(): void;
-  // Revisions the holder actually consumed, applied at the next poll.
+  // Revisions the reader actually consumed, applied at the next poll.
   observed(files: FileObservations): void;
   readonly deaf: readonly Deafness[];
   readonly ridesStream: boolean;
@@ -167,7 +167,7 @@ export interface WatcherHandle {
 // The registry keeps the FIRST acquire's targets under a key, so the key must
 // name the target set and the folders its OS watches bind: a different set,
 // or an OS-watched directory made again at its path (Linux's inotify follows
-// the inode, so the held watch hears the one before), is a different key, and
+// the inode, so the referenced watch hears the one before), is a different key, and
 // "the watch moved" and "the key changed" are one fact. `unbound`: an
 // OS-watched directory the spec names is gone or cannot be stat'd right now,
 // so there is nothing to bind yet.
@@ -177,26 +177,26 @@ export interface WatchSpec {
   readonly unbound: boolean;
 }
 
-// A watch a consumer holds: the handle and the key it was acquired under.
-export interface HeldWatch {
+// A watch a consumer references: the handle and the key it was acquired under.
+export interface WatchReference {
   readonly key: string;
   readonly handle: WatcherHandle;
 }
 
-// What following a spec did to a held watch: kept it, or acquired the spec's
+// What following a spec did to a referenced watch: kept it, or acquired the spec's
 // and released it.
 export type WatchMove = "kept" | "rebound";
 
 // [LAW:single-enforcer] The one rule for a watch whose targets can move,
-// whoever holds it: a consumer derives its spec from disk again and the held
+// whoever references it: a consumer derives its spec from disk again and the referenced
 // watch follows it exactly when the key differs. The same key is the same
 // directories, kept as they are; a new key acquires the spec's watch and then
-// releases the held one, so a directory both name keeps its OS handle through
-// the move. Nothing held yet is a first acquire, which is a rebind from
+// releases the referenced one, so a directory both name keeps its OS handle through
+// the move. Nothing referenced yet is a first acquire, which is a rebind from
 // nothing.
 //
 // A spec with a directory that binds nothing yet (gone, or a mount's
-// transient fault) keeps the watch held: a derive that lands between a
+// transient fault) keeps the watch referenced: a derive that lands between a
 // directory's removal and its making again would otherwise trade a watch
 // FSEvents keeps on its path for a slot the OS refuses. The next derive that
 // finds the directory there rebinds, since its key differs.
@@ -206,13 +206,13 @@ export type WatchMove = "kept" | "rebound";
 // would answer the failed window its own handle's error told, and a handle
 // that errors after every open would retry itself at the debounce cadence.
 export function followWatch(
-  held: HeldWatch | null,
+  reference: WatchReference | null,
   spec: WatchSpec,
   acquire: (key: string, targets: WatchTargets) => WatcherHandle,
-): { readonly watch: HeldWatch; readonly move: WatchMove } {
-  if (held !== null && (held.key === spec.key || spec.unbound))
-    return { watch: held, move: "kept" };
+): { readonly watch: WatchReference; readonly move: WatchMove } {
+  if (reference !== null && (reference.key === spec.key || spec.unbound))
+    return { watch: reference, move: "kept" };
   const watch = { key: spec.key, handle: acquire(spec.key, spec.targets) };
-  held?.handle.release();
+  reference?.handle.release();
   return { watch, move: "rebound" };
 }

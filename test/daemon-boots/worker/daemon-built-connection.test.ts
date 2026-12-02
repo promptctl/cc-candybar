@@ -636,7 +636,7 @@ describe("a connection to a daemon built in this worker", () => {
           renderers: [
             {
               name: MAIN_RENDERER,
-              stats: { kind: "ok", value: { renderCache: { held: 0 } } },
+              stats: { kind: "ok", value: { renderCache: { referenced: 0 } } },
             },
           ],
         },

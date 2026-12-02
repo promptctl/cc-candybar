@@ -199,7 +199,7 @@ export function formatStats(s: StatsSnapshot): string {
   lines.push(``);
   lines.push(`gitCache`);
   lines.push(`  size          ${s.gitCache.size}`);
-  lines.push(`  held          ${s.gitCache.held}`);
+  lines.push(`  referenced    ${s.gitCache.referenced}`);
   lines.push(
     `  hit rate      ${fmtRate(s.gitCache.hits, s.gitCache.misses)} (${s.gitCache.hits} / ${s.gitCache.hits + s.gitCache.misses})`,
   );
@@ -224,11 +224,11 @@ export function formatStats(s: StatsSnapshot): string {
   const scopes = Object.entries(s.sources.homes)
     .map(([scope, n]) => `${scope}:${n}`)
     .join(" ");
-  const held = Object.entries(s.sources.held)
+  const referenced = Object.entries(s.sources.referenced)
     .map(([source, n]) => `${source}:${n}`)
     .join(" ");
   lines.push(`  homes         ${scopes}`);
-  lines.push(`  held          ${held}`);
+  lines.push(`  referenced    ${referenced}`);
   const storage = s.sources.pluginStorage;
   const faults = Object.entries(storage.faults)
     .map(([cause, n]) => `${cause}:${n}`)
@@ -240,7 +240,7 @@ export function formatStats(s: StatsSnapshot): string {
   for (const kind of ["shell", "file"] as const) {
     const r = s.sourceRuns[kind];
     lines.push(
-      `  runs.${kind.padEnd(8)} entries=${r.entries} held=${r.held} failures=${r.failures} abandoned=${r.abandoned} last=${r.lastMs === null ? "-" : `${r.lastMs}ms`}`,
+      `  runs.${kind.padEnd(8)} entries=${r.entries} referenced=${r.referenced} failures=${r.failures} abandoned=${r.abandoned} last=${r.lastMs === null ? "-" : `${r.lastMs}ms`}`,
     );
   }
   lines.push(`  runs.watches  ${s.sourceRuns.watches}`);
@@ -342,7 +342,7 @@ function rendererPanelLines({
   const r = stats.value;
   lines.push(`  renderCache`);
   lines.push(`    size          ${r.renderCache.size}`);
-  lines.push(`    held          ${r.renderCache.held}`);
+  lines.push(`    referenced    ${r.renderCache.referenced}`);
   lines.push(`    retired       ${r.renderCache.retired}`);
   lines.push(`    compiles      ${r.renderCache.compiles}`);
   lines.push(`    views         ${r.renderCache.views}`);

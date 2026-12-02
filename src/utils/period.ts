@@ -32,20 +32,20 @@ export function backedOffMs(
 // is fresh; the owner's period re-reads the entry in the background, and a
 // read takes whatever value is stored.
 //
-// [LAW:no-ambient-temporal-coupling] A period runs only while something holds
+// [LAW:no-ambient-temporal-coupling] A period runs only while something references
 // its entry, so an entry nobody draws costs no spawn. It measures from the
 // last read that LANDED, whatever started that read — a watch, a first read,
-// a tick — so a held entry is never read more often than its period, and one
-// whose hold returns after a gap resumes where it left off: at once when its
+// a tick — so a referenced entry is never read more often than its period, and one
+// whose reference returns after a gap resumes where it left off: at once when its
 // last read is older than its period, else when the rest of the period is up.
 // An entry never read schedules nothing: its first read is the reader's.
 //
 // [LAW:types-are-the-program] Disposed is a state of its own, the last one:
-// the owner dropped the entry, and a hold or a landing that reaches it after
-// (a home releasing its hold during teardown) schedules nothing.
+// the owner dropped the entry, and a reference or a landing that reaches it after
+// (a home releasing its reference during teardown) schedules nothing.
 export class Period {
   private stop: (() => void) | null = null;
-  private state: "released" | "held" | "disposed" = "released";
+  private state: "released" | "referenced" | "disposed" = "released";
   private last: { readonly at: number; readonly periodMs: number } | null =
     null;
 
@@ -71,9 +71,9 @@ export class Period {
     this.schedule();
   }
 
-  hold(held: boolean): void {
+  setReferenced(referenced: boolean): void {
     if (this.state === "disposed") return;
-    const next = held ? "held" : "released";
+    const next = referenced ? "referenced" : "released";
     if (next === this.state) return;
     this.state = next;
     this.schedule();
@@ -86,7 +86,7 @@ export class Period {
 
   private schedule(): void {
     this.cancel();
-    if (this.state !== "held" || this.last === null) return;
+    if (this.state !== "referenced" || this.last === null) return;
     const wait = Math.max(
       0,
       this.last.at + this.last.periodMs - this.clock.monotonic(),

@@ -1244,7 +1244,7 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
       const dir = durable.projectDir;
       for (const sid of ["s1", "s2"])
         cache
-          .holdSession(originOf(dir, dir, undefined), viewFacts(dir, sid))
+          .referenceSession(originOf(dir, dir, undefined), viewFacts(dir, sid))
           [Symbol.dispose]();
       const ctx = originCtx(cache, sessionState);
       await fireVerb(

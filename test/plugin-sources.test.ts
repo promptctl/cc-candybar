@@ -186,10 +186,10 @@ interface Rig {
   // A request's turn as the main renderer takes one: the world state the
   // collector read at its keys taken, the session's view held, and the
   // cache's subscriptions handed back to the collector.
-  hold(
+  reference(
     configFile: string,
     sid?: string,
-  ): ReturnType<RenderCache<SessionSource>["holdSession"]>;
+  ): ReturnType<RenderCache<SessionSource>["referenceSession"]>;
   // What the turn that opens session s1's view reads of it, before that
   // turn's subscriptions reach the collector.
   inTurn<T>(
@@ -307,17 +307,17 @@ function rig(): Rig {
     collector: served.collector,
     worldStates: served.worldStates,
     route: served.route,
-    hold: (configFile, sid = "s1") => {
+    reference: (configFile, sid = "s1") => {
       const facts = heardRequest(sid, dir, hints);
       return served.config(facts, () =>
-        cache.holdSession(configs.at(dir, dir, configFile), facts),
+        cache.referenceSession(configs.at(dir, dir, configFile), facts),
       );
     },
     inTurn: (configFile, read) => {
       const facts = heardRequest("s1", dir, hints);
       let seen: ReturnType<typeof read> | undefined;
       const held = served.config(facts, () => {
-        const opened = cache.holdSession(
+        const opened = cache.referenceSession(
           configs.at(dir, dir, configFile),
           facts,
         );
@@ -357,9 +357,9 @@ function viewOf(
   configFile: string,
   sid = "s1",
 ): SessionView<SessionSource> {
-  const held = r.hold(configFile, sid);
-  cleanups.push(() => held[Symbol.dispose]());
-  return held.view;
+  const reference = r.reference(configFile, sid);
+  cleanups.push(() => reference[Symbol.dispose]());
+  return reference.view;
 }
 
 const storageOf = (folder = path.join(dir, "p")): string =>
@@ -756,7 +756,7 @@ describe("a session reads its source", () => {
     const view = viewOf(r, p);
     await answered(view);
     expect(view.source.facts().sources).toHaveProperty([STATUS]);
-    expect(r.providers.managedStorage.stats().held).toBe(1);
+    expect(r.providers.managedStorage.stats().referenced).toBe(1);
     const runs = (): number =>
       Number(/runs=(\d+)/.exec(draw(view).text)?.[1] ?? 0);
     // Before the write the key has nothing to read, so the shell has not run.
@@ -920,7 +920,7 @@ describe("a session's first bar", () => {
       r.collector.sweep();
       return r.collector.stats().sessions === 0;
     }, "the session's retire answered");
-    expect(r.cache.holdView(S1)).toBeNull();
+    expect(r.cache.referenceView(S1)).toBeNull();
     expect((await ask()).text).toContain("home=here");
   });
 });
@@ -935,10 +935,10 @@ describe("the session subscribes to every source the config declares", () => {
     const view = viewOf(r, file);
     await answered(view);
     expect(Object.keys(view.source.facts().sources)).toEqual([STATUS]);
-    expect(r.providers.managedStorage.stats().held).toBe(1);
+    expect(r.providers.managedStorage.stats().referenced).toBe(1);
     r.sessionState.set(S1, "preset", "bare");
     expect(Object.keys(view.source.facts().sources)).toEqual([STATUS]);
-    expect(r.providers.managedStorage.stats().held).toBe(1);
+    expect(r.providers.managedStorage.stats().referenced).toBe(1);
     expect(draw(view).text).toContain("mine");
   });
 
@@ -955,7 +955,7 @@ describe("the session subscribes to every source the config declares", () => {
     const r = rig();
     const view = viewOf(r, config(["mine"]));
     expect(Object.keys(view.source.facts().sources)).toEqual([STATUS]);
-    expect(r.providers.managedStorage.stats().held).toBe(1);
+    expect(r.providers.managedStorage.stats().referenced).toBe(1);
     expect(r.providers.managedStorage.stats().folders).toBe(1);
   });
 
@@ -1151,9 +1151,9 @@ describe("a storage folder's watch", () => {
     viewOf(r, file, "s0");
     const opened = r.counters.watchersOpened;
     for (let i = 1; i <= 5; i++) {
-      const held = r.hold(file, `s${i}`);
-      await answered(held.view);
-      held[Symbol.dispose]();
+      const reference = r.reference(file, `s${i}`);
+      await answered(reference.view);
+      reference[Symbol.dispose]();
     }
     // Two sweeps retire every session no request named since the first.
     r.collector.sweep();
@@ -1165,14 +1165,14 @@ describe("a storage folder's watch", () => {
   test("every session retiring, then a new one's request, opens and closes no watch: the build holds it", async () => {
     const r = rig();
     const file = config(["plugins.p.gated"]);
-    const first = r.hold(file, "s0");
+    const first = r.reference(file, "s0");
     await answered(first.view);
     first[Symbol.dispose]();
     const opened = r.counters.watchersOpened;
     const closed = r.counters.watchersClosed;
     r.collector.sweep();
     r.collector.sweep();
-    const next = r.hold(file, "s1");
+    const next = r.reference(file, "s1");
     await answered(next.view);
     next[Symbol.dispose]();
     expect(r.counters.watchersOpened).toBe(opened);
@@ -1193,7 +1193,7 @@ describe("a storage folder's watch", () => {
     expect(r.cache.managedFolders()).toEqual([folder]);
     expect(fs.statSync(folder).isDirectory()).toBe(true);
     {
-      using draw = r.cache.hold(origin);
+      using draw = r.cache.reference(origin);
       const edited = `{ segments: { mine: { template: "replaced" } }, root: { h: ["mine"] } }`;
       await r.reloads.after(entry, () => fs.writeFileSync(file, edited));
       expect(entry.state).not.toBe(draw.state);
@@ -1282,9 +1282,9 @@ describe("a storage folder's watch", () => {
   test("removing the session folder, and nothing else, has its owner make it again at the next period with no reload, and the next write shows", async () => {
     const r = rig();
     const file = config(["plugins.p.gated"]);
-    const held = r.hold(file);
-    await answered(held.view);
-    held[Symbol.dispose]();
+    const reference = r.reference(file);
+    await answered(reference.view);
+    reference[Symbol.dispose]();
     const entry = r.cache.getOrCreate(r.configs.at(dir, dir, file));
     const state = entry.state;
     const storage = storageOf();
@@ -1363,8 +1363,8 @@ describe("an installed plugin's storage", () => {
       "config.json5",
       `{ segments: { mine: { template: "mine" } }, root: { h: ["mine"] } }`,
     );
-    const held = r.hold(file);
-    held[Symbol.dispose]();
+    const reference = r.reference(file);
+    reference[Symbol.dispose]();
     // The state holds the folder its config declares, read by a view or not.
     expect(r.providers.managedStorage.stats().folders).toBe(1);
     const entry = r.cache.getOrCreate(r.configs.at(dir, dir, file));

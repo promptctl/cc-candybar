@@ -57,8 +57,8 @@ afterEach(() => {
 
 export function clickParts(
   verbCtx: DaemonVerbContext,
-  collector: Pick<Collector, "holding" | "clicked"> = {
-    holding: () => () => {},
+  collector: Pick<Collector, "referenceSession" | "clicked"> = {
+    referenceSession: () => () => {},
     clicked: () => {},
   },
   // What the host's turns act in: by default, an act it is handed fails by
@@ -66,7 +66,7 @@ export function clickParts(
   world: HostWorld = clickWorld(),
   clock: Timekeeper = systemTimekeeper,
 ): Pick<DaemonParts, "renderer" | "linkSigner"> & {
-  collector: Pick<Collector, "holding" | "clicked">;
+  collector: Pick<Collector, "referenceSession" | "clicked">;
   sessionBook: Pick<SessionBook, "heard" | "contextOf">;
   // Another turn, held in the renderer's mailbox until `open`: every input
   // sent after it waits there, in flight.
@@ -99,7 +99,7 @@ export function clickParts(
       origins: () => [],
       configSelections: () => [],
       managedFolders: () => [],
-      holdView: () => null,
+      referenceView: () => null,
       configure: (origin, snapshot) => {
         const loaded = loadSnapshot(snapshot, HOST.home, verbCtx.configFor(origin), { warned: () => {} });
         delivered.set(originKey(origin), loaded.config);
@@ -114,7 +114,7 @@ export function clickParts(
       | "origins"
       | "configSelections"
       | "managedFolders"
-      | "holdView"
+      | "referenceView"
       | "configure"
       | "holdsConfig"
       | "prune"
@@ -148,7 +148,7 @@ export function clickParts(
     {
       subscribed: () => {},
       frames: () => {},
-      holding: collector.holding,
+      referenceSession: collector.referenceSession,
       stored: () => {},
       recorded: () => {},
     },

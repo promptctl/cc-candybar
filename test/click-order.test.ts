@@ -367,24 +367,24 @@ describe("the click path", () => {
   test("a click's turn holds its session in the collector while it runs and not while it waits; a refused click holds nothing", async () => {
     // The collector's holds, as the sweep reads them: how many are taken and
     // not yet let go, per session.
-    const holds = new Map<string, number>();
+    const references = new Map<string, number>();
     let taken = 0;
-    const holding = (session: string) => {
+    const referenceSession = (session: string) => {
       taken++;
-      holds.set(session, (holds.get(session) ?? 0) + 1);
-      return () => void holds.set(session, holds.get(session)! - 1);
+      references.set(session, (references.get(session) ?? 0) + 1);
+      return () => void references.set(session, references.get(session)! - 1);
     };
     const { park, write } = setup({
-      collector: { holding, clicked: () => {} },
+      collector: { referenceSession, clicked: () => {} },
     });
     const parked = park();
     const sent = write("nord");
     await drain();
-    expect(holds.get(A)).toBeUndefined();
+    expect(references.get(A)).toBeUndefined();
     parked.open();
     await sent;
     expect(taken).toBe(1);
-    expect(holds.get(A)).toBe(0);
+    expect(references.get(A)).toBe(0);
     await write("nord", () => true);
     expect(taken).toBe(1);
   });
@@ -392,7 +392,7 @@ describe("the click path", () => {
   test("a signed batch naming two sessions reaches no renderer turn", async () => {
     const clicked = jest.fn();
     const { send, theme, events } = setup({
-      collector: { holding: () => () => {}, clicked },
+      collector: { referenceSession: () => () => {}, clicked },
     });
     const { verb, value } = linkClick(effectsUrl([
       { verb: VERB_SET_STATE, args: [A, "theme", "nord"] },

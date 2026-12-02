@@ -1,7 +1,7 @@
 import { unscriptedLauncher } from "./helpers/scripted-launcher";
 import { manualWatcherRegistry } from "../scripts/lib/draw-fixtures/directory-watches";
 // The host's collector (src/daemon/collector.ts): one record per session the
-// host had a request from, holding the owners' entries at the keys the
+// host had a request from, referencing the owners' entries at the keys the
 // session's newest request names and at each plugin source its renderer
 // subscribes to, stamping one world state from what they hold, and handing
 // every stamp that moved to the renderer. A session no request named across a
@@ -39,7 +39,7 @@ import type { DaemonFacts, WorldState } from "../src/facts/world-state";
 import type { Subscriptions } from "../src/renderer-interface/interface";
 import { type GitRead, type PullRequest } from "../src/segments/git";
 import { GitService } from "../src/daemon/cache/git-service";
-import { Holds } from "../src/utils/holds";
+import { References } from "../src/utils/references";
 import { runOf } from "../src/facts/source-identity";
 import {
   ABSENT,
@@ -79,13 +79,13 @@ function requestAt(cwd: string, session = SID): ViewFacts {
   };
 }
 
-// Owners whose every keyed entry is a hold named by its key and a value a
+// Owners whose every keyed entry is a reference named by its key and a value a
 // test lands (`land`), absent until it does. `held` is what the owners hold.
 function handLanded() {
   const held = new Set<string>();
   const values = observable.map<string, Current<unknown>>({}, { deep: false });
-  const entry = <T>(holds: Holds, key: string): Lane<T> => {
-    holds.take(key, () => {
+  const entry = <T>(references: References, key: string): Lane<T> => {
+    references.take(key, () => {
       held.add(key);
       return () => held.delete(key);
     });
@@ -95,21 +95,21 @@ function handLanded() {
   const owners = {
     ...base,
     gitProvider: {
-      declare: (holds: Holds, workingDir: string) =>
-        entry(holds, `git:${workingDir}`),
+      declare: (references: References, workingDir: string) =>
+        entry(references, `git:${workingDir}`),
     },
-    tmuxService: { declare: (holds: Holds) => entry(holds, "tmux") },
+    tmuxService: { declare: (references: References) => entry(references, "tmux") },
     hostService: {
-      declareName: (holds: Holds) => entry(holds, "host.name"),
-      declareUser: (holds: Holds) => entry(holds, "host.user"),
+      declareName: (references: References) => entry(references, "host.name"),
+      declareUser: (references: References) => entry(references, "host.user"),
     },
     usageStore: {
       ...base.usageStore,
-      declareToday: (holds: Holds) => entry(holds, "today"),
+      declareToday: (references: References) => entry(references, "today"),
     },
     managedStorage: {
-      declare: (holds: Holds, folder: string) =>
-        entry(holds, `source:${folder}`),
+      declare: (references: References, folder: string) =>
+        entry(references, `source:${folder}`),
     },
     log: () => {},
   } satisfies FixtureOwners;
@@ -547,7 +547,7 @@ describe("the renderer's subscriptions", () => {
 });
 
 describe("the sweep", () => {
-  test("retires a session no request named across a whole sweep, releasing what it held, and drops it once the retire settles, even as threw, so the next request starts a new record", async () => {
+  test("retires a session no request named across a whole sweep, releasing what it referenced, and drops it once the retire settles, even as threw, so the next request starts a new record", async () => {
     const { owners, held } = handLanded();
     const { collector, clock, handedIn } = collectorOver(owners, {
       retired: async () => "the renderer threw",
@@ -608,11 +608,11 @@ describe("the sweep", () => {
     expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
   });
 
-  test("keeps a session a turn holds for as long as it holds it, and the first sweep after it settles with no request since retires it", () => {
+  test("keeps a session a turn references for as long as it references it, and the first sweep after it settles with no request since retires it", () => {
     const { owners } = handLanded();
     const { collector, clock, handedIn } = collectorOver(owners);
     collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
-    const release = collector.holding(SID);
+    const release = collector.referenceSession(SID);
     clock.advance(5 * SESSION_SWEEP_MS);
     expect(handedIn).toEqual([]);
     // A settled turn is no request: only a request keeps a session past the
@@ -625,13 +625,13 @@ describe("the sweep", () => {
   test("a click on a session it holds no record of holds nothing", () => {
     const { owners } = handLanded();
     const { collector, clock, handedIn } = collectorOver(owners);
-    collector.holding(SID)();
+    collector.referenceSession(SID)();
     expect(collector.stats()).toEqual({ sessions: 0, retiring: 0 });
     clock.advance(2 * SESSION_SWEEP_MS);
     expect(handedIn).toEqual([]);
   });
 
-  test("a retiring session takes outputs naming it without holding, and a request makes it live again, which the late answer leaves alone", async () => {
+  test("a retiring session takes outputs naming it without referencing, and a request makes it live again, which the late answer leaves alone", async () => {
     const { owners, held } = handLanded();
     const { retired, answer } = heldRetires();
     const { collector, clock, logged } = collectorOver(owners, { retired });
@@ -730,7 +730,7 @@ describe("over the real repository owner", () => {
     jest.useRealTimers();
   });
 
-  test("a held repo's PR is looked up with no draw, and the next request finds the repo's value stored", async () => {
+  test("a referenced repo's PR is looked up with no draw, and the next request finds the repo's value stored", async () => {
     const inner = new OneRepo(unscriptedLauncher());
     const git = new GitDataProvider({
       watchers: manualWatcherRegistry(systemTimekeeper),
@@ -755,7 +755,7 @@ describe("over the real repository owner", () => {
     } satisfies FixtureOwners;
     const { collector, handedIn } = collectorOver(owners);
     collector.requested(requestAt(dir), TEST_ENVIRONMENT);
-    expect(git.getStats().held).toBe(1);
+    expect(git.getStats().referenced).toBe(1);
     await jest.advanceTimersByTimeAsync(0);
     expect(inner.prLookups).toBe(1);
     expect(handedIn.at(-1)).toMatchObject({
@@ -768,17 +768,17 @@ describe("over the real repository owner", () => {
       },
     });
     collector.requested(requestAt(dir), TEST_ENVIRONMENT);
-    expect(git.getStats()).toMatchObject({ held: 1, hits: 1, misses: 1 });
+    expect(git.getStats()).toMatchObject({ referenced: 1, hits: 1, misses: 1 });
     expect(inner.prLookups).toBe(1);
   });
 });
 
-test("a lane whose declaration throws is reported, takes no hold, and stops no other lane", () => {
-  const holds = new Holds();
+test("a lane whose declaration throws is reported, takes no reference, and stops no other lane", () => {
+  const references = new References();
   const taken: string[] = [];
   const released: string[] = [];
   const take = (key: string): Lane<never> => {
-    holds.take(key, () => {
+    references.take(key, () => {
       taken.push(key);
       return () => released.push(key);
     });
@@ -804,12 +804,12 @@ test("a lane whose declaration throws is reported, takes no hold, and stops no o
     ...requestAt("/w"),
     hints: { tmux: { socket: "/s", pane: "%1", server: 1, truecolor: null } },
   };
-  // The git hold an earlier declaration took goes with the one that threw.
-  holds.declare(() => take("git"));
-  const declared = holds.declare(() =>
+  // The git reference an earlier declaration took goes with the one that threw.
+  references.declare(() => take("git"));
+  const declared = references.declare(() =>
     declareLanes(
       owners,
-      holds,
+      references,
       { ...facts, environment: TEST_ENVIRONMENT },
       {
         plugins: new Map(),
@@ -839,7 +839,7 @@ test("a lane whose declaration throws is reported, takes no hold, and stops no o
 });
 
 test("a run whose declaration throws answers its failure, and every other run and lane declares", () => {
-  const holds = new Holds();
+  const references = new References();
   const runAt = (command: string) =>
     runOf({
       read: { kind: "shell", command, cwd: "/w", env: [] },
@@ -850,22 +850,22 @@ test("a run whose declaration throws answers its failure, and every other run an
   const fine = runAt("fine");
   const laned = withTranscriptLanes(absentOwners(TEST_ENVIRONMENT));
   cleanups.push(() => {
-    holds.close();
+    references.close();
     laned.transcriptLanes.close();
   });
   const owners = {
     ...laned,
     sourceRuns: {
-      declare: (_: Holds, run: Judged) => {
+      declare: (_: References, run: Judged) => {
         if (run.digest === broken.digest) throw new Error("watch bug");
         return { digest: run.digest, current: () => ABSENT, fault: () => null };
       },
     },
   } satisfies KeyedOwners;
-  const declared = holds.declare(() =>
+  const declared = references.declare(() =>
     declareLanes(
       owners,
-      holds,
+      references,
       { ...requestAt("/w"), environment: TEST_ENVIRONMENT },
       {
         plugins: new Map(),

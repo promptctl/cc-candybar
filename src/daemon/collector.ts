@@ -1,10 +1,10 @@
 // [LAW:single-enforcer] The host's collector (docs/design/host-and-renderer.md
 // §6): the one reader of every session's world. It keeps one record per
-// session the host has had a request from, holds the owners' entries that
+// session the host has had a request from, references the owners' entries that
 // session reads (the built-in lanes at the keys its newest request names, and
 // each plugin source its renderer subscribes to), stamps one world state from
 // what they hold, and hands it to the renderer. A renderer declares nothing,
-// holds no lane and stamps nothing.
+// references no lane and stamps nothing.
 //
 // [LAW:no-ambient-temporal-coupling] The renderer receives each session's
 // documents in the order the collector made them: a request's document is the
@@ -39,7 +39,7 @@ import {
 } from "../renderer-interface/interface.js";
 import type { Timekeeper } from "../time.js";
 import { instantAt, type Instant } from "../utils/instant.js";
-import { Holds } from "../utils/holds.js";
+import { References } from "../utils/references.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { failed, ok, type Failed, type Ok } from "../utils/outcome.js";
 import { assembleFacts, failedStamp } from "./facts-assembly.js";
@@ -65,7 +65,7 @@ import type { CollectorStats } from "./foundations/stats-snapshot";
 // [LAW:no-ambient-temporal-coupling] The collector's one timer, armed by the
 // first session and stopped with the last: every interval it retires each
 // session no request named since the interval before and no open feed draws,
-// which releases its holds, so an owner's period stops visiting a repo, pane
+// which releases its references, so an owner's period stops visiting a repo, pane
 // or session file 2.5 to 5 minutes after the session's last request.
 export const SESSION_SWEEP_MS = 150_000;
 
@@ -104,7 +104,7 @@ interface Declared<
   readonly lanes: DeclaredLanes;
 }
 
-// What a declaration takes the session's holds for: its keys and its
+// What a declaration takes the session's references for: its keys and its
 // subscriptions.
 interface DeclaredFor<Context extends ViewFacts> {
   readonly session: SessionId;
@@ -126,10 +126,10 @@ interface Stamped {
   from: StampInputs;
 }
 
-// What a session reads: the holds its declaration took, and what the owners
+// What a session reads: the references its declaration took, and what the owners
 // hold at them.
 interface Reader<Context extends ViewFacts> {
-  readonly holds: Holds;
+  readonly references: References;
   readonly declared: IObservableValue<Declared<Context>>;
   // [LAW:one-source-of-truth] The one read of the owners a request's stamp
   // and every landing's stamp take, so a request's stamp is not taken again
@@ -138,7 +138,7 @@ interface Reader<Context extends ViewFacts> {
 }
 
 // [LAW:types-are-the-program] A session the collector reads, or one whose
-// retire is on its way to the renderer, which holds nothing and reads nothing.
+// retire is on its way to the renderer, which references nothing and reads nothing.
 interface Live<Context extends ViewFacts> extends Reader<Context> {
   readonly kind: "live";
   readonly stop: () => void;
@@ -153,7 +153,7 @@ interface SessionRecord<Context extends ViewFacts> {
   subscriptions: Subscribed;
   // Whether a request named the session since the last sweep.
   active: boolean;
-  // The renderer's turns on the session still under way: each holds the
+  // The renderer's turns on the session still under way: each references the
   // session as an open feed does.
   turns: number;
   phase: Phase<Context>;
@@ -221,13 +221,13 @@ const sameSources = (a: Subscribed, b: Subscribed): boolean =>
   a.env.length === b.env.length &&
   a.env.every((name, i) => b.env[i] === name);
 
-// A live session's reads stop and its holds close.
+// A live session's reads stop and its references close.
 function release({
   stop,
-  holds,
-}: Pick<Live<ViewFacts>, "stop" | "holds">): void {
+  references,
+}: Pick<Live<ViewFacts>, "stop" | "references">): void {
   stop();
-  holds.close();
+  references.close();
 }
 
 export class Collector<Context extends ViewFacts = ViewFacts> {
@@ -266,7 +266,9 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
       held.active = true;
       const { phase } = held;
       if (phase.kind === "live")
-        phase.declared.set(this.declared({ ...held, request }, phase.holds));
+        phase.declared.set(
+          this.declared({ ...held, request }, phase.references),
+        );
       const live = phase.kind === "live" ? phase : this.live(held, request);
       held.phase = live;
       this.stamp(held, live.inputs.get());
@@ -312,7 +314,7 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
 
   // [LAW:one-source-of-truth] The aggregate of the renderers' subscriptions:
   // a session whose set moved is declared again, and one absent from them has
-  // no plugin sources. A retiring session takes its set too, and holds none
+  // no plugin sources. A retiring session takes its set too, and references none
   // of it.
   subscribed(subscriptions: Pick<Subscriptions, "sources">): void {
     // A record's own keys only, so a session named like an inherited member
@@ -356,21 +358,21 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
           phase.declared.set(
             this.declared(
               { ...record, request: phase.declared.get() },
-              phase.holds,
+              phase.references,
             ),
           );
       }
     });
   }
 
-  // [LAW:no-ambient-temporal-coupling] A turn on a session holds it for as
+  // [LAW:no-ambient-temporal-coupling] A turn on a session references it for as
   // long as it runs, however long that is, so no sweep retires the session
   // under a turn still drawing it. Its release says nothing of activity: only
   // a request keeps a session past the next sweep, so a turn the collector's
   // own deliveries start never keeps a session nobody draws. Only a live
-  // session is held: a retiring one has released its reads, and its record
+  // session is referenced: a retiring one has released its reads, and its record
   // goes once the retire settles, as one with no record has gone.
-  holding(session: SessionId): () => void {
+  referenceSession(session: SessionId): () => void {
     const record = this.records.get(session);
     if (record?.phase.kind !== "live") return () => {};
     record.turns++;
@@ -413,7 +415,7 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
     };
   }
 
-  // Every session's holds close with the daemon.
+  // Every session's references close with the daemon.
   close(): void {
     this.disarmSweep();
     for (const { phase } of this.records.values())
@@ -446,7 +448,7 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
         first.windowIssue,
       );
     } catch (e) {
-      reader.holds.close();
+      reader.references.close();
       throw e;
     }
     const stamped: Stamped = observable(
@@ -473,7 +475,7 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
     );
   }
 
-  // A retiring record read again: holds at the request's keys, and its stamps
+  // A retiring record read again: references at the request's keys, and its stamps
   // go on from the document it kept.
   private live(
     record: SessionRecord<Context>,
@@ -487,13 +489,13 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
   }
 
   private reader(keys: DeclaredFor<Context>): Reader<Context> {
-    const holds = new Holds();
-    const declared = observable.box(this.declared(keys, holds), {
+    const references = new References();
+    const declared = observable.box(this.declared(keys, references), {
       deep: false,
     });
     const owners = computed(() => this.read(declared.get()));
     return {
-      holds,
+      references,
       declared,
       inputs: computed(() => ({
         owners: owners.get(),
@@ -541,15 +543,15 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
     return { kind: "live", ...reader, stop };
   }
 
-  // [LAW:single-enforcer] The one taker of a session's holds: every keyed
+  // [LAW:single-enforcer] The one taker of a session's references: every keyed
   // entry at its locator's keys and each subscribed plugin source, taken in
-  // one body, so the entry a moved key names is held before the one it left
-  // is released (`Holds.declare`).
-  // [LAW:no-silent-failure] A declaration that throws keeps the holds it had,
+  // one body, so the entry a moved key names is referenced before the one it left
+  // is released (`References.declare`).
+  // [LAW:no-silent-failure] A declaration that throws keeps the references it had,
   // and its lanes answer its failure, naming the cause, which is logged here.
   private declared(
     { session, request, subscriptions }: DeclaredFor<Context>,
-    holds: Holds,
+    references: References,
   ): Declared<Context> {
     const sid = JSON.stringify(session);
     try {
@@ -557,23 +559,23 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
         result: { lanes, faults },
         acquired,
         released,
-      } = holds.declare(() =>
+      } = references.declare(() =>
         declareLanes(
           this.deps.owners,
-          holds,
+          references,
           locatorOf(request),
           subscriptions,
         ),
       );
       for (const fault of faults)
         this.deps.log("error", `session declaration threw sid=${sid} ${fault}`);
-      // [LAW:verifiable-goals] A declaration that moved a hold — a request
+      // [LAW:verifiable-goals] A declaration that moved a reference — a request
       // naming another key, a subscription moving — says so; one that kept
-      // what the session held writes nothing.
+      // what the session referenced writes nothing.
       if (acquired + released > 0)
         this.deps.log(
           "info",
-          `session declared sid=${sid} acquired=${acquired} released=${released} held=${holds.size}`,
+          `session declared sid=${sid} acquired=${acquired} released=${released} references=${references.size}`,
         );
       return { ...request, lanes };
     } catch (e) {
@@ -661,7 +663,7 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
     }
   }
 
-  // [LAW:no-ambient-temporal-coupling] A retired session holds nothing at
+  // [LAW:no-ambient-temporal-coupling] A retired session references nothing at
   // once, and its record stays `retiring` until the retire settles: an output
   // taken meanwhile may still name it. A settled retire, answered or threw,
   // leaves the renderer holding none of the session's document
@@ -678,7 +680,7 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
     );
     // [LAW:no-ambient-temporal-coupling] The record leaves however the
     // retire ended: one that threw reaches the clock, and keeping the record
-    // would only hold a session nothing will retire again.
+    // would only reference a session nothing will retire again.
     this.deps.clock.detach(`session retire ${record.session}`, async () => {
       try {
         await this.deps.deliver({ kind: "retire", session: record.session });

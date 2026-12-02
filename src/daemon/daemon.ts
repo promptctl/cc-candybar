@@ -1065,7 +1065,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           frameFeeds.took(name, routed, settled);
         },
         stored: (writes) => stores.take(writes),
-        holding: (session) => collector.holding(session),
+        referenceSession: (session) => collector.referenceSession(session),
         recorded: () => {},
       },
       {

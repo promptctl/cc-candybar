@@ -40,7 +40,7 @@ import {
 import { quietLogger, type DaemonLogger } from "../../utils/logger";
 import { settledLane, type Lane } from "../../utils/reading";
 import { valueOf } from "../../utils/logfmt";
-import type { Holds } from "../../utils/holds";
+import type { References } from "../../utils/references";
 import {
   KeyedSource,
   NO_WATCH,
@@ -206,7 +206,7 @@ const DEFAULT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 const DEFAULT_RESCAN: Every = { okMs: 60 * 1000, failedMs: 10 * 1000 };
 // Directory sets nothing holds whose last scan is kept: a user has few
 // Claude Code directories, and a held one is never dropped.
-const MAX_UNHELD_SCANS = 8;
+const MAX_UNREFERENCED_SCANS = 8;
 // Mirrors the transcript-fs gate width: the seed's parse fan-out is bounded by
 // the same constant as the I/O it drives, so a scan can never re-create the
 // unbounded burst gn4 exists to kill.
@@ -535,7 +535,7 @@ export class SessionUsageStore {
       read: (paths) => this.scan(paths),
       every: () => opts.rescan ?? DEFAULT_RESCAN,
       watch: NO_WATCH,
-      maxEntries: MAX_UNHELD_SCANS,
+      maxEntries: MAX_UNREFERENCED_SCANS,
       lines: REFRESH_TRIGGERS,
       ledger: this.ledger,
       clock: this.clock,
@@ -681,14 +681,14 @@ export class SessionUsageStore {
   // frame that reads it. The lane answers the set's day sums once a scan has
   // answered; which day of them is the draw's (`projectToday`).
   declareToday(
-    holds: Holds,
+    references: References,
     claudeConfigDir: string | undefined,
   ): Lane<DaySums> {
     // [LAW:single-enforcer] A closed store builds no day set: a set built
     // after close is one close never releases.
     if (this.closed) return settledLane(failed("usage store closed", "read"));
     const claudePaths = getClaudePaths(claudeConfigDir, this.host.home);
-    const scans = this.scans.declare(holds, claudePaths);
+    const scans = this.scans.declare(references, claudePaths);
     const set = this.daySet(claudePaths);
     return {
       current: () => {

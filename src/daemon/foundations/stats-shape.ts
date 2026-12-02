@@ -70,7 +70,7 @@ const KEYED_SOURCE = object<KeyedSourceStats>({
   abandoned: number,
   lastMs: nullable(number),
   entries: number,
-  held: number,
+  referenced: number,
 });
 
 const SCOPE = word<SourceRecord["scope"]>({
@@ -140,7 +140,7 @@ const PROCESS_MEMORY = object<ProcessMemory>({
 export const RENDERER_STATS_SHAPE = object<RendererStats>({
   renderCache: object({
     size: number,
-    held: number,
+    referenced: number,
     retired: number,
     compiles: number,
     views: number,
@@ -205,7 +205,7 @@ export const STATS_SHAPE: Shape<StatsSnapshot> = object<StatsSnapshot>({
   unknownHookFields: list(text),
   gitCache: object({
     size: number,
-    held: number,
+    referenced: number,
     hits: number,
     misses: number,
     changes: number,
@@ -235,7 +235,7 @@ export const STATS_SHAPE: Shape<StatsSnapshot> = object<StatsSnapshot>({
       session: number,
       pane: number,
     }),
-    held: object({
+    referenced: object({
       git: number,
       tmux: number,
       host: number,

@@ -21,14 +21,14 @@ import {
   watchFault,
   watchTargetsOf,
   type Deafness,
-  type HeldWatch,
+  type WatchReference,
   type Invalidation,
 } from "../src/daemon/foundations/watch-targets";
 import { GitDataProvider } from "../src/daemon/cache/git";
 import { type GitRead } from "../src/segments/git";
 import { GitService } from "../src/daemon/cache/git-service";
 import { ABSENT, ok, type Outcome } from "../src/utils/outcome";
-import { Holds } from "../src/utils/holds";
+import { References } from "../src/utils/references";
 import { until } from "../scripts/lib/until";
 import { untilHeard } from "./helpers/reload-signal";
 import { laneOutcome } from "../src/utils/reading";
@@ -86,7 +86,7 @@ describe("WatcherRegistry", () => {
       return seen;
     };
 
-    test("each slot compares the one sweep with the revision its holder read", () => {
+    test("each slot compares the one sweep with the revision its reader read", () => {
       const file = path.join(dir, "config");
       const targets = { dirs: [], polled: [file] };
       fs.writeFileSync(file, "previous");
@@ -116,7 +116,7 @@ describe("WatcherRegistry", () => {
       expect(fresh).toEqual([]);
     });
 
-    // The daemon makes the file between two sweeps and a holder reads it and
+    // The daemon makes the file between two sweeps and a reader reads it and
     // follows: the sweep after must not take it for the state it last saw.
     test("made after a sweep and followed, then removed before the next, fires at the next sweep and not at the follow", () => {
       const f = path.join(dir, "f");
@@ -159,21 +159,21 @@ describe("WatcherRegistry", () => {
       expect(joined).toEqual([{ kind: "changed", paths: [f] }]);
     });
 
-    // [LAW:no-ambient-temporal-coupling] Only the sweep fires, so a holder
+    // [LAW:no-ambient-temporal-coupling] Only the sweep fires, so a reader
     // re-deriving on its own invalidation is heard once a period at most.
-    test("a holder that writes and follows inside its own invalidation is fired once per sweep", () => {
+    test("a reader that writes and follows inside its own invalidation is fired once per sweep", () => {
       const f = path.join(dir, "f");
       fs.writeFileSync(f, "x");
       const spec = specOf({ dirs: [], polled: [f] });
       let n = 1;
       let fires = 0;
-      let held: HeldWatch | null = null;
+      let reference: WatchReference | null = null;
       const onInvalidate = (): void => {
         fires++;
         fs.writeFileSync(f, "x".repeat(++n));
-        held = reg.follow(held, spec, onInvalidate).watch;
+        reference = reg.follow(reference, spec, onInvalidate).watch;
       };
-      held = reg.follow(null, spec, onInvalidate).watch;
+      reference = reg.follow(null, spec, onInvalidate).watch;
       fs.writeFileSync(f, "x".repeat(++n));
       for (const sweep of [1, 2, 3]) {
         swept();
@@ -322,7 +322,7 @@ describe("WatcherRegistry", () => {
     rmrf(repo);
   });
 
-  // The one rule for a watch whose targets move: the held watch follows the
+  // The one rule for a watch whose targets move: the referenced watch follows the
   // spec exactly when the key differs, so every consumer rebinds the same way.
   test("follow keeps a watch under the same key and rebinds it under a new one", () => {
     const counters = {
@@ -363,7 +363,7 @@ describe("WatcherRegistry", () => {
     expect(rebound.move).toBe("rebound");
     expect(rebound.watch.key).toBe("b");
 
-    // A spec naming a directory that binds nothing yet keeps the watch held,
+    // A spec naming a directory that binds nothing yet keeps the watch referenced,
     // whatever its key: the derive that finds the directory there rebinds.
     const unbound = reg.follow(
       rebound.watch,
@@ -372,7 +372,7 @@ describe("WatcherRegistry", () => {
     );
     expect(unbound.move).toBe("kept");
     expect(unbound.watch).toBe(rebound.watch);
-    // The watch under the old key is released; one slot is held, the new one.
+    // The watch under the old key is released; one slot is referenced, the new one.
     expect(reg.size()).toBe(1);
     expect(counters).toEqual({
       watchersOpened: 2,
@@ -386,8 +386,8 @@ describe("WatcherRegistry", () => {
   });
 
   // brandon-unfiled-3248.576q: the registry bounds nothing — its consumers do.
-  // An LRU cap here closed watches under holders that still held them.
-  test("a slot closes only when its last holder releases it, however many are open", () => {
+  // An LRU cap here closed watches under readers that still referenced them.
+  test("a slot closes only when its last reader releases it, however many are open", () => {
     const counters = {
       watchersOpened: 0,
       watchersClosed: 0,
@@ -513,7 +513,7 @@ describe("WatcherRegistry", () => {
         reason: expect.stringContaining("ENOENT"),
       },
     ]);
-    // A second holder of the slot is told the same.
+    // A second reader of the slot is told the same.
     expect(reg.acquire("k", { dirs: [], polled: [] }, () => {}).deaf).toEqual(
       handle.deaf,
     );
@@ -526,7 +526,7 @@ describe("WatcherRegistry", () => {
       dirWatchesClosed: 0,
     });
     // Its release is counted like any slot's: opened plus refusals less
-    // closed is what is held now.
+    // closed is what is referenced now.
     reg.closeAll();
     expect(counters.watchersClosed).toBe(1);
   });
@@ -791,7 +791,7 @@ describe("WatcherRegistry", () => {
       expect(counters).toMatchObject({
         watchersOpened: 1,
         watchErrors: 1,
-        // The handle that errored is closed, so no directory watch is held.
+        // The handle that errored is closed, so no directory watch is referenced.
         dirWatchesOpened: 1,
         dirWatchesClosed: 1,
       });
@@ -859,7 +859,7 @@ describe("WatcherRegistry", () => {
     }
   });
 
-  test("every holder of a key hears each window", async () => {
+  test("every reader of a key hears each window", async () => {
     const fake = standIn();
     try {
       const reg = new WatcherRegistry({
@@ -1133,9 +1133,9 @@ describe("WatcherRegistry", () => {
     }
   });
 
-  // Every acquire names its directories as they are now: a holder joining a
+  // Every acquire names its directories as they are now: a reader joining a
   // slot retries its deaf directory as one opening a slot does.
-  test("acquiring a slot another holder holds reopens its deaf directory", () => {
+  test("acquiring a slot another reader references reopens its deaf directory", () => {
     const fake = standIn();
     try {
       const reg = new WatcherRegistry({
@@ -1235,7 +1235,7 @@ async function hearsRefOnlyMove(
     inner,
     periodMs: 600_000,
   });
-  const lane = svc.declare(new Holds(), workingDir);
+  const lane = svc.declare(new References(), workingDir);
   await laneOutcome(lane);
   const storedHead = (): string | undefined => {
     const info = lane.current();
@@ -1333,7 +1333,7 @@ describe("watchTargetsOf", () => {
   });
 
   // An OS watch binds the inode it opened on (Linux's inotify), so a folder
-  // made again at its path is a new key the held watch rebinds to. A polled
+  // made again at its path is a new key the referenced watch rebinds to. A polled
   // path is read where it is, so its key holds no folder.
   test("a folder made again at its path moves the key of a folder watched whole, and not of a path polled in it", () => {
     const d = path.join(dir, "d");
@@ -1366,7 +1366,7 @@ describe("watchFault", () => {
 
   test("a watch that hears every place its paths can change has no fault", () => {
     const derived = watchTargetsOf({ named: [path.join(dir, "f")], whole: [] });
-    expect(watchFault("config", { derived, held: held([]) }, null)).toBeNull();
+    expect(watchFault("config", { derived, reference: held([]) }, null)).toBeNull();
   });
 
   test("names each path whose links it cannot follow, and each directory the OS is not listening to", () => {
@@ -1381,7 +1381,7 @@ describe("watchFault", () => {
       "config",
       {
         derived,
-        held: held([
+        reference: held([
           { kind: "refused", path: "/r", reason: "EMFILE" },
           { kind: "failed", path: "/f", reason: "gone" },
         ]),
@@ -1399,14 +1399,14 @@ describe("watchFault", () => {
   test("a reason beyond the watch's own is the watch's fault too", () => {
     const derived = watchTargetsOf({ named: [path.join(dir, "f")], whole: [] });
     expect(
-      watchFault("config", { derived, held: held([]) }, "the OS stopped"),
+      watchFault("config", { derived, reference: held([]) }, "the OS stopped"),
     ).toBe("config: the OS stopped");
     expect(
       watchFault(
         "config",
         {
           derived,
-          held: held([{ kind: "refused", path: "/r", reason: "EMFILE" }]),
+          reference: held([{ kind: "refused", path: "/r", reason: "EMFILE" }]),
         },
         "the OS stopped",
       ),
@@ -1446,10 +1446,10 @@ describe("GitDataProvider + watchers integration", () => {
       clock: systemTimekeeper,
       inner,
     });
-    const holds = new Holds();
+    const references = new References();
     try {
-      await laneOutcome(svc.declare(holds, repo));
-      await laneOutcome(svc.declare(holds, repo));
+      await laneOutcome(svc.declare(references, repo));
+      await laneOutcome(svc.declare(references, repo));
       expect(inner.calls).toBe(1);
 
       // HEAD is rewritten until the watch proves itself live by a change and
@@ -1467,7 +1467,7 @@ describe("GitDataProvider + watchers integration", () => {
       // miss that waits on a read. The reader's count is not the measure
       // here, because a re-read a late event queued may begin on any turn.
       const { hits, misses } = svc.getStats();
-      await laneOutcome(svc.declare(holds, repo));
+      await laneOutcome(svc.declare(references, repo));
       expect(svc.getStats()).toMatchObject({ hits: hits + 1, misses });
     } finally {
       svc.close();
@@ -1475,7 +1475,7 @@ describe("GitDataProvider + watchers integration", () => {
     }
   });
 
-  test("a held repo is re-read on its period, which a dropped watch event cannot stop", async () => {
+  test("a referenced repo is re-read on its period, which a dropped watch event cannot stop", async () => {
     const repo = makeRepo();
     const inner = new StubInner(repo);
     const svc = new GitDataProvider({
@@ -1484,15 +1484,15 @@ describe("GitDataProvider + watchers integration", () => {
       inner,
       periodMs: 150,
     });
-    const holds = new Holds();
+    const references = new References();
 
-    await laneOutcome(svc.declare(holds, repo));
+    await laneOutcome(svc.declare(references, repo));
     expect(inner.calls).toBe(1);
     await new Promise((r) => setTimeout(r, 400));
     expect(inner.calls).toBeGreaterThanOrEqual(3);
 
     // Released, the repo costs no read on the period.
-    holds.declare(() => {});
+    references.declare(() => {});
     const after = inner.calls;
     await new Promise((r) => setTimeout(r, 400));
     expect(inner.calls).toBe(after);
@@ -1508,7 +1508,7 @@ describe("GitDataProvider + watchers integration", () => {
       clock: systemTimekeeper,
       inner,
     });
-    await laneOutcome(svc.declare(new Holds(), repo));
+    await laneOutcome(svc.declare(new References(), repo));
     expect(svc.getStats().watchers).toBe(1);
     svc.close();
     expect(svc.getStats().watchers).toBe(0);

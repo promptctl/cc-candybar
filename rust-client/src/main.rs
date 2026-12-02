@@ -44,7 +44,7 @@ use std::time::{Duration, Instant};
 // [LAW:one-source-of-truth] Every const below mirrors the TS wire contract
 // (src/daemon/foundations/protocol.ts, src/daemon/client.ts); scripts/check-protocol.mjs
 // diffs each one, so a drift fails prepublishOnly instead of shipping.
-pub(crate) const PROTOCOL_VERSION: u32 = 3;
+pub(crate) const PROTOCOL_VERSION: u32 = 4;
 const SESSION_RENDER_KIND: &str = "render-session";
 const ENVIRONMENT_NEEDED: &str = "environment";
 const UNKNOWN_REQUEST_KIND: &str = "unknown kind";

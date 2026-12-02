@@ -584,9 +584,9 @@ describe("the bar's row and daemon-stats' line", () => {
     ).toBe(`delivering ${tail}`);
     expect(
       line({ kind: "delivering", unreported: [LATER], missedSince: AT }),
-    ).toBe(`delivering unvouched since 2026-10-27T04:00:00.000Z ${tail}`);
+    ).toBe(`delivering missed since 2026-10-27T04:00:00.000Z ${tail}`);
     expect(line({ kind: "stalled", missedSince: AT })).toBe(
-      `stalled unvouched since 2026-10-27T04:00:00.000Z ${tail}`,
+      `stalled missed since 2026-10-27T04:00:00.000Z ${tail}`,
     );
     // A stall then a failed write: the span is the stall's, older than the
     // reason, and the line names both, as the bar's row names the span.
@@ -598,7 +598,7 @@ describe("the bar's row and daemon-stats' line", () => {
         missedSince: AT,
       }),
     ).toBe(
-      `unmeasured since 2026-10-27T04:01:30.000Z reason="the probe could not be written: ENOSPC" unvouched since 2026-10-27T04:00:00.000Z ${tail}`,
+      `unmeasured since 2026-10-27T04:01:30.000Z reason="the probe could not be written: ENOSPC" missed since 2026-10-27T04:00:00.000Z ${tail}`,
     );
     expect(
       line({

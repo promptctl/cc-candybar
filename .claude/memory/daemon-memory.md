@@ -18,9 +18,9 @@ The render cache's share of the memory budget is what is left under the line a r
 
 Entries share one compile when their configs compile alike. A new entry appears for every directory a session renders from: every worktree, every cd. With one compile per entry, that exhausted the memory limit several times a day. So a compile captures nothing that differs per directory: no store, no registry, no variables. A checkout-relative plugin path resolves into the variables, so a compile that read them would differ per worktree. A compile's template functions reach the render in progress through one binding. It is bound for the synchronous walk and unbound on every exit, so a shared compile keeps nothing from whoever drew last. A read with nothing bound throws. The identity holds only the fields a compile reads, and the globals only as the rules they author, so a click that writes a setting a template does not author (the colour depth) keeps the compile. A compile that starts reading another field has to carry it in its input, and the config the compile holds has no such field to read, nor do the helpers it calls take one.
 
-## Retire, then reclaim when unheld
+## Retire, then reclaim when unreferenced
 
-A render in flight holds the state it draws with. Eviction and reload swap the map at once and retire the state they no longer serve. One place disposes states, and only once a state is retired and no render holds it. So a render always finishes on the state it took its payload from, never on one disposed while it awaited the payload. A reload builds the new state completely before swapping, so a broken config keeps the last good one.
+A render in flight references the state it draws with. Eviction and reload swap the map at once and retire the state they no longer serve. One place disposes states, and only once a state is retired and no render references it. So a render always finishes on the state it took its payload from, never on one disposed while it awaited the payload. A reload builds the new state completely before swapping, so a broken config keeps the last good one.
 
 In the stats, a retired count that climbs while the cache size holds steady means a render never returned.
 

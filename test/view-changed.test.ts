@@ -11,7 +11,7 @@ import fs from "node:fs";
 import { HOST } from "../scripts/lib/host";
 import { locs } from "./helpers/host";
 
-import { heldRuns } from "../scripts/lib/draw-fixtures/held-runs";
+import { referencedRuns } from "../scripts/lib/draw-fixtures/referenced-runs";
 import os from "node:os";
 import path from "node:path";
 import { RenderCache } from "../src/renderer/render-cache";
@@ -78,7 +78,7 @@ function setUp() {
     logger: () => {},
   });
   cleanups.push(() => watchers.closeAll());
-  const runs = heldRuns(unscriptedLauncher(), TEST_ENVIRONMENT, cleanups);
+  const runs = referencedRuns(unscriptedLauncher(), TEST_ENVIRONMENT, cleanups);
   const changed: string[] = [];
   // The sessions each reload said drew from its entry, in order.
   const reloads: Array<readonly string[]> = [];
@@ -103,14 +103,14 @@ function setUp() {
     },
   );
   cleanups.push(() => cache.close());
-  // A session's request: its view, whose runs the host holds from here on.
+  // A session's request: its view, whose runs the host references from here on.
   const open = (sid: string) => {
-    const held = cache.holdSession(
+    const reference = cache.referenceSession(
       originOf(dir, dir, configFile),
       viewFacts(dir, sid),
     );
-    runs.hold(held.view);
-    return held;
+    runs.reference(reference.view);
+    return reference;
   };
   const reload = (): void => cache.configs.again();
   return { status, changed, reloads, writeConfig, reload, open };
@@ -126,9 +126,9 @@ test("a view says so as it opens, once per session", () => {
 
 test("a source re-read that finds what it stored wakes nothing; a new value wakes once", async () => {
   const { status, changed, open } = setUp();
-  using held = open("s");
+  using reference = open("s");
   await until(
-    () => held.view.store.stored("status") === "green",
+    () => reference.view.store.stored("status") === "green",
     "the source's first read",
   );
   // Its first read is a change from the default the view opened with.
@@ -139,7 +139,7 @@ test("a source re-read that finds what it stored wakes nothing; a new value wake
   expect(changed).toHaveLength(settled);
   writeAtomic(status, "red");
   await until(
-    () => held.view.store.stored("status") === "red",
+    () => reference.view.store.stored("status") === "red",
     "the new value",
   );
   expect(changed).toHaveLength(settled + 1);
@@ -161,9 +161,9 @@ test("a reload names the sessions that drew from its entry, whether or not it lo
   expect(reloads).toEqual([[], ["a"], ["a"]]);
 });
 
-// A view a reload replaced is no session's bar, though the render that holds
+// A view a reload replaced is no session's bar, though the render that references
 // it still draws from it: what its retired sources publish wakes no feed.
-test("a view a reload retired says nothing more while a render still holds it", async () => {
+test("a view a reload retired says nothing more while a render still references it", async () => {
   const { status, changed, writeConfig, reload, open } = setUp();
   using old = open("s");
   await until(

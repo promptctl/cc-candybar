@@ -37,7 +37,7 @@ import {
 import {
   collectedRuns,
   type CollectedRuns,
-} from "../scripts/lib/draw-fixtures/held-runs";
+} from "../scripts/lib/draw-fixtures/referenced-runs";
 import { shellEnvOf } from "../src/config/shell-env";
 import {
   plainEnvironment,
@@ -112,35 +112,35 @@ const liveRuns = new Set<SourceRuns>();
 // [LAW:single-enforcer] What holds each registry's runs, over the owner it was
 // made with, as the host holds a session view's: the one way a registry's
 // `shell` and `file` sources run in this suite.
-const holders = new Map<
+const references = new Map<
   SourceRegistry,
-  { held: CollectedRuns; runs: SourceRuns }
+  { reference: CollectedRuns; runs: SourceRuns }
 >();
 afterEach(() => {
   for (const registry of live) registry.dispose();
   live.clear();
-  for (const { held } of holders.values()) held.close();
-  holders.clear();
+  for (const { reference } of references.values()) reference.close();
+  references.clear();
   for (const runs of liveRuns) runs.close();
   liveRuns.clear();
 });
-const heldOf = (registry: SourceRegistry) => {
-  const holding = holders.get(registry);
-  if (holding === undefined)
+const referenceOf = (registry: SourceRegistry) => {
+  const reference = references.get(registry);
+  if (reference === undefined)
     throw new Error("a registry this suite holds no runs for");
-  return holding;
+  return reference;
 };
 // Its runs held, and its inputs bound as an unbound registry's are, its runs
 // answered by the holder.
 // Its runs launch in `environment`, which its `env` sources read too: the
 // test process's own unless the test states one.
-function hold(
+function reference(
   registry: SourceRegistry,
   runs: SourceRuns,
   environment: Environment = plainEnvironment(process.env),
 ): void {
-  const held = collectedRuns(runs, registry, ok(environment));
-  holders.set(registry, { held, runs });
+  const reference = collectedRuns(runs, registry, ok(environment));
+  references.set(registry, { reference, runs });
   registry.bindInputs({
     session: () => {
       throw new PendingValueError(
@@ -150,7 +150,7 @@ function hold(
       );
     },
     read: () => pendingOf("unread"),
-    ...held.readings,
+    ...reference.readings,
     drawnAt: () => {
       throw new PendingValueError(
         "colorCompatibility.effective",
@@ -166,14 +166,14 @@ function feedInputs(
   payload: unknown,
   drawnAt?: ColorDepth,
 ): void {
-  const { held } = heldOf(registry);
-  feedPayload(registry, payload, drawnAt, held.readings);
+  const { reference } = referenceOf(registry);
+  feedPayload(registry, payload, drawnAt, reference.readings);
 }
 // A session's view of `home`, its runs held over home's owner.
 function viewOf(home: SourceRegistry): SourceRegistry {
   const view = home.view();
   live.add(view);
-  hold(view, heldOf(home).runs);
+  reference(view, referenceOf(home).runs);
   return view;
 }
 // The stragglers once every run the registry names has answered, or `withinMs`
@@ -182,7 +182,7 @@ const settledOf = (
   registry: SourceRegistry,
   withinMs: number,
 ): Promise<readonly string[]> =>
-  heldOf(registry).held.settled(
+  referenceOf(registry).reference.settled(
     timeoutSignal(
       registry.variableStore.clock,
       "test settle deadline",
@@ -217,7 +217,7 @@ function registryOver(
     parent,
   );
   live.add(registry);
-  hold(registry, runs, env);
+  reference(registry, runs, env);
   return registry;
 }
 
@@ -2092,9 +2092,9 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
 
       // The delivery subscription is the owner's, for as long as it lives:
       // a run nobody holds is dropped, its watch with it.
-      heldOf(view).held.close();
-      heldOf(registry).held.close();
-      expect(runs.stats().file).toMatchObject({ entries: 0, held: 0 });
+      referenceOf(view).reference.close();
+      referenceOf(registry).reference.close();
+      expect(runs.stats().file).toMatchObject({ entries: 0, referenced: 0 });
       expect(events.listening()).toBe(1);
       runs.close();
       expect(events.listening()).toBe(0);
@@ -2330,8 +2330,8 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
       });
       expect(watchers.polledPaths()).toBe(1);
       // A run nobody holds is dropped, and its watch closed with it.
-      heldOf(view).held.close();
-      heldOf(home).held.close();
+      referenceOf(view).reference.close();
+      referenceOf(home).reference.close();
       expect(counters).toMatchObject({ watchersClosed: 1 });
       expect(watchers.polledPaths()).toBe(0);
       expect(watchers.size()).toBe(0);
@@ -3715,7 +3715,7 @@ describe("SourceRegistry — in-flight runs", () => {
     const wait = new AbortController();
     setTimeout(() => wait.abort(), 50);
     const asked = Date.now();
-    await heldOf(registry).held.settled(wait.signal);
+    await referenceOf(registry).reference.settled(wait.signal);
     expect(Date.now() - asked).toBeLessThan(1000);
     expect(await settledOf(registry, 0)).toEqual(["stuck"]);
   });
@@ -3731,8 +3731,8 @@ describe("SourceRegistry — in-flight runs", () => {
     });
     await child.started();
     registry.dispose();
-    heldOf(registry).held.close();
-    heldOf(registry).runs.close();
+    referenceOf(registry).reference.close();
+    referenceOf(registry).runs.close();
     await child.ended();
     expect(store.stored("s")).toEqual(pendingOf("unread"));
     expect(registry.getLastError("s")).toBeUndefined();

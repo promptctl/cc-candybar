@@ -180,10 +180,10 @@ interface Rig {
   readonly runs: Runs;
   readonly lines: string[];
   // A request's turn, as the main renderer takes one (test/helpers/collected.ts).
-  hold(
+  reference(
     configFile: string,
     sid: string,
-  ): ReturnType<RenderCache<SessionSource>["holdSession"]>;
+  ): ReturnType<RenderCache<SessionSource>["referenceSession"]>;
 }
 
 // A fake of the launch port: the program runs from the call until the test says
@@ -297,12 +297,12 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     sessionState,
     runs,
     lines,
-    hold: (configFile, sid) => {
+    reference: (configFile, sid) => {
       const facts = heardRequest(sid, dir, {
         claudeConfigDir: path.join(dir, "claude"),
       });
       return served.config(facts, () =>
-        cache.holdSession(originOf(dir, dir, configFile), facts),
+        cache.referenceSession(originOf(dir, dir, configFile), facts),
       );
     },
   };
@@ -337,9 +337,9 @@ function viewOf(
   configFile: string,
   sid = SID,
 ): SessionView<SessionSource> {
-  const held = r.hold(configFile, sid);
-  cleanups.push(() => held[Symbol.dispose]());
-  return held.view;
+  const reference = r.reference(configFile, sid);
+  cleanups.push(() => reference[Symbol.dispose]());
+  return reference.view;
 }
 
 async function answered(

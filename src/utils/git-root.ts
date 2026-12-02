@@ -178,7 +178,7 @@ function unverified(
 }
 
 // [LAW:parse-dont-validate] A directory's `.git` file is the directory's own
-// claim, and a directory nobody vouched for can write any claim. So the link
+// claim, and an unapproved directory can write any claim. So the link
 // is proven from the repository's side, which the directory cannot write: the
 // named git dir is registered in `<common>/worktrees/`, and git's back-pointer
 // there (`gitdir`) names this root's own `.git` — not a symlink to another
