@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b12e19322e94c836bf6ab5ff234adc57b2488128",
-      "timestamp": "2026-12-02T23:24:49.281Z",
-      "commits": [
-        {
-          "sha": "b12e19322e94c836bf6ab5ff234adc57b2488128",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:23:25-07:00",
-          "message": "docs: align authoring guidance and source comments with current behavior (#1027)\n\n* docs: align authoring and source comments with current behavior\n\n* docs: distinguish spawn attempts and scoped click errors"
-        }
-      ]
-    },
-    {
       "version": "pr-1026",
       "ref": "refs/pull/1026/merge",
-      "sha": "f7169637e2b0159d54c0b4c42f8fd8aa6b9dbe73",
-      "timestamp": "2026-12-02T23:13:48.119Z",
+      "sha": "a39d708732ccbbcd7ea029c775ff6c3d33d69122",
+      "timestamp": "2026-12-02T23:26:54.462Z",
       "commits": [
         {
-          "sha": "f7169637e2b0159d54c0b4c42f8fd8aa6b9dbe73",
+          "sha": "a39d708732ccbbcd7ea029c775ff6c3d33d69122",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T23:12:34Z",
-          "message": "Merge 63034ad32e28696db39b7fe3ff2144a79c8ac3ed into a21088fc1fa4b06c908ca28f70c9e57dca66dd43\n"
+          "timestamp": "2026-12-02T23:25:34Z",
+          "message": "Merge eb4c7fc827ee964053c53a1b0d4e95b784c27381 into b12e19322e94c836bf6ab5ff234adc57b2488128\n"
+        },
+        {
+          "sha": "eb4c7fc827ee964053c53a1b0d4e95b784c27381",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T16:25:21-07:00",
+          "message": "test: reproduce outstanding scoped include failures\n"
+        },
+        {
+          "sha": "8c447ca95ab37f859bab302933ce6fa42573b60c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T16:24:26-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/template-include\n"
         },
         {
           "sha": "63034ad32e28696db39b7fe3ff2144a79c8ac3ed",
@@ -49,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-02T15:53:03-07:00",
           "message": "feat: capture named template output with its links and styles\n\nUse go-template-js 0.13.0, the first release whose includeFragments retains the original rich runs. Both the renderer and its Rich bindings resolve the same evaluator. Keep the pinned time-zone adapter when rebasing the package patch.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b12e19322e94c836bf6ab5ff234adc57b2488128",
+      "timestamp": "2026-12-02T23:24:49.281Z",
+      "commits": [
+        {
+          "sha": "b12e19322e94c836bf6ab5ff234adc57b2488128",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T16:23:25-07:00",
+          "message": "docs: align authoring guidance and source comments with current behavior (#1027)\n\n* docs: align authoring and source comments with current behavior\n\n* docs: distinguish spawn attempts and scoped click errors"
         }
       ]
     }
