@@ -1194,6 +1194,31 @@ describe("SourceRegistry — shell: a failed read carries stderr", () => {
 // ─── shell — TTL cache policy ────────────────────────────────────────────────
 
 describe("SourceRegistry — shell: ttl cache policy", () => {
+  it("refreshes a shell command at its 600-hour deadline", async () => {
+    const clock = heldClock(new Date(0));
+    const { launcher, spawner, started } = fixtureFakeLauncher(clock, {});
+    const store = new VariableStore(clock);
+    const registry = registryOver(
+      store, "", undefined, undefined, undefined, runsOver({ clock, launcher }),
+    );
+    const command = "read-long-cache";
+    const durationMs = parseDuration("600h");
+    spawner.program(shell(command), exits(0, "first"));
+    registry.declareShell("val", command, {
+      cwd: "/work", env: SHELL_ENV, parse: TEXT, cache: { kind: "ttl", durationMs },
+    });
+    await clock.settle(0);
+    await ran(registry);
+    expect(store.read("val")).toBe("first");
+    spawner.program(shell(command), exits(0, "second"));
+    await clock.settle(durationMs - 1);
+    expect(started()).toHaveLength(1);
+    await clock.settle(1);
+    await ran(registry);
+    expect(started()).toHaveLength(2);
+    expect(store.read("val")).toBe("second");
+  });
+
   it("TTL fires and refreshes box with new command output", async () => {
     const { dir, cleanup } = makeTmpDir();
     try {

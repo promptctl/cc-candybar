@@ -2,12 +2,37 @@ import net from "node:net";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { timekeeperContract } from "../contract/timekeeper.contract";
 
-timekeeperContract("the system timekeeper", () => ({
-  clock: systemTimekeeper,
-  settle: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-}));
+timekeeperContract(
+  "the system timekeeper",
+  () => ({
+    clock: systemTimekeeper,
+    settle: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  }),
+  () => {
+    jest.useFakeTimers();
+    return {
+      clock: systemTimekeeper,
+      settle: async (ms) => { jest.advanceTimersByTime(ms); },
+      restore: () => { jest.useRealTimers(); },
+    };
+  },
+);
 
 describe("the system timekeeper", () => {
+  test("a real Node timer can cross its next tick without a multi-week task firing", async () => {
+    const ran = jest.fn();
+    const duration = 600 * 60 * 60 * 1000;
+    const once = systemTimekeeper.after("long expiry", duration, ran);
+    const interval = systemTimekeeper.every("long refresh", duration, ran);
+    try {
+      await new Promise<void>((resolve) => setTimeout(resolve, 15));
+      expect(ran).not.toHaveBeenCalled();
+    } finally {
+      once();
+      interval();
+    }
+  });
+
   // [LAW:no-ambient-temporal-coupling] The ordering `defer` promises, on the
   // machine's loop: a timer due while the loop was held runs first, then the
   // input that arrived meanwhile is read, then the run it deferred. The

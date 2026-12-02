@@ -20,8 +20,46 @@ export interface Subject {
 export function timekeeperContract(
   name: string,
   make: () => Subject,
+  longSpan: () => Subject & { restore?: () => void } = make,
 ): void {
   describe(`${name} is a Timekeeper`, () => {
+    test("multi-week timers respect their full deadline and cancel the currently armed wait", async () => {
+      const { clock, settle, restore } = longSpan();
+      const period = 600 * 60 * 60 * 1000;
+      const once = jest.fn();
+      const cancelled = jest.fn();
+      let repeats = 0;
+      const clearOnce = clock.after("long cache", period, once);
+      const clearOther = clock.after("released cache", period, cancelled);
+      const stop = clock.every("long interval", period, () => {
+        if (++repeats === 2) stop();
+      });
+      try {
+        await settle(period - 1);
+        expect(once).not.toHaveBeenCalled();
+        expect(repeats).toBe(0);
+        clearOther();
+        await settle(1);
+        expect(once).toHaveBeenCalledTimes(1);
+        expect(repeats).toBe(1);
+        await settle(2 * period);
+        expect(once).toHaveBeenCalledTimes(1);
+        expect(cancelled).not.toHaveBeenCalled();
+        expect(repeats).toBe(2);
+      } finally {
+        clearOnce();
+        clearOther();
+        stop();
+        restore?.();
+      }
+    });
+
+    test.each([NaN, Infinity, -Infinity])("refuses a non-finite delay (%s) at the call site", (ms) => {
+      const { clock } = make();
+      for (const schedule of [clock.after, clock.every])
+        expect(() => schedule("source refresh", ms, jest.fn())).toThrow(/source refresh.*finite/);
+    });
+
     test("timers run in the order of their delays", async () => {
       const { clock, settle } = make();
       const ran: string[] = [];

@@ -35,6 +35,9 @@ export type Task = () => unknown;
 // name and the wall reading when it was caught.
 export type ReportThrow = (task: string, thrown: unknown, at: number) => void;
 
+// Node turns a larger delay into 1 ms, the opposite of waiting longer.
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 export interface Timekeeper {
   // Wall time, in epoch milliseconds: the one wall reading. A `Date` is
   // `new Date(clock.now())`, and a file's age is `clock.now() - mtimeMs`.
@@ -45,7 +48,9 @@ export interface Timekeeper {
   // it throws: what it does, then its subject (`git refresh /repo`).
   //
   // Runs `fire` on a later turn, once `ms` have passed, unless what it returns
-  // clears it first. Never before it returns: its callers arm it before they
+  // clears it first. Finite delays can span multiple native timers. An
+  // unbounded or indeterminate delay throws at the call site.
+  // Never before it returns: its callers arm it before they
   // are ready to be fired at.
   after(
     task: string,
@@ -99,19 +104,47 @@ export function clockOver(
     }
     settle(task, settled);
   };
+  function arm(
+    task: string,
+    ms: number,
+    fire: Task,
+    options: TimerOptions | undefined,
+    repeat: boolean,
+  ) {
+    if (!Number.isFinite(ms))
+      throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
+    const delay = Math.max(repeat ? 1 : 0, ms);
+    const callback = run(task, fire);
+    // An ordinary interval retains its native cadence and diagnostic name.
+    if (repeat && Number.isInteger(delay) && delay <= MAX_TIMER_MS) {
+      Object.defineProperty(callback, "name", { value: task });
+      return source.interval(delay, callback, options);
+    }
+
+    let deadline = source.monotonic() + delay;
+    const next = (wait: number) =>
+      source.timer(Math.min(wait, MAX_TIMER_MS), due, options);
+    function due() {
+      const now = source.monotonic();
+      const remaining = deadline - now;
+      if (remaining > 0) {
+        cancel = next(remaining);
+        return;
+      }
+      if (repeat) {
+        deadline = now + delay;
+        cancel = next(delay);
+      }
+      callback();
+    }
+    let cancel = next(delay);
+    return () => cancel();
+  }
   return {
     now: () => source.now(),
     monotonic: () => source.monotonic(),
-    after: (task, ms, fire, options) =>
-      source.timer(ms, run(task, fire), options),
-    every: (task, ms, fire, options) => {
-      // The interval remains armed across calls. Its callback carries the
-      // owner's task name into timer diagnostics for its whole lifetime.
-      const callback = Object.defineProperty(run(task, fire), "name", {
-        value: task,
-      });
-      return source.interval(ms, callback, options);
-    },
+    after: (task, ms, fire, options) => arm(task, ms, fire, options, false),
+    every: (task, ms, fire, options) => arm(task, ms, fire, options, true),
     defer: (task, fire) => source.turn(run(task, fire)),
     detach: (task, fire) => {
       let settled: unknown;

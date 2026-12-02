@@ -55,6 +55,9 @@ afterEach(() => {
 const fakeClock = () =>
   jest.useFakeTimers({
     doNotFake: [
+      // Debounce timers run alongside real filesystem I/O and measure their
+      // deadlines on this clock. Only the probe periods and wall stamps jump.
+      "performance",
       "setTimeout",
       "clearTimeout",
       "setImmediate",

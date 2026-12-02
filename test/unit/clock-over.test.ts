@@ -20,6 +20,22 @@ function rig() {
 
 const broke = new Error("it broke");
 
+test("every portion of an unreferenced multi-week wait lets the process exit", () => {
+  const unref: Array<boolean | undefined> = [];
+  const clock = heldClock(START, (source) => clockOver({
+    ...source,
+    timer(ms, fire, options) {
+      unref.push(options?.unref);
+      return source.timer(ms, fire, options);
+    },
+  }, rethrowing));
+  const duration = 600 * 60 * 60 * 1000;
+  clock.after("long expiry", duration, () => {}, { unref: true });
+  clock.advance(duration);
+  expect(unref.length).toBeGreaterThan(1);
+  expect(unref.every((value) => value === true)).toBe(true);
+});
+
 // A rejection is caught a few microtasks after the task returns; the unit
 // tier takes no turn of the real loop, so the case drains them.
 const drained = async (): Promise<void> => {
