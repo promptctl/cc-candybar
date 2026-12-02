@@ -84,13 +84,12 @@ export function parseInScope<T>(
   };
   check(literalIncludes(parsed), "");
   if (scope?.literalIncludes.size) {
-    const names = templateHelperCalls(src, scope.bodies);
-    // A computed selector can reach any of this segment's private pieces.
-    // A shared helper may require a slot provided only in another segment.
-    const reachable = includesComputedName(src, scope.bodies)
-      ? new Set([...names, ...scope.localNames])
-      : names;
-    for (const name of reachable) {
+    // [LAW:single-enforcer] A computed name can enter any private partial.
+    // Follow its literal calls in the same invocation scope as the entry body.
+    const candidates = includesComputedName(src, scope.bodies)
+      ? scope.localNames
+      : [];
+    for (const name of templateHelperCalls(src, scope.bodies, candidates)) {
       const called = scope.literalIncludes.get(name);
       if (called) check(called.names, ` in ${called.path}`);
     }

@@ -390,6 +390,19 @@ describe("capturing the current segment's named pieces", () => {
     expect(issuesOf(source)).toMatch(/template "missing" is not defined in segments\.s\.partials\.bad/);
   });
 
+  test.each([
+    '{{include "shared" .}}',
+    '{{template "shared" .}}',
+  ])("a computed local target follows %s into the shared helper at compile", (partial) => {
+    const source = JSON.stringify({
+      helpers: { shared: '{{include "missing" .}}' },
+      variables: { choice: { kind: "literal", value: "bad" } },
+      segments: { s: { template: '{{include .choice .}}', partials: { bad: partial } } },
+      root: "s",
+    });
+    expect(issuesOf(source)).toMatch(/template "missing" is not defined in helpers\.shared/);
+  });
+
   test("a template variable sees its config's shared definitions", () => {
     const source = JSON.stringify({
       helpers: { piece: "value from helper" },

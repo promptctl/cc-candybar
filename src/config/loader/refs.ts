@@ -265,6 +265,7 @@ interface GraphBlock {
 function* callGraphBlocks(
   template: string,
   helpers: Readonly<Record<string, string>>,
+  possibleEntries: readonly string[] = [],
 ): IterableIterator<GraphBlock> {
   const walked = new Set<string>();
   const local = declaredBodies(template);
@@ -288,6 +289,10 @@ function* callGraphBlocks(
     }
   }
   yield* walk(local.entry, "", null, new Set());
+  for (const name of possibleEntries) {
+    const body = local.bodies.get(name) ?? shared.get(name);
+    if (body !== undefined) yield* walk(body, null, name, new Set([name]));
+  }
 }
 
 // One answer per template text: a gate's text recurs at every node of every
@@ -506,9 +511,13 @@ export function includesComputedName(
 export function templateHelperCalls(
   template: string,
   helpers: Readonly<Record<string, string>>,
+  possibleEntries: readonly string[] = [],
 ): ReadonlySet<string> {
-  const called = new Set<string>();
-  for (const { code, dot, root } of callGraph(template, helpers)) {
+  const called = new Set(possibleEntries);
+  const blocks = possibleEntries.length
+    ? callGraphBlocks(template, helpers, possibleEntries)
+    : callGraph(template, helpers);
+  for (const { code, dot, root } of blocks) {
     for (const { name } of helperCalls(code, dot, root)) called.add(name);
   }
   return called;
