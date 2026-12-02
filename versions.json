@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1012",
+      "ref": "refs/pull/1012/merge",
+      "sha": "905e259a8cecd9d063f6cd7e77110d2634c2473f",
+      "timestamp": "2026-12-02T16:07:25.092Z",
+      "commits": [
+        {
+          "sha": "905e259a8cecd9d063f6cd7e77110d2634c2473f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T09:04:28-07:00",
+          "message": "Merge cf6e1d1a888ebebb2b7ccc2e56010eeade1dfebf into ea4a5c6a0561066fce4f75e26f486dc995bdf1a3\n"
+        },
+        {
+          "sha": "cf6e1d1a888ebebb2b7ccc2e56010eeade1dfebf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T09:04:14-07:00",
+          "message": "test: drive trust-book discovery with a held clock\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ea4a5c6a0561066fce4f75e26f486dc995bdf1a3",
