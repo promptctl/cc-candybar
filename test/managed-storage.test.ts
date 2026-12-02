@@ -22,7 +22,7 @@ import {
   type WatcherCounters,
 } from "../src/daemon/cache/watchers";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
-import { Holds } from "../src/utils/holds";
+import { References } from "../src/utils/references";
 import { ABSENT, ok } from "../src/utils/outcome";
 import type { Current } from "../src/utils/reading";
 import { until } from "../scripts/lib/until";
@@ -171,21 +171,21 @@ describe("ManagedStorage reads", () => {
   test("a session's file: ok, absent with no file or blank text, failed naming the path", async () => {
     const r = rig();
     r.follow();
-    const holds = new Holds();
+    const references = new References();
     const C = sessionIdOf("session-c");
     r.write(A, '{"ceiling": 350000}');
     r.write(C, "  \n");
     r.write(B, "{not json");
-    expect(await answered(r.storage.declare(holds, r.folder, A))).toEqual(
+    expect(await answered(r.storage.declare(references, r.folder, A))).toEqual(
       ok({ ceiling: 350000 }),
     );
     expect(
-      await answered(r.storage.declare(holds, r.folder, sessionIdOf("nobody"))),
+      await answered(r.storage.declare(references, r.folder, sessionIdOf("nobody"))),
     ).toEqual(ABSENT);
-    expect(await answered(r.storage.declare(holds, r.folder, C))).toEqual(
+    expect(await answered(r.storage.declare(references, r.folder, C))).toEqual(
       ABSENT,
     );
-    const bad = await answered(r.storage.declare(holds, r.folder, B));
+    const bad = await answered(r.storage.declare(references, r.folder, B));
     expect(bad).toMatchObject({ kind: "failed" });
     expect(bad.kind === "failed" && bad.reason).toMatch(
       new RegExp(
@@ -216,7 +216,7 @@ describe("ManagedStorage reads", () => {
     r.follow();
     expect(fs.existsSync(path.dirname(r.folder))).toBe(false);
     expect(
-      await answered(r.storage.declare(new Holds(), r.folder, A)),
+      await answered(r.storage.declare(new References(), r.folder, A)),
     ).toMatchObject({
       kind: "failed",
       reason: expect.stringContaining("could not be created: ENOENT"),
@@ -233,7 +233,7 @@ describe("ManagedStorage reads", () => {
     });
     fs.mkdirSync(r.folder);
     r.write(A, '"kept file"');
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual(ABSENT);
     expect(reads).toEqual([]);
     expect(r.watches.opened).toHaveLength(0);
@@ -250,7 +250,7 @@ describe("ManagedStorage reads", () => {
     const r = rig({ nativeWatch: true });
     r.follow();
     r.write(A, '"a1"');
-    const a = r.storage.declare(new Holds(), r.folder, A);
+    const a = r.storage.declare(new References(), r.folder, A);
     await answered(a);
     // FSEvents drops what lands before its stream is armed, so the write is
     // made again until the lane reads it.
@@ -269,9 +269,9 @@ describe("ManagedStorage reads", () => {
     r.follow();
     r.write(A, '"a1"');
     r.write(B, '"b1"');
-    const holds = new Holds();
-    const a = r.storage.declare(holds, r.folder, A);
-    const b = r.storage.declare(holds, r.folder, B);
+    const references = new References();
+    const a = r.storage.declare(references, r.folder, A);
+    const b = r.storage.declare(references, r.folder, B);
     await answered(a);
     await answered(b);
     r.write(A, '"a2"');
@@ -289,15 +289,15 @@ describe("ManagedStorage reads", () => {
     expect(b.current()).toEqual(ok("b1"));
   });
 
-  test("an unnamed event re-reads every held key in the folder, and only those", async () => {
+  test("an unnamed event re-reads every referenced key in the folder, and only those", async () => {
     const r = rig();
     r.follow();
     r.write(A, '"a1"');
     r.write(B, '"b1"');
-    const holds = new Holds();
-    const loose = new Holds();
-    const a = r.storage.declare(holds, r.folder, A);
-    const b = r.storage.declare(holds, r.folder, B);
+    const references = new References();
+    const loose = new References();
+    const a = r.storage.declare(references, r.folder, A);
+    const b = r.storage.declare(references, r.folder, B);
     const c = r.storage.declare(loose, r.folder, sessionIdOf("session-c"));
     await answered(a);
     await answered(b);
@@ -314,28 +314,28 @@ describe("ManagedStorage reads", () => {
         nowB.kind === "ok" &&
         nowB.value === "b2"
       );
-    }, "both held keys re-read");
+    }, "both referenced keys re-read");
     expect(refreshes(r, "change")).toHaveLength(2);
   });
 
-  test("hold, release, write, hold again: the kept value draws until the re-read lands the write", async () => {
+  test("reference, release, write, reference again: the kept value draws until the re-read lands the write", async () => {
     const r = rig();
     r.follow();
     r.write(A, '"before"');
-    const holds = new Holds();
-    await answered(r.storage.declare(holds, r.folder, A));
-    holds.declare(() => {});
+    const references = new References();
+    await answered(r.storage.declare(references, r.folder, A));
+    references.declare(() => {});
     r.write(A, '"while away"');
-    // The event finds the key unheld: nothing reads.
+    // The event finds the key unreferenced: nothing reads.
     r.watches.opened[0]!.changed("session-a.json");
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(refreshes(r, "change")).toHaveLength(0);
-    const lane = r.storage.declare(holds, r.folder, A);
+    const lane = r.storage.declare(references, r.folder, A);
     expect(lane.current()).toEqual(ok("before"));
     await until(() => {
       const now = lane.current();
       return now.kind === "ok" && now.value === "while away";
-    }, "the hold's return re-read");
+    }, "the first read after reacquiring the reference");
     expect(refreshes(r, "change")).toHaveLength(1);
   });
 
@@ -343,8 +343,8 @@ describe("ManagedStorage reads", () => {
     const r = rig();
     r.follow();
     r.write(A, '"before"');
-    const holds = new Holds();
-    const lane = r.storage.declare(holds, r.folder, A);
+    const references = new References();
+    const lane = r.storage.declare(references, r.folder, A);
     await answered(lane);
     const one = r.storage.supersede(r.folder, A);
     const two = r.storage.supersede(r.folder, A);
@@ -374,7 +374,7 @@ describe("ManagedStorage watches", () => {
     const r = rig();
     r.follow();
     for (let i = 0; i < 5; i++) {
-      const view = new Holds();
+      const view = new References();
       await answered(r.storage.declare(view, r.folder, sessionIdOf(`s${i}`)));
       view.close();
       r.follow();
@@ -415,7 +415,7 @@ describe("ManagedStorage watches", () => {
     const r = rig({ nativeWatch: true });
     r.follow();
     r.write(A, '"a"');
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     await answered(lane);
     const reads = (value: string) => () => {
       const now = lane.current();
@@ -449,7 +449,7 @@ describe("ManagedStorage watches", () => {
     r.recheck();
     expect(r.generation()).toBe(1);
     r.write(A, '"fresh"');
-    expect(await answered(r.storage.declare(new Holds(), r.folder, A))).toEqual(
+    expect(await answered(r.storage.declare(new References(), r.folder, A))).toEqual(
       ok("fresh"),
     );
     expect(r.counters.watchersOpened).toBe(2);
@@ -460,7 +460,7 @@ describe("ManagedStorage watches", () => {
   // folder's loss, so its owner is the one that recovers it.
   // Not at once: a plugin folder being removed would have its storage folder
   // made in it again before its own removal, which then fails as not empty.
-  test("a folder removed under its watch is made again by its owner at the next period, as a new generation, with no load's hold", async () => {
+  test("a folder removed under its watch is made again by its owner at the next period, as a new generation, with no load's reference", async () => {
     const r = rig();
     r.follow();
     fs.rmSync(r.folder, { recursive: true });
@@ -473,11 +473,11 @@ describe("ManagedStorage watches", () => {
     expect(fs.statSync(r.folder).isDirectory()).toBe(true);
   });
 
-  test("a held file whose folder is removed reads what the path holds now, not its last value", async () => {
+  test("a referenced file whose folder is removed reads what the path holds now, not its last value", async () => {
     const r = rig();
     r.follow();
     r.write(A, '"a"');
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual(ok("a"));
     fs.rmSync(r.folder, { recursive: true });
     r.watches.opened[0]!.changed(path.basename(r.folder));
@@ -492,7 +492,7 @@ describe("ManagedStorage watches", () => {
     fs.rmdirSync(path.dirname(r.folder));
     fs.writeFileSync(path.dirname(r.folder), "");
     r.follow();
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual({
       kind: "failed",
       failedAt: "read",
@@ -525,7 +525,7 @@ describe("ManagedStorage watches", () => {
     fs.rmdirSync(path.dirname(r.folder));
     fs.writeFileSync(path.dirname(r.folder), "");
     r.follow();
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     await answered(lane);
     const reads = r.lines.filter((l) => l.includes("plugin storage refresh"));
     for (let i = 0; i < 3; i++) r.fileEvents.notify({ kind: "period" });
@@ -549,7 +549,7 @@ describe("ManagedStorage watches", () => {
     r.watches.refused.add(r.folder);
     r.follow();
     r.write(A, '"must not read"');
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toMatchObject({ kind: "failed" });
     r.storage.follow(new Set());
     expect(await answered(lane)).toEqual(ABSENT);
@@ -562,7 +562,7 @@ describe("ManagedStorage watches", () => {
     const r = rig();
     fs.writeFileSync(r.folder, "");
     r.follow();
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual({
       kind: "failed",
       failedAt: "read",
@@ -623,7 +623,7 @@ describe("ManagedStorage watches", () => {
     r0.watches.refused.add(r0.folder);
     r0.follow();
     r0.write(A, '"a"');
-    const lane = r0.storage.declare(new Holds(), r0.folder, A);
+    const lane = r0.storage.declare(new References(), r0.folder, A);
     expect(await answered(lane)).toEqual({
       kind: "failed",
       failedAt: "read",
@@ -648,11 +648,11 @@ describe("ManagedStorage watches", () => {
     expect(lane.current()).toEqual(ok("a"));
   });
 
-  test("an error after open on a folder still there is the fault, and the held keys read it; the next config observation reopens the watch", async () => {
+  test("an error after open on a folder still there is the fault, and the referenced keys read it; the next config observation reopens the watch", async () => {
     const r = rig();
     r.follow();
     r.write(A, '"a"');
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     await answered(lane);
     r.watches.opened[0]!.emitter.emit("error", new Error("EIO: i/o error"));
     await until(() => lane.current().kind === "failed", "the fault");
@@ -679,7 +679,7 @@ describe("ManagedStorage watches", () => {
     const unreadable = { now: true };
     const r = rig({ identityOf: flakyIdentity(unreadable) });
     r.follow();
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual({
       kind: "failed",
       failedAt: "read",
@@ -706,7 +706,7 @@ describe("ManagedStorage watches", () => {
       fs.mkdirSync(r.folder, { recursive: true });
       using _denied = refuseFile(r.folder, "statSync");
       r.follow();
-      const lane = r.storage.declare(new Holds(), r.folder, A);
+      const lane = r.storage.declare(new References(), r.folder, A);
       expect(await answered(lane)).toMatchObject({
         kind: "failed",
         reason: expect.stringContaining(
@@ -726,7 +726,7 @@ describe("ManagedStorage watches", () => {
     const r = rig({ identityOf: flakyIdentity(unreadable) });
     r.follow();
     r.write(A, '"a"');
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual(ok("a"));
     unreadable.now = true;
     r.fileEvents.notify({ kind: "period" });
@@ -786,16 +786,16 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
     const r = rig();
     r.follow();
     r.write(A, '"a"');
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual(ok("a"));
     r.fileEvents.set(stalled, { kind: "moved" });
     await until(() => lane.current().kind === "failed", "the stall");
     return { r, lane, watch: r.watches.opened[0]! };
   }
 
-  test("while delivery is stalled every held lane reads the stall, naming its folder and the span's start", async () => {
+  test("while delivery is stalled every referenced lane reads the stall, naming its folder and the span's start", async () => {
     const { r, lane } = await stalledRig();
-    const other = r.storage.declare(new Holds(), r.folder, B);
+    const other = r.storage.declare(new References(), r.folder, B);
     expect(lane.current()).toEqual({
       kind: "failed",
       failedAt: "read",
@@ -812,7 +812,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
     expect(r.storage.stats()).toMatchObject({ lost: 0 });
   });
 
-  test("a catch-up re-reads every held lane, landing a write made during the span", async () => {
+  test("a catch-up re-reads every referenced lane, landing a write made during the span", async () => {
     const { r, lane } = await stalledRig();
     r.write(A, '"written during the stall"');
     r.fileEvents.set(delivering, {
@@ -877,7 +877,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
     const r = rig();
     r.follow();
     r.write(A, '"a"');
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual(ok("a"));
     fs.rmSync(r.folder, { recursive: true });
     fs.mkdirSync(r.folder);
@@ -960,7 +960,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
         r.fileEvents.set(delivering, { kind: "caught-up", since: STALLED_AT }),
     ],
   ])(
-    "a refused watch's fault clears at %s once the OS opens it, with no load's hold",
+    "a refused watch's fault clears at %s once the OS opens it, with no new load reference",
     async (_trigger, trigger) => {
       const r = rig();
       r.watches.refused.add(r.folder);
@@ -977,7 +977,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
     const r = rig();
     r.follow();
     r.write(A, '"a"');
-    const lane = r.storage.declare(new Holds(), r.folder, A);
+    const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual(ok("a"));
     const before = reads(r).length;
     for (let i = 0; i < 3; i++) r.fileEvents.notify({ kind: "period" });
@@ -994,24 +994,24 @@ describe("ManagedStorage cleanup", () => {
     fs.utimesSync(file, at, at);
   };
 
-  test("a watch's opening removes only unheld files older than 30 days, and writes its event", async () => {
+  test("a watch's opening removes only unreferenced files older than 30 days, and writes its event", async () => {
     const r = rig();
     fs.mkdirSync(r.folder);
-    for (const sid of ["old", "held-old", "young"]) r.write(sid, "{}");
+    for (const sid of ["old", "referenced-old", "young"]) r.write(sid, "{}");
     fs.writeFileSync(path.join(r.folder, "old-notes.txt"), "");
     age(path.join(r.folder, "old.json"), 31);
-    age(path.join(r.folder, "held-old.json"), 31);
+    age(path.join(r.folder, "referenced-old.json"), 31);
     age(path.join(r.folder, "old-notes.txt"), 31);
-    const holds = new Holds();
-    await answered(r.storage.declare(holds, r.folder, sessionIdOf("held-old")));
+    const references = new References();
+    await answered(r.storage.declare(references, r.folder, sessionIdOf("referenced-old")));
     r.follow();
     await until(
       () => r.lines.some((l) => l.includes("plugin storage sweep")),
       "the sweep's event",
     );
     expect(fs.readdirSync(r.folder).sort()).toEqual([
-      "held-old.json",
       "old-notes.txt",
+      "referenced-old.json",
       "young.json",
     ]);
     expect(r.lines).toContainEqual(
@@ -1049,7 +1049,7 @@ describe("ManagedStorage cleanup", () => {
     );
   });
 
-  test("a held watch sweeps again once a day", async () => {
+  test("a referenced watch sweeps again once a day", async () => {
     jest.useFakeTimers({
       doNotFake: [
         "setTimeout",

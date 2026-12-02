@@ -954,13 +954,13 @@ function sourceSnapshots(parts: DaemonParts): SourceSnapshots {
       session: usageStore.getStats().size,
       pane: tmux.entries,
     },
-    held: {
-      git: git.held,
-      tmux: tmux.held,
-      host: hostService.held(),
-      today: today.held,
-      pluginStorage: storage.held,
-      transcript: transcriptLanes.stats().held,
+    referenced: {
+      git: git.referenced,
+      tmux: tmux.referenced,
+      host: hostService.referencedCount(),
+      today: today.referenced,
+      pluginStorage: storage.referenced,
+      transcript: transcriptLanes.stats().referenced,
     },
     pluginStorage: {
       folders: storage.folders,

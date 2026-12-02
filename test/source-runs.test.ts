@@ -20,7 +20,7 @@ import { SourceRuns } from "../src/daemon/source-runs";
 import {
   collectedRuns,
   type CollectedRuns,
-} from "../scripts/lib/draw-fixtures/held-runs";
+} from "../scripts/lib/draw-fixtures/referenced-runs";
 import { runOf, type SourceIdentity } from "../src/facts/source-identity";
 import { shellEnvOf } from "../src/config/shell-env";
 import type { Environment } from "../src/daemon/foundations/session-env";
@@ -35,13 +35,13 @@ const digestOf = (identity: SourceIdentity): string => runOf(identity).digest;
 interface Held {
   readonly store: VariableStore;
   readonly registry: SourceRegistry;
-  // What holds the registry's runs; its close is a session letting go.
-  readonly held: CollectedRuns;
+  // What references the registry's runs; its close is a session letting go.
+  readonly reference: CollectedRuns;
 }
 
 // A rig: one owner over a scripted launcher on a held clock, and as many
-// registries over it as the test opens, each holding its own runs, as the
-// host holds a session view's.
+// registries over it as the test opens, each referencing its own runs, as the
+// host references a session view's.
 function rig(inherited: NodeJS.ProcessEnv = {}) {
   const clock = heldClock(new Date(0));
   const { launcher, spawner, started } = fixtureFakeLauncher(clock, inherited);
@@ -55,25 +55,25 @@ function rig(inherited: NodeJS.ProcessEnv = {}) {
   const registry = (environment: Environment = {}): Held => {
     const store = new VariableStore(clock);
     const r = new SourceRegistry(store, SAMPLE_REGION, "");
-    const held = collectedRuns(runs, r, ok(environment));
+    const reference = collectedRuns(runs, r, ok(environment));
     r.bindInputs({
       session: () => {
         throw new Error("no session is read");
       },
       read: () => ({ kind: "pending", why: "unread" }),
-      ...held.readings,
+      ...reference.readings,
       drawnAt: () => {
         throw new Error("no depth is read");
       },
     });
-    const h = { store, registry: r, held };
+    const h = { store, registry: r, reference };
     opened.push(h);
     return h;
   };
   const close = (): void => {
     for (const h of opened) {
       h.registry.dispose();
-      h.held.close();
+      h.reference.close();
     }
     runs.close();
   };
@@ -91,7 +91,7 @@ async function settledAll(
   clock.advance(0);
   await turns();
   for (const h of held)
-    expect(await h.held.settled(AbortSignal.timeout(5000))).toEqual([]);
+    expect(await h.reference.settled(AbortSignal.timeout(5000))).toEqual([]);
 }
 
 describe("runOf", () => {
@@ -160,7 +160,7 @@ describe("SourceRuns — one digest is one run", () => {
       expect(r.started()).toHaveLength(1);
       expect(a.store.read("up")).toBe("up 3 days");
       expect(b.store.read("up")).toBe("up 3 days");
-      expect(r.runs.stats().shell).toMatchObject({ entries: 1, held: 1 });
+      expect(r.runs.stats().shell).toMatchObject({ entries: 1, referenced: 1 });
     } finally {
       r.close();
     }
@@ -228,7 +228,7 @@ describe("SourceRuns — one digest is one run", () => {
       expect(r.started()).toHaveLength(1);
       expect(store.read("first")).toBe("noon");
       expect(store.read("second")).toBe("noon");
-      expect(r.runs.stats().shell).toMatchObject({ entries: 1, held: 1 });
+      expect(r.runs.stats().shell).toMatchObject({ entries: 1, referenced: 1 });
     } finally {
       r.close();
     }
@@ -330,15 +330,15 @@ describe("SourceRuns — a moved key is a new identity, the old value standing",
       await turns();
       expect(r.started()).toHaveLength(2);
       expect(store.read("branch")).toBe("main");
-      expect(await h.held.settled(AbortSignal.abort())).toEqual(["branch"]);
-      // The entry the key left is dropped with its last hold.
-      expect(r.runs.stats().shell).toMatchObject({ entries: 1, held: 1 });
+      expect(await h.reference.settled(AbortSignal.abort())).toEqual(["branch"]);
+      // The entry the key left is dropped with its last reference.
+      expect(r.runs.stats().shell).toMatchObject({ entries: 1, referenced: 1 });
 
       r.clock.advance(500);
       await settledAll(r.clock, h);
       expect(store.read("branch")).toBe("feature");
 
-      // Back to the first value: its entry went with its hold, so it is a
+      // Back to the first value: its entry went with its reference, so it is a
       // new run like any other, awaited while the last value stands.
       r.spawner.program(
         shell("git branch --show-current"),
@@ -349,7 +349,7 @@ describe("SourceRuns — a moved key is a new identity, the old value standing",
       await turns();
       expect(r.started()).toHaveLength(3);
       expect(store.read("branch")).toBe("feature");
-      expect(await h.held.settled(AbortSignal.abort())).toEqual(["branch"]);
+      expect(await h.reference.settled(AbortSignal.abort())).toEqual(["branch"]);
       r.clock.advance(500);
       await settledAll(r.clock, h);
       expect(store.read("branch")).toBe("main");
@@ -399,7 +399,7 @@ describe("SourceRuns — a moved key is a new identity, the old value standing",
   });
 });
 
-// [LAW:no-ambient-temporal-coupling] An entry lives while something holds
+// [LAW:no-ambient-temporal-coupling] An entry lives while something references
 // it: a run nobody reads spawns nothing, so the last release drops it, ending
 // its read in flight, its period and its watch. A key that moves every tick
 // would otherwise leave a child running per tick.
@@ -419,22 +419,22 @@ describe("SourceRuns — an entry is kept while held, and dropped with its last 
         });
       await turns();
       expect(r.started()).toHaveLength(1);
-      expect(r.runs.stats().shell).toMatchObject({ entries: 1, held: 1 });
+      expect(r.runs.stats().shell).toMatchObject({ entries: 1, referenced: 1 });
 
-      a.held.close();
+      a.reference.close();
       await turns();
       expect(r.started()[0]!.signals).toEqual([]);
-      expect(r.runs.stats().shell).toMatchObject({ entries: 1, held: 1 });
+      expect(r.runs.stats().shell).toMatchObject({ entries: 1, referenced: 1 });
 
-      // Nobody holds it now: its child is ended, and its period spawns
+      // Nobody references it now: its child is ended, and its period spawns
       // nothing.
-      b.held.close();
+      b.reference.close();
       await turns();
       expect(r.started()[0]!.signals).not.toEqual([]);
       r.clock.advance(120_000);
       await turns();
       expect(r.started()).toHaveLength(1);
-      expect(r.runs.stats().shell).toMatchObject({ entries: 0, held: 0 });
+      expect(r.runs.stats().shell).toMatchObject({ entries: 0, referenced: 0 });
     } finally {
       r.close();
     }
@@ -452,15 +452,15 @@ describe("SourceRuns — an entry is kept while held, and dropped with its last 
         cache: { kind: "ttl", durationMs: 60_000 },
       });
       await turns();
-      expect(r.runs.stats().shell).toMatchObject({ entries: 1, held: 1 });
+      expect(r.runs.stats().shell).toMatchObject({ entries: 1, referenced: 1 });
 
-      // The registry's own teardown, with no close of what holds its runs.
+      // The registry's own teardown, with no close of what references its runs.
       a.registry.dispose();
       await turns();
       r.clock.advance(120_000);
       await turns();
       expect(r.started()).toHaveLength(1);
-      expect(r.runs.stats().shell).toMatchObject({ held: 0 });
+      expect(r.runs.stats().shell).toMatchObject({ referenced: 0 });
     } finally {
       r.close();
     }
@@ -478,7 +478,7 @@ describe("SourceRuns — an entry is kept while held, and dropped with its last 
         cache: { kind: "ttl", durationMs: 60_000 },
       });
       await turns();
-      // The new state holds the entry before the old state is disposed, as
+      // The new state references the entry before the old state is disposed, as
       // the render cache's dispose-after-swap does.
       const b = r.registry();
       b.registry.declareShell("v", "slow", {
@@ -487,7 +487,7 @@ describe("SourceRuns — an entry is kept while held, and dropped with its last 
         parse: TEXT,
         cache: { kind: "ttl", durationMs: 60_000 },
       });
-      a.held.close();
+      a.reference.close();
       r.clock.advance(1000);
       await settledAll(r.clock, b);
       expect(r.started()).toHaveLength(1);

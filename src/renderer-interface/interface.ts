@@ -196,7 +196,7 @@ export type Notification =
   | {
       // A renderer's start: every live session's context, as `context` hands
       // one in, in one turn, so the start's output names everything the
-      // renderer serves and the host releases nothing it still holds for one.
+      // renderer serves and the host releases nothing it still references for one.
       readonly kind: "start";
       // Who watches each session's frames as the start is made, taken
       // before the sessions are opened: a watched session's feed holds its

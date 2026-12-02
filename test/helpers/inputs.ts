@@ -7,7 +7,7 @@ import { sessionOfPayload } from "../../scripts/lib/draw-fixtures/payload-sessio
 // binds its constant payload: every input derives its path in it, and the
 // drawn depth is `drawnAt`. Binding another payload is the next "request".
 // Its session is the payload's (`sessionOfPayload`). What the host read for
-// it is `readings`: a case whose sources run holds them (`heldRuns`).
+// it is `readings`: a case whose sources run references them (`referencedRuns`).
 export function feedInputs(
   registry: SourceRegistry,
   payload: unknown,

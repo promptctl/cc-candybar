@@ -24,7 +24,7 @@ export type Facts = Readonly<Record<string, number | string>>;
 
 // [LAW:types-are-the-program] Three ways a benchmark ends, none of them a
 // missing row. `skipped` is a precondition the machine does not meet (the
-// native client is not built); `failed` is a benchmark that could not vouch for
+// native client is not built); `failed` is a benchmark that could not check
 // its own samples. Both stay in the report, so "did not run" and "ran and was
 // fast" are never confused.
 export type Outcome =

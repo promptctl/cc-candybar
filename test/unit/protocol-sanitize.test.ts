@@ -4,6 +4,7 @@
 // is allowed to trust the type.
 
 import {
+  PROTOCOL_VERSION,
   parseClientHints,
   refusedHints,
   refusedHintsError,
@@ -132,7 +133,7 @@ describe("sanitizeTmux (wire trust boundary)", () => {
 describe("parseClientHints (the one wire checkpoint)", () => {
   const req = (extra: Record<string, unknown>) =>
     ({
-      v: 3,
+      v: PROTOCOL_VERSION,
       kind: "render",
       hookData: {},
       args: [],

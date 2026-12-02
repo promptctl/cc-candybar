@@ -123,7 +123,7 @@ test.each(["restored", "unrestored"] as const)(
       expect(messages).toContain(projectFile);
       if (restore === "unrestored") expect(messages).toContain(userFile);
 
-      // The shared origin is observed just once for both holders. Read the
+      // The shared origin is observed just once for both renderers. Read the
       // drained log so the complete-rollback case also checks for extra work.
       await running.stop();
       daemon = undefined;

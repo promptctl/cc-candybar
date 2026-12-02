@@ -7,7 +7,7 @@ import type {
   SourceScope,
 } from "./refresh-ledger";
 import { elapsedMs, type Timekeeper } from "../time";
-import type { Holds, Release } from "./holds";
+import type { References, Release } from "./references";
 import { Period, periodOf, type Every } from "./period";
 import {
   answerPending,
@@ -34,16 +34,16 @@ export interface SourceStats extends Omit<SourceRecord, "name" | "scope"> {
   readonly entries: number;
 }
 
-// A keyed source's stats add the entries a home holds — the ones its period
+// A keyed source's stats add the entries a home references — the ones its period
 // visits.
 export interface KeyedSourceStats extends SourceStats {
-  readonly held: number;
+  readonly referenced: number;
 }
 
 // [LAW:one-type-per-behavior] Everything one keyed source varies by, as data:
 // a tmux pane's session name and a plugin's session file are instances.
 export interface KeyedSourceSpec<I, T> {
-  // Names the source in its hold keys, its refresh events and its record.
+  // Names the source in its reference keys, its refresh events and its record.
   readonly name: string;
   readonly scope: SourceScope;
   // The read's identity: two inputs with one key are one reading.
@@ -62,16 +62,16 @@ export interface KeyedSourceSpec<I, T> {
     by: RefreshTrigger,
   ) => Promise<Outcome<T>>;
   // [LAW:types-are-the-program] The entry's refresh, as data of its input: a
-  // period, on which a held entry is read again and which a hold's return
+  // period, on which a referenced entry is read again and which a reference's return
   // resumes; or none (`null`), when only a change reads an entry again, and
-  // a hold's return to a kept entry re-reads it once.
+  // a reference's return to a kept entry re-reads it once.
   readonly every: (input: I) => Every | null;
   // What else reads an entry again, armed for the entry's life: a watch on
   // what the input names, whose `changed` reads the entry as `changed` does;
   // a source whose entries are read again only by its period or its owner's
   // own `changed` arms nothing (`NO_WATCH`).
   readonly watch: (input: I, changed: () => void) => Release;
-  // How many entries nothing holds are kept, least recently read first out.
+  // How many entries nothing references are kept, least recently read first out.
   readonly maxEntries: number;
   readonly ledger: RefreshLedger;
   // The triggers whose clean refresh writes its line
@@ -92,13 +92,13 @@ interface Entry<I, T> extends Readable<T> {
   readonly revisit: Revisit;
   // Ends the entry's watch, with the entry.
   unwatch: Release;
-  holders: number;
+  references: number;
   // The read whose answer will be stored, or none out, as its abort: a read
   // superseded or dropped is aborted, finds another flight here and stores
   // nothing.
   flight: AbortController | null;
   // A change heard since the stored read began: one re-read is owed, run
-  // once the entry is held and no read is out.
+  // once the entry is referenced and no read is out.
   changed: boolean;
   // Supersedes of this key not resumed yet. While any is out, every trigger
   // is held back.
@@ -108,8 +108,8 @@ interface Entry<I, T> extends Readable<T> {
 // [LAW:single-enforcer] The one owner of a keyed source's reads
 // (brandon-unfiled-3248.8ro6, step 1). A read never refreshes: it takes the
 // stored value, and only a value not read yet is awaited. The stored value is
-// refreshed by the entry's period, which runs only while a home holds the
-// entry, or by a change; the LRU bounds the entries nobody holds.
+// refreshed by the entry's period, which runs only while a home references the
+// entry, or by a change; the LRU bounds the entries nobody references.
 //
 // What a trigger does while a read is out is decided by its kind, one rule
 // for every source (SOURCES-AND-FRAMES.md, "Refresh"): a first read or a tick
@@ -136,9 +136,9 @@ export class KeyedSource<I, T> {
     });
   }
 
-  // [LAW:single-enforcer] The one way into an entry: `holds` takes it — the
-  // home holds it until a declaration of the home's takes it no more, or the
-  // home is disposed, which keeps the entry for its next hold — and the lane
+  // [LAW:single-enforcer] The one way into an entry: `references` takes it — the
+  // home references it until a declaration of the home's takes it no more, or the
+  // home is disposed, which keeps the entry for its next reference — and the lane
   // reads it as it stands, never awaited and taking nothing. A key never read
   // is created pending and read once, its first refresh.
   //
@@ -146,15 +146,15 @@ export class KeyedSource<I, T> {
   // and a refresh that throws past it is its clock task's, which every bar
   // shows, so its caller reports none. A declaration that THROWS is a bug
   // neither saw, reported by the session's declaration (declareLanes).
-  declare(holds: Holds, input: I): Lane<T> {
+  declare(references: References, input: I): Lane<T> {
     // [LAW:single-enforcer] A closed source builds no entry: one declared
-    // after close (a render that was mid-wait) would be held, and its period
+    // after close (a render that was mid-wait) would be referenced, and its period
     // re-arms after every read with no close left to end it.
     if (this.closed)
       return settledLane(failed(`${this.spec.name} closed`, "read"));
     const key = this.spec.keyOf(input);
     const entry = this.touched(key) ?? this.firstRead(this.created(key, input));
-    holds.take(`${this.spec.name}:${key}`, () => this.hold(entry));
+    references.take(`${this.spec.name}:${key}`, () => this.reference(entry));
     return { current: () => currentOf(entry) };
   }
 
@@ -186,9 +186,9 @@ export class KeyedSource<I, T> {
     };
   }
 
-  // The world changed under every held entry `affected` names (a watched file
+  // The world changed under every referenced entry `affected` names (a watched file
   // was written): each is read again, after the read in flight when one is
-  // out. An entry nobody holds is read when a hold returns to it.
+  // out. An entry nobody references is read when a reference returns to it.
   changed(affected: (input: I) => boolean): void {
     for (const entry of this.entries.values()) {
       if (affected(entry.input)) this.heard(entry);
@@ -197,7 +197,7 @@ export class KeyedSource<I, T> {
 
   // [LAW:single-enforcer] The one rule for a change under an entry, whether
   // the owner's or the entry's own watch reports it: the entry owes a re-read
-  // (`owed`). One nobody holds keeps the debt for its hold's return, so a
+  // (`owed`). One nobody references keeps the debt for its reference's return, so a
   // session back from idle never draws a write it missed while away.
   private heard(entry: Entry<I, T>): void {
     entry.changed = true;
@@ -205,28 +205,29 @@ export class KeyedSource<I, T> {
   }
 
   // [LAW:no-ambient-temporal-coupling] The one place an owed change is read:
-  // whichever of a change, a landing or a hold's return finds the entry held
+  // whichever of a change, a landing or a reference's return finds the entry referenced
   // and idle starts it, and starting any read pays the debt.
   private owed(entry: Entry<I, T>): void {
-    if (entry.changed && entry.holders > 0 && entry.flight === null)
+    if (entry.changed && entry.references > 0 && entry.flight === null)
       this.refresh(entry, "change");
   }
 
-  // Whether some home holds an entry `match` names now.
-  isHeld(match: (input: I) => boolean): boolean {
+  // Whether some home references an entry `match` names now.
+  isReferenced(match: (input: I) => boolean): boolean {
     for (const entry of this.entries.values()) {
-      if (entry.holders > 0 && match(entry.input)) return true;
+      if (entry.references > 0 && match(entry.input)) return true;
     }
     return false;
   }
 
   stats(): KeyedSourceStats {
-    let held = 0;
-    for (const entry of this.entries.values()) if (entry.holders > 0) held++;
+    let referenced = 0;
+    for (const entry of this.entries.values())
+      if (entry.references > 0) referenced++;
     const { refreshes, failures, abandoned, lastMs } = this.refreshes.record();
     return {
       entries: this.entries.size,
-      held,
+      referenced,
       refreshes,
       failures,
       abandoned,
@@ -234,7 +235,7 @@ export class KeyedSource<I, T> {
     };
   }
 
-  // Ends every entry's period: a held entry's period re-arms on every landing,
+  // Ends every entry's period: a referenced entry's period re-arms on every landing,
   // so an owner that is not closed keeps its timers for good.
   close(): void {
     this.closed = true;
@@ -258,14 +259,14 @@ export class KeyedSource<I, T> {
       input,
       task,
       reading: unread(),
-      holders: 0,
+      references: 0,
       flight: null,
       changed: false,
       superseding: 0,
       revisit: revisitOf(this.spec.every(input), this.spec.clock, {
         task,
         period: () => this.refresh(entry, "period"),
-        holdReturned: () => this.refresh(entry, "change"),
+        referenceReturned: () => this.refresh(entry, "change"),
       }),
       unwatch: () => {},
     };
@@ -325,13 +326,13 @@ export class KeyedSource<I, T> {
   }
 
   private eventFields(entry: Entry<I, T>): string {
-    return `${this.spec.fields(entry.input)} sharedBy=${entry.holders}`;
+    return `${this.spec.fields(entry.input)} sharedBy=${entry.references}`;
   }
 
   private store(entry: Entry<I, T>, outcome: Outcome<T>): void {
     entry.flight = null;
     // [LAW:no-ambient-temporal-coupling] The revisit lands and a queued
-    // change re-reads however the settle ends, so a held entry is always
+    // change re-reads however the settle ends, so a referenced entry is always
     // visited again and the last change always lands.
     try {
       settle(entry, outcome);
@@ -341,29 +342,29 @@ export class KeyedSource<I, T> {
     }
   }
 
-  private hold(entry: Entry<I, T>): Release {
-    entry.holders++;
-    entry.revisit.hold(true);
+  private reference(entry: Entry<I, T>): Release {
+    entry.references++;
+    entry.revisit.setReferenced(true);
     this.owed(entry);
     this.evict();
     return () => {
-      entry.holders--;
-      entry.revisit.hold(entry.holders > 0);
+      entry.references--;
+      entry.revisit.setReferenced(entry.references > 0);
       this.evict();
     };
   }
 
-  // A held entry is never evicted, so held entries are bounded by their
-  // holders (the render cache's budget).
-  // [LAW:single-enforcer] Run by every claim that can add an entry (a hold, a
+  // A referenced entry is never evicted, so referenced entries are bounded by their
+  // readers (the render cache's budget).
+  // [LAW:single-enforcer] Run by every claim that can add an entry (a reference, a
   // supersede) and by every release, so an entry over the bound is dropped
-  // the moment nobody holds it. An entry mid-supersede is kept like a held
-  // one: dropped, a hold returning during the move would read the world
+  // the moment nobody references it. An entry mid-supersede is kept like a referenced
+  // one: dropped, a reference returning during the move would read the world
   // from before it.
   private evict(): void {
     for (const entry of [...this.entries.values()]) {
       if (this.entries.size <= this.spec.maxEntries) return;
-      if (entry.holders === 0 && entry.superseding === 0) this.drop(entry);
+      if (entry.references === 0 && entry.superseding === 0) this.drop(entry);
     }
   }
 
@@ -383,12 +384,12 @@ export class KeyedSource<I, T> {
   }
 }
 
-// What visits a kept entry again, by the source's refresh. The hold path is
-// one for both (`hold`): a period resumes where it left off, and a source with
+// What visits a kept entry again, by the source's refresh. The reference path is
+// one for both (`reference`): a period resumes where it left off, and a source with
 // no period re-reads.
 interface Revisit {
   landed(outcome: Outcome<unknown>): void;
-  hold(held: boolean): void;
+  setReferenced(referenced: boolean): void;
   dispose(): void;
 }
 
@@ -398,26 +399,26 @@ function revisitOf(
   read: {
     readonly task: string;
     readonly period: () => void;
-    readonly holdReturned: () => void;
+    readonly referenceReturned: () => void;
   },
 ): Revisit {
-  if (every === null) return new HoldReturn(read.holdReturned);
+  if (every === null) return new ReferenceReturn(read.referenceReturned);
   const period = new Period(read.task, read.period, clock);
   return {
     landed: (outcome) => period.landed(periodOf(every, outcome)),
-    hold: (held) => period.hold(held),
+    setReferenced: (referenced) => period.setReferenced(referenced),
     dispose: () => period.dispose(),
   };
 }
 
 // [LAW:no-ambient-temporal-coupling] A source with no period: nothing visits
-// an entry while nobody holds it, so a file written while a session was away
-// would never reach its bar. A hold's return to an entry that has answered
+// an entry while nobody references it, so a file written while a session was away
+// would never reach its bar. A reference's return to an entry that has answered
 // re-reads it once, and the entry keeps its value while that read is out — a
 // session back from idle draws its last value while it is re-read. An entry
 // never answered has its first read out already.
-class HoldReturn implements Revisit {
-  private state: "released" | "held" | "disposed" = "released";
+class ReferenceReturn implements Revisit {
+  private state: "released" | "referenced" | "disposed" = "released";
   private answered = false;
 
   constructor(private readonly reread: () => void) {}
@@ -426,10 +427,10 @@ class HoldReturn implements Revisit {
     this.answered = true;
   }
 
-  hold(held: boolean): void {
+  setReferenced(referenced: boolean): void {
     if (this.state === "disposed") return;
-    const returned = held && this.state === "released" && this.answered;
-    this.state = held ? "held" : "released";
+    const returned = referenced && this.state === "released" && this.answered;
+    this.state = referenced ? "referenced" : "released";
     if (returned) this.reread();
   }
 

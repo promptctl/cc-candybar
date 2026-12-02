@@ -4,7 +4,7 @@
 // Each benchmark owns a daemon of its own, started fresh and stopped after, so
 // what one left in the caches is never what the next measures.
 //
-// Every sample is vouched for. A warm tick is judged against the daemon's own
+// Each sample is checked. A warm tick is judged against the daemon's own
 // record of it: its counters say it went plainly, drawing ok with nothing
 // pending, and that no cache entry was built and no request erred or timed
 // out while it ran. A tick that was fast because it drew nothing is a failure.
@@ -61,15 +61,15 @@ const DEFAULT_COLUMNS = 120;
 // one plain render per tick and none written. A tick the client gave up on is
 // the datum a latency benchmark exists for, counted by the caller, but its
 // flush can land before the client hangs up, so it may have gone plainly too:
-// then the plain count can be met by the wrong renders, and the vouch answers
+// then the plain count can be met by the wrong renders, and the check answers
 // that it is inexact rather than pass on a count.
-function warmVouched(
+function warmChecked(
   what: string,
   ticks: number,
   unanswered: number,
   before: StatsSnapshot,
   after: StatsSnapshot,
-): { readonly vouched: "exact" | "inexact" } {
+): { readonly checked: "exact" | "inexact" } {
   const plain = after.requests.plain - before.requests.plain;
   const written = after.requests.written - before.requests.written;
   const exact = unanswered === 0;
@@ -80,7 +80,7 @@ function warmVouched(
     );
   }
   const moved: string[] = [];
-  // Every renderer's cache, so a run that drew from a worktree is vouched for
+  // Every renderer's cache, so a run that drew from a worktree is checked
   // as one that drew from main is.
   for (const { name } of after.renderers) {
     const cacheBefore = rendererStatsOf(before, name).renderCache;
@@ -105,7 +105,7 @@ function warmVouched(
       `${what}: the daemon changed while it was measured: ${moved.join(", ")}`,
     );
   }
-  return { vouched: exact ? "exact" : "inexact" };
+  return { checked: exact ? "exact" : "inexact" };
 }
 
 // A tick the client gave up on is a sample, at the time it waited: a bar Claude
@@ -145,7 +145,7 @@ const warmTick = (columns: number): Benchmark => ({
       }
       const unanswered = answered(ticks, `wire.tick.w${columns}`);
       const after = await world.judged();
-      const { vouched } = warmVouched(
+      const { checked } = warmChecked(
         `wire.tick.w${columns}`,
         ticks.length,
         unanswered,
@@ -154,7 +154,7 @@ const warmTick = (columns: number): Benchmark => ({
       );
       return measured([{ name: "rtt", samples: ticks.map((t) => t.ms) }], {
         unanswered,
-        vouched,
+        checked,
         usageMisses: after.usageCache.misses - before.usageCache.misses,
       });
     });
@@ -195,7 +195,7 @@ const concurrentTicks = (sessions: number): Benchmark => ({
       const ticks = perSession.flat();
       const unanswered = answered(ticks, `wire.tick.sessions.${sessions}`);
       const after = await world.judged();
-      const { vouched } = warmVouched(
+      const { checked } = warmChecked(
         `wire.tick.sessions.${sessions}`,
         ticks.length,
         unanswered,
@@ -206,7 +206,7 @@ const concurrentTicks = (sessions: number): Benchmark => ({
         sessions,
         periodMs: PERIOD_MS,
         unanswered,
-        vouched,
+        checked,
       });
     });
   },

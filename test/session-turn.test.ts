@@ -230,7 +230,7 @@ describe("what wakes a view", () => {
     const settled = changed.length;
     const request = requestOf(dir);
     rig.cache
-      .holdSession(originOf(dir, dir, path.join(dir, "config.json5")), {
+      .referenceSession(originOf(dir, dir, path.join(dir, "config.json5")), {
         ...request,
         hints: { ...request.hints, termCols: 77 },
       })

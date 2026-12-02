@@ -8,7 +8,7 @@ import {
   type FolderIdentity,
   type IdentityRead,
 } from "../../utils/folder-identity";
-import type { Release } from "../../utils/holds";
+import type { Release } from "../../utils/references";
 import type { DaemonLogger } from "../../utils/logger";
 import { valueOf } from "../../utils/logfmt";
 import type { Timekeeper } from "../../time";
@@ -375,6 +375,6 @@ export function fileEventsLine(s: FileEventsStats): string {
       ? `unmeasured since ${iso(d.since)} reason=${JSON.stringify(d.reason)}`
       : d.kind;
   const span =
-    d.missedSince === null ? "" : ` unvouched since ${iso(d.missedSince)}`;
+    d.missedSince === null ? "" : ` missed since ${iso(d.missedSince)}`;
   return `${state}${span} stalls=${s.stalls} catchUps=${s.catchUps} probes=${s.probes} probeFailures=${s.probeFailures}`;
 }

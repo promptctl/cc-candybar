@@ -13,11 +13,11 @@ describe("Period", () => {
     let ticks = 0;
     const period = new Period("test period", () => ticks++, systemTimekeeper);
     period.landed(1_000);
-    period.hold(true);
+    period.setReferenced(true);
     period.dispose();
 
-    period.hold(false);
-    period.hold(true);
+    period.setReferenced(false);
+    period.setReferenced(true);
     period.landed(1_000);
     await jest.advanceTimersByTimeAsync(10_000);
     expect(ticks).toBe(0);
@@ -27,7 +27,7 @@ describe("Period", () => {
     jest.useFakeTimers();
     let ticks = 0;
     const period = new Period("test period", () => ticks++, systemTimekeeper);
-    period.hold(true);
+    period.setReferenced(true);
 
     period.landed(1_000, (performance.now() - 600) as Monotonic);
     await jest.advanceTimersByTimeAsync(399);
@@ -49,12 +49,12 @@ describe("Period's gap", () => {
     const clock = { ...held, now: () => held.now() + step };
     let ticks = 0;
     const period = new Period("test period", () => ticks++, clock);
-    period.hold(true);
+    period.setReferenced(true);
     period.landed(1_000);
-    period.hold(false);
+    period.setReferenced(false);
     held.advance(400);
     step = -3_600_000;
-    period.hold(true);
+    period.setReferenced(true);
     held.advance(599);
     expect(ticks).toBe(0);
     held.advance(1);

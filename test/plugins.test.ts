@@ -39,7 +39,7 @@ import { locations, stateDir } from "../src/daemon/paths";
 import { bareGates } from "./helpers/gates";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { SourceRuns } from "../src/daemon/source-runs";
-import { collectedRuns } from "../scripts/lib/draw-fixtures/held-runs";
+import { collectedRuns } from "../scripts/lib/draw-fixtures/referenced-runs";
 import { TEST_ENV, TEST_ENVIRONMENT } from "./helpers/session-environment";
 import {
   DiscoveringCache,
@@ -996,15 +996,15 @@ describe("an installed plugin", () => {
       const drawn = await Promise.all(
         cwds.map(async (cwd, i) => {
           // Each through a session's view of its entry, as the daemon draws.
-          using held = cache.holdSession(
+          using reference = cache.referenceSession(
             originOf(main, cwd, p),
             viewFacts(cwd, `s${i}`),
           );
-          const s = held.state;
+          const s = reference.state;
           expect(s).toBe(states[i]);
           const runs = collectedRuns(
             sourceRuns,
-            held.view.registry,
+            reference.view.registry,
             TEST_ENVIRONMENT,
           );
           try {
@@ -1013,8 +1013,8 @@ describe("an installed plugin", () => {
               drawPayload(
                 s.config,
                 s.compiled,
-                held.view.store,
-                held.view.registry,
+                reference.view.store,
+                reference.view.registry,
                 { session_id: `s${i}`, project_dir: main },
                 instantOf(new Date()),
                 {

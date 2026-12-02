@@ -15,7 +15,7 @@ import { SAMPLE_CALENDAR } from "./sample-region.js";
 import type { SessionEnvironment } from "../../../src/daemon/foundations/session-env";
 import { daemonFactsOf } from "./daemon-facts";
 import { observable, runInAction } from "mobx";
-import type { Holds } from "../../../src/utils/holds";
+import { References } from "../../../src/utils/references";
 import type { SessionUsageStore } from "../../../src/daemon/cache/session-usage-store";
 import { HOST } from "../host";
 import type { ManagedStorage } from "../../../src/daemon/cache/managed-storage";
@@ -23,7 +23,7 @@ import type { ManagedStorage } from "../../../src/daemon/cache/managed-storage";
 // [LAW:no-silent-failure] The storage owner of a rig whose configs declare no
 // plugin source: a subscription naming one is a test that needs a real owner.
 const NO_STORAGE: Pick<ManagedStorage, "declare"> = {
-  declare: (_holds, folder) => {
+  declare: (_references, folder) => {
     throw new Error(`this rig reads no plugin source (${folder})`);
   },
 };
@@ -78,7 +78,6 @@ import type { EffectiveGlobals } from "../../../src/config/effective-globals";
 import type { ClientHints } from "../../../src/daemon/foundations/protocol";
 import { EMPTY_HISTORY_DEPTH } from "../../../src/renderer/settings-history";
 import { UNFOLLOWED_FEEDS } from "../../../src/config/lanes";
-import { Holds as HoldsClass } from "../../../src/utils/holds";
 import { CacheExpiryProvider } from "../../../src/segments/cache";
 import { RefreshFaults } from "../../../src/daemon/refresh-faults";
 import { systemTimekeeper } from "../system-clock";
@@ -112,14 +111,14 @@ const lane = <T>(answer: Loose): Answer<T> => answer as Answer<T>;
 // read a key before it was stored tracks only the key's presence, and never
 // hears its landing.
 function keyed<A extends unknown[], T>(
-  read: (holds: Holds, ...args: A) => Loose,
+  read: (references: References, ...args: A) => Loose,
 ) {
   const values = observable.map<string, Current<T>>({}, { deep: false });
-  return (holds: Holds, ...args: A): Current<T> => {
+  return (references: References, ...args: A): Current<T> => {
     const key = JSON.stringify(args);
     const known = values.get(key);
     if (known !== undefined) return known;
-    const landed = Promise.resolve(lane<T>(read(holds, ...args))).then(
+    const landed = Promise.resolve(lane<T>(read(references, ...args))).then(
       (outcome) => {
         runInAction(() => values.set(key, outcome));
       },
@@ -147,7 +146,7 @@ function refreshed<T>() {
 
 export function fakeGit(
   read: (
-    holds: Holds,
+    references: References,
     workingDir: string,
     projectDir: string | undefined,
   ) => Loose,
@@ -155,12 +154,12 @@ export function fakeGit(
   const current = keyed<[string, string | undefined], GitInfo>(read);
   return {
     declare: (
-      holds: Holds,
+      references: References,
       workingDir: string,
       projectDir?: string,
     ): Lane<GitInfo> => {
-      current(holds, workingDir, projectDir);
-      return { current: () => current(holds, workingDir, projectDir) };
+      current(references, workingDir, projectDir);
+      return { current: () => current(references, workingDir, projectDir) };
     },
   };
 }
@@ -216,12 +215,12 @@ export function payloadOf(
   );
 }
 
-export function fakeTmux(read: (holds: Holds, hint: TmuxHint) => Loose) {
+export function fakeTmux(read: (references: References, hint: TmuxHint) => Loose) {
   const current = keyed<[TmuxHint], string>(read);
   return {
-    declare: (holds: Holds, hint: TmuxHint): Lane<string> => {
-      current(holds, hint);
-      return { current: () => current(holds, hint) };
+    declare: (references: References, hint: TmuxHint): Lane<string> => {
+      current(references, hint);
+      return { current: () => current(references, hint) };
     },
   };
 }
@@ -253,7 +252,7 @@ export function fakeUsage(
   const speed = refreshed<SpeedObservation>();
   // A directory set's scans: not answered until the first lands.
   const scans = keyed<[string | undefined], DaySums>(
-    (_holds, claudeConfigDir) => readers.today?.(claudeConfigDir) ?? ABSENT,
+    (_references, claudeConfigDir) => readers.today?.(claudeConfigDir) ?? ABSENT,
   );
   return {
     // A refresh's lanes over its session, as the real store's `refresh`.
@@ -269,11 +268,11 @@ export function fakeUsage(
       usage.read(sessionId),
     // What the reader gave for the set, once its first scan lands.
     declareToday: (
-      holds: Holds,
+      references: References,
       claudeConfigDir: string | undefined,
     ): Lane<DaySums> => {
-      scans(holds, claudeConfigDir);
-      return { current: () => scans(holds, claudeConfigDir) };
+      scans(references, claudeConfigDir);
+      return { current: () => scans(references, claudeConfigDir) };
     },
     daysOutside: (): Outcome<never> => ABSENT,
     lossesOf: (sessionId: string) => readers.losses?.(sessionId) ?? [],
@@ -495,11 +494,11 @@ function openHome(
   owners: RenderPayloadDeps;
   lanes: () => ReturnType<typeof declareLanes>["lanes"];
 } {
-  const holds = new HoldsClass();
+  const references = new References();
   const keyed = withTranscriptLanes(owners, clock);
   const { lanes, faults } = declareLanes(
     keyed,
-    holds,
+    references,
     { ...facts, environment: owners.environment },
     {
       plugins: new Map(),
@@ -512,7 +511,7 @@ function openHome(
   // The home ends what it built: its holds, and the trigger whose period a
   // hold arms.
   const close = (): void => {
-    holds.close();
+    references.close();
     keyed.transcriptLanes.close();
   };
   if (faults.length > 0) {

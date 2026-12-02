@@ -17,7 +17,7 @@ import {
 import type { WatcherRegistry } from "./watchers";
 import {
   specOf,
-  type HeldWatch,
+  type WatchReference,
   type WatchMove,
   type WatchSpec,
 } from "../foundations/watch-targets";
@@ -36,7 +36,7 @@ import {
   type Lane,
   type Readable,
 } from "../../utils/reading";
-import type { Holds, Release } from "../../utils/holds";
+import type { References, Release } from "../../utils/references";
 import type { GitCacheStats } from "../foundations/stats-snapshot";
 
 // Logger callable for cache refresh / eviction events.
@@ -54,7 +54,7 @@ export type GitProviderLogger = (
 // one owner that schedules every read of it (brandon-unfiled-3248.8ro6, step
 // 1). A read never fetches a repo the cache has read before: it takes the
 // value stored, and the stored value is refreshed by exactly two triggers —
-// the repo's watch, and one period over the repos something holds. A home
+// the repo's watch, and one period over the repos something references. A home
 // declares what it reads (`declare`) and reads the lane it was handed; every
 // lane of a repo shares one state (keyed by the *effective git directory*),
 // one watch, and one launch category ("git").
@@ -65,7 +65,7 @@ export type GitProviderLogger = (
 // `findGitRoot(workingDir)` would cache repo B's data under repo A's key
 // whenever `projectDir` overrides workingDir's repo.
 
-// The period a held repo is re-read on. It covers the working-tree edits no
+// The period a referenced repo is re-read on. It covers the working-tree edits no
 // watch sees (a saved file moves no `.git` name) and the watch events a
 // filesystem drops (network mounts, some FUSE volumes), which is what the old
 // five-minute mtime walk backstopped; a visit refetches outright where the
@@ -93,7 +93,7 @@ export const PR_PERIOD: Every = { okMs: 5 * 60_000, failedMs: 45_000 };
 // returns the key to its ok period.
 const PR_BACKOFF_CEILING_MS = PR_PERIOD.okMs;
 // How many forge lookups may be out at once across every repo: each is a
-// spawned CLI and a network call, and a daemon holding many repos would
+// spawned CLI and a network call, and a daemon referencing many repos would
 // otherwise start one per repo in the same turn.
 const DEFAULT_PR_LOOKUPS = 2;
 // How many of a repo's PR keys keep their latest answer: the branches a user
@@ -101,7 +101,7 @@ const DEFAULT_PR_LOOKUPS = 2;
 const PR_KEYS_KEPT = 16;
 
 // A repo's one read. [LAW:no-ambient-temporal-coupling] `missed` says a
-// change on the repo went by while nothing held it, so its next reader reads
+// change on the repo went by while nothing referenced it, so its next reader reads
 // it at once while taking the value stored (cmt-2bc3832b,
 // brandon-unfiled-3248.8ro6).
 interface GitValue extends Readable<GitRead> {
@@ -113,12 +113,12 @@ interface GitValue extends Readable<GitRead> {
 // the remote beside the value it pairs with. `seen` keeps the latest answer
 // of each key looked up, so a branch switched back to is answered from its
 // own key's last lookup — never another key's — and its period resumes where
-// that lookup left off. Its period runs while the repo is held.
+// that lookup left off. Its period runs while the repo is referenced.
 // `missed` says the key is not known to answer what its reader reads: a key
-// that moved while nothing held the repo, or one a hold reads beside a value a
+// that moved while nothing referenced the repo, or one a reference reads beside a value a
 // change went by. It is pending, its period stopped, and a lookup landing then
 // is kept in `seen` alone, so it never answers for another branch; the pass the
-// hold queues keys it beside that value, from `seen` when the key did not move.
+// reference queues keys it beside that value, from `seen` when the key did not move.
 interface PrSource extends Readable<PullRequest> {
   readonly period: Period;
   readonly seen: Map<string, PrAnswer>;
@@ -143,17 +143,17 @@ function prPeriodOf({ failures }: PrAnswer): number {
 
 // What a pass did to the PR's key, for its refresh event: the same key, a key
 // answered from its own last lookup, or a key looked up. `owed` is a key that
-// moved while nothing held the repo, keyed once something does; `unkeyed` a
+// moved while nothing referenced the repo, keyed once something does; `unkeyed` a
 // pass that read no branch to key it by.
 type PrMove = "kept" | "recalled" | "looked-up" | "owed" | "unkeyed";
 
 // What asked for a pass, beside the period: a watch fire, the repo's first
-// ask, a reader of a value a change went by, or a hold's return to a PR whose
+// ask, a reader of a value a change went by, or a reference's return to a PR whose
 // key is owed. A pass none of these asked for is the period's.
 type PassReason = "watch" | "first" | "resume" | "owed";
 
 // [LAW:one-source-of-truth] A pass's trigger in the ledger's vocabulary: the
-// repo's first ask makes it a first read, else a watch or a hold's return
+// repo's first ask makes it a first read, else a watch or a reference's return
 // makes it a change, else its period started it. Which reasons it answered
 // stay on its event (`asked=`).
 function triggerOf(
@@ -167,26 +167,26 @@ function triggerOf(
 // as the state and the directories it bound do — closing and reopening it per
 // value leaked native memory on macOS (brandon-unfiled-3248.576q;
 // src/daemon/cache/watchers.ts), and a pass rebinds it only when its paths
-// name other directories. Its one use is `holders`, the holds homes' reads
+// name other directories. Its one use is `references`, the references homes' reads
 // take on it, which run the periods and keep it from eviction. A change on a
-// repo nothing holds reads nothing; it marks the value missed, so its next
+// repo nothing references reads nothing; it marks the value missed, so its next
 // read reads at once.
 interface RepoState {
   readonly root: string;
   // [LAW:single-enforcer] The repo's one serialized refresh loop, owned by its
   // state so a state dropped mid-read and built again never queues on the old
   // one's loop. What a trigger does while a pass is running is decided by its
-  // kind: a change (a watch fire, a hold's return) queues exactly one more
+  // kind: a change (a watch fire, a reference's return) queues exactly one more
   // pass, so the last change always lands (brandon-unfiled-3248.xjma); an ask
   // (a period tick) shares the pass in flight, which already answers it.
   readonly refresh: TrailingEdge;
-  // The watch the registry holds for the repo, under the key `watchSpec`
+  // The watch the registry references for the repo, under the key `watchSpec`
   // derived when it was bound.
-  watch: HeldWatch;
+  watch: WatchReference;
   readonly period: Period;
   readonly value: GitValue;
   readonly pr: PrSource;
-  holders: number;
+  references: number;
   // The reasons a pass was asked for since the last one began.
   readonly asked: Set<PassReason>;
 }
@@ -196,10 +196,10 @@ interface ResolutionCacheEntry {
   readonly computedAt: Monotonic;
 }
 
-// [LAW:single-enforcer] What one hold holds: the repo, its value and its PR —
-// so a home that moves to another repo takes a hold of its own, and the repo it
+// [LAW:single-enforcer] What one reference keeps live: the repo, its value and its PR —
+// so a home that moves to another repo takes a reference of its own, and the repo it
 // left is released by the home's next declaration.
-function holdKey(root: string): string {
+function referenceKey(root: string): string {
   return `git:${root}`;
 }
 
@@ -362,11 +362,12 @@ export class GitDataProvider {
   }
 
   getStats(): GitCacheStats {
-    let held = 0;
-    for (const state of this.repos.values()) if (state.holders > 0) held++;
+    let referenced = 0;
+    for (const state of this.repos.values())
+      if (state.references > 0) referenced++;
     return {
       size: this.repos.size,
-      held,
+      referenced,
       hits: this.hits,
       misses: this.misses,
       changes: this.changes,
@@ -377,7 +378,7 @@ export class GitDataProvider {
   // One TTL over ALL THREE outcome kinds [LAW:one-type-per-behavior]: being
   // that stale about "is this a repo" promises nothing new. The walk is
   // synchronous fs (`GitService.resolveEffectiveGitDir`), so a declaration
-  // knows its repo in the turn it asks and takes its hold then; the window
+  // knows its repo in the turn it asks and takes its reference then; the window
   // bounds the walk to one per directory per window (brandon-git-cache-y2t),
   // and only a declaration consults it — a draw reads the lane it was handed
   // and never resolves.
@@ -423,7 +424,7 @@ export class GitDataProvider {
   }
 
   // [LAW:single-enforcer] The one way into a repo: a home's declaration of
-  // what its draws read. `holds` takes the repo, its value and its PR — held
+  // what its draws read. `references` takes the repo, its value and its PR — referenced
   // until a declaration of the home's takes them no more, or the home is
   // disposed, which is what keeps the repo on its periods — and the lane reads
   // them as they stand, never awaited and taking nothing. A value never read
@@ -436,11 +437,11 @@ export class GitDataProvider {
   // bar shows. So its caller reports none. A declaration that THROWS is a bug
   // neither saw, reported by the view's declaration (declareLanes).
   declare(
-    holds: Holds,
+    references: References,
     workingDir: string,
     projectDir?: string,
   ): Lane<GitInfo> {
-    const asked = this.asked(holds, workingDir, projectDir);
+    const asked = this.asked(references, workingDir, projectDir);
     if (asked.kind === "settled") return settledLane(asked.outcome);
     const { state } = asked;
     // A declaration finding the value stored is a hit; one that must wait
@@ -457,9 +458,9 @@ export class GitDataProvider {
   // provider builds no state: a declaration landing after close (a render
   // that was mid-wait) would otherwise build a repo, and its watch, that
   // nothing drops, whose period re-arms after every pass while that home
-  // holds it.
+  // references it.
   private asked(
-    holds: Holds,
+    references: References,
     workingDir: string,
     projectDir: string | undefined,
   ):
@@ -468,7 +469,7 @@ export class GitDataProvider {
     if (this.closed) return { kind: "settled", outcome: CLOSED };
     const dir = this.resolution(workingDir, projectDir);
     if (dir.kind !== "ok") return { kind: "settled", outcome: dir };
-    return { kind: "asked", state: this.ask(dir.value, holds) };
+    return { kind: "asked", state: this.ask(dir.value, references) };
   }
 
   // A watch's window, whatever it says: the repo changed since any read in
@@ -477,7 +478,7 @@ export class GitDataProvider {
     const state = this.repos.get(root);
     if (!state) return;
     this.changes++;
-    if (state.holders === 0) {
+    if (state.references === 0) {
       state.value.missed = true;
       return;
     }
@@ -524,7 +525,7 @@ export class GitDataProvider {
       ),
       value: { reading: unread(), missed: false },
       pr,
-      holders: 0,
+      references: 0,
       asked: new Set(),
     };
     this.repos.set(root, state);
@@ -537,15 +538,17 @@ export class GitDataProvider {
   // it first, before any await, so the watch follows the repo's paths.
   private followWatch(
     root: string,
-    held: HeldWatch | null,
-  ): { readonly watch: HeldWatch; readonly move: WatchMove } {
+    reference: WatchReference | null,
+  ): { readonly watch: WatchReference; readonly move: WatchMove } {
     const gitDir = this.inner.resolveGitDir(root);
     const spec = watchSpec(gitDir, this.inner.resolveCommonGitDir(gitDir));
     // A pass between a worktree's removal and its re-add keeps the watch it
-    // holds (`follow`), and the period rebinds once the path names a
-    // directory again. The build holds nothing, and a slot the OS refused is
+    // references (`follow`), and the period rebinds once the path names a
+    // directory again. The build references nothing, and a slot the OS refused is
     // the registry's period to retry.
-    const followed = this.watchers.follow(held, spec, () => this.changed(root));
+    const followed = this.watchers.follow(reference, spec, () =>
+      this.changed(root),
+    );
     // [LAW:nothing-unseen] A rebind is the fact that the directories moved,
     // and which the repo hears now: a change that fires nothing is read
     // against this line, as the config cache's bind line.
@@ -584,29 +587,29 @@ export class GitDataProvider {
     }
   }
 
-  // One hold of a home: the repo, its value and its PR. A value or a PR key a
+  // One reference of a home: the repo, its value and its PR. A value or a PR key a
   // change went by is read by the pass `ask` queues, while this reader takes
   // what is stored. [LAW:one-source-of-truth] A PR read beside a value a
   // change went by would answer the branch the latest pass read, not the one
   // the repo is on now, so it is owed: the reader waits for the pass that
   // reads the value and keys the PR in one turn ([LAW:single-enforcer]
   // `movePr`).
-  private hold(state: RepoState): Release {
-    state.holders++;
+  private reference(state: RepoState): Release {
+    state.references++;
     if (state.value.missed) {
       owe(state.pr);
       state.asked.add("resume");
     }
     // A key a pass left owed asks a pass of its own. A PR no branch has keyed
-    // (`key` "") has nothing a hold could ask: the first pass, which the
+    // (`key` "") has nothing a reference could ask: the first pass, which the
     // build asked for, is still out, or it read no branch and the PR stands
     // answered by it until a pass reads one.
     if (state.pr.missed && state.pr.key !== "") state.asked.add("owed");
-    this.held(state);
+    this.updatePeriods(state);
     this.evict();
     return () => {
-      state.holders--;
-      this.held(state);
+      state.references--;
+      this.updatePeriods(state);
     };
   }
 
@@ -618,23 +621,23 @@ export class GitDataProvider {
     if (state.asked.size > before) this.runPass(state);
   }
 
-  private held(state: RepoState): void {
-    state.period.hold(state.holders > 0);
-    state.pr.period.hold(state.holders > 0 && !state.pr.missed);
+  private updatePeriods(state: RepoState): void {
+    state.period.setReferenced(state.references > 0);
+    state.pr.period.setReferenced(state.references > 0 && !state.pr.missed);
   }
 
   // What one read asks of its repo: the repo's state, built pending on its
-  // first ask, held by `holds` before any pass is queued, so the pass sees its
+  // first ask, referenced by `references` before any pass is queued, so the pass sees its
   // reader, and a first value and the PR's first key ride one pass (which reads
   // the remote beside the value).
-  private ask(root: string, holds: Holds): RepoState {
+  private ask(root: string, references: References): RepoState {
     const known = this.repos.get(root);
     if (known !== undefined) this.touch(known);
     const state = known ?? this.built(root);
     // A new repo's first pass is asked for here, so `queue` sees it.
     const before = state.asked.size;
     if (known === undefined) state.asked.add("first");
-    holds.take(holdKey(root), () => this.hold(state));
+    references.take(referenceKey(root), () => this.reference(state));
     this.queue(state, before);
     return state;
   }
@@ -671,7 +674,7 @@ export class GitDataProvider {
       branch === undefined
         ? unkeyedPr(state.pr, failures)
         : this.movePr(state, branch, remote);
-    this.held(state);
+    this.updatePeriods(state);
     // [LAW:no-silent-failure] Logged once, by the refresh that failed, every
     // reason it met on the one event; a read of the stored value never logs
     // it again.
@@ -715,7 +718,7 @@ export class GitDataProvider {
       pr.period.landed(prPeriodOf(known), known.at);
       return "recalled";
     }
-    if (state.holders === 0) {
+    if (state.references === 0) {
       owe(pr);
       return "owed";
     }
@@ -798,12 +801,12 @@ export class GitDataProvider {
     state.pr.period.dispose();
   }
 
-  // The LRU bounds the repos nothing holds; a held repo is never evicted, so
-  // those are bounded by their holders (the render cache's budget).
+  // The LRU bounds the repos nothing references; a referenced repo is never evicted, so
+  // those are bounded by their readers (the render cache's budget).
   private evict(): void {
     for (const state of this.repos.values()) {
       if (this.repos.size <= this.maxRepos) return;
-      if (state.holders > 0) continue;
+      if (state.references > 0) continue;
       this.drop(state);
       this.logger("info", `gitCache evict ${state.root}`);
     }

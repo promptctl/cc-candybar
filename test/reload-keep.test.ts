@@ -116,7 +116,7 @@ function rig(
   const reopened = () => lines.filter((l) => / by=reload /.test(l)).length;
   const open = (sid: string) =>
     cache
-      .holdSession(configs.at(dir, dir, file), viewFacts(dir, sid))
+      .referenceSession(configs.at(dir, dir, file), viewFacts(dir, sid))
       [Symbol.dispose]();
   return {
     cache,
@@ -246,7 +246,7 @@ test("a catch-up reloads the entry edited while its watch heard nothing, and lea
   r.write(CONFIG);
   r.open("s1");
   r.cache
-    .holdSession(r.configs.at(other, other, otherFile), viewFacts(other, "s2"))
+    .referenceSession(r.configs.at(other, other, otherFile), viewFacts(other, "s2"))
     [Symbol.dispose]();
   const edited = r.entry().state;
   const kept = r.cache.getOrCreate(r.configs.at(other, other, otherFile)).state;

@@ -67,7 +67,7 @@ const SOURCES: SourceSnapshots = {
     session: 10,
     pane: 2,
   },
-  held: {
+  referenced: {
     git: 1,
     tmux: 1,
     host: 2,
@@ -99,7 +99,7 @@ const FILE_EVENTS = {
 const SOURCE_RUNS = {
   shell: {
     entries: 1,
-    held: 1,
+    referenced: 1,
     refreshes: { first: 1, period: 4, change: 0, supersede: 0 },
     failures: 1,
     abandoned: 1,
@@ -107,7 +107,7 @@ const SOURCE_RUNS = {
   },
   file: {
     entries: 0,
-    held: 0,
+    referenced: 0,
     refreshes: { first: 0, period: 0, change: 0, supersede: 0 },
     failures: 0,
     abandoned: 0,
@@ -122,7 +122,7 @@ const EXTRAS: Parameters<RuntimeStats["snapshot"]>[0] = {
   linkKeyId: { kind: "ok", value: "AbCd-_12" },
   gitCache: {
     size: 4,
-    held: 1,
+    referenced: 1,
     hits: 100,
     misses: 20,
     changes: 3,
@@ -224,7 +224,7 @@ describe("RuntimeStats.snapshot", () => {
       took: NO_DURATIONS,
     });
     expect(snap.gitCache.hits).toBe(100);
-    expect(snap.gitCache.held).toBe(1);
+    expect(snap.gitCache.referenced).toBe(1);
     expect(snap.usageCache.size).toBe(10);
     expect(snap.sources).toEqual(SOURCES);
     expect(snap.host).toEqual(EXTRAS.host);
@@ -585,7 +585,7 @@ describe("formatStats", () => {
       unknownHookFields: ["fast_mode", "x\n  inFlight      9"],
       gitCache: {
         size: 5,
-        held: 2,
+        referenced: 2,
         hits: 80,
         misses: 20,
         changes: 3,
@@ -674,7 +674,7 @@ describe("formatStats", () => {
             value: {
               renderCache: {
                 size: 4,
-                held: 0,
+                referenced: 0,
                 retired: 1,
                 compiles: 2,
                 views: 0,
@@ -739,7 +739,7 @@ describe("formatStats", () => {
     expect(out).not.toContain("\n  inFlight      9");
     expect(out).toContain("uptime        2m5s");
     expect(out).toContain("rss           50.0MB");
-    expect(out).toContain("held          2");
+    expect(out).toContain("referenced    2");
     expect(out).toContain("hit rate      80.0%");
     expect(out).toContain(
       "pane/tmux                 failures=1 last=3ms refreshes first:2 period:7 change:0 supersede:0",
@@ -751,19 +751,19 @@ describe("formatStats", () => {
       "homes         daemon:1 configDir:1 repo:4 session:10 pane:2",
     );
     expect(out).toContain(
-      "held          git:1 tmux:1 host:2 today:1 pluginStorage:1 transcript:3",
+      "referenced    git:1 tmux:1 host:2 today:1 pluginStorage:1 transcript:3",
     );
     expect(out).toContain(
       "plugin storage folders=1 lost=1 faults unusable:0 unreadable:0 refused:1 error:0",
     );
     expect(out).toContain(
-      "fileEvents    stalled unvouched since 2026-10-27T04:00:00.000Z stalls=2 catchUps=1 probes=7 probeFailures=1",
+      "fileEvents    stalled missed since 2026-10-27T04:00:00.000Z stalls=2 catchUps=1 probes=7 probeFailures=1",
     );
     expect(out).toContain(
-      "runs.shell    entries=1 held=1 failures=1 abandoned=1 last=12ms",
+      "runs.shell    entries=1 referenced=1 failures=1 abandoned=1 last=12ms",
     );
     expect(out).toContain(
-      "runs.file     entries=0 held=0 failures=0 abandoned=0 last=-",
+      "runs.file     entries=0 referenced=0 failures=0 abandoned=0 last=-",
     );
     expect(out).toContain("runs.watches  1");
     expect(out).toContain(
@@ -888,7 +888,7 @@ describe("formatStats", () => {
       unknownHookFields: [],
       gitCache: {
         size: 0,
-        held: 0,
+        referenced: 0,
         hits: 0,
         misses: 0,
         changes: 0,

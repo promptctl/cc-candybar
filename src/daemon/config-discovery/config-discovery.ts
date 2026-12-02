@@ -43,7 +43,7 @@ import type { Timekeeper } from "../../time.js";
 import {
   watchFault,
   watchTargetsOf,
-  type HeldWatch,
+  type WatchReference,
   type PathsWatch,
 } from "../foundations/watch-targets.js";
 
@@ -57,7 +57,7 @@ interface ObservedConfig extends ConfigRevision {
 // One origin followed: what discovery found there last, and the watch over
 // where that can change.
 interface ObservedOrigin extends ObservedConfig {
-  readonly watch: HeldWatch;
+  readonly watch: WatchReference;
   readonly landingPaths: ReadonlySet<string>;
 }
 
@@ -100,7 +100,7 @@ export interface ConfigDiscoveryDeps extends DiscoveryWorld {
   readonly clock: Pick<Timekeeper, "failed">;
   readonly log: DaemonLogger;
   // [LAW:effects-at-boundaries] Where the origins whose snapshot a watch
-  // moved go: each live holder's `config` turns.
+  // moved go: each subscribed renderer's `config` turns.
   readonly moved: (
     renderer: RendererName,
     origins: readonly RenderOrigin[],
@@ -136,9 +136,9 @@ export class ConfigDiscovery {
     });
   }
 
-  // [LAW:single-enforcer] Use the same holder to name demands, send a config
+  // [LAW:single-enforcer] Use the same renderer to name demands, send a config
   // turn and resolve edits. A queued reload for a dropped origin cannot read
-  // through another renderer's hold.
+  // through another renderer's reference.
   forRenderer(renderer: RendererName): RendererConfigs {
     const held = (origin: RenderOrigin): ConfigSnapshot | undefined => {
       const followed = this.followed.get(originKey(origin));
@@ -208,7 +208,7 @@ export class ConfigDiscovery {
   }
 
   // [LAW:single-enforcer] Only this renderer's demands are replaced. Acquire
-  // any new watches in one batch before releasing the final holds, so a
+  // any new watches in one batch before releasing the final references, so a
   // directory both name keeps its OS handle.
   private follow(
     renderer: RendererName,
@@ -312,7 +312,7 @@ export class ConfigDiscovery {
   }
 
   // Rediscover origins watching a file the turn wrote or could not restore.
-  // The writer reloads in this slot; the other holders get their own turns.
+  // The writer reloads in this slot; the other subscribed renderers get their own turns.
   private landed(
     writer: RendererName,
     files: readonly string[],
@@ -370,7 +370,7 @@ export class ConfigDiscovery {
     return this.publish(moved, writer);
   }
 
-  // [LAW:single-enforcer] The snapshot's current holders define recipients
+  // [LAW:single-enforcer] The renderers referencing the snapshot define recipients
   // for both a watch and a landed write. Only the writer already has a slot.
   private publish(
     moved: readonly Followed[],
@@ -477,7 +477,7 @@ export class ConfigDiscovery {
   private discovered(
     origin: RenderOrigin,
     shared: DiscoveryBatch,
-    held: HeldWatch | null,
+    reference: WatchReference | null,
   ): ObservedOrigin {
     const found = discover(
       {
@@ -500,7 +500,7 @@ export class ConfigDiscovery {
     // one; which path changed does not filter it, as the origin already
     // scopes the watch set.
     const { watch, move } = this.watches.follow(
-      held,
+      reference,
       spec,
       () => {
         this.invalidated.add(key);
@@ -510,7 +510,11 @@ export class ConfigDiscovery {
     if (move === "rebound") this.bound(origin, paths);
     const snapshot: ConfigSnapshot = {
       ...found.snapshot,
-      watch: watchFault("config watch", { derived: spec, held: watch }, null),
+      watch: watchFault(
+        "config watch",
+        { derived: spec, reference: watch },
+        null,
+      ),
     };
     const managedFolders = new Set(
       pluginFiles(snapshot).flatMap(({ definition }) =>

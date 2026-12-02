@@ -2,7 +2,7 @@ import type { Launcher } from "../../proc/launcher";
 import { runTmuxAsync } from "../../proc/tmux";
 import { paneKey, type TmuxHint } from "../../tmux-hint";
 import type { Timekeeper } from "../../time";
-import type { Holds } from "../../utils/holds";
+import type { References } from "../../utils/references";
 import {
   KeyedSource,
   NO_WATCH,
@@ -14,7 +14,7 @@ import type { Lane } from "../../utils/reading";
 import { valueOf } from "../../utils/logfmt";
 import { ABSENT, failed, ok, type Outcome } from "../../utils/outcome";
 
-// The period a held pane's session name is asked again on. A pane's session
+// The period a referenced pane's session name is asked again on. A pane's session
 // can be renamed, or the pane moved to another session; a failure may be a
 // timeout on a loaded machine. This bounds how late the bar learns of any of
 // them. A pane id reused by a new server on the same socket is not one: the
@@ -30,9 +30,9 @@ const MAX_ENTRIES = 64;
 // [LAW:single-enforcer] One owner of the readings and of the one tmux
 // invocation a pane may have in flight (brandon-unfiled-3248.8ro6, step 1): a
 // render takes the stored name, and only a pane never asked about waits on
-// tmux. A pane is asked again on its period only while a home holds it, so a
+// tmux. A pane is asked again on its period only while a home references it, so a
 // pane whose Claude Code exited costs no spawn once no render reads it
-// (src/utils/holds.ts).
+// (src/utils/references.ts).
 export class TmuxService {
   private readonly names: KeyedSource<TmuxHint, string>;
 
@@ -68,8 +68,8 @@ export class TmuxService {
   // [LAW:types-are-the-program] Takes the pane to ask about. "Not in tmux" is
   // the caller's fact (the hint is null), so there is no pane-less call to
   // answer.
-  declare(holds: Holds, hint: TmuxHint): Lane<string> {
-    return this.names.declare(holds, hint);
+  declare(references: References, hint: TmuxHint): Lane<string> {
+    return this.names.declare(references, hint);
   }
 
   getStats(): KeyedSourceStats {

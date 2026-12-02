@@ -43,7 +43,7 @@ import { SourceRegistry } from "../../../src/var-system/sources";
 import { VariableStore } from "../../../src/var-system/store";
 import { samplePayload } from "./sample-payload";
 import { bindSample } from "./draw-payload";
-import { collectedRuns, type CollectedRuns } from "./held-runs";
+import { collectedRuns, type CollectedRuns } from "./referenced-runs";
 import { ok } from "../../../src/utils/outcome";
 
 // How long a prepare waits for its sources' first runs.

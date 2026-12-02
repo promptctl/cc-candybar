@@ -7,7 +7,7 @@ import {
   NO_WATCH,
   type KeyedSourceSpec,
 } from "../../src/utils/keyed-source";
-import { Holds } from "../../src/utils/holds";
+import { References } from "../../src/utils/references";
 import { failed, ok, type Outcome } from "../../src/utils/outcome";
 import { laneOutcome } from "../../src/utils/reading";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -16,7 +16,7 @@ import { heldClock } from "../helpers/held-clock";
 // [LAW:behavior-not-structure] The contract of a keyed source, through its
 // read, its changes and its supersede alone: a read takes the stored value
 // and waits only on a key never read; a key is read again on its period only
-// while a home holds it, or with no period when a hold returns to it; a change
+// while a home references it, or with no period when a reference returns to it; a change
 // during a read queues one re-read; a supersede abandons the read in flight
 // and holds back every trigger until it resumes, so no reader is answered with
 // the reading from before it.
@@ -83,22 +83,22 @@ describe("KeyedSource", () => {
   test("a first read waits on the read; every later one takes the stored value", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
-    const second = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
+    const second = laneOutcome(source.declare(references, "a"));
     expect(f.calls).toHaveLength(1);
     f.answer(0, ok("A"));
     expect(await first).toEqual(ok("A"));
     expect(await second).toEqual(ok("A"));
-    expect(await laneOutcome(source.declare(holds, "a"))).toEqual(ok("A"));
+    expect(await laneOutcome(source.declare(references, "a"))).toEqual(ok("A"));
     expect(f.calls).toHaveLength(1);
   });
 
-  test("a held key is read again on its period, measured from the read that landed", async () => {
+  test("a referenced key is read again on its period, measured from the read that landed", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     await jest.advanceTimersByTimeAsync(400);
     f.answer(0, ok("A"));
     await first;
@@ -107,55 +107,55 @@ describe("KeyedSource", () => {
     await jest.advanceTimersByTimeAsync(1);
     expect(f.calls).toHaveLength(2);
     // The stored value stands while the period's read is out.
-    expect(await laneOutcome(source.declare(holds, "a"))).toEqual(ok("A"));
+    expect(await laneOutcome(source.declare(references, "a"))).toEqual(ok("A"));
     f.answer(1, ok("B"));
     await settled();
-    expect(await laneOutcome(source.declare(holds, "a"))).toEqual(ok("B"));
+    expect(await laneOutcome(source.declare(references, "a"))).toEqual(ok("B"));
   });
 
   test("a failed read is retried on the failed period", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     f.answer(0, failed("down", "read"));
     expect(await first).toEqual(failed("down", "read"));
     await jest.advanceTimersByTimeAsync(EVERY.failedMs);
     expect(f.calls).toHaveLength(2);
   });
 
-  test("a key nobody holds is not read on its period, and resumes at once when held again late", async () => {
+  test("a key nobody references is not read on its period, and resumes at once when referenced again late", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     f.answer(0, ok("A"));
     await first;
-    holds.declare(() => {});
+    references.declare(() => {});
     await jest.advanceTimersByTimeAsync(EVERY.okMs * 5);
     expect(f.calls).toHaveLength(1);
-    // The next read takes the stored value and its hold back; the period,
+    // The next read reads the stored value and reacquires its reference; the period,
     // long overdue, reads at once.
-    expect(await laneOutcome(source.declare(holds, "a"))).toEqual(ok("A"));
+    expect(await laneOutcome(source.declare(references, "a"))).toEqual(ok("A"));
     await settled();
     expect(f.calls).toHaveLength(2);
   });
 
-  test("a change heard while nobody holds a key is read at once when held again, not on its period", async () => {
+  test("a change heard while nobody references a key is read at once when referenced again, not on its period", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     f.answer(0, ok("before"));
     await first;
-    holds.declare(() => {});
+    references.declare(() => {});
     await jest.advanceTimersByTimeAsync(EVERY.okMs / 2);
-    // Written while nobody held it: the change reads nothing yet.
+    // Written while nobody referenced it: the change reads nothing yet.
     source.changed(() => true);
     expect(f.calls).toHaveLength(1);
-    // The period is not due, but the change is owed: the hold's return
+    // The period is not due, but the change is owed: the reference's return
     // reads it, drawing the kept value meanwhile.
-    const lane = source.declare(holds, "a");
+    const lane = source.declare(references, "a");
     expect(f.calls).toHaveLength(2);
     expect(lane.current()).toEqual(ok("before"));
     f.answer(1, ok("written"));
@@ -164,11 +164,11 @@ describe("KeyedSource", () => {
     expect(source.stats().refreshes).toMatchObject({ first: 1, change: 1 });
   });
 
-  test("two homes holding one key: the period runs until the last releases it", async () => {
+  test("two homes referencing one key: the period runs until the last releases it", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const a = new Holds();
-    const b = new Holds();
+    const a = new References();
+    const b = new References();
     const first = laneOutcome(source.declare(a, "k"));
     void laneOutcome(source.declare(b, "k"));
     f.answer(0, ok("K"));
@@ -181,14 +181,14 @@ describe("KeyedSource", () => {
     b.declare(() => {});
     await jest.advanceTimersByTimeAsync(EVERY.okMs * 3);
     expect(f.calls).toHaveLength(2);
-    expect(source.stats().held).toBe(0);
+    expect(source.stats().referenced).toBe(0);
   });
 
   test("a supersede abandons the read in flight: its waiter is answered by the read its resume starts", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const waiting = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const waiting = laneOutcome(source.declare(references, "a"));
     const resume = source.supersede("a");
     expect(f.calls).toHaveLength(1);
     // The read from before the supersede lands first and is never stored.
@@ -198,7 +198,7 @@ describe("KeyedSource", () => {
     expect(f.calls).toHaveLength(2);
     f.answer(1, ok("after"));
     expect(await waiting).toEqual(ok("after"));
-    expect(await laneOutcome(source.declare(holds, "a"))).toEqual(ok("after"));
+    expect(await laneOutcome(source.declare(references, "a"))).toEqual(ok("after"));
   });
 
   // The abandoned read was told to stop (its signal), so what it answers is
@@ -208,7 +208,7 @@ describe("KeyedSource", () => {
     const lines: Line[] = [];
     const f = fakeRead();
     source = sourceOf(f.read, { lines });
-    const waiting = laneOutcome(source.declare(new Holds(), "a"));
+    const waiting = laneOutcome(source.declare(new References(), "a"));
     const resume = source.supersede("a");
     expect(f.calls[0]!.signal.aborted).toBe(true);
     f.answer(0, failed("layer changed under it", "read"));
@@ -235,17 +235,17 @@ describe("KeyedSource", () => {
   test("a supersede of a stored value: pending, superseded, until the read its resume starts", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     f.answer(0, ok("before"));
     await first;
     const resume = source.supersede("a");
-    expect(source.declare(holds, "a").current()).toMatchObject({
+    expect(source.declare(references, "a").current()).toMatchObject({
       kind: "pending",
       why: "superseded",
     });
     resume();
-    const next = laneOutcome(source.declare(holds, "a"));
+    const next = laneOutcome(source.declare(references, "a"));
     f.answer(1, ok("after"));
     expect(await next).toEqual(ok("after"));
     expect(source.stats().refreshes).toEqual({
@@ -259,7 +259,7 @@ describe("KeyedSource", () => {
   test("a key's first read is pending as unread", () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    expect(source.declare(new Holds(), "a").current()).toMatchObject({
+    expect(source.declare(new References(), "a").current()).toMatchObject({
       kind: "pending",
       why: "unread",
     });
@@ -268,8 +268,8 @@ describe("KeyedSource", () => {
   test("a supersede holds back every trigger of its key until it resumes", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     f.answer(0, ok("A"));
     await first;
     const resume = source.supersede("a");
@@ -281,14 +281,14 @@ describe("KeyedSource", () => {
     expect(f.calls).toHaveLength(2);
     f.answer(1, ok("B"));
     await settled();
-    expect(source.declare(holds, "a").current()).toEqual(ok("B"));
+    expect(source.declare(references, "a").current()).toEqual(ok("B"));
   });
 
   test("two overlapping supersedes need both resumes, and the last starts one read", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     f.answer(0, ok("A"));
     await first;
     const one = source.supersede("a");
@@ -296,7 +296,7 @@ describe("KeyedSource", () => {
     one();
     one();
     expect(f.calls).toHaveLength(1);
-    expect(source.declare(holds, "a").current()).toMatchObject({
+    expect(source.declare(references, "a").current()).toMatchObject({
       kind: "pending",
       why: "superseded",
     });
@@ -307,8 +307,8 @@ describe("KeyedSource", () => {
   test("a period tick while a supersede's read is out shares it", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     f.answer(0, ok("A"));
     await first;
     await jest.advanceTimersByTimeAsync(EVERY.okMs - 1);
@@ -321,7 +321,7 @@ describe("KeyedSource", () => {
     const f = fakeRead();
     source = sourceOf(f.read);
     const resume = source.supersede("a");
-    const waiting = laneOutcome(source.declare(new Holds(), "a"));
+    const waiting = laneOutcome(source.declare(new References(), "a"));
     expect(f.calls).toHaveLength(0);
     resume();
     expect(f.calls).toHaveLength(1);
@@ -332,8 +332,8 @@ describe("KeyedSource", () => {
   test("a change while a read is out queues exactly one re-read, which lands last", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     source.changed(() => true);
     source.changed(() => true);
     source.changed(() => true);
@@ -342,21 +342,21 @@ describe("KeyedSource", () => {
     expect(await first).toEqual(ok("old"));
     expect(f.calls).toHaveLength(2);
     // The value stands while the re-read is out.
-    expect(source.declare(holds, "a").current()).toEqual(ok("old"));
+    expect(source.declare(references, "a").current()).toEqual(ok("old"));
     f.answer(1, ok("new"));
     await settled();
     expect(f.calls).toHaveLength(2);
-    expect(source.declare(holds, "a").current()).toEqual(ok("new"));
+    expect(source.declare(references, "a").current()).toEqual(ok("new"));
     expect(source.stats().refreshes).toMatchObject({ first: 1, change: 1 });
   });
 
-  test("a change reads only the held entries it names", async () => {
+  test("a change reads only the referenced entries it names", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const loose = new Holds();
-    void laneOutcome(source.declare(holds, "a"));
-    void laneOutcome(source.declare(holds, "b"));
+    const references = new References();
+    const loose = new References();
+    void laneOutcome(source.declare(references, "a"));
+    void laneOutcome(source.declare(references, "b"));
     void laneOutcome(source.declare(loose, "c"));
     loose.declare(() => {});
     f.answer(0, ok("A"));
@@ -385,30 +385,30 @@ describe("KeyedSource", () => {
         clock: systemTimekeeper,
       });
 
-    test("a held entry is read only on a change, never on a clock", async () => {
+    test("a referenced entry is read only on a change, never on a clock", async () => {
       const f = fakeRead();
       const s = noPeriod(f.read);
       source = s;
-      const first = laneOutcome(s.declare(new Holds(), "a"));
+      const first = laneOutcome(s.declare(new References(), "a"));
       f.answer(0, ok("A"));
       await first;
       await jest.advanceTimersByTimeAsync(EVERY.okMs * 100);
       expect(f.calls).toHaveLength(1);
     });
 
-    test("hold, release, change, hold again: the hold's return re-reads, drawing the kept value meanwhile", async () => {
+    test("reference, release, change, reference again: the reference's return re-reads, drawing the kept value meanwhile", async () => {
       const f = fakeRead();
       const s = noPeriod(f.read);
       source = s;
-      const holds = new Holds();
-      const first = laneOutcome(s.declare(holds, "a"));
+      const references = new References();
+      const first = laneOutcome(s.declare(references, "a"));
       f.answer(0, ok("before"));
       await first;
-      holds.declare(() => {});
-      // Written while nobody held it: the change reads nothing.
+      references.declare(() => {});
+      // Written while nobody referenced it: the change reads nothing.
       s.changed(() => true);
       expect(f.calls).toHaveLength(1);
-      const lane = s.declare(holds, "a");
+      const lane = s.declare(references, "a");
       expect(f.calls).toHaveLength(2);
       expect(lane.current()).toEqual(ok("before"));
       f.answer(1, ok("written"));
@@ -417,39 +417,39 @@ describe("KeyedSource", () => {
       expect(s.stats().refreshes).toMatchObject({ first: 1, change: 1 });
     });
 
-    test("a second holder of a held entry reads nothing", async () => {
+    test("a second reader of a referenced entry reads nothing", async () => {
       const f = fakeRead();
       const s = noPeriod(f.read);
       source = s;
-      const first = laneOutcome(s.declare(new Holds(), "a"));
+      const first = laneOutcome(s.declare(new References(), "a"));
       f.answer(0, ok("A"));
       await first;
-      s.declare(new Holds(), "a");
+      s.declare(new References(), "a");
       expect(f.calls).toHaveLength(1);
     });
   });
 
-  test("the LRU evicts only keys nobody holds", async () => {
+  test("the LRU evicts only keys nobody references", async () => {
     const f = fakeRead();
     source = sourceOf(f.read, { maxEntries: 1 });
-    const held = new Holds();
-    const loose = new Holds();
-    void laneOutcome(source.declare(held, "kept"));
+    const reference = new References();
+    const loose = new References();
+    void laneOutcome(source.declare(reference, "kept"));
     void laneOutcome(source.declare(loose, "a"));
     loose.declare(() => {});
     void laneOutcome(source.declare(loose, "b"));
-    // "kept" is held, so the bound falls on "a": two entries, one held.
-    expect(source.stats()).toMatchObject({ entries: 2, held: 2 });
+    // "kept" is referenced, so the bound falls on "a": two entries, one referenced.
+    expect(source.stats()).toMatchObject({ entries: 2, referenced: 2 });
     loose.declare(() => {});
-    void laneOutcome(source.declare(new Holds(), "c"));
+    void laneOutcome(source.declare(new References(), "c"));
     expect(source.stats().entries).toBe(2);
     // "kept" is still the stored entry: read again, it asks nothing.
     const reads = f.calls.length;
-    void laneOutcome(source.declare(held, "kept"));
+    void laneOutcome(source.declare(reference, "kept"));
     expect(f.calls).toHaveLength(reads);
   });
 
-  test("supersedes of keys nobody holds stay within the bound once they resume, and none is dropped mid-move", () => {
+  test("supersedes of keys nobody references stay within the bound once they resume, and none is dropped mid-move", () => {
     const f = fakeRead();
     source = sourceOf(f.read, { maxEntries: 1 });
     const moving = source.supersede("a");
@@ -465,10 +465,10 @@ describe("KeyedSource", () => {
   test("a waiter on a key the LRU drops is answered, never left waiting", async () => {
     const f = fakeRead();
     source = sourceOf(f.read, { maxEntries: 0 });
-    const holds = new Holds();
-    const waiting = laneOutcome(source.declare(holds, "a"));
-    holds.declare(() => {});
-    void laneOutcome(source.declare(new Holds(), "b"));
+    const references = new References();
+    const waiting = laneOutcome(source.declare(references, "a"));
+    references.declare(() => {});
+    void laneOutcome(source.declare(new References(), "b"));
     expect(await waiting).toEqual(failed("fake entry dropped", "read"));
   });
 
@@ -476,12 +476,12 @@ describe("KeyedSource", () => {
     const lines: Line[] = [];
     const f = fakeRead();
     source = sourceOf(f.read, { lines });
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     f.answer(0, failed("no server", "read"));
     await first;
-    await laneOutcome(source.declare(holds, "a"));
-    await laneOutcome(source.declare(holds, "a"));
+    await laneOutcome(source.declare(references, "a"));
+    await laneOutcome(source.declare(references, "a"));
     expect(lines).toEqual([
       {
         level: "warn",
@@ -503,8 +503,8 @@ describe("KeyedSource", () => {
       },
       { lines },
     );
-    const holds = new Holds();
-    const out = await laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const out = await laneOutcome(source.declare(references, "a"));
     expect(out).toEqual(failed("read threw: Error: boom", "read"));
     await jest.advanceTimersByTimeAsync(EVERY.failedMs);
     expect(calls).toBe(2);
@@ -515,18 +515,18 @@ describe("KeyedSource", () => {
     const f = fakeRead();
     const closing = sourceOf(f.read);
     source = closing;
-    const holds = new Holds();
-    holds.close();
-    expect(() => closing.declare(holds, "a")).toThrow(
-      "hold taken after close: fake:a",
+    const references = new References();
+    references.close();
+    expect(() => closing.declare(references, "a")).toThrow(
+      "reference taken after close: fake:a",
     );
   });
 
   test("close ends every period", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    const holds = new Holds();
-    const first = laneOutcome(source.declare(holds, "a"));
+    const references = new References();
+    const first = laneOutcome(source.declare(references, "a"));
     f.answer(0, ok("A"));
     await first;
     source.close();
@@ -538,12 +538,12 @@ describe("KeyedSource", () => {
     const f = fakeRead();
     source = sourceOf(f.read);
     source.close();
-    const lane = source.declare(new Holds(), "a");
+    const lane = source.declare(new References(), "a");
     expect(lane.current()).toEqual(failed("fake closed", "read"));
     source.supersede("a")();
     await jest.advanceTimersByTimeAsync(EVERY.okMs * 5);
     expect(f.calls).toHaveLength(0);
-    expect(source.stats()).toMatchObject({ entries: 0, held: 0 });
+    expect(source.stats()).toMatchObject({ entries: 0, referenced: 0 });
     expect(jest.getTimerCount()).toBe(0);
   });
 });
@@ -556,7 +556,7 @@ describe("KeyedSource's read time", () => {
     const lines: Line[] = [];
     const f = fakeRead();
     source = sourceOf(f.read, { lines, clock });
-    const read = laneOutcome(source.declare(new Holds(), "a"));
+    const read = laneOutcome(source.declare(new References(), "a"));
     held.burn(250);
     step = -3_600_000;
     f.answer(0, ok("A"));

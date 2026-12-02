@@ -167,7 +167,7 @@ export async function answerStatusline(
   publish: PublishFrame,
   collector: Pick<
     Collector<CheckedRenderRequest>,
-    "requested" | "holding" | "moved"
+    "requested" | "referenceSession" | "moved"
   >,
   clock: Pick<Timekeeper, "monotonic" | "now" | "after" | "failed">,
   // The daemon's close, which ends the request's wait.
@@ -238,9 +238,9 @@ export async function answerStatusline(
         : { kind: "event", event };
     const abandoned = (): boolean => !closing.aborted && recipient.gone();
     const worldState = collector.requested(req, environment);
-    // [LAW:no-ambient-temporal-coupling] The request holds its session from its
+    // [LAW:no-ambient-temporal-coupling] The request references its session from its
     // context to its answer, wait included, so no sweep retires it between.
-    const release = collector.holding(session);
+    const release = collector.referenceSession(session);
     let configured: HostTurn;
     let drawing: Drawing | null = null;
     // [LAW:types-are-the-program] Every present a turn returned, in its order,

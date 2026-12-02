@@ -1,7 +1,7 @@
 import os from "node:os";
 
 import { ABSENT, failed, ok, type Outcome } from "../../utils/outcome.js";
-import type { Holds } from "../../utils/holds.js";
+import type { References } from "../../utils/references.js";
 import { KeyedSource, NO_WATCH } from "../../utils/keyed-source.js";
 import { quietLogger, type DaemonLogger } from "../../utils/logger.js";
 import { RefreshLedger, REFRESH_TRIGGERS } from "../../utils/refresh-ledger.js";
@@ -101,17 +101,17 @@ export class HostService {
     });
   }
 
-  declareName(holds: Holds): Lane<string> {
-    return this.name.declare(holds, null);
+  declareName(references: References): Lane<string> {
+    return this.name.declare(references, null);
   }
 
-  declareUser(holds: Holds): Lane<string> {
-    return this.user.declare(holds, null);
+  declareUser(references: References): Lane<string> {
+    return this.user.declare(references, null);
   }
 
-  // How many of its two sources a view holds now.
-  held(): number {
-    return this.name.stats().held + this.user.stats().held;
+  // How many of its two sources a view references now.
+  referencedCount(): number {
+    return this.name.stats().referenced + this.user.stats().referenced;
   }
 
   close(): void {

@@ -10,7 +10,7 @@
 // `retired` climbing while `size` holds is a render that never returned.
 export interface RenderCacheStats {
   readonly size: number;
-  readonly held: number;
+  readonly referenced: number;
   readonly retired: number;
   // Distinct compiles the cache holds — below `size` exactly when entries
   // share them.
@@ -19,7 +19,7 @@ export interface RenderCacheStats {
   readonly views: number;
   // Sessions an open feed pins (`pin`).
   readonly pinned: number;
-  // Views retired but not yet disposed because a render still holds one: as
+  // Views retired but not yet disposed because a render still references one: as
   // `retired` is for states, climbing while `views` holds is a render that
   // never returned.
   readonly retiredViews: number;

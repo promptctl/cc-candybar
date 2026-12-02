@@ -36,9 +36,9 @@ So the host keys every run by an identity that holds everything the read depends
 
 Each session's world state carries the readings of the runs that session subscribes. The renderer's shell and file sources are the view's, like every other value a session reads from world state. The rule that put a source in the directory's store unless its cache policy read a view's value goes, with the fixpoint that computed it.
 
-### 3. The host keeps unheld runs under a count bound
+### 3. The host keeps unreferenced runs under a count bound
 
-A run nobody holds is kept, least recently read first out, as the tmux names, usage scans and plugin files already are. A kept run spawns nothing, because a period runs only while its entry is held. A returning hold finds the kept value at once: a period resumes where it left off, and a run with no period is read again once while its value stands.
+A run nobody references is kept, least recently read first out, as the tmux names, usage scans and plugin files already are. A kept run spawns nothing, because a period runs only while its entry is referenced. A new reference finds the kept value at once: a period resumes where it left off, and a run with no period is read again once while its value stands.
 
 A directory nobody draws stops spawning when its last session lets go.
 
@@ -46,7 +46,7 @@ A directory nobody draws stops spawning when its last session lets go.
 
 The router delivers a session's `config` event before that session's request. The `config` turn opens the session in the renderer and returns its subscriptions. The host declares them, and the request then waits on a world state that names every run it needs.
 
-- A session joining a cluster finds each run held and read, so its request does not wait.
+- A session joining a cluster finds each run referenced and read, so its request does not wait.
 - A session whose run is new waits for its first reading, up to the client's deadline.
 - A key that moves inside a turn is a new run served stale-while-revalidate: the old reading stands until the new one lands.
 
@@ -62,7 +62,7 @@ Each form is built at the one place the value is made, so nothing downstream com
 
 ## How the sharing is checked
 
-Each run's refresh event carries how many sessions hold it. With N sessions in one directory whose named variables agree:
+Each run's refresh event carries how many sessions reference it. With N sessions in one directory whose named variables agree:
 
 - A source shows one refresh per period, shared by N.
 - The N+1th session's first bar carries the value.
@@ -76,4 +76,4 @@ Both are read off the host's own events at normal use. No load is put on the mac
 - **No environment in the identity, with the run in whichever session's environment came first.** The reading is wrong for every other session, and one session's tokens reach another's command.
 - **A directory-level source in the renderer, fed by a document of readings beside world state.** It is a second copy of a host fact with its own sequence, and it is wrong whenever two sessions of a directory differ in a named variable.
 - **A directory-level source reading the newest of its sessions' world states.** It answers by which document arrived last.
-- **The host holding for a new session what a sibling session subscribes.** That is a guess about what a renderer will ask for, kept beside the rule that subscriptions arrive whole in outputs.
+- **The host acquiring references for a new session what a sibling session subscribes.** That is a guess about what a renderer will ask for, kept beside the rule that subscriptions arrive whole in outputs.

@@ -29,7 +29,7 @@ import { SourceRegistry, VariableStore } from "../src/var-system";
 import { instantOf } from "../src/utils/instant";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { SourceRuns } from "../src/daemon/source-runs";
-import { collectedRuns } from "../scripts/lib/draw-fixtures/held-runs";
+import { collectedRuns } from "../scripts/lib/draw-fixtures/referenced-runs";
 import { TEST_ENV, TEST_ENVIRONMENT } from "./helpers/session-environment";
 
 const AT = instantOf(new Date(2026, 9, 25, 12, 0, 0));
@@ -62,7 +62,7 @@ function viewOver(
     launcher: processLauncher,
     clock: systemTimekeeper,
   });
-  const held = collectedRuns(sourceRuns, registry, TEST_ENVIRONMENT);
+  const reference = collectedRuns(sourceRuns, registry, TEST_ENVIRONMENT);
   const selections = resolveEffectiveGlobals(
     config,
     () => null,
@@ -71,17 +71,17 @@ function viewOver(
   bindView(compiled, store, registry, {
     session: TEST_SESSION,
     payload: () => answer.get(),
-    ...held.readings,
+    ...reference.readings,
     selections: () => selections,
   });
   return {
     // The stragglers once every run the view names answered, or `withinMs`
     // passed.
-    settled: (withinMs: number) => held.settled(AbortSignal.timeout(withinMs)),
+    settled: (withinMs: number) => reference.settled(AbortSignal.timeout(withinMs)),
     // A request's arrival: the payload moves, in one turn.
     // What the holder answers for the run a variable names.
     fact: (name: string) =>
-      held.readings.run(registry.namedRuns().get(name)?.digest ?? ""),
+      reference.readings.run(registry.namedRuns().get(name)?.digest ?? ""),
     arrive: (next: Record<string, unknown>) =>
       runInAction(() => answer.set(next)),
     draw: () =>
@@ -94,7 +94,7 @@ function viewOver(
         : 0,
     dispose: () => {
       registry.dispose();
-      held.close();
+      reference.close();
       sourceRuns.close();
     },
   };
@@ -308,7 +308,7 @@ test("a run whose declaration throws reads as its failure, naming the throw", as
     parse: { kind: "text", default: undefined },
     cache: { kind: "never" },
   });
-  const held = collectedRuns(
+  const reference = collectedRuns(
     {
       declare: () => {
         throw new Error("watch bug");
@@ -318,14 +318,14 @@ test("a run whose declaration throws reads as its failure, naming the throw", as
     TEST_ENVIRONMENT,
   );
   try {
-    expect(await held.settled(AbortSignal.timeout(1000))).toEqual([]);
+    expect(await reference.settled(AbortSignal.timeout(1000))).toEqual([]);
     const probe = registry.namedRuns().get("probe");
-    expect(probe && held.readings.run(probe.digest).reading).toMatchObject({
+    expect(probe && reference.readings.run(probe.digest).reading).toMatchObject({
       kind: "failed",
       reason: expect.stringContaining("watch bug"),
     });
   } finally {
-    held.close();
+    reference.close();
     registry.dispose();
   }
 });

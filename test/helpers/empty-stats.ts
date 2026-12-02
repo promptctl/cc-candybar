@@ -11,7 +11,7 @@ import type { Monotonic } from "../../src/time";
 export const EMPTY_RENDERER_STATS: RendererStats = {
   renderCache: {
     size: 0,
-    held: 0,
+    referenced: 0,
     retired: 0,
     compiles: 0,
     views: 0,
@@ -30,7 +30,7 @@ export const EMPTY_RENDERER_STATS: RendererStats = {
 
 const NO_RUNS: KeyedSourceStats = {
   entries: 0,
-  held: 0,
+  referenced: 0,
   refreshes: {},
   failures: 0,
   abandoned: 0,
@@ -44,7 +44,7 @@ export function emptyStats(): StatsSnapshot {
   }).snapshot({
     gitCache: {
       size: 0,
-      held: 0,
+      referenced: 0,
       hits: 0,
       misses: 0,
       changes: 0,
@@ -54,7 +54,7 @@ export function emptyStats(): StatsSnapshot {
     sources: {
       records: [],
       homes: { daemon: 0, configDir: 0, repo: 0, session: 0, pane: 0 },
-      held: {
+      referenced: {
         git: 0,
         tmux: 0,
         host: 0,

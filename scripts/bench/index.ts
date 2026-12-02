@@ -9,7 +9,7 @@
 //
 // Latencies are reported as distributions (p50/p90/p99, with n), beside the
 // machine they ran on. There is no pass or fail on a number: a laptop's
-// latencies are the laptop's. A benchmark that cannot vouch for its own
+// latencies are the laptop's. A benchmark that cannot check its own
 // samples is a failure, and the run exits non-zero.
 
 import { processWorld } from "../../src/host";

@@ -118,7 +118,7 @@ export interface FeedDeps {
     pointer: Pointer | null,
     prepare: PrepareDelivery,
   ) => FeedDraw | null;
-  // [LAW:no-ambient-temporal-coupling] Holds the session's view open from the
+  // [LAW:no-ambient-temporal-coupling] Keeps a reference to the session's view from the
   // feed's open to its close, and wakes the feed whenever the session's own
   // state changes: the feed being open is what keeps them.
   readonly pin: (sessionId: SessionId) => () => void;

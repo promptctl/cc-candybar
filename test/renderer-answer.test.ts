@@ -372,10 +372,10 @@ const request = async (
 
 // The session's view as the cache holds it, released at once.
 function viewOf(rig: SessionRig) {
-  const held = rig.cache.holdView(SESSION);
-  if (held === null) return null;
-  held[Symbol.dispose]();
-  return held.view;
+  const reference = rig.cache.referenceView(SESSION);
+  if (reference === null) return null;
+  reference[Symbol.dispose]();
+  return reference.view;
 }
 
 function presentation(rig: SessionRig, by: "request" | "feed") {
@@ -464,7 +464,7 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
       frames: () => {},
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     { ...NO_ACTS, configs: discovery },
   );
@@ -509,7 +509,7 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
     reload,
     replace,
     entry: () => current.rig.cache.getOrCreate(origin),
-    hold: () => current.rig.cache.hold(origin),
+    reference: () => current.rig.cache.reference(origin),
   };
 }
 
@@ -587,7 +587,7 @@ describe("a statusline request", () => {
     expect(
       writeStatePlan(book.plan(() => ({ [dir]: "approved" }))),
     ).toMatchObject({ kind: "ok" });
-    const { discovery, published, draw, reload, replace, entry, hold } =
+    const { discovery, published, draw, reload, replace, entry, reference } =
       await restartableRendererHost(context);
     expect(discovery.snapshotOf(origin)?.repo).toMatchObject({
       dir,
@@ -602,7 +602,7 @@ describe("a statusline request", () => {
     expect(error).not.toBeNull();
 
     {
-      using drawing = hold();
+      using drawing = reference();
       expect(writeStatePlan(book.plan(() => ({})))).toMatchObject({
         kind: "ok",
       });
@@ -800,7 +800,7 @@ describe("a statusline request", () => {
     const declarations = jest.spyOn(t.parts.renderCache, "subscriptions");
     const origins = jest.spyOn(t.parts.renderCache, "origins");
     const sessions = jest.spyOn(t.parts.worldStates, "sessions");
-    const holds = jest.spyOn(t.parts.renderCache, "holdView");
+    const references = jest.spyOn(t.parts.renderCache, "referenceView");
     await dueFrame(t.r);
     await dueFrame(t.r, 1_000);
     const still = await dueTurn(t.r, 2_000);
@@ -810,8 +810,8 @@ describe("a statusline request", () => {
     expect(origins).toHaveBeenCalledTimes(0);
     expect(sessions).toHaveBeenCalledTimes(0);
     // The drawn session's view is held, and the other session's never is.
-    expect(holds).toHaveBeenCalledWith(SESSION);
-    expect(holds).not.toHaveBeenCalledWith(second);
+    expect(references).toHaveBeenCalledWith(SESSION);
+    expect(references).not.toHaveBeenCalledWith(second);
     const retired = answered(
       await handIn(t.r, { kind: "retire", session: second }),
     );
@@ -1228,7 +1228,7 @@ describe("a feed's frame", () => {
   test("whose render threw names the failure for the host to publish", () => {
     const parts = {
       renderCache: {
-        holdView: () => null,
+        referenceView: () => null,
         openFailure: () => ({ error: new Error("the view would not open") }),
       },
     } as unknown as RendererParts;
@@ -1634,7 +1634,7 @@ describe("the session's config, ahead of its request", () => {
       })),
     ).toMatchObject({ kind: "answered" });
     expect(kinds.splice(0)).toEqual(["context", "config"]);
-    t.rig.cache.holdSession = () => {
+    t.rig.cache.referenceSession = () => {
       throw new Error("the opening broke");
     };
     const facts: Array<readonly [string, string]> = [];
@@ -1826,7 +1826,7 @@ describe("the session's config, ahead of its request", () => {
         time,
         hostHeld(rendererOf(), time.monotonic),
         () => {},
-        unfollowedCollector({ subscribed() {}, holding: () => () => {} }),
+        unfollowedCollector({ subscribed() {}, referenceSession: () => () => {} }),
         {
           ...NO_ACTS,
           configs: {
@@ -1999,7 +1999,7 @@ describe("two requests of one session at different keys", () => {
     // The pane's tmux session, answered when the case lands it.
     const landings = new Map<string, () => void>();
     const tmux = fakeTmux(
-      (_holds, hint) =>
+      (_references, hint) =>
         new Promise((resolve) =>
           landings.set(hint.pane, () => resolve(ok(`on ${hint.pane}`))),
         ),
@@ -2101,7 +2101,7 @@ test("overlapping requests draw the latest pane with each client's width, then a
   // The test releases the older request last, after the newer pane's read.
   const landings = new Map<string, () => void>();
   const tmux = fakeTmux(
-    (_holds, hint) =>
+    (_references, hint) =>
       new Promise((resolve) =>
         landings.set(hint.pane, () => resolve(ok(`on ${hint.pane}`))),
       ),
@@ -2131,7 +2131,7 @@ test("overlapping requests draw the latest pane with each client's width, then a
   let olderSourcesReady = false;
   const earlierCollector = {
     requested: collector.requested.bind(collector),
-    holding: collector.holding.bind(collector),
+    referenceSession: collector.referenceSession.bind(collector),
     moved: async (...args: Parameters<typeof collector.moved>) => {
       const moved = await collector.moved(...args);
       olderSourcesReady = true;

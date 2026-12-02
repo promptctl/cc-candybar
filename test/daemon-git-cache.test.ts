@@ -27,7 +27,7 @@ import {
 } from "../src/segments/git";
 import { GitService } from "../src/daemon/cache/git-service";
 import { ABSENT, failed, ok, type Outcome } from "../src/utils/outcome";
-import { Holds } from "../src/utils/holds";
+import { References } from "../src/utils/references";
 import { answered } from "../src/utils/reading";
 import { until } from "../scripts/lib/until";
 import { untilHeard } from "./helpers/reload-signal";
@@ -195,7 +195,7 @@ function makeCache(
     },
   });
   built.push(svc);
-  return { svc, inner, logs, holds: new Holds() };
+  return { svc, inner, logs, references: new References() };
 }
 
 // The git passes' refresh events, without the PR lookups' between them.
@@ -227,11 +227,11 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 // declaration took (`awaits`, src/facts/awaited.ts).
 function gitOf(
   svc: GitDataProvider,
-  holds: Holds,
+  references: References,
   workingDir: string,
   projectDir?: string,
 ): Promise<Outcome<GitInfo>> {
-  const lane = svc.declare(holds, workingDir, projectDir);
+  const lane = svc.declare(references, workingDir, projectDir);
   return answered(() => {
     const info = lane.current();
     return info.kind === "ok" && info.value.pullRequest.kind === "pending"
@@ -250,85 +250,85 @@ async function tick(times = 5): Promise<void> {
 
 describe("GitDataProvider", () => {
   test("two cwds in same repo share one state", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = {
       "/repo/a": "/repo",
       "/repo/b": "/repo",
       "/repo": "/repo",
     };
 
-    await gitOf(svc, holds, "/repo/a");
-    await gitOf(svc, holds, "/repo/b");
+    await gitOf(svc, references, "/repo/a");
+    await gitOf(svc, references, "/repo/b");
 
     expect(inner.computeCalls).toHaveLength(1);
     expect(svc.getStats()).toMatchObject({ size: 1, hits: 1, misses: 1 });
   });
 
   test("different repos get different states", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/r1": "/r1", "/r2": "/r2" };
 
-    await gitOf(svc, holds, "/r1");
-    await gitOf(svc, holds, "/r2");
+    await gitOf(svc, references, "/r1");
+    await gitOf(svc, references, "/r2");
 
     expect(svc.getStats().size).toBe(2);
     expect(inner.computeCalls).toHaveLength(2);
   });
 
   test("a read of a warm repo never fetches", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir["/repo"] = "/repo";
 
-    for (let i = 0; i < 5; i++) await gitOf(svc, holds, "/repo");
+    for (let i = 0; i < 5; i++) await gitOf(svc, references, "/repo");
 
     expect(inner.computeCalls).toHaveLength(1);
     expect(svc.getStats()).toMatchObject({ hits: 4, misses: 1 });
   });
 
-  test("the LRU evicts the oldest repo nobody holds", async () => {
+  test("the LRU evicts the oldest repo nobody references", async () => {
     const { svc, inner } = makeCache({ maxRepos: 3 });
     for (let i = 0; i < 5; i++) {
       inner.repoRootByDir[`/r${i}`] = `/r${i}`;
-      const holds = new Holds();
-      await gitOf(svc, holds, `/r${i}`);
-      holds.declare(() => {});
+      const references = new References();
+      await gitOf(svc, references, `/r${i}`);
+      references.declare(() => {});
     }
     expect(svc.getStats().size).toBe(3);
   });
 
-  test("a held repo is never evicted: it keeps its value past the cap", async () => {
+  test("a referenced repo is never evicted: it keeps its value past the cap", async () => {
     const { svc, inner } = makeCache({ maxRepos: 1 });
     inner.repoRootByDir = { "/a": "/a", "/b": "/b", "/c": "/c" };
-    const holdsA = new Holds();
-    const holdsB = new Holds();
+    const holdsA = new References();
+    const holdsB = new References();
 
     await gitOf(svc, holdsA, "/a");
     await gitOf(svc, holdsB, "/b");
-    expect(svc.getStats()).toMatchObject({ size: 2, held: 2 });
+    expect(svc.getStats()).toMatchObject({ size: 2, referenced: 2 });
     holdsB.declare(() => {});
-    await gitOf(svc, new Holds(), "/c"); // evicts /b, never /a
+    await gitOf(svc, new References(), "/c"); // evicts /b, never /a
 
     inner.computeCalls = [];
     await gitOf(svc, holdsA, "/a");
-    await gitOf(svc, new Holds(), "/b");
+    await gitOf(svc, new References(), "/b");
     expect(inner.computeCalls.map((c) => c.workingDir)).toEqual(["/b"]);
   });
 
   test("non-repo path returns absent and creates no state", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/nowhere": null };
 
-    const r1 = await gitOf(svc, holds, "/nowhere");
+    const r1 = await gitOf(svc, references, "/nowhere");
     expect(r1).toEqual({ kind: "absent" });
     expect(svc.getStats().size).toBe(0);
-    expect(holds.size).toBe(0);
+    expect(references.size).toBe(0);
   });
 
   test("projectDir override keys the state on effective gitDir, not workingDir", async () => {
     // workingDir=/cwd is in repoA, but a projectDir=/repoB override makes the
     // effective gitDir /repoB. The state must follow the effective gitDir so
     // repo B's data doesn't get stored under repo A's key.
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = {
       "/cwd": "/repoA",
       "/repoA": "/repoA",
@@ -339,8 +339,8 @@ describe("GitDataProvider", () => {
       "/cwd": "/repoA", // without, gitDir is /repoA
     };
 
-    await gitOf(svc, holds, "/cwd", "/repoB");
-    await gitOf(svc, holds, "/cwd");
+    await gitOf(svc, references, "/cwd", "/repoB");
+    await gitOf(svc, references, "/cwd");
 
     expect(svc.getStats().size).toBe(2);
     const dirs = inner.computeCalls.map((c) => c.workingDir).sort();
@@ -351,22 +351,22 @@ describe("GitDataProvider", () => {
     // In a worktree, repoRoot/.git is a *file* pointing at the real metadata
     // dir under main-repo/.git/worktrees/. The watch must follow that pointer
     // or it silently no-ops.
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/wt": "/wt" };
     inner.gitDirByDir = { "/wt": "/main/.git/worktrees/wt" };
 
-    const r = await gitOf(svc, holds, "/wt");
+    const r = await gitOf(svc, references, "/wt");
     expect(r).toMatchObject({ kind: "ok", value: { branch: "main" } });
     expect(inner.gitDirCalls).toContain("/wt");
   });
 
   test("concurrent first reads of one value share one fetch", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
 
     const [r1, r2] = await Promise.all([
-      gitOf(svc, holds, "/repo"),
-      gitOf(svc, holds, "/repo"),
+      gitOf(svc, references, "/repo"),
+      gitOf(svc, references, "/repo"),
     ]);
 
     expect(r1).toMatchObject({ kind: "ok", value: { branch: "main" } });
@@ -381,14 +381,14 @@ describe("GitDataProvider", () => {
     expect(svc.getStats()).toMatchObject({ size: 1, hits: 0, misses: 2 });
   });
 
-  test("a second home holding a new repo during its first read reads it no further", async () => {
-    const { svc, inner, holds } = makeCache();
+  test("a second home referencing a new repo during its first read reads it no further", async () => {
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.infoGate = deferred();
 
-    const first = gitOf(svc, holds, "/repo");
+    const first = gitOf(svc, references, "/repo");
     await tick();
-    const second = gitOf(svc, new Holds(), "/repo");
+    const second = gitOf(svc, new References(), "/repo");
     inner.infoGate.resolve();
     await Promise.all([first, second]);
     await tick();
@@ -397,7 +397,7 @@ describe("GitDataProvider", () => {
   });
 
   test("two cwds with same projectDir share one state", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = {
       "/cwd-x": "/repoA",
       "/cwd-y": "/repoA",
@@ -408,37 +408,37 @@ describe("GitDataProvider", () => {
       "/cwd-y|/repoA": "/repoA",
     };
 
-    await gitOf(svc, holds, "/cwd-x", "/repoA");
-    await gitOf(svc, holds, "/cwd-y", "/repoA");
+    await gitOf(svc, references, "/cwd-x", "/repoA");
+    await gitOf(svc, references, "/cwd-y", "/repoA");
 
     expect(svc.getStats()).toMatchObject({ size: 1, hits: 1, misses: 1 });
   });
 
-  test("a home holds a repo once, however often and from whichever of its directories it reads it", async () => {
-    const { svc, inner, holds } = makeCache();
+  test("a home references a repo once, however often and from whichever of its directories it reads it", async () => {
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo/a": "/repo", "/repo/b": "/repo" };
 
-    await gitOf(svc, holds, "/repo/a");
-    await gitOf(svc, holds, "/repo/b");
-    await gitOf(svc, holds, "/repo/b");
-    expect(holds.size).toBe(1);
-    expect(svc.getStats().held).toBe(1);
-    holds.declare(() => {});
-    expect(svc.getStats().held).toBe(0);
+    await gitOf(svc, references, "/repo/a");
+    await gitOf(svc, references, "/repo/b");
+    await gitOf(svc, references, "/repo/b");
+    expect(references.size).toBe(1);
+    expect(svc.getStats().referenced).toBe(1);
+    references.declare(() => {});
+    expect(svc.getStats().referenced).toBe(0);
   });
 });
 
-// A pass reads the whole repo and keys its PR, whatever the homes holding it
-// draw. A change on a repo nothing holds reads nothing; the hold that returns
+// A pass reads the whole repo and keys its PR, whatever the homes referencing it
+// draw. A change on a repo nothing references reads nothing; the reference that returns
 // to it queues the pass that reads it and keys its PR in one turn.
 describe("GitDataProvider and the holds that come and go", () => {
-  test("a repo held again after a change while unused waits for the pass, never ticking the PR key the repo left", async () => {
+  test("a repo referenced again after a change while unused waits for the pass, never ticking the PR key the repo left", async () => {
     jest.useFakeTimers();
-    const { svc, inner, holds, logs } = makeCache();
+    const { svc, inner, references, logs } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    await gitOf(svc, holds, "/repo");
-    holds.declare(() => {});
-    expect(svc.getStats().held).toBe(0);
+    await gitOf(svc, references, "/repo");
+    references.declare(() => {});
+    expect(svc.getStats().referenced).toBe(0);
     inner.stubInfo = { ...inner.stubInfo, branch: "feature" };
     svc.changed("/repo");
     // Past the PR's period: a resumed period would tick at once — before the
@@ -446,7 +446,7 @@ describe("GitDataProvider and the holds that come and go", () => {
     await jest.advanceTimersByTimeAsync(PR_PERIOD.okMs * 2);
     inner.infoGate = deferred();
 
-    const again = gitOf(svc, new Holds(), "/repo");
+    const again = gitOf(svc, new References(), "/repo");
     await jest.advanceTimersByTimeAsync(0);
     expect(inner.prCalls).toHaveLength(1);
     inner.infoGate.resolve();
@@ -463,14 +463,14 @@ describe("GitDataProvider and the holds that come and go", () => {
     });
   });
 
-  test("a value something waits on is read though its hold was released", async () => {
+  test("a value something waits on is read though its reference was released", async () => {
     jest.useFakeTimers();
     const { svc, inner } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.infoGate = deferred();
-    void gitOf(svc, new Holds(), "/repo");
+    void gitOf(svc, new References(), "/repo");
     await jest.advanceTimersByTimeAsync(0);
-    const gone = new Holds();
+    const gone = new References();
     const waiting = gitOf(svc, gone, "/repo");
     await jest.advanceTimersByTimeAsync(0);
     gone.close();
@@ -485,15 +485,15 @@ describe("GitDataProvider and the holds that come and go", () => {
 
   test("a reader waiting on an owed PR is answered when the pass reads no branch", async () => {
     jest.useFakeTimers();
-    const { svc, inner, holds, logs } = makeCache();
+    const { svc, inner, references, logs } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    await gitOf(svc, holds, "/repo");
-    holds.declare(() => {});
+    await gitOf(svc, references, "/repo");
+    references.declare(() => {});
     inner.stubInfo = { ...inner.stubInfo, branch: "feature" };
     svc.changed("/repo");
 
     inner.infoFailure = "git status timed out";
-    const again = gitOf(svc, new Holds(), "/repo");
+    const again = gitOf(svc, new References(), "/repo");
     let answer: Outcome<GitInfo> | "waiting" = "waiting";
     void again.then((a) => (answer = a));
     await jest.advanceTimersByTimeAsync(0);
@@ -504,30 +504,30 @@ describe("GitDataProvider and the holds that come and go", () => {
 
 // brandon-unfiled-3248.8ro6, step 1: a read never refreshes. A repo's value is
 // re-read by its watch (a change queues one re-read) and by one period over the
-// repos something holds (a tick shares the read in flight).
+// repos something references (a tick shares the read in flight).
 describe("GitDataProvider refreshes on its own triggers", () => {
   test("a watch fire re-reads with no read asking; the next read takes that value", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
 
     inner.stubInfo = { ...inner.stubInfo, branch: "feature" };
     svc.changed("/repo");
     await tick();
     expect(inner.computeCalls).toHaveLength(2);
 
-    const out = await gitOf(svc, holds, "/repo");
+    const out = await gitOf(svc, references, "/repo");
     expect(out).toMatchObject({ kind: "ok", value: { branch: "feature" } });
     expect(inner.computeCalls).toHaveLength(2);
     expect(svc.getStats()).toMatchObject({ changes: 1 });
   });
 
   test("a change mid-read queues one re-read after it, so the last change lands (brandon-unfiled-3248.xjma)", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.infoGate = deferred();
 
-    const read = gitOf(svc, holds, "/repo");
+    const read = gitOf(svc, references, "/repo");
     await tick();
     expect(inner.computeCalls).toHaveLength(1); // the first read is out
 
@@ -544,14 +544,14 @@ describe("GitDataProvider refreshes on its own triggers", () => {
     // The stored value ends on a value read after the change, never on the one
     // read before it.
     expect(inner.computeCalls).toHaveLength(2);
-    const now = await gitOf(svc, holds, "/repo");
+    const now = await gitOf(svc, references, "/repo");
     expect(now).toMatchObject({ kind: "ok", value: { branch: "feature" } });
   });
 
   test("a read during a refresh takes the stored value at once; the value stands until the re-read lands", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
 
     inner.infoGate = deferred();
     inner.stubInfo = { ...inner.stubInfo, branch: "feature" };
@@ -559,19 +559,19 @@ describe("GitDataProvider refreshes on its own triggers", () => {
     await tick();
     expect(inner.computeCalls).toHaveLength(2); // the re-read is out
 
-    const during = await gitOf(svc, holds, "/repo");
+    const during = await gitOf(svc, references, "/repo");
     expect(during).toMatchObject({ kind: "ok", value: { branch: "main" } });
 
     inner.infoGate.resolve();
     await tick();
-    const after = await gitOf(svc, holds, "/repo");
+    const after = await gitOf(svc, references, "/repo");
     expect(after).toMatchObject({ kind: "ok", value: { branch: "feature" } });
   });
 
   test("a repo evicted while its re-read is out, then read again, gets a first read of its own", async () => {
     const { svc, inner } = makeCache({ maxRepos: 1 });
     inner.repoRootByDir = { "/a": "/a", "/b": "/b" };
-    const first = new Holds();
+    const first = new References();
     await gitOf(svc, first, "/a");
 
     inner.infoGate = deferred();
@@ -580,17 +580,17 @@ describe("GitDataProvider refreshes on its own triggers", () => {
     first.declare(() => {}); // unused while its re-read is out
     const gate = inner.infoGate;
     inner.infoGate = null;
-    await gitOf(svc, new Holds(), "/b"); // evicts /a mid-read
+    await gitOf(svc, new References(), "/b"); // evicts /a mid-read
 
-    const again = gitOf(svc, new Holds(), "/a");
+    const again = gitOf(svc, new References(), "/a");
     gate.resolve();
     await expect(again).resolves.toMatchObject({ kind: "ok" });
   });
 
   test("rapid changes coalesce into at most two refreshes", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     const initialComputeCalls = inner.computeCalls.length;
 
     // The first starts a refresh; the rest collapse into one trailing re-read.
@@ -602,11 +602,11 @@ describe("GitDataProvider refreshes on its own triggers", () => {
     );
   });
 
-  test("a held repo is re-read every period; released, it costs no read", async () => {
+  test("a referenced repo is re-read every period; released, it costs no read", async () => {
     jest.useFakeTimers();
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     expect(inner.computeCalls).toHaveLength(1);
 
     await jest.advanceTimersByTimeAsync(GIT_PERIOD_MS - 1);
@@ -616,20 +616,20 @@ describe("GitDataProvider refreshes on its own triggers", () => {
     await jest.advanceTimersByTimeAsync(GIT_PERIOD_MS);
     expect(inner.computeCalls).toHaveLength(3);
 
-    holds.declare(() => {});
+    references.declare(() => {});
     await jest.advanceTimersByTimeAsync(GIT_PERIOD_MS * 5);
     expect(inner.computeCalls).toHaveLength(3);
   });
 
   test("a declaration after close is answered as closed: it builds no state, reads nothing and arms no period", async () => {
     jest.useFakeTimers();
-    const { svc, inner, holds } = makeCache({ periodMs: 1 });
+    const { svc, inner, references } = makeCache({ periodMs: 1 });
     inner.repoRootByDir = { "/repo": "/repo" };
     svc.close();
 
-    const lane = svc.declare(holds, "/repo");
+    const lane = svc.declare(references, "/repo");
     expect(lane.current()).toEqual(failed("git cache closed", "read"));
-    expect(svc.getStats()).toMatchObject({ size: 0, held: 0 });
+    expect(svc.getStats()).toMatchObject({ size: 0, referenced: 0 });
     expect(jest.getTimerCount()).toBe(0);
     await jest.advanceTimersByTimeAsync(100);
     expect(inner.computeCalls).toHaveLength(0);
@@ -639,32 +639,32 @@ describe("GitDataProvider refreshes on its own triggers", () => {
     jest.useFakeTimers();
     const { svc, inner } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    const first = new Holds();
+    const first = new References();
     await gitOf(svc, first, "/repo");
     await jest.advanceTimersByTimeAsync(10_000);
     first.declare(() => {});
     await jest.advanceTimersByTimeAsync(10_000);
 
-    // Held again 20 s after its last read: the next read is 10 s away.
-    const second = new Holds();
+    // Referenced again 20 s after its last read: the next read is 10 s away.
+    const second = new References();
     await gitOf(svc, second, "/repo");
     await jest.advanceTimersByTimeAsync(9_999);
     expect(inner.computeCalls).toHaveLength(1);
     await jest.advanceTimersByTimeAsync(1);
     expect(inner.computeCalls).toHaveLength(2);
 
-    // Released past a whole period: held again, it reads at once.
+    // Released past a whole period: referenced again, it reads at once.
     second.declare(() => {});
     await jest.advanceTimersByTimeAsync(GIT_PERIOD_MS * 2);
-    await gitOf(svc, new Holds(), "/repo");
+    await gitOf(svc, new References(), "/repo");
     await jest.advanceTimersByTimeAsync(0);
     expect(inner.computeCalls).toHaveLength(3);
   });
 
-  test("a change on a repo nobody holds reads nothing until it is held again, then at once", async () => {
+  test("a change on a repo nobody references reads nothing until it is referenced again, then at once", async () => {
     const { svc, inner } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    const first = new Holds();
+    const first = new References();
     await gitOf(svc, first, "/repo");
     first.declare(() => {});
 
@@ -673,7 +673,7 @@ describe("GitDataProvider refreshes on its own triggers", () => {
     await tick();
     expect(inner.computeCalls).toHaveLength(1);
 
-    const second = new Holds();
+    const second = new References();
     await gitOf(svc, second, "/repo");
     await tick();
     expect(inner.computeCalls).toHaveLength(2);
@@ -682,68 +682,68 @@ describe("GitDataProvider refreshes on its own triggers", () => {
   });
 
   test("a failed refresh is logged once, by the refresh; reads of it log nothing", async () => {
-    const { svc, inner, logs, holds } = makeCache();
+    const { svc, inner, logs, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.infoFailure = "git status timed out";
 
     for (let i = 0; i < 3; i++) {
-      expect((await gitOf(svc, holds, "/repo")).kind).toBe("failed");
+      expect((await gitOf(svc, references, "/repo")).kind).toBe("failed");
     }
     expect(failuresIn(logs)).toEqual(["git status timed out"]);
 
     inner.infoFailure = null;
     svc.changed("/repo");
     await tick();
-    expect((await gitOf(svc, holds, "/repo")).kind).toBe("ok");
+    expect((await gitOf(svc, references, "/repo")).kind).toBe("ok");
   });
 
   test("a field git could not read is logged once per refresh, never per read", async () => {
-    const { svc, inner, logs, holds } = makeCache();
+    const { svc, inner, logs, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.stubInfo = {
       ...inner.stubInfo,
       stashCount: failed("git stash list: timeout", "read"),
     };
 
-    for (let i = 0; i < 3; i++) await gitOf(svc, holds, "/repo");
+    for (let i = 0; i < 3; i++) await gitOf(svc, references, "/repo");
     expect(failuresIn(logs)).toEqual(["git.stash: git stash list: timeout"]);
   });
 
   test("a HEAD git could not read is logged, though the payload only reads it for the PR", async () => {
-    const { svc, inner, logs, holds } = makeCache();
+    const { svc, inner, logs, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.stubInfo = {
       ...inner.stubInfo,
       head: failed("git rev-parse: timeout", "read"),
     };
 
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     expect(failuresIn(logs)).toEqual(["git.head: git rev-parse: timeout"]);
   });
 });
 
 describe("GitDataProvider watches", () => {
-  test("a directory in no repo reads absent and holds no watcher", async () => {
-    const { svc, inner, holds } = makeCache();
+  test("a directory in no repo reads absent and references no watcher", async () => {
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/nowhere": null };
 
-    expect((await gitOf(svc, holds, "/nowhere")).kind).toBe("absent");
+    expect((await gitOf(svc, references, "/nowhere")).kind).toBe("absent");
     expect(svc.getStats().watchers).toBe(0);
   });
 
   test("two directories of one repo share one watcher slot", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo/a": "/repo", "/repo/b": "/repo" };
 
-    await gitOf(svc, holds, "/repo/a");
-    await gitOf(svc, holds, "/repo/b");
+    await gitOf(svc, references, "/repo/a");
+    await gitOf(svc, references, "/repo/b");
     expect(svc.getStats().watchers).toBe(1);
   });
 
   test("a refresh does not re-resolve the repo", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     expect(inner.resolveCalls.length).toBe(1);
 
     svc.changed("/repo");
@@ -761,11 +761,11 @@ describe("GitDataProvider watches", () => {
 // times the inner resolver is asked — not the cache's shape.
 describe("GitDataProvider gitDir resolution cache", () => {
   test("N renders in a non-repo cwd ask the resolver once, not N times", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/nowhere": null };
 
     for (let i = 0; i < 10; i++) {
-      expect((await gitOf(svc, holds, "/nowhere")).kind).toBe("absent");
+      expect((await gitOf(svc, references, "/nowhere")).kind).toBe("absent");
     }
 
     expect(inner.resolveCalls).toHaveLength(1);
@@ -775,23 +775,23 @@ describe("GitDataProvider gitDir resolution cache", () => {
     // The invalidation story for a negative answer is the TTL: `git init` in a
     // directory the bar has already rendered becomes visible within one window.
     jest.useFakeTimers();
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/nowhere": null };
-    expect((await gitOf(svc, holds, "/nowhere")).kind).toBe("absent");
+    expect((await gitOf(svc, references, "/nowhere")).kind).toBe("absent");
 
     inner.repoRootByDir = { "/nowhere": "/nowhere" };
     jest.advanceTimersByTime(30_000);
-    const after = await gitOf(svc, holds, "/nowhere");
+    const after = await gitOf(svc, references, "/nowhere");
     expect(after.kind).toBe("ok");
     expect(inner.resolveCalls.length).toBe(2);
   });
 
   test("a failed resolution is cached too — the timeout case is the costly one", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.resolveFailure = "git rev-parse --show-toplevel timed out";
 
     for (let i = 0; i < 5; i++) {
-      const out = await gitOf(svc, holds, "/wherever");
+      const out = await gitOf(svc, references, "/wherever");
       expect(out.kind).toBe("failed");
     }
 
@@ -801,11 +801,11 @@ describe("GitDataProvider gitDir resolution cache", () => {
   test("a lane read past the window never resolves; only a declaration does", async () => {
     // A frame reads the lane its view's last declaration took: however often
     // and however late it reads, it neither walks the directory nor takes a
-    // hold (brandon-unfiled-3248.8ro6, 4b).
+    // reference (brandon-unfiled-3248.8ro6, 4b).
     jest.useFakeTimers();
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    const lane = svc.declare(holds, "/repo");
+    const lane = svc.declare(references, "/repo");
     await jest.advanceTimersByTimeAsync(0);
     expect(inner.resolveCalls).toHaveLength(1);
 
@@ -814,27 +814,27 @@ describe("GitDataProvider gitDir resolution cache", () => {
       expect(lane.current()).toMatchObject({ kind: "ok" });
     }
     expect(inner.resolveCalls).toHaveLength(1);
-    expect(holds.size).toBe(1);
+    expect(references.size).toBe(1);
   });
 
-  test("a first declaration knows its repo and holds it in its own turn", () => {
-    const { svc, inner, holds } = makeCache();
+  test("a first declaration knows its repo and references it in its own turn", () => {
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo/sub": "/repo" };
 
-    svc.declare(holds, "/repo/sub");
+    svc.declare(references, "/repo/sub");
 
-    expect(svc.getStats().held).toBe(1);
+    expect(svc.getStats().referenced).toBe(1);
   });
 
   test("projectDir is part of the key, so it cannot be answered by the wrong entry", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/cwd": "/cwd", "/project": "/project" };
     inner.effectiveDirByKey = { "/cwd|/project": "/project" };
 
-    expect(await gitOf(svc, holds, "/cwd")).toMatchObject({
+    expect(await gitOf(svc, references, "/cwd")).toMatchObject({
       kind: "ok",
     });
-    await gitOf(svc, holds, "/cwd", "/project");
+    await gitOf(svc, references, "/cwd", "/project");
 
     expect(inner.resolveCalls).toEqual([
       { workingDir: "/cwd", projectDir: undefined },
@@ -849,15 +849,15 @@ describe("GitDataProvider gitDir resolution cache", () => {
   test("a throwing resolver is answered failed, logged once, and believed for the window", async () => {
     // A throw is the resolver's bug: answered as a failure like any other, so
     // a request waiting on it is answered rather than sent to ask again.
-    const { svc, inner, logs, holds } = makeCache();
+    const { svc, inner, logs, references } = makeCache();
     inner.resolveThrows = true;
 
     for (let i = 0; i < 2; i++) {
-      expect(await gitOf(svc, holds, "/boom")).toEqual(
+      expect(await gitOf(svc, references, "/boom")).toEqual(
         failed("resolver threw: Error: resolver bug", "read"),
       );
     }
-    expect(svc.declare(holds, "/boom").current()).toEqual(
+    expect(svc.declare(references, "/boom").current()).toEqual(
       failed("resolver threw: Error: resolver bug", "read"),
     );
 
@@ -868,13 +868,13 @@ describe("GitDataProvider gitDir resolution cache", () => {
   });
 
   test("close() answers as closed instead of carrying an answer past shutdown", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/nowhere": null };
-    await gitOf(svc, holds, "/nowhere");
+    await gitOf(svc, references, "/nowhere");
     expect(inner.resolveCalls).toHaveLength(1);
 
     svc.close();
-    expect(await gitOf(svc, holds, "/nowhere")).toEqual(
+    expect(await gitOf(svc, references, "/nowhere")).toEqual(
       failed("git cache closed", "read"),
     );
     expect(inner.resolveCalls).toHaveLength(1);
@@ -893,11 +893,11 @@ describe("GitDataProvider PR source", () => {
 
   // A declaration names a repo and nothing of what its home draws: the PR is
   // the repo's, looked up whether or not a PR field is placed.
-  test("a held repo's PR is looked up and attached to its read, with no PR field asked for", async () => {
-    const { svc, inner, holds } = makeCache();
+  test("a referenced repo's PR is looked up and attached to its read, with no PR field asked for", async () => {
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
 
-    const out = await gitOf(svc, holds, "/repo");
+    const out = await gitOf(svc, references, "/repo");
     expect(out.kind).toBe("ok");
     if (out.kind !== "ok") return;
     expect(out.value.pullRequest).toEqual(OPEN_PR);
@@ -905,36 +905,36 @@ describe("GitDataProvider PR source", () => {
   });
 
   test("git refreshes on one key look the PR up no further", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
 
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     for (let i = 0; i < 3; i++) {
       svc.changed("/repo");
       await tick();
     }
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
 
     expect(inner.computeCalls.length).toBeGreaterThanOrEqual(4);
     expect(inner.prCalls).toHaveLength(1);
   });
 
   test("a branch switch is a new key, looked up afresh", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
 
     inner.stubInfo = { ...inner.stubInfo, branch: "feature-a" };
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     inner.stubInfo = { ...inner.stubInfo, branch: "feature-b" };
     svc.changed("/repo");
     await tick();
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
 
     expect(inner.prCalls).toHaveLength(2);
   });
 
   test("a failed forge lookup is attached as failed (surfaced, not dropped) and logged once", async () => {
-    const { svc, inner, logs, holds } = makeCache();
+    const { svc, inner, logs, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.stubPr = {
       kind: "failed",
@@ -943,7 +943,7 @@ describe("GitDataProvider PR source", () => {
     };
 
     for (let i = 0; i < 3; i++) {
-      const out = await gitOf(svc, holds, "/repo");
+      const out = await gitOf(svc, references, "/repo");
       expect(out.kind).toBe("ok");
       if (out.kind !== "ok") return;
       expect(out.value.pullRequest).toEqual({
@@ -956,15 +956,15 @@ describe("GitDataProvider PR source", () => {
   });
 
   test("a re-pointed origin is a new key, looked up afresh", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
 
     inner.stubRemote = ok("git@github.com:acme/widget.git");
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     inner.stubRemote = ok("git@gitlab.com:acme/widget.git");
     svc.changed("/repo");
     await tick();
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
 
     expect(inner.prCalls.map((c) => c.remoteUrl)).toEqual([
       "git@github.com:acme/widget.git",
@@ -973,7 +973,7 @@ describe("GitDataProvider PR source", () => {
   });
 
   test("failed remote read → PR failed (surfaced); no forge call", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.stubRemote = {
       kind: "failed",
@@ -981,7 +981,7 @@ describe("GitDataProvider PR source", () => {
       failedAt: "read",
     };
 
-    const out = await gitOf(svc, holds, "/repo");
+    const out = await gitOf(svc, references, "/repo");
     expect(out.kind).toBe("ok");
     if (out.kind !== "ok") return;
     expect(out.value.pullRequest).toEqual({
@@ -993,11 +993,11 @@ describe("GitDataProvider PR source", () => {
   });
 
   test("no remote (absent) → PR absent; no forge call", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.stubRemote = ABSENT;
 
-    const out = await gitOf(svc, holds, "/repo");
+    const out = await gitOf(svc, references, "/repo");
     expect(out.kind).toBe("ok");
     if (out.kind !== "ok") return;
     expect(out.value.pullRequest).toEqual(ABSENT);
@@ -1006,11 +1006,11 @@ describe("GitDataProvider PR source", () => {
 
   test("a failed lookup is retried after 45 s, a found one after 5 min", async () => {
     jest.useFakeTimers();
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.stubPr = { kind: "failed", reason: "gh: network", failedAt: "read" };
 
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     expect(inner.prCalls).toHaveLength(1);
     inner.stubPr = OPEN_PR;
     await jest.advanceTimersByTimeAsync(PR_PERIOD.failedMs - 1);
@@ -1028,11 +1028,11 @@ describe("GitDataProvider PR source", () => {
   // first answer that is not a failure returns the key to its ordinary period.
   test("failed lookups back off, doubling to the ok period; a success resets them", async () => {
     jest.useFakeTimers();
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.stubPr = { kind: "failed", reason: "gh: network", failedAt: "read" };
 
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     let calls = 1;
     for (const waitMs of [
       PR_PERIOD.failedMs,
@@ -1059,11 +1059,11 @@ describe("GitDataProvider PR source", () => {
   });
 
   test("lookups across repos never exceed the cap in flight, and every repo is looked up", async () => {
-    const { svc, inner, holds } = makeCache({ maxPrLookups: 2 });
+    const { svc, inner, references } = makeCache({ maxPrLookups: 2 });
     inner.repoRootByDir = { "/a": "/a", "/b": "/b", "/c": "/c" };
     inner.prGate = deferred();
 
-    for (const dir of ["/a", "/b", "/c"]) svc.declare(holds, dir);
+    for (const dir of ["/a", "/b", "/c"]) svc.declare(references, dir);
     await tick(10);
     expect(inner.prCalls).toHaveLength(2);
 
@@ -1076,13 +1076,13 @@ describe("GitDataProvider PR source", () => {
     ]);
   });
 
-  test("a PR whose repo nobody holds is not looked up on its period", async () => {
+  test("a PR whose repo nobody references is not looked up on its period", async () => {
     jest.useFakeTimers();
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
 
-    await gitOf(svc, holds, "/repo");
-    holds.declare(() => {});
+    await gitOf(svc, references, "/repo");
+    references.declare(() => {});
     await jest.advanceTimersByTimeAsync(PR_PERIOD.okMs * 3);
     expect(inner.prCalls).toHaveLength(1);
     expect(inner.computeCalls).toHaveLength(1);
@@ -1098,15 +1098,15 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
   });
 
   test("a failed resolution is logged once, by the resolution; reads of it log nothing", async () => {
-    const { svc, inner, logs, holds } = makeCache();
+    const { svc, inner, logs, references } = makeCache();
     inner.resolveFailure = "git rev-parse: timeout";
 
     for (let i = 0; i < 3; i++) {
-      expect(await gitOf(svc, holds, "/slow")).toEqual(
+      expect(await gitOf(svc, references, "/slow")).toEqual(
         failed("git rev-parse: timeout", "read"),
       );
     }
-    svc.declare(new Holds(), "/slow").current();
+    svc.declare(new References(), "/slow").current();
     await tick();
     expect(logs).toEqual([
       "git resolve failed (/slow): git rev-parse: timeout",
@@ -1114,20 +1114,20 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
   });
 
   test("a declaration into a closed home throws, for the session's declaration to report", () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
-    holds.close();
-    expect(() => svc.declare(holds, "/repo")).toThrow(
-      "hold taken after close: git:/repo",
+    references.close();
+    expect(() => svc.declare(references, "/repo")).toThrow(
+      "reference taken after close: git:/repo",
     );
   });
 
   test("a branch switch never pairs the new branch with the old branch's PR", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     const onA = { ...inner.stubInfo, branch: "a" };
     inner.stubInfo = onA;
-    const first = await gitOf(svc, holds, "/repo");
+    const first = await gitOf(svc, references, "/repo");
     if (first.kind !== "ok") throw new Error("first read failed");
     const prA = first.value.pullRequest;
 
@@ -1139,7 +1139,7 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
     inner.prGate = deferred();
     svc.changed("/repo");
     await tick();
-    expect(await gitOf(svc, holds, "/repo")).toEqual(
+    expect(await gitOf(svc, references, "/repo")).toEqual(
       ok({ ...onA, pullRequest: prA }),
     );
 
@@ -1147,13 +1147,13 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
     inner.remoteGate.resolve();
     await tick();
     // b's PR is a key never answered, which a request waits for.
-    const now = svc.declare(holds, "/repo").current();
+    const now = svc.declare(references, "/repo").current();
     expect(now.kind === "ok" && now.value.pullRequest).toMatchObject({
       kind: "pending",
       why: "unread",
     });
     let read: Outcome<GitInfo> | null = null;
-    void gitOf(svc, holds, "/repo").then((out) => (read = out));
+    void gitOf(svc, references, "/repo").then((out) => (read = out));
     await tick();
     expect(read).toBeNull();
     inner.prGate.resolve();
@@ -1163,9 +1163,9 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
 
   test("a hanging PR lookup holds back neither a change's re-read nor the period", async () => {
     jest.useFakeTimers();
-    const { svc, inner, holds } = makeCache({ periodMs: 1_000 });
+    const { svc, inner, references } = makeCache({ periodMs: 1_000 });
     inner.repoRootByDir = { "/repo": "/repo" };
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
 
     inner.stubInfo = { ...inner.stubInfo, branch: "b" };
     inner.prGate = deferred();
@@ -1187,7 +1187,7 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
   test("a refresh that throws reaches the clock as its pass's, and the repo keeps its period", async () => {
     jest.useFakeTimers();
     const threw: Array<{ task: string; thrown: unknown }> = [];
-    const { svc, inner, logs, holds } = makeCache({
+    const { svc, inner, logs, references } = makeCache({
       periodMs: 1_000,
       throwOn: "outcome=failed",
       report: (task, thrown) => threw.push({ task, thrown }),
@@ -1195,7 +1195,7 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.infoFailure = "git status: boom";
 
-    void gitOf(svc, holds, "/repo");
+    void gitOf(svc, references, "/repo");
     await jest.advanceTimersByTimeAsync(0);
     expect(threw).toEqual([
       { task: "git refresh /repo", thrown: new Error("logger bug") },
@@ -1215,11 +1215,11 @@ describe("GitDataProvider PR keys, drops and refresh events", () => {
   });
 
   test("a branch switched back to is answered from its own key's last lookup, with no new one", async () => {
-    const { svc, inner, logs, holds } = makeCache();
+    const { svc, inner, logs, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     const onA = { ...inner.stubInfo, branch: "a" };
     inner.stubInfo = onA;
-    const first = await gitOf(svc, holds, "/repo");
+    const first = await gitOf(svc, references, "/repo");
     if (first.kind !== "ok") throw new Error("first read failed");
 
     inner.stubInfo = { ...onA, branch: "b" };
@@ -1230,7 +1230,7 @@ describe("GitDataProvider PR keys, drops and refresh events", () => {
     svc.changed("/repo");
     await tick();
 
-    expect(await gitOf(svc, holds, "/repo")).toEqual(
+    expect(await gitOf(svc, references, "/repo")).toEqual(
       ok({ ...onA, pullRequest: first.value.pullRequest }),
     );
     expect(inner.prCalls).toHaveLength(2);
@@ -1242,11 +1242,11 @@ describe("GitDataProvider PR keys, drops and refresh events", () => {
   });
 
   test("a first read out when the cache closes is answered, never left waiting", async () => {
-    const { svc, inner, holds } = makeCache();
+    const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     inner.infoGate = deferred();
 
-    const read = gitOf(svc, holds, "/repo");
+    const read = gitOf(svc, references, "/repo");
     await tick();
     svc.close();
     expect(await read).toEqual(failed("git state dropped: /repo", "read"));
@@ -1255,9 +1255,9 @@ describe("GitDataProvider PR keys, drops and refresh events", () => {
 
   test("a pass the period started says so on its refresh event", async () => {
     jest.useFakeTimers();
-    const { svc, inner, logs, holds } = makeCache({ periodMs: 1_000 });
+    const { svc, inner, logs, references } = makeCache({ periodMs: 1_000 });
     inner.repoRootByDir = { "/repo": "/repo" };
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     await jest.advanceTimersByTimeAsync(1_000);
 
     expect(logs.filter((l) => l.startsWith("git refresh /repo"))).toEqual([
@@ -1275,7 +1275,7 @@ describe("GitDataProvider PR keys, drops and refresh events", () => {
 // leaks native memory (libuv's FSEvents reschedule), so a repo's watch must
 // outlive the values read from it — a refresh or a change replaces the value,
 // never the watch.
-describe("GitDataProvider holds a repo's watch across its values", () => {
+describe("GitDataProvider keeps a reference to the repo's watch across its values", () => {
   function counted(opts: { maxRepos?: number; periodMs?: number } = {}) {
     const inner = new StubGitService(unscriptedLauncher());
     const counters = {
@@ -1308,9 +1308,9 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
   test("refreshes and changes never close or reopen the watch", async () => {
     const { svc, inner, counters, watchers } = counted();
     inner.repoRootByDir["/repo"] = "/repo";
-    const holds = new Holds();
+    const references = new References();
 
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     for (let i = 0; i < 5; i++) {
       svc.changed("/repo");
       await tick();
@@ -1330,8 +1330,8 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
   });
 
   // Git writes HEAD and index by renaming a `.lock` file over them. A watch
-  // held across refreshes must hear every such replacement, not just the first.
-  test("the held watch hears every lock-file rename over index and HEAD", async () => {
+  // referenced across refreshes must hear every such replacement, not just the first.
+  test("the referenced watch hears every lock-file rename over index and HEAD", async () => {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), "git-cache-576q-"));
     const gitDir = path.join(repo, ".git");
     // A git directory always holds `refs/heads`, and the repo's watch covers
@@ -1347,13 +1347,13 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
     const { svc, inner, counters } = counted();
     inner.repoRootByDir[repo] = repo;
     try {
-      await gitOf(svc, new Holds(), repo);
+      await gitOf(svc, new References(), repo);
       // FSEvents drops what lands before its stream is armed, and a
       // declaration opens the watch in the same turn it resolves, so each
       // rename is re-applied until the watch hears it. The change count is
       // the only observation, and it only grows: a rename a round left in
       // flight may land later, so each is at-least, and what the five prove
-      // is that the held watch keeps delivering through every one of them.
+      // is that the referenced watch keeps delivering through every one of them.
       const renames = ["index", "index", "HEAD", "index", "HEAD"];
       for (const [i, name] of renames.entries()) {
         const before = svc.getStats().changes;
@@ -1379,7 +1379,7 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
   });
 
   // A directory watch binds an inode, not a path: on Linux a git directory
-  // deleted and recreated at its path is a new one the held watch never hears.
+  // deleted and recreated at its path is a new one the referenced watch never hears.
   // The period's pass derives the watch again and rebinds it, so a rename in
   // the recreated directory is heard. (On a healthy macOS FSEvents follows the
   // path, so the rebind is a harmless reopen; CI's Linux runner is what
@@ -1403,7 +1403,7 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
     const watchMoves = () =>
       passes(logs).map((l) => / watch=(\w+) /.exec(l)![1]);
     try {
-      await gitOf(svc, new Holds(), repo);
+      await gitOf(svc, new References(), repo);
       expect(counters.watchersOpened).toBe(1);
 
       // The worktree is removed and one of the same name added.
@@ -1441,7 +1441,7 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
     jest.useFakeTimers();
     const { svc, inner, counters, watchers, logs } = counted();
     inner.repoRootByDir["/repo"] = "/repo";
-    await gitOf(svc, new Holds(), "/repo");
+    await gitOf(svc, new References(), "/repo");
     await jest.advanceTimersByTimeAsync(GIT_PERIOD_MS * 3);
 
     expect(passes(logs)).toHaveLength(4);
@@ -1459,10 +1459,10 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
   });
 
   // The pass between a worktree's removal and its re-add finds the git
-  // directory gone. It keeps the watch it holds rather than trade it for a
-  // refused slot: on macOS FSEvents keeps a held watch on its path, and on
+  // directory gone. It keeps the watch it references rather than trade it for a
+  // refused slot: on macOS FSEvents keeps a referenced watch on its path, and on
   // every platform the period rebinds once a directory is there again.
-  test("a pass over a repo whose git directory is gone keeps the held watch until one is there to bind", async () => {
+  test("a pass over a repo whose git directory is gone keeps the referenced watch until one is there to bind", async () => {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), "git-cache-gone-"));
     const gitDir = path.join(repo, ".git");
     const create = () => {
@@ -1475,10 +1475,10 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
     const watchMoves = () =>
       passes(logs).map((l) => / watch=(\w+) /.exec(l)![1]);
     try {
-      await gitOf(svc, new Holds(), repo);
+      await gitOf(svc, new References(), repo);
       expect(counters.watchersOpened).toBe(1);
 
-      // The removal fires the held watch where the OS delivers it, so the
+      // The removal fires the referenced watch where the OS delivers it, so the
       // passes over the gap number one or more; every one keeps the watch.
       fs.rmSync(gitDir, { recursive: true, force: true });
       svc.changed(repo);
@@ -1489,7 +1489,7 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
         watchersClosed: 0,
         watchRefusals: 0,
         watchErrors: 0,
-        // The refs tree, held while the path is empty.
+        // The refs tree, referenced while the path is empty.
         dirWatchesOpened: 1,
         dirWatchesClosed: 0,
       });
@@ -1530,7 +1530,7 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
     inner.repoRootByDir[repo] = repo;
     inner.gitDirByDir[repo] = loop;
     try {
-      const outcome = await gitOf(svc, new Holds(), repo);
+      const outcome = await gitOf(svc, new References(), repo);
       expect(outcome.kind).toBe("ok");
       await until(() => passes(logs).length >= 2, "a period pass landed");
       expect(logs.some((l) => l.startsWith("git refresh threw"))).toBe(false);
@@ -1559,10 +1559,10 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
     const { svc, inner, counters } = counted({ maxRepos: 1 });
     inner.repoRootByDir = { "/a": "/a", "/b": "/b" };
 
-    const holdsA = new Holds();
+    const holdsA = new References();
     await gitOf(svc, holdsA, "/a");
     holdsA.declare(() => {});
-    await gitOf(svc, new Holds(), "/b"); // evicts /a, its watch's only holder
+    await gitOf(svc, new References(), "/b"); // evicts /a, its watch's only holder
 
     // Neither stub repo is on disk: two refused slots, one closed.
     expect(counters).toEqual({
@@ -1577,16 +1577,16 @@ describe("GitDataProvider holds a repo's watch across its values", () => {
     expect(counters.watchersClosed).toBe(2);
   });
 
-  test("a repo that disappears reads absent and keeps its watch while held", async () => {
+  test("a repo that disappears reads absent and keeps its watch while referenced", async () => {
     const { svc, inner, counters } = counted();
     inner.repoRootByDir["/repo"] = "/repo";
-    const holds = new Holds();
+    const references = new References();
 
-    await gitOf(svc, holds, "/repo");
+    await gitOf(svc, references, "/repo");
     inner.repoRootByDir["/repo"] = null; // the worktree was removed
     svc.changed("/repo");
     await tick();
-    const gone = await gitOf(svc, holds, "/repo");
+    const gone = await gitOf(svc, references, "/repo");
 
     expect(gone.kind).toBe("absent");
     expect(svc.getStats().size).toBe(1);

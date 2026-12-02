@@ -26,7 +26,7 @@ import {
   HOST_PERIOD_MS,
 } from "../src/daemon/cache/host-identity";
 import { RefreshLedger } from "../src/utils/refresh-ledger";
-import { Holds } from "../src/utils/holds";
+import { References } from "../src/utils/references";
 import { type EffectiveGlobals } from "../src/config/effective-globals";
 import { globalsFor } from "../scripts/lib/draw-fixtures/selection";
 import type { ClientHints } from "../src/daemon/foundations/protocol";
@@ -125,16 +125,16 @@ describe("the host's sources", () => {
       ["host.name", 0],
       ["host.user", 0],
     ]);
-    const holds = new Holds();
-    host.declareName(holds);
-    host.declareUser(holds);
+    const references = new References();
+    host.declareName(references);
+    host.declareUser(references);
     await new Promise((r) => setImmediate(r));
     expect(counts()).toEqual([
       ["host.name", 1],
       ["host.user", 1],
     ]);
-    expect(host.held()).toBe(2);
-    holds.close();
+    expect(host.referencedCount()).toBe(2);
+    references.close();
     host.close();
   });
 
@@ -149,10 +149,10 @@ describe("the host's sources", () => {
       ledger,
       reads: { hostname: () => hostname, username: () => "u" },
     });
-    const holds = new Holds();
+    const references = new References();
     try {
-      const name = host.declareName(holds);
-      host.declareUser(holds);
+      const name = host.declareName(references);
+      host.declareUser(references);
       await jest.advanceTimersByTimeAsync(0);
       expect(name.current()).toEqual({ kind: "ok", value: "before" });
 
@@ -164,7 +164,7 @@ describe("the host's sources", () => {
         ["host.user", { first: 1, period: 1, change: 0, supersede: 0 }],
       ]);
     } finally {
-      holds.close();
+      references.close();
       host.close();
       jest.useRealTimers();
     }

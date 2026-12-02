@@ -13,7 +13,7 @@ import {
   ridesStream,
   type Invalidation,
   type WatchTargets,
-  type HeldWatch,
+  type WatchReference,
   type WatchSpec,
   type WatchMove,
   type WatcherHandle,
@@ -40,19 +40,19 @@ const defaultLogger: WatcherLogger = (_level, message) => debug(message);
 // across modules would leak FDs and miss cleanup at shutdown.
 //
 // [LAW:single-enforcer] It shares and refcounts; it bounds nothing. Each
-// consumer bounds what it holds (the git cache's entries, the render cache's
+// consumer bounds what it references (the git cache's entries, the render cache's
 // MAX_ENTRIES), so a slot
-// closes only when its last holder releases it — never under a holder that
-// still holds it (brandon-unfiled-3248.576q: an LRU cap here closed watches
-// whose holders kept handles to nothing).
+// closes only when its last reader releases it — never under a reader that
+// still references it (brandon-unfiled-3248.576q: an LRU cap here closed watches
+// whose readers kept handles to nothing).
 //
 // Opening or closing a DIRECTORY watch is not free on macOS: libuv ≤ 1.53.0
 // rebuilds its one FSEvents stream and leaks a CFString per watched directory
-// each time (fixed upstream in libuv 9ac5b3cee0). Hold a watch for as long as
+// each time (fixed upstream in libuv 9ac5b3cee0). Reference a watch for as long as
 // its target matters, not for as long as one value derived from it.
 //
-// Nor is holding one free, so a polled path opens none: one sweep lstats every
-// polled path each period. An acquire or follow uses the holder's entry when
+// Keeping a watch open also costs resources, so a polled path opens none: one sweep lstats every
+// polled path each period. An acquire or follow uses the reader's entry when
 // it has one, or lstats the path once, whatever happens in the tree around them.
 
 // [LAW:one-source-of-truth] Exported: the invalidation-debounce floor is the
@@ -66,7 +66,7 @@ export const DEBOUNCE_MS = 50;
 export const POLL_MS = 1000;
 
 // A debounce window's invalidation while it gathers: its paths are the
-// registry's own until the window closes and hands them to the holders.
+// registry's own until the window closes and hands them to the readers.
 type Gathering =
   | Exclude<Invalidation, { kind: "changed" }>
   | { readonly kind: "changed"; readonly paths: Set<string> };
@@ -94,7 +94,7 @@ export const systemWatchDirectory: WatchDirectory = (
   );
 
 // [LAW:types-are-the-program] A directory watch listens or is deaf, never
-// both. A listening one holds its handle and the folder it bound, read before
+// both. A listening one references its handle and the folder it bound, read before
 // the open, so a folder replaced while it opens reads as moved at the next
 // judgment, never as the one the handle bound.
 type DirState =
@@ -122,7 +122,7 @@ interface Listener {
 }
 
 // [LAW:single-enforcer] One record per polled path, shared by every slot that
-// names it: what the last sweep found and who hears it change. A holder's
+// names it: what the last sweep found and who hears it change. A reader's
 // own observation takes precedence for the first sweep that follows its read.
 interface PolledPath {
   readonly path: string;
@@ -130,7 +130,7 @@ interface PolledPath {
   readonly slots: Set<WatcherSlot>;
 }
 
-interface Holder {
+interface WatchRegistration {
   readonly onInvalidate: (invalidation: Invalidation) => void;
   readonly observed: Map<string, string>;
 }
@@ -145,26 +145,26 @@ interface InvalidationWindow {
 
 interface WatcherSlot {
   readonly key: string;
-  // The directories it was acquired for, and the watch it holds on each
+  // The directories it was acquired for, and the watch it references on each
   // directory they name now, by the watch's id.
   readonly targets: readonly DirTarget[];
   readonly listeners: Map<string, Listener>;
   readonly polled: PolledPath[];
-  // [LAW:single-enforcer] Each acquire is a holder with its own callback, and
-  // every window reaches every holder: `watch_file` sources in a directory
+  // [LAW:single-enforcer] Each acquire is a reader with its own callback, and
+  // every window reaches every reader: `watch_file` sources in a directory
   // home and in each session's view share one key.
-  readonly holders: Set<Holder>;
+  readonly references: Set<WatchRegistration>;
   readonly window: InvalidationWindow;
 }
 
 // [LAW:nothing-unseen] Two kinds of fact. A slot is a consumer's watch:
 // `watchersOpened` counts slots whose every OS directory watch listened at
 // acquire, `watchRefusals` slots with one deaf then, and `watchersClosed`
-// every slot released, so the slots held now are opened plus refusals less
+// every slot released, so the slots referenced now are opened plus refusals less
 // closed. A directory watch is an OS handle, which is what the cost scales
 // with on macOS: `dirWatchesOpened` counts each open, `dirWatchesClosed` each
 // close (a reopen's included), and `watchErrors` each error a handle reported.
-// A polled path holds no handle and counts in none of them.
+// A polled path references no handle and counts in none of them.
 export interface WatcherCounters {
   watchersOpened: number;
   watchersClosed: number;
@@ -185,7 +185,7 @@ function folded(window: Gathering, next: Gathering): Gathering {
   return window;
 }
 
-// A window as its holders hear it: its paths a list in one order, so two
+// A window as its readers hear it: its paths a list in one order, so two
 // windows that heard the same paths are equal values.
 const heardOf = (window: Gathering): Invalidation =>
   window.kind === "changed"
@@ -205,13 +205,13 @@ const failedOf = (d: Deafness): Gathering => ({
 // [LAW:one-source-of-truth] A directory's state is its current handle's to
 // speak for. A reopen closes and replaces the handle, and an event or error
 // already on its way from the closed one reports a directory that is gone.
-const heldBy = (
+const watchedBy = (
   state: DirState,
   handle: DirectoryHandle,
 ): state is Extract<DirState, { kind: "listening" }> =>
   state.kind === "listening" && state.handle === handle;
 
-// An entry no read gives: a path holding it differs at the next sweep.
+// An entry no read gives: a path referencing it differs at the next sweep.
 const UNSEEN: unique symbol = Symbol("unseen");
 const NO_OBSERVATIONS: FileObservations = new Map();
 
@@ -222,21 +222,21 @@ const isBelow = (at: string, root: string): boolean =>
   at.startsWith(root + path.sep);
 
 // The directories below `at` as they are now, by listing directories, never
-// through a link. `trusted` keeps the watches held under a directory already
-// held at `at`'s own level as they are, since only `at`'s own listing moved;
+// through a link. `trusted` keeps the watches referenced under a directory already
+// referenced at `at`'s own level as they are, since only `at`'s own listing moved;
 // below a directory new here, everything is listed. A directory with nothing
 // at its path, or a file there now, has nothing below it: it left, as a pruned
 // ref prefix does. [LAW:no-silent-failure] Any other directory that cannot be
 // listed is named in `unlisted`, and what is below it is unknown, not gone, so
-// the watches held there stay.
+// the watches referenced there stay.
 function dirsBelow(
   at: string,
-  held: ReadonlySet<string>,
+  watchedPaths: ReadonlySet<string>,
   trusted: boolean,
   unlisted: string[],
 ): string[] {
-  const heldIn = (dir: string) =>
-    [...held].filter((p) => p === dir || isBelow(p, dir));
+  const watchedIn = (dir: string) =>
+    [...watchedPaths].filter((p) => p === dir || isBelow(p, dir));
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(at, { withFileTypes: true });
@@ -244,15 +244,15 @@ function dirsBelow(
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "ENOTDIR") return [];
     unlisted.push(at);
-    return [...held].filter((p) => isBelow(p, at));
+    return [...watchedPaths].filter((p) => isBelow(p, at));
   }
   return entries
     .filter((e) => e.isDirectory())
     .flatMap((e) => {
       const below = path.join(at, e.name);
-      return trusted && held.has(below)
-        ? heldIn(below)
-        : [below, ...dirsBelow(below, held, false, unlisted)];
+      return trusted && watchedPaths.has(below)
+        ? watchedIn(below)
+        : [below, ...dirsBelow(below, watchedPaths, false, unlisted)];
     });
 }
 
@@ -304,15 +304,15 @@ export class WatcherRegistry {
     ) => this.acquired(key, targets, onInvalidate, observed, window);
     return {
       acquire,
-      follow: (held, spec, onInvalidate, observed = NO_OBSERVATIONS) =>
-        this.followed(held, spec, observed, (key, targets) =>
+      follow: (reference, spec, onInvalidate, observed = NO_OBSERVATIONS) =>
+        this.followed(reference, spec, observed, (key, targets) =>
           acquire(key, targets, onInvalidate, observed),
         ),
     };
   }
 
   // Acquire (or share) the watch keyed by `key`. Every acquire of a key is a
-  // holder of one slot, and each holder's callback hears every window.
+  // reader of one slot, and each reader's callback hears every window.
   // `targets` from the first acquire wins; subsequent acquires keep the
   // original target set (consumers must use a fresh key if they need different
   // targets). A consumer that needs no more than "something changed" ignores
@@ -378,34 +378,34 @@ export class WatcherRegistry {
     const slot =
       shared ??
       this.opened(key, targets, window ?? { pending: null }, observed);
-    const holder: Holder = { onInvalidate, observed: new Map() };
-    slot.holders.add(holder);
-    const handle = this.makeHandle(slot, holder);
+    const reference: WatchRegistration = { onInvalidate, observed: new Map() };
+    slot.references.add(reference);
+    const handle = this.makeHandle(slot, reference);
     handle.observed(observed);
     return handle;
   }
 
-  // The held watch following `spec` (`followWatch`).
+  // The referenced watch following `spec` (`followWatch`).
   follow(
-    held: HeldWatch | null,
+    reference: WatchReference | null,
     spec: WatchSpec,
     onInvalidate: (invalidation: Invalidation) => void,
     observed = NO_OBSERVATIONS,
-  ): { readonly watch: HeldWatch; readonly move: WatchMove } {
-    return this.followed(held, spec, observed, (key, targets) =>
+  ): { readonly watch: WatchReference; readonly move: WatchMove } {
+    return this.followed(reference, spec, observed, (key, targets) =>
       this.acquire(key, targets, onInvalidate, observed),
     );
   }
 
   private followed(
-    held: HeldWatch | null,
+    reference: WatchReference | null,
     spec: WatchSpec,
     observed: FileObservations,
     acquire: Parameters<typeof followWatch>[2],
-  ): { readonly watch: HeldWatch; readonly move: WatchMove } {
-    const followed = followWatch(held, spec, acquire);
+  ): { readonly watch: WatchReference; readonly move: WatchMove } {
+    const followed = followWatch(reference, spec, acquire);
     // A rebound acquired, which sighted. A kept watch whose slot is gone (the
-    // registry closed, or the holder released it) polls nothing to sight.
+    // registry closed, or the reader released it) polls nothing to sight.
     if (followed.move === "kept") {
       this.sighted(this.slots.get(followed.watch.key)?.polled ?? [], observed);
       followed.watch.handle.observed(observed);
@@ -413,15 +413,15 @@ export class WatcherRegistry {
     return followed;
   }
 
-  // [LAW:no-ambient-temporal-coupling] A holder acquiring or following may
+  // [LAW:no-ambient-temporal-coupling] A reader acquiring or following may
   // have read a polled path since the last sweep, and read a state no sweep
   // saw. Where the disk differs from the swept entry now, the next sweep
   // fires it whatever it reads, so a change undone before the sweep is still
   // heard. Only the sweep fires, so the work a path drives stays once a
-  // period; a change undone before the holder acquired or followed is one no
+  // period; a change undone before the reader acquired or followed is one no
   // poll sees.
   // [LAW:escape-local-minima] exception: a child that does its own reads
-  // cannot supply descriptor evidence to its parent. Its hold still compares
+  // cannot supply descriptor evidence to its parent. Its reference still compares
   // against the registry's best available observation.
   private sighted(
     records: readonly PolledPath[],
@@ -447,7 +447,7 @@ export class WatcherRegistry {
       targets: targets.dirs,
       listeners: new Map(),
       polled: [],
-      holders: new Set(),
+      references: new Set(),
       window,
     };
     this.reconciled(slot, "acquire", null);
@@ -481,21 +481,21 @@ export class WatcherRegistry {
   private dirsOf(
     targets: readonly DirTarget[],
     heardIn: string | null,
-    held: ReadonlySet<string>,
+    watchedPaths: ReadonlySet<string>,
     unlisted: string[],
   ): DirTarget[] {
     return targets.flatMap((target) => {
       if (target.recursive !== true || !this.nodeWalksTrees) return [target];
       const at = heardIn ?? target.path;
       if (at !== target.path && !isBelow(at, target.path)) return [];
-      const below = dirsBelow(at, held, heardIn !== null, unlisted);
+      const below = dirsBelow(at, watchedPaths, heardIn !== null, unlisted);
       return [...(heardIn === null ? [at] : []), ...below].map((dir) => ({
         path: dir,
       }));
     });
   }
 
-  // [LAW:dataflow-not-control-flow] A slot holds a watch on exactly the
+  // [LAW:dataflow-not-control-flow] A slot references a watch on exactly the
   // directories its targets name now, below the directory listed again: one
   // it lacks joins, one no longer named leaves. Run whole at its acquire and
   // on every period, and for the directory each event its watches hear is
@@ -505,10 +505,12 @@ export class WatcherRegistry {
     cause: string,
     heardIn: string | null,
   ): void {
-    const held = new Set([...slot.listeners.values()].map((l) => l.dir.path));
+    const watchedPaths = new Set(
+      [...slot.listeners.values()].map((l) => l.dir.path),
+    );
     const unlisted: string[] = [];
     const named = new Map(
-      this.dirsOf(slot.targets, heardIn, held, unlisted).map((t) => [
+      this.dirsOf(slot.targets, heardIn, watchedPaths, unlisted).map((t) => [
         dirId(t),
         t,
       ]),
@@ -527,14 +529,14 @@ export class WatcherRegistry {
         const listener: Listener = { slot, dir };
         dir.listeners.add(listener);
         slot.listeners.set(id, listener);
-        // [LAW:no-silent-failure] A directory joining a slot its holders
+        // [LAW:no-silent-failure] A directory joining a slot its readers
         // already hear, refused, reaches them as a failure does.
-        if (slot.holders.size > 0 && dir.state.kind === "deaf")
+        if (slot.references.size > 0 && dir.state.kind === "deaf")
           this.fire(slot, failedOf(dir.state.deafness));
       }
-    // [LAW:no-silent-failure] A held directory that cannot be listed hides
+    // [LAW:no-silent-failure] A referenced directory that cannot be listed hides
     // whatever is made below it, so it is opened again: its open refuses it as
-    // the OS answers, logged, on the handle, told to its holders and retried
+    // the OS answers, logged, on the handle, told to its readers and retried
     // on the period, while the watches below it stay.
     for (const at of unlisted) {
       const dir = this.dirs.get(dirId({ path: at }));
@@ -574,14 +576,14 @@ export class WatcherRegistry {
   }
 
   // [LAW:single-enforcer] The one rule that a directory watch names the
-  // folder at its path, applied whenever a holder acquires the directory,
+  // folder at its path, applied whenever a reader acquires the directory,
   // whenever an event says the folder there moved, and on every period
   // (`judge`). A deaf one is opened again; a listening one whose path holds
   // another folder than the one it bound (removed and made again, or a strict
   // ancestor renamed away and another tree put at its path: inotify hears the
   // old inode, and the bound folder is what an event naming the directory is
   // judged against) is reopened in place. A path that binds nothing right now
-  // keeps the listening handle, as `follow` keeps a held watch: a macOS watch
+  // keeps the listening handle, as `follow` keeps a referenced watch: a macOS watch
   // on the path hears the folder come back.
   private judged(dir: DirWatch, cause: string): void {
     if (dir.state.kind === "deaf") {
@@ -599,7 +601,7 @@ export class WatcherRegistry {
   // handle for (a strict ancestor renamed away and another tree put at its
   // path: inotify reports a directory's own removal or self-move, never its
   // parent's), and the retry of a directory the OS refused or whose handle
-  // errored while no holder newly acquires it. A directory staying as it is
+  // errored while no reader newly acquires it. A directory staying as it is
   // costs one stat, or one refused open, and tells nothing; a tree heard
   // directory by directory costs a listing of each directory too.
   judge(): void {
@@ -611,7 +613,7 @@ export class WatcherRegistry {
   // [LAW:no-silent-failure] Every slot on the directory hears it change
   // state. Going deaf, or deaf for another reason, it hears the fault.
   // Listening again, it hears an `unknown` window: whatever changed while the
-  // directory was deaf or bound to another folder went unheard, and a holder
+  // directory was deaf or bound to another folder went unheard, and a reader
   // that re-derives on it reports its fault cleared. Deaf for the same reason
   // is no change and tells nothing.
   private reopen(dir: DirWatch, cause: string): void {
@@ -653,7 +655,7 @@ export class WatcherRegistry {
         const dir = dirOf();
         this.logger("warn", `watcher error ${at}: ${e.message}`);
         if (this.counters) this.counters.watchErrors++;
-        if (!heldBy(dir.state, handle)) return;
+        if (!watchedBy(dir.state, handle)) return;
         this.closeHandle(at, handle, "error");
         const deafness: Deafness = {
           kind: "failed",
@@ -693,7 +695,7 @@ export class WatcherRegistry {
     changed: string | null,
   ): void {
     const { state } = dir;
-    if (!heldBy(state, handle)) return;
+    if (!watchedBy(state, handle)) return;
     this.tell(dir, namedOf(dir.path, changed));
     if (
       changed === path.basename(dir.path) &&
@@ -708,11 +710,11 @@ export class WatcherRegistry {
     for (const { slot } of dir.listeners) this.fire(slot, invalidation);
   }
 
-  // [LAW:no-silent-failure] Every holder hears the window, whatever one before
+  // [LAW:no-silent-failure] Every reader hears the window, whatever one before
   // it threw: each hearing is a clock task named for its watch, so what it
   // throws reaches the bar as that watch's, in its own words.
-  // [LAW:no-ambient-temporal-coupling] A slot an earlier holder closed, or a
-  // holder it released, hears nothing: each is judged as its turn comes.
+  // [LAW:no-ambient-temporal-coupling] A slot an earlier reader closed, or a
+  // reader it released, hears nothing: each is judged as its turn comes.
   private deliver(
     changes: ReadonlyMap<WatcherSlot, Gathering>,
     completed: (() => void) | undefined,
@@ -720,9 +722,9 @@ export class WatcherRegistry {
     for (const [changed, gathered] of changes) {
       if (this.slots.get(changed.key) !== changed) continue;
       const heard = heardOf(gathered);
-      for (const holder of changed.holders)
-        this.clock.detach(`watch ${changed.key} holder`, () =>
-          holder.onInvalidate(heard),
+      for (const reference of changed.references)
+        this.clock.detach(`watch ${changed.key} reader`, () =>
+          reference.onInvalidate(heard),
         );
     }
     completed?.();
@@ -757,7 +759,10 @@ export class WatcherRegistry {
     );
   }
 
-  private makeHandle(slot: WatcherSlot, holder: Holder): WatcherHandle {
+  private makeHandle(
+    slot: WatcherSlot,
+    reference: WatchRegistration,
+  ): WatcherHandle {
     return {
       get deaf() {
         return [...slot.listeners.values()].flatMap(({ dir }) =>
@@ -767,15 +772,16 @@ export class WatcherRegistry {
       // [LAW:one-source-of-truth] The slot's OS watches are what ride it.
       ridesStream: slot.listeners.size > 0,
       observed: (files) => {
-        if (!slot.holders.has(holder)) return;
-        holder.observed.clear();
+        if (!slot.references.has(reference)) return;
+        reference.observed.clear();
         for (const { path } of slot.polled) {
           const seen = files.get(path);
-          if (seen !== undefined) holder.observed.set(path, seen);
+          if (seen !== undefined) reference.observed.set(path, seen);
         }
       },
       release: () => {
-        if (!slot.holders.delete(holder) || slot.holders.size > 0) return;
+        if (!slot.references.delete(reference) || slot.references.size > 0)
+          return;
         if (this.slots.get(slot.key) !== slot) return;
         this.closeSlot(slot, "last release");
         this.slots.delete(slot.key);
@@ -869,9 +875,9 @@ export class WatcherRegistry {
       record.entry = now;
       for (const slot of record.slots) {
         let changed = false;
-        for (const holder of slot.holders) {
-          const seen = holder.observed.get(record.path) ?? previous;
-          holder.observed.delete(record.path);
+        for (const reference of slot.references) {
+          const seen = reference.observed.get(record.path) ?? previous;
+          reference.observed.delete(record.path);
           changed ||= now !== seen;
         }
         if (changed)
@@ -880,7 +886,7 @@ export class WatcherRegistry {
     }
   }
 
-  // The slots held now.
+  // The slots referenced now.
   size(): number {
     return this.slots.size;
   }
@@ -896,7 +902,7 @@ export class WatcherRegistry {
       .length;
   }
 
-  // Every directory a held watch targets.
+  // Every directory a referenced watch targets.
   watchedDirs(): string[] {
     return [...this.dirs.values()].map((d) => d.path);
   }

@@ -36,7 +36,7 @@ import { SessionUsageStore } from "../src/daemon/cache/session-usage-store";
 import { settledPrices } from "./helpers/prices";
 import { RefreshLedger } from "../src/utils/refresh-ledger";
 import type { ClaudeHookData } from "../src/utils/claude";
-import { Holds } from "../src/utils/holds";
+import { References } from "../src/utils/references";
 import { instantOf } from "../src/utils/instant";
 import { ABSENT, pendingOf, failed } from "../src/utils/outcome";
 import { FOLD_WINDOW_BYTES } from "../src/utils/transcript-fs";
@@ -107,12 +107,12 @@ function hook(sessionId: string, transcriptPath: string): ClaudeHookData {
 describe("SessionUsageStore — session projection", () => {
   // The home every read here renders from; closed after each test, so no
   // directory set stays on its rescan period past it.
-  let holds: Holds;
+  let references: References;
   beforeEach(() => {
-    holds = new Holds();
+    references = new References();
   });
   afterEach(() => {
-    holds.close();
+    references.close();
   });
   let dir: string;
   beforeEach(() => {
@@ -335,7 +335,7 @@ describe("SessionUsageStore — session projection", () => {
       logger: (_level, msg) => lines.push(msg),
     });
     try {
-      await todayInfo(store, holds, hook("A", t), dir, instantOf(at));
+      await todayInfo(store, references, hook("A", t), dir, instantOf(at));
       await new Promise((r) => setTimeout(r, 10));
       expect(store.sweepStale()).toBe(0);
       expect(store.getStats()).toMatchObject({ sweeps: 0, size: 1 });
@@ -557,18 +557,18 @@ describe("SessionUsageStore — session projection", () => {
     try {
       // The session's own refresh has landed, but no scan has.
       await usageFold(store, SID_A, t);
-      expect(todayNow(store, holds, hook("A", t), dir, instantOf(at))).toBe(
+      expect(todayNow(store, references, hook("A", t), dir, instantOf(at))).toBe(
         pendingOf("unread"),
       );
       const today = await todayInfo(
         store,
-        holds,
+        references,
         hook("A", t),
         dir,
         instantOf(at),
       );
       expect(today.kind).toBe("ok");
-      expect(todayNow(store, holds, hook("A", t), dir, instantOf(at))).toEqual(
+      expect(todayNow(store, references, hook("A", t), dir, instantOf(at))).toEqual(
         today,
       );
     } finally {
@@ -622,12 +622,12 @@ describe("SessionUsageStore — session projection", () => {
 describe("SessionUsageStore — today projection (off the hot path)", () => {
   // The home every read here renders from; closed after each test, so no
   // directory set stays on its rescan period past it.
-  let holds: Holds;
+  let references: References;
   beforeEach(() => {
-    holds = new Holds();
+    references = new References();
   });
   afterEach(() => {
-    holds.close();
+    references.close();
   });
   const PROJECTS = 12;
   const FILES_PER_PROJECT = 6;
@@ -685,7 +685,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
       const first = await todayInfo(
         store,
-        holds,
+        references,
         hook("sess-0-0", activePath),
         root,
         instantOf(new Date()),
@@ -693,7 +693,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       expect(first.kind === "ok" && first.value.cost).toBeCloseTo(all, 5);
       const second = await todayInfo(
         store,
-        holds,
+        references,
         hook("other-0", opath),
         other,
         instantOf(new Date()),
@@ -703,7 +703,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       // and reads the sum it read before the other was seen.
       const again = await todayInfo(
         store,
-        holds,
+        references,
         hook("sess-0-0", activePath),
         root,
         instantOf(new Date()),
@@ -718,7 +718,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       await usageFold(store, OTHER_LATE, late);
       const joined = await todayInfo(
         store,
-        holds,
+        references,
         hook("other-0", opath),
         other,
         instantOf(new Date()),
@@ -726,7 +726,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       expect(joined.kind === "ok" && joined.value.cost).toBeCloseTo(15, 5);
       const apart = await todayInfo(
         store,
-        holds,
+        references,
         hook("sess-0-0", activePath),
         root,
         instantOf(new Date()),
@@ -749,7 +749,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     try {
       const info = await todayInfo(
         store,
-        holds,
+        references,
         hook("sess-0-0", activePath),
         root,
         instantOf(new Date()),
@@ -790,7 +790,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       }
       const info = await todayInfo(
         store,
-        holds,
+        references,
         hook("many-0", join(pdir, "many-0.jsonl")),
         many,
         instantOf(at),
@@ -835,7 +835,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       );
       const info = await todayInfo(
         store,
-        holds,
+        references,
         hook("fork", join(pdir, "fork.jsonl")),
         tree,
         instantOf(at),
@@ -886,16 +886,16 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       utimesSync(ongoing, tick, tick);
       const hd = hook("active", active);
       const cost = () => {
-        const info = todayNow(store, holds, hd, tree, instantOf(noon));
+        const info = todayNow(store, references, hd, tree, instantOf(noon));
         return info.kind === "ok" ? info.value.cost : info.kind;
       };
 
-      const seeded = await todayInfo(store, holds, hd, tree, instantOf(noon));
+      const seeded = await todayInfo(store, references, hd, tree, instantOf(noon));
       expect(seeded.kind === "ok" && seeded.value.cost).toBeCloseTo(3, 5);
       // The lane answers the sums, so what tracks it (a view's one reaction)
       // moves when the rescan's records land.
       let moved = 0;
-      const lane = store.declareToday(holds, tree);
+      const lane = store.declareToday(references, tree);
       const stop = reaction(
         () => lane.current(),
         () => moved++,
@@ -931,12 +931,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
       // Released, the set's period stops: a scan in flight may still land,
       // and none starts after it.
-      holds.close();
+      references.close();
       await new Promise((r) => setTimeout(r, 5 * PERIOD_MS));
       const settled = store.scanStats().refreshes.period;
       await new Promise((r) => setTimeout(r, 5 * PERIOD_MS));
       expect(store.scanStats().refreshes.period).toBe(settled);
-      expect(store.scanStats().held).toBe(0);
+      expect(store.scanStats().referenced).toBe(0);
     } finally {
       store.close();
       rmSync(tree, { recursive: true, force: true });
@@ -978,13 +978,13 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       );
       const hd = hook("active", active);
 
-      const first = await todayInfo(store, holds, hd, tree, instantOf(noon));
+      const first = await todayInfo(store, references, hd, tree, instantOf(noon));
       expect(first).toEqual({
         kind: "failed",
         failedAt: "read",
         reason: "usage scan: scan broke",
       });
-      expect(todayNow(store, holds, hd, tree, instantOf(noon))).toEqual(first);
+      expect(todayNow(store, references, hd, tree, instantOf(noon))).toEqual(first);
       expect(lines).toEqual(
         expect.arrayContaining([
           expect.stringMatching(
@@ -996,10 +996,10 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       );
 
       await until(
-        () => todayNow(store, holds, hd, tree, instantOf(noon)).kind === "ok",
+        () => todayNow(store, references, hd, tree, instantOf(noon)).kind === "ok",
         "the retried scan landing",
       );
-      const info = todayNow(store, holds, hd, tree, instantOf(noon));
+      const info = todayNow(store, references, hd, tree, instantOf(noon));
       expect(info.kind === "ok" && info.value.cost).toBeCloseTo(5, 5);
       expect(store.scanStats()).toMatchObject({
         failures: 1,
@@ -1035,7 +1035,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       chmodSync(headless, 0o000);
       const hd = hook("active", active);
 
-      const first = await todayInfo(store, holds, hd, tree, instantOf(noon));
+      const first = await todayInfo(store, references, hd, tree, instantOf(noon));
       expect(first.kind).toBe("failed");
       if (first.kind !== "failed") return;
       expect(first.reason).toMatch(
@@ -1044,10 +1044,10 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
       chmodSync(headless, 0o644);
       await until(
-        () => todayNow(store, holds, hd, tree, instantOf(noon)).kind === "ok",
+        () => todayNow(store, references, hd, tree, instantOf(noon)).kind === "ok",
         "the retried scan reading the session",
       );
-      const info = todayNow(store, holds, hd, tree, instantOf(noon));
+      const info = todayNow(store, references, hd, tree, instantOf(noon));
       expect(info.kind === "ok" && info.value.cost).toBeCloseTo(5, 5);
     } finally {
       store.close();
@@ -1082,7 +1082,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
       const info = await todayInfo(
         store,
-        holds,
+        references,
         hook("active", active),
         tree,
         instantOf(new Date()),
@@ -1124,7 +1124,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       chmodSync(projects, 0o000);
       const info = await todayInfo(
         store,
-        holds,
+        references,
         hook("active", join(projects, "p", "active.jsonl")),
         tree,
         instantOf(new Date()),
@@ -1152,16 +1152,16 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     try {
       const hd = hook("sess-0-0", activePath);
       const now = new Date();
-      const answered = await todayInfo(store, holds, hd, root, instantOf(now));
+      const answered = await todayInfo(store, references, hd, root, instantOf(now));
       expect(answered.kind).toBe("ok");
       const tomorrow = new Date(now);
       tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
       tomorrow.setUTCHours(0, 0, 1, 0);
       const ops = await countFsOps(async () => {
-        expect(todayNow(store, holds, hd, root, instantOf(tomorrow))).toBe(
+        expect(todayNow(store, references, hd, root, instantOf(tomorrow))).toBe(
           ABSENT,
         );
-        expect(todayNow(store, holds, hd, root, instantOf(now))).toEqual(
+        expect(todayNow(store, references, hd, root, instantOf(now))).toEqual(
           answered,
         );
       });
@@ -1188,7 +1188,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     try {
       const hd = hook("sess-0-0", activePath);
       const seedOps = await countFsOps(() =>
-        todayInfo(store, holds, hd, root, instantOf(new Date())),
+        todayInfo(store, references, hd, root, instantOf(new Date())),
       );
       expect(seedOps).toBeGreaterThan(0); // the one whole-tree scan
 
@@ -1196,7 +1196,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       // freshness check is a sync statSync. No async fs ops at all.
       const steadyOps = await countFsOps(async () => {
         for (let i = 0; i < 20; i++)
-          await todayInfo(store, holds, hd, root, instantOf(new Date()));
+          await todayInfo(store, references, hd, root, instantOf(new Date()));
       });
       expect(steadyOps).toBe(0);
       // Never re-seeded, and no render rescans.
@@ -1220,14 +1220,14 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     try {
       const hd = hook("sess-0-0", activePath);
       const seedOps = await countFsOps(() =>
-        todayInfo(store, holds, hd, root, instantOf(new Date())),
+        todayInfo(store, references, hd, root, instantOf(new Date())),
       );
 
       // Advance only the active session's mtime, then render once.
       const future = Math.floor(Date.now() / 1000) + 3600;
       utimesSync(activePath, future, future);
       const reparseOps = await countFsOps(() =>
-        todayInfo(store, holds, hd, root, instantOf(new Date())),
+        todayInfo(store, references, hd, root, instantOf(new Date())),
       );
 
       // One session's re-parse is a tiny fraction of a whole-tree scan, and the
@@ -1249,7 +1249,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       sweepIntervalMs: 0,
     });
     store.close();
-    expect(store.declareToday(new Holds(), undefined).current()).toEqual(
+    expect(store.declareToday(new References(), undefined).current()).toEqual(
       failed("usage store closed", "read"),
     );
   });

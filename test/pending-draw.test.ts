@@ -42,7 +42,7 @@ import { selectionFor } from "../scripts/lib/draw-fixtures/selection";
 import { textOf, ansiOf, type Frame } from "../src/render/frame";
 import { exits, hangs, runsFor, shell } from "../src/proc/spawner-fake";
 import { SourceRuns } from "../src/daemon/source-runs";
-import { collectedRuns } from "../scripts/lib/draw-fixtures/held-runs";
+import { collectedRuns } from "../scripts/lib/draw-fixtures/referenced-runs";
 import { TEST_ENV, TEST_ENVIRONMENT } from "./helpers/session-environment";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
 const S = sessionIdOf("s");

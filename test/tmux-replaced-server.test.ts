@@ -7,7 +7,7 @@ import { typeInPane } from "../src/claude-input/typing";
 import { OWNER_CONTEXT } from "../src/proc/launcher";
 import { runTmuxAsync, tmuxExecutable, type Commands } from "../src/proc/tmux";
 import { SERVER_REPLACED, type TmuxHint } from "../src/tmux-hint";
-import { Holds } from "../src/utils/holds";
+import { References } from "../src/utils/references";
 import { laneOutcome } from "../src/utils/reading";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { WORLD } from "./helpers/host";
@@ -131,12 +131,12 @@ describe("a hint's pane on a server that replaced its own", () => {
       clock: systemTimekeeper,
     });
     atTestEnd("the session names", () => names.close());
-    const holds = new Holds();
-    expect(await laneOutcome(names.declare(holds, first))).toMatchObject({
+    const references = new References();
+    expect(await laneOutcome(names.declare(references, first))).toMatchObject({
       kind: "failed",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(await laneOutcome(names.declare(holds, second))).toEqual({
+    expect(await laneOutcome(names.declare(references, second))).toEqual({
       kind: "ok",
       value: "bar",
     });

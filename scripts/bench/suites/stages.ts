@@ -82,7 +82,7 @@ async function prepared(
 
 // [LAW:no-silent-failure] The checkpoint every draw crosses: a draw that threw
 // a segment into its ⚠ cell, or drew nothing, is not a fast draw. The draw
-// reports these rather than throwing, which is why a sample cannot vouch for
+// reports these rather than throwing, which is why a sample cannot check
 // itself.
 function drawnClean(
   drew: Awaited<ReturnType<typeof renderEffective>>,

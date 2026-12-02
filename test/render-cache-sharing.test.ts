@@ -408,21 +408,21 @@ describe("the cache is bounded by bytes", () => {
     expect(nextOf(cache.getOrCreate(originAt(b, b, cfgB)).state)).toBe("alpha");
   });
 
-  test("a compile leaves with the last state carrying it, held or not", () => {
+  test("a compile leaves with the last state carrying it, with or without a live reference", () => {
     const { cache, originAt } = makeCache(ENTRY_BYTES + COMPILE_BYTES);
     const one = file("one.json5", carouselConfig("mode", "alpha"));
     const two = file("two.json5", carouselConfig("other", "beta"));
     const three = file("three.json5", carouselConfig("third", "alpha"));
     cache.getOrCreate(originAt(dir, dir, one));
     cache.getOrCreate(originAt(dir, dir, two));
-    // `one`'s entry was evicted unheld: its compile left with it.
+    // `one`'s entry was evicted with zero references: its compile left with it.
     expect(cache.stats).toMatchObject({ size: 1, compiles: 1 });
     {
-      using held = cache.hold(originAt(dir, dir, two));
+      using reference = cache.reference(originAt(dir, dir, two));
       cache.getOrCreate(originAt(dir, dir, three));
       // `two`'s state is retired but a render draws with it: its compile stays.
       expect(cache.stats).toMatchObject({ size: 1, compiles: 2, retired: 1 });
-      expect(nextOf(held.state)).toBe("alpha");
+      expect(nextOf(reference.state)).toBe("alpha");
     }
     expect(cache.stats).toMatchObject({ size: 1, compiles: 1, retired: 0 });
   });
@@ -520,8 +520,8 @@ test("an entry, a compile and a view hold no more than the cache charges for the
     cache.configure(origin, discovery.snapshotOf(origin));
     const session = sessionIdOf(`e${i}`);
     {
-      using held = cache.holdSession(origin, viewFacts(origin.cwd, session));
-      drawn(held.view);
+      using reference = cache.referenceSession(origin, viewFacts(origin.cwd, session));
+      drawn(reference.view);
     }
     cache.retireSession(session);
   };
@@ -535,9 +535,9 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   // A further session in a directory already rendered from costs its view.
   const shared = origins[0]!;
   const view = (i: number): SessionView => {
-    using held = cache.holdSession(shared, viewFacts(shared.cwd, `v${i}`));
-    drawn(held.view);
-    return held.view;
+    using reference = cache.referenceSession(shared, viewFacts(shared.cwd, `v${i}`));
+    drawn(reference.view);
+    return reference.view;
   };
   const views = [view(0)];
   const beforeViews = heapUsed();
@@ -552,12 +552,12 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   // list behind the ⚙ and the preset list, and every tab.
   const walked = async (i: number): Promise<SessionView> => {
     const sid = `w${i}`;
-    using held = cache.holdSession(
+    using reference = cache.referenceSession(
       shared,
       viewFacts(shared.cwd, sid),
     );
-    await walkMenu(held.view, sessionState, held.state.config);
-    return held.view;
+    await walkMenu(reference.view, sessionState, reference.state.config);
+    return reference.view;
   };
   views.push(await walked(0));
   const beforeWalked = heapUsed();
@@ -625,11 +625,11 @@ describe("a steady stream of renders", () => {
     for (const d of DIRS) {
       const cwd = path.join(dir, d);
       for (let s = 0; s < SESSIONS_PER_DIR; s++) {
-        using held = cache.holdSession(
+        using reference = cache.referenceSession(
           originAt(cwd, cwd, undefined),
           viewFacts(cwd, `${d}${s}`),
         );
-        drawn(held.view);
+        drawn(reference.view);
       }
     }
     await new Promise((turn) => setImmediate(turn));
@@ -682,15 +682,15 @@ describe("a steady stream of renders", () => {
     const { cache, originAt, sessionState } = makeCache(64 * COMPILE_BYTES);
     const cwd = path.join(dir, DIRS[0]!);
     const walks = async () => {
-      using held = cache.holdSession(
+      using reference = cache.referenceSession(
         originAt(cwd, cwd, undefined),
         viewFacts(cwd, `${DIRS[0]}0`),
       );
-      drawn(held.view);
+      drawn(reference.view);
       const bar = sessionState.observers();
-      await walkMenu(held.view, sessionState, held.state.config);
+      await walkMenu(reference.view, sessionState, reference.state.config);
       const walked = sessionState.observers();
-      await walkMenu(held.view, sessionState, held.state.config);
+      await walkMenu(reference.view, sessionState, reference.state.config);
       return { bar, walked, again: sessionState.observers() };
     };
     const { bar, walked, again } = await walks();

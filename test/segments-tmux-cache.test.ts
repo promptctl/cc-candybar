@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { NAME_PERIOD_MS, TmuxService } from "../src/daemon/cache/tmux";
-import { Holds } from "../src/utils/holds";
+import { References } from "../src/utils/references";
 import { fixtureLauncher } from "./helpers/host";
 import type { Launcher } from "../src/proc/launcher";
 import type { LaunchCategory } from "../src/proc/launcher";
@@ -49,7 +49,7 @@ const asked = (h: TmuxHint): string =>
 let starts: LaunchCategory[];
 let launcher: Launcher;
 let svc: TmuxService;
-let holds: Holds;
+let references: References;
 
 // [LAW:no-ambient-temporal-coupling] The period is a timer, so it is driven by
 // the clock; the stub's answer is real I/O, which the shared `until` polls in
@@ -78,7 +78,7 @@ beforeEach(() => {
   };
   launcher = fixtureLauncher({ inherited: INHERITED, stats: handle });
   svc = new TmuxService({ launcher, clock: systemTimekeeper });
-  holds = new Holds();
+  references = new References();
 });
 
 afterEach(() => {
@@ -89,7 +89,7 @@ afterEach(() => {
 describe("TmuxService", () => {
   it("asks the server and pane the client reported, not the daemon's env", async () => {
     const h = hint("/client/a.sock", "%7");
-    expect(await laneOutcome(svc.declare(holds, h))).toEqual({
+    expect(await laneOutcome(svc.declare(references, h))).toEqual({
       kind: "ok",
       value: asked(h),
     });
@@ -97,39 +97,39 @@ describe("TmuxService", () => {
 
   it("a read takes the stored name: tmux is asked once between periods", async () => {
     const h = hint("/client/a.sock", "%7");
-    await laneOutcome(svc.declare(holds, h));
-    await laneOutcome(svc.declare(holds, h));
-    await laneOutcome(svc.declare(holds, { ...h, truecolor: "1" }));
+    await laneOutcome(svc.declare(references, h));
+    await laneOutcome(svc.declare(references, h));
+    await laneOutcome(svc.declare(references, { ...h, truecolor: "1" }));
     expect(starts).toEqual(["tmux"]);
   });
 
   it("concurrent calls for one pane share one invocation", async () => {
     const h = hint("/client/a.sock", "%7");
     const [a, b] = await Promise.all([
-      laneOutcome(svc.declare(holds, h)),
-      laneOutcome(svc.declare(holds, h)),
+      laneOutcome(svc.declare(references, h)),
+      laneOutcome(svc.declare(references, h)),
     ]);
     expect(a).toBe(b);
     expect(starts).toEqual(["tmux"]);
   });
 
-  it("learns a renamed session on its period while held, drawing the old name meanwhile", async () => {
+  it("learns a renamed session on its period while referenced, drawing the old name meanwhile", async () => {
     fakeClock();
     const h = hint("/client/a.sock", "%7");
-    const old = await laneOutcome(svc.declare(holds, h));
+    const old = await laneOutcome(svc.declare(references, h));
     fs.writeFileSync(path.join(bin, "tmux.renamed"), "renamed\n");
 
     await jest.advanceTimersByTimeAsync(NAME_PERIOD_MS - 1);
-    expect(await laneOutcome(svc.declare(holds, h))).toBe(old);
+    expect(await laneOutcome(svc.declare(references, h))).toBe(old);
     expect(starts).toEqual(["tmux"]);
 
     await jest.advanceTimersByTimeAsync(1);
     expect(starts).toEqual(["tmux", "tmux"]);
     await until(
-      async () => (await laneOutcome(svc.declare(holds, h))) !== old,
+      async () => (await laneOutcome(svc.declare(references, h))) !== old,
       "the rename's arrival",
     );
-    expect(await laneOutcome(svc.declare(holds, h))).toEqual({
+    expect(await laneOutcome(svc.declare(references, h))).toEqual({
       kind: "ok",
       value: "renamed",
     });
@@ -141,24 +141,24 @@ describe("TmuxService", () => {
     });
   });
 
-  it("a pane nobody holds costs no spawn on its period", async () => {
+  it("a pane nobody references costs no spawn on its period", async () => {
     fakeClock();
     const h = hint("/client/a.sock", "%7");
-    await laneOutcome(svc.declare(holds, h));
-    holds.declare(() => {});
+    await laneOutcome(svc.declare(references, h));
+    references.declare(() => {});
     await jest.advanceTimersByTimeAsync(NAME_PERIOD_MS * 3);
     expect(starts).toEqual(["tmux"]);
-    expect(svc.getStats()).toMatchObject({ entries: 1, held: 0 });
+    expect(svc.getStats()).toMatchObject({ entries: 1, referenced: 0 });
   });
 
   it("two panes of one server each get their own answer", async () => {
     const a = hint("/client/a.sock", "%1");
     const b = hint("/client/a.sock", "%2");
-    expect(await laneOutcome(svc.declare(holds, a))).toEqual({
+    expect(await laneOutcome(svc.declare(references, a))).toEqual({
       kind: "ok",
       value: asked(a),
     });
-    expect(await laneOutcome(svc.declare(holds, b))).toEqual({
+    expect(await laneOutcome(svc.declare(references, b))).toEqual({
       kind: "ok",
       value: asked(b),
     });
@@ -168,11 +168,11 @@ describe("TmuxService", () => {
   it("one pane id on two servers is two panes", async () => {
     const a = hint("/client/a.sock", "%1");
     const b = hint("/client/b.sock", "%1");
-    expect(await laneOutcome(svc.declare(holds, a))).toEqual({
+    expect(await laneOutcome(svc.declare(references, a))).toEqual({
       kind: "ok",
       value: asked(a),
     });
-    expect(await laneOutcome(svc.declare(holds, b))).toEqual({
+    expect(await laneOutcome(svc.declare(references, b))).toEqual({
       kind: "ok",
       value: asked(b),
     });
@@ -188,14 +188,14 @@ describe("TmuxService", () => {
       logger: (level, msg) => lines.push(`${level} ${msg}`),
     });
     const h = hint("/client/refuse.sock", "%1");
-    const first = await laneOutcome(svc.declare(holds, h));
+    const first = await laneOutcome(svc.declare(references, h));
     expect(first.kind).toBe("failed");
     expect(first).toMatchObject({
       reason: expect.stringContaining(
         "no server running on /client/refuse.sock",
       ),
     });
-    expect(await laneOutcome(svc.declare(holds, h))).toBe(first);
+    expect(await laneOutcome(svc.declare(references, h))).toBe(first);
     expect(starts).toEqual(["tmux"]);
     expect(lines).toEqual([
       expect.stringMatching(

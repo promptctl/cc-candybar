@@ -415,7 +415,7 @@ describe("payloadOf — migrated lanes share the outcome contract", () => {
   test("the pane the client reported is the pane tmux is asked about", async () => {
     const asked: unknown[] = [];
     const deps = depsWith(ABSENT, [], {
-      tmuxService: fakeTmux(async (_holds: unknown, hint: unknown) => {
+      tmuxService: fakeTmux(async (_references: unknown, hint: unknown) => {
         asked.push(hint);
         return ABSENT;
       }),

@@ -209,17 +209,17 @@ async function answer(
   renderer: Renderer,
   logged: string[] = [],
   subscribed: Subscriptions[] = [],
-  holds: { count: number; sessions: string[] } = { count: 0, sessions: [] },
+  references: { count: number; sessions: string[] } = { count: 0, sessions: [] },
   meets: Meets = {},
 ) {
   const facts: RequestFacts = [];
   const named = new Set<string>();
   // Mirrors the collector: only a session a request has named is held.
-  const holding = (session: string) => {
+  const referenceSession = (session: string) => {
     if (!named.has(session)) return () => {};
-    holds.count++;
-    holds.sessions.push(session);
-    return () => void holds.count--;
+    references.count++;
+    references.sessions.push(session);
+    return () => void references.count--;
   };
   const answered = await answerStatusline(
     rendererHost(
@@ -232,7 +232,7 @@ async function answer(
         frames: () => {},
         stored: () => {},
         recorded: () => {},
-        holding,
+        referenceSession,
       },
       NO_ACTS,
     ),
@@ -242,7 +242,7 @@ async function answer(
         named.add(req.hookData.session_id);
         return WORLD;
       },
-      holding,
+      referenceSession,
       // A draw that owes nothing never waits.
       moved: meets.moved ?? (async () => ({ kind: "gone" })),
     },
@@ -479,7 +479,7 @@ test("a new session context retries its failed config with the same declaration,
       frames: () => {},
       stored: () => {},
       recorded: () => {},
-      holding: () => () => {},
+      referenceSession: () => () => {},
     },
     {
       ...NO_ACTS,
@@ -576,20 +576,20 @@ test("the request holds its session from its context to its answer, wait include
     [output([]), threw()],
     [threw(), output([])],
   ] as const) {
-    const holds = { count: 0, sessions: [] as string[] };
+    const references = { count: 0, sessions: [] as string[] };
     const heldDuring: string[] = [];
     const renderer = eventRenderer(async ({ event }) => {
       const turn = event.kind === "context" ? config : request;
-      heldDuring.push(`${event.kind}:${holds.count}`);
+      heldDuring.push(`${event.kind}:${references.count}`);
       return turn;
     });
-    await answer(renderer, [], [], holds);
+    await answer(renderer, [], [], references);
     expect(heldDuring).toEqual(
       config.kind === "threw" ? ["context:2"] : ["context:2", "request:2"],
     );
     // Each turn's hold names the session the request's document was read for.
-    expect(new Set(holds.sessions)).toEqual(new Set([REQ.hookData.session_id]));
-    expect(holds.count).toBe(0);
+    expect(new Set(references.sessions)).toEqual(new Set([REQ.hookData.session_id]));
+    expect(references.count).toBe(0);
   }
 });
 
@@ -873,7 +873,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
         frames: () => {},
         stored: () => {},
         recorded: () => {},
-        holding: () => () => {},
+        referenceSession: () => () => {},
       },
       NO_ACTS,
     );
@@ -882,7 +882,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       publishingFrames(TEST_SIGNER),
       {
         requested: () => WORLD,
-        holding: () => () => {},
+        referenceSession: () => () => {},
         moved: wait.moved,
       },
       CLOCK,

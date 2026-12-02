@@ -37,7 +37,7 @@ import {
 import { SessionUsageStore } from "../src/daemon/cache/session-usage-store";
 import { settledPrices } from "./helpers/prices";
 import type { ClaudeHookData } from "../src/utils/claude";
-import { Holds } from "../src/utils/holds";
+import { References } from "../src/utils/references";
 import { instantOf } from "../src/utils/instant";
 import { todayInfo } from "./helpers/today";
 import { until } from "../scripts/lib/until";
@@ -682,17 +682,17 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       if (held.length < 2) await new Promise<void>((r) => held.push(r));
       return out;
     };
-    const heldCount = (n: number) =>
+    const referencedCount = (n: number) =>
       until(() => held.length >= n, `${n} held folds`);
     try {
       writeFileSync(t, line(new Date(), 0.01, 100, 20));
       touch(t);
       const older = usageFold(store, N_2, t);
-      await heldCount(1);
+      await referencedCount(1);
       appendFileSync(t, line(new Date(), 0.02, 200, 40));
       touch(t);
       const newer = usageFold(store, N_2, t);
-      await heldCount(2);
+      await referencedCount(2);
       held[0]!();
       await older;
       held[1]!();
@@ -907,7 +907,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
         const usage = await usageFold(store, P_2, t);
         const today = await todayInfo(
           store,
-          new Holds(),
+          new References(),
           hook("P", t),
           cfgRoot,
           instantOf(new Date()),

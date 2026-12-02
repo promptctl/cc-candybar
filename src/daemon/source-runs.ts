@@ -1,7 +1,7 @@
 // [LAW:single-enforcer] The one owner of every declared source's runs for the
 // daemon: a `shell` or `file` source is identified by a digest of what its run
 // needs (spec: docs/design/gather-and-renderer.md, section 19), and every
-// declaration whose identity digests alike holds the one entry and reads the
+// declaration whose identity digests alike references the one entry and reads the
 // one run. Two sessions in one directory, two directories declaring one
 // command in one cwd, two views whose key values agree, a reload that
 // re-declares a running source: one program, one value.
@@ -16,9 +16,9 @@
 // seam's (src/facts/source-identity.ts): a renderer names a run, and this
 // owner keys it by the digest it is handed, hashing nothing.
 //
-// [LAW:no-ambient-temporal-coupling] An entry lives while it is held: its
+// [LAW:no-ambient-temporal-coupling] An entry lives while it is referenced: its
 // last release drops it, ending its read in flight, its period and its watch.
-// The collector holds a session's runs across each whole set of
+// The collector references a session's runs across each whole set of
 // subscriptions, so a view reopened within a turn's output keeps its runs.
 
 import { SourceFiles } from "./source-files.js";
@@ -39,7 +39,7 @@ import {
   type DeliveryNotice,
   type FileEvents,
 } from "./cache/file-events.js";
-import type { Holds } from "../utils/holds.js";
+import type { References } from "../utils/references.js";
 import { KeyedSource, NO_WATCH } from "../utils/keyed-source.js";
 import { quietLogger, type DaemonLogger } from "../utils/logger.js";
 import { failed, ok, type Asked, type Outcome } from "../utils/outcome.js";
@@ -60,7 +60,7 @@ import type { SourceRunsStats } from "./foundations/stats-snapshot";
 
 // [LAW:no-silent-failure] How long one run of a shell source may take. The
 // launcher's output bound ends a child that writes without end; this ends one
-// that never writes, which would otherwise hold its entry open for the life
+// that never writes, which would otherwise reference its entry open for the life
 // of the daemon, and so for every declaration sharing it. A run past it is
 // failed in its read phase, naming the bound.
 // [LAW:no-mode-explosion] Not a config knob: one bound, named where chosen.
@@ -228,7 +228,7 @@ class PathWatches {
     const entry: WatchEntry = {
       bound: {
         derived: watch,
-        held: this.watchers.follow(null, watch, () =>
+        reference: this.watchers.follow(null, watch, () =>
           this.heard(filePath, entry),
         ).watch,
       },
@@ -242,10 +242,10 @@ class PathWatches {
   // A new key acquires its watch, keeping every directory both keys name.
   private rederive(filePath: string, entry: WatchEntry): void {
     const paths = derived(filePath);
-    const { watch } = this.watchers.follow(entry.bound.held, paths, () =>
+    const { watch } = this.watchers.follow(entry.bound.reference, paths, () =>
       this.heard(filePath, entry),
     );
-    entry.bound = { derived: paths, held: watch };
+    entry.bound = { derived: paths, reference: watch };
     this.report(filePath, entry);
   }
 
@@ -261,12 +261,12 @@ class PathWatches {
     for (const onFault of entry.subscribers.values()) onFault(fault);
   }
 
-  // The watch's fault, derived from what it holds now and whether the OS is
+  // The watch's fault, derived from what it references now and whether the OS is
   // delivering what it would hear. A stall is the fault only of a watch that
   // rides the delivery owner's stream: a file is polled and keeps refreshing
   // through one, and a directory watched whole does not.
   private faultOf(filePath: string, entry: WatchEntry): string | null {
-    const { handle } = entry.bound.held;
+    const { handle } = entry.bound.reference;
     return watchFault(
       `watch_file ${filePath}`,
       entry.bound,
@@ -300,7 +300,7 @@ class PathWatches {
     if (!entry) return;
     entry.subscribers.delete(callback);
     if (entry.subscribers.size === 0) {
-      entry.bound.held.handle.release();
+      entry.bound.reference.handle.release();
       this.entries.delete(filePath);
     }
   }
@@ -308,7 +308,7 @@ class PathWatches {
   dispose(): void {
     this.releaseDelivery();
     for (const entry of this.entries.values())
-      entry.bound.held.handle.release();
+      entry.bound.reference.handle.release();
     this.entries.clear();
   }
 
@@ -345,7 +345,7 @@ export interface SourceRunsDeps {
   // [LAW:single-enforcer] The daemon's one ledger, which every run is recorded
   // in; an owner outside the daemon keeps its own.
   readonly ledger?: RefreshLedger;
-  // [LAW:single-enforcer] The daemon's one watcher registry, which holds every
+  // [LAW:single-enforcer] The daemon's one watcher registry, which references every
   // watch and polled path a `watch_file` run needs.
   readonly watchers: WatcherRegistry;
   // [LAW:one-source-of-truth] The daemon's one word on whether the OS is
@@ -418,7 +418,7 @@ export class SourceRuns {
             runInAction(() => this.faults.delete(digest));
           };
         },
-        // [LAW:no-ambient-temporal-coupling] A run lives while it is held:
+        // [LAW:no-ambient-temporal-coupling] A run lives while it is referenced:
         // the last release drops it, ending its child, its period and its
         // watch, so a key that moves every tick leaves no child behind.
         maxEntries: 0,
@@ -429,15 +429,15 @@ export class SourceRuns {
     this.byKind = { shell: source("shell"), file: source("file") };
   }
 
-  // [LAW:single-enforcer] The one way to a run: `holds` takes the entry for
+  // [LAW:single-enforcer] The one way to a run: `references` takes the entry for
   // the session's run of an accepted declaration, created and read once on
-  // its first hold, and the lane reads it as it stands. A refused run reaches
+  // its first reference, and the lane reads it as it stands. A refused run reaches
   // no reader: its lane answers its refusal for good, and the refusal is its
   // standing fault, so the bar draws the source's fallback beside a ⚠ that
   // says why. A shell run for a session whose environment the host does not
-  // hold is refused the same way: the host's own is never a session's.
+  // reference is refused the same way: the host's own is never a session's.
   declare(
-    holds: Holds,
+    references: References,
     judged: Judged,
     environment: SessionEnvironment,
   ): SourceLane {
@@ -448,7 +448,10 @@ export class SourceRuns {
       return { digest, current: () => lane.current(), fault: () => run.reason };
     }
     const held = run.value;
-    const lane = this.byKind[held.run.identity.read.kind].declare(holds, held);
+    const lane = this.byKind[held.run.identity.read.kind].declare(
+      references,
+      held,
+    );
     // [LAW:one-source-of-truth] Only the run bound to the actual environment
     // knows whether its child received values. A command may transform them.
     return environmentOutput(
@@ -478,13 +481,13 @@ export class SourceRuns {
 }
 
 // [LAW:single-enforcer] The one step from a judged set of runs to the lanes that read
-// them: each run is declared in `holds`, inside the caller's one
-// `Holds.declare`, so a run dropped from the set is released by that
-// declaration's diff and a run two holders share is one entry held twice. The
+// them: each run is declared in `references`, inside the caller's one
+// `References.declare`, so a run dropped from the set is released by that
+// declaration's diff and a run two readers share is one entry referenced twice. The
 // collector marks each declaration that throws as a failed lane and declares the rest.
 export function declareRuns(
   sourceRuns: Pick<SourceRuns, "declare">,
-  holds: Holds,
+  references: References,
   runs: ReadonlyMap<string, Judged>,
   environment: SessionEnvironment,
   take: (digest: string, declare: () => SourceLane) => SourceLane,
@@ -492,7 +495,7 @@ export function declareRuns(
   return new Map(
     [...runs].map(([digest, judged]) => [
       digest,
-      take(digest, () => sourceRuns.declare(holds, judged, environment)),
+      take(digest, () => sourceRuns.declare(references, judged, environment)),
     ]),
   );
 }
@@ -510,7 +513,7 @@ export interface SessionRun {
 }
 
 // [LAW:single-enforcer] The one step from a judged declaration and a
-// session's environment to the run the host holds. A file run names no
+// session's environment to the run the host references. A file run names no
 // variable, so it reads no environment and is shared by every session.
 function sessionRunOf(
   judged: Judged,

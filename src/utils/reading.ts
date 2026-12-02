@@ -176,7 +176,7 @@ export function waitWithin<T>(
 // [LAW:types-are-the-program] What a declaration hands its reader: the entry
 // it took, read as it stands. The key was computed once, by the declaration,
 // and reading takes nothing, so a read can neither re-derive the key nor take
-// back a hold a later declaration released (brandon-unfiled-3248.8ro6, step 4).
+// back a reference a later declaration released (brandon-unfiled-3248.8ro6, step 4).
 export interface Lane<T> {
   current(): Current<T>;
 }

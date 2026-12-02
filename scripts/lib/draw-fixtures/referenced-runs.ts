@@ -2,12 +2,12 @@ import {
   WatcherRegistry,
   systemWatchDirectory,
 } from "../../../src/daemon/cache/watchers";
-// The host's hold of a registry's runs, through a real collector: the
+// The host's reference of a registry's runs, through a real collector: the
 // registry's subscriptions go to the collector as a renderer's output hands
 // them back, the collector declares and judges them over the case's source
-// runs, and each world state it hands in is what the runs read. `heldRuns`
+// runs, and each world state it hands in is what the runs read. `referencedRuns`
 // does this for each open view of a test that drives a render cache with no
-// renderer: `hold` holds a view's runs, and the source answers each session's
+// renderer: `reference` references a view's runs, and the source answers each session's
 // runs from its world state. Every other input of the view is not answered yet
 // (`SOURCES_NOTHING`).
 
@@ -51,7 +51,7 @@ export interface CollectedRuns {
   close(): void;
 }
 
-// `registry`'s runs, held for session `session` in `cwd` by a collector over
+// `registry`'s runs, referenced for session `session` in `cwd` by a collector over
 // `sourceRuns`, with `environment` as what the host heard of the session's.
 export function collectedRuns(
   sourceRuns: Pick<SourceRuns, "declare">,
@@ -108,9 +108,9 @@ export function collectedRuns(
         return reading.kind === "pending" && awaits(reading.why);
       })
       .map(([name]) => name);
-  // Ends the hold whichever comes first, the case's close or the registry's
-  // own teardown: a case that replaces a view closes the old hold while its
-  // registry lives on, and one that ends the registry has ended the hold.
+  // Ends the reference whichever comes first, the case's close or the registry's
+  // own teardown: a case that replaces a view closes the old reference while its
+  // registry lives on, and one that ends the registry has ended the reference.
   let open = true;
   const close = (): void => {
     if (!open) return;
@@ -119,17 +119,17 @@ export function collectedRuns(
     collector.close();
     owners.transcriptLanes.close();
   };
-  // [LAW:single-enforcer] The registry's teardown ends what is held over it.
+  // [LAW:single-enforcer] The registry's teardown ends what is referenced over it.
   // A disposed registry still reports its subscriptions, so a collector left
-  // open keeps holding the session's lanes, and each lane's refresh period
+  // open keeps referencing the session's lanes, and each lane's refresh period
   // re-arms for the life of the worker.
   registry.own(close);
   return {
     readings,
     settled: async (signal) => {
-      // [LAW:no-silent-failure] A closed hold stamps no world state again,
+      // [LAW:no-silent-failure] A closed reference stamps no world state again,
       // so a wait on one could only spin.
-      if (!open) throw new Error("a wait on runs whose hold has ended");
+      if (!open) throw new Error("a wait on runs whose reference has ended");
       try {
         await when(() => stragglers().length === 0, { signal });
       } catch (e) {
@@ -144,13 +144,13 @@ export function collectedRuns(
 
 interface HeldRuns {
   readonly source: SourceOf<ViewSource>;
-  // The session's runs, held from its view's registry from now on.
-  hold(view: SessionView): void;
+  // The session's runs, referenced from its view's registry from now on.
+  reference(view: SessionView): void;
 }
 
-// Each session's runs held in `environment`, what the host heard of the one
+// Each session's runs referenced in `environment`, what the host heard of the one
 // its client reported.
-export function heldRuns(
+export function referencedRuns(
   launcher: Launcher,
   environment: SessionEnvironment,
   cleanups: Array<() => void>,
@@ -163,27 +163,27 @@ export function heldRuns(
     launcher,
     clock: systemTimekeeper,
   });
-  const holders = observable.map<SessionId, CollectedRuns>(undefined, {
+  const references = observable.map<SessionId, CollectedRuns>(undefined, {
     deep: false,
   });
   cleanups.push(() => {
-    for (const held of holders.values()) held.close();
+    for (const reference of references.values()) reference.close();
     sourceRuns.close();
   });
   return {
     source: (view) => ({
       ...SOURCES_NOTHING(view),
       run: (digest) =>
-        holders.get(view.sessionId)?.readings.run(digest) ?? UNREAD_RUN,
+        references.get(view.sessionId)?.readings.run(digest) ?? UNREAD_RUN,
       env: (name) =>
-        holders.get(view.sessionId)?.readings.env(name) ?? UNREAD_ENV,
+        references.get(view.sessionId)?.readings.env(name) ?? UNREAD_ENV,
     }),
-    hold: (view) => {
-      const held = collectedRuns(sourceRuns, view.registry, environment, {
+    reference: (view) => {
+      const reference = collectedRuns(sourceRuns, view.registry, environment, {
         session: view.sessionId,
       });
-      const prior = holders.get(view.sessionId);
-      runInAction(() => holders.set(view.sessionId, held));
+      const prior = references.get(view.sessionId);
+      runInAction(() => references.set(view.sessionId, reference));
       prior?.close();
     },
   };

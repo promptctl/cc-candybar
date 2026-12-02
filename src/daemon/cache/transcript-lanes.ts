@@ -1,7 +1,7 @@
 // [LAW:single-enforcer] The one trigger of a session's transcript lanes
 // (docs/design/host-and-renderer.md §6): the collector reads the world, and a
 // request is not one of its triggers. One keyed entry per followed session,
-// held by the session's declaration like every keyed lane. A watch on its
+// referenced by the session's declaration like every keyed lane. A watch on its
 // transcript and on Claude Code's settings file reads it again after a write,
 // and a backstop period catches an event the OS dropped. Each lane's owner
 // gates its read on its file's stamp, so a read over an unchanged transcript
@@ -14,7 +14,7 @@ import {
   type KeyedSourceStats,
 } from "../../utils/keyed-source.js";
 import type { Lane } from "../../utils/reading.js";
-import type { Holds, Release } from "../../utils/holds.js";
+import type { References, Release } from "../../utils/references.js";
 import type { Every } from "../../utils/period.js";
 import type {
   RefreshLedger,
@@ -39,7 +39,7 @@ import type { WatcherRegistry } from "./watchers.js";
 // makes a lane current, so this only bounds how stale a missed event leaves it.
 export const TRANSCRIPT_PERIOD: Every = { okMs: 10_000, failedMs: 10_000 };
 
-// Entries no session holds, kept so a session back from idle resumes its
+// Entries no session references, kept so a session back from idle resumes its
 // period rather than starting over; each keeps its watch until dropped.
 const MAX_UNHELD = 16;
 
@@ -103,10 +103,10 @@ export class TranscriptLanes {
     });
   }
 
-  // [LAW:single-enforcer] A session's declaration of its lanes: `holds` takes
+  // [LAW:single-enforcer] A session's declaration of its lanes: `references` takes
   // the entry, so a session no entry follows yet starts its first read now.
-  declare(holds: Holds, followed: Followed): Lane<null> {
-    return this.source.declare(holds, followed);
+  declare(references: References, followed: Followed): Lane<null> {
+    return this.source.declare(references, followed);
   }
 
   stats(): KeyedSourceStats {

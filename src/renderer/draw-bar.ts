@@ -25,7 +25,7 @@ import {
   type CacheEntry,
   type RenderCache,
   type DslRenderState,
-  type SessionHold,
+  type SessionReference,
   type SessionView,
 } from "./render-cache";
 import { roleOf } from "../daemon/foundations/sighting-roles";
@@ -217,9 +217,10 @@ export function viewLanes(
   } | null,
 ): DeclaredLanes | null {
   const { renderCache } = parts;
-  using hold = renderCache.holdView(sessionId);
-  if (hold === null) return null;
-  if (committed === null) return declaredLanes(hold.view.source.effective());
+  using reference = renderCache.referenceView(sessionId);
+  if (reference === null) return null;
+  if (committed === null)
+    return declaredLanes(reference.view.source.effective());
 
   // [LAW:effects-at-boundaries] Only committed settings declare a live
   // host surface. A draft changes the bar's preview until Save lands.
@@ -235,10 +236,10 @@ export function viewLanes(
 
 type TerminalSize = Pick<ClientHints, "termCols" | "termRows">;
 
-// What a render of a checked request draws with, resolved once and held for
+// What a render of a checked request draws with, resolved once and referenced for
 // the render: the state and the session's view of it, the globals it resolves
 // under the session's picks, and what its payload reads. Disposing it releases
-// the hold. `facts` is the render event's record, filled as each stage learns
+// the reference. `facts` is the render event's record, filled as each stage learns
 // its part.
 interface RenderSetup extends Disposable {
   readonly req: CheckedRenderRequest;
@@ -291,7 +292,9 @@ const hintsErrorOf = (req: CheckedRenderRequest): string | null =>
 // The session's view opened at the context, and let go: what a `context`
 // waits for its origin's config to do.
 export function openSession(parts: RendererParts, session: SessionId): void {
-  holdSessionAt(parts, parts.worldStates.requestOf(session))[disposeSymbol]();
+  referenceSessionAt(parts, parts.worldStates.requestOf(session))[
+    disposeSymbol
+  ]();
 }
 
 // [LAW:single-enforcer] A `retire` turn: the session's world state goes, and
@@ -311,19 +314,19 @@ export function retireSession(
   });
 }
 
-// [LAW:single-enforcer] The one way a session's view is held at a context:
+// [LAW:single-enforcer] The one way a session's view is referenced at a context:
 // opened, or kept and refreshed, at the origin the context names. A
 // `context` turn opens it ahead of the request. If the cache evicts the
 // view before the request draws, the request can open it again at the live context.
-function holdSessionAt(
+function referenceSessionAt(
   parts: RendererParts,
   req: CheckedRenderRequest,
-): SessionHold<SessionSource, CheckedRenderRequest> {
+): SessionReference<SessionSource, CheckedRenderRequest> {
   // [LAW:one-source-of-truth] The explicit config path has two spellings and
   // ONE precedence: the `--config` flag over the client's `CC_CANDYBAR_CONFIG`
   // hint (checkRenderRequest). Both are client facts; the daemon's own env is
   // never consulted.
-  return parts.renderCache.holdSession(req.requested, req);
+  return parts.renderCache.referenceSession(req.requested, req);
 }
 
 export function setUpRender(
@@ -337,18 +340,26 @@ export function setUpRender(
   // session's `view` of it, are what this render resolves its payload from and
   // draws with after the payload await below. An eviction, a reload, or the
   // session's own render from another entry meanwhile retires them, and the
-  // cache disposes them when this hold is released — never under the render.
-  // The setup owns the hold from here: a throw before it is returned releases
+  // cache disposes them when this reference is released — never under the render.
+  // The setup owns the reference from here: a throw before it is returned releases
   // it, and the setup releases it on every exit of the render that disposes
   // it. Its facts and its world state came with its `context`.
   const hintsError = hintsErrorOf(req);
-  const hold = holdSessionAt(parts, req);
-  return setUpDraw(parts, hold, req, hintsError, readings, facts, terminal);
+  const reference = referenceSessionAt(parts, req);
+  return setUpDraw(
+    parts,
+    reference,
+    req,
+    hintsError,
+    readings,
+    facts,
+    terminal,
+  );
 }
 
 // [LAW:effects-at-boundaries] A frame's setup: the session's view as it finds
 // it, drawn by the request the view is declared with, or null while the
-// session has no view. It opens nothing (`holdView`).
+// session has no view. It opens nothing (`referenceView`).
 function setUpFrame(
   parts: RendererParts,
   sessionId: SessionId,
@@ -356,34 +367,34 @@ function setUpFrame(
   facts: RequestFacts,
 ): RenderSetup | null {
   const { renderCache } = parts;
-  const hold = renderCache.holdView(sessionId);
-  if (hold === null) {
+  const reference = renderCache.referenceView(sessionId);
+  if (reference === null) {
     // [LAW:no-silent-failure] A view that failed to open draws its error, as
     // the render that threw it did, never the last bar the feed pushed.
     const failed = renderCache.openFailure(sessionId);
     if (failed !== null) throw failed.error;
     return null;
   }
-  // [LAW:no-ambient-temporal-coupling] Every read after the hold is taken
+  // [LAW:no-ambient-temporal-coupling] Every read after the reference is taken
   // releases it on a throw, the view's request included.
   let req: CheckedRenderRequest;
   let hintsError: string | null;
   try {
-    req = hold.view.facts();
+    req = reference.view.facts();
     contextFacts(req, facts);
     hintsError = hintsErrorOf(req);
   } catch (e) {
-    hold[disposeSymbol]();
+    reference[disposeSymbol]();
     throw e;
   }
-  return setUpDraw(parts, hold, req, hintsError, readings, facts);
+  return setUpDraw(parts, reference, req, hintsError, readings, facts);
 }
 
-// The setup over a held view, which owns the hold from here: a throw before
+// The setup over a referenced view, which owns the reference from here: a throw before
 // it is returned releases it.
 function setUpDraw(
   parts: RendererParts,
-  hold: SessionHold<SessionSource, CheckedRenderRequest>,
+  reference: SessionReference<SessionSource, CheckedRenderRequest>,
   req: CheckedRenderRequest,
   hintsError: string | null,
   readings: Readings,
@@ -391,7 +402,7 @@ function setUpDraw(
   terminal?: TerminalSize,
 ): RenderSetup {
   try {
-    const { entry, state, view } = hold;
+    const { entry, state, view } = reference;
     // The instant the bar is drawn for, which a `context` turn, made before
     // the request waited, cannot say.
     noteFacts(facts, { at: readings.at.toFixed(3) });
@@ -409,10 +420,10 @@ function setUpDraw(
       view,
       hintsError,
       terminal,
-      [disposeSymbol]: () => hold[disposeSymbol](),
+      [disposeSymbol]: () => reference[disposeSymbol](),
     };
   } catch (e) {
-    hold[disposeSymbol]();
+    reference[disposeSymbol]();
     throw e;
   }
 }
@@ -547,9 +558,8 @@ export function drawRender(
       }),
     ),
   ];
-  // What stands before the draw: whether the daemon can vouch that a config
-  // edit reloads and that what it launches dies with it, what this config's
-  // watch cannot hear, and the warning this config's load carried.
+  // Show whether config edits reach the daemon and whether launched processes
+  // exit with it, alongside watch faults and warnings from loading this config.
   // [LAW:no-silent-failure] A config whose link chain the host's watch cannot
   // walk, or whose folder the OS will not watch, may miss an edit: the bar
   // says so, as discovery found it. A stall is no reason of this watch's: it

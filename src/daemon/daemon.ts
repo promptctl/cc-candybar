@@ -604,7 +604,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const refreshLedger = new RefreshLedger(log);
   restateFaults();
   // [LAW:single-enforcer] The daemon's one owner of every declared source's
-  // runs: the collector holds each run a session's renderer subscribes to, so
+  // runs: the collector references each run a session's renderer subscribes to, so
   // one identity is one program however many sessions name it.
   const sourceRuns = new SourceRuns({
     launcher,
@@ -1065,7 +1065,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           frameFeeds.took(name, routed, settled);
         },
         stored: (writes) => stores.take(writes),
-        holding: (session) => collector.holding(session),
+        referenceSession: (session) => collector.referenceSession(session),
         recorded: () => {},
       },
       {
@@ -1446,8 +1446,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ["pricing close", () => pricing.close()],
       ...payloadProviders.closes,
       ["runs close", () => runs.close()],
-      // After the collector, which holds every session's runs: its close
-      // releases them first, so this close drops nothing still held.
+      // After the collector, which references every session's runs: its close
+      // releases them first, so this close drops nothing still referenced.
       ["sourceRuns close", () => sourceRuns.close()],
       ["fileEvents close", () => fileEvents.close()],
       ["watcherRegistry close", () => watcherRegistry.closeAll()],
