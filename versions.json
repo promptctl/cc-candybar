@@ -2,48 +2,11 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1013",
-      "ref": "refs/pull/1013/merge",
-      "sha": "86a7c02277ef92a9d0e6f06c5023a481f030f37d",
-      "timestamp": "2026-12-02T16:31:00.010Z",
-      "commits": [
-        {
-          "sha": "86a7c02277ef92a9d0e6f06c5023a481f030f37d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:25:47Z",
-          "message": "Merge 6fa6b82d05be31fbfccdf5b031a61380c4b5c1d9 into c9ea56163d93525f78f21f318355895597811ef0\n"
-        },
-        {
-          "sha": "6fa6b82d05be31fbfccdf5b031a61380c4b5c1d9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T09:25:17-07:00",
-          "message": "fix: keep the initial draw bound until its caller finishes\n"
-        },
-        {
-          "sha": "42644b8f92c73c99ebba19b3d60d7a3eb50412d3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T09:22:08-07:00",
-          "message": "fix: measure and report the prepared config's first draw\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c9ea56163d93525f78f21f318355895597811ef0",
-      "timestamp": "2026-12-02T16:12:52.339Z",
-      "commits": [
-        {
-          "sha": "c9ea56163d93525f78f21f318355895597811ef0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T09:11:40-07:00",
-          "message": "test: drive trust-book discovery with a held clock (#1012)"
-        }
-      ]
+      "sha": "be50372c7d874d21cd50c7462e8eaaf739a1d6e0",
+      "timestamp": "2026-12-02T16:34:55.218Z",
+      "commits": []
     }
   ]
 }
