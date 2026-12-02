@@ -454,9 +454,10 @@ function makeCache(): {
   reloads: ReloadSignal;
 } {
   const cleanups: Array<() => void> = [];
+  const reloads = new ReloadSignal();
   const watchers = new WatcherRegistry({
     watchDirectory: manualDirectoryWatches().open,
-    clock: systemTimekeeper,
+    clock: reloads.clock,
     counters: {
       watchersOpened: 0,
       watchersClosed: 0,
@@ -469,7 +470,6 @@ function makeCache(): {
   });
   cleanups.push(() => watchers.closeAll());
   const sessionState = new SessionState();
-  const reloads = new ReloadSignal();
   const cache = new DiscoveringCache(
     {
       region: SAMPLE_REGION,

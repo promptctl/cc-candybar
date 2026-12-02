@@ -22,7 +22,7 @@ import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { loggedWhen } from "../../helpers/logged-lines";
 import { effectsOf } from "../../helpers/click";
 import { eventually } from "../../helpers/test-end";
-import { untilHeard } from "../../helpers/reload-signal";
+import { untilWritten } from "../../helpers/reload-signal";
 import { VERB_RUN, type EvaluatedRun } from "../../../src/click/wire";
 
 jest.setTimeout(30_000);
@@ -176,12 +176,8 @@ describe("another program's plugin, as such a program ships it, on a daemon", ()
     // The host creates the plugin's storage directory when it first loads this project.
     await renderRaw();
     let bar = "";
-    await untilHeard(
-      () => {
-        const tmp = path.join(storage(), `.${SESSION}.tmp`);
-        fs.writeFileSync(tmp, JSON.stringify(doc));
-        fs.renameSync(tmp, path.join(storage(), `${SESSION}.json`));
-      },
+    await untilWritten(
+      { path: path.join(storage(), `${SESSION}.json`), text: JSON.stringify(doc), method: "replace" },
       async () => {
         bar = textOf(await renderRaw());
         return bar.includes(shows);

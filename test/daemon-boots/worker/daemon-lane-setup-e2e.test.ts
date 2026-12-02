@@ -1,3 +1,4 @@
+import { watchClock } from "../../helpers/watch-clock";
 import { decodeAnsi } from "@promptctl/rich-js";
 import { textOf, type Frame } from "../../../src/render/frame";
 import {
@@ -46,7 +47,6 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { untilHeard } from "../../helpers/reload-signal";
 import { writeAtomic } from "../../../src/utils/atomic-write";
 import { valueOf } from "../../../src/utils/logfmt";
 import { eventually, testChanges } from "../../helpers/test-end";
@@ -144,12 +144,14 @@ describe("tmux panes follow effective display settings", () => {
       },
     );
   }
+  const poll = watchClock();
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-lane-e2e");
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-lane-e2e-"));
     writeFileSync(path.join(projectDir, "lanes.json5"), CONFIG);
     env = prepared.env;
     daemon = startDaemon(env, {
+      watchClock: poll,
       tmuxObserver: () => ({
         observe(socket, events) {
           const s = servers.get(socket)!;
@@ -545,8 +547,9 @@ describe("tmux panes follow effective display settings", () => {
       // watch delivered the rewrite, and an event the click caused would
       // have been delivered before it.
       const reloaded = CONFIG.replace("a lane mark", "a reloaded mark");
-      await untilHeard(
-        () => writeAtomic(cfg, reloaded),
+      writeAtomic(cfg, reloaded);
+      poll.sweep();
+      await eventually(
         async () =>
           (
             await Promise.all(

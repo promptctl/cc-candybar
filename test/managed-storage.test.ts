@@ -28,7 +28,7 @@ import { laneOutcome, type Lane } from "../src/utils/reading";
 import { whenObserved } from "./helpers/observed-value";
 import { eventually, testAnswer, testChanges } from "./helpers/test-end";
 import { manualDirectoryWatches } from "../scripts/lib/draw-fixtures/directory-watches";
-import { untilHeard } from "./helpers/reload-signal";
+import { applyWatchWrite, untilWritten, type WatchWrite } from "./helpers/reload-signal";
 import { handDelivery, type HandDelivery } from "./helpers/hand-delivery";
 import { SourceFiles } from "../src/daemon/source-files";
 
@@ -48,6 +48,7 @@ interface Rig {
   readonly counters: WatcherCounters;
   readonly lines: string[];
   readonly logs: ReturnType<typeof testChanges>;
+  file(sessionId: string, text: string): WatchWrite;
   write(sessionId: string, text: string): void;
   follow(): void;
   recheck(): void;
@@ -102,6 +103,9 @@ function rig(
     files: opts.files,
   });
   const wanted = new Set([folder]);
+  const file = (sessionId: string, text: string): WatchWrite => ({
+    path: path.join(folder, `${sessionId}.json`), text, method: "replace",
+  });
   const made: Rig = {
     watches,
     root,
@@ -112,11 +116,8 @@ function rig(
     lines,
     logs,
     // The program's contract: the whole file, renamed into place.
-    write(sessionId, text) {
-      const tmp = path.join(folder, `.${sessionId}.tmp`);
-      fs.writeFileSync(tmp, text);
-      fs.renameSync(tmp, path.join(folder, `${sessionId}.json`));
-    },
+    file,
+    write: (sessionId, text) => applyWatchWrite(file(sessionId, text)),
     follow: () => storage.follow(wanted),
     recheck: () => storage.recheck(wanted),
     generation() {
@@ -258,8 +259,8 @@ describe("ManagedStorage reads", () => {
     await answered(a);
     // FSEvents drops what lands before its stream is armed, so the write is
     // made again until the lane reads it.
-    await untilHeard(
-      () => r.write(A, '"a2"'),
+    await untilWritten(
+      r.file(A, '"a2"'),
       () => {
         const now = a.current();
         return now.kind === "ok" && now.value === "a2";
@@ -426,8 +427,8 @@ describe("ManagedStorage watches", () => {
       return now.kind === "ok" && now.value === value;
     };
     // FSEvents drops what lands before its stream is armed.
-    await untilHeard(
-      () => r.write(A, '"live"'),
+    await untilWritten(
+      r.file(A, '"live"'),
       reads("live"),
       "the folder's watch live",
     );

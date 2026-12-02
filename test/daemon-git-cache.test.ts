@@ -30,7 +30,7 @@ import { ABSENT, failed, ok, type Outcome } from "../src/utils/outcome";
 import { References } from "../src/utils/references";
 import { answered } from "../src/utils/reading";
 import { eventually } from "./helpers/test-end";
-import { untilHeard } from "./helpers/reload-signal";
+import { watchClock } from "./helpers/watch-clock";
 
 class StubGitService extends GitService {
   public computeCalls: Array<{ workingDir: string; projectDir?: string }> = [];
@@ -1288,9 +1288,10 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
     };
     const logs: string[] = [];
     const logger = (_level: string, message: string) => logs.push(message);
+    const clock = watchClock();
     const watchers = new WatcherRegistry({
       watchDirectory: manualDirectoryWatches().open,
-      clock: systemTimekeeper,
+      clock,
       counters,
       logger,
     });
@@ -1302,7 +1303,7 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
       logger,
     });
     built.push(svc);
-    return { svc, inner, counters, logs, watchers };
+    return { svc, inner, counters, logs, watchers, clock };
   }
 
   test("refreshes and changes never close or reopen the watch", async () => {
@@ -1344,24 +1345,18 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
     };
     replace("HEAD", "ref: refs/heads/main\n");
     replace("index", "0");
-    const { svc, inner, counters } = counted();
+    const { svc, inner, counters, clock } = counted();
     inner.repoRootByDir[repo] = repo;
     try {
       await gitOf(svc, new References(), repo);
-      // FSEvents drops what lands before its stream is armed, and a
-      // declaration opens the watch in the same turn it resolves, so each
-      // rename is re-applied until the watch hears it. The change count is
-      // the only observation, and it only grows: a rename a round left in
-      // flight may land later, so each is at-least, and what the five prove
-      // is that the referenced watch keeps delivering through every one of them.
+      // The registry polls HEAD and index. Each rename must be observed by
+      // the next sweep while the existing watch stays referenced.
       const renames = ["index", "index", "HEAD", "index", "HEAD"];
       for (const [i, name] of renames.entries()) {
         const before = svc.getStats().changes;
-        await untilHeard(
-          () => replace(name, String(i + 1)),
-          () => svc.getStats().changes > before,
-          `rename ${i + 1} over ${name} heard`,
-        );
+        replace(name, String(i + 1));
+        clock.sweep();
+        expect(svc.getStats().changes).toBe(before + 1);
       }
       expect(counters).toEqual({
         watchersOpened: 1,
@@ -1398,7 +1393,7 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
       replace("index", "0");
     };
     create();
-    const { svc, inner, counters, logs } = counted({ periodMs: 100 });
+    const { svc, inner, counters, logs, clock } = counted({ periodMs: 100 });
     inner.repoRootByDir[repo] = repo;
     const watchMoves = () =>
       passes(logs).map((l) => / watch=(\w+) /.exec(l)![1]);
@@ -1423,11 +1418,9 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
         dirWatchesClosed: 1,
       });
       const before = svc.getStats().changes;
-      await untilHeard(
-        () => replace("HEAD", "ref: refs/heads/other\n"),
-        () => svc.getStats().changes > before,
-        "a rename in the recreated git directory",
-      );
+      replace("HEAD", "ref: refs/heads/other\n");
+      clock.sweep();
+      expect(svc.getStats().changes).toBe(before + 1);
       // One pass rebound it; every other pass kept it.
       expect(watchMoves().filter((m) => m === "rebound")).toHaveLength(1);
       expect(watchMoves()[0]).toBe("kept");
@@ -1526,7 +1519,7 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), "git-cache-eloop-"));
     const loop = path.join(repo, ".git");
     fs.symlinkSync(loop, loop);
-    const { svc, inner, counters, logs } = counted({ periodMs: 100 });
+    const { svc, inner, counters, logs, clock } = counted({ periodMs: 100 });
     inner.repoRootByDir[repo] = repo;
     inner.gitDirByDir[repo] = loop;
     try {

@@ -214,9 +214,10 @@ function rig(): Rig {
   const log = (level: string, message: string): void => {
     lines.push(`${level} ${message}`);
   };
+  const reloads = new ReloadSignal();
   const watchers = new WatcherRegistry({
     watchDirectory: directories.open,
-    clock: systemTimekeeper,
+    clock: reloads.clock,
     counters,
     logger: log,
   });
@@ -247,7 +248,6 @@ function rig(): Rig {
   const warnings = observable.box<DaemonFacts["fileEvents"]>([], {
     deep: false,
   });
-  const reloads = new ReloadSignal();
   const hints = { claudeConfigDir: path.join(dir, "claude") };
   const served = collected(
     {
@@ -385,6 +385,7 @@ function writeAndShow(
 ): Promise<void> {
   programWrites(folder, sid, document);
   rig.directories.change(fs.realpathSync(folder), `${sid}.json`);
+  rig.reloads.clock.sweep();
   return eventually(shown, what);
 }
 
@@ -1292,6 +1293,7 @@ describe("a storage folder's watch", () => {
     const lost = r.providers.managedStorage.stats().lost;
     fs.rmSync(storage, { recursive: true });
     r.directories.change(storage, path.basename(storage));
+    r.reloads.clock.sweep();
     await eventually(() => r.providers.managedStorage.stats().lost > lost, "the loss of the removed folder");
     expect(fs.existsSync(storage)).toBe(false);
     r.fileEvents.notify({ kind: "period" });
@@ -1370,7 +1372,10 @@ describe("an installed plugin's storage", () => {
     expect(r.providers.managedStorage.stats().folders).toBe(1);
     const entry = r.cache.getOrCreate(r.configs.at(dir, dir, file));
     const folder = path.join(root(), "p");
-    await r.reloads.afterRemoving(entry, folder, () => plugin("", folder));
+    await r.reloads.after(entry, () => {
+      fs.rmSync(folder, { recursive: true, maxRetries: 3 });
+      r.directories.change(fs.realpathSync(root()), "p");
+    });
     expect(
       Object.keys(entry.state.config.variables).filter((n) =>
         n.startsWith("plugins.p."),
@@ -1406,10 +1411,9 @@ describe("an installed plugin's storage", () => {
     expect(installFromRepo(repo, root(), "repo", host.home)).toEqual([
       { path: path.join(root(), "p", "plugin.json5"), placed: "replaced" },
     ]);
-    await eventually(
-      () => entry.state.sources.get(STATUS) === installed,
-      "the reload onto the installed folder",
-    );
+    r.directories.change(fs.realpathSync(root()), "p");
+    r.reloads.clock.sweep();
+    expect(entry.state.sources.get(STATUS)).toBe(installed);
     const view = viewOf(r, file);
     await answered(view);
     await writeAndShow(

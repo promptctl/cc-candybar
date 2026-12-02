@@ -988,9 +988,10 @@ function makeCache(): {
   reloads: ReloadSignal;
 } {
   const cleanups: Array<() => void> = [];
+  const reloads = new ReloadSignal();
   const watchers = new WatcherRegistry({
     watchDirectory: manualDirectoryWatches().open,
-    clock: systemTimekeeper,
+    clock: reloads.clock,
     counters: {
       watchersOpened: 0,
       watchersClosed: 0,
@@ -1003,7 +1004,6 @@ function makeCache(): {
   });
   cleanups.push(() => watchers.closeAll());
   const sessionState = new SessionState();
-  const reloads = new ReloadSignal();
   const cache = new DiscoveringCache(
     {
       region: SAMPLE_REGION,
@@ -1106,15 +1106,8 @@ describe("a durable click lands in the file the next reload reads", () => {
 describe("RenderCache: the config file is the durable store", () => {
   const GLOBALS_COMMENT = "// the hand-authored display defaults";
 
-  // [LAW:one-source-of-truth] The click's write reaches the LIVE cache through
-  // the SAME watcher a hand edit to the file fires — there is no second
-  // "overrides changed" channel. The first application is the click itself;
-  // a retry (fs.watch has no ready signal — see reload-signal.ts) re-touches
-  // the file with the bytes the click left, so every application ends in the
-  // same on-disk state and emits an event. Then a REAL restart (a brand-new
-  // RenderCache + WatcherRegistry — exactly what the daemon
-  // process rebuilds from scratch, reading nothing but the file on disk)
-  // sees the same value: the write survives because the file IS the write.
+  // [LAW:one-source-of-truth] A fresh cache reads the palette the click
+  // saved from the same file the live cache follows.
   test("a set-config click edits globals.palette in the file, the live cache reloads it, and a restart reads it back", async () => {
     // Declares its own `pin` action so the cache's derived gate admits
     // exactly the value the test fires — the same gate a rendered click
@@ -1141,13 +1134,7 @@ describe("RenderCache: the config file is the durable store", () => {
         entry.state.config,
         durable.host,
       );
-      let clicked = false;
       await reloads.after(entry, async () => {
-        if (clicked) {
-          writeFileSync(durable.configPath, durable.text()!);
-          return;
-        }
-        clicked = true;
         await CLICK_VERBS.get("set-config")!(
           ["s1", "user", "palette", "nord"].map(encodeURIComponent).join("/"),
           ctx,

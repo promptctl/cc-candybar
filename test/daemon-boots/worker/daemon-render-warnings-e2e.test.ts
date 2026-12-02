@@ -1,3 +1,4 @@
+import { watchClock } from "../../helpers/watch-clock";
 // [LAW:nothing-unseen] candybar-theme-colours-6fq5.ge6, measured on the
 // daemon's own request handling: a render's event — its `render sid=…` log line — names every warning
 // that render met, by kind and in order: a config watch that cannot hear
@@ -36,7 +37,6 @@ import { renderLines } from "../../helpers/logged-lines";
 import { renderEventsOf } from "../../../scripts/lib/daemon/log";
 import { drawRecords } from "../../helpers/renderers";
 import { manualDirectoryWatches } from "../../../scripts/lib/draw-fixtures/directory-watches";
-import { untilHeard } from "../../helpers/reload-signal";
 import { eventually } from "../../helpers/test-end";
 
 jest.setTimeout(30_000);
@@ -65,6 +65,7 @@ const fieldOf =
     new RegExp(` ${name}=(\\S+)`).exec(line)?.[1];
 
 describe("a daemon render's event names every warning, and the indicator offers each", () => {
+  const poll = watchClock();
   const directories = manualDirectoryWatches();
   let env: NodeJS.ProcessEnv;
   let projectDir: string;
@@ -80,6 +81,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
     for (const [name, text] of Object.entries(CONFIGS))
       writeFileSync(path.join(projectDir, `${name}.json5`), text);
     daemon = startDaemon(prepared.env, {
+      watchClock: poll,
       watchDirectory: directories.open,
       renderer: draws.renderer,
     });
@@ -227,15 +229,12 @@ describe("a daemon render's event names every warning, and the indicator offers 
 
       // A real file where the loop was: the watch hears it and reloads, and
       // the bar is left asking only whether to run the repository's config.
-      // [LAW:no-ambient-temporal-coupling] The write is re-applied until the
-      // watch has heard it.
-      rmSync(`${link}.other`, { force: true });
+      rmSync(`${link}.other`);
+      rmSync(link);
+      writeFileSync(link, "{ segments: {} }");
+      poll.sweep();
       let healed!: Frame;
-      await untilHeard(
-        () => {
-          rmSync(link, { force: true });
-          writeFileSync(link, `{ segments: {} }`);
-        },
+      await eventually(
         async () =>
           indicatorOf((healed = await render(daemon, sid, dir))) === "ℹ 1",
         "the bar once the loop is broken",
@@ -308,6 +307,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
         "--config",
         heard,
       ]);
+      poll.sweep();
       // [LAW:no-ambient-temporal-coupling] The reopened watch hears an
       // unknown window, which re-resolves the config on its own turn: a bar
       // drawn once that lands says nothing.

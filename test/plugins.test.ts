@@ -16,7 +16,8 @@ import { renderConfig, type ConfigDraw } from "./helpers/config-fixture";
 import { prepareConfig } from "../scripts/lib/draw-fixtures/prepared-config";
 import { homeLayer } from "../src/config/dsl-loader";
 import { addableSegmentDomains } from "../src/config/edit-chrome";
-import { eventually } from "./helpers/test-end";
+import { whenObserved } from "./helpers/observed-value";
+import { watchClock } from "./helpers/watch-clock";
 import { instantOf } from "../src/utils/instant";
 import { memoryLimitBytes } from "../src/daemon/limits";
 import {
@@ -160,8 +161,9 @@ describe("a listed plugin", () => {
       "deploy/state.json",
       `{ "env": "prod", "state": "rolling" }`,
     );
+    const clock = watchClock();
     const prepared = await prepareConfig(
-      world,
+      { ...world, clock },
       [homeLayer(p)],
       dir,
       [],
@@ -173,14 +175,12 @@ describe("a listed plugin", () => {
         kind: "ok",
         value: { env: "prod", state: "rolling" },
       });
-      // fs.watch attaches asynchronously and has no ready signal, so the
-      // (idempotent) rewrite repeats until the watcher delivers it.
-      await eventually(() => {
-        fs.writeFileSync(data, `{ "env": "prod", "state": "live" }`);
-        return (
-          (read() as { value?: { state?: string } }).value?.state === "live"
-        );
-      }, "the rewrite's arrival in the store");
+      fs.writeFileSync(data, `{ "env": "prod", "state": "live" }`);
+      clock.sweep();
+      await whenObserved(
+        () => (read() as { value?: { state?: string } }).value?.state === "live",
+        "the rewrite's arrival in the store",
+      );
       expect(read()).toEqual({
         kind: "ok",
         value: { env: "prod", state: "live" },
@@ -509,8 +509,9 @@ test("the user's file retunes a plugin segment by field", async () => {
 
 test("a data file written after load, and replaced by rename, is read", async () => {
   const p = config();
+  const clock = watchClock();
   const prepared = await prepareConfig(
-    world,
+    { ...world, clock },
     [homeLayer(p)],
     dir,
     [],
@@ -523,22 +524,17 @@ test("a data file written after load, and replaced by rename, is read", async ()
           value?: { state?: string };
         }
       ).value?.state;
-    // fs.watch attaches asynchronously with no ready signal: repeat the
-    // (idempotent) write until the watcher delivers it.
-    const delivered = (state: string, write: () => void) =>
-      eventually(() => {
-        write();
-        return read() === state;
-      }, `the store reading "${state}"`);
+    const delivered = async (state: string) => {
+      clock.sweep();
+      await whenObserved(() => read() === state, `the store reading "${state}"`);
+    };
     const data = path.join(dir, "deploy/state.json");
-    await delivered("first", () =>
-      fs.writeFileSync(data, `{ "state": "first" }`),
-    );
+    fs.writeFileSync(data, `{ "state": "first" }`);
+    await delivered("first");
     for (const state of ["second", "third"]) {
-      await delivered(state, () => {
-        fs.writeFileSync(`${data}.tmp`, `{ "state": "${state}" }`);
-        fs.renameSync(`${data}.tmp`, data);
-      });
+      fs.writeFileSync(`${data}.tmp`, `{ "state": "${state}" }`);
+      fs.renameSync(`${data}.tmp`, data);
+      await delivered(state);
     }
   } finally {
     prepared[Symbol.dispose]();
@@ -1596,7 +1592,7 @@ describe("an installed plugin", () => {
     const reloads = new ReloadSignal();
     const watchers = new WatcherRegistry({
       watchDirectory: manualDirectoryWatches().open,
-      clock: systemTimekeeper,
+      clock: reloads.clock,
       counters: {
         watchersOpened: 0,
         watchersClosed: 0,

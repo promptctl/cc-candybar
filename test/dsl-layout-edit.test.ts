@@ -1,3 +1,4 @@
+import { watchClock } from "./helpers/watch-clock";
 import { SAMPLE_REGION } from "../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../scripts/lib/draw-fixtures/directory-watches";
 import { textOf } from "../src/render/frame";
@@ -55,7 +56,6 @@ import { linkUrls } from "./helpers/frame";
 import { picked, selectionFor } from "../scripts/lib/draw-fixtures/selection";
 import { ownLinks } from "./helpers/ambient-chrome";
 import { SETTINGS_NS } from "../src/config/reserved-names";
-import { writeFileSync } from "node:fs";
 import { getThemePalette } from "@promptctl/rich-js";
 import { layerFlags } from "../src/config/layer-role";
 import { parseAndValidate } from "../scripts/lib/draw-fixtures/parse-and-validate";
@@ -111,7 +111,7 @@ import {
 import { presetRoot } from "../src/config/presets";
 import { DOOR_GLYPH } from "../src/config/disclosure";
 import { durableConfig, type DurableConfig } from "./helpers/durable-config";
-import { ReloadSignal, untilHeard } from "./helpers/reload-signal";
+import { ReloadSignal } from "./helpers/reload-signal";
 import { viewFacts } from "../scripts/lib/draw-fixtures/view-facts";
 import { instantOf } from "../src/utils/instant";
 import { stateDir } from "../src/daemon/paths";
@@ -1000,7 +1000,7 @@ function makeCache(reloads?: ReloadSignal): {
   const cleanups: Array<() => void> = [];
   const watchers = new WatcherRegistry({
     watchDirectory: manualDirectoryWatches().open,
-    clock: systemTimekeeper,
+    clock: reloads?.clock ?? systemTimekeeper,
     counters: {
       watchersOpened: 0,
       watchersClosed: 0,
@@ -1199,12 +1199,6 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
     relation: "after",
   });
 
-  // [LAW:one-source-of-truth] The click's write reaches the LIVE cache through
-  // the SAME watcher a hand edit to the file fires — there is no second
-  // "overrides changed" channel. The first application is the click itself;
-  // a retry (fs.watch has no ready signal — see reload-signal.ts) re-touches
-  // the file with the bytes the click left, so every application ends in the
-  // same on-disk state and emits an event.
   // [LAW:verifiable-goals] A save's landing hands in its origin's moved
   // snapshot, and the config's watch then hears the same write: what
   // discovery finds there digests as what the save loaded, so nothing loads
@@ -1213,9 +1207,10 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
     durable.write(userConfigBody);
     const loads: string[] = [];
     const lines: string[] = [];
+    const clock = watchClock();
     const watchers = new WatcherRegistry({
       watchDirectory: manualDirectoryWatches().open,
-      clock: systemTimekeeper,
+      clock,
       logger: () => {},
     });
     const sessionState = new SessionState();
@@ -1255,6 +1250,7 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
         "presets.default.root",
         REMOVE_DIRECTORY,
       );
+      clock.sweep();
       expect(loads).toEqual(["open:built", "config:built"]);
       const reopened = lines
         .filter((l) => / by=reload /.test(l))
@@ -1281,13 +1277,7 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
       expect(entry.state.authoredRoots.has("default")).toBe(true);
 
       const ctx = originCtx(cache, sessionState);
-      let clicked = false;
       await reloads.after(entry, async () => {
-        if (clicked) {
-          writeFileSync(durable.configPath, durable.text()!);
-          return;
-        }
-        clicked = true;
         await fireVerb(
           "apply-layout-op",
           ctx,

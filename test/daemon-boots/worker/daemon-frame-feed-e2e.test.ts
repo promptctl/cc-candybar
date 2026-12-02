@@ -1,3 +1,4 @@
+import { watchClock } from "../../helpers/watch-clock";
 // candybar-animation-wbxz.jmm.usl, measured on a daemon: a subscriber
 // receives one session's frames at the rate its bar moves. While an effect
 // moves the bar, the daemon draws it many times a second — faster than the one
@@ -69,13 +70,14 @@ import {
 import type { Lane } from "../../../src/config/lanes";
 import { pageOf, viewerLink } from "../../helpers/diagnostics-viewer";
 import { barOf } from "../../helpers/drawn-frame";
-import { untilHeard } from "../../helpers/reload-signal";
+import { untilWritten } from "../../helpers/reload-signal";
 import { writeAtomic } from "../../../src/utils/atomic-write";
 import {
   atTestEnd,
   eventually,
   testAnswer,
   testChanges,
+  testDir,
 } from "../../helpers/test-end";
 import type { Condition } from "../../../scripts/lib/until";
 import { elapsedMs } from "../../../src/time";
@@ -146,92 +148,146 @@ const sleep = (ms: number): Promise<void> =>
 // A pushed frame, and when it arrived: ms since framesOf first subscribed.
 type Pushed = { readonly at: number; readonly resp: Response };
 
+// Every frame `lane` is pushed for `sessionId` while `during` runs, with when
+// each arrived. `during` is handed the frames
+// received so far, so it can wait for ones the daemon has sent before the
+// stream closes (closing drops whatever is still in flight); `elapsed`, the
+// clock those arrivals are read on; `waitFor`, the wait for them; and
+// `untilWritten`, the wait that re-applies a watched write until they come.
+// [LAW:no-silent-failure] A daemon too busy to take the subscribe inside its
+// request budget answers TIMEOUT, and the subscriber opens another, as
+// afterStreamEnd decides for every real consumer; any other end fails the
+// test, named. [LAW:no-ambient-temporal-coupling] The stream's end is part
+// of every condition `during` waits on, so its first wait after the end
+// throws it, and nothing `during` would do next runs on into the next test.
+async function framesOf(
+  sockPath: string,
+  sessionId: string,
+  during: (feed: {
+    received: ReadonlyArray<Pushed>;
+    elapsed: () => number;
+    waitFor: ReturnType<typeof testChanges>["waitFor"];
+    untilWritten: typeof untilWritten;
+  }) => Promise<void>,
+  lane: "pane" | "statusline" = "statusline",
+): Promise<Pushed[]> {
+  const frames: Pushed[] = [];
+  const changes = testChanges();
+  const opened = Date.now();
+  const elapsed = (): number => Date.now() - opened;
+  let ended: Error | null = null;
+  const open = (): FrameStream =>
+    openFrameStream(
+      sockPath,
+      sessionId,
+      lane,
+      (resp) => {
+        frames.push({ at: elapsed(), resp });
+        changes.notify();
+      },
+      (end) => {
+        if (end.kind === "refused" && end.resp.code === "TIMEOUT")
+          stream = open();
+        else if (end.kind !== "closed-here")
+          ended = new Error(
+            `the stream ended before the test closed it: ${end.kind === "failed" ? end.error.message : JSON.stringify(end)}`,
+          );
+        changes.notify();
+      },
+    );
+  const live =
+    (reached: Condition): Condition =>
+    () => {
+      if (ended !== null) throw ended;
+      return reached();
+    };
+  const waitFor: typeof changes.waitFor = (reached, what) =>
+    changes.waitFor(() => {
+      if (ended !== null) throw ended;
+      return reached();
+    }, what);
+  const untilWrittenLive: typeof untilWritten = (writes, heard, what) =>
+    untilWritten(writes, live(heard), what);
+  let stream = open();
+  try {
+    await during({
+      received: frames,
+      elapsed,
+      waitFor,
+      untilWritten: untilWrittenLive,
+    });
+  } finally {
+    stream.close();
+  }
+  if (ended !== null) throw ended;
+  return frames;
+}
+
+const decoded = (response: Response) =>
+  response.ok && "output" in response ? decodeAnsi(response.output) : null;
+
+// A window's pushed frame, as its follower reads it.
+const frameOf = (response: Response): Frame | null =>
+  response.ok && "frame" in response ? parseFrame(response.frame) : null;
+
+// The text a pushed frame shows, in whichever encoding its lane takes.
+const plainOf = (response: Response): string | null => {
+  const frame = frameOf(response);
+  return frame === null ? (decoded(response)?.plain ?? null) : textOf(frame);
+};
+
+const barText = (response: Response): unknown =>
+  decoded(response)?.plain.replace(/\n$/, "") ?? response;
+
+// The assertions read the visible text and the click spans.
+const bars = (frames: ReadonlyArray<Pushed>): Frame[] =>
+  frames.map(({ resp }) => {
+    const text = decoded(resp);
+    if (text === null) throw new Error(`expected ANSI: ${JSON.stringify(resp)}`);
+    return barOf(...text.split("\n").flatMap((row, i, rows) => {
+      if (i === rows.length - 1 && row.plain === "") return [];
+      const runs: Run[] = [];
+      let at = 0;
+      for (const span of row.spans) {
+        const link = span.style instanceof Style ? span.style.link : undefined;
+        if (link === undefined || span.start < at) continue;
+        if (span.start > at) runs.push({ text: row.plain.slice(at, span.start) });
+        runs.push({ text: row.plain.slice(span.start, span.end), link });
+        at = span.end;
+      }
+      if (at < row.plain.length) runs.push({ text: row.plain.slice(at) });
+      return [runs];
+    }));
+  });
+
+const shows = (frames: ReadonlyArray<Pushed>, text: string): boolean =>
+  bars(frames).some((o) => textOf(o).includes(text));
+
+// The closing summary of `sessionId`'s feed, once the daemon has logged it.
+const closedSummary = async (env: NodeJS.ProcessEnv, sessionId: string): Promise<string> => {
+  const mark = `feed sid=${JSON.stringify(sessionId)} closed `;
+  const [line] = await loggedLines(
+    env,
+    (lines) => lines.filter((l) => l.includes(mark)),
+    (found) => found.length > 0,
+    "the feed's closing summary",
+  );
+  return line!;
+};
+
 describe("a subscriber receives a session's frames as the bar moves", () => {
   let sockPath: string;
   let env: NodeJS.ProcessEnv;
   let projectDir: string;
   let daemon: InWorkerDaemon;
   const draws = drawRecords();
+  const poll = watchClock();
 
   const args = (name: keyof typeof CONFIGS): string[] => [
     "cc-candybar",
     "--config",
     path.join(projectDir, `${name}.json5`),
   ];
-
-  // Every frame `lane` is pushed for `sessionId` while `during` runs, with when
-  // each arrived. `during` is handed the frames
-  // received so far, so it can wait for ones the daemon has sent before the
-  // stream closes (closing drops whatever is still in flight); `elapsed`, the
-  // clock those arrivals are read on; `waitFor`, the wait for them; and
-  // `untilHeard`, the wait that re-applies a watched write until they come.
-  // [LAW:no-silent-failure] A daemon too busy to take the subscribe inside its
-  // request budget answers TIMEOUT, and the subscriber opens another, as
-  // afterStreamEnd decides for every real consumer; any other end fails the
-  // test, named. [LAW:no-ambient-temporal-coupling] The stream's end is part
-  // of every condition `during` waits on, so its first wait after the end
-  // throws it, and nothing `during` would do next runs on into the next test.
-  async function framesOf(
-    sessionId: string,
-    during: (feed: {
-      received: ReadonlyArray<Pushed>;
-      elapsed: () => number;
-      waitFor: ReturnType<typeof testChanges>["waitFor"];
-      untilHeard: typeof untilHeard;
-    }) => Promise<void>,
-    lane: "pane" | "statusline" = "statusline",
-  ): Promise<Pushed[]> {
-    const frames: Pushed[] = [];
-    const changes = testChanges();
-    const opened = Date.now();
-    const elapsed = (): number => Date.now() - opened;
-    let ended: Error | null = null;
-    const open = (): FrameStream =>
-      openFrameStream(
-        sockPath,
-        sessionId,
-        lane,
-        (resp) => {
-          frames.push({ at: elapsed(), resp });
-          changes.notify();
-        },
-        (end) => {
-          if (end.kind === "refused" && end.resp.code === "TIMEOUT")
-            stream = open();
-          else if (end.kind !== "closed-here")
-            ended = new Error(
-              `the stream ended before the test closed it: ${end.kind === "failed" ? end.error.message : JSON.stringify(end)}`,
-            );
-          changes.notify();
-        },
-      );
-    const live =
-      (reached: Condition): Condition =>
-      () => {
-        if (ended !== null) throw ended;
-        return reached();
-      };
-    const waitFor: typeof changes.waitFor = (reached, what) =>
-      changes.waitFor(() => {
-        if (ended !== null) throw ended;
-        return reached();
-      }, what);
-    const untilHeardLive: typeof untilHeard = (mutate, heard, what) =>
-      untilHeard(mutate, live(heard), what);
-    let stream = open();
-    try {
-      await during({
-        received: frames,
-        elapsed,
-        waitFor,
-        untilHeard: untilHeardLive,
-      });
-    } finally {
-      stream.close();
-    }
-    if (ended !== null) throw ended;
-    return frames;
-  }
 
   // The host's feed counts, beside the frames the one renderer drew.
   const feedStats = async (): Promise<
@@ -244,46 +300,6 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     };
   };
 
-  const decoded = (response: Response) =>
-    response.ok && "output" in response ? decodeAnsi(response.output) : null;
-
-  // A window's pushed frame, as its follower reads it.
-  const frameOf = (response: Response): Frame | null =>
-    response.ok && "frame" in response ? parseFrame(response.frame) : null;
-
-  // The text a pushed frame shows, in whichever encoding its lane takes.
-  const plainOf = (response: Response): string | null => {
-    const frame = frameOf(response);
-    return frame === null ? (decoded(response)?.plain ?? null) : textOf(frame);
-  };
-
-  const barText = (response: Response): unknown =>
-    decoded(response)?.plain.replace(/\n$/, "") ?? response;
-
-  // The assertions read the visible text and the click spans.
-  const bars = (frames: ReadonlyArray<Pushed>): Frame[] =>
-    frames.map(({ resp }) => {
-      const text = decoded(resp);
-      if (text === null) throw new Error(`expected ANSI: ${JSON.stringify(resp)}`);
-      return barOf(...text.split("\n").flatMap((row, i, rows) => {
-        if (i === rows.length - 1 && row.plain === "") return [];
-        const runs: Run[] = [];
-        let at = 0;
-        for (const span of row.spans) {
-          const link = span.style instanceof Style ? span.style.link : undefined;
-          if (link === undefined || span.start < at) continue;
-          if (span.start > at) runs.push({ text: row.plain.slice(at, span.start) });
-          runs.push({ text: row.plain.slice(span.start, span.end), link });
-          at = span.end;
-        }
-        if (at < row.plain.length) runs.push({ text: row.plain.slice(at) });
-        return [runs];
-      }));
-    });
-
-  const shows = (frames: ReadonlyArray<Pushed>, text: string): boolean =>
-    bars(frames).some((o) => textOf(o).includes(text));
-
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-feed-e2e");
     ({ sockPath, env } = prepared);
@@ -292,7 +308,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       writeFileSync(path.join(projectDir, `${name}.json5`), text);
     daemon = startDaemon(prepared.env, {
       renderer: draws.renderer,
-      watchDirectory: systemWatchDirectory,
+      watchClock: poll,
       tmuxObserver: () => ({
         observe(_socket, events) {
           // The source exists in a detached session and has no viewer.
@@ -318,6 +334,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     // in flight, which closing drops.
     let after = before;
     const frames = await framesOf(
+      sockPath,
       "feed-moving",
       async ({ received, waitFor }) => {
         await sleep(2000);
@@ -353,6 +370,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   test("a render while a lane streams names that lane's subscribers and frame rate", async () => {
     await render(sockPath, "feed-rate", projectDir, {}, args("turning"));
     await framesOf(
+      sockPath,
       "feed-rate",
       async ({ received, waitFor }) => {
         await waitFor(() => received.length >= 5, "the stream is moving");
@@ -386,6 +404,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     );
     let drawn = 0;
     const frames = await framesOf(
+      sockPath,
       "feed-still",
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the first frame");
@@ -410,6 +429,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const sid = "feed-statusline-bytes";
     const answered = await render(sockPath, sid, projectDir, {}, args("still"));
     const frames = await framesOf(
+      sockPath,
       sid,
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the first frame");
@@ -440,6 +460,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     let drawn = 0;
     let pushed = 0;
     const frames = await framesOf(
+      sockPath,
       "feed-beat",
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the first frame");
@@ -470,7 +491,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const bar = await render(sockPath, sid, projectDir, {}, args("warned"));
     await click(sockPath, viewerLink(bar, "open")!.url);
     let drawn = 0;
-    await framesOf(sid, async ({ received, waitFor }) => {
+    await framesOf(sockPath, sid, async ({ received, waitFor }) => {
       await waitFor(
         () => bars(received).some((o) => /\[1\/1\]/u.test(textOf(o))),
         "a frame showing the viewer",
@@ -493,6 +514,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     );
     let secondAt = 0;
     const frames = await framesOf(
+      sockPath,
       "feed-click",
       async ({ received, elapsed, waitFor }) => {
         // The click lands the moment the bar's first frame is in.
@@ -523,74 +545,6 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(frames[1]!.at).toBeLessThan(FEED_PERIODS.still);
   });
 
-  // The closing summary of `sessionId`'s feed, once the daemon has logged it.
-  const closedSummary = async (sessionId: string): Promise<string> => {
-    const mark = `feed sid=${JSON.stringify(sessionId)} closed `;
-    const [line] = await loggedLines(
-      env,
-      (lines) => lines.filter((l) => l.includes(mark)),
-      (found) => found.length > 0,
-      "the feed's closing summary",
-    );
-    return line!;
-  };
-
-  // brandon-unfiled-3248.8ro6 §4e: a source's value moving between requests
-  // wakes the feed (`data`), and a config saved under it wakes it
-  // (`reload`). Neither waits for the still bar's next frame, a still period
-  // after the last one started, nor for the session's next request.
-  test("a file source rewritten between requests is pushed within the feed's spacing, woken by its data", async () => {
-    const sid = "feed-source-wake";
-    // A folder watched whole, which the OS reports at once; a file watched
-    // by name is polled, and wakes on the sweep.
-    const statusDir = path.join(projectDir, "source-wake");
-    mkdirSync(statusDir);
-    const statusFile = path.join(statusDir, "status.txt");
-    writeFileSync(statusFile, "green");
-    const config = path.join(projectDir, "source-wake.json5");
-    writeFileSync(
-      config,
-      `{ globals: { experimentalStatusline: true }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusDir)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
-    );
-    await render(sockPath, sid, projectDir, {}, [
-      "cc-candybar",
-      "--config",
-      config,
-    ]);
-    let wrote = 0;
-    const frames = await framesOf(
-      sid,
-      async ({ received, elapsed, waitFor, untilHeard }) => {
-        await waitFor(() => received.length > 0, "the bar before the write");
-        // [LAW:no-ambient-temporal-coupling] The watch has no ready signal, so
-        // one value is re-applied until a frame shows it heard, and only then is
-        // the measured write made, once: a retried write's frame may answer an
-        // earlier round, and timed from the last it measures short.
-        await untilHeard(
-          () => writeAtomic(statusFile, "amber"),
-          () => shows(received, "status amber"),
-          "the value that proves the watch live",
-        );
-        wrote = elapsed();
-        writeAtomic(statusFile, "red");
-        await waitFor(
-          () => shows(received, "status red"),
-          "the rewritten value",
-        );
-      },
-    );
-    expect(bars(frames).map(textOf)).toEqual([
-      expect.stringContaining("status green"),
-      expect.stringContaining("status amber"),
-      expect.stringContaining("status red"),
-    ]);
-    // Measured from the write, as the click's is: the still bar's next frame
-    // falls due a still period after the last one started, just before the
-    // write, so a frame in by half of one is the wake's.
-    expect(frames[2]!.at - wrote).toBeLessThan(FEED_PERIODS.still / 2);
-    expect(await closedSummary(sid)).toMatch(/ woke=data:[1-9]\d*,/u);
-  });
-
   // A `watch_file` that names a file is polled, so its wake trails the write
   // by up to a poll: the push is proved by the wake the feed counts, not by
   // beating the still bar's spacing.
@@ -608,16 +562,17 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       "--config",
       config,
     ]);
-    const frames = await framesOf(sid, async ({ received, waitFor }) => {
+    const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
       await waitFor(() => received.length > 0, "the bar before the write");
       writeAtomic(statusFile, "red");
+      poll.sweep();
       await waitFor(() => shows(received, "status red"), "the rewritten value");
     });
     expect(bars(frames).map(textOf)).toEqual([
       expect.stringContaining("status green"),
       expect.stringContaining("status red"),
     ]);
-    expect(await closedSummary(sid)).toMatch(/ woke=data:[1-9]\d*,/u);
+    expect(await closedSummary(env, sid)).toMatch(/ woke=data:[1-9]\d*,/u);
   });
 
   test("a config saved under an open feed is pushed with no request after it, woken by the reload", async () => {
@@ -632,27 +587,25 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       config,
     ]);
     const frames = await framesOf(
+      sockPath,
       sid,
-      async ({ received, waitFor, untilHeard }) => {
+      async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the bar before the save");
-        // The config's watch has no ready signal either, and a repeated save
-        // draws the same bytes, which are never pushed twice.
-        await untilHeard(
-          () => writeAtomic(config, configOf("after the save")),
-          () => shows(received, "after the save"),
-          "the saved bar",
-        );
+        writeAtomic(config, configOf("after the save"));
+        poll.sweep();
+        await waitFor(() => shows(received, "after the save"), "the saved bar");
       },
     );
     expect(bars(frames).map(textOf)).toEqual([
       expect.stringContaining("before the save"),
       expect.stringContaining("after the save"),
     ]);
-    expect(await closedSummary(sid)).toMatch(/,reload:[1-9]\d*,/u);
+    expect(await closedSummary(env, sid)).toMatch(/,reload:[1-9]\d*,/u);
   });
 
   test("a subscriber that arrives before the session's first render receives it", async () => {
     const frames = await framesOf(
+      sockPath,
       "feed-early",
       async ({ received, waitFor }) => {
         await eventually(
@@ -683,7 +636,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const { clock } = daemon.daemon;
     let feeds = 0;
     let span = 0;
-    await framesOf("feed-unseen", async () => {
+    await framesOf(sockPath, "feed-unseen", async () => {
       // [LAW:no-ambient-temporal-coupling] Until the pane's server answers,
       // the pane counts as shown and its bar draws at the moving rate, so the
       // case waits for the answer, which is held before its line is logged.
@@ -716,7 +669,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(span).toBeGreaterThan(2 * FEED_PERIODS.still - FEED_PERIODS.moving);
     // The bar moved while it was drawn at the still rate, so the rate is the
     // unseen pane's and not a bar that stopped moving.
-    expect(await closedSummary("feed-unseen")).toMatch(/ unseen=[1-9]/u);
+    expect(await closedSummary(env, "feed-unseen")).toMatch(/ unseen=[1-9]/u);
   });
 
   test("a subscribe that names no session is refused, and the stream ends on the refusal", async () => {
@@ -815,7 +768,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     }
     // The owner's subscription ended: its report is refused, and the bar is
     // drawn for a link again.
-    await closedSummary(sid);
+    await closedSummary(env, sid);
     const late = await sendDaemonRequest(sockPath, {
       v: PROTOCOL_VERSION,
       kind: "pointer",
@@ -1236,26 +1189,13 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const sid = "feed-file-lane";
     const file = path.join(projectDir, "fileLane.json5");
     await render(sockPath, sid, projectDir, { termCols: 80 }, args("fileLane"));
-    // The file's watch has no ready signal. Redraw with distinct terminal
-    // widths until a render sees the configured preference.
-    let cols = 80;
-    await untilHeard(
-      () =>
-        writeAtomic(
-          file,
-          CONFIGS.fileLane.replace(
-            "{ segments",
-            "{ globals: { experimentalStatusline: true }, segments",
-          ),
-        ),
-      async () => {
-        await render(sockPath, sid, projectDir, { termCols: ++cols }, args("fileLane"));
-        // A render that only moved the lanes went plainly and wrote no
-        // event: its draw's record says what lanes it drew with.
-        return draws.of(sid).some((record) => record.get("lanes") === "statusline");
-      },
-      "the statusline feed enabled by the config reload",
+    writeAtomic(
+      file,
+      CONFIGS.fileLane.replace("{ segments", "{ globals: { experimentalStatusline: true }, segments"),
     );
+    poll.sweep();
+    await render(sockPath, sid, projectDir, { termCols: 81 }, args("fileLane"));
+    expect(draws.of(sid).some((record) => record.get("lanes") === "statusline")).toBe(true);
     const stream = subscribeUntilEnd(sid, "statusline");
     await stream.waitFor(
       () => stream.live().length > 0,
@@ -1341,7 +1281,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   test("a warning an idle lane's frame meets is counted by a frame, with no wake of its own", async () => {
     const sid = "feed-clock-warning";
     await render(sockPath, sid, projectDir, {}, args("clock"));
-    const frames = await framesOf(sid, async ({ received, waitFor }) => {
+    const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
       await waitFor(
         () => received.some((f) => shows([f], "⚠ 1")),
         "a frame that counts the warning",
@@ -1356,7 +1296,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       if (i === 0 || !shown[i] || shown[i - 1]) continue;
       expect(onset.at - frames[i - 1]!.at).toBeGreaterThan(500);
     }
-    expect(await closedSummary(sid)).not.toMatch(/ woke=[^ ]*frame/u);
+    expect(await closedSummary(env, sid)).not.toMatch(/ woke=[^ ]*frame/u);
   });
 
   test("a frame records nothing: no session-state write", async () => {
@@ -1368,7 +1308,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const before = await revision();
     const drawnBefore = (await feedStats()).drawn;
     let after = before;
-    const frames = await framesOf(sid, async ({ received, waitFor }) => {
+    const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
       await waitFor(() => received.length > 0, "the first warning frame");
       // Read while the stream is open, so every frame drawn is counted.
       after = await revision();
@@ -1393,6 +1333,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     // followed a render answers the bar, where a lane that draws it elsewhere
     // would answer the handoff row.
     await framesOf(
+      sockPath,
       sid,
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the bar before the click");
@@ -1424,6 +1365,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     };
     let clickedAt = 0;
     const frames = await framesOf(
+      sockPath,
       "feed-click-error",
       async ({ received, elapsed, waitFor }) => {
         await waitFor(() => received.length > 0, "the bar before the click");
@@ -1456,6 +1398,67 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       CLICK_ERROR_HOLD_S * 1000,
     );
   });
+});
+
+// brandon-unfiled-3248.8ro6 §4e: a source's value moving between requests
+// wakes the feed (`data`), and a config saved under it wakes it
+// (`reload`). Neither waits for the still bar's next frame, a still period
+// after the last one started, nor for the session's next request.
+test("a file source rewritten between requests is pushed within the feed's spacing, woken by its data", async () => {
+  const { env, sockPath } = prepareIsolatedDaemonEnv("cc-candybar-feed-native");
+  const projectDir = testDir("cc-candybar-feed-native-");
+  const daemon = startDaemon(env, { watchDirectory: systemWatchDirectory });
+  await daemon.listen(sockPath);
+  const sid = "feed-source-wake";
+  // A folder watched whole, which the OS reports at once; a file watched
+  // by name is polled, and wakes on the sweep.
+  const statusDir = path.join(projectDir, "source-wake");
+  mkdirSync(statusDir);
+  const statusFile = path.join(statusDir, "status.txt");
+  writeFileSync(statusFile, "green");
+  const config = path.join(projectDir, "source-wake.json5");
+  writeFileSync(
+    config,
+    `{ globals: { experimentalStatusline: true }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusDir)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
+  );
+  await render(sockPath, sid, projectDir, {}, [
+    "cc-candybar",
+    "--config",
+    config,
+  ]);
+  let wrote = 0;
+  const frames = await framesOf(
+    sockPath,
+    sid,
+    async ({ received, elapsed, waitFor, untilWritten }) => {
+      await waitFor(() => received.length > 0, "the bar before the write");
+      // [LAW:no-ambient-temporal-coupling] The watch has no ready signal, so
+      // one value is re-applied until a frame shows it heard, and only then is
+      // the measured write made, once: a retried write's frame may answer an
+      // earlier round, and timed from the last it measures short.
+      await untilWritten(
+        { path: statusFile, text: "amber", method: "replace" },
+        () => shows(received, "status amber"),
+        "the value that proves the watch live",
+      );
+      wrote = elapsed();
+      writeAtomic(statusFile, "red");
+      await waitFor(
+        () => shows(received, "status red"),
+        "the rewritten value",
+      );
+    },
+  );
+  expect(bars(frames).map(textOf)).toEqual([
+    expect.stringContaining("status green"),
+    expect.stringContaining("status amber"),
+    expect.stringContaining("status red"),
+  ]);
+  // Measured from the write, as the click's is: the still bar's next frame
+  // falls due a still period after the last one started, just before the
+  // write, so a frame in by half of one is the wake's.
+  expect(frames[2]!.at - wrote).toBeLessThan(FEED_PERIODS.still / 2);
+  expect(await closedSummary(env, sid)).toMatch(/ woke=data:[1-9]\d*,/u);
 });
 
 test("a running pane recovers from a failed view on the next config edit", async () => {
@@ -1508,7 +1511,8 @@ test("a running pane recovers from a failed view on the next config edit", async
     decodeAnsi(answer.output).plain.includes(text);
   try {
     writeFileSync(file, config("paneBefore"));
-    daemon = startDaemon(env);
+    const poll = watchClock();
+    daemon = startDaemon(env, { watchClock: poll });
     await daemon.listen(sockPath);
     await render(sockPath, sid, project, {}, [
       "cc-candybar",
@@ -1531,6 +1535,7 @@ test("a running pane recovers from a failed view on the next config edit", async
     await reaches(shows("paneBefore"), "initial pane frame");
 
     writeFileSync(file, config("paneBroken"));
+    poll.sweep();
     await reaches(
       (answer) =>
         !answer.ok &&
@@ -1551,6 +1556,7 @@ test("a running pane recovers from a failed view on the next config edit", async
     // The open stream is the only client that needs a bar. The file watcher
     // must deliver the fix and the renderer wake it without another render.
     writeFileSync(file, config("paneRecovered"));
+    poll.sweep();
     await reaches(
       shows("paneRecovered"),
       "recovered pane without a new render request",
