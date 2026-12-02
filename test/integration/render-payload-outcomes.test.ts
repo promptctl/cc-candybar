@@ -260,7 +260,7 @@ describe("payloadOf — cache outcome lane", () => {
     ]);
   });
 
-  test("cache-bearing transcript: cache.expiresAt projected, nothing logged", async () => {
+  test("cache-bearing transcript: cache.expiresAt projected, clean cache read is quiet", async () => {
     const dir = mkdtempSync(join(tmpdir(), "cc-payload-cache-"));
     const transcript = join(dir, "transcript.jsonl");
     const ts = "2026-05-30T12:00:00.000Z";
@@ -273,7 +273,8 @@ describe("payloadOf — cache outcome lane", () => {
     );
 
     const logs: LogEntry[] = [];
-    const deps = depsWith(ABSENT, logs);
+    const ledger = new RefreshLedger((level, msg) => logs.push({ level, msg }));
+    const deps = depsWith(ABSENT, logs, { ledger });
     const payload = await requestPayload(
       hookData(transcript),
       instantOf(new Date()),
@@ -287,7 +288,11 @@ describe("payloadOf — cache outcome lane", () => {
     expect(payload.cache).toEqual({
       expiresAt: Math.floor(Date.parse(ts) / 1000) + 3600,
     });
-    expect(logs).toEqual([]);
+    expect(ledger.snapshot().find((row) => row.name === "cache")).toMatchObject({
+      refreshes: { first: 1 },
+      failures: 0,
+    });
+    expect(logs.filter(({ msg }) => msg.startsWith("cache refresh "))).toEqual([]);
   });
 });
 

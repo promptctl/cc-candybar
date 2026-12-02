@@ -982,8 +982,9 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       }
       lines.push(`${level} ${msg}`);
     };
+    const ledger = new RefreshLedger(logger);
     const store = new SessionUsageStore({
-      ledger: new RefreshLedger(logger),
+      ledger,
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -1028,6 +1029,11 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       );
       const info = todayNow(store, references, hd, tree, instantOf(noon));
       expect(info.kind === "ok" && info.value.cost).toBeCloseTo(5, 5);
+      expect(ledger.snapshot().find((row) => row.name === "today")).toMatchObject({
+        scope: "configDir",
+        failures: 1,
+        refreshes: { first: 1, period: 1 },
+      });
       expect(store.scanStats()).toMatchObject({
         failures: 1,
         refreshes: { first: 1, period: 1 },
