@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { processLauncher } from "./helpers/host";
 import os from "node:os";
 import path from "node:path";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import {
   DEBOUNCE_MS,
   POLL_MS,
@@ -31,7 +31,7 @@ import { GitService } from "../src/daemon/cache/git-service";
 import { ABSENT, ok, type Outcome } from "../src/utils/outcome";
 import { References } from "../src/utils/references";
 import { eventually } from "./helpers/test-end";
-import { untilHeard } from "./helpers/reload-signal";
+import { untilWritten } from "./helpers/reload-signal";
 import { laneOutcome } from "../src/utils/reading";
 import { readPolledEntry } from "../src/daemon/foundations/polled-entry";
 
@@ -439,11 +439,11 @@ describe("WatcherRegistry", () => {
     const paths = () => changedPaths(seen);
     const [a, b] = ["a.json", "b.json"].map((f) => path.join(dir, f));
     try {
-      await untilHeard(
-        () => {
-          fs.writeFileSync(a!, "1");
-          fs.writeFileSync(b!, "2");
-        },
+      await untilWritten(
+        [
+          { path: a!, text: "1", method: "overwrite" },
+          { path: b!, text: "2", method: "overwrite" },
+        ],
         () => paths().includes(a!) && paths().includes(b!),
         "both files' paths",
       );
@@ -473,8 +473,8 @@ describe("WatcherRegistry", () => {
     // re-applied until the watch proves itself live on it.
     fs.mkdirSync(path.dirname(leaf), { recursive: true });
     try {
-      await untilHeard(
-        () => fs.writeFileSync(leaf, "1"),
+      await untilWritten(
+        { path: leaf, text: "1", method: "overwrite" },
         () => paths().includes(leaf),
         () => `the leaf's path among ${JSON.stringify(paths())}`,
       );
@@ -1205,85 +1205,72 @@ class StubInner extends GitService {
   }
 }
 
-const sha = (ref: string, cwd: string): string =>
-  execSync(`git rev-parse ${ref}`, { cwd, encoding: "utf8" }).trim();
-
-// A ref-only move — nothing but the branch's ref rewritten, no HEAD, no index
-// — on a slash-named branch checked out in `workingDir`, heard by the repo's
-// watch with no read asking, until the stored head is the ref's.
-//
-// The branch is cut only once the watch has proven itself live, because that
-// is the order a session meets: its repo is declared long before a branch is
-// cut, so `refs/heads/fix/` appears under a watch already open. On Linux the
-// tree watch has to pick a new directory up itself; a watch opened over an
-// existing one proves nothing about that.
-async function hearsRefOnlyMove(
-  workingDir: string,
-  branch: string,
-): Promise<void> {
-  // The real reader: what it stores is what git reads off the repo, so the
-  // test can ask whether the value is the ref's after a move.
-  const inner = new GitService(processLauncher);
+// Pack the ref before opening the watch. Checking it out then changes HEAD,
+// while the first write to the loose ref comes from the final update-ref.
+async function hearsRefOnlyMove(workingDir: string, branch: string): Promise<void> {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: workingDir, encoding: "utf8" }).trim();
+  const tip = git("rev-parse", "HEAD");
+  const parent = git("rev-parse", "HEAD~1");
+  git("branch", branch, tip);
+  git("pack-refs", "--all");
+  const heads = fs.realpathSync(path.resolve(workingDir, git("rev-parse", "--git-path", "refs/heads")));
+  const looseRef = path.join(heads, branch);
+  expect(fs.existsSync(path.dirname(looseRef))).toBe(false);
+  const clock = watchClock();
+  const reported = new Set<string>();
+  let openingDirectory = true;
   const svc = new GitDataProvider({
+    clock,
+    inner: new GitService(processLauncher),
     watchers: new WatcherRegistry({
-      clock: systemTimekeeper,
-      watchDirectory: systemWatchDirectory,
+      clock,
+      watchDirectory: (directory, recursive, changed) => {
+        const at = fs.realpathSync(directory);
+        return systemWatchDirectory(directory, recursive, (name) => {
+          if (name === null) return;
+          // Linux opens each subdirectory separately. macOS reports paths
+          // relative to the recursive root.
+          const relative = path.relative(heads, path.join(at, name));
+          reported.add(relative);
+          if (relative === branch || (openingDirectory && relative === path.dirname(branch))) {
+            changed(name);
+          }
+        });
+      },
     }),
-    clock: systemTimekeeper,
-    inner,
-    periodMs: 600_000,
   });
   const lane = svc.declare(new References(), workingDir);
-  await laneOutcome(lane);
-  const storedHead = (): string | undefined => {
+  const reads = (head: string) => {
     const info = lane.current();
-    return info.kind === "ok" && info.value.head.kind === "ok"
-      ? info.value.head.value
-      : undefined;
+    return info.kind === "ok" && info.value.branch === branch &&
+      info.value.head.kind === "ok" && info.value.head.value === head;
   };
+  const ready = (marker: string) =>
+    untilWritten(
+      { path: path.join(heads, marker), text: tip + "\n", method: "overwrite" },
+      () => reported.has(marker),
+      `the recursive branch watch reporting ${marker}`,
+    );
   try {
-    // fs.watch has no ready signal: HEAD is rewritten, unchanged, until the
-    // watch fires a change, which only the watch can raise. Written as git
-    // writes it, a `.lock` renamed over it, so a read mid-rewrite never sees
-    // an empty HEAD.
-    const headPath = path.join(inner.resolveGitDir(workingDir), "HEAD");
-    const head = fs.readFileSync(headPath, "utf8");
-    await untilHeard(
-      () => {
-        fs.writeFileSync(`${headPath}.lock`, head);
-        fs.renameSync(`${headPath}.lock`, headPath);
-      },
-      () => svc.getStats().changes >= 1,
-      "the HEAD rewrite's change",
-    );
+    await laneOutcome(lane);
+    await ready("ready");
+    git("checkout", "-q", branch);
+    clock.sweep();
+    await eventually(() => reads(tip), "the checkout stored with its original tip");
 
-    execSync(`git checkout -q -b ${branch}`, { cwd: workingDir });
-    const tip = sha("HEAD", workingDir);
-    const parent = sha("HEAD~1", workingDir);
-    // The move alternates the ref between the two commits so that every
-    // re-application is a write; a same-value update-ref touches nothing.
-    const seen = new Set<string>();
-    let atParent = false;
-    await untilHeard(
-      () => {
-        atParent = !atParent;
-        execSync(
-          `git update-ref refs/heads/${branch} ${atParent ? parent : tip}`,
-          { cwd: workingDir },
-        );
-      },
-      () => {
-        const now = storedHead();
-        if (now !== undefined) seen.add(now);
-        return seen.has(parent);
-      },
-      "a re-read storing the moved ref's head",
-    );
-    // A change mid-read queues one re-read after it, so the last move lands.
-    await eventually(
-      () => storedHead() === sha(branch, workingDir),
-      () => `the last move's head; stored ${storedHead()}`,
-    );
+    // The new subdirectory must be heard by the watch opened on its parent.
+    fs.mkdirSync(path.dirname(looseRef));
+    await ready(path.join(path.dirname(branch), "ready"));
+    openingDirectory = false;
+    clock.advance(DEBOUNCE_MS); // deliver the new directory before counting the ref
+    expect(reported.has(branch)).toBe(false);
+    const { changes } = svc.getStats();
+    git("update-ref", `refs/heads/${branch}`, parent, tip);
+    await eventually(() => reported.has(branch), "the loose branch ref event");
+    clock.advance(DEBOUNCE_MS);
+    expect(svc.getStats().changes).toBe(changes + 1);
+    await eventually(() => reads(parent), "the exact moved tip stored for the branch");
   } finally {
     svc.close();
   }

@@ -21,7 +21,7 @@ import {
   testDir,
 } from "../../helpers/test-end";
 import { readProbe, readsOf } from "../../helpers/daemon-read-probe";
-import { untilHeard } from "../../helpers/reload-signal";
+import { applyWatchWrite, untilWritten, type WatchWrite } from "../../helpers/reload-signal";
 
 // [LAW:no-ambient-temporal-coupling] Hold the next named child before the
 // actual renderer takes its boot. The host's restart delay cannot race the
@@ -133,11 +133,11 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
       }),
     );
   // The plugin writer's contract is to publish a complete JSON document by rename.
-  const write = (session: string, marker: string) => {
-    const temporary = path.join(folder, `.${session}.tmp`);
-    fs.writeFileSync(temporary, JSON.stringify({ marker }));
-    fs.renameSync(temporary, sourceFile(session));
-  };
+  const document = (session: string, marker: string): WatchWrite => ({
+    path: sourceFile(session), text: JSON.stringify({ marker }), method: "replace",
+  });
+  const write = (session: string, marker: string) =>
+    applyWatchWrite(document(session, marker));
   const stopFeeds: (() => void)[] = [];
   try {
     for (const dir of [
@@ -229,11 +229,8 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     // The folder's watch has no ready signal, and a write landing before it
     // is live is never reported, so the first values are written again until
     // both feeds show them. From then on one write is heard.
-    await untilHeard(
-      () => {
-        for (const session of [primary, worktree])
-          write(session, `initial ${session}`);
-      },
+    await untilWritten(
+      [primary, worktree].map((session) => document(session, `initial ${session}`)),
       () => {
         const initial = log();
         return (

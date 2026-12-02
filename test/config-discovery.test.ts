@@ -1,3 +1,4 @@
+import { watchClock } from "./helpers/watch-clock";
 import { systemWatchDirectory } from "../src/daemon/cache/watchers";
 import { manualDirectoryWatches } from "../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:verifiable-goals] The host's config discovery
@@ -16,7 +17,8 @@ import path from "node:path";
 import { HOST } from "../scripts/lib/host";
 import { heldClock } from "./helpers/held-clock";
 import { answerRepo, recordAnswer } from "./helpers/repo-approval";
-import { untilHeard } from "./helpers/reload-signal";
+import { eventually } from "./helpers/test-end";
+import { untilWritten } from "./helpers/reload-signal";
 import { originOf } from "./helpers/config-host";
 import { originKey, requestedConfigTarget, type RenderOrigin } from "../src/config-hint";
 import { discover, readShared } from "../src/daemon/config-discovery/discover";
@@ -43,7 +45,6 @@ import {
 } from "../src/daemon/cache/watchers";
 import { locations, stateDir } from "../src/daemon/paths";
 import type { ConfigSnapshot } from "../src/config/config-snapshot";
-import { presence } from "../src/utils/presence";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { clockOver, systemTimers } from "../src/time";
 import { withRegularTextFile } from "../src/utils/regular-text";
@@ -1323,11 +1324,8 @@ test("physical config and plugin text are shared across separate renderer discov
 test("a plugin installed, renamed and removed in the shared root reaches each origin beside its own approved plugins", async () => {
   const data = project("shared-data");
   const installed = path.join(data, "cc-candybar", "plugins");
-  // A plugin folder at `dir`, laid down only when missing, so a round
-  // that finds it in place changes nothing before its gesture.
   const lay = (dir: string) => {
     const definition = path.join(dir, "plugin.json5");
-    if (presence(definition) === "present") return definition;
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(definition, `{ segments: { s: { template: "${path.basename(dir)}" } } }`);
     return definition;
@@ -1347,10 +1345,16 @@ test("a plugin installed, renamed and removed in the shared root reaches each or
   const observed: string[] = [];
   const logged: string[] = [];
   const delivered: string[] = [];
+  const heard = new Set<string>();
+  const clock = watchClock();
   const service = physicalDiscovery(data, [], {
-    watchDirectory: systemWatchDirectory,
+    watchDirectory: (dir, recursive, changed) =>
+      systemWatchDirectory(dir, recursive, (name) => {
+        if (dir === installed && name !== null) heard.add(name);
+        changed(name);
+      }),
     state,
-    clock: systemTimekeeper,
+    clock,
     opens: observed,
     files: () => ({
       folders: (at) => {
@@ -1378,15 +1382,11 @@ test("a plugin installed, renamed and removed in the shared root reaches each or
   const own = [`${MAIN_RENDERER} ${originKey(a)}`, `${otherName} ${originKey(b)}`].sort();
   // The shared root's plugins reach both origins, each in its own delivery,
   // and only the approved origin adds its repository's plugin.
-  const reached = async (step: string, change: () => void, shared: string[]) => {
+  const reached = async (change: () => Promise<void> | void, shared: string[]) => {
     const since = { delivered: delivered.length, logged: logged.length };
-    await untilHeard(
-      change,
-      () =>
-        String(plugins(main.snapshotOf(a))) === String([...shared, "own"].sort()) &&
-        String(plugins(other.snapshotOf(b))) === String(shared),
-      `${step} reaching both origins`,
-    );
+    await change();
+    expect(plugins(main.snapshotOf(a))).toEqual([...shared, "own"].sort());
+    expect(plugins(other.snapshotOf(b))).toEqual(shared);
     expect([...new Set(delivered.slice(since.delivered))].sort()).toEqual(own);
     expect(
       logged
@@ -1399,19 +1399,25 @@ test("a plugin installed, renamed and removed in the shared root reaches each or
 
   const widget = path.join(installed, "widget");
   const gadget = path.join(installed, "gadget");
-  await reached("an install", () => {
-    fs.rmSync(widget, { recursive: true, force: true });
+  await reached(() => {
     lay(widget);
+    clock.sweep();
   }, ["widget"]);
-  await reached("a rename", () => {
-    fs.rmSync(gadget, { recursive: true, force: true });
-    lay(widget);
-    fs.renameSync(widget, gadget);
-  }, ["gadget"]);
-  await reached("a removal", () => {
-    lay(gadget);
-    fs.rmSync(gadget, { recursive: true });
-  }, []);
+  // Prove the newly opened directory stream is delivering before renaming.
+  await untilWritten(
+    { path: path.join(installed, ".ready"), text: "ready", method: "overwrite" },
+    () => heard.has(".ready"),
+    "the new plugin directory watch reporting its marker",
+  );
+  clock.advance(DEBOUNCE_MS);
+  const gadgetChanged = async (change: () => void) => {
+    heard.clear();
+    change();
+    await eventually(() => heard.has("gadget"), "the plugin root reporting gadget");
+    clock.advance(DEBOUNCE_MS);
+  };
+  await reached(() => gadgetChanged(() => fs.renameSync(widget, gadget)), ["gadget"]);
+  await reached(() => gadgetChanged(() => fs.rmSync(gadget, { recursive: true })), []);
 
   const roles = (snapshot: ConfigSnapshot | null) => snapshot?.chain.map((l) => l.role);
   expect(roles(main.snapshotOf(a))).toContain("project");

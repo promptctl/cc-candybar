@@ -36,7 +36,6 @@ import { renderLines } from "../../helpers/logged-lines";
 import { renderEventsOf } from "../../../scripts/lib/daemon/log";
 import { drawRecords } from "../../helpers/renderers";
 import { manualDirectoryWatches } from "../../../scripts/lib/draw-fixtures/directory-watches";
-import { untilHeard } from "../../helpers/reload-signal";
 import { eventually } from "../../helpers/test-end";
 
 jest.setTimeout(30_000);
@@ -227,15 +226,11 @@ describe("a daemon render's event names every warning, and the indicator offers 
 
       // A real file where the loop was: the watch hears it and reloads, and
       // the bar is left asking only whether to run the repository's config.
-      // [LAW:no-ambient-temporal-coupling] The write is re-applied until the
-      // watch has heard it.
-      rmSync(`${link}.other`, { force: true });
+      rmSync(`${link}.other`);
+      rmSync(link);
+      writeFileSync(link, "{ segments: {} }");
       let healed!: Frame;
-      await untilHeard(
-        () => {
-          rmSync(link, { force: true });
-          writeFileSync(link, `{ segments: {} }`);
-        },
+      await eventually(
         async () =>
           indicatorOf((healed = await render(daemon, sid, dir))) === "ℹ 1",
         "the bar once the loop is broken",

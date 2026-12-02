@@ -46,7 +46,6 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { untilHeard } from "../../helpers/reload-signal";
 import { writeAtomic } from "../../../src/utils/atomic-write";
 import { valueOf } from "../../../src/utils/logfmt";
 import { eventually, testChanges } from "../../helpers/test-end";
@@ -545,8 +544,8 @@ describe("tmux panes follow effective display settings", () => {
       // watch delivered the rewrite, and an event the click caused would
       // have been delivered before it.
       const reloaded = CONFIG.replace("a lane mark", "a reloaded mark");
-      await untilHeard(
-        () => writeAtomic(cfg, reloaded),
+      writeAtomic(cfg, reloaded);
+      await eventually(
         async () =>
           (
             await Promise.all(

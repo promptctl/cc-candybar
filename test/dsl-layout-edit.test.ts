@@ -111,7 +111,7 @@ import {
 import { presetRoot } from "../src/config/presets";
 import { DOOR_GLYPH } from "../src/config/disclosure";
 import { durableConfig, type DurableConfig } from "./helpers/durable-config";
-import { ReloadSignal, untilHeard } from "./helpers/reload-signal";
+import { ReloadSignal } from "./helpers/reload-signal";
 import { viewFacts } from "../scripts/lib/draw-fixtures/view-facts";
 import { instantOf } from "../src/utils/instant";
 import { stateDir } from "../src/daemon/paths";

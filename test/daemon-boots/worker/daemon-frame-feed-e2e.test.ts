@@ -69,7 +69,7 @@ import {
 import type { Lane } from "../../../src/config/lanes";
 import { pageOf, viewerLink } from "../../helpers/diagnostics-viewer";
 import { barOf } from "../../helpers/drawn-frame";
-import { untilHeard } from "../../helpers/reload-signal";
+import { untilWritten } from "../../helpers/reload-signal";
 import { writeAtomic } from "../../../src/utils/atomic-write";
 import {
   atTestEnd,
@@ -164,7 +164,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   // received so far, so it can wait for ones the daemon has sent before the
   // stream closes (closing drops whatever is still in flight); `elapsed`, the
   // clock those arrivals are read on; `waitFor`, the wait for them; and
-  // `untilHeard`, the wait that re-applies a watched write until they come.
+  // `untilWritten`, the wait that re-applies a watched write until they come.
   // [LAW:no-silent-failure] A daemon too busy to take the subscribe inside its
   // request budget answers TIMEOUT, and the subscriber opens another, as
   // afterStreamEnd decides for every real consumer; any other end fails the
@@ -177,7 +177,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       received: ReadonlyArray<Pushed>;
       elapsed: () => number;
       waitFor: ReturnType<typeof testChanges>["waitFor"];
-      untilHeard: typeof untilHeard;
+      untilWritten: typeof untilWritten;
     }) => Promise<void>,
     lane: "pane" | "statusline" = "statusline",
   ): Promise<Pushed[]> {
@@ -216,15 +216,15 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         if (ended !== null) throw ended;
         return reached();
       }, what);
-    const untilHeardLive: typeof untilHeard = (mutate, heard, what) =>
-      untilHeard(mutate, live(heard), what);
+    const untilWrittenLive: typeof untilWritten = (mutate, heard, what) =>
+      untilWritten(mutate, live(heard), what);
     let stream = open();
     try {
       await during({
         received: frames,
         elapsed,
         waitFor,
-        untilHeard: untilHeardLive,
+        untilWritten: untilWrittenLive,
       });
     } finally {
       stream.close();
@@ -560,14 +560,14 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     let wrote = 0;
     const frames = await framesOf(
       sid,
-      async ({ received, elapsed, waitFor, untilHeard }) => {
+      async ({ received, elapsed, waitFor, untilWritten }) => {
         await waitFor(() => received.length > 0, "the bar before the write");
         // [LAW:no-ambient-temporal-coupling] The watch has no ready signal, so
         // one value is re-applied until a frame shows it heard, and only then is
         // the measured write made, once: a retried write's frame may answer an
         // earlier round, and timed from the last it measures short.
-        await untilHeard(
-          () => writeAtomic(statusFile, "amber"),
+        await untilWritten(
+          { path: statusFile, text: "amber", method: "replace" },
           () => shows(received, "status amber"),
           "the value that proves the watch live",
         );
@@ -633,15 +633,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     ]);
     const frames = await framesOf(
       sid,
-      async ({ received, waitFor, untilHeard }) => {
+      async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the bar before the save");
-        // The config's watch has no ready signal either, and a repeated save
-        // draws the same bytes, which are never pushed twice.
-        await untilHeard(
-          () => writeAtomic(config, configOf("after the save")),
-          () => shows(received, "after the save"),
-          "the saved bar",
-        );
+        writeAtomic(config, configOf("after the save"));
+        await waitFor(() => shows(received, "after the save"), "the saved bar");
       },
     );
     expect(bars(frames).map(textOf)).toEqual([
@@ -1236,26 +1231,15 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const sid = "feed-file-lane";
     const file = path.join(projectDir, "fileLane.json5");
     await render(sockPath, sid, projectDir, { termCols: 80 }, args("fileLane"));
-    // The file's watch has no ready signal. Redraw with distinct terminal
-    // widths until a render sees the configured preference.
-    let cols = 80;
-    await untilHeard(
-      () =>
-        writeAtomic(
-          file,
-          CONFIGS.fileLane.replace(
-            "{ segments",
-            "{ globals: { experimentalStatusline: true }, segments",
-          ),
-        ),
-      async () => {
-        await render(sockPath, sid, projectDir, { termCols: ++cols }, args("fileLane"));
-        // A render that only moved the lanes went plainly and wrote no
-        // event: its draw's record says what lanes it drew with.
-        return draws.of(sid).some((record) => record.get("lanes") === "statusline");
-      },
-      "the statusline feed enabled by the config reload",
+    writeAtomic(
+      file,
+      CONFIGS.fileLane.replace("{ segments", "{ globals: { experimentalStatusline: true }, segments"),
     );
+    let cols = 80;
+    await eventually(async () => {
+      await render(sockPath, sid, projectDir, { termCols: ++cols }, args("fileLane"));
+      return draws.of(sid).some((record) => record.get("lanes") === "statusline");
+    }, "the statusline feed enabled by the config reload");
     const stream = subscribeUntilEnd(sid, "statusline");
     await stream.waitFor(
       () => stream.live().length > 0,
