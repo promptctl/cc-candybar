@@ -4,15 +4,22 @@
     {
       "version": "pr-1010",
       "ref": "refs/pull/1010/merge",
-      "sha": "b248bfdeffd85c34fc449102f9e97edbb419f165",
-      "timestamp": "2026-12-02T15:02:33.229Z",
+      "sha": "c7c6e4414698e120c5c3274551ea69fbc10297e4",
+      "timestamp": "2026-12-02T15:09:48.191Z",
       "commits": [
         {
-          "sha": "b248bfdeffd85c34fc449102f9e97edbb419f165",
+          "sha": "c7c6e4414698e120c5c3274551ea69fbc10297e4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T08:01:26-07:00",
-          "message": "Merge aa0acb92c60444c0b11af179ef967461b9293e06 into 6faad76e0c506742b7cb0942c3188194143d94ff\n"
+          "timestamp": "2026-12-02T15:08:23Z",
+          "message": "Merge d37e27653c857d72bd906b9e433604d8949dfd97 into 6faad76e0c506742b7cb0942c3188194143d94ff\n"
+        },
+        {
+          "sha": "d37e27653c857d72bd906b9e433604d8949dfd97",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T08:08:06-07:00",
+          "message": "fix: align the protocol pin and remaining reference terminology\n"
         },
         {
           "sha": "aa0acb92c60444c0b11af179ef967461b9293e06",

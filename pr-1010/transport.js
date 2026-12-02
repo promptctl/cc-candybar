@@ -98344,7 +98344,7 @@ var SessionUsageStore = class {
       sweeps: this.sweeps
     };
   }
-  // The scans as a source: the directory sets kept, those a home holds, the
+  // The scans as a source: the directory sets kept, those a home references, the
   // seeds (`first`) and rescans (`period`), and how many failed.
   scanStats() {
     return this.scans.stats();
@@ -98433,7 +98433,7 @@ var SessionUsageStore = class {
   // over the sessions that had asked, would move with which other sessions
   // happened to have rendered.
   // [LAW:single-enforcer] A session's declaration of `today` (declareLanes in
-  // src/renderer/render-payload.ts): the directory set's scans, held, so a set
+  // src/renderer/render-payload.ts): the directory set's scans, referenced, so a set
   // no scan has answered starts its first one now — before the request or the
   // frame that reads it. The lane answers the set's day sums once a scan has
   // answered; which day of them is the draw's (`projectToday`).
@@ -100436,8 +100436,8 @@ var ManagedStorage = class {
     this.sessions.close();
     for (const folder of this.folders.keys()) this.moved(folder, void 0);
   }
-  // What a folder's path references once made: the storage folder is made first,
-  // so its program has somewhere to write before any session reads it.
+  // Create the storage folder and read its identity before any session
+  // asks the plugin for data, so the plugin has somewhere to write.
   // [LAW:no-silent-failure] A folder that cannot be made or read is a standing
   // fault of every source in it, never a throw: one plugin's folder fails only
   // that plugin's sources, not the build.
@@ -101246,7 +101246,7 @@ var WatcherRegistry = class {
       const heard = heardOf(gathered);
       for (const reference of changed.references)
         this.clock.detach(
-          `watch ${changed.key} holder`,
+          `watch ${changed.key} reader`,
           () => reference.onInvalidate(heard)
         );
     }
@@ -109216,8 +109216,8 @@ function createDaemon(inputs) {
       ["pricing close", () => pricing.close()],
       ...payloadProviders.closes,
       ["runs close", () => runs.close()],
-      // After the collector, which holds every session's runs: its close
-      // releases them first, so this close drops nothing still held.
+      // After the collector, which references every session's runs: its close
+      // releases them first, so this close drops nothing still referenced.
       ["sourceRuns close", () => sourceRuns.close()],
       ["fileEvents close", () => fileEvents.close()],
       ["watcherRegistry close", () => watcherRegistry.closeAll()],
