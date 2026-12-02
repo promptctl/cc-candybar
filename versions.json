@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1017",
+      "ref": "refs/pull/1017/merge",
+      "sha": "9d768303fb5af7500a73323ec4001c8b5c52434b",
+      "timestamp": "2026-12-02T19:17:56.289Z",
+      "commits": [
+        {
+          "sha": "9d768303fb5af7500a73323ec4001c8b5c52434b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T11:39:11-07:00",
+          "message": "Merge cf9a1394b4a2941b1050808e8e4becd3fbd5fa18 into f2180d17bd1b6c22749c289c262e88c2dff31d20\n"
+        },
+        {
+          "sha": "cf9a1394b4a2941b1050808e8e4becd3fbd5fa18",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T11:38:03-07:00",
+          "message": "fix: ignore zero-byte managed settings when recording the host bundle\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9f2f7c924d31a8ffcb0c21430e6ac78b9e98c527",
