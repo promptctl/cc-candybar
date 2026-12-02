@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1025",
+      "ref": "refs/pull/1025/merge",
+      "sha": "6727e10ca3bdece74842c177d062d280d86b3f59",
+      "timestamp": "2026-12-02T22:36:21.026Z",
+      "commits": [
+        {
+          "sha": "6727e10ca3bdece74842c177d062d280d86b3f59",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T15:35:13-07:00",
+          "message": "Merge e80c18fe710518a8887b663f6390aa3660e70333 into 6f0ed0d0ee0b49e7e01949f775673179566a5b3d\n"
+        },
+        {
+          "sha": "e80c18fe710518a8887b663f6390aa3660e70333",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T15:34:51-07:00",
+          "message": "fix: require sources to record refreshes in their owner’s ledger\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "6f0ed0d0ee0b49e7e01949f775673179566a5b3d",
