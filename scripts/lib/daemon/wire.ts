@@ -86,13 +86,13 @@ export async function duringRequest(
 // lets the server finish its write before the connection closes normally.
 export async function requestOn(
   socket: Duplex,
-  request: Record<string, unknown>,
+  request: Request | Record<string, unknown>,
   budgetMs: number,
 ): Promise<Response> {
   try {
     return await sendOne(
       socket,
-      request as unknown as Request,
+      request as Request,
       Date.now() + budgetMs,
       systemTimekeeper,
     );
