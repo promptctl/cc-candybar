@@ -1,3 +1,11 @@
+## [1.246.6](https://github.com/promptctl/cc-candybar/compare/v1.246.5...v1.246.6) (2026-12-02)
+
+### Bug Fixes
+
+* explain failures with empty error messages ([#1016](https://github.com/promptctl/cc-candybar/issues/1016)) ([f2180d1](https://github.com/promptctl/cc-candybar/commit/f2180d17bd1b6c22749c289c262e88c2dff31d20))
+* honor multi-week timer deadlines at the clock boundary ([#1015](https://github.com/promptctl/cc-candybar/issues/1015)) ([b00c2b7](https://github.com/promptctl/cc-candybar/commit/b00c2b73c1350d993c69fd0caaf84124a38261b0))
+* ignore zero-byte managed settings when recording the host bundle ([#1017](https://github.com/promptctl/cc-candybar/issues/1017)) ([9f2f7c9](https://github.com/promptctl/cc-candybar/commit/9f2f7c924d31a8ffcb0c21430e6ac78b9e98c527))
+
 ## [1.246.5](https://github.com/promptctl/cc-candybar/compare/v1.246.4...v1.246.5) (2026-12-02)
 
 ### Bug Fixes
