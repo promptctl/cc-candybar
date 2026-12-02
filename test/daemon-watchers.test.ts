@@ -122,10 +122,10 @@ describe("WatcherRegistry", () => {
       const f = path.join(dir, "f");
       const spec = specOf({ dirs: [], polled: [f] });
       const seen: Invalidation[] = [];
-      const held = reg.follow(null, spec, (inv) => seen.push(inv)).watch;
+      const watchReference = reg.follow(null, spec, (inv) => seen.push(inv)).watch;
       swept();
       fs.writeFileSync(f, "made");
-      reg.follow(held, spec, (inv) => seen.push(inv));
+      reg.follow(watchReference, spec, (inv) => seen.push(inv));
       fs.rmSync(f);
       clock.advance(DEBOUNCE_MS);
       expect(seen).toEqual([]);
@@ -138,9 +138,9 @@ describe("WatcherRegistry", () => {
       fs.writeFileSync(f, "one");
       const spec = specOf({ dirs: [], polled: [f] });
       const seen: Invalidation[] = [];
-      const held = reg.follow(null, spec, (inv) => seen.push(inv)).watch;
+      const watchReference = reg.follow(null, spec, (inv) => seen.push(inv)).watch;
       swept();
-      reg.follow(held, spec, (inv) => seen.push(inv));
+      reg.follow(watchReference, spec, (inv) => seen.push(inv));
       swept();
       expect(seen).toEqual([]);
     });
@@ -645,7 +645,7 @@ describe("WatcherRegistry", () => {
     // [LAW:no-ambient-temporal-coupling] The period is the backstop for an
     // event a filesystem drops, so it is driven here before any event lands.
     test(
-      "the period joins a directory no event told of, and one refused there reaches the holders",
+      "the period joins a directory no event told of, and one refused there reaches the readers",
       () => {
         const seen: Invalidation[] = [];
         const handle = acquired(seen);
@@ -664,7 +664,7 @@ describe("WatcherRegistry", () => {
     );
 
     test(
-      "a held directory that cannot be listed is refused, and the watches below it stay",
+      "a referenced directory that cannot be listed is refused, and the watches below it stay",
       () => {
         const team = path.join(root, "team");
         fs.mkdirSync(path.join(team, "x"), { recursive: true });
@@ -879,7 +879,7 @@ describe("WatcherRegistry", () => {
       fake.opensOf("/w")[0]!.changed("a");
       await until(
         () => first.length === 1 && second.length === 1,
-        "both holders' windows",
+        "both readers' windows",
       );
       expect(second).toEqual(first);
       reg.closeAll();
@@ -1359,14 +1359,14 @@ describe("watchFault", () => {
   });
   afterEach(() => rmrf(dir));
 
-  const held = (deaf: readonly Deafness[]) => ({
+  const watchReference = (deaf: readonly Deafness[]) => ({
     key: "k",
     handle: { release: () => {}, observed: () => {}, deaf, ridesStream: true },
   });
 
   test("a watch that hears every place its paths can change has no fault", () => {
     const derived = watchTargetsOf({ named: [path.join(dir, "f")], whole: [] });
-    expect(watchFault("config", { derived, reference: held([]) }, null)).toBeNull();
+    expect(watchFault("config", { derived, reference: watchReference([]) }, null)).toBeNull();
   });
 
   test("names each path whose links it cannot follow, and each directory the OS is not listening to", () => {
@@ -1381,7 +1381,7 @@ describe("watchFault", () => {
       "config",
       {
         derived,
-        reference: held([
+        reference: watchReference([
           { kind: "refused", path: "/r", reason: "EMFILE" },
           { kind: "failed", path: "/f", reason: "gone" },
         ]),
@@ -1399,14 +1399,14 @@ describe("watchFault", () => {
   test("a reason beyond the watch's own is the watch's fault too", () => {
     const derived = watchTargetsOf({ named: [path.join(dir, "f")], whole: [] });
     expect(
-      watchFault("config", { derived, reference: held([]) }, "the OS stopped"),
+      watchFault("config", { derived, reference: watchReference([]) }, "the OS stopped"),
     ).toBe("config: the OS stopped");
     expect(
       watchFault(
         "config",
         {
           derived,
-          reference: held([{ kind: "refused", path: "/r", reason: "EMFILE" }]),
+          reference: watchReference([{ kind: "refused", path: "/r", reason: "EMFILE" }]),
         },
         "the OS stopped",
       ),

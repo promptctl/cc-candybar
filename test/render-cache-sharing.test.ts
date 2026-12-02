@@ -408,14 +408,14 @@ describe("the cache is bounded by bytes", () => {
     expect(nextOf(cache.getOrCreate(originAt(b, b, cfgB)).state)).toBe("alpha");
   });
 
-  test("a compile leaves with the last state carrying it, held or not", () => {
+  test("a compile leaves with the last state carrying it, with or without a live reference", () => {
     const { cache, originAt } = makeCache(ENTRY_BYTES + COMPILE_BYTES);
     const one = file("one.json5", carouselConfig("mode", "alpha"));
     const two = file("two.json5", carouselConfig("other", "beta"));
     const three = file("three.json5", carouselConfig("third", "alpha"));
     cache.getOrCreate(originAt(dir, dir, one));
     cache.getOrCreate(originAt(dir, dir, two));
-    // `one`'s entry was evicted unheld: its compile left with it.
+    // `one`'s entry was evicted with zero references: its compile left with it.
     expect(cache.stats).toMatchObject({ size: 1, compiles: 1 });
     {
       using reference = cache.reference(originAt(dir, dir, two));

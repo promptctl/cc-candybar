@@ -558,9 +558,8 @@ export function drawRender(
       }),
     ),
   ];
-  // What stands before the draw: whether the daemon can detect config
-  // edits and that what it launches dies with it, what this config's
-  // watch cannot hear, and the warning this config's load carried.
+  // Show whether config edits reach the daemon and whether launched processes
+  // exit with it, alongside watch faults and warnings from loading this config.
   // [LAW:no-silent-failure] A config whose link chain the host's watch cannot
   // walk, or whose folder the OS will not watch, may miss an edit: the bar
   // says so, as discovery found it. A stall is no reason of this watch's: it

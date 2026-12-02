@@ -47,9 +47,9 @@ A trigger that arrives while the source is reading is handled by its kind, one r
 
 At most one read is in flight per key, plus one queued re-read where the trigger is a change. Nothing else bounds the pile-up, and nothing else needs to.
 
-## Holds: a source reads only while something draws it
+## Source references
 
-A session's view declares the sources its preset reads, from the closure of everything the preset's templates read, and holds each one at the key its request names: which repo, which pane, which session. A period runs only over held keys, so a pane whose Claude Code exited or a session that closed costs nothing. A preset switch holds what the new preset reads before any draw and releases what it no longer reads at once. Each owner's cache evicts only keys nothing holds, so a session back from idle finds its last value kept, drawn while it is re-read.
+A session's view declares the sources its preset reads, from the closure of everything the preset's templates read, and references each one at the key its request names: which repo, which pane, which session. A period runs only over referenced keys, so a pane whose Claude Code exited or a session that closed costs nothing. A preset switch acquires references to what the new preset reads before any draw and releases what it no longer reads at once. Each owner's cache evicts only keys without references, so a session back from idle finds its last value kept, drawn while it is re-read.
 
 Each source has exactly one owner that schedules it, and no draw schedules anything.
 
@@ -68,7 +68,7 @@ The draw keeps one record of what each placement last drew, its frame memory. It
 
 There is one renderer, and it is synchronous. A feed's frame is that draw alone. A statusline request declares its view, waits, then calls the same draw. It triggers no read: reads follow the world, so how often a client ticks never decides what is read.
 
-- **A request waits until its client's deadline.** Its answer shows the hook fields it was sent with, and it awaits the first value of every source its view newly holds. A warm session's sources are as current as their watches made them, so a request that lands before the watch has delivered the transcript's last write draws the stored folds, and the frame the read's landing wakes redraws them. Only the client knows when it will hang up, so it sends its deadline with the request, and the daemon ends the wait early enough to leave room for the draw. What is still not answered draws as pending, and its landing wakes the next frame.
+- **A request waits until its client's deadline.** Its answer shows the hook fields it was sent with, and it awaits the first value of every source its view starts referencing. A warm session's sources are as current as their watches made them, so a request that lands before the watch has delivered the transcript's last write draws the stored folds, and the frame the read's landing wakes redraws them. Only the client knows when it will hang up, so it sends its deadline with the request, and the daemon ends the wait early enough to leave room for the draw. What is still not answered draws as pending, and its landing wakes the next frame.
 - **A view's payload is derived; a draw writes no input.** The payload is one computed over the view's request facts, its declared sources, the session's picks and the config's facts. So a source keyed on an input re-runs in the turn that input changes, never from a draw.
 - **What moves with the instant is never stored.** Today's spend for the frame's day, a countdown, the click-error hold and the feed counters are computed at draw from stored instants against the frame's `at`.
 

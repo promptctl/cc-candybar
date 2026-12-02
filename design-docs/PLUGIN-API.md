@@ -2,7 +2,7 @@
 
 A plugin contributes to the bar the same kinds of value the bar is built from: sources, derived values, segments, helpers and actions. Plugins and the bar's own functionality share one vocabulary. Another program shows itself on the bar by shipping a plugin. cc-candybar's own segments can move into bundled plugins over time, one at a time, without changing what any user config reads.
 
-This document is the sister of [SOURCES-AND-FRAMES.md](SOURCES-AND-FRAMES.md), which describes the model a plugin plugs into: every value that does I/O is a source with a scope and a refresh, owned by one scheduler, and a frame only reads. Read that first if the words *source*, *scope*, *refresh*, *hold* or *pending* are unfamiliar.
+This document is the sister of [SOURCES-AND-FRAMES.md](SOURCES-AND-FRAMES.md), which describes the model a plugin plugs into: every value that does I/O is a source with a scope and a refresh, owned by one scheduler, and a frame only reads. Read that first if the words *source*, *scope*, *refresh*, *reference* or *pending* are unfamiliar.
 
 ## Why this shape
 
@@ -54,7 +54,7 @@ So a key is a derived value over the scope's facts, other sources' values and th
 
 ### Refresh: what makes it read
 
-The same triggers every source has: `watch` (a file changed), `every` (a period, which may differ after a failure, such as 5 minutes after a good read and 45 seconds after a bad one), `request` (each statusline request of a session that holds the source), `reads` (named values changed) and `never`. A source reads only while some session's preset reads it: the session's view declares it from its closure and holds it, and a period runs only over held keys.
+The same triggers every source has: `watch` (a file changed), `every` (a period, which may differ after a failure, such as 5 minutes after a good read and 45 seconds after a bad one), `request` (each statusline request of a session that references the source), `reads` (named values changed) and `never`. A source reads only while some session's preset reads it: the session's view declares it from its closure and takes a reference to it, and a period runs only over referenced keys.
 
 ### Read: how the value is got
 
@@ -74,7 +74,7 @@ A program that wants to show something per session should not have to invent a f
 <plugin folder>/session/<session id>.json
 ```
 
-The plugin's program writes that file, whole, by writing a temporary file beside it and renaming it into place, whenever what it knows changes. cc-candybar does the rest. It creates the scope's folder when it first loads the plugin, watches the folder once for as long as a loaded config declares the plugin (a watch the OS has stopped feeding shows as a failure rather than a quiet folder), reads only the file that changed and only if a session holds it, and removes files that have gone untouched for 30 days and that no session holds. A `file` source with no path reads this file.
+The plugin's program writes that file, whole, by writing a temporary file beside it and renaming it into place, whenever what it knows changes. cc-candybar does the rest. It creates the scope's folder when it first loads the plugin, watches the folder once for as long as a loaded config declares the plugin (a watch the OS has stopped feeding shows as a failure rather than a quiet folder), reads only the file that changed and only if a session references it, and removes files that have gone untouched for 30 days and that no session references. A `file` source with no path reads this file.
 
 `session` is the scope the API stores first. The other scopes store the same way when a plugin needs one: a key that is not a safe file name is stored under the hex SHA-256 of the key.
 
@@ -84,7 +84,7 @@ The session id in the path is the one Claude Code gave the session, parsed where
 
 ## One owner per source
 
-Each source has exactly one owner that schedules its reads, whichever plugin declared it. Plugin sources are owned for the whole daemon, not per directory or per session view: their watches go through the daemon's one watch registry, held for as long as the folder matters, so views opening and closing never open and close a watch. A session's view reaches every source it reads through the same declaration, whether the source is a plugin's or the bar's, so the set of sources is open: it is the union of what the loaded plugins declare.
+Each source has exactly one owner that schedules its reads, whichever plugin declared it. Plugin sources are owned for the whole daemon, not per directory or per session view: their watches go through the daemon's one watch registry, referenced for as long as the folder matters, so views opening and closing never open and close a watch. A session's view reaches every source it reads through the same declaration, whether the source is a plugin's or the bar's, so the set of sources is open: it is the union of what the loaded plugins declare.
 
 File declarations for the same path share a filesystem read when they are ready together. Each declaration keeps its own refresh policy and interpretation of the file.
 
@@ -127,7 +127,7 @@ Each of the bar's sources is a source of this API with a reader that exists or i
 | auto-compact window | `configDir` | `request`, re-read only when the settings file's stamp moves | `file` (JSON) of the directory's `settings.json`; its controls are `slash` actions | nothing |
 | tmux session name | `pane` | `every` 30 s | `module` (the name lives only in tmux's memory) | nothing |
 | session cost, tokens, metrics, activity, cache expiry, speed | `session` | `request`, stamp-gated by the transcript | `module` | reads are folds: `read(key, prior)` |
-| today's cost | `configDir` | `every` 60 s over held directories, plus each request's own session | `module` | reads are folds |
+| today's cost | `configDir` | `every` 60 s over referenced directories, plus each request's own session | `module` | reads are folds |
 | repo state | `repo` | `watch` (HEAD, index, local refs) and `every` 30 s | `module` (counts and ahead/behind need git) | the key carries the fields the preset reads |
 | pull request | `repo` | `every` 5 min after a good read, 45 s after a bad one | `module` (network, through `gh` or `glab`) | the key carries another source's value (the branch) |
 | host, home | `daemon` | `never` | `module` | nothing |

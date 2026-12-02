@@ -87,7 +87,7 @@ import {
 // sessions that did work before this daemon saw them; every render after that
 // is a single-file stat plus a lookup. A session that never renders (headless
 // `claude -p`, the Agent SDK) is kept current by RESCANNING the tree on the
-// directory's own period while a home holds it — the seed again, which over
+// directory's own period while a home references it — the seed again, which over
 // warm records is a stat per transcript plus the bytes appended since the last
 // scan (measured: ~75 ms over 6k transcripts).
 //
@@ -204,8 +204,8 @@ const DEFAULT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 // soon a scan that failed — which is `today`'s failure until one lands — is
 // tried again.
 const DEFAULT_RESCAN: Every = { okMs: 60 * 1000, failedMs: 10 * 1000 };
-// Directory sets nothing holds whose last scan is kept: a user has few
-// Claude Code directories, and a held one is never dropped.
+// Directory sets without live references whose last scan is kept: a user has few
+// Claude Code directories, and a referenced one is never dropped.
 const MAX_UNREFERENCED_SCANS = 8;
 // Mirrors the transcript-fs gate width: the seed's parse fan-out is bounded by
 // the same constant as the I/O it drives, so a scan can never re-create the
@@ -567,7 +567,7 @@ export class SessionUsageStore {
     };
   }
 
-  // The scans as a source: the directory sets kept, those a home holds, the
+  // The scans as a source: the directory sets kept, those a home references, the
   // seeds (`first`) and rescans (`period`), and how many failed.
   scanStats(): KeyedSourceStats {
     return this.scans.stats();
@@ -676,7 +676,7 @@ export class SessionUsageStore {
   // happened to have rendered.
 
   // [LAW:single-enforcer] A session's declaration of `today` (declareLanes in
-  // src/renderer/render-payload.ts): the directory set's scans, held, so a set
+  // src/renderer/render-payload.ts): the directory set's scans, referenced, so a set
   // no scan has answered starts its first one now — before the request or the
   // frame that reads it. The lane answers the set's day sums once a scan has
   // answered; which day of them is the draw's (`projectToday`).

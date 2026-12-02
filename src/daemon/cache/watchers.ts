@@ -723,7 +723,7 @@ export class WatcherRegistry {
       if (this.slots.get(changed.key) !== changed) continue;
       const heard = heardOf(gathered);
       for (const reference of changed.references)
-        this.clock.detach(`watch ${changed.key} holder`, () =>
+        this.clock.detach(`watch ${changed.key} reader`, () =>
           reference.onInvalidate(heard),
         );
     }

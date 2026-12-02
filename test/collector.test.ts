@@ -80,14 +80,14 @@ function requestAt(cwd: string, session = SID): ViewFacts {
 }
 
 // Owners whose every keyed entry is a reference named by its key and a value a
-// test lands (`land`), absent until it does. `held` is what the owners hold.
+// test lands (`land`), absent until it does. `referenced` tracks keys with a live reference.
 function handLanded() {
-  const held = new Set<string>();
+  const referenced = new Set<string>();
   const values = observable.map<string, Current<unknown>>({}, { deep: false });
   const entry = <T>(references: References, key: string): Lane<T> => {
     references.take(key, () => {
-      held.add(key);
-      return () => held.delete(key);
+      referenced.add(key);
+      return () => referenced.delete(key);
     });
     return { current: () => (values.get(key) ?? ABSENT) as Current<T> };
   };
@@ -115,7 +115,7 @@ function handLanded() {
   } satisfies FixtureOwners;
   const land = (key: string, value: Current<unknown>) =>
     runInAction(() => values.set(key, value));
-  return { owners, held, land };
+  return { owners, referenced, land };
 }
 
 const ANSWERED = { kind: "answered" } as const;
@@ -194,11 +194,11 @@ afterEach(() => {
 
 describe("a request", () => {
   test("declares the built-ins at its keys and is answered with the world state read there, handing in nothing alone", () => {
-    const { owners, held, land } = handLanded();
+    const { owners, referenced, land } = handLanded();
     land("host.name", ok("box"));
     const { collector, handedIn } = collectorOver(owners);
     const document = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
-    expect([...held].sort()).toEqual(
+    expect([...referenced].sort()).toEqual(
       ["git:/a", "host.name", "host.user", "today"].sort(),
     );
     expect(document).toMatchObject({
@@ -210,13 +210,13 @@ describe("a request", () => {
   });
 
   test("naming another key takes it and releases the one it left; the same keys again change nothing", () => {
-    const { owners, held } = handLanded();
+    const { owners, referenced } = handLanded();
     const { collector, handedIn } = collectorOver(owners);
     const first = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
     expect(collector.requested(requestAt("/a"), TEST_ENVIRONMENT)).toBe(first);
     collector.requested(requestAt("/b"), TEST_ENVIRONMENT);
-    expect(held.has("git:/b")).toBe(true);
-    expect(held.has("git:/a")).toBe(false);
+    expect(referenced.has("git:/b")).toBe(true);
+    expect(referenced.has("git:/a")).toBe(false);
     expect(handedIn).toEqual([]);
   });
 });
@@ -466,18 +466,18 @@ describe("owners that keep failing to read", () => {
 
 describe("the renderer's subscriptions", () => {
   test("a plugin source added is declared and read into the world state; one dropped is released after that output", () => {
-    const { owners, held, land } = handLanded();
+    const { owners, referenced, land } = handLanded();
     const { collector, handedIn } = collectorOver(owners);
     collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
     collector.subscribed(subscribing(SID, "/plugin"));
-    expect(held.has("source:/plugin")).toBe(true);
+    expect(referenced.has("source:/plugin")).toBe(true);
     land("source:/plugin", ok({ home: "/h" }));
     expect(handedIn.at(-1)).toMatchObject({
       kind: "world-state",
       worldState: { sources: { "/plugin": { kind: "ok" } } },
     });
     collector.subscribed({ sources: {} });
-    expect(held.has("source:/plugin")).toBe(false);
+    expect(referenced.has("source:/plugin")).toBe(false);
   });
 
   test("a run the host refuses is logged once as it joins the set, and stands as its fault; requests judge nothing again", () => {
@@ -548,17 +548,17 @@ describe("the renderer's subscriptions", () => {
 
 describe("the sweep", () => {
   test("retires a session no request named across a whole sweep, releasing what it referenced, and drops it once the retire settles, even as threw, so the next request starts a new record", async () => {
-    const { owners, held } = handLanded();
+    const { owners, referenced } = handLanded();
     const { collector, clock, handedIn } = collectorOver(owners, {
       retired: async () => "the renderer threw",
     });
     const first = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
     clock.advance(SESSION_SWEEP_MS);
     expect(handedIn).toEqual([]);
-    expect(held.size).toBeGreaterThan(0);
+    expect(referenced.size).toBeGreaterThan(0);
     clock.advance(SESSION_SWEEP_MS);
     expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
-    expect(held.size).toBe(0);
+    expect(referenced.size).toBe(0);
     await drained();
     expect(collector.stats()).toEqual({ sessions: 0, retiring: 0 });
     // The last session gone, the sweep stops.
@@ -632,7 +632,7 @@ describe("the sweep", () => {
   });
 
   test("a retiring session takes outputs naming it without referencing, and a request makes it live again, which the late answer leaves alone", async () => {
-    const { owners, held } = handLanded();
+    const { owners, referenced } = handLanded();
     const { retired, answer } = heldRetires();
     const { collector, clock, logged } = collectorOver(owners, { retired });
     const first = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
@@ -640,13 +640,13 @@ describe("the sweep", () => {
     expect(collector.stats()).toEqual({ sessions: 1, retiring: 1 });
 
     collector.subscribed(subscribing(SID, "/plugin"));
-    expect(held.size).toBe(0);
+    expect(referenced.size).toBe(0);
     expect(logged.filter((line) => line.startsWith("error"))).toEqual([]);
 
     const revived = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
     expect(revived.seq).toBe(first.seq + 1);
     expect(revived.sources).toHaveProperty("/plugin");
-    expect(held.has("source:/plugin")).toBe(true);
+    expect(referenced.has("source:/plugin")).toBe(true);
     answer(0);
     await drained();
     expect(collector.stats()).toEqual({ sessions: 1, retiring: 0 });

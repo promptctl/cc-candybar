@@ -381,8 +381,8 @@ export class ManagedStorage {
     for (const folder of this.folders.keys()) this.moved(folder, undefined);
   }
 
-  // What a folder's path references once made: the storage folder is made first,
-  // so its program has somewhere to write before any session reads it.
+  // Create the storage folder and read its identity before any session
+  // asks the plugin for data, so the plugin has somewhere to write.
   // [LAW:no-silent-failure] A folder that cannot be made or read is a standing
   // fault of every source in it, never a throw: one plugin's folder fails only
   // that plugin's sources, not the build.

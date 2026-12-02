@@ -1275,7 +1275,7 @@ describe("GitDataProvider PR keys, drops and refresh events", () => {
 // leaks native memory (libuv's FSEvents reschedule), so a repo's watch must
 // outlive the values read from it — a refresh or a change replaces the value,
 // never the watch.
-describe("GitDataProvider holds a repo's watch across its values", () => {
+describe("GitDataProvider keeps a reference to the repo's watch across its values", () => {
   function counted(opts: { maxRepos?: number; periodMs?: number } = {}) {
     const inner = new StubGitService(unscriptedLauncher());
     const counters = {

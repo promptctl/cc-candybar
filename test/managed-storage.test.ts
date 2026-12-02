@@ -314,7 +314,7 @@ describe("ManagedStorage reads", () => {
         nowB.kind === "ok" &&
         nowB.value === "b2"
       );
-    }, "both held keys re-read");
+    }, "both referenced keys re-read");
     expect(refreshes(r, "change")).toHaveLength(2);
   });
 
@@ -335,7 +335,7 @@ describe("ManagedStorage reads", () => {
     await until(() => {
       const now = lane.current();
       return now.kind === "ok" && now.value === "while away";
-    }, "the hold's return re-read");
+    }, "the first read after reacquiring the reference");
     expect(refreshes(r, "change")).toHaveLength(1);
   });
 
@@ -960,7 +960,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
         r.fileEvents.set(delivering, { kind: "caught-up", since: STALLED_AT }),
     ],
   ])(
-    "a refused watch's fault clears at %s once the OS opens it, with no load's hold",
+    "a refused watch's fault clears at %s once the OS opens it, with no new load reference",
     async (_trigger, trigger) => {
       const r = rig();
       r.watches.refused.add(r.folder);
@@ -997,20 +997,20 @@ describe("ManagedStorage cleanup", () => {
   test("a watch's opening removes only unreferenced files older than 30 days, and writes its event", async () => {
     const r = rig();
     fs.mkdirSync(r.folder);
-    for (const sid of ["old", "held-old", "young"]) r.write(sid, "{}");
+    for (const sid of ["old", "referenced-old", "young"]) r.write(sid, "{}");
     fs.writeFileSync(path.join(r.folder, "old-notes.txt"), "");
     age(path.join(r.folder, "old.json"), 31);
-    age(path.join(r.folder, "held-old.json"), 31);
+    age(path.join(r.folder, "referenced-old.json"), 31);
     age(path.join(r.folder, "old-notes.txt"), 31);
     const references = new References();
-    await answered(r.storage.declare(references, r.folder, sessionIdOf("held-old")));
+    await answered(r.storage.declare(references, r.folder, sessionIdOf("referenced-old")));
     r.follow();
     await until(
       () => r.lines.some((l) => l.includes("plugin storage sweep")),
       "the sweep's event",
     );
     expect(fs.readdirSync(r.folder).sort()).toEqual([
-      "held-old.json",
+      "referenced-old.json",
       "old-notes.txt",
       "young.json",
     ]);
