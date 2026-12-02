@@ -2,53 +2,10 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1014",
-      "ref": "refs/pull/1014/merge",
-      "sha": "881c182d1c6f22d7a87c839c65885d73784535a6",
-      "timestamp": "2026-12-02T17:04:57.633Z",
-      "commits": [
-        {
-          "sha": "881c182d1c6f22d7a87c839c65885d73784535a6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T10:00:06-07:00",
-          "message": "Merge 0650549fc86e7b38b3ff105f6248caf58a0812c3 into be50372c7d874d21cd50c7462e8eaaf739a1d6e0\n"
-        },
-        {
-          "sha": "0650549fc86e7b38b3ff105f6248caf58a0812c3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T09:58:52-07:00",
-          "message": "test: end stacking helpers when their parent exits\n"
-        },
-        {
-          "sha": "1825088fe52d8275fd3ac22bdc43d0fd1cb8e9a6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T09:57:16-07:00",
-          "message": "test: verify window stacking without a terminal\n"
-        },
-        {
-          "sha": "6d53b8f45a6d4f5d7cbb6dbfbed60efca2f9e2e9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T09:49:09-07:00",
-          "message": "fix: report when window order cannot be established\n"
-        },
-        {
-          "sha": "251bfda73de9660f2a47806961d031d8fa3afcf6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T09:45:06-07:00",
-          "message": "fix: keep window bars stacked with their terminal\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "be50372c7d874d21cd50c7462e8eaaf739a1d6e0",
-      "timestamp": "2026-12-02T16:34:55.218Z",
+      "sha": "0409be1615654de92dae714a989ad6be4f8f0490",
+      "timestamp": "2026-12-02T17:14:40.240Z",
       "commits": []
     }
   ]
