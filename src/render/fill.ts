@@ -14,7 +14,7 @@
 // Code draws each line of the bar truncated, so a line left over-wide loses its
 // right end where the bar cannot see it.
 
-import { cellLen, type RichText } from "@promptctl/rich-js";
+import { asCellCol, cellFit, cellLen, type RichText } from "@promptctl/rich-js";
 
 import {
   sizeCell,
@@ -28,34 +28,10 @@ import {
   stripChromeCols,
   stripSeamCols,
   WIDEST_GLYPH_COLS,
-  wrappedLines,
   type BuildLineOptions,
 } from "./strip.js";
 import { plainOf } from "./frame.js";
 import type { RowItem } from "./effect.js";
-
-// The offsets `plain` wraps to `line` at, its first line starting `indent` cells
-// in. The indent is wrapped as a word ahead of the text, so a first word that
-// doesn't fit beside it moves to the next line whole, and no offset falls inside
-// it. Each wrapped line is found by searching forward for its content, the line
-// less the whitespace hanging off its end: rich-js crops that whitespace at the
-// edge, and half of a full-width space draws as a narrow one, so it is neither
-// countable nor a slice of the text. A line of nothing but that whitespace
-// starts nothing.
-function wrapOffsets(plain: string, line: number, indent: number): number[] {
-  const held = "x".repeat(Math.min(indent, line)).replace(/x$/, " ");
-  const wrapping = held + plain;
-  const offsets: number[] = [];
-  let at = 0;
-  wrappedLines(wrapping, line).forEach((wrapped) => {
-    const content = wrapped.trimEnd();
-    const start = wrapping.indexOf(content, at);
-    if (content !== "" && start > held.length)
-      offsets.push(start - held.length);
-    at = start + content.length;
-  });
-  return offsets;
-}
 
 // The cells an item joining `before` finds taken on its line. Measured through
 // the draw that will write them, as a fill's leftover is. An unpainted line draws
@@ -87,15 +63,9 @@ function fits(
   return cellLen(plainOf(lines.flat())) <= options.width;
 }
 
-// A strip item as the items it takes to fit `line`, each keeping the item's
-// placement. Tabs expand first because rich-js expands them before it wraps, so
-// a line holding one has no offset in the unexpanded text. The crop removes only
-// whitespace left hanging past a break. A blank piece is a justified cell's
-// padding and spends a row on nothing, so it goes, unless the cell is only that:
-// an all-space cell keeps a line of its spaces, since FlexStrip folds the line at
-// a zero-width item. The first piece starts on the line `before` left open, or a
-// short cell ahead of it stands alone on a row. A piece is a cell, so one that
-// opens a line wears the cell's padding; `line` holds the room for it.
+// The prefix reserves the space taken on the open line. Only its length is
+// removed: the remaining pieces are rich-js's actual glyphs and spans, even
+// when a soft hyphen becomes visible or hanging whitespace is cropped.
 function dividedToLine(
   item: RowItem,
   line: number,
@@ -104,18 +74,34 @@ function dividedToLine(
 ): readonly RowItem[] {
   if (fits(item.owner, line, options)) return [item];
   const text = item.owner.copy().expandTabs();
-  const indent = takenOnLine(before, options);
-  return text
-    .divide(wrapOffsets(text.plain, line, indent))
-    .map((piece, i) => ({
-      ...item,
-      owner: piece
-        .truncate(line, { marker: "" })
-        .padLeft(i > 0 ? options.padding : 0),
-    }))
-    .filter(
-      ({ owner }, _, { length }) => length === 1 || owner.plain.trim() !== "",
-    );
+  const indent =
+    text.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, options), line);
+  if (indent > 0) text.padLeft(1).padLeft(indent - 1, "x");
+  text.noWrap = false;
+  text.overflow = "fold";
+  const pieces = text.wrap({ maxWidth: line });
+  return pieces.flatMap((wrapped, i) => {
+    const piece = i === 0 && indent > 0 ? wrapped.slice(indent) : wrapped;
+    if (pieces.length > 1 && piece.plain.trim() === "") return [];
+    return [{ ...item, owner: piece.padLeft(i > 0 ? options.padding : 0) }];
+  });
+}
+
+// The placeholder already carries this frame's marker and clickable affixes.
+// Slice it into the column widths the accepted strip actually drew; blank
+// continuations then reach FlexStrip as real items, like the words they replace.
+function placeholderPieces(
+  item: RowItem,
+  widths: readonly number[],
+): RowItem[] {
+  const text = item.owner;
+  let at = 0;
+  return widths.map((width) => {
+    const end = at + cellFit(text.plain.slice(at), asCellCol(width)).length;
+    const piece = text.slice(at, end);
+    at = end;
+    return { ...item, owner: piece.padRight(width - piece.cellLength) };
+  });
 }
 
 /**
@@ -136,18 +122,26 @@ function dividedToLine(
 export function fitRow(
   row: readonly LaidCell[],
   options: BuildLineOptions,
+  wrapped?: Map<LaidCell, readonly number[]>,
 ): readonly RowItem[] {
   const line = Math.max(
     WIDEST_GLYPH_COLS,
     lineWidth(options) - stripChromeCols(options) - options.padding,
   );
-  return filled(row, options).reduce<readonly RowItem[]>(
-    (fitted, item) => [
-      ...fitted,
-      ...dividedToLine(item, line, fitted, options),
-    ],
-    [],
-  );
+  const fitted: RowItem[] = [];
+  filled(row, options).forEach((item, i) => {
+    const cell = row[i]!;
+    const pieces = cell.pendingWidths
+      ? placeholderPieces(item, cell.pendingWidths)
+      : dividedToLine(item, line, fitted, options);
+    if (pieces.length > 1)
+      wrapped?.set(
+        cell,
+        pieces.map(({ owner }) => owner.cellLength),
+      );
+    fitted.push(...pieces);
+  });
+  return fitted;
 }
 
 /**

@@ -11,8 +11,6 @@ import type { BuildLineOptions } from "../../../src/render/strip";
 import type { Instant } from "../../../src/utils/instant";
 import type { SourceRegistry } from "../../../src/var-system/sources";
 import type { VariableStore } from "../../../src/var-system/store";
-import type { FrameRecord } from "../../../src/render/frame-memory";
-import type { RenderedLine } from "../../../src/dsl/node-registry";
 import { globalsFor, type RenderSelection } from "./selection";
 import { sessionOfPayload } from "./payload-session";
 import {
@@ -90,7 +88,7 @@ export function drawPayload(
 
 // The record of the last frame drawn over each store, as a view keeps its
 // surface's.
-const records = new WeakMap<VariableStore, FrameRecord<RenderedLine>>();
+const records = new WeakMap<VariableStore, DrawnFrame["memory"]["record"]>();
 
 // Each placement that drew its ⚠ cell, by the message that names it.
 export const segmentErrorsOf = (

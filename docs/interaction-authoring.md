@@ -1215,6 +1215,9 @@ Your own config may declare one too. It names a source by its full name:
   segment reading it draws its loading cell, never the value from before the
   click. When the program ends, the source is read again and the bar shows
   what the program wrote.
+  A long segment that wrapped keeps the widths of its pieces from the last frame
+  presented on that surface, so the rows below it stay in place while it loads.
+  A surface drawing the placement for the first time shows one loading cell.
 
 The arguments are a list:
 

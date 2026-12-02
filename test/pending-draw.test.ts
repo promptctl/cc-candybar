@@ -28,6 +28,7 @@ import {
   declareDslVariables,
   EVERY_SCOPE,
   type RenderWarning,
+  type DrawnFrame,
 } from "../src/dsl/render";
 import { LOADING_GLYPH } from "../src/dsl/node-registry";
 import type { ValidatedConfig } from "../src/config/dsl-types";
@@ -35,7 +36,10 @@ import { paletteForThemeName } from "../src/themes/palette-resolvers";
 import { THEME_FLOOR } from "../src/themes/policy";
 import { ok, pendingOf } from "../src/utils/outcome";
 import type { JsonValue } from "../src/var-system/types";
-import type { Instant } from "../src/utils/instant";
+import type { EffectId } from "../src/renderer-interface/interface";
+import { PresentedFrames, type FrameCandidate } from "../src/renderer/presented-frames";
+import { frameWarnings } from "../src/renderer/render-warnings";
+import type { Instant, Tick } from "../src/utils/instant";
 import { parseAndValidate } from "../scripts/lib/draw-fixtures/parse-and-validate";
 import { lastBinding } from "./helpers/render-binding";
 import { selectionFor } from "../scripts/lib/draw-fixtures/selection";
@@ -65,6 +69,7 @@ const config = (rest: string, variables = ""): ValidatedConfig =>
   );
 
 interface Drawn {
+  readonly candidate: DrawnFrame;
   readonly frame: Frame;
   readonly text: string;
   readonly errors: readonly string[];
@@ -105,8 +110,8 @@ function renderer(cfg: ValidatedConfig) {
     palette: () => drawn().look!.basePalette,
     answer: (value: JsonValue) => store.setDocument("doc", ok(value)),
     unanswer: () => store.setDocument("doc", pendingOf("unread")),
-    draw: (width = 160): Drawn => {
-      const { frame, warnings } = drawPayload(
+    draw: (width = 160, record?: DrawnFrame["memory"]["record"]): Drawn => {
+      const candidate = drawPayload(
         cfg,
         compiled,
         store,
@@ -120,10 +125,12 @@ function renderer(cfg: ValidatedConfig) {
           padding: 1,
           width,
         },
-        selectionFor(cfg),
+        { ...selectionFor(cfg), record },
         runs.readings,
       );
+      const { frame, warnings } = candidate;
       return {
+        candidate,
         frame,
         text: textOf(frame).split("\n").at(-1)!,
         errors: segmentErrorsOf(warnings),
@@ -187,6 +194,73 @@ describe("a placement whose value is not answered yet draws where it stood", () 
       expect(on.draw().text).toBe(text);
       on.answer({ label: "short", show: true });
       expect(cellBetween(on.draw().text, "L", "R")).toBe("  short  ");
+    } finally {
+      on.dispose();
+    }
+  });
+
+  test.each([false, true])("a wrapped git value holds its footprint while pending (state move: %s)", (move) => {
+    const on = renderer(config(`
+      segments: {
+        git: { template: "{{ .doc.branch }}" },
+        below: { template: "below" },
+      },
+      root: { v: ["git", "below"] },
+    `));
+    try {
+      const value = { branch: "feature/alpha-bravo alpha-bravo charlie delta echo foxtrot" };
+      on.answer(value);
+      const lines = () => textOf(on.draw(20).frame).split("\n");
+      const ready = lines();
+      const below = ready.findIndex((line) => line.includes("below"));
+      expect(below).toBeGreaterThan(2);
+      if (move) on.session.set(S, "menu.test", "open");
+      on.unanswer();
+      const pending = lines();
+      expect(pending.findIndex((line) => line.includes("below"))).toBe(below);
+      expect(pending.map((line) => line.length)).toEqual(ready.map((line) => line.length));
+      expect(pending.join("")).not.toContain("alpha");
+      expect(pending.join("").split(LOADING_GLYPH)).toHaveLength(2);
+      expect(lines()).toEqual(pending);
+      on.answer(value);
+      expect(lines()).toEqual(ready);
+    } finally {
+      on.dispose();
+    }
+  });
+
+  test("a late delivery cannot replace the accepted git wrap used after a state change", () => {
+    const cfg = config(ROW);
+    const on = renderer(cfg);
+    const presentations = new PresentedFrames();
+    const target = Symbol();
+    function delivery(): FrameCandidate {
+      const { candidate } = on.draw(20);
+      return {
+        session: S, by: "request", target,
+        frame: {
+          layout: { record: candidate.memory.record, segments: candidate.segments },
+          motion: candidate.memory.motion, diagnostics: frameWarnings([], []),
+          copies: new Map(), config: presentations.configOf(cfg),
+          menu: { shown: false, tick: 0 as Tick, timeoutS: 30 },
+        },
+      };
+    }
+    try {
+      on.answer({ label: "short", show: true });
+      const late = delivery();
+      on.answer({ label: "feature/alpha bravo charlie delta echo foxtrot golf", show: true });
+      const ready = on.draw(20).frame;
+      const accepted = delivery();
+      expect(presentations.accept(2 as EffectId, accepted)).not.toBeNull();
+      expect(presentations.accept(1 as EffectId, late)).toBeNull();
+      on.session.set(S, "menu.test", "open");
+      on.unanswer();
+      const record = presentations.layout(S, "request", target)!.record;
+      const pending = on.draw(20, record).frame;
+      const widths = (frame: Frame) => textOf(frame).split("\n").map((row) => row.length);
+      expect(widths(ready).length).toBeGreaterThan(3);
+      expect(widths(pending)).toEqual(widths(ready));
     } finally {
       on.dispose();
     }

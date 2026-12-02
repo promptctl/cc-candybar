@@ -12,6 +12,7 @@
 // the input values (kind discriminators, layout length, palette presence)
 // govern output, not whether operations run.
 
+import type { LaidCell } from "../template-engine/layout.js";
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
 import type { ColorDepth, RichText, ColorAdjustment } from "@promptctl/rich-js";
@@ -66,6 +67,7 @@ import {
 import {
   beginRecord,
   recordFrom,
+  sameLayoutSource,
   type FrameRecord,
 } from "../render/frame-memory.js";
 import {
@@ -1211,6 +1213,11 @@ function segmentsUnder(node: CompiledNode): CompiledSegmentNode[] {
 
 // ─── drawDsl ───────────────────────────────────────────────────────────────
 
+type LayoutRecord = FrameRecord<RenderedLine> & {
+  readonly strip: BuildLineOptions;
+  readonly wrapped: ReadonlyMap<LaidCell, readonly number[]>;
+};
+
 /**
  * Draw the bound view to a Frame, the rows a terminal's bytes and every lane
  * derive from.
@@ -1247,7 +1254,7 @@ export interface DrawnFrame {
   // `DrawSelection.record`) and the session's motion (`SessionEffects.keep`).
   // A caller drawing one frame keeps neither.
   readonly memory: {
-    readonly record: FrameRecord<RenderedLine>;
+    readonly record: LayoutRecord;
     readonly motion: SessionMotion;
   };
   // [LAW:no-silent-failure] What the render had to settle for itself and
@@ -1345,7 +1352,7 @@ export type DrawSelection = Pick<
   // each placement drew and the transitions in flight. An omitting caller
   // draws a first frame, so nothing in it fades in or dissolves out and no
   // loading cell holds a last drawing.
-  readonly record?: FrameRecord<RenderedLine>;
+  readonly record?: LayoutRecord;
   // When the session's idle period began — its last click, or the draw that
   // first showed a menu (src/renderer/menu-idle.ts) — which the flash its open
   // menus wear before they close counts from. A caller with no such clock
@@ -1428,7 +1435,20 @@ export function drawDsl(
     width: drawOpts.width,
   };
   const record = beginRecord(source, returnedBy);
-  const last = recordFrom(selection.record ?? null, source);
+  const previous = selection.record;
+  const last = recordFrom(previous ?? null, source);
+  const wrapped = new Map<LaidCell, readonly number[]>();
+  // Only fitted geometry can survive a state write. Rules, hidden placements
+  // and transitions still follow the revision that produced them.
+  const priorLayout =
+    previous &&
+    sameLayoutSource(previous.source, source) &&
+    previous.strip.wrap === drawOpts.wrap &&
+    previous.strip.padding === drawOpts.padding &&
+    previous.strip.endcaps === drawOpts.endcaps &&
+    previous.strip.separator === drawOpts.separator
+      ? previous
+      : undefined;
   const waited = new Map<string, PendingWhy>();
   const ruleFrame: RuleFrame = {
     held: (slot) => last?.rules.get(slot),
@@ -1605,7 +1625,18 @@ export function drawDsl(
         const { id } = node.placement;
         return record.placed(id, motion.placed(id, lines));
       },
-      lastDrawn: (id) => last?.placements.get(id),
+      lastDrawn: (id) => {
+        if (last) return last.placements.get(id);
+        if (!priorLayout) return undefined;
+        const prior = priorLayout.placements.get(id);
+        return prior?.kind === "drew" &&
+          prior.drawing.own.some((line) =>
+            line.cells.some((cell) => priorLayout.wrapped.has(cell)),
+          )
+          ? prior
+          : undefined;
+      },
+      wrappedWidths: (cell) => priorLayout?.wrapped.get(cell),
       waited: ({ variable, why }) => waited.set(variable, why),
       decorations: (node, palette) =>
         decoratedStyles(
@@ -1646,7 +1677,7 @@ export function drawDsl(
     // Its items are what the strip stamps their cells with, each beside the
     // effect its cell demands.
     .map((line) => {
-      const items = fitRow(line.cells, drawOpts);
+      const items = fitRow(line.cells, drawOpts, wrapped);
       // At the root, a `deeper` line is one an open menu added.
       const kind: RowKind = line.band === "deeper" ? "menu" : "bar";
       return {
@@ -1660,7 +1691,10 @@ export function drawDsl(
       };
     });
   const left = motion.memory();
-  const memory = { record: record.record(left.passages), motion: left.motion };
+  const memory = {
+    record: { ...record.record(left.passages), strip: drawOpts, wrapped },
+    motion: left.motion,
+  };
   // What the frame arms under the settings in force, drawn or not: a menu this
   // frame is the first to draw, whose idle period — and the flash before it
   // closes on its own — begins with it, an effect rule, fades, or a placement

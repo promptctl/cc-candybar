@@ -101,6 +101,11 @@ export interface FrameWrite<Line> {
   ) => FrameRecord<Line>;
 }
 
+// Placement identity and the width available for it survive a state write.
+export function sameLayoutSource(a: FrameSource, b: FrameSource): boolean {
+  return a.config === b.config && a.preset === b.preset && a.width === b.width;
+}
+
 // [LAW:single-enforcer] The last frame's record if it was drawn from `source`,
 // or none. A frame drawn from another config, preset, state revision or width
 // says nothing of where a placement stands in this one — its ids may name
@@ -112,10 +117,8 @@ export function recordFrom<Line>(
   source: FrameSource,
 ): FrameRecord<Line> | null {
   return last !== null &&
-    last.source.config === source.config &&
-    last.source.preset === source.preset &&
-    last.source.revision === source.revision &&
-    last.source.width === source.width
+    sameLayoutSource(last.source, source) &&
+    last.source.revision === source.revision
     ? last
     : null;
 }
