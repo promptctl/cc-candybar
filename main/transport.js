@@ -94750,6 +94750,7 @@ var import_node_string_decoder = __toESM(require_string_decoder(), 1);
 // src/time.ts
 init_globals();
 init_timers();
+var MAX_TIMER_MS = 2 ** 31 - 1;
 function clockOver(source, report2) {
   const settle3 = (task, settled2) => void Promise.resolve(settled2).catch(
     (thrown2) => report2(task, thrown2, source.now())
@@ -94764,16 +94765,43 @@ function clockOver(source, report2) {
     }
     settle3(task, settled2);
   };
+  function arm3(task, ms, fire, options, repeat2) {
+    if (!Number.isFinite(ms))
+      throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
+    const delay = Math.max(repeat2 ? 1 : 0, ms);
+    const callback = run2(task, fire);
+    let deadline = source.monotonic() + delay;
+    let armedFor;
+    let cancel;
+    function schedule(wait) {
+      const span = Math.min(wait, MAX_TIMER_MS);
+      if (repeat2 && span === armedFor) return;
+      if (repeat2) cancel?.();
+      armedFor = span;
+      cancel = repeat2 ? source.interval(span, due, options) : source.timer(span, due, options);
+    }
+    function due() {
+      const now3 = source.monotonic();
+      const remaining = deadline - now3;
+      if (remaining > 0) {
+        schedule(remaining);
+        return;
+      }
+      if (repeat2) {
+        deadline = now3 + delay;
+        schedule(delay);
+      }
+      callback();
+    }
+    if (repeat2) Object.defineProperty(due, "name", { value: task });
+    schedule(delay);
+    return () => cancel?.();
+  }
   return {
     now: () => source.now(),
     monotonic: () => source.monotonic(),
-    after: (task, ms, fire, options) => source.timer(ms, run2(task, fire), options),
-    every: (task, ms, fire, options) => {
-      const callback = Object.defineProperty(run2(task, fire), "name", {
-        value: task
-      });
-      return source.interval(ms, callback, options);
-    },
+    after: (task, ms, fire, options) => arm3(task, ms, fire, options, false),
+    every: (task, ms, fire, options) => arm3(task, ms, fire, options, true),
     defer: (task, fire) => source.turn(run2(task, fire)),
     detach: (task, fire) => {
       let settled2;
@@ -109908,7 +109936,6 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
 // src/daemon/renderer-wake.ts
 init_globals();
 var FAILED_DUE_HOLD_S = 1;
-var LONGEST_TIMER_MS = 2 ** 31 - 1;
 var SUMMARY_EVERY_S2 = 60;
 var RendererWake = class {
   constructor(deps) {
@@ -109960,16 +109987,9 @@ var RendererWake = class {
   }
   timer(tick) {
     const { clock } = this.deps;
-    const ms = Math.min(
-      LONGEST_TIMER_MS,
-      Math.max(0, (tick - tickAt(clock)) * 1e3)
-    );
+    const ms = Math.max(0, (tick - tickAt(clock)) * 1e3);
     return clock.after(this.deps.task, ms, () => {
       if (this.state.kind !== "armed" || this.state.tick !== tick) return;
-      if (tickAt(clock) < tick) {
-        this.state = { kind: "armed", tick, cancel: this.timer(tick) };
-        return;
-      }
       this.state = { kind: "queued" };
       clock.detach(this.deps.task, () => this.deliverDue(tick));
     });
