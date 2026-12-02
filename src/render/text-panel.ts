@@ -313,10 +313,14 @@ export function textPanel(
     }
   }
   let top = { line: anchor.line, offset };
-  for (let n = 0; n < Math.abs(o.scroll.pages); ++n) {
-    const page = o.scroll.pages > 0 ? clamp(measure(top).next) : backFrom(top);
+  const origin = top;
+  const direction = Math.sign(o.scroll.pages);
+  let pages = 0;
+  while (pages !== o.scroll.pages) {
+    const page = direction > 0 ? clamp(measure(top).next) : backFrom(top);
     if (!ordered(page, top)) break;
     top = page;
+    pages += direction;
   }
   const beforeAuto = top;
   for (
@@ -328,7 +332,8 @@ export function textPanel(
     if (ordered(next, top) <= 0) break;
     top = clamp(next);
   }
-  const pageBase = ordered(beforeAuto, top) === 0 ? o.scroll : atText(top);
+  const pageBase =
+    ordered(beforeAuto, top) === 0 ? { anchor: origin, pages } : atText(top);
   const relativePage = (by: number): PanelLocation => ({
     anchor: pageBase.anchor,
     pages: pageBase.pages + by,

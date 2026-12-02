@@ -130,6 +130,20 @@ test("paging back over a wrapped paragraph uses the same screenful it advanced f
   );
 });
 
+test("one Up click reaches the top after the open message shrinks to two pages", () => {
+  const lines = Array.from(
+    { length: 70 },
+    (_, i) => new RichText(`line ${i + 1}`),
+  );
+  const first = show(lines, 86, 4);
+  const second = show(lines, 86, 4, first.targets.get("▼")!);
+  const shorter = lines.slice(0, 6);
+  const last = show(shorter, 86, 4, second.targets.get("▼")!);
+  expect(last.panel.top.line).toBe(2);
+  const back = show(shorter, 86, 4, last.targets.get("▲")!);
+  expect(back.rows).toEqual(show(shorter, 86, 4).rows);
+});
+
 test("a held source offset snaps to the start of a changed grapheme", () => {
   const source = new RichText("a".repeat(88) + "🍫" + "b".repeat(300));
   const view = show([source], 40, 3, atText({ line: 0, offset: 89 }));
