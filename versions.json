@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1023",
-      "ref": "refs/pull/1023/merge",
-      "sha": "9e6c55416d996c7e5e7d12b2d6b91f1b60c71d56",
-      "timestamp": "2026-12-02T22:03:13.143Z",
-      "commits": [
-        {
-          "sha": "9e6c55416d996c7e5e7d12b2d6b91f1b60c71d56",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:02:03-07:00",
-          "message": "Merge 802ed73b0537b71d0d67b3934450e6202e869477 into 71b82d378e5ae7bbb0a0646ffb4a5a90bebdb588\n"
-        },
-        {
-          "sha": "802ed73b0537b71d0d67b3934450e6202e869477",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:01:41-07:00",
-          "message": "test: prove the pane confirms the warning carried by its own write\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "71b82d378e5ae7bbb0a0646ffb4a5a90bebdb588",
-      "timestamp": "2026-12-02T21:54:38.043Z",
+      "sha": "872b64ef52080e60a3358b278467e72843f6dfba",
+      "timestamp": "2026-12-02T22:06:16.913Z",
       "commits": [
         {
-          "sha": "71b82d378e5ae7bbb0a0646ffb4a5a90bebdb588",
+          "sha": "872b64ef52080e60a3358b278467e72843f6dfba",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T14:53:27-07:00",
-          "message": "test: drive file polling on the test clock and constrain native watch retries (#1022)\n\n* Drive git and config discovery poll checks with a held watcher clock\n\n* Drive named file reloads from one edit and a controlled watcher sweep\n\n* Restrict native watch retries to fixed file writes and prove nested ref delivery\n\n* Separate watcher scheduling from renderer pacing in daemon fixtures\n\n* Stop native watch writes when their owning test ends\n\n* Seed a packed branch without emitting a historical loose-ref event"
+          "timestamp": "2026-12-02T15:05:01-07:00",
+          "message": "test: prove the pane confirms the warning carried by its own write (#1023)"
         }
       ]
     }
