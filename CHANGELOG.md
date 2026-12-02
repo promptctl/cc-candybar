@@ -1,3 +1,9 @@
+## [1.246.7](https://github.com/promptctl/cc-candybar/compare/v1.246.6...v1.246.7) (2026-12-02)
+
+### Bug Fixes
+
+* hold wrapped placement geometry while pending ([#1018](https://github.com/promptctl/cc-candybar/issues/1018)) ([4142632](https://github.com/promptctl/cc-candybar/commit/41426322e7cc388949beec696b7a3875cd7bf1fd))
+
 ## [1.246.6](https://github.com/promptctl/cc-candybar/compare/v1.246.5...v1.246.6) (2026-12-02)
 
 ### Bug Fixes
