@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1021",
+      "ref": "refs/pull/1021/merge",
+      "sha": "7b749d18fbfe8c65f8c63b4030b42ded2b8c55da",
+      "timestamp": "2026-12-02T21:03:03.622Z",
+      "commits": [
+        {
+          "sha": "7b749d18fbfe8c65f8c63b4030b42ded2b8c55da",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:01:38-07:00",
+          "message": "Merge acc0193ab35d32b766fb7684814dfdb5508794ae into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
+        },
+        {
+          "sha": "acc0193ab35d32b766fb7684814dfdb5508794ae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:01:14-07:00",
+          "message": "Bind test waits to their producer, clock, or owning Jest scope\n"
+        },
+        {
+          "sha": "a3d2fbb0c2303ba7b9422d19a0e44f5d4a5b8100",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T13:45:18-07:00",
+          "message": "Await recorded pane frames and connection replies at their source\n"
+        },
+        {
+          "sha": "2f6f9867747bd63d2b74d2058789b2fca01ae107",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T13:42:33-07:00",
+          "message": "Stop pending test daemon acquisition and readiness at the owner’s end\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "7cd7a3de6a2aa853e5fe443261d0f18e38c92da9",
