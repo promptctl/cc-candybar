@@ -210,8 +210,10 @@ test("a hand edit the origin's watch hears moves that origin", async () => {
   );
 });
 
-test("an answer to the trust book moves every origin with a repository to ask about", async () => {
-  const { discovery, moved } = discoveryRig();
+test("an answer to the trust book moves every origin with a repository to ask about", () => {
+  const state = project("answers");
+  const clock = heldClock(new Date(0));
+  const { discovery, moved } = discoveryRig(diskFiles, clock, state);
   const dir = project("repo");
   fs.mkdirSync(path.join(dir, ".git"));
   fs.mkdirSync(path.join(dir, ".cc-candybar/plugins/p"), { recursive: true });
@@ -219,19 +221,16 @@ test("an answer to the trust book moves every origin with a repository to ask ab
     path.join(dir, ".cc-candybar/plugins/p/plugin.json5"),
     `{ segments: { s: { template: "x" } } }`,
   );
-  const origin = originOf(dir, dir);
-  discovery.follow([origin]);
-  expect(discovery.snapshotOf(origin)?.repo?.standing).toBe("awaiting");
-  let answer: "approved" | "declined" = "declined";
-  await untilHeard(
-    () => {
-      answer = answer === "approved" ? "declined" : "approved";
-      answerRepo(dir, answer);
-    },
-    () => moved.includes(originKey(origin)),
-    "the answers watch's move of the asking origin",
-  );
-  expect(discovery.snapshotOf(origin)?.repo?.standing).toBe(answer);
+  const origins = [originOf(dir, dir), originOf(dir, project("repo/subdir"))];
+  const standings = () => origins.map((origin) => discovery.snapshotOf(origin)?.repo?.standing);
+  discovery.follow(origins);
+  expect(standings()).toEqual(["awaiting", "awaiting"]);
+
+  expect(recordAnswer(repoConfigs(state), dir, "approved").kind).toBe("ok");
+  clock.advance(POLL_MS + DEBOUNCE_MS);
+
+  expect([...moved].sort()).toEqual(origins.map(originKey).sort());
+  expect(standings()).toEqual(["approved", "approved"]);
 });
 
 test.each(["landed", "polled"] as const)(
