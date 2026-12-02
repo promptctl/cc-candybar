@@ -257,10 +257,10 @@ var require_events = __commonJS({
     }
     function _onceWrap(target, type3, listener) {
       var state = { fired: false, wrapFn: void 0, target, type: type3, listener };
-      var wrapped = onceWrapper.bind(state);
-      wrapped.listener = listener;
-      state.wrapFn = wrapped;
-      return wrapped;
+      var wrapped2 = onceWrapper.bind(state);
+      wrapped2.listener = listener;
+      state.wrapFn = wrapped2;
+      return wrapped2;
     }
     EventEmitter3.prototype.once = function once3(type3, listener) {
       checkListener(listener);
@@ -2540,22 +2540,22 @@ var require_path_browserify = __commonJS({
       join: function join5() {
         if (arguments.length === 0)
           return ".";
-        var joined;
+        var joined2;
         for (var i = 0; i < arguments.length; ++i) {
           var arg = arguments[i];
           assertPath(arg);
           if (arg.length > 0) {
-            if (joined === void 0)
-              joined = arg;
+            if (joined2 === void 0)
+              joined2 = arg;
             else
-              joined += "/" + arg;
+              joined2 += "/" + arg;
           }
         }
-        if (joined === void 0)
+        if (joined2 === void 0)
           return ".";
-        return posix.normalize(joined);
+        return posix.normalize(joined2);
       },
-      relative: function relative(from, to) {
+      relative: function relative2(from, to) {
         assertPath(from);
         assertPath(to);
         if (from === to) return "";
@@ -8470,7 +8470,7 @@ var require_inftrees = __commonJS({
       var incr;
       var fill;
       var low;
-      var mask;
+      var mask2;
       var next2;
       var base = null;
       var base_index = 0;
@@ -8551,7 +8551,7 @@ var require_inftrees = __commonJS({
       drop = 0;
       low = -1;
       used = 1 << root;
-      mask = used - 1;
+      mask2 = used - 1;
       if (type3 === LENS && used > ENOUGH_LENS || type3 === DISTS && used > ENOUGH_DISTS) {
         return 1;
       }
@@ -8591,7 +8591,7 @@ var require_inftrees = __commonJS({
           }
           len2 = lens[lens_index + work[sym]];
         }
-        if (len2 > root && (huff & mask) !== low) {
+        if (len2 > root && (huff & mask2) !== low) {
           if (drop === 0) {
             drop = root;
           }
@@ -8610,7 +8610,7 @@ var require_inftrees = __commonJS({
           if (type3 === LENS && used > ENOUGH_LENS || type3 === DISTS && used > ENOUGH_DISTS) {
             return 1;
           }
-          low = huff & mask;
+          low = huff & mask2;
           table[low] = root << 24 | curr << 16 | next2 - table_index | 0;
         }
       }
@@ -12285,9 +12285,9 @@ var require_inspectLayout = __commonJS({
       if (ctx.currentDepth - recurseTimes < 3 && entries2 === output.length) {
         const start = output.length + ctx.indentationLvl + braces[0].length + base.length + 10;
         if (isBelowBreakLength(output, start, base)) {
-          const joined = join5(output, ", ");
-          if (joined.indexOf("\n") === -1)
-            return head + " " + joined + " " + braces[1];
+          const joined2 = join5(output, ", ");
+          if (joined2.indexOf("\n") === -1)
+            return head + " " + joined2 + " " + braces[1];
         }
       }
       const indentation = "\n" + " ".repeat(ctx.indentationLvl);
@@ -16046,7 +16046,7 @@ var require_glob = __commonJS({
     var glob_to_regex_js_1 = require_lib();
     var util_1 = require_util3();
     var Dirent_1 = require_Dirent();
-    var { basename, dirname: dirname2, isAbsolute: isAbsolute5, join: join5, relative, resolve: resolve2 } = path_1.posix;
+    var { basename, dirname: dirname2, isAbsolute: isAbsolute5, join: join5, relative: relative2, resolve: resolve2 } = path_1.posix;
     var internalAssertionError = () => (0, argErrors_1.withCode)(new Error("This is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n"), "ERR_INTERNAL_ASSERTION");
     var validateStringArrayOrFunction = (value, name) => {
       if (Array.isArray(value)) {
@@ -16339,7 +16339,7 @@ var require_glob = __commonJS({
       }
     };
     var depthOf = (root, fullpath) => {
-      const rel = relative(root, fullpath);
+      const rel = relative2(root, fullpath);
       if (!rel)
         return 0;
       const parts = rel.split("/");
@@ -17843,9 +17843,9 @@ var require_end_of_stream = __commonJS({
       const onerror = (err) => {
         callback.call(stream, err);
       };
-      let closed = isClosed(stream);
+      let closed2 = isClosed(stream);
       const onclose = () => {
-        closed = true;
+        closed2 = true;
         const errored = isWritableErrored(stream) || isReadableErrored(stream);
         if (errored && typeof errored !== "boolean") {
           return callback.call(stream, errored);
@@ -17859,7 +17859,7 @@ var require_end_of_stream = __commonJS({
         callback.call(stream);
       };
       const onclosed = () => {
-        closed = true;
+        closed2 = true;
         const errored = isWritableErrored(stream) || isReadableErrored(stream);
         if (errored && typeof errored !== "boolean") {
           return callback.call(stream, errored);
@@ -17892,7 +17892,7 @@ var require_end_of_stream = __commonJS({
         stream.on("error", onerror);
       }
       stream.on("close", onclose);
-      if (closed) {
+      if (closed2) {
         process.nextTick(onclose);
       } else if (wState !== null && wState !== void 0 && wState.errorEmitted || rState !== null && rState !== void 0 && rState.errorEmitted) {
         if (!willEmitClose) {
@@ -17919,7 +17919,7 @@ var require_end_of_stream = __commonJS({
         stream.removeListener("error", onerror);
         stream.removeListener("close", onclose);
       };
-      if (options.signal && !closed) {
+      if (options.signal && !closed2) {
         const abort = () => {
           const endCallback = callback;
           cleanup();
@@ -28908,7 +28908,7 @@ function describeValue(value, crossed) {
   const path34 = /* @__PURE__ */ new Set();
   let remaining = 100;
   const limit = (text6) => text6.length > 4096 ? text6.slice(0, 4096) + "\u2026" : text6;
-  function describe4(item) {
+  function describe3(item) {
     if (--remaining < 0 || path34.size >= 10) return "\u2026";
     try {
       if (typeof item === "string")
@@ -28927,7 +28927,7 @@ function describeValue(value, crossed) {
       return UNINSPECTABLE;
     }
   }
-  const descriptorText = (field) => "value" in field ? describe4(field.value) : "[Accessor]";
+  const descriptorText = (field) => "value" in field ? describe3(field.value) : "[Accessor]";
   function objectDetail(item) {
     if (isReportedError(item)) {
       const original = crossed?.(item);
@@ -28982,7 +28982,7 @@ function describeValue(value, crossed) {
             fields3.push("\u2026");
             break;
           }
-          fields3.push(describe4(key) + " => " + describe4(value2));
+          fields3.push(describe3(key) + " => " + describe3(value2));
         }
       } else {
         for (const entry of Set.prototype.values.call(item)) {
@@ -28990,7 +28990,7 @@ function describeValue(value, crossed) {
             fields3.push("\u2026");
             break;
           }
-          fields3.push(describe4(entry));
+          fields3.push(describe3(entry));
         }
       }
       return (map ? "Map" : "Set") + " { " + fields3.join(", ") + " }";
@@ -29017,7 +29017,7 @@ function describeValue(value, crossed) {
     if (!fields3.length) return array ? "[]" : "{}";
     return (array ? "[ " : "{ ") + fields3.join(", ") + (array ? " ]" : " }");
   }
-  return describe4(value);
+  return describe3(value);
 }
 
 // src/daemon/foundations/verb-error.ts
@@ -29111,9 +29111,9 @@ init_globals();
 var DAEMON_EVENT_HOLD_S = 60;
 var sameDaemonEvent = (a, b) => a.kind === b.kind && a.about === b.about && sameOccurrence(a.event, b.event);
 var recurrence = (more) => more === 0 ? "" : more === 1 ? " again" : ` ${more} more times`;
-function eventHoldAt(event, holdS, at, render3) {
+function eventHoldAt(event, holdS, at, render4) {
   if (at < event.at + holdS) return "held";
-  return render3 === "request" && !event.answered ? "owed" : "over";
+  return render4 === "request" && !event.answered ? "owed" : "over";
 }
 var TEXT_LIMIT = 2048;
 var OMITTED = "\u2026\n";
@@ -29250,7 +29250,7 @@ init_globals();
 var CLIENT_KINDS = ["native", "node", "frames"];
 
 // src/daemon/foundations/protocol.ts
-var PROTOCOL_VERSION = 4;
+var PROTOCOL_VERSION = 5;
 var SESSION_RENDER_KIND = "render-session";
 var ENVIRONMENT_NEEDED = "environment";
 var UNKNOWN_REQUEST_KIND = "unknown kind";
@@ -29848,7 +29848,7 @@ function setBelow(text6, start, path34, valueText, dialect) {
   }
   throw new Json5EditError("unreachable: path exhausted", 0);
 }
-function deleteValue(text6, path34, keep = 0) {
+function deleteValue(text6, path34, keep2 = 0) {
   if (path34.length === 0) {
     throw new Json5EditError("deleteValue needs a non-empty path", 0);
   }
@@ -29857,7 +29857,7 @@ function deleteValue(text6, path34, keep = 0) {
   const entry = parent === void 0 ? void 0 : entryOf(parent, path34[path34.length - 1]);
   if (entry === void 0 || parent?.kind !== "object") return text6;
   const pruned = removeMember(text6, entry.span);
-  return parentPath.length > keep && parent.entries.length === 1 ? deleteValue(pruned, parentPath, keep) : pruned;
+  return parentPath.length > keep2 && parent.entries.length === 1 ? deleteValue(pruned, parentPath, keep2) : pruned;
 }
 var CHILD_KEYS = ["h", "v", "children"];
 function placementIdOf(node) {
@@ -29910,13 +29910,13 @@ function refAt(text6, rootPath, id2) {
   for (const { node, bareAt } of nodesIn(root, rootPath)) {
     if (placementIdOf(node) !== id2) continue;
     if (bareAt === null) return { text: text6, ref: node };
-    const wrapped = setValue(
+    const wrapped2 = setValue(
       text6,
       bareAt,
       `{ h: [${textOf(text6, node)}] }`,
       JSON5_DIALECT
     );
-    return refAt(wrapped, rootPath, id2);
+    return refAt(wrapped2, rootPath, id2);
   }
   return null;
 }
@@ -30288,11 +30288,11 @@ function bytesToHex(bytes) {
   abytes(bytes);
   if (hasHexBuiltin)
     return bytes.toHex();
-  let hex = "";
+  let hex3 = "";
   for (let i = 0; i < bytes.length; i++) {
-    hex += hexes[bytes[i]];
+    hex3 += hexes[bytes[i]];
   }
-  return hex;
+  return hex3;
 }
 function utf8ToBytes(str) {
   if (typeof str !== "string")
@@ -30600,10 +30600,10 @@ function canonical(value) {
   return value;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/cells.js
 init_globals();
 
 // node_modules/.pnpm/unicode-segmenter@0.17.3/node_modules/unicode-segmenter/grapheme.js
@@ -30768,10 +30768,11 @@ function* graphemeSegments(input) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
 init_globals();
 var RANGES = [
-  [0, 0, 0],
+  [0, 31, 0],
+  [127, 159, 0],
   [768, 879, 0],
   [1155, 1161, 0],
   [1425, 1469, 0],
@@ -31452,8 +31453,6 @@ var NARROW_TO_WIDE = /* @__PURE__ */ new Set([
   128755
 ]);
 function codePointWidth(codePoint) {
-  if (codePoint < 32 || codePoint >= 127 && codePoint < 160)
-    return 0;
   let low = 0;
   let high = RANGES.length - 1;
   while (low <= high) {
@@ -31472,7 +31471,166 @@ function widensToEmoji(codePoint) {
   return NARROW_TO_WIDE.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/control-codes.js
+init_globals();
+var strip = (first2, last2) => ({ first: first2, last: last2, disposition: "strip" });
+var keep = (first2, last2) => ({ first: first2, last: last2, disposition: "keep" });
+var lineBreak = (first2, last2) => ({ first: first2, last: last2, disposition: "line-break" });
+var pictured = (first2, last2, picture) => ({ first: first2, last: last2, disposition: "pictured", picture });
+var controlPicture = (codePoint) => String.fromCharCode(9216 + codePoint);
+var deletePicture = () => "\u2421";
+var substitute = () => "\u2426";
+var zeroWidth = (first2, last2) => ({ first: first2, last: last2, disposition: "zeroWidth" });
+var CONTROL_CODES = [
+  // NUL to BS. BEL's alert is `Console.bell`, and BS's overstrike, bold and
+  // underline in nroff output, is `decodeAnsi`: taken a code point at a time, text
+  // can turn neither into what it means.
+  pictured(0, 8, controlPicture),
+  keep(9, 10),
+  // VT and FF, mandatory breaks in UAX #14 as LS and PS are.
+  lineBreak(11, 12),
+  // CR. A CRLF's LF ends its line however the two were chunked, and a CR's
+  // overwrite is `decodeAnsi`'s. What is given up is a classic Mac file's lines.
+  strip(13, 13),
+  // SO and SI switch the terminal's character set, which `decodeAnsi` performs; DLE to SUB are transmission
+  // controls, and CAN and SUB abort a sequence; ESC begins one, and content that
+  // means styling says so with `decodeAnsi`; FS to US are data separators.
+  pictured(14, 31, controlPicture),
+  // DEL.
+  pictured(127, 127, deletePicture),
+  // The C1 controls. VTE, WezTerm and xterm.js read U+009B as CSI and U+009D as
+  // OSC; xterm, kitty and others ignore them. None has a meaning in text but NEL,
+  // which Unicode treats as CR, LF and CRLF are treated (§5.8). A stray one is
+  // often windows-1252 decoded as Latin-1, but which, a code point alone cannot
+  // say, so mojibake is the caller's to repair. `TextInput` refuses them as keys.
+  pictured(128, 132, substitute),
+  lineBreak(133, 133),
+  pictured(134, 159, substitute),
+  // SOFT HYPHEN: a place a word may break, drawn as a hyphen only where one does.
+  // Terminals disagree on its cell, so it never reaches them.
+  zeroWidth(173, 173),
+  // The Arabic and Syriac number signs and other prepended concatenation marks,
+  // which draw a glyph.
+  keep(1536, 1541),
+  // ARABIC LETTER MARK, a bidi mark like LRM and RLM below: it holds no state,
+  // so right-to-left text can use it.
+  keep(1564, 1564),
+  // More prepended concatenation marks.
+  keep(1757, 1757),
+  keep(1807, 1807),
+  keep(2192, 2193),
+  keep(2274, 2274),
+  // The Mongolian free variation selectors.
+  zeroWidth(6155, 6157),
+  // MONGOLIAN VOWEL SEPARATOR, which shapes the vowel after it.
+  keep(6158, 6158),
+  zeroWidth(6159, 6159),
+  // ZWSP, a place a line may break (`wrap.ts`); ZWNJ, which Persian and Urdu spell
+  // with; ZWJ, for emoji and conjuncts; and the bidi marks LRM and RLM, which hold
+  // no state, so right-to-left text can use them. ZWJ's joining is Rich's width
+  // rule, which `cells.ts` holds apart from this row.
+  keep(8203, 8207),
+  // LINE SEPARATOR and PARAGRAPH SEPARATOR.
+  lineBreak(8232, 8233),
+  // The bidi embeddings and overrides with their closer PDF, and the isolates
+  // below. Content holds them; what reaches the wire is `sealed`'s to decide.
+  keep(8234, 8238),
+  // WORD JOINER, which only asks that nothing break here, and the invisible
+  // mathematical operators.
+  keep(8288, 8292),
+  // The bidi isolates with their closer PDI.
+  keep(8294, 8297),
+  // The deprecated shaping and swapping switches. Each holds state to the end of
+  // the text, Unicode deprecates them, and no terminal was found honouring one.
+  strip(8298, 8303),
+  // VARIATION SELECTOR-1 to 16: glyph variants, and text or emoji presentation.
+  zeroWidth(65024, 65039),
+  // ZERO WIDTH NO-BREAK SPACE, the byte order mark, as a word joiner.
+  keep(65279, 65279),
+  // Interlinear annotation. No terminal draws ruby, the annotating text stays
+  // visible, and the anchors hold no state, so there is nothing to contain.
+  keep(65529, 65531),
+  // The Kaithi number signs, which draw a glyph.
+  keep(69821, 69821),
+  keep(69837, 69837),
+  // Egyptian hieroglyph, shorthand and musical format controls.
+  keep(78896, 78911),
+  keep(113824, 113827),
+  keep(119155, 119162),
+  // LANGUAGE TAG, deprecated.
+  strip(917505, 917505),
+  // The tag characters: an emoji subdivision flag, or text no reader can see.
+  zeroWidth(917536, 917631),
+  // The ideographic variation selectors: Japanese and Chinese glyph variants.
+  zeroWidth(917760, 917999)
+];
+function pictureOf(codePoint) {
+  const row = rowOf(codePoint);
+  if (row?.disposition !== "pictured")
+    throw new RangeError(`U+${codePoint.toString(16).padStart(4, "0")} is not pictured`);
+  return row.picture(codePoint);
+}
+function controlClass(chosen) {
+  const hex3 = (codePoint) => `\\u{${codePoint.toString(16)}}`;
+  return `[${CONTROL_CODES.filter((row) => chosen(row.disposition)).map((row) => `${hex3(row.first)}-${hex3(row.last)}`).join("")}]`;
+}
+var SUBDIVISION_FLAG = "\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{3,6}\u{E007F}";
+function dispositionOf(codePoint) {
+  return rowOf(codePoint)?.disposition ?? "keep";
+}
+function rowOf(codePoint) {
+  let low = 0;
+  let high = CONTROL_CODES.length - 1;
+  while (low <= high) {
+    const mid = low + high >> 1;
+    const row = CONTROL_CODES[mid];
+    if (codePoint < row.first)
+      high = mid - 1;
+    else if (codePoint > row.last)
+      low = mid + 1;
+    else
+      return row;
+  }
+  return void 0;
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
+init_globals();
+var PREPEND = /* @__PURE__ */ new Set([
+  1536,
+  1537,
+  1538,
+  1539,
+  1540,
+  1541,
+  1757,
+  1807,
+  2192,
+  2193,
+  2274,
+  3406,
+  69821,
+  69837,
+  70082,
+  70083,
+  70609,
+  71999,
+  72001,
+  72250,
+  72324,
+  72325,
+  72326,
+  72327,
+  72328,
+  72329,
+  73030,
+  73474
+]);
+function isPrependCodePoint(codePoint) {
+  return PREPEND.has(codePoint);
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/memo.js
 init_globals();
 var MEMO_MAX = 4096;
 var Memo = class {
@@ -31503,7 +31661,7 @@ var WeakMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/pattern.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/pattern.js
 init_globals();
 function pattern(re) {
   if (re.global || re.sticky) {
@@ -31512,27 +31670,155 @@ function pattern(re) {
   return re;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/cells.js
 var cellLenMemo = new Memo();
 var ZWJ = 8205;
+var ZWJ_CHARACTER = String.fromCodePoint(ZWJ);
 var VS16 = 65039;
-var JOINERS = pattern(/[\u200d\ufe0f]/);
+var EXTENDER = `[\\p{Grapheme_Extend}\\p{Emoji_Modifier}${ZWJ_CHARACTER}]`;
+var SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
 var PRINTABLE_ASCII = pattern(/^[ -~]*$/);
+var WORD_JOINER = "\u2060";
+function isPrepend(character) {
+  return isPrependCodePoint(character.codePointAt(0));
+}
+function standsAlone(character, next2) {
+  return next2 !== "" && isPrepend(character) && cellLen(next2) > 0;
+}
+function endsOnPrepend(text6) {
+  const last2 = LAST_CHARACTER.exec(text6)?.[0];
+  return last2 !== void 0 && isPrepend(last2);
+}
+var LAST_CHARACTER = pattern(/[\s\S]$/u);
+function* ownCells({ index, segment }) {
+  const characters = Array.from(segment);
+  let at = 0;
+  for (const [i, character] of characters.entries()) {
+    if (!standsAlone(character, characters[i + 1] ?? ""))
+      break;
+    yield { index: index + at, segment: character };
+    at += character.length;
+  }
+  yield { index: index + at, segment: segment.slice(at) };
+}
+var leadsWithPrepend = (segment) => isPrependCodePoint(segment.codePointAt(0));
+function* clustersOf(text6) {
+  for (const cluster of graphemeSegments(text6)) {
+    if (leadsWithPrepend(cluster.segment))
+      yield* ownCells(cluster);
+    else
+      yield cluster;
+  }
+}
+function indexedClusters(text6) {
+  const clusters = Array.from(clustersOf(text6));
+  return (at) => {
+    if (at < 0 || at >= text6.length) return void 0;
+    let lo = 0, hi = clusters.length;
+    while (lo + 1 < hi) {
+      const middle = Math.floor((lo + hi) / 2);
+      if (clusters[middle].index <= at) lo = middle;
+      else hi = middle;
+    }
+    return clusters[lo];
+  };
+}
+function endedPrepends(text6, after) {
+  if (PRINTABLE_ASCII.test(text6))
+    return text6;
+  let any2 = false;
+  for (const character of text6)
+    if (any2 = isPrepend(character))
+      break;
+  if (!any2)
+    return text6;
+  const characters = Array.from(text6);
+  let out;
+  for (const [index, character] of characters.entries()) {
+    const next2 = characters[index + 1] ?? after;
+    const ends = next2 === void 0 ? isPrepend(character) : standsAlone(character, next2);
+    if (ends && out === void 0)
+      out = characters.slice(0, index).join("");
+    if (out !== void 0)
+      out += ends ? character + WORD_JOINER : character;
+  }
+  return out ?? text6;
+}
+function dispositionCells(codePoint) {
+  const disposition = dispositionOf(codePoint);
+  switch (disposition) {
+    case "strip":
+      return 0;
+    case "keep":
+      return codePointWidth(codePoint);
+    case "line-break":
+      return 0;
+    case "pictured":
+      return 0;
+    case "zeroWidth":
+      return 0;
+  }
+}
+var WITHHELD = pattern(new RegExp(controlClass((disposition) => disposition !== "keep"), "u"));
+var SELECTOR = pattern(/\p{Variation_Selector}/u);
+function selectsAGlyph(text6, index) {
+  const previous2 = Array.from(text6.slice(Math.max(0, index - 2), index)).at(-1);
+  return previous2 === void 0 || dispositionCells(previous2.codePointAt(0)) > 0;
+}
+function replaceZeroWidth(text6, replacement2) {
+  if (text6.match(WITHHELD) === null)
+    return text6;
+  const gone = /* @__PURE__ */ new Set();
+  const extended = new RegExp(`${EXTENDER}*`, "uy");
+  let scanned = 0;
+  const takeJoiners = (last2) => {
+    for (let at2 = last2; text6[at2] === ZWJ_CHARACTER; at2 -= 1)
+      gone.add(at2);
+  };
+  for (const match of text6.matchAll(new RegExp(`(${SUBDIVISION_FLAG})|${WITHHELD.source}`, "gu"))) {
+    const [found2, flag2] = match;
+    if (flag2 !== void 0 || SELECTOR.test(found2) && selectsAGlyph(text6, match.index))
+      continue;
+    gone.add(match.index);
+    takeJoiners(match.index - 1);
+    const end = match.index + found2.length;
+    if (end < scanned)
+      continue;
+    extended.lastIndex = end;
+    extended.test(text6);
+    scanned = extended.lastIndex;
+    const joiner = text6.slice(end, scanned).lastIndexOf(ZWJ_CHARACTER);
+    if (joiner >= 0)
+      takeJoiners(end + joiner);
+  }
+  if (gone.size === 0)
+    return text6;
+  let kept3 = "";
+  let at = 0;
+  for (const character of text6) {
+    kept3 += gone.has(at) ? replacement2(character) : character;
+    at += character.length;
+  }
+  return kept3;
+}
+function wireText(text6) {
+  return replaceZeroWidth(text6, () => "");
+}
 function richCells(text6) {
   let cells = 0;
   let widenable = false;
-  let joined = false;
+  let joined2 = false;
   for (const ch of text6) {
     const codePoint = ch.codePointAt(0);
-    if (joined) {
-      joined = false;
+    if (joined2) {
+      joined2 = false;
     } else if (codePoint === ZWJ) {
-      joined = true;
+      joined2 = true;
     } else if (codePoint === VS16) {
       cells += widenable ? 1 : 0;
       widenable = false;
     } else {
-      const width = codePointWidth(codePoint);
+      const width = dispositionCells(codePoint);
       cells += width;
       widenable = width > 0 ? widensToEmoji(codePoint) : widenable;
     }
@@ -31542,10 +31828,11 @@ function richCells(text6) {
 function measure(text6) {
   if (PRINTABLE_ASCII.test(text6))
     return text6.length;
-  if (!JOINERS.test(text6))
-    return richCells(text6);
+  const drawn = wireText(text6);
+  if (!SEPARATOR_STYLES.test(drawn))
+    return richCells(drawn);
   let cells = 0;
-  for (const { segment } of graphemeSegments(text6))
+  for (const { segment } of clustersOf(drawn))
     cells += richCells(segment);
   return cells;
 }
@@ -31555,6 +31842,9 @@ function cellLen(text6) {
   return text6.length <= 64 ? cellLenMemo.get(text6, measure) : measure(text6);
 }
 function asCellCol(n) {
+  return n;
+}
+function asCodeUnit(n) {
   return n;
 }
 function asCodePoint(n) {
@@ -31628,20 +31918,20 @@ function graphemes(text6) {
   return Array.from(clustersFrom(text6, asCodePoint(0)));
 }
 function* clustersFrom(text6, start) {
-  for (const { index, segment } of graphemeSegments(text6)) {
+  for (const { index, segment } of clustersOf(text6)) {
     const end = index + segment.length;
-    if (end > start) yield index < start ? text6.slice(start, end) : segment;
+    if (end > start) yield text6.slice(Math.max(start, index), end);
   }
 }
 function* clustersBefore(text6, end) {
-  const starts = [];
-  for (const { index } of graphemeSegments(text6)) {
-    if (index >= end) break;
-    starts.push(index);
+  const clusters = [];
+  for (const cluster of clustersOf(text6)) {
+    if (cluster.index >= end) break;
+    clusters.push(cluster);
   }
-  for (let i = starts.length - 1; i >= 0; i--) {
-    yield text6.slice(starts[i], end);
-    end = starts[i];
+  for (let i = clusters.length - 1; i >= 0; i--) {
+    const { index, segment } = clusters[i];
+    yield text6.slice(index, Math.min(end, index + segment.length));
   }
 }
 function cellFit(text6, cap) {
@@ -31661,6 +31951,24 @@ function fitLength(clusters, cap) {
     n += cluster.length;
   }
   return n;
+}
+function cellFitFrom(text6, startCU, cap) {
+  return asCodePoint(startCU + fitLength(clustersFrom(text6, startCU), cap));
+}
+function clusterStart(s, cu) {
+  const cluster = indexedClusters(s)(cu);
+  return asCodePoint(cluster === void 0 ? cu : cluster.index);
+}
+function graphemeBoundaries(s) {
+  const ascii2 = PRINTABLE_ASCII.test(s);
+  const containing = indexedClusters(s);
+  return (cu) => {
+    if (ascii2 && Number.isInteger(cu))
+      return asCodePoint(Math.min(cu, s.length));
+    const at = Math.min(cu, s.length);
+    const cluster = containing(at);
+    return asCodePoint(cluster === void 0 || cluster.index === at ? at : cluster.index + cluster.segment.length);
+  };
 }
 function parseTabSize(n) {
   if (!Number.isInteger(n) || n < 1) {
@@ -31707,8 +32015,16 @@ function expandTabs(text6, tabSize) {
   return { text: expanded, offsetOf };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/color.js
 init_globals();
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/text-order.js
+init_globals();
+function laidOutVisually(order3) {
+  return order3 === "visual" || order3 === "words";
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/color.js
 function hex2(byte) {
   return byte.toString(16).padStart(2, "0");
 }
@@ -31785,12 +32101,20 @@ function rgbDistance(a, b) {
   const db = a.blue - b.blue;
   return dr * dr + dg * dg + db * db;
 }
+var HUE_SLACK = 24;
+var HUE_ROOM = 2;
+var HUE_COST = 2;
+var chroma = (c) => Math.max(c.red, c.green, c.blue) - Math.min(c.red, c.green, c.blue);
+function roundingDistance(entry, value) {
+  const excess = Math.max(0, chroma(entry) - HUE_ROOM * chroma(value) - HUE_SLACK);
+  return rgbDistance(entry, value) + (HUE_COST * excess) ** 2;
+}
 var ColorTable = class {
   colors;
   /** Each entry's relative luminance. */
   luminances;
   firstIndex;
-  // Keyed by colours a host computes without end (ramp stops, mixes), so bounded.
+  // Keyed by colors a host computes without end (ramp stops, mixes), so bounded.
   matchMemo = new Memo();
   readableMemo = new Memo();
   constructor(colors, firstIndex = 0) {
@@ -31806,7 +32130,7 @@ var ColorTable = class {
     return this.colors.length;
   }
   /**
-   * Finds the nearest table index to the given color (Euclidean RGB distance, cached).
+   * Finds the nearest table index to the given color (`roundingDistance`, cached).
    * Alpha is part of the cache key so two values that differ only in alpha
    * don't collide, but is not used in the distance metric.
    */
@@ -31819,7 +32143,7 @@ var ColorTable = class {
     let bestDist = Infinity;
     for (let i = 0; i < this.colors.length; i++) {
       const c = this.colors[i];
-      const dist = rgbDistance(c, value);
+      const dist = roundingDistance(c, value);
       if (dist < bestDist) {
         bestDist = dist;
         bestIndex = i;
@@ -31850,7 +32174,7 @@ var ColorTable = class {
       const lc = this.luminances[i];
       const ratio = luminanceRatio(lc, lOn);
       const passes = ratio >= minRatio;
-      const score = passes ? -rgbDistance(c, value) : ratio;
+      const score = passes ? -roundingDistance(c, value) : ratio;
       if (passes && !bestPasses || passes === bestPasses && score > bestScore) {
         best = i;
         bestPasses = passes;
@@ -31861,14 +32185,14 @@ var ColorTable = class {
   }
   /**
    * The nearest entry to `value` (the distance `match` uses) among those
-   * `accept` takes, given each entry's colour and terminal index; `undefined`
+   * `accept` takes, given each entry's color and terminal index; `undefined`
    * when it takes none. Entries are offered nearest-first (ties to the lower
    * index) and the first taken wins, so an expensive predicate runs only as
    * far out as the answer. Uncached: the predicate is the caller's, and a
    * closure has no key.
    */
   matchWhere(value, accept) {
-    const dist = this.colors.map((c) => rgbDistance(c, value));
+    const dist = this.colors.map((c) => roundingDistance(c, value));
     const nearestFirst = [...dist.keys()].sort((a, b) => dist[a] - dist[b]);
     const found2 = nearestFirst.find((i) => accept(this.colors[i], this.firstIndex + i));
     return found2 === void 0 ? void 0 : this.firstIndex + found2;
@@ -31922,12 +32246,9 @@ var ENV_DEPTHS = /* @__PURE__ */ new Map([
   ["foot", ColorDepth.TRUECOLOR],
   ["contour", ColorDepth.TRUECOLOR]
 ]);
-function explicitDestination(spec, reducedMotion = false) {
-  return {
-    colorSystem: typeof spec === "string" ? explicitColorSystem(spec) : spec,
-    hyperlinks: true,
-    reducedMotion
-  };
+var ALL_UNDERLINES = { styles: true, color: true };
+function explicitOutputTarget(spec, reducedMotion = false, textOrder = "plain", isTerminal = false, underlines = ALL_UNDERLINES) {
+  return { colorSystem: typeof spec === "string" ? explicitColorSystem(spec) : spec, hyperlinks: true, reducedMotion, textOrder, isTerminal, underlines };
 }
 function explicitColorSystem(spec) {
   if (Object.hasOwn(COLOR_SYSTEM_DEPTHS, spec))
@@ -31957,12 +32278,12 @@ var ColorSpec = class _ColorSpec {
     return this.type === ColorDepth.DEFAULT;
   }
   /**
-   * The colour every terminal draws this spec as, where that is fixed — before
+   * The color every terminal draws this spec as, where that is fixed — before
    * any alpha is flattened, so a translucent value is drawn composited over
    * its ground (`flattenAlpha`) and should be measured that way: a
-   * truecolor value, or a 256-colour cube or grey-ramp entry (xterm fixes
+   * truecolor value, or a 256-color cube or grey-ramp entry (xterm fixes
    * indices 16–255, and `fromAnsi` types only those as EIGHT_BIT). ANSI 0–15,
-   * the default colour and a blend reaching either are the terminal theme's
+   * the default color and a blend reaching either are the terminal theme's
    * own, so they have none.
    */
   get fixedValue() {
@@ -32012,6 +32333,25 @@ var ColorSpec = class _ColorSpec {
           return n < 8 ? [`${30 + n}`] : [`${90 + n - 8}`];
         }
         return n < 8 ? [`${40 + n}`] : [`${100 + n - 8}`];
+      }
+    }
+  }
+  /**
+   * This color as an underline's (SGR 58), in kitty's colon form, which every
+   * terminal that reads 58 takes: a palette color by index, since 58 has no
+   * eight-color short form, and the default as 59.
+   */
+  getUnderlineCode() {
+    switch (this.type) {
+      case ColorDepth.DEFAULT:
+        return "59";
+      case ColorDepth.STANDARD:
+      case ColorDepth.WINDOWS:
+      case ColorDepth.EIGHT_BIT:
+        return `58:5:${this.number}`;
+      case ColorDepth.TRUECOLOR: {
+        const t2 = this.value;
+        return `58:2::${t2.red}:${t2.green}:${t2.blue}`;
       }
     }
   }
@@ -32078,20 +32418,20 @@ var ColorSpec = class _ColorSpec {
     return _ColorSpec.fromRgba(new ColorRgba(r, g, b));
   }
   /**
-   * The colour `t` of the way from `from` to `to`: what `blend(from,to,t)`
-   * parses to. Two fixed colours mix to a fixed colour. A mix reaching a
-   * theme's own colour stays a mix until it is drawn, so whatever theme draws
+   * The color `t` of the way from `from` to `to`: what `blend(from,to,t)`
+   * parses to. Two fixed colors mix to a fixed color. A mix reaching a
+   * theme's own color stays a mix until it is drawn, so whatever theme draws
    * an end draws the mix from it: exported under a theme whose `blue` is
    * #61afef, a mix with `blue` starts from #61afef. A terminal is told its RGB
    * under the standard table, the only one a render has.
    *
-   * Each end is one opaque colour: `default` is no colour to mix, and a
+   * Each end is one opaque color: `default` is no color to mix, and a
    * translucent end has no one shade until it is laid on a ground.
    */
   static blend(from, to, t2) {
     for (const end of [from, to]) {
       if (end.isDefault)
-        throw new ColorParseError(`A blend cannot mix "default", which is no colour`);
+        throw new ColorParseError(`A blend cannot mix "default", which is no color`);
       if (end.value !== void 0 && end.value.alpha < 1) {
         throw new ColorParseError(`A blend's ends are opaque; "${end.name}" is translucent`);
       }
@@ -32111,21 +32451,21 @@ var ColorSpec = class _ColorSpec {
   }
   /**
    * The spec that draws `value` nearest to it at `depth` on a terminal known
-   * to show `theme`, as the colour of the glyph (`foreground`) or of the
+   * to show `theme`, as the color of the glyph (`foreground`) or of the
    * ground. Where `downgrade` knows no terminal, and so rounds only against
-   * colours every terminal fixes (or, at sixteen colours, the stock
-   * sixteen), this rounds against every colour the depth can write whose
-   * look `theme` fixes: the default colour, the theme's sixteen, and at 256
-   * colours the cube and grey ramp too. A colour read off any of those and
-   * moved a little is drawn as the colour it came from — or, where the theme
-   * gives two slots one colour, as the lower slot, which looks the same.
+   * colors every terminal fixes (or, at sixteen colors, the stock
+   * sixteen), this rounds against every color the depth can write whose
+   * look `theme` fixes: the default color, the theme's sixteen, and at 256
+   * colors the cube and grey ramp too. A color read off any of those and
+   * moved a little is drawn as the color it came from — or, where the theme
+   * gives two slots one color, as the lower slot, which looks the same.
    *
-   * `value` is opaque: a translucent colour has no one look until it is laid
+   * `value` is opaque: a translucent color has no one look until it is laid
    * on a ground (`flattenAlpha`).
    */
   static matchOn(value, depth, theme24, foreground) {
     if (value.alpha < 1)
-      throw new RangeError(`matchOn rounds an opaque colour; got alpha ${value.alpha}`);
+      throw new RangeError(`matchOn rounds an opaque color; got alpha ${value.alpha}`);
     if (depth === ColorDepth.TRUECOLOR)
       return _ColorSpec.fromRgba(value);
     if (depth === ColorDepth.DEFAULT)
@@ -32136,31 +32476,31 @@ var ColorSpec = class _ColorSpec {
       [new _ColorSpec(`color(${slot})`, depth === ColorDepth.WINDOWS ? depth : ColorDepth.STANDARD, slot), theme24.ansiColors.get(slot)],
       ...depth === ColorDepth.EIGHT_BIT ? [cubeCandidate(value)] : []
     ];
-    return candidates.reduce((best, next2) => rgbDistance(next2[1], value) < rgbDistance(best[1], value) ? next2 : best)[0];
+    return candidates.reduce((best, next2) => roundingDistance(next2[1], value) < roundingDistance(best[1], value) ? next2 : best)[0];
   }
   /**
-   * Every colour `depth` writes by index, each with the colour a terminal
+   * Every color `depth` writes by index, each with the color a terminal
    * known to show `theme` draws it in, lowest index first: the theme's
-   * sixteen, and at 256 colours the cube and grey ramp after them. Each is
-   * drawn alike as glyph and as ground, which the default colour is not, so
-   * it is not among them. Truecolor writes a colour itself and the default
-   * depth only the default, so neither writes any by index. The colours
+   * sixteen, and at 256 colors the cube and grey ramp after them. Each is
+   * drawn alike as glyph and as ground, which the default color is not, so
+   * it is not among them. Truecolor writes a color itself and the default
+   * depth only the default, so neither writes any by index. The colors
    * `matchOn` rounds to, but for the default, read off the same two tables.
    */
   static indexed(depth, theme24) {
     return indexedMemo.get(theme24, () => new Memo()).get(`${depth}`, () => listIndexed(depth, theme24));
   }
   /**
-   * The spec a slot is written in once its colour moves from `was`, what its
+   * The spec a slot is written in once its color moves from `was`, what its
    * written spec draws on `theme`, to the opaque `now`: `matchOn`'s — or
    * none, where the written spec is as near `now` as that match. A move the
-   * depth cannot show is no move, so below truecolor a colour moved a little
-   * off any colour the depth can write — a theme slot, the default colour,
+   * depth cannot show is no move, so below truecolor a color moved a little
+   * off any color the depth can write — a theme slot, the default color,
    * the cube — keeps the spec it was written in.
    */
   static matchMove(was, now3, depth, theme24, foreground) {
     const match = _ColorSpec.matchOn(now3, depth, theme24, foreground);
-    return rgbDistance(was, now3) <= rgbDistance(match.getTruecolor(theme24, foreground), now3) ? void 0 : match;
+    return roundingDistance(was, now3) <= roundingDistance(match.getTruecolor(theme24, foreground), now3) ? void 0 : match;
   }
   /**
    * Parse a color string. Memoized (`Memo`): a string parsed again while
@@ -32300,13 +32640,13 @@ var HEX_GRAMMARS = { 6: "RRGGBB", 8: "RRGGBBAA" };
 function hexColor(input, lead, digits, lengths) {
   if (!lengths.includes(digits.length) || !HEX_DIGITS_RE.test(digits)) {
     const expected = lengths.map((n) => lead + HEX_GRAMMARS[n]).join(" or ");
-    throw new ColorParseError(`Invalid hex colour ${JSON.stringify(input)} (expected ${expected})`);
+    throw new ColorParseError(`Invalid hex color ${JSON.stringify(input)} (expected ${expected})`);
   }
   const byte = (at) => parseInt(digits.slice(at, at + 2), 16);
   return new ColorRgba(byte(0), byte(2), byte(4), digits.length === 8 ? byte(6) / 255 : 1);
 }
-function parseRgbHex(hex) {
-  return hexColor(hex, "", hex, [6]);
+function parseRgbHex(hex3) {
+  return hexColor(hex3, "", hex3, [6]);
 }
 function parseHexColor(literal) {
   return hexColor(literal, "#", literal.startsWith("#") ? literal.slice(1) : "", [6, 8]);
@@ -32314,23 +32654,30 @@ function parseHexColor(literal) {
 function blendRgb(color1, color2, crossFade = 0.5) {
   return new ColorRgba(Math.round(color1.red + (color2.red - color1.red) * crossFade), Math.round(color1.green + (color2.green - color1.green) * crossFade), Math.round(color1.blue + (color2.blue - color1.blue) * crossFade), color1.alpha + (color2.alpha - color1.alpha) * crossFade);
 }
+var DIM_FADE = 0.4;
+var dimShown = (glyph, ground) => blendRgb(glyph, ground, DIM_FADE);
 var TerminalColors = class {
   backgroundColor;
   foregroundColor;
   ansiColors;
-  constructor(backgroundColor, foregroundColor, ansiColors) {
+  mutedSlot;
+  constructor(backgroundColor, foregroundColor, ansiColors, mutedSlot) {
     this.backgroundColor = backgroundColor;
     this.foregroundColor = foregroundColor;
     this.ansiColors = ansiColors;
+    this.mutedSlot = mutedSlot;
     if (ansiColors.firstIndex !== 0 || ansiColors.size !== 16) {
-      throw new RangeError(`a TerminalTheme's ansiColors are the sixteen ANSI colours, indices 0\u201315; got ${ansiColors.size} from index ${ansiColors.firstIndex}`);
+      throw new RangeError(`a TerminalTheme's ansiColors are the sixteen ANSI colors, indices 0\u201315; got ${ansiColors.size} from index ${ansiColors.firstIndex}`);
+    }
+    if (mutedSlot !== void 0 && !(Number.isInteger(mutedSlot) && mutedSlot >= 0 && mutedSlot <= 15)) {
+      throw new RangeError(`a TerminalTheme's mutedSlot is one of its sixteen ANSI colors, an integer 0\u201315; got ${mutedSlot}`);
     }
   }
 };
 var TerminalTheme = class extends TerminalColors {
   palette;
-  constructor(backgroundColor, foregroundColor, ansiColors, palette) {
-    super(backgroundColor, foregroundColor, ansiColors);
+  constructor(backgroundColor, foregroundColor, ansiColors, palette, mutedSlot) {
+    super(backgroundColor, foregroundColor, ansiColors, mutedSlot);
     this.palette = palette;
   }
 };
@@ -32708,7 +33055,7 @@ var ANSI_COLOR_NAMES = withGrayAliases({
 });
 var COLOR_NAMES = ["default", ...Object.keys(ANSI_COLOR_NAMES)];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/oklch.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/oklch.js
 init_globals();
 var _a;
 var OKLCH_AXES = ["l", "c", "h", "alpha"];
@@ -32810,7 +33157,7 @@ var Oklch = class {
     return new ColorRgba(sR, sG, sB, this.alpha);
   }
   /**
-   * Apply a `ThemeKey`. Returns a new `Oklch`; pure.
+   * Apply a `ColorAdjustment`. Returns a new `Oklch`; pure.
    *
    * [LAW:dataflow-not-control-flow] Identity short-circuits to `this` —
    * same shape as `ColorRgba.compositeOver(bg)` returning `this` when
@@ -32836,7 +33183,7 @@ var Oklch = class {
    * that gains chroma, instead of rotating through the wheel from 0°.
    *
    * `t` must lie in [0, 1]: this is interpolation, not extrapolation, and a
-   * `t` outside it (NaN included) is a RangeError, never a colour off the
+   * `t` outside it (NaN included) is a RangeError, never a color off the
    * far end of the segment. [LAW:no-silent-failure]
    *
    * [LAW:one-source-of-truth] Achromatic means the same `ACHROMATIC_EPS`
@@ -32859,12 +33206,12 @@ var Oklch = class {
    * whichever is called.
    *
    * It exists because perceptual axes are independent: a tint can take most of
-   * a hue's colourfulness while keeping close to the lightness it started at,
+   * a hue's colorfulness while keeping close to the lightness it started at,
    * which a single `t` cannot say — raising `t` for chroma drags lightness with
    * it. Every weight is required: an axis left out would need a default, and
    * "unchanged" (0) and "same as the others" are both plausible readings.
    *
-   * A weak `h` beside a strong `c` shows the starting colour's hue at high
+   * A weak `h` beside a strong `c` shows the starting color's hue at high
    * chroma. The powerless rule covers only a truly achromatic start, so a
    * near-grey whose hue is noise (a theme surface at c ≈ 0.004) keeps that
    * noise in proportion. To land on the target's hue, pass `h: 1`.
@@ -32892,7 +33239,7 @@ var Oklch = class {
     return new _a(lerp(this.l, toward.l, wl), c, hueOf(c, wrapHue(lerp(fromU, toU, wh))), lerp(this.alpha, toward.alpha, walpha));
   }
   /**
-   * ΔE_OK — the Euclidean distance between this colour and `other` in OKLab
+   * ΔE_OK — the Euclidean distance between this color and `other` in OKLab
    * (CSS Color 4's `deltaEOK`), where ~0.02 is the smallest difference the eye
    * resolves. Alpha is not a coordinate of the space and does not count.
    * Symmetric and pure.
@@ -32903,9 +33250,9 @@ var Oklch = class {
     return Math.hypot(this.l - other.l, a - otherA, b - otherB);
   }
   /**
-   * This colour's OKLab a and b, kept with it: a colour matched against a
+   * This color's OKLab a and b, kept with it: a color matched against a
    * palette is measured against every entry, and each entry against every
-   * colour it is matched with, so the trigonometry is paid once a colour
+   * color it is matched with, so the trigonometry is paid once a color
    * rather than once a comparison.
    */
   #lab;
@@ -32949,7 +33296,7 @@ var Oklch = class {
 };
 _a = Oklch;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/palette.js
 init_globals();
 var Palette = class {
   name;
@@ -32959,62 +33306,30 @@ var Palette = class {
     this.name = name;
     this.dark = dark;
     const draw2 = drawnOn(name, roles.background);
-    this.vars = new Map(Object.entries(roles).map(([role, colour]) => [role, draw2(colour)]));
+    this.vars = new Map(Object.entries(roles).map(([role, color]) => [role, draw2(color)]));
   }
   get(role) {
     return this.vars.get(role);
   }
-  /** This palette's roles, each put through `colour`: what a new palette is built from. */
-  mapRoles(colour) {
-    return Object.fromEntries([...this.vars].map(([role, was]) => [role, colour(was, role)]));
+  /** This palette's roles, each put through `color`: what a new palette is built from. */
+  mapRoles(color) {
+    return Object.fromEntries([...this.vars].map(([role, was]) => [role, color(was, role)]));
   }
 };
 function drawnOn(name, background) {
   if (background.alpha !== 1) {
-    throw new RangeError(`palette ${JSON.stringify(name)}: background is the surface its translucent colours are drawn on, so it must be opaque; got ${background.hex}`);
+    throw new RangeError(`palette ${JSON.stringify(name)}: background is the surface its translucent colors are drawn on, so it must be opaque; got ${background.hex}`);
   }
-  return (colour) => colour.alpha === 0 ? colour : colour.compositeOver(background);
+  return (color) => color.alpha === 0 ? color : color.compositeOver(background);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
-init_globals();
-var ColorRefError = class extends Error {
-  ref;
-  constructor(ref, detail, options) {
-    super(`color reference ${JSON.stringify(ref)} did not resolve \u2014 ${detail}`, options);
-    this.ref = ref;
-    this.name = "ColorRefError";
-  }
-};
-var HEX_LEAD = "#";
-var SUGGESTION_LIMIT = 8;
-function resolveColorRef(palette, ref) {
-  const trimmed = ref.trim();
-  if (trimmed.startsWith(HEX_LEAD)) {
-    try {
-      return parseHexColor(trimmed);
-    } catch (cause) {
-      if (!(cause instanceof ColorParseError))
-        throw cause;
-      throw new ColorRefError(ref, cause.message, { cause });
-    }
-  }
-  const hit = palette.get(trimmed);
-  if (hit === void 0) {
-    throw new ColorRefError(ref, `no such variable in palette ${JSON.stringify(palette.name)}` + suggest(palette, trimmed));
-  }
-  return hit;
-}
-function suggest(palette, miss) {
-  const parts = miss.split("-");
-  const near = [...palette.vars.keys()].filter((name) => parts.some((part) => part !== "" && name.includes(part))).slice(0, SUGGESTION_LIMIT);
-  return near.length === 0 ? "" : `; did you mean: ${near.join(", ")}`;
-}
-
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+init_globals();
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
 init_globals();
 var LEVEL_STEP = 0.1;
 function rgbToHsl(c) {
@@ -33042,8 +33357,17 @@ function clampChannel(v) {
   const r = Math.round(v);
   return r < 0 ? 0 : r > 255 ? 255 : r;
 }
+function unitField(name, v) {
+  if (!(v >= 0 && v <= 1))
+    throw new RangeError(`hslToRgb: ${name} must be in [0, 1], got ${v}`);
+  return v;
+}
 function hslToRgb(hsl) {
-  const { h, s, l } = hsl;
+  if (!Number.isFinite(hsl.h))
+    throw new RangeError(`hslToRgb: h must be finite, got ${hsl.h}`);
+  const h = (hsl.h % 360 + 360) % 360;
+  const s = unitField("s", hsl.s);
+  const l = unitField("l", hsl.l);
   if (s === 0) {
     const v = clampChannel(l * 255);
     return new ColorRgba(v, v, v);
@@ -33072,8 +33396,7 @@ function clamp012(v) {
 }
 function darken(color, levels) {
   const hsl = rgbToHsl(color);
-  hsl.l = clamp012(hsl.l - LEVEL_STEP * levels);
-  return hslToRgb(hsl);
+  return hslToRgb({ ...hsl, l: clamp012(hsl.l - LEVEL_STEP * levels) });
 }
 function rgbToLab(c) {
   const [r, g, b] = [c.red, c.green, c.blue].map((v) => srgbToLinear(v / 255));
@@ -33120,8 +33443,8 @@ function ensureContrast(fg, bg, minRatio = 4.5, drawnAt = ColorDepth.TRUECOLOR, 
     return chosen;
   return table.written.get(table.shown.matchReadable(fg.compositeOver(ground), shownBg, minRatio));
 }
-function drawnColour(colour, drawnAt, substrate = SURFACE_BLACK, terminal) {
-  return shownAs(drawnTable(drawnAt, terminal), drawnBackground(colour, substrate));
+function compositedColor(color, drawnAt, substrate = SURFACE_BLACK, terminal) {
+  return shownAs(drawnTable(drawnAt, terminal), drawnBackground(color, substrate));
 }
 function shownAs(table, opaque) {
   return table === void 0 ? opaque : ColorSpec.fromRgba(opaque).downgrade(table.depth).getTruecolor(table.terminal);
@@ -33167,7 +33490,230 @@ function ensureContrastToward(fg, bg, minRatio, toward) {
   return new Oklch(pass, lab.c, lab.h, lab.alpha).toRgba();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+var DRAWN_AT_TRUECOLOR = { depth: ColorDepth.TRUECOLOR };
+function readsOn(fg, ground, floor3, drawnAt = DRAWN_AT_TRUECOLOR) {
+  return drawnContrast(fg, ground, drawnAt) >= floor3;
+}
+function drawnContrast(fg, ground, { depth, terminal }) {
+  const shown = (color) => compositedColor(color.compositeOver(ground), depth, void 0, terminal);
+  return contrastRatio(shown(fg), shown(ground));
+}
+var slide = ({ candidate, ground, floor: floor3, drawnAt }) => ensureContrast(candidate, ground, floor3, drawnAt.depth, void 0, drawnAt.terminal);
+var asIs = ({ candidate }) => candidate;
+var BODY = 4.5;
+var RECEDING = 3;
+var EXEMPT = 0;
+var RELATIVE = {
+  text: { alpha: 0.87, floor: BODY },
+  "text-muted": { alpha: 0.6, floor: RECEDING },
+  "text-disabled": { alpha: 0.38, floor: EXEMPT }
+};
+var withAlpha = (color, alpha) => new ColorRgba(color.red, color.green, color.blue, alpha);
+var disabledInk = (foreground) => withAlpha(foreground, RELATIVE["text-disabled"].alpha);
+var NEUTRAL_INTENTS = Object.keys(RELATIVE);
+function groundRelativeHint(name) {
+  const relative2 = NEUTRAL_INTENTS.includes(name) || name.startsWith("on-");
+  return relative2 ? " \u2014 text drawn relative to its ground is `textOn(palette, intent, ground)`, not a palette color" : "";
+}
+function neutralText(intent, ground) {
+  const { alpha, floor: floor3 } = RELATIVE[intent];
+  return ensureContrast(withAlpha(contrastFor(ground), alpha), ground, floor3);
+}
+var RUNGS = [1, 2, 3];
+function ladder(palette, root, ground) {
+  const [near, far] = contrastFor(ground).red === 255 ? ["lighten", "darken"] : ["darken", "lighten"];
+  return [palette.get(root), ...RUNGS.flatMap((n) => [palette.get(`${root}-${near}-${n}`), palette.get(`${root}-${far}-${n}`)])];
+}
+var neutralShades = (palette, ground, own2) => [
+  ...own2.map((role) => palette.get(role)),
+  ...ladder(palette, "foreground", ground),
+  ...ladder(palette, "background", ground)
+];
+var disabled = (own2) => ({
+  floor: RELATIVE["text-disabled"].floor,
+  on: (palette, ground) => ({
+    candidate: disabledInk(palette.get("foreground")),
+    miss: () => ({ tint: palette.get("foreground"), shades: neutralShades(palette, ground, own2) })
+  })
+});
+var fixed = (role, floor3, own2) => ({
+  floor: floor3,
+  on: (palette, ground) => ({
+    candidate: palette.get(role),
+    miss: () => ({ tint: palette.get(role), shades: neutralShades(palette, ground, own2) })
+  })
+});
+var relative = (intent, own2) => ({
+  floor: RELATIVE[intent].floor,
+  on: (palette, ground) => ({
+    candidate: withAlpha(contrastFor(ground), RELATIVE[intent].alpha),
+    miss: () => ({ tint: contrastFor(ground), shades: neutralShades(palette, ground, own2) })
+  })
+});
+var accent = (role) => ({
+  floor: BODY,
+  on: (palette, ground) => ({
+    candidate: palette.get(`text-${role}`),
+    miss: () => ({ tint: palette.get(role), shades: [palette.get(`text-${role}`), ...ladder(palette, role, ground)] })
+  })
+});
+var INTENTS = {
+  foreground: fixed("foreground", BODY, []),
+  "foreground-muted": {
+    ...fixed("foreground-muted", RECEDING, ["foreground-muted", "background-muted"]),
+    recedesFrom: "foreground",
+    // Muted is secondary text and disabled is text that cannot be used.
+    heldPast: "foreground-disabled"
+  },
+  "foreground-disabled": disabled(["foreground-disabled"]),
+  text: relative("text", []),
+  "text-muted": { ...relative("text-muted", ["foreground-muted", "background-muted"]), recedesFrom: "text" },
+  "text-disabled": relative("text-disabled", ["foreground-disabled"]),
+  "text-primary": accent("primary"),
+  "text-secondary": accent("secondary"),
+  "text-accent": accent("accent"),
+  "text-success": accent("success"),
+  "text-warning": accent("warning"),
+  "text-error": accent("error")
+};
+function textFloor(intent) {
+  return INTENTS[intent].floor;
+}
+var HELD_PAST_INK = {
+  "foreground-disabled": disabledInk
+};
+var HELD_PAST_MARGIN = 0.25;
+function floorOn(intent, foreground, ground, drawnAt = DRAWN_AT_TRUECOLOR) {
+  const rule = INTENTS[intent];
+  if (rule.heldPast === void 0)
+    return rule.floor;
+  return Math.max(rule.floor, drawnContrast(HELD_PAST_INK[rule.heldPast](foreground), ground, drawnAt) + HELD_PAST_MARGIN);
+}
+function recedesFrom(intent) {
+  return INTENTS[intent].recedesFrom;
+}
+var heldUnder = (intent) => HELD_UNDER.get(intent);
+function isTextIntent(name) {
+  return Object.hasOwn(INTENTS, name);
+}
+var TEXT_INTENTS = Object.keys(INTENTS);
+var HELD_UNDER = TEXT_INTENTS.reduce((map, over2) => {
+  const held = INTENTS[over2].heldPast;
+  if (held === void 0)
+    return map;
+  if (map.has(held))
+    throw new Error(`text-on: ${held} is held past by both ${map.get(held)} and ${over2}; writeText holds it under one`);
+  return new Map([...map, [held, over2]]);
+}, /* @__PURE__ */ new Map());
+function textTint(palette, intent, ground) {
+  return INTENTS[intent].on(palette, ground.compositeOver(palette.get("background"))).miss().tint;
+}
+function textOn(palette, intent, ground, place = {}) {
+  const { drawnAt = DRAWN_AT_TRUECOLOR } = place;
+  return writeText(palette, intent, ground, place).color.getTruecolor(resolveTerminal(drawnAt.terminal, drawnAt.depth), true);
+}
+var WRITTEN = new WeakMemo();
+function writeText(palette, intent, ground, { fit = slide, drawnAt = DRAWN_AT_TRUECOLOR } = {}) {
+  const terminal = resolveTerminal(drawnAt.terminal, drawnAt.depth);
+  const key = `${intent} ${ground.red},${ground.green},${ground.blue},${ground.alpha} ${drawnAt.depth} ${drawnAt.terminal === void 0 ? "assumed" : "named"}`;
+  return WRITTEN.get(palette, () => new WeakMemo()).get(fit, () => new WeakMemo()).get(terminal, () => new Memo()).get(key, () => {
+    const drawnGround2 = ground.compositeOver(palette.get("background"));
+    const table = ColorSpec.indexed(drawnAt.depth, terminal).filter(([spec]) => drawnAt.depth !== ColorDepth.EIGHT_BIT || spec.number >= 16);
+    return table.length === 0 ? { color: ColorSpec.fromRgba(heldTo(palette, intent, drawnGround2, fit, drawnAt)), bgcolor: ColorSpec.fromRgba(drawnGround2) } : slotted(palette, intent, drawnGround2, fit, drawnAt, terminal, table);
+  });
+}
+function heldTo(palette, intent, ground, fit, drawnAt) {
+  const floor3 = floorOn(intent, palette.get("foreground"), ground, drawnAt);
+  const { candidate, miss } = INTENTS[intent].on(palette, ground);
+  const drawn = candidate.compositeOver(ground);
+  if (readsOn(drawn, ground, floor3, drawnAt))
+    return drawn;
+  const { tint, shades } = miss();
+  return fit({ candidate: drawn, ground, floor: floor3, drawnAt, tint, shades: shades.map((s) => s.compositeOver(ground)) });
+}
+var nearestOf = (pool, color) => pool.reduce((best, s) => best === void 0 || roundingDistance(s[1], color) < roundingDistance(best[1], color) ? s : best, void 0);
+function slotted(palette, text6, ground, fit, drawnAt, terminal, table) {
+  const [groundSpec, groundShown] = nearestOf(table, ground);
+  const contrast = ([, shown]) => contrastRatio(shown, groundShown);
+  const stated = (intent) => heldTo(palette, intent, ground, asIs, DRAWN_AT_TRUECOLOR);
+  const write = (intent, statedColor, pool, candidate2) => {
+    const floor3 = textFloor(intent);
+    if (contrast(candidate2) >= floor3)
+      return candidate2;
+    const shades = [...pool].sort((a, b) => roundingDistance(a[1], statedColor) - roundingDistance(b[1], statedColor)).map(([, shown]) => shown);
+    const picked = fit({ candidate: candidate2[1], ground: groundShown, floor: floor3, drawnAt: DRAWN_AT_TRUECOLOR, tint: textTint(palette, intent, ground), shades });
+    return picked === candidate2[1] ? candidate2 : nearestOf(pool.filter((s) => contrast(s) >= floor3), picked);
+  };
+  const named2 = drawnAt.terminal === void 0 ? [] : [[ColorSpec.default(), terminal.foregroundColor]];
+  const visible = [...named2, ...table].filter(([, shown]) => shown.hex !== groundShown.hex);
+  if (visible.length === 0)
+    throw new RangeError(`writeText: every color this table writes shows as the ground ${groundShown.hex}, so no text can be seen on it`);
+  const drawn = (intent) => {
+    const statedColor = stated(intent);
+    return write(intent, statedColor, visible, nearestOf(visible, statedColor)) ?? visible.reduce((a, b) => contrast(b) > contrast(a) ? b : a);
+  };
+  const under2 = heldUnder(text6);
+  if (under2 !== void 0 && fit !== asIs) {
+    const over3 = writeText(palette, under2, ground, { fit, drawnAt });
+    const dims = drawnAt.depth !== ColorDepth.WINDOWS;
+    const shows2 = (written2) => {
+      const ink = written2.color.getTruecolor(terminal, true);
+      return written2.dim && dims ? dimShown(ink, groundShown) : ink;
+    };
+    const above = contrastRatio(shows2(over3), groundShown) - HELD_PAST_MARGIN;
+    const options = (dims ? [false, true] : [false]).flatMap((dim) => visible.map(([spec]) => dim ? { color: spec, bgcolor: groundSpec, dim } : { color: spec, bgcolor: groundSpec })).map((written2) => [written2, shows2(written2)]).filter(([, shown]) => shown.hex !== groundShown.hex);
+    const chosen2 = nearestOf(options.filter((o) => contrast(o) <= above), stated(text6)) ?? options.filter((o) => contrast(o) < above + HELD_PAST_MARGIN).reduce((a, b) => a === void 0 || contrast(b) > contrast(a) ? b : a, void 0);
+    return chosen2 === void 0 ? over3 : chosen2[0];
+  }
+  const body = recedesFrom(text6);
+  if (body === void 0)
+    return { color: drawn(text6)[0], bgcolor: groundSpec };
+  const over2 = drawn(body);
+  const receding = table.filter((s) => s[1].hex !== groundShown.hex && s[1].hex !== over2[1].hex && contrast(s) < contrast(over2));
+  const sixteen = drawnAt.depth === ColorDepth.STANDARD || drawnAt.depth === ColorDepth.WINDOWS;
+  const statedText = stated(text6);
+  const candidate = (sixteen ? receding.find(([spec]) => spec.number === terminal.mutedSlot) : void 0) ?? nearestOf(receding, statedText);
+  const chosen = candidate === void 0 ? void 0 : write(text6, statedText, receding, candidate);
+  return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+var ColorRefError = class extends Error {
+  ref;
+  constructor(ref, detail, options) {
+    super(`color reference ${JSON.stringify(ref)} did not resolve \u2014 ${detail}`, options);
+    this.ref = ref;
+    this.name = "ColorRefError";
+  }
+};
+var HEX_LEAD = "#";
+var SUGGESTION_LIMIT = 8;
+function resolveColorRef(palette, ref) {
+  const trimmed2 = ref.trim();
+  if (trimmed2.startsWith(HEX_LEAD)) {
+    try {
+      return parseHexColor(trimmed2);
+    } catch (cause) {
+      if (!(cause instanceof ColorParseError))
+        throw cause;
+      throw new ColorRefError(ref, cause.message, { cause });
+    }
+  }
+  const hit = palette.get(trimmed2);
+  if (hit === void 0) {
+    throw new ColorRefError(ref, `no such variable in palette ${JSON.stringify(palette.name)}` + (groundRelativeHint(trimmed2) || suggest(palette, trimmed2)));
+  }
+  return hit;
+}
+function suggest(palette, miss) {
+  const parts = miss.split("-");
+  const near = [...palette.vars.keys()].filter((name) => parts.some((part) => part !== "" && name.includes(part))).slice(0, SUGGESTION_LIMIT);
+  return near.length === 0 ? "" : `; did you mean: ${near.join(", ")}`;
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
+init_globals();
 var MUTED_BLEND = 0.7;
 var TEXT_ALPHA = 0.66;
 var SURFACE_LIFT = 0.05;
@@ -33178,39 +33724,67 @@ var PANEL_TINT = 0.1;
 var BACKGROUND_TINT = 0.15;
 var BACKGROUND_TINT_LIFT = 0.15;
 var BOOST_ALPHA = 0.04;
-var TEXT_FULL_ALPHA = 0.87;
-var TEXT_MUTED_ALPHA = 0.6;
-var DISABLED_ALPHA = 0.38;
 var BLURRED_CURSOR_ALPHA = 0.3;
 var HOVER_ALPHA = 0.1;
 var SELECTION_ALPHA = 0.4;
 var SCROLLBAR_ALPHA = 0.4;
 var SCROLLBAR_HOVER_ALPHA = 0.5;
-var TEXT_ON_MUTED = 4.5;
 var ACCENT_KEYS = ["primary", "secondary", "accent", "success", "warning", "error"];
 var TRANSPARENT = new ColorRgba(0, 0, 0, 0);
 var WHITE = new ColorRgba(255, 255, 255);
-var withAlpha = (colour, alpha) => new ColorRgba(colour.red, colour.green, colour.blue, alpha);
-var textOn = (alpha) => (at) => withAlpha(contrastFor(at("background")), alpha);
+var BLACK = new ColorRgba(0, 0, 0);
+var COMPONENT_TEXT = {
+  "block-cursor-foreground": { ground: "block-cursor-background", intent: "text" },
+  "block-cursor-blurred-foreground": { ground: "block-cursor-blurred-background", color: "foreground" },
+  "button-color-foreground": { ground: "primary", intent: "text" },
+  "footer-foreground": { ground: "footer-background", color: "foreground" },
+  "footer-description-foreground": { ground: "footer-description-background", color: "foreground" },
+  "footer-key-foreground": { ground: "footer-key-background", color: "accent" },
+  "input-cursor-foreground": { ground: "input-cursor-background", color: "background" },
+  "link-color": { ground: "link-background", intent: "text" },
+  "link-color-hover": { ground: "link-background-hover", intent: "text" },
+  "markdown-h1-color": { ground: "markdown-h1-background", color: "primary" },
+  "markdown-h2-color": { ground: "markdown-h2-background", color: "primary" },
+  "markdown-h3-color": { ground: "markdown-h3-background", color: "primary" },
+  "markdown-h4-color": { ground: "markdown-h4-background", color: "foreground" },
+  "markdown-h5-color": { ground: "markdown-h5-background", color: "foreground" },
+  "markdown-h6-color": { ground: "markdown-h6-background", intent: "text-muted" }
+};
+var isComponentText = (role) => Object.hasOwn(COMPONENT_TEXT, role);
+var drawnAs = (role, at) => role === "background" ? at(role) : at(role).compositeOver(drawnAs(GROUND[role] ?? "background", at));
+var groundOf = (role, at) => drawnAs(COMPONENT_TEXT[role].ground, at);
+var componentFloor = (text6) => textFloor("intent" in text6 ? text6.intent : "foreground");
+var heldOnGround = (role, color, at) => {
+  const ground = groundOf(role, at);
+  const floor3 = componentFloor(COMPONENT_TEXT[role]);
+  const drawn = color.compositeOver(ground);
+  const own2 = relativeLuminance(drawn) >= relativeLuminance(ground) ? WHITE : BLACK;
+  return ensureContrastToward(drawn, ground, floor3, contrastRatio(own2, ground) >= floor3 ? own2 : contrastFor(ground));
+};
+var componentRule = (role) => (at) => {
+  const text6 = COMPONENT_TEXT[role];
+  return "intent" in text6 ? neutralText(text6.intent, groundOf(role, at)) : heldOnGround(role, at(text6.color), at);
+};
+var componentRules = Object.fromEntries(Object.keys(COMPONENT_TEXT).map((role) => [role, componentRule(role)]));
 var same = (role) => (at) => at(role);
 var none = () => TRANSPARENT;
-function ladder(root, rung) {
+function ladder2(root, rung) {
   const rungs = ["darken", "lighten"].flatMap((direction) => [1, 2, 3].map((n) => {
     return [`${root}-${direction}-${n}`, rung((direction === "darken" ? -n : n) * LADDER_STEP)];
   }));
   return Object.fromEntries(rungs);
 }
-var lightness = (root) => ladder(root, (step4) => (at) => shiftLightness(at(root), step4));
-var accentBackground = (accent, step4) => (at, dark) => dark ? blendRgb(blendRgb(at("background"), at(accent), BACKGROUND_TINT), WHITE, Math.max(0, BACKGROUND_TINT_LIFT + step4)) : shiftLightness(at(accent), step4);
-function accentRules(accent) {
+var lightness = (root) => ladder2(root, (step4) => (at) => shiftLightness(at(root), step4));
+var accentBackground = (accent2, step4) => (at, dark) => dark ? blendRgb(blendRgb(at("background"), at(accent2), BACKGROUND_TINT), WHITE, Math.max(0, BACKGROUND_TINT_LIFT + step4)) : shiftLightness(at(accent2), step4);
+function accentRules(accent2) {
   return {
-    ...lightness(accent),
-    [`${accent}-muted`]: ((at) => blendRgb(at(accent), at("background"), MUTED_BLEND)),
-    [`on-${accent}`]: ((at) => contrastFor(at(accent))),
-    [`text-${accent}`]: ((at) => alphaBlend(at(accent), contrastFor(at("background")), TEXT_ALPHA))
+    ...lightness(accent2),
+    [`${accent2}-muted`]: ((at) => blendRgb(at(accent2), at("background"), MUTED_BLEND)),
+    [`text-${accent2}`]: ((at) => alphaBlend(at(accent2), contrastFor(at("background")), TEXT_ALPHA))
   };
 }
 var RULES = {
+  ...componentRules,
   ...accentRules("primary"),
   ...accentRules("secondary"),
   ...accentRules("accent"),
@@ -33222,58 +33796,40 @@ var RULES = {
   ...lightness("panel"),
   ...lightness("boost"),
   ...lightness("surface"),
-  ...ladder("primary-background", (step4) => accentBackground("primary", step4)),
-  ...ladder("secondary-background", (step4) => accentBackground("secondary", step4)),
+  ...ladder2("primary-background", (step4) => accentBackground("primary", step4)),
+  ...ladder2("secondary-background", (step4) => accentBackground("secondary", step4)),
   "background-muted": (at) => blendRgb(at("background"), at("foreground"), MUTED_BLEND),
   "foreground-muted": (at) => blendRgb(at("foreground"), at("background"), MUTED_BLEND),
-  "foreground-disabled": (at) => withAlpha(at("foreground"), DISABLED_ALPHA),
+  "foreground-disabled": (at) => disabledInk(at("foreground")),
   surface: (at) => blendRgb(at("background"), at("foreground"), SURFACE_LIFT),
   "surface-active": (at) => shiftLightness(at("surface"), SURFACE_ACTIVE_LIFT),
-  boost: textOn(BOOST_ALPHA),
+  boost: (at) => withAlpha(contrastFor(at("background")), BOOST_ALPHA),
   panel: (at, dark) => {
     const tinted = blendRgb(at("surface"), at("primary"), PANEL_TINT);
     return dark ? at("boost").compositeOver(tinted) : tinted;
   },
   "primary-background": accentBackground("primary", 0),
   "secondary-background": accentBackground("secondary", 0),
-  text: textOn(TEXT_FULL_ALPHA),
-  "text-muted": textOn(TEXT_MUTED_ALPHA),
-  "text-disabled": textOn(DISABLED_ALPHA),
   border: same("primary"),
   "border-blurred": (at) => shiftLightness(at("surface"), -BORDER_BLUR_DROP),
   "block-cursor-background": same("primary"),
-  "block-cursor-foreground": same("on-primary"),
   "block-cursor-blurred-background": (at) => withAlpha(at("primary"), BLURRED_CURSOR_ALPHA),
-  "block-cursor-blurred-foreground": same("foreground"),
   "block-hover-background": (at) => withAlpha(at("boost"), HOVER_ALPHA),
   "button-foreground": same("foreground"),
-  "button-color-foreground": same("on-primary"),
   "footer-background": same("panel"),
-  "footer-foreground": same("foreground"),
   "footer-description-background": none,
-  "footer-description-foreground": same("foreground"),
   "footer-item-background": none,
   "footer-key-background": none,
-  "footer-key-foreground": same("accent"),
   "input-cursor-background": same("foreground"),
-  "input-cursor-foreground": same("background"),
   "input-selection-background": (at) => withAlpha(at("primary-lighten-1"), SELECTION_ALPHA),
   "link-background": none,
   "link-background-hover": same("primary"),
-  "link-color": same("text"),
-  "link-color-hover": same("on-primary"),
   "markdown-h1-background": none,
-  "markdown-h1-color": same("primary"),
   "markdown-h2-background": none,
-  "markdown-h2-color": same("primary"),
   "markdown-h3-background": none,
-  "markdown-h3-color": same("primary"),
   "markdown-h4-background": none,
-  "markdown-h4-color": same("foreground"),
   "markdown-h5-background": none,
-  "markdown-h5-color": same("foreground"),
   "markdown-h6-background": none,
-  "markdown-h6-color": same("text-muted"),
   scrollbar: (at) => alphaBlend(at("primary"), at("background-darken-1"), SCROLLBAR_ALPHA),
   "scrollbar-active": same("primary"),
   "scrollbar-hover": (at) => alphaBlend(at("primary"), at("background-darken-1"), SCROLLBAR_HOVER_ALPHA),
@@ -33286,51 +33842,70 @@ var BASE_KEYS = [...ACCENT_KEYS, "background", "foreground"];
 var PALETTE_ROLES = [...BASE_KEYS, ...Object.keys(RULES)];
 var ROLE_NAMES = new Set(PALETTE_ROLES);
 function buildPalette(name, dark, given2) {
-  const known = statedRoles(name, given2);
+  const stated = statedRoles(name, given2);
+  const known = /* @__PURE__ */ new Map();
+  const drawn = drawnOn(name, given2.background);
+  for (const key of BASE_KEYS)
+    known.set(key, drawn(given2[key]));
   const at = (role) => {
-    const colour = known.get(role) ?? RULES[role](at, dark);
-    known.set(role, colour);
-    return colour;
+    const color = known.get(role) ?? drawnOnGround(role, stated.get(role), at) ?? RULES[role](at, dark);
+    known.set(role, color);
+    return color;
   };
+  const grounds = ["background", "surface", "panel"].map((role) => at(role).compositeOver(at("background")));
+  const side = contrastFor(at("background"));
   for (const key of ACCENT_KEYS) {
-    const ground = at(`${key}-muted`).compositeOver(at("background"));
-    known.set(`text-${key}`, accentText(given2[`text-${key}`] ?? at(`text-${key}`), ground, at("background")));
+    const muted = at(`${key}-muted`).compositeOver(at("background"));
+    known.set(`text-${key}`, heldOn(at(`text-${key}`), [...grounds, muted], () => textFloor(`text-${key}`), side));
   }
+  const mutedFloor = (ground) => floorOn("foreground-muted", at("foreground"), ground);
+  known.set("foreground-muted", heldOn(at("foreground-muted"), grounds, mutedFloor, side));
   return new Palette(name, dark, Object.fromEntries(PALETTE_ROLES.map((role) => [role, at(role)])));
 }
+var GROUND = {
+  ...Object.fromEntries(ACCENT_KEYS.map((key) => [`text-${key}`, `${key}-muted`])),
+  ...Object.fromEntries(Object.entries(COMPONENT_TEXT).map(([role, { ground }]) => [role, ground])),
+  "footer-key-background": "footer-item-background",
+  "footer-description-background": "footer-item-background",
+  "footer-item-background": "footer-background"
+};
+function drawnOnGround(role, color, at) {
+  if (color === void 0 || role === "boost" || color.alpha === 0)
+    return color;
+  if (isComponentText(role))
+    return heldOnGround(role, color, at);
+  if (color.alpha === 1)
+    return color;
+  return color.compositeOver(drawnAs(GROUND[role] ?? "background", at));
+}
 function statedRoles(name, given2) {
-  const drawn = drawnOn(name, given2.background);
-  const stated = Object.entries(given2).flatMap(([role, colour]) => {
+  const stated = Object.entries(given2).flatMap(([role, color]) => {
     if (!ROLE_NAMES.has(role))
-      throw new RangeError(`palette ${JSON.stringify(name)}: ${JSON.stringify(role)} is not a role`);
-    if (colour === void 0)
-      return [];
-    return [[role, role === "boost" ? colour : drawn(colour)]];
+      throw new RangeError(`palette ${JSON.stringify(name)}: ${JSON.stringify(role)} is not a role${groundRelativeHint(role)}`);
+    return color === void 0 ? [] : [[role, color]];
   });
-  const known = new Map(stated);
   for (const key of BASE_KEYS) {
-    const colour = given2[key];
-    if (colour.alpha === 0) {
-      throw new RangeError(`palette ${JSON.stringify(name)}: ${key} is fully transparent (${colour.hex}), so there is no colour to derive the palette from`);
+    const color = given2[key];
+    if (color.alpha === 0) {
+      throw new RangeError(`palette ${JSON.stringify(name)}: ${key} is fully transparent (${color.hex}), so there is no color to derive the palette from`);
     }
-    known.set(key, drawn(colour));
   }
-  return known;
+  return new Map(stated);
 }
-function accentText(tint, muted, background) {
-  return ensureContrastToward(tint, muted, TEXT_ON_MUTED, contrastFor(background));
+function heldOn(color, grounds, floor3, side) {
+  return grounds.reduce((held, ground) => ensureContrastToward(held, ground, floor3(ground), side), color);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/registry.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
 init_globals();
 var theme = {
   name: "atom-one-dark",
@@ -33354,6 +33929,8 @@ var theme = {
     brightCyan: "#56B6C2",
     brightWhite: "#DCDFE4"
   },
+  // its bright black is under 3:1; the cyan is nearest its muted grey.
+  ansiMuted: "cyan",
   vars: {
     "accent": "#A378C2",
     "accent-darken-1": "#8E65AD",
@@ -33489,11 +34066,8 @@ var theme = {
     "surface-lighten-1": "#4C525E",
     "surface-lighten-2": "#5E6471",
     "surface-lighten-3": "#707684",
-    "text": "#FFFFFFDD",
     "text-accent": "#C2A5D6",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#F59797",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#96CAF4",
     "text-secondary": "#D9A5E8",
     "text-success": "#97F597",
@@ -33510,7 +34084,7 @@ var theme = {
 };
 var atom_one_dark_default = theme;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
 init_globals();
 var theme2 = {
   name: "atom-one-light",
@@ -33534,6 +34108,8 @@ var theme2 = {
     brightCyan: "#56B6C2",
     brightWhite: "#FFFFFF"
   },
+  // the grey above its text.
+  ansiMuted: "brightBlack",
   vars: {
     "accent": "#BE9232",
     "accent-darken-1": "#A97E1D",
@@ -33669,11 +34245,8 @@ var theme2 = {
     "surface-lighten-1": "#F5F5F5",
     "surface-lighten-2": "#FFFFFF",
     "surface-lighten-3": "#FFFFFF",
-    "text": "#000000DD",
     "text-accent": "#7E6021",
-    "text-disabled": "#00000060",
     "text-error": "#9F2929",
-    "text-muted": "#00000099",
     "text-primary": "#2A4F9F",
     "text-secondary": "#6D196C",
     "text-success": "#479F29",
@@ -33690,7 +34263,7 @@ var theme2 = {
 };
 var atom_one_light_default = theme2;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
 init_globals();
 var theme3 = {
   name: "catppuccin-frappe",
@@ -33714,6 +34287,8 @@ var theme3 = {
     brightCyan: "#98D2CA",
     brightWhite: "#A5ADCE"
   },
+  // Catppuccin's subtext0.
+  ansiMuted: "brightWhite",
   vars: {
     "accent": "#F4B8E4",
     "accent-darken-1": "#DEA3CE",
@@ -33849,11 +34424,8 @@ var theme3 = {
     "surface-lighten-1": "#52566B",
     "surface-lighten-2": "#64687E",
     "surface-lighten-3": "#777B91",
-    "text": "#FFFFFFDD",
     "text-accent": "#F7D0ED",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#EFACAD",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#DCBEEE",
     "text-secondary": "#F4BFA4",
     "text-success": "#C4E0B1",
@@ -33870,7 +34442,7 @@ var theme3 = {
 };
 var catppuccin_frappe_default = theme3;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
 init_globals();
 var theme4 = {
   name: "catppuccin-latte",
@@ -33894,6 +34466,8 @@ var theme4 = {
     brightCyan: "#19A1A8",
     brightWhite: "#6C6F85"
   },
+  // Catppuccin's subtext0.
+  ansiMuted: "brightWhite",
   vars: {
     "accent": "#FD640B",
     "accent-darken-1": "#E54F00",
@@ -34029,11 +34603,8 @@ var theme4 = {
     "surface-lighten-1": "#FBFEFF",
     "surface-lighten-2": "#FFFFFF",
     "surface-lighten-3": "#FFFFFF",
-    "text": "#000000DD",
     "text-accent": "#A74207",
-    "text-disabled": "#00000060",
     "text-error": "#8A0925",
-    "text-muted": "#00000099",
     "text-primary": "#59259D",
     "text-secondary": "#915B4F",
     "text-success": "#2A691C",
@@ -34050,7 +34621,7 @@ var theme4 = {
 };
 var catppuccin_latte_default = theme4;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
 init_globals();
 var theme5 = {
   name: "catppuccin-macchiato",
@@ -34074,6 +34645,8 @@ var theme5 = {
     brightCyan: "#A5DED6",
     brightWhite: "#A5ADCB"
   },
+  // Catppuccin's subtext0.
+  ansiMuted: "brightWhite",
   vars: {
     "accent": "#F5BDE6",
     "accent-darken-1": "#DFA8D0",
@@ -34209,11 +34782,8 @@ var theme5 = {
     "surface-lighten-1": "#474B60",
     "surface-lighten-2": "#595C73",
     "surface-lighten-3": "#6B6F86",
-    "text": "#FFFFFFDD",
     "text-accent": "#F8D3EE",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#F3AFB9",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#D9C0F9",
     "text-secondary": "#F8C6AA",
     "text-success": "#C4E6B9",
@@ -34230,7 +34800,7 @@ var theme5 = {
 };
 var catppuccin_macchiato_default = theme5;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
 init_globals();
 var theme6 = {
   name: "catppuccin-mocha",
@@ -34254,6 +34824,8 @@ var theme6 = {
     brightCyan: "#B1EAE1",
     brightWhite: "#A6ADC8"
   },
+  // Catppuccin's subtext0.
+  ansiMuted: "brightWhite",
   vars: {
     "accent": "#F9B387",
     "accent-darken-1": "#E39E73",
@@ -34389,11 +34961,8 @@ var theme6 = {
     "surface-lighten-1": "#414255",
     "surface-lighten-2": "#535467",
     "surface-lighten-3": "#65667A",
-    "text": "#FFFFFFDD",
     "text-accent": "#FBCCAF",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#F6B5C8",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#F8D6EF",
     "text-secondary": "#DCC4F9",
     "text-success": "#C7F0CC",
@@ -34410,13 +34979,13 @@ var theme6 = {
 };
 var catppuccin_mocha_default = theme6;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/types.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/types.js
 init_globals();
 var ANSI_SLOTS = [
   "black",
@@ -34437,7 +35006,7 @@ var ANSI_SLOTS = [
   "brightWhite"
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 var VGA_ANSI = Object.fromEntries(ANSI_SLOTS.map((slot, n) => [slot, STANDARD_TABLE.get(n).hex]));
 var TEXTUAL_DARK_ANSI = {
   black: "#1A1A1A",
@@ -34476,11 +35045,13 @@ var TEXTUAL_LIGHT_ANSI = {
   brightWhite: "#F7F7F7"
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 var theme7 = {
   name: "cyberpunk",
   dark: true,
   ansi: TEXTUAL_DARK_ANSI,
+  // a grey under its text; its bright black is under 3:1 on its surface.
+  ansiMuted: "white",
   vars: {
     // ── Substrate ──────────────────────────────────────────────────────────
     "background": "#070714",
@@ -34643,11 +35214,8 @@ var theme7 = {
     "markdown-h6-background": "#00000000",
     "markdown-h6-color": "#E2E2FF99",
     // ── Semantic text roles ────────────────────────────────────────────────
-    "text": "#E2E2FFDD",
     "text-accent": "#F4FF66CC",
-    "text-disabled": "#E2E2FF60",
     "text-error": "#FF6677BF",
-    "text-muted": "#E2E2FF99",
     "text-primary": "#66F0FFD9",
     "text-secondary": "#FF80B0CC",
     "text-success": "#80FF55BF",
@@ -34656,12 +35224,14 @@ var theme7 = {
 };
 var cyberpunk_default = theme7;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/default.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/default.js
 init_globals();
 var theme8 = {
   name: "default",
   dark: true,
   ansi: VGA_ANSI,
+  // the grey between its text and its ground.
+  ansiMuted: "brightBlack",
   vars: {
     "accent": "#006FB8",
     "accent-darken-1": "#005CA3",
@@ -34797,11 +35367,8 @@ var theme8 = {
     "surface-lighten-1": "#2D2D2D",
     "surface-lighten-2": "#3E3E3E",
     "surface-lighten-3": "#4F4F4F",
-    "text": "#FFFFFFDD",
     "text-accent": "#569FD0",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#AB5656",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#569FD0",
     "text-secondary": "#A46FA1",
     "text-success": "#56AB56",
@@ -34818,7 +35385,7 @@ var theme8 = {
 };
 var default_default = theme8;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
 init_globals();
 var theme9 = {
   name: "dracula",
@@ -34842,6 +35409,8 @@ var theme9 = {
     brightCyan: "#A4FFFF",
     brightWhite: "#FFFFFF"
   },
+  // Dracula's comment color.
+  ansiMuted: "brightBlack",
   vars: {
     "accent": "#FF79C6",
     "accent-darken-1": "#E864B1",
@@ -34977,11 +35546,8 @@ var theme9 = {
     "surface-lighten-1": "#3B3E4C",
     "surface-lighten-2": "#4C4F5D",
     "surface-lighten-3": "#5E6170",
-    "text": "#FFFFFFDD",
     "text-accent": "#FFA6D9",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#FF8E8E",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#D3B7FB",
     "text-secondary": "#97A1C2",
     "text-success": "#8BFBA7",
@@ -34998,7 +35564,7 @@ var theme9 = {
 };
 var dracula_default = theme9;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
 init_globals();
 var theme10 = {
   name: "flexoki",
@@ -35022,6 +35588,8 @@ var theme10 = {
     brightCyan: "#24837B",
     brightWhite: "#CECDC3"
   },
+  // Flexoki's tx-2.
+  ansiMuted: "white",
   vars: {
     "accent": "#9B76C8",
     "accent-darken-1": "#8663B3",
@@ -35157,11 +35725,8 @@ var theme10 = {
     "surface-lighten-1": "#2B2A29",
     "surface-lighten-2": "#3B3A39",
     "surface-lighten-3": "#4D4B4A",
-    "text": "#FFFFFFDD",
     "text-accent": "#BDA4DA",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#CA7671",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#6B94C4",
     "text-secondary": "#6EADA7",
     "text-success": "#9AAB5D",
@@ -35178,7 +35743,7 @@ var theme10 = {
 };
 var flexoki_default = theme10;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
 init_globals();
 var theme11 = {
   name: "gruvbox",
@@ -35202,6 +35767,8 @@ var theme11 = {
     brightCyan: "#8EC07C",
     brightWhite: "#EBDBB2"
   },
+  // gruvbox's own gray.
+  ansiMuted: "brightBlack",
   vars: {
     "accent": "#F9BD2F",
     "accent-darken-1": "#E2A811",
@@ -35337,11 +35904,8 @@ var theme11 = {
     "surface-lighten-1": "#4D4846",
     "surface-lighten-2": "#5F5A58",
     "surface-lighten-3": "#716C6A",
-    "text": "#FFFFFFDD",
     "text-accent": "#FBD375",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#FC8679",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#AEC3BB",
     "text-secondary": "#C5BCAE",
     "text-success": "#D0D26F",
@@ -35358,7 +35922,7 @@ var theme11 = {
 };
 var gruvbox_default = theme11;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
 init_globals();
 var theme12 = {
   name: "monokai",
@@ -35382,6 +35946,8 @@ var theme12 = {
     brightCyan: "#66D9EF",
     brightWhite: "#F8F8F2"
   },
+  // its grey is under 3:1 and its white outshines its text; the soft blue recedes.
+  ansiMuted: "blue",
   vars: {
     "accent": "#66D9EF",
     "accent-darken-1": "#4DC3D9",
@@ -35517,11 +36083,8 @@ var theme12 = {
     "surface-lighten-1": "#3E3E3E",
     "surface-lighten-2": "#4F4F4F",
     "surface-lighten-3": "#616161",
-    "text": "#FFFFFFDD",
     "text-accent": "#9AE5F4",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#FB6FA1",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#C9ABFF",
     "text-secondary": "#FB6FA1",
     "text-success": "#C4EB75",
@@ -35538,7 +36101,7 @@ var theme12 = {
 };
 var monokai_default = theme12;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
 init_globals();
 var theme13 = {
   name: "nord",
@@ -35562,6 +36125,8 @@ var theme13 = {
     brightCyan: "#8FBCBB",
     brightWhite: "#ECEFF4"
   },
+  // Nord's greys are its frost blues; its bright black is under 3:1.
+  ansiMuted: "blue",
   vars: {
     "accent": "#B48EAD",
     "accent-darken-1": "#9F7A98",
@@ -35697,11 +36262,8 @@ var theme13 = {
     "surface-lighten-1": "#4C5364",
     "surface-lighten-2": "#5E6576",
     "surface-lighten-3": "#707889",
-    "text": "#FFFFFFDD",
     "text-accent": "#CDB4C8",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#D4969C",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#B0D5DF",
     "text-secondary": "#ABC0D6",
     "text-success": "#C2D4B3",
@@ -35718,7 +36280,7 @@ var theme13 = {
 };
 var nord_default = theme13;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
 init_globals();
 var theme14 = {
   name: "rose-pine",
@@ -35742,6 +36304,8 @@ var theme14 = {
     brightCyan: "#EBBCBA",
     brightWhite: "#E0DEF4"
   },
+  // Rosé Pine's muted.
+  ansiMuted: "brightBlack",
   vars: {
     "accent": "#EBBCBA",
     "accent-darken-1": "#D5A7A5",
@@ -35877,11 +36441,8 @@ var theme14 = {
     "surface-lighten-1": "#2F2C3E",
     "surface-lighten-2": "#3F3D4F",
     "surface-lighten-3": "#514E61",
-    "text": "#FFFFFFDD",
     "text-accent": "#F1D2D1",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#F19FB7",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#D8C4EF",
     "text-secondary": "#77A3B5",
     "text-success": "#BDDFE5",
@@ -35898,7 +36459,7 @@ var theme14 = {
 };
 var rose_pine_default = theme14;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
 init_globals();
 var theme15 = {
   name: "rose-pine-dawn",
@@ -35922,6 +36483,8 @@ var theme15 = {
     brightCyan: "#D7827E",
     brightWhite: "#575279"
   },
+  // its muted is under 3:1; iris is the nearest that reads.
+  ansiMuted: "magenta",
   vars: {
     "accent": "#D6827E",
     "accent-darken-1": "#C16E6B",
@@ -36057,11 +36620,8 @@ var theme15 = {
     "surface-lighten-1": "#FFFFFF",
     "surface-lighten-2": "#FFFFFF",
     "surface-lighten-3": "#FFFFFF",
-    "text": "#000000DD",
     "text-accent": "#8D5553",
-    "text-disabled": "#00000060",
     "text-error": "#764150",
-    "text-muted": "#00000099",
     "text-primary": "#5F506F",
     "text-secondary": "#1A4556",
     "text-success": "#386168",
@@ -36078,7 +36638,7 @@ var theme15 = {
 };
 var rose_pine_dawn_default = theme15;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
 init_globals();
 var theme16 = {
   name: "rose-pine-moon",
@@ -36102,6 +36662,8 @@ var theme16 = {
     brightCyan: "#EA9A97",
     brightWhite: "#E0DEF4"
   },
+  // Rosé Pine's muted.
+  ansiMuted: "brightBlack",
   vars: {
     "accent": "#EA9A97",
     "accent-darken-1": "#D48683",
@@ -36237,11 +36799,8 @@ var theme16 = {
     "surface-lighten-1": "#3A3750",
     "surface-lighten-2": "#4C4862",
     "surface-lighten-3": "#5E5975",
-    "text": "#FFFFFFDD",
     "text-accent": "#F1BCBA",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#F19FB7",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#D8C4EF",
     "text-secondary": "#7FB5CA",
     "text-success": "#BDDFE5",
@@ -36258,7 +36817,7 @@ var theme16 = {
 };
 var rose_pine_moon_default = theme16;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
 init_globals();
 var theme17 = {
   name: "solarized-dark",
@@ -36282,6 +36841,8 @@ var theme17 = {
     brightCyan: "#93A1A1",
     brightWhite: "#FDF6E3"
   },
+  // Solarized's base00, the step below its text.
+  ansiMuted: "brightYellow",
   vars: {
     "accent": "#6C71C4",
     "accent-darken-1": "#575EAF",
@@ -36417,11 +36978,8 @@ var theme17 = {
     "surface-lighten-1": "#1D4653",
     "surface-lighten-2": "#305865",
     "surface-lighten-3": "#436A78",
-    "text": "#FFFFFFDD",
     "text-accent": "#9DA1D8",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#E77775",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#6FB2E1",
     "text-secondary": "#72C0BB",
     "text-success": "#AEBB56",
@@ -36438,7 +36996,7 @@ var theme17 = {
 };
 var solarized_dark_default = theme17;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
 init_globals();
 var theme18 = {
   name: "solarized-light",
@@ -36462,6 +37020,8 @@ var theme18 = {
     brightCyan: "#93A1A1",
     brightWhite: "#FDF6E3"
   },
+  // Solarized's base00, the step above its text.
+  ansiMuted: "brightYellow",
   vars: {
     "accent": "#6C71C4",
     "accent-darken-1": "#575EAF",
@@ -36597,11 +37157,8 @@ var theme18 = {
     "surface-lighten-1": "#FFFDEA",
     "surface-lighten-2": "#FFFFFF",
     "surface-lighten-3": "#FFFFFF",
-    "text": "#000000DD",
     "text-accent": "#474A81",
-    "text-disabled": "#00000060",
     "text-error": "#91211F",
-    "text-muted": "#00000099",
     "text-primary": "#195B8A",
     "text-secondary": "#1B6A64",
     "text-success": "#576400",
@@ -36618,7 +37175,7 @@ var theme18 = {
 };
 var solarized_light_default = theme18;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
 init_globals();
 var theme19 = {
   name: "svg-export",
@@ -36642,6 +37199,8 @@ var theme19 = {
     brightCyan: "#398280",
     brightWhite: "#FDFDC5"
   },
+  // the grey between its text and its ground.
+  ansiMuted: "brightBlack",
   vars: {
     "accent": "#56B6C2",
     "accent-darken-1": "#3EA1AD",
@@ -36777,11 +37336,8 @@ var theme19 = {
     "surface-lighten-1": "#2D2D2D",
     "surface-lighten-2": "#3E3E3E",
     "surface-lighten-3": "#4F4F4F",
-    "text": "#FFFFFFDD",
     "text-accent": "#8FCED6",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#DD8E92",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#96CAF4",
     "text-secondary": "#D9A5E8",
     "text-success": "#BBD7A6",
@@ -36798,174 +37354,35 @@ var theme19 = {
 };
 var svg_export_default = theme19;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
 init_globals();
 var theme20 = {
   name: "textual-ansi",
   dark: true,
   ansi: VGA_ANSI,
+  // the grey between its text and its ground.
+  ansiMuted: "brightBlack",
   vars: {
     "accent": "#0000FF",
-    "accent-darken-1": "#0000FF",
-    "accent-darken-2": "#0000FF",
-    "accent-darken-3": "#0000FF",
-    "accent-lighten-1": "#0000FF",
-    "accent-lighten-2": "#0000FF",
-    "accent-lighten-3": "#0000FF",
-    "accent-muted": "#0178D4",
     "background": "#121212",
-    "background-darken-1": "#121212",
-    "background-darken-2": "#121212",
-    "background-darken-3": "#121212",
-    "background-lighten-1": "#121212",
-    "background-lighten-2": "#121212",
-    "background-lighten-3": "#121212",
-    "block-cursor-background": "#000080",
-    "block-cursor-blurred-background": "#0000804C",
-    "block-cursor-blurred-foreground": "#E0E0E0",
-    "block-cursor-foreground": "#E0E0E0",
-    "block-hover-background": "#00000019",
-    "boost": "#0178D4",
-    "boost-darken-1": "#0178D4",
-    "boost-darken-2": "#0178D4",
-    "boost-darken-3": "#0178D4",
-    "boost-lighten-1": "#0178D4",
-    "boost-lighten-2": "#0178D4",
-    "boost-lighten-3": "#0178D4",
-    "border": "#0000FF",
-    "border-blurred": "#000080",
-    "button-color-foreground": "#E0E0E0",
-    "button-foreground": "#E0E0E0",
     "error": "#800000",
-    "error-darken-1": "#800000",
-    "error-darken-2": "#800000",
-    "error-darken-3": "#800000",
-    "error-lighten-1": "#800000",
-    "error-lighten-2": "#800000",
-    "error-lighten-3": "#800000",
-    "error-muted": "#0178D4",
-    "footer-background": "#121212",
-    "footer-description-background": "#00000000",
-    "footer-description-foreground": "#E0E0E0",
-    "footer-foreground": "#E0E0E0",
-    "footer-item-background": "#00000000",
-    "footer-key-background": "#00000000",
-    "footer-key-foreground": "#0000FF",
     "foreground": "#E0E0E0",
-    "foreground-darken-1": "#E0E0E0",
-    "foreground-darken-2": "#E0E0E0",
-    "foreground-darken-3": "#E0E0E0",
-    "foreground-disabled": "#00000060",
-    "foreground-lighten-1": "#E0E0E0",
-    "foreground-lighten-2": "#E0E0E0",
-    "foreground-lighten-3": "#E0E0E0",
-    "foreground-muted": "#00000099",
-    "input-cursor-background": "#121212",
-    "input-cursor-foreground": "#E0E0E0",
-    "input-selection-background": "#000080",
-    "link-background": "#00000000",
-    "link-background-hover": "#000080",
-    "link-color": "#E0E0E0",
-    "link-color-hover": "#0178D4",
-    "markdown-h1-background": "#00000000",
-    "markdown-h1-color": "#000080",
-    "markdown-h2-background": "#00000000",
-    "markdown-h2-color": "#000080",
-    "markdown-h3-background": "#00000000",
-    "markdown-h3-color": "#000080",
-    "markdown-h4-background": "#00000000",
-    "markdown-h4-color": "#E0E0E0",
-    "markdown-h5-background": "#00000000",
-    "markdown-h5-color": "#E0E0E0",
-    "markdown-h6-background": "#00000000",
-    "markdown-h6-color": "#00000099",
-    "panel": "#121212",
-    "panel-darken-1": "#121212",
-    "panel-darken-2": "#121212",
-    "panel-darken-3": "#121212",
-    "panel-lighten-1": "#121212",
-    "panel-lighten-2": "#121212",
-    "panel-lighten-3": "#121212",
     "primary": "#000080",
-    "primary-background": "#000080",
-    "primary-background-darken-1": "#000080",
-    "primary-background-darken-2": "#000080",
-    "primary-background-darken-3": "#000080",
-    "primary-background-lighten-1": "#000080",
-    "primary-background-lighten-2": "#000080",
-    "primary-background-lighten-3": "#000080",
-    "primary-darken-1": "#000080",
-    "primary-darken-2": "#000080",
-    "primary-darken-3": "#000080",
-    "primary-lighten-1": "#000080",
-    "primary-lighten-2": "#000080",
-    "primary-lighten-3": "#000080",
-    "primary-muted": "#0178D4",
-    "scrollbar": "#000080",
-    "scrollbar-active": "#000080",
-    "scrollbar-background": "#121212",
-    "scrollbar-background-active": "#121212",
-    "scrollbar-background-hover": "#121212",
-    "scrollbar-corner-color": "#E0E0E0",
-    "scrollbar-hover": "#000040",
     "secondary": "#008080",
-    "secondary-background": "#008080",
-    "secondary-background-darken-1": "#008080",
-    "secondary-background-darken-2": "#008080",
-    "secondary-background-darken-3": "#008080",
-    "secondary-background-lighten-1": "#008080",
-    "secondary-background-lighten-2": "#008080",
-    "secondary-background-lighten-3": "#008080",
-    "secondary-darken-1": "#008080",
-    "secondary-darken-2": "#008080",
-    "secondary-darken-3": "#008080",
-    "secondary-lighten-1": "#008080",
-    "secondary-lighten-2": "#008080",
-    "secondary-lighten-3": "#008080",
-    "secondary-muted": "#0178D4",
     "success": "#008000",
-    "success-darken-1": "#008000",
-    "success-darken-2": "#008000",
-    "success-darken-3": "#008000",
-    "success-lighten-1": "#008000",
-    "success-lighten-2": "#008000",
-    "success-lighten-3": "#008000",
-    "success-muted": "#0178D4",
-    "surface": "#121212",
-    "surface-active": "#131313",
-    "surface-darken-1": "#121212",
-    "surface-darken-2": "#121212",
-    "surface-darken-3": "#121212",
-    "surface-lighten-1": "#121212",
-    "surface-lighten-2": "#121212",
-    "surface-lighten-3": "#121212",
-    "text": "#E0E0E0",
-    "text-accent": "#5656FF",
-    "text-disabled": "#E0E0E0",
-    "text-error": "#AB5656",
-    "text-muted": "#E0E0E0",
-    "text-primary": "#5656AB",
-    "text-secondary": "#56ABAB",
-    "text-success": "#56AB56",
-    "text-warning": "#ABAB56",
-    "warning": "#808000",
-    "warning-darken-1": "#808000",
-    "warning-darken-2": "#808000",
-    "warning-darken-3": "#808000",
-    "warning-lighten-1": "#808000",
-    "warning-lighten-2": "#808000",
-    "warning-lighten-3": "#808000",
-    "warning-muted": "#0178D4"
+    "warning": "#808000"
   }
 };
 var textual_ansi_default = theme20;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
 init_globals();
 var theme21 = {
   name: "textual-dark",
   dark: true,
   ansi: TEXTUAL_DARK_ANSI,
+  // the grey under its text.
+  ansiMuted: "white",
   vars: {
     "accent": "#FEA62B",
     "accent-darken-1": "#E7920D",
@@ -37101,11 +37518,8 @@ var theme21 = {
     "surface-lighten-1": "#2D2D2D",
     "surface-lighten-2": "#3E3E3E",
     "surface-lighten-3": "#4F4F4F",
-    "text": "#FFFFFFDD",
     "text-accent": "#FFC473",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#D17E92",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#57A5E2",
     "text-secondary": "#5684A5",
     "text-success": "#8AD4A1",
@@ -37122,12 +37536,14 @@ var theme21 = {
 };
 var textual_dark_default = theme21;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
 init_globals();
 var theme22 = {
   name: "textual-light",
   dark: false,
   ansi: TEXTUAL_LIGHT_ANSI,
+  // the grey above its text.
+  ansiMuted: "brightBlack",
   vars: {
     "accent": "#FEA62B",
     "accent-darken-1": "#E7920D",
@@ -37263,11 +37679,8 @@ var theme22 = {
     "surface-lighten-1": "#EDEDED",
     "surface-lighten-2": "#FFFFFF",
     "surface-lighten-3": "#FFFFFF",
-    "text": "#000000DD",
     "text-accent": "#A86D1C",
-    "text-disabled": "#00000060",
     "text-error": "#7A273C",
-    "text-muted": "#00000099",
     "text-primary": "#002D4F",
     "text-secondary": "#004F8B",
     "text-success": "#337E4A",
@@ -37284,7 +37697,7 @@ var theme22 = {
 };
 var textual_light_default = theme22;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
 init_globals();
 var theme23 = {
   name: "tokyo-night",
@@ -37308,6 +37721,8 @@ var theme23 = {
     brightCyan: "#7DCFFF",
     brightWhite: "#C0CAF5"
   },
+  // its white is its text and its bright black is under 3:1.
+  ansiMuted: "blue",
   vars: {
     "accent": "#FE9E64",
     "accent-darken-1": "#E78A51",
@@ -37443,11 +37858,8 @@ var theme23 = {
     "surface-lighten-1": "#34384C",
     "surface-lighten-2": "#45495E",
     "surface-lighten-3": "#575A70",
-    "text": "#FFFFFFDD",
     "text-accent": "#FFBE98",
-    "text-disabled": "#FFFFFF60",
     "text-error": "#F9A4B4",
-    "text-muted": "#FFFFFF99",
     "text-primary": "#D2BCF9",
     "text-secondary": "#A7C1F9",
     "text-success": "#BEDE9C",
@@ -37464,7 +37876,7 @@ var theme23 = {
 };
 var tokyo_night_default = theme23;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 var THEMES = {
   "atom-one-dark": atom_one_dark_default,
   "atom-one-light": atom_one_light_default,
@@ -37491,7 +37903,7 @@ var THEMES = {
   "tokyo-night": tokyo_night_default
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/registry.js
 var THEME_NAMES = Object.freeze(Object.keys(THEMES).sort());
 var cache = new Memo();
 function listThemePalettes() {
@@ -37521,11 +37933,12 @@ function getThemeBaseColors(name) {
     success: base("success"),
     warning: base("warning"),
     error: base("error"),
-    ansi: new ColorTable(ANSI_SLOTS.map((slot) => parseOpaqueHex(data.ansi[slot], data.name, `ansi.${slot}`)))
+    ansi: new ColorTable(ANSI_SLOTS.map((slot) => parseOpaqueHex(data.ansi[slot], data.name, `ansi.${slot}`))),
+    ansiMuted: ANSI_SLOTS.indexOf(data.ansiMuted)
   };
 }
 function hydrate(data) {
-  const stated = Object.entries(data.vars).map(([role, hex]) => [role, parseHex(hex, data.name, `var ${role}`)]);
+  const stated = Object.entries(data.vars).map(([role, hex3]) => [role, parseHex(hex3, data.name, `var ${role}`)]);
   return buildPalette(data.name, data.dark, Object.fromEntries(stated));
 }
 function parseHex(value, theme24, key) {
@@ -37545,76 +37958,69 @@ function parseOpaqueHex(value, theme24, key) {
   return color;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
-function defineTheme(d) {
-  return new TerminalTheme(d.bg, d.fg, d.ansi, buildPalette(d.name, d.dark, {
-    primary: d.primary,
-    secondary: d.secondary,
-    accent: d.accent,
-    success: d.success,
-    warning: d.warning,
-    error: d.error,
-    background: d.bg,
-    foreground: d.fg
-  }));
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+function defineTheme(name) {
+  const palette = getThemePalette(name);
+  const { ansi, ansiMuted } = getThemeBaseColors(name);
+  return new TerminalTheme(palette.get("background"), palette.get("foreground"), ansi, palette, ansiMuted);
 }
-var DEFAULT_TERMINAL_THEME = defineTheme(getThemeBaseColors("default"));
-var SVG_EXPORT_THEME = defineTheme(getThemeBaseColors("svg-export"));
-var MONOKAI = defineTheme(getThemeBaseColors("monokai"));
-var NORD = defineTheme(getThemeBaseColors("nord"));
-var GRUVBOX = defineTheme(getThemeBaseColors("gruvbox"));
-var DRACULA = defineTheme(getThemeBaseColors("dracula"));
-var TOKYO_NIGHT = defineTheme(getThemeBaseColors("tokyo-night"));
-var FLEXOKI = defineTheme(getThemeBaseColors("flexoki"));
-var CYBERPUNK = defineTheme(getThemeBaseColors("cyberpunk"));
-var CATPPUCCIN_MOCHA = defineTheme(getThemeBaseColors("catppuccin-mocha"));
-var CATPPUCCIN_LATTE = defineTheme(getThemeBaseColors("catppuccin-latte"));
-var CATPPUCCIN_FRAPPE = defineTheme(getThemeBaseColors("catppuccin-frappe"));
-var CATPPUCCIN_MACCHIATO = defineTheme(getThemeBaseColors("catppuccin-macchiato"));
-var SOLARIZED_DARK = defineTheme(getThemeBaseColors("solarized-dark"));
-var SOLARIZED_LIGHT = defineTheme(getThemeBaseColors("solarized-light"));
-var ROSE_PINE = defineTheme(getThemeBaseColors("rose-pine"));
-var ROSE_PINE_MOON = defineTheme(getThemeBaseColors("rose-pine-moon"));
-var ROSE_PINE_DAWN = defineTheme(getThemeBaseColors("rose-pine-dawn"));
-var ATOM_ONE_DARK = defineTheme(getThemeBaseColors("atom-one-dark"));
-var ATOM_ONE_LIGHT = defineTheme(getThemeBaseColors("atom-one-light"));
-var TEXTUAL_DARK = defineTheme(getThemeBaseColors("textual-dark"));
-var TEXTUAL_LIGHT = defineTheme(getThemeBaseColors("textual-light"));
-var TEXTUAL_ANSI = defineTheme(getThemeBaseColors("textual-ansi"));
+var DEFAULT_TERMINAL_THEME = defineTheme("default");
+var SVG_EXPORT_THEME = defineTheme("svg-export");
+var MONOKAI = defineTheme("monokai");
+var NORD = defineTheme("nord");
+var GRUVBOX = defineTheme("gruvbox");
+var DRACULA = defineTheme("dracula");
+var TOKYO_NIGHT = defineTheme("tokyo-night");
+var FLEXOKI = defineTheme("flexoki");
+var CYBERPUNK = defineTheme("cyberpunk");
+var CATPPUCCIN_MOCHA = defineTheme("catppuccin-mocha");
+var CATPPUCCIN_LATTE = defineTheme("catppuccin-latte");
+var CATPPUCCIN_FRAPPE = defineTheme("catppuccin-frappe");
+var CATPPUCCIN_MACCHIATO = defineTheme("catppuccin-macchiato");
+var SOLARIZED_DARK = defineTheme("solarized-dark");
+var SOLARIZED_LIGHT = defineTheme("solarized-light");
+var ROSE_PINE = defineTheme("rose-pine");
+var ROSE_PINE_MOON = defineTheme("rose-pine-moon");
+var ROSE_PINE_DAWN = defineTheme("rose-pine-dawn");
+var ATOM_ONE_DARK = defineTheme("atom-one-dark");
+var ATOM_ONE_LIGHT = defineTheme("atom-one-light");
+var TEXTUAL_DARK = defineTheme("textual-dark");
+var TEXTUAL_LIGHT = defineTheme("textual-light");
+var TEXTUAL_ANSI = defineTheme("textual-ansi");
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/transpose.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/adjust.js
 init_globals();
-var ANCHORED_ROOTS = /* @__PURE__ */ new Set([
+var HUE_LOCKED_ROOTS = /* @__PURE__ */ new Set([
   "error",
   "success",
   "warning"
 ]);
-var DRAWN_ON = pattern(/^(?:text|on)-/);
+var DRAWN_ON = pattern(/^text-/);
 function rootOf(varName) {
   const role = varName.replace(DRAWN_ON, "");
   const dash = role.indexOf("-");
   return dash === -1 ? role : role.slice(0, dash);
 }
-function isAnchored(varName) {
-  return ANCHORED_ROOTS.has(rootOf(varName));
+function isHueLocked(varName) {
+  return HUE_LOCKED_ROOTS.has(rootOf(varName));
 }
-function transposePalette(palette, key, name) {
+function adjustPalette(palette, key, name) {
   if (isIdentityKey(key)) {
-    return new Palette(name ?? palette.name, palette.dark, palette.mapRoles((colour) => colour));
+    return new Palette(name ?? palette.name, palette.dark, palette.mapRoles((color) => color));
   }
   const anchorKey = { ...key, hueShift: 0 };
-  const next2 = palette.mapRoles((colour, role) => Oklch.fromRgba(colour).applyKey(isAnchored(role) ? anchorKey : key).toRgba());
+  const next2 = palette.mapRoles((color, role) => Oklch.fromRgba(color).applyKey(isHueLocked(role) ? anchorKey : key).toRgba());
   const newDark = Oklch.fromRgba(next2.background).l < 0.5;
   return new Palette(name ?? palette.name, newDark, next2);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/animation.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/easing.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/easing.js
 init_globals();
 function cubicBezier(x1, y1, x2, y2) {
   for (const [name, v] of [["x1", x1], ["y1", y1], ["x2", x2], ["y2", y2]]) {
@@ -37657,7 +38063,7 @@ function cubicBezier(x1, y1, x2, y2) {
     }
     return s;
   };
-  return settled((p2) => yAt(solve(p2)));
+  return withSettlingTime((p2) => yAt(solve(p2)));
 }
 function steps(n, position = "jump-end") {
   const minimum = position === "jump-none" ? 2 : 1;
@@ -37674,15 +38080,15 @@ function steps(n, position = "jump-end") {
     "jump-none": n - 1
   }[position];
   const lift = jumpsAtStart ? 1 : 0;
-  return settled((p2) => Math.min(jumps, Math.floor(p2 * n) + lift) / jumps);
+  return withSettlingTime((p2) => Math.min(jumps, Math.floor(p2 * n) + lift) / jumps);
 }
-var settled = (shape) => (x) => {
+var withSettlingTime = (shape) => (x) => {
   const p2 = Math.min(1, Math.max(0, x));
   return p2 === 1 ? 1 : shape(p2);
 };
-var linear = settled((p2) => p2);
+var linear = withSettlingTime((p2) => p2);
 var stepEnd = steps(1, "jump-end");
-var sine = settled((p2) => (1 - Math.cos(Math.PI * p2)) / 2);
+var sine = withSettlingTime((p2) => (1 - Math.cos(Math.PI * p2)) / 2);
 var SPRING_REST = 1e-3;
 var DEFAULT_SPRING = { stiffness: 100, damping: 10, mass: 1 };
 function spring(options = {}) {
@@ -37693,7 +38099,7 @@ function spring(options = {}) {
   const zeta = damping / (2 * Math.sqrt(stiffness * mass));
   const decay = zeta * w0;
   const { displacement, seconds } = zeta < 1 ? ringing(w0, zeta, decay) : creeping(w0, zeta, decay);
-  return { seconds, ease: settled((p2) => 1 - displacement(p2 * seconds)) };
+  return { seconds, ease: withSettlingTime((p2) => 1 - displacement(p2 * seconds)) };
 }
 function crossing(displacement, lo, hi) {
   for (let i = 0; i < 64; i++) {
@@ -37738,18 +38144,18 @@ var BOUNCE_ARCS = [
   { until: 2.5 / 2.75, centre: 2.25 / 2.75, floor: 0.9375 },
   { until: Number.POSITIVE_INFINITY, centre: 2.625 / 2.75, floor: 0.984375 }
 ];
-var bounce = settled((p2) => {
+var bounce = withSettlingTime((p2) => {
   const arc = BOUNCE_ARCS.find(({ until: until2 }) => p2 < until2);
   return 7.5625 * (p2 - arc.centre) ** 2 + arc.floor;
 });
 var BACK_OVERSHOOT = 1.70158;
-var backIn = settled((p2) => p2 ** 3 + BACK_OVERSHOOT * p2 ** 2 * (p2 - 1));
-var backOut = settled((p2) => {
+var backIn = withSettlingTime((p2) => p2 ** 3 + BACK_OVERSHOOT * p2 ** 2 * (p2 - 1));
+var backOut = withSettlingTime((p2) => {
   const q = p2 - 1;
   return 1 + q ** 3 + BACK_OVERSHOOT * q ** 2 * (q + 1);
 });
 var ELASTIC_PERIOD = 2 * Math.PI / 3;
-var elastic = settled((p2) => 2 ** (-10 * p2) * Math.sin((10 * p2 - 0.75) * ELASTIC_PERIOD) + 1);
+var elastic = withSettlingTime((p2) => 2 ** (-10 * p2) * Math.sin((10 * p2 - 0.75) * ELASTIC_PERIOD) + 1);
 var EASES = {
   linear,
   ease: cubicBezier(0.25, 0.1, 0.25, 1),
@@ -37766,7 +38172,7 @@ var EASES = {
   "back-out": backOut,
   elastic
 };
-function parseEase(name) {
+function parseEasing(name) {
   if (!Object.hasOwn(EASES, name)) {
     throw new RangeError(`unknown ease ${JSON.stringify(name)}; expected one of ` + Object.keys(EASES).map((n) => JSON.stringify(n)).join(", "));
   }
@@ -37780,11 +38186,11 @@ function positiveSeconds(what, seconds) {
   positive(what, seconds, " of seconds");
 }
 var STILL = {
-  holds: [Number.POSITIVE_INFINITY],
+  steps: [Number.POSITIVE_INFINITY],
   period: Number.POSITIVE_INFINITY,
   at: () => 0,
-  lastChange: () => Number.NEGATIVE_INFINITY,
-  nextChange: () => Number.POSITIVE_INFINITY,
+  validFrom: () => Number.NEGATIVE_INFINITY,
+  validUntil: () => Number.POSITIVE_INFINITY,
   reduced: () => STILL
 };
 function finiteTime(what, t2) {
@@ -37858,18 +38264,18 @@ function firstReaching(near, reached) {
       lo = mid;
   }
 }
-function beat(holds3) {
-  if (holds3.length === 0)
-    throw new RangeError("a beat needs at least one hold");
-  holds3.forEach((hold2, i) => positiveSeconds(`beat hold ${i}`, hold2));
-  const period = holds3.reduce((sum, hold2) => sum + hold2, 0);
+function stepSequence(lengths) {
+  if (lengths.length === 0)
+    throw new RangeError("a step sequence needs at least one step");
+  lengths.forEach((seconds, i) => positiveSeconds(`step ${i}`, seconds));
+  const period = lengths.reduce((sum, seconds) => sum + seconds, 0);
   const starts = [];
   let elapsed = 0;
-  for (const hold2 of holds3) {
+  for (const seconds of lengths) {
     starts.push(elapsed);
-    elapsed += hold2;
+    elapsed += seconds;
   }
-  const own2 = [...holds3];
+  const own2 = [...lengths];
   const index = (into) => {
     let i = own2.length - 1;
     while (starts[i] > into)
@@ -37879,58 +38285,58 @@ function beat(holds3) {
   const boundary = (what, p2, i, t2) => walkUp(p2 * period + starts[i], (began) => {
     const { pass, into } = passAt(what, began, period);
     return index(into) === i && pass === p2;
-  }, () => `${what}: hold ${i} (${own2[i]} s) is finer than time resolves near t = ${t2}`);
+  }, () => `${what}: step ${i} (${own2[i]} s) is finer than time resolves near t = ${t2}`);
   return {
-    holds: own2,
+    steps: own2,
     period,
     at(t2) {
-      return index(wrapSeconds("Beat.at", t2, period));
+      return index(wrapSeconds("StepSequence.at", t2, period));
     },
-    lastChange(t2) {
-      const { pass, into } = passAt("Beat.lastChange", t2, period);
-      return boundary("Beat.lastChange", pass, index(into), t2);
+    validFrom(t2) {
+      const { pass, into } = passAt("StepSequence.validFrom", t2, period);
+      return boundary("StepSequence.validFrom", pass, index(into), t2);
     },
-    // The next hold's start, in the next pass when this hold is the last.
-    nextChange(t2) {
-      const { pass, into } = passAt("Beat.nextChange", t2, period);
+    // The next step's start, in the next pass when this step is the last.
+    validUntil(t2) {
+      const { pass, into } = passAt("StepSequence.validUntil", t2, period);
       const i = index(into);
       const last2 = i === own2.length - 1;
-      return boundary("Beat.nextChange", pass + (last2 ? 1 : 0), last2 ? 0 : i + 1, t2);
+      return boundary("StepSequence.validUntil", pass + (last2 ? 1 : 0), last2 ? 0 : i + 1, t2);
     },
     reduced: () => STILL
   };
 }
-var Phase = {
+var WrapMode = {
   /** 0 before `start`, rising to 1 over `duration` seconds, then held at 1. */
   once(start, duration2) {
     if (!Number.isFinite(start))
-      throw new RangeError(`Phase.once start must be finite, got ${start}`);
-    positiveSeconds("Phase.once duration", duration2);
+      throw new RangeError(`WrapMode.once start must be finite, got ${start}`);
+    positiveSeconds("WrapMode.once duration", duration2);
     return (t2) => Math.min(1, Math.max(0, (t2 - start) / duration2));
   },
   /** 0 → 1 every `period` seconds, wrapping back to 0; negative `t` wraps too. */
   loop(period) {
-    positiveSeconds("Phase.loop period", period);
-    return (t2) => wrapSeconds("Phase.loop", t2, period) / period;
+    positiveSeconds("WrapMode.loop period", period);
+    return (t2) => wrapSeconds("WrapMode.loop", t2, period) / period;
   },
   /** 0 → 1 → 0 every `period` seconds: there in the first half, back in the second. */
   pingPong(period) {
-    positiveSeconds("Phase.pingPong period", period);
-    const wrap2 = Phase.loop(period);
+    positiveSeconds("WrapMode.pingPong period", period);
+    const wrap2 = WrapMode.loop(period);
     return (t2) => 1 - Math.abs(2 * wrap2(t2) - 1);
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/measure.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/protocol.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/style.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/anchor.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/anchor.js
 init_globals();
 function shiftAnchor(anchor, cells) {
   return {
@@ -37950,33 +38356,52 @@ function levelOf(anchor, owner2) {
   return level;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/style.js
 var ATTRIBUTE_NAMES = [
   "bold",
   "dim",
   "italic",
-  "underline",
   "blink",
-  "blink2",
+  "rapidBlink",
   "reverse",
   "conceal",
   "strike",
-  "underline2",
   "frame",
   "encircle",
   "overline"
 ];
+var UNDERLINE_KINDS = ["single", "double", "curly", "dotted", "dashed"];
+var UNDERLINE = {
+  single: { sgr: "4", sub: 1, styled: false, spelling: "underline", after: "italic" },
+  double: { sgr: "21", sub: 2, styled: false, spelling: "doubleUnderline", after: "strike" },
+  curly: styledUnderline(3, "curlyUnderline"),
+  dotted: styledUnderline(4, "dottedUnderline"),
+  dashed: styledUnderline(5, "dashedUnderline")
+};
+function styledUnderline(sub2, spelling) {
+  return { sgr: `4:${sub2}`, sub: sub2, styled: true, spelling, after: "italic" };
+}
+function parseUnderline(option) {
+  if (option === true)
+    return "single";
+  if (option === false || option === void 0 || UNDERLINE_KINDS.includes(option))
+    return option;
+  throw new TypeError(`Style underline must be one of ${UNDERLINE_KINDS.join(", ")}, true or false, got ${JSON.stringify(option)}`);
+}
+var UNDERLINE_SPELLINGS = new Map([
+  ...UNDERLINE_KINDS.map((kind) => [UNDERLINE[kind].spelling, kind]),
+  ["u", "single"],
+  ["uu", "double"]
+]);
 var ATTRIBUTE_SGR = {
   bold: 1,
   dim: 2,
   italic: 3,
-  underline: 4,
   blink: 5,
-  blink2: 6,
+  rapidBlink: 6,
   reverse: 7,
   conceal: 8,
   strike: 9,
-  underline2: 21,
   frame: 51,
   encircle: 52,
   overline: 53
@@ -37985,13 +38410,23 @@ var ATTRIBUTE_SHORT_ALIASES = {
   b: "bold",
   d: "dim",
   i: "italic",
-  u: "underline",
   s: "strike",
   r: "reverse",
-  o: "overline",
-  uu: "underline2"
+  o: "overline"
 };
-var NEVER_CHANGES = { lastChange: Number.NEGATIVE_INFINITY, nextChange: Number.POSITIVE_INFINITY };
+var mark = (shape, side) => Object.freeze({ shape, side });
+var CARET_MARKS = {
+  block: { left: mark("block", "left"), right: mark("block", "right") },
+  underline: { left: mark("underline", "left"), right: mark("underline", "right") },
+  bar: { left: mark("bar", "left"), right: mark("bar", "right") }
+};
+function caretMarkOn(shape, side) {
+  return CARET_MARKS[shape][side];
+}
+var NEVER_CHANGES = { validFrom: Number.NEGATIVE_INFINITY, validUntil: Number.POSITIVE_INFINITY };
+function intersection(a, b) {
+  return { validFrom: Math.max(a.validFrom, b.validFrom), validUntil: Math.min(a.validUntil, b.validUntil) };
+}
 var StyleSyntaxError = class extends Error {
   constructor(message, options) {
     super(message, options);
@@ -38006,12 +38441,12 @@ var Style = class _Style {
   dim;
   italic;
   underline;
+  underlineColor;
   blink;
-  blink2;
+  rapidBlink;
   reverse;
   conceal;
   strike;
-  underline2;
   frame;
   encircle;
   overline;
@@ -38024,50 +38459,95 @@ var Style = class _Style {
    */
   anchor;
   /**
-   * The hold this style's cells are in, on the timeline of whoever drew the
-   * frame: since when what they show has been what it is (`lastChange`), and
-   * when it next changes (`nextChange`) — both `t` for a cell drawn by
+   * The drawing of a box these cells are the frame of (`Box.frame`), compared
+   * by identity. A frame is told by what drew it, never by its glyphs, as a
+   * strip's seam is (`JOIN`, `./strip.ts`): a box may draw its frame in blanks,
+   * and what it draws in ink an element's own content may draw too. It is a
+   * drawing and not a box, so two panels of one `ROUNDED` are two frames, and
+   * it is no `Anchor`: a frame's cells say whose they are and not where, since
+   * a table draws its top rule before it knows its height. It draws nothing.
+   */
+  boxFrame;
+  /**
+   * What drawing said of these cells' direction, compared by identity, as a
+   * link is a fact the encoder turns into bytes: `Segment` never holds a control
+   * the library wrote, so no cut of a row can unbalance one, and what survives a
+   * cut still names its stamp (`./seal.ts`). It draws nothing.
+   */
+  bidi;
+  /**
+   * These cells are where the terminal's own cursor stands, as this marks it: a
+   * painter that shows it (`Renderer.caret`, `./paint.ts`) puts it on the
+   * first such cell of the frame. It draws nothing — the painter is what turns
+   * it into bytes, as the encoder does a link — so a field drawn under a
+   * painter that shows no cursor draws its caret itself.
+   */
+  caret;
+  /**
+   * These cells hold no character: they are the insertion point past the
+   * text's end, a blank a field adds there, whether a caret stands on it or
+   * not. Ordering a row stands them at the level of the character before
+   * them, beside the last one typed, where UAX #9 would send a neutral to the
+   * paragraph's end (`./orient.ts`). A typed space is a character, so it is
+   * never one. It draws nothing.
+   */
+  textEnd;
+  /**
+   * These cells are a right-to-left row its text left unplaced (`RowEdge`),
+   * which `Segment.leadingFill` reads. Like an anchor, a position travelling
+   * up on the frame rather than an option travelling down. It draws nothing.
+   */
+  edge;
+  /**
+   * The validity interval this style's cells are in, on the timeline of whoever drew the
+   * frame: since when what they show has been what it is (`validFrom`), and
+   * when it next changes (`validUntil`) — both `t` for a cell drawn by
    * something that moves every frame, and `-Infinity`/`Infinity` for one
    * that never changes. It draws nothing. Whatever draws for a handed time
    * stamps its cells with it (`placedRender`, `Effected`), the stamp rides up
    * through every container as the anchor does (`./anchor.ts`), and whoever
-   * holds the composed frame reads it off (`Segment.nextChange`, and
-   * `Segment.lastChange` for a host running its timeline backwards), so a
+   * holds the composed frame reads it off (`Segment.validUntil`, and
+   * `Segment.validFrom` for a host running its timeline backwards), so a
    * host knows when to draw again without asking each container. Two styles
-   * laid together are in the intersection of their holds.
+   * laid together are in the intersection of their validity intervals.
    */
-  hold;
+  validity;
   constructor(options = {}) {
-    const hold2 = options.hold ?? NEVER_CHANGES;
-    const { lastChange, nextChange } = hold2;
-    if (!(nextChange > Number.NEGATIVE_INFINITY)) {
-      throw new RangeError(`Style nextChange must be a time in seconds or Infinity, got ${nextChange}`);
+    const validity = options.validity ?? NEVER_CHANGES;
+    const { validFrom, validUntil } = validity;
+    if (!(validUntil > Number.NEGATIVE_INFINITY)) {
+      throw new RangeError(`Style validUntil must be a time in seconds or Infinity, got ${validUntil}`);
     }
-    if (!(lastChange < Number.POSITIVE_INFINITY)) {
-      throw new RangeError(`Style lastChange must be a time in seconds or -Infinity, got ${lastChange}`);
+    if (!(validFrom < Number.POSITIVE_INFINITY)) {
+      throw new RangeError(`Style validFrom must be a time in seconds or -Infinity, got ${validFrom}`);
     }
-    this.hold = hold2;
+    this.validity = validity;
     this.color = resolveColor(options.color);
     this.bgcolor = resolveBackground(options.bgcolor);
     this.bold = options.bold;
     this.dim = options.dim;
     this.italic = options.italic;
-    this.underline = options.underline;
+    this.underline = parseUnderline(options.underline);
+    this.underlineColor = resolveColor(options.underlineColor);
     this.blink = options.blink;
-    this.blink2 = options.blink2;
+    this.rapidBlink = options.rapidBlink;
     this.reverse = options.reverse;
     this.conceal = options.conceal;
     this.strike = options.strike;
-    this.underline2 = options.underline2;
     this.frame = options.frame;
     this.encircle = options.encircle;
     this.overline = options.overline;
     this.link = options.link || void 0;
     this.meta = options.meta;
     this.anchor = options.anchor;
+    this.boxFrame = options.boxFrame;
+    this.bidi = options.bidi;
+    this.caret = options.caret;
+    this.textEnd = options.textEnd;
+    this.edge = options.edge;
   }
   get isNull() {
-    return this.color === void 0 && this.bgcolor === void 0 && this.bold === void 0 && this.dim === void 0 && this.italic === void 0 && this.underline === void 0 && this.blink === void 0 && this.blink2 === void 0 && this.reverse === void 0 && this.conceal === void 0 && this.strike === void 0 && this.underline2 === void 0 && this.frame === void 0 && this.encircle === void 0 && this.overline === void 0 && this.link === void 0 && this.meta === void 0 && this.anchor === void 0 && this.hold.nextChange === Number.POSITIVE_INFINITY && this.hold.lastChange === Number.NEGATIVE_INFINITY;
+    return this.color === void 0 && this.bgcolor === void 0 && this.bold === void 0 && this.dim === void 0 && this.italic === void 0 && this.underline === void 0 && this.underlineColor === void 0 && this.blink === void 0 && this.rapidBlink === void 0 && this.reverse === void 0 && this.conceal === void 0 && this.strike === void 0 && this.frame === void 0 && this.encircle === void 0 && this.overline === void 0 && this.link === void 0 && this.meta === void 0 && this.anchor === void 0 && this.boxFrame === void 0 && this.bidi === void 0 && this.caret === void 0 && this.textEnd === void 0 && this.edge === void 0 && this.validity.validUntil === Number.POSITIVE_INFINITY && this.validity.validFrom === Number.NEGATIVE_INFINITY;
   }
   get transparentBackground() {
     return this.bgcolor === void 0 || this.bgcolor.isDefault;
@@ -38085,7 +38565,7 @@ var Style = class _Style {
     return new _Style({ ...this, ...overrides });
   }
   get withoutColor() {
-    return this.with({ color: void 0, bgcolor: void 0 });
+    return this.with({ color: void 0, bgcolor: void 0, underlineColor: void 0 });
   }
   // [LAW:types-are-the-program] Structural clone helper — pure rearrangement
   // of fields, no policy. Sanitization of the URL is the trust boundary's
@@ -38103,24 +38583,44 @@ var Style = class _Style {
   withAnchor(anchor) {
     return this.with({ anchor });
   }
+  /** The same look, as the frame of the drawing `boxFrame` names, or of none. */
+  withBoxFrame(boxFrame) {
+    return this.with({ boxFrame });
+  }
+  /** The same look, its cells' direction as `bidi` says. */
+  withBidi(bidi) {
+    return this.with({ bidi });
+  }
+  /** The same look, the terminal's cursor standing on its cells as `caret` marks it, or not. */
+  withCaret(caret) {
+    return this.with({ caret });
+  }
+  /** The same look, its cells the insertion point past the text's end (`textEnd`). */
+  get asTextEnd() {
+    return this.with({ textEnd: true });
+  }
+  /** The same look, its cells the unplaced right-to-left row `edge` names, or placed. */
+  withEdge(edge) {
+    return this.with({ edge });
+  }
   /** The style's text attributes, each as it sets it. */
   get attributes() {
-    return Object.fromEntries(ATTRIBUTE_NAMES.map((name) => [name, this[name]]));
+    return { ...Object.fromEntries(ATTRIBUTE_NAMES.map((name) => [name, this[name]])), underline: this.underline };
   }
   /**
    * The same style with each attribute `attributes` names set as it says —
    * on, off, or unset — and every other field as it was.
    */
   withAttributes(attributes) {
-    return this.with(Object.fromEntries(ATTRIBUTE_NAMES.filter((name) => name in attributes).map((name) => [name, attributes[name]])));
+    return this.with(Object.fromEntries([...ATTRIBUTE_NAMES, "underline"].filter((name) => name in attributes).map((name) => [name, attributes[name]])));
   }
   /**
    * This style with its motion taken out, what reduced motion draws: `blink`
-   * and `blink2`, the motion a terminal makes on its own, unset, and every
+   * and `rapidBlink`, the motion a terminal makes on its own, unset, and every
    * other field as it was. A style that does not blink is its own.
    */
   reduced() {
-    return this.blink || this.blink2 ? this.withAttributes({ blink: void 0, blink2: void 0 }) : this;
+    return this.blink || this.rapidBlink ? this.withAttributes({ blink: void 0, rapidBlink: void 0 }) : this;
   }
   /**
    * This style on the cell `cells` to the right: its anchor shifted along its
@@ -38144,30 +38644,34 @@ var Style = class _Style {
       dim: other.dim ?? this.dim,
       italic: other.italic ?? this.italic,
       underline: other.underline ?? this.underline,
+      underlineColor: other.underlineColor ?? this.underlineColor,
       blink: other.blink ?? this.blink,
-      blink2: other.blink2 ?? this.blink2,
+      rapidBlink: other.rapidBlink ?? this.rapidBlink,
       reverse: other.reverse ?? this.reverse,
       conceal: other.conceal ?? this.conceal,
       strike: other.strike ?? this.strike,
-      underline2: other.underline2 ?? this.underline2,
       frame: other.frame ?? this.frame,
       encircle: other.encircle ?? this.encircle,
       overline: other.overline ?? this.overline,
       link: other.link ?? this.link,
       meta: other.meta && this.meta ? { ...this.meta, ...other.meta } : other.meta ?? this.meta,
       anchor: other.anchor ?? this.anchor,
-      // Cells under both change when either does: the sooner, and have been
-      // what they are since the later — the intersection of the two holds.
-      hold: { lastChange: Math.max(this.hold.lastChange, other.hold.lastChange), nextChange: Math.min(this.hold.nextChange, other.hold.nextChange) }
+      boxFrame: other.boxFrame ?? this.boxFrame,
+      bidi: other.bidi ?? this.bidi,
+      caret: other.caret ?? this.caret,
+      textEnd: other.textEnd ?? this.textEnd,
+      edge: other.edge ?? this.edge,
+      // Cells under both change when either does.
+      validity: intersection(this.validity, other.validity)
     });
   }
   equals(other) {
     if (this === other)
       return true;
-    return this.color?.name === other.color?.name && this.bgcolor?.name === other.bgcolor?.name && this.bold === other.bold && this.dim === other.dim && this.italic === other.italic && this.underline === other.underline && this.blink === other.blink && this.blink2 === other.blink2 && this.reverse === other.reverse && this.conceal === other.conceal && this.strike === other.strike && this.underline2 === other.underline2 && this.frame === other.frame && this.encircle === other.encircle && this.overline === other.overline && this.link === other.link && anchorsEqual(this.anchor, other.anchor) && this.hold.nextChange === other.hold.nextChange && this.hold.lastChange === other.hold.lastChange;
+    return this.color?.name === other.color?.name && this.bgcolor?.name === other.bgcolor?.name && this.bold === other.bold && this.dim === other.dim && this.italic === other.italic && this.underline === other.underline && this.underlineColor?.name === other.underlineColor?.name && this.blink === other.blink && this.rapidBlink === other.rapidBlink && this.reverse === other.reverse && this.conceal === other.conceal && this.strike === other.strike && this.frame === other.frame && this.encircle === other.encircle && this.overline === other.overline && this.link === other.link && anchorsEqual(this.anchor, other.anchor) && this.boxFrame === other.boxFrame && this.bidi === other.bidi && this.caret === other.caret && this.textEnd === other.textEnd && this.edge === other.edge && this.validity.validUntil === other.validity.validUntil && this.validity.validFrom === other.validity.validFrom;
   }
   /**
-   * The colours this style puts on screen at `colorSystem`: each flattened
+   * The colors this style puts on screen at `colorSystem`: each flattened
    * onto what lies beneath it — the background onto the terminal's black, the
    * foreground onto that background — then downgraded to the depth. The one
    * account of what a style draws: `toSgrCodes` encodes exactly these, and a
@@ -38178,11 +38682,18 @@ var Style = class _Style {
     const bgFlat = this.bgcolor?.flattenAlpha(surface);
     const fgSubstrate = bgFlat?.getTruecolor(void 0, false) ?? surface;
     const fgFlat = this.color?.flattenAlpha(fgSubstrate);
+    const underlineFlat = this.underlineColor?.flattenAlpha(fgSubstrate);
     const at = (c) => colorSystem !== void 0 ? c.downgrade(colorSystem) : c;
     return {
       color: fgFlat === void 0 ? void 0 : at(fgFlat),
-      bgcolor: bgFlat === void 0 ? void 0 : at(bgFlat)
+      bgcolor: bgFlat === void 0 ? void 0 : at(bgFlat),
+      underlineColor: underlineFlat === void 0 ? void 0 : at(underlineFlat)
     };
+  }
+  /** The underline `support` draws for this style's: a kind it cannot draw is a single one. */
+  drawnUnderline(support) {
+    const kind = this.underline || void 0;
+    return kind === void 0 || support.styles || !UNDERLINE[kind].styled ? kind : "single";
   }
   /**
    * Returns the SGR parameter list this style emits (e.g. `"1;31;48;2;0;0;255"`),
@@ -38192,20 +38703,32 @@ var Style = class _Style {
    *
    * [LAW:one-source-of-truth] One computation of SGR codes.
    */
-  toSgrCodes(colorSystem) {
+  toSgrCodes(colorSystem, underlines = ALL_UNDERLINES) {
     if (this.isNull)
       return "";
     const drawn = this.drawnColors(colorSystem);
-    return [
-      ...ATTRIBUTE_NAMES.filter((name) => this[name] === true).map((name) => `${ATTRIBUTE_SGR[name]}`),
-      ...drawn.color?.getAnsiCodes(true) ?? [],
-      ...drawn.bgcolor?.getAnsiCodes(false) ?? []
-    ].join(";");
+    const underline = this.drawnUnderline(underlines);
+    const after = underline === void 0 ? void 0 : UNDERLINE[underline].after;
+    const codes = [];
+    for (const name of ATTRIBUTE_NAMES) {
+      if (this[name] === true)
+        codes.push(`${ATTRIBUTE_SGR[name]}`);
+      if (name === after)
+        codes.push(UNDERLINE[underline].sgr);
+    }
+    if (drawn.color)
+      codes.push(...drawn.color.getAnsiCodes(true));
+    if (drawn.bgcolor)
+      codes.push(...drawn.bgcolor.getAnsiCodes(false));
+    if (underlines.color && underline !== void 0 && drawn.underlineColor !== void 0) {
+      codes.push(drawn.underlineColor.getUnderlineCode());
+    }
+    return codes.join(";");
   }
   /**
    * The look as a canonical string that round-trips through `Style.parse()`:
-   * colours, attributes and the link, which is all a style string can spell.
-   * What a style carries beyond its look — `meta`, `anchor`, `hold` —
+   * colors, attributes and the link, which is all a style string can spell.
+   * What a style carries beyond its look — `meta`, `anchor`, `boxFrame`, `bidi`, `caret`, `textEnd`, `edge`, `validity` —
    * has no spelling and is not here, so two styles that differ only there
    * read alike; `equals` tells them apart.
    */
@@ -38217,14 +38740,20 @@ var Style = class _Style {
       if (this[name] === false)
         parts.push(`not ${name}`);
     }
+    if (this.underline === false)
+      parts.push(`not ${UNDERLINE.single.spelling}`);
     for (const name of ATTRIBUTE_NAMES) {
       if (this[name] === true)
         parts.push(name);
     }
+    if (this.underline)
+      parts.push(UNDERLINE[this.underline].spelling);
     if (this.color)
       parts.push(this.color.name);
     if (this.bgcolor)
       parts.push(`on ${this.bgcolor.name}`);
+    if (this.underlineColor)
+      parts.push(`${UNDERLINE_COLOR_WORD} ${this.underlineColor.name}`);
     if (this.link)
       parts.push(`link ${this.link}`);
     return parts.join(" ") || "none";
@@ -38322,7 +38851,10 @@ var Theme = class {
   }
 };
 var ATTRIBUTE_SET = new Set(ATTRIBUTE_NAMES);
-var FOREGROUND_WORDS = ["not", "on", "link", ...ATTRIBUTE_NAMES, ...COLOR_NAMES];
+var UNDERLINE_COLOR_WORD = "underlineColor";
+var UNDERLINE_WORDS = UNDERLINE_KINDS.map((kind) => UNDERLINE[kind].spelling);
+var NEGATABLE_WORDS = [...ATTRIBUTE_NAMES, ...UNDERLINE_WORDS];
+var FOREGROUND_WORDS = ["not", "on", "link", UNDERLINE_COLOR_WORD, ...NEGATABLE_WORDS, ...COLOR_NAMES];
 function editDistance(a, b) {
   let before = [];
   let previous2 = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -38365,11 +38897,33 @@ function parseStyleDefinition(definition) {
       if (!next2) {
         throw new StyleSyntaxError(`Expected attribute after "not" in style definition`);
       }
+      i++;
+      const negated = UNDERLINE_SPELLINGS.get(next2);
+      if (negated !== void 0) {
+        if (opts.underline === void 0 || opts.underline === false || opts.underline === true || opts.underline === negated)
+          opts.underline = false;
+        continue;
+      }
       const attrName = ATTRIBUTE_SHORT_ALIASES[next2] ?? next2;
       if (!ATTRIBUTE_SET.has(attrName)) {
-        throw new StyleSyntaxError(`Invalid attribute: "${next2}"${nearMiss(next2, ATTRIBUTE_NAMES)}`);
+        throw new StyleSyntaxError(`Invalid attribute: "${next2}"${nearMiss(next2, NEGATABLE_WORDS)}`);
       }
       opts[attrName] = false;
+      continue;
+    }
+    if (token === UNDERLINE_COLOR_WORD) {
+      i++;
+      const next2 = tokens[i];
+      if (!next2) {
+        throw new StyleSyntaxError(`Expected color after "${UNDERLINE_COLOR_WORD}" in style definition`);
+      }
+      opts.underlineColor = parseStyleColor(next2, "Invalid underline color", COLOR_NAMES);
+      i++;
+      continue;
+    }
+    const underline = UNDERLINE_SPELLINGS.get(token);
+    if (underline !== void 0) {
+      opts.underline = underline;
       i++;
       continue;
     }
@@ -38419,16 +38973,16 @@ var DEFAULT_STYLES = {
   reset: new Style({
     color: ColorSpec.default(),
     bgcolor: ColorSpec.default(),
+    underlineColor: ColorSpec.default(),
     bold: false,
     dim: false,
     italic: false,
     underline: false,
     blink: false,
-    blink2: false,
+    rapidBlink: false,
     reverse: false,
     conceal: false,
     strike: false,
-    underline2: false,
     frame: false,
     encircle: false,
     overline: false
@@ -38438,11 +38992,14 @@ var DEFAULT_STYLES = {
   italic: new Style({ italic: true }),
   underline: new Style({ underline: true }),
   blink: new Style({ blink: true }),
-  blink2: new Style({ blink2: true }),
+  rapidBlink: new Style({ rapidBlink: true }),
   reverse: new Style({ reverse: true }),
   conceal: new Style({ conceal: true }),
   strike: new Style({ strike: true }),
-  underline2: new Style({ underline2: true }),
+  doubleUnderline: new Style({ underline: "double" }),
+  curlyUnderline: new Style({ underline: "curly" }),
+  dottedUnderline: new Style({ underline: "dotted" }),
+  dashedUnderline: new Style({ underline: "dashed" }),
   frame: new Style({ frame: true }),
   encircle: new Style({ encircle: true }),
   overline: new Style({ overline: true }),
@@ -38507,9 +39064,9 @@ var DEFAULT_STYLES = {
   "syntax.number": Style.parse("cyan"),
   "syntax.comment": Style.parse("dim italic"),
   "syntax.line_number": Style.parse("dim"),
-  // Ink and ground both from the fixed 256-colour greys: the terminal theme's
+  // Ink and ground both from the fixed 256-color greys: the terminal theme's
   // own foreground is dark on a light theme and would vanish on grey27. At 16
-  // colours `Syntax` draws it without the pair (`groundedStyle`).
+  // colors `Syntax` draws it without the pair (`groundedStyle`).
   "syntax.line_number.highlight": Style.parse("bold grey93 on grey27"),
   // Markdown
   "markdown.h1": Style.parse("bold underline"),
@@ -38519,7 +39076,7 @@ var DEFAULT_STYLES = {
   "markdown.h5": Style.parse("italic"),
   "markdown.h6": Style.parse("dim"),
   // A fixed cyan, not the theme's: `cyan` is dark enough on some themes to
-  // sink into grey11. Bold, as Rich's is: at 16 colours a renderable draws it
+  // sink into grey11. Bold, as Rich's is: at 16 colors a renderable draws it
   // without its pair (`groundedStyle`), and bold is what still marks code.
   "markdown.code": Style.parse("bold dark_turquoise on grey11"),
   "markdown.em": Style.parse("italic"),
@@ -38613,7 +39170,7 @@ function anchorsEqual(a, b) {
   return a.owner === b.owner && a.row === b.row && a.col === b.col && anchorsEqual(a.inner, b.inner);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/protocol.js
 var isAscii = (text6) => /^[\x00-\x7F]*$/.test(text6);
 function drawable(options, chosen, ascii2, glyphs = String) {
   return options.asciiOnly === true && !isAscii(glyphs(chosen)) ? ascii2 : chosen;
@@ -38679,13 +39236,13 @@ function withinPass(phase, drawn) {
 var ITERATOR_PROTOTYPE = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
 function render(renderable, options) {
   const opens = active === void 0;
-  const presence2 = drawsNothing(options) ? "held" : "drawn";
-  const { phase, drawing: drawing2 } = presence2 === "drawn" ? { phase: phaseHere(), drawing: options } : holding(options);
+  const visibility = drawsNothing(options) ? "hidden" : "visible";
+  const { phase, drawing: drawing2 } = visibility === "visible" ? { phase: phaseHere(), drawing: options } : hiding(options);
   const drawn = runIn(phase, () => {
-    options.onPresent?.(renderable, presence2);
+    options.onVisibility?.(renderable, visibility);
     return renderable.render(drawing2);
   });
-  if (presence2 === "held") {
+  if (visibility === "hidden") {
     runIn(phase, () => {
       for (const _ of drawn)
         ;
@@ -38694,18 +39251,23 @@ function render(renderable, options) {
   }
   return opens ? withinPass(phase, drawn) : drawn;
 }
-function holding(options) {
-  const { onPresent } = options;
+function hiding(options) {
+  const { onVisibility, onReads } = options;
   return {
     phase: { pass: phaseHere().pass, effects: [] },
-    drawing: { ...options, maxWidth: 0, onPresent: onPresent && ((content) => onPresent(content, "held")) }
+    drawing: {
+      ...options,
+      maxWidth: 0,
+      onVisibility: onVisibility && ((content) => onVisibility(content, "hidden")),
+      onReads: onReads && ((t2, key) => onReads(t2, key, NEVER_CHANGES))
+    }
   };
 }
 function measure2(measurable, options) {
   return runIn({ pass: phaseHere().pass, effects: [] }, () => measurable.measure(measuring(options)));
 }
 function measuring(options) {
-  return { ...options, onPresent: void 0 };
+  return { ...options, onVisibility: void 0, onReads: void 0 };
 }
 function withBoundedWidth(options, self2) {
   const parsed2 = withCellWidth(options);
@@ -38724,7 +39286,7 @@ function isMeasurable(obj) {
   return typeof obj === "object" && obj !== null && "measure" in obj && typeof obj.measure === "function";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/measure.js
 var Measurement = class _Measurement {
   minimum;
   maximum;
@@ -38777,7 +39339,7 @@ var Measurement = class _Measurement {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/segment.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/segment.js
 init_globals();
 var ControlType;
 (function(ControlType2) {
@@ -38864,30 +39426,30 @@ var Segment = class _Segment {
   }
   /**
    * When what `segments` show next changes, in seconds on the timeline of
-   * whoever drew them: the soonest `Style.hold` among them, read off
+   * whoever drew them: the soonest `Style.validity` among them, read off
    * the composed frame the way `anchorAt` reads an owner — `t` itself for a
    * frame something in moves every frame, `Infinity` for one that never
    * changes. What a host that drew the frame at `t` asks before drawing
    * again: a frame of frames answers the next frame's start, a transition
    * `t` until it is done, still content never.
    */
-  static nextChange(segments) {
+  static validUntil(segments) {
     let soonest = Number.POSITIVE_INFINITY;
     for (const segment of segments)
-      soonest = Math.min(soonest, segment.style?.hold.nextChange ?? Number.POSITIVE_INFINITY);
+      soonest = Math.min(soonest, segment.style?.validity.validUntil ?? Number.POSITIVE_INFINITY);
     return soonest;
   }
   /**
    * Since when what `segments` show has been what it is, on the same
-   * timeline: the latest `Style.hold` among them, the other end of the
-   * hold `nextChange` reads — `t` for a frame something in moves every
+   * timeline: the latest `Style.validity` among them, the other end of the
+   * validity interval `validUntil` reads — `t` for a frame something in moves every
    * frame, `-Infinity` for one that always was. What a host running its
    * timeline backwards asks before drawing again.
    */
-  static lastChange(segments) {
+  static validFrom(segments) {
     let latest = Number.NEGATIVE_INFINITY;
     for (const segment of segments)
-      latest = Math.max(latest, segment.style?.hold.lastChange ?? Number.NEGATIVE_INFINITY);
+      latest = Math.max(latest, segment.style?.validity.validFrom ?? Number.NEGATIVE_INFINITY);
     return latest;
   }
   /**
@@ -39003,6 +39565,65 @@ var Segment = class _Segment {
     }
     return result;
   }
+  /**
+   * The blank cells that go before `line` in a row `width` wide: when every
+   * cell of it is one right-to-left row its text left unplaced (`Style.edge`),
+   * as many as stand it at its start edge in the width that text laid it out
+   * in, and otherwise none. Pieces of no cells say nothing either way.
+   * Whoever fills a row places a right-to-left one alike through this, and no
+   * option travels down to tell it.
+   */
+  static leadingFill(line, width) {
+    const edge = _Segment.rowEdge(line);
+    return edge === void 0 ? 0 : Math.max(Math.min(edge.width, width) - edge.length, 0);
+  }
+  /**
+   * The unplaced right-to-left row `line` is (`Style.edge`): every cell of it
+   * one stamp's, and as many cells as its text drew, so a window or crop cut
+   * from the row is not it. Otherwise none.
+   * [LAW:single-enforcer] The one reader of the stamp.
+   */
+  static rowEdge(line) {
+    let edge;
+    let length = 0;
+    for (const segment of line) {
+      const cells = segment.cellLength;
+      if (cells === 0)
+        continue;
+      if (segment.style?.edge === void 0 || edge !== void 0 && segment.style.edge !== edge)
+        return void 0;
+      edge = segment.style.edge;
+      length += cells;
+    }
+    return edge?.length === length ? edge : void 0;
+  }
+  /** `line` as the unplaced right-to-left row `edge` names, or as placed when it names none: a composed row that stands as one. */
+  static stamped(line, edge) {
+    return line.map((segment) => segment.style?.edge === edge ? segment : new _Segment(segment.text, (segment.style ?? NULL_STYLE).withEdge(edge), segment.control));
+  }
+  /**
+   * `segments` as rows their holder has placed itself — a strip's items set
+   * side by side, a `Pretty`'s values at their indent — so no filler moves a
+   * right-to-left one to its start edge (`leadingFill`).
+   */
+  static *settled(segments) {
+    for (const segment of segments) {
+      yield segment.style?.edge === void 0 ? segment : new _Segment(segment.text, segment.style.withEdge(void 0), segment.control);
+    }
+  }
+  /**
+   * `line` as a row `width` wide that its holder fills: its `leadingFill` in
+   * `style` before it, then padded or cropped to `width` as `adjustLineLength`
+   * does.
+   */
+  static fillRow(line, width, style) {
+    return _Segment.adjustLineLength(_Segment.withLeadingFill(line, width, style), width, style);
+  }
+  /** `line` with its `leadingFill` before it in `style`, and nothing after: a row its holder places and does not pad. */
+  static withLeadingFill(line, width, style) {
+    const lead = _Segment.leadingFill(line, width);
+    return lead === 0 ? line : [new _Segment(" ".repeat(lead), style), ...line];
+  }
   // --- Bounding output to a width ---
   //
   // Two primitives, because containers ask two different questions of content.
@@ -39060,8 +39681,8 @@ var Segment = class _Segment {
         used += cellLen(piece);
         parts[i] = piece;
       }
-      const cropped = parts.join("\n");
-      yield cropped === segment.text ? segment : new _Segment(cropped, segment.style);
+      const cropped2 = parts.join("\n");
+      yield cropped2 === segment.text ? segment : new _Segment(cropped2, segment.style);
     }
   }
   /**
@@ -39070,6 +39691,16 @@ var Segment = class _Segment {
    */
   static splitAndCropLines(segments, width) {
     return _Segment.splitLines(segments).map((line) => _Segment.adjustLineLength(line, width));
+  }
+  /**
+   * The plain text of one line of segments, in the coordinate system
+   * `divideLine` and `Segment.divide` share: cell offsets into the styled line
+   * are cell offsets into this string. [LAW:one-source-of-truth] for that
+   * correspondence — the offsets are found in this text and applied to the
+   * segments it came from.
+   */
+  static plainOf(line) {
+    return line.map((segment) => segment.text).join("");
   }
   /**
    * Returns total cell width of a line. Ignores control segments.
@@ -39187,7 +39818,7 @@ var Segment = class _Segment {
    */
   static divide(segments, cuts) {
     if (cuts.length === 0)
-      return [segments];
+      return [[...segments]];
     const sections = [[]];
     let offset = 0;
     let next2 = 0;
@@ -39275,21 +39906,41 @@ function stylesEqual(a, b) {
     return false;
   return a.equals(b);
 }
+function rowClusters(pieces) {
+  const out = [];
+  const flush = (text6) => {
+    for (const cluster of graphemes(text6))
+      out.push(cluster);
+  };
+  let stretch = "";
+  let atEnd;
+  for (const { text: text6, style } of pieces) {
+    const end = style?.textEnd === true;
+    if (end !== atEnd) {
+      flush(stretch);
+      stretch = "";
+      atEnd = end;
+    }
+    stretch += text6;
+  }
+  flush(stretch);
+  return out;
+}
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/animation.js
-function shownAt(animation, t2, motion) {
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/animation.js
+function shownAt(animation2, t2, motion) {
   const reduced = motion.reducedMotion === true;
-  const drawn = reduced ? animation.reduced() : animation;
-  return { value: drawn.at(t2), nextChange: drawn.nextChange(t2), drawn, reduced };
+  const drawn = reduced ? animation2.reduced() : animation2;
+  return { value: drawn.at(t2), drawn, reduced };
 }
-function holdOf(shown, t2) {
-  return { lastChange: shown.drawn.lastChange(t2), nextChange: shown.nextChange };
+function validityOf(shown, t2, moves) {
+  return { validFrom: shown.drawn.validFrom(t2, moves), validUntil: shown.drawn.validUntil(t2, moves) };
 }
-function stamp(hold2) {
-  return new Style({ hold: hold2 });
+function stampValidity(validity) {
+  return new Style({ validity });
 }
-function stampFrame(segments, hold2) {
-  return Segment.applyStyle(segments, stamp(hold2));
+function stampValidityFrame(segments, validity) {
+  return Segment.applyStyle(segments, stampValidity(validity));
 }
 function frameTimeOf(options) {
   return options.frame?.time ?? 0;
@@ -39299,22 +39950,30 @@ function drawable2(value) {
     throw new TypeError("an Animation is drawn only when its values are renderables; place what it maps to (Animation.map)");
   return value;
 }
-function* placed(animation, options, draw2) {
+function* placed(animation2, options, draw2) {
   const t2 = frameTimeOf(options);
-  const shown = shownAt(animation, t2, options);
-  const hold2 = holdOf(shown, t2);
-  options.onHold?.(hold2);
-  yield* stampFrame(draw2(shown.value), hold2);
+  const shown = shownAt(animation2, t2, options);
+  const said3 = /* @__PURE__ */ new Map();
+  const part = (at, key) => `${at} ${key}`;
+  const onReads = (at, key, validity) => {
+    const known = said3.get(part(at, key));
+    said3.set(part(at, key), known === void 0 ? validity : intersection(known, validity));
+    options.onReads?.(at, key, validity);
+  };
+  const segments = [...draw2(shown.value, { ...options, onReads })];
+  options.onValidity?.(validityOf(shown, t2, UNLAID));
+  yield* stampValidityFrame(segments, validityOf(shown, t2, (at, key) => said3.get(part(at, key))));
 }
-function placedRender(animation, options) {
-  return placed(animation, options, (value) => render(drawable2(value), options));
+function placedRender(animation2, options) {
+  return placed(animation2, options, (value, drawing2) => render(drawable2(value), drawing2));
 }
-function placedMeasure(animation, options) {
+function placedMeasure(animation2, options) {
   const t2 = frameTimeOf(options);
-  const shown = shownAt(animation, t2, options);
-  options.onHold?.(holdOf(shown, t2));
+  const shown = shownAt(animation2, t2, options);
+  options.onValidity?.(validityOf(shown, t2, UNLAID));
   return Measurement.get(options, drawable2(shown.value));
 }
+var UNLAID = () => NEVER_CHANGES;
 function membersOf(source) {
   const copy2 = {};
   for (let layer = source; layer !== null && layer !== Object.prototype; layer = Object.getPrototypeOf(layer)) {
@@ -39352,12 +40011,12 @@ var Animation = {
    * once. An early answer the contract allows is a finite one, so `Infinity`
    * is only ever a true never.
    */
-  done(animation, t2) {
-    return animation.nextChange(t2) === Number.POSITIVE_INFINITY;
+  done(animation2, t2) {
+    return animation2.validUntil(t2) === Number.POSITIVE_INFINITY;
   },
   /** `value` at every time, never changing. */
   constant(value) {
-    const still = Animation.of({ at: () => value, nextChange: () => Number.POSITIVE_INFINITY, lastChange: () => Number.NEGATIVE_INFINITY, reduced: () => still });
+    const still = Animation.of({ at: () => value, validUntil: () => Number.POSITIVE_INFINITY, validFrom: () => Number.NEGATIVE_INFINITY, reduced: () => still });
     return still;
   },
   /**
@@ -39367,8 +40026,8 @@ var Animation = {
   cut(before, after) {
     const cut = Animation.of({
       at: (t2) => t2 < 0 ? before : after,
-      nextChange: (t2) => t2 < 0 ? 0 : Number.POSITIVE_INFINITY,
-      lastChange: (t2) => t2 < 0 ? Number.NEGATIVE_INFINITY : 0,
+      validUntil: (t2) => t2 < 0 ? 0 : Number.POSITIVE_INFINITY,
+      validFrom: (t2) => t2 < 0 ? Number.NEGATIVE_INFINITY : 0,
       reduced: () => cut
     });
     return cut;
@@ -39380,7 +40039,7 @@ var Animation = {
    * it says its own end (`transition`, `../renderables/effects.ts`).
    */
   continuous(at) {
-    return Animation.of({ at, nextChange: (t2) => t2, lastChange: (t2) => t2, reduced: () => Animation.constant(at(0)) });
+    return Animation.of({ at, validUntil: (t2) => t2, validFrom: (t2) => t2, reduced: () => Animation.constant(at(0)) });
   },
   /**
    * The time itself, in seconds, moving at every moment: what a clock, a
@@ -39391,19 +40050,19 @@ var Animation = {
    * [LAW:types-are-the-program]
    */
   time() {
-    const time = Animation.of({ at: (t2) => t2, nextChange: (t2) => t2, lastChange: (t2) => t2, reduced: () => time });
+    const time = Animation.of({ at: (t2) => t2, validUntil: (t2) => t2, validFrom: (t2) => t2, reduced: () => time });
     return time;
   },
   /**
    * `animation`'s value through `f`, changing when it does. Two values `f`
    * maps alike make an early answer, which the contract allows.
    */
-  map(animation, f) {
+  map(animation2, f) {
     return Animation.of({
-      at: (t2) => f(animation.at(t2)),
-      nextChange: (t2) => animation.nextChange(t2),
-      lastChange: (t2) => animation.lastChange(t2),
-      reduced: () => Animation.map(animation.reduced(), f)
+      at: (t2) => f(animation2.at(t2)),
+      validUntil: (t2, moves) => animation2.validUntil(t2, moves),
+      validFrom: (t2, moves) => animation2.validFrom(t2, moves),
+      reduced: () => Animation.map(animation2.reduced(), f)
     });
   },
   /**
@@ -39416,41 +40075,46 @@ var Animation = {
     return Animation.of({
       // [LAW:types-are-the-program] Each value at its own place in the tuple,
       // which `map` cannot say of its array.
-      at: (t2) => animations.map((animation) => animation.at(t2)),
+      at: (t2) => animations.map((animation2) => animation2.at(t2)),
       // A fold, not a spread: a stagger over a table's rows is a list as long
       // as the table, past what an engine takes as arguments.
-      nextChange: (t2) => animations.reduce((soonest, animation) => Math.min(soonest, animation.nextChange(t2)), Number.POSITIVE_INFINITY),
-      lastChange: (t2) => animations.reduce((latest, animation) => Math.max(latest, animation.lastChange(t2)), Number.NEGATIVE_INFINITY),
-      reduced: () => Animation.all(animations.map((animation) => animation.reduced()))
+      validUntil: (t2, moves) => animations.reduce((soonest, animation2) => Math.min(soonest, animation2.validUntil(t2, moves)), Number.POSITIVE_INFINITY),
+      validFrom: (t2, moves) => animations.reduce((latest, animation2) => Math.max(latest, animation2.validFrom(t2, moves)), Number.NEGATIVE_INFINITY),
+      reduced: () => Animation.all(animations.map((animation2) => animation2.reduced()))
     });
   },
   /**
-   * `animation` sampled once a hold of `beat`: within a hold, its value at
-   * the hold's start, and at each hold's start it moves on. It changes at the
-   * first hold's start the sampled animation has moved by: the end of this
-   * hold for one that moves every moment, the hold its next change falls in
+   * `animation` sampled once a step of `stepSequence`: within a step, its value at
+   * the step's start, and at each step's start it moves on. It changes at the
+   * first step's start the sampled animation has moved by: the end of this
+   * step for one that moves every moment, the step its next change falls in
    * for one that holds longer, and never for one that never changes again.
    * The answer is read off what the animation says, never a comparison of
-   * values, so one that is back on the same value by the next hold still
-   * turns the beat there, an early answer the contract allows.
+   * values, so one that is back on the same value by the next step still
+   * turns the step there, an early answer the contract allows.
    * [LAW:one-source-of-truth] The one stepping rule, for an effect's frames
    * and a transition's schedule alike.
    */
-  onBeat(animation, beat2) {
+  sampleAndHold(animation2, stepSequence2) {
     return Animation.of({
-      at: (t2) => animation.at(beat2.lastChange(t2)),
-      nextChange(t2) {
-        const moved = animation.nextChange(beat2.lastChange(t2));
+      at: (t2) => animation2.at(stepSequence2.validFrom(t2)),
+      validUntil(t2, moves) {
+        const moved = animation2.validUntil(stepSequence2.validFrom(t2), moves);
         if (moved === Number.POSITIVE_INFINITY)
           return moved;
-        const end = beat2.nextChange(t2);
-        return moved <= end ? end : beat2.lastChange(moved) === moved ? moved : beat2.nextChange(moved);
+        const end = stepSequence2.validUntil(t2);
+        return moved <= end ? end : stepSequence2.validFrom(moved) === moved ? moved : stepSequence2.validUntil(moved);
       },
-      // The value held now began at this hold's start at the latest: an early
-      // answer where the animation had not moved by it, which the contract allows.
-      lastChange: (t2) => beat2.lastChange(t2),
-      // Reduced, nothing moves between beats, so there is nothing to sample on them.
-      reduced: () => animation.reduced()
+      // The value held now began at this step's start at the latest: an early
+      // answer where the animation had not moved by it, which the contract
+      // allows. One that always was never turned on any step.
+      validFrom(t2, moves) {
+        const began = stepSequence2.validFrom(t2);
+        const moved = animation2.validFrom(began, moves);
+        return moved === Number.NEGATIVE_INFINITY ? moved : began;
+      },
+      // Reduced, nothing moves between steps, so there is nothing to sample on them.
+      reduced: () => animation2.reduced()
     });
   },
   /**
@@ -39467,19 +40131,19 @@ var Animation = {
     const carried = (local) => Number.isFinite(local) ? firstReaching(local + seconds, (x) => x - seconds >= local) : local;
     return Animation.of({
       at: (t2) => t2 - seconds >= 0 ? then.at(t2 - seconds) : first2.at(t2),
-      nextChange(t2) {
+      validUntil(t2, moves) {
         const into = t2 - seconds;
         if (into < 0)
-          return Math.min(first2.nextChange(t2), seconds);
-        return Math.max(t2, carried(then.nextChange(into)));
+          return Math.min(first2.validUntil(t2, moves), seconds);
+        return Math.max(t2, carried(then.validUntil(into, moves)));
       },
       // After the switch the value became what it is at the switch or when
       // `then`'s did since, whichever is later; before it, when `first`'s did.
-      lastChange(t2) {
+      validFrom(t2, moves) {
         const into = t2 - seconds;
         if (into < 0)
-          return first2.lastChange(t2);
-        return Math.min(t2, Math.max(seconds, carried(then.lastChange(into))));
+          return first2.validFrom(t2, moves);
+        return Math.min(t2, Math.max(seconds, carried(then.validFrom(into, moves))));
       },
       reduced: () => Animation.sequence(first2.reduced(), seconds, then.reduced())
     });
@@ -39498,7 +40162,7 @@ var Animation = {
    */
   repeat(period, nth) {
     positiveSeconds("Animation.repeat period", period);
-    const turns = beat([period]);
+    const turns = stepSequence([period]);
     const carried = (n, began, local) => Number.isFinite(local) ? firstReaching(began + local, (x) => {
       const { pass, into } = passAt("Animation.repeat", x, period);
       return pass > n || pass === n && into >= local;
@@ -39508,21 +40172,21 @@ var Animation = {
         const { pass, into } = passAt("Animation.repeat", t2, period);
         return nth(pass).at(into);
       },
-      nextChange(t2) {
+      validUntil(t2, moves) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
-        return Math.max(t2, Math.min(turns.nextChange(t2), carried(pass, turns.lastChange(t2), nth(pass).nextChange(into))));
+        return Math.max(t2, Math.min(turns.validUntil(t2), carried(pass, turns.validFrom(t2), nth(pass).validUntil(into, moves))));
       },
-      lastChange(t2) {
+      validFrom(t2, moves) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
-        const began = turns.lastChange(t2);
-        return Math.min(t2, Math.max(began, carried(pass, began, nth(pass).lastChange(into))));
+        const began = turns.validFrom(t2);
+        return Math.min(t2, Math.max(began, carried(pass, began, nth(pass).validFrom(into, moves))));
       },
       reduced: () => Animation.repeat(period, (n) => nth(n).reduced())
     });
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/tween.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/tween.js
 init_globals();
 function tween(from, to, timing) {
   for (const [name, v] of [["from", from], ["to", to]]) {
@@ -39530,7 +40194,7 @@ function tween(from, to, timing) {
       throw new RangeError(`tween ${name} must be finite, got ${v}`);
   }
   const { ease, seconds } = timing;
-  const phase = Phase.once(0, seconds);
+  const phase = WrapMode.once(0, seconds);
   if (from === to)
     return Animation.constant(from);
   return Animation.of({
@@ -39541,18 +40205,18 @@ function tween(from, to, timing) {
     // Before it begins the value is held until 0; while it moves, every
     // frame; from `seconds` on, never again — and it became what it is at
     // `seconds`, or always was before it began.
-    nextChange: (t2) => t2 < 0 ? 0 : t2 < seconds ? t2 : Number.POSITIVE_INFINITY,
-    lastChange: (t2) => t2 < 0 ? Number.NEGATIVE_INFINITY : t2 < seconds ? t2 : seconds,
+    validUntil: (t2) => t2 < 0 ? 0 : t2 < seconds ? t2 : Number.POSITIVE_INFINITY,
+    validFrom: (t2) => t2 < 0 ? Number.NEGATIVE_INFINITY : t2 < seconds ? t2 : seconds,
     // A one-shot, reduced, cuts from where it starts to where it arrives.
     reduced: () => Animation.cut(from, to)
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 var ColorRamp = class _ColorRamp {
   ease;
   stops;
-  /** How far the colours have moved along the span, in spans, in [0, 1). */
+  /** How far the colors have moved along the span, in spans, in [0, 1). */
   scroll;
   /** How far every hue is rotated in OKLCH, in turns, in [0, 1). */
   hue;
@@ -39590,11 +40254,11 @@ var ColorRamp = class _ColorRamp {
    * CSS defines them. An ease that overshoots [0, 1] holds the end colors
    * where it does: a ramp never paints outside its stops.
    *
-   * A scrolled ramp reads, inside its span, the colour `scroll` spans behind
+   * A scrolled ramp reads, inside its span, the color `scroll` spans behind
    * `value`, wrapped back round the span as a repeating gradient does —
-   * seamless when the first and last stops are one colour; outside the span
-   * its end colours hold, however far it has scrolled. A rotated ramp turns
-   * the colour read by `hue` at its own lightness and chroma. Unmoved, every
+   * seamless when the first and last stops are one color; outside the span
+   * its end colors hold, however far it has scrolled. A rotated ramp turns
+   * the color read by `hue` at its own lightness and chroma. Unmoved, every
    * read keeps the exactness above.
    */
   at(value) {
@@ -39609,7 +40273,7 @@ var ColorRamp = class _ColorRamp {
     const read3 = this.unmoved(inside && moved < first2 ? moved + span : moved);
     return this.hue === 0 ? read3 : Oklch.fromRgba(read3).applyKey({ ...IDENTITY, hueShift: 360 * this.hue }).toRgba();
   }
-  /** The colour at `value` with the ramp unmoved: the stops and the ease alone. */
+  /** The color at `value` with the ramp unmoved: the stops and the ease alone. */
   unmoved(value) {
     const stops = this.stops;
     let lower2 = -1;
@@ -39631,13 +40295,13 @@ var ColorRamp = class _ColorRamp {
   /**
    * This ramp read over time: its span of positions, from the first stop's
    * to the last's, crossed at a steady rate in `seconds` and held at the last
-   * stop from then on, each colour along the way the ramp's own. A colour
+   * stop from then on, each color along the way the ramp's own. A color
    * tween is a two-stop ramp over its seconds — the ramp's ease shaping the
    * move, so `new ColorRamp(ease, [{ at: 0, color: a }, { at: 1, color: b
    * }]).over(seconds)` is `a` eased to `b` — and a ramp of more stops over
    * time is a sweep through all of them. [LAW:one-source-of-truth] The
    * blending is `at`'s; what time adds is `tween`'s (`core/tween.ts`), so a
-   * host sampling once a second or sixty times reads the stop colours byte
+   * host sampling once a second or sixty times reads the stop colors byte
    * for byte where `at` paints them.
    */
   over(seconds) {
@@ -39653,7 +40317,7 @@ var ColorRamp = class _ColorRamp {
    * [LAW:one-source-of-truth] When it next changes is `Animation.all`'s
    * answer over the two parts; nothing here says it a second time. Whether
    * the depth it is drawn at can show the move is decided where it is drawn
-   * (`gradient`, through `stillOnSlots`).
+   * (`gradient`, through `staticWhereUnchanged`).
    */
   moving(motion) {
     const still = Animation.constant(0);
@@ -39667,7 +40331,7 @@ function turnOf(what, v) {
   return into < 1 ? into : 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/timeline.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/timeline.js
 init_globals();
 function finiteSeconds(what, seconds) {
   if (!Number.isFinite(seconds))
@@ -39684,31 +40348,31 @@ function anchored(timeline, host, time, rate) {
   const origin = hostTime(host);
   return timeline.playing ? { playing: true, origin, time, rate } : { playing: false, time, rate };
 }
-function played(animation, { origin, time, rate }) {
+function played(animation2, { origin, time, rate }) {
   const mapped = (host) => time + rate * (host - origin);
   const forward2 = rate > 0;
-  const ahead = forward2 ? (t2) => animation.nextChange(t2) : (t2) => animation.lastChange(t2);
-  const behind = forward2 ? (t2) => animation.lastChange(t2) : (t2) => animation.nextChange(t2);
+  const ahead = forward2 ? (t2, moves) => animation2.validUntil(t2, moves) : (t2, moves) => animation2.validFrom(t2, moves);
+  const behind = forward2 ? (t2, moves) => animation2.validFrom(t2, moves) : (t2, moves) => animation2.validUntil(t2, moves);
   const past = forward2 ? (t2, edge) => t2 >= edge : (t2, edge) => t2 < edge;
   const hostOf = (edge) => {
     const sum = origin + (edge - time) / rate;
     return Number.isFinite(sum) ? firstReaching(sum, (host) => past(mapped(host), edge)) : sum;
   };
   return Animation.of({
-    at: (host) => animation.at(mapped(hostTime(host))),
-    nextChange(host) {
+    at: (host) => animation2.at(mapped(hostTime(host))),
+    validUntil(host, moves) {
       const h = hostTime(host);
       const t2 = mapped(h);
-      const edge = ahead(t2);
+      const edge = ahead(t2, moves);
       return edge === t2 ? h : Math.max(h, hostOf(edge));
     },
-    lastChange(host) {
+    validFrom(host, moves) {
       const h = hostTime(host);
       const t2 = mapped(h);
-      const edge = behind(t2);
+      const edge = behind(t2, moves);
       return edge === t2 ? h : Math.min(h, hostOf(edge));
     },
-    reduced: () => played(animation.reduced(), { playing: true, origin, time, rate })
+    reduced: () => played(animation2.reduced(), { playing: true, origin, time, rate })
   });
 }
 var Timeline = {
@@ -39748,14 +40412,14 @@ var Timeline = {
    * Reduced, it is the animation reduced on the same timeline: what shows
    * still follows the timeline, and only the motion is gone.
    */
-  run(timeline, animation) {
+  run(timeline, animation2) {
     if (timeline.playing)
-      return played(animation, timeline);
+      return played(animation2, timeline);
     return Animation.of({
-      at: (host) => animation.at(Timeline.at(timeline, host)),
-      nextChange: (host) => (hostTime(host), Number.POSITIVE_INFINITY),
-      lastChange: (host) => (hostTime(host), Number.NEGATIVE_INFINITY),
-      reduced: () => Timeline.run(timeline, animation.reduced())
+      at: (host) => animation2.at(Timeline.at(timeline, host)),
+      validUntil: (host) => (hostTime(host), Number.POSITIVE_INFINITY),
+      validFrom: (host) => (hostTime(host), Number.NEGATIVE_INFINITY),
+      reduced: () => Timeline.run(timeline, animation2.reduced())
     });
   },
   /**
@@ -39771,18 +40435,2584 @@ var Timeline = {
     finiteSeconds("Timeline.stagger delay", delay);
     const span = finiteSeconds("Timeline.stagger delay times the last index", Math.max(0, animations.length - 1) * delay);
     const earliest = Math.min(0, span);
-    const cascade = Animation.all(animations.map((animation, i) => Timeline.run(Timeline.play(i * delay - earliest), animation)));
-    return Animation.of({ ...cascade, reduced: () => Animation.all(animations.map((animation) => animation.reduced())) });
+    const cascade = Animation.all(animations.map((animation2, i) => Timeline.run(Timeline.play(i * delay - earliest), animation2)));
+    return Animation.of({ ...cascade, reduced: () => Animation.all(animations.map((animation2) => animation2.reduced())) });
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/text.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/wrap.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/bidi.js
 init_globals();
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
+init_globals();
+var BIDI_CLASSES = ["R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"];
+var JOINING_TYPES = ["R", "L", "D", "C", "T"];
+var CLASS_RANGES = [
+  [0, 8, 8],
+  [9, 9, 10],
+  [10, 10, 9],
+  [11, 11, 10],
+  [12, 12, 11],
+  [13, 13, 9],
+  [14, 27, 8],
+  [28, 30, 9],
+  [31, 31, 10],
+  [32, 32, 11],
+  [33, 34, 12],
+  [35, 37, 4],
+  [38, 42, 12],
+  [43, 43, 3],
+  [44, 44, 6],
+  [45, 45, 3],
+  [46, 47, 6],
+  [48, 57, 2],
+  [58, 58, 6],
+  [59, 64, 12],
+  [91, 96, 12],
+  [123, 126, 12],
+  [127, 132, 8],
+  [133, 133, 9],
+  [134, 159, 8],
+  [160, 160, 6],
+  [161, 161, 12],
+  [162, 165, 4],
+  [166, 169, 12],
+  [171, 172, 12],
+  [173, 173, 8],
+  [174, 175, 12],
+  [176, 177, 4],
+  [178, 179, 2],
+  [180, 180, 12],
+  [182, 184, 12],
+  [185, 185, 2],
+  [187, 191, 12],
+  [215, 215, 12],
+  [247, 247, 12],
+  [697, 698, 12],
+  [706, 719, 12],
+  [722, 735, 12],
+  [741, 749, 12],
+  [751, 767, 12],
+  [768, 879, 7],
+  [884, 885, 12],
+  [894, 894, 12],
+  [900, 901, 12],
+  [903, 903, 12],
+  [1014, 1014, 12],
+  [1155, 1161, 7],
+  [1418, 1418, 12],
+  [1421, 1422, 12],
+  [1423, 1423, 4],
+  [1424, 1424, 0],
+  [1425, 1469, 7],
+  [1470, 1470, 0],
+  [1471, 1471, 7],
+  [1472, 1472, 0],
+  [1473, 1474, 7],
+  [1475, 1475, 0],
+  [1476, 1477, 7],
+  [1478, 1478, 0],
+  [1479, 1479, 7],
+  [1480, 1535, 0],
+  [1536, 1541, 5],
+  [1542, 1543, 12],
+  [1544, 1544, 1],
+  [1545, 1546, 4],
+  [1547, 1547, 1],
+  [1548, 1548, 6],
+  [1549, 1549, 1],
+  [1550, 1551, 12],
+  [1552, 1562, 7],
+  [1563, 1610, 1],
+  [1611, 1631, 7],
+  [1632, 1641, 5],
+  [1642, 1642, 4],
+  [1643, 1644, 5],
+  [1645, 1647, 1],
+  [1648, 1648, 7],
+  [1649, 1749, 1],
+  [1750, 1756, 7],
+  [1757, 1757, 5],
+  [1758, 1758, 12],
+  [1759, 1764, 7],
+  [1765, 1766, 1],
+  [1767, 1768, 7],
+  [1769, 1769, 12],
+  [1770, 1773, 7],
+  [1774, 1775, 1],
+  [1776, 1785, 2],
+  [1786, 1808, 1],
+  [1809, 1809, 7],
+  [1810, 1839, 1],
+  [1840, 1866, 7],
+  [1867, 1957, 1],
+  [1958, 1968, 7],
+  [1969, 1983, 1],
+  [1984, 2026, 0],
+  [2027, 2035, 7],
+  [2036, 2037, 0],
+  [2038, 2041, 12],
+  [2042, 2044, 0],
+  [2045, 2045, 7],
+  [2046, 2069, 0],
+  [2070, 2073, 7],
+  [2074, 2074, 0],
+  [2075, 2083, 7],
+  [2084, 2084, 0],
+  [2085, 2087, 7],
+  [2088, 2088, 0],
+  [2089, 2093, 7],
+  [2094, 2136, 0],
+  [2137, 2139, 7],
+  [2140, 2143, 0],
+  [2144, 2191, 1],
+  [2192, 2193, 5],
+  [2194, 2198, 1],
+  [2199, 2207, 7],
+  [2208, 2249, 1],
+  [2250, 2273, 7],
+  [2274, 2274, 5],
+  [2275, 2306, 7],
+  [2362, 2362, 7],
+  [2364, 2364, 7],
+  [2369, 2376, 7],
+  [2381, 2381, 7],
+  [2385, 2391, 7],
+  [2402, 2403, 7],
+  [2433, 2433, 7],
+  [2492, 2492, 7],
+  [2497, 2500, 7],
+  [2509, 2509, 7],
+  [2530, 2531, 7],
+  [2546, 2547, 4],
+  [2555, 2555, 4],
+  [2558, 2558, 7],
+  [2561, 2562, 7],
+  [2620, 2620, 7],
+  [2625, 2626, 7],
+  [2631, 2632, 7],
+  [2635, 2637, 7],
+  [2641, 2641, 7],
+  [2672, 2673, 7],
+  [2677, 2677, 7],
+  [2689, 2690, 7],
+  [2748, 2748, 7],
+  [2753, 2757, 7],
+  [2759, 2760, 7],
+  [2765, 2765, 7],
+  [2786, 2787, 7],
+  [2801, 2801, 4],
+  [2810, 2815, 7],
+  [2817, 2817, 7],
+  [2876, 2876, 7],
+  [2879, 2879, 7],
+  [2881, 2884, 7],
+  [2893, 2893, 7],
+  [2901, 2902, 7],
+  [2914, 2915, 7],
+  [2946, 2946, 7],
+  [3008, 3008, 7],
+  [3021, 3021, 7],
+  [3059, 3064, 12],
+  [3065, 3065, 4],
+  [3066, 3066, 12],
+  [3072, 3072, 7],
+  [3076, 3076, 7],
+  [3132, 3132, 7],
+  [3134, 3136, 7],
+  [3142, 3144, 7],
+  [3146, 3149, 7],
+  [3157, 3158, 7],
+  [3170, 3171, 7],
+  [3192, 3198, 12],
+  [3201, 3201, 7],
+  [3260, 3260, 7],
+  [3276, 3277, 7],
+  [3298, 3299, 7],
+  [3328, 3329, 7],
+  [3387, 3388, 7],
+  [3393, 3396, 7],
+  [3405, 3405, 7],
+  [3426, 3427, 7],
+  [3457, 3457, 7],
+  [3530, 3530, 7],
+  [3538, 3540, 7],
+  [3542, 3542, 7],
+  [3633, 3633, 7],
+  [3636, 3642, 7],
+  [3647, 3647, 4],
+  [3655, 3662, 7],
+  [3761, 3761, 7],
+  [3764, 3772, 7],
+  [3784, 3790, 7],
+  [3864, 3865, 7],
+  [3893, 3893, 7],
+  [3895, 3895, 7],
+  [3897, 3897, 7],
+  [3898, 3901, 12],
+  [3953, 3966, 7],
+  [3968, 3972, 7],
+  [3974, 3975, 7],
+  [3981, 3991, 7],
+  [3993, 4028, 7],
+  [4038, 4038, 7],
+  [4141, 4144, 7],
+  [4146, 4151, 7],
+  [4153, 4154, 7],
+  [4157, 4158, 7],
+  [4184, 4185, 7],
+  [4190, 4192, 7],
+  [4209, 4212, 7],
+  [4226, 4226, 7],
+  [4229, 4230, 7],
+  [4237, 4237, 7],
+  [4253, 4253, 7],
+  [4957, 4959, 7],
+  [5008, 5017, 12],
+  [5120, 5120, 12],
+  [5760, 5760, 11],
+  [5787, 5788, 12],
+  [5906, 5908, 7],
+  [5938, 5939, 7],
+  [5970, 5971, 7],
+  [6002, 6003, 7],
+  [6068, 6069, 7],
+  [6071, 6077, 7],
+  [6086, 6086, 7],
+  [6089, 6099, 7],
+  [6107, 6107, 4],
+  [6109, 6109, 7],
+  [6128, 6137, 12],
+  [6144, 6154, 12],
+  [6155, 6157, 7],
+  [6158, 6158, 8],
+  [6159, 6159, 7],
+  [6277, 6278, 7],
+  [6313, 6313, 7],
+  [6432, 6434, 7],
+  [6439, 6440, 7],
+  [6450, 6450, 7],
+  [6457, 6459, 7],
+  [6464, 6464, 12],
+  [6468, 6469, 12],
+  [6622, 6655, 12],
+  [6679, 6680, 7],
+  [6683, 6683, 7],
+  [6742, 6742, 7],
+  [6744, 6750, 7],
+  [6752, 6752, 7],
+  [6754, 6754, 7],
+  [6757, 6764, 7],
+  [6771, 6780, 7],
+  [6783, 6783, 7],
+  [6832, 6877, 7],
+  [6880, 6891, 7],
+  [6912, 6915, 7],
+  [6964, 6964, 7],
+  [6966, 6970, 7],
+  [6972, 6972, 7],
+  [6978, 6978, 7],
+  [7019, 7027, 7],
+  [7040, 7041, 7],
+  [7074, 7077, 7],
+  [7080, 7081, 7],
+  [7083, 7085, 7],
+  [7142, 7142, 7],
+  [7144, 7145, 7],
+  [7149, 7149, 7],
+  [7151, 7153, 7],
+  [7212, 7219, 7],
+  [7222, 7223, 7],
+  [7376, 7378, 7],
+  [7380, 7392, 7],
+  [7394, 7400, 7],
+  [7405, 7405, 7],
+  [7412, 7412, 7],
+  [7416, 7417, 7],
+  [7616, 7679, 7],
+  [8125, 8125, 12],
+  [8127, 8129, 12],
+  [8141, 8143, 12],
+  [8157, 8159, 12],
+  [8173, 8175, 12],
+  [8189, 8190, 12],
+  [8192, 8202, 11],
+  [8203, 8205, 8],
+  [8207, 8207, 0],
+  [8208, 8231, 12],
+  [8232, 8232, 11],
+  [8233, 8233, 9],
+  [8234, 8234, 13],
+  [8235, 8235, 15],
+  [8236, 8236, 17],
+  [8237, 8237, 14],
+  [8238, 8238, 16],
+  [8239, 8239, 6],
+  [8240, 8244, 4],
+  [8245, 8259, 12],
+  [8260, 8260, 6],
+  [8261, 8286, 12],
+  [8287, 8287, 11],
+  [8288, 8293, 8],
+  [8294, 8294, 18],
+  [8295, 8295, 19],
+  [8296, 8296, 20],
+  [8297, 8297, 21],
+  [8298, 8303, 8],
+  [8304, 8304, 2],
+  [8308, 8313, 2],
+  [8314, 8315, 3],
+  [8316, 8318, 12],
+  [8320, 8329, 2],
+  [8330, 8331, 3],
+  [8332, 8334, 12],
+  [8352, 8399, 4],
+  [8400, 8432, 7],
+  [8448, 8449, 12],
+  [8451, 8454, 12],
+  [8456, 8457, 12],
+  [8468, 8468, 12],
+  [8470, 8472, 12],
+  [8478, 8483, 12],
+  [8485, 8485, 12],
+  [8487, 8487, 12],
+  [8489, 8489, 12],
+  [8494, 8494, 4],
+  [8506, 8507, 12],
+  [8512, 8516, 12],
+  [8522, 8525, 12],
+  [8528, 8543, 12],
+  [8585, 8587, 12],
+  [8592, 8721, 12],
+  [8722, 8722, 3],
+  [8723, 8723, 4],
+  [8724, 9013, 12],
+  [9083, 9108, 12],
+  [9110, 9257, 12],
+  [9280, 9290, 12],
+  [9312, 9351, 12],
+  [9352, 9371, 2],
+  [9450, 9899, 12],
+  [9901, 10239, 12],
+  [10496, 11123, 12],
+  [11126, 11263, 12],
+  [11493, 11498, 12],
+  [11503, 11505, 7],
+  [11513, 11519, 12],
+  [11647, 11647, 7],
+  [11744, 11775, 7],
+  [11776, 11869, 12],
+  [11904, 11929, 12],
+  [11931, 12019, 12],
+  [12032, 12245, 12],
+  [12272, 12287, 12],
+  [12288, 12288, 11],
+  [12289, 12292, 12],
+  [12296, 12320, 12],
+  [12330, 12333, 7],
+  [12336, 12336, 12],
+  [12342, 12343, 12],
+  [12349, 12351, 12],
+  [12441, 12442, 7],
+  [12443, 12444, 12],
+  [12448, 12448, 12],
+  [12539, 12539, 12],
+  [12736, 12773, 12],
+  [12783, 12783, 12],
+  [12829, 12830, 12],
+  [12880, 12895, 12],
+  [12924, 12926, 12],
+  [12977, 12991, 12],
+  [13004, 13007, 12],
+  [13175, 13178, 12],
+  [13278, 13279, 12],
+  [13311, 13311, 12],
+  [19904, 19967, 12],
+  [42128, 42182, 12],
+  [42509, 42511, 12],
+  [42607, 42610, 7],
+  [42611, 42611, 12],
+  [42612, 42621, 7],
+  [42622, 42623, 12],
+  [42654, 42655, 7],
+  [42736, 42737, 7],
+  [42752, 42785, 12],
+  [42888, 42888, 12],
+  [43010, 43010, 7],
+  [43014, 43014, 7],
+  [43019, 43019, 7],
+  [43045, 43046, 7],
+  [43048, 43051, 12],
+  [43052, 43052, 7],
+  [43064, 43065, 4],
+  [43124, 43127, 12],
+  [43204, 43205, 7],
+  [43232, 43249, 7],
+  [43263, 43263, 7],
+  [43302, 43309, 7],
+  [43335, 43345, 7],
+  [43392, 43394, 7],
+  [43443, 43443, 7],
+  [43446, 43449, 7],
+  [43452, 43453, 7],
+  [43493, 43493, 7],
+  [43561, 43566, 7],
+  [43569, 43570, 7],
+  [43573, 43574, 7],
+  [43587, 43587, 7],
+  [43596, 43596, 7],
+  [43644, 43644, 7],
+  [43696, 43696, 7],
+  [43698, 43700, 7],
+  [43703, 43704, 7],
+  [43710, 43711, 7],
+  [43713, 43713, 7],
+  [43756, 43757, 7],
+  [43766, 43766, 7],
+  [43882, 43883, 12],
+  [44005, 44005, 7],
+  [44008, 44008, 7],
+  [44013, 44013, 7],
+  [64285, 64285, 0],
+  [64286, 64286, 7],
+  [64287, 64296, 0],
+  [64297, 64297, 3],
+  [64298, 64335, 0],
+  [64336, 64450, 1],
+  [64451, 64466, 12],
+  [64467, 64829, 1],
+  [64830, 64847, 12],
+  [64848, 64911, 1],
+  [64912, 64913, 12],
+  [64914, 64967, 1],
+  [64968, 64975, 12],
+  [64976, 65007, 8],
+  [65008, 65020, 1],
+  [65021, 65023, 12],
+  [65024, 65039, 7],
+  [65040, 65049, 12],
+  [65056, 65071, 7],
+  [65072, 65103, 12],
+  [65104, 65104, 6],
+  [65105, 65105, 12],
+  [65106, 65106, 6],
+  [65108, 65108, 12],
+  [65109, 65109, 6],
+  [65110, 65118, 12],
+  [65119, 65119, 4],
+  [65120, 65121, 12],
+  [65122, 65123, 3],
+  [65124, 65126, 12],
+  [65128, 65128, 12],
+  [65129, 65130, 4],
+  [65131, 65131, 12],
+  [65136, 65278, 1],
+  [65279, 65279, 8],
+  [65281, 65282, 12],
+  [65283, 65285, 4],
+  [65286, 65290, 12],
+  [65291, 65291, 3],
+  [65292, 65292, 6],
+  [65293, 65293, 3],
+  [65294, 65295, 6],
+  [65296, 65305, 2],
+  [65306, 65306, 6],
+  [65307, 65312, 12],
+  [65339, 65344, 12],
+  [65371, 65381, 12],
+  [65504, 65505, 4],
+  [65506, 65508, 12],
+  [65509, 65510, 4],
+  [65512, 65518, 12],
+  [65520, 65528, 8],
+  [65529, 65533, 12],
+  [65534, 65535, 8],
+  [65793, 65793, 12],
+  [65856, 65932, 12],
+  [65936, 65948, 12],
+  [65952, 65952, 12],
+  [66045, 66045, 7],
+  [66272, 66272, 7],
+  [66273, 66299, 2],
+  [66422, 66426, 7],
+  [67584, 67870, 0],
+  [67871, 67871, 12],
+  [67872, 68096, 0],
+  [68097, 68099, 7],
+  [68100, 68100, 0],
+  [68101, 68102, 7],
+  [68103, 68107, 0],
+  [68108, 68111, 7],
+  [68112, 68151, 0],
+  [68152, 68154, 7],
+  [68155, 68158, 0],
+  [68159, 68159, 7],
+  [68160, 68324, 0],
+  [68325, 68326, 7],
+  [68327, 68408, 0],
+  [68409, 68415, 12],
+  [68416, 68863, 0],
+  [68864, 68899, 1],
+  [68900, 68903, 7],
+  [68904, 68911, 1],
+  [68912, 68921, 5],
+  [68922, 68927, 1],
+  [68928, 68937, 5],
+  [68938, 68968, 0],
+  [68969, 68973, 7],
+  [68974, 68974, 12],
+  [68975, 69215, 0],
+  [69216, 69246, 5],
+  [69247, 69290, 0],
+  [69291, 69292, 7],
+  [69293, 69311, 0],
+  [69312, 69327, 1],
+  [69328, 69336, 12],
+  [69337, 69369, 1],
+  [69370, 69375, 7],
+  [69376, 69423, 0],
+  [69424, 69445, 1],
+  [69446, 69456, 7],
+  [69457, 69487, 1],
+  [69488, 69505, 0],
+  [69506, 69509, 7],
+  [69510, 69631, 0],
+  [69633, 69633, 7],
+  [69688, 69702, 7],
+  [69714, 69733, 12],
+  [69744, 69744, 7],
+  [69747, 69748, 7],
+  [69759, 69761, 7],
+  [69811, 69814, 7],
+  [69817, 69818, 7],
+  [69826, 69826, 7],
+  [69888, 69890, 7],
+  [69927, 69931, 7],
+  [69933, 69940, 7],
+  [70003, 70003, 7],
+  [70016, 70017, 7],
+  [70070, 70078, 7],
+  [70089, 70092, 7],
+  [70095, 70095, 7],
+  [70191, 70193, 7],
+  [70196, 70196, 7],
+  [70198, 70199, 7],
+  [70206, 70206, 7],
+  [70209, 70209, 7],
+  [70367, 70367, 7],
+  [70371, 70378, 7],
+  [70400, 70401, 7],
+  [70459, 70460, 7],
+  [70464, 70464, 7],
+  [70502, 70508, 7],
+  [70512, 70516, 7],
+  [70587, 70592, 7],
+  [70606, 70606, 7],
+  [70608, 70608, 7],
+  [70610, 70610, 7],
+  [70625, 70626, 7],
+  [70712, 70719, 7],
+  [70722, 70724, 7],
+  [70726, 70726, 7],
+  [70750, 70750, 7],
+  [70835, 70840, 7],
+  [70842, 70842, 7],
+  [70847, 70848, 7],
+  [70850, 70851, 7],
+  [71090, 71093, 7],
+  [71100, 71101, 7],
+  [71103, 71104, 7],
+  [71132, 71133, 7],
+  [71219, 71226, 7],
+  [71229, 71229, 7],
+  [71231, 71232, 7],
+  [71264, 71276, 12],
+  [71339, 71339, 7],
+  [71341, 71341, 7],
+  [71344, 71349, 7],
+  [71351, 71351, 7],
+  [71453, 71453, 7],
+  [71455, 71455, 7],
+  [71458, 71461, 7],
+  [71463, 71467, 7],
+  [71727, 71735, 7],
+  [71737, 71738, 7],
+  [71995, 71996, 7],
+  [71998, 71998, 7],
+  [72003, 72003, 7],
+  [72148, 72151, 7],
+  [72154, 72155, 7],
+  [72160, 72160, 7],
+  [72193, 72198, 7],
+  [72201, 72202, 7],
+  [72243, 72248, 7],
+  [72251, 72254, 7],
+  [72263, 72263, 7],
+  [72273, 72278, 7],
+  [72281, 72283, 7],
+  [72330, 72342, 7],
+  [72344, 72345, 7],
+  [72544, 72544, 7],
+  [72546, 72548, 7],
+  [72550, 72550, 7],
+  [72752, 72758, 7],
+  [72760, 72765, 7],
+  [72850, 72871, 7],
+  [72874, 72880, 7],
+  [72882, 72883, 7],
+  [72885, 72886, 7],
+  [73009, 73014, 7],
+  [73018, 73018, 7],
+  [73020, 73021, 7],
+  [73023, 73029, 7],
+  [73031, 73031, 7],
+  [73104, 73105, 7],
+  [73109, 73109, 7],
+  [73111, 73111, 7],
+  [73459, 73460, 7],
+  [73472, 73473, 7],
+  [73526, 73530, 7],
+  [73536, 73536, 7],
+  [73538, 73538, 7],
+  [73562, 73562, 7],
+  [73685, 73692, 12],
+  [73693, 73696, 4],
+  [73697, 73713, 12],
+  [78912, 78912, 7],
+  [78919, 78933, 7],
+  [90398, 90409, 7],
+  [90413, 90415, 7],
+  [92912, 92916, 7],
+  [92976, 92982, 7],
+  [94031, 94031, 7],
+  [94095, 94098, 7],
+  [94178, 94178, 12],
+  [94180, 94180, 7],
+  [113821, 113822, 7],
+  [113824, 113827, 8],
+  [117760, 117973, 12],
+  [118e3, 118009, 2],
+  [118010, 118012, 12],
+  [118016, 118451, 12],
+  [118458, 118480, 12],
+  [118496, 118512, 12],
+  [118528, 118573, 7],
+  [118576, 118598, 7],
+  [119143, 119145, 7],
+  [119155, 119162, 8],
+  [119163, 119170, 7],
+  [119173, 119179, 7],
+  [119210, 119213, 7],
+  [119273, 119274, 12],
+  [119296, 119361, 12],
+  [119362, 119364, 7],
+  [119365, 119365, 12],
+  [119552, 119638, 12],
+  [120513, 120513, 12],
+  [120539, 120539, 12],
+  [120571, 120571, 12],
+  [120597, 120597, 12],
+  [120629, 120629, 12],
+  [120655, 120655, 12],
+  [120687, 120687, 12],
+  [120713, 120713, 12],
+  [120745, 120745, 12],
+  [120771, 120771, 12],
+  [120782, 120831, 2],
+  [121344, 121398, 7],
+  [121403, 121452, 7],
+  [121461, 121461, 7],
+  [121476, 121476, 7],
+  [121499, 121503, 7],
+  [121505, 121519, 7],
+  [122880, 122886, 7],
+  [122888, 122904, 7],
+  [122907, 122913, 7],
+  [122915, 122916, 7],
+  [122918, 122922, 7],
+  [123023, 123023, 7],
+  [123184, 123190, 7],
+  [123566, 123566, 7],
+  [123628, 123631, 7],
+  [123647, 123647, 4],
+  [124140, 124143, 7],
+  [124398, 124399, 7],
+  [124643, 124643, 7],
+  [124646, 124646, 7],
+  [124654, 124655, 7],
+  [124661, 124661, 7],
+  [124928, 125135, 0],
+  [125136, 125142, 7],
+  [125143, 125251, 0],
+  [125252, 125258, 7],
+  [125259, 126063, 0],
+  [126064, 126143, 1],
+  [126144, 126207, 0],
+  [126208, 126287, 1],
+  [126288, 126463, 0],
+  [126464, 126703, 1],
+  [126704, 126705, 12],
+  [126706, 126719, 1],
+  [126720, 126975, 0],
+  [126976, 127019, 12],
+  [127024, 127123, 12],
+  [127136, 127150, 12],
+  [127153, 127167, 12],
+  [127169, 127183, 12],
+  [127185, 127221, 12],
+  [127232, 127242, 2],
+  [127243, 127247, 12],
+  [127279, 127279, 12],
+  [127338, 127343, 12],
+  [127405, 127405, 12],
+  [127584, 127589, 12],
+  [127744, 128728, 12],
+  [128732, 128748, 12],
+  [128752, 128764, 12],
+  [128768, 128985, 12],
+  [128992, 129003, 12],
+  [129008, 129008, 12],
+  [129024, 129035, 12],
+  [129040, 129095, 12],
+  [129104, 129113, 12],
+  [129120, 129159, 12],
+  [129168, 129197, 12],
+  [129200, 129211, 12],
+  [129216, 129217, 12],
+  [129232, 129240, 12],
+  [129280, 129623, 12],
+  [129632, 129645, 12],
+  [129648, 129660, 12],
+  [129664, 129674, 12],
+  [129678, 129734, 12],
+  [129736, 129736, 12],
+  [129741, 129756, 12],
+  [129759, 129770, 12],
+  [129775, 129784, 12],
+  [129792, 129938, 12],
+  [129940, 130031, 12],
+  [130032, 130041, 2],
+  [130042, 130042, 12],
+  [131070, 131071, 8],
+  [196606, 196607, 8],
+  [262142, 262143, 8],
+  [327678, 327679, 8],
+  [393214, 393215, 8],
+  [458750, 458751, 8],
+  [524286, 524287, 8],
+  [589822, 589823, 8],
+  [655358, 655359, 8],
+  [720894, 720895, 8],
+  [786430, 786431, 8],
+  [851966, 851967, 8],
+  [917502, 917759, 8],
+  [917760, 917999, 7],
+  [918e3, 921599, 8],
+  [983038, 983039, 8],
+  [1048574, 1048575, 8],
+  [1114110, 1114111, 8]
+];
+var JOINING_RANGES = [
+  [173, 173, 4],
+  [768, 879, 4],
+  [1155, 1161, 4],
+  [1425, 1469, 4],
+  [1471, 1471, 4],
+  [1473, 1474, 4],
+  [1476, 1477, 4],
+  [1479, 1479, 4],
+  [1552, 1562, 4],
+  [1564, 1564, 4],
+  [1568, 1568, 2],
+  [1570, 1573, 0],
+  [1574, 1574, 2],
+  [1575, 1575, 0],
+  [1576, 1576, 2],
+  [1577, 1577, 0],
+  [1578, 1582, 2],
+  [1583, 1586, 0],
+  [1587, 1599, 2],
+  [1600, 1600, 3],
+  [1601, 1607, 2],
+  [1608, 1608, 0],
+  [1609, 1610, 2],
+  [1611, 1631, 4],
+  [1646, 1647, 2],
+  [1648, 1648, 4],
+  [1649, 1651, 0],
+  [1653, 1655, 0],
+  [1656, 1671, 2],
+  [1672, 1689, 0],
+  [1690, 1727, 2],
+  [1728, 1728, 0],
+  [1729, 1730, 2],
+  [1731, 1739, 0],
+  [1740, 1740, 2],
+  [1741, 1741, 0],
+  [1742, 1742, 2],
+  [1743, 1743, 0],
+  [1744, 1745, 2],
+  [1746, 1747, 0],
+  [1749, 1749, 0],
+  [1750, 1756, 4],
+  [1759, 1764, 4],
+  [1767, 1768, 4],
+  [1770, 1773, 4],
+  [1774, 1775, 0],
+  [1786, 1788, 2],
+  [1791, 1791, 2],
+  [1807, 1807, 4],
+  [1808, 1808, 0],
+  [1809, 1809, 4],
+  [1810, 1812, 2],
+  [1813, 1817, 0],
+  [1818, 1821, 2],
+  [1822, 1822, 0],
+  [1823, 1831, 2],
+  [1832, 1832, 0],
+  [1833, 1833, 2],
+  [1834, 1834, 0],
+  [1835, 1835, 2],
+  [1836, 1836, 0],
+  [1837, 1838, 2],
+  [1839, 1839, 0],
+  [1840, 1866, 4],
+  [1869, 1869, 0],
+  [1870, 1880, 2],
+  [1881, 1883, 0],
+  [1884, 1898, 2],
+  [1899, 1900, 0],
+  [1901, 1904, 2],
+  [1905, 1905, 0],
+  [1906, 1906, 2],
+  [1907, 1908, 0],
+  [1909, 1911, 2],
+  [1912, 1913, 0],
+  [1914, 1919, 2],
+  [1958, 1968, 4],
+  [1994, 2026, 2],
+  [2027, 2035, 4],
+  [2042, 2042, 3],
+  [2045, 2045, 4],
+  [2070, 2073, 4],
+  [2075, 2083, 4],
+  [2085, 2087, 4],
+  [2089, 2093, 4],
+  [2112, 2112, 0],
+  [2113, 2117, 2],
+  [2118, 2119, 0],
+  [2120, 2120, 2],
+  [2121, 2121, 0],
+  [2122, 2131, 2],
+  [2132, 2132, 0],
+  [2133, 2133, 2],
+  [2134, 2136, 0],
+  [2137, 2139, 4],
+  [2144, 2144, 2],
+  [2146, 2149, 2],
+  [2151, 2151, 0],
+  [2152, 2152, 2],
+  [2153, 2154, 0],
+  [2160, 2178, 0],
+  [2179, 2181, 3],
+  [2182, 2182, 2],
+  [2185, 2189, 2],
+  [2190, 2190, 0],
+  [2191, 2191, 2],
+  [2199, 2207, 4],
+  [2208, 2217, 2],
+  [2218, 2220, 0],
+  [2222, 2222, 0],
+  [2223, 2224, 2],
+  [2225, 2226, 0],
+  [2227, 2232, 2],
+  [2233, 2233, 0],
+  [2234, 2248, 2],
+  [2250, 2273, 4],
+  [2275, 2306, 4],
+  [2362, 2362, 4],
+  [2364, 2364, 4],
+  [2369, 2376, 4],
+  [2381, 2381, 4],
+  [2385, 2391, 4],
+  [2402, 2403, 4],
+  [2433, 2433, 4],
+  [2492, 2492, 4],
+  [2497, 2500, 4],
+  [2509, 2509, 4],
+  [2530, 2531, 4],
+  [2558, 2558, 4],
+  [2561, 2562, 4],
+  [2620, 2620, 4],
+  [2625, 2626, 4],
+  [2631, 2632, 4],
+  [2635, 2637, 4],
+  [2641, 2641, 4],
+  [2672, 2673, 4],
+  [2677, 2677, 4],
+  [2689, 2690, 4],
+  [2748, 2748, 4],
+  [2753, 2757, 4],
+  [2759, 2760, 4],
+  [2765, 2765, 4],
+  [2786, 2787, 4],
+  [2810, 2815, 4],
+  [2817, 2817, 4],
+  [2876, 2876, 4],
+  [2879, 2879, 4],
+  [2881, 2884, 4],
+  [2893, 2893, 4],
+  [2901, 2902, 4],
+  [2914, 2915, 4],
+  [2946, 2946, 4],
+  [3008, 3008, 4],
+  [3021, 3021, 4],
+  [3072, 3072, 4],
+  [3076, 3076, 4],
+  [3132, 3132, 4],
+  [3134, 3136, 4],
+  [3142, 3144, 4],
+  [3146, 3149, 4],
+  [3157, 3158, 4],
+  [3170, 3171, 4],
+  [3201, 3201, 4],
+  [3260, 3260, 4],
+  [3263, 3263, 4],
+  [3270, 3270, 4],
+  [3276, 3277, 4],
+  [3298, 3299, 4],
+  [3328, 3329, 4],
+  [3387, 3388, 4],
+  [3393, 3396, 4],
+  [3405, 3405, 4],
+  [3426, 3427, 4],
+  [3457, 3457, 4],
+  [3530, 3530, 4],
+  [3538, 3540, 4],
+  [3542, 3542, 4],
+  [3633, 3633, 4],
+  [3636, 3642, 4],
+  [3655, 3662, 4],
+  [3761, 3761, 4],
+  [3764, 3772, 4],
+  [3784, 3790, 4],
+  [3864, 3865, 4],
+  [3893, 3893, 4],
+  [3895, 3895, 4],
+  [3897, 3897, 4],
+  [3953, 3966, 4],
+  [3968, 3972, 4],
+  [3974, 3975, 4],
+  [3981, 3991, 4],
+  [3993, 4028, 4],
+  [4038, 4038, 4],
+  [4141, 4144, 4],
+  [4146, 4151, 4],
+  [4153, 4154, 4],
+  [4157, 4158, 4],
+  [4184, 4185, 4],
+  [4190, 4192, 4],
+  [4209, 4212, 4],
+  [4226, 4226, 4],
+  [4229, 4230, 4],
+  [4237, 4237, 4],
+  [4253, 4253, 4],
+  [4957, 4959, 4],
+  [5906, 5908, 4],
+  [5938, 5939, 4],
+  [5970, 5971, 4],
+  [6002, 6003, 4],
+  [6068, 6069, 4],
+  [6071, 6077, 4],
+  [6086, 6086, 4],
+  [6089, 6099, 4],
+  [6109, 6109, 4],
+  [6151, 6151, 2],
+  [6154, 6154, 3],
+  [6155, 6157, 4],
+  [6159, 6159, 4],
+  [6176, 6264, 2],
+  [6277, 6278, 4],
+  [6279, 6312, 2],
+  [6313, 6313, 4],
+  [6314, 6314, 2],
+  [6432, 6434, 4],
+  [6439, 6440, 4],
+  [6450, 6450, 4],
+  [6457, 6459, 4],
+  [6679, 6680, 4],
+  [6683, 6683, 4],
+  [6742, 6742, 4],
+  [6744, 6750, 4],
+  [6752, 6752, 4],
+  [6754, 6754, 4],
+  [6757, 6764, 4],
+  [6771, 6780, 4],
+  [6783, 6783, 4],
+  [6832, 6877, 4],
+  [6880, 6891, 4],
+  [6912, 6915, 4],
+  [6964, 6964, 4],
+  [6966, 6970, 4],
+  [6972, 6972, 4],
+  [6978, 6978, 4],
+  [7019, 7027, 4],
+  [7040, 7041, 4],
+  [7074, 7077, 4],
+  [7080, 7081, 4],
+  [7083, 7085, 4],
+  [7142, 7142, 4],
+  [7144, 7145, 4],
+  [7149, 7149, 4],
+  [7151, 7153, 4],
+  [7212, 7219, 4],
+  [7222, 7223, 4],
+  [7376, 7378, 4],
+  [7380, 7392, 4],
+  [7394, 7400, 4],
+  [7405, 7405, 4],
+  [7412, 7412, 4],
+  [7416, 7417, 4],
+  [7616, 7679, 4],
+  [8203, 8203, 4],
+  [8205, 8205, 3],
+  [8206, 8207, 4],
+  [8234, 8238, 4],
+  [8288, 8292, 4],
+  [8298, 8303, 4],
+  [8400, 8432, 4],
+  [11503, 11505, 4],
+  [11647, 11647, 4],
+  [11744, 11775, 4],
+  [12330, 12333, 4],
+  [12441, 12442, 4],
+  [42607, 42610, 4],
+  [42612, 42621, 4],
+  [42654, 42655, 4],
+  [42736, 42737, 4],
+  [43010, 43010, 4],
+  [43014, 43014, 4],
+  [43019, 43019, 4],
+  [43045, 43046, 4],
+  [43052, 43052, 4],
+  [43072, 43121, 2],
+  [43122, 43122, 1],
+  [43204, 43205, 4],
+  [43232, 43249, 4],
+  [43263, 43263, 4],
+  [43302, 43309, 4],
+  [43335, 43345, 4],
+  [43392, 43394, 4],
+  [43443, 43443, 4],
+  [43446, 43449, 4],
+  [43452, 43453, 4],
+  [43493, 43493, 4],
+  [43561, 43566, 4],
+  [43569, 43570, 4],
+  [43573, 43574, 4],
+  [43587, 43587, 4],
+  [43596, 43596, 4],
+  [43644, 43644, 4],
+  [43696, 43696, 4],
+  [43698, 43700, 4],
+  [43703, 43704, 4],
+  [43710, 43711, 4],
+  [43713, 43713, 4],
+  [43756, 43757, 4],
+  [43766, 43766, 4],
+  [44005, 44005, 4],
+  [44008, 44008, 4],
+  [44013, 44013, 4],
+  [64286, 64286, 4],
+  [65024, 65039, 4],
+  [65056, 65071, 4],
+  [65279, 65279, 4],
+  [65529, 65531, 4],
+  [66045, 66045, 4],
+  [66272, 66272, 4],
+  [66422, 66426, 4],
+  [68097, 68099, 4],
+  [68101, 68102, 4],
+  [68108, 68111, 4],
+  [68152, 68154, 4],
+  [68159, 68159, 4],
+  [68288, 68292, 2],
+  [68293, 68293, 0],
+  [68295, 68295, 0],
+  [68297, 68298, 0],
+  [68301, 68301, 1],
+  [68302, 68306, 0],
+  [68307, 68310, 2],
+  [68311, 68311, 1],
+  [68312, 68316, 2],
+  [68317, 68317, 0],
+  [68318, 68320, 2],
+  [68321, 68321, 0],
+  [68324, 68324, 0],
+  [68325, 68326, 4],
+  [68331, 68334, 2],
+  [68335, 68335, 0],
+  [68480, 68480, 2],
+  [68481, 68481, 0],
+  [68482, 68482, 2],
+  [68483, 68485, 0],
+  [68486, 68488, 2],
+  [68489, 68489, 0],
+  [68490, 68491, 2],
+  [68492, 68492, 0],
+  [68493, 68493, 2],
+  [68494, 68495, 0],
+  [68496, 68496, 2],
+  [68497, 68497, 0],
+  [68521, 68524, 0],
+  [68525, 68526, 2],
+  [68864, 68864, 1],
+  [68865, 68897, 2],
+  [68898, 68898, 0],
+  [68899, 68899, 2],
+  [68900, 68903, 4],
+  [68969, 68973, 4],
+  [69291, 69292, 4],
+  [69314, 69314, 0],
+  [69315, 69316, 2],
+  [69318, 69319, 2],
+  [69370, 69375, 4],
+  [69424, 69426, 2],
+  [69427, 69427, 0],
+  [69428, 69444, 2],
+  [69446, 69456, 4],
+  [69457, 69459, 2],
+  [69460, 69460, 0],
+  [69488, 69491, 2],
+  [69492, 69493, 0],
+  [69494, 69505, 2],
+  [69506, 69509, 4],
+  [69552, 69552, 2],
+  [69554, 69555, 2],
+  [69556, 69558, 0],
+  [69560, 69560, 2],
+  [69561, 69562, 0],
+  [69563, 69564, 2],
+  [69565, 69565, 0],
+  [69566, 69567, 2],
+  [69569, 69569, 2],
+  [69570, 69571, 0],
+  [69572, 69572, 2],
+  [69577, 69577, 0],
+  [69578, 69578, 2],
+  [69579, 69579, 1],
+  [69633, 69633, 4],
+  [69688, 69702, 4],
+  [69744, 69744, 4],
+  [69747, 69748, 4],
+  [69759, 69761, 4],
+  [69811, 69814, 4],
+  [69817, 69818, 4],
+  [69826, 69826, 4],
+  [69888, 69890, 4],
+  [69927, 69931, 4],
+  [69933, 69940, 4],
+  [70003, 70003, 4],
+  [70016, 70017, 4],
+  [70070, 70078, 4],
+  [70089, 70092, 4],
+  [70095, 70095, 4],
+  [70191, 70193, 4],
+  [70196, 70196, 4],
+  [70198, 70199, 4],
+  [70206, 70206, 4],
+  [70209, 70209, 4],
+  [70367, 70367, 4],
+  [70371, 70378, 4],
+  [70400, 70401, 4],
+  [70459, 70460, 4],
+  [70464, 70464, 4],
+  [70502, 70508, 4],
+  [70512, 70516, 4],
+  [70587, 70592, 4],
+  [70606, 70606, 4],
+  [70608, 70608, 4],
+  [70610, 70610, 4],
+  [70625, 70626, 4],
+  [70712, 70719, 4],
+  [70722, 70724, 4],
+  [70726, 70726, 4],
+  [70750, 70750, 4],
+  [70835, 70840, 4],
+  [70842, 70842, 4],
+  [70847, 70848, 4],
+  [70850, 70851, 4],
+  [71090, 71093, 4],
+  [71100, 71101, 4],
+  [71103, 71104, 4],
+  [71132, 71133, 4],
+  [71219, 71226, 4],
+  [71229, 71229, 4],
+  [71231, 71232, 4],
+  [71339, 71339, 4],
+  [71341, 71341, 4],
+  [71344, 71349, 4],
+  [71351, 71351, 4],
+  [71453, 71453, 4],
+  [71455, 71455, 4],
+  [71458, 71461, 4],
+  [71463, 71467, 4],
+  [71727, 71735, 4],
+  [71737, 71738, 4],
+  [71995, 71996, 4],
+  [71998, 71998, 4],
+  [72003, 72003, 4],
+  [72148, 72151, 4],
+  [72154, 72155, 4],
+  [72160, 72160, 4],
+  [72193, 72202, 4],
+  [72243, 72248, 4],
+  [72251, 72254, 4],
+  [72263, 72263, 4],
+  [72273, 72278, 4],
+  [72281, 72283, 4],
+  [72330, 72342, 4],
+  [72344, 72345, 4],
+  [72544, 72544, 4],
+  [72546, 72548, 4],
+  [72550, 72550, 4],
+  [72752, 72758, 4],
+  [72760, 72765, 4],
+  [72767, 72767, 4],
+  [72850, 72871, 4],
+  [72874, 72880, 4],
+  [72882, 72883, 4],
+  [72885, 72886, 4],
+  [73009, 73014, 4],
+  [73018, 73018, 4],
+  [73020, 73021, 4],
+  [73023, 73029, 4],
+  [73031, 73031, 4],
+  [73104, 73105, 4],
+  [73109, 73109, 4],
+  [73111, 73111, 4],
+  [73459, 73460, 4],
+  [73472, 73473, 4],
+  [73526, 73530, 4],
+  [73536, 73536, 4],
+  [73538, 73538, 4],
+  [73562, 73562, 4],
+  [78896, 78912, 4],
+  [78919, 78933, 4],
+  [90398, 90409, 4],
+  [90413, 90415, 4],
+  [92912, 92916, 4],
+  [92976, 92982, 4],
+  [94031, 94031, 4],
+  [94095, 94098, 4],
+  [94180, 94180, 4],
+  [113821, 113822, 4],
+  [113824, 113827, 4],
+  [118528, 118573, 4],
+  [118576, 118598, 4],
+  [119143, 119145, 4],
+  [119155, 119170, 4],
+  [119173, 119179, 4],
+  [119210, 119213, 4],
+  [119362, 119364, 4],
+  [121344, 121398, 4],
+  [121403, 121452, 4],
+  [121461, 121461, 4],
+  [121476, 121476, 4],
+  [121499, 121503, 4],
+  [121505, 121519, 4],
+  [122880, 122886, 4],
+  [122888, 122904, 4],
+  [122907, 122913, 4],
+  [122915, 122916, 4],
+  [122918, 122922, 4],
+  [123023, 123023, 4],
+  [123184, 123190, 4],
+  [123566, 123566, 4],
+  [123628, 123631, 4],
+  [124140, 124143, 4],
+  [124398, 124399, 4],
+  [124643, 124643, 4],
+  [124646, 124646, 4],
+  [124654, 124655, 4],
+  [124661, 124661, 4],
+  [125136, 125142, 4],
+  [125184, 125251, 2],
+  [125252, 125259, 4],
+  [917505, 917505, 4],
+  [917536, 917631, 4],
+  [917760, 917999, 4]
+];
+var BRACKET_PAIRS = [
+  [40, 41],
+  [91, 93],
+  [123, 125],
+  [3898, 3899],
+  [3900, 3901],
+  [5787, 5788],
+  [8261, 8262],
+  [8317, 8318],
+  [8333, 8334],
+  [8968, 8969],
+  [8970, 8971],
+  [9001, 9002],
+  [10088, 10089],
+  [10090, 10091],
+  [10092, 10093],
+  [10094, 10095],
+  [10096, 10097],
+  [10098, 10099],
+  [10100, 10101],
+  [10181, 10182],
+  [10214, 10215],
+  [10216, 10217],
+  [10218, 10219],
+  [10220, 10221],
+  [10222, 10223],
+  [10627, 10628],
+  [10629, 10630],
+  [10631, 10632],
+  [10633, 10634],
+  [10635, 10636],
+  [10637, 10640],
+  [10639, 10638],
+  [10641, 10642],
+  [10643, 10644],
+  [10645, 10646],
+  [10647, 10648],
+  [10712, 10713],
+  [10714, 10715],
+  [10748, 10749],
+  [11810, 11811],
+  [11812, 11813],
+  [11814, 11815],
+  [11816, 11817],
+  [11861, 11862],
+  [11863, 11864],
+  [11865, 11866],
+  [11867, 11868],
+  [12296, 12297],
+  [12298, 12299],
+  [12300, 12301],
+  [12302, 12303],
+  [12304, 12305],
+  [12308, 12309],
+  [12310, 12311],
+  [12312, 12313],
+  [12314, 12315],
+  [65113, 65114],
+  [65115, 65116],
+  [65117, 65118],
+  [65288, 65289],
+  [65339, 65341],
+  [65371, 65373],
+  [65375, 65376],
+  [65378, 65379]
+];
+var MIRRORS = [
+  [40, 41],
+  [41, 40],
+  [60, 62],
+  [62, 60],
+  [91, 93],
+  [93, 91],
+  [123, 125],
+  [125, 123],
+  [171, 187],
+  [187, 171],
+  [3898, 3899],
+  [3899, 3898],
+  [3900, 3901],
+  [3901, 3900],
+  [5787, 5788],
+  [5788, 5787],
+  [8249, 8250],
+  [8250, 8249],
+  [8261, 8262],
+  [8262, 8261],
+  [8317, 8318],
+  [8318, 8317],
+  [8333, 8334],
+  [8334, 8333],
+  [8712, 8715],
+  [8713, 8716],
+  [8714, 8717],
+  [8715, 8712],
+  [8716, 8713],
+  [8717, 8714],
+  [8725, 10741],
+  [8735, 11262],
+  [8736, 10659],
+  [8737, 10651],
+  [8738, 10656],
+  [8740, 10990],
+  [8764, 8765],
+  [8765, 8764],
+  [8771, 8909],
+  [8773, 8780],
+  [8780, 8773],
+  [8786, 8787],
+  [8787, 8786],
+  [8788, 8789],
+  [8789, 8788],
+  [8804, 8805],
+  [8805, 8804],
+  [8806, 8807],
+  [8807, 8806],
+  [8808, 8809],
+  [8809, 8808],
+  [8810, 8811],
+  [8811, 8810],
+  [8814, 8815],
+  [8815, 8814],
+  [8816, 8817],
+  [8817, 8816],
+  [8818, 8819],
+  [8819, 8818],
+  [8820, 8821],
+  [8821, 8820],
+  [8822, 8823],
+  [8823, 8822],
+  [8824, 8825],
+  [8825, 8824],
+  [8826, 8827],
+  [8827, 8826],
+  [8828, 8829],
+  [8829, 8828],
+  [8830, 8831],
+  [8831, 8830],
+  [8832, 8833],
+  [8833, 8832],
+  [8834, 8835],
+  [8835, 8834],
+  [8836, 8837],
+  [8837, 8836],
+  [8838, 8839],
+  [8839, 8838],
+  [8840, 8841],
+  [8841, 8840],
+  [8842, 8843],
+  [8843, 8842],
+  [8847, 8848],
+  [8848, 8847],
+  [8849, 8850],
+  [8850, 8849],
+  [8856, 10680],
+  [8866, 8867],
+  [8867, 8866],
+  [8870, 10974],
+  [8872, 10980],
+  [8873, 10979],
+  [8875, 10981],
+  [8880, 8881],
+  [8881, 8880],
+  [8882, 8883],
+  [8883, 8882],
+  [8884, 8885],
+  [8885, 8884],
+  [8886, 8887],
+  [8887, 8886],
+  [8888, 10204],
+  [8905, 8906],
+  [8906, 8905],
+  [8907, 8908],
+  [8908, 8907],
+  [8909, 8771],
+  [8912, 8913],
+  [8913, 8912],
+  [8918, 8919],
+  [8919, 8918],
+  [8920, 8921],
+  [8921, 8920],
+  [8922, 8923],
+  [8923, 8922],
+  [8924, 8925],
+  [8925, 8924],
+  [8926, 8927],
+  [8927, 8926],
+  [8928, 8929],
+  [8929, 8928],
+  [8930, 8931],
+  [8931, 8930],
+  [8932, 8933],
+  [8933, 8932],
+  [8934, 8935],
+  [8935, 8934],
+  [8936, 8937],
+  [8937, 8936],
+  [8938, 8939],
+  [8939, 8938],
+  [8940, 8941],
+  [8941, 8940],
+  [8944, 8945],
+  [8945, 8944],
+  [8946, 8954],
+  [8947, 8955],
+  [8948, 8956],
+  [8950, 8957],
+  [8951, 8958],
+  [8954, 8946],
+  [8955, 8947],
+  [8956, 8948],
+  [8957, 8950],
+  [8958, 8951],
+  [8968, 8969],
+  [8969, 8968],
+  [8970, 8971],
+  [8971, 8970],
+  [9001, 9002],
+  [9002, 9001],
+  [10088, 10089],
+  [10089, 10088],
+  [10090, 10091],
+  [10091, 10090],
+  [10092, 10093],
+  [10093, 10092],
+  [10094, 10095],
+  [10095, 10094],
+  [10096, 10097],
+  [10097, 10096],
+  [10098, 10099],
+  [10099, 10098],
+  [10100, 10101],
+  [10101, 10100],
+  [10179, 10180],
+  [10180, 10179],
+  [10181, 10182],
+  [10182, 10181],
+  [10184, 10185],
+  [10185, 10184],
+  [10187, 10189],
+  [10189, 10187],
+  [10197, 10198],
+  [10198, 10197],
+  [10204, 8888],
+  [10205, 10206],
+  [10206, 10205],
+  [10210, 10211],
+  [10211, 10210],
+  [10212, 10213],
+  [10213, 10212],
+  [10214, 10215],
+  [10215, 10214],
+  [10216, 10217],
+  [10217, 10216],
+  [10218, 10219],
+  [10219, 10218],
+  [10220, 10221],
+  [10221, 10220],
+  [10222, 10223],
+  [10223, 10222],
+  [10627, 10628],
+  [10628, 10627],
+  [10629, 10630],
+  [10630, 10629],
+  [10631, 10632],
+  [10632, 10631],
+  [10633, 10634],
+  [10634, 10633],
+  [10635, 10636],
+  [10636, 10635],
+  [10637, 10640],
+  [10638, 10639],
+  [10639, 10638],
+  [10640, 10637],
+  [10641, 10642],
+  [10642, 10641],
+  [10643, 10644],
+  [10644, 10643],
+  [10645, 10646],
+  [10646, 10645],
+  [10647, 10648],
+  [10648, 10647],
+  [10651, 8737],
+  [10656, 8738],
+  [10659, 8736],
+  [10660, 10661],
+  [10661, 10660],
+  [10664, 10665],
+  [10665, 10664],
+  [10666, 10667],
+  [10667, 10666],
+  [10668, 10669],
+  [10669, 10668],
+  [10670, 10671],
+  [10671, 10670],
+  [10680, 8856],
+  [10688, 10689],
+  [10689, 10688],
+  [10692, 10693],
+  [10693, 10692],
+  [10703, 10704],
+  [10704, 10703],
+  [10705, 10706],
+  [10706, 10705],
+  [10708, 10709],
+  [10709, 10708],
+  [10712, 10713],
+  [10713, 10712],
+  [10714, 10715],
+  [10715, 10714],
+  [10728, 10729],
+  [10729, 10728],
+  [10741, 8725],
+  [10744, 10745],
+  [10745, 10744],
+  [10748, 10749],
+  [10749, 10748],
+  [10795, 10796],
+  [10796, 10795],
+  [10797, 10798],
+  [10798, 10797],
+  [10804, 10805],
+  [10805, 10804],
+  [10812, 10813],
+  [10813, 10812],
+  [10852, 10853],
+  [10853, 10852],
+  [10873, 10874],
+  [10874, 10873],
+  [10875, 10876],
+  [10876, 10875],
+  [10877, 10878],
+  [10878, 10877],
+  [10879, 10880],
+  [10880, 10879],
+  [10881, 10882],
+  [10882, 10881],
+  [10883, 10884],
+  [10884, 10883],
+  [10885, 10886],
+  [10886, 10885],
+  [10887, 10888],
+  [10888, 10887],
+  [10889, 10890],
+  [10890, 10889],
+  [10891, 10892],
+  [10892, 10891],
+  [10893, 10894],
+  [10894, 10893],
+  [10895, 10896],
+  [10896, 10895],
+  [10897, 10898],
+  [10898, 10897],
+  [10899, 10900],
+  [10900, 10899],
+  [10901, 10902],
+  [10902, 10901],
+  [10903, 10904],
+  [10904, 10903],
+  [10905, 10906],
+  [10906, 10905],
+  [10907, 10908],
+  [10908, 10907],
+  [10909, 10910],
+  [10910, 10909],
+  [10911, 10912],
+  [10912, 10911],
+  [10913, 10914],
+  [10914, 10913],
+  [10918, 10919],
+  [10919, 10918],
+  [10920, 10921],
+  [10921, 10920],
+  [10922, 10923],
+  [10923, 10922],
+  [10924, 10925],
+  [10925, 10924],
+  [10927, 10928],
+  [10928, 10927],
+  [10929, 10930],
+  [10930, 10929],
+  [10931, 10932],
+  [10932, 10931],
+  [10933, 10934],
+  [10934, 10933],
+  [10935, 10936],
+  [10936, 10935],
+  [10937, 10938],
+  [10938, 10937],
+  [10939, 10940],
+  [10940, 10939],
+  [10941, 10942],
+  [10942, 10941],
+  [10943, 10944],
+  [10944, 10943],
+  [10945, 10946],
+  [10946, 10945],
+  [10947, 10948],
+  [10948, 10947],
+  [10949, 10950],
+  [10950, 10949],
+  [10951, 10952],
+  [10952, 10951],
+  [10953, 10954],
+  [10954, 10953],
+  [10955, 10956],
+  [10956, 10955],
+  [10957, 10958],
+  [10958, 10957],
+  [10959, 10960],
+  [10960, 10959],
+  [10961, 10962],
+  [10962, 10961],
+  [10963, 10964],
+  [10964, 10963],
+  [10965, 10966],
+  [10966, 10965],
+  [10974, 8870],
+  [10979, 8873],
+  [10980, 8872],
+  [10981, 8875],
+  [10988, 10989],
+  [10989, 10988],
+  [10990, 8740],
+  [10999, 11e3],
+  [11e3, 10999],
+  [11001, 11002],
+  [11002, 11001],
+  [11262, 8735],
+  [11778, 11779],
+  [11779, 11778],
+  [11780, 11781],
+  [11781, 11780],
+  [11785, 11786],
+  [11786, 11785],
+  [11788, 11789],
+  [11789, 11788],
+  [11804, 11805],
+  [11805, 11804],
+  [11808, 11809],
+  [11809, 11808],
+  [11810, 11811],
+  [11811, 11810],
+  [11812, 11813],
+  [11813, 11812],
+  [11814, 11815],
+  [11815, 11814],
+  [11816, 11817],
+  [11817, 11816],
+  [11861, 11862],
+  [11862, 11861],
+  [11863, 11864],
+  [11864, 11863],
+  [11865, 11866],
+  [11866, 11865],
+  [11867, 11868],
+  [11868, 11867],
+  [12296, 12297],
+  [12297, 12296],
+  [12298, 12299],
+  [12299, 12298],
+  [12300, 12301],
+  [12301, 12300],
+  [12302, 12303],
+  [12303, 12302],
+  [12304, 12305],
+  [12305, 12304],
+  [12308, 12309],
+  [12309, 12308],
+  [12310, 12311],
+  [12311, 12310],
+  [12312, 12313],
+  [12313, 12312],
+  [12314, 12315],
+  [12315, 12314],
+  [65113, 65114],
+  [65114, 65113],
+  [65115, 65116],
+  [65116, 65115],
+  [65117, 65118],
+  [65118, 65117],
+  [65124, 65125],
+  [65125, 65124],
+  [65288, 65289],
+  [65289, 65288],
+  [65308, 65310],
+  [65310, 65308],
+  [65339, 65341],
+  [65341, 65339],
+  [65371, 65373],
+  [65373, 65371],
+  [65375, 65376],
+  [65376, 65375],
+  [65378, 65379],
+  [65379, 65378]
+];
+var PRESENTATION_FORMS = [
+  [1569, 65152, 0, 0, 0],
+  [1570, 65153, 65154, 0, 0],
+  [1571, 65155, 65156, 0, 0],
+  [1572, 65157, 65158, 0, 0],
+  [1573, 65159, 65160, 0, 0],
+  [1574, 65161, 65162, 65163, 65164],
+  [1575, 65165, 65166, 0, 0],
+  [1576, 65167, 65168, 65169, 65170],
+  [1577, 65171, 65172, 0, 0],
+  [1578, 65173, 65174, 65175, 65176],
+  [1579, 65177, 65178, 65179, 65180],
+  [1580, 65181, 65182, 65183, 65184],
+  [1581, 65185, 65186, 65187, 65188],
+  [1582, 65189, 65190, 65191, 65192],
+  [1583, 65193, 65194, 0, 0],
+  [1584, 65195, 65196, 0, 0],
+  [1585, 65197, 65198, 0, 0],
+  [1586, 65199, 65200, 0, 0],
+  [1587, 65201, 65202, 65203, 65204],
+  [1588, 65205, 65206, 65207, 65208],
+  [1589, 65209, 65210, 65211, 65212],
+  [1590, 65213, 65214, 65215, 65216],
+  [1591, 65217, 65218, 65219, 65220],
+  [1592, 65221, 65222, 65223, 65224],
+  [1593, 65225, 65226, 65227, 65228],
+  [1594, 65229, 65230, 65231, 65232],
+  [1601, 65233, 65234, 65235, 65236],
+  [1602, 65237, 65238, 65239, 65240],
+  [1603, 65241, 65242, 65243, 65244],
+  [1604, 65245, 65246, 65247, 65248],
+  [1605, 65249, 65250, 65251, 65252],
+  [1606, 65253, 65254, 65255, 65256],
+  [1607, 65257, 65258, 65259, 65260],
+  [1608, 65261, 65262, 0, 0],
+  [1609, 65263, 65264, 64488, 64489],
+  [1610, 65265, 65266, 65267, 65268],
+  [1649, 64336, 64337, 0, 0],
+  [1655, 64477, 0, 0, 0],
+  [1657, 64358, 64359, 64360, 64361],
+  [1658, 64350, 64351, 64352, 64353],
+  [1659, 64338, 64339, 64340, 64341],
+  [1662, 64342, 64343, 64344, 64345],
+  [1663, 64354, 64355, 64356, 64357],
+  [1664, 64346, 64347, 64348, 64349],
+  [1667, 64374, 64375, 64376, 64377],
+  [1668, 64370, 64371, 64372, 64373],
+  [1670, 64378, 64379, 64380, 64381],
+  [1671, 64382, 64383, 64384, 64385],
+  [1672, 64392, 64393, 0, 0],
+  [1676, 64388, 64389, 0, 0],
+  [1677, 64386, 64387, 0, 0],
+  [1678, 64390, 64391, 0, 0],
+  [1681, 64396, 64397, 0, 0],
+  [1688, 64394, 64395, 0, 0],
+  [1700, 64362, 64363, 64364, 64365],
+  [1702, 64366, 64367, 64368, 64369],
+  [1705, 64398, 64399, 64400, 64401],
+  [1709, 64467, 64468, 64469, 64470],
+  [1711, 64402, 64403, 64404, 64405],
+  [1713, 64410, 64411, 64412, 64413],
+  [1715, 64406, 64407, 64408, 64409],
+  [1722, 64414, 64415, 0, 0],
+  [1723, 64416, 64417, 64418, 64419],
+  [1726, 64426, 64427, 64428, 64429],
+  [1728, 64420, 64421, 0, 0],
+  [1729, 64422, 64423, 64424, 64425],
+  [1733, 64480, 64481, 0, 0],
+  [1734, 64473, 64474, 0, 0],
+  [1735, 64471, 64472, 0, 0],
+  [1736, 64475, 64476, 0, 0],
+  [1737, 64482, 64483, 0, 0],
+  [1739, 64478, 64479, 0, 0],
+  [1740, 64508, 64509, 64510, 64511],
+  [1744, 64484, 64485, 64486, 64487],
+  [1746, 64430, 64431, 0, 0],
+  [1747, 64432, 64433, 0, 0]
+];
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/bidi.js
+var REMOVED = -1;
+var MAX_DEPTH = 125;
+var MAX_OPEN_BRACKETS = 63;
+function inRanges(ranges, codePoint) {
+  let low = 0;
+  let high = ranges.length - 1;
+  while (low <= high) {
+    const mid = low + high >> 1;
+    const [first2, last2, index] = ranges[mid];
+    if (codePoint < first2)
+      high = mid - 1;
+    else if (codePoint > last2)
+      low = mid + 1;
+    else
+      return index;
+  }
+  return void 0;
+}
+function classOf(codePoint) {
+  const index = inRanges(CLASS_RANGES, codePoint);
+  return index === void 0 ? "L" : BIDI_CLASSES[index];
+}
+var CLOSING_OF = new Map(BRACKET_PAIRS);
+var OPENING_OF = new Map(BRACKET_PAIRS.map(([open2, close]) => [close, open2]));
+var CANONICAL_BRACKET = /* @__PURE__ */ new Map([[9001, 12296], [9002, 12297]]);
+var MIRROR_OF = new Map(MIRRORS);
+function mirrored(codePoint) {
+  return MIRROR_OF.get(codePoint) ?? codePoint;
+}
+function mirroredCluster(cluster) {
+  const base = cluster.codePointAt(0);
+  return String.fromCodePoint(mirrored(base)) + cluster.slice(base > 65535 ? 2 : 1);
+}
+var hex = (codePoint) => `\\u{${codePoint.toString(16)}}`;
+var ACTIVE_CLASSES = /* @__PURE__ */ new Set(["R", "AL", "AN", "LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"]);
+var ACTIVE = pattern(new RegExp(`[${CLASS_RANGES.filter(([, , index]) => ACTIVE_CLASSES.has(BIDI_CLASSES[index])).map(([first2, last2]) => `${hex(first2)}-${hex(last2)}`).join("")}]`, "u"));
+var EXPLICIT = pattern(/[\u202a-\u202e\u2066-\u2069]/);
+var MARKS = pattern(/[\u200e\u200f\u061c]/);
+function withoutExplicit(text6) {
+  return text6.match(EXPLICIT) === null ? text6 : text6.replace(new RegExp(EXPLICIT.source, "g"), "");
+}
+function withoutMarks(text6) {
+  return text6.match(MARKS) === null ? text6 : text6.replace(new RegExp(MARKS.source, "g"), "");
+}
+var isIsolateOpener = (opener) => isIsolateInitiator(classOf(opener.codePointAt(0)));
+function opened(openers = "") {
+  const open2 = { stack: [], isolates: 0 };
+  for (const character of openers)
+    advance(open2, character);
+  return open2;
+}
+function advance(open2, character) {
+  const { stack } = open2;
+  const type3 = classOf(character.codePointAt(0));
+  if (character === "\n") {
+    stack.length = 0;
+    open2.isolates = 0;
+  } else if (type3 === "LRE" || type3 === "RLE" || type3 === "LRO" || type3 === "RLO")
+    stack.push(character);
+  else if (isIsolateInitiator(type3)) {
+    stack.push(character);
+    open2.isolates += 1;
+  } else if (type3 === "PDF") {
+    if (stack.length === 0 || isIsolateOpener(stack.at(-1)))
+      return false;
+    stack.pop();
+  } else if (type3 === "PDI") {
+    if (open2.isolates === 0)
+      return false;
+    while (!isIsolateOpener(stack.pop()))
+      ;
+    open2.isolates -= 1;
+  }
+  return true;
+}
+function openersOf(text6) {
+  const open2 = opened();
+  for (const character of text6)
+    advance(open2, character);
+  return open2.stack.join("");
+}
+function openersAlong(text6) {
+  let open2 = opened();
+  let read3 = 0;
+  return (offset) => {
+    if (offset < read3) {
+      open2 = opened();
+      read3 = 0;
+    }
+    for (; read3 < offset; read3 += 1)
+      advance(open2, text6[read3]);
+    return open2.stack.slice(0, MAX_DEPTH).join("");
+  };
+}
+function closersOf(openers) {
+  return Array.from(openers, (opener) => isIsolateOpener(opener) ? "\u2069" : "\u202C").reverse().join("");
+}
+function closing(content) {
+  return isBidi(content) ? closersOf(openersOf(content)) : "";
+}
+function closed(content) {
+  return content + closing(content);
+}
+function isBidi(text6) {
+  return text6.match(ACTIVE) !== null;
+}
+var isIsolateInitiator = (type3) => type3 === "LRI" || type3 === "RLI" || type3 === "FSI";
+var isRemoved = (type3) => type3 === "LRE" || type3 === "RLE" || type3 === "LRO" || type3 === "RLO" || type3 === "PDF" || type3 === "BN";
+var isNeutral = (type3) => type3 === "B" || type3 === "S" || type3 === "WS" || type3 === "ON" || type3 === "FSI" || type3 === "LRI" || type3 === "RLI" || type3 === "PDI";
+function matchIsolates(types2) {
+  const pdiOf = /* @__PURE__ */ new Map();
+  const initiatorOf = /* @__PURE__ */ new Map();
+  const open2 = [];
+  types2.forEach((type3, index) => {
+    if (isIsolateInitiator(type3))
+      open2.push(index);
+    else if (type3 === "PDI" && open2.length > 0) {
+      const initiator = open2.pop();
+      pdiOf.set(initiator, index);
+      initiatorOf.set(index, initiator);
+    }
+  });
+  return { pdiOf, initiatorOf };
+}
+function firstStrongLevel(types2, pdiOf, from, to) {
+  for (let index = from; index < to; index += 1) {
+    const type3 = types2[index];
+    if (type3 === "L")
+      return 0;
+    if (type3 === "R" || type3 === "AL")
+      return 1;
+    if (isIsolateInitiator(type3)) {
+      const pdi = pdiOf.get(index);
+      if (pdi === void 0)
+        return 0;
+      index = pdi;
+    }
+  }
+  return 0;
+}
+function resolveExplicit(types2, paragraphLevel2, pdiOf, initiatorOf) {
+  const levels = new Array(types2.length).fill(paragraphLevel2);
+  const stack = [{ level: paragraphLevel2, override: void 0, isolate: false }];
+  let overflowIsolates = 0;
+  let overflowEmbeddings = 0;
+  let validIsolates = 0;
+  const top = () => stack[stack.length - 1];
+  const nextOdd = (level) => level + 1 | 1;
+  const nextEven = (level) => level + 2 & ~1;
+  const stamp = (index) => {
+    levels[index] = top().level;
+    if (top().override !== void 0)
+      types2[index] = top().override;
+  };
+  types2.forEach((type3, index) => {
+    switch (type3) {
+      case "RLE":
+      case "LRE":
+      case "RLO":
+      case "LRO": {
+        levels[index] = top().level;
+        const level = type3 === "RLE" || type3 === "RLO" ? nextOdd(top().level) : nextEven(top().level);
+        if (level <= MAX_DEPTH && overflowIsolates === 0 && overflowEmbeddings === 0) {
+          const override = type3 === "RLO" ? "R" : type3 === "LRO" ? "L" : void 0;
+          stack.push({ level, override, isolate: false });
+        } else if (overflowIsolates === 0) {
+          overflowEmbeddings += 1;
+        }
+        break;
+      }
+      case "RLI":
+      case "LRI":
+      case "FSI": {
+        stamp(index);
+        const pdi = pdiOf.get(index) ?? types2.length;
+        const rtl = type3 === "RLI" || type3 === "FSI" && firstStrongLevel(types2, pdiOf, index + 1, pdi) === 1;
+        const level = rtl ? nextOdd(top().level) : nextEven(top().level);
+        if (level <= MAX_DEPTH && overflowIsolates === 0 && overflowEmbeddings === 0) {
+          validIsolates += 1;
+          stack.push({ level, override: void 0, isolate: true });
+        } else {
+          overflowIsolates += 1;
+        }
+        break;
+      }
+      case "PDI": {
+        if (overflowIsolates > 0)
+          overflowIsolates -= 1;
+        else if (validIsolates > 0 && initiatorOf.has(index)) {
+          overflowEmbeddings = 0;
+          while (!top().isolate)
+            stack.pop();
+          stack.pop();
+          validIsolates -= 1;
+        }
+        stamp(index);
+        break;
+      }
+      case "PDF": {
+        levels[index] = top().level;
+        if (overflowIsolates > 0)
+          break;
+        if (overflowEmbeddings > 0)
+          overflowEmbeddings -= 1;
+        else if (!top().isolate && stack.length >= 2)
+          stack.pop();
+        break;
+      }
+      case "B":
+        levels[index] = paragraphLevel2;
+        break;
+      case "BN":
+        levels[index] = top().level;
+        break;
+      default:
+        stamp(index);
+    }
+  });
+  return levels;
+}
+function isolatingRunSequences(original, levels, pdiOf, initiatorOf) {
+  const runs = [];
+  let previousLevel = -1;
+  original.forEach((type3, index) => {
+    if (isRemoved(type3))
+      return;
+    if (levels[index] !== previousLevel)
+      runs.push([]);
+    runs[runs.length - 1].push(index);
+    previousLevel = levels[index];
+  });
+  const runStartingAt = new Map(runs.map((run2) => [run2[0], run2]));
+  const sequences = [];
+  for (const run2 of runs) {
+    const first2 = run2[0];
+    if (original[first2] === "PDI" && initiatorOf.has(first2))
+      continue;
+    const sequence = [...run2];
+    for (; ; ) {
+      const last2 = sequence[sequence.length - 1];
+      const pdi = isIsolateInitiator(original[last2]) ? pdiOf.get(last2) : void 0;
+      const next2 = pdi === void 0 ? void 0 : runStartingAt.get(pdi);
+      if (next2 === void 0)
+        break;
+      for (const index of next2)
+        sequence.push(index);
+    }
+    sequences.push(sequence);
+  }
+  return sequences;
+}
+var directionOf = (level) => level & 1 ? "R" : "L";
+function resolveWeak(seq2, sos) {
+  seq2.forEach((type3, at) => {
+    if (type3 !== "NSM")
+      return;
+    const before = at === 0 ? sos : seq2[at - 1];
+    seq2[at] = isIsolateInitiator(before) || before === "PDI" ? "ON" : before;
+  });
+  let strong = sos;
+  seq2.forEach((type3, at) => {
+    if (type3 === "EN" && strong === "AL")
+      seq2[at] = "AN";
+    if (type3 === "L" || type3 === "R" || type3 === "AL")
+      strong = type3;
+  });
+  seq2.forEach((type3, at) => {
+    if (type3 === "AL")
+      seq2[at] = "R";
+  });
+  for (let at = 1; at < seq2.length - 1; at += 1) {
+    const before = seq2[at - 1];
+    const after = seq2[at + 1];
+    if (seq2[at] === "ES" && before === "EN" && after === "EN")
+      seq2[at] = "EN";
+    if (seq2[at] === "CS" && before === after && (before === "EN" || before === "AN"))
+      seq2[at] = before;
+  }
+  for (let at = 0; at < seq2.length; at += 1) {
+    if (seq2[at] !== "ET")
+      continue;
+    let end = at;
+    while (end < seq2.length && seq2[end] === "ET")
+      end += 1;
+    const touches = at > 0 && seq2[at - 1] === "EN" || end < seq2.length && seq2[end] === "EN";
+    for (let et = at; et < end; et += 1)
+      if (touches)
+        seq2[et] = "EN";
+    at = end - 1;
+  }
+  seq2.forEach((type3, at) => {
+    if (type3 === "ES" || type3 === "ET" || type3 === "CS")
+      seq2[at] = "ON";
+  });
+  strong = sos;
+  seq2.forEach((type3, at) => {
+    if (type3 === "EN" && strong === "L")
+      seq2[at] = "L";
+    if (type3 === "L" || type3 === "R")
+      strong = type3;
+  });
+}
+function bracketPairs(seq2, codePoints) {
+  const open2 = [];
+  const pairs2 = [];
+  for (let at = 0; at < seq2.length; at += 1) {
+    if (seq2[at] !== "ON")
+      continue;
+    const codePoint = codePoints[at];
+    const closing2 = CLOSING_OF.get(codePoint);
+    if (closing2 !== void 0) {
+      if (open2.length === MAX_OPEN_BRACKETS)
+        return [];
+      open2.push({ closing: CANONICAL_BRACKET.get(closing2) ?? closing2, at });
+      continue;
+    }
+    if (!OPENING_OF.has(codePoint))
+      continue;
+    const canonical2 = CANONICAL_BRACKET.get(codePoint) ?? codePoint;
+    for (let entry = open2.length - 1; entry >= 0; entry -= 1) {
+      if (open2[entry].closing !== canonical2)
+        continue;
+      pairs2.push([open2[entry].at, at]);
+      open2.length = entry;
+      break;
+    }
+  }
+  return pairs2.sort(([a], [b]) => a - b);
+}
+function resolveBrackets(seq2, originals, codePoints, embedding, sos) {
+  const strongOf = (type3) => type3 === "L" ? "L" : type3 === "R" || type3 === "EN" || type3 === "AN" ? "R" : void 0;
+  for (const [open2, close] of bracketPairs(seq2, codePoints)) {
+    let inside;
+    let matchesEmbedding = false;
+    for (let at = open2 + 1; at < close; at += 1) {
+      const strong = strongOf(seq2[at]);
+      if (strong === void 0)
+        continue;
+      inside = strong;
+      if (strong === embedding)
+        matchesEmbedding = true;
+    }
+    if (inside === void 0)
+      continue;
+    let direction = embedding;
+    if (!matchesEmbedding) {
+      let before = strongOf(sos);
+      for (let at = open2 - 1; at >= 0; at -= 1) {
+        const strong = strongOf(seq2[at]);
+        if (strong !== void 0) {
+          before = strong;
+          break;
+        }
+      }
+      direction = before === embedding ? embedding : inside;
+    }
+    for (const bracket of [open2, close]) {
+      seq2[bracket] = direction;
+      for (let mark2 = bracket + 1; mark2 < seq2.length && originals[mark2] === "NSM"; mark2 += 1)
+        seq2[mark2] = direction;
+    }
+  }
+}
+function resolveNeutrals(seq2, sos, eos, embedding) {
+  const sideOf = (type3) => type3 === "L" ? "L" : "R";
+  for (let at = 0; at < seq2.length; at += 1) {
+    if (!isNeutral(seq2[at]))
+      continue;
+    let end = at;
+    while (end < seq2.length && isNeutral(seq2[end]))
+      end += 1;
+    const before = sideOf(at === 0 ? sos : seq2[at - 1]);
+    const after = sideOf(end === seq2.length ? eos : seq2[end]);
+    seq2.fill(before === after ? before : embedding, at, end);
+    at = end - 1;
+  }
+}
+function resolveParagraph(codePoints, direction) {
+  const original = codePoints.map(classOf);
+  const { pdiOf, initiatorOf } = matchIsolates(original);
+  const level = direction ?? firstStrongLevel(original, pdiOf, 0, original.length);
+  const types2 = [...original];
+  const levels = resolveExplicit(types2, level, pdiOf, initiatorOf);
+  const resolved = [...levels];
+  for (const sequence of isolatingRunSequences(original, levels, pdiOf, initiatorOf)) {
+    const first2 = sequence[0];
+    const last2 = sequence[sequence.length - 1];
+    const sequenceLevel = levels[first2];
+    let before = first2 - 1;
+    while (before >= 0 && isRemoved(original[before]))
+      before -= 1;
+    const sos = directionOf(Math.max(sequenceLevel, before < 0 ? level : levels[before]));
+    let after = last2 + 1;
+    while (after < original.length && isRemoved(original[after]))
+      after += 1;
+    const unmatched = isIsolateInitiator(original[last2]) && !pdiOf.has(last2);
+    const eos = directionOf(Math.max(sequenceLevel, unmatched || after >= original.length ? level : levels[after]));
+    const seq2 = sequence.map((index) => types2[index]);
+    const originals = sequence.map((index) => original[index]);
+    resolveWeak(seq2, sos);
+    const embedding = directionOf(sequenceLevel);
+    resolveBrackets(seq2, originals, sequence.map((index) => codePoints[index]), embedding, sos);
+    resolveNeutrals(seq2, sos, eos, embedding);
+    sequence.forEach((index, at) => {
+      const type3 = seq2[at];
+      if (sequenceLevel & 1)
+        resolved[index] += type3 === "R" ? 0 : 1;
+      else
+        resolved[index] += type3 === "L" ? 0 : type3 === "R" ? 1 : 2;
+    });
+  }
+  return { level, levels: resolved.map((value, index) => isRemoved(original[index]) ? REMOVED : value) };
+}
+function paragraphLevel(text6) {
+  const types2 = Array.from(text6, (character) => classOf(character.codePointAt(0)));
+  return firstStrongLevel(types2, matchIsolates(types2).pdiOf, 0, types2.length);
+}
+function paragraph(text6, direction) {
+  const codePoints = Array.from(text6, (character) => character.codePointAt(0));
+  const { level, levels } = resolveParagraph(codePoints, direction);
+  const units = [];
+  codePoints.forEach((codePoint, index) => {
+    units.push(levels[index]);
+    if (codePoint > 65535)
+      units.push(levels[index]);
+  });
+  return { level, levels: units };
+}
+function lineLevels(line, levels, paragraphLevel2) {
+  const out = [...levels];
+  const types2 = Array.from(line, (character) => classOf(character.codePointAt(0)));
+  const units = Array.from(line, (character) => character.length);
+  let unit = line.length;
+  let trailing = true;
+  for (let index = types2.length - 1; index >= 0; index -= 1) {
+    const type3 = types2[index];
+    unit -= units[index];
+    const whitespace = type3 === "WS" || isIsolateInitiator(type3) || type3 === "PDI" || isRemoved(type3);
+    if (type3 === "B" || type3 === "S") {
+      trailing = true;
+    } else if (!whitespace) {
+      trailing = false;
+    }
+    if (trailing && !isRemoved(type3))
+      out.fill(paragraphLevel2, unit, unit + units[index]);
+  }
+  return out;
+}
+function visualOrder(levels) {
+  const order3 = levels.flatMap((level, index) => level === REMOVED ? [] : [index]);
+  const kept3 = order3.map((index) => levels[index]);
+  const highest = kept3.reduce((max2, level) => Math.max(max2, level), 0);
+  const lowestOdd = kept3.reduce((min2, level) => level & 1 ? Math.min(min2, level) : min2, Infinity);
+  for (let level = highest; level >= lowestOdd; level -= 1) {
+    for (let start = 0; start < kept3.length; start += 1) {
+      if (kept3[start] < level)
+        continue;
+      let end = start;
+      while (end < kept3.length && kept3[end] >= level)
+        end += 1;
+      reverse(order3, start, end);
+      reverse(kept3, start, end);
+      start = end;
+    }
+  }
+  return order3;
+}
+function reverse(items, start, end) {
+  for (let left = start, right = end - 1; left < right; left += 1, right -= 1) {
+    [items[left], items[right]] = [items[right], items[left]];
+  }
+}
+function joiningTypeOf(codePoint) {
+  const index = inRanges(JOINING_RANGES, codePoint);
+  return index === void 0 ? "U" : JOINING_TYPES[index];
+}
+var FORMS_OF = new Map(PRESENTATION_FORMS.map(([letter, ...forms]) => [letter, forms]));
+var ISOLATED = 0;
+var FINAL = 1;
+var INITIAL = 2;
+var MEDIAL = 3;
+var ZWNJ = "\u200C";
+var ZWJ2 = "\u200D";
+var UNJOINED = { letter: false, toPrevious: false, toNext: false, separator: false };
+function joiningOf(cluster) {
+  const base = cluster.codePointAt(0);
+  const type3 = joiningTypeOf(base);
+  const toNext = (type3 === "D" || type3 === "L" || type3 === "C") && !cluster.includes(ZWNJ);
+  return { letter: FORMS_OF.has(base), toPrevious: type3 === "D" || type3 === "R" || type3 === "C", toNext, separator: cluster.includes(ZWJ2) };
+}
+function shaped(clusters) {
+  const joinings = clusters.map(joiningOf);
+  const isTransparent = (at) => joiningTypeOf(clusters[at].codePointAt(0)) === "T";
+  const neighbour = (at, step4) => {
+    let next2 = at + step4;
+    while (next2 >= 0 && next2 < clusters.length && isTransparent(next2))
+      next2 += step4;
+    return joinings[next2] ?? UNJOINED;
+  };
+  return clusters.map((text6, at) => {
+    const own2 = joinings[at];
+    if (!own2.letter)
+      return text6;
+    const before = neighbour(at, -1);
+    const joinsBefore = own2.toPrevious && (before.toNext || before.separator);
+    const joinsAfter = own2.toNext && (own2.separator || neighbour(at, 1).toPrevious);
+    const forms = FORMS_OF.get(text6.codePointAt(0));
+    const wanted = joinsBefore ? joinsAfter ? MEDIAL : FINAL : joinsAfter ? INITIAL : ISOLATED;
+    const form = forms[wanted] || text6.codePointAt(0);
+    return String.fromCodePoint(form) + text6.slice(1).replaceAll(ZWNJ, "").replaceAll(ZWJ2, "");
+  });
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/orient.js
+init_globals();
+var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
+var THROUGH_CONTENT = pattern(/^[^]*[^\s\p{Cf}]/u);
+function drawnTail(text6) {
+  const tail = text6.slice(THROUGH_CONTENT.exec(text6)?.[0].length ?? 0);
+  return Array.from(tail).filter((character) => cellLen(character) > 0).join("");
+}
+function hangingWhitespace(line) {
+  return hangingCells(Segment.plainOf(line));
+}
+function hangingCells(text6) {
+  return cellLen(TRAILING_WHITESPACE_RE.exec(drawnTail(text6))?.[0] ?? "");
+}
+function rowOf2(shown, last2) {
+  const row = [...shown];
+  return last2 ? row : Segment.adjustLineLength(row, Segment.getLineLength(row) - hangingWhitespace(row), void 0, false);
+}
+function rewritten(line, keep2) {
+  return line.map((segment) => {
+    const text6 = keep2(segment.text);
+    return text6 === segment.text ? segment : new Segment(text6, segment.style, segment.control);
+  });
+}
+var UNTOUCHED = (line) => ({ line, oriented: false, orient: (shown) => [...shown] });
+var VISUAL_STAMP = { order: "visual" };
+function withStamp(line, bidi) {
+  return line.map((segment) => new Segment(segment.text, (segment.style ?? NULL_STYLE).withBidi(bidi), segment.control));
+}
+function alignedLevels(shown, source, levels, paragraphLevel2) {
+  const out = [];
+  let at = 0;
+  for (let unit = 0; unit < shown.length; unit += 1) {
+    if (shown[unit] === source[at]) {
+      out.push(levels[at]);
+      at += 1;
+    } else {
+      out.push(at === source.length || at === 0 ? paragraphLevel2 : levels[at - 1]);
+    }
+  }
+  return out;
+}
+function sided(style, level, turned) {
+  const mark2 = style?.caret;
+  if (mark2?.shape !== "bar" || !(level & 1))
+    return style;
+  let right = turned.get(style);
+  if (right === void 0)
+    turned.set(style, right = style.withCaret(caretMarkOn(mark2.shape, "right")));
+  return right;
+}
+function displayed(shown, levels, paragraphLevel2) {
+  const text6 = Segment.plainOf(shown);
+  const finished = lineLevels(text6, levels, paragraphLevel2);
+  const styles = shown.flatMap((segment) => new Array(segment.text.length).fill(segment.style));
+  const glyphs = rowClusters(shown);
+  const levelOf2 = clusterLevels(glyphs, finished, paragraphLevel2, (unit2) => styles[unit2]?.textEnd === true);
+  const clusters = [];
+  const turned = /* @__PURE__ */ new Map();
+  let unit = 0;
+  for (const [index, cluster] of glyphs.entries()) {
+    clusters.push({ text: cluster, style: sided(styles[unit], levelOf2[index], turned), level: levelOf2[index] });
+    unit += cluster.length;
+  }
+  const forms = shaped(clusters.map((cluster) => cluster.text));
+  const order3 = visualOrder(clusters.map((cluster) => cluster.level));
+  const out = [];
+  let run2 = "";
+  let style;
+  const flush = () => {
+    if (run2 !== "")
+      out.push(new Segment(run2, style));
+    run2 = "";
+  };
+  for (const index of order3) {
+    const cluster = clusters[index];
+    if (cluster.style !== style)
+      flush();
+    style = cluster.style;
+    run2 += cluster.level & 1 ? mirroredCluster(forms[index]) : forms[index];
+  }
+  flush();
+  return out;
+}
+function clusterLevels(clusters, finished, paragraphLevel2, noCharacter) {
+  const out = [];
+  let unit = 0;
+  let previous2 = paragraphLevel2;
+  for (const cluster of clusters) {
+    previous2 = finished[unit] === REMOVED || noCharacter(unit) ? previous2 : finished[unit];
+    out.push(previous2);
+    unit += cluster.length;
+  }
+  return out;
+}
+var shownRemovals = (text6) => withoutMarks(withoutExplicit(text6));
+var REMOVALS = {
+  plain: withoutExplicit,
+  logical: (text6) => text6,
+  visual: shownRemovals,
+  words: shownRemovals
+};
+function removes(order3, character) {
+  return REMOVALS[order3](character) === "";
+}
+function paragraphLevelOf(text6, direction) {
+  return direction ?? paragraphLevel(text6);
+}
+function reorder(line, order3, direction) {
+  if (direction === void 0 && !isBidi(Segment.plainOf(line)))
+    return UNTOUCHED(line);
+  if (order3 === "plain")
+    return UNTOUCHED(rewritten(line, REMOVALS.plain));
+  const text6 = Segment.plainOf(line);
+  if (order3 === "logical") {
+    const level2 = paragraphLevelOf(text6, direction);
+    const openersAt = openersAlong(text6);
+    return {
+      line,
+      oriented: true,
+      orient: (shown, start, source) => withStamp(rowOf2(shown, start + source.length === text6.length), { order: "logical", level: level2, opens: openersAt(start) })
+    };
+  }
+  const { level, levels } = paragraph(text6, direction);
+  const consumed = rewritten(line, REMOVALS[order3]);
+  const kept3 = Segment.plainOf(consumed);
+  const keptLevels = [];
+  let at = 0;
+  for (let unit = 0; unit < text6.length; unit += 1) {
+    if (text6[unit] === kept3[at]) {
+      keptLevels.push(levels[unit]);
+      at += 1;
+    }
+  }
+  return {
+    line: consumed,
+    oriented: true,
+    orient: (shown, start, source) => {
+      const row = rowOf2(shown, start + source.length === kept3.length);
+      const own2 = keptLevels.slice(start, start + source.length);
+      return withStamp(displayed(row, alignedLevels(Segment.plainOf(row), source, own2, level), level), VISUAL_STAMP);
+    }
+  };
+}
+function measured(text6, order3) {
+  return isBidi(text6) ? REMOVALS[order3](text6) : text6;
+}
+function drawnOffsets(text6) {
+  const drawn = /* @__PURE__ */ new Set();
+  let unit = 0;
+  for (const character of text6) {
+    if (character === "	" || cellLen(character) > 0)
+      drawn.add(unit);
+    unit += character.length;
+  }
+  return drawn;
+}
+function edges(text6, order3, direction) {
+  const units = order3 === "plain" || direction === void 0 && !isBidi(text6) ? Array.from({ length: text6.length }, (_, unit) => unit) : ordered(text6, direction);
+  const offsets = drawnOffsets(text6);
+  const drawn = units.filter((unit) => offsets.has(unit));
+  return { left: drawn[0] ?? 0, right: drawn.at(-1) ?? 0 };
+}
+function ordered(text6, direction) {
+  const { level, levels } = paragraph(text6, direction);
+  return visualOrder(lineLevels(text6, levels, level));
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/wrap.js
+init_globals();
+var SOFT_HYPHEN = "\xAD";
+var ZWSP = "\u200B";
+var BREAKABLE = pattern(new RegExp(`[${SOFT_HYPHEN}${ZWSP}]`, "u"));
+var UNDRAWN = "\\s\\p{Cf}\\p{Mn}";
+var OPENING = pattern(new RegExp(`^[${UNDRAWN}]*`, "u"));
+var THROUGH_LAST_GLYPH = pattern(new RegExp(`^[^]*[^${UNDRAWN}]`, "u"));
 function* words(text6) {
-  const re = /\s*\S+\s*/y;
+  const re = /[^\S\ufeff]*[\S\ufeff]+[^\S\ufeff]*/y;
   for (let match = re.exec(text6); match !== null; match = re.exec(text6)) {
     yield match[0];
   }
@@ -39790,8 +43020,31 @@ function* words(text6) {
 function widthOf(word2) {
   return cellLen(word2.trimEnd());
 }
+function breaksIn(word2) {
+  if (word2.match(BREAKABLE) === null)
+    return [];
+  const found2 = /* @__PURE__ */ new Set();
+  for (const { 0: mark2, index } of word2.matchAll(new RegExp(`(?<![${SOFT_HYPHEN}${ZWSP}])[${SOFT_HYPHEN}${ZWSP}]`, "gu")))
+    found2.add(index + mark2.length);
+  const start = OPENING.exec(word2)[0].length;
+  const end = THROUGH_LAST_GLYPH.exec(word2)?.[0].length ?? 0;
+  return [...found2].filter((at) => at > start && at < end).sort((a, b) => a - b);
+}
+function* piecesOf(text6) {
+  for (const word2 of words(text6)) {
+    let start = 0;
+    for (const at of breaksIn(word2)) {
+      const piece = word2.slice(start, at);
+      const cells = widthOf(piece);
+      yield { text: piece, cells, hyphenates: cells > 0 && piece.endsWith(SOFT_HYPHEN) };
+      start = at;
+    }
+    const last2 = word2.slice(start);
+    yield { text: last2, cells: widthOf(last2), hyphenates: false };
+  }
+}
 function wordWidths(text6) {
-  return Array.from(words(text6), widthOf);
+  return Array.from(piecesOf(text6), (piece) => piece.cells);
 }
 function foldWord(word2, width) {
   const pieces = chopCells(word2, width);
@@ -39800,41 +43053,47 @@ function foldWord(word2, width) {
 function divideLine(text6, width, options) {
   if (width <= 0)
     return [];
-  const cuts = [];
+  const breaks = [];
   const cutAt = (cell3) => {
     if (cell3 > 0)
-      cuts.push(asCellCol(cell3));
+      breaks.push({ cell: asCellCol(cell3), hyphen: width - used > 0 ? softHyphen : void 0 });
   };
   let used = 0;
   let wordStart = 0;
-  for (const word2 of words(text6)) {
-    const wordWidth = widthOf(word2);
-    if (width - used >= wordWidth) {
+  let offset = 0;
+  let softHyphen;
+  for (const piece of piecesOf(text6)) {
+    const word2 = piece.text;
+    const wordWidth = piece.cells;
+    if (width - used >= wordWidth + (piece.hyphenates ? 1 : 0)) {
       used += cellLen(word2);
     } else if (options.fold && wordWidth > width) {
       const pieces = foldWord(word2, width);
       let pieceStart = wordStart;
       for (let index = 0; index < pieces.length; index += 1) {
         cutAt(pieceStart);
-        const piece = pieces[index];
+        softHyphen = void 0;
+        const fold = pieces[index];
         if (index === pieces.length - 1)
-          used = cellLen(piece);
+          used = cellLen(fold);
         else
-          pieceStart += cellLen(piece);
+          pieceStart += cellLen(fold);
       }
     } else {
       cutAt(wordStart);
       used = cellLen(word2);
     }
     wordStart += cellLen(word2);
+    offset += word2.length;
+    softHyphen = piece.hyphenates ? asCodePoint(offset - 1) : void 0;
   }
-  return cuts;
+  return breaks;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/osc8.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
 init_globals();
 var utf8 = new TextEncoder();
 function fnv1a(text6) {
@@ -39845,19 +43104,20 @@ function fnv1a(text6) {
   return (hash2 >>> 0).toString(16).padStart(8, "0");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/osc8.js
-var TERMINATORS = "\\x1b\\x07\\x9c";
-function stripOscTerminators(url) {
-  return url.replace(new RegExp(`[${TERMINATORS}]`, "g"), "");
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/osc8.js
+var ABORTS = "\\x18\\x1a";
+var STRING_STOPS = `\\x1b\\x07${ABORTS}\\x80-\\x9f`;
+function stripOscControls(text6) {
+  return text6.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, "");
 }
 function osc8Open(url) {
-  const clean2 = stripOscTerminators(url);
+  const clean2 = stripOscControls(url);
   return `\x1B]8;id=${fnv1a(clean2)};${clean2}\x1B\\`;
 }
 var OSC8_CLOSE = "\x1B]8;;\x1B\\";
-var OSC8 = pattern(new RegExp(`\\x1b\\]8;([^;${TERMINATORS}]*);([^${TERMINATORS}]*)(?:\\x1b\\\\|\\x07|\\x9c)`));
+var OSC8 = pattern(new RegExp(`(?:\\x1b\\]|\\x9d)8;([^;${STRING_STOPS}]*);([^${STRING_STOPS}]*)(?:\\x1b\\\\|\\x07|\\x9c)`));
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/state.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/state.js
 init_globals();
 var RenderWriteError = class extends Error {
   constructor() {
@@ -39904,22 +43164,25 @@ function refuseRenderWrite(owner2) {
     throw new RenderWriteError();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/text.js
+var STRIPPED = pattern(new RegExp(controlClass((disposition) => disposition === "strip"), "u"));
+var STOOD_IN_FOR = pattern(new RegExp(controlClass((disposition) => disposition === "line-break" || disposition === "pictured"), "u"));
+function standIn(character) {
+  const codePoint = character.codePointAt(0);
+  return dispositionOf(codePoint) === "pictured" ? pictureOf(codePoint) : "\n";
+}
 function stripControlChars(text6) {
-  return text6.replace(/[\x00-\x08\x0B-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u206F]/g, "");
+  return text6.match(STRIPPED) === null ? text6 : text6.split(STRIPPED).join("");
 }
-var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
-function plainOf(line) {
-  return line.map((segment) => segment.text).join("");
-}
-function hangingWhitespace(line) {
-  return cellLen(TRAILING_WHITESPACE_RE.exec(plainOf(line))?.[0] ?? "");
+function sanitized(text6) {
+  const stripped = stripControlChars(text6);
+  return stripped.match(STOOD_IN_FOR) === null ? stripped : stripped.replace(new RegExp(STOOD_IN_FOR.source, "gu"), standIn);
 }
 function sanitizeStyleLink(style) {
   const link = style.link;
   if (!link)
     return style;
-  const cleaned = stripOscTerminators(link);
+  const cleaned = stripOscControls(link);
   if (cleaned === link)
     return style;
   return style.withLink(cleaned);
@@ -39986,17 +43249,23 @@ var Span = class _Span {
     return new _Span(this.start, this.end + count, this.style);
   }
 };
+var LEVEL_OF = { ltr: 0, rtl: 1 };
+var DIRECTION_OF = ["ltr", "rtl"];
 var RichText = class _RichText {
   // Rich's `Text` is changed in place — appended to, stylized, padded — so its
   // characters, spans and format are state, and a write to one while
-  // something is drawn throws. Three holders rather than one per field: a
+  // something is drawn throws. Four holders rather than one per field: a
   // `RichText` is the most-made object in the library.
   _text;
   _spans = new ListState();
+  // What `append` has added to `text` since it last closed it, so closing reads
+  // no more than that. Any other write leaves `text` naming an older string, and
+  // the whole is read instead.
+  _closure = new State({ text: "", tail: "" });
   _format;
   _tabSize;
   constructor(text6, options) {
-    this._text = new State(text6 ? stripControlChars(text6) : "");
+    this._text = new State(text6 ? sanitized(text6) : "");
     this._format = new State({
       // [LAW:single-enforcer] `admitStyle` is the boundary that sanitizes
       // any link URL crossing into a RichText; downstream trusts the invariant.
@@ -40004,9 +43273,21 @@ var RichText = class _RichText {
       justify: options?.justify,
       overflow: options?.overflow,
       end: options?.end ?? "\n",
-      noWrap: options?.noWrap ?? false
+      noWrap: options?.noWrap ?? false,
+      direction: options?.direction
     });
     this._tabSize = parseTabSize(options?.tabSize ?? 8);
+  }
+  /** The part of the text whose direction state nothing has closed. */
+  _unclosed() {
+    const text6 = this._text.get();
+    const closure = this._closure.get();
+    return closure.text === text6 ? closure.tail : text6;
+  }
+  /** The paragraph level this text states, if it states one. */
+  _level() {
+    const direction = this._format.get().direction;
+    return direction === void 0 ? void 0 : LEVEL_OF[direction];
   }
   _reformat(change) {
     this._format.set({ ...this._format.get(), ...change });
@@ -40016,9 +43297,9 @@ var RichText = class _RichText {
     return this._text.get();
   }
   set plain(value) {
-    const sanitized = stripControlChars(value);
-    this._text.set(sanitized);
-    const len2 = sanitized.length;
+    const clean2 = sanitized(value);
+    this._text.set(clean2);
+    const len2 = clean2.length;
     this._spans.set(this._spans.get().map((s) => s.end > len2 ? new Span(s.start, Math.min(s.end, len2), s.style) : s).filter((s) => s.start < len2));
   }
   get length() {
@@ -40069,6 +43350,12 @@ var RichText = class _RichText {
   set noWrap(value) {
     this._reformat({ noWrap: value });
   }
+  get direction() {
+    return this._format.get().direction;
+  }
+  set direction(value) {
+    this._reformat({ direction: value });
+  }
   get spans() {
     return this._spans.get();
   }
@@ -40085,12 +43372,12 @@ var RichText = class _RichText {
    * any spans covering the leftmost (side="left") or rightmost (side="right")
    * character.
    *
-   * [LAW:locality-or-seam] Used by `Joiner`s to paint the transition between
-   * adjacent `Strip` items. Joiners only ever need the column adjacent to
+   * [LAW:locality-or-seam] Used by `Separator`s to paint the transition between
+   * adjacent `Strip` items. Separators only ever need the column adjacent to
    * them, so the cell type exposes that column rather than constraining its
    * interior to be uniform. For RichText with uniform styling, both edges
    * return the same style; for RichText with edge variation, each edge
-   * accurately reports the column the joiner actually meets.
+   * accurately reports the column the separator actually meets.
    *
    * Position is by character index (not cell column). For wide-character
    * text, the last character occupies the rightmost cell column — the bg
@@ -40104,7 +43391,9 @@ var RichText = class _RichText {
     const base = this.resolvedStyle(options);
     if (this._text.get().length === 0)
       return base;
-    const pos = side === "left" ? 0 : this._text.get().length - 1;
+    const text6 = this._text.get();
+    const shown = edges(text6, options.textOrder ?? "plain", this._level());
+    const pos = clusterStart(text6, asCodeUnit(side === "left" ? shown.left : shown.right));
     let result = base;
     for (const span of this._spans.get()) {
       if (span.start <= pos && pos < span.end) {
@@ -40119,17 +43408,21 @@ var RichText = class _RichText {
       if (style !== void 0) {
         throw new Error("Style argument must not be provided when appending RichText");
       }
-      const offset = this._text.get().length;
+      const own2 = this._text.get() + closing(this._unclosed());
+      const offset = own2.length;
       const moved = content._spans.get().map((span) => span.move(offset));
-      this._text.set(this._text.get() + content._text.get());
+      this._text.set(own2 + closed(content._text.get()));
+      this._closure.set({ text: this._text.get(), tail: "" });
       this._addSpan(offset, this._text.get().length, content._format.get().style);
       for (const span of moved)
         this._spans.push(span);
       return this;
     }
-    const sanitized = stripControlChars(content);
+    const clean2 = sanitized(content);
     const start = this._text.get().length;
-    this._text.set(this._text.get() + sanitized);
+    const tail = this._unclosed() + clean2;
+    this._text.set(this._text.get() + clean2);
+    this._closure.set({ text: this._text.get(), tail });
     this._addSpan(start, this._text.get().length, style ?? "");
     return this;
   }
@@ -40276,14 +43569,14 @@ var RichText = class _RichText {
   }
   // --- Whitespace Operations ---
   rstrip() {
-    const trimmed = this._text.get().replace(/\s+$/, "");
-    if (trimmed.length < this._text.get().length) {
-      this.plain = trimmed;
+    const trimmed2 = this._text.get().replace(/\s+$/, "");
+    if (trimmed2.length < this._text.get().length) {
+      this.plain = trimmed2;
     }
     return this;
   }
   pad(count, char) {
-    const padding = stripControlChars(char ?? " ").repeat(count);
+    const padding = sanitized(char ?? " ").repeat(count);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._text.set(padding + this._text.get() + padding);
     return this;
@@ -40300,13 +43593,13 @@ var RichText = class _RichText {
     return this;
   }
   padLeft(count, char) {
-    const padding = stripControlChars(char ?? " ").repeat(count);
+    const padding = sanitized(char ?? " ").repeat(count);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._text.set(padding + this._text.get());
     return this;
   }
   padRight(count, char) {
-    this._text.set(this._text.get() + stripControlChars(char ?? " ").repeat(count));
+    this._text.set(this._text.get() + sanitized(char ?? " ").repeat(count));
     return this;
   }
   setLength(length) {
@@ -40358,7 +43651,7 @@ var RichText = class _RichText {
     this.expandTabs();
     const mode = options?.mode ?? "right";
     const cells = cellCount(width);
-    const marker2 = cellFit(stripControlChars(options?.marker ?? "\u2026"), cells);
+    const marker2 = cellFit(sanitized(options?.marker ?? "\u2026"), cells);
     const budget = asCellCol(cells - cellLen(marker2));
     if (mode === "right") {
       this._cropRightTo(budget);
@@ -40451,7 +43744,7 @@ var RichText = class _RichText {
   // --- Token Appending ---
   appendTokens(tokens) {
     for (const [text6, style] of tokens) {
-      this.append(text6, style);
+      this.append(new _RichText(text6, { style }));
     }
     return this;
   }
@@ -40459,14 +43752,12 @@ var RichText = class _RichText {
   static assemble(parts, options) {
     const result = new _RichText("", { style: options?.style });
     for (const part of parts) {
-      if (typeof part === "string") {
+      if (part instanceof _RichText)
         result.append(part);
-      } else if (part instanceof _RichText) {
-        result.append(part);
-      } else {
-        const [text6, style] = part;
-        result.append(text6, style);
-      }
+      else if (typeof part === "string")
+        result.append(new _RichText(part));
+      else
+        result.append(new _RichText(part[0], { style: part[1] }));
     }
     return result;
   }
@@ -40497,37 +43788,42 @@ var RichText = class _RichText {
       result.append(frag);
     return result;
   }
+  // --- Wrapping ---
+  /**
+   * The rows this text wraps into, each a `RichText` holding the spans of the
+   * characters it holds — Rich's `Text.wrap`. Drawn one per line with the same
+   * options, they are this text's render, but for its `end`.
+   *
+   * Each row says everything its line knew about it in its own characters and
+   * format, so a row rebuilt from its `plain`, `spans` and format draws the
+   * same row. As Rich's rows do, it holds what the wrap made of the line: a
+   * taken soft hyphen is `-`, whitespace hanging past the edge is cropped to it,
+   * a cut word ends in its ellipsis, and under `full` a row that is not its
+   * paragraph's last has its gaps widened. Under `logical`, a row of a bidi line
+   * opens with the controls its line still had open there, and states the
+   * line's direction, which the row alone cannot find again.
+   *
+   * [LAW:one-source-of-truth] `render` draws these rows; there is no second
+   * account of where a line breaks.
+   */
+  wrap(options) {
+    if (laidOutVisually(options.textOrder ?? "plain"))
+      throw new RangeError("RichText.wrap: a visual row is laid out by its whole line, so no RichText draws it alone");
+    const format = this._format.get();
+    return this._layout(options).rows.map(({ draft, direction }) => {
+      const piece = new _RichText(draft.text, { ...format, end: "", noWrap: true, tabSize: this._tabSize, direction });
+      piece._spans.set(draft.spans);
+      return piece;
+    });
+  }
   // --- Renderable ---
   *render(options) {
-    const expanded = expandTabs(this._text.get(), this._tabSize);
-    const base = this.resolvedStyle(options);
-    const { segments: allSegments, covered } = this._buildSegments(expanded, base, options);
-    const spanFree = spanFreeLines(allSegments, covered);
-    allSegments.push(Segment.line());
-    const logicalLines = Segment.splitLines(allSegments);
-    const maxWidth = cellCount(withBoundedWidth(options, this).maxWidth);
-    const overflow = this._format.get().overflow ?? options.overflow ?? "fold";
-    const noWrap = this._format.get().noWrap || (options.noWrap ?? false);
-    const edge = overflow === "ignore" ? cellCount(Infinity) : maxWidth;
-    const wrapAt = noWrap ? cellCount(Infinity) : edge;
-    const justify = overflow === "ignore" ? void 0 : this._format.get().justify ?? options.justify;
-    const ellipsis = drawable(options, "\u2026", ".");
-    for (let index = 0; index < logicalLines.length; index += 1) {
-      const line = logicalLines[index];
-      const free = spanFree[index];
-      const terminateLine = index < logicalLines.length - 1;
-      const cuts = divideLine(plainOf(line), wrapAt, { fold: overflow === "fold" });
-      const wrapped = Segment.divide(line, cuts);
-      const placed2 = this._justifyLines(wrapped.map((piece, at) => ({
-        segments: [...this._fitLine(piece, edge, overflow, ellipsis)],
-        free: (cell3) => free(at === 0 ? cell3 : cuts[at - 1] + cell3)
-      })), maxWidth, base, justify);
-      for (let piece = 0; piece < placed2.length; piece += 1) {
-        yield* placed2[piece];
-        if (piece < placed2.length - 1 || terminateLine) {
-          yield Segment.line();
-        }
-      }
+    const layout = this._layout(options);
+    const lone = layout.rows.length === 1;
+    for (let index = 0; index < layout.rows.length; index += 1) {
+      if (index > 0)
+        yield Segment.line();
+      yield* drawRow(layout.rows[index], layout, options).filter((segment) => lone || segment.text !== "");
     }
     if (this._format.get().end) {
       yield new Segment(this._format.get().end);
@@ -40535,7 +43831,7 @@ var RichText = class _RichText {
   }
   // --- Measurable ---
   measure(options) {
-    const lines2 = expandTabs(this._text.get(), this._tabSize).text.split("\n");
+    const lines2 = measured(expandTabs(this._text.get(), this._tabSize).text, options.textOrder ?? "plain").split("\n");
     const maxLineWidth = lines2.reduce((widest, line) => Math.max(widest, cellLen(line)), 0);
     const widths = lines2.flatMap(wordWidths);
     const maxWordWidth = widths.length > 0 ? widths.reduce((widest, w) => Math.max(widest, w), 0) : maxLineWidth;
@@ -40547,212 +43843,101 @@ var RichText = class _RichText {
   }
   // --- Internal ---
   /**
-   * The rendered text cut at every span edge, each piece carrying the base
-   * style plus every span covering it.
+   * Every row this text draws at `options`, and what drawing one needs.
    *
-   * Walked span-first rather than piece-first, and that direction is the whole
-   * performance argument. The pieces are cut at the span edges themselves, so
-   * a span covers a piece exactly when it covers the piece's first character —
-   * which makes each span's run of pieces a contiguous range it can be written
-   * into once, instead of a question every piece asks of every span. The
-   * piece-first form charged `spans x pieces`, and the pieces are themselves
-   * cut by the spans, so anything styling densely paid the square in ordinary
-   * use: 8,000 one-character spans took 211ms where 1,000 took 3.2ms. Every
-   * `Highlighter` over a large value reaches that, and so does `Pretty`, whose
-   * indent guides emit a span per indent character.
-   *
-   * Span-first is also what keeps the composition honest, for free. `Style.add`
-   * is order-dependent and the last writer wins, so the pieces have to fold
-   * their styles in `_spans` order — which iterating `_spans` is, and which a
-   * sweep ordered by position would have had to reconstruct.
-   *
-   * [LAW:dataflow-not-control-flow] A span covering nothing — empty, reversed,
-   * or entirely past the text — still cuts the text where its edges land, as it
-   * always did, and then folds into no piece at all: its range comes out empty
-   * and no case handles it.
+   * Each logical line — Rich wraps `split(allow_blank=True)`, so n line breaks
+   * make n + 1 lines, the last one blank when the text ends in a break — loses
+   * what its order removes ahead of wrapping, is cut where `divideLine` breaks
+   * it, and each piece is made the row it draws: hyphen, then overflow, then
+   * fill, the reference's order. Wrap first, overflow last — the reason a long
+   * sentence grows a table row while an unbreakable word in the same column
+   * still ellipsizes.
    */
-  _buildSegments({ text: text6, offsetOf }, base, options) {
+  _layout(options) {
+    const format = this._format.get();
+    const { text: text6, offsetOf } = expandTabs(this._text.get(), this._tabSize);
     const clamp = (offset) => Math.max(0, Math.min(offsetOf(offset), text6.length));
-    const inner = /* @__PURE__ */ new Set();
-    for (const span of this._spans.get()) {
-      inner.add(clamp(span.start));
-      inner.add(clamp(span.end));
+    const whole = { text: text6, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
+    const maxWidth = cellCount(withBoundedWidth(options, this).maxWidth);
+    const overflow = format.overflow ?? options.overflow ?? "fold";
+    const noWrap = format.noWrap || (options.noWrap ?? false);
+    const edge = overflow === "ignore" ? cellCount(Infinity) : maxWidth;
+    const wrapAt = noWrap ? cellCount(Infinity) : edge;
+    const justify = overflow === "ignore" ? void 0 : format.justify ?? options.justify;
+    const ellipsis = drawable(options, "\u2026", ".");
+    const order3 = options.textOrder ?? "plain";
+    const base = this.resolvedStyle(options);
+    const stated = this._level();
+    const rows = [];
+    for (const raw of divided(whole, lineRanges(text6))) {
+      const directed = stated !== void 0 || isBidi(raw.text);
+      const line = directed ? without(raw, (character) => removes(order3, character)) : raw;
+      const breaks = divideLine(line.text, wrapAt, { fold: overflow === "fold" });
+      const ranges = rowRanges(line.text, breaks);
+      const ordered2 = laidOutVisually(order3) && directed ? reorder(drawnSegments(raw, base, options).segments, order3, stated) : void 0;
+      const paragraph2 = directed ? paragraphLevelOf(raw.text, stated) : void 0;
+      const level = order3 === "logical" ? paragraph2 ?? stated : stated;
+      const direction = level === void 0 ? format.direction : DIRECTION_OF[level];
+      const startLevel = order3 === "plain" ? 0 : paragraph2 ?? 0;
+      const openersAt = openersAlong(line.text);
+      divided(line, ranges).forEach((cut, index) => {
+        const [start, end] = ranges[index];
+        const last2 = index === ranges.length - 1;
+        const hyphen3 = breaks[index]?.hyphen;
+        const hyphenated = hyphen3 === void 0 ? cut : spliced(cut, hyphen3 - start, hyphen3 - start + 1, "-", INHERIT);
+        const fit = fitted(hyphenated, edge, overflow, ellipsis);
+        const closedRow = order3 === "logical" && directed && !last2 ? cropped(fit, cellLen(fit.text) - hangingCells(fit.text)) : fit;
+        const placed3 = justify === "full" && !last2 ? filled(closedRow, maxWidth, base, options) : closedRow;
+        const opened2 = order3 === "logical" && directed ? spliced(placed3, 0, 0, openersAt(start), INHERIT) : placed3;
+        const source = line.text.slice(start, end);
+        rows.push({
+          // [LAW:single-enforcer] A span that adds nothing is no span, as `_addSpan` admits them.
+          draft: { text: opened2.text, spans: opened2.spans.filter((span) => !isEmptyStyle(span.style)) },
+          direction,
+          startLevel,
+          orient: ordered2 === void 0 ? ownOrientation(order3, level) : (shown) => ({ line: shown, oriented: true, orient: (segments) => ordered2.orient(segments, start, source) })
+        });
+      });
     }
-    inner.delete(0);
-    inner.delete(text6.length);
-    const boundaries = [0, ...[...inner].sort((a, b) => a - b), text6.length];
-    const pieceAt = new Map(boundaries.map((position, piece) => [position, piece]).reverse());
-    const styles = boundaries.slice(0, -1).map(() => base);
-    const covered = styles.map(() => false);
-    for (const span of this._spans.get()) {
-      const end = clamp(span.end);
-      const style = resolveStyle(options, span.style);
-      const opensAt = pieceAt.get(clamp(span.start));
-      for (let piece = opensAt; boundaries[piece] < end; piece++) {
-        styles[piece] = styles[piece].add(style);
-        covered[piece] = true;
-      }
-    }
-    const segments = styles.map((style, piece) => new Segment(text6.slice(boundaries[piece], boundaries[piece + 1]), style.isNull ? void 0 : style));
-    return { segments, covered };
-  }
-  /**
-   * The pieces one logical line wrapped into, each placed in a canvas
-   * `maxWidth` wide, as Rich's `Lines.justify` places them — pinned block for
-   * block against the reference in `test/core/text-justify.test.ts`.
-   *
-   * It is handed the whole wrapped line because `full` is the one mode a
-   * piece cannot answer alone: the reference leaves a paragraph's last line
-   * ragged, so where the piece sits decides its answer where the other three
-   * modes need only the piece itself. The set that decides "last" is this one
-   * and not the whole render — `Text.wrap` calls `Lines.justify` once per
-   * *logical* line — and `Segment.divide` already handed it over whole.
-   */
-  _justifyLines(lines2, maxWidth, base, justify) {
-    if (justify !== "full") {
-      return lines2.map((line) => [...this._justifyLine(line, maxWidth, base, justify)]);
-    }
-    return lines2.map(({ segments }, index) => index === lines2.length - 1 ? segments : this._fillLine(segments, maxWidth, base));
-  }
-  /**
-   * One line placed in a canvas `maxWidth` wide.
-   *
-   * Centre and right align on the line's *content*. The whitespace a wrap
-   * leaves on the end of the line it closed is the break's own padding, not
-   * text, and aligning around it pushes the text half a gap off true — a
-   * centred title that wraps drifts left on every line that happens to end in
-   * a space. Left keeps that whitespace, because there it is already on the
-   * side the padding goes.
-   *
-   * `undefined` is not `"left"`: it is Rich's `"default"`, which places the
-   * line without padding it at all. That distinction is what lets a soft-wrapped
-   * `Console.print` leave its lines at their natural width.
-   *
-   * The padding is drawn in the text's base style, as the reference pads
-   * inside the `Text` it justifies: a title "on red" fills its row in red.
-   */
-  *_justifyLine({ segments: line, free }, maxWidth, base, justify) {
-    const padStyle = base.isNull ? void 0 : base;
-    switch (justify) {
-      case "center":
-      case "right": {
-        const body = Segment.adjustLineLength(line, Segment.getLineLength(line) - hangingWhitespace(line), void 0, false);
-        const gap = Math.max(maxWidth - Segment.getLineLength(body), 0);
-        const leftPad = justify === "center" ? Math.floor(gap / 2) : gap;
-        yield* padded(body, free, leftPad, gap - leftPad, padStyle);
-        break;
-      }
-      case "left":
-        yield* padded(line, free, 0, Math.max(maxWidth - Segment.getLineLength(line), 0), padStyle);
-        break;
-      default:
-        yield* line;
-        break;
-    }
-  }
-  /**
-   * One line of a wrapped paragraph, its gaps widened until it fills the
-   * canvas — what `justify: "full"` promises, and what the reference's
-   * `Lines.justify` does to every line of a paragraph but the last.
-   *
-   * Slack goes in a cell at a time, starting at the rightmost gap and walking
-   * left, round and round until the line is full. That order is the
-   * reference's own, and what it decides is where an odd cell lands when the
-   * slack will not divide evenly: the right-hand gaps take it.
-   *
-   * The words come from the line's *text* split on a single space, with the
-   * blank a trailing separator leaves behind dropped — `Text.split` and
-   * `String.prototype.split` agree on that list, empty words and all. Two
-   * consequences read as bugs until you know whose they are: a run of n
-   * spaces is n gaps rather than one, so spacing an author widened stretches
-   * instead of collapsing, and the whitespace a wrap left hanging is a gap
-   * like the rest, which is why a filled line does not keep it. Both are
-   * pinned in `text-justify.golden.txt`, by the `uneven` and `sentence`
-   * blocks respectively.
-   */
-  _fillLine(line, maxWidth, base) {
-    const plain = plainOf(line);
-    const words3 = plain.split(" ");
-    if (plain.endsWith(" "))
-      words3.pop();
-    const gaps = words3.length - 1;
-    const spaces = new Array(gaps).fill(1);
-    let filled2 = words3.reduce((total, word2) => total + cellLen(word2), 0) + gaps;
-    for (let turn = 0; filled2 < maxWidth && gaps > 0; turn = (turn + 1) % gaps) {
-      spaces[gaps - 1 - turn] += 1;
-      filled2 += 1;
-    }
-    const cuts = [];
-    let edge = 0;
-    for (let index = 0; index < words3.length; index += 1) {
-      edge += cellLen(words3[index]);
-      cuts.push(edge);
-      edge += 1;
-      if (index < gaps)
-        cuts.push(edge);
-    }
-    const pieces = Segment.divide(line, cuts);
-    const edgeStyle = (word2, at) => word2.filter((segment) => segment.hasText).at(at)?.style ?? base;
-    const result = [];
-    for (let index = 0; index < words3.length; index += 1) {
-      result.push(...pieces[index * 2]);
-      if (index < gaps) {
-        const before = edgeStyle(pieces[index * 2], -1);
-        const after = edgeStyle(pieces[index * 2 + 2], 0);
-        const style = before.equals(after) ? before : base;
-        result.push(new Segment(" ".repeat(spaces[index]), style.isNull ? void 0 : style));
-      }
-    }
-    return result;
-  }
-  /**
-   * One wrapped line cut to the canvas.
-   *
-   * Everything reaching here already survived wrapping, so the only text still
-   * too wide is text no break could help: a word longer than the canvas under
-   * a non-folding overflow method, a glyph wider than the budget, a canvas
-   * with no cells at all, or a `noWrap` line, which no break was allowed to
-   * help. That is what makes the overflow method a last resort rather than the
-   * first thing a long cell meets. `"fold"` has nothing left to fold here and
-   * cuts as `"crop"` does, as the reference's `truncate` does.
-   */
-  *_fitLine(line, maxWidth, overflow, ellipsis) {
-    const lineWidth2 = Segment.getLineLength(line);
-    const contentWidth = lineWidth2 - hangingWhitespace(line);
-    if (contentWidth <= maxWidth) {
-      yield* Segment.adjustLineLength(line, Math.min(lineWidth2, maxWidth), void 0, false);
-      return;
-    }
-    if (overflow === "ellipsis" && maxWidth > 0) {
-      yield* Segment.adjustLineLength(line, maxWidth - 1, void 0, false);
-      yield new Segment(ellipsis);
-      return;
-    }
-    yield* Segment.adjustLineLength(line, maxWidth, void 0, false);
+    return { rows, maxWidth, edge, base, justify };
   }
 };
-function spanFreeLines(segments, covered) {
-  const lines2 = [[]];
-  segments.forEach((segment, piece) => {
-    segment.text.split("\n").forEach((part, at) => {
-      if (at > 0)
-        lines2.push([]);
-      const runs = lines2.at(-1);
-      runs.push({ end: (runs.at(-1)?.end ?? 0) + cellLen(part), free: !covered[piece] });
-    });
-  });
-  return lines2.map((runs) => (cell3) => {
+var NEVER_FREE = () => false;
+function* placed2({ segments: line, free, orient }, maxWidth, style, justify) {
+  switch (justify) {
+    case "center":
+    case "right": {
+      const body = Segment.adjustLineLength(line, Segment.getLineLength(line) - hangingWhitespace(line), void 0, false);
+      const gap = Math.max(maxWidth - Segment.getLineLength(body), 0);
+      const leftPad = justify === "center" ? Math.floor(gap / 2) : gap;
+      yield* padded(orient(body), free, leftPad, gap - leftPad, style);
+      break;
+    }
+    case "left": {
+      const row = orient(line);
+      yield* padded(row, free, 0, Math.max(maxWidth - Segment.getLineLength(row), 0), style);
+      break;
+    }
+    default:
+      yield* orient(line);
+      break;
+  }
+}
+function spanFree(segments, covered) {
+  const ends = [];
+  segments.forEach((segment) => ends.push((ends.at(-1) ?? 0) + segment.cellLength));
+  return (cell3) => {
     let lo = 0;
-    let hi = runs.length;
+    let hi = ends.length;
     while (lo < hi) {
       const mid = lo + hi >> 1;
-      if (runs[mid].end <= cell3)
+      if (ends[mid] <= cell3)
         lo = mid + 1;
       else
         hi = mid;
     }
-    return runs[lo].free;
-  });
+    return !covered[lo];
+  };
 }
 function* padded(drawn, free, left, right, style) {
   if (left + right === 0)
@@ -40777,12 +43962,211 @@ function* padded(drawn, free, left, right, style) {
   if (right > 0)
     yield new Segment((tail ? line[last2].text : "") + pad(right), style);
 }
+var INHERIT = /* @__PURE__ */ Symbol("inherit");
+function drawRow(row, layout, options) {
+  const { segments, covered } = drawnSegments(row.draft, layout.base, options);
+  const { line, oriented, orient } = row.orient(segments);
+  const pad = padOf(layout);
+  const free = oriented || !pad.joins ? NEVER_FREE : spanFree(segments, covered);
+  const edge = edgeOf(layout.justify, row.startLevel);
+  const drawn = [...placed2({ segments: [...line], free, orient }, layout.maxWidth, pad.style, edge)];
+  return edge === void 0 && row.startLevel === 1 && Number.isFinite(layout.edge) ? unplaced(drawn, layout.edge) : drawn;
+}
+function unplaced(drawn, width) {
+  return Segment.stamped(drawn, { width, length: Segment.getLineLength(drawn) });
+}
+function padOf({ justify, base }) {
+  const style = base.isNull ? void 0 : base;
+  return justify === "default" || justify === "full" ? { style: void 0, joins: style === void 0 } : { style, joins: true };
+}
+function edgeOf(justify, level) {
+  const rightToLeft = level === 1;
+  switch (justify) {
+    case "start":
+      return rightToLeft ? "right" : "left";
+    case "default":
+    case "full":
+      return rightToLeft ? "right" : void 0;
+    case void 0:
+      return void 0;
+    default:
+      return justify;
+  }
+}
+function ownOrientation(order3, level) {
+  return (segments) => {
+    const { line, oriented, orient } = reorder(segments, order3, level);
+    return { line, oriented, orient: (shown) => orient(shown, 0, Segment.plainOf(line)) };
+  };
+}
+function lineRanges(text6) {
+  const ranges = [];
+  let start = 0;
+  for (let at = text6.indexOf("\n"); at >= 0; at = text6.indexOf("\n", at + 1)) {
+    ranges.push([start, at]);
+    start = at + 1;
+  }
+  ranges.push([start, text6.length]);
+  return ranges;
+}
+function rowRanges(text6, breaks) {
+  const bounds = [0];
+  let unit = 0;
+  let cell3 = 0;
+  let next2 = 0;
+  for (const cluster of graphemes(text6)) {
+    const width = cellLen(cluster);
+    for (; next2 < breaks.length && cell3 + width > breaks[next2].cell; next2 += 1)
+      bounds.push(unit);
+    unit += cluster.length;
+    cell3 += width;
+  }
+  for (; next2 < breaks.length; next2 += 1)
+    bounds.push(text6.length);
+  bounds.push(text6.length);
+  return bounds.slice(0, -1).map((start, index) => [start, bounds[index + 1]]);
+}
+function divided(draft, ranges) {
+  const spans = ranges.map(() => []);
+  for (const span of draft.spans) {
+    let low = 0;
+    let high = ranges.length;
+    while (low < high) {
+      const mid = low + high >> 1;
+      if (ranges[mid][1] <= span.start)
+        low = mid + 1;
+      else
+        high = mid;
+    }
+    for (let piece = low; piece < ranges.length && ranges[piece][0] < span.end; piece += 1) {
+      const [start, end] = ranges[piece];
+      const from = Math.max(span.start, start);
+      const to = Math.min(span.end, end);
+      if (from < to)
+        spans[piece].push(new Span(from - start, to - start, span.style));
+    }
+  }
+  return ranges.map(([start, end], piece) => ({ text: draft.text.slice(start, end), spans: spans[piece] }));
+}
+function without(draft, drops) {
+  const gone = [0];
+  let text6 = "";
+  for (const character of draft.text) {
+    const dropped2 = drops(character);
+    if (!dropped2)
+      text6 += character;
+    for (let unit = 0; unit < character.length; unit += 1)
+      gone.push(gone.at(-1) + (dropped2 ? 1 : 0));
+  }
+  const spans = draft.spans.map((span) => new Span(span.start - gone[span.start], span.end - gone[span.end], span.style)).filter((span) => span.hasLength);
+  return { text: text6, spans };
+}
+function spliced(draft, start, end, insert, cover) {
+  const delta = insert.length - (end - start);
+  const written2 = start + insert.length;
+  const opening2 = (at) => at < start ? at : at >= end ? at + delta : start;
+  const closing2 = (at) => at <= start ? at : at >= end ? at + delta : written2;
+  const moved = draft.spans.map((span) => new Span(opening2(span.start), closing2(span.end), span.style));
+  const spans = cover === INHERIT ? moved : [
+    ...moved.flatMap((span) => [new Span(span.start, Math.min(span.end, start), span.style), new Span(Math.max(span.start, written2), span.end, span.style)]),
+    new Span(start, written2, cover)
+  ];
+  return {
+    text: draft.text.slice(0, start) + insert + draft.text.slice(end),
+    spans: spans.filter((span) => span.hasLength)
+  };
+}
+function cropped(draft, width) {
+  const kept3 = cellFitFrom(draft.text, asCodePoint(0), asCellCol(Math.max(width, 0)));
+  const blank2 = Math.max(width, 0) - cellLen(draft.text.slice(0, kept3));
+  return kept3 === draft.text.length ? draft : trimmed(draft, kept3, " ".repeat(blank2));
+}
+function fitted(draft, maxWidth, overflow, ellipsis) {
+  const width = cellLen(draft.text);
+  if (width - hangingCells(draft.text) <= maxWidth)
+    return cropped(draft, Math.min(width, maxWidth));
+  const marker2 = overflow === "ellipsis" && maxWidth > 0 ? ellipsis : "";
+  const room = maxWidth - cellLen(marker2);
+  const kept3 = cellFitFrom(draft.text, asCodePoint(0), asCellCol(room));
+  const blank2 = room - cellLen(draft.text.slice(0, kept3));
+  return trimmed(draft, kept3, " ".repeat(blank2) + marker2);
+}
+function trimmed(draft, kept3, tail) {
+  const text6 = draft.text.slice(0, kept3) + tail;
+  const spans = draft.spans.filter((span) => span.start < text6.length).map((span) => new Span(span.start, Math.min(span.end, text6.length), span.style));
+  return { text: text6, spans };
+}
+function filled(draft, maxWidth, base, options) {
+  const words3 = draft.text.split(" ");
+  if (drawnTail(draft.text).endsWith(" "))
+    words3.pop();
+  const gaps = words3.length - 1;
+  const spaces = new Array(gaps).fill(1);
+  let filledTo = words3.reduce((total, word2) => total + cellLen(word2), 0) + gaps;
+  for (let turn = 0; filledTo < maxWidth && gaps > 0; turn = (turn + 1) % gaps) {
+    spaces[gaps - 1 - turn] += 1;
+    filledTo += 1;
+  }
+  const separators = [];
+  let end = 0;
+  words3.forEach((word2, index) => {
+    end += word2.length;
+    if (index < gaps)
+      separators.push(end);
+    end += index < gaps ? 1 : 0;
+  });
+  const styleAt = (offset) => {
+    const at = clusterStart(draft.text, asCodeUnit(offset));
+    return draft.spans.reduce((style, span) => span.start <= at && at < span.end ? style.add(resolveStyle(options, span.style)) : style, base);
+  };
+  let result = spliced(draft, end, draft.text.length, "", INHERIT);
+  for (let gap = gaps - 1; gap >= 0; gap -= 1) {
+    const at = separators[gap];
+    const before = words3[gap].length > 0 ? styleAt(at - 1) : base;
+    const after = words3[gap + 1].length > 0 ? styleAt(at + 1) : base;
+    result = spliced(result, at, at + 1, " ".repeat(spaces[gap]), before.equals(after) ? before : base);
+  }
+  return result;
+}
+function drawnSegments(draft, base, options) {
+  const { text: text6, spans } = clustered(draft);
+  const inner = /* @__PURE__ */ new Set();
+  for (const span of spans) {
+    inner.add(span.start);
+    inner.add(span.end);
+  }
+  inner.delete(0);
+  inner.delete(text6.length);
+  const boundaries = [0, ...[...inner].sort((a, b) => a - b), text6.length];
+  const pieceAt = new Map(boundaries.map((position, piece) => [position, piece]).reverse());
+  const styles = boundaries.slice(0, -1).map(() => base);
+  const covered = styles.map(() => false);
+  for (const span of spans) {
+    const style = resolveStyle(options, span.style);
+    for (let piece = pieceAt.get(span.start); boundaries[piece] < span.end; piece++) {
+      styles[piece] = styles[piece].add(style);
+      covered[piece] = true;
+    }
+  }
+  const segments = styles.map((style, piece) => new Segment(text6.slice(boundaries[piece], boundaries[piece + 1]), style.isNull ? void 0 : style));
+  return { segments, covered };
+}
+function clustered(draft) {
+  const { text: text6, spans } = draft;
+  if (spans.length === 0)
+    return draft;
+  const boundary = graphemeBoundaries(text6);
+  const edge = (offset) => boundary(asCodeUnit(offset));
+  if (spans.every((span) => edge(span.start) === span.start && edge(span.end) === span.end))
+    return draft;
+  return { text: text6, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
+}
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/strip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/strip.js
 init_globals();
 var JOIN = Object.freeze({ name: "join" });
-function drawJoin(joiner, left, right, context) {
-  const join5 = joiner.join(left, right, context);
+function drawJoin(separator, left, right, context) {
+  const join5 = separator.join(left, right, context);
   return { render: (options) => Segment.anchorLines([[...render(join5, options)]], JOIN)[0] };
 }
 function drawItem(item) {
@@ -40790,22 +44174,22 @@ function drawItem(item) {
 }
 var Strip = class {
   items;
-  joiner;
-  constructor(items, joiner) {
+  separator;
+  constructor(items, separator) {
     this.items = items;
-    this.joiner = joiner;
+    this.separator = separator;
   }
   *render(options) {
     const items = this.items;
     if (items.length === 0)
       return;
     const row = { ...options, justify: void 0 };
-    yield* render(drawJoin(this.joiner, null, items[0], { index: 0 }), row);
+    yield* render(drawJoin(this.separator, null, items[0], { index: 0 }), row);
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      yield* render(drawItem(item), row);
+      yield* Segment.settled(render(drawItem(item), row));
       const next2 = i + 1 < items.length ? items[i + 1] : null;
-      yield* render(drawJoin(this.joiner, item, next2, { index: i + 1 }), row);
+      yield* render(drawJoin(this.separator, item, next2, { index: i + 1 }), row);
     }
     yield Segment.line();
   }
@@ -40840,7 +44224,7 @@ var pickGlyph = (cell3, part, index, at) => {
 var cellWidth = (cell3) => cellLen(glyphsOf(cell3)[0] ?? "");
 function parsePaint(raw, absent, refuse4) {
   if (raw === "ground")
-    return refuse4("mixes ground, whose colour is unknown");
+    return refuse4("mixes ground, whose color is unknown");
   const p2 = typeof raw === "object" && raw !== null ? raw : {};
   if ((p2.edge === "left" || p2.edge === "right") && (p2.part === "bg" || p2.part === "fg")) {
     if (p2.edge === absent)
@@ -40855,7 +44239,7 @@ function parsePaint(raw, absent, refuse4) {
       refuse4(`mixes at ${String(t2)}, outside 0..1`);
     return Object.freeze({ mix: Object.freeze([parsePaint(from, absent, refuse4), parsePaint(to, absent, refuse4), t2]) });
   }
-  return refuse4(`has a colour that is not a Paint: ${JSON.stringify(raw)}`);
+  return refuse4(`has a color that is not a Paint: ${JSON.stringify(raw)}`);
 }
 var parseColor = (raw, absent, refuse4) => raw === "ground" ? raw : parsePaint(raw, absent, refuse4);
 var ABSENT = { seam: void 0, lead: "left", tail: "right" };
@@ -40965,11 +44349,11 @@ function standOff(ink, ground, depth) {
     if (standsOff(candidate, under2))
       return candidate;
   }
-  throw new Error(`no colour on the lightness ray of ${ink.name} stands off ${ground.name} at depth ${ColorDepth[depth]}`);
+  throw new Error(`no color on the lightness ray of ${ink.name} stands off ${ground.name} at depth ${ColorDepth[depth]}`);
 }
-function resolvePaint(paint, edges, options) {
+function resolvePaint(paint, edges2, options) {
   if ("edge" in paint) {
-    const edge = edges[paint.edge];
+    const edge = edges2[paint.edge];
     if (paint.part === "fg")
       return edge?.color;
     const bg = paintableBg(edge?.bgcolor);
@@ -40978,15 +44362,15 @@ function resolvePaint(paint, edges, options) {
   if ("role" in paint)
     return getStyle(options, paint.role).color;
   const [from, to, t2] = paint.mix;
-  const a = resolvePaint(from, edges, options);
-  const b = resolvePaint(to, edges, options);
+  const a = resolvePaint(from, edges2, options);
+  const b = resolvePaint(to, edges2, options);
   return a && b && ColorSpec.blend(a, b, t2);
 }
-function cellStyle(cell3, edges, options) {
+function cellStyle(cell3, edges2, options) {
   if (cell3.fg === "ground")
-    return new Style({ color: cell3.bg === "ground" ? void 0 : resolvePaint(cell3.bg, edges, options), reverse: true });
-  const bgcolor = cell3.bg === "ground" ? void 0 : resolvePaint(cell3.bg, edges, options);
-  return new Style({ color: standOff(resolvePaint(cell3.fg, edges, options), bgcolor, options.colorSystem ?? ColorDepth.TRUECOLOR), bgcolor });
+    return new Style({ color: cell3.bg === "ground" ? void 0 : resolvePaint(cell3.bg, edges2, options), reverse: true });
+  const bgcolor = cell3.bg === "ground" ? void 0 : resolvePaint(cell3.bg, edges2, options);
+  return new Style({ color: standOff(resolvePaint(cell3.fg, edges2, options), bgcolor, options.colorSystem ?? ColorDepth.TRUECOLOR), bgcolor });
 }
 var JoinedCell = class _JoinedCell {
   cell;
@@ -41000,23 +44384,23 @@ var JoinedCell = class _JoinedCell {
   follows;
   /** The cell as drawn from its edges: the one resolution, at join time and after an effect alike. */
   style;
-  constructor(cell3, parts, neighbours, edges, options) {
+  constructor(cell3, parts, neighbours, edges2, options) {
     this.cell = cell3;
     this.parts = parts;
     this.neighbours = neighbours;
-    this.edges = edges;
+    this.edges = edges2;
     this.options = options;
     const read3 = (side) => {
       if (parts[side].size === 0)
         return null;
-      const [owner2, edge] = [neighbours[side], edges[side]];
+      const [owner2, edge] = [neighbours[side], edges2[side]];
       if (owner2 === null || edge === void 0)
         throw new Error(`a join cell paints with its ${side} neighbour's edge, and the join has no ${side} neighbour`);
       return { owner: owner2, edge };
     };
     this.reads = { left: read3("left"), right: read3("right") };
     this.follows = this.reads.left !== null || this.reads.right !== null;
-    this.style = cellStyle(cell3, edges, options);
+    this.style = cellStyle(cell3, edges2, options);
   }
   /**
    * The cell resolved again once each side's edge has moved as `moves` says:
@@ -41033,8 +44417,8 @@ var JoinedCell = class _JoinedCell {
     if (!reaches("left") && !reaches("right"))
       return void 0;
     const moved = (edge, move) => move === void 0 ? edge : new Style({ color: move.color ?? edge?.color, bgcolor: move.bgcolor ?? edge?.bgcolor });
-    const edges = { left: moved(this.edges.left, moves.left), right: moved(this.edges.right, moves.right) };
-    const next2 = new _JoinedCell(this.cell, this.parts, this.neighbours, edges, { ...this.options, colorSystem: depth });
+    const edges2 = { left: moved(this.edges.left, moves.left), right: moved(this.edges.right, moves.right) };
+    const next2 = new _JoinedCell(this.cell, this.parts, this.neighbours, edges2, { ...this.options, colorSystem: depth });
     const restamp2 = (level) => ({ ...level, owner: level.owner === this ? next2 : level.owner, inner: level.inner && restamp2(level.inner) });
     return { colors: next2.style, style: style.withAnchor(style.anchor && restamp2(style.anchor)) };
   }
@@ -41046,7 +44430,7 @@ function joinedCell(anchor) {
   return void 0;
 }
 var shapeGlyphs = (shape) => PARTS.flatMap((part) => shape[part].flatMap(glyphsOf)).join("");
-var CellJoiner = class {
+var CellSeparator = class {
   seam;
   caps;
   _forms;
@@ -41060,17 +44444,17 @@ var CellJoiner = class {
     return {
       *render(options) {
         const { cells, reads } = drawable(options, forms.glyph, forms.ascii, (form) => shapeGlyphs(form.shape));
-        const edges = { left: left?.edgeStyle("right", options), right: right?.edgeStyle("left", options) };
-        const leftBg = paintableBg(edges.left?.bgcolor);
-        const rightBg = paintableBg(edges.right?.bgcolor);
+        const edges2 = { left: left?.edgeStyle("right", options), right: right?.edgeStyle("left", options) };
+        const leftBg = paintableBg(edges2.left?.bgcolor);
+        const rightBg = paintableBg(edges2.right?.bgcolor);
         const hasLeft = left !== null && (!reads.seam.left || leftBg !== void 0);
         const hasRight = right !== null && (!reads.seam.right || rightBg !== void 0);
         const leads = hasRight && (!reads.lead || rightBg !== void 0);
         const tails2 = hasLeft && (!reads.tail || leftBg !== void 0);
         const neighbours = { left, right };
         const styled = (part) => cells[part].map(({ cell: cell3, parts }, at) => {
-          const joined = new JoinedCell(cell3, parts, neighbours, edges, options);
-          return new Segment(pickGlyph(cell3, part, index, at), joined.style.withAnchor({ owner: joined, row: 0, col: 0, inner: void 0 }));
+          const joined2 = new JoinedCell(cell3, parts, neighbours, edges2, options);
+          return new Segment(pickGlyph(cell3, part, index, at), joined2.style.withAnchor({ owner: joined2, row: 0, col: 0, inner: void 0 }));
         });
         if (!hasLeft || !hasRight) {
           if (leads || tails2)
@@ -41086,7 +44470,7 @@ var LEFT_BG = { edge: "left", part: "bg" };
 var RIGHT_BG = { edge: "right", part: "bg" };
 var LEFT_FG = { edge: "left", part: "fg" };
 var HALF = { mix: [LEFT_BG, RIGHT_BG, 1 / 2] };
-var GROUND = "ground";
+var GROUND2 = "ground";
 var LEAD = { cap: "lead" };
 var TAIL = { cap: "tail" };
 var both = (glyph, ascii2) => ({ glyph, ascii: ascii2 });
@@ -41112,10 +44496,10 @@ function prism(glyph) {
 var parted = (between) => ({ seam: [TAIL, ...between, LEAD] });
 var midpoint = (glyph, fg) => ({ seam: [{ glyph, fg, bg: HALF }] });
 var torn = (glyphs) => midpoint({ oneOf: glyphs }, LEFT_BG);
-var PLAIN = { seam: [{ glyph: " | ", fg: { role: "strip.separator" }, bg: GROUND }] };
-var SPACE = { glyph: " ", fg: LEFT_FG, bg: GROUND };
-var rail = (glyph) => ({ glyph, fg: { role: "strip.rail" }, bg: GROUND });
-var SEAMS = Object.freeze({
+var PLAIN = { seam: [{ glyph: " | ", fg: { role: "strip.separator" }, bg: GROUND2 }] };
+var SPACE = { glyph: " ", fg: LEFT_FG, bg: GROUND2 };
+var rail = (glyph) => ({ glyph, fg: { role: "strip.rail" }, bg: GROUND2 });
+var SEPARATORS = Object.freeze({
   powerline: parseSeam(arrowSeam(POWERLINE)),
   prism: parseSeam(both(prism(POWERLINE.glyph), prism(POWERLINE.ascii))),
   slant: parseSeam(arrowSeam(SLANT)),
@@ -41131,13 +44515,13 @@ var SEAMS = Object.freeze({
   torn: parseSeam(both(torn(["\u259A\u259E", "\u259E\u259A", "\u2598\u2597", "\u259D\u2596", "\u2596\u259D", "\u2597\u2598"]), torn(["/\\", "\\/"]))),
   plain: parseSeam(both(PLAIN, PLAIN))
 });
-var flowCaps = (f) => both({ lead: [{ glyph: f.glyph, fg: GROUND, bg: RIGHT_BG }], tail: [{ glyph: f.glyph, fg: LEFT_BG, bg: GROUND }] }, { lead: [], tail: [{ glyph: f.ascii, fg: LEFT_BG, bg: GROUND }] });
+var flowCaps = (f) => both({ lead: [{ glyph: f.glyph, fg: GROUND2, bg: RIGHT_BG }], tail: [{ glyph: f.glyph, fg: LEFT_BG, bg: GROUND2 }] }, { lead: [], tail: [{ glyph: f.ascii, fg: LEFT_BG, bg: GROUND2 }] });
 var pill = (open2, close) => ({
-  lead: [{ glyph: open2, fg: RIGHT_BG, bg: GROUND }],
-  tail: [{ glyph: close, fg: LEFT_BG, bg: GROUND }]
+  lead: [{ glyph: open2, fg: RIGHT_BG, bg: GROUND2 }],
+  tail: [{ glyph: close, fg: LEFT_BG, bg: GROUND2 }]
 });
 var FLAT = { lead: [], tail: [] };
-var CAPS = Object.freeze({
+var END_CAPS = Object.freeze({
   powerline: parseCaps(flowCaps(POWERLINE)),
   slant: parseCaps(flowCaps(SLANT)),
   backslant: parseCaps(flowCaps(BACKSLANT)),
@@ -41149,48 +44533,274 @@ var CAPS = Object.freeze({
   wrapper: parseCaps(both(pill("\uE0B2", "\uE0B0"), pill("<", ">"))),
   flat: parseCaps(both(FLAT, FLAT))
 });
-var JOINERS2 = Object.freeze({
-  powerline: new CellJoiner(SEAMS.powerline, CAPS.powerline),
-  prism: new CellJoiner(SEAMS.prism, CAPS.powerline),
-  slant: new CellJoiner(SEAMS.slant, CAPS.slant),
-  backslant: new CellJoiner(SEAMS.backslant, CAPS.backslant),
-  flame: new CellJoiner(SEAMS.flame, CAPS.flame),
-  pixel: new CellJoiner(SEAMS.pixel, CAPS.pixel),
-  ice: new CellJoiner(SEAMS.ice, CAPS.ice),
-  bubble: new CellJoiner(SEAMS.bubble, CAPS.bubble),
-  capsule: new CellJoiner(SEAMS.capsule, CAPS.capsule),
-  wrapper: new CellJoiner(SEAMS.wrapper, CAPS.wrapper),
-  metro: new CellJoiner(SEAMS.metro, CAPS.capsule),
-  stitch: new CellJoiner(SEAMS.stitch, CAPS.flat),
-  torn: new CellJoiner(SEAMS.torn, CAPS.flat),
-  plain: new CellJoiner(SEAMS.plain, CAPS.flat)
+var SEPARATOR_STYLES2 = Object.freeze({
+  powerline: new CellSeparator(SEPARATORS.powerline, END_CAPS.powerline),
+  prism: new CellSeparator(SEPARATORS.prism, END_CAPS.powerline),
+  slant: new CellSeparator(SEPARATORS.slant, END_CAPS.slant),
+  backslant: new CellSeparator(SEPARATORS.backslant, END_CAPS.backslant),
+  flame: new CellSeparator(SEPARATORS.flame, END_CAPS.flame),
+  pixel: new CellSeparator(SEPARATORS.pixel, END_CAPS.pixel),
+  ice: new CellSeparator(SEPARATORS.ice, END_CAPS.ice),
+  bubble: new CellSeparator(SEPARATORS.bubble, END_CAPS.bubble),
+  capsule: new CellSeparator(SEPARATORS.capsule, END_CAPS.capsule),
+  wrapper: new CellSeparator(SEPARATORS.wrapper, END_CAPS.wrapper),
+  metro: new CellSeparator(SEPARATORS.metro, END_CAPS.capsule),
+  stitch: new CellSeparator(SEPARATORS.stitch, END_CAPS.flat),
+  torn: new CellSeparator(SEPARATORS.torn, END_CAPS.flat),
+  plain: new CellSeparator(SEPARATORS.plain, END_CAPS.flat)
 });
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/render.js
 init_globals();
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/seal.js
+init_globals();
+var LRI = "\u2066";
+var RLI = "\u2067";
+var PDI = "\u2069";
+var STARTS_EXTENDED = pattern(new RegExp(`^${EXTENDER}`, "u"));
+var AN_EXTENDER = pattern(new RegExp(`^${EXTENDER}$`, "u"));
+var TRAILING_JOINERS = pattern(new RegExp(`${ZWJ_CHARACTER}+$`, "u"));
+var ENDS_CLUSTER = pattern(/[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]$/u);
+function edged(text6, reaches) {
+  const opens = reaches && STARTS_EXTENDED.test(text6);
+  if (!opens && !text6.endsWith(ZWJ_CHARACTER))
+    return text6;
+  let opening2 = 0;
+  for (const character of opens ? text6 : "") {
+    if (!AN_EXTENDER.test(character) || cellLen(character) > 0)
+      break;
+    opening2 += character.length;
+  }
+  return text6.slice(opening2).replace(TRAILING_JOINERS, "");
+}
+function balanced(text6, open2) {
+  return Array.from(text6, (character) => advance(open2, character) ? character : "").join("");
+}
+function* isolated(run2, { level, opens }) {
+  const open2 = opened(opens);
+  yield new Segment((level === 1 ? RLI : LRI) + opens);
+  for (const segment of run2) {
+    const text6 = balanced(segment.text, open2);
+    yield text6 === segment.text ? segment : new Segment(text6, segment.style, segment.control);
+  }
+  yield new Segment(closersOf(open2.stack.join("")) + PDI);
+}
+function sealed(segments, order3, terminal) {
+  const edges2 = withEdges(contained(segments, order3));
+  const written2 = order3 === "words" ? turnedBack(edges2) : edges2;
+  return terminal ? prependsEnded(written2) : written2;
+}
+function* prependsEnded(segments) {
+  let last2;
+  let between = [];
+  const release3 = (after) => {
+    const text6 = last2 === void 0 ? "" : endedPrepends(last2.text, after);
+    const out = last2 === void 0 ? between : [text6 === last2.text ? last2 : new Segment(text6, last2.style, last2.control), ...between];
+    last2 = void 0;
+    between = [];
+    return out;
+  };
+  for (const segment of segments) {
+    if (segment.isControl || segment.text === "") {
+      if (last2 === void 0)
+        yield segment;
+      else
+        between.push(segment);
+    } else {
+      yield* release3(String.fromCodePoint(segment.text.codePointAt(0)));
+      last2 = segment;
+    }
+  }
+  yield* release3(void 0);
+}
+function* withEdges(segments) {
+  let reaches = false;
+  for (const segment of segments) {
+    if (segment.isControl) {
+      yield segment;
+      continue;
+    }
+    const text6 = edged(segment.text, reaches);
+    if (text6 !== "")
+      reaches = !ENDS_CLUSTER.test(text6) && !endsOnPrepend(text6);
+    yield text6 === segment.text ? segment : new Segment(text6, segment.style, segment.control);
+  }
+}
+var RIGHT_TO_LEFT_SCRIPT = pattern(new RegExp(`^[${[
+  "Arabic",
+  "Hebrew",
+  "Syriac",
+  "Thaana",
+  "Cypriot",
+  "Kharoshthi",
+  "Phoenician",
+  "Nko",
+  "Lydian",
+  "Avestan",
+  "Imperial_Aramaic",
+  "Inscriptional_Pahlavi",
+  "Inscriptional_Parthian",
+  "Old_South_Arabian",
+  "Old_Turkic",
+  "Samaritan",
+  "Mandaic",
+  "Meroitic_Cursive",
+  "Meroitic_Hieroglyphs",
+  "Manichaean",
+  "Mende_Kikakui",
+  "Nabataean",
+  "Old_North_Arabian",
+  "Palmyrene",
+  "Psalter_Pahlavi",
+  "Hatran",
+  "Adlam",
+  "Hanifi_Rohingya",
+  "Old_Sogdian",
+  "Sogdian",
+  "Elymaic",
+  "Chorasmian",
+  "Yezidi",
+  "Old_Uyghur"
+].map((script) => `\\p{Script=${script}}`).join("")}]`, "u"));
+var UNSCRIPTED = pattern(/^[\p{Script=Common}\p{Script=Inherited}\p{Script=Unknown}]/u);
+var RUN_BREAKS = String.raw`[\p{Emoji_Presentation}\0\t \n\u2002\u2500-\u259f\u25c9\u25cb\u25cf\u25d6\u25d7\u25dc-\u25e5\u2800-\u28ff\ue0b0-\ue0bf\ue0d6\ue0d7\uee00-\uee0b\uf5d0-\uf60d\u{1fb00}-\u{1fbae}\u{1fbce}-\u{1fbef}\u{1cd00}-\u{1cde5}\u{1cc1b}-\u{1cc3f}\u{1ce16}-\u{1ce19}\u{1ce51}-\u{1ceaf}]`;
+var SPLIT_AT_BREAKS = pattern(new RegExp(`(${RUN_BREAKS})`, "u"));
+function shapedRightToLeft(run2) {
+  for (const { text: text6 } of run2)
+    for (const character of text6)
+      if (!UNSCRIPTED.test(character))
+        return RIGHT_TO_LEFT_SCRIPT.test(character);
+  return false;
+}
+var faceOf = (style) => `${style?.bold === true}${style?.italic === true}`;
+function shownAsLaid(run2) {
+  if (!shapedRightToLeft(run2))
+    return run2;
+  const owners = run2.flatMap((piece) => new Array(piece.text.length).fill(piece));
+  const clusters = [];
+  const cells = [];
+  let unit = 0;
+  for (const cluster of rowClusters(run2)) {
+    clusters.push(cluster);
+    for (let cell4 = cellLen(cluster); cell4 > 0; cell4--)
+      cells.push(owners[unit]);
+    unit += cluster.length;
+  }
+  const turned = [];
+  let cell3 = 0;
+  for (const cluster of clusters.reverse()) {
+    const { style, source } = cells[cell3] ?? owners[owners.length - 1];
+    turned.push({ text: mirroredCluster(cluster), style, source });
+    cell3 += cellLen(cluster);
+  }
+  return shapedRightToLeft(turned) ? turned : run2;
+}
+function* turnedBack(segments) {
+  let run2 = [];
+  let laid = false;
+  let pending2 = [];
+  const flush = () => {
+    pending2.push(...laid ? shownAsLaid(run2) : run2);
+    run2 = [];
+    laid = false;
+  };
+  for (const segment of segments) {
+    if (segment.isControl) {
+      flush();
+      yield* joined(pending2);
+      pending2 = [];
+      yield segment;
+      continue;
+    }
+    const visual = segment.style?.bidi?.order === "visual";
+    for (const [index, text6] of segment.text.split(SPLIT_AT_BREAKS).entries()) {
+      if (text6 === "")
+        continue;
+      const isBreak = index % 2 === 1;
+      if (isBreak || run2.length > 0 && faceOf(run2[0].style) !== faceOf(segment.style))
+        flush();
+      if (isBreak) {
+        pending2.push({ text: text6, style: segment.style, source: segment });
+        if (text6 === "\n") {
+          yield* joined(pending2);
+          pending2 = [];
+        }
+      } else {
+        run2.push({ text: text6, style: segment.style, source: segment });
+        laid ||= visual;
+      }
+    }
+  }
+  flush();
+  yield* joined(pending2);
+}
+function* joined(pieces) {
+  let text6 = "";
+  let from;
+  const written2 = (piece) => text6 === piece.source.text && piece.style === piece.source.style ? piece.source : new Segment(text6, piece.style);
+  for (const piece of pieces) {
+    if (from !== void 0 && text6 !== "" && (piece.source !== from.source || piece.style !== from.style)) {
+      yield written2(from);
+      text6 = "";
+    }
+    text6 += piece.text;
+    from = piece;
+  }
+  if (from !== void 0 && text6 !== "")
+    yield written2(from);
+}
+function* contained(segments, order3) {
+  let run2 = [];
+  let stamp;
+  const flush = function* () {
+    if (stamp !== void 0)
+      yield* isolated(run2, stamp);
+    run2 = [];
+    stamp = void 0;
+  };
+  for (const raw of segments) {
+    const drawn = wireText(raw.text);
+    const segment = drawn === raw.text ? raw : new Segment(drawn, raw.style, raw.control);
+    const own2 = order3 === "logical" && !segment.isControl ? segment.style?.bidi : void 0;
+    if (own2?.order === "logical") {
+      if (own2 !== stamp)
+        yield* flush();
+      stamp = own2;
+      run2.push(segment);
+      continue;
+    }
+    yield* flush();
+    const text6 = withoutExplicit(segment.text);
+    yield text6 === segment.text ? segment : new Segment(text6, segment.style, segment.control);
+  }
+  yield* flush();
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/render.js
 function shownOn(segment, destination) {
   const style = destination.reducedMotion ? segment.style?.reduced() : segment.style;
   return style === segment.style ? segment : new Segment(segment.text, style, segment.control);
 }
-function segmentToString(segment, destination) {
+function encoded(segment, destination) {
   if (segment.isControl)
     return "";
   const { text: text6, style } = shownOn(segment, destination);
   if (text6.length === 0 || style === void 0)
     return text6;
-  const codes = destination.colorSystem === null ? "" : style.toSgrCodes(destination.colorSystem);
+  const codes = destination.colorSystem === null ? "" : style.toSgrCodes(destination.colorSystem, destination.underlines);
   const styled = codes.length > 0 ? `\x1B[${codes}m${text6}\x1B[0m` : text6;
   const link = destination.hyperlinks ? style.link : void 0;
   return link === void 0 ? styled : `${osc8Open(link)}${styled}${OSC8_CLOSE}`;
 }
 function segmentsToString(segments, destination) {
   const parts = [];
-  for (const segment of segments)
-    parts.push(segmentToString(segment, destination));
+  for (const segment of sealed(segments, destination.textOrder, destination.isTerminal))
+    parts.push(encoded(segment, destination));
   return parts.join("");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/renderables/embed.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/embed.js
 init_globals();
 function setIntoLine(text6) {
   text6.end = "";
@@ -41198,47 +44808,46 @@ function setIntoLine(text6) {
   return text6.expandTabs();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 init_globals();
-var UNMOVED = { lastChange: Number.NEGATIVE_INFINITY, nextChange: Number.POSITIVE_INFINITY };
+function validityOver(anyCell, shown, t2) {
+  return anyCell ? validityOf(shown, t2) : NEVER_CHANGES;
+}
 var Recolored = class {
   renderable;
   effect;
-  t;
+  _t;
   key;
-  theme;
   constructor(renderable, effect, options) {
     this.renderable = renderable;
     this.effect = effect;
-    this.t = finiteTime("Effected", options.t);
+    this._t = finiteTime("Effected", options.t);
     this.key = options.key;
-    this.theme = options.theme;
   }
   render(options) {
-    return this.moved(options).segments;
-  }
-  /** The frame the effect draws at `t`, and the hold it says that is in. */
-  moved(options) {
     const segments = render(this.renderable, options);
-    if (options.colorSystem === null)
-      return { segments, hold: UNMOVED };
+    if (options.colorSystem === null) {
+      options.onReads?.(this._t, this.key, NEVER_CHANGES);
+      return segments;
+    }
     const depth = options.colorSystem ?? ColorDepth.TRUECOLOR;
-    const looked = looks(segments, depth, this.theme);
+    const terminal = resolveTerminal(options.terminal, depth);
+    const looked = looks(segments, depth, terminal);
     const walked = walk(looked);
-    const animation = this.effect(measured(looked, () => walked, depth, this.theme));
-    const shown = shownAt(animation, this.t, options);
-    return { segments: this._recolored(walked, shown.value, depth), hold: holdOf(shown, this.t) };
+    const drawn = measured2(looked, () => walked, depth, terminal);
+    const shown = shownAt(this.effect(drawn), this._t, options);
+    options.onReads?.(this._t, this.key, validityOver(walked.some(({ glyphs }) => glyphs.some(({ cell: cell3 }) => cell3 !== void 0)), shown, this._t));
+    return this._recolored(walked, shown.value, drawn);
   }
-  *_recolored(walked, frame2, depth) {
+  *_recolored(walked, frame2, drawn) {
     const drawings = walked.map(({ look, glyphs }) => {
       if (look === void 0)
         return void 0;
-      const joined = joinedCell(look.style.anchor);
-      if (joined?.follows === true)
-        return { joined };
+      const joined2 = joinedCell(look.style.anchor);
+      if (joined2?.follows === true)
+        return { joined: joined2 };
       const from = { fg: look.pair.fg, bg: look.pair.bg, attributes: look.attributes };
-      const { terminal, reverse: reverse2 } = look.pair;
-      return { painted: glyphs.map(({ cell: cell3 }) => cell3 === void 0 ? from : returned(frame2(from, { ...cell3, seed: cellSeed(this.key, cell3.row, cell3.col), terminal, reverse: reverse2 }))) };
+      return { painted: glyphs.map(({ cell: cell3 }) => cell3 === void 0 ? from : returned(frame2(from, { ...cell3, seed: cellSeed(this.key, cell3.row, cell3.col), pair: look.pair }))) };
     });
     const beside2 = edgesBeside(walked, drawings);
     for (const [i, { segment, look, glyphs }] of walked.entries()) {
@@ -41246,20 +44855,20 @@ var Recolored = class {
       if (look === void 0 || drawing2 === void 0)
         yield segment;
       else if ("joined" in drawing2)
-        yield this._rejoined(segment, look, drawing2.joined, glyphs, beside2, frame2, depth);
+        yield this._rejoined(segment, look, drawing2.joined, glyphs, beside2, frame2, drawn);
       else
-        yield* this._repainted(segment, look, glyphs, drawing2.painted, depth);
+        yield* this._repainted(segment, look, glyphs, drawing2.painted, drawn);
     }
   }
   /** `segment`'s cells drawn in the looks the effect painted them. */
-  *_repainted(segment, look, glyphs, moved, depth) {
+  *_repainted(segment, look, glyphs, moved, drawn) {
     const { style: base, wire, slots, pair, attributes } = look;
     const runs = [];
     for (const [k, { glyph }] of glyphs.entries()) {
       const now3 = moved[k];
       const colors = onScreen(now3, pair.reverse);
       const last2 = runs[runs.length - 1];
-      const writes2 = last2 !== void 0 && sameColors(last2.colors, colors) ? last2.drawn : this.respec(wire, slots, colors, depth);
+      const writes2 = last2 !== void 0 && sameColors(last2.colors, colors) ? last2.drawn : this.respec(wire, slots, colors, drawn);
       if (last2 !== void 0 && writesAlike(last2.drawn, writes2) && sameAttributes(last2.attributes, now3.attributes)) {
         last2.text += glyph;
         last2.cells += cellLen(glyph);
@@ -41274,9 +44883,9 @@ var Recolored = class {
     }
     let offset = 0;
     for (const run2 of runs) {
-      const placed2 = base.shiftedBy(offset);
-      const shifted = sameAttributes(run2.attributes, attributes) ? placed2 : placed2.withAttributes(cellAttributes(run2.attributes));
-      const style = writesAlike(run2.drawn, wire) ? shifted : shifted.add(Style.fromColor(run2.drawn.color, run2.drawn.bgcolor));
+      const placed3 = base.shiftedBy(offset);
+      const shifted = sameAttributes(run2.attributes, attributes) ? placed3 : placed3.withAttributes(cellAttributes(run2.attributes));
+      const style = writesAlike(run2.drawn, wire) ? shifted : repainted(shifted, run2.drawn, wire);
       yield new Segment(run2.text, style);
       offset += run2.cells;
     }
@@ -41288,45 +44897,45 @@ var Recolored = class {
    * nothing of keeps the edge the cell was drawn from, so with neither moved
    * the cell is as it was drawn.
    */
-  _rejoined(segment, look, joined, glyphs, beside2, frame2, depth) {
+  _rejoined(segment, look, joined2, glyphs, beside2, frame2, measure3) {
+    const { depth, terminal } = measure3;
     const cells = glyphs.flatMap(({ cell: cell3 }) => cell3 === void 0 ? [] : [cell3]);
     const [at] = cells;
     if (at === void 0)
       return segment;
-    const { theme: theme24 } = this;
     const terminals = /* @__PURE__ */ new Set();
-    const edgeOf = (spec, foreground) => {
+    const edgeOf2 = (spec, foreground) => {
       if (!spec?.isDefault)
         return spec;
-      const own2 = ColorSpec.fromRgba(spec.getTruecolor(theme24, foreground));
+      const own2 = ColorSpec.fromRgba(spec.getTruecolor(terminal, foreground));
       terminals.add(own2);
       return own2;
     };
     const moved = (from, to) => {
-      const specs = movedSpecs(from, to, depth, theme24);
-      return specs.fg === void 0 && specs.bg === void 0 ? void 0 : { color: edgeOf(specs.fg, true), bgcolor: edgeOf(specs.bg, false) };
+      const specs = movedSpecs(from, to, depth, terminal);
+      return specs.fg === void 0 && specs.bg === void 0 ? void 0 : { color: edgeOf2(specs.fg, true), bgcolor: edgeOf2(specs.bg, false) };
     };
     const unseen = (edge) => {
       const wire2 = edge.drawnColors(depth);
-      const slots2 = { fg: (wire2.color ?? DEFAULT).getTruecolor(theme24, true), bg: (wire2.bgcolor ?? DEFAULT).getTruecolor(theme24, false) };
-      const terminal = { fg: wire2.color?.isDefault ?? true, bg: wire2.bgcolor?.isDefault ?? true };
-      return moved(slots2, returned(frame2({ ...slots2, attributes: cellAttributes(edge) }, { ...at, seed: cellSeed(this.key, at.row, at.col), terminal, reverse: false })));
+      const slots2 = { fg: (wire2.color ?? DEFAULT).getTruecolor(terminal, true), bg: (wire2.bgcolor ?? DEFAULT).getTruecolor(terminal, false) };
+      const own2 = { fg: wire2.color?.isDefault ?? true, bg: wire2.bgcolor?.isDefault ?? true };
+      return moved(slots2, returned(frame2({ ...slots2, attributes: cellAttributes(edge) }, { ...at, seed: cellSeed(this.key, at.row, at.col), pair: { ...slots2, terminal: own2, reverse: false } })));
     };
     const moveOf = (side) => {
-      const read3 = joined.reads[side];
+      const read3 = joined2.reads[side];
       if (read3 === null)
         return void 0;
       const cell3 = beside2(cells, side, read3.owner);
       return cell3 === void 0 ? unseen(read3.edge) : moved(cell3.look.slots, onScreen(cell3.moved, cell3.look.pair.reverse));
     };
-    const rederived = joined.rederived({ left: moveOf("left"), right: moveOf("right") }, look.style, depth);
+    const rederived = joined2.rederived({ left: moveOf("left"), right: moveOf("right") }, look.style, depth);
     if (rederived === void 0)
       return segment;
     const { colors, style } = rederived;
-    const was = joined.style;
+    const was = joined2.style;
     const drawn = colors.drawnColors(depth);
     const { wire, slots } = look;
-    const rounded = this.respec(wire, slots, { fg: colors.color?.getTruecolor(theme24, true) ?? slots.fg, bg: colors.bgcolor?.getTruecolor(theme24, false) ?? slots.bg }, depth);
+    const rounded = this.respec(wire, slots, { fg: colors.color?.getTruecolor(terminal, true) ?? slots.fg, bg: colors.bgcolor?.getTruecolor(terminal, false) ?? slots.bg }, measure3);
     const written2 = (now3, before, wrote, drew, round2) => {
       if (sameSpec(now3, before))
         return wrote;
@@ -41338,18 +44947,18 @@ var Recolored = class {
       color: written2(colors.color, was.color, wire.color, drawn.color, rounded.color),
       bgcolor: written2(colors.bgcolor, was.bgcolor, wire.bgcolor, drawn.bgcolor, rounded.bgcolor)
     };
-    return new Segment(segment.text, writesAlike(writes2, wire) ? style : style.add(Style.fromColor(writes2.color, writes2.bgcolor)));
+    return new Segment(segment.text, writesAlike(writes2, wire) ? style : repainted(style, writes2, wire));
   }
   measure(options) {
     return Measurement.get(options, this.renderable);
   }
   /**
-   * The specs that draw a cell's slot colours `to` where the segment drew
+   * The specs that draw a cell's slot colors `to` where the segment drew
    * `from` with `wire`: each moved slot in the spec `movedSpecs` writes it
    * in, the rest as `wire` wrote them.
    */
-  respec(wire, from, to, depth) {
-    const moved = movedSpecs(from, to, depth, this.theme);
+  respec(wire, from, to, { depth, terminal }) {
+    const moved = movedSpecs(from, to, depth, terminal);
     return { color: moved.fg ?? wire.color, bgcolor: moved.bg ?? wire.bgcolor };
   }
 };
@@ -41357,63 +44966,60 @@ var Effected = class _Effected {
   renderable;
   effect;
   key;
-  theme;
   constructor(renderable, effect, options) {
     this.renderable = renderable;
     this.effect = effect;
     this.key = options.key;
-    this.theme = options.theme;
   }
   /** The element through the effect at `t`, unstamped. */
   at(t2) {
-    return new Recolored(this.renderable, this.effect, { t: t2, key: this.key, theme: this.theme });
+    return new Recolored(this.renderable, this.effect, { t: t2, key: this.key });
   }
-  nextChange(t2) {
-    return t2;
+  validUntil(t2, moves) {
+    return moves?.(t2, this.key)?.validUntil ?? t2;
   }
-  lastChange(t2) {
-    return t2;
+  validFrom(t2, moves) {
+    return moves?.(t2, this.key)?.validFrom ?? t2;
   }
   /** The element under the effect with its motion taken out. */
   reduced() {
     const { effect } = this;
     return new _Effected(this.renderable, (drawn) => effect(drawn).reduced(), this);
   }
-  /** Drawn at the frame's time, its cells stamped with the effect's exact hold there. */
+  /** Drawn at the frame's time, its cells stamped with the effect's exact validity there. */
   render(options) {
-    const { segments, hold: hold2 } = this.at(frameTimeOf(options)).moved(options);
-    return stampFrame(segments, hold2);
+    return placedRender(this, options);
   }
   measure(options) {
     return Measurement.get(options, this.renderable);
   }
   /**
-   * The colours the screen shows for `pair` once it is drawn moved to `to`,
-   * both as the screen shows them, at `depth` on `theme`: what an effect
-   * moving a pair's colours leaves its words reading in.
+   * The colors the screen shows for `pair` once it is drawn moved to `to`,
+   * both as the screen shows them, at `depth` on `terminal`: what an effect
+   * moving a pair's colors leaves its words reading in.
    * [LAW:one-source-of-truth] Read through `movedSpecs`, the one writer a
    * moved slot is written with.
    */
-  static shows(pair, to, depth, theme24) {
+  static shows(pair, to, depth, terminal) {
     const from = onScreen(pair, pair.reverse);
-    const moved = movedSpecs(from, onScreen(to, pair.reverse), depth, theme24);
-    return onScreen({ fg: moved.fg?.getTruecolor(theme24, true) ?? from.fg, bg: moved.bg?.getTruecolor(theme24, false) ?? from.bg }, pair.reverse);
+    const moved = movedSpecs(from, onScreen(to, pair.reverse), depth, terminal);
+    return onScreen({ fg: moved.fg?.getTruecolor(terminal, true) ?? from.fg, bg: moved.bg?.getTruecolor(terminal, false) ?? from.bg }, pair.reverse);
   }
 };
 function cellSeed(key, row, col) {
   return Number.parseInt(fnv1a(`${key}:${row}:${col}`), 16) / 4294967296;
 }
 var DEFAULT = ColorSpec.default();
-function looks(segments, depth, theme24) {
+function looks(segments, depth, terminal) {
   return [...segments].map((segment) => {
     if (segment.isControl)
       return { segment, look: void 0 };
     const style = segment.style ?? Style.null();
     const wire = style.drawnColors(depth);
-    const slots = { fg: (wire.color ?? DEFAULT).getTruecolor(theme24, true), bg: (wire.bgcolor ?? DEFAULT).getTruecolor(theme24, false) };
-    const reverse2 = style.reverse === true;
-    const terminal = onScreen({ fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true }, reverse2);
-    return { segment, look: { style, wire, slots, pair: { ...onScreen(slots, reverse2), terminal, reverse: reverse2 }, attributes: cellAttributes(style), seam: drawnBy(style.anchor, JOIN) } };
+    const slots = { fg: (wire.color ?? DEFAULT).getTruecolor(terminal, true), bg: (wire.bgcolor ?? DEFAULT).getTruecolor(terminal, false) };
+    const reverse3 = style.reverse === true;
+    const own2 = onScreen({ fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true }, reverse3);
+    return { segment, look: { style, wire, slots, pair: { ...onScreen(slots, reverse3), terminal: own2, reverse: reverse3 }, attributes: cellAttributes(style), seam: drawnBy(style.anchor, JOIN) } };
   });
 }
 function walkGlyphs(segments) {
@@ -41423,9 +45029,10 @@ function walkGlyphs(segments) {
     if (segment.isControl)
       return [];
     const anchor = segment.style?.anchor;
+    const boxFrame = segment.style?.boxFrame;
     let into = 0;
     return [...graphemes(segment.text)].map((glyph) => {
-      const cell3 = glyph === "\n" ? void 0 : { row, col, anchor: anchor && shiftAnchor(anchor, into) };
+      const cell3 = glyph === "\n" ? void 0 : { row, col, anchor: anchor && shiftAnchor(anchor, into), boxFrame };
       const width = cellLen(glyph);
       [row, col] = glyph === "\n" ? [row + 1, 0] : [row, col + width];
       into += width;
@@ -41437,8 +45044,8 @@ function inked(text6) {
   return text6.trim() !== "";
 }
 function walk(looked) {
-  const placed2 = walkGlyphs(looked.map(({ segment }) => segment));
-  return looked.map((item, i) => ({ ...item, glyphs: placed2[i] }));
+  const placed3 = walkGlyphs(looked.map(({ segment }) => segment));
+  return looked.map((item, i) => ({ ...item, glyphs: placed3[i] }));
 }
 function edgesBeside(walked, drawings) {
   let rows;
@@ -41474,10 +45081,10 @@ function edgesBeside(walked, drawings) {
   };
 }
 function drawsLines(style) {
-  return [style.underline, style.underline2, style.strike, style.overline, style.frame, style.encircle].some((on2) => on2 === true);
+  return Boolean(style.underline) || [style.strike, style.overline, style.frame, style.encircle].some((on2) => on2 === true);
 }
-function measured(looked, walked, depth, theme24) {
-  const ground = theme24.backgroundColor.hex;
+function measured2(looked, walked, depth, terminal) {
+  const ground = terminal.backgroundColor.hex;
   let everything;
   const list3 = () => walked().flatMap(({ look, glyphs }) => {
     if (look === void 0)
@@ -41498,7 +45105,7 @@ function measured(looked, walked, depth, theme24) {
     colors: /* @__PURE__ */ new Set([...own2("fg"), ...own2("bg")]),
     fills: new Set(own2("bg")),
     depth,
-    theme: theme24
+    terminal
   };
 }
 function confined(effect, ...owners) {
@@ -41509,16 +45116,26 @@ function confined(effect, ...owners) {
         return true;
     return false;
   };
-  const narrowed = (drawn) => ({ ...drawn, all: () => drawn.all().filter(owned), cells: () => drawn.cells().filter(owned) });
+  const narrowed = (drawn) => {
+    let all2;
+    let cells;
+    return { ...drawn, all: () => all2 ??= drawn.all().filter(owned), cells: () => cells ??= drawn.cells().filter(owned) };
+  };
   return (drawn) => Animation.map(effect(narrowed(drawn)), (frame2) => (look, cell3) => owned(cell3) ? frame2(look, cell3) : look);
 }
-function onScreen(slots, reverse2) {
-  return reverse2 ? { fg: slots.bg, bg: slots.fg } : slots;
+function onScreen(slots, reverse3) {
+  return reverse3 ? { fg: slots.bg, bg: slots.fg } : slots;
 }
-function movedSpecs(from, to, depth, theme24) {
+function movedSpecs(from, to, depth, terminal) {
   const ground = to.bg.compositeOver(SURFACE_BLACK);
   const glyph = to.fg.compositeOver(ground);
-  return { fg: ColorSpec.matchMove(from.fg, glyph, depth, theme24, true), bg: ColorSpec.matchMove(from.bg, ground, depth, theme24, false) };
+  return { fg: ColorSpec.matchMove(from.fg, glyph, depth, terminal, true), bg: ColorSpec.matchMove(from.bg, ground, depth, terminal, false) };
+}
+var GLYPH_UNDERLINE = new Style({ underlineColor: ColorSpec.default() });
+function repainted(style, writes2, wire) {
+  const moved = style.add(Style.fromColor(writes2.color, writes2.bgcolor));
+  const ink = style.reverse === true ? slotWritesAlike(writes2.bgcolor, wire.bgcolor, false) : slotWritesAlike(writes2.color, wire.color, true);
+  return style.underlineColor === void 0 || ink ? moved : moved.add(GLYPH_UNDERLINE);
 }
 function writesAlike(a, b) {
   return slotWritesAlike(a.color, b.color, true) && slotWritesAlike(a.bgcolor, b.bgcolor, false);
@@ -41535,7 +45152,10 @@ function returned(look) {
   }
   return look;
 }
-var MOVED = ATTRIBUTE_NAMES.filter((name) => name !== "reverse");
+var MOVED = [
+  ...ATTRIBUTE_NAMES.filter((name) => name !== "reverse"),
+  "underline"
+];
 function cellAttributes(of) {
   return Object.fromEntries(MOVED.map((name) => [name, of[name]]));
 }
@@ -41552,10 +45172,10 @@ function sameColor(a, b) {
   return a.red === b.red && a.green === b.green && a.blue === b.blue && a.alpha === b.alpha;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/core/noise.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/noise.js
 init_globals();
 var P = (() => {
   const base = [
@@ -41868,36 +45488,40 @@ function smoothstep(a, b, x) {
   return t2 * t2 * (3 - 2 * t2);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 var LEGIBLE = 4.5;
-var LEVELS = 48;
+var LEVELS = 96;
 var STRENGTHS = Array.from({ length: LEVELS }, (_, i) => (i + 1) / LEVELS);
+var strengthOf = (field) => Math.round(clamp013(field) * LEVELS) / LEVELS;
+function drawnColor(touch, color, field, share) {
+  return touchedAt(touch, color, share * strengthOf(field));
+}
 var ROUNDING = 0.01;
 function floorOf(pair, depth) {
   return Math.min(contrastRatio(pair.fg, pair.bg), LEGIBLE) - (depth === ColorDepth.TRUECOLOR ? ROUNDING : 0);
 }
 var SIDES = ["fg", "bg"];
-function shares({ pairs: pairs2, depth, theme: theme24 }, colors, touch) {
+function shares({ pairs: pairs2, depth, terminal }, colors, touch) {
   const own2 = (pair, side) => pair.terminal[side] ? void 0 : pair[side].hex;
   const rgba = new Map(pairs2.flatMap((pair) => SIDES.flatMap((side) => {
-    const hex = own2(pair, side);
-    return hex === void 0 ? [] : [[hex, pair[side]]];
+    const hex3 = own2(pair, side);
+    return hex3 === void 0 ? [] : [[hex3, pair[side]]];
   })));
-  const settled3 = new Map([...colors].filter((hex) => !rgba.has(hex)).map((hex) => [hex, 1]));
-  const lightness2 = (hex) => Oklch.fromRgba(rgba.get(hex)).l;
-  for (const hex of [...colors].filter((hex3) => rgba.has(hex3)).sort((a, b) => lightness2(b) - lightness2(a))) {
+  const settled2 = new Map([...colors].filter((hex3) => !rgba.has(hex3)).map((hex3) => [hex3, 1]));
+  const lightness2 = (hex3) => Oklch.fromRgba(rgba.get(hex3)).l;
+  for (const hex3 of [...colors].filter((hex4) => rgba.has(hex4)).sort((a, b) => lightness2(b) - lightness2(a))) {
     const facing = pairs2.flatMap((pair) => {
-      const mine = SIDES.find((side) => own2(pair, side) === hex);
+      const mine = SIDES.find((side) => own2(pair, side) === hex3);
       if (mine === void 0)
         return [];
       const partner = own2(pair, mine === "fg" ? "bg" : "fg");
-      return [[pair, mine, partner === void 0 ? 0 : settled3.get(partner) ?? 0]];
+      return [[pair, mine, partner === void 0 ? 0 : settled2.get(partner) ?? 0]];
     });
     const holds3 = (share) => facing.every(([pair, mine, theirs]) => {
       const floor3 = floorOf(pair, depth);
-      const at = (side, w) => touchedAt(touch, pair[side], (side === mine ? share : theirs) * w);
+      const at = (side, w) => drawnColor(touch, pair[side], w, side === mine ? share : theirs);
       return STRENGTHS.every((w) => {
-        const shown = Effected.shows(pair, { fg: at("fg", w), bg: at("bg", w) }, depth, theme24);
+        const shown = Effected.shows(pair, { fg: at("fg", w), bg: at("bg", w) }, depth, terminal);
         return contrastRatio(shown.fg, shown.bg) >= floor3;
       });
     });
@@ -41906,24 +45530,25 @@ function shares({ pairs: pairs2, depth, theme: theme24 }, colors, touch) {
       const mid = (lo + hi) / 2;
       [lo, hi] = holds3(mid) ? [mid, hi] : [lo, mid];
     }
-    settled3.set(hex, lo);
+    settled2.set(hex3, lo);
   }
-  return settled3;
+  return settled2;
 }
 function onColors(loop, colors) {
-  const settled3 = new WeakMemo();
+  const settled2 = new WeakMemo();
+  const litIn = (drawn) => colors ?? drawn.colors;
   const settle3 = (drawn) => {
-    const lit = colors ?? drawn.colors;
+    const lit = litIn(drawn);
     const key = [drawnKey(drawn), "|", ...lit].join(" ");
-    return settled3.get(drawn.theme, () => new Memo()).get(key, () => shares(drawn, lit, loop.touch));
+    return settled2.get(drawn.terminal, () => new Memo()).get(key, () => shares(drawn, lit, loop.touch));
   };
-  return stillOnSlots(atShares(loop, settle3));
+  return staticWhereUnchanged(SIDES, litIn, atShares(loop, settle3));
 }
 function drawnKey({ depth, pairs: pairs2 }) {
   return [depth, ...pairs2.map(pairKey)].join(" ");
 }
-function pairKey({ fg, bg, terminal, reverse: reverse2 }) {
-  return `${fg.hex}/${bg.hex}/${terminal.fg}/${terminal.bg}/${reverse2}`;
+function pairKey({ fg, bg, terminal, reverse: reverse3 }) {
+  return `${fg.hex}/${bg.hex}/${terminal.fg}/${terminal.bg}/${reverse3}`;
 }
 function atShares(loop, share) {
   return (drawn) => {
@@ -41931,15 +45556,19 @@ function atShares(loop, share) {
     return Animation.continuous((t2) => {
       const field = loop.field(t2, drawn);
       return (look, cell3) => {
-        const w = Math.round(clamp013(field(cell3)) * LEVELS) / LEVELS;
-        const moved = (color, terminal) => touchedAt(loop.touch, color, (terminal ? 0 : shared.get(color.hex) ?? 0) * w);
-        return { ...look, fg: moved(look.fg, cell3.terminal.fg), bg: moved(look.bg, cell3.terminal.bg) };
+        const value = field(cell3);
+        const moved = (side) => drawnColor(loop.touch, look[side], value, cell3.pair.terminal[side] ? 0 : shared.get(cell3.pair[side].hex) ?? 0);
+        return { ...look, fg: moved("fg"), bg: moved("bg") };
       };
     });
   };
 }
-function stillOnSlots(loop) {
-  return (drawn) => onlySlots(drawn.depth) ? Animation.constant((look) => look) : loop(drawn);
+function staticWhereUnchanged(sides, litIn, loop) {
+  return (drawn) => {
+    const lit = litIn(drawn);
+    const shows2 = ({ pair }) => sides.some((side) => !pair.terminal[side] && lit.has(pair[side].hex));
+    return onlySlots(drawn.depth) || !drawn.cells().some(shows2) ? Animation.constant((look) => look) : loop(drawn, lit);
+  };
 }
 function onlySlots(depth) {
   switch (depth) {
@@ -41966,9 +45595,9 @@ function requireZ(what, z) {
     throw new RangeError(`${what} z must be a finite place in the noise, got ${z}`);
 }
 var EFFECT_CURVES = {
-  shimmer: { seconds: 109, ease: EASES.linear, swing: 0.9 },
-  pulse: { seconds: 43, ease: EASES.linear, swing: 0.85 },
-  sparkle: { seconds: 139, ease: EASES.linear, swing: 0.95 },
+  shimmer: { seconds: 149, ease: EASES.linear, swing: 0.9 },
+  pulse: { seconds: 53, ease: EASES.linear, swing: 0.85 },
+  sparkle: { seconds: 163, ease: EASES.linear, swing: 0.95 },
   wheel: { seconds: 907, ease: EASES.linear, swing: 1 },
   fade: { seconds: 20, ease: EASES["ease-in-out"], swing: 1 },
   dissolve: { seconds: 30, ease: EASES["ease-in-out"], swing: 1 }
@@ -42026,8 +45655,8 @@ function pulse(curve, glow, z) {
     const beats = rate * t2 / curve.seconds + wander(t2) - start;
     const n = Math.floor(beats);
     const depth = 0.7 + 0.3 * smoothstep(-0.5, 0.5, noise(n * 0.37, 2.1, z));
-    const beat2 = 0.5 - 0.5 * Math.cos(2 * Math.PI * (beats - n));
-    const level = curve.swing * curve.ease(depth * beat2);
+    const phase = 0.5 - 0.5 * Math.cos(2 * Math.PI * (beats - n));
+    const level = curve.swing * curve.ease(depth * phase);
     return () => level;
   };
   return { touch: light(glow), field };
@@ -42125,9 +45754,9 @@ function sparkle(curve, glow, z) {
   };
   return { touch: light(glow), field };
 }
-function veiled(visibility, swing) {
+function mask(visibility, swing) {
   return (drawn) => {
-    const ground = Oklch.fromRgba(drawn.theme.backgroundColor);
+    const ground = Oklch.fromRgba(drawn.terminal.backgroundColor);
     return Animation.continuous((t2) => {
       const shows2 = visibility(t2, drawn);
       return (look, cell3) => {
@@ -42163,9 +45792,9 @@ function transition(seconds, effect) {
     const moving = effect(drawn);
     return Animation.of({
       at: (t2) => moving.at(t2),
-      nextChange: (t2) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.nextChange(t2),
+      validUntil: (t2) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.validUntil(t2),
       // Done, the frame settled when the transition did; until then it is the effect's.
-      lastChange: (t2) => ran.done(t2) ? schedule.lastChange(t2) : moving.lastChange(t2),
+      validFrom: (t2) => ran.done(t2) ? schedule.validFrom(t2) : moving.validFrom(t2),
       // A one-shot, reduced, cuts from its start to its end, whatever the effect it runs would hold as a loop.
       reduced: () => Animation.cut(moving.at(0), moving.at(seconds))
     });
@@ -42177,7 +45806,7 @@ function ownChange(curve, place) {
   return (t2, cells) => {
     const [first2, last2] = extent(cells.map(place));
     const stagger = (last2 > first2 ? 1 - OWN : 0) * curve.seconds;
-    const change = Phase.once(0, curve.seconds - stagger);
+    const change = WrapMode.once(0, curve.seconds - stagger);
     return (cell3) => {
       const along = last2 > first2 ? clamp013((place(cell3) - first2) / (last2 - first2)) : 0;
       return { along, progress: change(t2 - along * stagger) };
@@ -42197,7 +45826,7 @@ function fadeIn(curve, z) {
   requireCurve(curve);
   requireZ("fadeIn", z);
   const risen = ownChange(curve, order(1.7 + z));
-  return transition(curve.seconds, veiled((t2, drawn) => {
+  return transition(curve.seconds, mask((t2, drawn) => {
     const of = risen(t2, drawn.cells());
     return (cell3) => curve.ease(of(cell3).progress);
   }, curve.swing));
@@ -42209,7 +45838,7 @@ function dissolveOut(curve, z) {
   const eddy = order(9.3 + z);
   const faded = ownChange(curve, order(4.2 + z));
   const { depth, from, to, maskFrom, maskTo, late } = DISSOLVE_SHAPE;
-  return transition(curve.seconds, veiled((t2, drawn) => {
+  return transition(curve.seconds, mask((t2, drawn) => {
     const of = faded(t2, drawn.cells());
     return (cell3) => {
       const { along, progress } = of(cell3);
@@ -42229,24 +45858,24 @@ function segmentsOf(drawn) {
   const at = (row, col) => `${row}:${col}`;
   const listed = /* @__PURE__ */ new Map();
   const seams = /* @__PURE__ */ new Set();
-  const regionColour = (cell3) => {
+  const regionColor = (cell3) => {
     if (cell3.seam)
       return void 0;
-    const own2 = (terminal, hex) => !terminal && colors.has(hex) ? hex : void 0;
+    const own2 = (terminal, hex3) => !terminal && colors.has(hex3) ? hex3 : void 0;
     return own2(cell3.pair.terminal.bg, cell3.pair.bg.hex) ?? own2(cell3.pair.terminal.fg, cell3.pair.fg.hex);
   };
   const covered = [];
   const index = /* @__PURE__ */ new Map();
   for (const cell3 of drawn.all()) {
     listed.set(at(cell3.row, cell3.col), cell3);
-    const hex = regionColour(cell3);
+    const hex3 = regionColor(cell3);
     for (let col = cell3.col; col < cell3.col + cell3.width; col++) {
       if (cell3.seam)
         seams.add(at(cell3.row, col));
-      if (hex === void 0)
+      if (hex3 === void 0)
         continue;
       index.set(at(cell3.row, col), covered.length);
-      covered.push({ row: cell3.row, col, hex });
+      covered.push({ row: cell3.row, col, hex: hex3 });
     }
   }
   const parent = covered.map((_, i) => i);
@@ -42267,11 +45896,11 @@ function segmentsOf(drawn) {
     joinWith(i, row - 1, col);
   });
   const regions = /* @__PURE__ */ new Map();
-  covered.forEach(({ row, col, hex }, i) => {
+  covered.forEach(({ row, col, hex: hex3 }, i) => {
     const root = find3(i);
     const region = regions.get(root);
     if (region === void 0)
-      regions.set(root, { hex, top: row, bottom: row, left: col, right: col });
+      regions.set(root, { hex: hex3, top: row, bottom: row, left: col, right: col });
     else
       [region.top, region.bottom, region.left, region.right] = [Math.min(region.top, row), Math.max(region.bottom, row), Math.min(region.left, col), Math.max(region.right, col)];
   });
@@ -42286,10 +45915,10 @@ function segmentsOf(drawn) {
       past += step4;
     return regionAt(row, past);
   };
-  return (cell3, hex) => {
+  return (cell3, hex3) => {
     const own2 = listed.get(at(cell3.row, cell3.col));
     const width = own2?.width ?? 1;
-    const beside2 = (own2?.seam === true ? [pastSeam(cell3.row, cell3.col - 1, -1), pastSeam(cell3.row, cell3.col + width, 1)] : []).find((region2) => region2?.hex === hex);
+    const beside2 = (own2?.seam === true ? [pastSeam(cell3.row, cell3.col - 1, -1), pastSeam(cell3.row, cell3.col + width, 1)] : []).find((region2) => region2?.hex === hex3);
     const region = beside2 ?? regionAt(cell3.row, cell3.col);
     return region === void 0 ? ownPlace(cell3, width) : placeOf2(region);
   };
@@ -42300,43 +45929,46 @@ function wheel(curve, z) {
   const P2 = curve.seconds;
   const stray = ({ row, centre }, t2) => noise(t2 / STRAY_PERIODS[0], centre / STRAY_SPREAD + 5.9, z + row / STRAY_SPREAD + 2.3) + 0.5 * noise(t2 / STRAY_PERIODS[1], centre / STRAY_SPREAD + 97.3, z + row / STRAY_SPREAD + 7.1);
   const turned = (place, t2) => 360 * t2 / P2 + curve.swing * STRAY * ((stray(place, t2) - stray(place, 0)) / 1.5);
-  const settled3 = new WeakMemo();
-  return stillOnSlots((drawn) => {
-    const { colors, fills, depth, theme: theme24 } = drawn;
-    const own2 = (terminal, color) => !terminal && colors.has(color.hex);
+  const settled2 = new WeakMemo();
+  return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
+    const { colors, fills, depth, terminal } = drawn;
+    const own2 = (supplied, color) => !supplied && colors.has(color.hex);
     const boundWith = (color, other, theirs) => fills.has(color.hex) || !theirs ? color.hex : other.hex;
     const keyOf = (color, bound) => `${color.hex} ${bound}`;
-    const bounds = settled3.get(theme24, () => new Memo()).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, (pair, side) => {
+    const bounds = settled2.get(terminal, () => new Memo()).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, (pair, side) => {
       const other = side === "fg" ? "bg" : "fg";
       return own2(pair.terminal[side], pair[side]) ? keyOf(pair[side], boundWith(pair[side], pair[other], own2(pair.terminal[other], pair[other]))) : void 0;
     }));
-    const indexed = measuredIndexed(depth, theme24);
+    const indexed = measuredIndexed(depth, terminal);
     const placeOf2 = segmentsOf(drawn);
     return Animation.continuous((t2) => {
       const written2 = /* @__PURE__ */ new Map();
-      const choose = (color, bound, place) => {
+      const choose = (color, rested, bound, place) => {
         const turn = hueTurned(color, turned(place, t2));
-        return nearestWithin(turn.looks, color, depth === ColorDepth.TRUECOLOR ? turn.either.map(measured2) : indexed, bounds.get(keyOf(color, bound)) ?? UNBOUNDED);
+        const { lo, hi } = bounds.get(keyOf(rested, bound)) ?? UNBOUNDED;
+        const lit = stop(color) - stop(rested);
+        return nearestWithin(turn.looks, color, depth === ColorDepth.TRUECOLOR ? turn.either.map(measured3) : indexed, { lo: lo + lit, hi: hi + lit });
       };
-      const write = (color, bound, place) => {
-        const key = `${keyOf(color, bound)} ${place.row}:${place.centre}`;
-        const found2 = written2.get(key) ?? choose(color, bound, place);
+      const write = (color, rested, bound, place) => {
+        const key = `${color.hex} ${keyOf(rested, bound)} ${place.row}:${place.centre}`;
+        const found2 = written2.get(key) ?? choose(color, rested, bound, place);
         written2.set(key, found2);
         return found2;
       };
       return (shown, cell3) => {
-        const mine = { fg: own2(cell3.terminal.fg, shown.fg), bg: own2(cell3.terminal.bg, shown.bg) };
-        const turn = (color, ours, other, theirs) => ours ? write(color, boundWith(color, other, theirs), placeOf2(cell3, color.hex)) : color;
-        return { ...shown, fg: turn(shown.fg, mine.fg, shown.bg, mine.bg), bg: turn(shown.bg, mine.bg, shown.fg, mine.fg) };
+        const { pair } = cell3;
+        const mine = { fg: own2(pair.terminal.fg, pair.fg), bg: own2(pair.terminal.bg, pair.bg) };
+        const turn = (side, other) => mine[side] ? write(shown[side], pair[side], boundWith(pair[side], pair[other], mine[other]), placeOf2(cell3, pair[side].hex)) : shown[side];
+        return { ...shown, fg: turn("fg", "bg"), bg: turn("bg", "fg") };
       };
     });
   });
 }
 function hueTurned(color, degrees) {
-  if (degrees === 0)
-    return { looks: color, either: [color] };
+  return degrees === 0 ? { looks: color, either: [color] } : atLuminance(color, degrees, relativeLuminance(color));
+}
+function atLuminance(color, degrees, luminance) {
   const from = Oklch.fromRgba(color);
-  const luminance = relativeLuminance(color);
   const at = (l) => new Oklch(l, from.c, from.h + degrees, from.alpha).toRgba();
   let [dim, bright] = [0, 1];
   for (let i = 0; i < 24; i++) {
@@ -42365,15 +45997,15 @@ function turnedBounds(pairs2, depth, turnedAs) {
   }
   return new Map([...bounds].map(([key, { lo, hi }]) => [key, hi - lo < ROUNDING_GAP ? STILL2 : { lo, hi }]));
 }
-var measured2 = (color) => ({ color, looks: Oklch.fromRgba(color), stop: stop(color) });
+var measured3 = (color) => ({ color, looks: Oklch.fromRgba(color), stop: stop(color) });
 var measuredMemo = new WeakMemo();
-function measuredIndexed(depth, theme24) {
-  return measuredMemo.get(ColorSpec.indexed(depth, theme24), (indexed) => indexed.map(([, color]) => measured2(color)));
+function measuredIndexed(depth, terminal) {
+  return measuredMemo.get(ColorSpec.indexed(depth, terminal), (indexed) => indexed.map(([, color]) => measured3(color)));
 }
 function nearestWithin(color, rest2, candidates, { lo, hi }) {
-  return nearestOf(color, [measured2(rest2), ...candidates.filter(({ stop: stop2 }) => stop2 >= lo && stop2 <= hi)]).color;
+  return nearestOf2(color, [measured3(rest2), ...candidates.filter(({ stop: stop2 }) => stop2 >= lo && stop2 <= hi)]).color;
 }
-function nearestOf(color, offered) {
+function nearestOf2(color, offered) {
   const looks2 = Oklch.fromRgba(color);
   let best;
   for (const candidate of offered) {
@@ -42384,9 +46016,12 @@ function nearestOf(color, offered) {
   return best?.[0];
 }
 function blink({ attribute, off, on: on2 }) {
-  const rhythm = beat([off, on2]);
-  const frames = [(look) => look, (look) => ({ ...look, attributes: { ...look.attributes, [attribute]: true } })];
+  const rhythm = stepSequence([off, on2]);
+  const frames = [(look) => look, (look) => ({ ...look, attributes: turnedOn(look.attributes, attribute) })];
   return () => Animation.map(rhythm, (i) => frames[i]);
+}
+function turnedOn(attributes, name) {
+  return name === "underline" ? { ...attributes, underline: attributes.underline || "single" } : { ...attributes, [name]: true };
 }
 var ATTRIBUTE_DEFAULTS = {
   blink: { attribute: "conceal", off: 0.5, on: 0.5 },
@@ -42409,23 +46044,23 @@ var EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
 init_globals();
 function placeGlyphs(segments, key) {
   let index = 0;
-  const placed2 = walkGlyphs(segments).map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => ({ glyph, cell: cell3 && { ...cell3, glyph, index: index++, seed: cellSeed(key, cell3.row, cell3.col) } })));
-  return { placed: placed2, cells: placed2.flatMap((glyphs) => glyphs.flatMap(({ cell: cell3 }) => cell3 === void 0 ? [] : [cell3])) };
+  const placed3 = walkGlyphs(segments).map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => ({ glyph, cell: cell3 && { ...cell3, glyph, index: index++, seed: cellSeed(key, cell3.row, cell3.col) } })));
+  return { placed: placed3, cells: placed3.flatMap((glyphs) => glyphs.flatMap(({ cell: cell3 }) => cell3 === void 0 ? [] : [cell3])) };
 }
-function showGlyphs(placed2, frame2) {
-  const shown = placed2.map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => cell3 === void 0 ? glyph : shows(frame2, cell3)));
-  standsApart(placed2.flat(), shown.flat());
+function showGlyphs(placed3, frame2) {
+  const shown = placed3.map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => cell3 === void 0 ? glyph : shows(frame2, cell3)));
+  standsApart(placed3.flat(), shown.flat());
   return shown;
 }
 function reglyphText(text6, effect, options) {
-  const { placed: placed2, cells } = placeGlyphs([new Segment(text6.plain)], options.key);
-  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten(text6, placed2[0], showGlyphs(placed2, frame2)[0]));
+  const { placed: placed3, cells } = placeGlyphs([new Segment(text6.plain)], options.key);
+  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten2(text6, placed3[0], showGlyphs(placed3, frame2)[0]));
 }
-function rewritten(text6, glyphs, shown) {
+function rewritten2(text6, glyphs, shown) {
   if (shown.every((s, i) => s === glyphs[i].glyph))
     return text6;
   const from = [0];
@@ -42450,25 +46085,29 @@ function shows(frame2, cell3) {
   const text6 = frame2(cell3);
   if (text6 === cell3.glyph)
     return text6;
-  if (cellLen(text6) !== cellLen(cell3.glyph) || BREAKS.test(text6) || stripControlChars(text6) !== text6) {
+  if (cellLen(text6) !== cellLen(cell3.glyph) || BREAKS.test(text6) || sanitized(text6) !== text6) {
     throw new RangeError(`a glyph effect turned ${JSON.stringify(cell3.glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text6)}: it must be ${cellLen(cell3.glyph)} cell(s) wide, with no line break or control character`);
   }
   return text6;
 }
-function standsApart(placed2, shown) {
-  const beside2 = (j) => placed2[j]?.cell === void 0 ? "" : shown[j];
+function standsApart(placed3, shown) {
+  const fuse = (left, right) => graphemes(left + right).length < graphemes(left).length + graphemes(right).length;
+  const seams = (texts, i) => {
+    const beside2 = (j) => placed3[j]?.cell === void 0 ? "" : texts(j);
+    const [before, text6, after] = [beside2(i - 1), texts(i), beside2(i + 1)];
+    return [fuse(before, text6 + after), fuse(before + text6, after)];
+  };
   shown.forEach((text6, i) => {
-    const { glyph, cell: cell3 } = placed2[i];
+    const { glyph, cell: cell3 } = placed3[i];
     if (cell3 === void 0 || text6 === glyph)
       return;
-    const [before, after] = [beside2(i - 1), beside2(i + 1)];
-    if (graphemes(before + text6 + after).length !== graphemes(before).length + graphemes(text6).length + graphemes(after).length) {
+    if (seams((j) => shown[j], i).some((fused, seam) => fused && !seams((j) => placed3[j].glyph, i)[seam])) {
       throw new RangeError(`a glyph effect turned ${JSON.stringify(glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text6)}, which joins the cell beside it into one character`);
     }
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
 init_globals();
 function blank(glyph) {
   return " ".repeat(cellLen(glyph));
@@ -42485,22 +46124,25 @@ function text(cells) {
   }
   return { length: place.size, place };
 }
+function wrapped(n, size) {
+  return (n % size + size) % size;
+}
 function arrived(n, p2) {
   return Math.min(n, Math.max(0, Math.floor(n * p2)));
 }
 function stepped(seconds) {
-  const pace = beat([seconds]);
+  const pace = stepSequence([seconds]);
   return (frame2, still) => Animation.of({
-    at: (t2) => frame2(Math.round(pace.lastChange(t2) / seconds)),
-    nextChange: (t2) => pace.nextChange(t2),
-    lastChange: (t2) => pace.lastChange(t2),
+    at: (t2) => frame2(Math.round(pace.validFrom(t2) / seconds)),
+    validUntil: (t2) => pace.validUntil(t2),
+    validFrom: (t2) => pace.validFrom(t2),
     reduced: () => Animation.constant(still)
   });
 }
 var AS_WRITTEN = (cell3) => cell3.glyph;
 function typewriter(timing) {
-  const phase = Phase.once(0, timing.seconds);
-  const ease = settled(timing.ease);
+  const phase = WrapMode.once(0, timing.seconds);
+  const ease = withSettlingTime(timing.ease);
   return transition(timing.seconds, ({ cells }) => {
     const { length, place } = text(cells);
     return Animation.continuous((t2) => {
@@ -42513,8 +46155,8 @@ var SCRAMBLE_GLYPHS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0
 var FLICKER = 1 / 15;
 function scramble(timing, z) {
   requireZ("scramble", z);
-  const phase = Phase.once(0, timing.seconds);
-  const ease = settled(timing.ease);
+  const phase = WrapMode.once(0, timing.seconds);
+  const ease = withSettlingTime(timing.ease);
   const flicker = stepped(FLICKER)((step4) => step4, 0);
   return transition(timing.seconds, ({ cells }) => {
     const { length, place } = text(cells);
@@ -42530,8 +46172,8 @@ function churned(cell3, z, step4) {
   return Array.from({ length: cellLen(cell3.glyph) }, (_, i) => pick2(i)).join("");
 }
 function backspace(timing) {
-  const phase = Phase.once(0, timing.seconds);
-  const ease = settled(timing.ease);
+  const phase = WrapMode.once(0, timing.seconds);
+  const ease = withSettlingTime(timing.ease);
   return transition(timing.seconds, ({ cells }) => {
     const { length, place } = text(cells);
     return Animation.continuous((t2) => {
@@ -42543,8 +46185,8 @@ function backspace(timing) {
 var CHURN = 0.3;
 function scrambleOut(timing, z) {
   requireZ("scrambleOut", z);
-  const phase = Phase.once(0, timing.seconds);
-  const ease = settled(timing.ease);
+  const phase = WrapMode.once(0, timing.seconds);
+  const ease = withSettlingTime(timing.ease);
   const flicker = stepped(FLICKER)((step4) => step4, 0);
   return transition(timing.seconds, ({ cells }) => {
     const { length, place } = text(cells);
@@ -42577,7 +46219,7 @@ function caseWave({ step: step4, width }, z) {
     const span = columns + width;
     const start = Math.floor(hash(z, 2.3) * span);
     return steps2((s) => {
-      const lead = ((s + start) % span + span) % span;
+      const lead = wrapped(s + start, span);
       return (cell3) => cell3.col < lead && cell3.col + cellLen(cell3.glyph) > lead - width ? swapCase(cell3.glyph) : cell3.glyph;
     }, AS_WRITTEN);
   };
@@ -42623,7 +46265,8 @@ var GLYPH_DEFAULTS = {
   scrambleOut: { seconds: 2.5, ease: EASES["ease-out"] },
   wave: { step: 0.06, width: 3 },
   rain: { glyphs: "\u2502\u254E", ascii: "|:", density: 0.06, step: 0.08, drift: 1, life: Number.POSITIVE_INFINITY },
-  stars: { glyphs: "\xB7+*", ascii: ".+*", density: 0.04, step: 1.5, drift: 0, life: 1 }
+  stars: { glyphs: "\xB7+*", ascii: ".+*", density: 0.04, step: 1.5, drift: 0, life: 1 },
+  march: { step: 0.15, every: 3 }
 };
 var GLYPH_EFFECT_CATALOGUE = {
   loops: {
@@ -42639,17 +46282,17 @@ var GLYPH_EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/renderables/frames.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/frames.js
 init_globals();
 var FrameSequence = class {
-  /** Which frame is in progress when: the holds are the frames' seconds, in order. */
-  beat;
+  /** Which frame is in progress when: the steps are the frames' seconds, in order. */
+  stepSequence;
   /** The width every frame draws at: the widest frame's, in cells. */
   width;
   // Each frame as it draws: a line fragment padded to `width`, made once.
   _shown;
   constructor(frames) {
-    this.beat = beat(frames.map((frame2) => frame2.seconds));
+    this.stepSequence = stepSequence(frames.map((frame2) => frame2.seconds));
     const texts = frames.map((frame2) => setIntoLine(frame2.text.copy()));
     const widths = texts.map((text6) => text6.cellLength);
     this.width = Math.max(...widths);
@@ -42662,23 +46305,23 @@ var FrameSequence = class {
   /**
    * The frame in progress at `t`, at `width` cells, ending no line: a copy,
    * the caller's to change, carrying no word on when it changes — that is
-   * stamped where it is placed, at the frame's time. `beat.at`
+   * stamped where it is placed, at the frame's time. `stepSequence.at`
    * refuses a `t` that is not finite.
    */
   at(t2) {
-    return this._shown[this.beat.at(t2)].copy();
+    return this._shown[this.stepSequence.at(t2)].copy();
   }
-  /** When the frame in progress at `t` gives way to the next: the beat's answer, its holds being the frames'. */
-  nextChange(t2) {
-    return this.beat.nextChange(t2);
+  /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames'. */
+  validUntil(t2) {
+    return this.stepSequence.validUntil(t2);
   }
-  /** When the frame in progress at `t` began: the beat's answer. */
-  lastChange(t2) {
-    return this.beat.lastChange(t2);
+  /** When the frame in progress at `t` began: the step sequence's answer. */
+  validFrom(t2) {
+    return this.stepSequence.validFrom(t2);
   }
-  /** The frames with their motion taken out: the beat's first frame, held, a copy as `at`'s is. */
+  /** The frames with their motion taken out: the step sequence's first frame, held, a copy as `at`'s is. */
   reduced() {
-    return Animation.map(this.beat.reduced(), (i) => this._shown[i].copy());
+    return Animation.map(this.stepSequence.reduced(), (i) => this._shown[i].copy());
   }
   render(options) {
     return placedRender(this, options);
@@ -42692,17 +46335,11 @@ var FrameSequence = class {
     return { minimum: this.width, maximum: this.width };
   }
 };
-function textFrameAt(animation, t2, motion) {
-  const shown = shownAt(animation, t2, motion);
-  const stamped = shown.value.copy();
-  stamped.style = layerStyle(stamped.style, stamp(holdOf(shown, t2)));
-  return stamped;
-}
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
 init_globals();
 function renderToBlock(r, options) {
-  const segments = [...render(r, options)];
+  const segments = [...Segment.settled(render(r, { ...options, justify: void 0 }))];
   let width = 0;
   for (const s of segments)
     width += s.cellLength;
@@ -42728,12 +46365,12 @@ function computeSlotFills(align, isFinalLine, spare, itemCount) {
 }
 var FlexStrip = class {
   items;
-  joiner;
+  separator;
   gap;
   align;
   constructor(items, options) {
     this.items = items;
-    this.joiner = options?.joiner;
+    this.separator = options?.separator;
     this.gap = options?.gap ?? 0;
     this.align = options?.align ?? "left";
   }
@@ -42743,11 +46380,11 @@ var FlexStrip = class {
       return;
     const maxWidth = Math.max(1, options.maxWidth);
     const gap = this.gap;
-    const joiner = this.joiner;
+    const separator = this.separator;
     const itemBlocks = items.map((it) => renderToBlock(drawItem(it), options));
-    const startCap = (i) => joiner ? renderToBlock(drawJoin(joiner, null, items[i], { index: i }), options) : EMPTY_BLOCK;
-    const endCap = (i) => joiner ? renderToBlock(drawJoin(joiner, items[i], null, { index: i + 1 }), options) : EMPTY_BLOCK;
-    const midJoin = (i, j) => joiner ? renderToBlock(drawJoin(joiner, items[i], items[j], { index: j }), options) : EMPTY_BLOCK;
+    const startCap = (i) => separator ? renderToBlock(drawJoin(separator, null, items[i], { index: i }), options) : EMPTY_BLOCK;
+    const endCap = (i) => separator ? renderToBlock(drawJoin(separator, items[i], null, { index: i + 1 }), options) : EMPTY_BLOCK;
+    const midJoin = (i, j) => separator ? renderToBlock(drawJoin(separator, items[i], items[j], { index: j }), options) : EMPTY_BLOCK;
     const lines2 = [];
     let line = null;
     const gapBlock = gap > 0 ? { segments: [new Segment(" ".repeat(gap))], width: gap } : EMPTY_BLOCK;
@@ -42780,10 +46417,10 @@ var FlexStrip = class {
         line.lastIndex = i;
         line.endCap = newEndCap;
       } else {
-        const closing = line.endCap;
-        if (closing.width > 0)
-          line.blocks.push(closing);
-        line.width += closing.width;
+        const closing2 = line.endCap;
+        if (closing2.width > 0)
+          line.blocks.push(closing2);
+        line.width += closing2.width;
         lines2.push(line);
         const sc = startCap(i);
         const ec = endCap(i);
@@ -42795,10 +46432,10 @@ var FlexStrip = class {
     }
     const finalLine = line;
     {
-      const closing = finalLine.endCap;
-      if (closing.width > 0)
-        finalLine.blocks.push(closing);
-      finalLine.width += closing.width;
+      const closing2 = finalLine.endCap;
+      if (closing2.width > 0)
+        finalLine.blocks.push(closing2);
+      finalLine.width += closing2.width;
       lines2.push(finalLine);
     }
     const align = this.align;
@@ -42832,20 +46469,20 @@ var FlexStrip = class {
     let maximum = 0;
     for (let i = 0; i < items.length; i++) {
       const itemWidth = renderToBlock(items[i], options).width;
-      const sc = this.joiner ? renderToBlock(drawJoin(this.joiner, null, items[i], { index: i }), options).width : 0;
-      const ec = this.joiner ? renderToBlock(drawJoin(this.joiner, items[i], null, { index: i + 1 }), options).width : 0;
+      const sc = this.separator ? renderToBlock(drawJoin(this.separator, null, items[i], { index: i }), options).width : 0;
+      const ec = this.separator ? renderToBlock(drawJoin(this.separator, items[i], null, { index: i + 1 }), options).width : 0;
       minimum = Math.max(minimum, itemWidth + sc + ec);
       maximum += itemWidth;
       if (i > 0) {
         maximum += this.gap * 2;
-        if (this.joiner) {
-          maximum += renderToBlock(drawJoin(this.joiner, items[i - 1], items[i], { index: i }), options).width;
+        if (this.separator) {
+          maximum += renderToBlock(drawJoin(this.separator, items[i - 1], items[i], { index: i }), options).width;
         }
       }
     }
-    if (this.joiner) {
-      maximum += renderToBlock(drawJoin(this.joiner, null, items[0], { index: 0 }), options).width;
-      maximum += renderToBlock(drawJoin(this.joiner, items[items.length - 1], null, { index: items.length }), options).width;
+    if (this.separator) {
+      maximum += renderToBlock(drawJoin(this.separator, null, items[0], { index: 0 }), options).width;
+      maximum += renderToBlock(drawJoin(this.separator, items[items.length - 1], null, { index: items.length }), options).width;
     }
     return { minimum, maximum };
   }
@@ -42894,11 +46531,11 @@ function disclosureGate(first2, ...rest2) {
 function disclosureTerm(ref) {
   return `(eq .${ref.variable} "${escapeTemplateLiteral(ref.member)}")`;
 }
-function disclosureTrigger(action2, closed, open2) {
-  return `{{ ${disclosureTriggerCall(action2, templateLiteral(closed), templateLiteral(open2))} }}`;
+function disclosureTrigger(action2, closed2, open2) {
+  return `{{ ${disclosureTriggerCall(action2, templateLiteral(closed2), templateLiteral(open2))} }}`;
 }
-function disclosureTriggerCall(action2, closed, open2) {
-  return `action "${action2}" ${closed} ${open2}`;
+function disclosureTriggerCall(action2, closed2, open2) {
+  return `action "${action2}" ${closed2} ${open2}`;
 }
 function templateLiteral(text6) {
   return `"${escapeTemplateLiteral(text6)}"`;
@@ -43153,15 +46790,15 @@ function windowAt(palette, hue, shade, drawnAt) {
 }
 var inWalkOrder = (window2) => {
   if (window2.length < 3) return window2;
-  const ladder2 = LADDER;
+  const ladder3 = LADDER;
   const [low, ...above] = [...window2].sort(
-    (a, b) => ladder2.indexOf(a) - ladder2.indexOf(b)
+    (a, b) => ladder3.indexOf(a) - ladder3.indexOf(b)
   );
   return [low, above.at(-1), ...above.slice(0, -1)];
 };
 var windowSize = (count, colours) => Math.max(2, Math.min(count, colours - 1));
 var WINDOWS = memoPerPalette();
-var drawnIn = (palette, hue, drawnAt) => (tone) => drawnColour(palette.get(shadeRole(hue, tone)), drawnAt).hex;
+var drawnIn = (palette, hue, drawnAt) => (tone) => compositedColor(palette.get(shadeRole(hue, tone)), drawnAt).hex;
 function widen(palette, hue, from, taken2, drawnAt) {
   const drawn = drawnIn(palette, hue, drawnAt);
   return ladderFrom(from, palette.dark).find(
@@ -43169,8 +46806,8 @@ function widen(palette, hue, from, taken2, drawnAt) {
   );
 }
 function ladderFrom(from, dark) {
-  const ladder2 = LADDER;
-  const place = (shade) => shade === "muted" ? dark ? -1 : ladder2.length : ladder2.indexOf(shade);
+  const ladder3 = LADDER;
+  const place = (shade) => shade === "muted" ? dark ? -1 : ladder3.length : ladder3.indexOf(shade);
   const away = dark ? 1 : -1;
   return LADDER.map((rung, at) => ({
     rung,
@@ -43670,7 +47307,7 @@ function resolveEffectSelection(stagedEffect, sessionEffect, globalsEffect) {
   );
 }
 var ENDCAPS_SHAPES = Object.freeze(
-  Object.keys(JOINERS2)
+  Object.keys(SEPARATOR_STYLES2)
 );
 var STYLE_ERA_ENDCAPS = [
   "powerline",
@@ -43729,7 +47366,7 @@ function escapedIdent(name) {
 function unescapedIdent(spelled4) {
   const name = spelled4.replace(
     new RegExp(`${ESCAPE}([0-9a-f]{6})`, "g"),
-    (escape, hex) => parseInt(hex, 16) > MAX_CODE_POINT ? escape : String.fromCodePoint(parseInt(hex, 16))
+    (escape, hex3) => parseInt(hex3, 16) > MAX_CODE_POINT ? escape : String.fromCodePoint(parseInt(hex3, 16))
   );
   return escapedIdent(name) === spelled4 ? name : void 0;
 }
@@ -45283,8 +48920,8 @@ var BATCHED_VERBS = /* @__PURE__ */ new Map([
 function batchAdjacentWrites(effects) {
   return effects.reduce((out, e) => {
     const prev = out.at(-1);
-    const joined = prev && joinWrites(prev, e);
-    return joined ? [...out.slice(0, -1), joined] : [...out, e];
+    const joined2 = prev && joinWrites(prev, e);
+    return joined2 ? [...out.slice(0, -1), joined2] : [...out, e];
   }, []);
 }
 function joinWrites(a, b) {
@@ -45308,15 +48945,15 @@ function parseHandlerUrl(rawUrl) {
   if (slash3 === -1) {
     return { ok: true, verb: VERB_COPY, value: rest2 };
   }
-  const encoded = rest2.slice(0, slash3);
+  const encoded2 = rest2.slice(0, slash3);
   try {
     return {
       ok: true,
-      verb: decodeURIComponent(encoded),
+      verb: decodeURIComponent(encoded2),
       value: rest2.slice(slash3 + 1)
     };
   } catch {
-    return { ok: false, problem: `the link's verb is malformed: ${encoded}` };
+    return { ok: false, problem: `the link's verb is malformed: ${encoded2}` };
   }
 }
 var SEGMENTED_VERBS = /* @__PURE__ */ new Set([
@@ -45457,11 +49094,11 @@ function isControlChar(code) {
   return NEUTRALIZED_RANGES.some(([lo, hi]) => code >= lo && code <= hi);
 }
 function sanitizeText(text6) {
-  let sanitized = "";
+  let sanitized2 = "";
   for (const ch of text6) {
-    sanitized += isControlChar(ch.codePointAt(0) ?? 0) ? " " : ch;
+    sanitized2 += isControlChar(ch.codePointAt(0) ?? 0) ? " " : ch;
   }
-  return sanitized.replace(/\s+/g, " ").trim();
+  return sanitized2.replace(/\s+/g, " ").trim();
 }
 
 // src/render/diagnostic-style.ts
@@ -45478,9 +49115,9 @@ var DIAGNOSTIC_INFO_COLORS = {
   fg: "#ffffff",
   bg: "#2f6db5"
 };
-function sgrOf(layer, hex) {
+function sgrOf(layer, hex3) {
   const channels = [1, 3, 5].map(
-    (at) => Number.parseInt(hex.slice(at, at + 2), 16)
+    (at) => Number.parseInt(hex3.slice(at, at + 2), 16)
   );
   return `\x1B[${layer};2;${channels.join(";")}m`;
 }
@@ -45612,12 +49249,12 @@ function authoredLinks(funcs) {
       );
     }
     if (!setsLink || typeof result.style === "string") return result;
-    const layered = result.style;
-    const base = layered instanceof Style ? layered : layered.over;
+    const layered2 = result.style;
+    const base = layered2 instanceof Style ? layered2 : layered2.over;
     const url = base.link;
     if (url?.startsWith(MARKER)) {
       const quoted2 = styleWithLink(base, { kind: "href", url });
-      result.style = layered instanceof Style ? quoted2 : { ...layered, over: quoted2 };
+      result.style = layered2 instanceof Style ? quoted2 : { ...layered2, over: quoted2 };
     }
     return result;
   };
@@ -45677,7 +49314,7 @@ function fromGround(effect, ground) {
     ASSUMED_TERMINAL.ansiColors,
     ASSUMED_TERMINAL.palette
   );
-  return (drawn) => effect({ ...drawn, theme: terminal });
+  return (drawn) => effect({ ...drawn, terminal });
 }
 function paintedOn(effect, owners) {
   return (row) => confined(() => effect(row), ...owners)(row);
@@ -45692,7 +49329,7 @@ function noiseOffset(text6) {
 }
 var NOISE_DEPTH = 4096;
 function closingFlash(fill, text6, begins) {
-  const lit = (look, { terminal }) => ({
+  const lit = (look, { pair: { terminal } }) => ({
     ...look,
     bg: terminal.bg ? look.bg : fill,
     fg: terminal.fg ? look.fg : terminal.bg ? fill : text6
@@ -45928,8 +49565,8 @@ var SessionEffects = class {
       return {
         kind: "moving",
         time: clock.wall,
-        wrap: (strip) => new Effected(
-          strip,
+        wrap: (strip2) => new Effected(
+          strip2,
           together([
             ...moving.map((part) => {
               const effect = effectOf(rowKey, part);
@@ -45943,7 +49580,7 @@ var SessionEffects = class {
             // veils: the menu is about to close.
             ...flashed
           ]),
-          { key: rowKey, theme: ASSUMED_TERMINAL }
+          { key: rowKey }
         )
       };
     };
@@ -46185,14 +49822,14 @@ function hasProp(target, prop) {
   return objectPrototype.hasOwnProperty.call(target, prop);
 }
 var getOwnPropertyDescriptors = Object.getOwnPropertyDescriptors;
-function getFlag(flags, mask) {
-  return !!(flags & mask);
+function getFlag(flags, mask2) {
+  return !!(flags & mask2);
 }
-function setFlag(flags, mask, newValue) {
+function setFlag(flags, mask2, newValue) {
   if (newValue) {
-    flags |= mask;
+    flags |= mask2;
   } else {
-    flags &= ~mask;
+    flags &= ~mask2;
   }
   return flags;
 }
@@ -50221,7 +53858,7 @@ var OPEN = `${DIAGNOSTIC_ERROR_BG}${DIAGNOSTIC_ERROR_FG}`;
 function parseFrame(wire) {
   return { ...wire, nextChange: wire.nextChange ?? Infinity };
 }
-function standIn(frame2, rows) {
+function standIn2(frame2, rows) {
   return {
     depth: frame2.depth,
     rows,
@@ -50230,18 +53867,22 @@ function standIn(frame2, rows) {
     pending: []
   };
 }
-function drawnColor(spec) {
+function drawnColor2(spec) {
   if (spec.type === ColorDepth.TRUECOLOR) return spec.value.hex;
   return spec.number === void 0 ? spec.name : `color(${spec.number})`;
 }
-var ATTRIBUTES = Object.keys(new Style().attributes);
+var ATTRIBUTES = Object.keys(new Style().attributes).filter(
+  (name) => name !== "underline"
+);
 function lookOf(style, depth) {
-  const { color, bgcolor } = style.drawnColors(depth);
+  const { color, bgcolor, underlineColor } = style.drawnColors(depth);
   const attrs = ATTRIBUTES.filter((name) => style[name] === true);
   return {
-    ...color !== void 0 && { fg: drawnColor(color) },
-    ...bgcolor !== void 0 && { bg: drawnColor(bgcolor) },
-    ...attrs.length > 0 && { attrs }
+    ...color !== void 0 && { fg: drawnColor2(color) },
+    ...bgcolor !== void 0 && { bg: drawnColor2(bgcolor) },
+    ...attrs.length > 0 && { attrs },
+    ...style.underline && { underline: style.underline },
+    ...underlineColor && { underlineColor: drawnColor2(underlineColor) }
   };
 }
 function runOf({ text: text6, style }, depth) {
@@ -50258,19 +53899,29 @@ function runLines(segments, depth) {
     (line) => line.map((segment) => runOf(segment, depth))
   );
 }
-function segmentOf({ text: text6, fg, bg, attrs = [], link }) {
+function segmentOf({
+  text: text6,
+  fg,
+  bg,
+  attrs = [],
+  underline,
+  underlineColor,
+  link
+}) {
   return new Segment(
     text6,
     new Style({
       color: fg,
       bgcolor: bg,
+      underline,
+      underlineColor,
       link: link === void 0 ? void 0 : hrefOfDrawnLink(link),
       ...Object.fromEntries(attrs.map((name) => [name, true]))
     })
   );
 }
 function encodeAnsi(lines2, depth) {
-  const destination = explicitDestination(depth);
+  const destination = explicitOutputTarget(depth);
   return lines2.map((runs) => segmentsToString(runs.map(segmentOf), destination)).join("\n");
 }
 function ansiOf(frame2) {
@@ -50282,7 +53933,7 @@ function ansiOf(frame2) {
 function composeBar(frame2) {
   return ansiOf(frame2) + "\n";
 }
-function plainOf2(runs) {
+function plainOf(runs) {
   return runs.map((run2) => run2.text).join("");
 }
 
@@ -50290,7 +53941,7 @@ function plainOf2(runs) {
 var UNBOUNDED_DRAW_WIDTH = 80;
 var ROW_HOST = {};
 function draw(renderable, options) {
-  const destination = explicitDestination(options.colorSystem);
+  const destination = explicitOutputTarget(options.colorSystem);
   const { time } = options;
   let told = Infinity;
   const segments = [
@@ -50307,14 +53958,14 @@ function draw(renderable, options) {
       onStyleError: (error) => {
         throw error;
       },
-      onHold: ({ nextChange }) => {
-        told = Math.min(told, nextChange);
+      onValidity: ({ validUntil }) => {
+        told = Math.min(told, validUntil);
       }
     })
   ];
   return {
     lines: runLines(segments, destination.colorSystem),
-    nextChange: Math.min(Segment.nextChange(segments), told)
+    nextChange: Math.min(Segment.validUntil(segments), told)
   };
 }
 var DEFAULT_TERMINAL_WIDTH = 120;
@@ -50328,8 +53979,8 @@ function plainWith(separator) {
     );
     return { seam: seam2 };
   };
-  const { seam, caps } = JOINERS2.plain;
-  const joiner = new CellJoiner(
+  const { seam, caps } = SEPARATOR_STYLES2.plain;
+  const joiner = new CellSeparator(
     {
       glyph: withGlyph(seam.glyph),
       ascii: seam.ascii
@@ -50340,7 +53991,7 @@ function plainWith(separator) {
   return joiner;
 }
 function pickJoiner(endcaps, separator) {
-  return endcaps === "plain" && separator !== void 0 ? plainWith(separator) : JOINERS2[endcaps];
+  return endcaps === "plain" && separator !== void 0 ? plainWith(separator) : SEPARATOR_STYLES2[endcaps];
 }
 var geometryMemo = /* @__PURE__ */ new Map();
 function stripGeometry(options) {
@@ -50355,7 +54006,7 @@ function stripGeometry(options) {
   });
   const width = (cells) => {
     const { lines: lines2 } = draw(new Strip(cells, joiner), { colorSystem: null });
-    return new RichText(plainOf2(lines2.flat())).cellLength;
+    return new RichText(plainOf(lines2.flat())).cellLength;
   };
   const one = width([cell3("#101010")]);
   const geometry = {
@@ -50377,7 +54028,7 @@ function lineWidth(options) {
 }
 function wrappedLines(plain, width) {
   const wrapping = new RichText(plain, { overflow: "fold", end: "" });
-  return draw(wrapping, { colorSystem: null, width }).lines.map(plainOf2);
+  return draw(wrapping, { colorSystem: null, width }).lines.map(plainOf);
 }
 function drawStripCells(cells, options, motion = STILL3) {
   if (cells.length === 0) return { lines: [[]], nextChange: Infinity };
@@ -50387,8 +54038,8 @@ function drawStripCells(cells, options, motion = STILL3) {
     colorSystem: options.colorCompatibility,
     ...flex ? { width: options.width } : {}
   };
-  const strip = flex ? new FlexStrip([...cells], { joiner }) : new Strip([...cells], joiner);
-  const row = motion.kind === "still" ? draw(strip, drawn) : draw(motion.wrap(strip), { ...drawn, time: motion.time });
+  const strip2 = flex ? new FlexStrip([...cells], { separator: joiner }) : new Strip([...cells], joiner);
+  const row = motion.kind === "still" ? draw(strip2, drawn) : draw(motion.wrap(strip2), { ...drawn, time: motion.time });
   if (row.lines.length === 0) {
     throw new Error("drawStripCells: rich-js strip drew no line");
   }
@@ -50429,15 +54080,15 @@ function diagnosticSpan(text6, link) {
 }
 function collectDiagnostics(sessionId2, by, errors2, notices, warnings) {
   const plain = /* @__PURE__ */ new Set();
-  const plainOf3 = (text6, severity) => {
+  const plainOf2 = (text6, severity) => {
     const made = plainMessage(text6, severity);
     for (const m of made) plain.add(m);
     return made;
   };
   const list3 = [
-    ...errors2.flatMap((e) => plainOf3(e, ERROR_SEVERITY)),
+    ...errors2.flatMap((e) => plainOf2(e, ERROR_SEVERITY)),
     ...notices,
-    ...warnings.flatMap((w) => plainOf3(w, WARNING_SEVERITY))
+    ...warnings.flatMap((w) => plainOf2(w, WARNING_SEVERITY))
   ].sort((a, b) => rankOf(a) - rankOf(b));
   const seen = /* @__PURE__ */ new Map();
   const minted = list3.map(
@@ -50740,7 +54391,7 @@ function transposedPalette(base, key) {
   return TRANSPOSED(
     base,
     `${key.hueShift} ${key.chromaScale} ${key.lightnessScale} ${key.lightnessShift}`,
-    () => transposePalette(base, key)
+    () => adjustPalette(base, key)
   );
 }
 var TRANSPOSED = memoPerPalette();
@@ -50833,14 +54484,14 @@ function insertCells(root, cells) {
   return cells.reduce(
     (acc, cell3) => {
       const id2 = cell3.id ?? cell3.seg;
-      const placed2 = [...walkNodes(rootNode(acc.root))].flatMap(
+      const placed3 = [...walkNodes(rootNode(acc.root))].flatMap(
         (node2) => node2.kind === "segment" ? [node2] : []
       );
-      if (placed2.some(
+      if (placed3.some(
         (node2) => node2.name === cell3.seg && (cell3.id === void 0 || placementId(node2) === cell3.id)
       ))
         return acc;
-      const held = placed2.find((node2) => placementId(node2) === id2);
+      const held = placed3.find((node2) => placementId(node2) === id2);
       if (held !== void 0)
         return refuse(acc, cell3, { kind: "id-held", held: held.name });
       const node = {
@@ -50856,12 +54507,12 @@ function insertCells(root, cells) {
           besideRow(row, cell3.anchor, node, cell3.relation)
         ]
       );
-      return rows.some(([, , placed3]) => placed3 !== null) ? {
+      return rows.some(([, , placed4]) => placed4 !== null) ? {
         ...acc,
         root: {
           ...acc.root,
           rows: Object.fromEntries(
-            rows.map(([name, row, placed3]) => [name, placed3 ?? row])
+            rows.map(([name, row, placed4]) => [name, placed4 ?? row])
           )
         }
       } : refuse(acc, cell3, { kind: "no-anchor" });
@@ -50914,9 +54565,9 @@ function beside(node, anchor, cell3, relation) {
 function besideInBody(node, anchor, cell3, relation) {
   let found2 = false;
   const next2 = mapOpens(node, (body) => {
-    const placed2 = beside(body, anchor, cell3, relation);
-    found2 = placed2 !== null;
-    return placed2 ?? body;
+    const placed3 = beside(body, anchor, cell3, relation);
+    found2 = placed3 !== null;
+    return placed3 ?? body;
   });
   return found2 ? next2 : null;
 }
@@ -50977,10 +54628,10 @@ function placeInserts(config, cells, authored) {
     missed.set(cell3, kinds);
   };
   (authored.root ? own2.unplaced : []).forEach(miss("the root"));
-  for (const { name, unplaced } of restaged.filter(
+  for (const { name, unplaced: unplaced2 } of restaged.filter(
     ({ name: name2 }) => authored.presets.has(name2)
   ))
-    unplaced.forEach(miss(`preset "${name}"`));
+    unplaced2.forEach(miss(`preset "${name}"`));
   return {
     config: {
       ...config,
@@ -51051,7 +54702,7 @@ registerBuiltinDomain("themes", () => listResolvablePaletteNames(), {
 });
 var PLACEMENT_THEMES = "placementThemes";
 registerBuiltinDomain(PLACEMENT_THEMES, placementThemeNames, {
-  paletteOf: (option, render3) => placementPalette(option, render3.palette)
+  paletteOf: (option, render4) => placementPalette(option, render4.palette)
 });
 for (const { name, members, library, labelOf } of NAMED_DOMAINS) {
   registerBuiltinDomain(name, () => members, { library, labelOf });
@@ -51062,14 +54713,14 @@ function perConfigDomainsFor(config) {
       "styles",
       {
         members: Object.keys(config.styles),
-        // [LAW:one-source-of-truth] A style IS a ThemeKey, and the one
+        // [LAW:one-source-of-truth] A style IS a ColorAdjustment, and the one
         // construction of an adapted palette is transposedPalette — the same
         // call drawDsl makes for the style actually in force. One
         // transposition of the BASE, never a second over an already-styled
         // palette (see OptionPalette).
         // [LAW:no-defensive-null-guards] The members above ARE this map's keys,
         // so a member always names a declared style.
-        paletteOf: (option, render3) => transposedPalette(render3.basePalette, config.styles[option])
+        paletteOf: (option, render4) => transposedPalette(render4.basePalette, config.styles[option])
       }
     ],
     // [LAW:one-source-of-truth] Not `Object.keys` — the floor is selectable
@@ -51628,11 +55279,11 @@ function toString2(v) {
 function toNumber(v) {
   if (typeof v === "number") return v;
   if (typeof v === "boolean") return v ? 1 : 0;
-  const trimmed = v.trim();
-  if (trimmed === "") {
+  const trimmed2 = v.trim();
+  if (trimmed2 === "") {
     throw new TypeError(`Cannot cast empty string to number`);
   }
-  const n = Number(trimmed);
+  const n = Number(trimmed2);
   if (!Number.isFinite(n)) {
     throw new TypeError(`Cannot cast ${JSON.stringify(v)} to number`);
   }
@@ -53535,7 +57186,7 @@ function synthesizeGroupDecls(ctx, out) {
 // src/config/loader/menu-synth.ts
 init_globals();
 
-// node_modules/.pnpm/@promptctl+go-template-js@0.10.0_patch_hash=0814142f5da27d9feb22249b179ed105ca2166535bed9581944510d27aa6e3ff/node_modules/@promptctl/go-template-js/dist/index.js
+// node_modules/.pnpm/@promptctl+go-template-js@0.12.0_patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba/node_modules/@promptctl/go-template-js/dist/index.js
 init_globals();
 var TemplateError = class extends Error {
   name = "TemplateError";
@@ -53602,6 +57253,9 @@ var ArgCountError = class extends EvalError {
     this.got = got;
   }
 };
+function isStackOverflow(e) {
+  return (e instanceof RangeError || e instanceof Error && e.name === "InternalError") && (e.message.includes("call stack") || e.message.includes("too much recursion"));
+}
 var TypeMismatchError = class extends EvalError {
   name = "TypeMismatchError";
   kind = "TypeMismatchError";
@@ -53611,7 +57265,7 @@ var TypeMismatchError = class extends EvalError {
   expected;
   receivedSummary;
   constructor(funcName, argIndex, expected, receivedSummary, pos, ctx = {}) {
-    super(`function ${JSON.stringify(funcName)} arg ${argIndex}: expected ${expected}, but a ${receivedSummary} flowed in. Pass it through \`unstyled\` (or your engine's flatten function) to convert.`, pos, ctx);
+    super(`function ${JSON.stringify(funcName)} arg ${argIndex}: expected ${expected}, but a value of type ${receivedSummary} flowed in. Pass it through \`unstyled\` (or your engine's flatten function) to convert.`, pos, ctx);
     this.funcName = funcName;
     this.argIndex = argIndex;
     this.expected = expected;
@@ -54104,10 +57758,26 @@ var Defines = class Defines2 {
   has(name) {
     return readDefine(this, name) !== void 0;
   }
+  /**
+  * Every name this set can render, own and inherited, sorted — what a
+  * consumer reads after `evaluateDefine` reports a name as not defined.
+  * The parser forbids redeclaring an inherited name, so the chain repeats
+  * none; the Set keeps the listing duplicate-free without leaning on that.
+  */
+  names() {
+    const names = /* @__PURE__ */ new Set();
+    for (let d = this; d; d = d.#parent) for (const name of d.#own.keys()) names.add(name);
+    return [...names].sort();
+  }
 };
 function parse(source, delims, inherit = Defines.EMPTY) {
   return new Parser(source, delims, inherit).parseTemplate();
 }
+var PIPELINE_CONTEXT = {
+  If: "if",
+  Range: "range",
+  With: "with"
+};
 var Parser = class {
   lex;
   buf = [];
@@ -54230,7 +57900,7 @@ var Parser = class {
       case "RightDelim":
         throw this.errAt(head, "empty action", { expected: "pipeline" });
       default: {
-        const pipe = this.parsePipeline();
+        const pipe = this.parsePipeline("command");
         const right = this.expect("RightDelim", "`}}`");
         return {
           type: "Action",
@@ -54245,7 +57915,7 @@ var Parser = class {
     }
   }
   parseBranch(kind, startPos, trimLeft) {
-    const pipe = this.parsePipeline();
+    const pipe = this.parsePipeline(PIPELINE_CONTEXT[kind]);
     this.expect("RightDelim", "`}}`");
     if (kind === "Range") this.rangeDepth += 1;
     const list3 = this.parseList();
@@ -54346,7 +58016,7 @@ var Parser = class {
   }
   parseTemplateInvocation(startPos, trimLeft) {
     const name = this.parseQuotedName();
-    const pipe = this.peek().type === "RightDelim" ? void 0 : this.parsePipeline();
+    const pipe = this.peek().type === "RightDelim" ? void 0 : this.parsePipeline("template clause");
     const trim2 = {
       trimLeft,
       trimRight: this.expect("RightDelim", "`}}`").trimRight === true
@@ -54366,7 +58036,7 @@ var Parser = class {
   }
   parseBlock(startPos, trimLeft) {
     const name = this.parseQuotedName();
-    const pipe = this.peek().type === "RightDelim" ? void 0 : this.parsePipeline();
+    const pipe = this.parsePipeline("block clause");
     this.expect("RightDelim", "`}}`");
     const savedDepth = this.rangeDepth;
     this.rangeDepth = 0;
@@ -54380,17 +58050,11 @@ var Parser = class {
       list: list3,
       source: this.source
     });
-    return pipe ? {
+    return {
       type: "Block",
       pos: startPos,
       name,
       pipe,
-      list: list3,
-      trim: trim2
-    } : {
-      type: "Block",
-      pos: startPos,
-      name,
       list: list3,
       trim: trim2
     };
@@ -54417,9 +58081,11 @@ var Parser = class {
     });
     return decodeStringLiteral(t2.value, t2.pos, this.source);
   }
-  parsePipeline() {
+  parsePipeline(context) {
     const startPos = this.peek().pos;
-    const decls = this.tryParseDecls();
+    const decls = this.tryParseDecls(context);
+    const end = this.peek();
+    if (end.type === "RightDelim" || end.type === "RightParen") throw this.errAt(end, `missing value for ${context}`, { expected: "command" });
     const cmds = [this.parseCommand()];
     while (this.peek().type === "Pipe") {
       this.next();
@@ -54438,18 +58104,19 @@ var Parser = class {
       cmds
     };
   }
-  tryParseDecls() {
-    if (this.peek().type !== "Variable") return void 0;
+  tryParseDecls(context) {
+    if (!isDeclTarget(this.peek())) return void 0;
     let n = 1;
     while (this.peek(n).type === "Comma") {
-      if (this.peek(n + 1).type !== "Variable") return void 0;
+      if (!isDeclTarget(this.peek(n + 1))) return void 0;
       n += 2;
     }
     const opType = this.peek(n).type;
     if (opType !== "Declare" && opType !== "Assign") return void 0;
     const vars = [varFromToken(this.next())];
     while (this.peek().type === "Comma") {
-      this.next();
+      const comma = this.next();
+      if (vars.length === (context === "range" ? 2 : 1)) throw this.errAt(comma, `too many declarations in ${context}`);
       vars.push(varFromToken(this.expect("Variable", "$variable")));
     }
     return {
@@ -54521,7 +58188,7 @@ var Parser = class {
     }
   }
   parseChainOrPipe(startPos) {
-    const inner = this.parsePipeline();
+    const inner = this.parsePipeline("parenthesized pipeline");
     const rparen = this.expect("RightParen", "`)`");
     const fields3 = [];
     const expectedNextOffset = rparen.pos.offset + 1;
@@ -54572,6 +58239,9 @@ function canStartPrimary(t2) {
     default:
       return false;
   }
+}
+function isDeclTarget(t2) {
+  return t2.type === "Variable" && !t2.value.includes(".");
 }
 function varFromToken(t2) {
   return {
@@ -54774,7 +58444,7 @@ function children(node) {
     case "Template":
       return node.pipe ? [node.pipe] : [];
     case "Block":
-      return node.pipe ? [node.pipe, node.list] : [node.list];
+      return [node.pipe, node.list];
     default:
       return assertNever(node);
   }
@@ -54897,13 +58567,13 @@ function eagerBuiltins(toString3, isT) {
       arity: { kind: "variadic" }
     },
     print: {
-      fn: (...args) => goPrint(args, toString3),
+      fn: (...args) => goPrint(args, toString3, isT),
       argTypes: ["stringifiable"],
       arity: { kind: "variadic" },
       returnType: "string"
     },
     println: {
-      fn: (...args) => `${goPrint(args, toString3)}
+      fn: (...args) => `${goPrintln(args, toString3, isT)}
 `,
       argTypes: ["stringifiable"],
       arity: { kind: "variadic" },
@@ -54929,22 +58599,23 @@ function eagerBuiltins(toString3, isT) {
     call: {
       fn: (fn, ...args) => fn(...args),
       argTypes: ["callable", "value"],
-      arity: { kind: "variadic" }
+      arity: { kind: "variadic" },
+      writes: true
     },
     html: {
-      fn: (...args) => htmlEscape(goPrint(args, toString3)),
+      fn: (...args) => htmlEscape(goPrint(args, toString3, isT)),
       argTypes: ["stringifiable"],
       arity: { kind: "variadic" },
       returnType: "string"
     },
     js: {
-      fn: (...args) => jsEscape(goPrint(args, toString3)),
+      fn: (...args) => jsEscape(goPrint(args, toString3, isT)),
       argTypes: ["stringifiable"],
       arity: { kind: "variadic" },
       returnType: "string"
     },
     urlquery: {
-      fn: (...args) => urlQueryEscape(goPrint(args, toString3)),
+      fn: (...args) => urlQueryEscape(goPrint(args, toString3, isT)),
       argTypes: ["stringifiable"],
       arity: { kind: "variadic" },
       returnType: "string"
@@ -55066,22 +58737,20 @@ function goPrintfType(v) {
   if (v instanceof Map || typeof v === "object") return "map[string]interface {}";
   return typeof v;
 }
-function goPrint(args, toString3) {
+function goPrint(args, toString3, isT) {
   let out = "";
   let prevIsString = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     const isString = typeof arg === "string";
     if (i > 0 && !prevIsString && !isString) out += " ";
-    out += stringifyForPrint(arg, toString3);
+    out += formatV(arg, toString3, isT);
     prevIsString = isString;
   }
   return out;
 }
-function stringifyForPrint(value, toString3) {
-  if (value === null || value === void 0) return "<nil>";
-  if (typeof value === "string") return value;
-  return toString3(value);
+function goPrintln(args, toString3, isT) {
+  return args.map((arg) => formatV(arg, toString3, isT)).join(" ");
 }
 var HTML_ESCAPE_TABLE = {
   "\0": "\uFFFD",
@@ -55107,9 +58776,9 @@ var JS_NON_ASCII_PRINTABLE = /^[\p{L}\p{M}\p{N}\p{P}\p{S}]$/u;
 function jsEscape(s) {
   let out = "";
   for (const ch of s) {
-    const fixed = JS_FIXED_ESCAPES[ch];
-    if (fixed !== void 0) {
-      out += fixed;
+    const fixed2 = JS_FIXED_ESCAPES[ch];
+    if (fixed2 !== void 0) {
+      out += fixed2;
       continue;
     }
     const cp = ch.codePointAt(0);
@@ -55155,43 +58824,54 @@ function sprintf(format, args, toString3, isT) {
     }
     const verb = format[j];
     const spec = format.slice(i + 1, j);
+    const missing = argIdx >= args.length;
     const arg = args[argIdx++];
-    out += formatVerb(verb ?? "", spec, arg, toString3, isT);
+    out += missing ? `%!${verb ?? ""}(MISSING)` : formatVerb(verb ?? "", spec, arg, toString3, isT);
     i = j + 1;
   }
   return out;
 }
 function formatVerb(verb, spec, arg, toString3, isT) {
+  if (arg instanceof Uint8Array && (verb === "s" || verb === "q")) return formatLeafVerb(verb, spec, new TextDecoder().decode(arg), toString3, isT);
+  if (arg instanceof Uint8Array && verb === "x") return applyWidth(spec, Array.from(arg, (b) => b.toString(16).padStart(2, "0")).join(""));
+  return formatWalk(arg, (leaf2) => formatLeafVerb(verb, spec, leaf2, toString3, isT), toString3, isT);
+}
+function formatLeafVerb(verb, spec, arg, toString3, isT) {
   switch (verb) {
     case "s":
-      return typeof arg === "string" ? applyWidth(spec, arg) : applyWidth(spec, stringifyForPrint(arg, toString3));
+      return applyWidth(spec, formatLeafV(arg, toString3, isT));
     case "d":
-      if (typeof arg !== "number" && typeof arg !== "bigint") return `%!${verb}(${goPrintfType(arg)}=${stringifyForPrint(arg, toString3)})`;
+      if (typeof arg !== "number" && typeof arg !== "bigint") return badVerb(verb, arg, toString3, isT);
       return applyWidth(spec, String(typeof arg === "bigint" ? arg : Math.trunc(arg)));
     case "v":
-      return applyWidth(spec, formatV(arg, toString3, isT));
+      return applyWidth(spec, formatLeafV(arg, toString3, isT));
     case "q":
-      return applyWidth(spec, JSON.stringify(stringifyForPrint(arg, toString3)));
+      return applyWidth(spec, JSON.stringify(formatLeafV(arg, toString3, isT)));
     case "f": {
-      if (typeof arg !== "number" && typeof arg !== "bigint") return `%!${verb}(${goPrintfType(arg)}=${stringifyForPrint(arg, toString3)})`;
+      if (typeof arg !== "number" && typeof arg !== "bigint") return badVerb(verb, arg, toString3, isT);
       const precision = spec.includes(".") ? Number(spec.split(".")[1]) : 6;
       return applyWidth(spec, Number(arg).toFixed(precision));
     }
     case "t":
-      return applyWidth(spec, isTruthy(arg) ? "true" : "false");
+      if (typeof arg !== "boolean") return badVerb(verb, arg, toString3, isT);
+      return applyWidth(spec, String(arg));
     case "x":
       if (typeof arg === "string") {
         const bytes = new TextEncoder().encode(arg);
-        let hex = "";
-        for (const b of bytes) hex += b.toString(16).padStart(2, "0");
-        return applyWidth(spec, hex);
+        let hex3 = "";
+        for (const b of bytes) hex3 += b.toString(16).padStart(2, "0");
+        return applyWidth(spec, hex3);
       }
-      if (typeof arg !== "number" && typeof arg !== "bigint") return `%!${verb}(${goPrintfType(arg)}=${stringifyForPrint(arg, toString3)})`;
+      if (typeof arg !== "number" && typeof arg !== "bigint") return badVerb(verb, arg, toString3, isT);
       if (typeof arg === "bigint") return applyWidth(spec, arg.toString(16));
       return applyWidth(spec, Math.trunc(arg).toString(16));
     default:
-      return `%!${verb}(${goPrintfType(arg)}=${stringifyForPrint(arg, toString3)})`;
+      return badVerb(verb, arg, toString3, isT);
   }
+}
+function badVerb(verb, arg, toString3, isT) {
+  if (arg === null || arg === void 0) return `%!${verb}(<nil>)`;
+  return `%!${verb}(${goPrintfType(arg)}=${formatLeafV(arg, toString3, isT)})`;
 }
 function applyWidth(spec, body) {
   const flag2 = spec.match(/^([+\-# 0]*)/)?.[1] ?? "";
@@ -55203,61 +58883,178 @@ function applyWidth(spec, body) {
   return flag2.includes("-") ? body + pad : pad + body;
 }
 function formatV(value, toString3, isT) {
+  try {
+    return formatWalk(value, (leaf2) => formatLeafV(leaf2, toString3, isT), toString3, isT);
+  } catch (err) {
+    if (err instanceof UnprintableError) throw new UnprintableError(err.leaf, err.cause, value);
+    throw err;
+  }
+}
+function formatWalk(value, leaf2, toString3, isT) {
+  if (isT(value)) return leaf2(value);
+  const walk3 = (v) => formatWalk(v, leaf2, toString3, isT);
+  if (Array.isArray(value)) return `[${value.map(walk3).join(" ")}]`;
+  if (ArrayBuffer.isView(value) && !(value instanceof DataView)) return `[${Array.from(value, walk3).join(" ")}]`;
+  if (value instanceof Map) return formatEntries([...value.entries()], walk3, toString3, isT);
+  if (isPlainObject3(value)) return formatEntries(Object.entries(value), walk3, toString3, isT);
+  if (isStruct(value)) return `{${Object.values(value).map(walk3).join(" ")}}`;
+  return leaf2(value);
+}
+function isStruct(value) {
+  return typeof value === "object" && value !== null && !(value instanceof Set) && !hasOwnString(value);
+}
+function formatLeafV(value, toString3, isT) {
   if (value === null || value === void 0) return "<nil>";
   if (typeof value === "string") return value;
-  if (isT(value)) return toString3(value);
-  if (Array.isArray(value)) return `[${value.map((v) => formatV(v, toString3, isT)).join(" ")}]`;
-  if (value instanceof Map) return formatEntries([...value.entries()], toString3, isT);
-  if (isPlainObject3(value)) return formatEntries(Object.entries(value), toString3, isT);
-  return String(value);
+  if (isT(value)) return flattenT(value, toString3);
+  if (typeof value === "number" || typeof value === "bigint" || typeof value === "boolean") return String(value);
+  if (typeof value === "object" && hasOwnString(value)) return stringerText(value);
+  throw new UnprintableError(value);
 }
-function formatEntries(entries2, toString3, isT) {
-  const fmt = (v) => formatV(v, toString3, isT);
+function flattenT(value, toString3) {
+  try {
+    return toString3(value);
+  } catch (err) {
+    if (isStackOverflow(err)) throw err;
+    throw new UnprintableError(value, err);
+  }
+}
+function stringerText(value) {
+  try {
+    return String(value);
+  } catch (err) {
+    if (isStackOverflow(err)) throw err;
+    throw new UnprintableError(value, err);
+  }
+}
+function hasOwnString(value) {
+  let root = value;
+  for (let p2 = Object.getPrototypeOf(root); p2 !== null; p2 = Object.getPrototypeOf(p2)) root = p2;
+  const own2 = value.toString;
+  return typeof own2 === "function" && own2 !== root.toString;
+}
+var UnprintableError = class extends Error {
+  name = "UnprintableError";
+  /** What cannot print, named from the printed value: the leaf alone, or
+  * the value holding it. */
+  summary;
+  constructor(leaf2, cause, root = leaf2) {
+    const summary = root === leaf2 ? typeNameOf(leaf2) : `${typeNameOf(root)} holding ${typeNameOf(leaf2)}`;
+    const why = cause instanceof TypeMismatchError ? `expected ${cause.expected}` : "it has no text form";
+    super(`cannot print a value of type ${summary}: ${why}`, { cause });
+    this.leaf = leaf2;
+    this.summary = summary;
+  }
+};
+function typeNameOf(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  if (typeof value !== "object") return typeof value;
+  if (isPlainObject3(value)) return "object";
+  for (let p2 = Object.getPrototypeOf(value); p2 !== null; p2 = Object.getPrototypeOf(p2)) {
+    const name = p2.constructor?.name;
+    if (typeof name === "string" && name !== "") return name === "Object" ? "object" : name;
+  }
+  return "object";
+}
+function formatEntries(entries2, walk3, toString3, isT) {
   const isNumeric = (k) => typeof k === "number" || typeof k === "bigint";
-  const byKey = ([a], [b]) => {
-    if (isNumeric(a) && isNumeric(b)) return a < b ? -1 : a > b ? 1 : 0;
-    if (isNumeric(a) !== isNumeric(b)) return isNumeric(a) ? -1 : 1;
-    const [as, bs] = [fmt(a), fmt(b)];
-    return as < bs ? -1 : as > bs ? 1 : 0;
+  const byKey = (a, b) => {
+    if (isNumeric(a.k) && isNumeric(b.k)) return a.k < b.k ? -1 : a.k > b.k ? 1 : 0;
+    if (isNumeric(a.k) !== isNumeric(b.k)) return isNumeric(a.k) ? -1 : 1;
+    return a.text < b.text ? -1 : a.text > b.text ? 1 : 0;
   };
-  return `map[${[...entries2].sort(byKey).map(([k, v]) => `${fmt(k)}:${fmt(v)}`).join(" ")}]`;
+  return `map[${entries2.map(([k, v]) => ({
+    k,
+    v,
+    text: formatV(k, toString3, isT)
+  })).sort(byKey).map(({ k, v }) => `${walk3(k)}:${walk3(v)}`).join(" ")}]`;
 }
 function isPlainObject3(value) {
   if (value === null || typeof value !== "object") return false;
   if (Array.isArray(value)) return false;
   if (value instanceof Map || value instanceof Set) return false;
   const proto = Object.getPrototypeOf(value);
-  return proto === null || proto === Object.prototype;
+  return proto === null || Object.getPrototypeOf(proto) === null;
 }
-function rootScope(value) {
+var render2 = () => {
+  throw new Error("include was called outside the evaluator's dispatch");
+};
+function isInclude(fn) {
+  return fn.fn === render2;
+}
+var NO_MARKS = /* @__PURE__ */ new Set();
+var createMarked;
+var openMarked;
+var readCarrier;
+var Marked = class Marked2 {
+  #value;
+  #marks;
+  constructor(value, marks) {
+    this.#value = value;
+    this.#marks = marks;
+  }
+  static {
+    createMarked = (value, marks) => value instanceof Marked2 ? new Marked2(value.#value, [...value.#marks, ...marks]) : new Marked2(value, marks);
+    openMarked = (result) => result instanceof Marked2 ? {
+      value: result.#value,
+      marks: result.#marks
+    } : {
+      value: result,
+      marks: []
+    };
+    readCarrier = (result, into) => {
+      if (!(result instanceof Marked2)) return result;
+      for (const mark2 of result.#marks) into.add(mark2);
+      return result.#value;
+    };
+  }
+};
+function marked(value, ...marks) {
+  return createMarked(value, marks);
+}
+function unionMarks(a, b) {
+  if (b.size === 0) return a;
+  if (a.size === 0) return b;
+  return /* @__PURE__ */ new Set([...a, ...b]);
+}
+function rootScope(dot) {
   return {
-    dot: value,
-    root: value,
+    dot,
     parent: void 0,
-    vars: /* @__PURE__ */ new Map()
+    vars: /* @__PURE__ */ new Map([["$", dot]])
   };
 }
 function pushScope(parent, dot) {
   return {
     dot,
-    root: parent.root,
     parent,
     vars: /* @__PURE__ */ new Map()
   };
 }
-function lookupVar(scope, name) {
+function findFrame(scope, name) {
   let cur = scope;
-  while (cur !== void 0) {
-    if (cur.vars.has(name)) return {
-      found: true,
-      value: cur.vars.get(name)
-    };
-    cur = cur.parent;
-  }
-  return { found: false };
+  while (cur !== void 0 && !cur.vars.has(name)) cur = cur.parent;
+  return cur;
 }
-function declareVar(scope, name, value) {
-  scope.vars.set(name, value);
+function lookupVar(scope, name) {
+  return findFrame(scope, name)?.vars.get(name);
+}
+function declareVar(scope, name, binding) {
+  scope.vars.set(name, binding);
+}
+function assignVar(scope, name, binding) {
+  const frame2 = findFrame(scope, name);
+  frame2?.vars.set(name, binding);
+  return frame2 !== void 0;
+}
+function markVar(scope, name, marks) {
+  const binding = lookupVar(scope, name);
+  if (binding === void 0) return;
+  assignVar(scope, name, {
+    value: binding.value,
+    marks: unionMarks(binding.marks, marks)
+  });
 }
 var ARG_TYPES = [
   "string",
@@ -55336,22 +59133,25 @@ function validateArgSpecs(funcs) {
 var BREAK_SIGNAL = Object.freeze({ kind: "break" });
 var CONTINUE_SIGNAL = Object.freeze({ kind: "continue" });
 var NO_PIPE = { kind: "none" };
+var notDefined = (name) => `template ${JSON.stringify(name)} is not defined`;
 var internalCreateTemplate;
 var Template = class Template2 {
   source;
   _evaluate;
+  _evaluateDefine;
   _defines;
   _referencedFunctions;
   _referencedCalls;
-  constructor(source, evaluate, defines, referencedFunctions, referencedCalls) {
+  constructor(source, evaluate, evaluateDefine, defines, referencedFunctions, referencedCalls) {
     this.source = source;
     this._evaluate = evaluate;
+    this._evaluateDefine = evaluateDefine;
     this._defines = defines;
     this._referencedFunctions = referencedFunctions;
     this._referencedCalls = referencedCalls;
   }
   static {
-    internalCreateTemplate = (source, evaluate, defines, referencedFunctions, referencedCalls) => new Template2(source, evaluate, defines, referencedFunctions, referencedCalls);
+    internalCreateTemplate = (source, evaluate, evaluateDefine, defines, referencedFunctions, referencedCalls) => new Template2(source, evaluate, evaluateDefine, defines, referencedFunctions, referencedCalls);
   }
   /**
   * The named sub-templates this template can invoke — its own `{{define}}`s
@@ -55367,6 +59167,15 @@ var Template = class Template2 {
   }
   evaluate(scope) {
     return this._evaluate(scope);
+  }
+  /**
+  * Render one named sub-template — any `{{ define }}` in {@link defines}, its
+  * own or inherited — with `scope` as its dot and `$`, as Go's
+  * `ExecuteTemplate` does. The output is the same `T[]` a whole-template
+  * {@link evaluate} produces, through the same `emitted` / `decided` hooks.
+  */
+  evaluateDefine(name, scope) {
+    return this._evaluateDefine(name, scope);
   }
   /**
   * The FuncMap function names this template references — every identifier that
@@ -55488,13 +59297,18 @@ var Engine = class {
   funcs;
   missingKey;
   delims;
+  emitted;
+  decided;
   constructor(config) {
     this.fromString = config.fromString;
     const userToString = Object.hasOwn(config, "toString") ? config.toString : void 0;
     this.toString = userToString ?? defaultToString;
-    this.isT = config.isT ?? DEFAULT_IS_T;
     this.missingKey = validateMissingKey(config.missingKey);
     this.delims = validateDelims(config.delims);
+    this.isT = config.isT ?? DEFAULT_IS_T;
+    this.emitted = config.emitted ?? ((value) => value);
+    this.decided = config.decided ?? (() => {
+    });
     this.funcs = validateArgSpecs({
       ...defaultBuiltins(this.toString, this.isT),
       ...config.funcs ?? {}
@@ -55509,7 +59323,14 @@ var Engine = class {
   */
   parse(source, inherit) {
     const parsed2 = parse(source, this.delims, inherit);
-    return internalCreateTemplate(parsed2.source, (scope) => this.evalParsed(parsed2, scope), parsed2.defines, collectReferencedFunctions(parsed2), collectReferencedCalls(parsed2));
+    return internalCreateTemplate(parsed2.source, (scope) => this.evalParsed(parsed2, scope, (root, ctx) => this.evalList(parsed2.root, root, ctx)), (name, scope) => {
+      const entry = lookupDefine(parsed2.defines, name);
+      if (!entry) throw new Error(notDefined(name));
+      return this.evalParsed(parsed2, scope, (root, ctx) => this.renderDefine(name, entry, root.dot, entry.list.pos, {
+        ...ctx,
+        source: entry.source
+      }));
+    }, parsed2.defines, collectReferencedFunctions(parsed2), collectReferencedCalls(parsed2));
   }
   /**
   * Convenience sugar for `parse(src).evaluate.bind(template)`.
@@ -55530,15 +59351,19 @@ var Engine = class {
   evaluate(template, scope) {
     return template.evaluate(scope);
   }
-  evalParsed(parsed2, scope) {
+  evalParsed(parsed2, scope, body) {
     const out = [];
-    const root = rootScope(scope);
-    const ctx = {
-      out,
+    body(rootScope({
+      value: scope,
+      marks: NO_MARKS
+    }), {
+      emit: (value, marks) => out.push(this.emitted(value, marks)),
+      decided: this.decided,
       defines: parsed2.defines,
-      source: parsed2.source
-    };
-    this.evalList(parsed2.root, root, ctx);
+      source: parsed2.source,
+      marks: NO_MARKS,
+      depth: 0
+    });
     return out;
   }
   evalList(node, scope, ctx) {
@@ -55547,15 +59372,16 @@ var Engine = class {
   evalNode(node, scope, ctx) {
     switch (node.type) {
       case "Text":
-        ctx.out.push(this.fromString(node.text));
+        ctx.emit(this.fromString(node.text), ctx.marks);
         return;
       case "Comment":
         return;
-      case "Action": {
-        const value = this.evalAction(node, scope, ctx);
-        if (node.pipe.decls.length === 0) this.emitFromValue(value, ctx);
+      case "Action":
+        this.read(ctx, (reads) => {
+          const value = this.evalPipe(node.pipe, scope, ctx, reads);
+          if (node.pipe.decls.length === 0) ctx.emit(this.lift(value, node.pos, ctx.source), unionMarks(reads, ctx.marks));
+        });
         return;
-      }
       case "List":
         this.evalList(node, scope, ctx);
         return;
@@ -55595,36 +59421,47 @@ var Engine = class {
     }
   }
   evalIf(node, scope, ctx) {
-    if (isTruthy(this.evalPipe(node.pipe, scope, ctx))) this.evalList(node.list, scope, ctx);
-    else if (node.elseList) this.evalList(node.elseList, scope, ctx);
+    const frame2 = constructFrame(scope);
+    const { value: cond, reads } = this.read(ctx, (r) => this.evalPipe(node.pipe, frame2, ctx, r));
+    const arm3 = this.decide(reads, ctx, frame2, node);
+    if (isTruthy(cond)) this.evalList(node.list, frame2, arm3);
+    else if (node.elseList) this.evalList(node.elseList, frame2, arm3);
   }
   evalWith(node, scope, ctx) {
-    const value = this.evalPipe(node.pipe, scope, ctx);
-    if (isTruthy(value)) {
-      const child = pushScope(scope, value);
-      this.evalList(node.list, child, ctx);
-    } else if (node.elseList) this.evalList(node.elseList, scope, ctx);
+    const frame2 = constructFrame(scope);
+    const { value, reads } = this.read(ctx, (r) => this.evalPipe(node.pipe, frame2, ctx, r));
+    const arm3 = this.decide(reads, ctx, frame2, node);
+    if (isTruthy(value)) this.evalList(node.list, pushScope(frame2, {
+      value,
+      marks: arm3.marks
+    }), arm3);
+    else if (node.elseList) this.evalList(node.elseList, frame2, arm3);
   }
   evalRange(node, scope, ctx) {
-    const value = this.evalPipeWithoutDecls(node.pipe, scope, ctx);
-    const decls = node.pipe.decls;
+    const rangeScope = constructFrame(scope);
+    const { value, reads } = this.read(ctx, (r) => this.evalPipe(node.pipe, rangeScope, ctx, r));
+    const arm3 = this.decide(reads, ctx, rangeScope, node);
+    const { decls, isAssign } = node.pipe;
     const entries2 = enumerateForRange(value);
     try {
       if (entries2.length === 0) {
-        if (node.elseList) this.evalList(node.elseList, scope, ctx);
+        if (node.elseList) this.evalList(node.elseList, rangeScope, arm3);
         return;
       }
       for (const [key, item] of entries2) {
-        const child = pushScope(scope, item);
-        if (decls.length === 1) declareVar(child, decls[0]?.idents[0] ?? "$", item);
-        else if (decls.length >= 2) {
-          const k = decls[0]?.idents[0] ?? "$";
-          const v = decls[1]?.idents[0] ?? "$";
-          declareVar(child, k, key);
-          declareVar(child, v, item);
-        }
+        decls.forEach((decl, i) => {
+          const binding = {
+            value: i === decls.length - 1 ? item : key,
+            marks: arm3.marks
+          };
+          this.bind(rangeScope, decl, isAssign, binding, ctx);
+        });
+        const child = pushScope(rangeScope, {
+          value: item,
+          marks: arm3.marks
+        });
         try {
-          this.evalList(node.list, child, ctx);
+          this.evalList(node.list, child, arm3);
         } catch (e) {
           if (e === CONTINUE_SIGNAL) continue;
           throw e;
@@ -55636,59 +59473,143 @@ var Engine = class {
     }
   }
   evalTemplateInvoke(node, scope, ctx) {
-    const entry = lookupDefine(ctx.defines, node.name);
-    if (!entry) throw new EvalError(`template ${JSON.stringify(node.name)} is not defined`, node.pos, { source: ctx.source });
-    const child = pushScope(scope, node.pipe ? this.evalPipe(node.pipe, scope, ctx) : scope.dot);
-    this.evalList(entry.list, child, {
-      out: ctx.out,
-      defines: ctx.defines,
-      source: entry.source
-    });
+    const entry = this.definedEntry(node.name, node.pos, ctx);
+    const dot = this.invocationDot(node.pipe, scope, ctx);
+    this.renderDefine(node.name, entry, dot, node.pos, ctx);
+  }
+  definedEntry(name, pos, ctx) {
+    const entry = lookupDefine(ctx.defines, name);
+    if (!entry) throw new EvalError(notDefined(name), pos, { source: ctx.source });
+    return entry;
+  }
+  renderDefine(name, body, dot, pos, ctx) {
+    try {
+      this.evalList(body.list, rootScope(dot), {
+        ...ctx,
+        source: body.source,
+        depth: ctx.depth + 1
+      });
+    } catch (e) {
+      if (!isStackOverflow(e)) throw e;
+      throw new EvalError(`template ${JSON.stringify(name)}: nesting depth ${ctx.depth + 1} exceeds the host's stack`, pos, {
+        source: ctx.source,
+        cause: e
+      });
+    }
+  }
+  include(registered3, name, data, pos, ctx, reads) {
+    const entry = this.definedEntry(name, pos, ctx);
+    const parts = [];
+    const emit = (value, marks) => {
+      parts.push(this.toString(value));
+      for (const mark2 of marks) reads.add(mark2);
+    };
+    const decided = (marks) => {
+      ctx.decided(marks);
+      for (const mark2 of marks) reads.add(mark2);
+    };
+    const dot = {
+      value: data,
+      marks: /* @__PURE__ */ new Set([...reads, ...ctx.marks])
+    };
+    try {
+      this.renderDefine(name, entry, dot, pos, {
+        ...ctx,
+        emit,
+        decided
+      });
+    } catch (e) {
+      if (!(e instanceof TemplateError)) throw e;
+      const root = innermost(e);
+      throw new (root instanceof FailError ? FailError : EvalError)(`error calling ${registered3} ${JSON.stringify(name)}: ${root.message}`, pos, {
+        source: ctx.source,
+        cause: e
+      });
+    }
+    return parts.join("");
   }
   evalBlock(node, scope, ctx) {
-    const child = pushScope(scope, node.pipe ? this.evalPipe(node.pipe, scope, ctx) : scope.dot);
+    const dot = this.invocationDot(node.pipe, scope, ctx);
     const entry = lookupDefine(ctx.defines, node.name) ?? {
       list: node.list,
       source: ctx.source
     };
-    this.evalList(entry.list, child, {
-      out: ctx.out,
-      defines: ctx.defines,
-      source: entry.source
-    });
+    this.renderDefine(node.name, entry, dot, node.pos, ctx);
   }
-  evalAction(node, scope, ctx) {
-    return this.evalPipe(node.pipe, scope, ctx);
+  decide(reads, ctx, frame2, arms) {
+    const marks = unionMarks(ctx.marks, reads);
+    ctx.decided(marks);
+    for (const name of this.assignedIn(arms)) markVar(frame2, name, marks);
+    return {
+      ...ctx,
+      marks
+    };
   }
-  evalPipe(pipe, scope, ctx) {
-    if (pipe.cmds.length === 0) throw new EvalError("empty pipeline", pipe.pos, { source: ctx.source });
-    let value = this.evalCommand(pipe.cmds[0], scope, ctx, NO_PIPE);
-    for (let i = 1; i < pipe.cmds.length; i++) {
-      const next2 = pipe.cmds[i];
-      value = this.evalCommand(next2, scope, ctx, {
-        kind: "value",
-        value
-      });
+  assigned = /* @__PURE__ */ new WeakMap();
+  assignedIn(arms) {
+    const cached = this.assigned.get(arms.list);
+    if (cached !== void 0) return cached;
+    const names = /* @__PURE__ */ new Set();
+    const collect = (n) => {
+      if (n.type === "Pipe" && n.isAssign) for (const d of n.decls) names.add(d.idents[0] ?? "$");
+    };
+    for (const list3 of [arms.list, arms.elseList]) if (list3) walk2(list3, collect);
+    const found2 = [...names];
+    this.assigned.set(arms.list, found2);
+    return found2;
+  }
+  invocationDot(pipe, scope, ctx) {
+    const { value, reads } = this.read(ctx, (r) => pipe ? this.evalPipe(pipe, scope, ctx, r) : null);
+    return {
+      value,
+      marks: unionMarks(reads, ctx.marks)
+    };
+  }
+  read(ctx, evaluate) {
+    const reads = /* @__PURE__ */ new Set();
+    try {
+      return {
+        value: evaluate(reads),
+        reads
+      };
+    } catch (e) {
+      ctx.decided(unionMarks(reads, ctx.marks));
+      throw e;
     }
-    if (pipe.decls.length > 0) for (const decl of pipe.decls) declareVar(scope, decl.idents[0] ?? "$", value);
+  }
+  evalPipe(pipe, scope, ctx, reads) {
+    if (pipe.cmds.length === 0) throw new EvalError("empty pipeline", pipe.pos, { source: ctx.source });
+    const inputs = /* @__PURE__ */ new Set();
+    let value;
+    try {
+      value = this.evalCommand(pipe.cmds[0], scope, ctx, NO_PIPE, inputs);
+      for (let i = 1; i < pipe.cmds.length; i++) {
+        const next2 = pipe.cmds[i];
+        value = this.evalCommand(next2, scope, ctx, {
+          kind: "value",
+          value
+        }, inputs);
+      }
+    } finally {
+      for (const mark2 of inputs) reads.add(mark2);
+    }
+    for (const decl of pipe.decls) this.bind(scope, decl, pipe.isAssign, {
+      value,
+      marks: unionMarks(inputs, ctx.marks)
+    }, ctx);
     return value;
   }
-  evalPipeWithoutDecls(pipe, scope, ctx) {
-    const stripped = {
-      type: "Pipe",
-      pos: pipe.pos,
-      decls: [],
-      isAssign: false,
-      cmds: pipe.cmds
-    };
-    return this.evalPipe(stripped, scope, ctx);
+  bind(scope, decl, isAssign, binding, ctx) {
+    const name = decl.idents[0] ?? "$";
+    if (!isAssign) declareVar(scope, name, binding);
+    else if (!assignVar(scope, name, binding)) throw undefinedVariable(name, decl.pos, ctx);
   }
-  evalCommand(cmd, scope, ctx, piped) {
+  evalCommand(cmd, scope, ctx, piped, reads) {
     if (cmd.args.length === 0) throw new EvalError("empty command", cmd.pos, { source: ctx.source });
     const head = cmd.args[0];
     if (head.type !== "Identifier") {
       if (cmd.args.length > 1) throw new EvalError(`cannot apply arguments to a ${head.type} primary; only functions take arguments`, cmd.pos, { source: ctx.source });
-      return this.evalPrimary(head, scope, ctx);
+      return this.evalPrimary(head, scope, ctx, reads);
     }
     const fn = this.funcs[head.ident];
     if (!fn) throw new FuncNotFoundError(head.ident, head.pos, {
@@ -55697,31 +59618,51 @@ var Engine = class {
     });
     const argNodes = cmd.args.slice(1);
     const lazy2 = isLazy(fn);
-    const args = argNodes.map((n) => lazy2 ? () => this.evalPrimary(n, scope, ctx) : this.evalPrimary(n, scope, ctx));
+    const args = argNodes.map((n) => lazy2 ? () => this.evalPrimary(n, scope, ctx, reads) : this.evalPrimary(n, scope, ctx, reads));
     if (piped.kind === "value") {
       const v = piped.value;
       args.push(lazy2 ? () => v : v);
     }
-    return this.invoke(head.ident, fn, args, cmd.pos, ctx);
+    return this.invoke(head.ident, fn, args, cmd.pos, ctx, reads);
   }
-  invoke(name, fn, args, pos, ctx) {
-    enforceArgTypes(name, fn, args, pos, ctx.source, this.toString, this.fromString, this.isT);
+  invoke(name, fn, args, pos, ctx, reads) {
     try {
-      return fn.fn(...args);
+      enforceArgTypes(name, fn, args, pos, ctx.source, this.toString, this.fromString, this.isT);
     } catch (e) {
-      if (e instanceof TypeMismatchError) throw new TypeMismatchError(e.funcName, e.argIndex, e.expected, e.receivedSummary, pos, { source: ctx.source });
-      if (e instanceof FailError) throw new FailError(e.message, pos, { source: ctx.source });
       if (e instanceof TemplateError) throw e;
       throw new EvalError(`error calling ${name}: ${errorText2(e)}`, pos, {
         source: ctx.source,
         cause: e
       });
     }
+    let result;
+    try {
+      result = readCarrier(isInclude(fn) ? this.include(name, args[0], args[1], pos, ctx, reads) : fn.fn(...args), reads);
+    } catch (thrown2) {
+      const e = readCarrier(thrown2, reads);
+      if (e instanceof TypeMismatchError) throw new TypeMismatchError(e.funcName, e.argIndex, e.expected, e.receivedSummary, pos, { source: ctx.source });
+      if (e instanceof FailError) throw new FailError(e.message, pos, {
+        source: ctx.source,
+        cause: e.cause
+      });
+      if (e instanceof TemplateError) throw e;
+      throw new EvalError(`error calling ${name}: ${errorText2(e)}`, pos, {
+        source: ctx.source,
+        cause: e
+      });
+    }
+    if (fn.writes === true) ctx.decided(/* @__PURE__ */ new Set([...reads, ...ctx.marks]));
+    return result;
   }
-  evalPrimary(node, scope, ctx) {
+  evalPrimary(node, scope, ctx, reads) {
+    const value = this.evalOperand(node, scope, ctx, reads);
+    if (value instanceof Marked) throw new EvalError("a marked() value reached the template from inside a func's return; return marked(...) itself, not a structure containing one", node.pos, { source: ctx.source });
+    return value;
+  }
+  evalOperand(node, scope, ctx, reads) {
     switch (node.type) {
       case "Dot":
-        return scope.dot;
+        return this.readDot(scope, reads);
       case "Nil":
         return null;
       case "Bool":
@@ -55731,21 +59672,21 @@ var Engine = class {
       case "String":
         return node.value;
       case "Field":
-        return this.resolveFieldChain(scope.dot, node.idents, node.pos, ctx);
+        return this.resolveFieldChain(this.readDot(scope, reads), node.idents, node.pos, ctx);
       case "Variable":
-        return this.resolveVariable(node.idents, scope, node.pos, ctx);
+        return this.resolveVariable(node.idents, scope, node.pos, ctx, reads);
       case "Identifier": {
         const fn = this.funcs[node.ident];
         if (!fn) throw new FuncNotFoundError(node.ident, node.pos, {
           source: ctx.source,
           available: Object.keys(this.funcs)
         });
-        return this.invoke(node.ident, fn, [], node.pos, ctx);
+        return this.invoke(node.ident, fn, [], node.pos, ctx, reads);
       }
       case "Chain":
-        return this.resolveFieldChain(this.evalPrimary(node.node, scope, ctx), node.fields, node.pos, ctx);
+        return this.resolveFieldChain(this.evalPrimary(node.node, scope, ctx, reads), node.fields, node.pos, ctx);
       case "Pipe":
-        return this.evalPipe(node, scope, ctx);
+        return this.evalPipe(node, scope, ctx, reads);
       default:
         throw new EvalError(`cannot evaluate ${node.type} as a value`, node.pos, { source: ctx.source });
     }
@@ -55755,38 +59696,34 @@ var Engine = class {
     if (result !== MISSING) return result;
     if (this.missingKey === "error") throw new MissingFieldError(idents, pos, { source: ctx.source });
   }
-  resolveVariable(idents, scope, pos, ctx) {
+  resolveVariable(idents, scope, pos, ctx, reads) {
     const head = idents[0] ?? "$";
-    if (head === "$") {
-      const tail2 = idents.slice(1);
-      return tail2.length === 0 ? scope.root : this.resolveFieldChain(scope.root, tail2, pos, ctx);
-    }
-    const lookup = lookupVar(scope, head);
-    if (!lookup.found) throw new EvalError(`undefined variable ${head}`, pos, { source: ctx.source });
+    const binding = lookupVar(scope, head);
+    if (binding === void 0) throw undefinedVariable(head, pos, ctx);
+    for (const mark2 of binding.marks) reads.add(mark2);
     const tail = idents.slice(1);
-    return tail.length === 0 ? lookup.value : this.resolveFieldChain(lookup.value, tail, pos, ctx);
+    return tail.length === 0 ? binding.value : this.resolveFieldChain(binding.value, tail, pos, ctx);
   }
-  emitFromValue(value, ctx) {
-    if (value === null || value === void 0) {
-      ctx.out.push(this.fromString("<no value>"));
-      return;
+  readDot(scope, reads) {
+    for (const mark2 of scope.dot.marks) reads.add(mark2);
+    return scope.dot.value;
+  }
+  lift(value, pos, source) {
+    if (value === null || value === void 0) return this.fromString("<no value>");
+    if (typeof value === "string") return this.fromString(value);
+    if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") return this.fromString(String(value));
+    if (this.isT(value)) return value;
+    try {
+      return this.fromString(formatV(value, this.toString, this.isT));
+    } catch (err) {
+      throw new EvalError(err instanceof UnprintableError ? err.message : `cannot print: ${errorText2(err)}`, pos, {
+        source,
+        cause: err
+      });
     }
-    if (typeof value === "string") {
-      ctx.out.push(this.fromString(value));
-      return;
-    }
-    if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
-      ctx.out.push(this.fromString(String(value)));
-      return;
-    }
-    if (this.isT(value)) {
-      ctx.out.push(value);
-      return;
-    }
-    ctx.out.push(this.fromString(formatV(value, this.toString, this.isT)));
   }
 };
-var DEFAULT_IS_T = (v) => typeof v === "object" && v !== null && !Array.isArray(v) && !(v instanceof Map);
+var DEFAULT_IS_T = (v) => typeof v === "string";
 function createEngine(config) {
   return new Engine(config);
 }
@@ -55800,20 +59737,21 @@ function enforceArgTypes(funcName, spec, values2, pos, src, toString3 = defaultT
   for (let i = 0; i < values2.length; i++) {
     const declared = lookup(i);
     const value = values2[i];
-    if (!matchesArgType(declared, value, toString3, isT)) {
+    const refusal2 = refusalOf(declared, value, toString3, isT);
+    if (refusal2 !== void 0) {
       if ((declared === "int" || declared === "truncating-int") && (typeof value === "number" || typeof value === "bigint")) throw new NotIntegerError(funcName, i + 1, value, pos, { source: src });
-      throw new TypeMismatchError(funcName, i + 1, humanArgType(declared), describeValue3(value), pos, { source: src });
+      throw new TypeMismatchError(funcName, i + 1, humanArgType(declared), refusal2, pos, { source: src });
     }
     if (declared === "liftable" && typeof value === "string") values2[i] = fromString(value);
     if (declared === "truncating-int") values2[i] = Math.trunc(Number(value));
     else if (declared === "int" || declared === "float") values2[i] = Number(value);
     if (declared === "ordered") {
       if (firstOrdered === -1) firstOrdered = i;
-      else if (!sameOrderedKind(values2[firstOrdered], value)) throw new TypeMismatchError(funcName, i + 1, `${humanArgType("ordered")} of the same kind as ${describeValue3(values2[firstOrdered])}`, describeValue3(value), pos, { source: src });
+      else if (!sameOrderedKind(values2[firstOrdered], value)) throw new TypeMismatchError(funcName, i + 1, `${humanArgType("ordered")} of the same kind as ${typeNameOf(values2[firstOrdered])}`, typeNameOf(value), pos, { source: src });
     }
     if (declared === "comparable") {
       if (firstComparable === -1) firstComparable = i;
-      else if (!sameComparableKind(values2[firstComparable], value)) throw new TypeMismatchError(funcName, i + 1, `${humanArgType("comparable")} of the same kind as ${describeValue3(values2[firstComparable])}`, describeValue3(value), pos, { source: src });
+      else if (!sameComparableKind(values2[firstComparable], value)) throw new TypeMismatchError(funcName, i + 1, `${humanArgType("comparable")} of the same kind as ${typeNameOf(values2[firstComparable])}`, typeNameOf(value), pos, { source: src });
     }
   }
 }
@@ -55847,7 +59785,7 @@ function makeSlotLookup(argTypes, arity) {
       return (i) => argTypes[i % len2];
   }
 }
-function matchesArgType(declared, value, toString3, isT) {
+function matchesArgType(declared, value, isT) {
   switch (declared) {
     case "truthy":
     case "reflective":
@@ -55883,14 +59821,6 @@ function matchesArgType(declared, value, toString3, isT) {
       return typeof value === "string" || typeof value === "number" || typeof value === "bigint";
     case "sliceable":
       return typeof value === "string" || Array.isArray(value);
-    case "stringifiable":
-      if (typeof value === "string") return true;
-      try {
-        toString3(value);
-        return true;
-      } catch {
-        return false;
-      }
     case "liftable":
       return typeof value === "string" || isT(value);
     case "serializable":
@@ -55906,7 +59836,7 @@ function defaultToString(value) {
   if (typeof value === "string") return value;
   if (value === null || value === void 0) return "<nil>";
   if (typeof value === "number" || typeof value === "bigint" || typeof value === "boolean") return String(value);
-  throw new TypeMismatchError("<engine.toString>", 1, "string (or a consumer-supplied toString that flattens T)", describeValue3(value), {
+  throw new TypeMismatchError("<engine.toString>", 1, "string (or a consumer-supplied toString that flattens T)", typeNameOf(value), {
     line: 0,
     column: 0,
     offset: 0
@@ -55950,7 +59880,7 @@ function humanArgType(t2) {
     case "float":
       return "float (number, including NaN/Infinity, or finite-convertible bigint)";
     case "T":
-      return "T (consumer-defined fragment)";
+      return "T (a value the engine's isT accepts)";
     case "ordered":
       return "orderable primitive";
     case "list":
@@ -55962,7 +59892,7 @@ function humanArgType(t2) {
     case "comparable":
       return "comparable value (orderable primitive, nil, list, dict, Map, or Set)";
     case "stringifiable":
-      return "stringifiable value (string or convertible via the engine's toString)";
+      return "stringifiable value (string, nil, scalar, a T the engine's toString flattens, an object with its own toString, a class instance, or a list/map of those; not a Set, function or symbol)";
     case "liftable":
       return "liftable value (T or string, the latter lifted via the engine's fromString)";
     case "callable":
@@ -55985,15 +59915,30 @@ function humanArgType(t2) {
       throw new Error(`invalid ArgType: ${String(t2)}`);
   }
 }
+function constructFrame(scope) {
+  return pushScope(scope, scope.dot);
+}
+function undefinedVariable(name, pos, ctx) {
+  return new EvalError(`undefined variable: ${name}`, pos, { source: ctx.source });
+}
+function innermost(e) {
+  return e.cause instanceof TemplateError ? innermost(e.cause) : e;
+}
 function errorText2(e) {
   return e instanceof Error ? e.message : String(e);
 }
-function describeValue3(value) {
-  if (value === null) return "null";
-  if (value === void 0) return "undefined";
-  if (Array.isArray(value)) return "array";
-  if (value instanceof Map) return "Map";
-  return typeof value;
+function refusalOf(declared, value, toString3, isT) {
+  if (declared === "stringifiable") return printRefusal(value, toString3, isT)?.summary;
+  return matchesArgType(declared, value, isT) ? void 0 : typeNameOf(value);
+}
+function printRefusal(value, toString3, isT) {
+  try {
+    formatV(value, toString3, isT);
+    return;
+  } catch (err) {
+    if (err instanceof UnprintableError) return err;
+    throw err;
+  }
 }
 function enumerateForRange(value) {
   if (value === null || value === void 0) return [];
@@ -56303,27 +60248,35 @@ function pad3(n) {
 function spacePad2(n) {
   return n < 10 ? ` ${n}` : String(n);
 }
-function fmtOffset(offsetMinutes) {
-  const sign = offsetMinutes >= 0 ? "+" : "-";
-  const abs = Math.abs(offsetMinutes);
-  return `${sign}${pad2(Math.floor(abs / 60))}${pad2(abs % 60)}`;
+function offsetParts(offsetSeconds) {
+  const minutes = Math.trunc(offsetSeconds / 60);
+  const abs = Math.abs(minutes);
+  return {
+    sign: minutes < 0 ? "-" : "+",
+    hh: pad2(Math.floor(abs / 60)),
+    mm: pad2(abs % 60)
+  };
 }
-function fmtOffsetColon(offsetMinutes) {
-  const sign = offsetMinutes >= 0 ? "+" : "-";
-  const abs = Math.abs(offsetMinutes);
-  return `${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`;
+function fmtOffset(offsetSeconds) {
+  const { sign, hh, mm } = offsetParts(offsetSeconds);
+  return `${sign}${hh}${mm}`;
 }
-function fmtOffsetHour(offsetMinutes) {
-  return `${offsetMinutes >= 0 ? "+" : "-"}${pad2(Math.floor(Math.abs(offsetMinutes) / 60))}`;
+function fmtOffsetColon(offsetSeconds) {
+  const { sign, hh, mm } = offsetParts(offsetSeconds);
+  return `${sign}${hh}:${mm}`;
 }
-function fmtOffsetZ(offsetMinutes) {
-  return offsetMinutes === 0 ? "Z" : fmtOffset(offsetMinutes);
+function fmtOffsetHour(offsetSeconds) {
+  const { sign, hh } = offsetParts(offsetSeconds);
+  return `${sign}${hh}`;
 }
-function fmtOffsetColonZ(offsetMinutes) {
-  return offsetMinutes === 0 ? "Z" : fmtOffsetColon(offsetMinutes);
+function fmtOffsetZ(offsetSeconds) {
+  return offsetSeconds === 0 ? "Z" : fmtOffset(offsetSeconds);
 }
-function fmtOffsetHourZ(offsetMinutes) {
-  return offsetMinutes === 0 ? "Z" : fmtOffsetHour(offsetMinutes);
+function fmtOffsetColonZ(offsetSeconds) {
+  return offsetSeconds === 0 ? "Z" : fmtOffsetColon(offsetSeconds);
+}
+function fmtOffsetHourZ(offsetSeconds) {
+  return offsetSeconds === 0 ? "Z" : fmtOffsetHour(offsetSeconds);
 }
 function fmtFrac(ms, width, trimTrailing) {
   const nanosTotal = ms * 1e6;
@@ -56349,16 +60302,16 @@ var TOKENS$1 = [
   }],
   ["January", (z) => MONTHS_LONG$1[z.month - 1] ?? "January"],
   ["Monday", (z) => WEEKDAYS_LONG[z.weekday] ?? "Monday"],
-  ["Z07:00", (z) => fmtOffsetColonZ(z.offsetMinutes)],
-  ["-07:00", (z) => fmtOffsetColon(z.offsetMinutes)],
-  ["Z0700", (z) => fmtOffsetZ(z.offsetMinutes)],
-  ["-0700", (z) => fmtOffset(z.offsetMinutes)],
-  ["2006", (z) => String(z.year)],
+  ["Z07:00", (z) => fmtOffsetColonZ(z.offsetSeconds)],
+  ["-07:00", (z) => fmtOffsetColon(z.offsetSeconds)],
+  ["Z0700", (z) => fmtOffsetZ(z.offsetSeconds)],
+  ["-0700", (z) => fmtOffset(z.offsetSeconds)],
+  ["2006", (z) => `${z.year < 0 ? "-" : ""}${String(Math.abs(z.year)).padStart(4, "0")}`],
   ["Jan", (z) => MONTHS_SHORT$1[z.month - 1] ?? "Jan"],
   ["Mon", (z) => WEEKDAYS_SHORT[z.weekday] ?? "Mon"],
   ["MST", (z) => z.tzAbbr],
-  ["-07", (z) => fmtOffsetHour(z.offsetMinutes)],
-  ["Z07", (z) => fmtOffsetHourZ(z.offsetMinutes)],
+  ["-07", (z) => fmtOffsetHour(z.offsetSeconds)],
+  ["Z07", (z) => fmtOffsetHourZ(z.offsetSeconds)],
   ["15", (z) => pad2(z.hour)],
   ["01", (z) => pad2(z.month)],
   ["02", (z) => pad2(z.day)],
@@ -56366,7 +60319,7 @@ var TOKENS$1 = [
   ["03", (z) => pad2(z.hour12)],
   ["04", (z) => pad2(z.minute)],
   ["05", (z) => pad2(z.second)],
-  ["06", (z) => pad2(z.year % 100)],
+  ["06", (z) => pad2(Math.abs(z.year) % 100)],
   ["PM", (z) => z.hour >= 12 ? "PM" : "AM"],
   ["pm", (z) => z.hour >= 12 ? "pm" : "am"],
   ["1", (z) => String(z.month)],
@@ -56426,8 +60379,7 @@ function durationRound(d) {
   return "0s";
 }
 function htmlDateInZone(date, zone, parts) {
-  const z = parts(date, zone);
-  return `${z.year}-${String(z.month).padStart(2, "0")}-${String(z.day).padStart(2, "0")}`;
+  return formatGoLayout("2006-01-02", parts(date, zone));
 }
 function now(clock) {
   return clock();
@@ -57032,12 +60984,14 @@ function sprigDicts() {
         "string",
         "value"
       ],
-      arity: { kind: "exact" }
+      arity: { kind: "exact" },
+      writes: true
     },
     unset: {
       fn: (d, k) => unset(d, k),
       argTypes: ["dict", "string"],
-      arity: { kind: "exact" }
+      arity: { kind: "exact" },
+      writes: true
     },
     keys: {
       fn: (d) => keys(d),
@@ -57136,8 +61090,8 @@ function dig(...args) {
   const dict2 = args[args.length - 1];
   const def = args[args.length - 2];
   const keys3 = args.slice(0, -2);
-  if (!isPlainDict(dict2)) throw bodyTypeMismatch("dig", args.length - 1, "dict", describeKind(dict2));
-  for (let i = 0; i < keys3.length; i++) if (typeof keys3[i] !== "string") throw bodyTypeMismatch("dig", i, "string", describeKind(keys3[i]));
+  if (!isPlainDict(dict2)) throw bodyTypeMismatch("dig", args.length - 1, "dict", typeNameOf(dict2));
+  for (let i = 0; i < keys3.length; i++) if (typeof keys3[i] !== "string") throw bodyTypeMismatch("dig", i, "string", typeNameOf(keys3[i]));
   return digFromDict(dict2, def, keys3, args.length);
 }
 function digFromDict(d, def, ks, argCount) {
@@ -57145,18 +61099,11 @@ function digFromDict(d, def, ks, argCount) {
   if (!Object.hasOwn(d, k)) return def;
   const step4 = d[k];
   if (ks.length === 1) return step4;
-  if (!isPlainDict(step4)) throw bodyTypeMismatch("dig", argCount - 1, "dict at intermediate key", describeKind(step4));
+  if (!isPlainDict(step4)) throw bodyTypeMismatch("dig", argCount - 1, "dict at intermediate key", typeNameOf(step4));
   return digFromDict(step4, def, ks.slice(1), argCount);
 }
 function isPlainDict(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof Map) && !(v instanceof Set);
-}
-function describeKind(v) {
-  if (v === null) return "null";
-  if (Array.isArray(v)) return "array";
-  if (v instanceof Map) return "Map";
-  if (v instanceof Set) return "Set";
-  return typeof v;
 }
 function first(list3) {
   return list3[0];
@@ -57186,7 +61133,7 @@ function prepend(list3, item) {
 function rest(list3) {
   return list3.slice(1);
 }
-function reverse(list3) {
+function reverse2(list3) {
   return [...list3].reverse();
 }
 function slice(list3, i, j) {
@@ -57207,7 +61154,7 @@ function uniq(list3) {
   for (const v of list3) if (!out.some((e) => deepEqual2(e, v))) out.push(v);
   return out;
 }
-function without(list3, ...exclude) {
+function without2(list3, ...exclude) {
   return list3.filter((v) => !exclude.some((e) => deepEqual2(e, v)));
 }
 function sprigLists() {
@@ -57243,7 +61190,7 @@ function sprigLists() {
       arity: { kind: "exact" }
     },
     reverse: {
-      fn: (l) => reverse(l),
+      fn: (l) => reverse2(l),
       argTypes: ["list"],
       arity: { kind: "exact" }
     },
@@ -57253,7 +61200,7 @@ function sprigLists() {
       arity: { kind: "exact" }
     },
     without: {
-      fn: (l, ...e) => without(l, ...e),
+      fn: (l, ...e) => without2(l, ...e),
       argTypes: ["list", "value"],
       arity: { kind: "variadic" }
     },
@@ -57559,17 +61506,23 @@ function runes(s) {
 function goSplit(sep2, s) {
   return sep2 === "" ? runes(s) : s.split(sep2);
 }
+function abbreviateFull(cps, offset, maxWidth) {
+  if (cps.length === 0) return "";
+  if (maxWidth < 4) throw new Error("stringutils illegal argument: Minimum abbreviation width is 4");
+  if (cps.length <= maxWidth) return cps.join("");
+  const start = Math.min(offset, cps.length - (maxWidth - 3));
+  if (start <= 4) return `${cps.slice(0, maxWidth - 3).join("")}...`;
+  if (maxWidth < 7) throw new Error("stringutils illegal argument: Minimum abbreviation width with offset is 7");
+  if (start + maxWidth - 3 < cps.length) return `...${abbreviateFull(cps.slice(start), 0, maxWidth - 3)}`;
+  return `...${cps.slice(cps.length - (maxWidth - 3)).join("")}`;
+}
 function abbrev(width, s) {
-  const cps = runes(s);
-  if (cps.length <= width) return s;
   if (width < 4) return s;
-  return `${cps.slice(0, width - 3).join("")}...`;
+  return abbreviateFull(runes(s), 0, width);
 }
 function abbrevboth(left, right, s) {
-  const cps = runes(s);
-  if (right < 7 || cps.length < right) return s;
-  if (left < 0 || left > cps.length - right + 1) return s;
-  return `...${cps.slice(left, left + right - 6).join("")}...`;
+  if (right < 4 || left > 0 && right < 7) return s;
+  return abbreviateFull(runes(s), left, right);
 }
 var WordType = {
   Invalid: 0,
@@ -57821,16 +61774,10 @@ function initials(s) {
 function join(sep2, list3) {
   const parts = [];
   for (const v of list3) {
-    if (v !== null && v !== void 0 && typeof v === "object") throw bodyTypeMismatch("join", 2, "list of strings/primitives", `list element of type ${describe(v)}`);
+    if (v !== null && v !== void 0 && typeof v === "object") throw bodyTypeMismatch("join", 2, "list of strings/primitives", `list element of type ${typeNameOf(v)}`);
     parts.push(String(v));
   }
   return parts.join(sep2);
-}
-function describe(v) {
-  if (Array.isArray(v)) return "array";
-  if (v instanceof Map) return "Map";
-  if (v instanceof Set) return "Set";
-  return "object";
 }
 function kebabcase(s) {
   return camelCaseToLowerCase(s, "-");
@@ -59501,8 +63448,8 @@ function prependAnchor(node) {
   };
 }
 function withAnchor(node) {
-  const placed2 = countAnchors(node) > 0 ? node : prependAnchor(node);
-  return placed2;
+  const placed3 = countAnchors(node) > 0 ? node : prependAnchor(node);
+  return placed3;
 }
 function countAnchors(node) {
   let n = 0;
@@ -59881,7 +63828,7 @@ var import_path_browserify4 = __toESM(require_path_browserify(), 1);
 // src/template-engine/colors.ts
 init_globals();
 var NO_FILL = "none";
-function groundOf(palette) {
+function groundOf2(palette) {
   return resolveColorRef(palette, "background");
 }
 var ColorSpecError = class extends Error {
@@ -59893,14 +63840,14 @@ var ColorSpecError = class extends Error {
 function resolveSegmentColors(active2, drawnAt, bgTemplate, fgTemplate, scope) {
   const { palette, tint, text: text6 } = active2;
   const bgSpec = evalToPlainText(bgTemplate, scope);
-  const filled2 = bgSpec !== NO_FILL;
-  const bgColor = !filled2 ? groundOf(palette) : bgSpec !== void 0 ? resolveRef(palette, bgSpec, "bg") : tint;
+  const filled3 = bgSpec !== NO_FILL;
+  const bgColor = !filled3 ? groundOf2(palette) : bgSpec !== void 0 ? resolveRef(palette, bgSpec, "bg") : tint;
   active2.bg = bgColor;
   const fgSpec = evalToPlainText(fgTemplate, scope);
   const chosen = (ground) => ground.hex === tint.hex ? text6 : textOn2(palette, ground, drawnAt);
-  const fgColor = fgSpec !== void 0 ? resolveRef(palette, fgSpec, "fg") : filled2 ? chosen(bgColor) : void 0;
+  const fgColor = fgSpec !== void 0 ? resolveRef(palette, fgSpec, "fg") : filled3 ? chosen(bgColor) : void 0;
   return new Style({
-    ...filled2 && { bgcolor: ColorSpec.fromRgba(bgColor) },
+    ...filled3 && { bgcolor: ColorSpec.fromRgba(bgColor) },
     ...fgColor !== void 0 && { color: ColorSpec.fromRgba(fgColor) }
   });
 }
@@ -60119,7 +64066,7 @@ function labelSegment(ctx, key, child, decl, text6) {
   };
   return name;
 }
-function editableUnit(child, spliced, first2, ctx) {
+function editableUnit(child, spliced2, first2, ctx) {
   const id2 = placementId(child);
   const leading = first2 ? [insertTerm(ctx, id2, "before")] : [];
   const after = insertTerm(ctx, id2, "after");
@@ -60136,7 +64083,7 @@ function editableUnit(child, spliced, first2, ctx) {
     // told apart by it, and a bare placement's id is its segment's name.
     { ...labelChrome(child, decl, ctx, configure), lead, trail },
     {
-      ...spliced,
+      ...spliced2,
       when: inNamesView(ctx.presetIdent, "false", child.when ?? "true"),
       lead,
       trail,
@@ -60148,7 +64095,7 @@ function editableUnit(child, spliced, first2, ctx) {
 function fileLabel(file) {
   return import_path_browserify4.default.join(import_path_browserify4.default.basename(import_path_browserify4.default.dirname(file)), import_path_browserify4.default.basename(file));
 }
-function insertedUnit(child, insertedBy, spliced, ctx) {
+function insertedUnit(child, insertedBy, spliced2, ctx) {
   const decl = ctx.segments[child.name];
   const id2 = placementId(child);
   const label2 = {
@@ -60168,7 +64115,7 @@ function insertedUnit(child, insertedBy, spliced, ctx) {
   return [
     label2,
     {
-      ...spliced,
+      ...spliced2,
       when: inNamesView(ctx.presetIdent, "false", child.when ?? "true")
     }
   ];
@@ -60232,12 +64179,12 @@ function spliceContainer(node, ctx) {
       children2.push(splice2(child));
       continue;
     }
-    const spliced = mapOpens(child, splice2);
+    const spliced2 = mapOpens(child, splice2);
     if (isChromeExempt(child.name)) {
-      children2.push(spliced);
+      children2.push(spliced2);
       continue;
     }
-    const cells = child.insertedBy === void 0 ? editableUnit(child, spliced, i === firstContent, ctx) : insertedUnit(child, child.insertedBy, spliced, ctx);
+    const cells = child.insertedBy === void 0 ? editableUnit(child, spliced2, i === firstContent, ctx) : insertedUnit(child, child.insertedBy, spliced2, ctx);
     const unit = {
       kind: "container",
       direction: "horizontal",
@@ -60312,12 +64259,12 @@ function spliceEditChromeForPreset(config, presetName, artifacts, lead, live, ta
     artifacts,
     configured: []
   };
-  const spliced = spliceContainer(node, ctx);
+  const spliced2 = spliceContainer(node, ctx);
   artifacts.variables[configuringVar(ctx.presetIdent)] = configuringDecl(
     ctx.configured
   );
   return wrapWithPresetRows(
-    spliced,
+    spliced2,
     ctx.presetIdent,
     ctx.rootKey,
     artifacts,
@@ -60995,9 +64942,9 @@ function reportable(presence2) {
   return presence2.kind === "plugin" || presence2.kind === "missing";
 }
 function absentPlacement(config, cells, presence2) {
-  const placed2 = /* @__PURE__ */ new Map();
+  const placed3 = /* @__PURE__ */ new Map();
   const add3 = (id2, at) => {
-    placed2.set(id2, [...placed2.get(id2) ?? [], at]);
+    placed3.set(id2, [...placed3.get(id2) ?? [], at]);
   };
   const trees = (f) => isRowsFragment(f) ? Object.values(f.rows) : [f];
   const fragments = [
@@ -61015,7 +64962,7 @@ function absentPlacement(config, cells, presence2) {
   const standsOnAbsent = (at) => presence2(at.seg).kind === "absent" || at.anchor !== void 0 && absent.has(at.anchor);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const [id2, at] of placed2)
+    for (const [id2, at] of placed3)
       if (!absent.has(id2) && at.every(standsOnAbsent)) {
         absent.add(id2);
         grew = true;
@@ -61026,16 +64973,16 @@ function absentPlacement(config, cells, presence2) {
 function withoutUnplaced(config) {
   let removed = 0;
   const declared = presenceOf(config.segments, /* @__PURE__ */ new Map());
-  const placed2 = (name) => {
-    const keep = declared(name).kind === "declared";
-    if (!keep) removed += 1;
-    return keep;
+  const placed3 = (name) => {
+    const keep2 = declared(name).kind === "declared";
+    if (!keep2) removed += 1;
+    return keep2;
   };
   const container = (node) => ({
     ...node,
     children: node.children.flatMap((child) => nodes(child))
   });
-  const nodes = (node) => node.kind === "container" ? [container(node)] : placed2(node.name) ? [mapOpens(node, container)] : [];
+  const nodes = (node) => node.kind === "container" ? [container(node)] : placed3(node.name) ? [mapOpens(node, container)] : [];
   const tree = (node) => nodes(node)[0] ?? EMPTY_ROW;
   const root = (r) => ({
     ...r,
@@ -61066,13 +65013,13 @@ init_globals();
 // src/template-engine/engine.ts
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
 init_globals();
 function applyStyleToFragment(child, style) {
   const fragment = asFragment(child);
@@ -61087,7 +65034,7 @@ function asFragment(child) {
   return child;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 function attrFunc(style) {
   return {
     fn: ((child) => applyStyleToFragment(child, style)),
@@ -61116,6 +65063,12 @@ function attributeFuncs() {
   for (const [alias, canonical2] of Object.entries(ATTRIBUTE_SHORT_ALIASES)) {
     out[alias] = attrFunc(attrStyle(canonical2, true));
   }
+  for (const [spelling, kind] of UNDERLINE_SPELLINGS) {
+    out[spelling] = attrFunc(new Style({ underline: kind }));
+  }
+  for (const kind of UNDERLINE_KINDS) {
+    out[`not_${UNDERLINE[kind].spelling}`] = attrFunc(new Style({ underline: false }));
+  }
   return out;
 }
 var styleSpecFunc = {
@@ -61138,30 +65091,31 @@ function richTextStyleFuncs() {
   return {
     fg: colorSinkFunc("color"),
     bg: colorSinkFunc("bgcolor"),
+    underlineColor: colorSinkFunc("underlineColor"),
     ...attributeFuncs(),
     link: linkFunc,
     style: styleSpecFunc
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
 init_globals();
 function asColor(value, func) {
-  let colour;
+  let color;
   try {
-    colour = parseHexColor(value.trim());
+    color = parseHexColor(value.trim());
   } catch (cause) {
     if (!(cause instanceof ColorParseError))
       throw cause;
     throw new TypeError(`${func} expected a color (#RRGGBB or #RRGGBBAA), got ${JSON.stringify(value)} \u2014 to use a palette name here, wrap it: ${func} (color ${JSON.stringify(value)}) \u2026`, { cause });
   }
-  return computable(colour, func, JSON.stringify(value));
+  return computable(color, func, JSON.stringify(value));
 }
-function computable(colour, func, written2) {
-  if (colour.alpha === 0) {
-    throw new RangeError(`${func} got ${written2}, which is fully transparent: it draws no colour of its own, so there is nothing to compute with \u2014 use the colour of the surface it sits on, e.g. (color "background")`);
+function computable(color, func, written2) {
+  if (color.alpha === 0) {
+    throw new RangeError(`${func} got ${written2}, which is fully transparent: it draws no color of its own, so there is nothing to compute with \u2014 use the color of the surface it sits on, e.g. (color "background")`);
   }
-  return colour;
+  return color;
 }
 function colorFunc(argTypes, fn) {
   return { fn, argTypes, arity: { kind: "exact" }, returnType: "string" };
@@ -61174,8 +65128,8 @@ function asAmount(value, func, param, range) {
   }
   return value;
 }
-var darkenFunc = colorFunc(["string", "int"], ((hex, levels) => darken(asColor(hex, "darken"), levels).hex));
-var lightenFunc = colorFunc(["string", "int"], ((hex, levels) => darken(asColor(hex, "lighten"), -levels).hex));
+var darkenFunc = colorFunc(["string", "int"], ((hex3, levels) => darken(asColor(hex3, "darken"), levels).hex));
+var lightenFunc = colorFunc(["string", "int"], ((hex3, levels) => darken(asColor(hex3, "lighten"), -levels).hex));
 var MIX_PCT_MAX = 100;
 var MIX_RANGE = { min: 0, max: MIX_PCT_MAX, note: "0 = from, 100 = toward" };
 var mixFunc = colorFunc(["string", "string", "float"], ((fromHex, towardHex, pct) => blendRgb(asColor(fromHex, "mix"), asColor(towardHex, "mix"), asAmount(pct, "mix", "percentage", MIX_RANGE) / MIX_PCT_MAX).hex));
@@ -61185,10 +65139,9 @@ var RATIO_RANGE = {
   note: "4.5 = AA body text, 3 = AA large text"
 };
 var contrastOnFunc = colorFunc(["string"], ((bgHex) => contrastFor(asColor(bgHex, "contrastOn")).hex));
-var TRUECOLOR = { depth: ColorDepth.TRUECOLOR };
-var readableOnFunc = (drawnAt) => colorFunc(["string", "string", "float"], ((fgHex, bgHex, ratio) => {
+var ensureContrastFunc = (drawnAt) => colorFunc(["string", "string", "float"], ((fgHex, bgHex, ratio) => {
   const { depth, terminal } = drawnAt();
-  return ensureContrast(asColor(fgHex, "readableOn"), asColor(bgHex, "readableOn"), asAmount(ratio, "readableOn", "ratio", RATIO_RANGE), depth, void 0, terminal).hex;
+  return ensureContrast(asColor(fgHex, "ensureContrast"), asColor(bgHex, "ensureContrast"), asAmount(ratio, "ensureContrast", "ratio", RATIO_RANGE), depth, void 0, terminal).hex;
 }));
 var OKLCH_AXIS_FUNCS = {
   hueShift: "shiftHue",
@@ -61200,28 +65153,28 @@ function oklchAxisFuncs() {
   const out = {};
   for (const [axis, funcName] of Object.entries(OKLCH_AXIS_FUNCS)) {
     const key = axis;
-    out[funcName] = colorFunc(["string", "float"], ((hex, amount) => {
+    out[funcName] = colorFunc(["string", "float"], ((hex3, amount) => {
       const themeKey = {
         ...IDENTITY,
         [key]: asAmount(amount, funcName, "amount")
       };
-      return Oklch.fromRgba(asColor(hex, funcName)).applyKey(themeKey).toRgba().hex;
+      return Oklch.fromRgba(asColor(hex3, funcName)).applyKey(themeKey).toRgba().hex;
     }));
   }
   return out;
 }
-function colorFuncs(drawnAt = () => TRUECOLOR) {
+function colorFuncs(drawnAt = () => DRAWN_AT_TRUECOLOR) {
   return {
     darken: darkenFunc,
     lighten: lightenFunc,
     mix: mixFunc,
     contrastOn: contrastOnFunc,
-    readableOn: readableOnFunc(drawnAt),
+    ensureContrast: ensureContrastFunc(drawnAt),
     ...oklchAxisFuncs()
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
 init_globals();
 function colorStops(tail, palette) {
   if (tail.length % 2 !== 0) {
@@ -61236,7 +65189,8 @@ function colorStops(tail, palette) {
   }
   return stops;
 }
-function paletteFuncs(getPalette) {
+function paletteFuncs(getPalette, place = {}) {
+  const { fit = () => slide, drawnAt = () => DRAWN_AT_TRUECOLOR } = place;
   const colorFunc2 = {
     fn: ((ref) => resolveColorRef(getPalette(), ref).hex),
     argTypes: ["string"],
@@ -61244,26 +65198,45 @@ function paletteFuncs(getPalette) {
     returnType: "string"
   };
   const rampFunc = {
-    fn: ((value, ease, ...tail) => new ColorRamp(parseEase(ease), colorStops(tail, getPalette())).at(value).hex),
+    fn: ((value, ease, ...tail) => new ColorRamp(parseEasing(ease), colorStops(tail, getPalette())).at(value).hex),
     argTypes: ["float", "string"],
     arity: { kind: "alternating", minimum: 4 },
     returnType: "string"
   };
-  return { color: colorFunc2, ramp: rampFunc };
+  const textOnFunc = {
+    fn: ((intent, groundHex) => {
+      if (!isTextIntent(intent)) {
+        throw new RangeError(`textOn: ${JSON.stringify(intent)} is not a text intent \u2014 one of ${TEXT_INTENTS.map((i) => JSON.stringify(i)).join(", ")}`);
+      }
+      return textOn(getPalette(), intent, asColor(groundHex, "textOn"), { fit: fit(), drawnAt: drawnAt() }).hex;
+    }),
+    argTypes: ["string", "string"],
+    arity: { kind: "exact" },
+    returnType: "string"
+  };
+  return { color: colorFunc2, ramp: rampFunc, textOn: textOnFunc };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
 init_globals();
+var ValidityMark = class {
+  validity;
+  frame;
+  constructor(validity, frame2) {
+    this.validity = validity;
+    this.frame = frame2;
+  }
+};
 var HOST_CLOCK = Timeline.play(0);
 function pairs(what, tail, value) {
   if (tail.length % 2 !== 0) {
-    throw new RangeError(`last hold (${String(tail[tail.length - 1])} s) has no ${what} \u2014 the arguments are <seconds> <${what}> pairs`);
+    throw new RangeError(`last step (${String(tail[tail.length - 1])} s) has no ${what} \u2014 the arguments are <seconds> <${what}> pairs`);
   }
   const paired = [];
   for (let i = 0; i < tail.length; i += 2) {
     const seconds = tail[i];
     if (!Number.isFinite(seconds) || seconds <= 0) {
-      throw new RangeError(`hold ${i / 2} must be a positive number of seconds, got ${seconds}`);
+      throw new RangeError(`step ${i / 2} must be a positive number of seconds, got ${seconds}`);
     }
     paired.push({ seconds, value: value(tail[i + 1]) });
   }
@@ -61282,22 +65255,18 @@ function glyphEffect(name) {
   }
   return GLYPH_EFFECTS[name];
 }
-function animationFuncs(frame2, options = {}) {
+function withAnimation(config, frame2, options = {}) {
   const timeline = options.timeline ?? (() => HOST_CLOCK);
-  const drawing2 = (what, animation, at) => [Timeline.run(timeline(), animation), finiteTime(what, at.time)];
-  const now3 = (what, animation) => {
-    const at = frame2();
-    const [drawn, t2] = drawing2(what, animation, at);
-    const shown = shownAt(drawn, t2, at);
-    at.onHold?.(holdOf(shown, t2));
-    return shown.value;
+  const drawn = (what, animation2, at) => {
+    const t2 = finiteTime(what, at.time);
+    const shown = shownAt(Timeline.run(timeline(), animation2), t2, at);
+    return marked(shown.value, new ValidityMark(validityOf(shown, t2), at));
   };
-  const startedAt = (start, animation) => Timeline.run(Timeline.play(start), animation);
+  const startedAt = (start, animation2) => Timeline.run(Timeline.play(start), animation2);
   const framesFunc = {
     fn: ((...tail) => {
       const frames = pairs("frame", tail, asFragment).map(({ seconds, value }) => ({ seconds, text: value }));
-      const at = frame2();
-      return textFrameAt(...drawing2("frames", new FrameSequence(frames), at), at);
+      return drawn("frames", new FrameSequence(frames), frame2());
     }),
     argTypes: ["float", "liftable"],
     arity: { kind: "alternating", minimum: 2 },
@@ -61306,20 +65275,20 @@ function animationFuncs(frame2, options = {}) {
   const steppedFunc = {
     fn: ((...tail) => {
       const steps2 = pairs("color", tail, (v) => asColor(v, "stepped"));
-      return steps2[now3("stepped", beat(steps2.map((step4) => step4.seconds)))].value.hex;
+      return drawn("stepped", Animation.map(stepSequence(steps2.map((s) => s.seconds)), (step4) => steps2[step4].value.hex), frame2());
     }),
     argTypes: ["float", "string"],
     arity: { kind: "alternating", minimum: 2 },
     returnType: "string"
   };
   const tweenFunc = {
-    fn: ((seconds, ease, start, from, to) => now3("tween", startedAt(start, tween(from, to, { seconds, ease: parseEase(ease) })))),
+    fn: ((seconds, ease, start, from, to) => drawn("tween", startedAt(start, tween(from, to, { seconds, ease: parseEasing(ease) })), frame2())),
     argTypes: ["float", "string", "float", "float", "float"],
     arity: { kind: "exact" },
     returnType: "float"
   };
   const loopFunc = {
-    fn: ((seconds, start) => now3("loop", startedAt(start, Animation.continuous(Phase.loop(seconds))))),
+    fn: ((seconds, start) => drawn("loop", startedAt(start, Animation.continuous(WrapMode.loop(seconds))), frame2())),
     argTypes: ["float", "float"],
     arity: { kind: "exact" },
     returnType: "float"
@@ -61331,16 +65300,49 @@ function animationFuncs(frame2, options = {}) {
       const key = fragment.plain;
       const at = frame2();
       const reglyphed = reglyphText(fragment, make({ z: cellSeed(key, 0, 0) }), { key, asciiOnly: at.asciiOnly === true });
-      return textFrameAt(...drawing2("glyphs", startedAt(start, reglyphed), at), at);
+      return drawn("glyphs", startedAt(start, reglyphed), at);
     }),
     argTypes: ["string", "float", "liftable"],
     arity: { kind: "exact" },
     returnType: "T"
   };
-  return { frames: framesFunc, stepped: steppedFunc, tween: tweenFunc, loop: loopFunc, glyphs: glyphsFunc };
+  const funcs = { frames: framesFunc, stepped: steppedFunc, tween: tweenFunc, loop: loopFunc, glyphs: glyphsFunc };
+  const taken2 = Object.keys(funcs).filter((name) => Object.hasOwn(config.funcs ?? {}, name));
+  if (taken2.length > 0) {
+    throw new RangeError(`withAnimation registers ${taken2.join(", ")}, already in config.funcs`);
+  }
+  const validityMarks = (marks) => [...marks].filter((mark2) => mark2 instanceof ValidityMark);
+  const stamped = (fragment, marks) => {
+    const marked2 = validityMarks(marks);
+    if (marked2.length === 0)
+      return fragment;
+    const result = fragment.copy();
+    result.style = marked2.reduce((style, mark2) => layerStyle(style, stampValidity(mark2.validity)), fragment.style);
+    return result;
+  };
+  const told = (marks) => {
+    for (const mark2 of validityMarks(marks))
+      mark2.frame.onValidity?.(mark2.validity);
+  };
+  const emitted2 = config.emitted ?? ((fragment) => fragment);
+  const decided = config.decided ?? (() => {
+  });
+  return {
+    ...config,
+    funcs: { ...config.funcs, ...funcs },
+    emitted: (fragment, marks) => stamped(emitted2(fragment, marks), marks),
+    // `finally`: a consumer hook that throws still leaves the frame told its validity intervals.
+    decided: (marks) => {
+      try {
+        decided(marks);
+      } finally {
+        told(marks);
+      }
+    }
+  };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.27.0_patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066_dd8c664cec18b5c0a84b7df53db74d4c/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 function richTextFuncs(drawnAt) {
   return { ...richTextStyleFuncs(), ...colorFuncs(drawnAt) };
 }
@@ -61693,7 +65695,7 @@ init_globals();
 // src/utils/calendar.ts
 init_globals();
 
-// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=da09719132e2c4f27dccf000104afa3b8bb280b123c4ab2defe854f471f65cca/node_modules/@formatjs/intl-datetimeformat/index.js
+// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc/node_modules/@formatjs/intl-datetimeformat/index.js
 init_globals();
 
 // node_modules/.pnpm/@formatjs+intl-localematcher@0.10.3/node_modules/@formatjs/intl-localematcher/index.js
@@ -64584,7 +68586,7 @@ function FilterLocales(availableLocales, requestedLocales, matcher, includeHostL
   return subset;
 }
 
-// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=da09719132e2c4f27dccf000104afa3b8bb280b123c4ab2defe854f471f65cca/node_modules/@formatjs/intl-datetimeformat/index.js
+// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc/node_modules/@formatjs/intl-datetimeformat/index.js
 var fallbackRealm = globalThis;
 var fallbackDescription = "IntlLegacyConstructedSymbol";
 var fallbackStorageName = "@formatjs/intlFallbackSymbol";
@@ -68178,7 +72180,7 @@ function gregorianFields(formatter, epoch) {
     minute: MinFromTime(local),
     second: SecFromTime(local),
     ms: msFromTime(local),
-    offsetMinutes: Math.trunc(offset / 6e4)
+    offsetSeconds: offset / 1e3
   };
 }
 var intervalCandidates = /* @__PURE__ */ new WeakMap();
@@ -68507,13 +72509,13 @@ try {
 } catch {
 }
 
-// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=da09719132e2c4f27dccf000104afa3b8bb280b123c4ab2defe854f471f65cca/node_modules/@formatjs/intl-datetimeformat/locale-data/en.js
+// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc/node_modules/@formatjs/intl-datetimeformat/locale-data/en.js
 init_globals();
 var loadEnglish = () => (function(data) {
   DateTimeFormat.__addLocaleData(data);
 })(JSON.parse(`{"data":{"am":"AM","pm":"PM","dayPeriods":{"narrow":{"midnight":"mi","am":"a","am-alt-variant":"am","noon":"n","pm":"p","pm-alt-variant":"pm","morning1":"in the morning","afternoon1":"in the afternoon","evening1":"in the evening","night1":"at night"},"short":{"midnight":"midnight","am":"AM","am-alt-variant":"am","noon":"noon","pm":"PM","pm-alt-variant":"pm","morning1":"in the morning","afternoon1":"in the afternoon","evening1":"in the evening","night1":"at night"},"long":{"midnight":"midnight","am":"AM","am-alt-variant":"am","noon":"noon","pm":"PM","pm-alt-variant":"pm","morning1":"in the morning","afternoon1":"in the afternoon","evening1":"in the evening","night1":"at night"}},"dayPeriodRules":[{"name":"afternoon1","from":43200000,"before":64800000},{"name":"evening1","from":64800000,"before":75600000},{"name":"morning1","from":0,"before":43200000},{"name":"night1","from":75600000,"before":86400000},{"name":"noon","at":43200000}],"weekday":{"narrow":["S","M","T","W","T","F","S"],"short":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"long":["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]},"era":{"narrow":{"BC":"B","AD":"A"},"short":{"BC":"BC","AD":"AD"},"long":{"BC":"Before Christ","AD":"Anno Domini"}},"month":{"narrow":["J","F","M","A","M","J","J","A","S","O","N","D"],"short":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"long":["January","February","March","April","May","June","July","August","September","October","November","December"]},"timeZoneName":{"Africa/Abidjan":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"C\xF4te d\u2019Ivoire Time"},"Africa/Accra":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Ghana Time"},"Africa/Addis_Ababa":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Ethiopia Time"},"Africa/Algiers":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Algeria Time"},"Africa/Asmera":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Eritrea Time"},"Africa/Bamako":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Mali Time"},"Africa/Bangui":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Central African Republic Time"},"Africa/Banjul":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Banjul Time"},"Africa/Bissau":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Guinea-Bissau Time"},"Africa/Blantyre":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Malawi Time"},"Africa/Brazzaville":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Congo - Brazzaville Time"},"Africa/Bujumbura":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Burundi Time"},"Africa/Cairo":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Egypt Time"},"Africa/Casablanca":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Morocco Time"},"Africa/Ceuta":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Ceuta Time"},"Africa/Conakry":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Guinea Time"},"Africa/Dakar":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Senegal Time"},"Africa/Dar_es_Salaam":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Tanzania Time"},"Africa/Djibouti":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Djibouti Time"},"Africa/Douala":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Cameroon Time"},"Africa/El_Aaiun":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Western Sahara Time"},"Africa/Freetown":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Sierra Leone Time"},"Africa/Gaborone":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Botswana Time"},"Africa/Harare":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Zimbabwe Time"},"Africa/Johannesburg":{"long":["South Africa Standard Time","South Africa Standard Time"],"longGeneric":"South Africa Standard Time","shortGeneric":"South Africa Time"},"Africa/Juba":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"South Sudan Time"},"Africa/Kampala":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Uganda Time"},"Africa/Khartoum":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Sudan Time"},"Africa/Kigali":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Rwanda Time"},"Africa/Kinshasa":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Kinshasa Time"},"Africa/Lagos":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Nigeria Time"},"Africa/Libreville":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Gabon Time"},"Africa/Lome":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Togo Time"},"Africa/Luanda":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Angola Time"},"Africa/Lubumbashi":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Lubumbashi Time"},"Africa/Lusaka":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Zambia Time"},"Africa/Malabo":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Equatorial Guinea Time"},"Africa/Maputo":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Mozambique Time"},"Africa/Maseru":{"long":["South Africa Standard Time","South Africa Standard Time"],"longGeneric":"South Africa Standard Time","shortGeneric":"Lesotho Time"},"Africa/Mbabane":{"long":["South Africa Standard Time","South Africa Standard Time"],"longGeneric":"South Africa Standard Time","shortGeneric":"Eswatini Time"},"Africa/Mogadishu":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Somalia Time"},"Africa/Monrovia":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Liberia Time"},"Africa/Nairobi":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Kenya Time"},"Africa/Ndjamena":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Chad Time"},"Africa/Niamey":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Niger Time"},"Africa/Nouakchott":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Mauritania Time"},"Africa/Ouagadougou":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Burkina Faso Time"},"Africa/Porto-Novo":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Benin Time"},"Africa/Sao_Tome":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"S\xE3o Tom\xE9 & Pr\xEDncipe Time"},"Africa/Tripoli":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Libya Time"},"Africa/Tunis":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Tunisia Time"},"Africa/Windhoek":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Namibia Time"},"America/Adak":{"long":["Hawaii-Aleutian Standard Time","Hawaii-Aleutian Daylight Time"],"short":["HAST","HADT"],"longGeneric":"Hawaii-Aleutian Time","shortGeneric":"HAT"},"America/Anchorage":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/Anguilla":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Antigua":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Araguaina":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Aragua\xEDna Time"},"America/Aruba":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Asuncion":{"long":["Paraguay Standard Time","Paraguay Summer Time"],"longGeneric":"Paraguay Time","shortGeneric":"Paraguay Time"},"America/Bahia":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Bahia Time"},"America/Bahia_Banderas":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Barbados":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Belem":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Bel\xE9m Time"},"America/Belize":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Blanc-Sablon":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Boa_Vista":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Boa Vista Time"},"America/Bogota":{"long":["Colombia Standard Time","Colombia Summer Time"],"longGeneric":"Colombia Time","shortGeneric":"Colombia Time"},"America/Boise":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Buenos_Aires":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Buenos Aires Time"},"America/Cambridge_Bay":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Campo_Grande":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Campo Grande Time"},"America/Cancun":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Caracas":{"long":["Venezuela Time","Venezuela Time"],"longGeneric":"Venezuela Time","shortGeneric":"Venezuela Time"},"America/Catamarca":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Catamarca Time"},"America/Cayenne":{"long":["French Guiana Time","French Guiana Time"],"longGeneric":"French Guiana Time","shortGeneric":"French Guiana Time"},"America/Cayman":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Chicago":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Chihuahua":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Ciudad_Juarez":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Coral_Harbour":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Cordoba":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"C\xF3rdoba Time"},"America/Costa_Rica":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Coyhaique":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Coyhaique Time"},"America/Creston":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Cuiaba":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Cuiab\xE1 Time"},"America/Curacao":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Danmarkshavn":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Danmarkshavn Time"},"America/Dawson":{"long":["Yukon Time","Yukon Time"],"longGeneric":"Yukon Time","shortGeneric":"Dawson Time"},"America/Dawson_Creek":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Denver":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Detroit":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Dominica":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Edmonton":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Eirunepe":{"long":["Acre Standard Time","Acre Summer Time"],"longGeneric":"Acre Time","shortGeneric":"Eirunep\xE9 Time"},"America/El_Salvador":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Fort_Nelson":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Fortaleza":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Fortaleza Time"},"America/Glace_Bay":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Godthab":{"long":["Greenland Standard Time","Greenland Summer Time"],"longGeneric":"Greenland Time","shortGeneric":"Nuuk Time"},"America/Goose_Bay":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Grand_Turk":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Grenada":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Guadeloupe":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Guatemala":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Guayaquil":{"long":["Ecuador Time","Ecuador Time"],"longGeneric":"Ecuador Time","shortGeneric":"Ecuador Time"},"America/Guyana":{"long":["Guyana Time","Guyana Time"],"longGeneric":"Guyana Time","shortGeneric":"Guyana Time"},"America/Halifax":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Havana":{"long":["Cuba Standard Time","Cuba Daylight Time"],"longGeneric":"Cuba Time","shortGeneric":"Cuba Time"},"America/Hermosillo":{"long":["Mexican Pacific Standard Time","Mexican Pacific Daylight Time"],"longGeneric":"Mexican Pacific Time","shortGeneric":"Hermosillo Time"},"America/Indianapolis":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Inuvik":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Iqaluit":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Jamaica":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Jujuy":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Jujuy Time"},"America/Juneau":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/Kralendijk":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/La_Paz":{"long":["Bolivia Time","Bolivia Time"],"longGeneric":"Bolivia Time","shortGeneric":"Bolivia Time"},"America/Lima":{"long":["Peru Standard Time","Peru Summer Time"],"longGeneric":"Peru Time","shortGeneric":"Peru Time"},"America/Los_Angeles":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Louisville":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Lower_Princes":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Maceio":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Macei\xF3 Time"},"America/Managua":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Manaus":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Manaus Time"},"America/Marigot":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Martinique":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Matamoros":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Mazatlan":{"long":["Mexican Pacific Standard Time","Mexican Pacific Daylight Time"],"longGeneric":"Mexican Pacific Time","shortGeneric":"Mazatl\xE1n Time"},"America/Mendoza":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Mendoza Time"},"America/Menominee":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Merida":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Metlakatla":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/Mexico_City":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Miquelon":{"long":["St. Pierre & Miquelon Standard Time","St. Pierre & Miquelon Daylight Time"],"longGeneric":"St. Pierre & Miquelon Time","shortGeneric":"St. Pierre & Miquelon Time"},"America/Moncton":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Monterrey":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Montevideo":{"long":["Uruguay Standard Time","Uruguay Summer Time"],"longGeneric":"Uruguay Time","shortGeneric":"Uruguay Time"},"America/Montserrat":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Nassau":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/New_York":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Nome":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/Noronha":{"long":["Fernando de Noronha Standard Time","Fernando de Noronha Summer Time"],"longGeneric":"Fernando de Noronha Time","shortGeneric":"Fernando de Noronha Time"},"America/Ojinaga":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Panama":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Paramaribo":{"long":["Suriname Time","Suriname Time"],"longGeneric":"Suriname Time","shortGeneric":"Suriname Time"},"America/Phoenix":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Port_of_Spain":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Port-au-Prince":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Porto_Velho":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Porto Velho Time"},"America/Puerto_Rico":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Punta_Arenas":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Punta Arenas Time"},"America/Rankin_Inlet":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Recife":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Recife Time"},"America/Regina":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Resolute":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Rio_Branco":{"long":["Acre Standard Time","Acre Summer Time"],"longGeneric":"Acre Time","shortGeneric":"Rio Branco Time"},"America/Santarem":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Santar\xE9m Time"},"America/Santiago":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Chile Time"},"America/Santo_Domingo":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Sao_Paulo":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"S\xE3o Paulo Time"},"America/Scoresbysund":{"long":["Greenland Standard Time","Greenland Summer Time"],"longGeneric":"Greenland Time","shortGeneric":"Ittoqqortoormiit Time"},"America/Sitka":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/St_Barthelemy":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/St_Johns":{"long":["Newfoundland Standard Time","Newfoundland Daylight Time"],"longGeneric":"Newfoundland Time","shortGeneric":"St. John\u2019s Time"},"America/St_Kitts":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/St_Lucia":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/St_Thomas":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/St_Vincent":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Swift_Current":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Tegucigalpa":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Thule":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Tijuana":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Toronto":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Tortola":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Vancouver":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Whitehorse":{"long":["Yukon Time","Yukon Time"],"longGeneric":"Yukon Time","shortGeneric":"Whitehorse Time"},"America/Winnipeg":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Yakutat":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"Antarctica/Casey":{"long":["Australian Western Standard Time","Australian Western Daylight Time"],"longGeneric":"Australian Western Time","shortGeneric":"Casey Station Time"},"Antarctica/Davis":{"long":["Davis Time","Davis Time"],"longGeneric":"Davis Time","shortGeneric":"Davis Time"},"Antarctica/DumontDUrville":{"long":["Dumont d\u2019Urville Time","Dumont d\u2019Urville Time"],"longGeneric":"Dumont d\u2019Urville Time","shortGeneric":"Dumont d\u2019Urville Station Time"},"Antarctica/Macquarie":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Macquarie Island Time"},"Antarctica/Mawson":{"long":["Mawson Time","Mawson Time"],"longGeneric":"Mawson Time","shortGeneric":"Mawson Station Time"},"Antarctica/McMurdo":{"long":["New Zealand Standard Time","New Zealand Daylight Time"],"longGeneric":"New Zealand Time","shortGeneric":"McMurdo Station Time"},"Antarctica/Palmer":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Palmer Land Time"},"Antarctica/Rothera":{"long":["Rothera Time","Rothera Time"],"longGeneric":"Rothera Time","shortGeneric":"Rothera Station Time"},"Antarctica/Syowa":{"long":["Syowa Time","Syowa Time"],"longGeneric":"Syowa Time","shortGeneric":"Showa Station Time"},"Antarctica/Troll":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Troll Station Time"},"Antarctica/Vostok":{"long":["Vostok Time","Vostok Time"],"longGeneric":"Vostok Time","shortGeneric":"Vostok Station Time"},"Arctic/Longyearbyen":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Svalbard & Jan Mayen Time"},"Asia/Aden":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Yemen Time"},"Asia/Almaty":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Almaty Time"},"Asia/Amman":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Jordan Time"},"Asia/Anadyr":{"long":["Kamchatka Standard Time","Kamchatka Summer Time"],"longGeneric":"Kamchatka Time","shortGeneric":"Anadyr Time"},"Asia/Aqtau":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Aktau Time"},"Asia/Aqtobe":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Aqtobe Time"},"Asia/Ashgabat":{"long":["Turkmenistan Standard Time","Turkmenistan Summer Time"],"longGeneric":"Turkmenistan Time","shortGeneric":"Turkmenistan Time"},"Asia/Atyrau":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Atyrau Time"},"Asia/Baghdad":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Iraq Time"},"Asia/Bahrain":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Bahrain Time"},"Asia/Baku":{"long":["Azerbaijan Standard Time","Azerbaijan Summer Time"],"longGeneric":"Azerbaijan Time","shortGeneric":"Azerbaijan Time"},"Asia/Bangkok":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Thailand Time"},"Asia/Barnaul":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Barnaul Time"},"Asia/Beirut":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Lebanon Time"},"Asia/Bishkek":{"long":["Kyrgyzstan Time","Kyrgyzstan Time"],"longGeneric":"Kyrgyzstan Time","shortGeneric":"Kyrgyzstan Time"},"Asia/Brunei":{"long":["Brunei Time","Brunei Time"],"longGeneric":"Brunei Time","shortGeneric":"Brunei Time"},"Asia/Calcutta":{"long":["India Standard Time","India Standard Time"],"longGeneric":"India Standard Time","shortGeneric":"India Time"},"Asia/Chita":{"long":["Yakutsk Standard Time","Yakutsk Summer Time"],"longGeneric":"Yakutsk Time","shortGeneric":"Chita Time"},"Asia/Colombo":{"long":["India Standard Time","India Standard Time"],"longGeneric":"India Standard Time","shortGeneric":"Sri Lanka Time"},"Asia/Damascus":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Syria Time"},"Asia/Dhaka":{"long":["Bangladesh Standard Time","Bangladesh Summer Time"],"longGeneric":"Bangladesh Time","shortGeneric":"Bangladesh Time"},"Asia/Dili":{"long":["Timor-Leste Time","Timor-Leste Time"],"longGeneric":"Timor-Leste Time","shortGeneric":"Timor-Leste Time"},"Asia/Dubai":{"long":["Gulf Standard Time","Gulf Standard Time"],"longGeneric":"Gulf Standard Time","shortGeneric":"United Arab Emirates Time"},"Asia/Dushanbe":{"long":["Tajikistan Time","Tajikistan Time"],"longGeneric":"Tajikistan Time","shortGeneric":"Tajikistan Time"},"Asia/Famagusta":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Famagusta Time"},"Asia/Gaza":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Gaza Time"},"Asia/Hebron":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Hebron Time"},"Asia/Hong_Kong":{"long":["Hong Kong Standard Time","Hong Kong Summer Time"],"longGeneric":"Hong Kong Time","shortGeneric":"Hong Kong SAR China Time"},"Asia/Hovd":{"long":["Khovd Standard Time","Khovd Summer Time"],"longGeneric":"Khovd Time","shortGeneric":"Khovd Time"},"Asia/Irkutsk":{"long":["Irkutsk Standard Time","Irkutsk Summer Time"],"longGeneric":"Irkutsk Time","shortGeneric":"Irkutsk Time"},"Asia/Jakarta":{"long":["Western Indonesia Time","Western Indonesia Time"],"longGeneric":"Western Indonesia Time","shortGeneric":"Jakarta Time"},"Asia/Jayapura":{"long":["Eastern Indonesia Time","Eastern Indonesia Time"],"longGeneric":"Eastern Indonesia Time","shortGeneric":"Jayapura Time"},"Asia/Jerusalem":{"long":["Israel Standard Time","Israel Daylight Time"],"longGeneric":"Israel Time","shortGeneric":"Israel Time"},"Asia/Kabul":{"long":["Afghanistan Time","Afghanistan Time"],"longGeneric":"Afghanistan Time","shortGeneric":"Afghanistan Time"},"Asia/Kamchatka":{"long":["Kamchatka Standard Time","Kamchatka Summer Time"],"longGeneric":"Kamchatka Time","shortGeneric":"Kamchatka Time"},"Asia/Karachi":{"long":["Pakistan Standard Time","Pakistan Summer Time"],"longGeneric":"Pakistan Time","shortGeneric":"Pakistan Time"},"Asia/Katmandu":{"long":["Nepal Time","Nepal Time"],"longGeneric":"Nepal Time","shortGeneric":"Nepal Time"},"Asia/Khandyga":{"long":["Yakutsk Standard Time","Yakutsk Summer Time"],"longGeneric":"Yakutsk Time","shortGeneric":"Khandyga Time"},"Asia/Krasnoyarsk":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Krasnoyarsk Time"},"Asia/Kuala_Lumpur":{"long":["Malaysia Time","Malaysia Time"],"longGeneric":"Malaysia Time","shortGeneric":"Malaysia Time"},"Asia/Kuching":{"long":["Malaysia Time","Malaysia Time"],"longGeneric":"Malaysia Time","shortGeneric":"Kuching Time"},"Asia/Kuwait":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Kuwait Time"},"Asia/Macau":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"Macao SAR China Time"},"Asia/Magadan":{"long":["Magadan Standard Time","Magadan Summer Time"],"longGeneric":"Magadan Time","shortGeneric":"Magadan Time"},"Asia/Makassar":{"long":["Central Indonesia Time","Central Indonesia Time"],"longGeneric":"Central Indonesia Time","shortGeneric":"Makassar Time"},"Asia/Manila":{"long":["Philippine Standard Time","Philippine Summer Time"],"longGeneric":"Philippine Time","shortGeneric":"Philippines Time"},"Asia/Muscat":{"long":["Gulf Standard Time","Gulf Standard Time"],"longGeneric":"Gulf Standard Time","shortGeneric":"Oman Time"},"Asia/Nicosia":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Nicosia Time"},"Asia/Novokuznetsk":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Novokuznetsk Time"},"Asia/Novosibirsk":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Novosibirsk Time"},"Asia/Omsk":{"long":["Omsk Standard Time","Omsk Summer Time"],"longGeneric":"Omsk Time","shortGeneric":"Omsk Time"},"Asia/Oral":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Oral Time"},"Asia/Phnom_Penh":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Cambodia Time"},"Asia/Pontianak":{"long":["Western Indonesia Time","Western Indonesia Time"],"longGeneric":"Western Indonesia Time","shortGeneric":"Pontianak Time"},"Asia/Pyongyang":{"long":["Korean Standard Time","Korean Daylight Time"],"longGeneric":"Korean Time","shortGeneric":"North Korea Time"},"Asia/Qatar":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Qatar Time"},"Asia/Qostanay":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Kostanay Time"},"Asia/Qyzylorda":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Kyzylorda Time"},"Asia/Rangoon":{"long":["Myanmar Time","Myanmar Time"],"longGeneric":"Myanmar Time","shortGeneric":"Myanmar (Burma) Time"},"Asia/Riyadh":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Saudi Arabia Time"},"Asia/Saigon":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Vietnam Time"},"Asia/Sakhalin":{"long":["Magadan Standard Time","Magadan Summer Time"],"longGeneric":"Magadan Time","shortGeneric":"Sakhalin Time"},"Asia/Samarkand":{"long":["Uzbekistan Standard Time","Uzbekistan Summer Time"],"longGeneric":"Uzbekistan Time","shortGeneric":"Samarkand Time"},"Asia/Seoul":{"long":["Korean Standard Time","Korean Daylight Time"],"longGeneric":"Korean Time","shortGeneric":"South Korea Time"},"Asia/Shanghai":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"Asia/Singapore":{"long":["Singapore Standard Time","Singapore Standard Time"],"longGeneric":"Singapore Standard Time","shortGeneric":"Singapore Time"},"Asia/Srednekolymsk":{"long":["Magadan Standard Time","Magadan Summer Time"],"longGeneric":"Magadan Time","shortGeneric":"Srednekolymsk Time"},"Asia/Taipei":{"long":["Taiwan Standard Time","Taiwan Daylight Time"],"longGeneric":"Taiwan Time","shortGeneric":"Taiwan Time"},"Asia/Tashkent":{"long":["Uzbekistan Standard Time","Uzbekistan Summer Time"],"longGeneric":"Uzbekistan Time","shortGeneric":"Uzbekistan Time"},"Asia/Tbilisi":{"long":["Georgia Standard Time","Georgia Summer Time"],"longGeneric":"Georgia Time","shortGeneric":"Georgia Time"},"Asia/Tehran":{"long":["Iran Standard Time","Iran Daylight Time"],"longGeneric":"Iran Time","shortGeneric":"Iran Time"},"Asia/Thimphu":{"long":["Bhutan Time","Bhutan Time"],"longGeneric":"Bhutan Time","shortGeneric":"Bhutan Time"},"Asia/Tokyo":{"long":["Japan Standard Time","Japan Daylight Time"],"longGeneric":"Japan Time","shortGeneric":"Japan Time"},"Asia/Tomsk":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Tomsk Time"},"Asia/Ulaanbaatar":{"long":["Ulaanbaatar Standard Time","Ulaanbaatar Summer Time"],"longGeneric":"Ulaanbaatar Time","shortGeneric":"Ulaanbaatar Time"},"Asia/Urumqi":{"long":["\xDCr\xFCmqi Time","\xDCr\xFCmqi Time"],"longGeneric":"\xDCr\xFCmqi Time","shortGeneric":"\xDCr\xFCmqi Time"},"Asia/Ust-Nera":{"long":["Vladivostok Standard Time","Vladivostok Summer Time"],"longGeneric":"Vladivostok Time","shortGeneric":"Ust-Nera Time"},"Asia/Vientiane":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Laos Time"},"Asia/Vladivostok":{"long":["Vladivostok Standard Time","Vladivostok Summer Time"],"longGeneric":"Vladivostok Time","shortGeneric":"Vladivostok Time"},"Asia/Yakutsk":{"long":["Yakutsk Standard Time","Yakutsk Summer Time"],"longGeneric":"Yakutsk Time","shortGeneric":"Yakutsk Time"},"Asia/Yekaterinburg":{"long":["Yekaterinburg Standard Time","Yekaterinburg Summer Time"],"longGeneric":"Yekaterinburg Time","shortGeneric":"Yekaterinburg Time"},"Asia/Yerevan":{"long":["Armenia Standard Time","Armenia Summer Time"],"longGeneric":"Armenia Time","shortGeneric":"Armenia Time"},"Atlantic/Azores":{"long":["Azores Standard Time","Azores Summer Time"],"longGeneric":"Azores Time","shortGeneric":"Azores Time"},"Atlantic/Bermuda":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"Atlantic/Canary":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Canaries Time"},"Atlantic/Cape_Verde":{"long":["Cape Verde Standard Time","Cape Verde Summer Time"],"longGeneric":"Cape Verde Time","shortGeneric":"Cape Verde Time"},"Atlantic/Faeroe":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Faroe Islands Time"},"Atlantic/Madeira":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Madeira Time"},"Atlantic/Reykjavik":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Iceland Time"},"Atlantic/South_Georgia":{"long":["South Georgia Time","South Georgia Time"],"longGeneric":"South Georgia Time","shortGeneric":"South Georgia & South Sandwich Islands Time"},"Atlantic/St_Helena":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"St. Helena, Ascension & Tristan da Cunha Time"},"Atlantic/Stanley":{"long":["Falkland Islands Standard Time","Falkland Islands Summer Time"],"longGeneric":"Falkland Islands Time","shortGeneric":"Falkland Islands Time"},"Australia/Adelaide":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Adelaide Time"},"Australia/Brisbane":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Brisbane Time"},"Australia/Broken_Hill":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Broken Hill Time"},"Australia/Darwin":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Darwin Time"},"Australia/Eucla":{"long":["Australian Central Western Standard Time","Australian Central Western Daylight Time"],"longGeneric":"Australian Central Western Time","shortGeneric":"Eucla Time"},"Australia/Hobart":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Hobart Time"},"Australia/Lindeman":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Lindeman Time"},"Australia/Lord_Howe":{"long":["Lord Howe Standard Time","Lord Howe Daylight Time"],"longGeneric":"Lord Howe Time","shortGeneric":"Lord Howe Island Time"},"Australia/Melbourne":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Melbourne Time"},"Australia/Perth":{"long":["Australian Western Standard Time","Australian Western Daylight Time"],"longGeneric":"Australian Western Time","shortGeneric":"Perth Time"},"Australia/Sydney":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Sydney Time"},"Etc/GMT":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Europe/Amsterdam":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Netherlands Time"},"Europe/Andorra":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Andorra Time"},"Europe/Astrakhan":{"long":["Samara Standard Time","Samara Summer Time"],"longGeneric":"Samara Time","shortGeneric":"Astrakhan Time"},"Europe/Athens":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Greece Time"},"Europe/Belgrade":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Serbia Time"},"Europe/Berlin":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Germany Time"},"Europe/Bratislava":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Slovakia Time"},"Europe/Brussels":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Belgium Time"},"Europe/Bucharest":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Romania Time"},"Europe/Budapest":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Hungary Time"},"Europe/Busingen":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"B\xFCsingen Time"},"Europe/Chisinau":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Moldova Time"},"Europe/Copenhagen":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Denmark Time"},"Europe/Dublin":{"long":["Greenwich Mean Time","Irish Standard Time"],"longGeneric":"Irish Time","shortGeneric":"Ireland Time","longDaylight":"Irish Standard Time"},"Europe/Gibraltar":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Gibraltar Time"},"Europe/Guernsey":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"Guernsey Time","longDaylight":"British Summer Time"},"Europe/Helsinki":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Finland Time"},"Europe/Isle_of_Man":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"Isle of Man Time","longDaylight":"British Summer Time"},"Europe/Istanbul":{"long":["T\xFCrkiye Standard Time","T\xFCrkiye Summer Time"],"longGeneric":"T\xFCrkiye Time","shortGeneric":"T\xFCrkiye Time"},"Europe/Jersey":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"Jersey Time","longDaylight":"British Summer Time"},"Europe/Kaliningrad":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Kaliningrad Time"},"Europe/Kiev":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Ukraine Time"},"Europe/Kirov":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Kirov Time"},"Europe/Lisbon":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Portugal Time"},"Europe/Ljubljana":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Slovenia Time"},"Europe/London":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"United Kingdom Time","longDaylight":"British Summer Time"},"Europe/Luxembourg":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Luxembourg Time"},"Europe/Madrid":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Spain Time"},"Europe/Malta":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Malta Time"},"Europe/Mariehamn":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"\xC5land Islands Time"},"Europe/Minsk":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Belarus Time"},"Europe/Monaco":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Monaco Time"},"Europe/Moscow":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Moscow Time"},"Europe/Oslo":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Norway Time"},"Europe/Paris":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"France Time"},"Europe/Podgorica":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Montenegro Time"},"Europe/Prague":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Czechia Time"},"Europe/Riga":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Latvia Time"},"Europe/Rome":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Italy Time"},"Europe/Samara":{"long":["Samara Standard Time","Samara Summer Time"],"longGeneric":"Samara Time","shortGeneric":"Samara Time"},"Europe/San_Marino":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"San Marino Time"},"Europe/Sarajevo":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Bosnia & Herzegovina Time"},"Europe/Saratov":{"long":["Samara Standard Time","Samara Summer Time"],"longGeneric":"Samara Time","shortGeneric":"Saratov Time"},"Europe/Simferopol":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Simferopol Time"},"Europe/Skopje":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"North Macedonia Time"},"Europe/Sofia":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Bulgaria Time"},"Europe/Stockholm":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Sweden Time"},"Europe/Tallinn":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Estonia Time"},"Europe/Tirane":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Albania Time"},"Europe/Ulyanovsk":{"long":["Samara Standard Time","Samara Summer Time"],"longGeneric":"Samara Time","shortGeneric":"Ulyanovsk Time"},"Europe/Vaduz":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Liechtenstein Time"},"Europe/Vatican":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Vatican City Time"},"Europe/Vienna":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Austria Time"},"Europe/Vilnius":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Lithuania Time"},"Europe/Volgograd":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Volgograd Time"},"Europe/Warsaw":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Poland Time"},"Europe/Zagreb":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Croatia Time"},"Europe/Zurich":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Switzerland Time"},"Indian/Antananarivo":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Madagascar Time"},"Indian/Chagos":{"long":["Indian Ocean Time","Indian Ocean Time"],"longGeneric":"Indian Ocean Time","shortGeneric":"British Indian Ocean Territory Time"},"Indian/Christmas":{"long":["Christmas Island Time","Christmas Island Time"],"longGeneric":"Christmas Island Time","shortGeneric":"Christmas Island Time"},"Indian/Cocos":{"long":["Cocos Islands Time","Cocos Islands Time"],"longGeneric":"Cocos Islands Time","shortGeneric":"Cocos (Keeling) Islands Time"},"Indian/Comoro":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Comoros Time"},"Indian/Kerguelen":{"long":["French Southern Territories Time","French Southern Territories Time"],"longGeneric":"French Southern Territories Time","shortGeneric":"French Southern and Antarctic Lands Time"},"Indian/Mahe":{"long":["Seychelles Time","Seychelles Time"],"longGeneric":"Seychelles Time","shortGeneric":"Seychelles Time"},"Indian/Maldives":{"long":["Maldives Time","Maldives Time"],"longGeneric":"Maldives Time","shortGeneric":"Maldives Time"},"Indian/Mauritius":{"long":["Mauritius Standard Time","Mauritius Summer Time"],"longGeneric":"Mauritius Time","shortGeneric":"Mauritius Time"},"Indian/Mayotte":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Mayotte Time"},"Indian/Reunion":{"long":["R\xE9union Time","R\xE9union Time"],"longGeneric":"R\xE9union Time","shortGeneric":"R\xE9union Time"},"Pacific/Apia":{"long":["West Samoa Standard Time","West Samoa Daylight Time"],"longGeneric":"West Samoa Time","shortGeneric":"Samoa Time"},"Pacific/Auckland":{"long":["New Zealand Standard Time","New Zealand Daylight Time"],"longGeneric":"New Zealand Time","shortGeneric":"New Zealand Time"},"Pacific/Bougainville":{"long":["Papua New Guinea Time","Papua New Guinea Time"],"longGeneric":"Papua New Guinea Time","shortGeneric":"Bougainville Time"},"Pacific/Chatham":{"long":["Chatham Standard Time","Chatham Daylight Time"],"longGeneric":"Chatham Time","shortGeneric":"Chatham Islands Time"},"Pacific/Easter":{"long":["Easter Island Standard Time","Easter Island Summer Time"],"longGeneric":"Easter Island Time","shortGeneric":"Easter Island Time"},"Pacific/Efate":{"long":["Vanuatu Standard Time","Vanuatu Summer Time"],"longGeneric":"Vanuatu Time","shortGeneric":"Vanuatu Time"},"Pacific/Enderbury":{"long":["Phoenix Islands Time","Phoenix Islands Time"],"longGeneric":"Phoenix Islands Time","shortGeneric":"Canton Island Time"},"Pacific/Fakaofo":{"long":["Tokelau Time","Tokelau Time"],"longGeneric":"Tokelau Time","shortGeneric":"Tokelau Time"},"Pacific/Fiji":{"long":["Fiji Standard Time","Fiji Summer Time"],"longGeneric":"Fiji Time","shortGeneric":"Fiji Time"},"Pacific/Funafuti":{"long":["Tuvalu Time","Tuvalu Time"],"longGeneric":"Tuvalu Time","shortGeneric":"Tuvalu Time"},"Pacific/Galapagos":{"long":["Galapagos Time","Galapagos Time"],"longGeneric":"Galapagos Time","shortGeneric":"Gal\xE1pagos Islands Time"},"Pacific/Gambier":{"long":["Gambier Time","Gambier Time"],"longGeneric":"Gambier Time","shortGeneric":"Gambier Time"},"Pacific/Guadalcanal":{"long":["Solomon Islands Time","Solomon Islands Time"],"longGeneric":"Solomon Islands Time","shortGeneric":"Solomon Islands Time"},"Pacific/Guam":{"long":["Chamorro Standard Time","Chamorro Standard Time"],"longGeneric":"Chamorro Standard Time","shortGeneric":"Guam Time"},"Pacific/Honolulu":{"long":["Hawaii Time","Hawaii Time"],"short":["HST","HST"],"longGeneric":"Hawaii Time","shortGeneric":"Honolulu Time"},"Pacific/Kiritimati":{"long":["Line Islands Time","Line Islands Time"],"longGeneric":"Line Islands Time","shortGeneric":"Kiritimati Time"},"Pacific/Kosrae":{"long":["Kosrae Time","Kosrae Time"],"longGeneric":"Kosrae Time","shortGeneric":"Kosrae Time"},"Pacific/Kwajalein":{"long":["Marshall Islands Time","Marshall Islands Time"],"longGeneric":"Marshall Islands Time","shortGeneric":"Kwajalein Atoll Time"},"Pacific/Majuro":{"long":["Marshall Islands Time","Marshall Islands Time"],"longGeneric":"Marshall Islands Time","shortGeneric":"Marshall Islands Time"},"Pacific/Marquesas":{"long":["Marquesas Time","Marquesas Time"],"longGeneric":"Marquesas Time","shortGeneric":"Marquesas Islands Time"},"Pacific/Midway":{"long":["American Samoa Time","American Samoa Time"],"longGeneric":"American Samoa Time","shortGeneric":"Midway Atoll Time"},"Pacific/Nauru":{"long":["Nauru Time","Nauru Time"],"longGeneric":"Nauru Time","shortGeneric":"Nauru Time"},"Pacific/Niue":{"long":["Niue Time","Niue Time"],"longGeneric":"Niue Time","shortGeneric":"Niue Time"},"Pacific/Norfolk":{"long":["Norfolk Island Standard Time","Norfolk Island Daylight Time"],"longGeneric":"Norfolk Island Time","shortGeneric":"Norfolk Island Time"},"Pacific/Noumea":{"long":["New Caledonia Standard Time","New Caledonia Summer Time"],"longGeneric":"New Caledonia Time","shortGeneric":"New Caledonia Time"},"Pacific/Pago_Pago":{"long":["American Samoa Time","American Samoa Time"],"longGeneric":"American Samoa Time","shortGeneric":"American Samoa Time"},"Pacific/Palau":{"long":["Palau Time","Palau Time"],"longGeneric":"Palau Time","shortGeneric":"Palau Time"},"Pacific/Pitcairn":{"long":["Pitcairn Time","Pitcairn Time"],"longGeneric":"Pitcairn Time","shortGeneric":"Pitcairn Islands Time"},"Pacific/Ponape":{"long":["Pohnpei Time","Pohnpei Time"],"longGeneric":"Pohnpei Time","shortGeneric":"Pohnpei Time"},"Pacific/Port_Moresby":{"long":["Papua New Guinea Time","Papua New Guinea Time"],"longGeneric":"Papua New Guinea Time","shortGeneric":"Port Moresby Time"},"Pacific/Rarotonga":{"long":["Cook Islands Standard Time","Cook Islands Summer Time"],"longGeneric":"Cook Islands Time","shortGeneric":"Cook Islands Time"},"Pacific/Saipan":{"long":["Chamorro Standard Time","Chamorro Standard Time"],"longGeneric":"Chamorro Standard Time","shortGeneric":"Northern Mariana Islands Time"},"Pacific/Tahiti":{"long":["Tahiti Time","Tahiti Time"],"longGeneric":"Tahiti Time","shortGeneric":"Tahiti Time"},"Pacific/Tarawa":{"long":["Gilbert Islands Time","Gilbert Islands Time"],"longGeneric":"Gilbert Islands Time","shortGeneric":"Tarawa Time"},"Pacific/Tongatapu":{"long":["Tonga Standard Time","Tonga Summer Time"],"longGeneric":"Tonga Time","shortGeneric":"Tonga Time"},"Pacific/Truk":{"long":["Chuuk Time","Chuuk Time"],"longGeneric":"Chuuk Time","shortGeneric":"Chuuk Time"},"Pacific/Wake":{"long":["Wake Island Time","Wake Island Time"],"longGeneric":"Wake Island Time","shortGeneric":"Wake Island Time"},"Pacific/Wallis":{"long":["Wallis & Futuna Time","Wallis & Futuna Time"],"longGeneric":"Wallis & Futuna Time","shortGeneric":"Wallis & Futuna Time"},"Antarctica/South_Pole":{"long":["New Zealand Standard Time","New Zealand Daylight Time"],"longGeneric":"New Zealand Time","shortGeneric":"McMurdo Station Time"},"America/Argentina/Buenos_Aires":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Buenos Aires Time"},"America/Argentina/Cordoba":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"C\xF3rdoba Time"},"America/Rosario":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"C\xF3rdoba Time"},"America/Argentina/Catamarca":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Catamarca Time"},"America/Argentina/ComodRivadavia":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Catamarca Time"},"America/Argentina/Jujuy":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Jujuy Time"},"America/Argentina/Mendoza":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Mendoza Time"},"Pacific/Samoa":{"long":["American Samoa Time","American Samoa Time"],"longGeneric":"American Samoa Time","shortGeneric":"American Samoa Time"},"US/Samoa":{"long":["American Samoa Time","American Samoa Time"],"longGeneric":"American Samoa Time","shortGeneric":"American Samoa Time"},"Australia/South":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Adelaide Time"},"Australia/Yancowinna":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Broken Hill Time"},"Australia/Queensland":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Brisbane Time"},"Australia/North":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Darwin Time"},"Australia/Tasmania":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Hobart Time"},"Australia/Currie":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Hobart Time"},"Australia/LHI":{"long":["Lord Howe Standard Time","Lord Howe Daylight Time"],"longGeneric":"Lord Howe Time","shortGeneric":"Lord Howe Island Time"},"Australia/Victoria":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Melbourne Time"},"Australia/West":{"long":["Australian Western Standard Time","Australian Western Daylight Time"],"longGeneric":"Australian Western Time","shortGeneric":"Perth Time"},"Australia/ACT":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Sydney Time"},"Australia/Canberra":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Sydney Time"},"Australia/NSW":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Sydney Time"},"Asia/Dacca":{"long":["Bangladesh Standard Time","Bangladesh Summer Time"],"longGeneric":"Bangladesh Time","shortGeneric":"Bangladesh Time"},"CET":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Belgium Time"},"MET":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Belgium Time"},"Brazil/DeNoronha":{"long":["Fernando de Noronha Standard Time","Fernando de Noronha Summer Time"],"longGeneric":"Fernando de Noronha Time","shortGeneric":"Fernando de Noronha Time"},"Brazil/West":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Manaus Time"},"America/Porto_Acre":{"long":["Acre Standard Time","Acre Summer Time"],"longGeneric":"Acre Time","shortGeneric":"Rio Branco Time"},"Brazil/Acre":{"long":["Acre Standard Time","Acre Summer Time"],"longGeneric":"Acre Time","shortGeneric":"Rio Branco Time"},"Brazil/East":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"S\xE3o Paulo Time"},"Asia/Thimbu":{"long":["Bhutan Time","Bhutan Time"],"longGeneric":"Bhutan Time","shortGeneric":"Bhutan Time"},"Canada/Mountain":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Yellowknife":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"Canada/Atlantic":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Pangnirtung":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Canada/East-Saskatchewan":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"Canada/Saskatchewan":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"Canada/Newfoundland":{"long":["Newfoundland Standard Time","Newfoundland Daylight Time"],"longGeneric":"Newfoundland Time","shortGeneric":"St. John\u2019s Time"},"America/Montreal":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Canada/Eastern":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Nipigon":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Thunder_Bay":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Canada/Pacific":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"Canada/Central":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Rainy_River":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"Canada/Yukon":{"long":["Yukon Time","Yukon Time"],"longGeneric":"Yukon Time","shortGeneric":"Whitehorse Time"},"America/Atikokan":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Chile/EasterIsland":{"long":["Easter Island Standard Time","Easter Island Summer Time"],"longGeneric":"Easter Island Time","shortGeneric":"Easter Island Time"},"Chile/Continental":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Chile Time"},"Asia/Chongqing":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"Asia/Chungking":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"Asia/Harbin":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"PRC":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"Asia/Kashgar":{"long":["\xDCr\xFCmqi Time","\xDCr\xFCmqi Time"],"longGeneric":"\xDCr\xFCmqi Time","shortGeneric":"\xDCr\xFCmqi Time"},"Cuba":{"long":["Cuba Standard Time","Cuba Daylight Time"],"longGeneric":"Cuba Time","shortGeneric":"Cuba Time"},"Europe/Nicosia":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Nicosia Time"},"Egypt":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Egypt Time"},"Africa/Asmara":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Eritrea Time"},"Pacific/Pohnpei":{"long":["Pohnpei Time","Pohnpei Time"],"longGeneric":"Pohnpei Time","shortGeneric":"Pohnpei Time"},"Pacific/Chuuk":{"long":["Chuuk Time","Chuuk Time"],"longGeneric":"Chuuk Time","shortGeneric":"Chuuk Time"},"Pacific/Yap":{"long":["Chuuk Time","Chuuk Time"],"longGeneric":"Chuuk Time","shortGeneric":"Chuuk Time"},"Atlantic/Faroe":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Faroe Islands Time"},"Europe/Belfast":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"United Kingdom Time","longDaylight":"British Summer Time"},"GB":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"United Kingdom Time","longDaylight":"British Summer Time"},"GB-Eire":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"United Kingdom Time","longDaylight":"British Summer Time"},"America/Nuuk":{"long":["Greenland Standard Time","Greenland Summer Time"],"longGeneric":"Greenland Time","shortGeneric":"Nuuk Time"},"Etc/GMT+0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Etc/GMT-0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Etc/GMT0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Etc/Greenwich":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"GMT":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"GMT+0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"GMT-0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"GMT0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Greenwich":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"EET":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Greece Time"},"Hongkong":{"long":["Hong Kong Standard Time","Hong Kong Summer Time"],"longGeneric":"Hong Kong Time","shortGeneric":"Hong Kong SAR China Time"},"Asia/Ujung_Pandang":{"long":["Central Indonesia Time","Central Indonesia Time"],"longGeneric":"Central Indonesia Time","shortGeneric":"Makassar Time"},"Eire":{"long":["Greenwich Mean Time","Irish Standard Time"],"longGeneric":"Irish Time","shortGeneric":"Ireland Time","longDaylight":"Irish Standard Time"},"Asia/Kolkata":{"long":["India Standard Time","India Standard Time"],"longGeneric":"India Standard Time","shortGeneric":"India Time"},"Iran":{"long":["Iran Standard Time","Iran Daylight Time"],"longGeneric":"Iran Time","shortGeneric":"Iran Time"},"Iceland":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Iceland Time"},"Asia/Tel_Aviv":{"long":["Israel Standard Time","Israel Daylight Time"],"longGeneric":"Israel Time","shortGeneric":"Israel Time"},"Israel":{"long":["Israel Standard Time","Israel Daylight Time"],"longGeneric":"Israel Time","shortGeneric":"Israel Time"},"Jamaica":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Japan":{"long":["Japan Standard Time","Japan Daylight Time"],"longGeneric":"Japan Time","shortGeneric":"Japan Time"},"Pacific/Kanton":{"long":["Phoenix Islands Time","Phoenix Islands Time"],"longGeneric":"Phoenix Islands Time","shortGeneric":"Canton Island Time"},"ROK":{"long":["Korean Standard Time","Korean Daylight Time"],"longGeneric":"Korean Time","shortGeneric":"South Korea Time"},"Libya":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Libya Time"},"Europe/Tiraspol":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Moldova Time"},"Kwajalein":{"long":["Marshall Islands Time","Marshall Islands Time"],"longGeneric":"Marshall Islands Time","shortGeneric":"Kwajalein Atoll Time"},"Africa/Timbuktu":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Mali Time"},"Asia/Yangon":{"long":["Myanmar Time","Myanmar Time"],"longGeneric":"Myanmar Time","shortGeneric":"Myanmar (Burma) Time"},"Asia/Ulan_Bator":{"long":["Ulaanbaatar Standard Time","Ulaanbaatar Summer Time"],"longGeneric":"Ulaanbaatar Time","shortGeneric":"Ulaanbaatar Time"},"Asia/Choibalsan":{"long":["Ulaanbaatar Standard Time","Ulaanbaatar Summer Time"],"longGeneric":"Ulaanbaatar Time","shortGeneric":"Ulaanbaatar Time"},"Asia/Macao":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"Macao SAR China Time"},"Mexico/General":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"Mexico/BajaSur":{"long":["Mexican Pacific Standard Time","Mexican Pacific Daylight Time"],"longGeneric":"Mexican Pacific Time","shortGeneric":"Mazatl\xE1n Time"},"America/Ensenada":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"Mexico/BajaNorte":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Santa_Isabel":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"Asia/Kathmandu":{"long":["Nepal Time","Nepal Time"],"longGeneric":"Nepal Time","shortGeneric":"Nepal Time"},"NZ":{"long":["New Zealand Standard Time","New Zealand Daylight Time"],"longGeneric":"New Zealand Time","shortGeneric":"New Zealand Time"},"NZ-CHAT":{"long":["Chatham Standard Time","Chatham Daylight Time"],"longGeneric":"Chatham Time","shortGeneric":"Chatham Islands Time"},"EST":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Poland":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Poland Time"},"Portugal":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Portugal Time"},"WET":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Portugal Time"},"W-SU":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Moscow Time"},"Singapore":{"long":["Singapore Standard Time","Singapore Standard Time"],"longGeneric":"Singapore Standard Time","shortGeneric":"Singapore Time"},"Atlantic/Jan_Mayen":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Svalbard & Jan Mayen Time"},"Asia/Ashkhabad":{"long":["Turkmenistan Standard Time","Turkmenistan Summer Time"],"longGeneric":"Turkmenistan Time","shortGeneric":"Turkmenistan Time"},"Asia/Istanbul":{"long":["T\xFCrkiye Standard Time","T\xFCrkiye Summer Time"],"longGeneric":"T\xFCrkiye Time","shortGeneric":"T\xFCrkiye Time"},"Turkey":{"long":["T\xFCrkiye Standard Time","T\xFCrkiye Summer Time"],"longGeneric":"T\xFCrkiye Time","shortGeneric":"T\xFCrkiye Time"},"ROC":{"long":["Taiwan Standard Time","Taiwan Daylight Time"],"longGeneric":"Taiwan Time","shortGeneric":"Taiwan Time"},"Europe/Kyiv":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Ukraine Time"},"Europe/Zaporozhye":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Ukraine Time"},"Europe/Uzhgorod":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Ukraine Time"},"America/Atka":{"long":["Hawaii-Aleutian Standard Time","Hawaii-Aleutian Daylight Time"],"short":["HAST","HADT"],"longGeneric":"Hawaii-Aleutian Time","shortGeneric":"HAT"},"US/Aleutian":{"long":["Hawaii-Aleutian Standard Time","Hawaii-Aleutian Daylight Time"],"short":["HAST","HADT"],"longGeneric":"Hawaii-Aleutian Time","shortGeneric":"HAT"},"US/Alaska":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"US/Central":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Shiprock":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"Navajo":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"US/Mountain":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"US/Michigan":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/Hawaii":{"long":["Hawaii Time","Hawaii Time"],"short":["HST","HST"],"longGeneric":"Hawaii Time","shortGeneric":"Honolulu Time"},"Pacific/Johnston":{"long":["Hawaii Time","Hawaii Time"],"short":["HST","HST"],"longGeneric":"Hawaii Time","shortGeneric":"Honolulu Time"},"HST":{"long":["Hawaii Time","Hawaii Time"],"short":["HST","HST"],"longGeneric":"Hawaii Time","shortGeneric":"Honolulu Time"},"America/Fort_Wayne":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Indiana/Indianapolis":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/East-Indiana":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/Pacific":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"US/Pacific-New":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Kentucky/Louisville":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/Eastern":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/Arizona":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"MST":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Virgin":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"Asia/Ho_Chi_Minh":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Vietnam Time"},"UTC":{"long":["Coordinated Universal Time","Coordinated Universal Time"],"short":["UTC","UTC"]}},"gmtFormat":"GMT{0}","hourFormat":"+HH:mm;-HH:mm","dateFormat":{"full":"EEEE, MMMM d, y","long":"MMMM d, y","medium":"MMM d, y","short":"M/d/yy"},"timeFormat":{"full":"h:mm:ss\u202Fa zzzz","long":"h:mm:ss\u202Fa z","medium":"h:mm:ss\u202Fa","short":"h:mm\u202Fa"},"dateTimeFormat":{"full":"{1}, {0}","long":"{1}, {0}","medium":"{1}, {0}","short":"{1}, {0}"},"dateTimeFormatAtTime":{"full":"{1} 'at' {0}","long":"{1} 'at' {0}","medium":"{1}, {0}","short":"{1}, {0}"},"intervalFormats":{"intervalFormatRanges":{"mixed":"{0}\u2009\u2013\u2009{1}","non-numeric":"{0}\u2009\u2013\u2009{1}","numeric":"{0}\u2013{1}"},"intervalFormatFallback":"{0}\u2009\u2013\u2009{1}","Bh":{"B":"h B\u2009\u2013\u2009h B","h":"h\u2009\u2013\u2009h B","date":"M/d/y, h B\u2009\u2013\u2009M/d/y, h B"},"Bhm":{"B":"h:mm B\u2009\u2013\u2009h:mm B","h":"h:mm\u2009\u2013\u2009h:mm B","m":"h:mm\u2009\u2013\u2009h:mm B","date":"M/d/y, h:mm B\u2009\u2013\u2009M/d/y, h:mm B"},"d":{"d":"d\u2009\u2013\u2009d"},"Gy":{"G":"y G\u2009\u2013\u2009y G","y":"y\u2009\u2013\u2009y G"},"GyM":{"G":"M/y G\u2009\u2013\u2009M/y G","M":"M/y\u2009\u2013\u2009M/y G","y":"M/y\u2009\u2013\u2009M/y G"},"GyMd":{"d":"M/d/y\u2009\u2013\u2009M/d/y G","G":"M/d/y G\u2009\u2013\u2009M/d/y G","M":"M/d/y\u2009\u2013\u2009M/d/y G","y":"M/d/y\u2009\u2013\u2009M/d/y G"},"GyMEd":{"d":"E, M/d/y\u2009\u2013\u2009E, M/d/y G","G":"E, M/d/y G\u2009\u2013\u2009E, M/d/y G","M":"E, M/d/y\u2009\u2013\u2009E, M/d/y G","y":"E, M/d/y\u2009\u2013\u2009E, M/d/y G"},"GyMMM":{"G":"MMM y G\u2009\u2013\u2009MMM y G","M":"MMM\u2009\u2013\u2009MMM y G","y":"MMM y\u2009\u2013\u2009MMM y G"},"GyMMMd":{"d":"MMM d\u2009\u2013\u2009d, y G","G":"MMM d, y G\u2009\u2013\u2009MMM d, y G","M":"MMM d\u2009\u2013\u2009MMM d, y G","y":"MMM d, y\u2009\u2013\u2009MMM d, y G"},"GyMMMEd":{"d":"E, MMM d\u2009\u2013\u2009E, MMM d, y G","G":"E, MMM d, y G\u2009\u2013\u2009E, MMM d, y G","M":"E, MMM d\u2009\u2013\u2009E, MMM d, y G","y":"E, MMM d, y\u2009\u2013\u2009E, MMM d, y G"},"h":{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa","h":"h\u2009\u2013\u2009h\u202Fa","date":"M/d/y, h\u202Fa\u2009\u2013\u2009M/d/y, h\u202Fa"},"H":{"H":"HH\u2009\u2013\u2009HH","date":"M/d/y, HH\u2009\u2013\u2009M/d/y, HH"},"hm":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa","date":"M/d/y, h:mm\u202Fa\u2009\u2013\u2009M/d/y, h:mm\u202Fa"},"Hm":{"H":"HH:mm\u2009\u2013\u2009HH:mm","m":"HH:mm\u2009\u2013\u2009HH:mm","date":"M/d/y, HH:mm\u2009\u2013\u2009M/d/y, HH:mm"},"hmv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa v\u2009\u2013\u2009M/d/y, h:mm\u202Fa v"},"Hmv":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm v\u2009\u2013\u2009M/d/y, HH:mm v"},"hv":{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa v","h":"h\u2009\u2013\u2009h\u202Fa v","date":"M/d/y, h\u202Fa v\u2009\u2013\u2009M/d/y, h\u202Fa v"},"Hv":{"H":"HH\u2009\u2013\u2009HH v","date":"M/d/y, HH v\u2009\u2013\u2009M/d/y, HH v"},"M":{"M":"M\u2009\u2013\u2009M"},"Md":{"d":"M/d\u2009\u2013\u2009M/d","M":"M/d\u2009\u2013\u2009M/d"},"MEd":{"d":"E, M/d\u2009\u2013\u2009E, M/d","M":"E, M/d\u2009\u2013\u2009E, M/d"},"MMM":{"M":"MMM\u2009\u2013\u2009MMM"},"MMMd":{"d":"MMM d\u2009\u2013\u2009d","M":"MMM d\u2009\u2013\u2009MMM d"},"MMMEd":{"d":"E, MMM d\u2009\u2013\u2009E, MMM d","M":"E, MMM d\u2009\u2013\u2009E, MMM d"},"MMMMd":{"d":"MMMM d\u2009\u2013\u2009d","M":"MMMM d\u2009\u2013\u2009MMMM d"},"y":{"y":"y\u2009\u2013\u2009y"},"yM":{"M":"M/y\u2009\u2013\u2009M/y","y":"M/y\u2009\u2013\u2009M/y"},"yMd":{"d":"M/d/y\u2009\u2013\u2009M/d/y","M":"M/d/y\u2009\u2013\u2009M/d/y","y":"M/d/y\u2009\u2013\u2009M/d/y"},"yMEd":{"d":"E, M/d/y\u2009\u2013\u2009E, M/d/y","M":"E, M/d/y\u2009\u2013\u2009E, M/d/y","y":"E, M/d/y\u2009\u2013\u2009E, M/d/y"},"yMMM":{"M":"MMM\u2009\u2013\u2009MMM y","y":"MMM y\u2009\u2013\u2009MMM y"},"yMMMd":{"d":"MMM d\u2009\u2013\u2009d, y","M":"MMM d\u2009\u2013\u2009MMM d, y","y":"MMM d, y\u2009\u2013\u2009MMM d, y"},"yMMMEd":{"d":"E, MMM d\u2009\u2013\u2009E, MMM d, y","M":"E, MMM d\u2009\u2013\u2009E, MMM d, y","y":"E, MMM d, y\u2009\u2013\u2009E, MMM d, y"},"yMMMM":{"M":"MMMM\u2009\u2013\u2009MMMM y","y":"MMMM y\u2009\u2013\u2009MMMM y"},"B":{"date":"M/d/y, B\u2009\u2013\u2009M/d/y, B"},"BBBB":{"date":"M/d/y, BBBB\u2009\u2013\u2009M/d/y, BBBB"},"BBBBB":{"date":"M/d/y, BBBBB\u2009\u2013\u2009M/d/y, BBBBB"},"m":{"date":"M/d/y, m\u2009\u2013\u2009M/d/y, m"},"s":{"date":"M/d/y, s\u2009\u2013\u2009M/d/y, s"},"S":{"date":"M/d/y, S\u2009\u2013\u2009M/d/y, S"},"SS":{"date":"M/d/y, SS\u2009\u2013\u2009M/d/y, SS"},"SSS":{"date":"M/d/y, SSS\u2009\u2013\u2009M/d/y, SSS"},"h:mm:ss\u202Fa zzzz":{"date":"M/d/y, h:mm:ss\u202Fa zzzz\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa zzzz"},"h:mm:ss\u202Fa z":{"date":"M/d/y, h:mm:ss\u202Fa z\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa z"},"h:mm:ss\u202Fa":{"date":"M/d/y, h:mm:ss\u202Fa\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa"},"h:mm\u202Fa":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa","date":"M/d/y, h:mm\u202Fa\u2009\u2013\u2009M/d/y, h:mm\u202Fa"},"Bhms":{"date":"M/d/y, h:mm:ss B\u2009\u2013\u2009M/d/y, h:mm:ss B"},"hms":{"date":"M/d/y, h:mm:ss\u202Fa\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa"},"Hms":{"date":"M/d/y, HH:mm:ss\u2009\u2013\u2009M/d/y, HH:mm:ss"},"hmsv":{"date":"M/d/y, h:mm:ss\u202Fa v\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa v"},"Hmsv":{"date":"M/d/y, HH:mm:ss v\u2009\u2013\u2009M/d/y, HH:mm:ss v"},"ms":{"date":"M/d/y, mm:ss\u2009\u2013\u2009M/d/y, mm:ss"},"hmmz":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa z\u2009\u2013\u2009M/d/y, h:mm\u202Fa z"},"hmmzzzz":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa zzzz\u2009\u2013\u2009M/d/y, h:mm\u202Fa zzzz"},"hmmv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa v\u2009\u2013\u2009M/d/y, h:mm\u202Fa v"},"hmmvvvv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa vvvv\u2009\u2013\u2009M/d/y, h:mm\u202Fa vvvv"},"hmmO":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa O\u2009\u2013\u2009M/d/y, h:mm\u202Fa O"},"hmmOOOO":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa OOOO\u2009\u2013\u2009M/d/y, h:mm\u202Fa OOOO"},"Hmmz":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm z\u2009\u2013\u2009M/d/y, HH:mm z"},"Hmmzzzz":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm zzzz\u2009\u2013\u2009M/d/y, HH:mm zzzz"},"Hmmv":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm v\u2009\u2013\u2009M/d/y, HH:mm v"},"Hmmvvvv":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm vvvv\u2009\u2013\u2009M/d/y, HH:mm vvvv"},"HmmO":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm O\u2009\u2013\u2009M/d/y, HH:mm O"},"HmmOOOO":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm OOOO\u2009\u2013\u2009M/d/y, HH:mm OOOO"},"hmmssz":{"date":"M/d/y, h:mm:ss\u202Fa z\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa z"},"hmmsszzzz":{"date":"M/d/y, h:mm:ss\u202Fa zzzz\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa zzzz"},"hmmssv":{"date":"M/d/y, h:mm:ss\u202Fa v\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa v"},"hmmssvvvv":{"date":"M/d/y, h:mm:ss\u202Fa vvvv\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa vvvv"},"hmmssO":{"date":"M/d/y, h:mm:ss\u202Fa O\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa O"},"hmmssOOOO":{"date":"M/d/y, h:mm:ss\u202Fa OOOO\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa OOOO"},"Hmmssz":{"date":"M/d/y, HH:mm:ss z\u2009\u2013\u2009M/d/y, HH:mm:ss z"},"Hmmsszzzz":{"date":"M/d/y, HH:mm:ss zzzz\u2009\u2013\u2009M/d/y, HH:mm:ss zzzz"},"Hmmssv":{"date":"M/d/y, HH:mm:ss v\u2009\u2013\u2009M/d/y, HH:mm:ss v"},"Hmmssvvvv":{"date":"M/d/y, HH:mm:ss vvvv\u2009\u2013\u2009M/d/y, HH:mm:ss vvvv"},"HmmssO":{"date":"M/d/y, HH:mm:ss O\u2009\u2013\u2009M/d/y, HH:mm:ss O"},"HmmssOOOO":{"date":"M/d/y, HH:mm:ss OOOO\u2009\u2013\u2009M/d/y, HH:mm:ss OOOO"}},"intervalFormatTemplates":{"dates":[["d","d","{1}, {0}","{1}, {0}"],["E","ccc","{1}, {0}","{1}, {0}"],["Ed","d E","{1}, {0}","{1}, {0}"],["Gy","y G","{1}, {0}","{1}, {0}"],["GyM","M/y G","{1}, {0}","{1}, {0}"],["GyMd","M/d/y G","{1}, {0}","{1}, {0}"],["GyMEd","E, M/d/y G","{1}, {0}","{1}, {0}"],["GyMMM","MMM y G","{1}, {0}","{1}, {0}"],["GyMMMd","MMM d, y G","{1}, {0}","{1}, {0}"],["GyMMMddd","MMM ddd, y G","{1}, {0}","{1}, {0}"],["GyMMMEd","E, MMM d, y G","{1}, {0}","{1}, {0}"],["GyMMMEddd","E, MMM ddd, y G","{1}, {0}","{1}, {0}"],["GyMMMM","MMMM y G","{1}, {0}","{1} 'at' {0}"],["GyMMMMd","MMMM d, y G","{1}, {0}","{1} 'at' {0}"],["GyMMMMddd","MMMM ddd, y G","{1}, {0}","{1} 'at' {0}"],["GyMMMMEd","E, MMMM d, y G","{1}, {0}","{1} 'at' {0}"],["GyMMMMEddd","E, MMMM ddd, y G","{1}, {0}","{1} 'at' {0}"],["M","L","{1}, {0}","{1}, {0}"],["Md","M/d","{1}, {0}","{1}, {0}"],["MEd","E, M/d","{1}, {0}","{1}, {0}"],["MMM","LLL","{1}, {0}","{1}, {0}"],["MMMd","MMM d","{1}, {0}","{1}, {0}"],["MMMddd","MMM ddd","{1}, {0}","{1}, {0}"],["MMMEd","E, MMM d","{1}, {0}","{1}, {0}"],["MMMEddd","E, MMM ddd","{1}, {0}","{1}, {0}"],["MMMMd","MMMM d","{1}, {0}","{1} 'at' {0}"],["MMMMddd","MMMM ddd","{1}, {0}","{1} 'at' {0}"],["MMMMEd","E, MMMM d","{1}, {0}","{1} 'at' {0}"],["MMMMEddd","E, MMMM ddd","{1}, {0}","{1} 'at' {0}"],["y","y","{1}, {0}","{1}, {0}"],["yM","M/y","{1}, {0}","{1}, {0}"],["yMd","M/d/y","{1}, {0}","{1}, {0}"],["yMEd","E, M/d/y","{1}, {0}","{1}, {0}"],["yMMM","MMM y","{1}, {0}","{1}, {0}"],["yMMMd","MMM d, y","{1}, {0}","{1}, {0}"],["yMMMddd","MMM ddd, y","{1}, {0}","{1}, {0}"],["yMMMEd","E, MMM d, y","{1}, {0}","{1}, {0}"],["yMMMEddd","E, MMM ddd, y","{1}, {0}","{1}, {0}"],["yMMMM","MMMM y","{1}, {0}","{1} 'at' {0}"],["yMMMMd","MMMM d, y","{1}, {0}","{1} 'at' {0}"],["yMMMMddd","MMMM ddd, y","{1}, {0}","{1} 'at' {0}"],["yMMMMEd","E, MMMM d, y","{1}, {0}","{1} 'at' {0}"],["yMMMMEddd","E, MMMM ddd, y","{1}, {0}","{1} 'at' {0}"],["yy","\u2019yy","{1}, {0}","{1}, {0}"],["yyMMM","MMM \u2019yy","{1}, {0}","{1}, {0}"],["yyMMMd","MMM d, \u2019yy","{1}, {0}","{1}, {0}"],["EEEE, MMMM d, y","EEEE, MMMM d, y","{1}, {0}","{1} 'at' {0}"],["MMMM d, y","MMMM d, y","{1}, {0}","{1} 'at' {0}"],["MMM d, y","MMM d, y","{1}, {0}","{1}, {0}"],["M/d/yy","M/d/yy","{1}, {0}","{1}, {0}"]],"times":[["h:mm:ss\u202Fa zzzz","h:mm:ss\u202Fa zzzz",{"fallback":"h:mm:ss\u202Fa zzzz\u2009\u2013\u2009h:mm:ss\u202Fa zzzz"}],["h:mm:ss\u202Fa z","h:mm:ss\u202Fa z",{"fallback":"h:mm:ss\u202Fa z\u2009\u2013\u2009h:mm:ss\u202Fa z"}],["h:mm:ss\u202Fa","h:mm:ss\u202Fa",{"fallback":"h:mm:ss\u202Fa\u2009\u2013\u2009h:mm:ss\u202Fa"}],["h:mm\u202Fa","h:mm\u202Fa",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa","fallback":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa"}],["Bh","h B",{"B":"h B\u2009\u2013\u2009h B","h":"h\u2009\u2013\u2009h B","fallback":"h B\u2009\u2013\u2009h B"}],["Bhm","h:mm B",{"B":"h:mm B\u2009\u2013\u2009h:mm B","h":"h:mm\u2009\u2013\u2009h:mm B","m":"h:mm\u2009\u2013\u2009h:mm B","fallback":"h:mm B\u2009\u2013\u2009h:mm B"}],["Bhms","h:mm:ss B",{"fallback":"h:mm:ss B\u2009\u2013\u2009h:mm:ss B"}],["h","h\u202Fa",{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa","h":"h\u2009\u2013\u2009h\u202Fa","fallback":"h\u202Fa\u2009\u2013\u2009h\u202Fa"}],["H","HH",{"H":"HH\u2009\u2013\u2009HH","fallback":"HH\u2009\u2013\u2009HH"}],["hm","h:mm\u202Fa",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa","fallback":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa"}],["Hm","HH:mm",{"H":"HH:mm\u2009\u2013\u2009HH:mm","m":"HH:mm\u2009\u2013\u2009HH:mm","fallback":"HH:mm\u2009\u2013\u2009HH:mm"}],["hms","h:mm:ss\u202Fa",{"fallback":"h:mm:ss\u202Fa\u2009\u2013\u2009h:mm:ss\u202Fa"}],["Hms","HH:mm:ss",{"fallback":"HH:mm:ss\u2009\u2013\u2009HH:mm:ss"}],["hmsv","h:mm:ss\u202Fa v",{"fallback":"h:mm:ss\u202Fa v\u2009\u2013\u2009h:mm:ss\u202Fa v"}],["Hmsv","HH:mm:ss v",{"fallback":"HH:mm:ss v\u2009\u2013\u2009HH:mm:ss v"}],["hmv","h:mm\u202Fa v",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa v\u2009\u2013\u2009h:mm\u202Fa v"}],["Hmv","HH:mm v",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm v\u2009\u2013\u2009HH:mm v"}],["hv","h\u202Fa v",{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa v","h":"h\u2009\u2013\u2009h\u202Fa v","fallback":"h\u202Fa v\u2009\u2013\u2009h\u202Fa v"}],["Hv","HH v",{"H":"HH\u2009\u2013\u2009HH v","fallback":"HH v\u2009\u2013\u2009HH v"}],["ms","mm:ss",{"fallback":"mm:ss\u2009\u2013\u2009mm:ss"}],["hmmz","h:mm\u202Fa z",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa z\u2009\u2013\u2009h:mm\u202Fa z"}],["hmmzzzz","h:mm\u202Fa zzzz",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa zzzz\u2009\u2013\u2009h:mm\u202Fa zzzz"}],["hmmv","h:mm\u202Fa v",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa v\u2009\u2013\u2009h:mm\u202Fa v"}],["hmmvvvv","h:mm\u202Fa vvvv",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa vvvv\u2009\u2013\u2009h:mm\u202Fa vvvv"}],["hmmO","h:mm\u202Fa O",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa O\u2009\u2013\u2009h:mm\u202Fa O"}],["hmmOOOO","h:mm\u202Fa OOOO",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa OOOO\u2009\u2013\u2009h:mm\u202Fa OOOO"}],["Hmmz","HH:mm z",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm z\u2009\u2013\u2009HH:mm z"}],["Hmmzzzz","HH:mm zzzz",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm zzzz\u2009\u2013\u2009HH:mm zzzz"}],["Hmmv","HH:mm v",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm v\u2009\u2013\u2009HH:mm v"}],["Hmmvvvv","HH:mm vvvv",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm vvvv\u2009\u2013\u2009HH:mm vvvv"}],["HmmO","HH:mm O",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm O\u2009\u2013\u2009HH:mm O"}],["HmmOOOO","HH:mm OOOO",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm OOOO\u2009\u2013\u2009HH:mm OOOO"}],["hmmssz","h:mm:ss\u202Fa z",{"fallback":"h:mm:ss\u202Fa z\u2009\u2013\u2009h:mm:ss\u202Fa z"}],["hmmsszzzz","h:mm:ss\u202Fa zzzz",{"fallback":"h:mm:ss\u202Fa zzzz\u2009\u2013\u2009h:mm:ss\u202Fa zzzz"}],["hmmssv","h:mm:ss\u202Fa v",{"fallback":"h:mm:ss\u202Fa v\u2009\u2013\u2009h:mm:ss\u202Fa v"}],["hmmssvvvv","h:mm:ss\u202Fa vvvv",{"fallback":"h:mm:ss\u202Fa vvvv\u2009\u2013\u2009h:mm:ss\u202Fa vvvv"}],["hmmssO","h:mm:ss\u202Fa O",{"fallback":"h:mm:ss\u202Fa O\u2009\u2013\u2009h:mm:ss\u202Fa O"}],["hmmssOOOO","h:mm:ss\u202Fa OOOO",{"fallback":"h:mm:ss\u202Fa OOOO\u2009\u2013\u2009h:mm:ss\u202Fa OOOO"}],["Hmmssz","HH:mm:ss z",{"fallback":"HH:mm:ss z\u2009\u2013\u2009HH:mm:ss z"}],["Hmmsszzzz","HH:mm:ss zzzz",{"fallback":"HH:mm:ss zzzz\u2009\u2013\u2009HH:mm:ss zzzz"}],["Hmmssv","HH:mm:ss v",{"fallback":"HH:mm:ss v\u2009\u2013\u2009HH:mm:ss v"}],["Hmmssvvvv","HH:mm:ss vvvv",{"fallback":"HH:mm:ss vvvv\u2009\u2013\u2009HH:mm:ss vvvv"}],["HmmssO","HH:mm:ss O",{"fallback":"HH:mm:ss O\u2009\u2013\u2009HH:mm:ss O"}],["HmmssOOOO","HH:mm:ss OOOO",{"fallback":"HH:mm:ss OOOO\u2009\u2013\u2009HH:mm:ss OOOO"}]]},"hourCycle":"h12","hourCycle12":"h12","hourCycle24":"h23","nu":["latn","adlm","ahom","arab","arabext","bali","beng","bhks","brah","cakm","cham","deva","diak","fullwide","gara","gong","gonm","gujr","gukh","guru","hanidec","hmng","hmnp","java","kali","kawi","khmr","knda","krai","lana","lanatham","laoo","lepc","limb","mathbold","mathdbl","mathmono","mathsanb","mathsans","mlym","modi","mong","mroo","mtei","mymr","mymrepka","mymrpao","mymrshan","mymrtlng","nagm","newa","nkoo","olck","onao","orya","osma","outlined","rohg","saur","segment","shrd","sind","sinh","sora","sund","sunu","takr","talu","tamldec","telu","thai","tibt","tirh","tnsa","tols","vaii","wara","wcho"],"ca":["gregory","iso8601","buddhist","chinese","coptic","dangi","ethioaa","ethiopic","hebrew","indian","islamic-civil","islamic-tbla","islamic-umalqura","japanese","persian","roc"],"hc":[null,"h11","h12","h23","h24"],"calendarData":{"iso8601":{"era":{"narrow":{"BC":"B","AD":"A"},"short":{"BC":"BC","AD":"AD"},"long":{"BC":"Before Christ","AD":"Anno Domini"}},"month":{"narrow":["J","F","M","A","M","J","J","A","S","O","N","D"],"short":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"long":["January","February","March","April","May","June","July","August","September","October","November","December"]},"monthStandalone":{"narrow":["J","F","M","A","M","J","J","A","S","O","N","D"],"short":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"long":["January","February","March","April","May","June","July","August","September","October","November","December"]},"dateFormat":{"full":"y MMMM d, EEEE","long":"y MMMM d","medium":"y MMM d","short":"y-MM-dd"},"timeFormat":{"full":"HH:mm:ss zzzz","long":"HH:mm:ss z","medium":"HH:mm:ss","short":"HH:mm"},"dateTimeFormat":{"full":"{1} {0}","long":"{1} {0}","medium":"{1} {0}","short":"{1} {0}"},"dateTimeFormatAtTime":{"full":"{1} {0}","long":"{1} {0}","medium":"{1} {0}","short":"{1} {0}"},"intervalFormats":{"intervalFormatFallback":"{0}\u2009\u2013\u2009{1}","Bh":{"B":"h B\u2009\u2013\u2009h B","h":"h\u2013h B","date":"y-MM-dd h B\u2009\u2013\u2009y-MM-dd h B"},"Bhm":{"B":"h:mm B\u2009\u2013\u2009h:mm B","h":"h:mm\u2013h:mm B","m":"h:mm\u2013h:mm B","date":"y-MM-dd h:mm B\u2009\u2013\u2009y-MM-dd h:mm B"},"d":{"d":"d\u2013d"},"Gy":{"G":"G y\u2009\u2013\u2009G y","y":"y\u2013y"},"GyM":{"G":"G y-MM\u2009\u2013\u2009G y-MM","M":"G y-MM\u2009\u2013\u2009y-MM","y":"G y-MM\u2009\u2013\u2009y-MM"},"GyMd":{"d":"G y-MM-dd\u2009\u2013\u2009y-MM-dd","G":"G y-MM-dd\u2009\u2013\u2009G y-MM-dd","M":"G y-MM-dd\u2009\u2013\u2009y-MM-dd","y":"G y-MM-dd\u2009\u2013\u2009y-MM-dd"},"GyMEd":{"d":"G y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E","G":"G y-MM-dd, E\u2009\u2013\u2009G y-MM-dd, E","M":"G y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E","y":"G y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E"},"GyMMM":{"G":"G y MMM\u2009\u2013\u2009G y MMM","M":"G y MMM\u2013MMM","y":"G y MMM\u2009\u2013\u2009y MMM"},"GyMMMd":{"d":"G y MMM d\u2013d","G":"G y MMM d\u2009\u2013\u2009G y MMM d","M":"G y MMM d\u2009\u2013\u2009MMM d","y":"G y MMM d\u2009\u2013\u2009y MMM d"},"GyMMMEd":{"d":"G y MMM d, E\u2009\u2013\u2009MMM d, E","G":"G y MMM d, E\u2009\u2013\u2009G y MMM d, E","M":"G y MMM d, E\u2009\u2013\u2009MMM d, E","y":"G y MMM d, E\u2009\u2013\u2009y MMM d, E"},"h":{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa","h":"h\u2013h\u202Fa","date":"y-MM-dd h\u202Fa\u2009\u2013\u2009y-MM-dd h\u202Fa"},"H":{"H":"HH\u2013HH","date":"y-MM-dd HH\u2009\u2013\u2009y-MM-dd HH"},"hm":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2013h:mm\u202Fa","m":"h:mm\u2013h:mm\u202Fa","date":"y-MM-dd h:mm\u202Fa\u2009\u2013\u2009y-MM-dd h:mm\u202Fa"},"Hm":{"H":"HH:mm\u2013HH:mm","m":"HH:mm\u2013HH:mm","date":"y-MM-dd HH:mm\u2009\u2013\u2009y-MM-dd HH:mm"},"hmv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa v\u2009\u2013\u2009y-MM-dd h:mm\u202Fa v"},"Hmv":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm v\u2009\u2013\u2009y-MM-dd HH:mm v"},"hv":{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa v","h":"h\u2013h\u202Fa v"},"Hv":{"H":"HH\u2013HH v"},"M":{"M":"MM\u2013MM"},"Md":{"d":"MM-dd\u2009\u2013\u2009MM-dd","M":"MM-dd\u2009\u2013\u2009MM-dd"},"MEd":{"d":"MM-dd, E\u2009\u2013\u2009MM-dd, E","M":"MM-dd, E\u2009\u2013\u2009MM-dd, E"},"MMM":{"M":"LLL\u2013LLL"},"MMMd":{"d":"MMM d\u2013d","M":"MMM d\u2009\u2013\u2009MMM d"},"MMMEd":{"d":"MMM d, E\u2009\u2013\u2009MMM d, E","M":"MMM d, E\u2009\u2013\u2009MMM d, E"},"y":{"y":"y\u2013y"},"yM":{"M":"y-MM\u2009\u2013\u2009y-MM","y":"y-MM\u2009\u2013\u2009y-MM"},"yMd":{"d":"y-MM-dd\u2009\u2013\u2009y-MM-dd","M":"y-MM-dd\u2009\u2013\u2009y-MM-dd","y":"y-MM-dd\u2009\u2013\u2009y-MM-dd"},"yMEd":{"d":"y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E","M":"y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E","y":"y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E"},"yMMM":{"M":"y MMM\u2013MMM","y":"y MMM\u2009\u2013\u2009y MMM"},"yMMMd":{"d":"y MMM d\u2013d","M":"y MMM d\u2009\u2013\u2009MMM d","y":"y MMM d\u2009\u2013\u2009y MMM d"},"yMMMEd":{"d":"y MMM d, E\u2009\u2013\u2009MMM d, E","M":"y MMM d, E\u2009\u2013\u2009MMM d, E","y":"y MMM d, E\u2009\u2013\u2009y MMM d, E"},"yMMMM":{"M":"y MMMM\u2013MMMM","y":"y MMMM\u2009\u2013\u2009y MMMM"},"B":{"date":"y-MM-dd B\u2009\u2013\u2009y-MM-dd B"},"BBBB":{"date":"y-MM-dd BBBB\u2009\u2013\u2009y-MM-dd BBBB"},"BBBBB":{"date":"y-MM-dd BBBBB\u2009\u2013\u2009y-MM-dd BBBBB"},"m":{"date":"y-MM-dd m\u2009\u2013\u2009y-MM-dd m"},"s":{"date":"y-MM-dd s\u2009\u2013\u2009y-MM-dd s"},"S":{"date":"y-MM-dd S\u2009\u2013\u2009y-MM-dd S"},"SS":{"date":"y-MM-dd SS\u2009\u2013\u2009y-MM-dd SS"},"SSS":{"date":"y-MM-dd SSS\u2009\u2013\u2009y-MM-dd SSS"},"HH:mm:ss zzzz":{"date":"y-MM-dd HH:mm:ss zzzz\u2009\u2013\u2009y-MM-dd HH:mm:ss zzzz"},"HH:mm:ss z":{"date":"y-MM-dd HH:mm:ss z\u2009\u2013\u2009y-MM-dd HH:mm:ss z"},"HH:mm:ss":{"date":"y-MM-dd HH:mm:ss\u2009\u2013\u2009y-MM-dd HH:mm:ss"},"HH:mm":{"H":"HH:mm\u2013HH:mm","m":"HH:mm\u2013HH:mm","date":"y-MM-dd HH:mm\u2009\u2013\u2009y-MM-dd HH:mm"},"Bhms":{"date":"y-MM-dd h:mm:ss B\u2009\u2013\u2009y-MM-dd h:mm:ss B"},"hms":{"date":"y-MM-dd h:mm:ss\u202Fa\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa"},"Hms":{"date":"y-MM-dd HH:mm:ss\u2009\u2013\u2009y-MM-dd HH:mm:ss"},"hmsv":{"date":"y-MM-dd h:mm:ss\u202Fa v\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa v"},"Hmsv":{"date":"y-MM-dd HH:mm:ss v\u2009\u2013\u2009y-MM-dd HH:mm:ss v"},"ms":{"date":"y-MM-dd mm:ss\u2009\u2013\u2009y-MM-dd mm:ss"},"hmmz":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa z\u2009\u2013\u2009y-MM-dd h:mm\u202Fa z"},"hmmzzzz":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa zzzz\u2009\u2013\u2009y-MM-dd h:mm\u202Fa zzzz"},"hmmv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa v\u2009\u2013\u2009y-MM-dd h:mm\u202Fa v"},"hmmvvvv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa vvvv\u2009\u2013\u2009y-MM-dd h:mm\u202Fa vvvv"},"hmmO":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa O\u2009\u2013\u2009y-MM-dd h:mm\u202Fa O"},"hmmOOOO":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa OOOO\u2009\u2013\u2009y-MM-dd h:mm\u202Fa OOOO"},"Hmmz":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm z\u2009\u2013\u2009y-MM-dd HH:mm z"},"Hmmzzzz":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm zzzz\u2009\u2013\u2009y-MM-dd HH:mm zzzz"},"Hmmv":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm v\u2009\u2013\u2009y-MM-dd HH:mm v"},"Hmmvvvv":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm vvvv\u2009\u2013\u2009y-MM-dd HH:mm vvvv"},"HmmO":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm O\u2009\u2013\u2009y-MM-dd HH:mm O"},"HmmOOOO":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm OOOO\u2009\u2013\u2009y-MM-dd HH:mm OOOO"},"hmmssz":{"date":"y-MM-dd h:mm:ss\u202Fa z\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa z"},"hmmsszzzz":{"date":"y-MM-dd h:mm:ss\u202Fa zzzz\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa zzzz"},"hmmssv":{"date":"y-MM-dd h:mm:ss\u202Fa v\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa v"},"hmmssvvvv":{"date":"y-MM-dd h:mm:ss\u202Fa vvvv\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa vvvv"},"hmmssO":{"date":"y-MM-dd h:mm:ss\u202Fa O\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa O"},"hmmssOOOO":{"date":"y-MM-dd h:mm:ss\u202Fa OOOO\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa OOOO"},"Hmmssz":{"date":"y-MM-dd HH:mm:ss z\u2009\u2013\u2009y-MM-dd HH:mm:ss z"},"Hmmsszzzz":{"date":"y-MM-dd HH:mm:ss zzzz\u2009\u2013\u2009y-MM-dd HH:mm:ss zzzz"},"Hmmssv":{"date":"y-MM-dd HH:mm:ss v\u2009\u2013\u2009y-MM-dd HH:mm:ss v"},"Hmmssvvvv":{"date":"y-MM-dd HH:mm:ss vvvv\u2009\u2013\u2009y-MM-dd HH:mm:ss vvvv"},"HmmssO":{"date":"y-MM-dd HH:mm:ss O\u2009\u2013\u2009y-MM-dd HH:mm:ss O"},"HmmssOOOO":{"date":"y-MM-dd HH:mm:ss OOOO\u2009\u2013\u2009y-MM-dd HH:mm:ss OOOO"}},"intervalFormatTemplates":{"dates":[["d","d","{1} {0}","{1} {0}"],["E","ccc","{1} {0}","{1} {0}"],["Ed","d, E","{1} {0}","{1} {0}"],["Gy","G y","{1} {0}","{1} {0}"],["GyMd","G y-MM-dd","{1} {0}","{1} {0}"],["GyMMM","G y MMM","{1} {0}","{1} {0}"],["GyMMMd","G y MMM d","{1} {0}","{1} {0}"],["GyMMMEd","G y MMM d, E","{1} {0}","{1} {0}"],["M","L","{1} {0}","{1} {0}"],["Md","MM-dd","{1} {0}","{1} {0}"],["MEd","MM-dd, E","{1} {0}","{1} {0}"],["MMM","LLL","{1} {0}","{1} {0}"],["MMMd","MMM d","{1} {0}","{1} {0}"],["MMMEd","MMM d, E","{1} {0}","{1} {0}"],["MMMMd","MMMM d","{1} {0}","{1} {0}"],["y","y","{1} {0}","{1} {0}"],["yM","y-MM","{1} {0}","{1} {0}"],["yMd","y-MM-dd","{1} {0}","{1} {0}"],["yMEd","y-MM-dd, E","{1} {0}","{1} {0}"],["yMMM","y MMM","{1} {0}","{1} {0}"],["yMMMd","y MMM d","{1} {0}","{1} {0}"],["yMMMEd","y MMM d, E","{1} {0}","{1} {0}"],["yMMMM","y MMMM","{1} {0}","{1} {0}"],["y MMMM d, EEEE","y MMMM d, EEEE","{1} {0}","{1} {0}"],["y MMMM d","y MMMM d","{1} {0}","{1} {0}"],["y MMM d","y MMM d","{1} {0}","{1} {0}"],["y-MM-dd","y-MM-dd","{1} {0}","{1} {0}"]],"times":[["HH:mm:ss zzzz","HH:mm:ss zzzz",{"fallback":"HH:mm:ss zzzz\u2009\u2013\u2009HH:mm:ss zzzz"}],["HH:mm:ss z","HH:mm:ss z",{"fallback":"HH:mm:ss z\u2009\u2013\u2009HH:mm:ss z"}],["HH:mm:ss","HH:mm:ss",{"fallback":"HH:mm:ss\u2009\u2013\u2009HH:mm:ss"}],["HH:mm","HH:mm",{"H":"HH:mm\u2013HH:mm","m":"HH:mm\u2013HH:mm","fallback":"HH:mm\u2009\u2013\u2009HH:mm"}],["Bh","h B",{"B":"h B\u2009\u2013\u2009h B","h":"h\u2013h B","fallback":"h B\u2009\u2013\u2009h B"}],["Bhm","h:mm B",{"B":"h:mm B\u2009\u2013\u2009h:mm B","h":"h:mm\u2013h:mm B","m":"h:mm\u2013h:mm B","fallback":"h:mm B\u2009\u2013\u2009h:mm B"}],["Bhms","h:mm:ss B",{"fallback":"h:mm:ss B\u2009\u2013\u2009h:mm:ss B"}],["h","h\u202Fa",{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa","h":"h\u2013h\u202Fa","fallback":"h\u202Fa\u2009\u2013\u2009h\u202Fa"}],["H","HH",{"H":"HH\u2013HH","fallback":"HH\u2009\u2013\u2009HH"}],["hm","h:mm\u202Fa",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2013h:mm\u202Fa","m":"h:mm\u2013h:mm\u202Fa","fallback":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa"}],["Hm","HH:mm",{"H":"HH:mm\u2013HH:mm","m":"HH:mm\u2013HH:mm","fallback":"HH:mm\u2009\u2013\u2009HH:mm"}],["hms","h:mm:ss\u202Fa",{"fallback":"h:mm:ss\u202Fa\u2009\u2013\u2009h:mm:ss\u202Fa"}],["Hms","HH:mm:ss",{"fallback":"HH:mm:ss\u2009\u2013\u2009HH:mm:ss"}],["hmsv","h:mm:ss\u202Fa v",{"fallback":"h:mm:ss\u202Fa v\u2009\u2013\u2009h:mm:ss\u202Fa v"}],["Hmsv","HH:mm:ss v",{"fallback":"HH:mm:ss v\u2009\u2013\u2009HH:mm:ss v"}],["hmv","h:mm\u202Fa v",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa v\u2009\u2013\u2009h:mm\u202Fa v"}],["Hmv","HH:mm v",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm v\u2009\u2013\u2009HH:mm v"}],["ms","mm:ss",{"fallback":"mm:ss\u2009\u2013\u2009mm:ss"}],["hmmz","h:mm\u202Fa z",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa z\u2009\u2013\u2009h:mm\u202Fa z"}],["hmmzzzz","h:mm\u202Fa zzzz",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa zzzz\u2009\u2013\u2009h:mm\u202Fa zzzz"}],["hmmv","h:mm\u202Fa v",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa v\u2009\u2013\u2009h:mm\u202Fa v"}],["hmmvvvv","h:mm\u202Fa vvvv",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa vvvv\u2009\u2013\u2009h:mm\u202Fa vvvv"}],["hmmO","h:mm\u202Fa O",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa O\u2009\u2013\u2009h:mm\u202Fa O"}],["hmmOOOO","h:mm\u202Fa OOOO",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa OOOO\u2009\u2013\u2009h:mm\u202Fa OOOO"}],["Hmmz","HH:mm z",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm z\u2009\u2013\u2009HH:mm z"}],["Hmmzzzz","HH:mm zzzz",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm zzzz\u2009\u2013\u2009HH:mm zzzz"}],["Hmmv","HH:mm v",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm v\u2009\u2013\u2009HH:mm v"}],["Hmmvvvv","HH:mm vvvv",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm vvvv\u2009\u2013\u2009HH:mm vvvv"}],["HmmO","HH:mm O",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm O\u2009\u2013\u2009HH:mm O"}],["HmmOOOO","HH:mm OOOO",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm OOOO\u2009\u2013\u2009HH:mm OOOO"}],["hmmssz","h:mm:ss\u202Fa z",{"fallback":"h:mm:ss\u202Fa z\u2009\u2013\u2009h:mm:ss\u202Fa z"}],["hmmsszzzz","h:mm:ss\u202Fa zzzz",{"fallback":"h:mm:ss\u202Fa zzzz\u2009\u2013\u2009h:mm:ss\u202Fa zzzz"}],["hmmssv","h:mm:ss\u202Fa v",{"fallback":"h:mm:ss\u202Fa v\u2009\u2013\u2009h:mm:ss\u202Fa v"}],["hmmssvvvv","h:mm:ss\u202Fa vvvv",{"fallback":"h:mm:ss\u202Fa vvvv\u2009\u2013\u2009h:mm:ss\u202Fa vvvv"}],["hmmssO","h:mm:ss\u202Fa O",{"fallback":"h:mm:ss\u202Fa O\u2009\u2013\u2009h:mm:ss\u202Fa O"}],["hmmssOOOO","h:mm:ss\u202Fa OOOO",{"fallback":"h:mm:ss\u202Fa OOOO\u2009\u2013\u2009h:mm:ss\u202Fa OOOO"}],["Hmmssz","HH:mm:ss z",{"fallback":"HH:mm:ss z\u2009\u2013\u2009HH:mm:ss z"}],["Hmmsszzzz","HH:mm:ss zzzz",{"fallback":"HH:mm:ss zzzz\u2009\u2013\u2009HH:mm:ss zzzz"}],["Hmmssv","HH:mm:ss v",{"fallback":"HH:mm:ss v\u2009\u2013\u2009HH:mm:ss v"}],["Hmmssvvvv","HH:mm:ss vvvv",{"fallback":"HH:mm:ss vvvv\u2009\u2013\u2009HH:mm:ss vvvv"}],["HmmssO","HH:mm:ss O",{"fallback":"HH:mm:ss O\u2009\u2013\u2009HH:mm:ss O"}],["HmmssOOOO","HH:mm:ss OOOO",{"fallback":"HH:mm:ss OOOO\u2009\u2013\u2009HH:mm:ss OOOO"}]]}}},"formats":{"gregory":{"Bh":"h B","Bhm":"h:mm B","Bhms":"h:mm:ss B","d":"d","E":"ccc","EBh":"E h B","EBhm":"E h:mm B","EBhms":"E h:mm:ss B","Ed":"d E","Eh":"E h\u202Fa","Ehm":"E h:mm\u202Fa","EHm":"E HH:mm","Ehms":"E h:mm:ss\u202Fa","EHms":"E HH:mm:ss","Gy":"y G","GyM":"M/y G","GyMd":"M/d/y G","GyMEd":"E, M/d/y G","GyMMM":"MMM y G","GyMMMd":"MMM d, y G","GyMMMddd":"MMM ddd, y G","GyMMMEd":"E, MMM d, y G","GyMMMEddd":"E, MMM ddd, y G","GyMMMM":"MMMM y G","GyMMMMd":"MMMM d, y G","GyMMMMddd":"MMMM ddd, y G","GyMMMMEd":"E, MMMM d, y G","GyMMMMEddd":"E, MMMM ddd, y G","h":"h\u202Fa","H":"HH","hm":"h:mm\u202Fa","Hm":"HH:mm","hms":"h:mm:ss\u202Fa","Hms":"HH:mm:ss","hmsv":"h:mm:ss\u202Fa v","Hmsv":"HH:mm:ss v","hmv":"h:mm\u202Fa v","Hmv":"HH:mm v","hv":"h\u202Fa v","Hv":"HH v","M":"L","Md":"M/d","MEd":"E, M/d","MMM":"LLL","MMMd":"MMM d","MMMddd":"MMM ddd","MMMEd":"E, MMM d","MMMEddd":"E, MMM ddd","MMMMd":"MMMM d","MMMMddd":"MMMM ddd","MMMMEd":"E, MMMM d","MMMMEddd":"E, MMMM ddd","ms":"mm:ss","y":"y","yM":"M/y","yMd":"M/d/y","yMEd":"E, M/d/y","yMMM":"MMM y","yMMMd":"MMM d, y","yMMMddd":"MMM ddd, y","yMMMEd":"E, MMM d, y","yMMMEddd":"E, MMM ddd, y","yMMMM":"MMMM y","yMMMMd":"MMMM d, y","yMMMMddd":"MMMM ddd, y","yMMMMEd":"E, MMMM d, y","yMMMMEddd":"E, MMMM ddd, y","yy":"\u2019yy","yyMMM":"MMM \u2019yy","yyMMMd":"MMM d, \u2019yy","EEEE, MMMM d, y":"EEEE, MMMM d, y","MMMM d, y":"MMMM d, y","MMM d, y":"MMM d, y","M/d/yy":"M/d/yy","h:mm:ss\u202Fa zzzz":"h:mm:ss\u202Fa zzzz","h:mm:ss\u202Fa z":"h:mm:ss\u202Fa z","h:mm:ss\u202Fa":"h:mm:ss\u202Fa","h:mm\u202Fa":"h:mm\u202Fa","B":"B","BBBB":"BBBB","BBBBB":"BBBBB","m":"m","s":"s","S":"S","SS":"SS","SSS":"SSS","hmmz":"h:mm\u202Fa z","hmmzzzz":"h:mm\u202Fa zzzz","hmmv":"h:mm\u202Fa v","hmmvvvv":"h:mm\u202Fa vvvv","hmmO":"h:mm\u202Fa O","hmmOOOO":"h:mm\u202Fa OOOO","Hmmz":"HH:mm z","Hmmzzzz":"HH:mm zzzz","Hmmv":"HH:mm v","Hmmvvvv":"HH:mm vvvv","HmmO":"HH:mm O","HmmOOOO":"HH:mm OOOO","hmmssz":"h:mm:ss\u202Fa z","hmmsszzzz":"h:mm:ss\u202Fa zzzz","hmmssv":"h:mm:ss\u202Fa v","hmmssvvvv":"h:mm:ss\u202Fa vvvv","hmmssO":"h:mm:ss\u202Fa O","hmmssOOOO":"h:mm:ss\u202Fa OOOO","Hmmssz":"HH:mm:ss z","Hmmsszzzz":"HH:mm:ss zzzz","Hmmssv":"HH:mm:ss v","Hmmssvvvv":"HH:mm:ss vvvv","HmmssO":"HH:mm:ss O","HmmssOOOO":"HH:mm:ss OOOO","d, h:mm:ss\u202Fa zzzz":"d, h:mm:ss\u202Fa zzzz","E, h:mm:ss\u202Fa zzzz":"ccc, h:mm:ss\u202Fa zzzz","Ed, h:mm:ss\u202Fa zzzz":"d E, h:mm:ss\u202Fa zzzz","Gy, h:mm:ss\u202Fa zzzz":"y G, h:mm:ss\u202Fa zzzz","GyM, h:mm:ss\u202Fa zzzz":"M/y G, h:mm:ss\u202Fa zzzz","GyMd, h:mm:ss\u202Fa zzzz":"M/d/y G, h:mm:ss\u202Fa zzzz","GyMEd, h:mm:ss\u202Fa zzzz":"E, M/d/y G, h:mm:ss\u202Fa zzzz","GyMMM, h:mm:ss\u202Fa zzzz":"MMM y G, h:mm:ss\u202Fa zzzz","GyMMMd, h:mm:ss\u202Fa zzzz":"MMM d, y G, h:mm:ss\u202Fa zzzz","GyMMMddd, h:mm:ss\u202Fa zzzz":"MMM ddd, y G, h:mm:ss\u202Fa zzzz","GyMMMEd, h:mm:ss\u202Fa zzzz":"E, MMM d, y G, h:mm:ss\u202Fa zzzz","GyMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMM ddd, y G, h:mm:ss\u202Fa zzzz","GyMMMM, h:mm:ss\u202Fa zzzz":"MMMM y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMd, h:mm:ss\u202Fa zzzz":"MMMM d, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMddd, h:mm:ss\u202Fa zzzz":"MMMM ddd, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMEd, h:mm:ss\u202Fa zzzz":"E, MMMM d, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa zzzz","M, h:mm:ss\u202Fa zzzz":"L, h:mm:ss\u202Fa zzzz","Md, h:mm:ss\u202Fa zzzz":"M/d, h:mm:ss\u202Fa zzzz","MEd, h:mm:ss\u202Fa zzzz":"E, M/d, h:mm:ss\u202Fa zzzz","MMM, h:mm:ss\u202Fa zzzz":"LLL, h:mm:ss\u202Fa zzzz","MMMd, h:mm:ss\u202Fa zzzz":"MMM d, h:mm:ss\u202Fa zzzz","MMMddd, h:mm:ss\u202Fa zzzz":"MMM ddd, h:mm:ss\u202Fa zzzz","MMMEd, h:mm:ss\u202Fa zzzz":"E, MMM d, h:mm:ss\u202Fa zzzz","MMMEddd, h:mm:ss\u202Fa zzzz":"E, MMM ddd, h:mm:ss\u202Fa zzzz","MMMMd, h:mm:ss\u202Fa zzzz":"MMMM d 'at' h:mm:ss\u202Fa zzzz","MMMMddd, h:mm:ss\u202Fa zzzz":"MMMM ddd 'at' h:mm:ss\u202Fa zzzz","MMMMEd, h:mm:ss\u202Fa zzzz":"E, MMMM d 'at' h:mm:ss\u202Fa zzzz","MMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMMM ddd 'at' h:mm:ss\u202Fa zzzz","y, h:mm:ss\u202Fa zzzz":"y, h:mm:ss\u202Fa zzzz","yM, h:mm:ss\u202Fa zzzz":"M/y, h:mm:ss\u202Fa zzzz","yMd, h:mm:ss\u202Fa zzzz":"M/d/y, h:mm:ss\u202Fa zzzz","yMEd, h:mm:ss\u202Fa zzzz":"E, M/d/y, h:mm:ss\u202Fa zzzz","yMMM, h:mm:ss\u202Fa zzzz":"MMM y, h:mm:ss\u202Fa zzzz","yMMMd, h:mm:ss\u202Fa zzzz":"MMM d, y, h:mm:ss\u202Fa zzzz","yMMMddd, h:mm:ss\u202Fa zzzz":"MMM ddd, y, h:mm:ss\u202Fa zzzz","yMMMEd, h:mm:ss\u202Fa zzzz":"E, MMM d, y, h:mm:ss\u202Fa zzzz","yMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMM ddd, y, h:mm:ss\u202Fa zzzz","yMMMM, h:mm:ss\u202Fa zzzz":"MMMM y 'at' h:mm:ss\u202Fa zzzz","yMMMMd, h:mm:ss\u202Fa zzzz":"MMMM d, y 'at' h:mm:ss\u202Fa zzzz","yMMMMddd, h:mm:ss\u202Fa zzzz":"MMMM ddd, y 'at' h:mm:ss\u202Fa zzzz","yMMMMEd, h:mm:ss\u202Fa zzzz":"E, MMMM d, y 'at' h:mm:ss\u202Fa zzzz","yMMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa zzzz","yy, h:mm:ss\u202Fa zzzz":"\u2019yy, h:mm:ss\u202Fa zzzz","yyMMM, h:mm:ss\u202Fa zzzz":"MMM \u2019yy, h:mm:ss\u202Fa zzzz","yyMMMd, h:mm:ss\u202Fa zzzz":"MMM d, \u2019yy, h:mm:ss\u202Fa zzzz","EEEE, MMMM d, y, h:mm:ss\u202Fa zzzz":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa zzzz","MMMM d, y, h:mm:ss\u202Fa zzzz":"MMMM d, y 'at' h:mm:ss\u202Fa zzzz","MMM d, y, h:mm:ss\u202Fa zzzz":"MMM d, y, h:mm:ss\u202Fa zzzz","M/d/yy, h:mm:ss\u202Fa zzzz":"M/d/yy, h:mm:ss\u202Fa zzzz","d, h:mm:ss\u202Fa z":"d, h:mm:ss\u202Fa z","E, h:mm:ss\u202Fa z":"ccc, h:mm:ss\u202Fa z","Ed, h:mm:ss\u202Fa z":"d E, h:mm:ss\u202Fa z","Gy, h:mm:ss\u202Fa z":"y G, h:mm:ss\u202Fa z","GyM, h:mm:ss\u202Fa z":"M/y G, h:mm:ss\u202Fa z","GyMd, h:mm:ss\u202Fa z":"M/d/y G, h:mm:ss\u202Fa z","GyMEd, h:mm:ss\u202Fa z":"E, M/d/y G, h:mm:ss\u202Fa z","GyMMM, h:mm:ss\u202Fa z":"MMM y G, h:mm:ss\u202Fa z","GyMMMd, h:mm:ss\u202Fa z":"MMM d, y G, h:mm:ss\u202Fa z","GyMMMddd, h:mm:ss\u202Fa z":"MMM ddd, y G, h:mm:ss\u202Fa z","GyMMMEd, h:mm:ss\u202Fa z":"E, MMM d, y G, h:mm:ss\u202Fa z","GyMMMEddd, h:mm:ss\u202Fa z":"E, MMM ddd, y G, h:mm:ss\u202Fa z","GyMMMM, h:mm:ss\u202Fa z":"MMMM y G 'at' h:mm:ss\u202Fa z","GyMMMMd, h:mm:ss\u202Fa z":"MMMM d, y G 'at' h:mm:ss\u202Fa z","GyMMMMddd, h:mm:ss\u202Fa z":"MMMM ddd, y G 'at' h:mm:ss\u202Fa z","GyMMMMEd, h:mm:ss\u202Fa z":"E, MMMM d, y G 'at' h:mm:ss\u202Fa z","GyMMMMEddd, h:mm:ss\u202Fa z":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa z","M, h:mm:ss\u202Fa z":"L, h:mm:ss\u202Fa z","Md, h:mm:ss\u202Fa z":"M/d, h:mm:ss\u202Fa z","MEd, h:mm:ss\u202Fa z":"E, M/d, h:mm:ss\u202Fa z","MMM, h:mm:ss\u202Fa z":"LLL, h:mm:ss\u202Fa z","MMMd, h:mm:ss\u202Fa z":"MMM d, h:mm:ss\u202Fa z","MMMddd, h:mm:ss\u202Fa z":"MMM ddd, h:mm:ss\u202Fa z","MMMEd, h:mm:ss\u202Fa z":"E, MMM d, h:mm:ss\u202Fa z","MMMEddd, h:mm:ss\u202Fa z":"E, MMM ddd, h:mm:ss\u202Fa z","MMMMd, h:mm:ss\u202Fa z":"MMMM d 'at' h:mm:ss\u202Fa z","MMMMddd, h:mm:ss\u202Fa z":"MMMM ddd 'at' h:mm:ss\u202Fa z","MMMMEd, h:mm:ss\u202Fa z":"E, MMMM d 'at' h:mm:ss\u202Fa z","MMMMEddd, h:mm:ss\u202Fa z":"E, MMMM ddd 'at' h:mm:ss\u202Fa z","y, h:mm:ss\u202Fa z":"y, h:mm:ss\u202Fa z","yM, h:mm:ss\u202Fa z":"M/y, h:mm:ss\u202Fa z","yMd, h:mm:ss\u202Fa z":"M/d/y, h:mm:ss\u202Fa z","yMEd, h:mm:ss\u202Fa z":"E, M/d/y, h:mm:ss\u202Fa z","yMMM, h:mm:ss\u202Fa z":"MMM y, h:mm:ss\u202Fa z","yMMMd, h:mm:ss\u202Fa z":"MMM d, y, h:mm:ss\u202Fa z","yMMMddd, h:mm:ss\u202Fa z":"MMM ddd, y, h:mm:ss\u202Fa z","yMMMEd, h:mm:ss\u202Fa z":"E, MMM d, y, h:mm:ss\u202Fa z","yMMMEddd, h:mm:ss\u202Fa z":"E, MMM ddd, y, h:mm:ss\u202Fa z","yMMMM, h:mm:ss\u202Fa z":"MMMM y 'at' h:mm:ss\u202Fa z","yMMMMd, h:mm:ss\u202Fa z":"MMMM d, y 'at' h:mm:ss\u202Fa z","yMMMMddd, h:mm:ss\u202Fa z":"MMMM ddd, y 'at' h:mm:ss\u202Fa z","yMMMMEd, h:mm:ss\u202Fa z":"E, MMMM d, y 'at' h:mm:ss\u202Fa z","yMMMMEddd, h:mm:ss\u202Fa z":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa z","yy, h:mm:ss\u202Fa z":"\u2019yy, h:mm:ss\u202Fa z","yyMMM, h:mm:ss\u202Fa z":"MMM \u2019yy, h:mm:ss\u202Fa z","yyMMMd, h:mm:ss\u202Fa z":"MMM d, \u2019yy, h:mm:ss\u202Fa z","EEEE, MMMM d, y, h:mm:ss\u202Fa z":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa z","MMMM d, y, h:mm:ss\u202Fa z":"MMMM d, y 'at' h:mm:ss\u202Fa z","MMM d, y, h:mm:ss\u202Fa z":"MMM d, y, h:mm:ss\u202Fa z","M/d/yy, h:mm:ss\u202Fa z":"M/d/yy, h:mm:ss\u202Fa z","d, h:mm:ss\u202Fa":"d, h:mm:ss\u202Fa","E, h:mm:ss\u202Fa":"ccc, h:mm:ss\u202Fa","Ed, h:mm:ss\u202Fa":"d E, h:mm:ss\u202Fa","Gy, h:mm:ss\u202Fa":"y G, h:mm:ss\u202Fa","GyM, h:mm:ss\u202Fa":"M/y G, h:mm:ss\u202Fa","GyMd, h:mm:ss\u202Fa":"M/d/y G, h:mm:ss\u202Fa","GyMEd, h:mm:ss\u202Fa":"E, M/d/y G, h:mm:ss\u202Fa","GyMMM, h:mm:ss\u202Fa":"MMM y G, h:mm:ss\u202Fa","GyMMMd, h:mm:ss\u202Fa":"MMM d, y G, h:mm:ss\u202Fa","GyMMMddd, h:mm:ss\u202Fa":"MMM ddd, y G, h:mm:ss\u202Fa","GyMMMEd, h:mm:ss\u202Fa":"E, MMM d, y G, h:mm:ss\u202Fa","GyMMMEddd, h:mm:ss\u202Fa":"E, MMM ddd, y G, h:mm:ss\u202Fa","GyMMMM, h:mm:ss\u202Fa":"MMMM y G 'at' h:mm:ss\u202Fa","GyMMMMd, h:mm:ss\u202Fa":"MMMM d, y G 'at' h:mm:ss\u202Fa","GyMMMMddd, h:mm:ss\u202Fa":"MMMM ddd, y G 'at' h:mm:ss\u202Fa","GyMMMMEd, h:mm:ss\u202Fa":"E, MMMM d, y G 'at' h:mm:ss\u202Fa","GyMMMMEddd, h:mm:ss\u202Fa":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa","M, h:mm:ss\u202Fa":"L, h:mm:ss\u202Fa","Md, h:mm:ss\u202Fa":"M/d, h:mm:ss\u202Fa","MEd, h:mm:ss\u202Fa":"E, M/d, h:mm:ss\u202Fa","MMM, h:mm:ss\u202Fa":"LLL, h:mm:ss\u202Fa","MMMd, h:mm:ss\u202Fa":"MMM d, h:mm:ss\u202Fa","MMMddd, h:mm:ss\u202Fa":"MMM ddd, h:mm:ss\u202Fa","MMMEd, h:mm:ss\u202Fa":"E, MMM d, h:mm:ss\u202Fa","MMMEddd, h:mm:ss\u202Fa":"E, MMM ddd, h:mm:ss\u202Fa","MMMMd, h:mm:ss\u202Fa":"MMMM d 'at' h:mm:ss\u202Fa","MMMMddd, h:mm:ss\u202Fa":"MMMM ddd 'at' h:mm:ss\u202Fa","MMMMEd, h:mm:ss\u202Fa":"E, MMMM d 'at' h:mm:ss\u202Fa","MMMMEddd, h:mm:ss\u202Fa":"E, MMMM ddd 'at' h:mm:ss\u202Fa","y, h:mm:ss\u202Fa":"y, h:mm:ss\u202Fa","yM, h:mm:ss\u202Fa":"M/y, h:mm:ss\u202Fa","yMd, h:mm:ss\u202Fa":"M/d/y, h:mm:ss\u202Fa","yMEd, h:mm:ss\u202Fa":"E, M/d/y, h:mm:ss\u202Fa","yMMM, h:mm:ss\u202Fa":"MMM y, h:mm:ss\u202Fa","yMMMd, h:mm:ss\u202Fa":"MMM d, y, h:mm:ss\u202Fa","yMMMddd, h:mm:ss\u202Fa":"MMM ddd, y, h:mm:ss\u202Fa","yMMMEd, h:mm:ss\u202Fa":"E, MMM d, y, h:mm:ss\u202Fa","yMMMEddd, h:mm:ss\u202Fa":"E, MMM ddd, y, h:mm:ss\u202Fa","yMMMM, h:mm:ss\u202Fa":"MMMM y 'at' h:mm:ss\u202Fa","yMMMMd, h:mm:ss\u202Fa":"MMMM d, y 'at' h:mm:ss\u202Fa","yMMMMddd, h:mm:ss\u202Fa":"MMMM ddd, y 'at' h:mm:ss\u202Fa","yMMMMEd, h:mm:ss\u202Fa":"E, MMMM d, y 'at' h:mm:ss\u202Fa","yMMMMEddd, h:mm:ss\u202Fa":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa","yy, h:mm:ss\u202Fa":"\u2019yy, h:mm:ss\u202Fa","yyMMM, h:mm:ss\u202Fa":"MMM \u2019yy, h:mm:ss\u202Fa","yyMMMd, h:mm:ss\u202Fa":"MMM d, \u2019yy, h:mm:ss\u202Fa","EEEE, MMMM d, y, h:mm:ss\u202Fa":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa","MMMM d, y, h:mm:ss\u202Fa":"MMMM d, y 'at' h:mm:ss\u202Fa","MMM d, y, h:mm:ss\u202Fa":"MMM d, y, h:mm:ss\u202Fa","M/d/yy, h:mm:ss\u202Fa":"M/d/yy, h:mm:ss\u202Fa","d, h:mm\u202Fa":"d, h:mm\u202Fa","E, h:mm\u202Fa":"ccc, h:mm\u202Fa","Ed, h:mm\u202Fa":"d E, h:mm\u202Fa","Gy, h:mm\u202Fa":"y G, h:mm\u202Fa","GyM, h:mm\u202Fa":"M/y G, h:mm\u202Fa","GyMd, h:mm\u202Fa":"M/d/y G, h:mm\u202Fa","GyMEd, h:mm\u202Fa":"E, M/d/y G, h:mm\u202Fa","GyMMM, h:mm\u202Fa":"MMM y G, h:mm\u202Fa","GyMMMd, h:mm\u202Fa":"MMM d, y G, h:mm\u202Fa","GyMMMddd, h:mm\u202Fa":"MMM ddd, y G, h:mm\u202Fa","GyMMMEd, h:mm\u202Fa":"E, MMM d, y G, h:mm\u202Fa","GyMMMEddd, h:mm\u202Fa":"E, MMM ddd, y G, h:mm\u202Fa","GyMMMM, h:mm\u202Fa":"MMMM y G 'at' h:mm\u202Fa","GyMMMMd, h:mm\u202Fa":"MMMM d, y G 'at' h:mm\u202Fa","GyMMMMddd, h:mm\u202Fa":"MMMM ddd, y G 'at' h:mm\u202Fa","GyMMMMEd, h:mm\u202Fa":"E, MMMM d, y G 'at' h:mm\u202Fa","GyMMMMEddd, h:mm\u202Fa":"E, MMMM ddd, y G 'at' h:mm\u202Fa","M, h:mm\u202Fa":"L, h:mm\u202Fa","Md, h:mm\u202Fa":"M/d, h:mm\u202Fa","MEd, h:mm\u202Fa":"E, M/d, h:mm\u202Fa","MMM, h:mm\u202Fa":"LLL, h:mm\u202Fa","MMMd, h:mm\u202Fa":"MMM d, h:mm\u202Fa","MMMddd, h:mm\u202Fa":"MMM ddd, h:mm\u202Fa","MMMEd, h:mm\u202Fa":"E, MMM d, h:mm\u202Fa","MMMEddd, h:mm\u202Fa":"E, MMM ddd, h:mm\u202Fa","MMMMd, h:mm\u202Fa":"MMMM d 'at' h:mm\u202Fa","MMMMddd, h:mm\u202Fa":"MMMM ddd 'at' h:mm\u202Fa","MMMMEd, h:mm\u202Fa":"E, MMMM d 'at' h:mm\u202Fa","MMMMEddd, h:mm\u202Fa":"E, MMMM ddd 'at' h:mm\u202Fa","y, h:mm\u202Fa":"y, h:mm\u202Fa","yM, h:mm\u202Fa":"M/y, h:mm\u202Fa","yMd, h:mm\u202Fa":"M/d/y, h:mm\u202Fa","yMEd, h:mm\u202Fa":"E, M/d/y, h:mm\u202Fa","yMMM, h:mm\u202Fa":"MMM y, h:mm\u202Fa","yMMMd, h:mm\u202Fa":"MMM d, y, h:mm\u202Fa","yMMMddd, h:mm\u202Fa":"MMM ddd, y, h:mm\u202Fa","yMMMEd, h:mm\u202Fa":"E, MMM d, y, h:mm\u202Fa","yMMMEddd, h:mm\u202Fa":"E, MMM ddd, y, h:mm\u202Fa","yMMMM, h:mm\u202Fa":"MMMM y 'at' h:mm\u202Fa","yMMMMd, h:mm\u202Fa":"MMMM d, y 'at' h:mm\u202Fa","yMMMMddd, h:mm\u202Fa":"MMMM ddd, y 'at' h:mm\u202Fa","yMMMMEd, h:mm\u202Fa":"E, MMMM d, y 'at' h:mm\u202Fa","yMMMMEddd, h:mm\u202Fa":"E, MMMM ddd, y 'at' h:mm\u202Fa","yy, h:mm\u202Fa":"\u2019yy, h:mm\u202Fa","yyMMM, h:mm\u202Fa":"MMM \u2019yy, h:mm\u202Fa","yyMMMd, h:mm\u202Fa":"MMM d, \u2019yy, h:mm\u202Fa","EEEE, MMMM d, y, h:mm\u202Fa":"EEEE, MMMM d, y 'at' h:mm\u202Fa","MMMM d, y, h:mm\u202Fa":"MMMM d, y 'at' h:mm\u202Fa","MMM d, y, h:mm\u202Fa":"MMM d, y, h:mm\u202Fa","M/d/yy, h:mm\u202Fa":"M/d/yy, h:mm\u202Fa","d, Bh":"d, h B","E, Bh":"ccc, h B","Ed, Bh":"d E, h B","Gy, Bh":"y G, h B","GyM, Bh":"M/y G, h B","GyMd, Bh":"M/d/y G, h B","GyMEd, Bh":"E, M/d/y G, h B","GyMMM, Bh":"MMM y G, h B","GyMMMd, Bh":"MMM d, y G, h B","GyMMMddd, Bh":"MMM ddd, y G, h B","GyMMMEd, Bh":"E, MMM d, y G, h B","GyMMMEddd, Bh":"E, MMM ddd, y G, h B","GyMMMM, Bh":"MMMM y G 'at' h B","GyMMMMd, Bh":"MMMM d, y G 'at' h B","GyMMMMddd, Bh":"MMMM ddd, y G 'at' h B","GyMMMMEd, Bh":"E, MMMM d, y G 'at' h B","GyMMMMEddd, Bh":"E, MMMM ddd, y G 'at' h B","M, Bh":"L, h B","Md, Bh":"M/d, h B","MEd, Bh":"E, M/d, h B","MMM, Bh":"LLL, h B","MMMd, Bh":"MMM d, h B","MMMddd, Bh":"MMM ddd, h B","MMMEd, Bh":"E, MMM d, h B","MMMEddd, Bh":"E, MMM ddd, h B","MMMMd, Bh":"MMMM d 'at' h B","MMMMddd, Bh":"MMMM ddd 'at' h B","MMMMEd, Bh":"E, MMMM d 'at' h B","MMMMEddd, Bh":"E, MMMM ddd 'at' h B","y, Bh":"y, h B","yM, Bh":"M/y, h B","yMd, Bh":"M/d/y, h B","yMEd, Bh":"E, M/d/y, h B","yMMM, Bh":"MMM y, h B","yMMMd, Bh":"MMM d, y, h B","yMMMddd, Bh":"MMM ddd, y, h B","yMMMEd, Bh":"E, MMM d, y, h B","yMMMEddd, Bh":"E, MMM ddd, y, h B","yMMMM, Bh":"MMMM y 'at' h B","yMMMMd, Bh":"MMMM d, y 'at' h B","yMMMMddd, Bh":"MMMM ddd, y 'at' h B","yMMMMEd, Bh":"E, MMMM d, y 'at' h B","yMMMMEddd, Bh":"E, MMMM ddd, y 'at' h B","yy, Bh":"\u2019yy, h B","yyMMM, Bh":"MMM \u2019yy, h B","yyMMMd, Bh":"MMM d, \u2019yy, h B","EEEE, MMMM d, y, Bh":"EEEE, MMMM d, y 'at' h B","MMMM d, y, Bh":"MMMM d, y 'at' h B","MMM d, y, Bh":"MMM d, y, h B","M/d/yy, Bh":"M/d/yy, h B","d, Bhm":"d, h:mm B","E, Bhm":"ccc, h:mm B","Ed, Bhm":"d E, h:mm B","Gy, Bhm":"y G, h:mm B","GyM, Bhm":"M/y G, h:mm B","GyMd, Bhm":"M/d/y G, h:mm B","GyMEd, Bhm":"E, M/d/y G, h:mm B","GyMMM, Bhm":"MMM y G, h:mm B","GyMMMd, Bhm":"MMM d, y G, h:mm B","GyMMMddd, Bhm":"MMM ddd, y G, h:mm B","GyMMMEd, Bhm":"E, MMM d, y G, h:mm B","GyMMMEddd, Bhm":"E, MMM ddd, y G, h:mm B","GyMMMM, Bhm":"MMMM y G 'at' h:mm B","GyMMMMd, Bhm":"MMMM d, y G 'at' h:mm B","GyMMMMddd, Bhm":"MMMM ddd, y G 'at' h:mm B","GyMMMMEd, Bhm":"E, MMMM d, y G 'at' h:mm B","GyMMMMEddd, Bhm":"E, MMMM ddd, y G 'at' h:mm B","M, Bhm":"L, h:mm B","Md, Bhm":"M/d, h:mm B","MEd, Bhm":"E, M/d, h:mm B","MMM, Bhm":"LLL, h:mm B","MMMd, Bhm":"MMM d, h:mm B","MMMddd, Bhm":"MMM ddd, h:mm B","MMMEd, Bhm":"E, MMM d, h:mm B","MMMEddd, Bhm":"E, MMM ddd, h:mm B","MMMMd, Bhm":"MMMM d 'at' h:mm B","MMMMddd, Bhm":"MMMM ddd 'at' h:mm B","MMMMEd, Bhm":"E, MMMM d 'at' h:mm B","MMMMEddd, Bhm":"E, MMMM ddd 'at' h:mm B","y, Bhm":"y, h:mm B","yM, Bhm":"M/y, h:mm B","yMd, Bhm":"M/d/y, h:mm B","yMEd, Bhm":"E, M/d/y, h:mm B","yMMM, Bhm":"MMM y, h:mm B","yMMMd, Bhm":"MMM d, y, h:mm B","yMMMddd, Bhm":"MMM ddd, y, h:mm B","yMMMEd, Bhm":"E, MMM d, y, h:mm B","yMMMEddd, Bhm":"E, MMM ddd, y, h:mm B","yMMMM, Bhm":"MMMM y 'at' h:mm B","yMMMMd, Bhm":"MMMM d, y 'at' h:mm B","yMMMMddd, Bhm":"MMMM ddd, y 'at' h:mm B","yMMMMEd, Bhm":"E, MMMM d, y 'at' h:mm B","yMMMMEddd, Bhm":"E, MMMM ddd, y 'at' h:mm B","yy, Bhm":"\u2019yy, h:mm B","yyMMM, Bhm":"MMM \u2019yy, h:mm B","yyMMMd, Bhm":"MMM d, \u2019yy, h:mm B","EEEE, MMMM d, y, Bhm":"EEEE, MMMM d, y 'at' h:mm B","MMMM d, y, Bhm":"MMMM d, y 'at' h:mm B","MMM d, y, Bhm":"MMM d, y, h:mm B","M/d/yy, Bhm":"M/d/yy, h:mm B","d, Bhms":"d, h:mm:ss B","E, Bhms":"ccc, h:mm:ss B","Ed, Bhms":"d E, h:mm:ss B","Gy, Bhms":"y G, h:mm:ss B","GyM, Bhms":"M/y G, h:mm:ss B","GyMd, Bhms":"M/d/y G, h:mm:ss B","GyMEd, Bhms":"E, M/d/y G, h:mm:ss B","GyMMM, Bhms":"MMM y G, h:mm:ss B","GyMMMd, Bhms":"MMM d, y G, h:mm:ss B","GyMMMddd, Bhms":"MMM ddd, y G, h:mm:ss B","GyMMMEd, Bhms":"E, MMM d, y G, h:mm:ss B","GyMMMEddd, Bhms":"E, MMM ddd, y G, h:mm:ss B","GyMMMM, Bhms":"MMMM y G 'at' h:mm:ss B","GyMMMMd, Bhms":"MMMM d, y G 'at' h:mm:ss B","GyMMMMddd, Bhms":"MMMM ddd, y G 'at' h:mm:ss B","GyMMMMEd, Bhms":"E, MMMM d, y G 'at' h:mm:ss B","GyMMMMEddd, Bhms":"E, MMMM ddd, y G 'at' h:mm:ss B","M, Bhms":"L, h:mm:ss B","Md, Bhms":"M/d, h:mm:ss B","MEd, Bhms":"E, M/d, h:mm:ss B","MMM, Bhms":"LLL, h:mm:ss B","MMMd, Bhms":"MMM d, h:mm:ss B","MMMddd, Bhms":"MMM ddd, h:mm:ss B","MMMEd, Bhms":"E, MMM d, h:mm:ss B","MMMEddd, Bhms":"E, MMM ddd, h:mm:ss B","MMMMd, Bhms":"MMMM d 'at' h:mm:ss B","MMMMddd, Bhms":"MMMM ddd 'at' h:mm:ss B","MMMMEd, Bhms":"E, MMMM d 'at' h:mm:ss B","MMMMEddd, Bhms":"E, MMMM ddd 'at' h:mm:ss B","y, Bhms":"y, h:mm:ss B","yM, Bhms":"M/y, h:mm:ss B","yMd, Bhms":"M/d/y, h:mm:ss B","yMEd, Bhms":"E, M/d/y, h:mm:ss B","yMMM, Bhms":"MMM y, h:mm:ss B","yMMMd, Bhms":"MMM d, y, h:mm:ss B","yMMMddd, Bhms":"MMM ddd, y, h:mm:ss B","yMMMEd, Bhms":"E, MMM d, y, h:mm:ss B","yMMMEddd, Bhms":"E, MMM ddd, y, h:mm:ss B","yMMMM, Bhms":"MMMM y 'at' h:mm:ss B","yMMMMd, Bhms":"MMMM d, y 'at' h:mm:ss B","yMMMMddd, Bhms":"MMMM ddd, y 'at' h:mm:ss B","yMMMMEd, Bhms":"E, MMMM d, y 'at' h:mm:ss B","yMMMMEddd, Bhms":"E, MMMM ddd, y 'at' h:mm:ss B","yy, Bhms":"\u2019yy, h:mm:ss B","yyMMM, Bhms":"MMM \u2019yy, h:mm:ss B","yyMMMd, Bhms":"MMM d, \u2019yy, h:mm:ss B","EEEE, MMMM d, y, Bhms":"EEEE, MMMM d, y 'at' h:mm:ss B","MMMM d, y, Bhms":"MMMM d, y 'at' h:mm:ss B","MMM d, y, Bhms":"MMM d, y, h:mm:ss B","M/d/yy, Bhms":"M/d/yy, h:mm:ss B","d, h":"d, h\u202Fa","E, h":"ccc, h\u202Fa","Ed, h":"d E, h\u202Fa","Gy, h":"y G, h\u202Fa","GyM, h":"M/y G, h\u202Fa","GyMd, h":"M/d/y G, h\u202Fa","GyMEd, h":"E, M/d/y G, h\u202Fa","GyMMM, h":"MMM y G, h\u202Fa","GyMMMd, h":"MMM d, y G, h\u202Fa","GyMMMddd, h":"MMM ddd, y G, h\u202Fa","GyMMMEd, h":"E, MMM d, y G, h\u202Fa","GyMMMEddd, h":"E, MMM ddd, y G, h\u202Fa","GyMMMM, h":"MMMM y G 'at' h\u202Fa","GyMMMMd, h":"MMMM d, y G 'at' h\u202Fa","GyMMMMddd, h":"MMMM ddd, y G 'at' h\u202Fa","GyMMMMEd, h":"E, MMMM d, y G 'at' h\u202Fa","GyMMMMEddd, h":"E, MMMM ddd, y G 'at' h\u202Fa","M, h":"L, h\u202Fa","Md, h":"M/d, h\u202Fa","MEd, h":"E, M/d, h\u202Fa","MMM, h":"LLL, h\u202Fa","MMMd, h":"MMM d, h\u202Fa","MMMddd, h":"MMM ddd, h\u202Fa","MMMEd, h":"E, MMM d, h\u202Fa","MMMEddd, h":"E, MMM ddd, h\u202Fa","MMMMd, h":"MMMM d 'at' h\u202Fa","MMMMddd, h":"MMMM ddd 'at' h\u202Fa","MMMMEd, h":"E, MMMM d 'at' h\u202Fa","MMMMEddd, h":"E, MMMM ddd 'at' h\u202Fa","y, h":"y, h\u202Fa","yM, h":"M/y, h\u202Fa","yMd, h":"M/d/y, h\u202Fa","yMEd, h":"E, M/d/y, h\u202Fa","yMMM, h":"MMM y, h\u202Fa","yMMMd, h":"MMM d, y, h\u202Fa","yMMMddd, h":"MMM ddd, y, h\u202Fa","yMMMEd, h":"E, MMM d, y, h\u202Fa","yMMMEddd, h":"E, MMM ddd, y, h\u202Fa","yMMMM, h":"MMMM y 'at' h\u202Fa","yMMMMd, h":"MMMM d, y 'at' h\u202Fa","yMMMMddd, h":"MMMM ddd, y 'at' h\u202Fa","yMMMMEd, h":"E, MMMM d, y 'at' h\u202Fa","yMMMMEddd, h":"E, MMMM ddd, y 'at' h\u202Fa","yy, h":"\u2019yy, h\u202Fa","yyMMM, h":"MMM \u2019yy, h\u202Fa","yyMMMd, h":"MMM d, \u2019yy, h\u202Fa","EEEE, MMMM d, y, h":"EEEE, MMMM d, y 'at' h\u202Fa","MMMM d, y, h":"MMMM d, y 'at' h\u202Fa","MMM d, y, h":"MMM d, y, h\u202Fa","M/d/yy, h":"M/d/yy, h\u202Fa","d, H":"d, HH","E, H":"ccc, HH","Ed, H":"d E, HH","Gy, H":"y G, HH","GyM, H":"M/y G, HH","GyMd, H":"M/d/y G, HH","GyMEd, H":"E, M/d/y G, HH","GyMMM, H":"MMM y G, HH","GyMMMd, H":"MMM d, y G, HH","GyMMMddd, H":"MMM ddd, y G, HH","GyMMMEd, H":"E, MMM d, y G, HH","GyMMMEddd, H":"E, MMM ddd, y G, HH","GyMMMM, H":"MMMM y G 'at' HH","GyMMMMd, H":"MMMM d, y G 'at' HH","GyMMMMddd, H":"MMMM ddd, y G 'at' HH","GyMMMMEd, H":"E, MMMM d, y G 'at' HH","GyMMMMEddd, H":"E, MMMM ddd, y G 'at' HH","M, H":"L, HH","Md, H":"M/d, HH","MEd, H":"E, M/d, HH","MMM, H":"LLL, HH","MMMd, H":"MMM d, HH","MMMddd, H":"MMM ddd, HH","MMMEd, H":"E, MMM d, HH","MMMEddd, H":"E, MMM ddd, HH","MMMMd, H":"MMMM d 'at' HH","MMMMddd, H":"MMMM ddd 'at' HH","MMMMEd, H":"E, MMMM d 'at' HH","MMMMEddd, H":"E, MMMM ddd 'at' HH","y, H":"y, HH","yM, H":"M/y, HH","yMd, H":"M/d/y, HH","yMEd, H":"E, M/d/y, HH","yMMM, H":"MMM y, HH","yMMMd, H":"MMM d, y, HH","yMMMddd, H":"MMM ddd, y, HH","yMMMEd, H":"E, MMM d, y, HH","yMMMEddd, H":"E, MMM ddd, y, HH","yMMMM, H":"MMMM y 'at' HH","yMMMMd, H":"MMMM d, y 'at' HH","yMMMMddd, H":"MMMM ddd, y 'at' HH","yMMMMEd, H":"E, MMMM d, y 'at' HH","yMMMMEddd, H":"E, MMMM ddd, y 'at' HH","yy, H":"\u2019yy, HH","yyMMM, H":"MMM \u2019yy, HH","yyMMMd, H":"MMM d, \u2019yy, HH","EEEE, MMMM d, y, H":"EEEE, MMMM d, y 'at' HH","MMMM d, y, H":"MMMM d, y 'at' HH","MMM d, y, H":"MMM d, y, HH","M/d/yy, H":"M/d/yy, HH","d, hm":"d, h:mm\u202Fa","E, hm":"ccc, h:mm\u202Fa","Ed, hm":"d E, h:mm\u202Fa","Gy, hm":"y G, h:mm\u202Fa","GyM, hm":"M/y G, h:mm\u202Fa","GyMd, hm":"M/d/y G, h:mm\u202Fa","GyMEd, hm":"E, M/d/y G, h:mm\u202Fa","GyMMM, hm":"MMM y G, h:mm\u202Fa","GyMMMd, hm":"MMM d, y G, h:mm\u202Fa","GyMMMddd, hm":"MMM ddd, y G, h:mm\u202Fa","GyMMMEd, hm":"E, MMM d, y G, h:mm\u202Fa","GyMMMEddd, hm":"E, MMM ddd, y G, h:mm\u202Fa","GyMMMM, hm":"MMMM y G 'at' h:mm\u202Fa","GyMMMMd, hm":"MMMM d, y G 'at' h:mm\u202Fa","GyMMMMddd, hm":"MMMM ddd, y G 'at' h:mm\u202Fa","GyMMMMEd, hm":"E, MMMM d, y G 'at' h:mm\u202Fa","GyMMMMEddd, hm":"E, MMMM ddd, y G 'at' h:mm\u202Fa","M, hm":"L, h:mm\u202Fa","Md, hm":"M/d, h:mm\u202Fa","MEd, hm":"E, M/d, h:mm\u202Fa","MMM, hm":"LLL, h:mm\u202Fa","MMMd, hm":"MMM d, h:mm\u202Fa","MMMddd, hm":"MMM ddd, h:mm\u202Fa","MMMEd, hm":"E, MMM d, h:mm\u202Fa","MMMEddd, hm":"E, MMM ddd, h:mm\u202Fa","MMMMd, hm":"MMMM d 'at' h:mm\u202Fa","MMMMddd, hm":"MMMM ddd 'at' h:mm\u202Fa","MMMMEd, hm":"E, MMMM d 'at' h:mm\u202Fa","MMMMEddd, hm":"E, MMMM ddd 'at' h:mm\u202Fa","y, hm":"y, h:mm\u202Fa","yM, hm":"M/y, h:mm\u202Fa","yMd, hm":"M/d/y, h:mm\u202Fa","yMEd, hm":"E, M/d/y, h:mm\u202Fa","yMMM, hm":"MMM y, h:mm\u202Fa","yMMMd, hm":"MMM d, y, h:mm\u202Fa","yMMMddd, hm":"MMM ddd, y, h:mm\u202Fa","yMMMEd, hm":"E, MMM d, y, h:mm\u202Fa","yMMMEddd, hm":"E, MMM ddd, y, h:mm\u202Fa","yMMMM, hm":"MMMM y 'at' h:mm\u202Fa","yMMMMd, hm":"MMMM d, y 'at' h:mm\u202Fa","yMMMMddd, hm":"MMMM ddd, y 'at' h:mm\u202Fa","yMMMMEd, hm":"E, MMMM d, y 'at' h:mm\u202Fa","yMMMMEddd, hm":"E, MMMM ddd, y 'at' h:mm\u202Fa","yy, hm":"\u2019yy, h:mm\u202Fa","yyMMM, hm":"MMM \u2019yy, h:mm\u202Fa","yyMMMd, hm":"MMM d, \u2019yy, h:mm\u202Fa","EEEE, MMMM d, y, hm":"EEEE, MMMM d, y 'at' h:mm\u202Fa","MMMM d, y, hm":"MMMM d, y 'at' h:mm\u202Fa","MMM d, y, hm":"MMM d, y, h:mm\u202Fa","M/d/yy, hm":"M/d/yy, h:mm\u202Fa","d, Hm":"d, HH:mm","E, Hm":"ccc, HH:mm","Ed, Hm":"d E, HH:mm","Gy, Hm":"y G, HH:mm","GyM, Hm":"M/y G, HH:mm","GyMd, Hm":"M/d/y G, HH:mm","GyMEd, Hm":"E, M/d/y G, HH:mm","GyMMM, Hm":"MMM y G, HH:mm","GyMMMd, Hm":"MMM d, y G, HH:mm","GyMMMddd, Hm":"MMM ddd, y G, HH:mm","GyMMMEd, Hm":"E, MMM d, y G, HH:mm","GyMMMEddd, Hm":"E, MMM ddd, y G, HH:mm","GyMMMM, Hm":"MMMM y G 'at' HH:mm","GyMMMMd, Hm":"MMMM d, y G 'at' HH:mm","GyMMMMddd, Hm":"MMMM ddd, y G 'at' HH:mm","GyMMMMEd, Hm":"E, MMMM d, y G 'at' HH:mm","GyMMMMEddd, Hm":"E, MMMM ddd, y G 'at' HH:mm","M, Hm":"L, HH:mm","Md, Hm":"M/d, HH:mm","MEd, Hm":"E, M/d, HH:mm","MMM, Hm":"LLL, HH:mm","MMMd, Hm":"MMM d, HH:mm","MMMddd, Hm":"MMM ddd, HH:mm","MMMEd, Hm":"E, MMM d, HH:mm","MMMEddd, Hm":"E, MMM ddd, HH:mm","MMMMd, Hm":"MMMM d 'at' HH:mm","MMMMddd, Hm":"MMMM ddd 'at' HH:mm","MMMMEd, Hm":"E, MMMM d 'at' HH:mm","MMMMEddd, Hm":"E, MMMM ddd 'at' HH:mm","y, Hm":"y, HH:mm","yM, Hm":"M/y, HH:mm","yMd, Hm":"M/d/y, HH:mm","yMEd, Hm":"E, M/d/y, HH:mm","yMMM, Hm":"MMM y, HH:mm","yMMMd, Hm":"MMM d, y, HH:mm","yMMMddd, Hm":"MMM ddd, y, HH:mm","yMMMEd, Hm":"E, MMM d, y, HH:mm","yMMMEddd, Hm":"E, MMM ddd, y, HH:mm","yMMMM, Hm":"MMMM y 'at' HH:mm","yMMMMd, Hm":"MMMM d, y 'at' HH:mm","yMMMMddd, Hm":"MMMM ddd, y 'at' HH:mm","yMMMMEd, Hm":"E, MMMM d, y 'at' HH:mm","yMMMMEddd, Hm":"E, MMMM ddd, y 'at' HH:mm","yy, Hm":"\u2019yy, HH:mm","yyMMM, Hm":"MMM \u2019yy, HH:mm","yyMMMd, Hm":"MMM d, \u2019yy, HH:mm","EEEE, MMMM d, y, Hm":"EEEE, MMMM d, y 'at' HH:mm","MMMM d, y, Hm":"MMMM d, y 'at' HH:mm","MMM d, y, Hm":"MMM d, y, HH:mm","M/d/yy, Hm":"M/d/yy, HH:mm","d, hms":"d, h:mm:ss\u202Fa","E, hms":"ccc, h:mm:ss\u202Fa","Ed, hms":"d E, h:mm:ss\u202Fa","Gy, hms":"y G, h:mm:ss\u202Fa","GyM, hms":"M/y G, h:mm:ss\u202Fa","GyMd, hms":"M/d/y G, h:mm:ss\u202Fa","GyMEd, hms":"E, M/d/y G, h:mm:ss\u202Fa","GyMMM, hms":"MMM y G, h:mm:ss\u202Fa","GyMMMd, hms":"MMM d, y G, h:mm:ss\u202Fa","GyMMMddd, hms":"MMM ddd, y G, h:mm:ss\u202Fa","GyMMMEd, hms":"E, MMM d, y G, h:mm:ss\u202Fa","GyMMMEddd, hms":"E, MMM ddd, y G, h:mm:ss\u202Fa","GyMMMM, hms":"MMMM y G 'at' h:mm:ss\u202Fa","GyMMMMd, hms":"MMMM d, y G 'at' h:mm:ss\u202Fa","GyMMMMddd, hms":"MMMM ddd, y G 'at' h:mm:ss\u202Fa","GyMMMMEd, hms":"E, MMMM d, y G 'at' h:mm:ss\u202Fa","GyMMMMEddd, hms":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa","M, hms":"L, h:mm:ss\u202Fa","Md, hms":"M/d, h:mm:ss\u202Fa","MEd, hms":"E, M/d, h:mm:ss\u202Fa","MMM, hms":"LLL, h:mm:ss\u202Fa","MMMd, hms":"MMM d, h:mm:ss\u202Fa","MMMddd, hms":"MMM ddd, h:mm:ss\u202Fa","MMMEd, hms":"E, MMM d, h:mm:ss\u202Fa","MMMEddd, hms":"E, MMM ddd, h:mm:ss\u202Fa","MMMMd, hms":"MMMM d 'at' h:mm:ss\u202Fa","MMMMddd, hms":"MMMM ddd 'at' h:mm:ss\u202Fa","MMMMEd, hms":"E, MMMM d 'at' h:mm:ss\u202Fa","MMMMEddd, hms":"E, MMMM ddd 'at' h:mm:ss\u202Fa","y, hms":"y, h:mm:ss\u202Fa","yM, hms":"M/y, h:mm:ss\u202Fa","yMd, hms":"M/d/y, h:mm:ss\u202Fa","yMEd, hms":"E, M/d/y, h:mm:ss\u202Fa","yMMM, hms":"MMM y, h:mm:ss\u202Fa","yMMMd, hms":"MMM d, y, h:mm:ss\u202Fa","yMMMddd, hms":"MMM ddd, y, h:mm:ss\u202Fa","yMMMEd, hms":"E, MMM d, y, h:mm:ss\u202Fa","yMMMEddd, hms":"E, MMM ddd, y, h:mm:ss\u202Fa","yMMMM, hms":"MMMM y 'at' h:mm:ss\u202Fa","yMMMMd, hms":"MMMM d, y 'at' h:mm:ss\u202Fa","yMMMMddd, hms":"MMMM ddd, y 'at' h:mm:ss\u202Fa","yMMMMEd, hms":"E, MMMM d, y 'at' h:mm:ss\u202Fa","yMMMMEddd, hms":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa","yy, hms":"\u2019yy, h:mm:ss\u202Fa","yyMMM, hms":"MMM \u2019yy, h:mm:ss\u202Fa","yyMMMd, hms":"MMM d, \u2019yy, h:mm:ss\u202Fa","EEEE, MMMM d, y, hms":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa","MMMM d, y, hms":"MMMM d, y 'at' h:mm:ss\u202Fa","MMM d, y, hms":"MMM d, y, h:mm:ss\u202Fa","M/d/yy, hms":"M/d/yy, h:mm:ss\u202Fa","d, Hms":"d, HH:mm:ss","E, Hms":"ccc, HH:mm:ss","Ed, Hms":"d E, HH:mm:ss","Gy, Hms":"y G, HH:mm:ss","GyM, Hms":"M/y G, HH:mm:ss","GyMd, Hms":"M/d/y G, HH:mm:ss","GyMEd, Hms":"E, M/d/y G, HH:mm:ss","GyMMM, Hms":"MMM y G, HH:mm:ss","GyMMMd, Hms":"MMM d, y G, HH:mm:ss","GyMMMddd, Hms":"MMM ddd, y G, HH:mm:ss","GyMMMEd, Hms":"E, MMM d, y G, HH:mm:ss","GyMMMEddd, Hms":"E, MMM ddd, y G, HH:mm:ss","GyMMMM, Hms":"MMMM y G 'at' HH:mm:ss","GyMMMMd, Hms":"MMMM d, y G 'at' HH:mm:ss","GyMMMMddd, Hms":"MMMM ddd, y G 'at' HH:mm:ss","GyMMMMEd, Hms":"E, MMMM d, y G 'at' HH:mm:ss","GyMMMMEddd, Hms":"E, MMMM ddd, y G 'at' HH:mm:ss","M, Hms":"L, HH:mm:ss","Md, Hms":"M/d, HH:mm:ss","MEd, Hms":"E, M/d, HH:mm:ss","MMM, Hms":"LLL, HH:mm:ss","MMMd, Hms":"MMM d, HH:mm:ss","MMMddd, Hms":"MMM ddd, HH:mm:ss","MMMEd, Hms":"E, MMM d, HH:mm:ss","MMMEddd, Hms":"E, MMM ddd, HH:mm:ss","MMMMd, Hms":"MMMM d 'at' HH:mm:ss","MMMMddd, Hms":"MMMM ddd 'at' HH:mm:ss","MMMMEd, Hms":"E, MMMM d 'at' HH:mm:ss","MMMMEddd, Hms":"E, MMMM ddd 'at' HH:mm:ss","y, Hms":"y, HH:mm:ss","yM, Hms":"M/y, HH:mm:ss","yMd, Hms":"M/d/y, HH:mm:ss","yMEd, Hms":"E, M/d/y, HH:mm:ss","yMMM, Hms":"MMM y, HH:mm:ss","yMMMd, Hms":"MMM d, y, HH:mm:ss","yMMMddd, Hms":"MMM ddd, y, HH:mm:ss","yMMMEd, Hms":"E, MMM d, y, HH:mm:ss","yMMMEddd, Hms":"E, MMM ddd, y, HH:mm:ss","yMMMM, Hms":"MMMM y 'at' HH:mm:ss","yMMMMd, Hms":"MMMM d, y 'at' HH:mm:ss","yMMMMddd, Hms":"MMMM ddd, y 'at' HH:mm:ss","yMMMMEd, Hms":"E, MMMM d, y 'at' HH:mm:ss","yMMMMEddd, Hms":"E, MMMM ddd, y 'at' HH:mm:ss","yy, Hms":"\u2019yy, HH:mm:ss","yyMMM, Hms":"MMM \u2019yy, HH:mm:ss","yyMMMd, Hms":"MMM d, \u2019yy, HH:mm:ss","EEEE, MMMM d, y, Hms":"EEEE, MMMM d, y 'at' HH:mm:ss","MMMM d, y, Hms":"MMMM d, y 'at' HH:mm:ss","MMM d, y, Hms":"MMM d, y, HH:mm:ss","M/d/yy, Hms":"M/d/yy, HH:mm:ss","d, hmsv":"d, h:mm:ss\u202Fa v","E, hmsv":"ccc, h:mm:ss\u202Fa v","Ed, hmsv":"d E, h:mm:ss\u202Fa v","Gy, hmsv":"y G, h:mm:ss\u202Fa v","GyM, hmsv":"M/y G, h:mm:ss\u202Fa v","GyMd, hmsv":"M/d/y G, h:mm:ss\u202Fa v","GyMEd, hmsv":"E, M/d/y G, h:mm:ss\u202Fa v","GyMMM, hmsv":"MMM y G, h:mm:ss\u202Fa v","GyMMMd, hmsv":"MMM d, y G, h:mm:ss\u202Fa v","GyMMMddd, hmsv":"MMM ddd, y G, h:mm:ss\u202Fa v","GyMMMEd, hmsv":"E, MMM d, y G, h:mm:ss\u202Fa v","GyMMMEddd, hmsv":"E, MMM ddd, y G, h:mm:ss\u202Fa v","GyMMMM, hmsv":"MMMM y G 'at' h:mm:ss\u202Fa v","GyMMMMd, hmsv":"MMMM d, y G 'at' h:mm:ss\u202Fa v","GyMMMMddd, hmsv":"MMMM ddd, y G 'at' h:mm:ss\u202Fa v","GyMMMMEd, hmsv":"E, MMMM d, y G 'at' h:mm:ss\u202Fa v","GyMMMMEddd, hmsv":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa v","M, hmsv":"L, h:mm:ss\u202Fa v","Md, hmsv":"M/d, h:mm:ss\u202Fa v","MEd, hmsv":"E, M/d, h:mm:ss\u202Fa v","MMM, hmsv":"LLL, h:mm:ss\u202Fa v","MMMd, hmsv":"MMM d, h:mm:ss\u202Fa v","MMMddd, hmsv":"MMM ddd, h:mm:ss\u202Fa v","MMMEd, hmsv":"E, MMM d, h:mm:ss\u202Fa v","MMMEddd, hmsv":"E, MMM ddd, h:mm:ss\u202Fa v","MMMMd, hmsv":"MMMM d 'at' h:mm:ss\u202Fa v","MMMMddd, hmsv":"MMMM ddd 'at' h:mm:ss\u202Fa v","MMMMEd, hmsv":"E, MMMM d 'at' h:mm:ss\u202Fa v","MMMMEddd, hmsv":"E, MMMM ddd 'at' h:mm:ss\u202Fa v","y, hmsv":"y, h:mm:ss\u202Fa v","yM, hmsv":"M/y, h:mm:ss\u202Fa v","yMd, hmsv":"M/d/y, h:mm:ss\u202Fa v","yMEd, hmsv":"E, M/d/y, h:mm:ss\u202Fa v","yMMM, hmsv":"MMM y, h:mm:ss\u202Fa v","yMMMd, hmsv":"MMM d, y, h:mm:ss\u202Fa v","yMMMddd, hmsv":"MMM ddd, y, h:mm:ss\u202Fa v","yMMMEd, hmsv":"E, MMM d, y, h:mm:ss\u202Fa v","yMMMEddd, hmsv":"E, MMM ddd, y, h:mm:ss\u202Fa v","yMMMM, hmsv":"MMMM y 'at' h:mm:ss\u202Fa v","yMMMMd, hmsv":"MMMM d, y 'at' h:mm:ss\u202Fa v","yMMMMddd, hmsv":"MMMM ddd, y 'at' h:mm:ss\u202Fa v","yMMMMEd, hmsv":"E, MMMM d, y 'at' h:mm:ss\u202Fa v","yMMMMEddd, hmsv":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa v","yy, hmsv":"\u2019yy, h:mm:ss\u202Fa v","yyMMM, hmsv":"MMM \u2019yy, h:mm:ss\u202Fa v","yyMMMd, hmsv":"MMM d, \u2019yy, h:mm:ss\u202Fa v","EEEE, MMMM d, y, hmsv":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa v","MMMM d, y, hmsv":"MMMM d, y 'at' h:mm:ss\u202Fa v","MMM d, y, hmsv":"MMM d, y, h:mm:ss\u202Fa v","M/d/yy, hmsv":"M/d/yy, h:mm:ss\u202Fa v","d, Hmsv":"d, HH:mm:ss v","E, Hmsv":"ccc, HH:mm:ss v","Ed, Hmsv":"d E, HH:mm:ss v","Gy, Hmsv":"y G, HH:mm:ss v","GyM, Hmsv":"M/y G, HH:mm:ss v","GyMd, Hmsv":"M/d/y G, HH:mm:ss v","GyMEd, Hmsv":"E, M/d/y G, HH:mm:ss v","GyMMM, Hmsv":"MMM y G, HH:mm:ss v","GyMMMd, Hmsv":"MMM d, y G, HH:mm:ss v","GyMMMddd, Hmsv":"MMM ddd, y G, HH:mm:ss v","GyMMMEd, Hmsv":"E, MMM d, y G, HH:mm:ss v","GyMMMEddd, Hmsv":"E, MMM ddd, y G, HH:mm:ss v","GyMMMM, Hmsv":"MMMM y G 'at' HH:mm:ss v","GyMMMMd, Hmsv":"MMMM d, y G 'at' HH:mm:ss v","GyMMMMddd, Hmsv":"MMMM ddd, y G 'at' HH:mm:ss v","GyMMMMEd, Hmsv":"E, MMMM d, y G 'at' HH:mm:ss v","GyMMMMEddd, Hmsv":"E, MMMM ddd, y G 'at' HH:mm:ss v","M, Hmsv":"L, HH:mm:ss v","Md, Hmsv":"M/d, HH:mm:ss v","MEd, Hmsv":"E, M/d, HH:mm:ss v","MMM, Hmsv":"LLL, HH:mm:ss v","MMMd, Hmsv":"MMM d, HH:mm:ss v","MMMddd, Hmsv":"MMM ddd, HH:mm:ss v","MMMEd, Hmsv":"E, MMM d, HH:mm:ss v","MMMEddd, Hmsv":"E, MMM ddd, HH:mm:ss v","MMMMd, Hmsv":"MMMM d 'at' HH:mm:ss v","MMMMddd, Hmsv":"MMMM ddd 'at' HH:mm:ss v","MMMMEd, Hmsv":"E, MMMM d 'at' HH:mm:ss v","MMMMEddd, Hmsv":"E, MMMM ddd 'at' HH:mm:ss v","y, Hmsv":"y, HH:mm:ss v","yM, Hmsv":"M/y, HH:mm:ss v","yMd, Hmsv":"M/d/y, HH:mm:ss v","yMEd, Hmsv":"E, M/d/y, HH:mm:ss v","yMMM, Hmsv":"MMM y, HH:mm:ss v","yMMMd, Hmsv":"MMM d, y, HH:mm:ss v","yMMMddd, Hmsv":"MMM ddd, y, HH:mm:ss v","yMMMEd, Hmsv":"E, MMM d, y, HH:mm:ss v","yMMMEddd, Hmsv":"E, MMM ddd, y, HH:mm:ss v","yMMMM, Hmsv":"MMMM y 'at' HH:mm:ss v","yMMMMd, Hmsv":"MMMM d, y 'at' HH:mm:ss v","yMMMMddd, Hmsv":"MMMM ddd, y 'at' HH:mm:ss v","yMMMMEd, Hmsv":"E, MMMM d, y 'at' HH:mm:ss v","yMMMMEddd, Hmsv":"E, MMMM ddd, y 'at' HH:mm:ss v","yy, Hmsv":"\u2019yy, HH:mm:ss v","yyMMM, Hmsv":"MMM \u2019yy, HH:mm:ss v","yyMMMd, Hmsv":"MMM d, \u2019yy, HH:mm:ss v","EEEE, MMMM d, y, Hmsv":"EEEE, MMMM d, y 'at' HH:mm:ss v","MMMM d, y, Hmsv":"MMMM d, y 'at' HH:mm:ss v","MMM d, y, Hmsv":"MMM d, y, HH:mm:ss v","M/d/yy, Hmsv":"M/d/yy, HH:mm:ss v","d, hmv":"d, h:mm\u202Fa v","E, hmv":"ccc, h:mm\u202Fa v","Ed, hmv":"d E, h:mm\u202Fa v","Gy, hmv":"y G, h:mm\u202Fa v","GyM, hmv":"M/y G, h:mm\u202Fa v","GyMd, hmv":"M/d/y G, h:mm\u202Fa v","GyMEd, hmv":"E, M/d/y G, h:mm\u202Fa v","GyMMM, hmv":"MMM y G, h:mm\u202Fa v","GyMMMd, hmv":"MMM d, y G, h:mm\u202Fa v","GyMMMddd, hmv":"MMM ddd, y G, h:mm\u202Fa v","GyMMMEd, hmv":"E, MMM d, y G, h:mm\u202Fa v","GyMMMEddd, hmv":"E, MMM ddd, y G, h:mm\u202Fa v","GyMMMM, hmv":"MMMM y G 'at' h:mm\u202Fa v","GyMMMMd, hmv":"MMMM d, y G 'at' h:mm\u202Fa v","GyMMMMddd, hmv":"MMMM ddd, y G 'at' h:mm\u202Fa v","GyMMMMEd, hmv":"E, MMMM d, y G 'at' h:mm\u202Fa v","GyMMMMEddd, hmv":"E, MMMM ddd, y G 'at' h:mm\u202Fa v","M, hmv":"L, h:mm\u202Fa v","Md, hmv":"M/d, h:mm\u202Fa v","MEd, hmv":"E, M/d, h:mm\u202Fa v","MMM, hmv":"LLL, h:mm\u202Fa v","MMMd, hmv":"MMM d, h:mm\u202Fa v","MMMddd, hmv":"MMM ddd, h:mm\u202Fa v","MMMEd, hmv":"E, MMM d, h:mm\u202Fa v","MMMEddd, hmv":"E, MMM ddd, h:mm\u202Fa v","MMMMd, hmv":"MMMM d 'at' h:mm\u202Fa v","MMMMddd, hmv":"MMMM ddd 'at' h:mm\u202Fa v","MMMMEd, hmv":"E, MMMM d 'at' h:mm\u202Fa v","MMMMEddd, hmv":"E, MMMM ddd 'at' h:mm\u202Fa v","y, hmv":"y, h:mm\u202Fa v","yM, hmv":"M/y, h:mm\u202Fa v","yMd, hmv":"M/d/y, h:mm\u202Fa v","yMEd, hmv":"E, M/d/y, h:mm\u202Fa v","yMMM, hmv":"MMM y, h:mm\u202Fa v","yMMMd, hmv":"MMM d, y, h:mm\u202Fa v","yMMMddd, hmv":"MMM ddd, y, h:mm\u202Fa v","yMMMEd, hmv":"E, MMM d, y, h:mm\u202Fa v","yMMMEddd, hmv":"E, MMM ddd, y, h:mm\u202Fa v","yMMMM, hmv":"MMMM y 'at' h:mm\u202Fa v","yMMMMd, hmv":"MMMM d, y 'at' h:mm\u202Fa v","yMMMMddd, hmv":"MMMM ddd, y 'at' h:mm\u202Fa v","yMMMMEd, hmv":"E, MMMM d, y 'at' h:mm\u202Fa v","yMMMMEddd, hmv":"E, MMMM ddd, y 'at' h:mm\u202Fa v","yy, hmv":"\u2019yy, h:mm\u202Fa v","yyMMM, hmv":"MMM \u2019yy, h:mm\u202Fa v","yyMMMd, hmv":"MMM d, \u2019yy, h:mm\u202Fa v","EEEE, MMMM d, y, hmv":"EEEE, MMMM d, y 'at' h:mm\u202Fa v","MMMM d, y, hmv":"MMMM d, y 'at' h:mm\u202Fa v","MMM d, y, hmv":"MMM d, y, h:mm\u202Fa v","M/d/yy, hmv":"M/d/yy, h:mm\u202Fa v","d, Hmv":"d, HH:mm v","E, Hmv":"ccc, HH:mm v","Ed, Hmv":"d E, HH:mm v","Gy, Hmv":"y G, HH:mm v","GyM, Hmv":"M/y G, HH:mm v","GyMd, Hmv":"M/d/y G, HH:mm v","GyMEd, Hmv":"E, M/d/y G, HH:mm v","GyMMM, Hmv":"MMM y G, HH:mm v","GyMMMd, Hmv":"MMM d, y G, HH:mm v","GyMMMddd, Hmv":"MMM ddd, y G, HH:mm v","GyMMMEd, Hmv":"E, MMM d, y G, HH:mm v","GyMMMEddd, Hmv":"E, MMM ddd, y G, HH:mm v","GyMMMM, Hmv":"MMMM y G 'at' HH:mm v","GyMMMMd, Hmv":"MMMM d, y G 'at' HH:mm v","GyMMMMddd, Hmv":"MMMM ddd, y G 'at' HH:mm v","GyMMMMEd, Hmv":"E, MMMM d, y G 'at' HH:mm v","GyMMMMEddd, Hmv":"E, MMMM ddd, y G 'at' HH:mm v","M, Hmv":"L, HH:mm v","Md, Hmv":"M/d, HH:mm v","MEd, Hmv":"E, M/d, HH:mm v","MMM, Hmv":"LLL, HH:mm v","MMMd, Hmv":"MMM d, HH:mm v","MMMddd, Hmv":"MMM ddd, HH:mm v","MMMEd, Hmv":"E, MMM d, HH:mm v","MMMEddd, Hmv":"E, MMM ddd, HH:mm v","MMMMd, Hmv":"MMMM d 'at' HH:mm v","MMMMddd, Hmv":"MMMM ddd 'at' HH:mm v","MMMMEd, Hmv":"E, MMMM d 'at' HH:mm v","MMMMEddd, Hmv":"E, MMMM ddd 'at' HH:mm v","y, Hmv":"y, HH:mm v","yM, Hmv":"M/y, HH:mm v","yMd, Hmv":"M/d/y, HH:mm v","yMEd, Hmv":"E, M/d/y, HH:mm v","yMMM, Hmv":"MMM y, HH:mm v","yMMMd, Hmv":"MMM d, y, HH:mm v","yMMMddd, Hmv":"MMM ddd, y, HH:mm v","yMMMEd, Hmv":"E, MMM d, y, HH:mm v","yMMMEddd, Hmv":"E, MMM ddd, y, HH:mm v","yMMMM, Hmv":"MMMM y 'at' HH:mm v","yMMMMd, Hmv":"MMMM d, y 'at' HH:mm v","yMMMMddd, Hmv":"MMMM ddd, y 'at' HH:mm v","yMMMMEd, Hmv":"E, MMMM d, y 'at' HH:mm v","yMMMMEddd, Hmv":"E, MMMM ddd, y 'at' HH:mm v","yy, Hmv":"\u2019yy, HH:mm v","yyMMM, Hmv":"MMM \u2019yy, HH:mm v","yyMMMd, Hmv":"MMM d, \u2019yy, HH:mm v","EEEE, MMMM d, y, Hmv":"EEEE, MMMM d, y 'at' HH:mm v","MMMM d, y, Hmv":"MMMM d, y 'at' HH:mm v","MMM d, y, Hmv":"MMM d, y, HH:mm v","M/d/yy, Hmv":"M/d/yy, HH:mm v","d, hv":"d, h\u202Fa v","E, hv":"ccc, h\u202Fa v","Ed, hv":"d E, h\u202Fa v","Gy, hv":"y G, h\u202Fa v","GyM, hv":"M/y G, h\u202Fa v","GyMd, hv":"M/d/y G, h\u202Fa v","GyMEd, hv":"E, M/d/y G, h\u202Fa v","GyMMM, hv":"MMM y G, h\u202Fa v","GyMMMd, hv":"MMM d, y G, h\u202Fa v","GyMMMddd, hv":"MMM ddd, y G, h\u202Fa v","GyMMMEd, hv":"E, MMM d, y G, h\u202Fa v","GyMMMEddd, hv":"E, MMM ddd, y G, h\u202Fa v","GyMMMM, hv":"MMMM y G 'at' h\u202Fa v","GyMMMMd, hv":"MMMM d, y G 'at' h\u202Fa v","GyMMMMddd, hv":"MMMM ddd, y G 'at' h\u202Fa v","GyMMMMEd, hv":"E, MMMM d, y G 'at' h\u202Fa v","GyMMMMEddd, hv":"E, MMMM ddd, y G 'at' h\u202Fa v","M, hv":"L, h\u202Fa v","Md, hv":"M/d, h\u202Fa v","MEd, hv":"E, M/d, h\u202Fa v","MMM, hv":"LLL, h\u202Fa v","MMMd, hv":"MMM d, h\u202Fa v","MMMddd, hv":"MMM ddd, h\u202Fa v","MMMEd, hv":"E, MMM d, h\u202Fa v","MMMEddd, hv":"E, MMM ddd, h\u202Fa v","MMMMd, hv":"MMMM d 'at' h\u202Fa v","MMMMddd, hv":"MMMM ddd 'at' h\u202Fa v","MMMMEd, hv":"E, MMMM d 'at' h\u202Fa v","MMMMEddd, hv":"E, MMMM ddd 'at' h\u202Fa v","y, hv":"y, h\u202Fa v","yM, hv":"M/y, h\u202Fa v","yMd, hv":"M/d/y, h\u202Fa v","yMEd, hv":"E, M/d/y, h\u202Fa v","yMMM, hv":"MMM y, h\u202Fa v","yMMMd, hv":"MMM d, y, h\u202Fa v","yMMMddd, hv":"MMM ddd, y, h\u202Fa v","yMMMEd, hv":"E, MMM d, y, h\u202Fa v","yMMMEddd, hv":"E, MMM ddd, y, h\u202Fa v","yMMMM, hv":"MMMM y 'at' h\u202Fa v","yMMMMd, hv":"MMMM d, y 'at' h\u202Fa v","yMMMMddd, hv":"MMMM ddd, y 'at' h\u202Fa v","yMMMMEd, hv":"E, MMMM d, y 'at' h\u202Fa v","yMMMMEddd, hv":"E, MMMM ddd, y 'at' h\u202Fa v","yy, hv":"\u2019yy, h\u202Fa v","yyMMM, hv":"MMM \u2019yy, h\u202Fa v","yyMMMd, hv":"MMM d, \u2019yy, h\u202Fa v","EEEE, MMMM d, y, hv":"EEEE, MMMM d, y 'at' h\u202Fa v","MMMM d, y, hv":"MMMM d, y 'at' h\u202Fa v","MMM d, y, hv":"MMM d, y, h\u202Fa v","M/d/yy, hv":"M/d/yy, h\u202Fa v","d, Hv":"d, HH v","E, Hv":"ccc, HH v","Ed, Hv":"d E, HH v","Gy, Hv":"y G, HH v","GyM, Hv":"M/y G, HH v","GyMd, Hv":"M/d/y G, HH v","GyMEd, Hv":"E, M/d/y G, HH v","GyMMM, Hv":"MMM y G, HH v","GyMMMd, Hv":"MMM d, y G, HH v","GyMMMddd, Hv":"MMM ddd, y G, HH v","GyMMMEd, Hv":"E, MMM d, y G, HH v","GyMMMEddd, Hv":"E, MMM ddd, y G, HH v","GyMMMM, Hv":"MMMM y G 'at' HH v","GyMMMMd, Hv":"MMMM d, y G 'at' HH v","GyMMMMddd, Hv":"MMMM ddd, y G 'at' HH v","GyMMMMEd, Hv":"E, MMMM d, y G 'at' HH v","GyMMMMEddd, Hv":"E, MMMM ddd, y G 'at' HH v","M, Hv":"L, HH v","Md, Hv":"M/d, HH v","MEd, Hv":"E, M/d, HH v","MMM, Hv":"LLL, HH v","MMMd, Hv":"MMM d, HH v","MMMddd, Hv":"MMM ddd, HH v","MMMEd, Hv":"E, MMM d, HH v","MMMEddd, Hv":"E, MMM ddd, HH v","MMMMd, Hv":"MMMM d 'at' HH v","MMMMddd, Hv":"MMMM ddd 'at' HH v","MMMMEd, Hv":"E, MMMM d 'at' HH v","MMMMEddd, Hv":"E, MMMM ddd 'at' HH v","y, Hv":"y, HH v","yM, Hv":"M/y, HH v","yMd, Hv":"M/d/y, HH v","yMEd, Hv":"E, M/d/y, HH v","yMMM, Hv":"MMM y, HH v","yMMMd, Hv":"MMM d, y, HH v","yMMMddd, Hv":"MMM ddd, y, HH v","yMMMEd, Hv":"E, MMM d, y, HH v","yMMMEddd, Hv":"E, MMM ddd, y, HH v","yMMMM, Hv":"MMMM y 'at' HH v","yMMMMd, Hv":"MMMM d, y 'at' HH v","yMMMMddd, Hv":"MMMM ddd, y 'at' HH v","yMMMMEd, Hv":"E, MMMM d, y 'at' HH v","yMMMMEddd, Hv":"E, MMMM ddd, y 'at' HH v","yy, Hv":"\u2019yy, HH v","yyMMM, Hv":"MMM \u2019yy, HH v","yyMMMd, Hv":"MMM d, \u2019yy, HH v","EEEE, MMMM d, y, Hv":"EEEE, MMMM d, y 'at' HH v","MMMM d, y, Hv":"MMMM d, y 'at' HH v","MMM d, y, Hv":"MMM d, y, HH v","M/d/yy, Hv":"M/d/yy, HH v","d, ms":"d, mm:ss","E, ms":"ccc, mm:ss","Ed, ms":"d E, mm:ss","Gy, ms":"y G, mm:ss","GyM, ms":"M/y G, mm:ss","GyMd, ms":"M/d/y G, mm:ss","GyMEd, ms":"E, M/d/y G, mm:ss","GyMMM, ms":"MMM y G, mm:ss","GyMMMd, ms":"MMM d, y G, mm:ss","GyMMMddd, ms":"MMM ddd, y G, mm:ss","GyMMMEd, ms":"E, MMM d, y G, mm:ss","GyMMMEddd, ms":"E, MMM ddd, y G, mm:ss","GyMMMM, ms":"MMMM y G 'at' mm:ss","GyMMMMd, ms":"MMMM d, y G 'at' mm:ss","GyMMMMddd, ms":"MMMM ddd, y G 'at' mm:ss","GyMMMMEd, ms":"E, MMMM d, y G 'at' mm:ss","GyMMMMEddd, ms":"E, MMMM ddd, y G 'at' mm:ss","M, ms":"L, mm:ss","Md, ms":"M/d, mm:ss","MEd, ms":"E, M/d, mm:ss","MMM, ms":"LLL, mm:ss","MMMd, ms":"MMM d, mm:ss","MMMddd, ms":"MMM ddd, mm:ss","MMMEd, ms":"E, MMM d, mm:ss","MMMEddd, ms":"E, MMM ddd, mm:ss","MMMMd, ms":"MMMM d 'at' mm:ss","MMMMddd, ms":"MMMM ddd 'at' mm:ss","MMMMEd, ms":"E, MMMM d 'at' mm:ss","MMMMEddd, ms":"E, MMMM ddd 'at' mm:ss","y, ms":"y, mm:ss","yM, ms":"M/y, mm:ss","yMd, ms":"M/d/y, mm:ss","yMEd, ms":"E, M/d/y, mm:ss","yMMM, ms":"MMM y, mm:ss","yMMMd, ms":"MMM d, y, mm:ss","yMMMddd, ms":"MMM ddd, y, mm:ss","yMMMEd, ms":"E, MMM d, y, mm:ss","yMMMEddd, ms":"E, MMM ddd, y, mm:ss","yMMMM, ms":"MMMM y 'at' mm:ss","yMMMMd, ms":"MMMM d, y 'at' mm:ss","yMMMMddd, ms":"MMMM ddd, y 'at' mm:ss","yMMMMEd, ms":"E, MMMM d, y 'at' mm:ss","yMMMMEddd, ms":"E, MMMM ddd, y 'at' mm:ss","yy, ms":"\u2019yy, mm:ss","yyMMM, ms":"MMM \u2019yy, mm:ss","yyMMMd, ms":"MMM d, \u2019yy, mm:ss","EEEE, MMMM d, y, ms":"EEEE, MMMM d, y 'at' mm:ss","MMMM d, y, ms":"MMMM d, y 'at' mm:ss","MMM d, y, ms":"MMM d, y, mm:ss","M/d/yy, ms":"M/d/yy, mm:ss","d, hmmz":"d, h:mm\u202Fa z","E, hmmz":"ccc, h:mm\u202Fa z","Ed, hmmz":"d E, h:mm\u202Fa z","Gy, hmmz":"y G, h:mm\u202Fa z","GyM, hmmz":"M/y G, h:mm\u202Fa z","GyMd, hmmz":"M/d/y G, h:mm\u202Fa z","GyMEd, hmmz":"E, M/d/y G, h:mm\u202Fa z","GyMMM, hmmz":"MMM y G, h:mm\u202Fa z","GyMMMd, hmmz":"MMM d, y G, h:mm\u202Fa z","GyMMMddd, hmmz":"MMM ddd, y G, h:mm\u202Fa z","GyMMMEd, hmmz":"E, MMM d, y G, h:mm\u202Fa z","GyMMMEddd, hmmz":"E, MMM ddd, y G, h:mm\u202Fa z","GyMMMM, hmmz":"MMMM y G 'at' h:mm\u202Fa z","GyMMMMd, hmmz":"MMMM d, y G 'at' h:mm\u202Fa z","GyMMMMddd, hmmz":"MMMM ddd, y G 'at' h:mm\u202Fa z","GyMMMMEd, hmmz":"E, MMMM d, y G 'at' h:mm\u202Fa z","GyMMMMEddd, hmmz":"E, MMMM ddd, y G 'at' h:mm\u202Fa z","M, hmmz":"L, h:mm\u202Fa z","Md, hmmz":"M/d, h:mm\u202Fa z","MEd, hmmz":"E, M/d, h:mm\u202Fa z","MMM, hmmz":"LLL, h:mm\u202Fa z","MMMd, hmmz":"MMM d, h:mm\u202Fa z","MMMddd, hmmz":"MMM ddd, h:mm\u202Fa z","MMMEd, hmmz":"E, MMM d, h:mm\u202Fa z","MMMEddd, hmmz":"E, MMM ddd, h:mm\u202Fa z","MMMMd, hmmz":"MMMM d 'at' h:mm\u202Fa z","MMMMddd, hmmz":"MMMM ddd 'at' h:mm\u202Fa z","MMMMEd, hmmz":"E, MMMM d 'at' h:mm\u202Fa z","MMMMEddd, hmmz":"E, MMMM ddd 'at' h:mm\u202Fa z","y, hmmz":"y, h:mm\u202Fa z","yM, hmmz":"M/y, h:mm\u202Fa z","yMd, hmmz":"M/d/y, h:mm\u202Fa z","yMEd, hmmz":"E, M/d/y, h:mm\u202Fa z","yMMM, hmmz":"MMM y, h:mm\u202Fa z","yMMMd, hmmz":"MMM d, y, h:mm\u202Fa z","yMMMddd, hmmz":"MMM ddd, y, h:mm\u202Fa z","yMMMEd, hmmz":"E, MMM d, y, h:mm\u202Fa z","yMMMEddd, hmmz":"E, MMM ddd, y, h:mm\u202Fa z","yMMMM, hmmz":"MMMM y 'at' h:mm\u202Fa z","yMMMMd, hmmz":"MMMM d, y 'at' h:mm\u202Fa z","yMMMMddd, hmmz":"MMMM ddd, y 'at' h:mm\u202Fa z","yMMMMEd, hmmz":"E, MMMM d, y 'at' h:mm\u202Fa z","yMMMMEddd, hmmz":"E, MMMM ddd, y 'at' h:mm\u202Fa z","yy, hmmz":"\u2019yy, h:mm\u202Fa z","yyMMM, hmmz":"MMM \u2019yy, h:mm\u202Fa z","yyMMMd, hmmz":"MMM d, \u2019yy, h:mm\u202Fa z","EEEE, MMMM d, y, hmmz":"EEEE, MMMM d, y 'at' h:mm\u202Fa z","MMMM d, y, hmmz":"MMMM d, y 'at' h:mm\u202Fa z","MMM d, y, hmmz":"MMM d, y, h:mm\u202Fa z","M/d/yy, hmmz":"M/d/yy, h:mm\u202Fa z","d, hmmzzzz":"d, h:mm\u202Fa zzzz","E, hmmzzzz":"ccc, h:mm\u202Fa zzzz","Ed, hmmzzzz":"d E, h:mm\u202Fa zzzz","Gy, hmmzzzz":"y G, h:mm\u202Fa zzzz","GyM, hmmzzzz":"M/y G, h:mm\u202Fa zzzz","GyMd, hmmzzzz":"M/d/y G, h:mm\u202Fa zzzz","GyMEd, hmmzzzz":"E, M/d/y G, h:mm\u202Fa zzzz","GyMMM, hmmzzzz":"MMM y G, h:mm\u202Fa zzzz","GyMMMd, hmmzzzz":"MMM d, y G, h:mm\u202Fa zzzz","GyMMMddd, hmmzzzz":"MMM ddd, y G, h:mm\u202Fa zzzz","GyMMMEd, hmmzzzz":"E, MMM d, y G, h:mm\u202Fa zzzz","GyMMMEddd, hmmzzzz":"E, MMM ddd, y G, h:mm\u202Fa zzzz","GyMMMM, hmmzzzz":"MMMM y G 'at' h:mm\u202Fa zzzz","GyMMMMd, hmmzzzz":"MMMM d, y G 'at' h:mm\u202Fa zzzz","GyMMMMddd, hmmzzzz":"MMMM ddd, y G 'at' h:mm\u202Fa zzzz","GyMMMMEd, hmmzzzz":"E, MMMM d, y G 'at' h:mm\u202Fa zzzz","GyMMMMEddd, hmmzzzz":"E, MMMM ddd, y G 'at' h:mm\u202Fa zzzz","M, hmmzzzz":"L, h:mm\u202Fa zzzz","Md, hmmzzzz":"M/d, h:mm\u202Fa zzzz","MEd, hmmzzzz":"E, M/d, h:mm\u202Fa zzzz","MMM, hmmzzzz":"LLL, h:mm\u202Fa zzzz","MMMd, hmmzzzz":"MMM d, h:mm\u202Fa zzzz","MMMddd, hmmzzzz":"MMM ddd, h:mm\u202Fa zzzz","MMMEd, hmmzzzz":"E, MMM d, h:mm\u202Fa zzzz","MMMEddd, hmmzzzz":"E, MMM ddd, h:mm\u202Fa zzzz","MMMMd, hmmzzzz":"MMMM d 'at' h:mm\u202Fa zzzz","MMMMddd, hmmzzzz":"MMMM ddd 'at' h:mm\u202Fa zzzz","MMMMEd, hmmzzzz":"E, MMMM d 'at' h:mm\u202Fa zzzz","MMMMEddd, hmmzzzz":"E, MMMM ddd 'at' h:mm\u202Fa zzzz","y, hmmzzzz":"y, h:mm\u202Fa zzzz","yM, hmmzzzz":"M/y, h:mm\u202Fa zzzz","yMd, hmmzzzz":"M/d/y, h:mm\u202Fa zzzz","yMEd, hmmzzzz":"E, M/d/y, h:mm\u202Fa zzzz","yMMM, hmmzzzz":"MMM y, h:mm\u202Fa zzzz","yMMMd, hmmzzzz":"MMM d, y, h:mm\u202Fa zzzz","yMMMddd, hmmzzzz":"MMM ddd, y, h:mm\u202Fa zzzz","yMMMEd, hmmzzzz":"E, MMM d, y, h:mm\u202Fa zzzz","yMMMEddd, hmmzzzz":"E, MMM ddd, y, h:mm\u202Fa zzzz","yMMMM, hmmzzzz":"MMMM y 'at' h:mm\u202Fa zzzz","yMMMMd, hmmzzzz":"MMMM d, y 'at' h:mm\u202Fa zzzz","yMMMMddd, hmmzzzz":"MMMM ddd, y 'at' h:mm\u202Fa zzzz","yMMMMEd, hmmzzzz":"E, MMMM d, y 'at' h:mm\u202Fa zzzz","yMMMMEddd, hmmzzzz":"E, MMMM ddd, y 'at' h:mm\u202Fa zzzz","yy, hmmzzzz":"\u2019yy, h:mm\u202Fa zzzz","yyMMM, hmmzzzz":"MMM \u2019yy, h:mm\u202Fa zzzz","yyMMMd, hmmzzzz":"MMM d, \u2019yy, h:mm\u202Fa zzzz","EEEE, MMMM d, y, hmmzzzz":"EEEE, MMMM d, y 'at' h:mm\u202Fa zzzz","MMMM d, y, hmmzzzz":"MMMM d, y 'at' h:mm\u202Fa zzzz","MMM d, y, hmmzzzz":"MMM d, y, h:mm\u202Fa zzzz","M/d/yy, hmmzzzz":"M/d/yy, h:mm\u202Fa zzzz","d, hmmv":"d, h:mm\u202Fa v","E, hmmv":"ccc, h:mm\u202Fa v","Ed, hmmv":"d E, h:mm\u202Fa v","Gy, hmmv":"y G, h:mm\u202Fa v","GyM, hmmv":"M/y G, h:mm\u202Fa v","GyMd, hmmv":"M/d/y G, h:mm\u202Fa v","GyMEd, hmmv":"E, M/d/y G, h:mm\u202Fa v","GyMMM, hmmv":"MMM y G, h:mm\u202Fa v","GyMMMd, hmmv":"MMM d, y G, h:mm\u202Fa v","GyMMMddd, hmmv":"MMM ddd, y G, h:mm\u202Fa v","GyMMMEd, hmmv":"E, MMM d, y G, h:mm\u202Fa v","GyMMMEddd, hmmv":"E, MMM ddd, y G, h:mm\u202Fa v","GyMMMM, hmmv":"MMMM y G 'at' h:mm\u202Fa v","GyMMMMd, hmmv":"MMMM d, y G 'at' h:mm\u202Fa v","GyMMMMddd, hmmv":"MMMM ddd, y G 'at' h:mm\u202Fa v","GyMMMMEd, hmmv":"E, MMMM d, y G 'at' h:mm\u202Fa v","GyMMMMEddd, hmmv":"E, MMMM ddd, y G 'at' h:mm\u202Fa v","M, hmmv":"L, h:mm\u202Fa v","Md, hmmv":"M/d, h:mm\u202Fa v","MEd, hmmv":"E, M/d, h:mm\u202Fa v","MMM, hmmv":"LLL, h:mm\u202Fa v","MMMd, hmmv":"MMM d, h:mm\u202Fa v","MMMddd, hmmv":"MMM ddd, h:mm\u202Fa v","MMMEd, hmmv":"E, MMM d, h:mm\u202Fa v","MMMEddd, hmmv":"E, MMM ddd, h:mm\u202Fa v","MMMMd, hmmv":"MMMM d 'at' h:mm\u202Fa v","MMMMddd, hmmv":"MMMM ddd 'at' h:mm\u202Fa v","MMMMEd, hmmv":"E, MMMM d 'at' h:mm\u202Fa v","MMMMEddd, hmmv":"E, MMMM ddd 'at' h:mm\u202Fa v","y, hmmv":"y, h:mm\u202Fa v","yM, hmmv":"M/y, h:mm\u202Fa v","yMd, hmmv":"M/d/y, h:mm\u202Fa v","yMEd, hmmv":"E, M/d/y, h:mm\u202Fa v","yMMM, hmmv":"MMM y, h:mm\u202Fa v","yMMMd, hmmv":"MMM d, y, h:mm\u202Fa v","yMMMddd, hmmv":"MMM ddd, y, h:mm\u202Fa v","yMMMEd, hmmv":"E, MMM d, y, h:mm\u202Fa v","yMMMEddd, hmmv":"E, MMM ddd, y, h:mm\u202Fa v","yMMMM, hmmv":"MMMM y 'at' h:mm\u202Fa v","yMMMMd, hmmv":"MMMM d, y 'at' h:mm\u202Fa v","yMMMMddd, hmmv":"MMMM ddd, y 'at' h:mm\u202Fa v","yMMMMEd, hmmv":"E, MMMM d, y 'at' h:mm\u202Fa v","yMMMMEddd, hmmv":"E, MMMM ddd, y 'at' h:mm\u202Fa v","yy, hmmv":"\u2019yy, h:mm\u202Fa v","yyMMM, hmmv":"MMM \u2019yy, h:mm\u202Fa v","yyMMMd, hmmv":"MMM d, \u2019yy, h:mm\u202Fa v","EEEE, MMMM d, y, hmmv":"EEEE, MMMM d, y 'at' h:mm\u202Fa v","MMMM d, y, hmmv":"MMMM d, y 'at' h:mm\u202Fa v","MMM d, y, hmmv":"MMM d, y, h:mm\u202Fa v","M/d/yy, hmmv":"M/d/yy, h:mm\u202Fa v","d, hmmvvvv":"d, h:mm\u202Fa vvvv","E, hmmvvvv":"ccc, h:mm\u202Fa vvvv","Ed, hmmvvvv":"d E, h:mm\u202Fa vvvv","Gy, hmmvvvv":"y G, h:mm\u202Fa vvvv","GyM, hmmvvvv":"M/y G, h:mm\u202Fa vvvv","GyMd, hmmvvvv":"M/d/y G, h:mm\u202Fa vvvv","GyMEd, hmmvvvv":"E, M/d/y G, h:mm\u202Fa vvvv","GyMMM, hmmvvvv":"MMM y G, h:mm\u202Fa vvvv","GyMMMd, hmmvvvv":"MMM d, y G, h:mm\u202Fa vvvv","GyMMMddd, hmmvvvv":"MMM ddd, y G, h:mm\u202Fa vvvv","GyMMMEd, hmmvvvv":"E, MMM d, y G, h:mm\u202Fa vvvv","GyMMMEddd, hmmvvvv":"E, MMM ddd, y G, h:mm\u202Fa vvvv","GyMMMM, hmmvvvv":"MMMM y G 'at' h:mm\u202Fa vvvv","GyMMMMd, hmmvvvv":"MMMM d, y G 'at' h:mm\u202Fa vvvv","GyMMMMddd, hmmvvvv":"MMMM ddd, y G 'at' h:mm\u202Fa vvvv","GyMMMMEd, hmmvvvv":"E, MMMM d, y G 'at' h:mm\u202Fa vvvv","GyMMMMEddd, hmmvvvv":"E, MMMM ddd, y G 'at' h:mm\u202Fa vvvv","M, hmmvvvv":"L, h:mm\u202Fa vvvv","Md, hmmvvvv":"M/d, h:mm\u202Fa vvvv","MEd, hmmvvvv":"E, M/d, h:mm\u202Fa vvvv","MMM, hmmvvvv":"LLL, h:mm\u202Fa vvvv","MMMd, hmmvvvv":"MMM d, h:mm\u202Fa vvvv","MMMddd, hmmvvvv":"MMM ddd, h:mm\u202Fa vvvv","MMMEd, hmmvvvv":"E, MMM d, h:mm\u202Fa vvvv","MMMEddd, hmmvvvv":"E, MMM ddd, h:mm\u202Fa vvvv","MMMMd, hmmvvvv":"MMMM d 'at' h:mm\u202Fa vvvv","MMMMddd, hmmvvvv":"MMMM ddd 'at' h:mm\u202Fa vvvv","MMMMEd, hmmvvvv":"E, MMMM d 'at' h:mm\u202Fa vvvv","MMMMEddd, hmmvvvv":"E, MMMM ddd 'at' h:mm\u202Fa vvvv","y, hmmvvvv":"y, h:mm\u202Fa vvvv","yM, hmmvvvv":"M/y, h:mm\u202Fa vvvv","yMd, hmmvvvv":"M/d/y, h:mm\u202Fa vvvv","yMEd, hmmvvvv":"E, M/d/y, h:mm\u202Fa vvvv","yMMM, hmmvvvv":"MMM y, h:mm\u202Fa vvvv","yMMMd, hmmvvvv":"MMM d, y, h:mm\u202Fa vvvv","yMMMddd, hmmvvvv":"MMM ddd, y, h:mm\u202Fa vvvv","yMMMEd, hmmvvvv":"E, MMM d, y, h:mm\u202Fa vvvv","yMMMEddd, hmmvvvv":"E, MMM ddd, y, h:mm\u202Fa vvvv","yMMMM, hmmvvvv":"MMMM y 'at' h:mm\u202Fa vvvv","yMMMMd, hmmvvvv":"MMMM d, y 'at' h:mm\u202Fa vvvv","yMMMMddd, hmmvvvv":"MMMM ddd, y 'at' h:mm\u202Fa vvvv","yMMMMEd, hmmvvvv":"E, MMMM d, y 'at' h:mm\u202Fa vvvv","yMMMMEddd, hmmvvvv":"E, MMMM ddd, y 'at' h:mm\u202Fa vvvv","yy, hmmvvvv":"\u2019yy, h:mm\u202Fa vvvv","yyMMM, hmmvvvv":"MMM \u2019yy, h:mm\u202Fa vvvv","yyMMMd, hmmvvvv":"MMM d, \u2019yy, h:mm\u202Fa vvvv","EEEE, MMMM d, y, hmmvvvv":"EEEE, MMMM d, y 'at' h:mm\u202Fa vvvv","MMMM d, y, hmmvvvv":"MMMM d, y 'at' h:mm\u202Fa vvvv","MMM d, y, hmmvvvv":"MMM d, y, h:mm\u202Fa vvvv","M/d/yy, hmmvvvv":"M/d/yy, h:mm\u202Fa vvvv","d, hmmO":"d, h:mm\u202Fa O","E, hmmO":"ccc, h:mm\u202Fa O","Ed, hmmO":"d E, h:mm\u202Fa O","Gy, hmmO":"y G, h:mm\u202Fa O","GyM, hmmO":"M/y G, h:mm\u202Fa O","GyMd, hmmO":"M/d/y G, h:mm\u202Fa O","GyMEd, hmmO":"E, M/d/y G, h:mm\u202Fa O","GyMMM, hmmO":"MMM y G, h:mm\u202Fa O","GyMMMd, hmmO":"MMM d, y G, h:mm\u202Fa O","GyMMMddd, hmmO":"MMM ddd, y G, h:mm\u202Fa O","GyMMMEd, hmmO":"E, MMM d, y G, h:mm\u202Fa O","GyMMMEddd, hmmO":"E, MMM ddd, y G, h:mm\u202Fa O","GyMMMM, hmmO":"MMMM y G 'at' h:mm\u202Fa O","GyMMMMd, hmmO":"MMMM d, y G 'at' h:mm\u202Fa O","GyMMMMddd, hmmO":"MMMM ddd, y G 'at' h:mm\u202Fa O","GyMMMMEd, hmmO":"E, MMMM d, y G 'at' h:mm\u202Fa O","GyMMMMEddd, hmmO":"E, MMMM ddd, y G 'at' h:mm\u202Fa O","M, hmmO":"L, h:mm\u202Fa O","Md, hmmO":"M/d, h:mm\u202Fa O","MEd, hmmO":"E, M/d, h:mm\u202Fa O","MMM, hmmO":"LLL, h:mm\u202Fa O","MMMd, hmmO":"MMM d, h:mm\u202Fa O","MMMddd, hmmO":"MMM ddd, h:mm\u202Fa O","MMMEd, hmmO":"E, MMM d, h:mm\u202Fa O","MMMEddd, hmmO":"E, MMM ddd, h:mm\u202Fa O","MMMMd, hmmO":"MMMM d 'at' h:mm\u202Fa O","MMMMddd, hmmO":"MMMM ddd 'at' h:mm\u202Fa O","MMMMEd, hmmO":"E, MMMM d 'at' h:mm\u202Fa O","MMMMEddd, hmmO":"E, MMMM ddd 'at' h:mm\u202Fa O","y, hmmO":"y, h:mm\u202Fa O","yM, hmmO":"M/y, h:mm\u202Fa O","yMd, hmmO":"M/d/y, h:mm\u202Fa O","yMEd, hmmO":"E, M/d/y, h:mm\u202Fa O","yMMM, hmmO":"MMM y, h:mm\u202Fa O","yMMMd, hmmO":"MMM d, y, h:mm\u202Fa O","yMMMddd, hmmO":"MMM ddd, y, h:mm\u202Fa O","yMMMEd, hmmO":"E, MMM d, y, h:mm\u202Fa O","yMMMEddd, hmmO":"E, MMM ddd, y, h:mm\u202Fa O","yMMMM, hmmO":"MMMM y 'at' h:mm\u202Fa O","yMMMMd, hmmO":"MMMM d, y 'at' h:mm\u202Fa O","yMMMMddd, hmmO":"MMMM ddd, y 'at' h:mm\u202Fa O","yMMMMEd, hmmO":"E, MMMM d, y 'at' h:mm\u202Fa O","yMMMMEddd, hmmO":"E, MMMM ddd, y 'at' h:mm\u202Fa O","yy, hmmO":"\u2019yy, h:mm\u202Fa O","yyMMM, hmmO":"MMM \u2019yy, h:mm\u202Fa O","yyMMMd, hmmO":"MMM d, \u2019yy, h:mm\u202Fa O","EEEE, MMMM d, y, hmmO":"EEEE, MMMM d, y 'at' h:mm\u202Fa O","MMMM d, y, hmmO":"MMMM d, y 'at' h:mm\u202Fa O","MMM d, y, hmmO":"MMM d, y, h:mm\u202Fa O","M/d/yy, hmmO":"M/d/yy, h:mm\u202Fa O","d, hmmOOOO":"d, h:mm\u202Fa OOOO","E, hmmOOOO":"ccc, h:mm\u202Fa OOOO","Ed, hmmOOOO":"d E, h:mm\u202Fa OOOO","Gy, hmmOOOO":"y G, h:mm\u202Fa OOOO","GyM, hmmOOOO":"M/y G, h:mm\u202Fa OOOO","GyMd, hmmOOOO":"M/d/y G, h:mm\u202Fa OOOO","GyMEd, hmmOOOO":"E, M/d/y G, h:mm\u202Fa OOOO","GyMMM, hmmOOOO":"MMM y G, h:mm\u202Fa OOOO","GyMMMd, hmmOOOO":"MMM d, y G, h:mm\u202Fa OOOO","GyMMMddd, hmmOOOO":"MMM ddd, y G, h:mm\u202Fa OOOO","GyMMMEd, hmmOOOO":"E, MMM d, y G, h:mm\u202Fa OOOO","GyMMMEddd, hmmOOOO":"E, MMM ddd, y G, h:mm\u202Fa OOOO","GyMMMM, hmmOOOO":"MMMM y G 'at' h:mm\u202Fa OOOO","GyMMMMd, hmmOOOO":"MMMM d, y G 'at' h:mm\u202Fa OOOO","GyMMMMddd, hmmOOOO":"MMMM ddd, y G 'at' h:mm\u202Fa OOOO","GyMMMMEd, hmmOOOO":"E, MMMM d, y G 'at' h:mm\u202Fa OOOO","GyMMMMEddd, hmmOOOO":"E, MMMM ddd, y G 'at' h:mm\u202Fa OOOO","M, hmmOOOO":"L, h:mm\u202Fa OOOO","Md, hmmOOOO":"M/d, h:mm\u202Fa OOOO","MEd, hmmOOOO":"E, M/d, h:mm\u202Fa OOOO","MMM, hmmOOOO":"LLL, h:mm\u202Fa OOOO","MMMd, hmmOOOO":"MMM d, h:mm\u202Fa OOOO","MMMddd, hmmOOOO":"MMM ddd, h:mm\u202Fa OOOO","MMMEd, hmmOOOO":"E, MMM d, h:mm\u202Fa OOOO","MMMEddd, hmmOOOO":"E, MMM ddd, h:mm\u202Fa OOOO","MMMMd, hmmOOOO":"MMMM d 'at' h:mm\u202Fa OOOO","MMMMddd, hmmOOOO":"MMMM ddd 'at' h:mm\u202Fa OOOO","MMMMEd, hmmOOOO":"E, MMMM d 'at' h:mm\u202Fa OOOO","MMMMEddd, hmmOOOO":"E, MMMM ddd 'at' h:mm\u202Fa OOOO","y, hmmOOOO":"y, h:mm\u202Fa OOOO","yM, hmmOOOO":"M/y, h:mm\u202Fa OOOO","yMd, hmmOOOO":"M/d/y, h:mm\u202Fa OOOO","yMEd, hmmOOOO":"E, M/d/y, h:mm\u202Fa OOOO","yMMM, hmmOOOO":"MMM y, h:mm\u202Fa OOOO","yMMMd, hmmOOOO":"MMM d, y, h:mm\u202Fa OOOO","yMMMddd, hmmOOOO":"MMM ddd, y, h:mm\u202Fa OOOO","yMMMEd, hmmOOOO":"E, MMM d, y, h:mm\u202Fa OOOO","yMMMEddd, hmmOOOO":"E, MMM ddd, y, h:mm\u202Fa OOOO","yMMMM, hmmOOOO":"MMMM y 'at' h:mm\u202Fa OOOO","yMMMMd, hmmOOOO":"MMMM d, y 'at' h:mm\u202Fa OOOO","yMMMMddd, hmmOOOO":"MMMM ddd, y 'at' h:mm\u202Fa OOOO","yMMMMEd, hmmOOOO":"E, MMMM d, y 'at' h:mm\u202Fa OOOO","yMMMMEddd, hmmOOOO":"E, MMMM ddd, y 'at' h:mm\u202Fa OOOO","yy, hmmOOOO":"\u2019yy, h:mm\u202Fa OOOO","yyMMM, hmmOOOO":"MMM \u2019yy, h:mm\u202Fa OOOO","yyMMMd, hmmOOOO":"MMM d, \u2019yy, h:mm\u202Fa OOOO","EEEE, MMMM d, y, hmmOOOO":"EEEE, MMMM d, y 'at' h:mm\u202Fa OOOO","MMMM d, y, hmmOOOO":"MMMM d, y 'at' h:mm\u202Fa OOOO","MMM d, y, hmmOOOO":"MMM d, y, h:mm\u202Fa OOOO","M/d/yy, hmmOOOO":"M/d/yy, h:mm\u202Fa OOOO","d, Hmmz":"d, HH:mm z","E, Hmmz":"ccc, HH:mm z","Ed, Hmmz":"d E, HH:mm z","Gy, Hmmz":"y G, HH:mm z","GyM, Hmmz":"M/y G, HH:mm z","GyMd, Hmmz":"M/d/y G, HH:mm z","GyMEd, Hmmz":"E, M/d/y G, HH:mm z","GyMMM, Hmmz":"MMM y G, HH:mm z","GyMMMd, Hmmz":"MMM d, y G, HH:mm z","GyMMMddd, Hmmz":"MMM ddd, y G, HH:mm z","GyMMMEd, Hmmz":"E, MMM d, y G, HH:mm z","GyMMMEddd, Hmmz":"E, MMM ddd, y G, HH:mm z","GyMMMM, Hmmz":"MMMM y G 'at' HH:mm z","GyMMMMd, Hmmz":"MMMM d, y G 'at' HH:mm z","GyMMMMddd, Hmmz":"MMMM ddd, y G 'at' HH:mm z","GyMMMMEd, Hmmz":"E, MMMM d, y G 'at' HH:mm z","GyMMMMEddd, Hmmz":"E, MMMM ddd, y G 'at' HH:mm z","M, Hmmz":"L, HH:mm z","Md, Hmmz":"M/d, HH:mm z","MEd, Hmmz":"E, M/d, HH:mm z","MMM, Hmmz":"LLL, HH:mm z","MMMd, Hmmz":"MMM d, HH:mm z","MMMddd, Hmmz":"MMM ddd, HH:mm z","MMMEd, Hmmz":"E, MMM d, HH:mm z","MMMEddd, Hmmz":"E, MMM ddd, HH:mm z","MMMMd, Hmmz":"MMMM d 'at' HH:mm z","MMMMddd, Hmmz":"MMMM ddd 'at' HH:mm z","MMMMEd, Hmmz":"E, MMMM d 'at' HH:mm z","MMMMEddd, Hmmz":"E, MMMM ddd 'at' HH:mm z","y, Hmmz":"y, HH:mm z","yM, Hmmz":"M/y, HH:mm z","yMd, Hmmz":"M/d/y, HH:mm z","yMEd, Hmmz":"E, M/d/y, HH:mm z","yMMM, Hmmz":"MMM y, HH:mm z","yMMMd, Hmmz":"MMM d, y, HH:mm z","yMMMddd, Hmmz":"MMM ddd, y, HH:mm z","yMMMEd, Hmmz":"E, MMM d, y, HH:mm z","yMMMEddd, Hmmz":"E, MMM ddd, y, HH:mm z","yMMMM, Hmmz":"MMMM y 'at' HH:mm z","yMMMMd, Hmmz":"MMMM d, y 'at' HH:mm z","yMMMMddd, Hmmz":"MMMM ddd, y 'at' HH:mm z","yMMMMEd, Hmmz":"E, MMMM d, y 'at' HH:mm z","yMMMMEddd, Hmmz":"E, MMMM ddd, y 'at' HH:mm z","yy, Hmmz":"\u2019yy, HH:mm z","yyMMM, Hmmz":"MMM \u2019yy, HH:mm z","yyMMMd, Hmmz":"MMM d, \u2019yy, HH:mm z","EEEE, MMMM d, y, Hmmz":"EEEE, MMMM d, y 'at' HH:mm z","MMMM d, y, Hmmz":"MMMM d, y 'at' HH:mm z","MMM d, y, Hmmz":"MMM d, y, HH:mm z","M/d/yy, Hmmz":"M/d/yy, HH:mm z","d, Hmmzzzz":"d, HH:mm zzzz","E, Hmmzzzz":"ccc, HH:mm zzzz","Ed, Hmmzzzz":"d E, HH:mm zzzz","Gy, Hmmzzzz":"y G, HH:mm zzzz","GyM, Hmmzzzz":"M/y G, HH:mm zzzz","GyMd, Hmmzzzz":"M/d/y G, HH:mm zzzz","GyMEd, Hmmzzzz":"E, M/d/y G, HH:mm zzzz","GyMMM, Hmmzzzz":"MMM y G, HH:mm zzzz","GyMMMd, Hmmzzzz":"MMM d, y G, HH:mm zzzz","GyMMMddd, Hmmzzzz":"MMM ddd, y G, HH:mm zzzz","GyMMMEd, Hmmzzzz":"E, MMM d, y G, HH:mm zzzz","GyMMMEddd, Hmmzzzz":"E, MMM ddd, y G, HH:mm zzzz","GyMMMM, Hmmzzzz":"MMMM y G 'at' HH:mm zzzz","GyMMMMd, Hmmzzzz":"MMMM d, y G 'at' HH:mm zzzz","GyMMMMddd, Hmmzzzz":"MMMM ddd, y G 'at' HH:mm zzzz","GyMMMMEd, Hmmzzzz":"E, MMMM d, y G 'at' HH:mm zzzz","GyMMMMEddd, Hmmzzzz":"E, MMMM ddd, y G 'at' HH:mm zzzz","M, Hmmzzzz":"L, HH:mm zzzz","Md, Hmmzzzz":"M/d, HH:mm zzzz","MEd, Hmmzzzz":"E, M/d, HH:mm zzzz","MMM, Hmmzzzz":"LLL, HH:mm zzzz","MMMd, Hmmzzzz":"MMM d, HH:mm zzzz","MMMddd, Hmmzzzz":"MMM ddd, HH:mm zzzz","MMMEd, Hmmzzzz":"E, MMM d, HH:mm zzzz","MMMEddd, Hmmzzzz":"E, MMM ddd, HH:mm zzzz","MMMMd, Hmmzzzz":"MMMM d 'at' HH:mm zzzz","MMMMddd, Hmmzzzz":"MMMM ddd 'at' HH:mm zzzz","MMMMEd, Hmmzzzz":"E, MMMM d 'at' HH:mm zzzz","MMMMEddd, Hmmzzzz":"E, MMMM ddd 'at' HH:mm zzzz","y, Hmmzzzz":"y, HH:mm zzzz","yM, Hmmzzzz":"M/y, HH:mm zzzz","yMd, Hmmzzzz":"M/d/y, HH:mm zzzz","yMEd, Hmmzzzz":"E, M/d/y, HH:mm zzzz","yMMM, Hmmzzzz":"MMM y, HH:mm zzzz","yMMMd, Hmmzzzz":"MMM d, y, HH:mm zzzz","yMMMddd, Hmmzzzz":"MMM ddd, y, HH:mm zzzz","yMMMEd, Hmmzzzz":"E, MMM d, y, HH:mm zzzz","yMMMEddd, Hmmzzzz":"E, MMM ddd, y, HH:mm zzzz","yMMMM, Hmmzzzz":"MMMM y 'at' HH:mm zzzz","yMMMMd, Hmmzzzz":"MMMM d, y 'at' HH:mm zzzz","yMMMMddd, Hmmzzzz":"MMMM ddd, y 'at' HH:mm zzzz","yMMMMEd, Hmmzzzz":"E, MMMM d, y 'at' HH:mm zzzz","yMMMMEddd, Hmmzzzz":"E, MMMM ddd, y 'at' HH:mm zzzz","yy, Hmmzzzz":"\u2019yy, HH:mm zzzz","yyMMM, Hmmzzzz":"MMM \u2019yy, HH:mm zzzz","yyMMMd, Hmmzzzz":"MMM d, \u2019yy, HH:mm zzzz","EEEE, MMMM d, y, Hmmzzzz":"EEEE, MMMM d, y 'at' HH:mm zzzz","MMMM d, y, Hmmzzzz":"MMMM d, y 'at' HH:mm zzzz","MMM d, y, Hmmzzzz":"MMM d, y, HH:mm zzzz","M/d/yy, Hmmzzzz":"M/d/yy, HH:mm zzzz","d, Hmmv":"d, HH:mm v","E, Hmmv":"ccc, HH:mm v","Ed, Hmmv":"d E, HH:mm v","Gy, Hmmv":"y G, HH:mm v","GyM, Hmmv":"M/y G, HH:mm v","GyMd, Hmmv":"M/d/y G, HH:mm v","GyMEd, Hmmv":"E, M/d/y G, HH:mm v","GyMMM, Hmmv":"MMM y G, HH:mm v","GyMMMd, Hmmv":"MMM d, y G, HH:mm v","GyMMMddd, Hmmv":"MMM ddd, y G, HH:mm v","GyMMMEd, Hmmv":"E, MMM d, y G, HH:mm v","GyMMMEddd, Hmmv":"E, MMM ddd, y G, HH:mm v","GyMMMM, Hmmv":"MMMM y G 'at' HH:mm v","GyMMMMd, Hmmv":"MMMM d, y G 'at' HH:mm v","GyMMMMddd, Hmmv":"MMMM ddd, y G 'at' HH:mm v","GyMMMMEd, Hmmv":"E, MMMM d, y G 'at' HH:mm v","GyMMMMEddd, Hmmv":"E, MMMM ddd, y G 'at' HH:mm v","M, Hmmv":"L, HH:mm v","Md, Hmmv":"M/d, HH:mm v","MEd, Hmmv":"E, M/d, HH:mm v","MMM, Hmmv":"LLL, HH:mm v","MMMd, Hmmv":"MMM d, HH:mm v","MMMddd, Hmmv":"MMM ddd, HH:mm v","MMMEd, Hmmv":"E, MMM d, HH:mm v","MMMEddd, Hmmv":"E, MMM ddd, HH:mm v","MMMMd, Hmmv":"MMMM d 'at' HH:mm v","MMMMddd, Hmmv":"MMMM ddd 'at' HH:mm v","MMMMEd, Hmmv":"E, MMMM d 'at' HH:mm v","MMMMEddd, Hmmv":"E, MMMM ddd 'at' HH:mm v","y, Hmmv":"y, HH:mm v","yM, Hmmv":"M/y, HH:mm v","yMd, Hmmv":"M/d/y, HH:mm v","yMEd, Hmmv":"E, M/d/y, HH:mm v","yMMM, Hmmv":"MMM y, HH:mm v","yMMMd, Hmmv":"MMM d, y, HH:mm v","yMMMddd, Hmmv":"MMM ddd, y, HH:mm v","yMMMEd, Hmmv":"E, MMM d, y, HH:mm v","yMMMEddd, Hmmv":"E, MMM ddd, y, HH:mm v","yMMMM, Hmmv":"MMMM y 'at' HH:mm v","yMMMMd, Hmmv":"MMMM d, y 'at' HH:mm v","yMMMMddd, Hmmv":"MMMM ddd, y 'at' HH:mm v","yMMMMEd, Hmmv":"E, MMMM d, y 'at' HH:mm v","yMMMMEddd, Hmmv":"E, MMMM ddd, y 'at' HH:mm v","yy, Hmmv":"\u2019yy, HH:mm v","yyMMM, Hmmv":"MMM \u2019yy, HH:mm v","yyMMMd, Hmmv":"MMM d, \u2019yy, HH:mm v","EEEE, MMMM d, y, Hmmv":"EEEE, MMMM d, y 'at' HH:mm v","MMMM d, y, Hmmv":"MMMM d, y 'at' HH:mm v","MMM d, y, Hmmv":"MMM d, y, HH:mm v","M/d/yy, Hmmv":"M/d/yy, HH:mm v","d, Hmmvvvv":"d, HH:mm vvvv","E, Hmmvvvv":"ccc, HH:mm vvvv","Ed, Hmmvvvv":"d E, HH:mm vvvv","Gy, Hmmvvvv":"y G, HH:mm vvvv","GyM, Hmmvvvv":"M/y G, HH:mm vvvv","GyMd, Hmmvvvv":"M/d/y G, HH:mm vvvv","GyMEd, Hmmvvvv":"E, M/d/y G, HH:mm vvvv","GyMMM, Hmmvvvv":"MMM y G, HH:mm vvvv","GyMMMd, Hmmvvvv":"MMM d, y G, HH:mm vvvv","GyMMMddd, Hmmvvvv":"MMM ddd, y G, HH:mm vvvv","GyMMMEd, Hmmvvvv":"E, MMM d, y G, HH:mm vvvv","GyMMMEddd, Hmmvvvv":"E, MMM ddd, y G, HH:mm vvvv","GyMMMM, Hmmvvvv":"MMMM y G 'at' HH:mm vvvv","GyMMMMd, Hmmvvvv":"MMMM d, y G 'at' HH:mm vvvv","GyMMMMddd, Hmmvvvv":"MMMM ddd, y G 'at' HH:mm vvvv","GyMMMMEd, Hmmvvvv":"E, MMMM d, y G 'at' HH:mm vvvv","GyMMMMEddd, Hmmvvvv":"E, MMMM ddd, y G 'at' HH:mm vvvv","M, Hmmvvvv":"L, HH:mm vvvv","Md, Hmmvvvv":"M/d, HH:mm vvvv","MEd, Hmmvvvv":"E, M/d, HH:mm vvvv","MMM, Hmmvvvv":"LLL, HH:mm vvvv","MMMd, Hmmvvvv":"MMM d, HH:mm vvvv","MMMddd, Hmmvvvv":"MMM ddd, HH:mm vvvv","MMMEd, Hmmvvvv":"E, MMM d, HH:mm vvvv","MMMEddd, Hmmvvvv":"E, MMM ddd, HH:mm vvvv","MMMMd, Hmmvvvv":"MMMM d 'at' HH:mm vvvv","MMMMddd, Hmmvvvv":"MMMM ddd 'at' HH:mm vvvv","MMMMEd, Hmmvvvv":"E, MMMM d 'at' HH:mm vvvv","MMMMEddd, Hmmvvvv":"E, MMMM ddd 'at' HH:mm vvvv","y, Hmmvvvv":"y, HH:mm vvvv","yM, Hmmvvvv":"M/y, HH:mm vvvv","yMd, Hmmvvvv":"M/d/y, HH:mm vvvv","yMEd, Hmmvvvv":"E, M/d/y, HH:mm vvvv","yMMM, Hmmvvvv":"MMM y, HH:mm vvvv","yMMMd, Hmmvvvv":"MMM d, y, HH:mm vvvv","yMMMddd, Hmmvvvv":"MMM ddd, y, HH:mm vvvv","yMMMEd, Hmmvvvv":"E, MMM d, y, HH:mm vvvv","yMMMEddd, Hmmvvvv":"E, MMM ddd, y, HH:mm vvvv","yMMMM, Hmmvvvv":"MMMM y 'at' HH:mm vvvv","yMMMMd, Hmmvvvv":"MMMM d, y 'at' HH:mm vvvv","yMMMMddd, Hmmvvvv":"MMMM ddd, y 'at' HH:mm vvvv","yMMMMEd, Hmmvvvv":"E, MMMM d, y 'at' HH:mm vvvv","yMMMMEddd, Hmmvvvv":"E, MMMM ddd, y 'at' HH:mm vvvv","yy, Hmmvvvv":"\u2019yy, HH:mm vvvv","yyMMM, Hmmvvvv":"MMM \u2019yy, HH:mm vvvv","yyMMMd, Hmmvvvv":"MMM d, \u2019yy, HH:mm vvvv","EEEE, MMMM d, y, Hmmvvvv":"EEEE, MMMM d, y 'at' HH:mm vvvv","MMMM d, y, Hmmvvvv":"MMMM d, y 'at' HH:mm vvvv","MMM d, y, Hmmvvvv":"MMM d, y, HH:mm vvvv","M/d/yy, Hmmvvvv":"M/d/yy, HH:mm vvvv","d, HmmO":"d, HH:mm O","E, HmmO":"ccc, HH:mm O","Ed, HmmO":"d E, HH:mm O","Gy, HmmO":"y G, HH:mm O","GyM, HmmO":"M/y G, HH:mm O","GyMd, HmmO":"M/d/y G, HH:mm O","GyMEd, HmmO":"E, M/d/y G, HH:mm O","GyMMM, HmmO":"MMM y G, HH:mm O","GyMMMd, HmmO":"MMM d, y G, HH:mm O","GyMMMddd, HmmO":"MMM ddd, y G, HH:mm O","GyMMMEd, HmmO":"E, MMM d, y G, HH:mm O","GyMMMEddd, HmmO":"E, MMM ddd, y G, HH:mm O","GyMMMM, HmmO":"MMMM y G 'at' HH:mm O","GyMMMMd, HmmO":"MMMM d, y G 'at' HH:mm O","GyMMMMddd, HmmO":"MMMM ddd, y G 'at' HH:mm O","GyMMMMEd, HmmO":"E, MMMM d, y G 'at' HH:mm O","GyMMMMEddd, HmmO":"E, MMMM ddd, y G 'at' HH:mm O","M, HmmO":"L, HH:mm O","Md, HmmO":"M/d, HH:mm O","MEd, HmmO":"E, M/d, HH:mm O","MMM, HmmO":"LLL, HH:mm O","MMMd, HmmO":"MMM d, HH:mm O","MMMddd, HmmO":"MMM ddd, HH:mm O","MMMEd, HmmO":"E, MMM d, HH:mm O","MMMEddd, HmmO":"E, MMM ddd, HH:mm O","MMMMd, HmmO":"MMMM d 'at' HH:mm O","MMMMddd, HmmO":"MMMM ddd 'at' HH:mm O","MMMMEd, HmmO":"E, MMMM d 'at' HH:mm O","MMMMEddd, HmmO":"E, MMMM ddd 'at' HH:mm O","y, HmmO":"y, HH:mm O","yM, HmmO":"M/y, HH:mm O","yMd, HmmO":"M/d/y, HH:mm O","yMEd, HmmO":"E, M/d/y, HH:mm O","yMMM, HmmO":"MMM y, HH:mm O","yMMMd, HmmO":"MMM d, y, HH:mm O","yMMMddd, HmmO":"MMM ddd, y, HH:mm O","yMMMEd, HmmO":"E, MMM d, y, HH:mm O","yMMMEddd, HmmO":"E, MMM ddd, y, HH:mm O","yMMMM, HmmO":"MMMM y 'at' HH:mm O","yMMMMd, HmmO":"MMMM d, y 'at' HH:mm O","yMMMMddd, HmmO":"MMMM ddd, y 'at' HH:mm O","yMMMMEd, HmmO":"E, MMMM d, y 'at' HH:mm O","yMMMMEddd, HmmO":"E, MMMM ddd, y 'at' HH:mm O","yy, HmmO":"\u2019yy, HH:mm O","yyMMM, HmmO":"MMM \u2019yy, HH:mm O","yyMMMd, HmmO":"MMM d, \u2019yy, HH:mm O","EEEE, MMMM d, y, HmmO":"EEEE, MMMM d, y 'at' HH:mm O","MMMM d, y, HmmO":"MMMM d, y 'at' HH:mm O","MMM d, y, HmmO":"MMM d, y, HH:mm O","M/d/yy, HmmO":"M/d/yy, HH:mm O","d, HmmOOOO":"d, HH:mm OOOO","E, HmmOOOO":"ccc, HH:mm OOOO","Ed, HmmOOOO":"d E, HH:mm OOOO","Gy, HmmOOOO":"y G, HH:mm OOOO","GyM, HmmOOOO":"M/y G, HH:mm OOOO","GyMd, HmmOOOO":"M/d/y G, HH:mm OOOO","GyMEd, HmmOOOO":"E, M/d/y G, HH:mm OOOO","GyMMM, HmmOOOO":"MMM y G, HH:mm OOOO","GyMMMd, HmmOOOO":"MMM d, y G, HH:mm OOOO","GyMMMddd, HmmOOOO":"MMM ddd, y G, HH:mm OOOO","GyMMMEd, HmmOOOO":"E, MMM d, y G, HH:mm OOOO","GyMMMEddd, HmmOOOO":"E, MMM ddd, y G, HH:mm OOOO","GyMMMM, HmmOOOO":"MMMM y G 'at' HH:mm OOOO","GyMMMMd, HmmOOOO":"MMMM d, y G 'at' HH:mm OOOO","GyMMMMddd, HmmOOOO":"MMMM ddd, y G 'at' HH:mm OOOO","GyMMMMEd, HmmOOOO":"E, MMMM d, y G 'at' HH:mm OOOO","GyMMMMEddd, HmmOOOO":"E, MMMM ddd, y G 'at' HH:mm OOOO","M, HmmOOOO":"L, HH:mm OOOO","Md, HmmOOOO":"M/d, HH:mm OOOO","MEd, HmmOOOO":"E, M/d, HH:mm OOOO","MMM, HmmOOOO":"LLL, HH:mm OOOO","MMMd, HmmOOOO":"MMM d, HH:mm OOOO","MMMddd, HmmOOOO":"MMM ddd, HH:mm OOOO","MMMEd, HmmOOOO":"E, MMM d, HH:mm OOOO","MMMEddd, HmmOOOO":"E, MMM ddd, HH:mm OOOO","MMMMd, HmmOOOO":"MMMM d 'at' HH:mm OOOO","MMMMddd, HmmOOOO":"MMMM ddd 'at' HH:mm OOOO","MMMMEd, HmmOOOO":"E, MMMM d 'at' HH:mm OOOO","MMMMEddd, HmmOOOO":"E, MMMM ddd 'at' HH:mm OOOO","y, HmmOOOO":"y, HH:mm OOOO","yM, HmmOOOO":"M/y, HH:mm OOOO","yMd, HmmOOOO":"M/d/y, HH:mm OOOO","yMEd, HmmOOOO":"E, M/d/y, HH:mm OOOO","yMMM, HmmOOOO":"MMM y, HH:mm OOOO","yMMMd, HmmOOOO":"MMM d, y, HH:mm OOOO","yMMMddd, HmmOOOO":"MMM ddd, y, HH:mm OOOO","yMMMEd, HmmOOOO":"E, MMM d, y, HH:mm OOOO","yMMMEddd, HmmOOOO":"E, MMM ddd, y, HH:mm OOOO","yMMMM, HmmOOOO":"MMMM y 'at' HH:mm OOOO","yMMMMd, HmmOOOO":"MMMM d, y 'at' HH:mm OOOO","yMMMMddd, HmmOOOO":"MMMM ddd, y 'at' HH:mm OOOO","yMMMMEd, HmmOOOO":"E, MMMM d, y 'at' HH:mm OOOO","yMMMMEddd, HmmOOOO":"E, MMMM ddd, y 'at' HH:mm OOOO","yy, HmmOOOO":"\u2019yy, HH:mm OOOO","yyMMM, HmmOOOO":"MMM \u2019yy, HH:mm OOOO","yyMMMd, HmmOOOO":"MMM d, \u2019yy, HH:mm OOOO","EEEE, MMMM d, y, HmmOOOO":"EEEE, MMMM d, y 'at' HH:mm OOOO","MMMM d, y, HmmOOOO":"MMMM d, y 'at' HH:mm OOOO","MMM d, y, HmmOOOO":"MMM d, y, HH:mm OOOO","M/d/yy, HmmOOOO":"M/d/yy, HH:mm OOOO","d, hmmssz":"d, h:mm:ss\u202Fa z","E, hmmssz":"ccc, h:mm:ss\u202Fa z","Ed, hmmssz":"d E, h:mm:ss\u202Fa z","Gy, hmmssz":"y G, h:mm:ss\u202Fa z","GyM, hmmssz":"M/y G, h:mm:ss\u202Fa z","GyMd, hmmssz":"M/d/y G, h:mm:ss\u202Fa z","GyMEd, hmmssz":"E, M/d/y G, h:mm:ss\u202Fa z","GyMMM, hmmssz":"MMM y G, h:mm:ss\u202Fa z","GyMMMd, hmmssz":"MMM d, y G, h:mm:ss\u202Fa z","GyMMMddd, hmmssz":"MMM ddd, y G, h:mm:ss\u202Fa z","GyMMMEd, hmmssz":"E, MMM d, y G, h:mm:ss\u202Fa z","GyMMMEddd, hmmssz":"E, MMM ddd, y G, h:mm:ss\u202Fa z","GyMMMM, hmmssz":"MMMM y G 'at' h:mm:ss\u202Fa z","GyMMMMd, hmmssz":"MMMM d, y G 'at' h:mm:ss\u202Fa z","GyMMMMddd, hmmssz":"MMMM ddd, y G 'at' h:mm:ss\u202Fa z","GyMMMMEd, hmmssz":"E, MMMM d, y G 'at' h:mm:ss\u202Fa z","GyMMMMEddd, hmmssz":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa z","M, hmmssz":"L, h:mm:ss\u202Fa z","Md, hmmssz":"M/d, h:mm:ss\u202Fa z","MEd, hmmssz":"E, M/d, h:mm:ss\u202Fa z","MMM, hmmssz":"LLL, h:mm:ss\u202Fa z","MMMd, hmmssz":"MMM d, h:mm:ss\u202Fa z","MMMddd, hmmssz":"MMM ddd, h:mm:ss\u202Fa z","MMMEd, hmmssz":"E, MMM d, h:mm:ss\u202Fa z","MMMEddd, hmmssz":"E, MMM ddd, h:mm:ss\u202Fa z","MMMMd, hmmssz":"MMMM d 'at' h:mm:ss\u202Fa z","MMMMddd, hmmssz":"MMMM ddd 'at' h:mm:ss\u202Fa z","MMMMEd, hmmssz":"E, MMMM d 'at' h:mm:ss\u202Fa z","MMMMEddd, hmmssz":"E, MMMM ddd 'at' h:mm:ss\u202Fa z","y, hmmssz":"y, h:mm:ss\u202Fa z","yM, hmmssz":"M/y, h:mm:ss\u202Fa z","yMd, hmmssz":"M/d/y, h:mm:ss\u202Fa z","yMEd, hmmssz":"E, M/d/y, h:mm:ss\u202Fa z","yMMM, hmmssz":"MMM y, h:mm:ss\u202Fa z","yMMMd, hmmssz":"MMM d, y, h:mm:ss\u202Fa z","yMMMddd, hmmssz":"MMM ddd, y, h:mm:ss\u202Fa z","yMMMEd, hmmssz":"E, MMM d, y, h:mm:ss\u202Fa z","yMMMEddd, hmmssz":"E, MMM ddd, y, h:mm:ss\u202Fa z","yMMMM, hmmssz":"MMMM y 'at' h:mm:ss\u202Fa z","yMMMMd, hmmssz":"MMMM d, y 'at' h:mm:ss\u202Fa z","yMMMMddd, hmmssz":"MMMM ddd, y 'at' h:mm:ss\u202Fa z","yMMMMEd, hmmssz":"E, MMMM d, y 'at' h:mm:ss\u202Fa z","yMMMMEddd, hmmssz":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa z","yy, hmmssz":"\u2019yy, h:mm:ss\u202Fa z","yyMMM, hmmssz":"MMM \u2019yy, h:mm:ss\u202Fa z","yyMMMd, hmmssz":"MMM d, \u2019yy, h:mm:ss\u202Fa z","EEEE, MMMM d, y, hmmssz":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa z","MMMM d, y, hmmssz":"MMMM d, y 'at' h:mm:ss\u202Fa z","MMM d, y, hmmssz":"MMM d, y, h:mm:ss\u202Fa z","M/d/yy, hmmssz":"M/d/yy, h:mm:ss\u202Fa z","d, hmmsszzzz":"d, h:mm:ss\u202Fa zzzz","E, hmmsszzzz":"ccc, h:mm:ss\u202Fa zzzz","Ed, hmmsszzzz":"d E, h:mm:ss\u202Fa zzzz","Gy, hmmsszzzz":"y G, h:mm:ss\u202Fa zzzz","GyM, hmmsszzzz":"M/y G, h:mm:ss\u202Fa zzzz","GyMd, hmmsszzzz":"M/d/y G, h:mm:ss\u202Fa zzzz","GyMEd, hmmsszzzz":"E, M/d/y G, h:mm:ss\u202Fa zzzz","GyMMM, hmmsszzzz":"MMM y G, h:mm:ss\u202Fa zzzz","GyMMMd, hmmsszzzz":"MMM d, y G, h:mm:ss\u202Fa zzzz","GyMMMddd, hmmsszzzz":"MMM ddd, y G, h:mm:ss\u202Fa zzzz","GyMMMEd, hmmsszzzz":"E, MMM d, y G, h:mm:ss\u202Fa zzzz","GyMMMEddd, hmmsszzzz":"E, MMM ddd, y G, h:mm:ss\u202Fa zzzz","GyMMMM, hmmsszzzz":"MMMM y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMd, hmmsszzzz":"MMMM d, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMddd, hmmsszzzz":"MMMM ddd, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMEd, hmmsszzzz":"E, MMMM d, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMEddd, hmmsszzzz":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa zzzz","M, hmmsszzzz":"L, h:mm:ss\u202Fa zzzz","Md, hmmsszzzz":"M/d, h:mm:ss\u202Fa zzzz","MEd, hmmsszzzz":"E, M/d, h:mm:ss\u202Fa zzzz","MMM, hmmsszzzz":"LLL, h:mm:ss\u202Fa zzzz","MMMd, hmmsszzzz":"MMM d, h:mm:ss\u202Fa zzzz","MMMddd, hmmsszzzz":"MMM ddd, h:mm:ss\u202Fa zzzz","MMMEd, hmmsszzzz":"E, MMM d, h:mm:ss\u202Fa zzzz","MMMEddd, hmmsszzzz":"E, MMM ddd, h:mm:ss\u202Fa zzzz","MMMMd, hmmsszzzz":"MMMM d 'at' h:mm:ss\u202Fa zzzz","MMMMddd, hmmsszzzz":"MMMM ddd 'at' h:mm:ss\u202Fa zzzz","MMMMEd, hmmsszzzz":"E, MMMM d 'at' h:mm:ss\u202Fa zzzz","MMMMEddd, hmmsszzzz":"E, MMMM ddd 'at' h:mm:ss\u202Fa zzzz","y, hmmsszzzz":"y, h:mm:ss\u202Fa zzzz","yM, hmmsszzzz":"M/y, h:mm:ss\u202Fa zzzz","yMd, hmmsszzzz":"M/d/y, h:mm:ss\u202Fa zzzz","yMEd, hmmsszzzz":"E, M/d/y, h:mm:ss\u202Fa zzzz","yMMM, hmmsszzzz":"MMM y, h:mm:ss\u202Fa zzzz","yMMMd, hmmsszzzz":"MMM d, y, h:mm:ss\u202Fa zzzz","yMMMddd, hmmsszzzz":"MMM ddd, y, h:mm:ss\u202Fa zzzz","yMMMEd, hmmsszzzz":"E, MMM d, y, h:mm:ss\u202Fa zzzz","yMMMEddd, hmmsszzzz":"E, MMM ddd, y, h:mm:ss\u202Fa zzzz","yMMMM, hmmsszzzz":"MMMM y 'at' h:mm:ss\u202Fa zzzz","yMMMMd, hmmsszzzz":"MMMM d, y 'at' h:mm:ss\u202Fa zzzz","yMMMMddd, hmmsszzzz":"MMMM ddd, y 'at' h:mm:ss\u202Fa zzzz","yMMMMEd, hmmsszzzz":"E, MMMM d, y 'at' h:mm:ss\u202Fa zzzz","yMMMMEddd, hmmsszzzz":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa zzzz","yy, hmmsszzzz":"\u2019yy, h:mm:ss\u202Fa zzzz","yyMMM, hmmsszzzz":"MMM \u2019yy, h:mm:ss\u202Fa zzzz","yyMMMd, hmmsszzzz":"MMM d, \u2019yy, h:mm:ss\u202Fa zzzz","EEEE, MMMM d, y, hmmsszzzz":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa zzzz","MMMM d, y, hmmsszzzz":"MMMM d, y 'at' h:mm:ss\u202Fa zzzz","MMM d, y, hmmsszzzz":"MMM d, y, h:mm:ss\u202Fa zzzz","M/d/yy, hmmsszzzz":"M/d/yy, h:mm:ss\u202Fa zzzz","d, hmmssv":"d, h:mm:ss\u202Fa v","E, hmmssv":"ccc, h:mm:ss\u202Fa v","Ed, hmmssv":"d E, h:mm:ss\u202Fa v","Gy, hmmssv":"y G, h:mm:ss\u202Fa v","GyM, hmmssv":"M/y G, h:mm:ss\u202Fa v","GyMd, hmmssv":"M/d/y G, h:mm:ss\u202Fa v","GyMEd, hmmssv":"E, M/d/y G, h:mm:ss\u202Fa v","GyMMM, hmmssv":"MMM y G, h:mm:ss\u202Fa v","GyMMMd, hmmssv":"MMM d, y G, h:mm:ss\u202Fa v","GyMMMddd, hmmssv":"MMM ddd, y G, h:mm:ss\u202Fa v","GyMMMEd, hmmssv":"E, MMM d, y G, h:mm:ss\u202Fa v","GyMMMEddd, hmmssv":"E, MMM ddd, y G, h:mm:ss\u202Fa v","GyMMMM, hmmssv":"MMMM y G 'at' h:mm:ss\u202Fa v","GyMMMMd, hmmssv":"MMMM d, y G 'at' h:mm:ss\u202Fa v","GyMMMMddd, hmmssv":"MMMM ddd, y G 'at' h:mm:ss\u202Fa v","GyMMMMEd, hmmssv":"E, MMMM d, y G 'at' h:mm:ss\u202Fa v","GyMMMMEddd, hmmssv":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa v","M, hmmssv":"L, h:mm:ss\u202Fa v","Md, hmmssv":"M/d, h:mm:ss\u202Fa v","MEd, hmmssv":"E, M/d, h:mm:ss\u202Fa v","MMM, hmmssv":"LLL, h:mm:ss\u202Fa v","MMMd, hmmssv":"MMM d, h:mm:ss\u202Fa v","MMMddd, hmmssv":"MMM ddd, h:mm:ss\u202Fa v","MMMEd, hmmssv":"E, MMM d, h:mm:ss\u202Fa v","MMMEddd, hmmssv":"E, MMM ddd, h:mm:ss\u202Fa v","MMMMd, hmmssv":"MMMM d 'at' h:mm:ss\u202Fa v","MMMMddd, hmmssv":"MMMM ddd 'at' h:mm:ss\u202Fa v","MMMMEd, hmmssv":"E, MMMM d 'at' h:mm:ss\u202Fa v","MMMMEddd, hmmssv":"E, MMMM ddd 'at' h:mm:ss\u202Fa v","y, hmmssv":"y, h:mm:ss\u202Fa v","yM, hmmssv":"M/y, h:mm:ss\u202Fa v","yMd, hmmssv":"M/d/y, h:mm:ss\u202Fa v","yMEd, hmmssv":"E, M/d/y, h:mm:ss\u202Fa v","yMMM, hmmssv":"MMM y, h:mm:ss\u202Fa v","yMMMd, hmmssv":"MMM d, y, h:mm:ss\u202Fa v","yMMMddd, hmmssv":"MMM ddd, y, h:mm:ss\u202Fa v","yMMMEd, hmmssv":"E, MMM d, y, h:mm:ss\u202Fa v","yMMMEddd, hmmssv":"E, MMM ddd, y, h:mm:ss\u202Fa v","yMMMM, hmmssv":"MMMM y 'at' h:mm:ss\u202Fa v","yMMMMd, hmmssv":"MMMM d, y 'at' h:mm:ss\u202Fa v","yMMMMddd, hmmssv":"MMMM ddd, y 'at' h:mm:ss\u202Fa v","yMMMMEd, hmmssv":"E, MMMM d, y 'at' h:mm:ss\u202Fa v","yMMMMEddd, hmmssv":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa v","yy, hmmssv":"\u2019yy, h:mm:ss\u202Fa v","yyMMM, hmmssv":"MMM \u2019yy, h:mm:ss\u202Fa v","yyMMMd, hmmssv":"MMM d, \u2019yy, h:mm:ss\u202Fa v","EEEE, MMMM d, y, hmmssv":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa v","MMMM d, y, hmmssv":"MMMM d, y 'at' h:mm:ss\u202Fa v","MMM d, y, hmmssv":"MMM d, y, h:mm:ss\u202Fa v","M/d/yy, hmmssv":"M/d/yy, h:mm:ss\u202Fa v","d, hmmssvvvv":"d, h:mm:ss\u202Fa vvvv","E, hmmssvvvv":"ccc, h:mm:ss\u202Fa vvvv","Ed, hmmssvvvv":"d E, h:mm:ss\u202Fa vvvv","Gy, hmmssvvvv":"y G, h:mm:ss\u202Fa vvvv","GyM, hmmssvvvv":"M/y G, h:mm:ss\u202Fa vvvv","GyMd, hmmssvvvv":"M/d/y G, h:mm:ss\u202Fa vvvv","GyMEd, hmmssvvvv":"E, M/d/y G, h:mm:ss\u202Fa vvvv","GyMMM, hmmssvvvv":"MMM y G, h:mm:ss\u202Fa vvvv","GyMMMd, hmmssvvvv":"MMM d, y G, h:mm:ss\u202Fa vvvv","GyMMMddd, hmmssvvvv":"MMM ddd, y G, h:mm:ss\u202Fa vvvv","GyMMMEd, hmmssvvvv":"E, MMM d, y G, h:mm:ss\u202Fa vvvv","GyMMMEddd, hmmssvvvv":"E, MMM ddd, y G, h:mm:ss\u202Fa vvvv","GyMMMM, hmmssvvvv":"MMMM y G 'at' h:mm:ss\u202Fa vvvv","GyMMMMd, hmmssvvvv":"MMMM d, y G 'at' h:mm:ss\u202Fa vvvv","GyMMMMddd, hmmssvvvv":"MMMM ddd, y G 'at' h:mm:ss\u202Fa vvvv","GyMMMMEd, hmmssvvvv":"E, MMMM d, y G 'at' h:mm:ss\u202Fa vvvv","GyMMMMEddd, hmmssvvvv":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa vvvv","M, hmmssvvvv":"L, h:mm:ss\u202Fa vvvv","Md, hmmssvvvv":"M/d, h:mm:ss\u202Fa vvvv","MEd, hmmssvvvv":"E, M/d, h:mm:ss\u202Fa vvvv","MMM, hmmssvvvv":"LLL, h:mm:ss\u202Fa vvvv","MMMd, hmmssvvvv":"MMM d, h:mm:ss\u202Fa vvvv","MMMddd, hmmssvvvv":"MMM ddd, h:mm:ss\u202Fa vvvv","MMMEd, hmmssvvvv":"E, MMM d, h:mm:ss\u202Fa vvvv","MMMEddd, hmmssvvvv":"E, MMM ddd, h:mm:ss\u202Fa vvvv","MMMMd, hmmssvvvv":"MMMM d 'at' h:mm:ss\u202Fa vvvv","MMMMddd, hmmssvvvv":"MMMM ddd 'at' h:mm:ss\u202Fa vvvv","MMMMEd, hmmssvvvv":"E, MMMM d 'at' h:mm:ss\u202Fa vvvv","MMMMEddd, hmmssvvvv":"E, MMMM ddd 'at' h:mm:ss\u202Fa vvvv","y, hmmssvvvv":"y, h:mm:ss\u202Fa vvvv","yM, hmmssvvvv":"M/y, h:mm:ss\u202Fa vvvv","yMd, hmmssvvvv":"M/d/y, h:mm:ss\u202Fa vvvv","yMEd, hmmssvvvv":"E, M/d/y, h:mm:ss\u202Fa vvvv","yMMM, hmmssvvvv":"MMM y, h:mm:ss\u202Fa vvvv","yMMMd, hmmssvvvv":"MMM d, y, h:mm:ss\u202Fa vvvv","yMMMddd, hmmssvvvv":"MMM ddd, y, h:mm:ss\u202Fa vvvv","yMMMEd, hmmssvvvv":"E, MMM d, y, h:mm:ss\u202Fa vvvv","yMMMEddd, hmmssvvvv":"E, MMM ddd, y, h:mm:ss\u202Fa vvvv","yMMMM, hmmssvvvv":"MMMM y 'at' h:mm:ss\u202Fa vvvv","yMMMMd, hmmssvvvv":"MMMM d, y 'at' h:mm:ss\u202Fa vvvv","yMMMMddd, hmmssvvvv":"MMMM ddd, y 'at' h:mm:ss\u202Fa vvvv","yMMMMEd, hmmssvvvv":"E, MMMM d, y 'at' h:mm:ss\u202Fa vvvv","yMMMMEddd, hmmssvvvv":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa vvvv","yy, hmmssvvvv":"\u2019yy, h:mm:ss\u202Fa vvvv","yyMMM, hmmssvvvv":"MMM \u2019yy, h:mm:ss\u202Fa vvvv","yyMMMd, hmmssvvvv":"MMM d, \u2019yy, h:mm:ss\u202Fa vvvv","EEEE, MMMM d, y, hmmssvvvv":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa vvvv","MMMM d, y, hmmssvvvv":"MMMM d, y 'at' h:mm:ss\u202Fa vvvv","MMM d, y, hmmssvvvv":"MMM d, y, h:mm:ss\u202Fa vvvv","M/d/yy, hmmssvvvv":"M/d/yy, h:mm:ss\u202Fa vvvv","d, hmmssO":"d, h:mm:ss\u202Fa O","E, hmmssO":"ccc, h:mm:ss\u202Fa O","Ed, hmmssO":"d E, h:mm:ss\u202Fa O","Gy, hmmssO":"y G, h:mm:ss\u202Fa O","GyM, hmmssO":"M/y G, h:mm:ss\u202Fa O","GyMd, hmmssO":"M/d/y G, h:mm:ss\u202Fa O","GyMEd, hmmssO":"E, M/d/y G, h:mm:ss\u202Fa O","GyMMM, hmmssO":"MMM y G, h:mm:ss\u202Fa O","GyMMMd, hmmssO":"MMM d, y G, h:mm:ss\u202Fa O","GyMMMddd, hmmssO":"MMM ddd, y G, h:mm:ss\u202Fa O","GyMMMEd, hmmssO":"E, MMM d, y G, h:mm:ss\u202Fa O","GyMMMEddd, hmmssO":"E, MMM ddd, y G, h:mm:ss\u202Fa O","GyMMMM, hmmssO":"MMMM y G 'at' h:mm:ss\u202Fa O","GyMMMMd, hmmssO":"MMMM d, y G 'at' h:mm:ss\u202Fa O","GyMMMMddd, hmmssO":"MMMM ddd, y G 'at' h:mm:ss\u202Fa O","GyMMMMEd, hmmssO":"E, MMMM d, y G 'at' h:mm:ss\u202Fa O","GyMMMMEddd, hmmssO":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa O","M, hmmssO":"L, h:mm:ss\u202Fa O","Md, hmmssO":"M/d, h:mm:ss\u202Fa O","MEd, hmmssO":"E, M/d, h:mm:ss\u202Fa O","MMM, hmmssO":"LLL, h:mm:ss\u202Fa O","MMMd, hmmssO":"MMM d, h:mm:ss\u202Fa O","MMMddd, hmmssO":"MMM ddd, h:mm:ss\u202Fa O","MMMEd, hmmssO":"E, MMM d, h:mm:ss\u202Fa O","MMMEddd, hmmssO":"E, MMM ddd, h:mm:ss\u202Fa O","MMMMd, hmmssO":"MMMM d 'at' h:mm:ss\u202Fa O","MMMMddd, hmmssO":"MMMM ddd 'at' h:mm:ss\u202Fa O","MMMMEd, hmmssO":"E, MMMM d 'at' h:mm:ss\u202Fa O","MMMMEddd, hmmssO":"E, MMMM ddd 'at' h:mm:ss\u202Fa O","y, hmmssO":"y, h:mm:ss\u202Fa O","yM, hmmssO":"M/y, h:mm:ss\u202Fa O","yMd, hmmssO":"M/d/y, h:mm:ss\u202Fa O","yMEd, hmmssO":"E, M/d/y, h:mm:ss\u202Fa O","yMMM, hmmssO":"MMM y, h:mm:ss\u202Fa O","yMMMd, hmmssO":"MMM d, y, h:mm:ss\u202Fa O","yMMMddd, hmmssO":"MMM ddd, y, h:mm:ss\u202Fa O","yMMMEd, hmmssO":"E, MMM d, y, h:mm:ss\u202Fa O","yMMMEddd, hmmssO":"E, MMM ddd, y, h:mm:ss\u202Fa O","yMMMM, hmmssO":"MMMM y 'at' h:mm:ss\u202Fa O","yMMMMd, hmmssO":"MMMM d, y 'at' h:mm:ss\u202Fa O","yMMMMddd, hmmssO":"MMMM ddd, y 'at' h:mm:ss\u202Fa O","yMMMMEd, hmmssO":"E, MMMM d, y 'at' h:mm:ss\u202Fa O","yMMMMEddd, hmmssO":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa O","yy, hmmssO":"\u2019yy, h:mm:ss\u202Fa O","yyMMM, hmmssO":"MMM \u2019yy, h:mm:ss\u202Fa O","yyMMMd, hmmssO":"MMM d, \u2019yy, h:mm:ss\u202Fa O","EEEE, MMMM d, y, hmmssO":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa O","MMMM d, y, hmmssO":"MMMM d, y 'at' h:mm:ss\u202Fa O","MMM d, y, hmmssO":"MMM d, y, h:mm:ss\u202Fa O","M/d/yy, hmmssO":"M/d/yy, h:mm:ss\u202Fa O","d, hmmssOOOO":"d, h:mm:ss\u202Fa OOOO","E, hmmssOOOO":"ccc, h:mm:ss\u202Fa OOOO","Ed, hmmssOOOO":"d E, h:mm:ss\u202Fa OOOO","Gy, hmmssOOOO":"y G, h:mm:ss\u202Fa OOOO","GyM, hmmssOOOO":"M/y G, h:mm:ss\u202Fa OOOO","GyMd, hmmssOOOO":"M/d/y G, h:mm:ss\u202Fa OOOO","GyMEd, hmmssOOOO":"E, M/d/y G, h:mm:ss\u202Fa OOOO","GyMMM, hmmssOOOO":"MMM y G, h:mm:ss\u202Fa OOOO","GyMMMd, hmmssOOOO":"MMM d, y G, h:mm:ss\u202Fa OOOO","GyMMMddd, hmmssOOOO":"MMM ddd, y G, h:mm:ss\u202Fa OOOO","GyMMMEd, hmmssOOOO":"E, MMM d, y G, h:mm:ss\u202Fa OOOO","GyMMMEddd, hmmssOOOO":"E, MMM ddd, y G, h:mm:ss\u202Fa OOOO","GyMMMM, hmmssOOOO":"MMMM y G 'at' h:mm:ss\u202Fa OOOO","GyMMMMd, hmmssOOOO":"MMMM d, y G 'at' h:mm:ss\u202Fa OOOO","GyMMMMddd, hmmssOOOO":"MMMM ddd, y G 'at' h:mm:ss\u202Fa OOOO","GyMMMMEd, hmmssOOOO":"E, MMMM d, y G 'at' h:mm:ss\u202Fa OOOO","GyMMMMEddd, hmmssOOOO":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa OOOO","M, hmmssOOOO":"L, h:mm:ss\u202Fa OOOO","Md, hmmssOOOO":"M/d, h:mm:ss\u202Fa OOOO","MEd, hmmssOOOO":"E, M/d, h:mm:ss\u202Fa OOOO","MMM, hmmssOOOO":"LLL, h:mm:ss\u202Fa OOOO","MMMd, hmmssOOOO":"MMM d, h:mm:ss\u202Fa OOOO","MMMddd, hmmssOOOO":"MMM ddd, h:mm:ss\u202Fa OOOO","MMMEd, hmmssOOOO":"E, MMM d, h:mm:ss\u202Fa OOOO","MMMEddd, hmmssOOOO":"E, MMM ddd, h:mm:ss\u202Fa OOOO","MMMMd, hmmssOOOO":"MMMM d 'at' h:mm:ss\u202Fa OOOO","MMMMddd, hmmssOOOO":"MMMM ddd 'at' h:mm:ss\u202Fa OOOO","MMMMEd, hmmssOOOO":"E, MMMM d 'at' h:mm:ss\u202Fa OOOO","MMMMEddd, hmmssOOOO":"E, MMMM ddd 'at' h:mm:ss\u202Fa OOOO","y, hmmssOOOO":"y, h:mm:ss\u202Fa OOOO","yM, hmmssOOOO":"M/y, h:mm:ss\u202Fa OOOO","yMd, hmmssOOOO":"M/d/y, h:mm:ss\u202Fa OOOO","yMEd, hmmssOOOO":"E, M/d/y, h:mm:ss\u202Fa OOOO","yMMM, hmmssOOOO":"MMM y, h:mm:ss\u202Fa OOOO","yMMMd, hmmssOOOO":"MMM d, y, h:mm:ss\u202Fa OOOO","yMMMddd, hmmssOOOO":"MMM ddd, y, h:mm:ss\u202Fa OOOO","yMMMEd, hmmssOOOO":"E, MMM d, y, h:mm:ss\u202Fa OOOO","yMMMEddd, hmmssOOOO":"E, MMM ddd, y, h:mm:ss\u202Fa OOOO","yMMMM, hmmssOOOO":"MMMM y 'at' h:mm:ss\u202Fa OOOO","yMMMMd, hmmssOOOO":"MMMM d, y 'at' h:mm:ss\u202Fa OOOO","yMMMMddd, hmmssOOOO":"MMMM ddd, y 'at' h:mm:ss\u202Fa OOOO","yMMMMEd, hmmssOOOO":"E, MMMM d, y 'at' h:mm:ss\u202Fa OOOO","yMMMMEddd, hmmssOOOO":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa OOOO","yy, hmmssOOOO":"\u2019yy, h:mm:ss\u202Fa OOOO","yyMMM, hmmssOOOO":"MMM \u2019yy, h:mm:ss\u202Fa OOOO","yyMMMd, hmmssOOOO":"MMM d, \u2019yy, h:mm:ss\u202Fa OOOO","EEEE, MMMM d, y, hmmssOOOO":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa OOOO","MMMM d, y, hmmssOOOO":"MMMM d, y 'at' h:mm:ss\u202Fa OOOO","MMM d, y, hmmssOOOO":"MMM d, y, h:mm:ss\u202Fa OOOO","M/d/yy, hmmssOOOO":"M/d/yy, h:mm:ss\u202Fa OOOO","d, Hmmssz":"d, HH:mm:ss z","E, Hmmssz":"ccc, HH:mm:ss z","Ed, Hmmssz":"d E, HH:mm:ss z","Gy, Hmmssz":"y G, HH:mm:ss z","GyM, Hmmssz":"M/y G, HH:mm:ss z","GyMd, Hmmssz":"M/d/y G, HH:mm:ss z","GyMEd, Hmmssz":"E, M/d/y G, HH:mm:ss z","GyMMM, Hmmssz":"MMM y G, HH:mm:ss z","GyMMMd, Hmmssz":"MMM d, y G, HH:mm:ss z","GyMMMddd, Hmmssz":"MMM ddd, y G, HH:mm:ss z","GyMMMEd, Hmmssz":"E, MMM d, y G, HH:mm:ss z","GyMMMEddd, Hmmssz":"E, MMM ddd, y G, HH:mm:ss z","GyMMMM, Hmmssz":"MMMM y G 'at' HH:mm:ss z","GyMMMMd, Hmmssz":"MMMM d, y G 'at' HH:mm:ss z","GyMMMMddd, Hmmssz":"MMMM ddd, y G 'at' HH:mm:ss z","GyMMMMEd, Hmmssz":"E, MMMM d, y G 'at' HH:mm:ss z","GyMMMMEddd, Hmmssz":"E, MMMM ddd, y G 'at' HH:mm:ss z","M, Hmmssz":"L, HH:mm:ss z","Md, Hmmssz":"M/d, HH:mm:ss z","MEd, Hmmssz":"E, M/d, HH:mm:ss z","MMM, Hmmssz":"LLL, HH:mm:ss z","MMMd, Hmmssz":"MMM d, HH:mm:ss z","MMMddd, Hmmssz":"MMM ddd, HH:mm:ss z","MMMEd, Hmmssz":"E, MMM d, HH:mm:ss z","MMMEddd, Hmmssz":"E, MMM ddd, HH:mm:ss z","MMMMd, Hmmssz":"MMMM d 'at' HH:mm:ss z","MMMMddd, Hmmssz":"MMMM ddd 'at' HH:mm:ss z","MMMMEd, Hmmssz":"E, MMMM d 'at' HH:mm:ss z","MMMMEddd, Hmmssz":"E, MMMM ddd 'at' HH:mm:ss z","y, Hmmssz":"y, HH:mm:ss z","yM, Hmmssz":"M/y, HH:mm:ss z","yMd, Hmmssz":"M/d/y, HH:mm:ss z","yMEd, Hmmssz":"E, M/d/y, HH:mm:ss z","yMMM, Hmmssz":"MMM y, HH:mm:ss z","yMMMd, Hmmssz":"MMM d, y, HH:mm:ss z","yMMMddd, Hmmssz":"MMM ddd, y, HH:mm:ss z","yMMMEd, Hmmssz":"E, MMM d, y, HH:mm:ss z","yMMMEddd, Hmmssz":"E, MMM ddd, y, HH:mm:ss z","yMMMM, Hmmssz":"MMMM y 'at' HH:mm:ss z","yMMMMd, Hmmssz":"MMMM d, y 'at' HH:mm:ss z","yMMMMddd, Hmmssz":"MMMM ddd, y 'at' HH:mm:ss z","yMMMMEd, Hmmssz":"E, MMMM d, y 'at' HH:mm:ss z","yMMMMEddd, Hmmssz":"E, MMMM ddd, y 'at' HH:mm:ss z","yy, Hmmssz":"\u2019yy, HH:mm:ss z","yyMMM, Hmmssz":"MMM \u2019yy, HH:mm:ss z","yyMMMd, Hmmssz":"MMM d, \u2019yy, HH:mm:ss z","EEEE, MMMM d, y, Hmmssz":"EEEE, MMMM d, y 'at' HH:mm:ss z","MMMM d, y, Hmmssz":"MMMM d, y 'at' HH:mm:ss z","MMM d, y, Hmmssz":"MMM d, y, HH:mm:ss z","M/d/yy, Hmmssz":"M/d/yy, HH:mm:ss z","d, Hmmsszzzz":"d, HH:mm:ss zzzz","E, Hmmsszzzz":"ccc, HH:mm:ss zzzz","Ed, Hmmsszzzz":"d E, HH:mm:ss zzzz","Gy, Hmmsszzzz":"y G, HH:mm:ss zzzz","GyM, Hmmsszzzz":"M/y G, HH:mm:ss zzzz","GyMd, Hmmsszzzz":"M/d/y G, HH:mm:ss zzzz","GyMEd, Hmmsszzzz":"E, M/d/y G, HH:mm:ss zzzz","GyMMM, Hmmsszzzz":"MMM y G, HH:mm:ss zzzz","GyMMMd, Hmmsszzzz":"MMM d, y G, HH:mm:ss zzzz","GyMMMddd, Hmmsszzzz":"MMM ddd, y G, HH:mm:ss zzzz","GyMMMEd, Hmmsszzzz":"E, MMM d, y G, HH:mm:ss zzzz","GyMMMEddd, Hmmsszzzz":"E, MMM ddd, y G, HH:mm:ss zzzz","GyMMMM, Hmmsszzzz":"MMMM y G 'at' HH:mm:ss zzzz","GyMMMMd, Hmmsszzzz":"MMMM d, y G 'at' HH:mm:ss zzzz","GyMMMMddd, Hmmsszzzz":"MMMM ddd, y G 'at' HH:mm:ss zzzz","GyMMMMEd, Hmmsszzzz":"E, MMMM d, y G 'at' HH:mm:ss zzzz","GyMMMMEddd, Hmmsszzzz":"E, MMMM ddd, y G 'at' HH:mm:ss zzzz","M, Hmmsszzzz":"L, HH:mm:ss zzzz","Md, Hmmsszzzz":"M/d, HH:mm:ss zzzz","MEd, Hmmsszzzz":"E, M/d, HH:mm:ss zzzz","MMM, Hmmsszzzz":"LLL, HH:mm:ss zzzz","MMMd, Hmmsszzzz":"MMM d, HH:mm:ss zzzz","MMMddd, Hmmsszzzz":"MMM ddd, HH:mm:ss zzzz","MMMEd, Hmmsszzzz":"E, MMM d, HH:mm:ss zzzz","MMMEddd, Hmmsszzzz":"E, MMM ddd, HH:mm:ss zzzz","MMMMd, Hmmsszzzz":"MMMM d 'at' HH:mm:ss zzzz","MMMMddd, Hmmsszzzz":"MMMM ddd 'at' HH:mm:ss zzzz","MMMMEd, Hmmsszzzz":"E, MMMM d 'at' HH:mm:ss zzzz","MMMMEddd, Hmmsszzzz":"E, MMMM ddd 'at' HH:mm:ss zzzz","y, Hmmsszzzz":"y, HH:mm:ss zzzz","yM, Hmmsszzzz":"M/y, HH:mm:ss zzzz","yMd, Hmmsszzzz":"M/d/y, HH:mm:ss zzzz","yMEd, Hmmsszzzz":"E, M/d/y, HH:mm:ss zzzz","yMMM, Hmmsszzzz":"MMM y, HH:mm:ss zzzz","yMMMd, Hmmsszzzz":"MMM d, y, HH:mm:ss zzzz","yMMMddd, Hmmsszzzz":"MMM ddd, y, HH:mm:ss zzzz","yMMMEd, Hmmsszzzz":"E, MMM d, y, HH:mm:ss zzzz","yMMMEddd, Hmmsszzzz":"E, MMM ddd, y, HH:mm:ss zzzz","yMMMM, Hmmsszzzz":"MMMM y 'at' HH:mm:ss zzzz","yMMMMd, Hmmsszzzz":"MMMM d, y 'at' HH:mm:ss zzzz","yMMMMddd, Hmmsszzzz":"MMMM ddd, y 'at' HH:mm:ss zzzz","yMMMMEd, Hmmsszzzz":"E, MMMM d, y 'at' HH:mm:ss zzzz","yMMMMEddd, Hmmsszzzz":"E, MMMM ddd, y 'at' HH:mm:ss zzzz","yy, Hmmsszzzz":"\u2019yy, HH:mm:ss zzzz","yyMMM, Hmmsszzzz":"MMM \u2019yy, HH:mm:ss zzzz","yyMMMd, Hmmsszzzz":"MMM d, \u2019yy, HH:mm:ss zzzz","EEEE, MMMM d, y, Hmmsszzzz":"EEEE, MMMM d, y 'at' HH:mm:ss zzzz","MMMM d, y, Hmmsszzzz":"MMMM d, y 'at' HH:mm:ss zzzz","MMM d, y, Hmmsszzzz":"MMM d, y, HH:mm:ss zzzz","M/d/yy, Hmmsszzzz":"M/d/yy, HH:mm:ss zzzz","d, Hmmssv":"d, HH:mm:ss v","E, Hmmssv":"ccc, HH:mm:ss v","Ed, Hmmssv":"d E, HH:mm:ss v","Gy, Hmmssv":"y G, HH:mm:ss v","GyM, Hmmssv":"M/y G, HH:mm:ss v","GyMd, Hmmssv":"M/d/y G, HH:mm:ss v","GyMEd, Hmmssv":"E, M/d/y G, HH:mm:ss v","GyMMM, Hmmssv":"MMM y G, HH:mm:ss v","GyMMMd, Hmmssv":"MMM d, y G, HH:mm:ss v","GyMMMddd, Hmmssv":"MMM ddd, y G, HH:mm:ss v","GyMMMEd, Hmmssv":"E, MMM d, y G, HH:mm:ss v","GyMMMEddd, Hmmssv":"E, MMM ddd, y G, HH:mm:ss v","GyMMMM, Hmmssv":"MMMM y G 'at' HH:mm:ss v","GyMMMMd, Hmmssv":"MMMM d, y G 'at' HH:mm:ss v","GyMMMMddd, Hmmssv":"MMMM ddd, y G 'at' HH:mm:ss v","GyMMMMEd, Hmmssv":"E, MMMM d, y G 'at' HH:mm:ss v","GyMMMMEddd, Hmmssv":"E, MMMM ddd, y G 'at' HH:mm:ss v","M, Hmmssv":"L, HH:mm:ss v","Md, Hmmssv":"M/d, HH:mm:ss v","MEd, Hmmssv":"E, M/d, HH:mm:ss v","MMM, Hmmssv":"LLL, HH:mm:ss v","MMMd, Hmmssv":"MMM d, HH:mm:ss v","MMMddd, Hmmssv":"MMM ddd, HH:mm:ss v","MMMEd, Hmmssv":"E, MMM d, HH:mm:ss v","MMMEddd, Hmmssv":"E, MMM ddd, HH:mm:ss v","MMMMd, Hmmssv":"MMMM d 'at' HH:mm:ss v","MMMMddd, Hmmssv":"MMMM ddd 'at' HH:mm:ss v","MMMMEd, Hmmssv":"E, MMMM d 'at' HH:mm:ss v","MMMMEddd, Hmmssv":"E, MMMM ddd 'at' HH:mm:ss v","y, Hmmssv":"y, HH:mm:ss v","yM, Hmmssv":"M/y, HH:mm:ss v","yMd, Hmmssv":"M/d/y, HH:mm:ss v","yMEd, Hmmssv":"E, M/d/y, HH:mm:ss v","yMMM, Hmmssv":"MMM y, HH:mm:ss v","yMMMd, Hmmssv":"MMM d, y, HH:mm:ss v","yMMMddd, Hmmssv":"MMM ddd, y, HH:mm:ss v","yMMMEd, Hmmssv":"E, MMM d, y, HH:mm:ss v","yMMMEddd, Hmmssv":"E, MMM ddd, y, HH:mm:ss v","yMMMM, Hmmssv":"MMMM y 'at' HH:mm:ss v","yMMMMd, Hmmssv":"MMMM d, y 'at' HH:mm:ss v","yMMMMddd, Hmmssv":"MMMM ddd, y 'at' HH:mm:ss v","yMMMMEd, Hmmssv":"E, MMMM d, y 'at' HH:mm:ss v","yMMMMEddd, Hmmssv":"E, MMMM ddd, y 'at' HH:mm:ss v","yy, Hmmssv":"\u2019yy, HH:mm:ss v","yyMMM, Hmmssv":"MMM \u2019yy, HH:mm:ss v","yyMMMd, Hmmssv":"MMM d, \u2019yy, HH:mm:ss v","EEEE, MMMM d, y, Hmmssv":"EEEE, MMMM d, y 'at' HH:mm:ss v","MMMM d, y, Hmmssv":"MMMM d, y 'at' HH:mm:ss v","MMM d, y, Hmmssv":"MMM d, y, HH:mm:ss v","M/d/yy, Hmmssv":"M/d/yy, HH:mm:ss v","d, Hmmssvvvv":"d, HH:mm:ss vvvv","E, Hmmssvvvv":"ccc, HH:mm:ss vvvv","Ed, Hmmssvvvv":"d E, HH:mm:ss vvvv","Gy, Hmmssvvvv":"y G, HH:mm:ss vvvv","GyM, Hmmssvvvv":"M/y G, HH:mm:ss vvvv","GyMd, Hmmssvvvv":"M/d/y G, HH:mm:ss vvvv","GyMEd, Hmmssvvvv":"E, M/d/y G, HH:mm:ss vvvv","GyMMM, Hmmssvvvv":"MMM y G, HH:mm:ss vvvv","GyMMMd, Hmmssvvvv":"MMM d, y G, HH:mm:ss vvvv","GyMMMddd, Hmmssvvvv":"MMM ddd, y G, HH:mm:ss vvvv","GyMMMEd, Hmmssvvvv":"E, MMM d, y G, HH:mm:ss vvvv","GyMMMEddd, Hmmssvvvv":"E, MMM ddd, y G, HH:mm:ss vvvv","GyMMMM, Hmmssvvvv":"MMMM y G 'at' HH:mm:ss vvvv","GyMMMMd, Hmmssvvvv":"MMMM d, y G 'at' HH:mm:ss vvvv","GyMMMMddd, Hmmssvvvv":"MMMM ddd, y G 'at' HH:mm:ss vvvv","GyMMMMEd, Hmmssvvvv":"E, MMMM d, y G 'at' HH:mm:ss vvvv","GyMMMMEddd, Hmmssvvvv":"E, MMMM ddd, y G 'at' HH:mm:ss vvvv","M, Hmmssvvvv":"L, HH:mm:ss vvvv","Md, Hmmssvvvv":"M/d, HH:mm:ss vvvv","MEd, Hmmssvvvv":"E, M/d, HH:mm:ss vvvv","MMM, Hmmssvvvv":"LLL, HH:mm:ss vvvv","MMMd, Hmmssvvvv":"MMM d, HH:mm:ss vvvv","MMMddd, Hmmssvvvv":"MMM ddd, HH:mm:ss vvvv","MMMEd, Hmmssvvvv":"E, MMM d, HH:mm:ss vvvv","MMMEddd, Hmmssvvvv":"E, MMM ddd, HH:mm:ss vvvv","MMMMd, Hmmssvvvv":"MMMM d 'at' HH:mm:ss vvvv","MMMMddd, Hmmssvvvv":"MMMM ddd 'at' HH:mm:ss vvvv","MMMMEd, Hmmssvvvv":"E, MMMM d 'at' HH:mm:ss vvvv","MMMMEddd, Hmmssvvvv":"E, MMMM ddd 'at' HH:mm:ss vvvv","y, Hmmssvvvv":"y, HH:mm:ss vvvv","yM, Hmmssvvvv":"M/y, HH:mm:ss vvvv","yMd, Hmmssvvvv":"M/d/y, HH:mm:ss vvvv","yMEd, Hmmssvvvv":"E, M/d/y, HH:mm:ss vvvv","yMMM, Hmmssvvvv":"MMM y, HH:mm:ss vvvv","yMMMd, Hmmssvvvv":"MMM d, y, HH:mm:ss vvvv","yMMMddd, Hmmssvvvv":"MMM ddd, y, HH:mm:ss vvvv","yMMMEd, Hmmssvvvv":"E, MMM d, y, HH:mm:ss vvvv","yMMMEddd, Hmmssvvvv":"E, MMM ddd, y, HH:mm:ss vvvv","yMMMM, Hmmssvvvv":"MMMM y 'at' HH:mm:ss vvvv","yMMMMd, Hmmssvvvv":"MMMM d, y 'at' HH:mm:ss vvvv","yMMMMddd, Hmmssvvvv":"MMMM ddd, y 'at' HH:mm:ss vvvv","yMMMMEd, Hmmssvvvv":"E, MMMM d, y 'at' HH:mm:ss vvvv","yMMMMEddd, Hmmssvvvv":"E, MMMM ddd, y 'at' HH:mm:ss vvvv","yy, Hmmssvvvv":"\u2019yy, HH:mm:ss vvvv","yyMMM, Hmmssvvvv":"MMM \u2019yy, HH:mm:ss vvvv","yyMMMd, Hmmssvvvv":"MMM d, \u2019yy, HH:mm:ss vvvv","EEEE, MMMM d, y, Hmmssvvvv":"EEEE, MMMM d, y 'at' HH:mm:ss vvvv","MMMM d, y, Hmmssvvvv":"MMMM d, y 'at' HH:mm:ss vvvv","MMM d, y, Hmmssvvvv":"MMM d, y, HH:mm:ss vvvv","M/d/yy, Hmmssvvvv":"M/d/yy, HH:mm:ss vvvv","d, HmmssO":"d, HH:mm:ss O","E, HmmssO":"ccc, HH:mm:ss O","Ed, HmmssO":"d E, HH:mm:ss O","Gy, HmmssO":"y G, HH:mm:ss O","GyM, HmmssO":"M/y G, HH:mm:ss O","GyMd, HmmssO":"M/d/y G, HH:mm:ss O","GyMEd, HmmssO":"E, M/d/y G, HH:mm:ss O","GyMMM, HmmssO":"MMM y G, HH:mm:ss O","GyMMMd, HmmssO":"MMM d, y G, HH:mm:ss O","GyMMMddd, HmmssO":"MMM ddd, y G, HH:mm:ss O","GyMMMEd, HmmssO":"E, MMM d, y G, HH:mm:ss O","GyMMMEddd, HmmssO":"E, MMM ddd, y G, HH:mm:ss O","GyMMMM, HmmssO":"MMMM y G 'at' HH:mm:ss O","GyMMMMd, HmmssO":"MMMM d, y G 'at' HH:mm:ss O","GyMMMMddd, HmmssO":"MMMM ddd, y G 'at' HH:mm:ss O","GyMMMMEd, HmmssO":"E, MMMM d, y G 'at' HH:mm:ss O","GyMMMMEddd, HmmssO":"E, MMMM ddd, y G 'at' HH:mm:ss O","M, HmmssO":"L, HH:mm:ss O","Md, HmmssO":"M/d, HH:mm:ss O","MEd, HmmssO":"E, M/d, HH:mm:ss O","MMM, HmmssO":"LLL, HH:mm:ss O","MMMd, HmmssO":"MMM d, HH:mm:ss O","MMMddd, HmmssO":"MMM ddd, HH:mm:ss O","MMMEd, HmmssO":"E, MMM d, HH:mm:ss O","MMMEddd, HmmssO":"E, MMM ddd, HH:mm:ss O","MMMMd, HmmssO":"MMMM d 'at' HH:mm:ss O","MMMMddd, HmmssO":"MMMM ddd 'at' HH:mm:ss O","MMMMEd, HmmssO":"E, MMMM d 'at' HH:mm:ss O","MMMMEddd, HmmssO":"E, MMMM ddd 'at' HH:mm:ss O","y, HmmssO":"y, HH:mm:ss O","yM, HmmssO":"M/y, HH:mm:ss O","yMd, HmmssO":"M/d/y, HH:mm:ss O","yMEd, HmmssO":"E, M/d/y, HH:mm:ss O","yMMM, HmmssO":"MMM y, HH:mm:ss O","yMMMd, HmmssO":"MMM d, y, HH:mm:ss O","yMMMddd, HmmssO":"MMM ddd, y, HH:mm:ss O","yMMMEd, HmmssO":"E, MMM d, y, HH:mm:ss O","yMMMEddd, HmmssO":"E, MMM ddd, y, HH:mm:ss O","yMMMM, HmmssO":"MMMM y 'at' HH:mm:ss O","yMMMMd, HmmssO":"MMMM d, y 'at' HH:mm:ss O","yMMMMddd, HmmssO":"MMMM ddd, y 'at' HH:mm:ss O","yMMMMEd, HmmssO":"E, MMMM d, y 'at' HH:mm:ss O","yMMMMEddd, HmmssO":"E, MMMM ddd, y 'at' HH:mm:ss O","yy, HmmssO":"\u2019yy, HH:mm:ss O","yyMMM, HmmssO":"MMM \u2019yy, HH:mm:ss O","yyMMMd, HmmssO":"MMM d, \u2019yy, HH:mm:ss O","EEEE, MMMM d, y, HmmssO":"EEEE, MMMM d, y 'at' HH:mm:ss O","MMMM d, y, HmmssO":"MMMM d, y 'at' HH:mm:ss O","MMM d, y, HmmssO":"MMM d, y, HH:mm:ss O","M/d/yy, HmmssO":"M/d/yy, HH:mm:ss O","d, HmmssOOOO":"d, HH:mm:ss OOOO","E, HmmssOOOO":"ccc, HH:mm:ss OOOO","Ed, HmmssOOOO":"d E, HH:mm:ss OOOO","Gy, HmmssOOOO":"y G, HH:mm:ss OOOO","GyM, HmmssOOOO":"M/y G, HH:mm:ss OOOO","GyMd, HmmssOOOO":"M/d/y G, HH:mm:ss OOOO","GyMEd, HmmssOOOO":"E, M/d/y G, HH:mm:ss OOOO","GyMMM, HmmssOOOO":"MMM y G, HH:mm:ss OOOO","GyMMMd, HmmssOOOO":"MMM d, y G, HH:mm:ss OOOO","GyMMMddd, HmmssOOOO":"MMM ddd, y G, HH:mm:ss OOOO","GyMMMEd, HmmssOOOO":"E, MMM d, y G, HH:mm:ss OOOO","GyMMMEddd, HmmssOOOO":"E, MMM ddd, y G, HH:mm:ss OOOO","GyMMMM, HmmssOOOO":"MMMM y G 'at' HH:mm:ss OOOO","GyMMMMd, HmmssOOOO":"MMMM d, y G 'at' HH:mm:ss OOOO","GyMMMMddd, HmmssOOOO":"MMMM ddd, y G 'at' HH:mm:ss OOOO","GyMMMMEd, HmmssOOOO":"E, MMMM d, y G 'at' HH:mm:ss OOOO","GyMMMMEddd, HmmssOOOO":"E, MMMM ddd, y G 'at' HH:mm:ss OOOO","M, HmmssOOOO":"L, HH:mm:ss OOOO","Md, HmmssOOOO":"M/d, HH:mm:ss OOOO","MEd, HmmssOOOO":"E, M/d, HH:mm:ss OOOO","MMM, HmmssOOOO":"LLL, HH:mm:ss OOOO","MMMd, HmmssOOOO":"MMM d, HH:mm:ss OOOO","MMMddd, HmmssOOOO":"MMM ddd, HH:mm:ss OOOO","MMMEd, HmmssOOOO":"E, MMM d, HH:mm:ss OOOO","MMMEddd, HmmssOOOO":"E, MMM ddd, HH:mm:ss OOOO","MMMMd, HmmssOOOO":"MMMM d 'at' HH:mm:ss OOOO","MMMMddd, HmmssOOOO":"MMMM ddd 'at' HH:mm:ss OOOO","MMMMEd, HmmssOOOO":"E, MMMM d 'at' HH:mm:ss OOOO","MMMMEddd, HmmssOOOO":"E, MMMM ddd 'at' HH:mm:ss OOOO","y, HmmssOOOO":"y, HH:mm:ss OOOO","yM, HmmssOOOO":"M/y, HH:mm:ss OOOO","yMd, HmmssOOOO":"M/d/y, HH:mm:ss OOOO","yMEd, HmmssOOOO":"E, M/d/y, HH:mm:ss OOOO","yMMM, HmmssOOOO":"MMM y, HH:mm:ss OOOO","yMMMd, HmmssOOOO":"MMM d, y, HH:mm:ss OOOO","yMMMddd, HmmssOOOO":"MMM ddd, y, HH:mm:ss OOOO","yMMMEd, HmmssOOOO":"E, MMM d, y, HH:mm:ss OOOO","yMMMEddd, HmmssOOOO":"E, MMM ddd, y, HH:mm:ss OOOO","yMMMM, HmmssOOOO":"MMMM y 'at' HH:mm:ss OOOO","yMMMMd, HmmssOOOO":"MMMM d, y 'at' HH:mm:ss OOOO","yMMMMddd, HmmssOOOO":"MMMM ddd, y 'at' HH:mm:ss OOOO","yMMMMEd, HmmssOOOO":"E, MMMM d, y 'at' HH:mm:ss OOOO","yMMMMEddd, HmmssOOOO":"E, MMMM ddd, y 'at' HH:mm:ss OOOO","yy, HmmssOOOO":"\u2019yy, HH:mm:ss OOOO","yyMMM, HmmssOOOO":"MMM \u2019yy, HH:mm:ss OOOO","yyMMMd, HmmssOOOO":"MMM d, \u2019yy, HH:mm:ss OOOO","EEEE, MMMM d, y, HmmssOOOO":"EEEE, MMMM d, y 'at' HH:mm:ss OOOO","MMMM d, y, HmmssOOOO":"MMMM d, y 'at' HH:mm:ss OOOO","MMM d, y, HmmssOOOO":"MMM d, y, HH:mm:ss OOOO","M/d/yy, HmmssOOOO":"M/d/yy, HH:mm:ss OOOO"},"iso8601":{"Bh":"h B","Bhm":"h:mm B","Bhms":"h:mm:ss B","d":"d","E":"ccc","EBhm":"E h:mm B","EBhms":"E h:mm:ss B","Ed":"d, E","Ehm":"E h:mm\u202Fa","EHm":"E HH:mm","Ehms":"E h:mm:ss\u202Fa","EHms":"E HH:mm:ss","Gy":"G y","GyMd":"G y-MM-dd","GyMMM":"G y MMM","GyMMMd":"G y MMM d","GyMMMEd":"G y MMM d, E","h":"h\u202Fa","H":"HH","hm":"h:mm\u202Fa","Hm":"HH:mm","hms":"h:mm:ss\u202Fa","Hms":"HH:mm:ss","hmsv":"h:mm:ss\u202Fa v","Hmsv":"HH:mm:ss v","hmv":"h:mm\u202Fa v","Hmv":"HH:mm v","M":"L","Md":"MM-dd","MEd":"MM-dd, E","MMM":"LLL","MMMd":"MMM d","MMMEd":"MMM d, E","MMMMd":"MMMM d","ms":"mm:ss","y":"y","yM":"y-MM","yMd":"y-MM-dd","yMEd":"y-MM-dd, E","yMMM":"y MMM","yMMMd":"y MMM d","yMMMEd":"y MMM d, E","yMMMM":"y MMMM","y MMMM d, EEEE":"y MMMM d, EEEE","y MMMM d":"y MMMM d","y MMM d":"y MMM d","y-MM-dd":"y-MM-dd","HH:mm:ss zzzz":"HH:mm:ss zzzz","HH:mm:ss z":"HH:mm:ss z","HH:mm:ss":"HH:mm:ss","HH:mm":"HH:mm","B":"B","BBBB":"BBBB","BBBBB":"BBBBB","m":"m","s":"s","S":"S","SS":"SS","SSS":"SSS","hmmz":"h:mm\u202Fa z","hmmzzzz":"h:mm\u202Fa zzzz","hmmv":"h:mm\u202Fa v","hmmvvvv":"h:mm\u202Fa vvvv","hmmO":"h:mm\u202Fa O","hmmOOOO":"h:mm\u202Fa OOOO","Hmmz":"HH:mm z","Hmmzzzz":"HH:mm zzzz","Hmmv":"HH:mm v","Hmmvvvv":"HH:mm vvvv","HmmO":"HH:mm O","HmmOOOO":"HH:mm OOOO","hmmssz":"h:mm:ss\u202Fa z","hmmsszzzz":"h:mm:ss\u202Fa zzzz","hmmssv":"h:mm:ss\u202Fa v","hmmssvvvv":"h:mm:ss\u202Fa vvvv","hmmssO":"h:mm:ss\u202Fa O","hmmssOOOO":"h:mm:ss\u202Fa OOOO","Hmmssz":"HH:mm:ss z","Hmmsszzzz":"HH:mm:ss zzzz","Hmmssv":"HH:mm:ss v","Hmmssvvvv":"HH:mm:ss vvvv","HmmssO":"HH:mm:ss O","HmmssOOOO":"HH:mm:ss OOOO","d HH:mm:ss zzzz":"d HH:mm:ss zzzz","E HH:mm:ss zzzz":"ccc HH:mm:ss zzzz","Ed HH:mm:ss zzzz":"d, E HH:mm:ss zzzz","Gy HH:mm:ss zzzz":"G y HH:mm:ss zzzz","GyMd HH:mm:ss zzzz":"G y-MM-dd HH:mm:ss zzzz","GyMMM HH:mm:ss zzzz":"G y MMM HH:mm:ss zzzz","GyMMMd HH:mm:ss zzzz":"G y MMM d HH:mm:ss zzzz","GyMMMEd HH:mm:ss zzzz":"G y MMM d, E HH:mm:ss zzzz","M HH:mm:ss zzzz":"L HH:mm:ss zzzz","Md HH:mm:ss zzzz":"MM-dd HH:mm:ss zzzz","MEd HH:mm:ss zzzz":"MM-dd, E HH:mm:ss zzzz","MMM HH:mm:ss zzzz":"LLL HH:mm:ss zzzz","MMMd HH:mm:ss zzzz":"MMM d HH:mm:ss zzzz","MMMEd HH:mm:ss zzzz":"MMM d, E HH:mm:ss zzzz","MMMMd HH:mm:ss zzzz":"MMMM d HH:mm:ss zzzz","y HH:mm:ss zzzz":"y HH:mm:ss zzzz","yM HH:mm:ss zzzz":"y-MM HH:mm:ss zzzz","yMd HH:mm:ss zzzz":"y-MM-dd HH:mm:ss zzzz","yMEd HH:mm:ss zzzz":"y-MM-dd, E HH:mm:ss zzzz","yMMM HH:mm:ss zzzz":"y MMM HH:mm:ss zzzz","yMMMd HH:mm:ss zzzz":"y MMM d HH:mm:ss zzzz","yMMMEd HH:mm:ss zzzz":"y MMM d, E HH:mm:ss zzzz","yMMMM HH:mm:ss zzzz":"y MMMM HH:mm:ss zzzz","y MMMM d, EEEE HH:mm:ss zzzz":"y MMMM d, EEEE HH:mm:ss zzzz","y MMMM d HH:mm:ss zzzz":"y MMMM d HH:mm:ss zzzz","y MMM d HH:mm:ss zzzz":"y MMM d HH:mm:ss zzzz","y-MM-dd HH:mm:ss zzzz":"y-MM-dd HH:mm:ss zzzz","d HH:mm:ss z":"d HH:mm:ss z","E HH:mm:ss z":"ccc HH:mm:ss z","Ed HH:mm:ss z":"d, E HH:mm:ss z","Gy HH:mm:ss z":"G y HH:mm:ss z","GyMd HH:mm:ss z":"G y-MM-dd HH:mm:ss z","GyMMM HH:mm:ss z":"G y MMM HH:mm:ss z","GyMMMd HH:mm:ss z":"G y MMM d HH:mm:ss z","GyMMMEd HH:mm:ss z":"G y MMM d, E HH:mm:ss z","M HH:mm:ss z":"L HH:mm:ss z","Md HH:mm:ss z":"MM-dd HH:mm:ss z","MEd HH:mm:ss z":"MM-dd, E HH:mm:ss z","MMM HH:mm:ss z":"LLL HH:mm:ss z","MMMd HH:mm:ss z":"MMM d HH:mm:ss z","MMMEd HH:mm:ss z":"MMM d, E HH:mm:ss z","MMMMd HH:mm:ss z":"MMMM d HH:mm:ss z","y HH:mm:ss z":"y HH:mm:ss z","yM HH:mm:ss z":"y-MM HH:mm:ss z","yMd HH:mm:ss z":"y-MM-dd HH:mm:ss z","yMEd HH:mm:ss z":"y-MM-dd, E HH:mm:ss z","yMMM HH:mm:ss z":"y MMM HH:mm:ss z","yMMMd HH:mm:ss z":"y MMM d HH:mm:ss z","yMMMEd HH:mm:ss z":"y MMM d, E HH:mm:ss z","yMMMM HH:mm:ss z":"y MMMM HH:mm:ss z","y MMMM d, EEEE HH:mm:ss z":"y MMMM d, EEEE HH:mm:ss z","y MMMM d HH:mm:ss z":"y MMMM d HH:mm:ss z","y MMM d HH:mm:ss z":"y MMM d HH:mm:ss z","y-MM-dd HH:mm:ss z":"y-MM-dd HH:mm:ss z","d HH:mm:ss":"d HH:mm:ss","E HH:mm:ss":"ccc HH:mm:ss","Ed HH:mm:ss":"d, E HH:mm:ss","Gy HH:mm:ss":"G y HH:mm:ss","GyMd HH:mm:ss":"G y-MM-dd HH:mm:ss","GyMMM HH:mm:ss":"G y MMM HH:mm:ss","GyMMMd HH:mm:ss":"G y MMM d HH:mm:ss","GyMMMEd HH:mm:ss":"G y MMM d, E HH:mm:ss","M HH:mm:ss":"L HH:mm:ss","Md HH:mm:ss":"MM-dd HH:mm:ss","MEd HH:mm:ss":"MM-dd, E HH:mm:ss","MMM HH:mm:ss":"LLL HH:mm:ss","MMMd HH:mm:ss":"MMM d HH:mm:ss","MMMEd HH:mm:ss":"MMM d, E HH:mm:ss","MMMMd HH:mm:ss":"MMMM d HH:mm:ss","y HH:mm:ss":"y HH:mm:ss","yM HH:mm:ss":"y-MM HH:mm:ss","yMd HH:mm:ss":"y-MM-dd HH:mm:ss","yMEd HH:mm:ss":"y-MM-dd, E HH:mm:ss","yMMM HH:mm:ss":"y MMM HH:mm:ss","yMMMd HH:mm:ss":"y MMM d HH:mm:ss","yMMMEd HH:mm:ss":"y MMM d, E HH:mm:ss","yMMMM HH:mm:ss":"y MMMM HH:mm:ss","y MMMM d, EEEE HH:mm:ss":"y MMMM d, EEEE HH:mm:ss","y MMMM d HH:mm:ss":"y MMMM d HH:mm:ss","y MMM d HH:mm:ss":"y MMM d HH:mm:ss","y-MM-dd HH:mm:ss":"y-MM-dd HH:mm:ss","d HH:mm":"d HH:mm","E HH:mm":"ccc HH:mm","Ed HH:mm":"d, E HH:mm","Gy HH:mm":"G y HH:mm","GyMd HH:mm":"G y-MM-dd HH:mm","GyMMM HH:mm":"G y MMM HH:mm","GyMMMd HH:mm":"G y MMM d HH:mm","GyMMMEd HH:mm":"G y MMM d, E HH:mm","M HH:mm":"L HH:mm","Md HH:mm":"MM-dd HH:mm","MEd HH:mm":"MM-dd, E HH:mm","MMM HH:mm":"LLL HH:mm","MMMd HH:mm":"MMM d HH:mm","MMMEd HH:mm":"MMM d, E HH:mm","MMMMd HH:mm":"MMMM d HH:mm","y HH:mm":"y HH:mm","yM HH:mm":"y-MM HH:mm","yMd HH:mm":"y-MM-dd HH:mm","yMEd HH:mm":"y-MM-dd, E HH:mm","yMMM HH:mm":"y MMM HH:mm","yMMMd HH:mm":"y MMM d HH:mm","yMMMEd HH:mm":"y MMM d, E HH:mm","yMMMM HH:mm":"y MMMM HH:mm","y MMMM d, EEEE HH:mm":"y MMMM d, EEEE HH:mm","y MMMM d HH:mm":"y MMMM d HH:mm","y MMM d HH:mm":"y MMM d HH:mm","y-MM-dd HH:mm":"y-MM-dd HH:mm","d Bh":"d h B","E Bh":"ccc h B","Ed Bh":"d, E h B","Gy Bh":"G y h B","GyMd Bh":"G y-MM-dd h B","GyMMM Bh":"G y MMM h B","GyMMMd Bh":"G y MMM d h B","GyMMMEd Bh":"G y MMM d, E h B","M Bh":"L h B","Md Bh":"MM-dd h B","MEd Bh":"MM-dd, E h B","MMM Bh":"LLL h B","MMMd Bh":"MMM d h B","MMMEd Bh":"MMM d, E h B","MMMMd Bh":"MMMM d h B","y Bh":"y h B","yM Bh":"y-MM h B","yMd Bh":"y-MM-dd h B","yMEd Bh":"y-MM-dd, E h B","yMMM Bh":"y MMM h B","yMMMd Bh":"y MMM d h B","yMMMEd Bh":"y MMM d, E h B","yMMMM Bh":"y MMMM h B","y MMMM d, EEEE Bh":"y MMMM d, EEEE h B","y MMMM d Bh":"y MMMM d h B","y MMM d Bh":"y MMM d h B","y-MM-dd Bh":"y-MM-dd h B","d Bhm":"d h:mm B","E Bhm":"ccc h:mm B","Ed Bhm":"d, E h:mm B","Gy Bhm":"G y h:mm B","GyMd Bhm":"G y-MM-dd h:mm B","GyMMM Bhm":"G y MMM h:mm B","GyMMMd Bhm":"G y MMM d h:mm B","GyMMMEd Bhm":"G y MMM d, E h:mm B","M Bhm":"L h:mm B","Md Bhm":"MM-dd h:mm B","MEd Bhm":"MM-dd, E h:mm B","MMM Bhm":"LLL h:mm B","MMMd Bhm":"MMM d h:mm B","MMMEd Bhm":"MMM d, E h:mm B","MMMMd Bhm":"MMMM d h:mm B","y Bhm":"y h:mm B","yM Bhm":"y-MM h:mm B","yMd Bhm":"y-MM-dd h:mm B","yMEd Bhm":"y-MM-dd, E h:mm B","yMMM Bhm":"y MMM h:mm B","yMMMd Bhm":"y MMM d h:mm B","yMMMEd Bhm":"y MMM d, E h:mm B","yMMMM Bhm":"y MMMM h:mm B","y MMMM d, EEEE Bhm":"y MMMM d, EEEE h:mm B","y MMMM d Bhm":"y MMMM d h:mm B","y MMM d Bhm":"y MMM d h:mm B","y-MM-dd Bhm":"y-MM-dd h:mm B","d Bhms":"d h:mm:ss B","E Bhms":"ccc h:mm:ss B","Ed Bhms":"d, E h:mm:ss B","Gy Bhms":"G y h:mm:ss B","GyMd Bhms":"G y-MM-dd h:mm:ss B","GyMMM Bhms":"G y MMM h:mm:ss B","GyMMMd Bhms":"G y MMM d h:mm:ss B","GyMMMEd Bhms":"G y MMM d, E h:mm:ss B","M Bhms":"L h:mm:ss B","Md Bhms":"MM-dd h:mm:ss B","MEd Bhms":"MM-dd, E h:mm:ss B","MMM Bhms":"LLL h:mm:ss B","MMMd Bhms":"MMM d h:mm:ss B","MMMEd Bhms":"MMM d, E h:mm:ss B","MMMMd Bhms":"MMMM d h:mm:ss B","y Bhms":"y h:mm:ss B","yM Bhms":"y-MM h:mm:ss B","yMd Bhms":"y-MM-dd h:mm:ss B","yMEd Bhms":"y-MM-dd, E h:mm:ss B","yMMM Bhms":"y MMM h:mm:ss B","yMMMd Bhms":"y MMM d h:mm:ss B","yMMMEd Bhms":"y MMM d, E h:mm:ss B","yMMMM Bhms":"y MMMM h:mm:ss B","y MMMM d, EEEE Bhms":"y MMMM d, EEEE h:mm:ss B","y MMMM d Bhms":"y MMMM d h:mm:ss B","y MMM d Bhms":"y MMM d h:mm:ss B","y-MM-dd Bhms":"y-MM-dd h:mm:ss B","d h":"d h\u202Fa","E h":"ccc h\u202Fa","Ed h":"d, E h\u202Fa","Gy h":"G y h\u202Fa","GyMd h":"G y-MM-dd h\u202Fa","GyMMM h":"G y MMM h\u202Fa","GyMMMd h":"G y MMM d h\u202Fa","GyMMMEd h":"G y MMM d, E h\u202Fa","M h":"L h\u202Fa","Md h":"MM-dd h\u202Fa","MEd h":"MM-dd, E h\u202Fa","MMM h":"LLL h\u202Fa","MMMd h":"MMM d h\u202Fa","MMMEd h":"MMM d, E h\u202Fa","MMMMd h":"MMMM d h\u202Fa","y h":"y h\u202Fa","yM h":"y-MM h\u202Fa","yMd h":"y-MM-dd h\u202Fa","yMEd h":"y-MM-dd, E h\u202Fa","yMMM h":"y MMM h\u202Fa","yMMMd h":"y MMM d h\u202Fa","yMMMEd h":"y MMM d, E h\u202Fa","yMMMM h":"y MMMM h\u202Fa","y MMMM d, EEEE h":"y MMMM d, EEEE h\u202Fa","y MMMM d h":"y MMMM d h\u202Fa","y MMM d h":"y MMM d h\u202Fa","y-MM-dd h":"y-MM-dd h\u202Fa","d H":"d HH","E H":"ccc HH","Ed H":"d, E HH","Gy H":"G y HH","GyMd H":"G y-MM-dd HH","GyMMM H":"G y MMM HH","GyMMMd H":"G y MMM d HH","GyMMMEd H":"G y MMM d, E HH","M H":"L HH","Md H":"MM-dd HH","MEd H":"MM-dd, E HH","MMM H":"LLL HH","MMMd H":"MMM d HH","MMMEd H":"MMM d, E HH","MMMMd H":"MMMM d HH","y H":"y HH","yM H":"y-MM HH","yMd H":"y-MM-dd HH","yMEd H":"y-MM-dd, E HH","yMMM H":"y MMM HH","yMMMd H":"y MMM d HH","yMMMEd H":"y MMM d, E HH","yMMMM H":"y MMMM HH","y MMMM d, EEEE H":"y MMMM d, EEEE HH","y MMMM d H":"y MMMM d HH","y MMM d H":"y MMM d HH","y-MM-dd H":"y-MM-dd HH","d hm":"d h:mm\u202Fa","E hm":"ccc h:mm\u202Fa","Ed hm":"d, E h:mm\u202Fa","Gy hm":"G y h:mm\u202Fa","GyMd hm":"G y-MM-dd h:mm\u202Fa","GyMMM hm":"G y MMM h:mm\u202Fa","GyMMMd hm":"G y MMM d h:mm\u202Fa","GyMMMEd hm":"G y MMM d, E h:mm\u202Fa","M hm":"L h:mm\u202Fa","Md hm":"MM-dd h:mm\u202Fa","MEd hm":"MM-dd, E h:mm\u202Fa","MMM hm":"LLL h:mm\u202Fa","MMMd hm":"MMM d h:mm\u202Fa","MMMEd hm":"MMM d, E h:mm\u202Fa","MMMMd hm":"MMMM d h:mm\u202Fa","y hm":"y h:mm\u202Fa","yM hm":"y-MM h:mm\u202Fa","yMd hm":"y-MM-dd h:mm\u202Fa","yMEd hm":"y-MM-dd, E h:mm\u202Fa","yMMM hm":"y MMM h:mm\u202Fa","yMMMd hm":"y MMM d h:mm\u202Fa","yMMMEd hm":"y MMM d, E h:mm\u202Fa","yMMMM hm":"y MMMM h:mm\u202Fa","y MMMM d, EEEE hm":"y MMMM d, EEEE h:mm\u202Fa","y MMMM d hm":"y MMMM d h:mm\u202Fa","y MMM d hm":"y MMM d h:mm\u202Fa","y-MM-dd hm":"y-MM-dd h:mm\u202Fa","d Hm":"d HH:mm","E Hm":"ccc HH:mm","Ed Hm":"d, E HH:mm","Gy Hm":"G y HH:mm","GyMd Hm":"G y-MM-dd HH:mm","GyMMM Hm":"G y MMM HH:mm","GyMMMd Hm":"G y MMM d HH:mm","GyMMMEd Hm":"G y MMM d, E HH:mm","M Hm":"L HH:mm","Md Hm":"MM-dd HH:mm","MEd Hm":"MM-dd, E HH:mm","MMM Hm":"LLL HH:mm","MMMd Hm":"MMM d HH:mm","MMMEd Hm":"MMM d, E HH:mm","MMMMd Hm":"MMMM d HH:mm","y Hm":"y HH:mm","yM Hm":"y-MM HH:mm","yMd Hm":"y-MM-dd HH:mm","yMEd Hm":"y-MM-dd, E HH:mm","yMMM Hm":"y MMM HH:mm","yMMMd Hm":"y MMM d HH:mm","yMMMEd Hm":"y MMM d, E HH:mm","yMMMM Hm":"y MMMM HH:mm","y MMMM d, EEEE Hm":"y MMMM d, EEEE HH:mm","y MMMM d Hm":"y MMMM d HH:mm","y MMM d Hm":"y MMM d HH:mm","y-MM-dd Hm":"y-MM-dd HH:mm","d hms":"d h:mm:ss\u202Fa","E hms":"ccc h:mm:ss\u202Fa","Ed hms":"d, E h:mm:ss\u202Fa","Gy hms":"G y h:mm:ss\u202Fa","GyMd hms":"G y-MM-dd h:mm:ss\u202Fa","GyMMM hms":"G y MMM h:mm:ss\u202Fa","GyMMMd hms":"G y MMM d h:mm:ss\u202Fa","GyMMMEd hms":"G y MMM d, E h:mm:ss\u202Fa","M hms":"L h:mm:ss\u202Fa","Md hms":"MM-dd h:mm:ss\u202Fa","MEd hms":"MM-dd, E h:mm:ss\u202Fa","MMM hms":"LLL h:mm:ss\u202Fa","MMMd hms":"MMM d h:mm:ss\u202Fa","MMMEd hms":"MMM d, E h:mm:ss\u202Fa","MMMMd hms":"MMMM d h:mm:ss\u202Fa","y hms":"y h:mm:ss\u202Fa","yM hms":"y-MM h:mm:ss\u202Fa","yMd hms":"y-MM-dd h:mm:ss\u202Fa","yMEd hms":"y-MM-dd, E h:mm:ss\u202Fa","yMMM hms":"y MMM h:mm:ss\u202Fa","yMMMd hms":"y MMM d h:mm:ss\u202Fa","yMMMEd hms":"y MMM d, E h:mm:ss\u202Fa","yMMMM hms":"y MMMM h:mm:ss\u202Fa","y MMMM d, EEEE hms":"y MMMM d, EEEE h:mm:ss\u202Fa","y MMMM d hms":"y MMMM d h:mm:ss\u202Fa","y MMM d hms":"y MMM d h:mm:ss\u202Fa","y-MM-dd hms":"y-MM-dd h:mm:ss\u202Fa","d Hms":"d HH:mm:ss","E Hms":"ccc HH:mm:ss","Ed Hms":"d, E HH:mm:ss","Gy Hms":"G y HH:mm:ss","GyMd Hms":"G y-MM-dd HH:mm:ss","GyMMM Hms":"G y MMM HH:mm:ss","GyMMMd Hms":"G y MMM d HH:mm:ss","GyMMMEd Hms":"G y MMM d, E HH:mm:ss","M Hms":"L HH:mm:ss","Md Hms":"MM-dd HH:mm:ss","MEd Hms":"MM-dd, E HH:mm:ss","MMM Hms":"LLL HH:mm:ss","MMMd Hms":"MMM d HH:mm:ss","MMMEd Hms":"MMM d, E HH:mm:ss","MMMMd Hms":"MMMM d HH:mm:ss","y Hms":"y HH:mm:ss","yM Hms":"y-MM HH:mm:ss","yMd Hms":"y-MM-dd HH:mm:ss","yMEd Hms":"y-MM-dd, E HH:mm:ss","yMMM Hms":"y MMM HH:mm:ss","yMMMd Hms":"y MMM d HH:mm:ss","yMMMEd Hms":"y MMM d, E HH:mm:ss","yMMMM Hms":"y MMMM HH:mm:ss","y MMMM d, EEEE Hms":"y MMMM d, EEEE HH:mm:ss","y MMMM d Hms":"y MMMM d HH:mm:ss","y MMM d Hms":"y MMM d HH:mm:ss","y-MM-dd Hms":"y-MM-dd HH:mm:ss","d hmsv":"d h:mm:ss\u202Fa v","E hmsv":"ccc h:mm:ss\u202Fa v","Ed hmsv":"d, E h:mm:ss\u202Fa v","Gy hmsv":"G y h:mm:ss\u202Fa v","GyMd hmsv":"G y-MM-dd h:mm:ss\u202Fa v","GyMMM hmsv":"G y MMM h:mm:ss\u202Fa v","GyMMMd hmsv":"G y MMM d h:mm:ss\u202Fa v","GyMMMEd hmsv":"G y MMM d, E h:mm:ss\u202Fa v","M hmsv":"L h:mm:ss\u202Fa v","Md hmsv":"MM-dd h:mm:ss\u202Fa v","MEd hmsv":"MM-dd, E h:mm:ss\u202Fa v","MMM hmsv":"LLL h:mm:ss\u202Fa v","MMMd hmsv":"MMM d h:mm:ss\u202Fa v","MMMEd hmsv":"MMM d, E h:mm:ss\u202Fa v","MMMMd hmsv":"MMMM d h:mm:ss\u202Fa v","y hmsv":"y h:mm:ss\u202Fa v","yM hmsv":"y-MM h:mm:ss\u202Fa v","yMd hmsv":"y-MM-dd h:mm:ss\u202Fa v","yMEd hmsv":"y-MM-dd, E h:mm:ss\u202Fa v","yMMM hmsv":"y MMM h:mm:ss\u202Fa v","yMMMd hmsv":"y MMM d h:mm:ss\u202Fa v","yMMMEd hmsv":"y MMM d, E h:mm:ss\u202Fa v","yMMMM hmsv":"y MMMM h:mm:ss\u202Fa v","y MMMM d, EEEE hmsv":"y MMMM d, EEEE h:mm:ss\u202Fa v","y MMMM d hmsv":"y MMMM d h:mm:ss\u202Fa v","y MMM d hmsv":"y MMM d h:mm:ss\u202Fa v","y-MM-dd hmsv":"y-MM-dd h:mm:ss\u202Fa v","d Hmsv":"d HH:mm:ss v","E Hmsv":"ccc HH:mm:ss v","Ed Hmsv":"d, E HH:mm:ss v","Gy Hmsv":"G y HH:mm:ss v","GyMd Hmsv":"G y-MM-dd HH:mm:ss v","GyMMM Hmsv":"G y MMM HH:mm:ss v","GyMMMd Hmsv":"G y MMM d HH:mm:ss v","GyMMMEd Hmsv":"G y MMM d, E HH:mm:ss v","M Hmsv":"L HH:mm:ss v","Md Hmsv":"MM-dd HH:mm:ss v","MEd Hmsv":"MM-dd, E HH:mm:ss v","MMM Hmsv":"LLL HH:mm:ss v","MMMd Hmsv":"MMM d HH:mm:ss v","MMMEd Hmsv":"MMM d, E HH:mm:ss v","MMMMd Hmsv":"MMMM d HH:mm:ss v","y Hmsv":"y HH:mm:ss v","yM Hmsv":"y-MM HH:mm:ss v","yMd Hmsv":"y-MM-dd HH:mm:ss v","yMEd Hmsv":"y-MM-dd, E HH:mm:ss v","yMMM Hmsv":"y MMM HH:mm:ss v","yMMMd Hmsv":"y MMM d HH:mm:ss v","yMMMEd Hmsv":"y MMM d, E HH:mm:ss v","yMMMM Hmsv":"y MMMM HH:mm:ss v","y MMMM d, EEEE Hmsv":"y MMMM d, EEEE HH:mm:ss v","y MMMM d Hmsv":"y MMMM d HH:mm:ss v","y MMM d Hmsv":"y MMM d HH:mm:ss v","y-MM-dd Hmsv":"y-MM-dd HH:mm:ss v","d hmv":"d h:mm\u202Fa v","E hmv":"ccc h:mm\u202Fa v","Ed hmv":"d, E h:mm\u202Fa v","Gy hmv":"G y h:mm\u202Fa v","GyMd hmv":"G y-MM-dd h:mm\u202Fa v","GyMMM hmv":"G y MMM h:mm\u202Fa v","GyMMMd hmv":"G y MMM d h:mm\u202Fa v","GyMMMEd hmv":"G y MMM d, E h:mm\u202Fa v","M hmv":"L h:mm\u202Fa v","Md hmv":"MM-dd h:mm\u202Fa v","MEd hmv":"MM-dd, E h:mm\u202Fa v","MMM hmv":"LLL h:mm\u202Fa v","MMMd hmv":"MMM d h:mm\u202Fa v","MMMEd hmv":"MMM d, E h:mm\u202Fa v","MMMMd hmv":"MMMM d h:mm\u202Fa v","y hmv":"y h:mm\u202Fa v","yM hmv":"y-MM h:mm\u202Fa v","yMd hmv":"y-MM-dd h:mm\u202Fa v","yMEd hmv":"y-MM-dd, E h:mm\u202Fa v","yMMM hmv":"y MMM h:mm\u202Fa v","yMMMd hmv":"y MMM d h:mm\u202Fa v","yMMMEd hmv":"y MMM d, E h:mm\u202Fa v","yMMMM hmv":"y MMMM h:mm\u202Fa v","y MMMM d, EEEE hmv":"y MMMM d, EEEE h:mm\u202Fa v","y MMMM d hmv":"y MMMM d h:mm\u202Fa v","y MMM d hmv":"y MMM d h:mm\u202Fa v","y-MM-dd hmv":"y-MM-dd h:mm\u202Fa v","d Hmv":"d HH:mm v","E Hmv":"ccc HH:mm v","Ed Hmv":"d, E HH:mm v","Gy Hmv":"G y HH:mm v","GyMd Hmv":"G y-MM-dd HH:mm v","GyMMM Hmv":"G y MMM HH:mm v","GyMMMd Hmv":"G y MMM d HH:mm v","GyMMMEd Hmv":"G y MMM d, E HH:mm v","M Hmv":"L HH:mm v","Md Hmv":"MM-dd HH:mm v","MEd Hmv":"MM-dd, E HH:mm v","MMM Hmv":"LLL HH:mm v","MMMd Hmv":"MMM d HH:mm v","MMMEd Hmv":"MMM d, E HH:mm v","MMMMd Hmv":"MMMM d HH:mm v","y Hmv":"y HH:mm v","yM Hmv":"y-MM HH:mm v","yMd Hmv":"y-MM-dd HH:mm v","yMEd Hmv":"y-MM-dd, E HH:mm v","yMMM Hmv":"y MMM HH:mm v","yMMMd Hmv":"y MMM d HH:mm v","yMMMEd Hmv":"y MMM d, E HH:mm v","yMMMM Hmv":"y MMMM HH:mm v","y MMMM d, EEEE Hmv":"y MMMM d, EEEE HH:mm v","y MMMM d Hmv":"y MMMM d HH:mm v","y MMM d Hmv":"y MMM d HH:mm v","y-MM-dd Hmv":"y-MM-dd HH:mm v","d ms":"d mm:ss","E ms":"ccc mm:ss","Ed ms":"d, E mm:ss","Gy ms":"G y mm:ss","GyMd ms":"G y-MM-dd mm:ss","GyMMM ms":"G y MMM mm:ss","GyMMMd ms":"G y MMM d mm:ss","GyMMMEd ms":"G y MMM d, E mm:ss","M ms":"L mm:ss","Md ms":"MM-dd mm:ss","MEd ms":"MM-dd, E mm:ss","MMM ms":"LLL mm:ss","MMMd ms":"MMM d mm:ss","MMMEd ms":"MMM d, E mm:ss","MMMMd ms":"MMMM d mm:ss","y ms":"y mm:ss","yM ms":"y-MM mm:ss","yMd ms":"y-MM-dd mm:ss","yMEd ms":"y-MM-dd, E mm:ss","yMMM ms":"y MMM mm:ss","yMMMd ms":"y MMM d mm:ss","yMMMEd ms":"y MMM d, E mm:ss","yMMMM ms":"y MMMM mm:ss","y MMMM d, EEEE ms":"y MMMM d, EEEE mm:ss","y MMMM d ms":"y MMMM d mm:ss","y MMM d ms":"y MMM d mm:ss","y-MM-dd ms":"y-MM-dd mm:ss","d hmmz":"d h:mm\u202Fa z","E hmmz":"ccc h:mm\u202Fa z","Ed hmmz":"d, E h:mm\u202Fa z","Gy hmmz":"G y h:mm\u202Fa z","GyMd hmmz":"G y-MM-dd h:mm\u202Fa z","GyMMM hmmz":"G y MMM h:mm\u202Fa z","GyMMMd hmmz":"G y MMM d h:mm\u202Fa z","GyMMMEd hmmz":"G y MMM d, E h:mm\u202Fa z","M hmmz":"L h:mm\u202Fa z","Md hmmz":"MM-dd h:mm\u202Fa z","MEd hmmz":"MM-dd, E h:mm\u202Fa z","MMM hmmz":"LLL h:mm\u202Fa z","MMMd hmmz":"MMM d h:mm\u202Fa z","MMMEd hmmz":"MMM d, E h:mm\u202Fa z","MMMMd hmmz":"MMMM d h:mm\u202Fa z","y hmmz":"y h:mm\u202Fa z","yM hmmz":"y-MM h:mm\u202Fa z","yMd hmmz":"y-MM-dd h:mm\u202Fa z","yMEd hmmz":"y-MM-dd, E h:mm\u202Fa z","yMMM hmmz":"y MMM h:mm\u202Fa z","yMMMd hmmz":"y MMM d h:mm\u202Fa z","yMMMEd hmmz":"y MMM d, E h:mm\u202Fa z","yMMMM hmmz":"y MMMM h:mm\u202Fa z","y MMMM d, EEEE hmmz":"y MMMM d, EEEE h:mm\u202Fa z","y MMMM d hmmz":"y MMMM d h:mm\u202Fa z","y MMM d hmmz":"y MMM d h:mm\u202Fa z","y-MM-dd hmmz":"y-MM-dd h:mm\u202Fa z","d hmmzzzz":"d h:mm\u202Fa zzzz","E hmmzzzz":"ccc h:mm\u202Fa zzzz","Ed hmmzzzz":"d, E h:mm\u202Fa zzzz","Gy hmmzzzz":"G y h:mm\u202Fa zzzz","GyMd hmmzzzz":"G y-MM-dd h:mm\u202Fa zzzz","GyMMM hmmzzzz":"G y MMM h:mm\u202Fa zzzz","GyMMMd hmmzzzz":"G y MMM d h:mm\u202Fa zzzz","GyMMMEd hmmzzzz":"G y MMM d, E h:mm\u202Fa zzzz","M hmmzzzz":"L h:mm\u202Fa zzzz","Md hmmzzzz":"MM-dd h:mm\u202Fa zzzz","MEd hmmzzzz":"MM-dd, E h:mm\u202Fa zzzz","MMM hmmzzzz":"LLL h:mm\u202Fa zzzz","MMMd hmmzzzz":"MMM d h:mm\u202Fa zzzz","MMMEd hmmzzzz":"MMM d, E h:mm\u202Fa zzzz","MMMMd hmmzzzz":"MMMM d h:mm\u202Fa zzzz","y hmmzzzz":"y h:mm\u202Fa zzzz","yM hmmzzzz":"y-MM h:mm\u202Fa zzzz","yMd hmmzzzz":"y-MM-dd h:mm\u202Fa zzzz","yMEd hmmzzzz":"y-MM-dd, E h:mm\u202Fa zzzz","yMMM hmmzzzz":"y MMM h:mm\u202Fa zzzz","yMMMd hmmzzzz":"y MMM d h:mm\u202Fa zzzz","yMMMEd hmmzzzz":"y MMM d, E h:mm\u202Fa zzzz","yMMMM hmmzzzz":"y MMMM h:mm\u202Fa zzzz","y MMMM d, EEEE hmmzzzz":"y MMMM d, EEEE h:mm\u202Fa zzzz","y MMMM d hmmzzzz":"y MMMM d h:mm\u202Fa zzzz","y MMM d hmmzzzz":"y MMM d h:mm\u202Fa zzzz","y-MM-dd hmmzzzz":"y-MM-dd h:mm\u202Fa zzzz","d hmmv":"d h:mm\u202Fa v","E hmmv":"ccc h:mm\u202Fa v","Ed hmmv":"d, E h:mm\u202Fa v","Gy hmmv":"G y h:mm\u202Fa v","GyMd hmmv":"G y-MM-dd h:mm\u202Fa v","GyMMM hmmv":"G y MMM h:mm\u202Fa v","GyMMMd hmmv":"G y MMM d h:mm\u202Fa v","GyMMMEd hmmv":"G y MMM d, E h:mm\u202Fa v","M hmmv":"L h:mm\u202Fa v","Md hmmv":"MM-dd h:mm\u202Fa v","MEd hmmv":"MM-dd, E h:mm\u202Fa v","MMM hmmv":"LLL h:mm\u202Fa v","MMMd hmmv":"MMM d h:mm\u202Fa v","MMMEd hmmv":"MMM d, E h:mm\u202Fa v","MMMMd hmmv":"MMMM d h:mm\u202Fa v","y hmmv":"y h:mm\u202Fa v","yM hmmv":"y-MM h:mm\u202Fa v","yMd hmmv":"y-MM-dd h:mm\u202Fa v","yMEd hmmv":"y-MM-dd, E h:mm\u202Fa v","yMMM hmmv":"y MMM h:mm\u202Fa v","yMMMd hmmv":"y MMM d h:mm\u202Fa v","yMMMEd hmmv":"y MMM d, E h:mm\u202Fa v","yMMMM hmmv":"y MMMM h:mm\u202Fa v","y MMMM d, EEEE hmmv":"y MMMM d, EEEE h:mm\u202Fa v","y MMMM d hmmv":"y MMMM d h:mm\u202Fa v","y MMM d hmmv":"y MMM d h:mm\u202Fa v","y-MM-dd hmmv":"y-MM-dd h:mm\u202Fa v","d hmmvvvv":"d h:mm\u202Fa vvvv","E hmmvvvv":"ccc h:mm\u202Fa vvvv","Ed hmmvvvv":"d, E h:mm\u202Fa vvvv","Gy hmmvvvv":"G y h:mm\u202Fa vvvv","GyMd hmmvvvv":"G y-MM-dd h:mm\u202Fa vvvv","GyMMM hmmvvvv":"G y MMM h:mm\u202Fa vvvv","GyMMMd hmmvvvv":"G y MMM d h:mm\u202Fa vvvv","GyMMMEd hmmvvvv":"G y MMM d, E h:mm\u202Fa vvvv","M hmmvvvv":"L h:mm\u202Fa vvvv","Md hmmvvvv":"MM-dd h:mm\u202Fa vvvv","MEd hmmvvvv":"MM-dd, E h:mm\u202Fa vvvv","MMM hmmvvvv":"LLL h:mm\u202Fa vvvv","MMMd hmmvvvv":"MMM d h:mm\u202Fa vvvv","MMMEd hmmvvvv":"MMM d, E h:mm\u202Fa vvvv","MMMMd hmmvvvv":"MMMM d h:mm\u202Fa vvvv","y hmmvvvv":"y h:mm\u202Fa vvvv","yM hmmvvvv":"y-MM h:mm\u202Fa vvvv","yMd hmmvvvv":"y-MM-dd h:mm\u202Fa vvvv","yMEd hmmvvvv":"y-MM-dd, E h:mm\u202Fa vvvv","yMMM hmmvvvv":"y MMM h:mm\u202Fa vvvv","yMMMd hmmvvvv":"y MMM d h:mm\u202Fa vvvv","yMMMEd hmmvvvv":"y MMM d, E h:mm\u202Fa vvvv","yMMMM hmmvvvv":"y MMMM h:mm\u202Fa vvvv","y MMMM d, EEEE hmmvvvv":"y MMMM d, EEEE h:mm\u202Fa vvvv","y MMMM d hmmvvvv":"y MMMM d h:mm\u202Fa vvvv","y MMM d hmmvvvv":"y MMM d h:mm\u202Fa vvvv","y-MM-dd hmmvvvv":"y-MM-dd h:mm\u202Fa vvvv","d hmmO":"d h:mm\u202Fa O","E hmmO":"ccc h:mm\u202Fa O","Ed hmmO":"d, E h:mm\u202Fa O","Gy hmmO":"G y h:mm\u202Fa O","GyMd hmmO":"G y-MM-dd h:mm\u202Fa O","GyMMM hmmO":"G y MMM h:mm\u202Fa O","GyMMMd hmmO":"G y MMM d h:mm\u202Fa O","GyMMMEd hmmO":"G y MMM d, E h:mm\u202Fa O","M hmmO":"L h:mm\u202Fa O","Md hmmO":"MM-dd h:mm\u202Fa O","MEd hmmO":"MM-dd, E h:mm\u202Fa O","MMM hmmO":"LLL h:mm\u202Fa O","MMMd hmmO":"MMM d h:mm\u202Fa O","MMMEd hmmO":"MMM d, E h:mm\u202Fa O","MMMMd hmmO":"MMMM d h:mm\u202Fa O","y hmmO":"y h:mm\u202Fa O","yM hmmO":"y-MM h:mm\u202Fa O","yMd hmmO":"y-MM-dd h:mm\u202Fa O","yMEd hmmO":"y-MM-dd, E h:mm\u202Fa O","yMMM hmmO":"y MMM h:mm\u202Fa O","yMMMd hmmO":"y MMM d h:mm\u202Fa O","yMMMEd hmmO":"y MMM d, E h:mm\u202Fa O","yMMMM hmmO":"y MMMM h:mm\u202Fa O","y MMMM d, EEEE hmmO":"y MMMM d, EEEE h:mm\u202Fa O","y MMMM d hmmO":"y MMMM d h:mm\u202Fa O","y MMM d hmmO":"y MMM d h:mm\u202Fa O","y-MM-dd hmmO":"y-MM-dd h:mm\u202Fa O","d hmmOOOO":"d h:mm\u202Fa OOOO","E hmmOOOO":"ccc h:mm\u202Fa OOOO","Ed hmmOOOO":"d, E h:mm\u202Fa OOOO","Gy hmmOOOO":"G y h:mm\u202Fa OOOO","GyMd hmmOOOO":"G y-MM-dd h:mm\u202Fa OOOO","GyMMM hmmOOOO":"G y MMM h:mm\u202Fa OOOO","GyMMMd hmmOOOO":"G y MMM d h:mm\u202Fa OOOO","GyMMMEd hmmOOOO":"G y MMM d, E h:mm\u202Fa OOOO","M hmmOOOO":"L h:mm\u202Fa OOOO","Md hmmOOOO":"MM-dd h:mm\u202Fa OOOO","MEd hmmOOOO":"MM-dd, E h:mm\u202Fa OOOO","MMM hmmOOOO":"LLL h:mm\u202Fa OOOO","MMMd hmmOOOO":"MMM d h:mm\u202Fa OOOO","MMMEd hmmOOOO":"MMM d, E h:mm\u202Fa OOOO","MMMMd hmmOOOO":"MMMM d h:mm\u202Fa OOOO","y hmmOOOO":"y h:mm\u202Fa OOOO","yM hmmOOOO":"y-MM h:mm\u202Fa OOOO","yMd hmmOOOO":"y-MM-dd h:mm\u202Fa OOOO","yMEd hmmOOOO":"y-MM-dd, E h:mm\u202Fa OOOO","yMMM hmmOOOO":"y MMM h:mm\u202Fa OOOO","yMMMd hmmOOOO":"y MMM d h:mm\u202Fa OOOO","yMMMEd hmmOOOO":"y MMM d, E h:mm\u202Fa OOOO","yMMMM hmmOOOO":"y MMMM h:mm\u202Fa OOOO","y MMMM d, EEEE hmmOOOO":"y MMMM d, EEEE h:mm\u202Fa OOOO","y MMMM d hmmOOOO":"y MMMM d h:mm\u202Fa OOOO","y MMM d hmmOOOO":"y MMM d h:mm\u202Fa OOOO","y-MM-dd hmmOOOO":"y-MM-dd h:mm\u202Fa OOOO","d Hmmz":"d HH:mm z","E Hmmz":"ccc HH:mm z","Ed Hmmz":"d, E HH:mm z","Gy Hmmz":"G y HH:mm z","GyMd Hmmz":"G y-MM-dd HH:mm z","GyMMM Hmmz":"G y MMM HH:mm z","GyMMMd Hmmz":"G y MMM d HH:mm z","GyMMMEd Hmmz":"G y MMM d, E HH:mm z","M Hmmz":"L HH:mm z","Md Hmmz":"MM-dd HH:mm z","MEd Hmmz":"MM-dd, E HH:mm z","MMM Hmmz":"LLL HH:mm z","MMMd Hmmz":"MMM d HH:mm z","MMMEd Hmmz":"MMM d, E HH:mm z","MMMMd Hmmz":"MMMM d HH:mm z","y Hmmz":"y HH:mm z","yM Hmmz":"y-MM HH:mm z","yMd Hmmz":"y-MM-dd HH:mm z","yMEd Hmmz":"y-MM-dd, E HH:mm z","yMMM Hmmz":"y MMM HH:mm z","yMMMd Hmmz":"y MMM d HH:mm z","yMMMEd Hmmz":"y MMM d, E HH:mm z","yMMMM Hmmz":"y MMMM HH:mm z","y MMMM d, EEEE Hmmz":"y MMMM d, EEEE HH:mm z","y MMMM d Hmmz":"y MMMM d HH:mm z","y MMM d Hmmz":"y MMM d HH:mm z","y-MM-dd Hmmz":"y-MM-dd HH:mm z","d Hmmzzzz":"d HH:mm zzzz","E Hmmzzzz":"ccc HH:mm zzzz","Ed Hmmzzzz":"d, E HH:mm zzzz","Gy Hmmzzzz":"G y HH:mm zzzz","GyMd Hmmzzzz":"G y-MM-dd HH:mm zzzz","GyMMM Hmmzzzz":"G y MMM HH:mm zzzz","GyMMMd Hmmzzzz":"G y MMM d HH:mm zzzz","GyMMMEd Hmmzzzz":"G y MMM d, E HH:mm zzzz","M Hmmzzzz":"L HH:mm zzzz","Md Hmmzzzz":"MM-dd HH:mm zzzz","MEd Hmmzzzz":"MM-dd, E HH:mm zzzz","MMM Hmmzzzz":"LLL HH:mm zzzz","MMMd Hmmzzzz":"MMM d HH:mm zzzz","MMMEd Hmmzzzz":"MMM d, E HH:mm zzzz","MMMMd Hmmzzzz":"MMMM d HH:mm zzzz","y Hmmzzzz":"y HH:mm zzzz","yM Hmmzzzz":"y-MM HH:mm zzzz","yMd Hmmzzzz":"y-MM-dd HH:mm zzzz","yMEd Hmmzzzz":"y-MM-dd, E HH:mm zzzz","yMMM Hmmzzzz":"y MMM HH:mm zzzz","yMMMd Hmmzzzz":"y MMM d HH:mm zzzz","yMMMEd Hmmzzzz":"y MMM d, E HH:mm zzzz","yMMMM Hmmzzzz":"y MMMM HH:mm zzzz","y MMMM d, EEEE Hmmzzzz":"y MMMM d, EEEE HH:mm zzzz","y MMMM d Hmmzzzz":"y MMMM d HH:mm zzzz","y MMM d Hmmzzzz":"y MMM d HH:mm zzzz","y-MM-dd Hmmzzzz":"y-MM-dd HH:mm zzzz","d Hmmv":"d HH:mm v","E Hmmv":"ccc HH:mm v","Ed Hmmv":"d, E HH:mm v","Gy Hmmv":"G y HH:mm v","GyMd Hmmv":"G y-MM-dd HH:mm v","GyMMM Hmmv":"G y MMM HH:mm v","GyMMMd Hmmv":"G y MMM d HH:mm v","GyMMMEd Hmmv":"G y MMM d, E HH:mm v","M Hmmv":"L HH:mm v","Md Hmmv":"MM-dd HH:mm v","MEd Hmmv":"MM-dd, E HH:mm v","MMM Hmmv":"LLL HH:mm v","MMMd Hmmv":"MMM d HH:mm v","MMMEd Hmmv":"MMM d, E HH:mm v","MMMMd Hmmv":"MMMM d HH:mm v","y Hmmv":"y HH:mm v","yM Hmmv":"y-MM HH:mm v","yMd Hmmv":"y-MM-dd HH:mm v","yMEd Hmmv":"y-MM-dd, E HH:mm v","yMMM Hmmv":"y MMM HH:mm v","yMMMd Hmmv":"y MMM d HH:mm v","yMMMEd Hmmv":"y MMM d, E HH:mm v","yMMMM Hmmv":"y MMMM HH:mm v","y MMMM d, EEEE Hmmv":"y MMMM d, EEEE HH:mm v","y MMMM d Hmmv":"y MMMM d HH:mm v","y MMM d Hmmv":"y MMM d HH:mm v","y-MM-dd Hmmv":"y-MM-dd HH:mm v","d Hmmvvvv":"d HH:mm vvvv","E Hmmvvvv":"ccc HH:mm vvvv","Ed Hmmvvvv":"d, E HH:mm vvvv","Gy Hmmvvvv":"G y HH:mm vvvv","GyMd Hmmvvvv":"G y-MM-dd HH:mm vvvv","GyMMM Hmmvvvv":"G y MMM HH:mm vvvv","GyMMMd Hmmvvvv":"G y MMM d HH:mm vvvv","GyMMMEd Hmmvvvv":"G y MMM d, E HH:mm vvvv","M Hmmvvvv":"L HH:mm vvvv","Md Hmmvvvv":"MM-dd HH:mm vvvv","MEd Hmmvvvv":"MM-dd, E HH:mm vvvv","MMM Hmmvvvv":"LLL HH:mm vvvv","MMMd Hmmvvvv":"MMM d HH:mm vvvv","MMMEd Hmmvvvv":"MMM d, E HH:mm vvvv","MMMMd Hmmvvvv":"MMMM d HH:mm vvvv","y Hmmvvvv":"y HH:mm vvvv","yM Hmmvvvv":"y-MM HH:mm vvvv","yMd Hmmvvvv":"y-MM-dd HH:mm vvvv","yMEd Hmmvvvv":"y-MM-dd, E HH:mm vvvv","yMMM Hmmvvvv":"y MMM HH:mm vvvv","yMMMd Hmmvvvv":"y MMM d HH:mm vvvv","yMMMEd Hmmvvvv":"y MMM d, E HH:mm vvvv","yMMMM Hmmvvvv":"y MMMM HH:mm vvvv","y MMMM d, EEEE Hmmvvvv":"y MMMM d, EEEE HH:mm vvvv","y MMMM d Hmmvvvv":"y MMMM d HH:mm vvvv","y MMM d Hmmvvvv":"y MMM d HH:mm vvvv","y-MM-dd Hmmvvvv":"y-MM-dd HH:mm vvvv","d HmmO":"d HH:mm O","E HmmO":"ccc HH:mm O","Ed HmmO":"d, E HH:mm O","Gy HmmO":"G y HH:mm O","GyMd HmmO":"G y-MM-dd HH:mm O","GyMMM HmmO":"G y MMM HH:mm O","GyMMMd HmmO":"G y MMM d HH:mm O","GyMMMEd HmmO":"G y MMM d, E HH:mm O","M HmmO":"L HH:mm O","Md HmmO":"MM-dd HH:mm O","MEd HmmO":"MM-dd, E HH:mm O","MMM HmmO":"LLL HH:mm O","MMMd HmmO":"MMM d HH:mm O","MMMEd HmmO":"MMM d, E HH:mm O","MMMMd HmmO":"MMMM d HH:mm O","y HmmO":"y HH:mm O","yM HmmO":"y-MM HH:mm O","yMd HmmO":"y-MM-dd HH:mm O","yMEd HmmO":"y-MM-dd, E HH:mm O","yMMM HmmO":"y MMM HH:mm O","yMMMd HmmO":"y MMM d HH:mm O","yMMMEd HmmO":"y MMM d, E HH:mm O","yMMMM HmmO":"y MMMM HH:mm O","y MMMM d, EEEE HmmO":"y MMMM d, EEEE HH:mm O","y MMMM d HmmO":"y MMMM d HH:mm O","y MMM d HmmO":"y MMM d HH:mm O","y-MM-dd HmmO":"y-MM-dd HH:mm O","d HmmOOOO":"d HH:mm OOOO","E HmmOOOO":"ccc HH:mm OOOO","Ed HmmOOOO":"d, E HH:mm OOOO","Gy HmmOOOO":"G y HH:mm OOOO","GyMd HmmOOOO":"G y-MM-dd HH:mm OOOO","GyMMM HmmOOOO":"G y MMM HH:mm OOOO","GyMMMd HmmOOOO":"G y MMM d HH:mm OOOO","GyMMMEd HmmOOOO":"G y MMM d, E HH:mm OOOO","M HmmOOOO":"L HH:mm OOOO","Md HmmOOOO":"MM-dd HH:mm OOOO","MEd HmmOOOO":"MM-dd, E HH:mm OOOO","MMM HmmOOOO":"LLL HH:mm OOOO","MMMd HmmOOOO":"MMM d HH:mm OOOO","MMMEd HmmOOOO":"MMM d, E HH:mm OOOO","MMMMd HmmOOOO":"MMMM d HH:mm OOOO","y HmmOOOO":"y HH:mm OOOO","yM HmmOOOO":"y-MM HH:mm OOOO","yMd HmmOOOO":"y-MM-dd HH:mm OOOO","yMEd HmmOOOO":"y-MM-dd, E HH:mm OOOO","yMMM HmmOOOO":"y MMM HH:mm OOOO","yMMMd HmmOOOO":"y MMM d HH:mm OOOO","yMMMEd HmmOOOO":"y MMM d, E HH:mm OOOO","yMMMM HmmOOOO":"y MMMM HH:mm OOOO","y MMMM d, EEEE HmmOOOO":"y MMMM d, EEEE HH:mm OOOO","y MMMM d HmmOOOO":"y MMMM d HH:mm OOOO","y MMM d HmmOOOO":"y MMM d HH:mm OOOO","y-MM-dd HmmOOOO":"y-MM-dd HH:mm OOOO","d hmmssz":"d h:mm:ss\u202Fa z","E hmmssz":"ccc h:mm:ss\u202Fa z","Ed hmmssz":"d, E h:mm:ss\u202Fa z","Gy hmmssz":"G y h:mm:ss\u202Fa z","GyMd hmmssz":"G y-MM-dd h:mm:ss\u202Fa z","GyMMM hmmssz":"G y MMM h:mm:ss\u202Fa z","GyMMMd hmmssz":"G y MMM d h:mm:ss\u202Fa z","GyMMMEd hmmssz":"G y MMM d, E h:mm:ss\u202Fa z","M hmmssz":"L h:mm:ss\u202Fa z","Md hmmssz":"MM-dd h:mm:ss\u202Fa z","MEd hmmssz":"MM-dd, E h:mm:ss\u202Fa z","MMM hmmssz":"LLL h:mm:ss\u202Fa z","MMMd hmmssz":"MMM d h:mm:ss\u202Fa z","MMMEd hmmssz":"MMM d, E h:mm:ss\u202Fa z","MMMMd hmmssz":"MMMM d h:mm:ss\u202Fa z","y hmmssz":"y h:mm:ss\u202Fa z","yM hmmssz":"y-MM h:mm:ss\u202Fa z","yMd hmmssz":"y-MM-dd h:mm:ss\u202Fa z","yMEd hmmssz":"y-MM-dd, E h:mm:ss\u202Fa z","yMMM hmmssz":"y MMM h:mm:ss\u202Fa z","yMMMd hmmssz":"y MMM d h:mm:ss\u202Fa z","yMMMEd hmmssz":"y MMM d, E h:mm:ss\u202Fa z","yMMMM hmmssz":"y MMMM h:mm:ss\u202Fa z","y MMMM d, EEEE hmmssz":"y MMMM d, EEEE h:mm:ss\u202Fa z","y MMMM d hmmssz":"y MMMM d h:mm:ss\u202Fa z","y MMM d hmmssz":"y MMM d h:mm:ss\u202Fa z","y-MM-dd hmmssz":"y-MM-dd h:mm:ss\u202Fa z","d hmmsszzzz":"d h:mm:ss\u202Fa zzzz","E hmmsszzzz":"ccc h:mm:ss\u202Fa zzzz","Ed hmmsszzzz":"d, E h:mm:ss\u202Fa zzzz","Gy hmmsszzzz":"G y h:mm:ss\u202Fa zzzz","GyMd hmmsszzzz":"G y-MM-dd h:mm:ss\u202Fa zzzz","GyMMM hmmsszzzz":"G y MMM h:mm:ss\u202Fa zzzz","GyMMMd hmmsszzzz":"G y MMM d h:mm:ss\u202Fa zzzz","GyMMMEd hmmsszzzz":"G y MMM d, E h:mm:ss\u202Fa zzzz","M hmmsszzzz":"L h:mm:ss\u202Fa zzzz","Md hmmsszzzz":"MM-dd h:mm:ss\u202Fa zzzz","MEd hmmsszzzz":"MM-dd, E h:mm:ss\u202Fa zzzz","MMM hmmsszzzz":"LLL h:mm:ss\u202Fa zzzz","MMMd hmmsszzzz":"MMM d h:mm:ss\u202Fa zzzz","MMMEd hmmsszzzz":"MMM d, E h:mm:ss\u202Fa zzzz","MMMMd hmmsszzzz":"MMMM d h:mm:ss\u202Fa zzzz","y hmmsszzzz":"y h:mm:ss\u202Fa zzzz","yM hmmsszzzz":"y-MM h:mm:ss\u202Fa zzzz","yMd hmmsszzzz":"y-MM-dd h:mm:ss\u202Fa zzzz","yMEd hmmsszzzz":"y-MM-dd, E h:mm:ss\u202Fa zzzz","yMMM hmmsszzzz":"y MMM h:mm:ss\u202Fa zzzz","yMMMd hmmsszzzz":"y MMM d h:mm:ss\u202Fa zzzz","yMMMEd hmmsszzzz":"y MMM d, E h:mm:ss\u202Fa zzzz","yMMMM hmmsszzzz":"y MMMM h:mm:ss\u202Fa zzzz","y MMMM d, EEEE hmmsszzzz":"y MMMM d, EEEE h:mm:ss\u202Fa zzzz","y MMMM d hmmsszzzz":"y MMMM d h:mm:ss\u202Fa zzzz","y MMM d hmmsszzzz":"y MMM d h:mm:ss\u202Fa zzzz","y-MM-dd hmmsszzzz":"y-MM-dd h:mm:ss\u202Fa zzzz","d hmmssv":"d h:mm:ss\u202Fa v","E hmmssv":"ccc h:mm:ss\u202Fa v","Ed hmmssv":"d, E h:mm:ss\u202Fa v","Gy hmmssv":"G y h:mm:ss\u202Fa v","GyMd hmmssv":"G y-MM-dd h:mm:ss\u202Fa v","GyMMM hmmssv":"G y MMM h:mm:ss\u202Fa v","GyMMMd hmmssv":"G y MMM d h:mm:ss\u202Fa v","GyMMMEd hmmssv":"G y MMM d, E h:mm:ss\u202Fa v","M hmmssv":"L h:mm:ss\u202Fa v","Md hmmssv":"MM-dd h:mm:ss\u202Fa v","MEd hmmssv":"MM-dd, E h:mm:ss\u202Fa v","MMM hmmssv":"LLL h:mm:ss\u202Fa v","MMMd hmmssv":"MMM d h:mm:ss\u202Fa v","MMMEd hmmssv":"MMM d, E h:mm:ss\u202Fa v","MMMMd hmmssv":"MMMM d h:mm:ss\u202Fa v","y hmmssv":"y h:mm:ss\u202Fa v","yM hmmssv":"y-MM h:mm:ss\u202Fa v","yMd hmmssv":"y-MM-dd h:mm:ss\u202Fa v","yMEd hmmssv":"y-MM-dd, E h:mm:ss\u202Fa v","yMMM hmmssv":"y MMM h:mm:ss\u202Fa v","yMMMd hmmssv":"y MMM d h:mm:ss\u202Fa v","yMMMEd hmmssv":"y MMM d, E h:mm:ss\u202Fa v","yMMMM hmmssv":"y MMMM h:mm:ss\u202Fa v","y MMMM d, EEEE hmmssv":"y MMMM d, EEEE h:mm:ss\u202Fa v","y MMMM d hmmssv":"y MMMM d h:mm:ss\u202Fa v","y MMM d hmmssv":"y MMM d h:mm:ss\u202Fa v","y-MM-dd hmmssv":"y-MM-dd h:mm:ss\u202Fa v","d hmmssvvvv":"d h:mm:ss\u202Fa vvvv","E hmmssvvvv":"ccc h:mm:ss\u202Fa vvvv","Ed hmmssvvvv":"d, E h:mm:ss\u202Fa vvvv","Gy hmmssvvvv":"G y h:mm:ss\u202Fa vvvv","GyMd hmmssvvvv":"G y-MM-dd h:mm:ss\u202Fa vvvv","GyMMM hmmssvvvv":"G y MMM h:mm:ss\u202Fa vvvv","GyMMMd hmmssvvvv":"G y MMM d h:mm:ss\u202Fa vvvv","GyMMMEd hmmssvvvv":"G y MMM d, E h:mm:ss\u202Fa vvvv","M hmmssvvvv":"L h:mm:ss\u202Fa vvvv","Md hmmssvvvv":"MM-dd h:mm:ss\u202Fa vvvv","MEd hmmssvvvv":"MM-dd, E h:mm:ss\u202Fa vvvv","MMM hmmssvvvv":"LLL h:mm:ss\u202Fa vvvv","MMMd hmmssvvvv":"MMM d h:mm:ss\u202Fa vvvv","MMMEd hmmssvvvv":"MMM d, E h:mm:ss\u202Fa vvvv","MMMMd hmmssvvvv":"MMMM d h:mm:ss\u202Fa vvvv","y hmmssvvvv":"y h:mm:ss\u202Fa vvvv","yM hmmssvvvv":"y-MM h:mm:ss\u202Fa vvvv","yMd hmmssvvvv":"y-MM-dd h:mm:ss\u202Fa vvvv","yMEd hmmssvvvv":"y-MM-dd, E h:mm:ss\u202Fa vvvv","yMMM hmmssvvvv":"y MMM h:mm:ss\u202Fa vvvv","yMMMd hmmssvvvv":"y MMM d h:mm:ss\u202Fa vvvv","yMMMEd hmmssvvvv":"y MMM d, E h:mm:ss\u202Fa vvvv","yMMMM hmmssvvvv":"y MMMM h:mm:ss\u202Fa vvvv","y MMMM d, EEEE hmmssvvvv":"y MMMM d, EEEE h:mm:ss\u202Fa vvvv","y MMMM d hmmssvvvv":"y MMMM d h:mm:ss\u202Fa vvvv","y MMM d hmmssvvvv":"y MMM d h:mm:ss\u202Fa vvvv","y-MM-dd hmmssvvvv":"y-MM-dd h:mm:ss\u202Fa vvvv","d hmmssO":"d h:mm:ss\u202Fa O","E hmmssO":"ccc h:mm:ss\u202Fa O","Ed hmmssO":"d, E h:mm:ss\u202Fa O","Gy hmmssO":"G y h:mm:ss\u202Fa O","GyMd hmmssO":"G y-MM-dd h:mm:ss\u202Fa O","GyMMM hmmssO":"G y MMM h:mm:ss\u202Fa O","GyMMMd hmmssO":"G y MMM d h:mm:ss\u202Fa O","GyMMMEd hmmssO":"G y MMM d, E h:mm:ss\u202Fa O","M hmmssO":"L h:mm:ss\u202Fa O","Md hmmssO":"MM-dd h:mm:ss\u202Fa O","MEd hmmssO":"MM-dd, E h:mm:ss\u202Fa O","MMM hmmssO":"LLL h:mm:ss\u202Fa O","MMMd hmmssO":"MMM d h:mm:ss\u202Fa O","MMMEd hmmssO":"MMM d, E h:mm:ss\u202Fa O","MMMMd hmmssO":"MMMM d h:mm:ss\u202Fa O","y hmmssO":"y h:mm:ss\u202Fa O","yM hmmssO":"y-MM h:mm:ss\u202Fa O","yMd hmmssO":"y-MM-dd h:mm:ss\u202Fa O","yMEd hmmssO":"y-MM-dd, E h:mm:ss\u202Fa O","yMMM hmmssO":"y MMM h:mm:ss\u202Fa O","yMMMd hmmssO":"y MMM d h:mm:ss\u202Fa O","yMMMEd hmmssO":"y MMM d, E h:mm:ss\u202Fa O","yMMMM hmmssO":"y MMMM h:mm:ss\u202Fa O","y MMMM d, EEEE hmmssO":"y MMMM d, EEEE h:mm:ss\u202Fa O","y MMMM d hmmssO":"y MMMM d h:mm:ss\u202Fa O","y MMM d hmmssO":"y MMM d h:mm:ss\u202Fa O","y-MM-dd hmmssO":"y-MM-dd h:mm:ss\u202Fa O","d hmmssOOOO":"d h:mm:ss\u202Fa OOOO","E hmmssOOOO":"ccc h:mm:ss\u202Fa OOOO","Ed hmmssOOOO":"d, E h:mm:ss\u202Fa OOOO","Gy hmmssOOOO":"G y h:mm:ss\u202Fa OOOO","GyMd hmmssOOOO":"G y-MM-dd h:mm:ss\u202Fa OOOO","GyMMM hmmssOOOO":"G y MMM h:mm:ss\u202Fa OOOO","GyMMMd hmmssOOOO":"G y MMM d h:mm:ss\u202Fa OOOO","GyMMMEd hmmssOOOO":"G y MMM d, E h:mm:ss\u202Fa OOOO","M hmmssOOOO":"L h:mm:ss\u202Fa OOOO","Md hmmssOOOO":"MM-dd h:mm:ss\u202Fa OOOO","MEd hmmssOOOO":"MM-dd, E h:mm:ss\u202Fa OOOO","MMM hmmssOOOO":"LLL h:mm:ss\u202Fa OOOO","MMMd hmmssOOOO":"MMM d h:mm:ss\u202Fa OOOO","MMMEd hmmssOOOO":"MMM d, E h:mm:ss\u202Fa OOOO","MMMMd hmmssOOOO":"MMMM d h:mm:ss\u202Fa OOOO","y hmmssOOOO":"y h:mm:ss\u202Fa OOOO","yM hmmssOOOO":"y-MM h:mm:ss\u202Fa OOOO","yMd hmmssOOOO":"y-MM-dd h:mm:ss\u202Fa OOOO","yMEd hmmssOOOO":"y-MM-dd, E h:mm:ss\u202Fa OOOO","yMMM hmmssOOOO":"y MMM h:mm:ss\u202Fa OOOO","yMMMd hmmssOOOO":"y MMM d h:mm:ss\u202Fa OOOO","yMMMEd hmmssOOOO":"y MMM d, E h:mm:ss\u202Fa OOOO","yMMMM hmmssOOOO":"y MMMM h:mm:ss\u202Fa OOOO","y MMMM d, EEEE hmmssOOOO":"y MMMM d, EEEE h:mm:ss\u202Fa OOOO","y MMMM d hmmssOOOO":"y MMMM d h:mm:ss\u202Fa OOOO","y MMM d hmmssOOOO":"y MMM d h:mm:ss\u202Fa OOOO","y-MM-dd hmmssOOOO":"y-MM-dd h:mm:ss\u202Fa OOOO","d Hmmssz":"d HH:mm:ss z","E Hmmssz":"ccc HH:mm:ss z","Ed Hmmssz":"d, E HH:mm:ss z","Gy Hmmssz":"G y HH:mm:ss z","GyMd Hmmssz":"G y-MM-dd HH:mm:ss z","GyMMM Hmmssz":"G y MMM HH:mm:ss z","GyMMMd Hmmssz":"G y MMM d HH:mm:ss z","GyMMMEd Hmmssz":"G y MMM d, E HH:mm:ss z","M Hmmssz":"L HH:mm:ss z","Md Hmmssz":"MM-dd HH:mm:ss z","MEd Hmmssz":"MM-dd, E HH:mm:ss z","MMM Hmmssz":"LLL HH:mm:ss z","MMMd Hmmssz":"MMM d HH:mm:ss z","MMMEd Hmmssz":"MMM d, E HH:mm:ss z","MMMMd Hmmssz":"MMMM d HH:mm:ss z","y Hmmssz":"y HH:mm:ss z","yM Hmmssz":"y-MM HH:mm:ss z","yMd Hmmssz":"y-MM-dd HH:mm:ss z","yMEd Hmmssz":"y-MM-dd, E HH:mm:ss z","yMMM Hmmssz":"y MMM HH:mm:ss z","yMMMd Hmmssz":"y MMM d HH:mm:ss z","yMMMEd Hmmssz":"y MMM d, E HH:mm:ss z","yMMMM Hmmssz":"y MMMM HH:mm:ss z","y MMMM d, EEEE Hmmssz":"y MMMM d, EEEE HH:mm:ss z","y MMMM d Hmmssz":"y MMMM d HH:mm:ss z","y MMM d Hmmssz":"y MMM d HH:mm:ss z","y-MM-dd Hmmssz":"y-MM-dd HH:mm:ss z","d Hmmsszzzz":"d HH:mm:ss zzzz","E Hmmsszzzz":"ccc HH:mm:ss zzzz","Ed Hmmsszzzz":"d, E HH:mm:ss zzzz","Gy Hmmsszzzz":"G y HH:mm:ss zzzz","GyMd Hmmsszzzz":"G y-MM-dd HH:mm:ss zzzz","GyMMM Hmmsszzzz":"G y MMM HH:mm:ss zzzz","GyMMMd Hmmsszzzz":"G y MMM d HH:mm:ss zzzz","GyMMMEd Hmmsszzzz":"G y MMM d, E HH:mm:ss zzzz","M Hmmsszzzz":"L HH:mm:ss zzzz","Md Hmmsszzzz":"MM-dd HH:mm:ss zzzz","MEd Hmmsszzzz":"MM-dd, E HH:mm:ss zzzz","MMM Hmmsszzzz":"LLL HH:mm:ss zzzz","MMMd Hmmsszzzz":"MMM d HH:mm:ss zzzz","MMMEd Hmmsszzzz":"MMM d, E HH:mm:ss zzzz","MMMMd Hmmsszzzz":"MMMM d HH:mm:ss zzzz","y Hmmsszzzz":"y HH:mm:ss zzzz","yM Hmmsszzzz":"y-MM HH:mm:ss zzzz","yMd Hmmsszzzz":"y-MM-dd HH:mm:ss zzzz","yMEd Hmmsszzzz":"y-MM-dd, E HH:mm:ss zzzz","yMMM Hmmsszzzz":"y MMM HH:mm:ss zzzz","yMMMd Hmmsszzzz":"y MMM d HH:mm:ss zzzz","yMMMEd Hmmsszzzz":"y MMM d, E HH:mm:ss zzzz","yMMMM Hmmsszzzz":"y MMMM HH:mm:ss zzzz","y MMMM d, EEEE Hmmsszzzz":"y MMMM d, EEEE HH:mm:ss zzzz","y MMMM d Hmmsszzzz":"y MMMM d HH:mm:ss zzzz","y MMM d Hmmsszzzz":"y MMM d HH:mm:ss zzzz","y-MM-dd Hmmsszzzz":"y-MM-dd HH:mm:ss zzzz","d Hmmssv":"d HH:mm:ss v","E Hmmssv":"ccc HH:mm:ss v","Ed Hmmssv":"d, E HH:mm:ss v","Gy Hmmssv":"G y HH:mm:ss v","GyMd Hmmssv":"G y-MM-dd HH:mm:ss v","GyMMM Hmmssv":"G y MMM HH:mm:ss v","GyMMMd Hmmssv":"G y MMM d HH:mm:ss v","GyMMMEd Hmmssv":"G y MMM d, E HH:mm:ss v","M Hmmssv":"L HH:mm:ss v","Md Hmmssv":"MM-dd HH:mm:ss v","MEd Hmmssv":"MM-dd, E HH:mm:ss v","MMM Hmmssv":"LLL HH:mm:ss v","MMMd Hmmssv":"MMM d HH:mm:ss v","MMMEd Hmmssv":"MMM d, E HH:mm:ss v","MMMMd Hmmssv":"MMMM d HH:mm:ss v","y Hmmssv":"y HH:mm:ss v","yM Hmmssv":"y-MM HH:mm:ss v","yMd Hmmssv":"y-MM-dd HH:mm:ss v","yMEd Hmmssv":"y-MM-dd, E HH:mm:ss v","yMMM Hmmssv":"y MMM HH:mm:ss v","yMMMd Hmmssv":"y MMM d HH:mm:ss v","yMMMEd Hmmssv":"y MMM d, E HH:mm:ss v","yMMMM Hmmssv":"y MMMM HH:mm:ss v","y MMMM d, EEEE Hmmssv":"y MMMM d, EEEE HH:mm:ss v","y MMMM d Hmmssv":"y MMMM d HH:mm:ss v","y MMM d Hmmssv":"y MMM d HH:mm:ss v","y-MM-dd Hmmssv":"y-MM-dd HH:mm:ss v","d Hmmssvvvv":"d HH:mm:ss vvvv","E Hmmssvvvv":"ccc HH:mm:ss vvvv","Ed Hmmssvvvv":"d, E HH:mm:ss vvvv","Gy Hmmssvvvv":"G y HH:mm:ss vvvv","GyMd Hmmssvvvv":"G y-MM-dd HH:mm:ss vvvv","GyMMM Hmmssvvvv":"G y MMM HH:mm:ss vvvv","GyMMMd Hmmssvvvv":"G y MMM d HH:mm:ss vvvv","GyMMMEd Hmmssvvvv":"G y MMM d, E HH:mm:ss vvvv","M Hmmssvvvv":"L HH:mm:ss vvvv","Md Hmmssvvvv":"MM-dd HH:mm:ss vvvv","MEd Hmmssvvvv":"MM-dd, E HH:mm:ss vvvv","MMM Hmmssvvvv":"LLL HH:mm:ss vvvv","MMMd Hmmssvvvv":"MMM d HH:mm:ss vvvv","MMMEd Hmmssvvvv":"MMM d, E HH:mm:ss vvvv","MMMMd Hmmssvvvv":"MMMM d HH:mm:ss vvvv","y Hmmssvvvv":"y HH:mm:ss vvvv","yM Hmmssvvvv":"y-MM HH:mm:ss vvvv","yMd Hmmssvvvv":"y-MM-dd HH:mm:ss vvvv","yMEd Hmmssvvvv":"y-MM-dd, E HH:mm:ss vvvv","yMMM Hmmssvvvv":"y MMM HH:mm:ss vvvv","yMMMd Hmmssvvvv":"y MMM d HH:mm:ss vvvv","yMMMEd Hmmssvvvv":"y MMM d, E HH:mm:ss vvvv","yMMMM Hmmssvvvv":"y MMMM HH:mm:ss vvvv","y MMMM d, EEEE Hmmssvvvv":"y MMMM d, EEEE HH:mm:ss vvvv","y MMMM d Hmmssvvvv":"y MMMM d HH:mm:ss vvvv","y MMM d Hmmssvvvv":"y MMM d HH:mm:ss vvvv","y-MM-dd Hmmssvvvv":"y-MM-dd HH:mm:ss vvvv","d HmmssO":"d HH:mm:ss O","E HmmssO":"ccc HH:mm:ss O","Ed HmmssO":"d, E HH:mm:ss O","Gy HmmssO":"G y HH:mm:ss O","GyMd HmmssO":"G y-MM-dd HH:mm:ss O","GyMMM HmmssO":"G y MMM HH:mm:ss O","GyMMMd HmmssO":"G y MMM d HH:mm:ss O","GyMMMEd HmmssO":"G y MMM d, E HH:mm:ss O","M HmmssO":"L HH:mm:ss O","Md HmmssO":"MM-dd HH:mm:ss O","MEd HmmssO":"MM-dd, E HH:mm:ss O","MMM HmmssO":"LLL HH:mm:ss O","MMMd HmmssO":"MMM d HH:mm:ss O","MMMEd HmmssO":"MMM d, E HH:mm:ss O","MMMMd HmmssO":"MMMM d HH:mm:ss O","y HmmssO":"y HH:mm:ss O","yM HmmssO":"y-MM HH:mm:ss O","yMd HmmssO":"y-MM-dd HH:mm:ss O","yMEd HmmssO":"y-MM-dd, E HH:mm:ss O","yMMM HmmssO":"y MMM HH:mm:ss O","yMMMd HmmssO":"y MMM d HH:mm:ss O","yMMMEd HmmssO":"y MMM d, E HH:mm:ss O","yMMMM HmmssO":"y MMMM HH:mm:ss O","y MMMM d, EEEE HmmssO":"y MMMM d, EEEE HH:mm:ss O","y MMMM d HmmssO":"y MMMM d HH:mm:ss O","y MMM d HmmssO":"y MMM d HH:mm:ss O","y-MM-dd HmmssO":"y-MM-dd HH:mm:ss O","d HmmssOOOO":"d HH:mm:ss OOOO","E HmmssOOOO":"ccc HH:mm:ss OOOO","Ed HmmssOOOO":"d, E HH:mm:ss OOOO","Gy HmmssOOOO":"G y HH:mm:ss OOOO","GyMd HmmssOOOO":"G y-MM-dd HH:mm:ss OOOO","GyMMM HmmssOOOO":"G y MMM HH:mm:ss OOOO","GyMMMd HmmssOOOO":"G y MMM d HH:mm:ss OOOO","GyMMMEd HmmssOOOO":"G y MMM d, E HH:mm:ss OOOO","M HmmssOOOO":"L HH:mm:ss OOOO","Md HmmssOOOO":"MM-dd HH:mm:ss OOOO","MEd HmmssOOOO":"MM-dd, E HH:mm:ss OOOO","MMM HmmssOOOO":"LLL HH:mm:ss OOOO","MMMd HmmssOOOO":"MMM d HH:mm:ss OOOO","MMMEd HmmssOOOO":"MMM d, E HH:mm:ss OOOO","MMMMd HmmssOOOO":"MMMM d HH:mm:ss OOOO","y HmmssOOOO":"y HH:mm:ss OOOO","yM HmmssOOOO":"y-MM HH:mm:ss OOOO","yMd HmmssOOOO":"y-MM-dd HH:mm:ss OOOO","yMEd HmmssOOOO":"y-MM-dd, E HH:mm:ss OOOO","yMMM HmmssOOOO":"y MMM HH:mm:ss OOOO","yMMMd HmmssOOOO":"y MMM d HH:mm:ss OOOO","yMMMEd HmmssOOOO":"y MMM d, E HH:mm:ss OOOO","yMMMM HmmssOOOO":"y MMMM HH:mm:ss OOOO","y MMMM d, EEEE HmmssOOOO":"y MMMM d, EEEE HH:mm:ss OOOO","y MMMM d HmmssOOOO":"y MMMM d HH:mm:ss OOOO","y MMM d HmmssOOOO":"y MMM d HH:mm:ss OOOO","y-MM-dd HmmssOOOO":"y-MM-dd HH:mm:ss OOOO"}}},"locale":"en"}`));
 
-// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=da09719132e2c4f27dccf000104afa3b8bb280b123c4ab2defe854f471f65cca/node_modules/@formatjs/intl-datetimeformat/add-all-tz.js
+// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc/node_modules/@formatjs/intl-datetimeformat/add-all-tz.js
 init_globals();
 function loadTimeZones() {
   DateTimeFormat.__addTZData({
@@ -72485,9 +76487,9 @@ function dateInput(value, calendar) {
 }
 var DisplayDate = class extends Date {
   #describe;
-  constructor(instant, describe4) {
+  constructor(instant, describe3) {
     super(instant);
-    this.#describe = describe4;
+    this.#describe = describe3;
   }
   toString() {
     return Number.isNaN(this.getTime()) ? "Invalid Date" : this.#describe(this);
@@ -72519,7 +76521,7 @@ function dateFunctions(timeZone, clock) {
     (date, zone) => forZone(zone).partsAt(date),
     (text6) => dateInput(text6, calendar)
   );
-  const describe4 = (date) => {
+  const describe3 = (date) => {
     const zone = calendar.nameAt(date, "long");
     const local = apply4(
       sprig,
@@ -72533,7 +76535,7 @@ function dateFunctions(timeZone, clock) {
   const display = (value) => {
     if (!(value instanceof Date))
       throw new Error("Sprig date function did not return a Date");
-    return new DisplayDate(value.getTime(), describe4);
+    return new DisplayDate(value.getTime(), describe3);
   };
   const bind3 = (name, fn) => {
     const spec = sprig[name];
@@ -72582,8 +76584,8 @@ function bindClock(at, timeline) {
     timeline,
     frame: {
       time: at,
-      onHold: ({ nextChange }) => {
-        bound.soonest = Math.min(bound.soonest, nextChange);
+      onValidity: ({ validUntil }) => {
+        bound.soonest = Math.min(bound.soonest, validUntil);
       }
     },
     soonest: Infinity
@@ -72612,46 +76614,45 @@ var CLOCK = {
   frame: () => drawInProgress("frame").frame,
   timeline: () => drawInProgress("timeline").timeline
 };
-function animationPair(frame2, timeline) {
-  const { frames, stepped: stepped2 } = animationFuncs(
-    frame2,
-    timeline === void 0 ? {} : { timeline }
-  );
+var textConfig = {
+  fromString: (s) => new RichText(s),
+  toString: (rt) => rt instanceof Date ? rt.toString() : rt.plain,
+  // A bare document in a template (`{{ .doc }}` for `{{ .doc.field }}`)
+  // prints as Go prints a map, instead of leaking the object into the
+  // fragments as if it were text.
+  isT: (v) => v instanceof RichText
+};
+var animation = withAnimation(textConfig, CLOCK.frame, {
+  timeline: CLOCK.timeline
+});
+var realtime = withAnimation(textConfig, CLOCK.frame);
+function animationPair(config) {
+  const { frames, stepped: stepped2 } = config.funcs ?? {};
   if (frames === void 0 || stepped2 === void 0) {
-    throw new Error(
-      "rich-js's animationFuncs no longer registers frames and stepped"
-    );
+    throw new Error("rich-js did not register frames and stepped");
   }
   return { frames, stepped: stepped2 };
 }
-var CLOCK_FACTORIES = [
-  (clock) => animationPair(clock.frame, clock.timeline),
-  (clock) => Object.fromEntries(
-    Object.entries(animationPair(clock.frame)).map(([name, func]) => [
-      `realtime${name.replace(/^./, (c) => c.toUpperCase())}`,
-      func
-    ])
-  ),
-  relativeTimeFuncs
-];
-function clockFuncs(factories) {
-  return Object.assign({}, ...factories.map((factory) => factory(CLOCK)));
-}
+var sessionPair = animationPair(animation);
+var realtimePair = animationPair(realtime);
+var clockFunctions = {
+  ...sessionPair,
+  realtimeFrames: realtimePair.frames,
+  realtimeStepped: realtimePair.stepped,
+  ...relativeTimeFuncs(CLOCK)
+};
 var CLOCK_FUNCTIONS = /* @__PURE__ */ new Set([
   ...DATE_CLOCK_FUNCTIONS,
-  ...Object.keys(clockFuncs(CLOCK_FACTORIES))
+  ...Object.keys(clockFunctions)
 ]);
-var DEPTH_BINDINGS = { readableOn: readableOnFunc };
+var DEPTH_BINDINGS = { readableOn: ensureContrastFunc };
 function createCcCandybarEngine(opts) {
   const { drawnAt, extraFuncs, region } = opts;
   const depth = () => ({ depth: drawnAt() });
   return createEngine({
-    fromString: (s) => new RichText(s),
-    toString: (rt) => rt instanceof Date ? rt.toString() : rt.plain,
-    // A bare document in a template (`{{ .doc }}` for `{{ .doc.field }}`)
-    // prints as Go prints a map, instead of leaking the object into the
-    // fragments as if it were text.
-    isT: (v) => v instanceof RichText,
+    ...textConfig,
+    emitted: animation.emitted,
+    decided: animation.decided,
     // [LAW:no-defensive-null-guards] missing fields must throw at the boundary,
     // not silently produce "<no value>". Callers (SourceRegistry, segments)
     // depend on MissingFieldError to drive varDefault / defaultEmptyValue.
@@ -72680,7 +76681,7 @@ function createCcCandybarEngine(opts) {
       ),
       // [LAW:single-enforcer] Every function that reads the time, built over
       // the one Clock.
-      ...clockFuncs(CLOCK_FACTORIES),
+      ...clockFunctions,
       // Domain-specific overrides last (wins on collision with sprig aliases).
       // [LAW:one-source-of-truth] ccCandybarFuncs' `int` is the var-system cast
       // (toNumber over VarValue); it intentionally shadows sprigConversions' `int`
@@ -73018,7 +77019,7 @@ function applyPlugins(files, ctx, base, validate) {
 }
 function withoutPlugin(config, plugin) {
   const owned = ownedBy(plugin);
-  const keep = (r) => Object.fromEntries(Object.entries(r).filter(([name]) => !owned(name)));
+  const keep2 = (r) => Object.fromEntries(Object.entries(r).filter(([name]) => !owned(name)));
   const held = [
     config.variables,
     config.segments,
@@ -73028,10 +77029,10 @@ function withoutPlugin(config, plugin) {
   if (!held) return config;
   return {
     ...config,
-    variables: keep(config.variables),
-    segments: keep(config.segments),
-    helpers: keep(config.helpers),
-    actions: keep(config.actions)
+    variables: keep2(config.variables),
+    segments: keep2(config.segments),
+    helpers: keep2(config.helpers),
+    actions: keep2(config.actions)
   };
 }
 function tombstone(config, ns, dropped2) {
@@ -73080,7 +77081,7 @@ function withDroppedPlacements(config, owning, inserted) {
   const standIns = Object.fromEntries(
     caused.map(({ name, cause }) => [
       name,
-      standIn2(
+      standIn3(
         name,
         cause.map((c) => c.notice),
         placements.filter((n) => n.name === name)
@@ -73170,7 +77171,7 @@ function withDroppedPlacements(config, owning, inserted) {
     reached
   };
 }
-function standIn2(name, cause, placements) {
+function standIn3(name, cause, placements) {
   const text6 = `\u26A0 ${name}: ${cause.join("; ")}`;
   const values2 = /* @__PURE__ */ new Map();
   for (const n of placements) {
@@ -73761,12 +77762,12 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
         }
         continue;
       }
-      const placed2 = presence2(node.name);
-      if (reportable(placed2)) {
+      const placed3 = presence2(node.name);
+      if (reportable(placed3)) {
         reported2.add(node.name);
         ctx.unplaced.push({
           path: path34,
-          message: unplacedMessage(layoutKey, node.name, cfg.segments, placed2),
+          message: unplacedMessage(layoutKey, node.name, cfg.segments, placed3),
           line
         });
       }
@@ -73790,8 +77791,8 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
   for (const [key, tree] of rendered) {
     for (const [node] of walkNodePaths(tree, key)) {
       if (node.kind !== "segment" || reported2.has(node.name)) continue;
-      const placed2 = presence2(node.name);
-      if (!reportable(placed2)) continue;
+      const placed3 = presence2(node.name);
+      if (!reportable(placed3)) continue;
       reported2.add(node.name);
       ctx.inherited.push({
         name: node.name,
@@ -73800,7 +77801,7 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
           `${key} inherits from a config layer below whose`,
           node.name,
           cfg.segments,
-          placed2
+          placed3
         ),
         line: findKeyLine(ctx.source, key.split("."))
       });
@@ -73844,9 +77845,9 @@ function checkPresetRootTarget(ctx, cfg, name, discriminator, key, presetName, a
       line
     });
   };
-  const placed2 = new Set(placementIds(presetRoot(cfg, presetName).node));
+  const placed3 = new Set(placementIds(presetRoot(cfg, presetName).node));
   const checkRetired = (role, id2) => {
-    if (!RENAMED_SEGMENTS.has(id2) || placed2.has(id2) || Object.prototype.hasOwnProperty.call(cfg.segments, id2)) {
+    if (!RENAMED_SEGMENTS.has(id2) || placed3.has(id2) || Object.prototype.hasOwnProperty.call(cfg.segments, id2)) {
       return;
     }
     ctx.issues.push({
@@ -74484,7 +78485,7 @@ function validateNoCycles(ctx, cfg, within3 = () => true) {
   const { graph, nodeInfo } = buildTemplateGraph(cfg);
   const WHITE2 = 0;
   const GRAY = 1;
-  const BLACK = 2;
+  const BLACK2 = 2;
   const color = /* @__PURE__ */ new Map();
   const stack = [];
   for (const node of graph.keys()) color.set(node, WHITE2);
@@ -74515,7 +78516,7 @@ function validateNoCycles(ctx, cfg, within3 = () => true) {
       }
       if (c === WHITE2 && dfs(next2)) return true;
     }
-    color.set(node, BLACK);
+    color.set(node, BLACK2);
     stack.pop();
     return false;
   }
@@ -76104,7 +80105,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
     ...AUTOCOMPACT2.actions
   },
   // ─── Styles ───────────────────────────────────────────────────────────────
-  // Named theme ADAPTATIONS — each is a full rich-js ThemeKey applied on top
+  // Named theme ADAPTATIONS — each is a full rich-js ColorAdjustment applied on top
   // of whatever base theme is active (a transform, not a palette), so every
   // style composes with every theme: pick theme, then pick style. Selected per
   // session via the `style` SessionState key (an action `{ set: "style", from:
@@ -77512,7 +81513,7 @@ var DocumentCell = class {
   constructor(name, initial2, clock) {
     this.name = name;
     this.clock = clock;
-    this.cell = observable.box(shaped(initial2), { deep: false });
+    this.cell = observable.box(shaped2(initial2), { deep: false });
     this.lastChangedAt = initial2.kind === "pending" ? null : clock.now();
   }
   name;
@@ -77524,7 +81525,7 @@ var DocumentCell = class {
     return this.cell.get();
   }
   set(value) {
-    const next2 = shaped(value);
+    const next2 = shaped2(value);
     if (sameDocument(this.cell.get(), next2)) return;
     this.cell.set(next2);
     this.lastChangedAt = this.clock.now();
@@ -77538,7 +81539,7 @@ var DerivedDocument = class {
     this.name = name;
     this.cell = new Kept(
       `Variable "${name}"`,
-      () => shaped(deriver()),
+      () => shaped2(deriver()),
       sameDocument
     );
   }
@@ -77561,7 +81562,7 @@ function documentKey(outcome) {
 function sameDocument(a, b) {
   return documentKey(a) === documentKey(b);
 }
-function shaped(outcome) {
+function shaped2(outcome) {
   return outcome.kind === "ok" ? { kind: "ok", value: toDocument(outcome.value) } : outcome;
 }
 function assertType(name, declared, value, context) {
@@ -78407,7 +82408,7 @@ var SourceRegistry = class _SourceRegistry {
   // re-reads and supersedes it. A writer that is truly broken shows ⚠ after
   // that settle; a document that was never good shows it at once.
   documentPublisher(name, varDefault) {
-    const standIn3 = (outcome) => varDefault === void 0 ? outcome : ok(varDefault);
+    const standIn4 = (outcome) => varDefault === void 0 ? outcome : ok(varDefault);
     this.store.defineDocument(name, pendingOf("unread"));
     let clearSettling;
     let showingRead = false;
@@ -78415,14 +82416,14 @@ var SourceRegistry = class _SourceRegistry {
     return {
       unanswered: (reading) => this.store.setDocument(
         name,
-        reading.kind === "pending" ? reading : standIn3(reading)
+        reading.kind === "pending" ? reading : standIn4(reading)
       ),
       answered: (raw) => {
         clearSettling?.();
         const outcome = raw;
         this.noteOutcome(name, outcome);
         const readText = outcome.kind === "ok" || outcome.kind === "failed" && outcome.failedAt === "parse";
-        const next2 = readText ? outcome : standIn3(outcome);
+        const next2 = readText ? outcome : standIn4(outcome);
         const torn2 = showingRead && readText && outcome.kind !== "ok";
         const show2 = () => {
           showingRead = outcome.kind === "ok";
@@ -78781,9 +82782,9 @@ function unlinked(text6) {
 function stripItem(cell3) {
   const parts = cellParts(cell3);
   if (parts.length === 1) return cell3.text;
-  const joined = collapseToCell(parts);
-  joined.style = cell3.text.style;
-  return joined;
+  const joined2 = collapseToCell(parts);
+  joined2.style = cell3.text.style;
+  return joined2;
 }
 function applySegmentLayout(cells, options) {
   const {
@@ -78821,8 +82822,8 @@ function wrapOffsets(plain, line, indent2) {
   const wrapping = held + plain;
   const offsets = [];
   let at = 0;
-  wrappedLines(wrapping, line).forEach((wrapped) => {
-    const content = wrapped.trimEnd();
+  wrappedLines(wrapping, line).forEach((wrapped2) => {
+    const content = wrapped2.trimEnd();
     const start = wrapping.indexOf(content, at);
     if (content !== "" && start > held.length)
       offsets.push(start - held.length);
@@ -78836,13 +82837,13 @@ function takenOnLine(before, options) {
     before.map(({ owner: owner2 }) => owner2),
     options
   );
-  const last2 = cellLen(plainOf2(lines2[lines2.length - 1]));
+  const last2 = cellLen(plainOf(lines2[lines2.length - 1]));
   return Math.max(0, last2 - stripChromeCols(options) + stripSeamCols(options));
 }
 function fits(cell3, line, options) {
   if (cell3.cellLength <= line) return true;
   const { lines: lines2 } = drawStripCells([cell3], { ...options, width: Infinity });
-  return cellLen(plainOf2(lines2.flat())) <= options.width;
+  return cellLen(plainOf(lines2.flat())) <= options.width;
 }
 function dividedToLine(item, line, before, options) {
   if (fits(item.owner, line, options)) return [item];
@@ -78860,15 +82861,15 @@ function fitRow(row, options) {
     WIDEST_GLYPH_COLS,
     lineWidth(options) - stripChromeCols(options) - options.padding
   );
-  return filled(row, options).reduce(
-    (fitted, item) => [
-      ...fitted,
-      ...dividedToLine(item, line, fitted, options)
+  return filled2(row, options).reduce(
+    (fitted2, item) => [
+      ...fitted2,
+      ...dividedToLine(item, line, fitted2, options)
     ],
     []
   );
 }
-function filled(row, options) {
+function filled2(row, options) {
   const items = () => row.map((cell3) => ({ owner: stripItem(cell3), placement: cell3.placement }));
   const demands = [];
   row.forEach(({ fill }, at) => {
@@ -78878,7 +82879,7 @@ function filled(row, options) {
   if (!Number.isFinite(options.width)) return items();
   const natural = drawStripCells(row.map(stripItem), options).lines;
   if (natural.length > 1) return items();
-  const deficit = Math.max(0, options.width - cellLen(plainOf2(natural.flat())));
+  const deficit = Math.max(0, options.width - cellLen(plainOf(natural.flat())));
   const share = Math.floor(deficit / demands.length);
   const remainder = deficit - share * demands.length;
   demands.forEach(({ at, how }, i) => {
@@ -78944,14 +82945,14 @@ function fragmentsToCells(fragments, baseStyle) {
 }
 function buildCell(items, baseStyle) {
   const base = baseStyle !== void 0 && !baseStyle.isNull ? baseStyle : void 0;
-  const layered = items.map(
+  const layered2 = items.map(
     (item) => withStyle(item.frag, base ? base.add(item.style) : item.style)
   );
-  const cell3 = RichText.fromFragments(layered);
+  const cell3 = RichText.fromFragments(layered2);
   cell3.end = "";
   cell3.overflow = "ignore";
-  if (layered.length === 1) {
-    cell3.style = layered[0].style;
+  if (layered2.length === 1) {
+    cell3.style = layered2[0].style;
   } else if (base !== void 0) {
     cell3.style = base;
   }
@@ -79728,10 +83729,10 @@ function pageMapOf(pages, optionCount) {
       })
     )
   );
-  const unplaced = map.indexOf(UNPLACED);
-  if (unplaced >= 0) {
+  const unplaced2 = map.indexOf(UNPLACED);
+  if (unplaced2 >= 0) {
     throw new Error(
-      `the page layout places no page for option ${unplaced} of ${optionCount}`
+      `the page layout places no page for option ${unplaced2} of ${optionCount}`
     );
   }
   return map;
@@ -79775,10 +83776,10 @@ function parsePageMap(raw, optionCount) {
   };
 }
 var pageCount = (map) => map.length === 0 ? 0 : Math.max(...map) + 1;
-function pageShown(cursor, holding2, pages) {
+function pageShown(cursor, holding, pages) {
   const raw = parseInt(cursor, 10);
   if (!Number.isInteger(raw)) return 0;
-  return raw < 0 ? holding2 : Math.min(raw, pages - 1);
+  return raw < 0 ? holding : Math.min(raw, pages - 1);
 }
 var pageHolding = (map, index) => map[index] ?? 0;
 
@@ -79854,7 +83855,7 @@ var cell2 = (text6, style) => {
   return drawn;
 };
 var currentMark = (current) => new Style({ bold: current });
-function optionPaint(active2, distribution, render3, paletteOf, drawnAt, ground) {
+function optionPaint(active2, distribution, render4, paletteOf, drawnAt, ground) {
   if (paletteOf === void 0) {
     return (position, _option, label2, current) => cell2(
       label2,
@@ -79868,7 +83869,7 @@ function optionPaint(active2, distribution, render3, paletteOf, drawnAt, ground)
   return (_position, option, label2, current) => named(
     label2,
     Style.combine([text6, currentMark(current)]),
-    paletteOf(option, render3)
+    paletteOf(option, render4)
   );
 }
 var named = (label2, text6, palette) => cell2(
@@ -79878,15 +83879,15 @@ var named = (label2, text6, palette) => cell2(
     swatch(palette)
   ])
 );
-function labelPaint(render3, paletteOf, option, label2) {
-  return paletteOf === void 0 ? cell2(label2) : named(label2, void 0, paletteOf(option, render3));
+function labelPaint(render4, paletteOf, option, label2) {
+  return paletteOf === void 0 ? cell2(label2) : named(label2, void 0, paletteOf(option, render4));
 }
-function swatchPaint(active2, render3, paletteOf, drawnAt, ground) {
+function swatchPaint(active2, render4, paletteOf, drawnAt, ground) {
   const text6 = stateCell(active2.palette, ground, drawnAt);
   return (_position, option, _label, current) => cell2(
     RichText.fromFragments([
       cell2(current ? "[" : " ", text6),
-      swatch(paletteOf(option, render3)),
+      swatch(paletteOf(option, render4)),
       cell2(current ? "]" : " ", text6)
     ])
   );
@@ -79902,8 +83903,8 @@ function libraryLayout(entries2, groups, paged) {
       (entry, i) => entry.group === group.id ? [i] : []
     )
   })).filter((section) => section.indices.length > 0);
-  const placed2 = sections.reduce((n, s) => n + s.indices.length, 0);
-  if (placed2 !== entries2.length) {
+  const placed3 = sections.reduce((n, s) => n + s.indices.length, 0);
+  if (placed3 !== entries2.length) {
     const known = new Set(groups.map((g) => g.id));
     const stray = entries2.flatMap(
       (entry, i) => known.has(entry.group) ? [] : [`#${i} (group "${entry.group}")`]
@@ -80719,15 +84720,15 @@ init_globals();
 // src/template-engine/gauge.ts
 init_globals();
 function renderGauge(spec) {
-  const { value, max: max2, width, filled: filled2, empty: empty2, colourAt } = spec;
+  const { value, max: max2, width, filled: filled3, empty: empty2, colourAt } = spec;
   const lit = litCells(value, max2, width);
   const cells = [];
   for (let i = 0; i < width; i++) {
     const isLit = i < lit;
-    const hex = isLit && colourAt !== void 0 ? colourAt(i * max2 / width) : void 0;
+    const hex3 = isLit && colourAt !== void 0 ? colourAt(i * max2 / width) : void 0;
     cells.push(
-      new RichText(isLit ? filled2 : empty2, {
-        style: hex === void 0 ? void 0 : new Style({ color: hex })
+      new RichText(isLit ? filled3 : empty2, {
+        style: hex3 === void 0 ? void 0 : new Style({ color: hex3 })
       })
     );
   }
@@ -80776,13 +84777,13 @@ function segmentColorFuncs(ref) {
     () => requireActiveSegment(ref, "{{ color }} / {{ ramp }} / {{ gauge }}").palette
   );
   const gauge = {
-    fn: ((value, max2, width, filled2, empty2, easing, ...stops) => {
+    fn: ((value, max2, width, filled3, empty2, easing, ...stops) => {
       const ramped = easing === void 0 ? void 0 : [easing, ...flattenStops(stops)];
       return renderGauge({
         value,
         max: max2,
         width,
-        filled: filled2,
+        filled: filled3,
         empty: empty2,
         colourAt: ramped === void 0 ? void 0 : (position) => String(
           palette.ramp.fn(position, ...ramped)
@@ -80818,7 +84819,7 @@ function readsRed(colour) {
   return c >= RED_HUE.chroma && hue >= RED_HUE.from && hue <= RED_HUE.to;
 }
 function errorRed(palette, ground, depth) {
-  const shown = drawnColour(ground, depth);
+  const shown = compositedColor(ground, depth);
   const [farther, nearer] = [...POLES].sort(
     (x, y) => contrastRatio(y.pole, shown) - contrastRatio(x.pole, shown)
   );
@@ -80829,7 +84830,7 @@ function errorRed(palette, ground, depth) {
   ].map((name) => resolveColorRef(palette, name));
   const counted2 = (ratio) => Math.min(ratio, TEXT_MIN_CONTRAST);
   return [...themed, ...TERMINAL_REDS].map((colour) => {
-    const drawn = drawnColour(colour, depth);
+    const drawn = compositedColor(colour, depth);
     return { colour, drawn, ratio: counted2(contrastRatio(drawn, shown)) };
   }).filter(({ drawn }) => readsRed(drawn)).reduce((best, c) => c.ratio > best.ratio ? c : best).colour;
 }
@@ -80908,10 +84909,10 @@ var segmentRow = (id2, nth) => JSON.stringify(["seg", id2, nth]);
 var dropRow = (id2, key, nth) => JSON.stringify(["drop", id2, key, nth]);
 var composedRow = (id2) => JSON.stringify(["row", id2]);
 function composedRowOf(container) {
-  const placed2 = [...walkNodes(container)].filter(
+  const placed3 = [...walkNodes(container)].filter(
     (node) => node.kind === "segment"
   );
-  const first2 = placed2.find((s) => !isEditNamespaced(s.name)) ?? placed2[0];
+  const first2 = placed3.find((s) => !isEditNamespaced(s.name)) ?? placed3[0];
   return first2 === void 0 ? void 0 : composedRow(placementId(first2));
 }
 var visibilityOf = (gate2) => gate2.kind === "failed" ? HIDDEN : gate2;
@@ -81125,7 +85126,7 @@ function drawSegment(node, ctx) {
     const placement = {
       id: node.placement.id,
       effect: node.settings.effect,
-      ground: groundOf(palette)
+      ground: groundOf2(palette)
     };
     const layoutOf = (baseStyle) => ({
       width: seg2.width ?? "auto",
@@ -81301,7 +85302,7 @@ function brokenSegment(node, scope, ctx, message) {
           placement: {
             id: node.placement.id,
             effect: FOLLOW_BAR,
-            ground: groundOf(ctx.palette)
+            ground: groundOf2(ctx.palette)
           },
           lead: errorAffix(node.lead, node, scope, ctx),
           trail: errorAffix(node.trail, node, scope, ctx)
@@ -81344,7 +85345,7 @@ var SELECTION_OF = {
 };
 var COLOR_PATH = CONFIG_KEY_TO_EFFECTIVE_VAR.get("colorCompatibility");
 var COLOR_FLOOR = "truecolor";
-var UNDRAWN = {
+var UNDRAWN2 = {
   width: 0,
   chromeCols: 0,
   padding: 0,
@@ -81379,7 +85380,7 @@ var ViewParts = class {
       const said3 = this.inputAt(COLOR_PATH);
       return said3.kind === "found" && typeof said3.value === "string" && isColorCompatibility(said3.value) ? said3.value : COLOR_FLOOR;
     });
-    const drawn = observable(UNDRAWN, void 0, { deep: false });
+    const drawn = observable(UNDRAWN2, void 0, { deep: false });
     this.facts = drawn;
     const look = this.look;
     const phase = this.phase;
@@ -81531,7 +85532,7 @@ var ViewParts = class {
       const settle3 = () => {
         const selection2 = this.selections()[SELECTION_OF[slot]];
         if (selection2.kind === "decided")
-          return settled2(selection2.name, null, null);
+          return settled(selection2.name, null, null);
         const rule = compiledRule(this.source, slot, selection2.source);
         if (this.source.instant.has(rule.template))
           return { kind: "per-draw", rule };
@@ -81548,13 +85549,13 @@ var ViewParts = class {
                 warning = m;
               }
             );
-            return settled2(last2, warning, null);
+            return settled(last2, warning, null);
           }
           case "pending":
-            return settled2(last2 ?? SLOT_FLOORS[slot], null, outcome);
+            return settled(last2 ?? SLOT_FLOORS[slot], null, outcome);
           case "failed":
             last2 = SLOT_FLOORS[slot];
-            return settled2(
+            return settled(
               last2,
               ruleFloorMessage(
                 rule.where,
@@ -81719,7 +85720,7 @@ function partsOf(source, store) {
   }
   return parts;
 }
-var settled2 = (name, warning, waited) => ({
+var settled = (name, warning, waited) => ({
   kind: "settled",
   name,
   warning,
@@ -82479,7 +86480,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       settled: record3.rule
     };
     const rules = /* @__PURE__ */ new Map();
-    const slotted = (slot) => {
+    const slotted2 = (slot) => {
       const state = parts.slot(slot);
       rules.set(slot, state.kind === "settled" ? "kept" : "per-draw");
       if (state.kind === "settled") {
@@ -82504,9 +86505,9 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       style: decidedStyle,
       effect: decidedEffect
     } = parts.selections();
-    const theme24 = decidedTheme.kind === "decided" ? decidedTheme : decideThemeName(slotted("palette"), "", unreachable);
-    const style = decidedStyle.kind === "decided" ? decidedStyle : decideStyleName(slotted("style"), config.styles);
-    const effect = decidedEffect.kind === "decided" ? decidedEffect : decideEffectName(slotted("effect"));
+    const theme24 = decidedTheme.kind === "decided" ? decidedTheme : decideThemeName(slotted2("palette"), "", unreachable);
+    const style = decidedStyle.kind === "decided" ? decidedStyle : decideStyleName(slotted2("style"), config.styles);
+    const effect = decidedEffect.kind === "decided" ? decidedEffect : decideEffectName(slotted2("effect"));
     const basePalette = theme24.value;
     const palette = transposedPalette(basePalette, style.value);
     parts.publishLook({ basePalette, palette, decor });
@@ -83212,10 +87213,10 @@ function pluginLoadLine(layers, {
   const pluginVariables = declared.length - sources;
   return `config load ${chainName(layers, "<default>")}: projections=${[...projectionsOf(config).keys()].join(",") || "-"} instantSegments=${instantSegments(compiled).join(",") || "-"} instantTemplates=${compiled.instant.size} plugins loaded=${loaded.length} sources=${sources} pluginVariables=${pluginVariables} dropped=${dropped2.length} unplaced=${unreached.length} checkout=${checkoutField}` + loaded.map((p2) => ` +${p2.path} data=${dataOf(p2)}`).join("") + dropped2.map((d) => ` -${d.path} (${d.reason})`).join("") + unreached.map((d) => ` ~${d.path} (${d.reason})`).join("");
 }
-function configLoadedLine(entry, cause, settled3) {
+function configLoadedLine(entry, cause, settled2) {
   const { repo: repo2 } = entry.revision.snapshot;
   const { projectDir, cwd: cwd2 } = entry.origin;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled3} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled2} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 function configDisposeLine(teardown, released) {
   return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
@@ -83607,10 +87608,10 @@ var RenderCache = class {
   // `originKey`: every other one goes, as the host lets its origin go. The
   // renderer's declaration names every origin an entry loads from
   // (`origins`), so an entry is never left without its delivery.
-  prune(keep) {
+  prune(keep2) {
     runInAction(() => {
       for (const key of [...this.configDeliveries.keys()])
-        if (!keep.has(key)) this.configDeliveries.delete(key);
+        if (!keep2.has(key)) this.configDeliveries.delete(key);
     });
   }
   // The compile a served state carries for `key`, else a new one — which the
@@ -84386,10 +88387,10 @@ function isMissingCommand(result) {
 }
 var DOS_DRIVE_PATH = /^[A-Za-z]:[\\/]/;
 function parseRemoteRef(raw) {
-  const trimmed = raw.trim();
-  if (DOS_DRIVE_PATH.test(trimmed)) return null;
-  const scp = trimmed.match(/^(?:[^@/]+@)?(\[[^\]]+\]):(.*)$/) ?? trimmed.match(/^(?:[^@/:]+@)?([^/:]+):(?!\/\/)(.*)$/);
-  const candidate = scp ? `ssh://${scp[1]}/${scp[2].replace(/^\/+/, "")}` : trimmed;
+  const trimmed2 = raw.trim();
+  if (DOS_DRIVE_PATH.test(trimmed2)) return null;
+  const scp = trimmed2.match(/^(?:[^@/]+@)?(\[[^\]]+\]):(.*)$/) ?? trimmed2.match(/^(?:[^@/:]+@)?([^/:]+):(?!\/\/)(.*)$/);
+  const candidate = scp ? `ssh://${scp[1]}/${scp[2].replace(/^\/+/, "")}` : trimmed2;
   let url;
   try {
     url = new URL(candidate);
@@ -85255,10 +89256,10 @@ function lastClickError(state, sessionId2) {
   const raw = state.get(sessionId2, KEY);
   return raw === null ? null : recordOf(raw);
 }
-function clickErrorAt(state, sessionId2, at, render3) {
+function clickErrorAt(state, sessionId2, at, render4) {
   const last2 = lastClickError(state, sessionId2);
   if (last2 === null) return { kind: "none" };
-  const kind = eventHoldAt(last2, CLICK_ERROR_HOLD_S, at, render3);
+  const kind = eventHoldAt(last2, CLICK_ERROR_HOLD_S, at, render4);
   return kind === "over" ? { kind } : { kind, error: last2 };
 }
 function isClickErrorRecord(raw) {
@@ -85681,7 +89682,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     sessionState.get(sessionId2, DIAGNOSTICS_VIEWING),
     diagnostics
   );
-  const body = viewing === null ? frame2 : standIn(
+  const body = viewing === null ? frame2 : standIn2(
     frame2,
     viewerRows(diagnostics, viewing, sessionId2, drawing2.by, geometry)
   );
@@ -85797,9 +89798,9 @@ var faultAbout = (level, about, message) => faultOf(
 );
 var isThrew = (event) => event.shown.kind === "task-threw";
 var isWarned = (event) => !isThrew(event);
-function daemonEventsAt(held, at, render3) {
+function daemonEventsAt(held, at, render4) {
   return held.flatMap((shown) => {
-    const hold2 = eventHoldAt(shown.event, DAEMON_EVENT_HOLD_S, at, render3);
+    const hold2 = eventHoldAt(shown.event, DAEMON_EVENT_HOLD_S, at, render4);
     return hold2 === "over" ? [] : [{ shown, hold: hold2 }];
   });
 }
@@ -85878,7 +89879,7 @@ function statuslineOf({ sessionId: sessionId2, state, view }, picks, drawn, else
     (lane) => editGlobals[LANES[lane].switch.setting] ?? defaultsAfterReset[lane]
   );
   return {
-    frame: standIn(
+    frame: standIn2(
       drawn.body,
       handoffRows(
         laneHandoff(
@@ -86951,12 +90952,12 @@ function parseSessionHistory(v) {
 var holdsNothing = ({ past, future }) => past.length + future.length === 0;
 function withoutRetiredChanges(history) {
   const retired2 = /* @__PURE__ */ new Set();
-  const keep = (change) => {
+  const keep2 = (change) => {
     if (change.kind === "layer" || isSettingKey(change.key)) return true;
     retired2.add(change.key);
     return false;
   };
-  const steps2 = (list3) => list3.map((step4) => step4.filter(keep)).filter((step4) => step4.length > 0);
+  const steps2 = (list3) => list3.map((step4) => step4.filter(keep2)).filter((step4) => step4.length > 0);
   const stripped = { past: steps2(history.past), future: steps2(history.future) };
   const why = "its changes are to a key that is not a setting in this build";
   if (holdsNothing(stripped))
@@ -87423,9 +91424,9 @@ var SettingsHistory = class {
         next2.delete(oldest);
         continue;
       }
-      const trimmed = withoutOldestStep(h);
-      if (holdsNothing(trimmed)) next2.delete(oldest);
-      else next2.set(oldest, trimmed);
+      const trimmed2 = withoutOldestStep(h);
+      if (holdsNothing(trimmed2)) next2.delete(oldest);
+      else next2.set(oldest, trimmed2);
       this.logger(
         "info",
         `settings-history: trimmed an old step for session ${oldest}`
@@ -87456,13 +91457,13 @@ function afterUndo(history, step4) {
     future: capped([...history.future, step4])
   };
 }
-function without2(steps2, gone) {
+function without3(steps2, gone) {
   return steps2.map((step4) => step4.filter((c) => !gone.has(identity(c)))).filter((step4) => step4.length > 0);
 }
 function describeStep(step4) {
-  return step4.map(describe2).join(", ");
+  return step4.map(describe).join(", ");
 }
-function describe2(change) {
+function describe(change) {
   return change.kind === "session" ? `session setting "${change.key}"` : `the ${change.role} layer`;
 }
 function stepOf(click2, sessionId2, change, to) {
@@ -87491,7 +91492,7 @@ function stepOf(click2, sessionId2, change, to) {
   };
 }
 function forgotten({ past, future }, gone) {
-  return { past: without2(past, gone), future: without2(future, gone) };
+  return { past: without3(past, gone), future: without3(future, gone) };
 }
 function heldWrites(store) {
   const held = /* @__PURE__ */ new Map();
@@ -87684,7 +91685,7 @@ var EditDraft = class {
         return { moved: true, clicked };
       },
       save: (committedJournal, destination, latest) => {
-        const rewritten2 = /* @__PURE__ */ new Map();
+        const rewritten3 = /* @__PURE__ */ new Map();
         for (const [path34, after] of working) {
           const source = layerAt(path34);
           const target = layerForRole(latest.chain, source.role);
@@ -87702,12 +91703,12 @@ var EditDraft = class {
             throw new BadVerbArgs(
               `save: ${addressText(applied3.at)} in the ${source.role} layer changed while editing`
             );
-          rewritten2.set(path34, applied3.text);
+          rewritten3.set(path34, applied3.text);
         }
-        const read3 = (file) => rewritten2.has(file) ? contentOfText(rewritten2.get(file)) : destination.read(file);
-        for (const [file, text6] of rewritten2)
+        const read3 = (file) => rewritten3.has(file) ? contentOfText(rewritten3.get(file)) : destination.read(file);
+        for (const [file, text6] of rewritten3)
           destination.prove(file, text6, read3);
-        for (const [file, text6] of rewritten2)
+        for (const [file, text6] of rewritten3)
           committedJournal.file(
             this.session,
             file,
@@ -88520,7 +92521,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
     (text7, [at, value]) => setValue(text7, at, value, JSON5_DIALECT),
     setValue(text6, own2, "{}", JSON5_DIALECT)
   );
-  const placed2 = writtenOnly(
+  const placed3 = writtenOnly(
     into,
     () => withPlacements(
       after,
@@ -88530,7 +92531,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
       ownRow
     )
   );
-  return { name, config: commit2(store, into, before, placed2, refuseHidden) };
+  return { name, config: commit2(store, into, before, placed3, refuseHidden) };
 }
 function writeThemeDefault(store, layer, theme24, look) {
   const into = seenBy(layer, (file) => store.read(file));
@@ -88587,7 +92588,7 @@ function applyLayoutOp(store, layer, key, op, suffix) {
     () => layoutPlacementOf(doc, under2, target.preset, subject)
   );
   const authored = ensureAuthored(text6, placement);
-  const { after, placed: placed2 } = spliceOp(
+  const { after, placed: placed3 } = spliceOp(
     authored,
     placement.path,
     op,
@@ -88605,17 +92606,17 @@ function applyLayoutOp(store, layer, key, op, suffix) {
     );
   }
   commit2(store, into, before, after, refuseHidden);
-  return placed2;
+  return placed3;
 }
 function spliceOp(text6, path34, op, suffix, rendered) {
   switch (op.op) {
     case "remove":
       return { after: removeSegmentRef(text6, path34, op.target), placed: null };
     case "insert": {
-      const placed2 = mintPlacement(op.segment, op.anchor, rendered(), suffix);
+      const placed3 = mintPlacement(op.segment, op.anchor, rendered(), suffix);
       return {
-        after: insertSegmentRef(text6, path34, placed2, op.anchor, op.relation),
-        placed: placed2
+        after: insertSegmentRef(text6, path34, placed3, op.anchor, op.relation),
+        placed: placed3
       };
     }
   }
@@ -89115,14 +93116,14 @@ var save = (args, ctx) => {
     ].join(" ")} \u2192 ${into.path} (session=${sid})`
   );
 };
-function releaseSaved(ctx, written2, settled3 = {}) {
+function releaseSaved(ctx, written2, settled2 = {}) {
   const sid = ctx.session;
-  const pick2 = settled3.read ?? ((key) => ctx.sessionState.get(sid, key));
+  const pick2 = settled2.read ?? ((key) => ctx.sessionState.get(sid, key));
   const drafted = /* @__PURE__ */ new Set([
     ...settingDrafts(written2, pick2).map((d) => d.sessionKey),
     ...placementDrafts(written2, pick2).map((p2) => p2.key)
   ]);
-  for (const key of settled3.movedOn ?? []) drafted.delete(key);
+  for (const key of settled2.movedOn ?? []) drafted.delete(key);
   const released = [...settingTable(written2).rows].flatMap(([key, row]) => {
     const raw = pick2(key);
     return drafted.has(key) || raw === null ? [] : [{ key, stale: row.parse(raw) === null }];
@@ -89262,7 +93263,7 @@ var applyLayoutOp2 = (args, ctx) => {
     );
   }
   const into = heldLayer2(ctx, origin, role);
-  const placed2 = applyLayoutOp(
+  const placed3 = applyLayoutOp(
     editStore(ctx, sid),
     into,
     key,
@@ -89271,7 +93272,7 @@ var applyLayoutOp2 = (args, ctx) => {
   );
   ctx.log(
     "info",
-    `apply-layout-op: ${key} ${result.value} \u2192 ${into.path} placed=${JSON.stringify(placed2)} (session=${sid})`
+    `apply-layout-op: ${key} ${result.value} \u2192 ${into.path} placed=${JSON.stringify(placed3)} (session=${sid})`
   );
 };
 var undo = (_args, ctx) => {
@@ -89580,17 +93581,17 @@ function closeIdleMenus(sid, context, idle, ctx, effects) {
     const modeOpen = modeIsOpen(
       clickModeOf(c.sessionState.get(sid, CLICK_MODE_KEY))
     );
-    const closed = [
+    const closed2 = [
       ...roots.map(({ key }) => ({ key, value: DISCLOSURE_CLOSED })),
       ...modeOpen ? [
         { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },
         { key: HOVER_KEY, value: NO_HOVER }
       ] : []
     ];
-    c.menu.choose(sid, closed, () => menuContext(c, sid, sessionConfig(c)));
+    c.menu.choose(sid, closed2, () => menuContext(c, sid, sessionConfig(c)));
     c.log(
       "info",
-      `menu-idle: closed=${closed.map(({ key }) => key).join(",") || "-"} idle=${idle.idleS.toFixed(1)}s timeout=${idle.timeoutS}s (session=${sid})`
+      `menu-idle: closed=${closed2.map(({ key }) => key).join(",") || "-"} idle=${idle.idleS.toFixed(1)}s timeout=${idle.timeoutS}s (session=${sid})`
     );
   });
 }
@@ -89861,7 +93862,7 @@ function introspectSegments(state) {
   const { store, config, lastRenderBySegment } = state;
   const declaredNames = new Set(store.names());
   const segNames = orderedSegmentNames(config);
-  const placed2 = placementsBySegment(config);
+  const placed3 = placementsBySegment(config);
   const out = [];
   for (const name of segNames) {
     const seg2 = config.segments[name];
@@ -89877,7 +93878,7 @@ function introspectSegments(state) {
       ),
       // The render sink is keyed by placement id, so each placement reads
       // its own.
-      placements: (placed2.get(name) ?? []).map((id2) => ({
+      placements: (placed3.get(name) ?? []).map((id2) => ({
         id: id2,
         lastRender: lastRenderBySegment.get(id2) ?? null
       }))
@@ -90418,8 +94419,8 @@ function build(inputs, turnLog) {
         // daemon.log with its cause — the operator's only record of why a load
         // ran, and whether a save was picked up cleanly, kept rendering
         // last-known-good behind an error, or resolved to a different file.
-        onReload: (entry, sessions, cause, settled3) => {
-          log("info", configLoadedLine(entry, cause, settled3));
+        onReload: (entry, sessions, cause, settled2) => {
+          log("info", configLoadedLine(entry, cause, settled2));
           for (const sessionId2 of sessions)
             feeds.wake(sessionId2, "reload", time.tick);
         },
@@ -90750,18 +94751,18 @@ var import_node_string_decoder = __toESM(require_string_decoder(), 1);
 init_globals();
 init_timers();
 function clockOver(source, report2) {
-  const settle3 = (task, settled3) => void Promise.resolve(settled3).catch(
+  const settle3 = (task, settled2) => void Promise.resolve(settled2).catch(
     (thrown2) => report2(task, thrown2, source.now())
   );
   const run2 = (task, fire) => () => {
-    let settled3;
+    let settled2;
     try {
-      settled3 = fire();
+      settled2 = fire();
     } catch (thrown2) {
       report2(task, thrown2, source.now());
       return;
     }
-    settle3(task, settled3);
+    settle3(task, settled2);
   };
   return {
     now: () => source.now(),
@@ -90775,13 +94776,13 @@ function clockOver(source, report2) {
     },
     defer: (task, fire) => source.turn(run2(task, fire)),
     detach: (task, fire) => {
-      let settled3;
+      let settled2;
       try {
-        settled3 = fire();
+        settled2 = fire();
       } catch (thrown2) {
-        settled3 = Promise.reject(thrown2);
+        settled2 = Promise.reject(thrown2);
       }
-      settle3(task, settled3);
+      settle3(task, settled2);
     },
     failed: (task, thrown2) => settle3(task, Promise.reject(thrown2))
   };
@@ -91137,7 +95138,7 @@ function track(state, work) {
   return entry;
 }
 function admit(state, category, signal) {
-  const refusal2 = refusalOf(state, category, signal);
+  const refusal2 = refusalOf2(state, category, signal);
   if (refusal2 !== null) {
     state.scope.stats?.onRefused(category);
     if (refusal2.reason === "rate-limited")
@@ -91147,7 +95148,7 @@ function admit(state, category, signal) {
   state.lastStartAt.set(category, state.scope.clock.monotonic());
   return null;
 }
-function refusalOf(state, category, signal) {
+function refusalOf2(state, category, signal) {
   if (state.scope.signal.aborted) return refusedAsAborted(state.scope.signal);
   if (signal?.aborted) return refusedAsAborted(signal);
   const gate2 = checkRateLimit(
@@ -91218,7 +95219,7 @@ function spawnLifeline(state) {
   pipe.on("error", (err) => lose(state, line, `pipe failed: ${err.message}`));
   clock.detach(
     "lifeline close",
-    () => track(state, new Promise((closed) => line.once("close", closed)))
+    () => track(state, new Promise((closed2) => line.once("close", closed2)))
   );
   line.unref();
   pipe.unref();
@@ -91349,10 +95350,10 @@ function launchChannel(state, opts) {
     state,
     launchPiped(state, opts, {
       read: (s, category, stream, ends, which) => relay(s, category, stream, ends, opts.heard[which]),
-      opened: (opened, spawned) => {
-        input = opened;
+      opened: (opened2, spawned) => {
+        input = opened2;
         pid2 = spawned;
-        opened?.on("error", () => {
+        opened2?.on("error", () => {
         });
       }
     })
@@ -91437,7 +95438,7 @@ async function launchPiped(state, opts, pipes) {
       "stderr"
     );
     const output = () => ({ stdout: stdout2.take(), stderr: stderr2.take() });
-    let settled3 = false;
+    let settled2 = false;
     let timer = null;
     let killTimer = null;
     let groupEndTimer = null;
@@ -91449,8 +95450,8 @@ async function launchPiped(state, opts, pipes) {
       state.inFlight.delete(onAbort);
     };
     const finish = (deliver2) => {
-      if (settled3) return;
-      settled3 = true;
+      if (settled2) return;
+      settled2 = true;
       timer?.();
       killTimer?.();
       groupEndTimer?.();
@@ -91495,7 +95496,7 @@ async function launchPiped(state, opts, pipes) {
     };
     const concludeWithGroup = () => conclude(child.exitCode, child.signalCode);
     const concludeNextTurn = () => {
-      if (!settled3)
+      if (!settled2)
         concludeTurn ??= clock.defer(tasks.conclude, concludeWithGroup);
     };
     const groupEnded = () => {
@@ -91506,7 +95507,7 @@ async function launchPiped(state, opts, pipes) {
     };
     if (group !== void 0) {
       const awaitGroupEnd = (delayMs) => {
-        if (settled3 || guarded === void 0) return;
+        if (settled2 || guarded === void 0) return;
         if (spawner.groupGone(group)) {
           groupEnded();
           return;
@@ -91518,7 +95519,7 @@ async function launchPiped(state, opts, pipes) {
         );
       };
       afterExit(tasks.groupEnd, () => {
-        if (settled3) return;
+        if (settled2) return;
         if (terminated !== null) awaitGroupEnd(GROUP_END_POLL_MIN_MS);
         else
           groupEndTimer = clock.defer(
@@ -92131,8 +96132,8 @@ function transitForm(link) {
   );
 }
 function unprovenLink(signed) {
-  const mark = isBarLink(signed) ? signed.lastIndexOf(LINK_MAC_MARK) : -1;
-  return mark === -1 ? signed : signed.slice(0, mark);
+  const mark2 = isBarLink(signed) ? signed.lastIndexOf(LINK_MAC_MARK) : -1;
+  return mark2 === -1 ? signed : signed.slice(0, mark2);
 }
 function linkMac(key, link) {
   return base64url(
@@ -92150,13 +96151,13 @@ function signLinkWith(key, id2, link, source) {
   return `${issued}${LINK_PROOF_SEPARATOR}${linkMac(key, issued)}`;
 }
 function openLinkWith(key, own2, signed) {
-  const mark = signed.lastIndexOf(LINK_MAC_MARK);
-  if (mark === -1)
+  const mark2 = signed.lastIndexOf(LINK_MAC_MARK);
+  if (mark2 === -1)
     return {
       kind: "failed",
       reason: "the link carries no signature: the bar did not draw it, or drew it before its links were signed"
     };
-  const [signer, ...source] = signed.slice(mark + 1).split(LINK_PROOF_SEPARATOR);
+  const [signer, ...source] = signed.slice(mark2 + 1).split(LINK_PROOF_SEPARATOR);
   const mac = source.pop();
   if (signer === void 0 || mac === void 0 || !isLinkKeyId(signer))
     return {
@@ -92179,14 +96180,14 @@ function openLinkWith(key, own2, signed) {
       kind: "failed",
       reason: "the link's signature does not match what it carries: it was changed after the bar drew it"
     };
-  const href = signed.slice(0, mark);
+  const href = signed.slice(0, mark2);
   if (source.length === 0) return { kind: "ok", value: { href } };
-  const [version, name, encoded] = source;
-  if (source.length !== 3 || version !== SOURCE_VERSION || name === void 0 || encoded === void 0)
+  const [version, name, encoded2] = source;
+  if (source.length !== 3 || version !== SOURCE_VERSION || name === void 0 || encoded2 === void 0)
     return { kind: "failed", reason: "the link has an unknown frame source" };
   try {
     const renderer = rendererNameOf(name);
-    const session = parseSessionId(JSON.parse(decodeURIComponent(encoded)));
+    const session = parseSessionId(JSON.parse(decodeURIComponent(encoded2)));
     return session.ok ? {
       kind: "ok",
       value: { href, source: { renderer, session: session.id } }
@@ -93357,7 +97358,7 @@ function answerPending(source, outcome) {
 function currentOf(source) {
   return source.reading.get();
 }
-function waitWithin(task, work, ms, clock, closing) {
+function waitWithin(task, work, ms, clock, closing2) {
   const wait = new AbortController();
   const end = (why) => () => wait.abort(why);
   const clear = clock.after(task, Math.max(0, ms), end("deadline"));
@@ -93366,8 +97367,8 @@ function waitWithin(task, work, ms, clock, closing) {
       "abort",
       () => resolve2({ end: wait.signal.reason })
     );
-    closing.addEventListener("abort", end("closed"), { signal: wait.signal });
-    if (closing.aborted) end("closed")();
+    closing2.addEventListener("abort", end("closed"), { signal: wait.signal });
+    if (closing2.aborted) end("closed")();
     let working;
     try {
       working = work(wait.signal);
@@ -94822,7 +98823,7 @@ var msOf2 = (ms) => ms === null ? "-" : `${ms}ms`;
 function recorded(facts, delivered) {
   facts.push(...delivered.record);
 }
-async function answerStatusline(host, publish, collector, clock, closing, locate, arrived2, environment2, id2, recipient, facts) {
+async function answerStatusline(host, publish, collector, clock, closing2, locate, arrived2, environment2, id2, recipient, facts) {
   const { req, error: checkoutError } = located(arrived2, locate);
   const session = req.hookData.session_id;
   const settledPresents = /* @__PURE__ */ new WeakSet();
@@ -94845,8 +98846,8 @@ async function answerStatusline(host, publish, collector, clock, closing, locate
     return failed2(host, failure2, statedSoFar());
   }
   async function answered() {
-    const unlessClosing = (event) => () => closing.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event };
-    const abandoned = () => !closing.aborted && recipient.gone();
+    const unlessClosing = (event) => () => closing2.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event };
+    const abandoned = () => !closing2.aborted && recipient.gone();
     const worldState = collector.requested(req, environment2);
     const release3 = collector.referenceSession(session);
     let configured;
@@ -94940,19 +98941,19 @@ async function answerStatusline(host, publish, collector, clock, closing, locate
           (signal) => collector.moved(session, awaiting.seq, signal),
           left,
           clock,
-          closing
+          closing2
         );
         waited += elapsedMs(clock, waitFrom);
-        const closed = () => {
+        const closed2 = () => {
           settle3(turn, answer2, "the daemon closed");
           return ended({ kind: "closed", turn });
         };
-        if (wait.end === "closed") return closed();
+        if (wait.end === "closed") return closed2();
         if (wait.end === "deadline")
           return answersAfterWait({ kind: "deadline", turn, answer: answer2 });
         switch (wait.value.kind) {
           case "aborted":
-            if (closing.aborted) return closed();
+            if (closing2.aborted) return closed2();
             return answersAfterWait({ kind: "deadline", turn, answer: answer2 });
           case "gone":
             return answersAfterWait({ kind: "gone", turn, answer: answer2 });
@@ -95528,10 +99529,10 @@ function parseClick(url, links) {
       kind: "refused",
       problem: `expected a ${URL_SCHEME}:// link, got: ${url}`
     };
-  const opened = links.openLink(url);
-  if (opened.kind === "failed")
-    return { kind: "refused", problem: opened.reason };
-  const { href, source } = opened.value;
+  const opened2 = links.openLink(url);
+  if (opened2.kind === "failed")
+    return { kind: "refused", problem: opened2.reason };
+  const { href, source } = opened2.value;
   const link = parseHandlerUrl(href);
   if (!link.ok) return { kind: "refused", problem: link.problem };
   try {
@@ -95747,9 +99748,9 @@ var Observations = class {
   pending = new SingleFlight();
   recent = /* @__PURE__ */ new Map();
   async read(path34, range, read3) {
-    const stamp2 = statStamp(path34);
-    if (stamp2 === "") return observedValue(await read3());
-    const key = `${stamp2}|${range}`;
+    const stamp = statStamp(path34);
+    if (stamp === "") return observedValue(await read3());
+    const key = `${stamp}|${range}`;
     const recent = this.recent.get(key);
     if (recent !== void 0) {
       putNewest(this.recent, key, recent);
@@ -95757,14 +99758,14 @@ var Observations = class {
     }
     const { observed: observed2, originalPath } = await this.pending.run(key, async () => {
       const observed3 = await read3();
-      if (observed3.kind === "ok" && observed3.value.stamp === stamp2 && observed3.value.bytes <= FOLD_WINDOW_BYTES) {
+      if (observed3.kind === "ok" && observed3.value.stamp === stamp && observed3.value.bytes <= FOLD_WINDOW_BYTES) {
         putNewest(this.recent, key, observed3.value.value);
         evictedPast(this.recent, TRANSCRIPT_FS_CONCURRENCY);
       }
       return { observed: observed3, originalPath: path34 };
     });
     return observedValue(
-      originalPath === path34 || observed2.kind === "ok" && observed2.value.stamp === stamp2 ? observed2 : await read3()
+      originalPath === path34 || observed2.kind === "ok" && observed2.value.stamp === stamp ? observed2 : await read3()
     );
   }
 };
@@ -95799,9 +99800,9 @@ function readTailText(path34, maxBytes) {
   return tails.read(path34, String(maxBytes), async () => {
     const read3 = await readTail(path34, maxBytes);
     if (read3.kind !== "ok") return read3;
-    const { stamp: stamp2, fromStart, buf } = read3.value;
+    const { stamp, fromStart, buf } = read3.value;
     return ok({
-      stamp: stamp2,
+      stamp,
       bytes: buf.length,
       value: { text: buf.toString("utf8"), fromStart }
     });
@@ -95816,7 +99817,7 @@ async function readWholeLines(path34, prior, until2, window2) {
       return failed(`readAppended ${path34}: not a regular file`, "read");
     const size = Number(st.size);
     const ino = Number(st.ino);
-    const stamp2 = transcriptVersion(st);
+    const stamp = transcriptVersion(st);
     const reset = prior !== void 0 && (ino !== prior.ino || size < prior.offset);
     const start = reset || prior === void 0 ? 0 : prior.offset;
     const end = reset || until2 === void 0 ? size : Math.min(size, until2);
@@ -95854,7 +99855,7 @@ async function readWholeLines(path34, prior, until2, window2) {
       // still be unread; otherwise the read saw everything up to its end.
       atEnd: !complete || (longLine > 0 ? start + bytes >= end : reached >= end || shortRead),
       size,
-      stamp: stamp2,
+      stamp,
       ino,
       reset,
       longLine
@@ -95947,9 +99948,9 @@ function recordingCommandOf(value) {
 
 // src/daemon/reply.ts
 var toldAtOnce = (urlV, verdict, land) => awaitsVerdict(urlV) ? { when: "at-once", verdict, land } : { when: "never", land };
-function replyOf(resp, exitAfterFlush = null, settled3 = NOTHING_TO_SETTLE) {
+function replyOf(resp, exitAfterFlush = null, settled2 = NOTHING_TO_SETTLE) {
   const { sent, frame: frame2, unsent } = framedResponse(resp);
-  return { resp: sent, frame: frame2, unsent, exitAfterFlush, settled: settled3 };
+  return { resp: sent, frame: frame2, unsent, exitAfterFlush, settled: settled2 };
 }
 var stay = (resp) => replyOf(resp);
 function renderRecord(rendered) {
@@ -96411,7 +100412,7 @@ async function rendererPanel({
   ask: ask2,
   process: state,
   mailbox
-}, limits, clock, closing) {
+}, limits, clock, closing2) {
   return {
     name,
     process: memoryPanelOf(state, limits),
@@ -96419,17 +100420,17 @@ async function rendererPanel({
     stats: state.kind === "not-running" ? {
       kind: "failed",
       reason: `not asked: it is not running: ${state.why}`
-    } : await askedWithin(name, ask2, clock, closing)
+    } : await askedWithin(name, ask2, clock, closing2)
   };
 }
-async function askedWithin(name, ask2, clock, closing) {
+async function askedWithin(name, ask2, clock, closing2) {
   try {
     const waited = await waitWithin(
       `renderer ${name} stats wait`,
       ask2,
       RENDERER_STATS_WAIT_MS,
       clock,
-      closing
+      closing2
     );
     switch (waited.end) {
       case "answered":
@@ -96670,10 +100671,10 @@ async function handleClick(parts, {
     desktop
   };
 }
-function apartDesktop(settled3) {
+function apartDesktop(settled2) {
   const desktop = [];
   const answered = [];
-  for (const outcome of settled3)
+  for (const outcome of settled2)
     if (outcome.kind === "desktop") desktop.push(outcome.act);
     else answered.push(outcome);
   return { desktop, answered };
@@ -96734,7 +100735,7 @@ function sameStamp(a, b) {
 function makeBinaryWatch(opts) {
   const { targets, intervalMs, stat: stat3, exit: exit2, log, clock } = opts;
   const boot = targets.map((path34) => ({ path: path34, stamp: mtimeOf(path34, stat3) }));
-  const watched = boot.filter(({ stamp: stamp2 }) => stamp2.kind !== "failed");
+  const watched = boot.filter(({ stamp }) => stamp.kind !== "failed");
   let stopSampling = null;
   let ended = false;
   const end = () => {
@@ -96743,13 +100744,13 @@ function makeBinaryWatch(opts) {
   };
   const sample = () => {
     if (ended) return;
-    for (const { path: path34, stamp: stamp2 } of watched) {
+    for (const { path: path34, stamp } of watched) {
       const now3 = mtimeOf(path34, stat3);
       if (now3.kind === "failed") {
         log("warn", `binary stat failed (${path34}): ${now3.reason}`);
         continue;
       }
-      if (!sameStamp(stamp2, now3)) {
+      if (!sameStamp(stamp, now3)) {
         const what = `binary ${now3.kind === "absent" ? "gone" : "changed"} (${path34})`;
         log("info", `${what}; shutting down`);
         end();
@@ -96760,11 +100761,11 @@ function makeBinaryWatch(opts) {
   };
   return {
     arm() {
-      for (const { path: path34, stamp: stamp2 } of boot) {
-        if (stamp2.kind === "failed") {
+      for (const { path: path34, stamp } of boot) {
+        if (stamp.kind === "failed") {
           log(
             "warn",
-            `binary stat failed at boot (${path34}): ${stamp2.reason}; not watched`
+            `binary stat failed at boot (${path34}): ${stamp.reason}; not watched`
           );
         }
       }
@@ -97967,10 +101968,10 @@ function entryOf3(parsed2) {
   };
 }
 function jsonLine(line) {
-  const trimmed = line.trim();
-  if (!trimmed) return { kind: "blank" };
+  const trimmed2 = line.trim();
+  if (!trimmed2) return { kind: "blank" };
   try {
-    const value = JSON.parse(trimmed);
+    const value = JSON.parse(trimmed2);
     return typeof value === "object" && value !== null && !Array.isArray(value) ? { kind: "object", value } : { kind: "unparsed", reason: "is not a JSON object" };
   } catch (parseError) {
     return {
@@ -98062,10 +102063,10 @@ init_globals();
 var DayLedgersDraft = class _DayLedgersDraft {
   days = /* @__PURE__ */ new Map();
   // The ledgers of `from` on days at or after `keep` (day keys sort as dates).
-  static keeping(from, keep) {
+  static keeping(from, keep2) {
     const draft = new _DayLedgersDraft();
     for (const [day, ledger] of from) {
-      if (day < keep) continue;
+      if (day < keep2) continue;
       draft.days.set(day, {
         responses: new Map(ledger.responses),
         unnamed: { ...ledger.unnamed }
@@ -98145,14 +102146,14 @@ function responseOf(entry) {
   const id2 = entry.message?.id;
   return id2 === void 0 ? void 0 : `${id2}:${entry.raw.requestId ?? ""}`;
 }
-async function foldFile(state, entries2, prices, keep, calendar) {
+async function foldFile(state, entries2, prices, keep2, calendar) {
   let table;
   let count = state.entries;
   let cost = state.cost;
   let turnOpen = state.turnOpen;
   let last2 = state.response;
   const breakdown = { ...state.breakdown };
-  const days = DayLedgersDraft.keeping(state.days, keep);
+  const days = DayLedgersDraft.keeping(state.days, keep2);
   for (const entry of entries2) {
     turnOpen = turnOpenAfter(turnOpen, entry);
     const u = entry.message?.usage;
@@ -98168,7 +102169,7 @@ async function foldFile(state, entries2, prices, keep, calendar) {
     breakdown.cacheCreation += u.cache_creation_input_tokens || 0;
     breakdown.cacheRead += u.cache_read_input_tokens || 0;
     const key = calendar.dayKey(new Date(entry.timestamp));
-    if (key < keep) continue;
+    if (key < keep2) continue;
     days.record(key, response, {
       cost: priced,
       input: u.input_tokens || 0,
@@ -98357,10 +102358,10 @@ var SessionUsageStore = class {
     let refresh2 = null;
     const once2 = () => {
       if (refresh2 !== null) return refresh2;
-      const stamp2 = statStamp(transcriptPath);
+      const stamp = statStamp(transcriptPath);
       refresh2 = {
-        stamp: stamp2,
-        record: this.refreshed(sessionId2, transcriptPath, stamp2, by)
+        stamp,
+        record: this.refreshed(sessionId2, transcriptPath, stamp, by)
       };
       return refresh2;
     };
@@ -98397,11 +102398,11 @@ var SessionUsageStore = class {
   }
   // A refresh's ingest of its session, whose outcome the session's slot keeps
   // for the draws until the next one.
-  refreshed(sessionId2, transcriptPath, stamp2, by) {
-    return this.refreshFlight.run(`${sessionId2}:${stamp2}`, async () => {
+  refreshed(sessionId2, transcriptPath, stamp, by) {
+    return this.refreshFlight.run(`${sessionId2}:${stamp}`, async () => {
       const tally = { hits: 0, misses: 0 };
       const startedAt = this.clock.monotonic();
-      const record3 = await this.ingest(sessionId2, transcriptPath, tally, stamp2);
+      const record3 = await this.ingest(sessionId2, transcriptPath, tally, stamp);
       this.refreshTally.hits += tally.hits;
       this.refreshTally.misses += tally.misses;
       if (tally.misses > 0) {
@@ -98475,8 +102476,8 @@ var SessionUsageStore = class {
   // baseline without fabricating a rate. `nowMs` is the caller's single-enforcer
   // clock instant — the store never reads the clock for tok/s timing itself.
   async observed(sessionId2, refresh2, nowMs) {
-    const { stamp: stamp2, record: refreshed } = refresh2();
-    return this.speedFlight.run(`${sessionId2}:${stamp2}`, async () => {
+    const { stamp, record: refreshed } = refresh2();
+    return this.speedFlight.run(`${sessionId2}:${stamp}`, async () => {
       const record3 = await refreshed;
       if (record3.kind === "failed") {
         answer(this.hold(sessionId2).speed, record3);
@@ -98484,7 +102485,7 @@ var SessionUsageStore = class {
       }
       const slot = this.hold(sessionId2);
       const standing2 = slot.speed.get();
-      if (slot.sampledAt === stamp2 && standing2?.kind === "ok") return standing2;
+      if (slot.sampledAt === stamp && standing2?.kind === "ok") return standing2;
       const cur = record3.kind === "ok" ? speedSampleOf(
         record3.value.usage.tokenBreakdown,
         record3.value.turnOpen,
@@ -98494,7 +102495,7 @@ var SessionUsageStore = class {
       ring.push(cur);
       ring.sort((a, b) => a.atMs - b.atMs);
       if (ring.length > SPEED_RING_CAPACITY) ring.shift();
-      if (ring.at(-1) === cur) slot.sampledAt = stamp2;
+      if (ring.at(-1) === cur) slot.sampledAt = stamp;
       const observed2 = ok({ samples: [...ring] });
       answer(slot.speed, observed2);
       return observed2;
@@ -98510,9 +102511,9 @@ var SessionUsageStore = class {
   // transcript that exists but couldn't be parsed — NOT cached (only ok
   // records are stored; the next render retries, same rule as the git
   // cache). This is the single write-path of a slot's record.
-  async ingest(sessionId2, transcriptPath, tally, stamp2) {
+  async ingest(sessionId2, transcriptPath, tally, stamp) {
     const existing = this.see(sessionId2)?.record;
-    if (existing && stamp2 !== "" && existing.transcriptStamp === stamp2) {
+    if (existing && stamp !== "" && existing.transcriptStamp === stamp) {
       tally.hits++;
       return ok(existing);
     }
@@ -98520,7 +102521,7 @@ var SessionUsageStore = class {
     tally.misses++;
     let refolded;
     try {
-      refolded = await this.flight.run(`${sessionId2}:${stamp2}`, async () => {
+      refolded = await this.flight.run(`${sessionId2}:${stamp}`, async () => {
         const prior2 = this.sessions.get(sessionId2)?.record;
         return {
           prior: prior2,
@@ -98547,7 +102548,7 @@ var SessionUsageStore = class {
       return ok(record3);
     }
     if (landed === void 0) return ok(record3);
-    return this.ingest(sessionId2, transcriptPath, tally, stamp2);
+    return this.ingest(sessionId2, transcriptPath, tally, stamp);
   }
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
   // replaced in the observable map, which is the change the day sums derive
@@ -98615,7 +102616,7 @@ var SessionUsageStore = class {
     for (const line of longLineLog(agents.longLines)) this.log("info", line);
     let table;
     const prices = () => table ??= this.prices.table();
-    const keep = this.calendar.dayKey(
+    const keep2 = this.calendar.dayKey(
       new Date(this.calendar.previousMidnight(this.clock.now()))
     );
     const newFiles = /* @__PURE__ */ new Map();
@@ -98629,7 +102630,7 @@ var SessionUsageStore = class {
         filePath2,
         prior?.files.get(filePath2),
         EMPTY_FILE_FOLD,
-        (state, entries2) => foldFile(state, entries2, prices, keep, this.calendar)
+        (state, entries2) => foldFile(state, entries2, prices, keep2, this.calendar)
       );
       if (read3.kind === "failed") return read3;
       if (read3.kind === "absent") {
@@ -99309,15 +103310,15 @@ var GitService = class {
     );
     const identity3 = configIdentity(configPath);
     if (identity3 === null) return this.readRemotes(workingDir);
-    const { key, stamp: stamp2 } = identity3;
+    const { key, stamp } = identity3;
     const memo = this.remotesByConfig.get(key);
-    if (memo !== void 0 && memo.stamp === stamp2) {
+    if (memo !== void 0 && memo.stamp === stamp) {
       this.remotesByConfig.delete(key);
       this.remotesByConfig.set(key, memo);
       return memo.remotes;
     }
     const remotes = this.readRemotes(workingDir);
-    this.remotesByConfig.set(key, { stamp: stamp2, remotes });
+    this.remotesByConfig.set(key, { stamp, remotes });
     void remotes.then(
       (outcome) => {
         const held = this.remotesByConfig.get(key);
@@ -99511,8 +103512,8 @@ var TranscriptFold = class {
   async read(sessionId2, transcriptPath, by) {
     const held = this.sessions.get(sessionId2);
     const prior = held?.folded;
-    const stamp2 = statStamp(transcriptPath);
-    if (held?.folded && stamp2 !== "" && held.folded.cursor.stamp === stamp2) {
+    const stamp = statStamp(transcriptPath);
+    if (held?.folded && stamp !== "" && held.folded.cursor.stamp === stamp) {
       const { folded: folded3, answer: answer2 } = held;
       if (answer2.kind === "ok" && answer2.value === folded3.value) {
         this.sessions.touch(sessionId2);
@@ -100051,21 +104052,21 @@ var AutoCompactProvider = class {
   known = new ObservableLru(MAX_FILES);
   refreshes;
   window(settingsPath, by) {
-    const stamp2 = stampAt(settingsPath);
+    const stamp = stampAt(settingsPath);
     const known = this.known.get(settingsPath);
-    if (known !== void 0 && known.stamp === stamp2) {
+    if (known !== void 0 && known.stamp === stamp) {
       this.known.touch(settingsPath);
       return known.outcome;
     }
     const startedAt = this.clock.monotonic();
     const outcome = readAutoCompactWindow(settingsPath);
     this.refreshes.recorded(
-      `path=${valueOf(settingsPath)} stamp=${valueOf(stamp2)}`,
+      `path=${valueOf(settingsPath)} stamp=${valueOf(stamp)}`,
       by,
       outcome,
       elapsedMs(this.clock, startedAt)
     );
-    this.known.set(settingsPath, { stamp: stamp2, outcome });
+    this.known.set(settingsPath, { stamp, outcome });
     return outcome;
   }
   // The window as the last refresh left it, for a draw: the file is not
@@ -100130,14 +104131,14 @@ var CacheExpiryProvider = class {
   refreshes;
   // The session's refresh, which its transcript's watch and period make.
   async refresh(sessionId2, transcriptPath, by) {
-    const stamp2 = statStamp(transcriptPath);
+    const stamp = statStamp(transcriptPath);
     const prior = this.known.get(sessionId2);
-    if (prior !== void 0 && stamp2 !== "" && prior.stamp === stamp2 && prior.outcome.kind !== "failed") {
+    if (prior !== void 0 && stamp !== "" && prior.stamp === stamp && prior.outcome.kind !== "failed") {
       this.known.touch(sessionId2);
       return prior.outcome;
     }
-    const outcome = await this.read(sessionId2, transcriptPath, stamp2, by);
-    this.known.set(sessionId2, { stamp: stamp2, outcome });
+    const outcome = await this.read(sessionId2, transcriptPath, stamp, by);
+    this.known.set(sessionId2, { stamp, outcome });
     return outcome;
   }
   // The expiry as the session's last refresh left it, for a draw.
@@ -100148,11 +104149,11 @@ var CacheExpiryProvider = class {
     const { refreshes, failures, abandoned, lastMs } = this.refreshes.record();
     return { entries: this.known.size, refreshes, failures, abandoned, lastMs };
   }
-  async read(sessionId2, transcriptPath, stamp2, by) {
+  async read(sessionId2, transcriptPath, stamp, by) {
     const startedAt = this.clock.monotonic();
     const outcome = await cacheExpiresAt(transcriptPath);
     this.refreshes.recorded(
-      `sid=${valueOf(sessionId2)} stamp=${valueOf(stamp2)}`,
+      `sid=${valueOf(sessionId2)} stamp=${valueOf(stamp)}`,
       by,
       outcome,
       elapsedMs(this.clock, startedAt)
@@ -101768,14 +105769,14 @@ function physFootprintsOf(text6) {
   const unnamed = [];
   let header = null;
   let pid2 = null;
-  let opened = false;
+  let opened2 = false;
   for (const line of text6.split("\n")) {
     if (/^=+$/.test(line)) {
-      if (!opened) [header, pid2] = [null, null];
-      opened = !opened;
+      if (!opened2) [header, pid2] = [null, null];
+      opened2 = !opened2;
       continue;
     }
-    if (opened) {
+    if (opened2) {
       const named2 = /^\S.*\[(\d+)\]:/.exec(line);
       [header, pid2] = [line, named2 === null ? null : Number(named2[1])];
       continue;
@@ -101861,7 +105862,7 @@ function breachArtifactOf(base) {
 }
 function makeLimits(deps) {
   const limit = deps.limitBytes;
-  const keep = deps.snapshotsKeep ?? HEAP_SNAPSHOT_KEEP;
+  const keep2 = deps.snapshotsKeep ?? HEAP_SNAPSHOT_KEEP;
   let triggered = false;
   let latest = /* @__PURE__ */ new Map();
   let inFlight = null;
@@ -101980,7 +105981,7 @@ function makeLimits(deps) {
     await attempt3(deps.log, "artifact rotation", async () => {
       for (const { artifacts } of evicted(
         postMortemsOf(deps.listArtifacts()),
-        keep
+        keep2
       )) {
         for (const file of Object.values(artifacts)) {
           await attempt3(
@@ -102065,14 +106066,14 @@ function readingFields(read3, limit) {
   ];
 }
 function identityOf2(process, at, pid2) {
-  const stamp2 = new Date(at).toISOString().replace(/[:.]/g, "-");
-  return [stamp2, ...nameOf(process), String(pid2)].join("-");
+  const stamp = new Date(at).toISOString().replace(/[:.]/g, "-");
+  return [stamp, ...nameOf(process), String(pid2)].join("-");
 }
 var STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-/;
 function breachedOf(identity3) {
-  const stamp2 = STAMP.exec(identity3);
-  if (stamp2 === null) return null;
-  const words3 = identity3.slice(stamp2[0].length).split("-");
+  const stamp = STAMP.exec(identity3);
+  if (stamp === null) return null;
+  const words3 = identity3.slice(stamp[0].length).split("-");
   const pid2 = words3.pop();
   if (pid2 === void 0 || !/^\d+$/.test(pid2)) return null;
   if (words3.length === 0 || words3.join("-") === "host") return { kind: "host" };
@@ -102080,11 +106081,11 @@ function breachedOf(identity3) {
   const renderer = kind === "renderer" ? parsedRendererName(name.join("-")) : null;
   return renderer === null ? null : { kind: "renderer", name: renderer };
 }
-function evicted(postMortems, keep) {
+function evicted(postMortems, keep2) {
   const seen = { host: 0, other: 0 };
   return postMortems.filter(({ process }) => {
     const pool = process.kind === "host" ? "host" : "other";
-    return seen[pool]++ >= keep;
+    return seen[pool]++ >= keep2;
   });
 }
 async function attempt3(log, what, body) {
@@ -102311,37 +106312,37 @@ function gitFactsOf({ pullRequest: _pullRequest, ...git }) {
 }
 function assembleFacts(prior, session, readings, daemon2, at, windowIssue) {
   const { lanes } = readings;
-  const stamp2 = (held2, reading) => restamp(held2, reading, at);
+  const stamp = (held2, reading) => restamp(held2, reading, at);
   const held = prior?.builtins;
   const builtins = {
-    session: stamp2(held?.session, lanes.usage),
-    today: stamp2(held?.today, readings.today),
-    speed: stamp2(held?.speed, lanes.speed),
-    context: stamp2(held?.context, lanes.context),
-    metrics: stamp2(held?.metrics, lanes.metrics),
-    activity: stamp2(held?.activity, lanes.activity),
-    cache: stamp2(held?.cache, lanes.cache),
-    autocompact: stamp2(held?.autocompact, lanes.autoCompact),
-    git: stamp2(held?.git, over(lanes.git, gitFactsOf)),
-    pr: stamp2(held?.pr, prOf(lanes.git)),
-    tmux: stamp2(
+    session: stamp(held?.session, lanes.usage),
+    today: stamp(held?.today, readings.today),
+    speed: stamp(held?.speed, lanes.speed),
+    context: stamp(held?.context, lanes.context),
+    metrics: stamp(held?.metrics, lanes.metrics),
+    activity: stamp(held?.activity, lanes.activity),
+    cache: stamp(held?.cache, lanes.cache),
+    autocompact: stamp(held?.autocompact, lanes.autoCompact),
+    git: stamp(held?.git, over(lanes.git, gitFactsOf)),
+    pr: stamp(held?.pr, prOf(lanes.git)),
+    tmux: stamp(
       held?.tmux,
       over(lanes.tmuxSession, (name) => ({ session: name }))
     ),
-    hostName: stamp2(held?.hostName, lanes.hostName),
-    hostUser: stamp2(held?.hostUser, lanes.hostUser)
+    hostName: stamp(held?.hostName, lanes.hostName),
+    hostUser: stamp(held?.hostUser, lanes.hostUser)
   };
   const sources = Object.fromEntries(
     [...lanes.sources].map(([name, reading]) => [
       name,
-      stamp2(prior?.sources[name], reading)
+      stamp(prior?.sources[name], reading)
     ])
   );
   const runs = Object.fromEntries(
     [...lanes.runs].map(([digest2, observation]) => {
       const { reading, fault } = observation;
       const held2 = prior?.runs[digest2];
-      const fact = stamp2(held2?.reading, reading);
+      const fact = stamp(held2?.reading, reading);
       const privateOutput = isEnvironmentOutput(observation);
       return [
         digest2,
@@ -102352,7 +106353,7 @@ function assembleFacts(prior, session, readings, daemon2, at, windowIssue) {
   const env2 = Object.fromEntries(
     [...lanes.env].map(([name, reading]) => [
       name,
-      stamp2(prior && ownValue(prior.env, name), reading)
+      stamp(prior && ownValue(prior.env, name), reading)
     ])
   );
   const transcriptLosses = readings.losses;
@@ -102397,7 +106398,7 @@ var import_node_path20 = __toESM(require_path_browserify(), 1);
 var MIN_SHELL_TTL_MS = 500;
 function judgeRun(run2) {
   const parser = parserOf(run2.identity.parse);
-  const reason = typeof parser === "string" ? parser : refusalOf2(run2);
+  const reason = typeof parser === "string" ? parser : refusalOf3(run2);
   return reason === null ? {
     kind: "accepted",
     digest: run2.digest,
@@ -102414,7 +106415,7 @@ function parserOf(parse3) {
       return jsonDocumentParser;
   }
 }
-function refusalOf2({ identity: { read: read3, refresh: refresh2 } }) {
+function refusalOf3({ identity: { read: read3, refresh: refresh2 } }) {
   return (read3.kind === "file" ? absolute("file.path", read3.path) : null) ?? (refresh2.kind === "watch_file" ? absolute("cache.watch_file", refresh2.path) : null) ?? (read3.kind === "shell" && refresh2.kind === "ttl" && refresh2.durationMs < MIN_SHELL_TTL_MS ? `a shell source's cache.ttl must be at least ${MIN_SHELL_TTL_MS}ms, got ${refresh2.durationMs}ms` : null);
 }
 function absolute(where, path34) {
@@ -102502,9 +106503,9 @@ var Collector = class {
     const document = runInAction(() => {
       const held = this.records.get(sessionId2);
       if (held === void 0) {
-        const opened = this.open(sessionId2, request2);
-        this.records.set(sessionId2, opened);
-        return opened.stamped.document;
+        const opened2 = this.open(sessionId2, request2);
+        this.records.set(sessionId2, opened2);
+        return opened2.stamped.document;
       }
       held.active = true;
       const { phase } = held;
@@ -102885,8 +106886,8 @@ function ownerOf(watched) {
   return found2;
 }
 var failedFeed = (refusal2) => {
-  const encoded = { json: JSON.stringify(refusal2) };
-  return { answer: () => encoded, failure: encoded.json };
+  const encoded2 = { json: JSON.stringify(refusal2) };
+  return { answer: () => encoded2, failure: encoded2.json };
 };
 function covers(prior, offered) {
   if (prior.json !== offered.json) return false;
@@ -103170,55 +107171,55 @@ var FrameFeeds = class {
   }
   // The frames a renderer's turn drew: each kept as its session's last, and
   // sent to each of its subscribers whose lane's answer it changed.
-  took(renderer, frames, settled3) {
+  took(renderer, frames, settled2) {
     for (const pushed of frames) {
       const { session, frame: frame2 } = pushed;
       const watched = this.watched.get(session);
       if (watched === void 0) {
-        settled3(pushed, false);
+        settled2(pushed, false);
         continue;
       }
-      let encoded;
+      let encoded2;
       let drawn = frame2.kind === "drawn";
       try {
-        encoded = encodeFeed(frame2, this.deps.publishFrame, {
+        encoded2 = encodeFeed(frame2, this.deps.publishFrame, {
           renderer,
           session
         });
-        for (const { lane } of watched.followers.keys()) encoded.answer(lane);
+        for (const { lane } of watched.followers.keys()) encoded2.answer(lane);
       } catch (error) {
         const refused2 = renderFailed(error);
-        encoded = failedFeed(refused2);
-        if (watched.last?.failure !== encoded.failure)
+        encoded2 = failedFeed(refused2);
+        if (watched.last?.failure !== encoded2.failure)
           this.deps.log(
             "error",
             `frame sid=${JSON.stringify(session)} error=${JSON.stringify(refused2.error)}`
           );
         drawn = false;
       }
-      watched.last = encoded;
+      watched.last = encoded2;
       if (drawn) {
-        this.publish(session, watched, encoded, (ok3) => settled3(pushed, ok3));
+        this.publish(session, watched, encoded2, (ok3) => settled2(pushed, ok3));
       } else {
-        this.publish(session, watched, encoded);
-        settled3(pushed, false);
+        this.publish(session, watched, encoded2);
+        settled2(pushed, false);
       }
     }
   }
-  publish(session, watched, encoded, settled3) {
+  publish(session, watched, encoded2, settled2) {
     const subscribers = [...watched.followers.keys()];
     let remaining = subscribers.length;
     let complete = false;
-    const done = settled3 && ((delivered) => {
+    const done = settled2 && ((delivered) => {
       if (complete) return;
       if (delivered || --remaining === 0) {
         complete = true;
-        settled3(delivered);
+        settled2(delivered);
       }
     });
-    if (remaining === 0) settled3?.(false);
+    if (remaining === 0) settled2?.(false);
     for (const sub2 of subscribers)
-      this.send(session, watched, sub2, encoded, done);
+      this.send(session, watched, sub2, encoded2, done);
   }
   // Keep the published feed counters for the legacy pane-session wire query.
   notePaneLookup(session) {
@@ -103280,13 +107281,13 @@ var FrameFeeds = class {
   }
   // The offered frame's answer for this lane. An identical outstanding write
   // can carry the latest candidate, but only the writer can confirm it.
-  send(session, watched, sub2, encoded, done) {
+  send(session, watched, sub2, encoded2, done) {
     const follower = watched.followers.get(sub2);
     if (follower === void 0) {
       done?.(false);
       return;
     }
-    const answer2 = encoded.answer(sub2.lane);
+    const answer2 = encoded2.answer(sub2.lane);
     let latest;
     for (const write2 of follower.writes) latest = write2;
     if (latest !== void 0 && covers(latest.answer, answer2)) {
@@ -103304,12 +107305,12 @@ var FrameFeeds = class {
     this.pushed++;
     watched.pushed++;
     const finished = (delivered) => {
-      const displayed = delivered && (sub2.presenting?.() ?? sub2.drawing());
-      if (displayed && answer2.displayedEvents !== void 0)
+      const displayed2 = delivered && (sub2.presenting?.() ?? sub2.drawing());
+      if (displayed2 && answer2.displayedEvents !== void 0)
         this.deps.acknowledgeDisplayed(answer2.displayedEvents);
       if (!follower.writes.delete(write)) return;
       if (delivered) follower.confirmed = answer2;
-      settleWrite(write, displayed);
+      settleWrite(write, displayed2);
     };
     try {
       sub2.frame(answer2.json, finished);
@@ -103763,7 +107764,7 @@ function createTmuxSourceEdges(launcher, watchers) {
 
 // src/daemon/tmux-source-authority.ts
 var claimKey = ({ sid, parentPid, configDir }) => JSON.stringify([sid, parentPid, configDir]);
-var describe3 = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
+var describe2 = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
 var MAX_PENDING_CLAIMS = 256;
 var TmuxSourceAuthority = class {
   constructor(deps) {
@@ -103891,7 +107892,7 @@ var TmuxSourceAuthority = class {
     this.changed(held).catch((error) => {
       this.deps.log(
         "error",
-        `source ${describe3(held.source)}: ${failureOf(error).message}`
+        `source ${describe2(held.source)}: ${failureOf(error).message}`
       );
     });
   }
@@ -103932,7 +107933,7 @@ var TmuxSourceAuthority = class {
           if (held.reason !== proof.reason)
             this.deps.log(
               "warn",
-              `source ${describe3(held.source)}: ${proof.reason}`
+              `source ${describe2(held.source)}: ${proof.reason}`
             );
           held.reason = proof.reason;
         } else {
@@ -104519,7 +108520,7 @@ var SOURCE_PANE_CLOSED = 66;
 
 // src/renderer-interface/wire.ts
 init_globals();
-var RENDERER_WIRE_VERSION = 27;
+var RENDERER_WIRE_VERSION = 28;
 function lineSplitter(heard) {
   let rest2 = "";
   return {
@@ -104776,13 +108777,13 @@ var WindowFollowers = class {
         this.active.delete(sid);
         if (this.closing) return;
         if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
-          const closed = !result.ok && result.reason === "non-zero" && result.exitCode === SOURCE_PANE_CLOSED;
+          const closed2 = !result.ok && result.reason === "non-zero" && result.exitCode === SOURCE_PANE_CLOSED;
           this.report(
             sid,
-            reason || (closed ? "Claude's tmux pane closed" : result.ok ? "Window follower exited" : whyFailed(result))
+            reason || (closed2 ? "Claude's tmux pane closed" : result.ok ? "Window follower exited" : whyFailed(result))
           );
           const inRow = follower.found ? 1 : ended + 1;
-          if (closed)
+          if (closed2)
             this.waiting.set(sid, { kind: "parked", pane, ended: inRow });
           else this.restart(sid, pane, inRow);
         }
@@ -106207,7 +110208,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         turn.kind === "threw" ? turn : { kind: "answered", event: input.event }
       );
     recordTaken("turn record", () => collector.recorded(turn.record));
-    const { settled: settled3, configFailure } = await landInSlot(
+    const { settled: settled2, configFailure } = await landInSlot(
       input.event,
       output,
       captures,
@@ -106221,7 +110222,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         ...turn,
         ...configFailure === null ? {} : { configFailure }
       },
-      settled: settled3.finally(
+      settled: settled2.finally(
         () => void recordTaken("session release", release3)
       )
     };
@@ -106319,20 +110320,20 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           reason: `not performed: ${configOutcome.reason}`
         }
       );
-      const settled4 = acted.then((outcome) => settle3(act, outcome));
-      if (outlives(act)) unawaited("act", () => settled4);
+      const settled3 = acted.then((outcome) => settle3(act, outcome));
+      if (outlives(act)) unawaited("act", () => settled3);
       else {
-        owed.push(settled4);
+        owed.push(settled3);
         before = acted;
       }
     }
-    const settled3 = Promise.all([
+    const settled2 = Promise.all([
       Promise.all(waited),
       Promise.all(reloaded),
       Promise.all(owed)
     ]).then(([caused, , own2]) => [...caused.flat(), ...own2]);
     for (const origin of unreceived) markUnreceived(origin);
-    return { settled: settled3, configFailure };
+    return { settled: settled2, configFailure };
   };
   const landConfig = (changes, answers) => {
     try {
@@ -106392,15 +110393,15 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           ({ frame: frame2 }) => frame2.kind === "drawn" ? [frame2.receipt] : []
         )
       );
-      const settled3 = ({ session, frame: frame2 }, delivered) => {
+      const settled2 = ({ session, frame: frame2 }, delivered) => {
         if (frame2.kind === "drawn" && owed.delete(frame2.receipt))
           receipt(
             { session, id: frame2.receipt },
             delivered ? null : "no subscriber took the frame"
           );
       };
-      if (recordTaken("frames", () => collector.frames(frames, settled3)) === null)
-        for (const frame2 of frames) settled3(frame2, false);
+      if (recordTaken("frames", () => collector.frames(frames, settled2)) === null)
+        for (const frame2 of frames) settled2(frame2, false);
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named2 = [];
@@ -106483,7 +110484,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         settled: Promise.resolve([{ kind: "failed", reason: made.message }])
       };
     const input = stamped(made);
-    const { received, turn, settled: settled3 } = await inSlot(
+    const { received, turn, settled: settled2 } = await inSlot(
       input,
       0,
       ACTS_ON_DAEMON,
@@ -106496,7 +110497,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         reason: turn.failure.message
       }
     ] : [];
-    const outcomes = settled3.then((outcomes2) => [...threw2, ...outcomes2]);
+    const outcomes = settled2.then((outcomes2) => [...threw2, ...outcomes2]);
     return turn.kind === "threw" && !received ? {
       kind: "unreceived",
       failure: turn.failure,
@@ -106550,14 +110551,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const settleInSlot = async (effect, outcome, slot) => {
     const input = stamped(doneOf(effect, outcome));
-    const { turn, settled: settled3 } = await inSlot(
+    const { turn, settled: settled2 } = await inSlot(
       input,
       0,
       ACTS_ON_DAEMON,
       slot.under("done")
     );
     record3(input.event, [["effect", String(effect.id)]], turn);
-    return { settled: settled3.then(() => outcome) };
+    return { settled: settled2.then(() => outcome) };
   };
   const record3 = (event, about, delivered) => {
     const session = event === null ? null : sessionOfEvent(event);
@@ -106634,17 +110635,17 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         if (!starting && startFailure !== null && made.event.kind !== "effect-done")
           return { event: null, slotted: unanswered(startFailure, queuedMs) };
         holds3(made.event.kind);
-        const slotted = await inSlot(
+        const slotted2 = await inSlot(
           stamped(made),
           queuedMs,
           actsOn,
           stages,
           made.event.kind === "click" ? made.runEvidence : void 0
         );
-        if (starting && slotted.turn.kind === "answered") restore = void 0;
+        if (starting && slotted2.turn.kind === "answered") restore = void 0;
         if (made.event.kind === "click" && restore !== void 0)
           restore = origins ?? restore;
-        return { event: made.event, slotted };
+        return { event: made.event, slotted: slotted2 };
       } finally {
         if (restore !== void 0) {
           const previous2 = restore;
@@ -106656,7 +110657,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }, at);
   };
   const taken2 = async (make, actsOn, at = "last", click2 = null, stages = UNTIMED) => {
-    const { event, slotted } = await throughSlot(
+    const { event, slotted: slotted2 } = await throughSlot(
       make,
       actsOn,
       at,
@@ -106665,7 +110666,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     );
     return {
       event,
-      turn: { ...slotted.turn, settled: await slotted.settled }
+      turn: { ...slotted2.turn, settled: await slotted2.settled }
     };
   };
   const answer2 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
@@ -106724,7 +110725,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     due: async () => {
       const {
         event,
-        slotted: { turn, settled: settled3 }
+        slotted: { turn, settled: settled2 }
       } = await throughSlot(
         () => wake.closed() ? {
           kind: "closing",
@@ -106740,7 +110741,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         ACTS_ON_DAEMON,
         "scheduled"
       );
-      unawaited("due acts", () => settled3);
+      unawaited("due acts", () => settled2);
       record3(event, [], turn);
       return turn;
     },
@@ -106841,12 +110842,12 @@ var HeldStores = class {
   // settling) stays in memory, so it never lands over the files a next
   // daemon has taken up.
   async close() {
-    const closed = await Promise.allSettled([
+    const closed2 = await Promise.allSettled([
       this.sessions.close(),
       this.history.close()
     ]);
     throwAll(
-      closed.flatMap((c) => c.status === "rejected" ? [c.reason] : [])
+      closed2.flatMap((c) => c.status === "rejected" ? [c.reason] : [])
     );
   }
 };
@@ -107838,9 +111839,9 @@ var ConfigText = class {
   held = /* @__PURE__ */ new Map();
   bytes = 0;
   read(file) {
-    return this.open(file, (opened) => {
-      const key = identityKey(opened.observed);
-      const entry = polledEntryOf(opened.observed);
+    return this.open(file, (opened2) => {
+      const key = identityKey(opened2.observed);
+      const entry = polledEntryOf(opened2.observed);
       const held = this.held.get(key);
       if (held !== void 0) {
         this.held.delete(key);
@@ -107850,9 +111851,9 @@ var ConfigText = class {
         }
         this.bytes -= held.bytes;
       }
-      const text6 = opened.text();
+      const text6 = opened2.text();
       const bytes = text6.length * 2;
-      if (bytes <= MAX_BYTES2 && polledEntryOf(opened.stat()) === entry) {
+      if (bytes <= MAX_BYTES2 && polledEntryOf(opened2.stat()) === entry) {
         this.held.set(key, { entry, text: text6, bytes });
         this.bytes += bytes;
         for (const [oldest, entry2] of this.held) {
@@ -108893,13 +112894,13 @@ function createDaemon(inputs) {
           });
           aggregate();
         },
-        frames: (frames, settled3) => {
+        frames: (frames, settled2) => {
           const routed = frames.filter((frame2) => {
             if (nameOf4(frame2.session) === name) return true;
-            settled3(frame2, false);
+            settled2(frame2, false);
             return false;
           });
-          frameFeeds.took(name, routed, settled3);
+          frameFeeds.took(name, routed, settled2);
         },
         stored: (writes2) => stores.take(writes2),
         referenceSession: (session) => collector.referenceSession(session),
@@ -109461,10 +113462,10 @@ var DaemonLog = class {
       (resolve2, reject2) => fs_default.open(
         this.filePath,
         "a",
-        (err, opened2) => err === null ? resolve2(opened2) : reject2(err)
+        (err, opened3) => err === null ? resolve2(opened3) : reject2(err)
       )
     );
-    const opened = await new Promise(
+    const opened2 = await new Promise(
       (resolve2, reject2) => fs_default.fstat(
         fd,
         (err, stats) => err === null ? resolve2(stats) : reject2(err)
@@ -109472,8 +113473,8 @@ var DaemonLog = class {
     );
     if (this.everOpened) this.broke++;
     this.everOpened = true;
-    this.sink = { path: this.filePath, fd, id: idOf3(opened) };
-    return { held: this.sink, size: opened.size };
+    this.sink = { path: this.filePath, fd, id: idOf3(opened2) };
+    return { held: this.sink, size: opened2.size };
   }
   // One write at a time until nothing waits.
   async flush() {
@@ -111043,13 +115044,13 @@ function hookData() {
   };
 }
 async function daemon(request2) {
-  const { resp, settled: settled3 } = await pageDaemon.reply(
+  const { resp, settled: settled2 } = await pageDaemon.reply(
     request2,
     () => false,
     pageDaemon.stats.accept(),
     () => false
   );
-  settled3(TAKEN);
+  settled2(TAKEN);
   if (!resp.ok) throw new Error(`${resp.error} (${resp.code})`);
   return resp;
 }
@@ -111071,7 +115072,7 @@ async function frame(size) {
     throw new Error(`a render answered no frame: ${JSON.stringify(resp)}`);
   return parseFrame(resp.frame);
 }
-async function render2(size) {
+async function render3(size) {
   const drawn = await frame(size);
   return {
     ansi: composeBar(drawn),
@@ -111100,7 +115101,7 @@ async function click(url, size) {
   if (host.length > 0) {
     const copiesOnly = effects.every((e) => e.verb === VERB_COPY);
     const refused3 = copiesOnly ? await copy(effects.map((e) => e.args.join("/")).join("\n")) : `not sent: on a real machine this ${host.map((e) => HOST_VERBS.get(e.verb)).join(", ")}`;
-    return { ...await render2(size), refused: refused3 };
+    return { ...await render3(size), refused: refused3 };
   }
   let refused2 = null;
   try {
@@ -111108,7 +115109,7 @@ async function click(url, size) {
   } catch (e) {
     refused2 = e instanceof Error ? e.message : String(e);
   }
-  return { ...await render2(size), refused: refused2 };
+  return { ...await render3(size), refused: refused2 };
 }
 var listeners = [];
 var notify = () => {
@@ -111121,7 +115122,7 @@ var notify = () => {
 };
 var lastNotified = 0;
 var lastTick = Date.now();
-function advance(elapsed) {
+function advance2(elapsed) {
   if (t >= DURATION) {
     endedAt ??= Date.now();
     if (Date.now() - endedAt < PAUSE_AT_END_MS) return false;
@@ -111138,7 +115139,7 @@ function advance(elapsed) {
 setInterval(() => {
   const elapsed = (Date.now() - lastTick) / 1e3;
   lastTick = Date.now();
-  const stepped2 = playing && advance(elapsed);
+  const stepped2 = playing && advance2(elapsed);
   if (stepped2 || playing && Date.now() - lastNotified > 1e3) {
     lastNotified = Date.now();
     notify();
@@ -111149,7 +115150,7 @@ var transport = {
   about: `This is <a href="https://github.com/promptctl/cc-candybar">cc-candybar</a>'s own daemon, compiled for the browser and running in this page against a simulated machine. The bar replays a few turns of a Claude Code session. Every click is real: open the \u{1F36B} menu, switch themes, arrange segments.`,
   landscape: "landscape/",
   frame,
-  render: render2,
+  render: render3,
   click,
   // A new session over the bundled config: what the visitor's clicks wrote is
   // undone, and the daemon re-reads the config now, as a save's click does after it writes.
@@ -111159,7 +115160,7 @@ var transport = {
     sessionId = crypto.randomUUID();
     startAt(t);
     notify();
-    return render2(size);
+    return render3(size);
   },
   scenario: {
     steps: STEPS.map((s) => ({
