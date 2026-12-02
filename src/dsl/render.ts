@@ -14,7 +14,7 @@
 
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
-import type { ColorDepth, RichText, ThemeKey } from "@promptctl/rich-js";
+import type { ColorDepth, RichText, ColorAdjustment } from "@promptctl/rich-js";
 import { Defines, type Engine, type Template } from "@promptctl/go-template-js";
 import type { Instant } from "../utils/instant.js";
 import {
@@ -196,7 +196,7 @@ export interface CompiledConfig {
   // [LAW:dataflow-not-control-flow] EVERY preset's layout, compiled up front and
   // keyed by preset name — the render selects one by name rather than compiling
   // per session. This is the same move `styles` makes one level down (every
-  // style's ThemeKey is resolved at load; the render picks one), and it is what
+  // style's ColorAdjustment is resolved at load; the render picks one), and it is what
   // lets a per-SESSION preset pick ride a per-ENTRY compilation: one RenderCache
   // entry serves many sessions, so nothing session-shaped may be compiled here.
   // Total over `presetNames` — every selectable name, floor included — so the
@@ -245,7 +245,7 @@ export interface CompiledConfig {
   // The styles a style rule's answer is decided against, and the runtime the
   // compile's template functions read the render through — what a view's
   // slots settle outside a draw by.
-  readonly styles: Readonly<Record<string, ThemeKey>>;
+  readonly styles: Readonly<Record<string, ColorAdjustment>>;
   readonly runtime: ActionRuntime;
   // [LAW:single-enforcer] Each store this compile draws from, with the parts it
   // keeps there. A store is drawn by one compile, and releases its parts with

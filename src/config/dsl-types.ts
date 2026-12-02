@@ -15,12 +15,12 @@
 // the reverse, so that shape can be lifted out without a cycle.
 import type { ActionDecl, ResolvedActionDecl } from "./action.js";
 import type { PlacementIdentity } from "./placement-identity.js";
-// [LAW:one-source-of-truth] A style IS a rich-js ThemeKey (four numeric axes:
+// [LAW:one-source-of-truth] A style IS a rich-js ColorAdjustment (four numeric axes:
 // hueShift / chromaScale / lightnessScale / lightnessShift) — the config type
 // references the vocabulary owner's type verbatim, so a rich-js axis rename is
 // a compile error here, never silent drift. Type-only: no runtime rich-js
 // dependency enters the config layer.
-import type { ThemeKey } from "@promptctl/rich-js";
+import type { ColorAdjustment } from "@promptctl/rich-js";
 import type { Axis, DistributionName } from "../themes/decor.js";
 import type { JsonValue } from "../var-system/types.js";
 import type { SegmentGroup } from "./segment-groups.js";
@@ -406,7 +406,7 @@ export function childrenOf(node: LayoutNode): readonly LayoutNode[] {
 // nothing and only the merge got harder [LAW:no-ambient-temporal-coupling].
 // `root` and `globals` have no such problem: the root is WALKED per render (so
 // every preset's tree is compiled up front and one is selected by name, exactly
-// how every style's ThemeKey is resolved up front and one is selected by name),
+// how every style's ColorAdjustment is resolved up front and one is selected by name),
 // and globals already resolve per render into EffectiveGlobals.
 //
 // Read as a rule an author can hold: a preset may carry what the bar RESOLVES
@@ -458,11 +458,11 @@ export interface RawDslConfig {
   // The display globals edit mode stages while it is on — see DslConfig's own
   // `editGlobals` for the shape, the merge, and where it sits in the chain.
   readonly editGlobals?: Partial<Globals>;
-  // Named theme-adaptation bundles ("styles"): each is a full ThemeKey (the
+  // Named theme-adaptation bundles ("styles"): each is a full ColorAdjustment (the
   // loader normalizes absent axes to identity at parse). Applied ON TOP of the
   // active theme at render — a transform composing with every theme, selected
   // per session exactly like theme/style (session key `style`).
-  readonly styles?: Readonly<Record<string, ThemeKey>>;
+  readonly styles?: Readonly<Record<string, ColorAdjustment>>;
   // Each installed theme's default look, keyed by theme name — see DslConfig's
   // own `themeDefaults`. A file's entry is a delta over the bundled one of the
   // same name, laid over it field by field (loader/merge.ts).
@@ -497,13 +497,13 @@ export interface DslConfig {
   // template cannot smuggle an un-gated write. Empty when no config declares
   // actions — an absent `actions` key merges to `{}`.
   readonly actions: Readonly<Record<string, ActionDecl>>;
-  // [LAW:one-source-of-truth] The effective style set: name → full ThemeKey.
+  // [LAW:one-source-of-truth] The effective style set: name → full ColorAdjustment.
   // Merges by name with the bundled default (user wins per name), like
   // segments/actions/variables — so the default's `none` (the identity style and
   // the resolution floor of effectiveStyleName) is present in EVERY merged
   // config by construction. An action `{ set: …, from: "styles" }` ranges these
   // names; the derived click gate and the rendered options read this one map.
-  readonly styles: Readonly<Record<string, ThemeKey>>;
+  readonly styles: Readonly<Record<string, ColorAdjustment>>;
   // [LAW:one-source-of-truth] The effective preset set: name → config fragment.
   // Merges by name with the bundled default (user wins per name) like every
   // other section — so the default's `default` preset (the empty fragment, and

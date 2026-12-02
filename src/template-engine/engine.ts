@@ -26,7 +26,7 @@
 //    names) and asking for the current segment's background (`{{ bgOf }}`)
 //    are segment-scoped, so they arrive through `extraFuncs` from the DSL
 //    render layer, which is the only place that knows which segment is rendering.
-//  • animationFuncs: frames, stepped — the frame and the colour in progress
+//  • withAnimation: frames, stepped — the frame and the colour in progress
 //    at the draw's animation clock (rich-js), and realtimeFrames/realtimeStepped
 //    at its instant: clock factories.
 //  • ccCandybarFuncs: basename, dirname, int, string, bool, urlEncode,
@@ -41,6 +41,7 @@ import { disposeSymbol } from "../utils/dispose-symbol.js";
 import { type RegionalSettings } from "../utils/region.js";
 import {
   createEngine,
+  type EngineConfig,
   type Engine,
   type FuncMap,
   sprigDefaults,
@@ -54,14 +55,14 @@ import {
 import { RichText, type ColorDepth, type Timeline } from "@promptctl/rich-js";
 import { _isComputingDerivation } from "mobx";
 import {
-  animationFuncs,
-  readableOnFunc,
+  withAnimation,
+  ensureContrastFunc,
   richTextFuncs,
   type DrawnAt,
   type TemplateFrame,
 } from "@promptctl/rich-js/template-bindings";
 import { ccCandybarFuncs, formatterFuncs, relativeTimeFuncs } from "./funcs.js";
-import type { Clock, ClockFactory } from "./clock.js";
+import type { Clock } from "./clock.js";
 import { DATE_CLOCK_FUNCTIONS, dateFunctions } from "./datetime.js";
 import { dateOf, type Instant } from "../utils/instant.js";
 import { authoredLinks } from "../render/link-style.js";
@@ -94,10 +95,9 @@ export interface BoundClock extends Disposable {
 // timeline of the draw about to walk, for exactly as long as the returned
 // handle is held. Draws do not nest: a second bind while one is held would hand
 // the inner draw's instant to the outer's remaining reads, so it is refused.
-// [LAW:one-source-of-truth] rich-js's `stepped`, `tween` and `loop` draw no
-// cells, so the frame they are evaluated for is the only place they say when
-// what they drew changes (`TemplateFrame.onHold`); the binding keeps that, and
-// the frame's own hold is its cells' and this one's together (src/dsl/render.ts).
+// [LAW:one-source-of-truth] Emitted fragments carry their validity on the
+// cells. A template decision can affect output without emitting a fragment,
+// so the draw also collects the validity intervals reported by those decisions.
 export function bindClock(at: Instant, timeline: Timeline): BoundClock {
   if (drawing !== null) {
     throw new Error("a draw is already in progress: draws do not nest");
@@ -107,8 +107,8 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
     timeline,
     frame: {
       time: at,
-      onHold: ({ nextChange }) => {
-        bound.soonest = Math.min(bound.soonest, nextChange);
+      onValidity: ({ validUntil }) => {
+        bound.soonest = Math.min(bound.soonest, validUntil);
       },
     },
     soonest: Infinity,
@@ -153,65 +153,46 @@ const CLOCK: Clock = {
   timeline: () => drawInProgress("timeline").timeline,
 };
 
-// rich-js's `frames` and `stepped`, the animation functions the bar's
-// templates draw with, evaluated for the draw's frame and run through
-// `timeline` — the host clock itself when none is given. `tween`, `loop` and
-// `glyphs` are not registered, so a template naming one is refused as an
-// unknown function. Every one of them says when what it drew changes on the
-// host clock: `frames` and `glyphs` on the cells they stamp, the rest to the
-// frame's `onHold` (`bindClock`).
+const textConfig: EngineConfig<RichText> = {
+  fromString: (s) => new RichText(s),
+  toString: (rt) => (rt instanceof Date ? rt.toString() : rt.plain),
+  // A bare document in a template (`{{ .doc }}` for `{{ .doc.field }}`)
+  // prints as Go prints a map, instead of leaking the object into the
+  // fragments as if it were text.
+  isT: (v): v is RichText => v instanceof RichText,
+};
+
+// Both function pairs mark values for the same engine hooks. Only their
+// timeline differs: decoration runs at session speed, realtime at wall time.
+const animation = withAnimation(textConfig, CLOCK.frame, {
+  timeline: CLOCK.timeline,
+});
+const realtime = withAnimation(textConfig, CLOCK.frame);
 function animationPair(
-  frame: () => TemplateFrame,
-  timeline?: () => Timeline,
-): FuncMap {
-  const { frames, stepped } = animationFuncs(
-    frame,
-    timeline === undefined ? {} : { timeline },
-  );
-  // [LAW:no-silent-failure] A rich-js that drops either is a vocabulary the
-  // bundled bar's templates no longer load against.
+  config: EngineConfig<RichText>,
+): Required<Pick<FuncMap, "frames" | "stepped">> {
+  const { frames, stepped } = config.funcs ?? {};
   if (frames === undefined || stepped === undefined) {
-    throw new Error(
-      "rich-js's animationFuncs no longer registers frames and stepped",
-    );
+    throw new Error("rich-js did not register frames and stepped");
   }
   return { frames, stepped };
 }
-
-// The engine's own clock factories. `frames`/`stepped` are decoration, so they
-// run through the session's animation timeline, at its speed;
-// `realtimeFrames`/`realtimeStepped` are the same pair on the host clock, for a
-// readout of real time — the lane toggles' spinner, which shows frames arriving
-// at 30 a second and would read frozen at 20x (brandon-menus-sjhy.nt2)
-// [LAW:one-type-per-behavior].
-const CLOCK_FACTORIES: readonly ClockFactory[] = [
-  (clock) => animationPair(clock.frame, clock.timeline),
-  (clock) =>
-    Object.fromEntries(
-      Object.entries(animationPair(clock.frame)).map(([name, func]) => [
-        `realtime${name.replace(/^./, (c) => c.toUpperCase())}`,
-        func,
-      ]),
-    ),
-  relativeTimeFuncs,
-];
-
-function clockFuncs(factories: readonly ClockFactory[]): FuncMap {
-  return Object.assign({}, ...factories.map((factory) => factory(CLOCK)));
-}
-
-// [LAW:one-source-of-truth] The clock functions: the names the engine's own
-// clock factories return, recorded by invoking them, never a written list. A
-// template calling one is a projection, and a cache key calling one is refused
-// at load (src/config/loader/projections.ts).
+const sessionPair = animationPair(animation);
+const realtimePair = animationPair(realtime);
+const clockFunctions = {
+  ...sessionPair,
+  realtimeFrames: realtimePair.frames,
+  realtimeStepped: realtimePair.stepped,
+  ...relativeTimeFuncs(CLOCK),
+};
 export const CLOCK_FUNCTIONS: ReadonlySet<string> = new Set([
   ...DATE_CLOCK_FUNCTIONS,
-  ...Object.keys(clockFuncs(CLOCK_FACTORIES)),
+  ...Object.keys(clockFunctions),
 ]);
 
 // [LAW:one-source-of-truth] The functions that read the drawn depth: rich-js's one DrawnAt-reading
 // binding, registered from this table over richTextFuncs' own.
-const DEPTH_BINDINGS = { readableOn: readableOnFunc } as const;
+const DEPTH_BINDINGS = { readableOn: ensureContrastFunc } as const;
 
 // [LAW:single-enforcer] fromString/toString are declared once here.
 // richTextFuncs() provides the theme-independent vocabulary: painting, color
@@ -232,12 +213,9 @@ export function createCcCandybarEngine(opts: {
   const { drawnAt, extraFuncs, region } = opts;
   const depth = (): DrawnAt => ({ depth: drawnAt() });
   return createEngine<RichText>({
-    fromString: (s) => new RichText(s),
-    toString: (rt) => (rt instanceof Date ? rt.toString() : rt.plain),
-    // A bare document in a template (`{{ .doc }}` for `{{ .doc.field }}`)
-    // prints as Go prints a map, instead of leaking the object into the
-    // fragments as if it were text.
-    isT: (v): v is RichText => v instanceof RichText,
+    ...textConfig,
+    emitted: animation.emitted,
+    decided: animation.decided,
     // [LAW:no-defensive-null-guards] missing fields must throw at the boundary,
     // not silently produce "<no value>". Callers (SourceRegistry, segments)
     // depend on MissingFieldError to drive varDefault / defaultEmptyValue.
@@ -266,7 +244,7 @@ export function createCcCandybarEngine(opts: {
       ),
       // [LAW:single-enforcer] Every function that reads the time, built over
       // the one Clock.
-      ...clockFuncs(CLOCK_FACTORIES),
+      ...clockFunctions,
       // Domain-specific overrides last (wins on collision with sprig aliases).
       // [LAW:one-source-of-truth] ccCandybarFuncs' `int` is the var-system cast
       // (toNumber over VarValue); it intentionally shadows sprigConversions' `int`

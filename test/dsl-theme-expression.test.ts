@@ -28,7 +28,7 @@ import { unscriptedRuns } from "../scripts/lib/draw-fixtures/fake-launcher";
 import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { textOf } from "../src/render/frame";
 import { picked, selectionFor } from "../scripts/lib/draw-fixtures/selection";
-import { transposePalette, getThemePalette } from "@promptctl/rich-js";
+import { adjustPalette, getThemePalette } from "@promptctl/rich-js";
 import { parseAndValidate } from "../scripts/lib/draw-fixtures/parse-and-validate";
 import { buildRig } from "./helpers/rig";
 import { VariableStore } from "../src/var-system/store";
@@ -216,9 +216,9 @@ describe("globals.palette as an expression — a theme chosen by data", () => {
     const { sessionState, render, dispose } = themeBar(src(RULE, STYLES));
     try {
       // [LAW:behavior-not-structure] The expectation is built with rich-js
-      // `transposePalette` DIRECTLY, never cc-candybar's `transposedPalette` —
+      // `adjustPalette` DIRECTLY, never cc-candybar's `transposedPalette` —
       // the function under test cannot be the oracle that checks it.
-      const washed = transposePalette(getThemePalette("dracula")!, {
+      const washed = adjustPalette(getThemePalette("dracula")!, {
         hueShift: 0,
         chromaScale: 0.2,
         lightnessScale: 1,
@@ -570,7 +570,7 @@ describe("a rule inside a preset's globals", () => {
       const hot = render(90);
       expect(textOf(hot.frame)).toContain("T=dracula L=hot");
       expect(hot.bg).toBe(
-        transposePalette(getThemePalette("dracula"), {
+        adjustPalette(getThemePalette("dracula"), {
           hueShift: 180,
           chromaScale: 1,
           lightnessScale: 1,

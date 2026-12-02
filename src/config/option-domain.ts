@@ -26,7 +26,7 @@
 // the rendered options and the derived gate cannot diverge because there is
 // no second resolver.
 
-import type { Palette, ThemeKey } from "@promptctl/rich-js";
+import type { Palette, ColorAdjustment } from "@promptctl/rich-js";
 import {
   listResolvablePaletteNames,
   placementThemeNames,
@@ -51,7 +51,7 @@ export type OptionDomainResolver = () => readonly string[];
 // [LAW:types-are-the-program] The one fact that makes a domain COLOUR-VALUED:
 // the palette that picking a member would put in force. `themes` answers with
 // the theme's own palette; `styles` answers with the render's base palette
-// transposed by that style's ThemeKey. Every other domain (endcaps, presets,
+// transposed by that style's ColorAdjustment. Every other domain (endcaps, presets,
 // colour depths, an inline array, edit mode's addable segment names) has no answer,
 // which is exactly the absence below.
 //
@@ -214,7 +214,7 @@ export function registerOptionDomain(
 // option-domain.ts (type-only, but still a cycle this module stays clear of,
 // per [LAW:one-way-deps]).
 export function perConfigDomainsFor(config: {
-  readonly styles: Readonly<Record<string, ThemeKey>>;
+  readonly styles: Readonly<Record<string, ColorAdjustment>>;
   readonly presets: Readonly<Record<string, unknown>>;
   readonly actions: Readonly<Record<string, unknown>>;
 }): ReadonlyMap<string, ResolvedDomain> {
@@ -223,7 +223,7 @@ export function perConfigDomainsFor(config: {
       "styles",
       {
         members: Object.keys(config.styles),
-        // [LAW:one-source-of-truth] A style IS a ThemeKey, and the one
+        // [LAW:one-source-of-truth] A style IS a ColorAdjustment, and the one
         // construction of an adapted palette is transposedPalette — the same
         // call drawDsl makes for the style actually in force. One
         // transposition of the BASE, never a second over an already-styled

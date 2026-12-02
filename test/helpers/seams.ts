@@ -83,7 +83,7 @@ export const hex = (c: Rgb): string =>
 
 /**
  * A drawn colour as the terminal shows it, by hex: a slot in the VGA colours
- * rich-js assumes, as its `drawnColour` shows one, so a colour read off a
+ * rich-js assumes, as its `compositedColor` shows one, so a colour read off a
  * frame compares with one the policy names at any depth. `undefined` is the
  * terminal's own colour.
  */

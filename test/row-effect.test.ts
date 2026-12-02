@@ -258,9 +258,9 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
     const motion = effects.motion("shimmer", effects.clockAt(at(7), 1), STILL_FRAME);
     const moving = motion.row(segmentRow("row", 0), "bar", []);
     if (moving.kind !== "moving") throw new Error("shimmer is still");
-    const row = moving.wrap(new RichText("abc"));
+    const row = moving.wrap(new RichText("abc", { style: "white on #235680" }));
     const nextChange = (colorSystem: ColorDepth): number =>
-      Segment.nextChange(drawSegments(row, { maxWidth: 80, colorSystem }));
+      Segment.validUntil(drawSegments(row, { maxWidth: 80, colorSystem }));
     // The bar's clock starts at 7, so the row is drawn at its own t = 0.
     expect(nextChange(ColorDepth.TRUECOLOR)).toBe(0);
     // At ansi the loop holds every cell still, and the row says so rather than

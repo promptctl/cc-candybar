@@ -132,17 +132,28 @@ describe("a drawn frame says when it next changes, on the wall clock", () => {
     ).toBe(AT + 1);
   });
 
-  // `stepped` draws a colour, no cells of its own, so it says its hold only
-  // to the frame it is evaluated for.
-  test("a stepped colour, which stamps no cell, is heard", () => {
-    const stepped =
-      '{{ fg (stepped 0.25 (color "primary") 0.25 (color "secondary")) "x" }}';
-    expect(nextOf(stepped)).toBe(AT + 0.25);
-    expect(motionOf(stepped)).toBe("moves");
+  const step = '0.25 (color "primary") 0.25 (color "secondary")';
+  const fast = '{ animationSpeed: "20x" }';
+
+  test.each(["stepped", "realtimeStepped"])("an unused %s value leaves the frame still", (func) => {
+    const template = `{{ $unused := ${func} ${step} }}plain`;
+    const frame = frameOf(template, fast);
+    expect(frame.nextChange).toBe(Infinity);
+    expect(frame.motion).toBe("still");
   });
 
-  // A stepped colour is heard when it is evaluated, drawn or not, so the
-  // bundled gauge evaluates its climbing colour only where it draws it.
+  test.each([["stepped", 0.25 / 20], ["realtimeStepped", 0.25]] as const)(
+    "%s used as paint schedules the next change on its timeline",
+    (func, seconds) => {
+      expect(nextOf(`{{ fg (${func} ${step}) "x" }}`, fast)).toBeCloseTo(AT + seconds, 6);
+    },
+  );
+
+  test("a branch using a stepped value schedules its next decision", () => {
+    const template = `{{ if eq (stepped ${step}) (color "primary") }}changed{{ end }}`;
+    expect(nextOf(template, fast)).toBeCloseTo(AT + 0.25 / 20, 6);
+  });
+
   test("the bundled effort gauge moves at max, and below it is still", () => {
     const gauge = (level: string): string =>
       `{{ template "effortGauge" (dict "effort" (dict "level" "${level}" "glyphs" "? a b c d")) }}`;

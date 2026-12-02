@@ -16,7 +16,7 @@ import {
   type ColorRgba,
   contrastFor,
   contrastRatio,
-  drawnColour,
+  compositedColor,
   getThemePalette,
   listThemePalettes,
 } from "@promptctl/rich-js";
@@ -99,7 +99,7 @@ describe("every background the bar draws is a colour its palette names", () => {
       for (const theme of THEMES) {
         // A palette's colours as truecolor draws them: composited over black.
         const named = new Set(
-          [...getThemePalette(theme)!.vars.values()].map((c) => drawnColour(c, ColorDepth.TRUECOLOR).hex),
+          [...getThemePalette(theme)!.vars.values()].map((c) => compositedColor(c, ColorDepth.TRUECOLOR).hex),
         );
         bar.pick("theme", theme);
         VIEWS[0]!.show(bar);
@@ -155,7 +155,7 @@ describe("the open door's ✖ is red as each depth draws it, the theme's own whe
           const out = contrastFor(ground).hex === "#000000" ? DARKER : LIGHTER;
           const order = ["text-error", "error", ...out, ...(out === DARKER ? LIGHTER : DARKER)];
           const reds = [...order.map((name) => palette.get(name)!), ...TERMINAL_REDS]
-            .map((c) => drawnColour(c, depth))
+            .map((c) => compositedColor(c, depth))
             .filter(readsRed);
           const ratio = contrastRatio(ink, ground);
           const where = `${theme} at ${shade}: ✖ ${ink.hex} on ${ground.hex}`;

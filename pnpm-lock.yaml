@@ -4,18 +4,18 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-packageExtensionsChecksum: sha256-2j75yExGPz9IgykzmsNMayhO4GuMNjBwQ6DyyVgUtUI=
+packageExtensionsChecksum: sha256-Lb6S6G2SEBhE0CN3VMjuf5eKz2mMCoOZXdrwVAjfw+Q=
 
 patchedDependencies:
   '@formatjs/intl-datetimeformat@8.2.2':
-    hash: da09719132e2c4f27dccf000104afa3b8bb280b123c4ab2defe854f471f65cca
+    hash: cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc
     path: patches/@formatjs__intl-datetimeformat@8.2.2.patch
-  '@promptctl/go-template-js@0.10.0':
-    hash: 0814142f5da27d9feb22249b179ed105ca2166535bed9581944510d27aa6e3ff
-    path: patches/@promptctl__go-template-js@0.10.0.patch
-  '@promptctl/rich-js@0.27.0':
-    hash: 3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066a8137af17fbfff
-    path: patches/@promptctl__rich-js@0.27.0.patch
+  '@promptctl/go-template-js@0.12.0':
+    hash: 4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba
+    path: patches/@promptctl__go-template-js@0.12.0.patch
+  '@promptctl/rich-js@0.30.0':
+    hash: 2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea83fe3c080e031d
+    path: patches/@promptctl__rich-js@0.30.0.patch
   hdr-histogram-js@3.0.1:
     hash: 8421c871f8720a94cbde7f91c4998e87f5d1fa5f499a1be5fc40a5913d649ca5
     path: patches/hdr-histogram-js@3.0.1.patch
@@ -38,7 +38,7 @@ importers:
         version: 0.4.1
       '@formatjs/intl-datetimeformat':
         specifier: 8.2.2
-        version: 8.2.2(patch_hash=da09719132e2c4f27dccf000104afa3b8bb280b123c4ab2defe854f471f65cca)
+        version: 8.2.2(patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc)
       '@noble/hashes':
         specifier: 2.2.0
         version: 2.2.0
@@ -46,11 +46,11 @@ importers:
         specifier: 0.11.0
         version: 0.11.0
       '@promptctl/go-template-js':
-        specifier: ^0.10.0
-        version: 0.10.0(patch_hash=0814142f5da27d9feb22249b179ed105ca2166535bed9581944510d27aa6e3ff)
+        specifier: ^0.12.0
+        version: 0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba)
       '@promptctl/rich-js':
-        specifier: ^0.27.0
-        version: 0.27.0(patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066a8137af17fbfff)(@promptctl/go-template-js@0.10.0(patch_hash=0814142f5da27d9feb22249b179ed105ca2166535bed9581944510d27aa6e3ff))(mobx@7.0.6)
+        specifier: ^0.30.0
+        version: 0.30.0(patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea83fe3c080e031d)(@promptctl/go-template-js@0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba))(mobx@7.0.6)
       '@semantic-release/changelog':
         specifier: ^6.0.3
         version: 6.0.3(semantic-release@25.0.3(typescript@5.9.3))
@@ -1063,15 +1063,15 @@ packages:
     resolution: {integrity: sha512-h104Kh26rR8tm+a3Qkc5S4VLYint3FE48as7+/5oCEcKR2idC/pF1G6AhIXKI+eHPJa/3J9i5z0Al47IeGHPkA==}
     engines: {node: '>=12'}
 
-  '@promptctl/go-template-js@0.10.0':
-    resolution: {integrity: sha512-yi4RcDJ8cTsSpL1qSIUJDjfXYpqVfZFO6BeWwiJ1R/wuoWVn7uI3MnHA6kpmeT4apYStlU6sDl7nSexnQiDvjA==}
+  '@promptctl/go-template-js@0.12.0':
+    resolution: {integrity: sha512-sbckasqbZmWmRaeiSAnU8tHrg16VtUTumupVOS9xrVk8C4bhhbCgMhIY283ySZvKv1TZA9tFKjNPZZQFojwohA==}
     engines: {node: '>=20.19.0'}
 
-  '@promptctl/rich-js@0.27.0':
-    resolution: {integrity: sha512-tEzTXvRQbN8N5wW+/5dyDEEqFtn/hcEPLHbRVTAV6Ka1RLVW3LmwE1VljFuo4Nt0CnT0HOTZzXvXqlP7LggsrQ==}
+  '@promptctl/rich-js@0.30.0':
+    resolution: {integrity: sha512-g0AVJ5VGIToF6W7LADJ4jgQPRnLoDgCpWpy+dJ0Is79gksQRCjd45jRjdwEY9TsNrLNJ3aQMa6VAh6dN2pVTPg==}
     engines: {node: '>=20'}
     peerDependencies:
-      '@promptctl/go-template-js': ^0.10.0
+      '@promptctl/go-template-js': ^0.12.0
       mobx: ^7.0.3
     peerDependenciesMeta:
       '@promptctl/go-template-js':
@@ -4100,7 +4100,7 @@ snapshots:
 
   '@formatjs/fast-memoize@3.1.8': {}
 
-  '@formatjs/intl-datetimeformat@8.2.2(patch_hash=da09719132e2c4f27dccf000104afa3b8bb280b123c4ab2defe854f471f65cca)':
+  '@formatjs/intl-datetimeformat@8.2.2(patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc)':
     dependencies:
       '@formatjs/intl-localematcher': 0.10.3
 
@@ -4561,15 +4561,15 @@ snapshots:
       '@pnpm/network.ca-file': 1.0.2
       config-chain: 1.1.13
 
-  '@promptctl/go-template-js@0.10.0(patch_hash=0814142f5da27d9feb22249b179ed105ca2166535bed9581944510d27aa6e3ff)':
+  '@promptctl/go-template-js@0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba)':
     dependencies:
       '@noble/hashes': 2.2.0
 
-  '@promptctl/rich-js@0.27.0(patch_hash=3fa09f9d90fb685860a59ff589a32f87b9be640710e67f5066a8137af17fbfff)(@promptctl/go-template-js@0.10.0(patch_hash=0814142f5da27d9feb22249b179ed105ca2166535bed9581944510d27aa6e3ff))(mobx@7.0.6)':
+  '@promptctl/rich-js@0.30.0(patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea83fe3c080e031d)(@promptctl/go-template-js@0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba))(mobx@7.0.6)':
     dependencies:
       unicode-segmenter: 0.17.3
     optionalDependencies:
-      '@promptctl/go-template-js': 0.10.0(patch_hash=0814142f5da27d9feb22249b179ed105ca2166535bed9581944510d27aa6e3ff)
+      '@promptctl/go-template-js': 0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba)
       mobx: 7.0.6
 
   '@quansync/fs@1.0.0':

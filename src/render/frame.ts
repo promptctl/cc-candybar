@@ -6,9 +6,10 @@ import {
   ColorDepth,
   Segment,
   Style,
-  explicitDestination,
+  explicitOutputTarget,
   segmentsToString,
   type Attributes,
+  type UnderlineKind,
   type ColorSpec,
 } from "@promptctl/rich-js";
 import type { ColorCompatibility } from "../themes/policy.js";
@@ -25,7 +26,7 @@ import type { RowKind } from "./effect.js";
 import { permanentGlyphText } from "./error-glyph.js";
 import { linkFromStyle } from "./link-style.js";
 
-export type Attribute = keyof Attributes;
+export type Attribute = Exclude<keyof Attributes, "underline">;
 
 // [LAW:types-are-the-program] Text in one look. `fg` and `bg` are the colours
 // drawn at the frame's depth, not the ones a config asked for, in one spelling
@@ -38,6 +39,8 @@ export interface Run<Link = DrawnLink> {
   readonly fg?: string;
   readonly bg?: string;
   readonly attrs?: readonly Attribute[];
+  readonly underline?: UnderlineKind;
+  readonly underlineColor?: string;
   readonly link?: Link;
   // What a run's other gestures open, as links, once the host has published
   // them (src/daemon/foundations/frame-publication.ts). A drawn run carries
@@ -167,16 +170,20 @@ function drawnColor(spec: ColorSpec): string {
 
 // Every attribute a style can hold, as rich-js names them. `style.attributes`
 // builds a new object on each read, and an effect's row is a run per cell.
-const ATTRIBUTES = Object.keys(new Style().attributes) as readonly Attribute[];
+const ATTRIBUTES = Object.keys(new Style().attributes).filter(
+  (name): name is Attribute => name !== "underline",
+);
 
 // The look a style draws at a depth that has one.
 function lookOf(style: Style, depth: ColorDepth): Omit<Run, "text" | "link"> {
-  const { color, bgcolor } = style.drawnColors(depth);
+  const { color, bgcolor, underlineColor } = style.drawnColors(depth);
   const attrs = ATTRIBUTES.filter((name) => style[name] === true);
   return {
     ...(color !== undefined && { fg: drawnColor(color) }),
     ...(bgcolor !== undefined && { bg: drawnColor(bgcolor) }),
     ...(attrs.length > 0 && { attrs }),
+    ...(style.underline && { underline: style.underline }),
+    ...(underlineColor && { underlineColor: drawnColor(underlineColor) }),
   };
 }
 
@@ -203,12 +210,22 @@ export function runLines(
   );
 }
 
-function segmentOf({ text, fg, bg, attrs = [], link }: Run): Segment {
+function segmentOf({
+  text,
+  fg,
+  bg,
+  attrs = [],
+  underline,
+  underlineColor,
+  link,
+}: Run): Segment {
   return new Segment(
     text,
     new Style({
       color: fg,
       bgcolor: bg,
+      underline,
+      underlineColor,
       link: link === undefined ? undefined : hrefOfDrawnLink(link),
       ...Object.fromEntries(attrs.map((name) => [name, true])),
     }),
@@ -222,7 +239,7 @@ export function encodeAnsi(
   lines: ReadonlyArray<readonly Run[]>,
   depth: ColorCompatibility,
 ): string {
-  const destination = explicitDestination(depth);
+  const destination = explicitOutputTarget(depth);
   return lines
     .map((runs) => segmentsToString(runs.map(segmentOf), destination))
     .join("\n");
@@ -243,6 +260,8 @@ export function composeBar(frame: Pick<Frame, "depth" | "rows">): string {
 const sameLook = (a: Run, b: Run): boolean =>
   a.fg === b.fg &&
   a.bg === b.bg &&
+  a.underline === b.underline &&
+  a.underlineColor === b.underlineColor &&
   compareStructural(a.link, b.link) &&
   a.attrs?.join() === b.attrs?.join();
 

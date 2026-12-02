@@ -3,14 +3,14 @@
 // its tests and the rig they draw through.
 import {
   ColorRgba,
-  JOINERS as RICH_JOINERS,
+  SEPARATOR_STYLES as RICH_JOINERS,
   Oklch,
   RichText,
   SEAM_MIN_DELTA_E,
   Strip,
   Style,
   render as richRender,
-  resolveDestination,
+  resolveOutputTarget,
 } from "@promptctl/rich-js";
 import { runLines } from "../../src/render/frame";
 import { barOf } from "./drawn-frame";
@@ -79,7 +79,7 @@ function joinerInk(
   if (inks.has(key)) return inks.get(key);
   const cell = (c: Rgb) =>
     new RichText("x", { end: "", style: new Style({ bgcolor: hex(c) }) });
-  const destination = resolveDestination(depth);
+  const destination = resolveOutputTarget(depth);
   const drawn = drawnChars(
     barOf(
       ...runLines(

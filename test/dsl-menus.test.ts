@@ -34,7 +34,7 @@ import { ownLinks } from "./helpers/ambient-chrome";
 import {
   ensureContrast,
   getThemePalette,
-  transposePalette,
+  adjustPalette,
 } from "@promptctl/rich-js";
 import type { Palette, Style } from "@promptctl/rich-js";
 import { parseAndValidate } from "../scripts/lib/draw-fixtures/parse-and-validate";
@@ -1313,7 +1313,7 @@ describe("a picker over a colour-valued domain paints what picking would apply",
     const body = segments().get("themepicker")![1]!;
     const ground = groundOf(body);
     const text = textOn(
-      transposePalette(palette, config.styles["dim"]!),
+      adjustPalette(palette, config.styles["dim"]!),
       ground,
       ColorDepth.TRUECOLOR,
     ).hex;
@@ -1381,12 +1381,12 @@ describe("a picker over a colour-valued domain paints what picking would apply",
     const body = segments().get("lookpicker")![1]!;
     const ground = groundOf(body);
     for (const cell of cells) {
-      // rich-js's transposePalette DIRECTLY, never cc-candybar's memoized
+      // rich-js's adjustPalette DIRECTLY, never cc-candybar's memoized
       // `transposedPalette`: the function under test cannot be the oracle that
       // checks it. Asking rich-js fresh is what makes the base observable.
       expectSwatched(
         optionRuns(body, cell.name),
-        transposePalette(palette, config.styles[cell.name]!),
+        adjustPalette(palette, config.styles[cell.name]!),
         ground,
         // The names are written in the text of the bar's own (styled) list.
         cells[0]!.fg!,

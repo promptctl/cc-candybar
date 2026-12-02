@@ -26,14 +26,14 @@ import { runUrl } from "./helpers/frame";
 import {
   ColorDepth,
   getThemePalette,
-  transposePalette,
+  adjustPalette,
 } from "@promptctl/rich-js";
 import { RichText as RichTextValue } from "@promptctl/rich-js";
 import type {
   Palette,
   RichText,
   TextStyle,
-  ThemeKey,
+  ColorAdjustment,
 } from "@promptctl/rich-js";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { PRESET_DELETE_GLYPH } from "../src/config/settings-menu";
@@ -1126,7 +1126,7 @@ const bgUnder = (
 };
 
 describe("the preview is the bar's own colours", () => {
-  const IDENTITY: ThemeKey = {
+  const IDENTITY: ColorAdjustment = {
     hueShift: 0,
     chromaScale: 1,
     lightnessScale: 1,
@@ -1162,7 +1162,7 @@ describe("the preview is the bar's own colours", () => {
         `{ globals: { palette: '${theme}', colorCompatibility: '${depth}' } }`,
       );
       await openPicker(rt, "theme");
-      const palette = transposePalette(getThemePalette(theme)!, IDENTITY);
+      const palette = adjustPalette(getThemePalette(theme)!, IDENTITY);
       // Row 0 is the swatch row; the demo is row 1.
       const preview = rt.segments().get("candybar.list.theme.1")!;
       const drawn = backgrounds(preview);
@@ -1197,7 +1197,7 @@ describe("the preview is the bar's own colours", () => {
       `{ globals: { palette: 'dracula', colorCompatibility: '256' } }`,
     );
     await openPicker(rt, "theme");
-    const palette = transposePalette(getThemePalette("dracula")!, IDENTITY);
+    const palette = adjustPalette(getThemePalette("dracula")!, IDENTITY);
     const window = windowAt(
       palette,
       "accent",
@@ -1239,10 +1239,10 @@ describe("the preview is the bar's own colours", () => {
     await rt.click(rt.linkOn("style", CAROUSEL_NEXT).url);
     const look = rt.sessionState.get(SID, "style")!;
     expect(look).not.toBe("none");
-    // [LAW:behavior-not-structure] rich-js `transposePalette` directly, never
+    // [LAW:behavior-not-structure] rich-js `adjustPalette` directly, never
     // the render's memoized `transposedPalette`: the function under test
     // cannot be the oracle that checks it.
-    const palette = transposePalette(
+    const palette = adjustPalette(
       getThemePalette("gruvbox")!,
       rt.config.styles[look]!,
     );

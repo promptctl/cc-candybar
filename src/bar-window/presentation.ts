@@ -113,6 +113,8 @@ export class Presentation {
           fg: color(run.fg, false),
           bg: color(run.bg, true),
           attrs: run.attrs,
+          underline: run.underline,
+          underlineColor: color(run.underlineColor, false),
           clickable: run.link !== undefined,
           action: run.region?.name,
         })),

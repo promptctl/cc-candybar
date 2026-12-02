@@ -2,6 +2,8 @@
 
 Status: design, except the Frame, which is built. These are the shapes that cross between parts. Until a shape is built it's defined here, and an area that needs to change one changes it here. Once built, the code defines it.
 
+The daemon and renderers ship together as one release. Change both ends of their private protocol in the same change. Backward compatibility across releases is an explicit non-goal.
+
 ## Frame
 
 Built. `Frame`, `Row`, `Run` and `WireFrame` are in `src/render/frame.ts`.

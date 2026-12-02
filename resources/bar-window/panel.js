@@ -51,11 +51,14 @@ window.present = function(frame) {
       part.style.color = reverse ? run.bg || "Canvas" : run.fg || "CanvasText";
       part.style.backgroundColor = reverse ? run.fg || "CanvasText" : run.bg || "transparent";
       const decoration = [];
-      if (attrs.includes("underline") || attrs.includes("underline2")) decoration.push("underline");
+      if (run.underline) decoration.push("underline");
       if (attrs.includes("strike")) decoration.push("line-through");
       if (attrs.includes("overline")) decoration.push("overline");
       part.style.textDecorationLine = decoration.join(" ");
-      if (attrs.includes("underline2")) part.style.textDecorationStyle = "double";
+      if (run.underline) {
+        part.style.textDecorationStyle = ({ single: "solid", curly: "wavy" })[run.underline] || run.underline;
+        if (run.underlineColor) part.style.textDecorationColor = run.underlineColor;
+      }
       line.append(part);
     }
     rows.append(line);
