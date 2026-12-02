@@ -1,3 +1,9 @@
+## [1.246.3](https://github.com/promptctl/cc-candybar/compare/v1.246.2...v1.246.3) (2026-12-02)
+
+### Bug Fixes
+
+* **render:** a row's effect follows the placement that laid it, not its line number ([#1008](https://github.com/promptctl/cc-candybar/issues/1008)) ([6faad76](https://github.com/promptctl/cc-candybar/commit/6faad76e0c506742b7cb0942c3188194143d94ff))
+
 ## [1.246.2](https://github.com/promptctl/cc-candybar/compare/v1.246.1...v1.246.2) (2026-12-01)
 
 ### Bug Fixes
