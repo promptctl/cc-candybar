@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "366f0f9000e969040f892606ec156422f774f9a4",
-      "timestamp": "2026-12-02T15:17:02.682Z",
+      "sha": "e62d32b5b5eb93554c4cccabab0dbd2f0ad4cdef",
+      "timestamp": "2026-12-02T15:20:56.508Z",
       "commits": [
         {
-          "sha": "366f0f9000e969040f892606ec156422f774f9a4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T08:15:26-07:00",
-          "message": "refactor: use reference terminology across the daemon and renderer (#1010)\n\n* refactor: name releasable references consistently across the shipped bundle\n\n* fix: align the protocol pin and remaining reference terminology\n\n* test: keep the expected storage filenames in sorted order"
+          "sha": "e62d32b5b5eb93554c4cccabab0dbd2f0ad4cdef",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-02T15:19:35Z",
+          "message": "chore(release): set `package.json` to 1.246.3\n\n## [1.246.3](https://github.com/promptctl/cc-candybar/compare/v1.246.2...v1.246.3) (2026-12-02)\n\n### Bug Fixes\n\n* **render:** a row's effect follows the placement that laid it, not its line number ([#1008](https://github.com/promptctl/cc-candybar/issues/1008)) ([6faad76](https://github.com/promptctl/cc-candybar/commit/6faad76e0c506742b7cb0942c3188194143d94ff))\n"
         }
       ]
     }
