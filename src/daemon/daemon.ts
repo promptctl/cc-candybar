@@ -43,7 +43,11 @@ import type { Timekeeper } from "../time";
 import { type Acceptance } from "./foundations/request-event.js";
 import { RefreshLedger } from "../utils/refresh-ledger";
 import { SourceRuns } from "./source-runs";
-import { WatcherRegistry, type WatchDirectory } from "./cache/watchers";
+import type {
+  WatcherRegistry,
+  WatcherCounters,
+  WatcherLogger,
+} from "./cache/watchers";
 import { RuntimeStats } from "./stats";
 import { makeLimits, type LimitsDeps } from "./limits";
 import { RenderSightings } from "./render-sightings";
@@ -142,7 +146,11 @@ export interface RunningBundle {
 // ones. An adapter that needs what `createDaemon` builds, as the launcher needs
 // its stats and its closing signal, is a factory over those.
 export interface DaemonAdapters {
-  readonly watchDirectory: WatchDirectory;
+  readonly watchers: (owner: {
+    counters: WatcherCounters;
+    logger: WatcherLogger;
+    clock: Timekeeper;
+  }) => WatcherRegistry;
   // Available in the installed host. Each test or embedded host chooses its file edge.
   readonly openRecording?: (file: string) => Promise<RecordingFile>;
   readonly accountHome: () => string;
@@ -318,8 +326,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // cache + watcher lifecycle events land in daemon.log at the right level.
   // Non-daemon consumers (var-system tests, future library use) take the
   // default debug-routed loggers and never write to daemon log files.
-  const watcherRegistry = new WatcherRegistry({
-    watchDirectory: inputs.watchDirectory,
+  const watcherRegistry = inputs.watchers({
     clock,
     counters: stats,
     logger: log,

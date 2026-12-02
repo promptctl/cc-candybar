@@ -1,3 +1,5 @@
+import { WatcherRegistry, type WatchDirectory } from "../../src/daemon/cache/watchers";
+import type { Timekeeper } from "../../src/time";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:one-source-of-truth] The tests' one composition root for a daemon in a
 // jest worker. It is the shell a process puts over the daemon, and no more: the
@@ -60,8 +62,10 @@ const REPO_PRICES = fs.readFileSync(
 const repoPricing: FetchPricing = () => Promise.resolve(ok(REPO_PRICES));
 
 export type DaemonOverrides = Partial<
-  Omit<DaemonInputs, "profile" | "paths">
+  Omit<DaemonInputs, "profile" | "paths" | "watchers">
 > & {
+  readonly watchDirectory?: WatchDirectory;
+  readonly watchClock?: Timekeeper;
   readonly paths?: DaemonPaths;
   readonly profile?: (log: DaemonLogger) => Partial<ProfileStorage>;
 };
@@ -110,7 +114,7 @@ export function buildDaemon(
 }
 
 export function prepareDaemon(
-  overrides: DaemonOverrides = {},
+  { watchDirectory, watchClock, ...overrides }: DaemonOverrides = {},
 ): DaemonHarness<PreparedDaemon> {
   // The env a case placed names where the daemon lives, read once here.
   const paths = overrides.paths ?? daemonPaths(HOST);
@@ -148,7 +152,11 @@ export function prepareDaemon(
           },
         };
       },
-      watchDirectory: manualDirectoryWatches().open,
+      watchers: (owner) => new WatcherRegistry({
+        ...owner,
+        clock: watchClock ?? owner.clock,
+        watchDirectory: watchDirectory ?? manualDirectoryWatches().open,
+      }),
       tmuxObserver: () => ({
         observe(_socket, events) {
           events.lost("no tmux server in this fixture");

@@ -1,3 +1,4 @@
+import { watchClock } from "../../helpers/watch-clock";
 // [LAW:nothing-unseen] candybar-theme-colours-6fq5.ge6, measured on the
 // daemon's own request handling: a render's event — its `render sid=…` log line — names every warning
 // that render met, by kind and in order: a config watch that cannot hear
@@ -64,6 +65,7 @@ const fieldOf =
     new RegExp(` ${name}=(\\S+)`).exec(line)?.[1];
 
 describe("a daemon render's event names every warning, and the indicator offers each", () => {
+  const poll = watchClock();
   const directories = manualDirectoryWatches();
   let env: NodeJS.ProcessEnv;
   let projectDir: string;
@@ -79,6 +81,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
     for (const [name, text] of Object.entries(CONFIGS))
       writeFileSync(path.join(projectDir, `${name}.json5`), text);
     daemon = startDaemon(prepared.env, {
+      watchClock: poll,
       watchDirectory: directories.open,
       renderer: draws.renderer,
     });
@@ -229,6 +232,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
       rmSync(`${link}.other`);
       rmSync(link);
       writeFileSync(link, "{ segments: {} }");
+      poll.sweep();
       let healed!: Frame;
       await eventually(
         async () =>
@@ -303,6 +307,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
         "--config",
         heard,
       ]);
+      poll.sweep();
       // [LAW:no-ambient-temporal-coupling] The reopened watch hears an
       // unknown window, which re-resolves the config on its own turn: a bar
       // drawn once that lands says nothing.
