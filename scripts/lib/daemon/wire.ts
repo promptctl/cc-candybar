@@ -7,6 +7,7 @@
 import type { ChildProcess } from "node:child_process";
 import { hostOf } from "../host";
 import net from "node:net";
+import type { Duplex } from "node:stream";
 
 import { logPath } from "../../../src/daemon/paths";
 import { sendOne } from "../../../src/daemon/foundations/protocol";
@@ -81,6 +82,26 @@ export async function duringRequest(
   }
 }
 
+// The client owns an exchange that failed locally. A successful reply still
+// lets the server finish its write before the connection closes normally.
+export async function requestOn(
+  socket: Duplex,
+  request: Record<string, unknown>,
+  budgetMs: number,
+): Promise<Response> {
+  try {
+    return await sendOne(
+      socket,
+      request as unknown as Request,
+      Date.now() + budgetMs,
+      systemTimekeeper,
+    );
+  } catch (error) {
+    socket.destroy();
+    throw error;
+  }
+}
+
 // [LAW:one-source-of-truth] A thin connect-then-delegate wrapper around
 // src/daemon/foundations/protocol.ts's own `sendOne` — the canonical, already-hardened
 // single-frame-request implementation (a settled guard, so a `close` racing a
@@ -119,12 +140,7 @@ export function overSocket(
         sock.once("connect", () => {
           clearTimeout(connectTimer);
           sock.removeListener("error", onConnectError);
-          sendOne(
-            sock,
-            req as unknown as Request,
-            Date.now() + timeoutMs,
-            systemTimekeeper,
-          ).then(resolve, reject);
+          requestOn(sock, req, timeoutMs).then(resolve, reject);
         });
       }),
   );

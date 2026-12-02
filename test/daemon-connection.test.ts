@@ -11,6 +11,7 @@ import {
   handleConnection,
   type ConnectionDaemon,
 } from "../src/daemon/connection";
+import { requestOn } from "../scripts/lib/daemon/wire";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { clockOver, systemTimers } from "../src/time";
 import { NOTHING_TO_SETTLE } from "../src/daemon/statusline-answer";
@@ -178,6 +179,15 @@ describe("a connection over a stream", () => {
     await expect(gaveUp).rejects.toThrow("TIMEOUT");
     await settled();
     expect(daemon.stats.inFlight).toBe(0);
+  });
+
+  test("a malformed reply releases the connection even if its sender remains open", async () => {
+    const { client, daemonEnd } = memoryConnection();
+    daemonEnd.once("data", () => daemonEnd.write(encodeFrame({})));
+    await expect(requestOn(client, STATS, 5000)).rejects.toThrow("not a response");
+    expect(client.destroyed).toBe(true);
+    await settled();
+    expect(daemonEnd.destroyed).toBe(true);
   });
 
   test("a request is answered, the connection ends, and it is settled delivered once the client holds it", async () => {

@@ -35,17 +35,14 @@ import { productionAdapters } from "../../src/daemon/production-adapters";
 import {
   classifyInbound,
   PROTOCOL_VERSION,
-  sendOne,
   type ReaderRenderRequest,
-  type Request,
   type Response,
 } from "../../src/daemon/foundations/protocol";
 import { parseFrame, type Frame } from "../../src/render/frame";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { daemonClock } from "../../src/host";
 import type { StatsSnapshot } from "../../src/daemon/foundations/stats-snapshot";
 import type { DaemonLogger } from "../../src/utils/logger";
-import { duringRequest, type DaemonEndpoint } from "../../scripts/lib/daemon/wire";
+import { duringRequest, requestOn, type DaemonEndpoint } from "../../scripts/lib/daemon/wire";
 import type { StartBarDaemon } from "../../scripts/lib/drive-bar";
 import { memoryConnection } from "./memory-connection";
 import { atTestEnd } from "./test-end";
@@ -377,11 +374,10 @@ export function startDaemon(
     send: (req, budgetMs, end) =>
       duringRequest(end, (pending) => {
         const client = connect();
-        return sendOne(
+        return requestOn(
           pending ? addAbortSignal(pending, client) : client,
-          req as unknown as Request,
-          Date.now() + budgetMs,
-          systemTimekeeper,
+          req,
+          budgetMs,
         );
       }),
     stop,
