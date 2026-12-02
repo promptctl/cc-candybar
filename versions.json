@@ -4,15 +4,22 @@
     {
       "version": "pr-1019",
       "ref": "refs/pull/1019/merge",
-      "sha": "e47d5e64f4ed4b2f49187b18ab91edf011251861",
-      "timestamp": "2026-12-02T19:51:55.518Z",
+      "sha": "31768f229db0145b98afe9fddf9a3aa6c2cd222b",
+      "timestamp": "2026-12-02T20:00:54.811Z",
       "commits": [
         {
-          "sha": "e47d5e64f4ed4b2f49187b18ab91edf011251861",
+          "sha": "31768f229db0145b98afe9fddf9a3aa6c2cd222b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T12:50:41-07:00",
-          "message": "Merge 9acbe798062fe8d0c8693319a4aab850e1d09598 into 7733800921cfb7d1139ca9a1655b40729e96f814\n"
+          "timestamp": "2026-12-02T19:59:12Z",
+          "message": "Merge c4b6ed7c986cc29f10fc3fbd44bd664f3d060666 into 7733800921cfb7d1139ca9a1655b40729e96f814\n"
+        },
+        {
+          "sha": "c4b6ed7c986cc29f10fc3fbd44bd664f3d060666",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T12:58:55-07:00",
+          "message": "fix: make fitted pages reversible and preserve complete controls\n"
         },
         {
           "sha": "9acbe798062fe8d0c8693319a4aab850e1d09598",

@@ -49089,8 +49089,12 @@ function admitRepoAnswer(session, [dir = "", value = "", mac = ""], signer) {
 // src/render/text-panel.ts
 init_globals();
 var TEXT_START = { line: 0, offset: 0 };
+var atText = (anchor) => ({
+  anchor,
+  pages: 0
+});
 var MANUAL_SCROLL = {
-  top: TEXT_START,
+  ...atText(TEXT_START),
   speed: 1,
   since: null
 };
@@ -49100,39 +49104,51 @@ function ordered2(a, b) {
 function toolbar(o, top, width) {
   const { speed: speed2, since } = o.scroll;
   const auto = since !== null;
-  function make(compact2) {
+  function make(compact3) {
     const controls = [];
     if (ordered2(top, TEXT_START) !== 0)
       controls.push(
         o.button(
-          compact2 ? "\u2912" : "return to top",
-          { top: TEXT_START, speed: speed2, auto },
+          compact3 ? "\u2912" : "return to top",
+          { ...atText(TEXT_START), speed: speed2, auto },
           "return to top"
         )
       );
     const box = auto ? "\u2611" : "\u2610";
     controls.push(
       o.button(
-        compact2 ? box : box + " auto-scroll",
-        { top, speed: speed2, auto: !auto },
+        compact3 ? box : box + " auto-scroll",
+        { ...atText(top), speed: speed2, auto: !auto },
         "toggle auto-scroll"
       )
     );
     controls.push(
       o.button(
-        compact2 ? String(speed2) : speed2 === 1 ? "normal" : "slow",
-        { top, speed: speed2 === 1 ? 2 : 1, auto },
+        compact3 ? String(speed2) : speed2 === 1 ? "normal" : "slow",
+        { ...atText(top), speed: speed2 === 1 ? 2 : 1, auto },
         "change auto-scroll speed"
       )
     );
-    controls.push(...o.extraControls?.(compact2) ?? []);
-    return controls.reduce(
-      (row, control2) => row.append(compact2 ? "" : " ").append(control2),
-      o.background.blankCopy()
-    );
+    controls.push(...o.extraControls?.(compact3) ?? []);
+    return controls;
   }
-  const full = make(false);
-  return full.cellLength <= width ? full : make(true).truncate(width, { marker: "" });
+  const full = make(false).reduce(
+    (row, c) => row.append(" ").append(c),
+    o.background.blankCopy()
+  );
+  if (full.cellLength <= width) return full;
+  const compact2 = make(true);
+  const checkbox = ordered2(top, TEXT_START) === 0 ? 0 : 1;
+  const priority = /* @__PURE__ */ new Set([compact2[checkbox], compact2.at(-1), ...compact2]);
+  const kept3 = /* @__PURE__ */ new Set();
+  let room = width;
+  for (const c of priority) {
+    if (c.cellLength <= room) {
+      kept3.add(c);
+      room -= c.cellLength;
+    }
+  }
+  return compact2.filter((c) => kept3.has(c)).reduce((row, c) => row.append(c), o.background.blankCopy());
 }
 function takeRow(text6, start, room, nextRoom = room) {
   const rest2 = text6.plain.slice(start.offset);
@@ -49170,9 +49186,14 @@ function textPanel(content, o) {
   const inner = width - inset - gutterWidth;
   const lines2 = content.flatMap((line) => line.copy().expandTabs().split("\n"));
   if (!lines2.length) lines2.push(o.background.blankCopy());
-  const prefix2 = o.leading?.copy().truncate(Math.max(0, inner - 2), { marker: "" });
+  const prefix2 = o.leading?.copy().truncate(Math.max(0, inner - (height === 1 ? 1 : 0)), { marker: "" });
   const leadWidth = prefix2?.cellLength ?? 0;
-  const toolAt = (top2) => toolbar(o, top2, Math.max(0, inner - 2 - (height === 1 ? leadWidth : 0)));
+  const toolAt = (top2) => {
+    const rest2 = lines2[top2.line]?.plain.slice(top2.offset) ?? "";
+    const glyphWidth = rest2 && !cellFit(rest2, asCellCol(1)).length ? 2 : 1;
+    const reserve = height === 1 ? leadWidth + glyphWidth : height === 2 && inner - leadWidth < 2 ? Math.min(inner, 2) : 0;
+    return toolbar(o, top2, Math.max(0, inner - reserve));
+  };
   const firstTools = toolAt(TEXT_START);
   const tools = toolAt({ line: 1, offset: 0 });
   function windowAt2(start, footer, paint) {
@@ -49189,7 +49210,7 @@ function textPanel(content, o) {
       const nextRoom = last2 && ordered2(from, start) > 0 ? inner - leadWidth : i === 0 && height > 2 ? inner : room;
       const read3 = line && takeRow(line, from, room, nextRoom);
       if (read3) next2 = read3.next;
-      const clipped2 = !!line && inner === 1 && ordered2(from, next2) === 0;
+      const clipped2 = !!line && room === 1 && (inner === 1 || height === 1) && ordered2(from, next2) === 0;
       if (clipped2) next2 = pastGrapheme(line, from);
       if (ordered2(nextLine, start) === 0) nextLine = next2;
       if (paint) {
@@ -49206,7 +49227,7 @@ function textPanel(content, o) {
     return { nextLine, next: next2 };
   }
   const atTop = (pos) => ordered2(pos, TEXT_START) === 0;
-  const measure3 = (pos) => windowAt2(pos, atTop(pos) ? firstTools : tools);
+  const measure3 = (pos) => windowAt2(pos, height === 1 ? toolAt(pos) : atTop(pos) ? firstTools : tools);
   const starts = [];
   for (let at = TEXT_START; at.line < lines2.length; ) {
     starts.push(at);
@@ -49215,10 +49236,10 @@ function textPanel(content, o) {
   }
   let end = starts[Math.max(0, starts.length - height)];
   for (; ; ) {
-    const view2 = measure3(end);
-    if (view2.next.line >= lines2.length || ordered2(view2.nextLine, end) <= 0)
+    const view = measure3(end);
+    if (view.next.line >= lines2.length || ordered2(view.nextLine, end) <= 0)
       break;
-    end = view2.nextLine;
+    end = view.nextLine;
   }
   const clamp = (p2) => ordered2(p2, end) >= 0 ? end : {
     line: p2.line,
@@ -49235,29 +49256,49 @@ function textPanel(content, o) {
   };
   const { since, speed: speed2 } = o.scroll;
   const elapsed = since === null ? 0 : Math.max(0, o.tick - since);
-  let top = clamp(o.scroll.top);
+  function backFrom(pos) {
+    let back3 = starts[Math.max(0, rowOf3(pos) - height)];
+    for (; ; ) {
+      const prior = measure3(back3);
+      if (ordered2(prior.next, pos) >= 0 || ordered2(prior.nextLine, back3) <= 0 || ordered2(prior.nextLine, pos) >= 0)
+        return back3;
+      back3 = prior.nextLine;
+    }
+  }
+  const anchor = clamp(o.scroll.anchor);
+  let offset = 0;
+  if (anchor.offset) {
+    for (const cluster of graphemes(lines2[anchor.line].plain)) {
+      if (offset + cluster.length > anchor.offset) break;
+      offset += cluster.length;
+      if (offset === anchor.offset) break;
+    }
+  }
+  let top = { line: anchor.line, offset };
+  for (let n = 0; n < Math.abs(o.scroll.pages); ++n) {
+    const page2 = o.scroll.pages > 0 ? clamp(measure3(top).next) : backFrom(top);
+    if (!ordered2(page2, top)) break;
+    top = page2;
+  }
+  const beforeAuto = top;
   for (let steps2 = Math.floor(elapsed / speed2); steps2 > 0 && ordered2(top, end) < 0; --steps2) {
     const next2 = measure3(top).nextLine;
     if (ordered2(next2, top) <= 0) break;
     top = clamp(next2);
   }
+  const pageBase = ordered2(beforeAuto, top) === 0 ? o.scroll : atText(top);
+  const relativePage = (by) => ({
+    anchor: pageBase.anchor,
+    pages: pageBase.pages + by
+  });
   const rows = [];
-  const view = windowAt2(top, toolAt(top), rows);
-  const forward2 = ordered2(top, end) < 0 ? clamp(view.next) : null;
-  let back2 = null;
-  if (!atTop(top)) {
-    back2 = starts[Math.max(0, rowOf3(top) - height)];
-    for (; ; ) {
-      const prior = measure3(back2);
-      if (ordered2(prior.next, top) >= 0 || ordered2(prior.nextLine, back2) <= 0 || ordered2(prior.nextLine, top) >= 0)
-        break;
-      back2 = prior.nextLine;
-    }
-  }
+  windowAt2(top, toolAt(top), rows);
+  const forward2 = ordered2(top, end) < 0 ? relativePage(1) : null;
+  const back2 = atTop(top) ? null : relativePage(-1);
   if (gutterWidth) {
     const gutter = (glyph, to) => o.button(
       glyph,
-      to && { top: to, speed: speed2, auto: since !== null },
+      to && { ...to, speed: speed2, auto: since !== null },
       "scroll text"
     );
     rows.forEach((row, i) => {
@@ -49268,7 +49309,7 @@ function textPanel(content, o) {
         const track2 = rows.length - 2;
         const fraction = track2 === 1 ? 0.5 : (i - 1) / (track2 - 1);
         const to = fraction === 1 ? end : starts[Math.round(fraction * rowOf3(end))];
-        row.append(gutter("\u2502", atTop(end) ? null : to));
+        row.append(gutter("\u2502", atTop(end) ? null : atText(to)));
       }
     });
   }
@@ -54344,25 +54385,29 @@ function viewerKey(list3, at) {
 function scrollKey(key, scroll) {
   return [
     key,
-    scroll.top.line,
-    scroll.top.offset,
+    scroll.anchor.line,
+    scroll.anchor.offset,
+    scroll.pages,
     scroll.speed,
     scroll.since ?? "off"
   ].join(":");
 }
 function scrollOf(raw) {
-  const match = /^([1-9]\d*)(?::(\d+):(\d+):([12]):(off|\d+(?:\.\d+)?))?$/u.exec(raw ?? "");
+  const match = /^([1-9]\d*)(?::(\d+):(\d+):(-?\d+):([12]):(off|\d+(?:\.\d+)?))?$/u.exec(
+    raw ?? ""
+  );
   if (!match) return null;
-  const [, key, line, offset, speed2, since] = match;
+  const [, key, line, offset, pages, speed2, since] = match;
   if (!Number.isSafeInteger(Number(key))) return null;
   if (line === void 0) return { key, scroll: MANUAL_SCROLL };
   const top = { line: Number(line), offset: Number(offset) };
-  if (!Number.isSafeInteger(top.line) || !Number.isSafeInteger(top.offset) || since !== "off" && !Number.isFinite(Number(since)))
+  if (!Number.isSafeInteger(top.line) || !Number.isSafeInteger(top.offset) || !Number.isSafeInteger(Number(pages)) || since !== "off" && !Number.isFinite(Number(since)))
     return null;
   return {
     key,
     scroll: {
-      top,
+      anchor: top,
+      pages: Number(pages),
       speed: speed2 === "2" ? 2 : 1,
       since: since === "off" ? null : Number(since)
     }
@@ -54402,17 +54447,18 @@ function diagnosticPanel(list3, at, sessionId2, by, geometry, time) {
     end: "",
     style: link ? styleWithLink(style, link) : style
   });
-  const control2 = (top, speed2, auto, says) => actionTarget(
+  const control2 = (move, says) => actionTarget(
     [
       {
         verb: VERB_SCROLL_DIAGNOSTIC,
         args: [
           sessionId2,
           key,
-          String(top.line),
-          String(top.offset),
-          String(speed2),
-          auto ? "on" : "off"
+          String(move.anchor.line),
+          String(move.anchor.offset),
+          String(move.pages),
+          String(move.speed),
+          move.auto ? "on" : "off"
         ]
       }
     ],
@@ -54433,7 +54479,7 @@ function diagnosticPanel(list3, at, sessionId2, by, geometry, time) {
     scroll,
     tick: time.tick,
     leading: text6("").append(text6("\u2715", viewerLink(sessionId2, DIAGNOSTICS_CLOSED))).append(" " + shown.severity.glyph + " "),
-    button: (label2, to, says) => to ? text6(label2, control2(to.top, to.speed, to.auto, says)) : new RichText(label2, {
+    button: (label2, to, says) => to ? text6(label2, control2(to, says)) : new RichText(label2, {
       end: "",
       style: style.add(new Style({ dim: true }))
     }),
@@ -92939,10 +92985,10 @@ var copyDiagnostic = (args, ctx) => {
   ask(ctx, { kind: "copy", session: sid, text: text6 });
 };
 var scrollDiagnostic = (args, ctx) => {
-  const [key, line, offset, speed2, auto] = args;
-  if (args.length !== 5 || auto !== "on" && auto !== "off")
+  const [key, line, offset, pages, speed2, auto] = args;
+  if (args.length !== 6 || auto !== "on" && auto !== "off")
     throw new BadVerbArgs("invalid diagnostic scroll control");
-  const state = scrollOf([key, line, offset, speed2, "off"].join(":"));
+  const state = scrollOf([key, line, offset, pages, speed2, "off"].join(":"));
   if (!state) throw new BadVerbArgs("invalid diagnostic scroll position");
   const current = scrollOf(
     ctx.sessionState.get(ctx.session, DIAGNOSTICS_VIEWING)
