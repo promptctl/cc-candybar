@@ -4,15 +4,22 @@
     {
       "version": "pr-1022",
       "ref": "refs/pull/1022/merge",
-      "sha": "a1ec63d825ef60b3584a99bd5ec499e74f83eba6",
-      "timestamp": "2026-12-02T21:49:07.781Z",
+      "sha": "8de0937776e957d1dfb943a54051ef8339958d95",
+      "timestamp": "2026-12-02T21:51:02.108Z",
       "commits": [
         {
-          "sha": "a1ec63d825ef60b3584a99bd5ec499e74f83eba6",
+          "sha": "8de0937776e957d1dfb943a54051ef8339958d95",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T21:48:00Z",
-          "message": "Merge a00cfce20234c68bd2f34841d70efe12338f7a89 into 1d2fdb9cdf07339b2c69372af51ee2e10b3e1cc5\n"
+          "timestamp": "2026-12-02T21:49:48Z",
+          "message": "Merge 958888c0eff1dcdf37a8a2e1c20e7077b21ea9be into 1d2fdb9cdf07339b2c69372af51ee2e10b3e1cc5\n"
+        },
+        {
+          "sha": "958888c0eff1dcdf37a8a2e1c20e7077b21ea9be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:49:31-07:00",
+          "message": "Seed a packed branch without emitting a historical loose-ref event\n"
         },
         {
           "sha": "a00cfce20234c68bd2f34841d70efe12338f7a89",
