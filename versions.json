@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1020",
-      "ref": "refs/pull/1020/merge",
-      "sha": "7450a4c4222984af7143c96a65038dce96834e92",
-      "timestamp": "2026-12-02T20:33:25.877Z",
-      "commits": [
-        {
-          "sha": "7450a4c4222984af7143c96a65038dce96834e92",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T20:32:23Z",
-          "message": "Merge 25ed547b3e01793a31cbc6b0a92b191a3920dc81 into b6f714fb41f599a0fd3f64e0de546dde0060eb27\n"
-        },
-        {
-          "sha": "25ed547b3e01793a31cbc6b0a92b191a3920dc81",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T13:32:06-07:00",
-          "message": "test: check the tmux commands and run the emitted pane launch\n"
-        },
-        {
-          "sha": "cf93d6eab72d0b21d1912f79785428d49a8fc4ca",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T13:26:19-07:00",
-          "message": "test: give packaged dev tools an absent tmux server\n"
-        },
-        {
-          "sha": "94ac980383f9a9aaf4ddb7cf376a8d7554894c8e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T13:25:29-07:00",
-          "message": "test: exercise tmux observer lifetimes at the command boundary\n"
-        },
-        {
-          "sha": "744886affc5281953a1f00c606f31a3718aa6ece",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T13:19:08-07:00",
-          "message": "test: drive pane and window behavior without tmux servers\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b6f714fb41f599a0fd3f64e0de546dde0060eb27",
-      "timestamp": "2026-12-02T20:11:14.499Z",
+      "sha": "7cd7a3de6a2aa853e5fe443261d0f18e38c92da9",
+      "timestamp": "2026-12-02T20:36:52.276Z",
       "commits": [
         {
-          "sha": "b6f714fb41f599a0fd3f64e0de546dde0060eb27",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-02T20:09:57Z",
-          "message": "chore(release): set `package.json` to 1.247.0\n\n## [1.247.0](https://github.com/promptctl/cc-candybar/compare/v1.246.7...v1.247.0) (2026-12-02)\n\n### Features\n\n* scroll diagnostic text in a bounded panel ([#1019](https://github.com/promptctl/cc-candybar/issues/1019)) ([a6d52d8](https://github.com/promptctl/cc-candybar/commit/a6d52d82d0e43a891e661fedaf98caded3b342ce))\n"
+          "sha": "7cd7a3de6a2aa853e5fe443261d0f18e38c92da9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T13:35:30-07:00",
+          "message": "test: verify tmux behavior without starting a server (#1020)\n\n* test: drive pane and window behavior without tmux servers\n\n* test: exercise tmux observer lifetimes at the command boundary\n\n* test: give packaged dev tools an absent tmux server\n\n* test: check the tmux commands and run the emitted pane launch"
         }
       ]
     }
