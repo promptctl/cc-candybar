@@ -123,27 +123,35 @@ function* scopedBlocks(
   }
 }
 
-// The `{{ template "name" <arg> }}` calls in an action, each with the Dot its
-// argument hands the helper — null when the argument names no path (a
-// `dict`, a pipeline): the reads that built it are the caller's own, spelled
-// where it was built, and the helper's refs on it name nothing.
-const TEMPLATE_KEYWORD_RE = /(?<![.$])\btemplate\s+$/;
+// Direct emission and literal capture both enter the named body with its data
+// as dot. A pipe supplies include's last argument; a computed pipeline has
+// no path that can be rebased to the enclosing root.
+const HELPER_KEYWORD_RE = /(?<![.$])\b(template|include)\s+$/;
+const PIPED_PATH_RE = new RegExp(
+  `(?:^|\\(|:=|=|\\b(?:if|with|range)\\s+)\\s*((?:\\$?\\.(?:${PATH})?|\\$))\\s*\\|\\s*$`,
+);
 function* helperCalls(
   code: string,
   dot: Dot,
   root: Dot,
 ): IterableIterator<{ name: string; at: Dot; index: number }> {
   let cursor = 0;
-  for (const s of [...code.matchAll(STRING_LITERAL_RE)]) {
-    const end = s.index + s[0].length;
-    if (TEMPLATE_KEYWORD_RE.test(code.slice(cursor, s.index))) {
+  for (const s of code.matchAll(STRING_LITERAL_RE)) {
+    const prefix = code.slice(cursor, s.index);
+    const keyword = HELPER_KEYWORD_RE.exec(prefix);
+    if (keyword !== null) {
+      const after = code.slice(s.index + s[0].length).trimStart();
+      const fromPipe = keyword[1] === "include" && /^(?:$|[)|])/.test(after);
+      const data = fromPipe
+        ? (PIPED_PATH_RE.exec(code.slice(0, cursor + keyword.index))?.[1] ?? "")
+        : after;
       yield {
         name: s[0].slice(1, -1),
-        at: operandAt(code.slice(end), dot, root),
+        at: operandAt(data, dot, root),
         index: s.index,
       };
     }
-    cursor = end;
+    cursor = s.index + s[0].length;
   }
 }
 
@@ -394,6 +402,17 @@ export function templateFunctions(
     }
   }
   return called;
+}
+
+// A computed selector may enter a body that reads the frame's instant. Literal
+// bodies are already in the graph and retain their own clock classification.
+export function includesComputedName(
+  template: string,
+  helpers: Readonly<Record<string, string>>,
+): boolean {
+  return callGraph(template, helpers).some(({ code }) =>
+    /(?<![\w.$])include\b(?!\s*"")/.test(code.replace(STRING_LITERAL_RE, '""')),
+  );
 }
 
 // Every helper name a template calls, declared or not — a call to a dropped

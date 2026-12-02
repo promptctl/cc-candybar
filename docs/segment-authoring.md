@@ -439,10 +439,23 @@ another segment's partial):
 }
 ```
 
-`{{ template "name" ctx }}` takes a **literal** name, known when the config
-loads. A name computed at render time (picking a partial by a variable's
-current value) needs a different function this version does not yet carry —
-if your template wants that, nest the states as a conditional for now.
+Use `{{ template "name" ctx }}` to emit a named piece directly. Use `include`
+when you need its output as a value. Both see the current segment’s partials
+and the shared helpers. Passing `.` passes the caller’s scope, including its
+placement settings.
+
+```gotemplate
+{{ $badge := include "badge" . }}{{ with $badge }} · {{ . }}{{ end }}
+```
+
+This renders the badge once. An empty label takes the empty branch. A visible
+label keeps its original styles, links and click targets when emitted.
+For a string operation, explicitly convert the value, as in
+`{{ $badge | toString | upper }}`. The result is plain text.
+
+A literal include name is checked when the config compiles. A computed name,
+such as `{{ include .chosenPiece . }}`, is looked up when the segment draws.
+A missing piece reports the requested name.
 
 ## Step 5 — colour: a `ramp` over one field
 
@@ -627,6 +640,10 @@ worktree's name in a parenthetical, named by the literal variable
 `glyph.worktree`). `gitaculous` draws nothing until git answers with a
 branch, and a two-click `init` that runs `git init` in the session's
 directory where there is no repo to answer from.
+
+If you override `gitPaint` to hide a token, its separator is hidden with it.
+For example, hiding the ahead count leaves the behind count with its usual
+leading space.
 
 Every piece except `gitBranch` renders with its own leading space, or renders
 nothing when its fact is absent, so pieces drop and reorder without leaving a

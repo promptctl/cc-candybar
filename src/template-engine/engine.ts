@@ -41,6 +41,7 @@ import { disposeSymbol } from "../utils/dispose-symbol.js";
 import { type RegionalSettings } from "../utils/region.js";
 import {
   createEngine,
+  includeFragments,
   type EngineConfig,
   type Engine,
   type FuncMap,
@@ -221,6 +222,7 @@ export function createCcCandybarEngine(opts: {
     // depend on MissingFieldError to drive varDefault / defaultEmptyValue.
     missingKey: "error",
     funcs: {
+      include: includeFragments,
       ...sprigDefaults(),
       ...sprigStrings(),
       ...sprigLists(),

@@ -990,8 +990,8 @@ export const RAW_DEFAULT_DSL_CONFIG = {
         "{{ if .activity.todo.active }} ☐ {{ .activity.todo.position }}/{{ .activity.todo.total }} {{ abbrev 32 .activity.todo.active }}" +
         "{{ else }} ☑ {{ .activity.todo.completed }}/{{ .activity.todo.total }}{{ end }}" +
         "{{ end }}" +
-        '{{ if .activity.tool.running }} ⟳ {{ template "formatToolTally" .activity.tool.running }}{{ end }}' +
-        '{{ if .activity.tool.done }} ✓ {{ template "formatToolTally" .activity.tool.done }}{{ end }} ',
+        '{{ with include "formatToolTally" .activity.tool.running }} ⟳ {{ . }}{{ end }}' +
+        '{{ with include "formatToolTally" .activity.tool.done }} ✓ {{ . }}{{ end }} ',
       // Boolean arms, for the reason spelled on `metrics` above: a `when` is
       // hidden only by the literal text "false".
       when:
@@ -1521,17 +1521,18 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     gitSha:
       '{{ if and .settings.sha (ne .git.sha "") }} {{ .git.sha }}{{ end }}',
     gitFlags:
-      "{{ if and .settings.flags (or (gt .git.staged 0) (gt .git.unstaged 0) (gt .git.untracked 0) (gt .git.conflicts 0)) }} " +
+      '{{ if .settings.flags }}{{ with include "gitFlagTokens" . }} {{ . }}{{ end }}{{ end }}',
+    gitFlagTokens:
       '{{ if gt .git.staged 0 }}{{ template "gitPaint" (dict "color" .git.color.staged "text" "S") }}{{ end }}' +
       '{{ if gt .git.unstaged 0 }}{{ template "gitPaint" (dict "color" .git.color.unstaged "text" "U") }}{{ end }}' +
       '{{ if gt .git.untracked 0 }}{{ template "gitPaint" (dict "color" .git.color.untracked "text" "?") }}{{ end }}' +
-      '{{ if gt .git.conflicts 0 }}{{ template "gitPaint" (dict "color" .git.color.conflicts "text" (printf "!%v" .git.conflicts)) }}{{ end }}' +
-      "{{ end }}",
+      '{{ if gt .git.conflicts 0 }}{{ template "gitPaint" (dict "color" .git.color.conflicts "text" (printf "!%v" .git.conflicts)) }}{{ end }}',
     gitAheadBehind:
-      "{{ if and .settings.aheadBehind (or (gt .git.ahead 0) (gt .git.behind 0)) }} " +
-      '{{ if gt .git.ahead 0 }}{{ template "gitPaint" (dict "color" .git.color.ahead "text" (printf "+%v" .git.ahead)) }}{{ end }}' +
-      "{{ if and (gt .git.ahead 0) (gt .git.behind 0) }}/{{ end }}" +
-      '{{ if gt .git.behind 0 }}{{ template "gitPaint" (dict "color" .git.color.behind "text" (printf "-%v" .git.behind)) }}{{ end }}' +
+      "{{ if .settings.aheadBehind }}" +
+      '{{ $ahead := and (gt .git.ahead 0) (include "gitPaint" (dict "color" .git.color.ahead "text" (printf "+%v" .git.ahead))) }}' +
+      '{{ $behind := and (gt .git.behind 0) (include "gitPaint" (dict "color" .git.color.behind "text" (printf "-%v" .git.behind))) }}' +
+      "{{ with $ahead }} {{ . }}{{ end }}" +
+      "{{ with $behind }}{{ if $ahead }}/{{ else }} {{ end }}{{ . }}{{ end }}" +
       "{{ end }}",
     gitUpstream:
       '{{ if and .settings.upstream (ne .git.upstream "") }} [{{ .git.upstream }}{{ template "gitAheadBehind" . }}]{{ end }}',
@@ -1556,16 +1557,15 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     // multiplier, so the common case reads as a plain tool name.
     // [LAW:one-source-of-truth] ONE helper for both fields, because the payload
     // gives them one shape; a second spelling would be a second policy for
-    // "how a tool tally reads". The caller must gate on the value being
-    // non-empty — an empty tally is absent in the payload, and `splitList` on ""
-    // yields one positionless member.
+    // "how a tool tally reads". An empty tally emits nothing so its caller
+    // can decide whether to prefix the formatted result.
     formatToolTally:
-      '{{ $names := splitList "," . }}' +
+      '{{ with . }}{{ $names := splitList "," . }}' +
       "{{ range $i, $pair := $names }}{{ if lt $i 2 }}" +
       '{{ if $i }} {{ end }}{{ $kv := splitList ":" $pair }}{{ index $kv 0 }}' +
       '{{ if ne (index $kv 1) "1" }}×{{ index $kv 1 }}{{ end }}' +
       "{{ end }}{{ end }}" +
-      "{{ if gt (len $names) 2 }} +{{ sub (len $names) 2 }}{{ end }}",
+      "{{ if gt (len $names) 2 }} +{{ sub (len $names) 2 }}{{ end }}{{ end }}",
     // Burn rate: "$X.XX/hr" when projectable, "—/hr" otherwise. The daemon
     // emits -1 (a structurally-impossible rate) for not-projectable, so the
     // branch reads a VALUE, never a hidden control-flow flag. Reuses formatCost

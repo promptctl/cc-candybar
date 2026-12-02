@@ -2324,6 +2324,20 @@ describe("templateReads", () => {
       ).toEqual({ git: null, "git.branch": "h" });
     });
 
+    test.each([
+      '{{ $x := include "h" .git }}',
+      '{{ with (.git | include "h") }}{{ . }}{{ end }}',
+      '{{ $x := .git | include "h" }}',
+    ])("a capture rebases the helper's field to its data: %s", (source) => {
+      expect(readsOf(source, { h: "{{ .branch }}" })).toEqual({
+        git: null, "git.branch": "h",
+      });
+    });
+
+    test("data from a computed pipeline never claims its last argument as the helper's root", () => {
+      expect(readsOf('{{ dict "input" .git | include "h" }}', { h: "{{ .input }}" })).toEqual({ git: null });
+    });
+
     test("a dict argument reads the dict, not the root", () => {
       expect(
         readsOf('{{ template "p" (dict "text" .git.sha) }}', {

@@ -51,6 +51,8 @@ export interface InstantBasis {
 // `copy`/`open` text inside the template that binds it. Null for a template
 // that reads no instant.
 function instantRead(template: string, basis: InstantBasis): string | null {
+  if (basis.reads.includesComputedName(template))
+    return "includes a computed template name";
   for (const name of basis.reads.calls(template)) {
     if (basis.clock.has(name)) return `calls "${name}"`;
   }

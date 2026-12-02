@@ -48,10 +48,12 @@ function renderPair(
   settings: Record<string, boolean>,
   detail: Detail,
   session: Readonly<Record<string, string>> = {},
+  helpers: Readonly<Record<string, string>> = {},
 ): { full: string; lean: string } {
   const config = parseAndValidate(
     "<user>",
     JSON.stringify({
+      helpers,
       root: {
         h: [
           { seg: "gitaculous", id: "full" },
@@ -96,6 +98,13 @@ function renderPair(
 }
 
 describe("gitaculous settings", () => {
+  test("a gitPaint override that hides the ahead count leaves one separator before the behind count", () => {
+    const { full } = renderPair({}, "collapsed", {}, {
+      gitPaint: '{{ if ne .text "+2" }}{{ .text }}{{ end }}',
+    });
+    expect(full).toBe("⎇ feature -1 SU? ▸");
+  });
+
   test("every default reproduces the segment without settings", () => {
     expect(renderPair({}, "collapsed")).toEqual({
       full: "⎇ feature +2/-1 SU? ▸",
@@ -169,10 +178,14 @@ describe("gitaculous settings", () => {
       new Set(listResolvablePaletteNames()),
       DEFAULT_DSL_CONFIG,
     );
-  test("a segment calling a piece must declare its setting", () => {
+  test.each([
+    '{{ template "gitSha" . }}',
+    '{{ with include "gitSha" . }}{{ . }}{{ end }}',
+    '{{ . | include "gitSha" }}',
+  ])("a segment calling a piece must declare its setting: %s", (template) => {
     const withSettings = (settings: object) =>
       load({
-        segments: { mySha: { template: '{{ template "gitSha" . }}', settings } },
+        segments: { mySha: { template, settings } },
       });
     expect(() => withSettings({})).toThrow(
       /segments\.mySha\.template[^\n]*"\.settings\.sha" through helper "gitSha", but segment "mySha" has no setting "sha"/,

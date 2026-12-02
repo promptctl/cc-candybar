@@ -136,7 +136,10 @@ import {
   type SlotState,
   type ViewParts,
 } from "./parts.js";
-import { declaredVariables } from "../config/loader/refs.js";
+import {
+  declaredVariables,
+  templateHelperCalls,
+} from "../config/loader/refs.js";
 import {
   authoredRules,
   type AuthoredRule,
@@ -416,18 +419,43 @@ function declareOne(
 // `errorPath` is the diagnostic namespace ("helpers" or
 // "segments.<name>.partials") so a malformed partial names itself, not a
 // helper of the same name in another segment.
+interface HelperScope {
+  readonly defines: Defines;
+  readonly bodies: Readonly<Record<string, string>>;
+  readonly literalIncludes: ReadonlyMap<
+    string,
+    { path: string; names: readonly string[] }
+  >;
+}
+
+function literalIncludes(template: Template<RichText>): string[] {
+  return template
+    .referencedCalls()
+    .flatMap((call) =>
+      call.name === "include" && typeof call.args[0] === "string"
+        ? [call.args[0]]
+        : [],
+    );
+}
+
 function compileHelpers(
   engine: Engine<RichText>,
   bodies: Readonly<Record<string, string>>,
   errorPath: string,
-  inherit: Defines = Defines.EMPTY,
-): Defines {
-  let defines = inherit;
+  inherit?: HelperScope,
+): HelperScope {
+  let defines = inherit?.defines ?? Defines.EMPTY;
+  const includes = new Map(inherit?.literalIncludes);
   for (const [name, body] of Object.entries(bodies)) {
     try {
-      defines = engine
-        .parse(`{{ define "${name}" }}${body}{{ end }}`, defines)
-        .defines();
+      const parsed = engine.parse(
+        `{{ define "${name}" }}${body}{{ end }}`,
+        defines,
+      );
+      defines = parsed.defines();
+      const names = literalIncludes(parsed);
+      if (names.length)
+        includes.set(name, { path: `${errorPath}.${name}`, names });
     } catch (e) {
       throw new Error(
         `Template parse error in ${errorPath}.${name}: ${(e as Error).message}`,
@@ -435,7 +463,11 @@ function compileHelpers(
       );
     }
   }
-  return defines;
+  return {
+    defines,
+    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
+    literalIncludes: includes,
+  };
 }
 
 // ─── registerDslConfig ────────────────────────────────────────────────────────
@@ -787,8 +819,24 @@ export function compileDslConfig({
   // once all are parsed (below), since a `{{ layoutPreview }}` reads every
   // layout gate.
   const sources = new Map<Template<RichText>, string>();
-  const parse = (src: string): Template<RichText> => {
-    const parsed = engine.parse(src, helpers);
+  const parse = (src: string, scope = helpers): Template<RichText> => {
+    const parsed = engine.parse(src, scope.defines);
+    // Check in the scope of the invocation. A shared helper can include a
+    // segment-local partial or a define declared later in the shared set.
+    const defines = parsed.defines();
+    const check = (names: readonly string[], via: string) => {
+      for (const name of names) {
+        if (!defines.has(name))
+          throw new Error(`include: template "${name}" is not defined${via}`);
+      }
+    };
+    check(literalIncludes(parsed), "");
+    if (scope.literalIncludes.size) {
+      for (const name of templateHelperCalls(src, scope.bodies)) {
+        const called = scope.literalIncludes.get(name);
+        if (called) check(called.names, ` in ${called.path}`);
+      }
+    }
     sources.set(parsed, src);
     return parsed;
   };
@@ -843,11 +891,8 @@ export function compileDslConfig({
             `segments.${segName}.partials`,
             helpers,
           );
-    const segParse = (src: string): Template<RichText> => {
-      const parsed = engine.parse(src, segDefines);
-      sources.set(parsed, src);
-      return parsed;
-    };
+    const segParse = (src: string): Template<RichText> =>
+      parse(src, segDefines);
     // [LAW:one-source-of-truth] `nodeTemplates` (parseShared) is keyed by
     // source text alone, under the one assumption every entry in it parsed
     // against the SAME Defines — true of every layout-node `when` and, before

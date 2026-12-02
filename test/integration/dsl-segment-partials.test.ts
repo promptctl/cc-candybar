@@ -2,9 +2,7 @@
 // `template` may be an array of strings joined with no separator, and a
 // segment may declare `partials` — named sub-templates scoped to it, chained
 // onto the config's shared `helpers` so a partial may call a helper, but
-// never reachable from another segment's templates. The dynamic `partial`
-// function (a computed name) is a separate, upstream-blocked follow-up
-// (candybar-templates-zh8b.ph5) and is not exercised here.
+// never reachable from another segment's templates.
 
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { EMPTY_DEFAULT } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -315,5 +313,49 @@ describe("candybar-templates-zh8b.53s — segment-scoped partials", () => {
     const out = textOf(render(source, {}, dflt));
     expect(out).toContain("A-USER");
     expect(out).toContain("B-BASE"); // retained, not dropped by the delta
+  });
+});
+
+describe("capturing the current segment's named pieces", () => {
+  test("a shared helper can capture a local partial declared later in each segment", () => {
+    const source = JSON.stringify({
+      helpers: { badge: '{{ $x := include "slot" . }}{{ with $x }}[{{ . }}]{{ end }}' },
+      segments: {
+        a: { template: '{{ include "badge" . }}', partials: { slot: '{{ include "label" . }}', label: "alpha" } },
+        b: { template: '{{ include "badge" . }}', partials: { slot: "beta" } },
+        c: { template: '{{ with include "slot" . }}visible{{ else }}empty{{ end }}', partials: { slot: '{{ if false }}x{{ end }}' } },
+      },
+      root: { h: ["a", "b", "c"] },
+    });
+    const out = textOf(render(source, {}));
+    expect(out).toContain("[alpha]");
+    expect(out).toContain("[beta]");
+    expect(out).toContain("empty");
+  });
+
+  test("a missing literal inside a reached partial names the partial and target at compile", () => {
+    const source = JSON.stringify({
+      segments: { a: { template: '{{ template "nested" . }}', partials: { nested: '{{ include "missing" . }}' } } },
+      root: "a",
+    });
+    expect(issuesOf(source)).toMatch(/template "missing" is not defined in segments\.a\.partials\.nested/);
+  });
+
+  test("an inline define is visible to the expression that includes it", () => {
+    const source = JSON.stringify({
+      segments: { a: { template: '{{ define "inline" }}local{{ end }}{{ include "inline" . }}' } },
+      root: "a",
+    });
+    expect(textOf(render(source, {}))).toContain("local");
+  });
+
+  test("a computed selector reads the chosen clock on the frame and reports its actual missing name", () => {
+    const source = JSON.stringify({
+      variables: { selected: { kind: "input", path: "selected", type: "string" } },
+      segments: { a: { template: '{{ include .selected . }}', partials: { timepiece: '{{ now | date "15:04" }}' } } },
+      root: "a",
+    });
+    expect(textOf(render(source, { selected: "timepiece" }))).toMatch(/\d{2}:\d{2}/);
+    expect(textOf(render(source, { selected: "missing" }))).toContain('template "missing" is not defined');
   });
 });

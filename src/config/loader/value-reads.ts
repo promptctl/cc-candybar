@@ -19,6 +19,7 @@ import {
 } from "../dsl-types.js";
 import {
   bindsComputedAction,
+  includesComputedName,
   declaredVariables,
   perTemplate,
   templateActionRefs,
@@ -56,6 +57,7 @@ export interface ValueReads {
   ofTemplate(template: string): readonly ValueRead[];
   // Every function that draw calls, by name, over the same texts.
   calls(template: string): ReadonlySet<string>;
+  includesComputedName(template: string): boolean;
   // Every read a variable makes.
   ofVariable(decl: VariableDecl): readonly VariableRead[];
 }
@@ -114,7 +116,14 @@ export function valueReads({ names, helpers, actions }: ReadBasis): ValueReads {
         }))
       : []),
   ];
-  return { ofTemplate, calls, ofVariable };
+  return {
+    ofTemplate,
+    calls,
+    ofVariable,
+    includesComputedName: perTemplate((template) =>
+      texts(template).some((text) => includesComputedName(text, helpers)),
+    ),
+  };
 }
 
 // [LAW:one-source-of-truth] The payload path a declaration reads: an input's

@@ -2301,6 +2301,10 @@ describe("binding self", () => {
       '{{ template "self.h" .self.data }}',
       '{{ template "repo.lit.h" .repo.lit.data }}',
     ],
+    [
+      '{{ $x := include "self.h" .self.data }}',
+      '{{ $x := include "repo.lit.h" .repo.lit.data }}',
+    ],
     ['{{ action "self.go" "[go]" }}', '{{ action "repo.lit.go" "[go]" }}'],
     [
       '{{ picker "self.apply" "self.page" true true }}',
