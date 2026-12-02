@@ -2,31 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1015",
-      "ref": "refs/pull/1015/merge",
-      "sha": "fdd0f7022ab3321e4b840e90e21b45196d241409",
-      "timestamp": "2026-12-02T18:30:30.277Z",
+      "version": "pr-1016",
+      "ref": "refs/pull/1016/merge",
+      "sha": "2a9250cb233329fdb60b087fd9a8888364355800",
+      "timestamp": "2026-12-02T18:35:49.755Z",
       "commits": [
         {
-          "sha": "fdd0f7022ab3321e4b840e90e21b45196d241409",
+          "sha": "2a9250cb233329fdb60b087fd9a8888364355800",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T10:46:50-07:00",
-          "message": "Merge 2e1e059ef2889416c52533f5649c6ef209635e17 into b7f483e99b7d1eec50c6192f57e43e082e6f5de3\n"
+          "timestamp": "2026-12-02T11:34:14-07:00",
+          "message": "Merge 53fdfe79197796abeff821589d4592a7ea661664 into b00c2b73c1350d993c69fd0caaf84124a38261b0\n"
         },
         {
-          "sha": "2e1e059ef2889416c52533f5649c6ef209635e17",
+          "sha": "53fdfe79197796abeff821589d4592a7ea661664",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T10:45:55-07:00",
-          "message": "fix: check native intervals against their monotonic deadline\n"
-        },
-        {
-          "sha": "374be8f5a9fbe43823f29f23be99be9a659707fd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T10:41:44-07:00",
-          "message": "fix: honor multi-week timer deadlines at the clock boundary\n"
+          "timestamp": "2026-12-02T11:08:46-07:00",
+          "message": "fix: explain failures with empty error messages\n"
         }
       ]
     },
