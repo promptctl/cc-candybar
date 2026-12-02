@@ -67,16 +67,31 @@ export interface PreparedConfig {
   [Symbol.dispose](): void;
 }
 
+interface SampleDraw {
+  readonly rendered: Frame;
+  readonly failures: readonly string[];
+  readonly pending: readonly string[];
+}
+
+// Consume the bound draw before another sample can rebind this view.
+export interface InitialDraw {
+  readonly width?: number;
+  readonly ready: (draw: () => SampleDraw) => void | Promise<void>;
+}
+
 // A chain named outright, discovered as the daemon discovers one — each file
 // read, the installed plugins and the checkout of `cwd` — loaded, registered,
 // bound to a fresh session's payload, and settled on its sources' first runs.
-// Discovery's notices and the load's advisories land in `warnings`.
+// Discovery's notices and load advisories land in `warnings`. A caller that
+// requests the initial draw receives its report while its view is bound.
+// Preparation alone reports any sources that missed the settling deadline.
 export async function prepareConfig(
   world: World,
   chain: readonly ConfigLayer[],
   cwd: string,
   warnings: string[],
   at: Instant,
+  initial?: InitialDraw,
 ): Promise<PreparedConfig> {
   const locs = locations(world.host);
   const snapshot = snapshotOf(
@@ -85,7 +100,9 @@ export async function prepareConfig(
   );
   const prepared = prepareSnapshot(world, snapshot, cwd, warnings);
   try {
-    await renderEffective(prepared, prepared.effective(), 200, at);
+    const sample = await readySample(prepared, prepared.effective(), initial?.width ?? 200, at);
+    if (initial) await initial.ready(sample.draw);
+    else warnings.push(...sample.pending.map((name) => `source still pending: ${name}`));
     return prepared;
   } catch (error) {
     prepared[Symbol.dispose]();
@@ -169,16 +186,12 @@ export function prepareSnapshot(
 
 // Draw after the source wait, retaining both the renderer's diagnostics and
 // the names of any sources the collector is still waiting for.
-export async function renderEffective(
+async function readySample(
   prepared: PreparedConfig,
   effective: EffectiveGlobals,
   width: number,
   at: Instant,
-): Promise<{
-  rendered: Frame;
-  failures: readonly string[];
-  pending: readonly string[];
-}> {
+) {
   const { config, compiled, store, registry, runs, layers } = prepared;
   const payload = samplePayload(config, effective, layers.at(-1) ?? null, at);
   const opts = renderOptionsOf(effective, width);
@@ -194,10 +207,25 @@ export async function renderEffective(
     runs.readings,
   );
   const pending = await runs.settled(timeoutSignal(store.clock, "test settle deadline", SETTLE_MS));
-  const { frame, warnings } = draw(at);
   return {
-    rendered: frame,
-    failures: [...prepared.droppedPlacements, ...warnings.map((warning) => warning.message)],
     pending,
+    draw: (): SampleDraw => {
+      const { frame, warnings } = draw(at);
+      return {
+        rendered: frame,
+        failures: [...prepared.droppedPlacements, ...warnings.map((warning) => warning.message)],
+        pending,
+      };
+    },
   };
+}
+
+export async function renderEffective(
+  prepared: PreparedConfig,
+  effective: EffectiveGlobals,
+  width: number,
+  at: Instant,
+): Promise<SampleDraw> {
+  const sample = await readySample(prepared, effective, width, at);
+  return sample.draw();
 }
