@@ -54027,10 +54027,6 @@ var WIDEST_GLYPH_COLS = 2;
 function lineWidth(options) {
   return options.wrap ? options.width : Infinity;
 }
-function wrappedLines(plain, width) {
-  const wrapping = new RichText(plain, { overflow: "fold", end: "" });
-  return draw(wrapping, { colorSystem: null, width }).lines.map(plainOf);
-}
 function drawStripCells(cells, options, motion = STILL3) {
   if (cells.length === 0) return { lines: [[]], nextChange: Infinity };
   const joiner = pickJoiner(options.endcaps, options.separator);
@@ -82818,20 +82814,6 @@ function applySegmentLayout(cells, options) {
 }
 
 // src/render/fill.ts
-function wrapOffsets(plain, line, indent2) {
-  const held = "x".repeat(Math.min(indent2, line)).replace(/x$/, " ");
-  const wrapping = held + plain;
-  const offsets = [];
-  let at = 0;
-  wrappedLines(wrapping, line).forEach((wrapped2) => {
-    const content = wrapped2.trimEnd();
-    const start = wrapping.indexOf(content, at);
-    if (content !== "" && start > held.length)
-      offsets.push(start - held.length);
-    at = start + content.length;
-  });
-  return offsets;
-}
 function takenOnLine(before, options) {
   if (before.length === 0) return 0;
   const { lines: lines2 } = drawStripCells(
@@ -82849,26 +82831,57 @@ function fits(cell3, line, options) {
 function dividedToLine(item, line, before, options) {
   if (fits(item.owner, line, options)) return [item];
   const text6 = item.owner.copy().expandTabs();
-  const indent2 = takenOnLine(before, options);
-  return text6.divide(wrapOffsets(text6.plain, line, indent2)).map((piece, i) => ({
-    ...item,
-    owner: piece.truncate(line, { marker: "" }).padLeft(i > 0 ? options.padding : 0)
-  })).filter(
-    ({ owner: owner2 }, _, { length }) => length === 1 || owner2.plain.trim() !== ""
-  );
+  const indent2 = text6.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, options), line);
+  if (indent2 > 0) text6.padLeft(1).padLeft(indent2 - 1, "x");
+  text6.noWrap = false;
+  text6.overflow = "fold";
+  const pieces = text6.wrap({ maxWidth: line });
+  return pieces.flatMap((wrapped2, i) => {
+    const piece = i === 0 && indent2 > 0 ? wrapped2.slice(indent2) : wrapped2;
+    if (pieces.length > 1 && piece.plain.trim() === "") return [];
+    return [{ ...item, owner: piece.padLeft(i > 0 ? options.padding : 0) }];
+  });
 }
-function fitRow(row, options) {
+function placeholderPieces(cell3, widths) {
+  const { text: text6, placement, lead } = cell3;
+  let trail = cell3.trail?.copy().expandTabs();
+  const tails2 = widths.map(() => text6.blankCopy());
+  for (let i = widths.length - 1; i >= 0 && trail?.plain; --i) {
+    const tail = trail.copy().truncate(widths[i], { mode: "left", marker: "" });
+    tails2[i] = tail;
+    trail = trail.slice(0, trail.plain.length - tail.plain.length);
+  }
+  const head = stripItem({ text: text6, placement, lead }).copy().expandTabs();
+  let at = 0;
+  const pieces = widths.map((width, i) => {
+    const tail = tails2[i];
+    const room = width - tail.cellLength;
+    const end = at + cellFit(head.plain.slice(at), asCellCol(room)).length;
+    const owner2 = text6.blankCopy().append(head.slice(at, end));
+    owner2.padRight(room - owner2.cellLength).append(tail);
+    at = end;
+    return { owner: owner2, placement };
+  });
+  return !trail?.plain && at === head.plain.length ? pieces : void 0;
+}
+function fitRow(row, options, wrapped2) {
   const line = Math.max(
     WIDEST_GLYPH_COLS,
     lineWidth(options) - stripChromeCols(options) - options.padding
   );
-  return filled2(row, options).reduce(
-    (fitted2, item) => [
-      ...fitted2,
-      ...dividedToLine(item, line, fitted2, options)
-    ],
-    []
-  );
+  const fitted2 = [];
+  filled2(row, options).forEach((item, i) => {
+    const cell3 = row[i];
+    const held = cell3.pendingWidths && placeholderPieces(cell3, cell3.pendingWidths);
+    const pieces = held ?? dividedToLine(item, line, fitted2, options);
+    if (pieces.length > 1)
+      wrapped2?.set(
+        cell3,
+        pieces.map(({ owner: owner2 }) => owner2.cellLength)
+      );
+    fitted2.push(...pieces);
+  });
+  return fitted2;
 }
 function filled2(row, options) {
   const items = () => row.map((cell3) => ({ owner: stripItem(cell3), placement: cell3.placement }));
@@ -82893,8 +82906,11 @@ function filled2(row, options) {
 
 // src/render/frame-memory.ts
 init_globals();
+function sameLayoutSource(a, b) {
+  return a.config === b.config && a.preset === b.preset && a.width === b.width;
+}
 function recordFrom(last2, source) {
-  return last2 !== null && last2.source.config === source.config && last2.source.preset === source.preset && last2.source.revision === source.revision && last2.source.width === source.width ? last2 : null;
+  return last2 !== null && sameLayoutSource(last2.source, source) && last2.source.revision === source.revision ? last2 : null;
 }
 function beginRecord(source, returned2) {
   const placements = /* @__PURE__ */ new Map();
@@ -85255,15 +85271,15 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
     errorAffix(node.trail, node, scope, ctx),
     style
   );
-  const rows = last2 === void 0 || last2.drawing.own.length === 0 ? [["auto"]] : last2.drawing.own.map(
-    (line) => line.cells.map((cell3) => cell3.text.cellLength)
-  );
+  const rows = last2 === void 0 || last2.drawing.own.length === 0 ? [[void 0]] : last2.drawing.own.map((line) => line.cells);
   return {
     styles,
-    inline: rows.map((widths, nth) => ({
-      cells: widths.flatMap((width, i) => {
+    inline: rows.map((cells, nth) => ({
+      cells: cells.flatMap((previous2, i) => {
         const first2 = nth === 0 && i === 0;
-        return applySegmentLayout(
+        const widths = previous2 && ctx.wrappedWidths(previous2);
+        const width = widths ? "auto" : previous2?.text.cellLength ?? "auto";
+        const laid = applySegmentLayout(
           fragmentsToCells([new RichText(first2 ? LOADING_GLYPH : " ")], style),
           {
             ...layoutOf(style),
@@ -85274,6 +85290,7 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
             trail: first2 ? trail : []
           }
         );
+        return widths ? laid.map((cell3) => ({ ...cell3, pendingWidths: widths })) : laid;
       }),
       band: "own",
       place: "flow",
@@ -86473,7 +86490,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       width: drawOpts.width
     };
     const record3 = beginRecord(source, returnedBy);
-    const last2 = recordFrom(selection2.record ?? null, source);
+    const previous2 = selection2.record;
+    const last2 = recordFrom(previous2 ?? null, source);
+    const wrapped2 = /* @__PURE__ */ new Map();
+    const priorLayout2 = previous2 && sameLayoutSource(previous2.source, source) && previous2.strip.wrap === drawOpts.wrap && previous2.strip.padding === drawOpts.padding && previous2.strip.endcaps === drawOpts.endcaps && previous2.strip.separator === drawOpts.separator ? previous2 : void 0;
     const waited = /* @__PURE__ */ new Map();
     const ruleFrame = {
       held: (slot) => last2?.rules.get(slot),
@@ -86583,7 +86603,15 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
           const { id: id2 } = node2.placement;
           return record3.placed(id2, motion.placed(id2, lines2));
         },
-        lastDrawn: (id2) => last2?.placements.get(id2),
+        lastDrawn: (id2) => {
+          if (last2) return last2.placements.get(id2);
+          if (!priorLayout2) return void 0;
+          const prior = priorLayout2.placements.get(id2);
+          return prior?.kind === "drew" && prior.drawing.own.some(
+            (line) => line.cells.some((cell3) => priorLayout2.wrapped.has(cell3))
+          ) ? prior : void 0;
+        },
+        wrappedWidths: (cell3) => priorLayout2?.wrapped.get(cell3),
         waited: ({ variable, why }) => waited.set(variable, why),
         decorations: (node2, palette2) => decoratedStyles(
           compiled.activeSegment,
@@ -86602,7 +86630,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       );
     }
     const rendered = renderNode(root, SHOWN, barRoot(decor)).map((line) => {
-      const items = fitRow(line.cells, drawOpts);
+      const items = fitRow(line.cells, drawOpts, wrapped2);
       const kind = line.band === "deeper" ? "menu" : "bar";
       return {
         kind,
@@ -86615,7 +86643,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       };
     });
     const left = motion.memory();
-    const memory = { record: record3.record(left.passages), motion: left.motion };
+    const memory = {
+      record: { ...record3.record(left.passages), strip: drawOpts, wrapped: wrapped2 },
+      motion: left.motion
+    };
     const armed = () => rendered.some((row) => row.kind === "menu") || parts.selections().effect.kind === "expression" || transitions || segmentsUnder(root).some(
       ({ settings }) => settings.effect !== FOLLOW_BAR && settings.effect !== EFFECT_FLOOR
     );
