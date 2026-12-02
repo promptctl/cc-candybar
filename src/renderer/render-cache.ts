@@ -100,7 +100,7 @@ import type { RenderCacheStats } from "../renderer-interface/renderer-stats";
 // states) let the memory backstop trip long before anything was evicted.
 // The heap a state holds beside its compile, and
 // the heap one compile holds — measured, and held to by
-// test/render-cache-sharing.test.ts, which fails when either is exceeded.
+// test/integration/render-cache-sharing.test.ts, which fails when either is exceeded.
 // Measured 2026-10-20 over the bundled default: a rendered entry 1.8 MB (2.4
 // MB in a daemon serving a full user config from forty real worktree
 // directories).
@@ -912,7 +912,7 @@ function fallbackState(
 ): DslRenderState {
   const built = loadOrigin(cwd, { ...snapshot, chain: [] }, deps, served);
   // [LAW:no-silent-failure] The default validates by program invariant
-  // (test/default-dsl-config.test.ts); a throw is a daemon bug.
+  // (test/integration/default-dsl-config.test.ts); a throw is a daemon bug.
   if (built.kind === "failed")
     throw new Error(`bundled default failed to load: ${thrown(built.cause)}`, {
       cause: built.cause,

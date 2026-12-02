@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 // hand-written selections agreeing is what keeps a file from running twice, or
 // under none, so this reads what each config lists with jest's own --listTests.
 
-import { PROCESS_TIER_DIR, UNIT_DIR } from "../helpers/tiers.cjs";
+import { PROCESS_TIER_DIR, UNIT_DIRS } from "../helpers/tiers.cjs";
 
 const ROOT = resolve(__dirname, "../..");
 const JEST = join(ROOT, "node_modules", "jest", "bin", "jest.js");
@@ -49,11 +49,12 @@ test("every test file is selected by exactly one tier", async () => {
   }
 
   const onDisk = testFilesUnder(join(ROOT, "test"));
+  const outsideLayers = onDisk.filter((file) => !/^test\/(unit|integration|contract)\//.test(file));
   const unrun = onDisk.filter((file) => !tiersOf.has(file));
   const twice = [...tiersOf].filter(([, tiers]) => tiers.length !== 1).map(([file, tiers]) => `${file}: ${tiers}`);
   const vanished = [...tiersOf.keys()].filter((file) => !onDisk.includes(file));
 
-  expect({ unrun, twice, vanished }).toEqual({ unrun: [], twice: [], vanished: [] });
+  expect({ outsideLayers, unrun, twice, vanished }).toEqual({ outsideLayers: [], unrun: [], twice: [], vanished: [] });
 }, 120_000);
 
 // A tier that is selected and never run proves nothing: each has a script, the
@@ -71,12 +72,12 @@ test("every tier is run by its script, by pnpm test and by CI", () => {
   expect(workflow).toContain(`--runs ${TIERS.join(",")}`);
 });
 
-test("the unit and process tiers hold their directory and the worker tier holds neither", async () => {
+test("the unit and process runs select all suites in their directories and the worker run selects neither", async () => {
   const lists = await listAll();
-  const within = (dir: string) => (file: string) => file.startsWith(`${dir}/`);
-  expect(lists.unit.length).toBeGreaterThan(0);
-  expect(lists.unit.every(within(UNIT_DIR))).toBe(true);
+  const within = (...dirs: string[]) => (file: string) => dirs.some((dir) => file.startsWith(`${dir}/`));
+  for (const dir of UNIT_DIRS) expect(lists.unit.some(within(dir))).toBe(true);
+  expect(lists.unit.every(within(...UNIT_DIRS))).toBe(true);
   expect(lists.process.length).toBeGreaterThan(0);
   expect(lists.process.every(within(PROCESS_TIER_DIR))).toBe(true);
-  expect(lists.worker.some((file) => within(UNIT_DIR)(file) || within(PROCESS_TIER_DIR)(file))).toBe(false);
+  expect(lists.worker.some((file) => within(...UNIT_DIRS)(file) || within(PROCESS_TIER_DIR)(file))).toBe(false);
 }, 120_000);

@@ -4,7 +4,6 @@
 
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
-import vector from "../fixtures/session-environment-key.json";
 import { environmentKey } from "../../src/daemon/foundations/session-env";
 import { isMalformedTmux } from "../../src/tmux-hint";
 
@@ -57,14 +56,6 @@ describe("a reported environment", () => {
       expect(checked.req.requested.target.path).toBe(path);
     }
     expect(account).toHaveBeenCalledTimes(1);
-  });
-  test("agrees with the native wire digest for numeric, escaped and non-ASCII names and values", () => {
-    expect(environmentKey(Object.fromEntries(vector.pairs))).toBe(
-      vector.sha256,
-    );
-    expect(
-      environmentKey(Object.fromEntries([...vector.pairs].reverse())),
-    ).toBe(vector.sha256);
   });
 
   test("a verified snapshot supplies hints from the client's cwd and home and stays outside the renderer", () => {

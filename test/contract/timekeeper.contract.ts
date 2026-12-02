@@ -12,8 +12,8 @@ export interface Subject {
 }
 
 // [LAW:one-source-of-truth] What a Timekeeper promises, stated once. The held
-// clock (test/unit/held-clock.test.ts) and the real one
-// (test/integration/system-timekeeper.test.ts) both run it, so a case that
+// clock (test/contract/unit/held-clock.test.ts) and the real one
+// (test/contract/system-timekeeper.test.ts) both run it, so a case that
 // passes on the fake passes on the machine: the fake has earned the trust a
 // unit test puts in it. Real time forbids exact figures, so a case asserts an
 // order or a lower bound, never a duration.

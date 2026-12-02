@@ -32,8 +32,8 @@ interface Watched {
 }
 
 // [LAW:one-source-of-truth] What a Spawner promises, stated once. The fake
-// (test/unit/spawner-fake.test.ts) and the real one
-// (test/integration/system-spawner.test.ts) both run it, so a launch decision
+// (test/contract/unit/spawner-fake.test.ts) and the real one
+// (test/contract/system-spawner.test.ts) both run it, so a launch decision
 // that a unit test proves over the fake holds over a real child too. Real time
 // forbids exact figures: a case asserts an order or an outcome, never a duration.
 export function spawnerContract(name: string, make: () => Subject): void {

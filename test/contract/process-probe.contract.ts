@@ -11,8 +11,8 @@ export interface Subject {
 }
 
 // [LAW:one-source-of-truth] What a ProcessProbe promises, stated once. The fake
-// (test/unit/process-probe-fake.test.ts) and the system probe
-// (test/integration/system-probe.test.ts) both run it, so a decision that a unit
+// (test/contract/unit/process-probe-fake.test.ts) and the system probe
+// (test/contract/system-probe.test.ts) both run it, so a decision that a unit
 // test makes over the fake holds on the machine.
 export function processProbeContract(name: string, make: () => Subject): void {
   describe(`${name} is a ProcessProbe`, () => {

@@ -225,7 +225,7 @@ export function installedTheme(name: string): string | null {
 // "Follow the bar" is a MEMBER of the domain, not the absence of a value, so
 // a placement always holds a theme and nothing downstream asks whether it has
 // one. No installed theme is named `bar` (pinned in
-// test/placement-theme.test.ts), so the two can never be confused.
+// test/integration/placement-theme.test.ts), so the two can never be confused.
 export const FOLLOW_BAR = "bar";
 
 export function placementThemeNames(): readonly string[] {

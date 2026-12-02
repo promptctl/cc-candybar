@@ -138,7 +138,7 @@ export function refusal(call: Call, testName: string | undefined): string {
   const shownCall = `${call.call}(${call.args.slice(0, 2).map(shown).join(", ")})`;
   return (
     `a unit test reached the ${call.surface}: ${shownCall} ${where}. ` +
-    `A file under test/unit needs no ${call.surface}: put it behind a port and test against a fake, ` +
-    `or move the file to the test/ root until a seam exists.`
+    `A file in the unit run needs no ${call.surface}: put it behind a port and test against a fake, ` +
+    `or place a test of the real adapter in test/integration.`
   );
 }
