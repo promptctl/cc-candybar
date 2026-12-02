@@ -1,3 +1,9 @@
+## [1.247.0](https://github.com/promptctl/cc-candybar/compare/v1.246.7...v1.247.0) (2026-12-02)
+
+### Features
+
+* scroll diagnostic text in a bounded panel ([#1019](https://github.com/promptctl/cc-candybar/issues/1019)) ([a6d52d8](https://github.com/promptctl/cc-candybar/commit/a6d52d82d0e43a891e661fedaf98caded3b342ce))
+
 ## [1.246.7](https://github.com/promptctl/cc-candybar/compare/v1.246.6...v1.246.7) (2026-12-02)
 
 ### Bug Fixes
