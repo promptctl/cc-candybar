@@ -29064,9 +29064,10 @@ function classified(thrown2, detailOf2) {
   try {
     if (thrown2 instanceof CrossedFailure) return thrown2.failure;
     const detail = detailOf2(thrown2);
+    const message = isReportedError(thrown2) ? errorMessage(thrown2) : detail;
     return {
       kind: KINDS.find(([as]) => thrown2 instanceof as)?.[1] ?? "threw",
-      message: isReportedError(thrown2) ? errorMessage(thrown2) : detail,
+      message: message.trim() ? message : "No error message was provided",
       detail
     };
   } catch {

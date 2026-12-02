@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1017",
-      "ref": "refs/pull/1017/merge",
-      "sha": "9d768303fb5af7500a73323ec4001c8b5c52434b",
-      "timestamp": "2026-12-02T19:00:08.019Z",
-      "commits": [
-        {
-          "sha": "9d768303fb5af7500a73323ec4001c8b5c52434b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T11:39:11-07:00",
-          "message": "Merge cf9a1394b4a2941b1050808e8e4becd3fbd5fa18 into f2180d17bd1b6c22749c289c262e88c2dff31d20\n"
-        },
-        {
-          "sha": "cf9a1394b4a2941b1050808e8e4becd3fbd5fa18",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T11:38:03-07:00",
-          "message": "fix: ignore zero-byte managed settings when recording the host bundle\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b00c2b73c1350d993c69fd0caaf84124a38261b0",
-      "timestamp": "2026-12-02T18:59:10.251Z",
+      "sha": "f2180d17bd1b6c22749c289c262e88c2dff31d20",
+      "timestamp": "2026-12-02T19:05:15.923Z",
       "commits": [
         {
-          "sha": "b00c2b73c1350d993c69fd0caaf84124a38261b0",
+          "sha": "f2180d17bd1b6c22749c289c262e88c2dff31d20",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T11:32:42-07:00",
-          "message": "fix: honor multi-week timer deadlines at the clock boundary (#1015)\n\n* fix: honor multi-week timer deadlines at the clock boundary\n\n* fix: check native intervals against their monotonic deadline"
+          "timestamp": "2026-12-02T11:38:01-07:00",
+          "message": "fix: explain failures with empty error messages (#1016)"
         }
       ]
     }
