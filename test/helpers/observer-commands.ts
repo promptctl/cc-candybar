@@ -1,3 +1,4 @@
+import { testChanges } from "./test-end";
 import { paneColumns, clientColumns } from "./tmux-layout-formats";
 import type { TmuxRequest, TmuxReply } from "./tmux-command-peer";
 
@@ -5,6 +6,7 @@ import type { TmuxRequest, TmuxReply } from "./tmux-command-peer";
 // hook inventory, flags, and snapshots independently of the observer.
 // No shell or tmux program received here is evaluated.
 export class ObserverCommands {
+  readonly changes = testChanges();
   generation = 71;
   readonly inputs: string[] = [];
   readonly calls: string[][] = [];
@@ -72,6 +74,7 @@ export class ObserverCommands {
         if (this.dirty || this.renew || this.generation !== 71) return {};
         await new Promise<void>((resolve) => {
           this.waiter = { pid, release: resolve };
+          this.changes.notify();
           if (signal.aborted) resolve();
           else
             signal.addEventListener("abort", () => resolve(), { once: true });
@@ -122,6 +125,7 @@ export class ObserverCommands {
     }
     if (input.includes("'set-option' '-qo'")) {
       this.installed++;
+      this.changes.notify();
       const hold = this.afterInstall;
       this.afterInstall = undefined;
       await hold?.();
@@ -132,6 +136,7 @@ export class ObserverCommands {
         `'set-option' '-su' '@ccb_observer_${this.token}_live'`,
       );
       this.released++;
+      this.changes.notify();
       return {};
     }
     if (input.includes(`'@ccb_observer_${this.token}_live' '0'`)) {

@@ -50,11 +50,8 @@ import {
   refusedClick,
   drawnLink,
 } from "../../helpers/daemon-e2e";
-import {
-  drawnRenders,
-  loggedLines,
-  renderLines,
-} from "../../../scripts/lib/daemon/log";
+import { loggedLines, renderLines } from "../../helpers/logged-lines";
+import { drawnRenders } from "../../../scripts/lib/daemon/log";
 import { linkUrls } from "../../helpers/frame";
 import {
   startDaemon,
@@ -63,7 +60,7 @@ import {
 import { heldClock } from "../../helpers/held-clock";
 import { openedOn } from "../../helpers/opened-connection";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { lostBecause } from "../../../src/daemon/foundations/delivery";
 
 jest.setTimeout(30_000);
@@ -114,7 +111,7 @@ describe("a daemon in this worker", () => {
     await daemon.stop();
     daemon = null;
     refuse(new Error("SIGKILL refused for unreleased fixture job: kill EPERM"));
-    await until(
+    await eventually(
       () =>
         logLines(log).some(
           (line) =>
@@ -283,7 +280,7 @@ describe("a daemon in this worker", () => {
       // an unconfirmed write answers neither event.
       (await pending()).settled(lostBecause("the client left"));
       pipe.destroy(new Error("fixture cannot read the inherited pipe"));
-      await until(
+      await eventually(
         () => pipeEvent() !== null,
         "the actual launcher's pipe warning",
       );
@@ -305,7 +302,10 @@ describe("a daemon in this worker", () => {
 
       expect(indicatorOf(await render(running, sid, projectDir))).toBe("⚠ 2");
       // Answered past its hold, no bar can show it: it leaves the facts.
-      await until(() => pipeEvent() === null, "the answered pipe event leaving");
+      await eventually(
+        () => pipeEvent() === null,
+        "the answered pipe event leaving",
+      );
       const after = await pending();
       expect(indicatorOf(after.frame)).toBeNull();
       after.settled(lostBecause("the client left"));
@@ -345,18 +345,18 @@ describe("a daemon in this worker", () => {
     await render(running, sid, projectDir);
 
     report("a pipe was cut");
-    await until(
+    await eventually(
       () => heldTexts().join() === "a pipe was cut",
       "the first pipe event",
     );
     // A confirmed write carries it. A different event is held beside it at
     // once, and the first recurs twice while it is held, counted.
     await render(running, sid, projectDir);
-    await until(() => held[0]?.answered === true, "the answer marking it");
+    await eventually(() => held[0]?.answered === true, "the answer marking it");
     report("a pipe failed to read");
     report("a pipe was cut");
     report("a pipe was cut");
-    await until(
+    await eventually(
       () => heldTexts().length === 2,
       "the different event held beside it",
     );
@@ -365,7 +365,7 @@ describe("a daemon in this worker", () => {
     // The first leaves with its hold, and what recurred of it is held afresh
     // with its count. The other, never answered, is still owed.
     pastHold();
-    await until(
+    await eventually(
       () => heldTexts().includes("a pipe was cut 2 more times"),
       "what recurred, held afresh once the first left",
     );
@@ -375,7 +375,10 @@ describe("a daemon in this worker", () => {
     ]);
     await render(running, sid, projectDir);
     pastHold();
-    await until(() => held.length === 0, "the pipe events leaving the facts");
+    await eventually(
+      () => held.length === 0,
+      "the pipe events leaving the facts",
+    );
   });
 
   // [LAW:one-source-of-truth] A request's budget is its deadline less its
@@ -576,7 +579,10 @@ describe("a daemon in this worker", () => {
     // A refusal is a frame too, and it closes the stream, so what shows a
     // subscriber is a frame it drew on a stream still open.
     await clock.settle(0);
-    await until(() => subscriber.received.length > 0, "the subscriber's first frame");
+    await eventually(
+      () => subscriber.received.length > 0,
+      "the subscriber's first frame",
+    );
     expect(subscriber.received[0]).toMatchObject({ ok: true });
     expect(subscriber.client.closed).toBe(false);
     const { stats } = daemon.daemon;

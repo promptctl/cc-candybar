@@ -16,7 +16,7 @@ import { renderConfig, type ConfigDraw } from "./helpers/config-fixture";
 import { prepareConfig } from "../scripts/lib/draw-fixtures/prepared-config";
 import { homeLayer } from "../src/config/dsl-loader";
 import { addableSegmentDomains } from "../src/config/edit-chrome";
-import { until } from "../scripts/lib/until";
+import { eventually } from "./helpers/test-end";
 import { instantOf } from "../src/utils/instant";
 import { memoryLimitBytes } from "../src/daemon/limits";
 import {
@@ -175,7 +175,7 @@ describe("a listed plugin", () => {
       });
       // fs.watch attaches asynchronously and has no ready signal, so the
       // (idempotent) rewrite repeats until the watcher delivers it.
-      await until(() => {
+      await eventually(() => {
         fs.writeFileSync(data, `{ "env": "prod", "state": "live" }`);
         return (
           (read() as { value?: { state?: string } }).value?.state === "live"
@@ -526,7 +526,7 @@ test("a data file written after load, and replaced by rename, is read", async ()
     // fs.watch attaches asynchronously with no ready signal: repeat the
     // (idempotent) write until the watcher delivers it.
     const delivered = (state: string, write: () => void) =>
-      until(() => {
+      eventually(() => {
         write();
         return read() === state;
       }, `the store reading "${state}"`);

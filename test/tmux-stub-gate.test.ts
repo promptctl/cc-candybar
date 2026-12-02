@@ -8,7 +8,8 @@ import os from "node:os";
 import path from "node:path";
 
 import { tmuxStub } from "./helpers/tmux-stub";
-import { until } from "../scripts/lib/until";
+import { waitForExit } from "../scripts/lib/daemon/wire";
+import { testAnswer } from "./helpers/test-end";
 
 describe("the tmux stub's wait is its gate's", () => {
   // [LAW:no-ambient-temporal-coupling] Started here, leading its own process
@@ -30,8 +31,8 @@ describe("the tmux stub's wait is its gate's", () => {
       );
       // Bounded, so a stub that ignores its gate fails this test by name and
       // the cleanup below still runs.
-      await until(
-        () => child.exitCode !== null || child.signalCode !== null,
+      await testAnswer(
+        waitForExit(child),
         "the stub exiting once its gate closed",
       );
       expect([child.exitCode, child.signalCode]).toEqual([1, null]);

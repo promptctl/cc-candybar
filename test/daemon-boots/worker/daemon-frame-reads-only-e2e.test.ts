@@ -4,17 +4,17 @@ import os from "node:os";
 import path from "node:path";
 import { decodeAnsi } from "@promptctl/rich-js";
 
-import {
-  openFrameStream,
-  type FrameStream,
-  type StreamEnd,
-} from "../../../src/daemon/client-frames";
+import { parseResponse } from "../../../src/daemon/foundations/protocol";
+import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import { plainEnvironment } from "../../../src/daemon/foundations/session-env";
 import { exits, shell } from "../../../src/proc/spawner-fake";
 import { textOf } from "../../../src/render/frame";
 import { FEED_PERIODS } from "../../../src/renderer/feeds";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
-import { fakeLauncher, type FakeLauncher } from "../../../scripts/lib/draw-fixtures/fake-launcher";
+import {
+  fakeLauncher,
+  type FakeLauncher,
+} from "../../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../../helpers/held-clock";
 import {
   startDaemon,
@@ -22,7 +22,7 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
+import { testAnswer, testChanges } from "../../helpers/test-end";
 
 const TTL_MS = 5_000;
 const COMMAND = "printf sample";
@@ -36,7 +36,7 @@ test("a moving pane reads the same source until its host period refreshes it", a
   const projectDir = mkdtempSync(path.join(os.tmpdir(), "ccb-reads-only-"));
   const clock = heldClock(new Date(), reportingClock);
   let daemon: InWorkerDaemon | undefined;
-  let stream: FrameStream | undefined;
+  let leave: (() => void) | undefined;
   try {
     const config = path.join(projectDir, "bar.json5");
     writeFileSync(
@@ -56,11 +56,19 @@ test("a moving pane reads the same source until its host period refreshes it", a
 
     let launcher: FakeLauncher | undefined;
     const matches = shell(COMMAND);
+    const firstLaunch = Promise.withResolvers<void>();
     daemon = startDaemon(isolated.env, {
       clock,
       launcher: (owner) => {
         launcher = fakeLauncher(clock, owner);
-        launcher.spawner.program(matches, exits(0, `${FIRST}\n`));
+        launcher.spawner.program(
+          (bin, args) => {
+            const matched = matches(bin, args);
+            if (matched) firstLaunch.resolve();
+            return matched;
+          },
+          exits(0, `${FIRST}\n`),
+        );
         return launcher.launcher;
       },
     });
@@ -68,16 +76,15 @@ test("a moving pane reads the same source until its host period refreshes it", a
     const { started, spawner } = launcher;
     const reads = () =>
       started().filter(({ bin, args }) => matches(bin, args)).length;
-    await daemon.listen(isolated.sockPath);
 
-    const session = "reads-only";
+    const session = sessionIdOf("reads-only");
     const request = renderBody(session, projectDir, {}, [
       "cc-candybar",
       "--config-only",
       config,
     ]);
     const firstRead = async () => {
-      await until(() => reads() > 0, "the first shell read");
+      await testAnswer(firstLaunch.promise, "the first shell read");
       await clock.settle(0);
     };
     const [first] = await Promise.all([
@@ -86,41 +93,44 @@ test("a moving pane reads the same source until its host period refreshes it", a
     ]);
     expect(textOf(first)).toContain(FIRST);
 
+    const updates = testChanges();
     const received: string[] = [];
-    let ended: StreamEnd | undefined;
-    stream = openFrameStream(
-      isolated.sockPath,
-      session,
-      "pane",
-      (response) => {
-        if (!response.ok || !("output" in response))
-          throw new Error(
-            `expected a drawn pane frame: ${JSON.stringify(response)}`,
-          );
-        received.push(decodeAnsi(response.output).plain);
+    let refused: string | undefined;
+    leave = daemon.daemon.subscribe(session, {
+      lane: "pane",
+      owner: null,
+      drawing: () => true,
+      frame: (json, done) => {
+        const response = parseResponse(JSON.parse(json));
+        if (response.ok && "output" in response) {
+          received.push(decodeAnsi(response.output).plain);
+        } else {
+          refused = json;
+        }
+        done(refused === undefined);
+        updates.notify();
       },
-      (end) => {
-        ended = end;
+      refused: (response) => {
+        refused = JSON.stringify(response);
+        updates.notify();
       },
-    );
+    });
     const live = (condition: () => boolean) => {
-      if (ended !== undefined)
-        throw new Error(
-          `pane subscription ended: ${ended.kind === "failed" ? ended.error.message : JSON.stringify(ended)}`,
-        );
+      if (refused !== undefined) throw new Error(`pane refused: ${refused}`);
       return condition();
     };
-    await until(async () => {
-      await clock.settle(0);
-      return live(() => received.length > 0);
-    }, "the pane's first frame");
+    await clock.settle(0);
+    await updates.waitFor(
+      () => live(() => received.length > 0),
+      "the pane's first frame",
+    );
 
     const before = (await statsOf(daemon.daemon)).sources.records;
     spawner.program(matches, exits(0, `${SECOND}\n`));
     await clock.settle(TTL_MS - 1);
     const shows = (text: string) =>
       received.some((frame) => frame.includes(text));
-    await until(
+    await updates.waitFor(
       () => live(() => shows("phase-a") && shows("phase-b")),
       "both visible animation phases before the TTL",
     );
@@ -130,7 +140,7 @@ test("a moving pane reads the same source until its host period refreshes it", a
     await clock.settle(1);
     expect(reads()).toBe(2);
     await clock.settle(FEED_PERIODS.still);
-    await until(
+    await updates.waitFor(
       () => live(() => shows(SECOND)),
       () =>
         `the refreshed shell value in the pane (last frame: ${received.at(-1)})`,
@@ -152,7 +162,7 @@ test("a moving pane reads the same source until its host period refreshes it", a
       after.find(({ name }) => name === "source.shell")?.refreshes,
     ).toMatchObject({ first: 1, period: 1 });
   } finally {
-    stream?.close();
+    leave?.();
     await daemon?.stop();
     rmSync(projectDir, { recursive: true, force: true });
   }

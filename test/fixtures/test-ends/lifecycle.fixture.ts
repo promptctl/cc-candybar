@@ -10,6 +10,25 @@ describe("a describe whose boot fails", () => {
   test("fails with its boot's error", () => {});
 });
 
+let setupStopped = false;
+describe("a shared setup with no answer", () => {
+  beforeAll(
+    () =>
+      untilTestEnds(
+        (end) =>
+          new Promise<never>((_, reject) => {
+            end.addEventListener("abort", () => {
+              setupStopped = true;
+              reject(end.reason);
+            });
+          }),
+        "the server to accept the setup connection",
+      ),
+    100,
+  );
+  test("names its missing condition", () => {});
+});
+
 describe("a later describe", () => {
   let booted = "";
   beforeAll(async () => {
@@ -17,6 +36,7 @@ describe("a later describe", () => {
   });
   test("still boots", () => {
     expect(booted).toBe("booted");
+    expect(setupStopped).toBe(true);
   });
 });
 

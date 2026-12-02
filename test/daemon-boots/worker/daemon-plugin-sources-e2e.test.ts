@@ -24,7 +24,7 @@ import {
 } from "../../helpers/daemon-e2e";
 import { barOf } from "../../helpers/drawn-frame";
 import { linkUrls } from "../../helpers/frame";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import {
   startDaemon,
   statsOf,
@@ -32,12 +32,8 @@ import {
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { drawRecords } from "../../helpers/renderers";
-import {
-  loggedWhen,
-  logLines,
-  renderEventsOf,
-  renderLines,
-} from "../../../scripts/lib/daemon/log";
+import { loggedWhen, renderLines } from "../../helpers/logged-lines";
+import { logLines, renderEventsOf } from "../../../scripts/lib/daemon/log";
 import { fieldsOf, valueOf } from "../../../src/utils/logfmt";
 import { effectsOf } from "../../helpers/click";
 import { effectsUrl, VERB_RUN } from "../../../src/click/wire";
@@ -131,10 +127,9 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
     what: string,
   ): Promise<Frame> => {
     let raw = barOf();
-    await until(
+    await eventually(
       async () => shows(textOf((raw = await renderRaw()))),
       () => `the bar showing ${what}; last:\n${textOf(raw)}`,
-      10_000,
     );
     return raw;
   };
@@ -322,7 +317,7 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
     };
     // Renders until an event past the `seen` written before names `moved`.
     const untilSaid = async (seen: number, what: string) => {
-      await until(
+      await eventually(
         async () => {
           await ask();
           return written()
@@ -330,7 +325,6 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
             .some((event) => event.get("sourcesMoved") === name);
         },
         () => `the event that met ${what}; written:\n${JSON.stringify(written().map((e) => [...e]))}`,
-        10_000,
       );
       return written();
     };

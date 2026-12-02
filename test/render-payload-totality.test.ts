@@ -11,7 +11,8 @@ import { walkNodes } from "../src/config/dsl-types";
 import { presetRoot } from "../src/config/presets";
 import { REFRESH_LANES } from "../src/facts/world-state";
 import { sessionRig, settledRequest } from "./helpers/session-rig";
-import { until } from "../scripts/lib/until";
+import { whenObserved } from "./helpers/observed-value";
+
 
 let dir: string;
 let cleanups: Array<() => void>;
@@ -92,7 +93,7 @@ describe("totality: a layout placing no segment still gathers every built-in", (
           fact.kind,
         ]),
       );
-    await until(
+    await whenObserved(
       () => Object.values(kinds()).every((kind) => kind !== "pending"),
       () => `every built-in answered: ${JSON.stringify(kinds())}`,
     );

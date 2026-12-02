@@ -1,3 +1,4 @@
+import { until } from "./until.js";
 // A bar driven the way a user drives one: render it, click what it drew,
 // render again — against an isolated daemon its caller says how to start.
 // `pnpm bar` (scripts/drive-bar.ts) is its command line;
@@ -251,6 +252,7 @@ export async function startBar(
           claudeConfigDir,
         },
         REPLY_BUDGET_MS,
+        (reached, what) => until(reached, what, REPLY_BUDGET_MS),
       );
       last = frame;
       return frame;

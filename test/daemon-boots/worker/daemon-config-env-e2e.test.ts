@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { renderLines } from "../../../scripts/lib/daemon/log";
+import { renderLines } from "../../helpers/logged-lines";
 import { configFlag, hookData, render as renderBar, renderBody, renderRequest, type ReportedHints } from "../../helpers/daemon-e2e";
 import { TEST_ENV } from "../../helpers/session-environment";
 import { environmentKey } from "../../../src/daemon/foundations/session-env";

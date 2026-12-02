@@ -36,7 +36,7 @@ import { BYTES_PER_MB as MB } from "../../../src/daemon/foundations/memory-limit
 import { systemLauncher } from "../../../src/proc/system-launcher";
 import { hostOf } from "../../../scripts/lib/host";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { hookData } from "../../helpers/daemon-e2e";
 import { heldClock } from "../../helpers/held-clock";
 import { buildDaemon, frameOf, statsOf } from "../../helpers/in-worker-daemon";
@@ -161,14 +161,13 @@ test("a renderer past its memory limit is ended alone and started again, and eve
     expect(textOf(await draw("worktree-session", true))).toContain("drawn");
     // A reading once both renderers' pings have read them.
     let pids = { main: null as number | null, worktree: null as number | null };
-    await until(
+    await eventually(
       async () => {
         backstop.advance(60_000);
         pids = await pidsOf(daemon);
         return pids.main !== null && pids.worktree !== null;
       },
       () => `both renderers read, last ${JSON.stringify(pids)}`,
-      20_000,
     );
     const stats = await statsOf(daemon);
     expect(stats.renderers.map(({ name }) => name).sort()).toEqual([
@@ -212,7 +211,7 @@ test("a renderer past its memory limit is ended alone and started again, and eve
     // The other renderer's bar, drawn on every poll from the breach to the
     // restart.
     const mainBars: string[] = [];
-    await until(
+    await eventually(
       async () => {
         // A reading each poll until the restarted renderer is read: the
         // breach's, then the new process's.
@@ -222,7 +221,6 @@ test("a renderer past its memory limit is ended alone and started again, and eve
         return now.worktree !== null && now.worktree !== breached;
       },
       () => `the worktree renderer started again, last ${JSON.stringify(now)}`,
-      20_000,
     );
     seen.add(now.worktree!);
     // The other renderer was never ended, and drew throughout.
@@ -232,14 +230,13 @@ test("a renderer past its memory limit is ended alone and started again, and eve
     expect(textOf(await draw("main-session", false))).toContain("drawn");
     // The restarted renderer draws its session again, warning of its end.
     let warned = "";
-    await until(
+    await eventually(
       async () => {
         warned = textOf(await draw("worktree-session", true));
         return /⚠/.test(warned);
       },
       () =>
         `a worktree bar warning that its renderer was ended, last ${warned}`,
-      10_000,
     );
     expect(warned).toContain("drawn");
 
@@ -288,7 +285,7 @@ test("a renderer past its memory limit is ended alone and started again, and eve
     }
   };
   expect(seen.size).toBe(2);
-  await until(
+  await eventually(
     () => [...seen].every((pid) => !alive(pid)),
     () =>
       `the renderers ended with the daemon: ${[...seen].filter(alive).join(", ")}`,

@@ -39,7 +39,8 @@ import {
   urlWriting,
   type ReportedHints,
 } from "../../helpers/daemon-e2e";
-import { logLines, renderLines } from "../../../scripts/lib/daemon/log";
+import { renderLines } from "../../helpers/logged-lines";
+import { logLines } from "../../../scripts/lib/daemon/log";
 import {
   startDaemon,
   type InWorkerDaemon,
@@ -48,7 +49,7 @@ import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { untilHeard } from "../../helpers/reload-signal";
 import { writeAtomic } from "../../../src/utils/atomic-write";
 import { valueOf } from "../../../src/utils/logfmt";
-import { until } from "../../../scripts/lib/until";
+import { eventually, testChanges } from "../../helpers/test-end";
 
 jest.setTimeout(30_000);
 
@@ -77,6 +78,7 @@ describe("tmux panes follow effective display settings", () => {
     snapshot?: (raw: string) => void;
     changed?: () => void;
   }
+  const placements = testChanges();
   const servers = new Map<string, Fixture>();
   function server(name: string): Fixture {
     const socket = `/tmp/lane-e2e-${name}`;
@@ -105,6 +107,7 @@ describe("tmux panes follow effective display settings", () => {
       rows.push(
         `P %9 $0 1 ${shown} 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1}`,
       );
+    placements.notify();
     s.snapshot?.([...rows, "C $0 0", `E ${s.serverPid}`].join("\n"));
   }
   function enroll(s: Fixture, instance: string): void {
@@ -127,6 +130,7 @@ describe("tmux panes follow effective display settings", () => {
               s.text = decodeAnsi(message.output).plain;
           }
           done?.(true);
+          placements.notify();
         },
         refused: () =>
           queueMicrotask(() => {
@@ -295,7 +299,7 @@ describe("tmux panes follow effective display settings", () => {
 
     await bar(sid);
     const source = server(sid);
-    await until(
+    await placements.waitFor(
       () => source.opened === 1,
       "the saved switch to open its cold source on a legacy render",
     );
@@ -314,7 +318,7 @@ describe("tmux panes follow effective display settings", () => {
     source.session = "lane-pane-next";
     source.changed?.();
     await render(daemon, "lane-pane-next", projectDir, inTmux(sid), args());
-    await until(
+    await placements.waitFor(
       () => source.instance === null,
       "the next session's disabled bar pane setting",
     );
@@ -347,7 +351,7 @@ describe("tmux panes follow effective display settings", () => {
         ),
       );
     await ask(sid, files[0]!);
-    await until(
+    await placements.waitFor(
       () => source.text?.includes(sid) === true,
       "the original session's first pane frame",
     );
@@ -367,7 +371,7 @@ describe("tmux panes follow effective display settings", () => {
     expect(await ask(sid, files[0]!)).toContain(HANDOFF_BUTTON);
     source.view = "hidden";
     publish(source);
-    await until(
+    await placements.waitFor(
       () => source.placement === false,
       "the enrolled pane is hidden",
     );
@@ -377,7 +381,7 @@ describe("tmux panes follow effective display settings", () => {
     expect(await session()).toBe(sid);
     source.session = next;
     source.changed?.();
-    await until(
+    await eventually(
       async () => (await session()) === next,
       "the changed session record claims the pane",
     );
@@ -385,7 +389,7 @@ describe("tmux panes follow effective display settings", () => {
     expect(source.text).not.toContain(next);
     delete source.view;
     publish(source);
-    await until(
+    await placements.waitFor(
       () => source.text?.includes(next) === true,
       "the new session draws on return",
     );
@@ -393,7 +397,7 @@ describe("tmux panes follow effective display settings", () => {
     expect(source.opened).toBe(1);
     source.view = "closed";
     publish(source);
-    await until(
+    await placements.waitFor(
       () => source.instance === null,
       "source closure retires the drawing pane",
     );
@@ -426,7 +430,10 @@ describe("tmux panes follow effective display settings", () => {
     const save = linksOf(draft).find((link) => link.text === "✓ save");
     expect(save).toBeDefined();
     await click(daemon, save!.url);
-    await until(() => held.instance !== null, "the saved bar pane to open");
+    await placements.waitFor(
+      () => held.instance !== null,
+      "the saved bar pane to open",
+    );
     expect(readFileSync(file, "utf8")).toContain("experimentalPane: true");
   });
 
@@ -436,7 +443,7 @@ describe("tmux panes follow effective display settings", () => {
     held.instance = randomUUID();
     enroll(held, held.instance);
     await renderIn(sid);
-    await until(
+    await placements.waitFor(
       () => held.instance === null,
       "the previous host's split to close",
     );
@@ -448,12 +455,12 @@ describe("tmux panes follow effective display settings", () => {
     held.fail = true;
     await renderIn(sid);
     await switchLanes(sid, true, "pane");
-    await until(
+    await eventually(
       () =>
         logLines(env).some((line) => line.includes("temporary split failure")),
       "the first split to fail",
     );
-    await until(async () => {
+    await eventually(async () => {
       await renderIn(sid);
       return held.instance !== null;
     }, "the configured pane to open on retry");
@@ -467,10 +474,13 @@ describe("tmux panes follow effective display settings", () => {
     replacement.session = sid;
     await renderIn(sid);
     await switchLanes(sid, true, "pane");
-    await until(() => held.instance !== null, "the original pane to open");
+    await placements.waitFor(
+      () => held.instance !== null,
+      "the original pane to open",
+    );
 
     await render(daemon, sid, projectDir, inTmux(next), args());
-    await until(
+    await placements.waitFor(
       () => replacement.instance !== null && held.instance === null,
       "the replacement pane to open and the previous pane to close",
     );
@@ -513,7 +523,7 @@ describe("tmux panes follow effective display settings", () => {
       const clicked = `set-state: ${LANES.pane.switch.setting}=true (session=${sid}-0)`;
       // The click's one file write, landed: a save after the click wrote a
       // snapshot taken after its pick.
-      await until(() => {
+      await eventually(() => {
         const lines = logLines(env);
         const at = lines.findIndex((l) => l.includes(clicked));
         return (

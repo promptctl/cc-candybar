@@ -40,7 +40,7 @@ import type { ClaudeHookData } from "../src/utils/claude";
 import { References } from "../src/utils/references";
 import { instantOf } from "../src/utils/instant";
 import { todayInfo } from "./helpers/today";
-import { until } from "../scripts/lib/until";
+import { testChanges } from "./helpers/test-end";
 import { usageFold } from "./helpers/usage-fold";
 import { transcriptLossText } from "../src/utils/transcript-loss";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
@@ -676,14 +676,20 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       refold: (...args: unknown[]) => Promise<unknown>;
     };
     const refold = internals.refold.bind(store);
+    const folds = testChanges();
     const held: Array<() => void> = [];
     internals.refold = async (...args) => {
       const out = await refold(...args);
-      if (held.length < 2) await new Promise<void>((r) => held.push(r));
+      if (held.length < 2) {
+        await new Promise<void>((release) => {
+          held.push(release);
+          folds.notify();
+        });
+      }
       return out;
     };
     const referencedCount = (n: number) =>
-      until(() => held.length >= n, `${n} held folds`);
+      folds.waitFor(() => held.length >= n, `${n} held folds`);
     try {
       writeFileSync(t, line(new Date(), 0.01, 100, 20));
       touch(t);

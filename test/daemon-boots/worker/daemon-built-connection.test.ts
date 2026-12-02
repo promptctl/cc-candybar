@@ -39,7 +39,8 @@ import {
   render,
   renderBody,
 } from "../../helpers/daemon-e2e";
-import { loggedLines, renderEventsOf } from "../../../scripts/lib/daemon/log";
+import { loggedLines } from "../../helpers/logged-lines";
+import { renderEventsOf } from "../../../scripts/lib/daemon/log";
 import { heldClock, type HeldClock } from "../../helpers/held-clock";
 import {
   startDaemon,
@@ -56,7 +57,6 @@ import {
 } from "../../helpers/request-event";
 import { hearingEvents, holdable } from "../../helpers/renderers";
 import { fakeLauncher } from "../../../scripts/lib/draw-fixtures/fake-launcher";
-import { until } from "../../../scripts/lib/until";
 import { eventually } from "../../helpers/test-end";
 import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
 import { rendererPanelOf } from "../../../src/daemon/foundations/stats-snapshot";
@@ -500,7 +500,7 @@ describe("a connection to a daemon built in this worker", () => {
   test("a shutdown request reaches the exit the daemon was built with", async () => {
     const opened = openedOn(start().connect());
     opened.send({ v: PROTOCOL_VERSION, kind: "shutdown" });
-    await until(() => exit.mock.calls.length > 0, "the daemon's exit");
+    await eventually(() => exit.mock.calls.length > 0, "the daemon's exit");
     expect(exit).toHaveBeenCalledWith(0);
     expect(opened.received).toEqual([{ ok: true, output: "" }]);
   });

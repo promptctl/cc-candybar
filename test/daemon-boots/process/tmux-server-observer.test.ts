@@ -6,7 +6,6 @@ import { createInterface } from "node:readline";
 import { ObserverCommands } from "../../helpers/observer-commands";
 import { tmuxCommandPeer } from "../../helpers/tmux-command-peer";
 import { atTestEnd, testDir } from "../../helpers/test-end";
-import { until } from "../../../scripts/lib/until";
 
 async function setup() {
   const dir = testDir("ccb-ob-");
@@ -72,6 +71,7 @@ async function setup() {
     createInterface({ input: host.stdout }).on("line", (line) => {
       const [kind, body] = JSON.parse(line);
       (kind === "snapshot" ? seen : lost).push(body);
+      commands.changes.notify();
     });
     const closed = once(host, "close");
     atTestEnd("the observer host", async () => {
@@ -79,7 +79,7 @@ async function setup() {
       await closed;
     });
     const wait = (condition: () => boolean, what: string) =>
-      until(
+      commands.changes.waitFor(
         condition,
         () =>
           what +
@@ -89,7 +89,6 @@ async function setup() {
             diagnostics,
             calls: commands.calls.slice(-2),
           }),
-        10000,
       );
     return {
       host,

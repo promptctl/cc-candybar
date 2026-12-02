@@ -57,7 +57,7 @@ export function spawnTestDaemon(
 
 // [LAW:single-enforcer] The one way the suite starts a daemon. Its start waits
 // for a slot and its first answer until the end of whatever starts it, its test
-// or its file, and that end stops it, registered the moment it is up: a boot
+// or setup hook. Its test or file owns its stop, registered the moment it is up: a boot
 // can outlive the hook that awaited it, and that caller's own cleanup never
 // sees the daemon. A caller that stops it sooner leaves the end nothing to do.
 export const startedFromThePool = <D>(

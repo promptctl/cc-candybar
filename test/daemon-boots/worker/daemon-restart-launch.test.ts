@@ -24,14 +24,14 @@ import {
 } from "../../../src/daemon/foundations/protocol";
 import type { DaemonLogger } from "../../../src/utils/logger";
 import { renderBody } from "../../helpers/daemon-e2e";
-import { loggedLines } from "../../../scripts/lib/daemon/log";
+import { loggedLines } from "../../helpers/logged-lines";
 import {
   startDaemon,
   type DaemonOverrides,
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { TAKEN } from "../../../src/daemon/foundations/delivery";
 
 jest.setTimeout(30_000);
@@ -122,7 +122,7 @@ esac
     const answer = first
       .send(renderOf("restart-git"), REPLY_BUDGET_MS)
       .catch(() => null);
-    await until(() => asked().includes("log"), "the pass's commit read");
+    await eventually(() => asked().includes("log"), "the pass's commit read");
 
     await (await first.daemon.close()).settled;
     const second = start();
@@ -130,7 +130,7 @@ esac
     // What says the launch was tried: a count of the calls `git` saw reads the
     // same whether the pass went on to it or had not got there yet.
     const refused = () => first.daemon.stats.subprocessRefused.get("git");
-    await until(() => refused() === 1, "the pass's next launch refused");
+    await eventually(() => refused() === 1, "the pass's next launch refused");
     // The remote read and the status are launched at once, so which reaches
     // `git` first is the scheduler's.
     expect(asked().sort()).toEqual(["config", "log", "status"]);

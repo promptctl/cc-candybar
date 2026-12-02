@@ -24,8 +24,9 @@ import {
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
 import { References } from "../src/utils/references";
 import { ABSENT, ok } from "../src/utils/outcome";
-import type { Current } from "../src/utils/reading";
-import { until } from "../scripts/lib/until";
+import { laneOutcome, type Lane } from "../src/utils/reading";
+import { whenObserved } from "./helpers/observed-value";
+import { eventually, testAnswer, testChanges } from "./helpers/test-end";
 import { manualDirectoryWatches } from "../scripts/lib/draw-fixtures/directory-watches";
 import { untilHeard } from "./helpers/reload-signal";
 import { handDelivery, type HandDelivery } from "./helpers/hand-delivery";
@@ -46,6 +47,7 @@ interface Rig {
   readonly fileEvents: HandDelivery;
   readonly counters: WatcherCounters;
   readonly lines: string[];
+  readonly logs: ReturnType<typeof testChanges>;
   write(sessionId: string, text: string): void;
   follow(): void;
   recheck(): void;
@@ -79,7 +81,11 @@ function rig(
     dirWatchesClosed: 0,
   };
   const lines: string[] = [];
-  const logger = (level: string, msg: string) => lines.push(`${level} ${msg}`);
+  const logs = testChanges();
+  const logger = (level: string, msg: string) => {
+    lines.push(`${level} ${msg}`);
+    logs.notify();
+  };
   const watchers = new WatcherRegistry({
     watchDirectory: opts.nativeWatch ? systemWatchDirectory : watches.open,
     clock: opts.clock ?? systemTimekeeper,
@@ -104,6 +110,7 @@ function rig(
     fileEvents,
     counters,
     lines,
+    logs,
     // The program's contract: the whole file, renamed into place.
     write(sessionId, text) {
       const tmp = path.join(folder, `.${sessionId}.tmp`);
@@ -134,10 +141,7 @@ afterEach(() => {
   }
 });
 
-const answered = async <T>(lane: { current(): Current<T> }) => {
-  await until(() => lane.current().kind !== "pending", "the lane's answer");
-  return lane.current();
-};
+const answered = <T>(lane: Lane<T>) => testAnswer(laneOutcome(lane), "the lane's answer");
 
 // The owner's lines about its faults: one as each starts or changes, one as
 // it clears.
@@ -238,7 +242,7 @@ describe("ManagedStorage reads", () => {
     expect(reads).toEqual([]);
     expect(r.watches.opened).toHaveLength(0);
     r.follow();
-    await until(
+    await whenObserved(
       () => lane.current().kind === "ok",
       "the watch's first refresh",
     );
@@ -279,7 +283,7 @@ describe("ManagedStorage reads", () => {
     // The window names A's file, and the temp file beside it.
     r.watches.opened[0]!.changed(".session-a.tmp");
     r.watches.opened[0]!.changed("session-a.json");
-    await until(() => {
+    await whenObserved(() => {
       const now = a.current();
       return now.kind === "ok" && now.value === "a2";
     }, "A's write");
@@ -306,7 +310,7 @@ describe("ManagedStorage reads", () => {
     r.write(A, '"a2"');
     r.write(B, '"b2"');
     r.watches.opened[0]!.changed(null);
-    await until(() => {
+    await whenObserved(() => {
       const [nowA, nowB] = [a.current(), b.current()];
       return (
         nowA.kind === "ok" &&
@@ -332,7 +336,7 @@ describe("ManagedStorage reads", () => {
     expect(refreshes(r, "change")).toHaveLength(0);
     const lane = r.storage.declare(references, r.folder, A);
     expect(lane.current()).toEqual(ok("before"));
-    await until(() => {
+    await whenObserved(() => {
       const now = lane.current();
       return now.kind === "ok" && now.value === "while away";
     }, "the first read after reacquiring the reference");
@@ -432,7 +436,7 @@ describe("ManagedStorage watches", () => {
     // The watch's events arrive in order, so whatever it made of the touches
     // has run once it reads the write after them.
     r.write(A, '"after"');
-    await until(reads("after"), "the write after the touches");
+    await whenObserved(reads("after"), "the write after the touches");
     r.recheck();
     expect(r.generation()).toBe(0);
     expect(r.storage.stats()).toMatchObject({
@@ -465,7 +469,7 @@ describe("ManagedStorage watches", () => {
     r.follow();
     fs.rmSync(r.folder, { recursive: true });
     r.watches.opened[0]!.changed(path.basename(r.folder));
-    await until(() => r.storage.stats().lost === 1, "the loss");
+    await eventually(() => r.storage.stats().lost === 1, "the loss");
     expect(r.generation()).toBe(0);
     expect(fs.existsSync(r.folder)).toBe(false);
     r.fileEvents.notify({ kind: "period" });
@@ -481,8 +485,8 @@ describe("ManagedStorage watches", () => {
     expect(await answered(lane)).toEqual(ok("a"));
     fs.rmSync(r.folder, { recursive: true });
     r.watches.opened[0]!.changed(path.basename(r.folder));
-    await until(() => r.storage.stats().lost === 1, "the loss");
-    await until(() => lane.current().kind !== "ok", "the re-read");
+    await eventually(() => r.storage.stats().lost === 1, "the loss");
+    await whenObserved(() => lane.current().kind !== "ok", "the re-read");
     expect(await answered(lane)).toEqual(ABSENT);
   });
 
@@ -516,7 +520,7 @@ describe("ManagedStorage watches", () => {
     expect(faultLines(r)).toEqual([started("unusable"), cleared("unusable")]);
     r.write(A, '"a"');
     // The lane carries across the generation, re-read once it opens.
-    await until(() => lane.current().kind === "ok", "the re-read");
+    await whenObserved(() => lane.current().kind === "ok", "the re-read");
     expect(lane.current()).toEqual(ok("a"));
   });
 
@@ -552,7 +556,8 @@ describe("ManagedStorage watches", () => {
     const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toMatchObject({ kind: "failed" });
     r.storage.follow(new Set());
-    expect(await answered(lane)).toEqual(ABSENT);
+    await whenObserved(() => lane.current().kind === "absent", "the released folder to settle its previous fault");
+    expect(lane.current()).toEqual(ABSENT);
     expect(reads).toEqual([]);
     expect(faultLines(r)).toEqual([started("refused")]);
     expect(r.storage.stats().folders).toBe(0);
@@ -644,7 +649,7 @@ describe("ManagedStorage watches", () => {
     r0.recheck();
     expect(r0.generation()).toBe(0);
     expect(faultLines(r0)).toEqual([started("refused"), cleared("refused")]);
-    await until(() => lane.current().kind === "ok", "the re-read");
+    await whenObserved(() => lane.current().kind === "ok", "the re-read");
     expect(lane.current()).toEqual(ok("a"));
   });
 
@@ -655,7 +660,7 @@ describe("ManagedStorage watches", () => {
     const lane = r.storage.declare(new References(), r.folder, A);
     await answered(lane);
     r.watches.opened[0]!.emitter.emit("error", new Error("EIO: i/o error"));
-    await until(() => lane.current().kind === "failed", "the fault");
+    await whenObserved(() => lane.current().kind === "failed", "the fault");
     expect(lane.current()).toEqual({
       kind: "failed",
       failedAt: "read",
@@ -672,7 +677,7 @@ describe("ManagedStorage watches", () => {
     expect(r.generation()).toBe(0);
     expect(r.watches.opened).toHaveLength(2);
     expect(faultLines(r)).toEqual([started("error"), cleared("error")]);
-    await until(() => lane.current().kind === "ok", "the re-read");
+    await whenObserved(() => lane.current().kind === "ok", "the re-read");
   });
 
   test("a folder whose identity cannot be read is a standing fault that opens no watch, until a period reads it", async () => {
@@ -695,7 +700,7 @@ describe("ManagedStorage watches", () => {
       started("unreadable"),
       cleared("unreadable"),
     ]);
-    await until(() => lane.current().kind === "ok", "the re-read");
+    await whenObserved(() => lane.current().kind === "ok", "the re-read");
   });
 
   // A refusal at stat reaches the owner as unreadable, before any mkdir.
@@ -730,7 +735,7 @@ describe("ManagedStorage watches", () => {
     expect(await answered(lane)).toEqual(ok("a"));
     unreadable.now = true;
     r.fileEvents.notify({ kind: "period" });
-    await until(() => lane.current().kind === "failed", "the fault");
+    await whenObserved(() => lane.current().kind === "failed", "the fault");
     expect(lane.current()).toEqual({
       kind: "failed",
       failedAt: "read",
@@ -738,7 +743,7 @@ describe("ManagedStorage watches", () => {
     });
     unreadable.now = false;
     r.fileEvents.notify({ kind: "period" });
-    await until(() => lane.current().kind === "ok", "the re-read");
+    await whenObserved(() => lane.current().kind === "ok", "the re-read");
     expect(r.generation()).toBe(0);
     expect(r.counters).toMatchObject({ watchersOpened: 1, watchersClosed: 0 });
     expect(faultLines(r)).toEqual([
@@ -789,7 +794,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
     const lane = r.storage.declare(new References(), r.folder, A);
     expect(await answered(lane)).toEqual(ok("a"));
     r.fileEvents.set(stalled, { kind: "moved" });
-    await until(() => lane.current().kind === "failed", "the stall");
+    await whenObserved(() => lane.current().kind === "failed", "the stall");
     return { r, lane, watch: r.watches.opened[0]! };
   }
 
@@ -819,7 +824,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
       kind: "caught-up",
       since: STALLED_AT,
     });
-    await until(() => lane.current().kind === "ok", "the re-read");
+    await whenObserved(() => lane.current().kind === "ok", "the re-read");
     expect(lane.current()).toEqual(ok("written during the stall"));
   });
 
@@ -836,7 +841,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
     );
     // Unmeasured reads the files as usual: the bar's row says delivery
     // cannot be checked.
-    await until(() => lane.current().kind === "ok", "the re-read");
+    await whenObserved(() => lane.current().kind === "ok", "the re-read");
     expect(lane.current()).toEqual(ok("a"));
     r.write(A, '"written while unmeasured"');
     r.fileEvents.set(
@@ -844,7 +849,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
       { kind: "moved" },
     );
     r.fileEvents.set(delivering, { kind: "caught-up", since: STALLED_AT });
-    await until(
+    await whenObserved(
       () =>
         JSON.stringify(lane.current()) ===
         JSON.stringify(ok("written while unmeasured")),
@@ -855,7 +860,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
   test("a watch error during a stall is the fault its sources read", async () => {
     const { r, lane, watch } = await stalledRig();
     watch.emitter.emit("error", new Error("EIO: i/o error"));
-    await until(
+    await whenObserved(
       () =>
         lane.current().kind === "failed" &&
         (lane.current() as { reason: string }).reason !== stallReason(r.folder),
@@ -886,7 +891,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
     expect(r.storage.stats()).toMatchObject({ lost: 0 });
     r.fileEvents.notify({ kind: "period" });
     expect(r.storage.stats()).toMatchObject({ lost: 1 });
-    await until(
+    await whenObserved(
       () =>
         lane.current().kind === "ok" &&
         JSON.stringify(lane.current()) ===
@@ -920,7 +925,7 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
     fs.mkdirSync(r.folder);
     r.write(A, '"in the new folder"');
     r.fileEvents.notify({ kind: "period" });
-    await until(() => r.storage.stats().lost === 1, "the loss");
+    await eventually(() => r.storage.stats().lost === 1, "the loss");
     await quiet();
     expect(lane.current()).toEqual({
       kind: "failed",
@@ -936,15 +941,15 @@ describe("ManagedStorage under the daemon's file-event delivery", () => {
     r.write(A, '"in the new folder"');
     const beforeLoss = reads(r).length;
     r.fileEvents.notify({ kind: "period" });
-    await until(() => r.storage.stats().lost === 1, "the loss");
+    await eventually(() => r.storage.stats().lost === 1, "the loss");
     // Finish the loss refresh before counting the catch-up's reads.
-    await until(
+    await eventually(
       () => reads(r).length > beforeLoss,
       "the lost folder's refresh",
     );
     const before = reads(r).length;
     r.fileEvents.set(delivering, { kind: "caught-up", since: STALLED_AT });
-    await until(() => lane.current().kind === "ok", "the re-read");
+    await whenObserved(() => lane.current().kind === "ok", "the re-read");
     expect(lane.current()).toEqual(ok("in the new folder"));
     await quiet();
     expect(reads(r)).toHaveLength(before + 1);
@@ -1005,7 +1010,7 @@ describe("ManagedStorage cleanup", () => {
     const references = new References();
     await answered(r.storage.declare(references, r.folder, sessionIdOf("referenced-old")));
     r.follow();
-    await until(
+    await r.logs.waitFor(
       () => r.lines.some((l) => l.includes("plugin storage sweep")),
       "the sweep's event",
     );
@@ -1037,7 +1042,7 @@ describe("ManagedStorage cleanup", () => {
       return stat(file);
     });
     r.follow();
-    await until(
+    await r.logs.waitFor(
       () => r.lines.some((l) => l.includes("plugin storage sweep")),
       "the sweep's event",
     );
@@ -1061,14 +1066,14 @@ describe("ManagedStorage cleanup", () => {
     });
     const r = rig();
     r.follow();
-    await until(
+    await r.logs.waitFor(
       () => r.lines.filter((l) => l.includes("sweep")).length === 1,
       "the opening sweep",
     );
     r.write(A, "{}");
     jest.setSystemTime(Date.now() + STORAGE_FILE_MAX_AGE_MS + DAY);
     jest.advanceTimersByTime(STORAGE_SWEEP_EVERY_MS);
-    await until(
+    await r.logs.waitFor(
       () => r.lines.filter((l) => l.includes("sweep")).length === 2,
       "the daily sweep",
     );

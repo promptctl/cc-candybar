@@ -23,7 +23,8 @@ import { ORDER_PERIOD_MS } from "../src/daemon/held-file";
 import { reportText } from "../src/daemon/foundations/stored-file";
 import type { Timekeeper } from "../src/time";
 import { heldClock } from "./helpers/held-clock";
-import { throughout, until } from "../scripts/lib/until";
+import { eventually } from "./helpers/test-end";
+import { throughout } from "../scripts/lib/until";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
 
@@ -137,11 +138,9 @@ describe("the session state's file", () => {
     ]);
   });
 
-  // The write syncs to the real disk, and a datasync on a busy CI runner has
-  // outlasted until's default 5 s: the budget is when a write that never
-  // lands fails, not how long one that does is waited on.
+  // Disk sync completes on the machine’s schedule within the owning test.
   const settled = (done: () => boolean): Promise<void> =>
-    until(done, "the write's landing", 20_000);
+    eventually(done, "the write's landing");
 
   // The debounced write reaches the disk off the daemon's thread: no flush is
   // called, and the file still lands whole, owner-only.

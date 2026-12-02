@@ -27,13 +27,14 @@ import { urlHandlePlan } from "../../../src/install/index";
 import { listResolvablePaletteNames } from "../../../src/themes/policy";
 import { clickBody } from "../../../scripts/lib/daemon/requests";
 import { click, linkTo, render } from "../../helpers/daemon-e2e";
-import { clickEventOf, loggedWhen, logLines } from "../../../scripts/lib/daemon/log";
+import { loggedWhen } from "../../helpers/logged-lines";
+import { clickEventOf, logLines } from "../../../scripts/lib/daemon/log";
 import { heldClock } from "../../helpers/held-clock";
 import { startDaemon } from "../../helpers/in-worker-daemon";
 import { openedOn } from "../../helpers/opened-connection";
 import { hearingEvents, holdable } from "../../helpers/renderers";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { fieldsOf } from "../../../src/utils/logfmt";
 
 jest.setTimeout(30_000);
@@ -190,7 +191,7 @@ test("a url frame's click runs though its turn outlasts the guard", async () => 
     expect(held.daemon.daemon.stats.requestsTimedOut).toBe(0);
 
     held.release();
-    await until(() => held.bar.pinned() === PALETTE, "the click's file");
+    await eventually(() => held.bar.pinned() === PALETTE, "the click's file");
   } finally {
     await held.stop();
   }

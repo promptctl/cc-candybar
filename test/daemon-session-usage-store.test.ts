@@ -40,7 +40,7 @@ import { References } from "../src/utils/references";
 import { instantOf } from "../src/utils/instant";
 import { ABSENT, pendingOf, failed } from "../src/utils/outcome";
 import { FOLD_WINDOW_BYTES } from "../src/utils/transcript-fs";
-import { until } from "../scripts/lib/until";
+import { eventually } from "./helpers/test-end";
 import { todayInfo, todayNow } from "./helpers/today";
 import { usageFold } from "./helpers/usage-fold";
 
@@ -909,7 +909,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
       // No request comes: the held set's period rescans it, and the draw's
       // lookup sees both sessions in the turn their records land.
-      await until(() => cost() === 15, "the rescan counting both sessions");
+      await eventually(() => cost() === 15, "the rescan counting both sessions");
       expect(moved).toBeGreaterThan(0);
       stop();
       expect(store.scanStats().refreshes.first).toBe(1);
@@ -995,7 +995,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
         ]),
       );
 
-      await until(
+      await eventually(
         () => todayNow(store, references, hd, tree, instantOf(noon)).kind === "ok",
         "the retried scan landing",
       );
@@ -1043,7 +1043,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       );
 
       chmodSync(headless, 0o644);
-      await until(
+      await eventually(
         () => todayNow(store, references, hd, tree, instantOf(noon)).kind === "ok",
         "the retried scan reading the session",
       );

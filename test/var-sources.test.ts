@@ -10,7 +10,8 @@ import { reaction } from "mobx";
 import { ColorDepth, ensureContrast, parseRgbHex } from "@promptctl/rich-js";
 import { feedInputs as feedPayload } from "./helpers/inputs";
 import { shellGate } from "./helpers/shell-gate";
-import { until } from "../scripts/lib/until";
+import { whenObserved } from "./helpers/observed-value";
+import { eventually } from "./helpers/test-end";
 import { handDelivery } from "./helpers/hand-delivery";
 import fs from "fs";
 import os from "os";
@@ -700,7 +701,7 @@ async function repeatUntil(
   change: () => void,
   what: string,
 ): Promise<void> {
-  await until(
+  await eventually(
     async () => {
       if (done()) return true;
       change();
@@ -709,7 +710,6 @@ async function repeatUntil(
       return done();
     },
     what,
-    15_000,
   );
 }
 
@@ -1238,7 +1238,7 @@ describe("SourceRegistry — shell: ttl cache policy", () => {
       expect(store.read("val")).toBe("v1");
 
       fs.writeFileSync(f, "v2");
-      await until(
+      await whenObserved(
         () => store.read("val") === "v2",
         "a TTL tick reran the command",
       );
@@ -1279,7 +1279,7 @@ describe("SourceRegistry — shell: ttl cache policy", () => {
           throw new Error("the ledger holds no source.shell record");
         return record;
       };
-      await until(
+      await eventually(
         () => (shellRecord().refreshes.period ?? 0) >= 1,
         "a TTL tick recorded a period refresh",
       );
@@ -1343,7 +1343,7 @@ describe("SourceRegistry — shell: ttl cache policy", () => {
 
       fs.writeFileSync(f1, "a2");
       fs.writeFileSync(f2, "b2");
-      await until(
+      await whenObserved(
         () => store.read("v1") === "a2" && store.read("v2") === "b2",
         "a TTL tick reran both commands",
       );
@@ -1437,7 +1437,7 @@ describe("SourceRegistry — shell: watch_file cache policy", () => {
       fs.writeFileSync(path.join(watchedDir, "main"), "changed");
       events.change(fs.realpathSync(watchedDir), "main");
       clock.advance(DEBOUNCE_MS);
-      await until(
+      await whenObserved(
         () => store.read("val") === "v2",
         "the changed value published",
       );
@@ -1464,7 +1464,7 @@ describe("SourceRegistry — shell: watch_file cache policy", () => {
       expect(store.read("val")).toBe("(none)");
       fs.writeFileSync(f, "v1");
       clock.advance(POLL_MS + DEBOUNCE_MS);
-      await until(
+      await whenObserved(
         () => store.read("val") === "v1",
         "the changed value published",
       );
@@ -2108,7 +2108,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
 
       fs.writeFileSync(f, "v2");
       events.notify({ kind: "caught-up", since: STALLED_AT });
-      await until(
+      await whenObserved(
         () =>
           store.read("home") === "v2" &&
           view.variableStore.read("own") === "v2",
@@ -2228,7 +2228,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         events.set(delivering, { kind: "caught-up", since: STALLED_AT });
 
         expect(registry.cachePolicyFaults().size).toBe(0);
-        await until(() => store.read("val") === "edited", "the edit landing");
+        await whenObserved(() => store.read("val") === "edited", "the edit landing");
       } finally {
         cleanup();
       }
@@ -2257,7 +2257,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         );
 
         expect(registry.cachePolicyFaults().size).toBe(0);
-        await until(() => store.read("val") === "edited", "the edit landing");
+        await whenObserved(() => store.read("val") === "edited", "the edit landing");
       } finally {
         cleanup();
       }
@@ -2532,7 +2532,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
           "error",
           new Error("EMFILE: too many open files"),
         );
-        await until(() => store.read("val") === "v2", "the store reading v2");
+        await whenObserved(() => store.read("val") === "v2", "the store reading v2");
         expect(registry.cachePolicyFaults().get("val")?.message).toMatch(
           /watching .*one failed — EMFILE/,
         );
@@ -2541,7 +2541,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         // The period's judgment opens it again, and the fault clears.
         watchers.judge();
         expect(opensOf(one)).toHaveLength(2);
-        await until(
+        await eventually(
           () => !registry.cachePolicyFaults().has("val"),
           "the fault cleared",
         );
@@ -2581,7 +2581,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         fs.rmSync(one, { recursive: true });
         fs.mkdirSync(one);
         opensOf(one)[0]!.changed("one");
-        await until(
+        await eventually(
           () => opensOf(one).length === 2,
           "the directory watched again",
         );
@@ -2590,7 +2590,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
 
         fs.writeFileSync(state, "v2");
         opensOf(one)[1]!.changed("state");
-        await until(() => store.read("val") === "v2", "the store reading v2");
+        await whenObserved(() => store.read("val") === "v2", "the store reading v2");
         expect(store.read("val")).toBe("v2");
       } finally {
         cleanup();
@@ -3057,7 +3057,7 @@ describe("SourceRegistry — depends_on cache policy", () => {
         },
       );
 
-      await until(() => fs.existsSync(readMark), "the pass reading the file");
+      await eventually(() => fs.existsSync(readMark), "the pass reading the file");
       // Change both the dependency and the data: this is the collision, not a
       // sequence.
       fs.writeFileSync(dataFile, "v2");
@@ -3514,7 +3514,7 @@ describe("SourceRegistry — parse seam", () => {
         parse: TEXT,
         cache: { kind: "never" },
       });
-      await until(() => store.stored("fast") === "y", "fast's run publishing");
+      await whenObserved(() => store.stored("fast") === "y", "fast's run publishing");
       expect(await settledOf(registry, 0)).toEqual(["slow"]);
       gate.open();
       expect(await settledOf(registry, 3000)).toEqual([]);
@@ -3693,10 +3693,9 @@ describe("SourceRegistry — in-flight runs", () => {
       const spawned = (): number =>
         fs.readFileSync(spawns, "utf8").split("\n").length - 1;
       const closedAt = spawned();
-      await until(
+      await eventually(
         () => spawned() >= closedAt + 2,
         "both periods' re-runs spawning",
-        3000,
       );
       expect(await settledOf(home, 0)).toEqual([]);
       expect(await settledOf(view, 0)).toEqual([]);

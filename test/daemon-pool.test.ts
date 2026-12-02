@@ -5,9 +5,14 @@ import path from "node:path";
 
 import { createDaemonPool, type DaemonPool } from "./helpers/daemon-pool";
 import { spawnTestDaemon } from "./helpers/spawn-test-daemon";
-import { testDir, untilTestEnds } from "./helpers/test-end";
+import {
+  eventually,
+  testAnswer,
+  testDir,
+  untilTestEnds,
+} from "./helpers/test-end";
 import { type DaemonProcess } from "../scripts/lib/daemon/process";
-import { throughout, until } from "../scripts/lib/until";
+import { throughout } from "../scripts/lib/until";
 
 // [LAW:verifiable-goals] Pins the shared-pool primitive's core contract in
 // isolation — no real cc-candybar daemon spawns, so this stays fast — mirroring
@@ -40,12 +45,20 @@ describe("daemon pool", () => {
   });
 
   test("releasing a slot unblocks a pending acquire", async () => {
-    const pool = createDaemonPool(tmpPoolDir(), 1, processProbe);
+    const contended = Promise.withResolvers<void>();
+    const pool = createDaemonPool(tmpPoolDir(), 1, {
+      ...processProbe,
+      alive: (pid) => {
+        contended.resolve();
+        return processProbe.alive(pid);
+      },
+    });
     const a = await passOver(pool);
     const pending = slotOf(pool);
-    // Give the pending acquire a moment to actually be polling before we free
-    // the slot, so this exercises the retry path rather than a lucky win.
-    await new Promise((r) => setTimeout(r, 100));
+    await testAnswer(
+      contended.promise,
+      "the second acquisition to observe the occupied slot",
+    );
     a.release();
     const b = await pending;
     b.release();
@@ -170,8 +183,8 @@ describe("the pool holds a spawn to its ceiling", () => {
     try {
       const first = await standIn(1);
       await standIn(2);
-      await until(started(1), "the 1st stand-in starting");
-      await until(started(2), "the 2nd stand-in starting");
+      await eventually(started(1), "the 1st stand-in starting");
+      await eventually(started(2), "the 2nd stand-in starting");
 
       third = standIn(3);
       // Freed whether or not the wait passed: `third` settles only once a slot
@@ -181,7 +194,10 @@ describe("the pool holds a spawn to its ceiling", () => {
         "the 3rd stand-in staying unstarted",
         800,
       ).finally(() => first.stop());
-      await until(started(3), "the 3rd stand-in starting once a slot freed");
+      await eventually(
+        started(3),
+        "the 3rd stand-in starting once a slot freed",
+      );
     } finally {
       // Settled, not awaited: a third that fails is named by the wait above,
       // and one that starts registers its stop before the test's end begins.
@@ -241,7 +257,10 @@ describe("the pool holds a spawn to its ceiling", () => {
         ],
       }),
     );
-    await until(() => fs.existsSync(ready), "the stand-in ignoring SIGTERM");
+    await eventually(
+      () => fs.existsSync(ready),
+      "the stand-in ignoring SIGTERM",
+    );
     await expect(proc.stop("SIGTERM")).rejects.toThrow(
       /still running \d+ ms after SIGTERM, so it was killed with SIGKILL/,
     );

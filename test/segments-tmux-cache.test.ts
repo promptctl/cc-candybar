@@ -9,7 +9,8 @@ import type { LaunchCategory } from "../src/proc/launcher";
 import type { LaunchStatsHandle } from "../src/proc/stats-handle";
 import type { TmuxHint } from "../src/tmux-hint";
 import { laneOutcome } from "../src/utils/reading";
-import { until } from "../scripts/lib/until";
+import { whenObserved } from "./helpers/observed-value";
+import { testChanges } from "./helpers/test-end";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 
 // [LAW:behavior-not-structure] A stub `tmux` on PATH answers every invocation
@@ -47,14 +48,13 @@ const asked = (h: TmuxHint): string =>
   `-S ${h.socket} if-shell -F #{==:#{pid},${h.server}} 'display-message' '-p' '-t' '${h.pane}' '#S' ccb-server-replaced`;
 
 let starts: LaunchCategory[];
+let launches: ReturnType<typeof testChanges>;
 let launcher: Launcher;
 let svc: TmuxService;
 let references: References;
 
-// [LAW:no-ambient-temporal-coupling] The period is a timer, so it is driven by
-// the clock; the stub's answer is real I/O, which the shared `until` polls in
-// real time under this fake clock (a period's read is answered by a real
-// process, so the test has no promise of it to await).
+// The case advances the period. The launched stub publishes its real I/O
+// result on the same observable lane a client reads.
 const fakeClock = (): void => {
   jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask"] });
 };
@@ -66,9 +66,14 @@ afterAll(() => {
 beforeEach(() => {
   fs.rmSync(path.join(bin, "tmux.renamed"), { force: true });
   starts = [];
+  launches = testChanges();
   const handle: LaunchStatsHandle = {
     // A launcher's first launch starts its lifeline too, a spawn of its own.
-    onStart: (c) => void (c !== "lifeline" && starts.push(c)),
+    onStart: (category) => {
+      if (category === "lifeline") return;
+      starts.push(category);
+      launches.notify();
+    },
     onEnd: () => {},
     onRefused: () => {},
     onDrainOpen: () => {},
@@ -125,8 +130,12 @@ describe("TmuxService", () => {
 
     await jest.advanceTimersByTimeAsync(1);
     expect(starts).toEqual(["tmux", "tmux"]);
-    await until(
-      async () => (await laneOutcome(svc.declare(references, h))) !== old,
+    const refreshed = svc.declare(references, h);
+    await whenObserved(
+      () => {
+        const result = refreshed.current();
+        return result.kind === "ok" && result.value === "renamed";
+      },
       "the rename's arrival",
     );
     expect(await laneOutcome(svc.declare(references, h))).toEqual({
@@ -204,6 +213,6 @@ describe("TmuxService", () => {
     ]);
 
     await jest.advanceTimersByTimeAsync(NAME_PERIOD_MS);
-    await until(() => starts.length === 2, "the second start");
+    await launches.waitFor(() => starts.length === 2, "the second start");
   });
 });

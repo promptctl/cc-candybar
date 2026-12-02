@@ -1,4 +1,4 @@
-import { loggedLines } from "../../scripts/lib/daemon/log";
+import { loggedLines } from "./logged-lines";
 
 export type Event = {
   level: string;

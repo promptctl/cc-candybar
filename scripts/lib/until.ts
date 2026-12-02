@@ -34,12 +34,12 @@ export async function holdsWithin(
   reached: Condition,
   bound: AbortSignal,
 ): Promise<boolean> {
+  if (bound.aborted) return false;
   let end!: () => void;
   const ended = new Promise<void>((resolve) => {
     end = resolve;
   });
   bound.addEventListener("abort", end, { once: true });
-  if (bound.aborted) end();
   try {
     for (;;) {
       const result = reached();
@@ -112,7 +112,7 @@ export async function withBudget<T>(
 export async function until(
   reached: Condition,
   what: What,
-  budgetMs = 5_000,
+  budgetMs: number,
 ): Promise<void> {
   if (await holdsWithinBudget(reached, budgetMs)) return;
   throw new Error(`${nameOf(what)} did not hold ${limitOf(budgetMs)}`);

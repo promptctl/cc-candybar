@@ -14,11 +14,8 @@ import path from "node:path";
 import { SESSION_SWEEP_MS } from "../../../src/daemon/collector";
 import { listResolvablePaletteNames } from "../../../src/themes/policy";
 import { click, linkTo, render } from "../../helpers/daemon-e2e";
-import {
-  isClickEvent,
-  loggedWhen,
-  logLines,
-} from "../../../scripts/lib/daemon/log";
+import { loggedWhen } from "../../helpers/logged-lines";
+import { isClickEvent, logLines } from "../../../scripts/lib/daemon/log";
 import { heldClock } from "../../helpers/held-clock";
 import { startDaemon } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";

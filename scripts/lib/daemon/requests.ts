@@ -20,7 +20,8 @@ import {
   type Frame,
 } from "../../../src/render/frame";
 import type { RenderEncoding } from "../../../src/render/encodings";
-import { until } from "../until";
+import type { Condition, What } from "../until";
+
 import {
   answeredRenders,
   drewAwaitedPending,
@@ -34,6 +35,8 @@ import {
   sendDaemonRequest,
   type DaemonTarget,
 } from "./wire";
+
+type WaitForLog = (reached: Condition, what: What) => Promise<void>;
 
 // [LAW:types-are-the-program] A render request as a client sends one, less
 // its version. A full render states the environment its session was started
@@ -128,7 +131,8 @@ export const sendRender = (
 export async function renderFrame(
   target: DaemonTarget,
   request: RenderAsk | SessionRenderAsk,
-  replyBudgetMs = REPLY_BUDGET_MS,
+  replyBudgetMs: number,
+  waitForLog: WaitForLog,
 ): Promise<Frame> {
   const { log } = endpointOf(target);
   const sessionId = request.hookData.session_id;
@@ -158,7 +162,7 @@ export async function renderFrame(
     // A frame that drew a value pending was no plain render, so its event is
     // written, once its reply's fate is known.
     let event = "";
-    await until(
+    await waitForLog(
       () =>
         (event =
           answeredEvents(log, sessionId).slice(before).find(drewPending) ??
@@ -186,7 +190,7 @@ export async function renderFrame(
     // before it would have been drawn.
     const owed = owedLandings(event);
     if (owed.length > 0)
-      await until(
+      await waitForLog(
         () =>
           logLines(log)
             .slice(linesBefore)
@@ -203,9 +207,12 @@ export async function renderFrame(
 export async function renderOutput(
   target: DaemonTarget,
   request: RenderAsk | SessionRenderAsk,
-  replyBudgetMs = REPLY_BUDGET_MS,
+  replyBudgetMs: number,
+  waitForLog: WaitForLog,
 ): Promise<string> {
-  return composeBar(await renderFrame(target, request, replyBudgetMs));
+  return composeBar(
+    await renderFrame(target, request, replyBudgetMs, waitForLog),
+  );
 }
 
 // A click as `cc-candybar url-handle` sends it: the link as it was clicked.

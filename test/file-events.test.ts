@@ -24,7 +24,7 @@ import {
   collectDiagnostics,
 } from "../src/render/diagnostics";
 import { manualDirectoryWatches } from "../scripts/lib/draw-fixtures/directory-watches";
-import { until } from "../scripts/lib/until";
+import { eventually, testChanges } from "./helpers/test-end";
 
 // [LAW:behavior-not-structure] The daemon's one owner of file-event delivery
 // through what it shows: what it reads, what it tells its subscribers, the
@@ -38,6 +38,7 @@ interface Rig {
   readonly lines: string[];
   // Every notice but the period's.
   readonly notices: DeliveryNotice[];
+  readonly changes: ReturnType<typeof testChanges>;
   readonly periods: () => number;
 }
 
@@ -77,9 +78,12 @@ function rig(opts: { nativeWatch?: boolean; identityOf?: IdentityRead } = {}): R
   owners.push(events);
   const notices: DeliveryNotice[] = [];
   let periods = 0;
-  events.subscribe((notice) =>
-    notice.kind === "period" ? periods++ : notices.push(notice),
-  );
+  const changes = testChanges();
+  events.subscribe((notice) => {
+    if (notice.kind === "period") periods++;
+    else notices.push(notice);
+    changes.notify();
+  });
   return {
     clock,
     watches,
@@ -87,6 +91,7 @@ function rig(opts: { nativeWatch?: boolean; identityOf?: IdentityRead } = {}): R
     events,
     lines,
     notices,
+    changes,
     periods: () => periods,
   };
 }
@@ -97,9 +102,9 @@ const period = (r: Rig) => r.clock.advance(PROBE_EVERY_MS);
 const quiet = () =>
   new Promise((resolve) => setTimeout(resolve, 3 * DEBOUNCE_MS));
 const probes = (r: Rig, n: number) =>
-  until(() => r.events.stats().probes === n, `probe ${n}`);
+  eventually(() => r.events.stats().probes === n, `probe ${n}`);
 const failures = (r: Rig, n: number) =>
-  until(() => r.events.stats().probeFailures === n, `failed probe ${n}`);
+  eventually(() => r.events.stats().probeFailures === n, `failed probe ${n}`);
 const kind = (r: Rig) => r.events.delivery().kind;
 const warnings = (r: Rig, prefix: string) =>
   r.lines.filter((l) => l.startsWith(prefix));
@@ -183,7 +188,7 @@ describe("FileEventDelivery", () => {
     await probes(r, 3);
     expect(kind(r)).toBe("stalled");
     r.watches.opened[0]!.changed(PROBE_FILE);
-    await until(() => kind(r) === "delivering", "the recovery");
+    await r.changes.waitFor(() => kind(r) === "delivering", "the recovery");
     expect(r.events.delivery()).toMatchObject({ missedSince: null });
     expect(r.notices).toEqual([
       { kind: "moved" },
@@ -228,7 +233,10 @@ describe("FileEventDelivery", () => {
       missedSince: failedAt,
     });
     r.watches.opened[0]!.changed(PROBE_FILE);
-    await until(() => r.events.stats().catchUps === 1, "the catch-up");
+    await r.changes.waitFor(
+      () => r.events.stats().catchUps === 1,
+      "the catch-up",
+    );
     expect(r.notices).toEqual([
       { kind: "moved" },
       { kind: "moved" },
@@ -268,7 +276,10 @@ describe("FileEventDelivery", () => {
       }),
     ]);
     r.watches.opened[0]!.changed(PROBE_FILE);
-    await until(() => r.events.stats().catchUps === 1, "the catch-up");
+    await r.changes.waitFor(
+      () => r.events.stats().catchUps === 1,
+      "the catch-up",
+    );
     expect(r.notices.filter((n) => n.kind === "caught-up")).toEqual([
       { kind: "caught-up", since: first },
     ]);
@@ -345,7 +356,7 @@ describe("FileEventDelivery", () => {
       r.events.start(r.folder);
       await probes(r, 1);
       r.watches.opened[0]!.emitter.emit("error", new Error("EIO: i/o error"));
-      await until(() => kind(r) === "unmeasured", "the end");
+      await r.changes.waitFor(() => kind(r) === "unmeasured", "the end");
       expect(r.events.delivery()).toMatchObject({
         reason: expect.stringMatching(
           /^the probe folder's watch failed: .*EIO: i\/o error.*; restart the daemon$/,

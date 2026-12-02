@@ -19,9 +19,9 @@ import { barOf } from "../../helpers/drawn-frame";
 import { linkUrls } from "../../helpers/frame";
 import { startDaemon, type InWorkerDaemon } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { loggedWhen } from "../../../scripts/lib/daemon/log";
+import { loggedWhen } from "../../helpers/logged-lines";
 import { effectsOf } from "../../helpers/click";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { untilHeard } from "../../helpers/reload-signal";
 import { VERB_RUN, type EvaluatedRun } from "../../../src/click/wire";
 
@@ -160,10 +160,9 @@ describe("another program's plugin, as such a program ships it, on a daemon", ()
 
   const renderUntil = async (shows: (bar: string) => boolean, what: string): Promise<Frame> => {
     let raw = barOf();
-    await until(
+    await eventually(
       async () => shows(textOf((raw = await renderRaw()))),
       () => `the bar showing ${what}; last:\n${textOf(raw)}`,
-      10_000,
     );
     return raw;
   };

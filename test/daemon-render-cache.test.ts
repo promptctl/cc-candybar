@@ -51,7 +51,7 @@ import type { DaemonLogger } from "../src/utils/logger";
 import { writeAtomic } from "../src/utils/atomic-write";
 import { editedConfig, editProjectConfig } from "./helpers/edited-config";
 import { ReloadSignal } from "./helpers/reload-signal";
-import { until } from "../scripts/lib/until";
+import { eventually } from "./helpers/test-end";
 import {
   walkNodes,
   type LayoutNode,
@@ -767,7 +767,7 @@ describe("RenderCache", () => {
       renameSync(join(root, "proj"), join(root, "old"));
       mkdirSync(proj, { recursive: true });
       writeFileSync(cfg, config("new"));
-      await until(
+      await eventually(
         () => x() === "new",
         "the entry read the tree now at its path",
       );

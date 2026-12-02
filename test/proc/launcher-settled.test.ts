@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { processProbe } from "../helpers/host";
 import { systemLauncher } from "../../src/proc/system-launcher";
-import { until } from "../../scripts/lib/until";
+import { eventually } from "../helpers/test-end";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
 const scope = () => {
@@ -48,7 +48,7 @@ describe("a launcher settles", () => {
       category: "user-shell",
     });
     const lifeline = launcher.__lifelineForTest().pid as number;
-    await until(() => existsSync(up), "the child ignoring SIGTERM");
+    await eventually(() => existsSync(up), "the child ignoring SIGTERM");
     closing.abort(new Error("closed"));
     await expect(launcher.settled()).resolves.toEqual({ unreaped: [] });
     await expect(run).resolves.toMatchObject({
@@ -70,7 +70,7 @@ describe("a launcher settles", () => {
       ],
       category: "user-shell",
     });
-    await until(() => existsSync(up), "the child trapping SIGTERM");
+    await eventually(() => existsSync(up), "the child trapping SIGTERM");
     // From the check phase timers run next: past the grace, the kill comes
     // before any read.
     await new Promise((turn) => setImmediate(turn));
@@ -95,7 +95,7 @@ describe("a launcher settles", () => {
       ],
       category: "user-shell",
     });
-    await until(() => existsSync(pidFile), "the child started");
+    await eventually(() => existsSync(pidFile), "the child started");
     const refuse = jest.spyOn(process, "kill").mockImplementation(() => {
       throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
     });
@@ -106,10 +106,9 @@ describe("a launcher settles", () => {
     });
     refuse.mockRestore();
     process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
-    await until(
+    await eventually(
       async () => (await launcher.settled()).unreaped.length === 0,
       "the refused child exited",
-      5_000,
     );
   });
 });

@@ -11,7 +11,7 @@ import {
 } from "../../src/proc/launch";
 import { OWNER_CONTEXT, type LaunchCategory, type WarningChange } from "../../src/proc/launcher.js";
 import type { DrainEnd, LaunchStatsHandle } from "../../src/proc/stats-handle";
-import { until } from "../../scripts/lib/until";
+import { eventually, testChanges } from "../helpers/test-end";
 import { heldGrandchild } from "../helpers/held-grandchild";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
@@ -36,10 +36,12 @@ let launcher: TestableLauncher;
 let heard: WarningChange[];
 let drainsOpened: LaunchCategory[];
 let drainsClosed: DrainClose[];
+let drains: ReturnType<typeof testChanges>;
 beforeEach(() => {
   ending = new AbortController();
   drainsOpened = [];
   drainsClosed = [];
+  drains = testChanges();
   drainRead = 0;
   heard = [];
   const stats: LaunchStatsHandle = {
@@ -50,8 +52,10 @@ beforeEach(() => {
     onDrainRead: (_category, bytes) => {
       drainRead += bytes;
     },
-    onDrainClose: (category, end) =>
-      drainsClosed.push({ category, bytes: drainRead, end }),
+    onDrainClose: (category, end) => {
+      drainsClosed.push({ category, bytes: drainRead, end });
+      drains.notify();
+    },
     onPipeError: () => {},
   };
   launcher = systemLauncher(
@@ -115,7 +119,7 @@ describe("a launch whose child ends with a descendant outside its group", () => 
     );
     expect(r).toMatchObject({ ok: true, stdout: "" });
     try {
-      await until(() => existsSync(marker), "the holder's later write");
+      await eventually(() => existsSync(marker), "the holder's later write");
     } finally {
       rmSync(dir, { recursive: true });
     }
@@ -273,7 +277,7 @@ describe("the pipes a descendant holds past its launch", () => {
     );
     expect(r).toMatchObject({ ok: true, stdout: "" });
     expect(drainsOpened).toEqual(["user-shell", "user-shell"]);
-    await until(() => drainsClosed.length === 2, "the holder's end");
+    await drains.waitFor(() => drainsClosed.length === 2, "the holder's end");
     expect(drainsClosed.map((d) => d.end)).toEqual(["closed", "closed"]);
     expect(drainRead).toBe(5);
   });
@@ -285,14 +289,14 @@ describe("the pipes a descendant holds past its launch", () => {
       ),
     );
     expect(r.ok).toBe(true);
-    await until(
+    await drains.waitFor(
       () => drainsClosed.some((d) => d.end === "cut"),
       "the chatty holder's pipe cut",
     );
     const cut = drainsClosed.find((d) => d.end === "cut");
     expect(cut?.bytes).toBeGreaterThan(MAX_CAPTURED_BYTES);
     // The holder died writing to the cut pipe, so its stderr closed too.
-    await until(() => drainsClosed.length === 2, "the holder's end");
+    await drains.waitFor(() => drainsClosed.length === 2, "the holder's end");
     // The cut is a pipe event, reported once to the launcher's observer,
     // which holds it.
     const pipes = heard.filter((c) => c.kind === "launch-pipes");
@@ -310,7 +314,7 @@ describe("the pipes a descendant holds past its launch", () => {
       ),
     );
     expect(r).toMatchObject({ ok: true });
-    await until(() => drainsClosed.length === 2, "the holder's end");
+    await drains.waitFor(() => drainsClosed.length === 2, "the holder's end");
     expect(drainsClosed.map((d) => d.end)).toEqual(["closed", "closed"]);
   });
 

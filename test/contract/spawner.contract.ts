@@ -1,3 +1,4 @@
+import { eventually, testChanges } from "../helpers/test-end";
 import type { Behaviour } from "../../src/proc/spawner-fake";
 import type { SpawnedChild, Spawner } from "../../src/proc/spawner";
 
@@ -9,18 +10,18 @@ export interface Program {
 
 // What a test of a Spawner needs from its subject. Behaviours are stated as
 // data; the real spawner realises each as a `/bin/sh` script, the fake as a
-// registration, so one set of cases runs on both. `settle` moves time: the fake
-// advances its clock, the real one waits.
+// registration, so one set of cases runs on both. A fake supplies the clock its case can advance.
 export interface Subject {
   readonly spawner: Spawner;
   readonly realise: (behaviour: Behaviour) => Program;
   // A program that does not exist on the subject's machine.
   readonly missing: Program;
-  readonly settle: (ms: number) => Promise<void>;
+  readonly advance?: (ms: number) => Promise<void>;
 }
 
 interface Watched {
   readonly child: SpawnedChild;
+  readonly changes: ReturnType<typeof testChanges>;
   stdout: string;
   stderr: string;
   // In arrival order: `data`, `exit`, `close`, `error`.
@@ -58,6 +59,7 @@ export function spawnerContract(name: string, make: () => Subject): void {
       started.push(child);
       const w: Watched = {
         child,
+        changes: testChanges(),
         stdout: "",
         stderr: "",
         events: [],
@@ -67,26 +69,40 @@ export function spawnerContract(name: string, make: () => Subject): void {
       child.stdout?.on("data", (b: Buffer) => {
         w.stdout += b.toString();
         w.events.push("data");
+        w.changes.notify();
       });
       child.stderr?.on("data", (b: Buffer) => (w.stderr += b.toString()));
       child.once("exit", (code, signal) => {
         w.exit = { code, signal };
         w.events.push("exit");
+        w.changes.notify();
       });
-      child.once("close", () => w.events.push("close"));
+      child.once("close", () => {
+        w.events.push("close");
+        w.changes.notify();
+      });
       child.once("error", (e) => {
         w.error = e;
         w.events.push("error");
+        w.changes.notify();
       });
       return w;
     }
 
-    // Moves time until the condition holds, or fails naming what it waited for.
-    async function until(what: string, ok: () => boolean): Promise<void> {
-      for (let waited = 0; !ok(); waited += 20) {
-        if (waited > 4000) throw new Error(`never happened: ${what}`);
-        await subject!.settle(20);
+    async function observed(
+      w: Watched,
+      what: string,
+      reached: () => boolean,
+    ): Promise<void> {
+      if (subject!.advance) {
+        await subject!.advance(0);
+        if (!reached())
+          throw new Error(
+            `the fake had no ${what} at the time the case advanced to`,
+          );
+        return;
       }
+      await w.changes.waitFor(reached, what);
     }
 
     // [LAW:behavior-not-structure] A retained pipe handle exposes the same
@@ -107,7 +123,7 @@ export function spawnerContract(name: string, make: () => Subject): void {
 
     test("a program that exits reports its code, and its output arrives before its close", async () => {
       const w = begin({ runsFor: 0, exitCode: 3, stdout: "out", stderr: "err" });
-      await until("close", () => w.events.includes("close"));
+      await observed(w, "close", () => w.events.includes("close"));
       expect(w.exit).toEqual({ code: 3, signal: null });
       expect(w.child.exitCode).toBe(3);
       expect(w.stdout).toBe("out");
@@ -119,18 +135,19 @@ export function spawnerContract(name: string, make: () => Subject): void {
 
     test("a program that runs for a while is still running before that, and exits after", async () => {
       const w = begin({ runsFor: 300, exitCode: 0 });
-      await subject!.settle(20);
+      await subject!.advance?.(20);
       expect(w.exit).toBeNull();
-      await until("exit", () => w.exit !== null);
+      await subject!.advance?.(280);
+      await observed(w, "exit", () => w.exit !== null);
       expect(w.exit).toEqual({ code: 0, signal: null });
     });
 
     test("a signal to the group ends a program that has no answer, and says which", async () => {
       const w = begin(hung());
-      await subject!.settle(60);
+      await subject!.advance?.(0);
       expect(w.exit).toBeNull();
       subject!.spawner.signalGroup(w.child.pid!, "SIGTERM");
-      await until("exit", () => w.exit !== null);
+      await observed(w, "exit", () => w.exit !== null);
       expect(w.exit).toEqual({ code: null, signal: "SIGTERM" });
       expect(w.child.signalCode).toBe("SIGTERM");
     });
@@ -144,16 +161,22 @@ export function spawnerContract(name: string, make: () => Subject): void {
         stdout: "ready\n",
         stdin: "echo",
       });
-      await until("SIGTERM ignore installed", () => w.stdout === "ready\n");
+      await observed(
+        w,
+        "SIGTERM ignore installed",
+        () => w.stdout === "ready\n",
+      );
       subject!.spawner.signalGroup(w.child.pid!, "SIGTERM");
       const written = Promise.withResolvers<Error | null | undefined>();
       expect(w.child.stdin!.write("after TERM\n", written.resolve)).toBe(true);
       expect((await written.promise) ?? null).toBeNull();
-      await until("the live child answered after TERM", () =>
+      await observed(w, "the live child answered after TERM", () =>
         w.stdout.includes("after TERM\n"),
       );
       subject!.spawner.signalGroup(w.child.pid!, "SIGKILL");
-      await until("SIGKILL closed the child", () => w.events.includes("close"));
+      await observed(w, "SIGKILL closed the child", () =>
+        w.events.includes("close"),
+      );
       expect(w.exit).toEqual({ code: null, signal: "SIGKILL" });
       expect(w.child.signalCode).toBe("SIGKILL");
       await expectClosedInput(w, "ERR_STREAM_DESTROYED");
@@ -161,13 +184,19 @@ export function spawnerContract(name: string, make: () => Subject): void {
 
     test("a group is not gone while its program runs, and is once it has ended", async () => {
       const w = begin(hung());
-      await subject!.settle(60);
+      await subject!.advance?.(0);
       const { spawner } = subject!;
       const pid = w.child.pid!;
       expect(spawner.groupGone(pid)).toBe(false);
       expect(spawner.signalJob(pid, 0)).toBe(true);
       spawner.signalGroup(pid, "SIGKILL");
-      await until("the group's end", () => spawner.groupGone(pid));
+      await observed(w, "the child's exit", () => w.exit !== null);
+      if (subject!.advance) expect(spawner.groupGone(pid)).toBe(true);
+      else
+        await eventually(
+          () => spawner.groupGone(pid),
+          "the process group to end",
+        );
       expect(spawner.signalJob(pid, 0)).toBe(false);
     });
 
@@ -181,17 +210,19 @@ export function spawnerContract(name: string, make: () => Subject): void {
     test("a program that does not exist has no pid, and says it is missing", async () => {
       subject = make();
       const w = start(subject, subject.missing);
-      await until("error", () => w.error !== null);
+      await observed(w, "error", () => w.error !== null);
       expect(w.child.pid).toBeUndefined();
       expect(w.error!.code).toBe("ENOENT");
-      await until("failed spawn closed", () => w.events.includes("close"));
+      await observed(w, "failed spawn closed", () => w.events.includes("close"));
       await expectClosedInput(w, "ERR_STREAM_DESTROYED");
     });
 
     test("what is written to a program's stdin reaches it, and its end is seen", async () => {
       const w = begin({ ...hung(), stdin: "echo" });
       w.child.stdin!.end("hello");
-      await until("echo closed after EOF", () => w.events.includes("close"));
+      await observed(w, "echo closed after EOF", () =>
+        w.events.includes("close"),
+      );
       await expectClosedInput(w, "ERR_STREAM_WRITE_AFTER_END");
       expect(w.stdout).toBe("hello");
       expect(w.exit).toEqual({ code: 0, signal: null });
@@ -199,16 +230,16 @@ export function spawnerContract(name: string, make: () => Subject): void {
 
     test("a program that reads stdin to its end exits with it", async () => {
       const w = begin({ ...hung(), stdin: "until-end" });
-      await subject!.settle(60);
+      await subject!.advance?.(0);
       expect(w.exit).toBeNull();
       w.child.stdin!.end();
-      await until("exit", () => w.exit !== null);
+      await observed(w, "exit", () => w.exit !== null);
       expect(w.exit).toEqual({ code: 0, signal: null });
     });
 
     test("a program that writes a lot delivers every byte", async () => {
       const w = begin({ ...hung(), floods: 200_000 });
-      await until("all the bytes", () => w.stdout.length >= 200_000);
+      await observed(w, "all the bytes", () => w.stdout.length >= 200_000);
       expect(w.stdout.length).toBe(200_000);
     });
   });

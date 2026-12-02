@@ -9,7 +9,7 @@ export async function beforeEnd<T>(
   end.addEventListener("abort", stop, { once: true });
   if (end.aborted) stop();
   try {
-    return await Promise.race([answer, stopped.promise]);
+    return await Promise.race([stopped.promise, answer]);
   } finally {
     end.removeEventListener("abort", stop);
   }

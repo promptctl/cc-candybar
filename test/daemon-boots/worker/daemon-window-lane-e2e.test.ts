@@ -6,7 +6,6 @@ import {
 } from "../../../scripts/lib/draw-fixtures/fake-launcher";
 import { logLines } from "../../../scripts/lib/daemon/log";
 import { SOURCE_PANE_CLOSED } from "../../../src/bar-window/exit";
-import { until } from "../../../scripts/lib/until";
 import type { TmuxServerObserver } from "../../../src/daemon/tmux-server-observer";
 import { daemonClock } from "../../../src/host";
 import {
@@ -20,7 +19,7 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { testDir } from "../../helpers/test-end";
+import { eventually, testDir } from "../../helpers/test-end";
 
 type Events = Parameters<TmuxServerObserver["observe"]>[1];
 
@@ -77,7 +76,10 @@ async function windowLane(
         ["cc-candybar", "--config", config],
       );
     await speak();
-    await until(() => observed.has(socket), "the follower's server observed");
+    await eventually(
+      () => observed.has(socket),
+      "the follower's server observed",
+    );
     await body({
       env: isolated.env,
       speak,
@@ -93,7 +95,7 @@ async function windowLane(
 }
 
 const logged = (env: NodeJS.ProcessEnv, text: string) =>
-  until(
+  eventually(
     () => logLines(env).some((line) => line.includes(text)),
     `the log says: ${text}`,
   );
@@ -108,13 +110,16 @@ test("a window follower's tmux server is observed by the host, whose layout chan
     readsStdin("until-end"),
     async ({ env, observed, followers }) => {
       const follower = () => followers()[0];
-      await until(() => follower() !== undefined, "a window follower started");
+      await eventually(
+        () => follower() !== undefined,
+        "a window follower started",
+      );
       expect(follower()!.args).toEqual(expect.arrayContaining([socket, "%7"]));
 
       const wakes = () =>
         follower()!.stdin.split('{"kind":"tmux"}\n').length - 1;
       read(observed.get(socket)!, 80);
-      await until(
+      await eventually(
         () => wakes() === 1,
         "the host's first read reached the follower",
       );
@@ -122,11 +127,14 @@ test("a window follower's tmux server is observed by the host, whose layout chan
       // only the next read's change reaches it.
       read(observed.get(socket)!, 80);
       read(observed.get(socket)!, 90);
-      await until(() => wakes() === 2, "a layout change reached the follower");
+      await eventually(
+        () => wakes() === 2,
+        "a layout change reached the follower",
+      );
       expect(wakes()).toBe(2);
 
       observed.get(socket)!.lost("server exited");
-      await until(() => wakes() === 3, "the loss reached the follower");
+      await eventually(() => wakes() === 3, "the loss reached the follower");
       await logged(
         env,
         `window sid="${sid}" The host cannot observe this tmux server: server exited`,
@@ -145,10 +153,9 @@ test("a session parked on its follower's report that Claude's pane closed follow
       read(observed.get(socket)!, 80);
       await speak();
       // The start waits out the first restart delay, 5 s.
-      await until(
+      await eventually(
         () => followers().length === 2,
         "a follower started again for the pane the session spoke from",
-        10_000,
       );
     },
   );

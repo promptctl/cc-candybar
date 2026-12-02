@@ -35,7 +35,6 @@ import { renderFailed } from "../src/daemon/foundations/render-answers";
 import { RuntimeStats } from "../src/daemon/stats";
 import { memoryConnection } from "./helpers/memory-connection";
 import { openedOn, type Opened } from "./helpers/opened-connection";
-import { until } from "../scripts/lib/until";
 
 jest.setTimeout(30_000);
 
@@ -1142,7 +1141,7 @@ describe("a connection over a stream", () => {
     });
 
     test("a subscriber slower than the frames gets the newest, never a backlog", async () => {
-      const { client, send, received } = open(subscribing());
+      const { client, send, received, waitFor } = open(subscribing());
       send(SUBSCRIBE);
       await settled();
 
@@ -1159,7 +1158,7 @@ describe("a connection over a stream", () => {
       ["a", "b", "c", "d"].forEach(frame);
       await settled();
       client.resume();
-      await until(() => received.length >= 2, "the newest frame");
+      await waitFor(() => received.length >= 2, "the newest frame");
       expect(Object.fromEntries(confirmed)).toEqual({
         a: true,
         b: false,
