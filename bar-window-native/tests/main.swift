@@ -63,3 +63,20 @@ expect(dockedFrame(window: crossing, height: 22, screens: [left.offsetBy(dx: -50
 expect(dockedFrame(window: crossing, height: 22, screens: [right.offsetBy(dx: 2000, dy: 0)]) == nil,
        "Hide after the terminal's display is removed")
 print("Geometry expectations passed")
+
+func windowOrder(_ ids: [Int]) -> PanelOrder {
+    let rows = ids.map { id -> [String: Any] in
+        [kCGWindowNumber as String: CGWindowID(id), kCGWindowLayer as String: id == 9 ? 3 : 0,
+         kCGWindowOwnerPID as String: pid_t(id == 3 ? 300 : 100)]
+    }
+    return PanelOrder.resolve(windows: rows, terminal: 1, panel: 2) { $0 == 300 }
+}
+expect(windowOrder([1, 2]) == .floating, "A click that raises the terminal leaves its bar floating")
+expect(windowOrder([9, 3, 2, 1]) == .floating, "Another session's bar and system overlays do not lower ours")
+expect(windowOrder([2, 4, 1]) == .relative(alreadyPlaced: false), "A covering window comes above the bar")
+expect(windowOrder([4, 2, 3, 1]) == .relative(alreadyPlaced: true), "Correctly placed sibling bars stay in order")
+expect(windowOrder([4, 1, 2]) == .relative(alreadyPlaced: false), "Repair a raise behind another app")
+expect(windowOrder([4, 2]) == .hidden, "A terminal that left the screen cannot have a floating panel")
+expect(PanelOrder.resolve(windows: nil, terminal: 1, panel: 2) { _ in false } == .unavailable,
+       "A failed WindowServer read reports an error distinct from an off-screen terminal")
+print("Panel order expectations passed")
