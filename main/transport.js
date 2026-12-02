@@ -43875,7 +43875,7 @@ var RichText = class _RichText {
       const line = directed ? without(raw, (character) => removes(order3, character)) : raw;
       const breaks = divideLine(line.text, wrapAt, { fold: overflow === "fold" });
       const ranges = rowRanges(line.text, breaks);
-      const ordered2 = laidOutVisually(order3) && directed ? reorder(drawnSegments(raw, base, options).segments, order3, stated) : void 0;
+      const ordered3 = laidOutVisually(order3) && directed ? reorder(drawnSegments(raw, base, options).segments, order3, stated) : void 0;
       const paragraph2 = directed ? paragraphLevelOf(raw.text, stated) : void 0;
       const level = order3 === "logical" ? paragraph2 ?? stated : stated;
       const direction = level === void 0 ? format.direction : DIRECTION_OF[level];
@@ -43896,7 +43896,7 @@ var RichText = class _RichText {
           draft: { text: opened2.text, spans: opened2.spans.filter((span) => !isEmptyStyle(span.style)) },
           direction,
           startLevel,
-          orient: ordered2 === void 0 ? ownOrientation(order3, level) : (shown) => ({ line: shown, oriented: true, orient: (segments) => ordered2.orient(segments, start, source) })
+          orient: ordered3 === void 0 ? ownOrientation(order3, level) : (shown) => ({ line: shown, oriented: true, orient: (segments) => ordered3.orient(segments, start, source) })
         });
       });
     }
@@ -48788,6 +48788,7 @@ function repoAnswerFields(sessionId2, dir, answer2) {
     evaluated: answer2
   };
 }
+var VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
 var VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
 function runLinkFields({
   session,
@@ -48838,9 +48839,9 @@ var SAYS = {
   [VERB_RING_STATE]: ([, action2, step4]) => [said(sayRing(action2, step4))],
   // A turn names the list it turns, as a write to its page key does, so two
   // pickers on one screen never read alike.
-  [VERB_TURN_PAGE]: ([, , pageKey2, by]) => [
+  [VERB_TURN_PAGE]: ([, , pageKey, by]) => [
     said(
-      `turn ${menuOfKey(pageKey2)?.menu ?? pageKey2} ${by.startsWith("-") ? "back" : "forward"} a page`
+      `turn ${menuOfKey(pageKey)?.menu ?? pageKey} ${by.startsWith("-") ? "back" : "forward"} a page`
     )
   ],
   [VERB_COPY]: ([text6]) => {
@@ -48881,6 +48882,7 @@ var SAYS = {
   [VERB_REPO_CONFIG]: ([, dir, answer2]) => [
     said(`mark config in ${dir} ${answer2}`, dir)
   ],
+  [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")]
 };
 var spell = (text6) => encodeURIComponent(text6).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
@@ -48976,7 +48978,8 @@ var SEGMENTED_VERBS = /* @__PURE__ */ new Set([
   VERB_SLASH,
   VERB_RUN,
   VERB_REPO_CONFIG,
-  VERB_COPY_DIAGNOSTIC
+  VERB_COPY_DIAGNOSTIC,
+  VERB_SCROLL_DIAGNOSTIC
 ]);
 var VERB_NAMES = Object.freeze([
   ...Object.keys(SAYS),
@@ -49081,6 +49084,244 @@ function admitRepoAnswer(session, [dir = "", value = "", mac = ""], signer) {
     );
   }
   return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer2 };
+}
+
+// src/render/text-panel.ts
+init_globals();
+var TEXT_START = { line: 0, offset: 0 };
+var atText = (anchor) => ({
+  anchor,
+  pages: 0
+});
+var MANUAL_SCROLL = {
+  ...atText(TEXT_START),
+  speed: 1,
+  since: null
+};
+function ordered2(a, b) {
+  return a.line - b.line || a.offset - b.offset;
+}
+function toolbar(o, top, width) {
+  const { speed: speed2, since } = o.scroll;
+  const auto = since !== null;
+  function make(compact3) {
+    const controls = [];
+    if (ordered2(top, TEXT_START) !== 0)
+      controls.push(
+        o.button(
+          compact3 ? "\u2912" : "return to top",
+          { ...atText(TEXT_START), speed: speed2, auto },
+          "return to top"
+        )
+      );
+    const box = auto ? "\u2611" : "\u2610";
+    controls.push(
+      o.button(
+        compact3 ? box : box + " auto-scroll",
+        { ...atText(top), speed: speed2, auto: !auto },
+        "toggle auto-scroll"
+      )
+    );
+    controls.push(
+      o.button(
+        compact3 ? String(speed2) : speed2 === 1 ? "normal" : "slow",
+        { ...atText(top), speed: speed2 === 1 ? 2 : 1, auto },
+        "change auto-scroll speed"
+      )
+    );
+    controls.push(...o.extraControls?.(compact3) ?? []);
+    return controls;
+  }
+  const full = make(false).reduce(
+    (row, c) => row.append(" ").append(c),
+    o.background.blankCopy()
+  );
+  if (full.cellLength <= width) return full;
+  const compact2 = make(true);
+  const checkbox = ordered2(top, TEXT_START) === 0 ? 0 : 1;
+  const priority = /* @__PURE__ */ new Set([compact2[checkbox], compact2.at(-1), ...compact2]);
+  const kept3 = /* @__PURE__ */ new Set();
+  let room = width;
+  for (const c of priority) {
+    if (c.cellLength <= room) {
+      kept3.add(c);
+      room -= c.cellLength;
+    }
+  }
+  return compact2.filter((c) => kept3.has(c)).reduce((row, c) => row.append(c), o.background.blankCopy());
+}
+function takeRow(text6, start, room, nextRoom = room) {
+  const rest2 = text6.plain.slice(start.offset);
+  const fitting = cellFit(rest2, asCellCol(room));
+  if (fitting.length === rest2.length) {
+    return {
+      end: text6.plain.length,
+      next: { line: start.line + 1, offset: 0 }
+    };
+  }
+  let end = fitting.length;
+  if (end && !/^\s/u.test(rest2.slice(end))) {
+    const gap = /\s+\S*$/u.exec(fitting);
+    if (gap && gap.index > 0) end = gap.index;
+    else if (nextRoom > room && cellLen(/^\S+/u.exec(rest2)?.[0] ?? "") <= nextRoom)
+      return { end: start.offset, next: start };
+  }
+  const offset = start.offset + end;
+  const spaces = /^\s*/u.exec(text6.plain.slice(offset))[0].length;
+  const after = offset + spaces;
+  return {
+    end: offset,
+    next: after === text6.plain.length ? { line: start.line + 1, offset: 0 } : { line: start.line, offset: after }
+  };
+}
+function pastGrapheme(text6, from) {
+  const offset = from.offset + graphemes(text6.plain.slice(from.offset))[0].length;
+  return offset === text6.plain.length ? { line: from.line + 1, offset: 0 } : { line: from.line, offset };
+}
+function textPanel(content, o) {
+  const width = Math.max(1, o.width);
+  const height = Math.max(1, o.maxLines);
+  const gutterWidth = width > 2 ? 1 : 0;
+  const inset = width > 3 ? 1 : 0;
+  const inner = width - inset - gutterWidth;
+  const lines2 = content.flatMap((line) => line.copy().expandTabs().split("\n"));
+  if (!lines2.length) lines2.push(o.background.blankCopy());
+  const prefix2 = o.leading?.copy().truncate(Math.max(0, inner - (height === 1 ? 1 : 0)), { marker: "" });
+  const leadWidth = prefix2?.cellLength ?? 0;
+  const toolAt = (top2) => {
+    const rest2 = lines2[top2.line]?.plain.slice(top2.offset) ?? "";
+    const glyphWidth = rest2 && !cellFit(rest2, asCellCol(1)).length ? 2 : 1;
+    const reserve = height === 1 ? leadWidth + glyphWidth : height === 2 && inner - leadWidth < 2 ? Math.min(inner, 2) : 0;
+    return toolbar(o, top2, Math.max(0, inner - reserve));
+  };
+  const firstTools = toolAt(TEXT_START);
+  const tools = toolAt({ line: 1, offset: 0 });
+  function windowAt2(start, footer, paint) {
+    let next2 = start;
+    let nextLine = start;
+    for (let i = 0; i < height; ++i) {
+      const from = next2;
+      const lead = i === 0 ? leadWidth : 0;
+      const line = lines2[from.line];
+      const footerRoom = inner - lead - footer.cellLength;
+      const rest2 = line?.plain.slice(from.offset) ?? "";
+      const last2 = i + 1 === height || !line || from.line + 1 === lines2.length && footerRoom >= 0 && cellFit(rest2, asCellCol(footerRoom)).length === rest2.length;
+      const room = last2 ? Math.max(0, footerRoom) : inner - lead;
+      const nextRoom = last2 && ordered2(from, start) > 0 ? inner - leadWidth : i === 0 && height > 2 ? inner : room;
+      const read3 = line && takeRow(line, from, room, nextRoom);
+      if (read3) next2 = read3.next;
+      const clipped2 = !!line && room === 1 && (inner === 1 || height === 1) && ordered2(from, next2) === 0;
+      if (clipped2) next2 = pastGrapheme(line, from);
+      if (ordered2(nextLine, start) === 0) nextLine = next2;
+      if (paint) {
+        const row = o.background.blankCopy(" ".repeat(inset));
+        if (i === 0 && prefix2) row.append(prefix2);
+        if (clipped2) row.append("\u2026");
+        else if (read3) row.append(line.slice(from.offset, read3.end));
+        row.padRight(Math.max(0, inset + lead + room - row.cellLength));
+        if (last2) row.append(footer);
+        paint.push(row);
+      }
+      if (last2) break;
+    }
+    return { nextLine, next: next2 };
+  }
+  const atTop = (pos) => ordered2(pos, TEXT_START) === 0;
+  const measure3 = (pos) => windowAt2(pos, height === 1 ? toolAt(pos) : atTop(pos) ? firstTools : tools);
+  const starts = [];
+  for (let at = TEXT_START; at.line < lines2.length; ) {
+    starts.push(at);
+    const next2 = takeRow(lines2[at.line], at, inner).next;
+    at = ordered2(next2, at) > 0 ? next2 : pastGrapheme(lines2[at.line], at);
+  }
+  let end = starts[Math.max(0, starts.length - height)];
+  for (; ; ) {
+    const view = measure3(end);
+    if (view.next.line >= lines2.length || ordered2(view.nextLine, end) <= 0)
+      break;
+    end = view.nextLine;
+  }
+  const clamp = (p2) => ordered2(p2, end) >= 0 ? end : {
+    line: p2.line,
+    offset: Math.min(p2.offset, lines2[p2.line].plain.length)
+  };
+  const rowOf3 = (pos) => {
+    let low = 0, high = starts.length;
+    while (low + 1 < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (ordered2(starts[mid], pos) <= 0) low = mid;
+      else high = mid;
+    }
+    return low;
+  };
+  const { since, speed: speed2 } = o.scroll;
+  const elapsed = since === null ? 0 : Math.max(0, o.tick - since);
+  function backFrom(pos) {
+    let back3 = starts[Math.max(0, rowOf3(pos) - height)];
+    for (; ; ) {
+      const prior = measure3(back3);
+      if (ordered2(prior.next, pos) >= 0 || ordered2(prior.nextLine, back3) <= 0 || ordered2(prior.nextLine, pos) >= 0)
+        return back3;
+      back3 = prior.nextLine;
+    }
+  }
+  const anchor = clamp(o.scroll.anchor);
+  let offset = 0;
+  if (anchor.offset) {
+    for (const cluster of graphemes(lines2[anchor.line].plain)) {
+      if (offset + cluster.length > anchor.offset) break;
+      offset += cluster.length;
+      if (offset === anchor.offset) break;
+    }
+  }
+  let top = { line: anchor.line, offset };
+  const origin = top;
+  const direction = Math.sign(o.scroll.pages);
+  let pages = 0;
+  while (pages !== o.scroll.pages) {
+    const page2 = direction > 0 ? clamp(measure3(top).next) : backFrom(top);
+    if (!ordered2(page2, top)) break;
+    top = page2;
+    pages += direction;
+  }
+  const beforeAuto = top;
+  for (let steps2 = Math.floor(elapsed / speed2); steps2 > 0 && ordered2(top, end) < 0; --steps2) {
+    const next2 = measure3(top).nextLine;
+    if (ordered2(next2, top) <= 0) break;
+    top = clamp(next2);
+  }
+  const pageBase = ordered2(beforeAuto, top) === 0 ? { anchor: origin, pages } : atText(top);
+  const relativePage = (by) => ({
+    anchor: pageBase.anchor,
+    pages: pageBase.pages + by
+  });
+  const rows = [];
+  windowAt2(top, toolAt(top), rows);
+  const forward2 = ordered2(top, end) < 0 ? relativePage(1) : null;
+  const back2 = atTop(top) ? null : relativePage(-1);
+  if (gutterWidth) {
+    const gutter = (glyph, to) => o.button(
+      glyph,
+      to && { ...to, speed: speed2, auto: since !== null },
+      "scroll text"
+    );
+    rows.forEach((row, i) => {
+      if (i === 0 && (rows.length > 1 || forward2 === null))
+        row.append(gutter("\u25B2", back2));
+      else if (i === rows.length - 1) row.append(gutter("\u25BC", forward2));
+      else {
+        const track2 = rows.length - 2;
+        const fraction = track2 === 1 ? 0.5 : (i - 1) / (track2 - 1);
+        const to = fraction === 1 ? end : starts[Math.round(fraction * rowOf3(end))];
+        row.append(gutter("\u2502", atTop(end) ? null : atText(to)));
+      }
+    });
+  }
+  return {
+    rows,
+    top,
+    nextIn: since === null || !forward2 ? Infinity : speed2 - elapsed % speed2
+  };
 }
 
 // src/render/diagnostic-text.ts
@@ -53859,12 +54100,12 @@ var OPEN = `${DIAGNOSTIC_ERROR_BG}${DIAGNOSTIC_ERROR_FG}`;
 function parseFrame(wire) {
   return { ...wire, nextChange: wire.nextChange ?? Infinity };
 }
-function standIn2(frame2, rows) {
+function standIn2(frame2, rows, nextChange = Infinity) {
   return {
     depth: frame2.depth,
     rows,
-    nextChange: Infinity,
-    motion: frame2.motion === "still" ? "still" : "can-move",
+    nextChange,
+    motion: Number.isFinite(nextChange) ? "moves" : frame2.motion === "still" ? "still" : "can-move",
     pending: []
   };
 }
@@ -54102,7 +54343,7 @@ function collectDiagnostics(sessionId2, by, errors2, notices, warnings) {
           [
             diagnosticSpan(
               message.lines[0][0].text,
-              copyLink(sessionId2, by, pageKey(stop2, 0), i + 1)
+              copyLink(sessionId2, by, messageKey(stop2), i + 1)
             )
           ],
           ...message.lines.slice(1)
@@ -54118,7 +54359,7 @@ function plainMessage({ about, text: message, copy: copy2 }, severity) {
 }
 function diagnosticCopies(list3) {
   return new Map(
-    list3.map((message) => [pageKey(message.stop, 0), message.copy])
+    list3.map((message) => [messageKey(message.stop), message.copy])
   );
 }
 function copyLink(sessionId2, by, key, position) {
@@ -54133,7 +54374,6 @@ function worstLevel(list3) {
 }
 var IDENTITY_BITS = 32;
 var OCCURRENCES = 256;
-var PAGES = 4096;
 function identityOf(message) {
   const digest2 = digestOf([
     message.severity.level,
@@ -54142,9 +54382,40 @@ function identityOf(message) {
   ]);
   return Number.parseInt(digest2.slice(0, IDENTITY_BITS / 4 + 1), 16) % 2 ** IDENTITY_BITS;
 }
-var pageKey = (stop2, page2) => String(stop2 * PAGES + page2 + 1);
-function viewerKey(list3, at, page2) {
-  return pageKey(list3[at].stop, page2);
+var messageKey = (stop2) => String(stop2 + 1);
+function viewerKey(list3, at) {
+  return messageKey(list3[at].stop);
+}
+function scrollKey(key, scroll) {
+  return [
+    key,
+    scroll.anchor.line,
+    scroll.anchor.offset,
+    scroll.pages,
+    scroll.speed,
+    scroll.since ?? "off"
+  ].join(":");
+}
+function scrollOf(raw) {
+  const match = /^([1-9]\d*)(?::(\d+):(\d+):(-?\d+):([12]):(off|\d+(?:\.\d+)?))?$/u.exec(
+    raw ?? ""
+  );
+  if (!match) return null;
+  const [, key, line, offset, pages, speed2, since] = match;
+  if (!Number.isSafeInteger(Number(key))) return null;
+  if (line === void 0) return { key, scroll: MANUAL_SCROLL };
+  const top = { line: Number(line), offset: Number(offset) };
+  if (!Number.isSafeInteger(top.line) || !Number.isSafeInteger(top.offset) || !Number.isSafeInteger(Number(pages)) || since !== "off" && !Number.isFinite(Number(since)))
+    return null;
+  return {
+    key,
+    scroll: {
+      anchor: top,
+      pages: Number(pages),
+      speed: speed2 === "2" ? 2 : 1,
+      since: since === "off" ? null : Number(since)
+    }
+  };
 }
 var INDICATOR_CAP = 9;
 function diagnosticsProjection(list3) {
@@ -54155,75 +54426,104 @@ function diagnosticsProjection(list3) {
     label: level === null ? "" : `${glyph} ${n > INDICATOR_CAP ? `${INDICATOR_CAP}+` : n}`,
     fg: colors.fg,
     bg: colors.bg,
-    open: list3.length === 0 ? DIAGNOSTICS_CLOSED : viewerKey(list3, 0, 0)
+    open: list3.length === 0 ? DIAGNOSTICS_CLOSED : viewerKey(list3, 0)
   };
 }
 function viewedIndex(raw, list3) {
-  const key = Number(raw) - 1;
-  const stop2 = Math.floor(key / PAGES);
-  const at = list3.findIndex((message) => message.stop === stop2);
-  return raw === null || at === -1 ? null : { index: at + 1, page: key % PAGES };
+  const state = scrollOf(raw);
+  if (!state) return null;
+  const index = list3.findIndex(
+    (message) => messageKey(message.stop) === state.key
+  );
+  return index < 0 ? null : { index: index + 1, scroll: state.scroll };
 }
 var MAX_VIEWER_ROWS = 20;
 function viewerRowCap(termRows) {
   return Math.min(MAX_VIEWER_ROWS, termRows ?? MAX_VIEWER_ROWS);
 }
-function viewerRows(list3, at, sessionId2, by, geometry) {
-  const { index } = at;
+function diagnosticPanel(list3, at, sessionId2, by, geometry, time) {
+  const { index, scroll } = at;
   const shown = list3[index - 1];
-  const opts = viewerOptions(geometry);
-  const body = channelRows(shown, opts, []);
+  const key = viewerKey(list3, index - 1);
   const colors = colorsOf(shown.severity);
   const style = new Style({ bgcolor: colors.bg, color: colors.fg });
-  const button = (text6, link) => cell(text6, link === null ? style : styleWithLink(style, link));
-  const step4 = (glyph, to) => to === null ? button(" ", null) : button(
-    glyph,
-    viewerLink(
-      sessionId2,
-      viewerKey(list3, to.index - 1, to.page),
-      `show diagnostic ${to.index} of ${list3.length} page ${to.page + 1}`
-    )
+  const text6 = (s, link) => new RichText(s, {
+    end: "",
+    style: link ? styleWithLink(style, link) : style
+  });
+  const control2 = (move, says) => actionTarget(
+    [
+      {
+        verb: VERB_SCROLL_DIAGNOSTIC,
+        args: [
+          sessionId2,
+          key,
+          String(move.anchor.line),
+          String(move.anchor.offset),
+          String(move.pages),
+          String(move.speed),
+          move.auto ? "on" : "off"
+        ]
+      }
+    ],
+    says
   );
-  const headerOf = (pages, page2) => {
-    const back2 = page2 > 0 ? { index, page: page2 - 1 } : index > 1 ? { index: index - 1, page: 0 } : null;
-    const on2 = page2 < pages - 1 ? { index, page: page2 + 1 } : index < list3.length ? { index: index + 1, page: 0 } : null;
-    const steps2 = list3.length > 1 || pages > 1;
-    const position = pages > 1 ? `[${index}/${list3.length} ${page2 + 1}/${pages}]` : `[${index}/${list3.length}]`;
-    return drawnRows(
-      [
-        button("\u2715", viewerLink(sessionId2, DIAGNOSTICS_CLOSED)),
-        ...steps2 ? [step4("\u2039", back2)] : [],
-        button(position, null),
-        ...steps2 ? [step4("\u203A", on2)] : [],
-        button(
-          "\u29C9 copy",
-          copyLink(sessionId2, by, viewerKey(list3, index - 1, 0), index)
-        )
-      ],
-      opts
-    );
-  };
-  let headerRows = 1;
-  for (; ; ) {
-    const perPage = Math.max(1, geometry.rows - headerRows);
-    const pages = Math.min(PAGES, Math.ceil(body.length / perPage));
-    const page2 = Math.min(at.page, pages - 1);
-    const header = headerOf(pages, page2);
-    if (header.length > headerRows) {
-      headerRows = header.length;
-      continue;
+  const content = shown.lines.map((line) => {
+    const row = text6("");
+    line.forEach((span, j) => {
+      if (j) row.append(" ");
+      row.append(text6(span.text, span.link));
+    });
+    return row;
+  });
+  const panel = textPanel(content, {
+    background: text6(""),
+    width: geometry.width,
+    maxLines: geometry.rows,
+    scroll,
+    tick: time.tick,
+    leading: text6("").append(text6("\u2715", viewerLink(sessionId2, DIAGNOSTICS_CLOSED))).append(" " + shown.severity.glyph + " "),
+    button: (label2, to, says) => to ? text6(label2, control2(to, says)) : new RichText(label2, {
+      end: "",
+      style: style.add(new Style({ dim: true }))
+    }),
+    extraControls: (compact2) => {
+      const buttons = [];
+      if (index > 1)
+        buttons.push(
+          text6(
+            "\u2039",
+            viewerLink(
+              sessionId2,
+              viewerKey(list3, index - 2),
+              `show diagnostic ${index - 1} of ${list3.length}`
+            )
+          )
+        );
+      buttons.push(text6(`[${index}/${list3.length}]`));
+      if (index < list3.length)
+        buttons.push(
+          text6(
+            "\u203A",
+            viewerLink(
+              sessionId2,
+              viewerKey(list3, index),
+              `show diagnostic ${index + 1} of ${list3.length}`
+            )
+          )
+        );
+      buttons.push(
+        text6(compact2 ? "\u29C9" : "\u29C9 copy", copyLink(sessionId2, by, key, index))
+      );
+      return buttons;
     }
-    const rows = body.slice(page2 * perPage, (page2 + 1) * perPage);
-    const left = body.length - (page2 + 1) * perPage;
-    const shownRows = page2 === pages - 1 && left > 0 ? [
-      ...rows.slice(0, -1),
-      ...drawnRows(
-        [button(`\u2026 ${left + 1} more rows: \u29C9 copy has them all`, null)],
-        { ...opts, wrap: false }
-      )
-    ] : rows;
-    return [...header, ...shownRows];
-  }
+  });
+  const options = viewerOptions(geometry);
+  return {
+    top: panel.top,
+    rows: panel.rows.flatMap((row) => drawnRows([row], options)),
+    nextChange: time.at + panel.nextIn
+  };
 }
 function handoffRows(handoff, list3, sessionId2, geometry) {
   const { label: label2, fg, bg, open: open2 } = diagnosticsProjection(list3);
@@ -62318,7 +62618,7 @@ function synthesizePlacementMenus(config, issues) {
         const { apply: apply5, options } = call;
         const member = menuMember(apply5);
         const stateKey = menuStateKey(placement, apply5, options.key);
-        const pageKey2 = menuPageKey(stateKey);
+        const pageKey = menuPageKey(stateKey);
         const identity3 = menuActionName(stateKey, member);
         const claimant = `${node.name}\0${index}`;
         const prior = claimed.get(identity3);
@@ -62332,12 +62632,12 @@ function synthesizePlacementMenus(config, issues) {
         claimed.set(identity3, claimant);
         actions[identity3] = disclosureCycleAction(stateKey, member);
         variables[stateKey] = disclosureStateVar(stateKey, DISCLOSURE_CLOSED);
-        variables[pageKey2] = {
+        variables[pageKey] = {
           kind: "state",
-          key: pageKey2,
+          key: pageKey,
           default: FIRST_PAGE
         };
-        actions[pageKey2] = { set: pageKey2, int: true };
+        actions[pageKey] = { set: pageKey, int: true };
       }
     }
   }
@@ -64131,19 +64431,19 @@ function insertTerm(ctx, anchor, relation) {
     relation
   };
   const member = menuMember(applyName);
-  const pageKey2 = menuPageKey(stateKey);
+  const pageKey = menuPageKey(stateKey);
   const identity3 = menuActionName(stateKey, member);
   artifacts.variables[stateKey] = {
     ...disclosureStateVar(stateKey, DISCLOSURE_CLOSED),
     within: [EDIT_MODE_REF]
   };
-  artifacts.variables[pageKey2] = {
+  artifacts.variables[pageKey] = {
     kind: "state",
-    key: pageKey2,
+    key: pageKey,
     default: FIRST_PAGE
   };
   artifacts.actions[identity3] = disclosureCycleAction(stateKey, member);
-  artifacts.actions[pageKey2] = { set: pageKey2, int: true };
+  artifacts.actions[pageKey] = { set: pageKey, int: true };
   const open2 = disclosureTerm({ variable: stateKey, key: stateKey, member });
   const add3 = `readableOn (color "success") (bgOf) ${TEXT_MIN_CONTRAST}`;
   return {
@@ -84636,7 +84936,7 @@ function renderMenu(applyName, displays, options, runtime) {
   const placement = requireActiveSegment(runtime.activeSegment, "{{ menu }}");
   const action2 = runtime.action;
   const stateKey = menuStateKey(placement.placement, applyName, options.key);
-  const pageKey2 = menuPageKey(stateKey);
+  const pageKey = menuPageKey(stateKey);
   const member = menuMember(applyName);
   const binding = renderBinding(action2, "menu");
   const open2 = readVar(binding.store, stateKey) === member;
@@ -84652,7 +84952,7 @@ function renderMenu(applyName, displays, options, runtime) {
     pickCycleDisplay(`{{ menu "${applyName}" }}`, displays, 2, open2 ? 1 : 0),
     actionTarget([
       ...toggle,
-      { verb: VERB_SET_STATE, args: [sessionId2, pageKey2, FIRST_PAGE] }
+      { verb: VERB_SET_STATE, args: [sessionId2, pageKey, FIRST_PAGE] }
     ]),
     false
   );
@@ -84667,12 +84967,12 @@ function renderMenu(applyName, displays, options, runtime) {
     return renderPicker(
       applyName,
       apply5,
-      { key: pageKey2, stateVar: pageKey2 },
+      { key: pageKey, stateVar: pageKey },
       {
         kind: "own",
         writes: [
           [stateKey, DISCLOSURE_CLOSED],
-          [pageKey2, FIRST_PAGE]
+          [pageKey, FIRST_PAGE]
         ],
         onPick: options.closeOnPick
       },
@@ -89714,10 +90014,15 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     sessionState.get(sessionId2, DIAGNOSTICS_VIEWING),
     diagnostics
   );
-  const body = viewing === null ? frame2 : standIn2(
-    frame2,
-    viewerRows(diagnostics, viewing, sessionId2, drawing2.by, geometry)
+  const panel = viewing && diagnosticPanel(
+    diagnostics,
+    viewing,
+    sessionId2,
+    drawing2.by,
+    geometry,
+    readings
   );
+  const body = panel ? standIn2(frame2, panel.rows, panel.nextChange) : frame2;
   const fx = memory.motion.frame;
   const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${o.t.toFixed(3)}`).join(",") || "-";
   const passages = (frames) => frames.map((f) => `${f.placement}@${f.t.toFixed(3)}`).join(",") || "-";
@@ -89778,7 +90083,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     diag: String(diagnostics.length),
     warnRecord: warningsNew ? "new" : "kept",
     // The message the viewer showed in the body's place, `-` while closed.
-    viewer: viewing === null ? "-" : `${viewing.index}/${diagnostics.length}p${viewing.page + 1}`
+    viewer: viewing === null ? "-" : `${viewing.index}/${diagnostics.length}@${panel.top.line + 1}+${panel.top.offset}`
   });
   return {
     drawn: {
@@ -92683,6 +92988,26 @@ var copyDiagnostic = (args, ctx) => {
     );
   ask(ctx, { kind: "copy", session: sid, text: text6 });
 };
+var scrollDiagnostic = (args, ctx) => {
+  const [key, line, offset, pages, speed2, auto] = args;
+  if (args.length !== 6 || auto !== "on" && auto !== "off")
+    throw new BadVerbArgs("invalid diagnostic scroll control");
+  const state = scrollOf([key, line, offset, pages, speed2, "off"].join(":"));
+  if (!state) throw new BadVerbArgs("invalid diagnostic scroll position");
+  const current = scrollOf(
+    ctx.sessionState.get(ctx.session, DIAGNOSTICS_VIEWING)
+  );
+  if (current?.key !== state.key)
+    throw new BadVerbArgs("that diagnostic is no longer open");
+  ctx.sessionState.set(
+    ctx.session,
+    DIAGNOSTICS_VIEWING,
+    scrollKey(state.key, {
+      ...state.scroll,
+      since: auto === "on" ? ctx.tick() : null
+    })
+  );
+};
 var setState = (rest2, ctx) => {
   const sid = ctx.session;
   const config = sessionConfig(ctx);
@@ -93090,8 +93415,8 @@ var ringConfig = (args, ctx) => {
   if (turn.length > 0) setState(turn, ctx);
 };
 var turnPage = (args, ctx) => {
-  const [name = "", pageKey2, byRaw, layout, centre] = args;
-  if (!pageKey2 || byRaw === void 0 || layout === void 0 || centre === void 0)
+  const [name = "", pageKey, byRaw, layout, centre] = args;
+  if (!pageKey || byRaw === void 0 || layout === void 0 || centre === void 0)
     throw new BadVerbArgs(
       "turn-page: <action>/<pageKey>/<by>/<pageLayout>/<centre> is required"
     );
@@ -93109,12 +93434,12 @@ var turnPage = (args, ctx) => {
   const inForce = ringHeld(ctx, config, head)?.shown ?? centre;
   const pages = pageCount(map);
   const at = pageShown(
-    stateKeyShown(config, pick2, pageKey2) ?? "",
+    stateKeyShown(config, pick2, pageKey) ?? "",
     pageHolding(map, options.indexOf(inForce)),
     pages
   );
   const next2 = Math.max(0, Math.min(at + by.by, pages - 1));
-  setState([pageKey2, String(next2)], ctx);
+  setState([pageKey, String(next2)], ctx);
 };
 var save = (args, ctx) => {
   const sid = ctx.session;
@@ -93406,7 +93731,8 @@ var SESSION_HANDLERS = {
   [VERB_BACK]: back,
   [VERB_REWIND]: rewind,
   [VERB_SLASH]: slash2,
-  [VERB_COPY_DIAGNOSTIC]: copyDiagnostic
+  [VERB_COPY_DIAGNOSTIC]: copyDiagnostic,
+  [VERB_SCROLL_DIAGNOSTIC]: scrollDiagnostic
 };
 var reported = (step4, message) => step4.kind === "state-writes" ? message : `${step4.verb}: ${message}`;
 function foldEffects(steps2, log, perform, recordErrors) {
@@ -94500,6 +94826,7 @@ function build(inputs, turnLog) {
     feeds
   };
   const verbCtx = {
+    tick: () => time.tick,
     gates,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
@@ -96362,6 +96689,7 @@ function describeLink(link, sessionId2) {
 }
 var HOST_VERBS = /* @__PURE__ */ new Map([
   [VERB_COPY, "copies to the clipboard"],
+  [VERB_SCROLL_DIAGNOSTIC, "scrolls the diagnostic viewer"],
   [VERB_COPY_DIAGNOSTIC, "copies a diagnostic to the clipboard"],
   [VERB_OPEN_VSCODE, "opens a file in VS Code"],
   [VERB_RUN, "runs a program the config declares"]

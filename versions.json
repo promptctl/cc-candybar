@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1019",
-      "ref": "refs/pull/1019/merge",
-      "sha": "b98a65af0afb726cbbd46d2cdf768ed9c37076d7",
-      "timestamp": "2026-12-02T20:03:46.542Z",
-      "commits": [
-        {
-          "sha": "b98a65af0afb726cbbd46d2cdf768ed9c37076d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T20:02:34Z",
-          "message": "Merge f6723de440fff6a31bc85f7935c0cbf9fabec405 into 7733800921cfb7d1139ca9a1655b40729e96f814\n"
-        },
-        {
-          "sha": "f6723de440fff6a31bc85f7935c0cbf9fabec405",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T13:02:13-07:00",
-          "message": "fix: count the pages available after diagnostic text changes\n"
-        },
-        {
-          "sha": "c4b6ed7c986cc29f10fc3fbd44bd664f3d060666",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T12:58:55-07:00",
-          "message": "fix: make fitted pages reversible and preserve complete controls\n"
-        },
-        {
-          "sha": "9acbe798062fe8d0c8693319a4aab850e1d09598",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T12:50:12-07:00",
-          "message": "feat: scroll diagnostic text in a bounded panel\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7733800921cfb7d1139ca9a1655b40729e96f814",
-      "timestamp": "2026-12-02T19:40:30.393Z",
+      "sha": "a6d52d82d0e43a891e661fedaf98caded3b342ce",
+      "timestamp": "2026-12-02T20:07:30.722Z",
       "commits": [
         {
-          "sha": "7733800921cfb7d1139ca9a1655b40729e96f814",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-02T19:39:11Z",
-          "message": "chore(release): set `package.json` to 1.246.7\n\n## [1.246.7](https://github.com/promptctl/cc-candybar/compare/v1.246.6...v1.246.7) (2026-12-02)\n\n### Bug Fixes\n\n* hold wrapped placement geometry while pending ([#1018](https://github.com/promptctl/cc-candybar/issues/1018)) ([4142632](https://github.com/promptctl/cc-candybar/commit/41426322e7cc388949beec696b7a3875cd7bf1fd))\n"
+          "sha": "a6d52d82d0e43a891e661fedaf98caded3b342ce",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T13:06:18-07:00",
+          "message": "feat: scroll diagnostic text in a bounded panel (#1019)\n\n* feat: scroll diagnostic text in a bounded panel\n\n* fix: make fitted pages reversible and preserve complete controls\n\n* fix: count the pages available after diagnostic text changes"
         }
       ]
     }
