@@ -1,4 +1,4 @@
-import fs from "node:fs";
+import { watchClock } from "./watch-clock";
 import type {
   ReloadedEntry,
   RenderCacheObservers,
@@ -11,85 +11,29 @@ import {
   type What,
 } from "../../scripts/lib/until";
 
-// [LAW:no-ambient-temporal-coupling] A happens-after gate over RenderCache
-// reloads, in place of polling an entry's fields against a wall-clock
-// deadline — which was a bet that fs.watch + the reload beat the clock, and
-// lost under a loaded parallel suite (brandon-testing-82q).
-//
-// Two temporal facts are closed here, and neither rides a clock:
-//
-// 1. "The reload ran after my write." A subscription is taken BEFORE the
-//    mutation, the two are synchronous neighbours (no event-loop turn between
-//    them), and a reload runs synchronously against the disk — so any reload
-//    that resolves the subscription began after the mutation landed and
-//    therefore observed it.
-//
-// 2. "The watcher was live when I wrote." fs.watch has no ready signal: on
-//    macOS the FSEvents stream goes live asynchronously after fs.watch
-//    returns, and a write landing before that is never reported. The only
-//    proof of liveness is a delivered event, so `after` re-applies the
-//    mutation until a reload observes it. RETRY_MS is a cadence, not a
-//    deadline: a slower machine retries more and still passes. A watcher
-//    that never delivers fails after MAX_ROUNDS with the count — below
-//    Jest's test timeout, so the test's `finally` cleanup still runs. The
-//    tests' previous "give fs.watch a moment" sleeps were this same fact,
-//    bet on instead of proven.
+// The cache reloads synchronously when discovery delivers its new snapshot.
+// Drive the registry once after the gesture, and require a reload of this entry.
 export class ReloadSignal {
-  private readonly waiters = new Map<ReloadedEntry, Array<() => void>>();
-
-  // Hand this to `new RenderCache(deps, { observers })`.
+  readonly clock = watchClock();
+  private readonly counts = new WeakMap<ReloadedEntry, number>();
   readonly observers: RenderCacheObservers = {
     onReload: (entry) => {
-      const resolvers = this.waiters.get(entry) ?? [];
-      this.waiters.delete(entry);
-      for (const resolve of resolvers) resolve();
+      this.counts.set(entry, (this.counts.get(entry) ?? 0) + 1);
     },
   };
 
-  // Apply `mutate` and resolve once a reload of `entry` has observed it —
-  // success or failure alike; the caller asserts on the outcome it wanted.
-  // `mutate` must leave the disk in the same final state on every call AND
-  // emit an fs event on every call (a plain overwrite does; removing what is
-  // already gone does not — `afterRemoving` is the removal). One
-  // subscription, taken before the first mutation, is fact 1 above: every
-  // mutation leaves the same state, so a reload that began after any of them
-  // observed it. The condition is the reload's own promise, so the wait ends
-  // on the event, not on a poll tick.
   async after(
     entry: ReloadedEntry,
-    mutate: () => void | Promise<void>,
+    change: () => void | Promise<void>,
   ): Promise<void> {
-    const reloaded = this.next(entry).then(() => true);
-    await untilHeard(
-      mutate,
-      () => reloaded,
-      `a reload of ${entry.origin.projectDir}`,
-    );
-  }
-
-  // [LAW:no-ambient-temporal-coupling] `after`, for removing `target`, a file
-  // or a folder. Removing what is already gone emits nothing, so a round that
-  // finds it missing lays it down with `layDown` first; the first round finds
-  // it present and is a bare removal, the gesture under test. A writer
-  // landing in a folder mid-removal (the storage owner's probe) is retried
-  // rather than failing ENOTEMPTY.
-  async afterRemoving(
-    entry: ReloadedEntry,
-    target: string,
-    layDown: () => void,
-  ): Promise<void> {
-    await this.after(entry, () => {
-      if (!fs.existsSync(target)) layDown();
-      fs.rmSync(target, { recursive: true, maxRetries: 3 });
-    });
-  }
-
-  private next(entry: ReloadedEntry): Promise<void> {
-    return new Promise((resolve) => {
-      const pending = this.waiters.get(entry) ?? [];
-      pending.push(resolve);
-      this.waiters.set(entry, pending);
-    });
+    const before = this.counts.get(entry) ?? 0;
+    await change();
+    this.clock.sweep();
+    if ((this.counts.get(entry) ?? 0) === before) {
+      throw new Error(
+        `the edit and watcher sweep did not reload ${entry.origin.projectDir}`,
+      );
+    }
   }
 }
 

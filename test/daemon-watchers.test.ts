@@ -2,6 +2,7 @@ import {
   manualWatcherRegistry,
   manualDirectoryWatches,
 } from "../scripts/lib/draw-fixtures/directory-watches";
+import { watchClock } from "./helpers/watch-clock";
 import { refuseFile } from "./helpers/refuse-file";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import fs from "node:fs";
@@ -1438,9 +1439,10 @@ describe("GitDataProvider + watchers integration", () => {
   test("a HEAD change re-reads the repo with no read asking", async () => {
     const repo = makeRepo();
     const inner = new StubInner(repo);
+    const clock = watchClock();
     const svc = new GitDataProvider({
-      watchers: manualWatcherRegistry(systemTimekeeper),
-      clock: systemTimekeeper,
+      watchers: manualWatcherRegistry(clock),
+      clock,
       inner,
     });
     const references = new References();
@@ -1449,20 +1451,10 @@ describe("GitDataProvider + watchers integration", () => {
       await laneOutcome(svc.declare(references, repo));
       expect(inner.calls).toBe(1);
 
-      // HEAD is rewritten until the watch proves itself live by a change and
-      // its re-read: a write before FSEvents goes live is never reported.
-      // Every rewrite the watch hears is a change, and one mid-read queues a
-      // re-read after it, so the count is at least one more. The change is
-      // part of the condition so a period's re-read cannot stand in for it.
-      await untilHeard(
-        () =>
-          fs.writeFileSync(path.join(repo, ".git/HEAD"), "ref: refs/heads/y\n"),
-        () => svc.getStats().changes >= 1 && inner.calls >= 2,
-        "the HEAD change's re-read",
-      );
-      // The read takes the value the change's re-read stored: a hit, never a
-      // miss that waits on a read. The reader's count is not the measure
-      // here, because a re-read a late event queued may begin on any turn.
+      fs.writeFileSync(path.join(repo, ".git/HEAD"), "ref: refs/heads/y\n");
+      clock.sweep();
+      await eventually(() => inner.calls === 2, "the HEAD change's re-read");
+      expect(svc.getStats().changes).toBe(1);
       const { hits, misses } = svc.getStats();
       await laneOutcome(svc.declare(references, repo));
       expect(svc.getStats()).toMatchObject({ hits: hits + 1, misses });

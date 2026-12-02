@@ -1,3 +1,4 @@
+import { watchClock } from "./helpers/watch-clock";
 import { SAMPLE_REGION } from "../scripts/lib/draw-fixtures/sample-region.js";
 import { fixtureFakeLauncher } from "./helpers/scripted-launcher";
 import {
@@ -691,26 +692,14 @@ function elapse(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// A watcher (fs.watch, the git cache's) attaches and delivers with no signal,
-// so a watcher test repeats an idempotent change until the value it asserts
-// appears, then asserts it. Each pass awaits the run the change started, so the
-// budget counts deliveries, not how long a spawn takes.
-async function repeatUntil(
-  registry: SourceRegistry,
-  done: () => boolean,
-  change: () => void,
-  what: string,
-): Promise<void> {
-  await eventually(
-    async () => {
-      if (done()) return true;
-      change();
-      await elapse(50);
-      await ran(registry);
-      return done();
-    },
-    what,
+function makePolled() {
+  const clock = watchClock();
+  const store = new VariableStore(systemTimekeeper);
+  const runs = runsOver({ watchers: manualWatcherRegistry(clock) });
+  const registry = registryOver(
+    store, undefined, undefined, undefined, undefined, runs,
   );
+  return { store, registry, sweep: clock.sweep };
 }
 
 // ─── shell — basic ────────────────────────────────────────────────────────────
@@ -1392,7 +1381,7 @@ describe("SourceRegistry — shell: watch_file cache policy", () => {
       const dataFile = path.join(dir, "data");
       fs.writeFileSync(watchedFile, "x");
       fs.writeFileSync(dataFile, "v1");
-      const { store, registry } = make();
+      const { store, registry, sweep } = makePolled();
       registry.declareShell("val", `cat ${dataFile}`, {
         cwd: process.cwd(),
         env: SHELL_ENV,
@@ -1404,10 +1393,10 @@ describe("SourceRegistry — shell: watch_file cache policy", () => {
       expect(store.read("val")).toBe("v1");
 
       fs.writeFileSync(dataFile, "v2");
-      await repeatUntil(
-        registry,
+      fs.writeFileSync(watchedFile, "changed");
+      sweep();
+      await whenObserved(
         () => store.read("val") === "v2",
-        () => fs.writeFileSync(watchedFile, "x"),
         "the store reading v2",
       );
 
@@ -1479,19 +1468,17 @@ describe("SourceRegistry — shell: watch_file cache policy", () => {
       const f = path.join(dir, "state", "data");
       fs.mkdirSync(path.dirname(f));
       fs.writeFileSync(f, "v1");
-      const { store, registry } = make();
+      const { store, registry, sweep } = makePolled();
       registry.declareFile("val", f, {
         parse: text("(none)"),
         cache: { kind: "watch_file", path: f },
       });
       await ran(registry);
-      await elapse(100); // the watch attaches with no ready signal, and a removal is not repeatable
       expect(store.read("val")).toBe("v1");
       fs.rmSync(path.dirname(f), { recursive: true });
-      await repeatUntil(
-        registry,
+      sweep();
+      await whenObserved(
         () => store.read("val") === "(none)",
-        () => undefined,
         "the store reading (none)",
       );
       expect(store.read("val")).toBe("(none)");
@@ -1536,16 +1523,16 @@ describe("SourceRegistry — shell: watch_file cache policy", () => {
       const link = path.join(dir, "state");
       fs.writeFileSync(real, "v1");
       fs.symlinkSync(real, link);
-      const { store, registry } = make();
+      const { store, registry, sweep } = makePolled();
       registry.declareFile("val", link, {
         parse: TEXT,
         cache: { kind: "watch_file", path: link },
       });
       await ran(registry);
-      await repeatUntil(
-        registry,
+      fs.writeFileSync(real, "v2");
+      sweep();
+      await whenObserved(
         () => store.read("val") === "v2",
-        () => fs.writeFileSync(real, "v2"),
         "the store reading v2",
       );
       expect(store.read("val")).toBe("v2");
@@ -1563,7 +1550,7 @@ describe("SourceRegistry — shell: watch_file cache policy", () => {
       fs.writeFileSync(watchedFile, "x");
       fs.writeFileSync(f1, "a1");
       fs.writeFileSync(f2, "b1");
-      const { store, registry } = make();
+      const { store, registry, sweep } = makePolled();
       registry.declareShell("v1", `cat ${f1}`, {
         cwd: process.cwd(),
         env: SHELL_ENV,
@@ -1583,10 +1570,10 @@ describe("SourceRegistry — shell: watch_file cache policy", () => {
 
       fs.writeFileSync(f1, "a2");
       fs.writeFileSync(f2, "b2");
-      await repeatUntil(
-        registry,
+      fs.writeFileSync(watchedFile, "y");
+      sweep();
+      await whenObserved(
         () => store.read("v1") === "a2" && store.read("v2") === "b2",
-        () => fs.writeFileSync(watchedFile, "y"),
         "both stores reading a2 and b2",
       );
 
@@ -2011,7 +1998,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
     try {
       const f = path.join(dir, "f");
       fs.writeFileSync(f, "v1");
-      const { store, registry } = make();
+      const { store, registry, sweep } = makePolled();
       registry.declareFile("val", f, {
         parse: TEXT,
         cache: { kind: "watch_file", path: f },
@@ -2020,10 +2007,10 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
       await ran(registry);
       expect(store.read("val")).toBe("v1");
 
-      await repeatUntil(
-        registry,
+      fs.writeFileSync(f, "v2");
+      sweep();
+      await whenObserved(
         () => store.read("val") === "v2",
-        () => fs.writeFileSync(f, "v2"),
         "the store reading v2",
       );
 
@@ -2042,7 +2029,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
       fs.writeFileSync(watchedFile, "v1");
       fs.writeFileSync(f1, "a1");
       fs.writeFileSync(f2, "b1");
-      const { store, registry } = make();
+      const { store, registry, sweep } = makePolled();
       // Both variables watch the same path (different source files)
       registry.declareFile("v1", f1, {
         parse: TEXT,
@@ -2059,10 +2046,10 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
 
       fs.writeFileSync(f1, "a2");
       fs.writeFileSync(f2, "b2");
-      await repeatUntil(
-        registry,
+      fs.writeFileSync(watchedFile, "v2");
+      sweep();
+      await whenObserved(
         () => store.read("v1") === "a2" && store.read("v2") === "b2",
-        () => fs.writeFileSync(watchedFile, "v2"),
         "both stores reading a2 and b2",
       );
 
@@ -2388,17 +2375,17 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         const { a, b } = chain(dir);
         fs.writeFileSync(path.join(dir, "one", "state"), "v1");
         fs.writeFileSync(path.join(dir, "two", "state"), "v2");
-        const { store, registry } = make();
+        const { store, registry, sweep } = makePolled();
         registry.declareFile("val", a, {
           parse: TEXT,
           cache: { kind: "watch_file", path: a },
         });
         await ran(registry);
         expect(store.read("val")).toBe("v1");
-        await repeatUntil(
-          registry,
+        relink(b, path.join(dir, "two", "state"));
+        sweep();
+        await whenObserved(
           () => store.read("val") === "v2",
-          () => relink(b, path.join(dir, "two", "state")),
           "the store reading v2",
         );
         expect(store.read("val")).toBe("v2");
@@ -2413,20 +2400,18 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         const { a } = chain(dir);
         const state = path.join(dir, "one", "state");
         fs.writeFileSync(state, "v1");
-        const { store, registry } = make();
+        const { store, registry, sweep } = makePolled();
         registry.declareFile("val", a, {
           parse: TEXT,
           cache: { kind: "watch_file", path: a },
         });
         await ran(registry);
         expect(store.read("val")).toBe("v1");
-        await repeatUntil(
-          registry,
+        fs.writeFileSync(`${state}.new`, "v2");
+        fs.renameSync(`${state}.new`, state);
+        sweep();
+        await whenObserved(
           () => store.read("val") === "v2",
-          () => {
-            fs.writeFileSync(`${state}.new`, "v2");
-            fs.renameSync(`${state}.new`, state);
-          },
           "the store reading v2",
         );
         expect(store.read("val")).toBe("v2");
@@ -2439,17 +2424,17 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
       const { dir, cleanup } = makeTmpDir();
       try {
         const { a } = chain(dir);
-        const { store, registry } = make();
+        const { store, registry, sweep } = makePolled();
         registry.declareFile("val", a, {
           parse: text("(none)"),
           cache: { kind: "watch_file", path: a },
         });
         await ran(registry);
         expect(store.read("val")).toBe("(none)");
-        await repeatUntil(
-          registry,
+        fs.writeFileSync(path.join(dir, "one", "state"), "v1");
+        sweep();
+        await whenObserved(
           () => store.read("val") === "v1",
-          () => fs.writeFileSync(path.join(dir, "one", "state"), "v1"),
           "the store reading v1",
         );
         expect(store.read("val")).toBe("v1");
@@ -2468,7 +2453,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         fs.symlinkSync(y, x);
         fs.symlinkSync(x, y);
         fs.writeFileSync(path.join(dir, "real"), "");
-        const { registry } = make();
+        const { registry, sweep } = makePolled();
         registry.declareShell("val", "echo hi", {
           cwd: process.cwd(),
           env: SHELL_ENV,
@@ -2478,10 +2463,10 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         expect(registry.cachePolicyFaults().get("val")?.message).toMatch(
           /symbolic links/,
         );
-        await repeatUntil(
-          registry,
+        relink(y, path.join(dir, "real"));
+        sweep();
+        await whenObserved(
           () => !registry.cachePolicyFaults().has("val"),
-          () => relink(y, path.join(dir, "real")),
           "the loop's fault clearing",
         );
         expect(registry.cachePolicyFaults().has("val")).toBe(false);
@@ -3361,7 +3346,7 @@ describe("SourceRegistry — parse seam", () => {
     try {
       const f = path.join(dir, "state.json");
       fs.writeFileSync(f, `{ "state": "one" }`);
-      const { store, registry } = make();
+      const { store, registry, sweep } = makePolled();
       registry.declareFile("doc", f, {
         parse: json({}),
         cache: { kind: "watch_file", path: f },
@@ -3369,28 +3354,27 @@ describe("SourceRegistry — parse seam", () => {
       await ran(registry);
       expect(readDoc(store, "doc")).toEqual({ state: "one" });
       // In place: a truncate, then a partial write — the document holds.
-      await repeatUntil(
-        registry,
+      fs.writeFileSync(f, `{ "sta`);
+      sweep();
+      await eventually(
         () => registry.getLastError("doc") !== undefined,
-        () => fs.writeFileSync(f, `{ "sta`),
         "doc's last error",
       );
+      expect(registry.getLastError("doc")).toBeDefined();
       expect(readDoc(store, "doc")).toEqual({ state: "one" });
-      await repeatUntil(
-        registry,
-        () =>
-          store.readDocument("doc").kind === "ok" &&
+      fs.writeFileSync(f, `{ "state": "two" }`);
+      sweep();
+      await whenObserved(
+        () => store.readDocument("doc").kind === "ok" &&
           doc(store, "doc").state === "two",
-        () => fs.writeFileSync(f, `{ "state": "two" }`),
         "the document reading state two",
       );
       expect(readDoc(store, "doc")).toEqual({ state: "two" });
       // Left broken past the settle: the failure shows.
       fs.writeFileSync(f, `{ "sta`);
-      await repeatUntil(
-        registry,
+      sweep();
+      await whenObserved(
         () => store.readDocument("doc").kind === "failed",
-        () => undefined,
         "the document reading failed",
       );
       expect(store.readDocument("doc")).toMatchObject({ kind: "failed" });

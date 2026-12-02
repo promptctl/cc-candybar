@@ -51,7 +51,6 @@ import type { DaemonLogger } from "../src/utils/logger";
 import { writeAtomic } from "../src/utils/atomic-write";
 import { editedConfig, editProjectConfig } from "./helpers/edited-config";
 import { ReloadSignal } from "./helpers/reload-signal";
-import { eventually } from "./helpers/test-end";
 import {
   walkNodes,
   type LayoutNode,
@@ -122,15 +121,15 @@ function makeCache(
     dirWatchesOpened: 0,
     dirWatchesClosed: 0,
   };
+  const reloads = new ReloadSignal();
   const watchers = new WatcherRegistry({
     watchDirectory: directories.open,
-    clock: systemTimekeeper,
+    clock: reloads.clock,
     counters,
     logger: () => {},
   });
   cleanups.push(() => watchers.closeAll());
   const sessionState = new SessionState();
-  const reloads = new ReloadSignal();
   const cache = new RenderCache(
     {
       region: SAMPLE_REGION,
@@ -767,10 +766,8 @@ describe("RenderCache", () => {
       renameSync(join(root, "proj"), join(root, "old"));
       mkdirSync(proj, { recursive: true });
       writeFileSync(cfg, config("new"));
-      await eventually(
-        () => x() === "new",
-        "the entry read the tree now at its path",
-      );
+      reloads.clock.sweep();
+      expect(x()).toBe("new");
       expect(entry.configLayers).toEqual([cfg]);
 
       await reloads.after(entry, () => writeFileSync(cfg, config("edited")));
@@ -883,9 +880,7 @@ describe("RenderCache", () => {
 
       // Removing the duplicate clears the warning on next reload. The
       // watcher fires on file deletion in the same dir.
-      await reloads.afterRemoving(entry, cfgJson, () =>
-        writeFileSync(cfgJson, validCfg),
-      );
+      await reloads.after(entry, () => rmSync(cfgJson));
       expect(entry.lastWarnings).toEqual([]);
       // The .json5 is still the resolved file; render state intact.
       expect(entry.configLayers).toEqual([cfgJson5]);
@@ -1185,7 +1180,6 @@ describe("RenderCache", () => {
       const book = repoConfigsPath(state);
       expect(watchers.watchedDirs()).not.toContain(state);
       expect(watchers.watchedDirs()).not.toContain(dirname(book));
-      // A rewrite of the book, so every retry the signal makes is an event.
       const declined = JSON.stringify({
         [realpathSync.native(dir)]: "declined",
       });
