@@ -1,12 +1,13 @@
 import AppKit
 
 enum PanelOrder: Equatable {
-    case floating, relative(alreadyPlaced: Bool), hidden
+    case floating, relative(alreadyPlaced: Bool), hidden, unavailable
 
     // WindowServer supplies front-to-back order. A sibling session's panel can
     // sit between us and the terminal without either session needing to move.
-    static func resolve(windows: [[String: Any]], terminal: CGWindowID, panel: CGWindowID,
+    static func resolve(windows: [[String: Any]]?, terminal: CGWindowID, panel: CGWindowID,
                         isHelper: (pid_t) -> Bool) -> PanelOrder {
+        guard let windows else { return .unavailable }
         var sawPanel = false
         var windowAboveTerminal = false
         var windowBetween = false
@@ -28,12 +29,23 @@ enum PanelOrder: Equatable {
 
 final class PanelStacking {
     private let panel: NSPanel
+    private let report: (String, String) -> Void
     private let executable = NSRunningApplication.current.executableURL
     private var timer: Timer?
     private var target: CGWindowID?
+    private var presented = false
 
-    init(_ panel: NSPanel) { self.panel = panel }
+    init(_ panel: NSPanel, report: @escaping (String, String) -> Void) {
+        self.panel = panel
+        self.report = report
+    }
     deinit { timer?.invalidate() }
+
+    func framePresented() {
+        guard !presented, target != nil else { return }
+        presented = true
+        refresh()
+    }
 
     func attach(to terminal: CGWindowID) {
         guard target != terminal else { return }
@@ -52,30 +64,36 @@ final class PanelStacking {
         timer?.invalidate()
         timer = nil
         target = nil
+        presented = false
         if panel.isVisible { panel.orderOut(nil) }
     }
 
     private func refresh() {
         guard let target else { return }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        let order = PanelOrder.resolve(windows: windows as? [[String: Any]] ?? [], terminal: target,
+        let order = PanelOrder.resolve(windows: windows as? [[String: Any]], terminal: target,
                                        panel: CGWindowID(panel.windowNumber)) { pid in
             guard let executable = self.executable else { return false }
             return NSRunningApplication(processIdentifier: pid)?.executableURL == executable
         }
         switch order {
         case .floating:
-            if panel.level != .floating || !panel.isVisible {
+            if presented && (panel.level != .floating || !panel.isVisible) {
                 panel.level = .floating
                 panel.orderFrontRegardless()
             }
         case let .relative(alreadyPlaced):
-            if panel.level != .normal || !alreadyPlaced || !panel.isVisible {
+            if presented && (panel.level != .normal || !alreadyPlaced || !panel.isVisible) {
                 panel.level = .normal
                 panel.order(.above, relativeTo: Int(target))
             }
-        case .hidden:
+        case .hidden, .unavailable:
             if panel.isVisible { panel.orderOut(nil) }
+            presented = false
+            if order == .hidden { report("hidden", "Terminal window is off screen") }
+            else { report("unavailable", "WindowServer could not read window order") }
+            return
         }
+        report("ready", "")
     }
 }

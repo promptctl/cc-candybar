@@ -77,4 +77,6 @@ expect(windowOrder([2, 4, 1]) == .relative(alreadyPlaced: false), "A covering wi
 expect(windowOrder([4, 2, 3, 1]) == .relative(alreadyPlaced: true), "Correctly placed sibling bars stay in order")
 expect(windowOrder([4, 1, 2]) == .relative(alreadyPlaced: false), "Repair a raise behind another app")
 expect(windowOrder([4, 2]) == .hidden, "A terminal that left the screen cannot have a floating panel")
+expect(PanelOrder.resolve(windows: nil, terminal: 1, panel: 2) { _ in false } == .unavailable,
+       "A failed WindowServer read reports an error distinct from an off-screen terminal")
 print("Panel order expectations passed")

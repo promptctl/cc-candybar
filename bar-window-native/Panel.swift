@@ -34,7 +34,7 @@ private final class WatchedViewer {
 
 final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private let panel: NSPanel
-    private lazy var stacking = PanelStacking(panel)
+    private lazy var stacking = PanelStacking(panel) { [weak self] kind, reason in self?.state(kind, reason) }
     private let page: URL
     private let web: WKWebView
     private let lock: Int32
@@ -48,7 +48,6 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private var loaded = false
     private var rowCount = 1
     private var revision = 0
-    private var hasPresentedFrame = false
     private var lastState = ""
     private var metrics = CGSize.zero
     // Docked windows use their own font when the terminal supplies no grid.
@@ -108,10 +107,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.standardizedFileURL == page,
               let event = message.body as? [String: Any], let kind = event["kind"] as? String,
               ["press", "hover", "presented"].contains(kind) else { return }
-        if kind == "presented", !hasPresentedFrame {
-            hasPresentedFrame = true
-            align()
-        }
+        if kind == "presented" { stacking.framePresented() }
         writeMessage(event)
     }
 
@@ -130,7 +126,6 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     private func align() {
         func hide(_ kind: String, _ reason: String) {
-            hasPresentedFrame = false
             stacking.hide()
             state(kind, reason)
         }
@@ -177,8 +172,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                     if case let .failure(error) = result { self?.fail(error.localizedDescription) }
                 }
             }
-            if hasPresentedFrame { stacking.attach(to: id) }
-            state("ready")
+            stacking.attach(to: id)
         }
     }
 
