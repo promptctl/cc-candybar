@@ -49275,10 +49275,14 @@ function textPanel(content, o) {
     }
   }
   let top = { line: anchor.line, offset };
-  for (let n = 0; n < Math.abs(o.scroll.pages); ++n) {
-    const page2 = o.scroll.pages > 0 ? clamp(measure3(top).next) : backFrom(top);
+  const origin = top;
+  const direction = Math.sign(o.scroll.pages);
+  let pages = 0;
+  while (pages !== o.scroll.pages) {
+    const page2 = direction > 0 ? clamp(measure3(top).next) : backFrom(top);
     if (!ordered2(page2, top)) break;
     top = page2;
+    pages += direction;
   }
   const beforeAuto = top;
   for (let steps2 = Math.floor(elapsed / speed2); steps2 > 0 && ordered2(top, end) < 0; --steps2) {
@@ -49286,7 +49290,7 @@ function textPanel(content, o) {
     if (ordered2(next2, top) <= 0) break;
     top = clamp(next2);
   }
-  const pageBase = ordered2(beforeAuto, top) === 0 ? o.scroll : atText(top);
+  const pageBase = ordered2(beforeAuto, top) === 0 ? { anchor: origin, pages } : atText(top);
   const relativePage = (by) => ({
     anchor: pageBase.anchor,
     pages: pageBase.pages + by
