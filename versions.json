@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ead687b81ea1850fc9e66a6141a160bc150595a2",
-      "timestamp": "2026-12-02T22:41:55.114Z",
+      "sha": "a21088fc1fa4b06c908ca28f70c9e57dca66dd43",
+      "timestamp": "2026-12-02T22:45:23.232Z",
       "commits": [
         {
-          "sha": "ead687b81ea1850fc9e66a6141a160bc150595a2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:40:36-07:00",
-          "message": "fix: require sources to share the daemon refresh ledger (#1025)\n\n* fix: require sources to record refreshes in their owner’s ledger\n\n* test: verify today retries and quiet cache reads in owner stats"
+          "sha": "a21088fc1fa4b06c908ca28f70c9e57dca66dd43",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-02T22:44:15Z",
+          "message": "chore(release): set `package.json` to 1.247.1\n\n## [1.247.1](https://github.com/promptctl/cc-candybar/compare/v1.247.0...v1.247.1) (2026-12-02)\n\n### Bug Fixes\n\n* require sources to share the daemon refresh ledger ([#1025](https://github.com/promptctl/cc-candybar/issues/1025)) ([ead687b](https://github.com/promptctl/cc-candybar/commit/ead687b81ea1850fc9e66a6141a160bc150595a2))\n"
         }
       ]
     }
