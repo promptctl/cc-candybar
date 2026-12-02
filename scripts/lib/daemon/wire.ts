@@ -63,6 +63,24 @@ export function sendDaemonRequest(
   return endpointOf(target).send(req, timeoutMs, end);
 }
 
+// Cancelling a pending request closes its transport. Once a reply has been
+// read, the peer still owns its write completion and normal half-close.
+export async function duringRequest(
+  owner: AbortSignal | undefined,
+  exchange: (pending?: AbortSignal) => Promise<Response>,
+): Promise<Response> {
+  if (!owner) return exchange();
+  owner.throwIfAborted();
+  const pending = new AbortController();
+  const cancel = () => pending.abort(owner.reason);
+  owner.addEventListener("abort", cancel, { once: true });
+  try {
+    return await exchange(pending.signal);
+  } finally {
+    owner.removeEventListener("abort", cancel);
+  }
+}
+
 // [LAW:one-source-of-truth] A thin connect-then-delegate wrapper around
 // src/daemon/foundations/protocol.ts's own `sendOne` — the canonical, already-hardened
 // single-frame-request implementation (a settled guard, so a `close` racing a
@@ -78,35 +96,38 @@ export function overSocket(
   timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<Response> {
-  return new Promise((resolve, reject) => {
-    signal?.throwIfAborted();
-    const sock = net.connect({ path: sockPath, signal });
-    // [LAW:no-ambient-temporal-coupling] Covers the connect phase, which
-    // sendOne (entered only after "connect") does not budget for — a hung
-    // connect() would otherwise wait forever with neither "error" nor
-    // "connect" firing.
-    const connectTimer = setTimeout(() => {
-      sock.destroy();
-      reject(new Error(`connect did not complete within ${timeoutMs}ms`));
-    }, timeoutMs);
-    // [LAW:locality-or-seam] Owned and removed by this wrapper on the
-    // connect handoff below: `sendOne` removes only the listeners it added.
-    const onConnectError = (err: Error): void => {
-      clearTimeout(connectTimer);
-      reject(err);
-    };
-    sock.once("error", onConnectError);
-    sock.once("connect", () => {
-      clearTimeout(connectTimer);
-      sock.removeListener("error", onConnectError);
-      sendOne(
-        sock,
-        req as unknown as Request,
-        Date.now() + timeoutMs,
-        systemTimekeeper,
-      ).then(resolve, reject);
-    });
-  });
+  return duringRequest(
+    signal,
+    (pending) =>
+      new Promise((resolve, reject) => {
+        const sock = net.connect({ path: sockPath, signal: pending });
+        // [LAW:no-ambient-temporal-coupling] Covers the connect phase, which
+        // sendOne (entered only after "connect") does not budget for — a hung
+        // connect() would otherwise wait forever with neither "error" nor
+        // "connect" firing.
+        const connectTimer = setTimeout(() => {
+          sock.destroy();
+          reject(new Error(`connect did not complete within ${timeoutMs}ms`));
+        }, timeoutMs);
+        // [LAW:locality-or-seam] Owned and removed by this wrapper on the
+        // connect handoff below: `sendOne` removes only the listeners it added.
+        const onConnectError = (err: Error): void => {
+          clearTimeout(connectTimer);
+          reject(err);
+        };
+        sock.once("error", onConnectError);
+        sock.once("connect", () => {
+          clearTimeout(connectTimer);
+          sock.removeListener("error", onConnectError);
+          sendOne(
+            sock,
+            req as unknown as Request,
+            Date.now() + timeoutMs,
+            systemTimekeeper,
+          ).then(resolve, reject);
+        });
+      }),
+  );
 }
 
 export interface ExitResult {

@@ -45,7 +45,7 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { daemonClock } from "../../src/host";
 import type { StatsSnapshot } from "../../src/daemon/foundations/stats-snapshot";
 import type { DaemonLogger } from "../../src/utils/logger";
-import type { DaemonEndpoint } from "../../scripts/lib/daemon/wire";
+import { duringRequest, type DaemonEndpoint } from "../../scripts/lib/daemon/wire";
 import type { StartBarDaemon } from "../../scripts/lib/drive-bar";
 import { memoryConnection } from "./memory-connection";
 import { atTestEnd } from "./test-end";
@@ -374,16 +374,16 @@ export function startDaemon(
           resolve();
         });
       }),
-    send: (req, budgetMs, end) => {
-      end?.throwIfAborted();
-      const client = connect();
-      return sendOne(
-        end ? addAbortSignal(end, client) : client,
-        req as unknown as Request,
-        Date.now() + budgetMs,
-        systemTimekeeper,
-      );
-    },
+    send: (req, budgetMs, end) =>
+      duringRequest(end, (pending) => {
+        const client = connect();
+        return sendOne(
+          pending ? addAbortSignal(pending, client) : client,
+          req as unknown as Request,
+          Date.now() + budgetMs,
+          systemTimekeeper,
+        );
+      }),
     stop,
   };
 }
