@@ -5,7 +5,7 @@
 // (`GitService.findGitRoot`) and by a plugin's `data: { checkout }` path.
 //
 // [LAW:effects-at-boundaries] Pure fs, no `git` spawn: see `findGitRoot` in
-// src/segments/git.ts for where this differs from `git rev-parse`.
+// src/daemon/cache/git-service.ts for where this differs from `git rev-parse`.
 
 import fs from "node:fs";
 import path from "node:path";

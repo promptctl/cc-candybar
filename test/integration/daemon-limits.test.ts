@@ -930,8 +930,7 @@ describe("the charge is the verdict", () => {
   });
 });
 
-// brandon-doctor-v62x.5mq: the post-mortems the doctor reads are the breaches
-// rotation keeps — one grouping.
+// Post-mortem reporting and retention group artifacts by the same breach.
 describe("post-mortems", () => {
   test("group by breach, newest first, each artifact under its kind, the memory report first; a file no breach wrote is none, and one whose identity has no stamp is the oldest", async () => {
     expect(

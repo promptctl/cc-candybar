@@ -2,10 +2,9 @@
 // Copy cc-extra's attach launcher into vendor/cc-extra, verbatim, from a
 // cc-extra checkout: `node scripts/vendor-cc-extra.mjs <cc-extra checkout>`.
 //
-// Lane B (🧪 statusline) restarts a session's Claude Code under this launcher
-// (src/daemon/lane-setup.ts), so it ships inside cc-candybar: the build copies
-// vendor/cc-extra to dist/cc-extra, and an install stages it beside the
-// bundle. No install depends on a cc-extra checkout.
+// The Claude Code preload starts the attached statusline under this launcher.
+// The build copies vendor/cc-extra to dist/cc-extra so installation can stage
+// it beside the bundle.
 //
 // [LAW:one-source-of-truth] cc-extra is where the launcher is written; this
 // copy is derived from it, never edited here. A change lands in cc-extra and
