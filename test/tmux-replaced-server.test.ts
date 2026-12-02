@@ -1,49 +1,95 @@
-import { holdReservation } from "../src/bar-window/reservation";
 import { WindowLayout } from "../src/bar-window/layout";
 import { TmuxService } from "../src/daemon/cache/tmux";
 import { productionClaudeInputEdge } from "../src/claude-input/edge";
 import { parseSlashLine } from "../src/claude-input/slash-line";
 import { typeInPane } from "../src/claude-input/typing";
-import { OWNER_CONTEXT } from "../src/proc/launcher";
-import { runTmuxAsync, tmuxExecutable, type Commands } from "../src/proc/tmux";
+import {
+  launcherIn,
+  OWNER_CONTEXT,
+  type AsyncLaunchOpts,
+  type LaunchResult,
+} from "../src/proc/launcher";
+import { runTmuxAsync, type Commands } from "../src/proc/tmux";
 import { SERVER_REPLACED, type TmuxHint } from "../src/tmux-hint";
 import { References } from "../src/utils/references";
 import { laneOutcome } from "../src/utils/reading";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
-import { WORLD } from "./helpers/host";
-import { tmuxServer } from "./helpers/private-tmux";
-import { atTestEnd, testDir } from "./helpers/test-end";
+import { unscriptedLauncher } from "./helpers/scripted-launcher";
+import { tmuxCall } from "./helpers/tmux-guard";
+import { atTestEnd } from "./helpers/test-end";
 
-// Two real tmux servers started one after the other at one socket. tmux
-// numbers panes afresh in every server, so the second one's pane has the id the
-// first one's had, and a hint of the first server must never reach it.
+// Both generations own %0 at the same socket. Only the generation named
+// by the actual command may act; an unexpected operation fails the case.
 function twoServers() {
-  const server = tmuxServer(testDir("ccb-replaced-"), { cols: 80, rows: 24 });
   const first: TmuxHint = {
-    socket: server.socket,
-    server: server.server,
-    pane: server.pane,
+    socket: "/fixture/server",
+    server: 20,
+    pane: "%0",
     truecolor: null,
   };
-  server.kill();
-  server.start();
-  const second: TmuxHint = {
-    ...first,
-    server: Number(
-      server.run("display-message", "-p", "-t", "bar", "#{pid}").trim(),
-    ),
-    pane: server.run("list-panes", "-t", "bar", "-F", "#{pane_id}").trim(),
+  const second = { ...first, server: 21 };
+  const accepted: string[][] = [];
+  const launch = async (opts: AsyncLaunchOpts): Promise<LaunchResult> => {
+    expect(opts.bin).toBe("tmux");
+    const call = tmuxCall(opts.args ?? []);
+    expect(call.socket).toBe(second.socket);
+    if (call.server !== second.server) {
+      return {
+        ok: false,
+        reason: "non-zero",
+        exitCode: 1,
+        signal: null,
+        stdout: "",
+        stderr: "unknown command: ccb-server-replaced",
+      };
+    }
+    const names = call.commands.map(([name]) => name!);
+    accepted.push(names);
+    let stdout: string;
+    switch (names.join(" ")) {
+      case "display-message":
+        expect(call.commands[0]).toEqual([
+          "display-message",
+          "-p",
+          "-t",
+          second.pane,
+          "#S",
+        ]);
+        stdout = "bar\n";
+        break;
+      case "load-buffer show-buffer delete-buffer": {
+        const quoted = String.raw`'a'\''b;'`;
+        expect(opts.args?.[5]).toBe(
+          `'load-buffer' '-b' ${quoted} '-' ; 'show-buffer' '-b' ${quoted} ; 'delete-buffer' '-b' ${quoted}`,
+        );
+        for (const cmd of call.commands) expect(cmd[2]).toBe("a'b;");
+        stdout = String(opts.stdinInput);
+        break;
+      }
+      case "list-panes":
+        stdout = "%0|$0|@0|0|0|80|24|0|1|1|0\n";
+        break;
+      case "list-clients":
+        stdout = "";
+        break;
+      case "display capture-pane":
+        stdout = "0\n";
+        break;
+      default:
+        throw Error("unexpected tmux commands: " + names.join(" "));
+    }
+    return { ok: true, stdout, stderr: "", exitCode: 0 };
   };
-  expect(second.pane).toBe(first.pane);
-  expect(second.server).not.toBe(first.server);
-  return { server, first, second };
+  const launcher = { ...unscriptedLauncher(), launch };
+  return {
+    first,
+    second,
+    accepted,
+    launcher,
+    edge: productionClaudeInputEdge(launcherIn(launcher, OWNER_CONTEXT)),
+  };
 }
 
-const owned = {
-  launch: (opts: object) =>
-    WORLD.launcher.launch({ ...opts, ...OWNER_CONTEXT } as never),
-};
-const edge = () => productionClaudeInputEdge(owned);
 const line = (text: string) => {
   const parsed = parseSlashLine(text);
   if (parsed.kind !== "line") throw new Error("not a slash line");
@@ -52,9 +98,9 @@ const line = (text: string) => {
 
 describe("a hint's pane on a server that replaced its own", () => {
   test("the runner answers the named server only, with stdin and quoted words intact", async () => {
-    const { first, second } = twoServers();
+    const { first, second, launcher } = twoServers();
     const run = (hint: TmuxHint, ...commands: Commands) =>
-      runTmuxAsync(WORLD.launcher, hint, "tmux", commands);
+      runTmuxAsync(launcher, hint, "tmux", commands);
     expect(
       await run(first, ["display-message", "-p", "-t", first.pane, "#S"]),
     ).toMatchObject({
@@ -67,13 +113,13 @@ describe("a hint's pane on a server that replaced its own", () => {
     const stdin = "keep the api;";
     expect(
       await runTmuxAsync(
-        WORLD.launcher,
+        launcher,
         second,
         "tmux",
         [
-          ["load-buffer", "-b", "t", "-"],
-          ["show-buffer", "-b", "t"],
-          ["delete-buffer", "-b", "t"],
+          ["load-buffer", "-b", "a'b;", "-"],
+          ["show-buffer", "-b", "a'b;"],
+          ["delete-buffer", "-b", "a'b;"],
         ],
         stdin,
       ),
@@ -81,15 +127,14 @@ describe("a hint's pane on a server that replaced its own", () => {
   });
 
   test("a window follower of the first server ends, and never lays out on the second server's pane", async () => {
-    const { server, first, second } = twoServers();
-    const dir = testDir("ccb-replaced-reservation-");
-    const held = await holdReservation(dir);
-    atTestEnd("the reservation holder", () => held.release());
-    const executable = await tmuxExecutable(WORLD.launcher, "bar-window.tmux");
+    const { first, second, launcher, accepted } = twoServers();
     const layoutOn = (hint: TmuxHint) =>
-      new WindowLayout(WORLD.launcher, hint, held.reservation, executable);
-    const panes = () =>
-      server.run("list-panes", "-a", "-F", "#{pane_id}").trim().split("\n");
+      new WindowLayout(
+        launcher,
+        hint,
+        { title: "cc-candybar-window-test", holder: "/fixture/holder" },
+        "/fixture/tmux",
+      );
     for (const placement of ["docked", "inset"] as const) {
       expect(
         await layoutOn(first).locate(placement, 1, undefined, new Map()),
@@ -97,7 +142,7 @@ describe("a hint's pane on a server that replaced its own", () => {
         closed: true,
         issue: expect.stringContaining(SERVER_REPLACED),
       });
-      expect(panes()).toEqual([second.pane]);
+      expect(accepted).toEqual([]);
     }
     // The same layout on the server it is for reads the pane, not a closed one.
     expect(
@@ -106,28 +151,28 @@ describe("a hint's pane on a server that replaced its own", () => {
   });
 
   test("a slash line for a session of the first server is refused, and the second server's pane is typed nothing", async () => {
-    const { server, first, second } = twoServers();
-    expect(await edge().read(first)).toEqual({
+    const { first, second, accepted, edge } = twoServers();
+    expect(await edge.read(first)).toEqual({
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(await edge().type(first, line("/compact"))).toEqual({
+    expect(await edge.type(first, line("/compact"))).toEqual({
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(await typeInPane(edge())(first, line("/compact"))).toEqual({
+    expect(await typeInPane(edge)(first, line("/compact"))).toEqual({
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(server.run("capture-pane", "-p", "-t", second.pane).trim()).toBe("");
+    expect(accepted).toEqual([]);
     // The server the hint names is read.
-    expect(await edge().read(second)).toMatchObject({ kind: "screen" });
+    expect(await edge.read(second)).toMatchObject({ kind: "screen" });
   });
 
   test("the session name of a pane of the first server reads nothing from the second", async () => {
-    const { first, second } = twoServers();
+    const { first, second, launcher } = twoServers();
     const names = new TmuxService({
-      launcher: WORLD.launcher,
+      launcher,
       clock: systemTimekeeper,
     });
     atTestEnd("the session names", () => names.close());

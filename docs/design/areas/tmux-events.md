@@ -16,14 +16,7 @@ Each pane row carries its session, attachment count, current-window flag, zoom, 
 
 The packaged adapter was exercised on private tmux 3.7b and 3.8a servers. Both support the classic wait channel, numeric hook arrays and format-expanded native commands used here. A global pane-exited hook wakes a quiet source exit on 3.7b. External zoom through resize-pane wakes via after-resize-pane there. Both versions expose the changed mouse option to after-set-option.
 
-The process contract in test/daemon-boots/process/tmux-server-observer.test.ts covers the following observations.
-
-- Two consumers' independently owned adapters can coexist and release only their own entries. A new local override remains effective for its user and is discovered while observation is live.
-- A quiet source exits, selection and zoom change in a separate session, and break, join, link, unlink and move change the observed session memberships. Ordinary terminal attachment and a separate control client's attachment and detachment preserve their true client flags.
-- Changing visibility while a completed server read is withheld discards that old result. A private producer writes 3,000 terminal lines while the observer sees only metadata; a later event verifies it is still receiving changes.
-- A peer that installs or retires its hooks inside an observer's first read, beside a visibility change, leaves that observer publishing the current state.
-- A client resize and a viewport pan wake a read that moves the layout fields, an option edit wakes one that leaves them equal, and a status redraw wakes none.
-- The observer starts no tmux commands across multiple former polling intervals. Killing the host, the guardian during initial installation, or the blocked waiter leaves the server's user hooks and attachments intact. A new server at the same socket starts a new observation.
+The automated observer checks supply tmux replies at the command boundary. The packaged guardian and its host communicate over their Unix socket. The process tests interrupt a snapshot, change the server generation, and kill the host, guardian or blocked waiter. The hook tests cover inherited and replaced slots, scoped edits, viewport notifications and conditional cleanup. The visibility tests interpret snapshots with linked panes, ordinary and control clients, selections and zoom.
 
 ## Pane delivery
 
@@ -33,4 +26,4 @@ The client reports its tmux socket, server and pane, the host reading the server
 
 A managed drawing pane identifies its daemon, source, server incarnation and unique split instance. Enrollment ties the stream to the drawing process seen by that server. The host discovers an existing split before opening another, including when tmux created the split but its reply was lost. An older untagged follower is recognizable from its launch command. On macOS a matching live connection to this daemon can prove that it is safe to retire. If the host cannot verify that connection, it leaves the old pane in place. This fallback was observed on Debian 12 arm64 with tmux 3.3a.
 
-The packaged process test in `test/daemon-boots/process/tmux-pane-handoff.test.ts` drives the production host and follower on a private server. It supplies a foreground process record, switches an ordinary attached client away, replaces the record after the new session reports, and switches back. It checks the Claude handoff while hidden, the new frame in the same physical pane without another render request, and follower exit when the source closes. A separate private run using Claude Code 2.1.299 observed a real `/clear` change the record at the same PID. Callback order in that run was unobserved.
+The worker daemon test follows one enrolled pane through hiding, a session-record change, return and source closure. The process contract runs the packaged follower on a private pseudoterminal, drives raw mouse input and kernel row changes, and reads the clicks, focus requests and exit through its real interfaces. Neither test needs an open terminal or an installed tmux. A separate private run using Claude Code 2.1.299 observed a real `/clear` change the record at the same PID. Callback order in that run was unobserved.

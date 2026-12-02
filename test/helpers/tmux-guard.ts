@@ -14,7 +14,7 @@ const GUARD = /^#\{==:#\{pid\},(\d+)\}$/;
 const WORDS = /'((?:[^']|'\\'')*)'|;/g;
 
 export function tmuxCall(argv: readonly string[]): TmuxCall {
-  const [flag, socket, ifShell, f, condition, spelled] = argv;
+  const [flag, socket, ifShell, f, condition, spelled, miss] = argv;
   const server = GUARD.exec(condition ?? "")?.[1];
   if (
     flag !== "-S" ||
@@ -22,13 +22,22 @@ export function tmuxCall(argv: readonly string[]): TmuxCall {
     ifShell !== "if-shell" ||
     f !== "-F" ||
     server === undefined ||
-    spelled === undefined
+    spelled === undefined ||
+    miss !== "ccb-server-replaced" ||
+    argv.length !== 7
   )
     throw new Error(`not a tmux invocation on a server: ${argv.join(" ")}`);
   const commands: string[][] = [[]];
-  for (const [, word] of spelled.matchAll(WORDS)) {
+  let end = 0;
+  for (const match of spelled.matchAll(WORDS)) {
+    if (match.index !== (end ? end + 1 : 0) || (end && spelled[end] !== " "))
+      throw Error("unexpected text in guarded tmux command: " + spelled);
+    end = match.index + match[0].length;
+    const word = match[1];
     if (word === undefined) commands.push([]);
     else commands.at(-1)!.push(word.replaceAll("'\\''", "'"));
   }
+  if (end !== spelled.length || commands.some((command) => !command.length))
+    throw Error("incomplete guarded tmux command: " + spelled);
   return { socket, server: Number(server), commands };
 }

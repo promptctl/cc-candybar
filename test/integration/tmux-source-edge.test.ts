@@ -1,5 +1,8 @@
+import { once } from "node:events";
+import { createInterface } from "node:readline";
 import { paneSessionRecord } from "../helpers/pane-session-record";
-import { mkdirSync } from "node:fs";
+import { privatePty } from "../helpers/private-pty";
+import { processLauncher } from "../helpers/host";
 import path from "node:path";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import {
@@ -11,8 +14,6 @@ import {
   createTmuxSourceEdges,
   TmuxSourceAuthority,
 } from "../../src/daemon/tmux-source-authority";
-import { processLauncher } from "../helpers/host";
-import { tmuxServer } from "../helpers/private-tmux";
 import { testDir } from "../helpers/test-end";
 
 test("a legacy render finds only the interactive record on its own private pane, including an atomic /clear before the next render", async () => {
@@ -27,42 +28,52 @@ test("a legacy render finds only the interactive record on its own private pane,
   const confirmed = jest.fn((_source, _sid) => {
     if (_sid === next) handoff.resolve();
   });
+  // Linux verifies the caller's real parent, process group and terminal
+  // foreground group in /proc. Each source names its own foreground child.
+  const targets = await Promise.all(
+    ["one", "two"].map(async (name, i) => {
+      const { child, closed } = privatePty([
+        "/bin/sh",
+        "-c",
+        'printf "%s %s\\n" "$$" "$(tty)"; exec cat',
+      ]);
+      const lines = createInterface({ input: child.stdout });
+      const line = await Promise.race([
+        once(lines, "line").then(([s]) => String(s)),
+        closed.then(([code, signal]) => {
+          throw Error(
+            `pane exited before reporting its tty: ${code} ${signal}`,
+          );
+        }),
+      ]);
+      lines.close();
+      const fact = /^(\d+) (\/dev\/\S+)$/.exec(line);
+      if (!fact) throw Error("invalid child tty: " + line);
+      return {
+        pid: Number(fact[1]),
+        tty: fact[2]!,
+        source: {
+          socket: path.join(root, name),
+          server: 100 + i,
+          pane: "%0",
+          truecolor: null,
+        },
+      };
+    }),
+  );
   const authority = new TmuxSourceAuthority({
     ...createTmuxSourceEdges(processLauncher, registry),
     confirmed,
     log: () => {},
   });
   try {
-    const targets = ["one", "two"].map((name) => {
-      const dir = path.join(root, name);
-      mkdirSync(dir);
-      const server = tmuxServer(dir, { cols: 90, rows: 25 });
-      const [serverPid, pid, tty] = server
-        .run(
-          "display-message",
-          "-t",
-          server.pane,
-          "-p",
-          "#{pid} #{pane_pid} #{pane_tty}",
-        )
-        .trim()
-        .split(" ");
-      const source = {
-        socket: server.socket,
-        pane: server.pane,
-        server: Number(serverPid),
-        truecolor: null,
-      };
-      authority.observed(server.socket, {
-        serverPid: Number(serverPid),
-        panes: new Map([
-          [server.pane, { process: { pid: Number(pid), tty: tty! } }],
-        ]),
+    for (const { source, pid, tty } of targets) {
+      authority.observed(source.socket, {
+        serverPid: source.server,
+        panes: new Map([[source.pane, { process: { pid, tty } }]]),
       });
-      return { source, pid: Number(pid) };
-    });
+    }
     const [a, b] = targets;
-    expect(a!.source.pane).toBe(b!.source.pane);
     const pid = a!.pid;
     const put = paneSessionRecord(root, pid);
     put(first, "reused-pid");
@@ -85,8 +96,6 @@ test("a legacy render finds only the interactive record on its own private pane,
     await handoff.promise;
     expect(authority.session(a!.source)).toBe(next);
   } finally {
-    // The authority watches the servers, so it closes before their test's
-    // end ends them.
     authority.close();
     registry.closeAll();
   }

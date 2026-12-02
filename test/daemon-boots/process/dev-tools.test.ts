@@ -20,14 +20,21 @@ jest.setTimeout(30_000);
 
 // A shell's own, as a tool takes it (scripts/lib/shell.ts): no variable this
 // worker's setup made.
-const SHELL = shellEnvironment(process.env);
+const shell = shellEnvironment(process.env);
+const SHELL = {
+  ...shell,
+  PATH:
+    path.resolve("test/fixtures/no-tmux-server") + path.delimiter + shell.PATH,
+};
 // Under the case's own budget, so a tool that hangs fails with what it said.
 const TOOL_BUDGET_MS = 20_000;
 
 // Where each tool draws its bar from, named as a developer can name it.
 let checkout: string;
 beforeAll(() => {
-  checkout = checkoutAt(fs.mkdtempSync(path.join(os.tmpdir(), "ccb-dev-tools-")));
+  checkout = checkoutAt(
+    fs.mkdtempSync(path.join(os.tmpdir(), "ccb-dev-tools-")),
+  );
 });
 afterAll(() => fs.rmSync(checkout, { recursive: true, force: true }));
 
@@ -66,12 +73,16 @@ test("pnpm bar:web serves the bar, and ctrl-c stops it", () =>
   holdingASlot(async () => {
     // Its own process group, as a terminal's foreground job is, so the
     // interrupt reaches pnpm and the server under it alike.
-    const server = spawn("pnpm", ["-s", "bar:web", "--port", "0", "--cwd", checkout], {
-      cwd: process.cwd(),
-      env: SHELL,
-      detached: true,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const server = spawn(
+      "pnpm",
+      ["-s", "bar:web", "--port", "0", "--cwd", checkout],
+      {
+        cwd: process.cwd(),
+        env: SHELL,
+        detached: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
     let said = "";
     server.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
     server.stderr.on("data", (chunk: Buffer) => (said += chunk.toString()));
