@@ -1,3 +1,10 @@
+## [1.246.5](https://github.com/promptctl/cc-candybar/compare/v1.246.4...v1.246.5) (2026-12-02)
+
+### Bug Fixes
+
+* keep window bars stacked with their terminal ([#1014](https://github.com/promptctl/cc-candybar/issues/1014)) ([0409be1](https://github.com/promptctl/cc-candybar/commit/0409be1615654de92dae714a989ad6be4f8f0490))
+* measure and report the prepared config's first draw ([#1013](https://github.com/promptctl/cc-candybar/issues/1013)) ([be50372](https://github.com/promptctl/cc-candybar/commit/be50372c7d874d21cd50c7462e8eaaf739a1d6e0))
+
 ## [1.246.4](https://github.com/promptctl/cc-candybar/compare/v1.246.3...v1.246.4) (2026-12-02)
 
 ### Bug Fixes
