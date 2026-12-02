@@ -11,7 +11,7 @@ import { HOST } from "../../scripts/lib/host";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import type { Duplex } from "node:stream";
+import { addAbortSignal, type Duplex } from "node:stream";
 
 import { handleConnection } from "../../src/daemon/connection";
 import {
@@ -35,17 +35,14 @@ import { productionAdapters } from "../../src/daemon/production-adapters";
 import {
   classifyInbound,
   PROTOCOL_VERSION,
-  sendOne,
   type ReaderRenderRequest,
-  type Request,
   type Response,
 } from "../../src/daemon/foundations/protocol";
 import { parseFrame, type Frame } from "../../src/render/frame";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { daemonClock } from "../../src/host";
 import type { StatsSnapshot } from "../../src/daemon/foundations/stats-snapshot";
 import type { DaemonLogger } from "../../src/utils/logger";
-import type { DaemonEndpoint } from "../../scripts/lib/daemon/wire";
+import { duringRequest, requestOn, type DaemonEndpoint } from "../../scripts/lib/daemon/wire";
 import type { StartBarDaemon } from "../../scripts/lib/drive-bar";
 import { memoryConnection } from "./memory-connection";
 import { atTestEnd } from "./test-end";
@@ -374,13 +371,15 @@ export function startDaemon(
           resolve();
         });
       }),
-    send: (req, budgetMs) =>
-      sendOne(
-        connect(),
-        req as unknown as Request,
-        Date.now() + budgetMs,
-        systemTimekeeper,
-      ),
+    send: (req, budgetMs, end) =>
+      duringRequest(end, (pending) => {
+        const client = connect();
+        return requestOn(
+          pending ? addAbortSignal(pending, client) : client,
+          req,
+          budgetMs,
+        );
+      }),
     stop,
   };
 }

@@ -15,7 +15,7 @@ import {
   hookData,
   renderBody,
 } from "../../helpers/daemon-e2e";
-import { loggedLines, renderLines } from "../../../scripts/lib/daemon/log";
+import { loggedLines, renderLines } from "../../helpers/logged-lines";
 import { heldClock, type HeldClock } from "../../helpers/held-clock";
 import {
   startDaemon,

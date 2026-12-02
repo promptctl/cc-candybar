@@ -20,7 +20,7 @@ import {
 } from "../../helpers/in-worker-daemon";
 import { heldClock, type HeldClock } from "../../helpers/held-clock";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { renderLines } from "../../../scripts/lib/daemon/log";
+import { renderLines } from "../../helpers/logged-lines";
 import { drawRecords } from "../../helpers/renderers";
 
 jest.setTimeout(30_000);

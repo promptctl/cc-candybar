@@ -14,6 +14,7 @@
 // the convenience wrapper for the (more common) single-daemon case.
 
 import type { ChildProcess } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { hostOf } from "../host";
 import fs from "node:fs";
 import os from "node:os";
@@ -25,7 +26,7 @@ import {
   type AcquireSlot,
   type DaemonEntry,
 } from "./process";
-import { sendDaemonRequest, type ExitResult } from "./wire";
+import { overSocket, type ExitResult } from "./wire";
 import { logPath } from "../../../src/daemon/paths";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { failAfter } from "../fail-after";
@@ -245,29 +246,32 @@ async function awaitReadiness(
     lastProbe === null
       ? { phase: "booting", exit }
       : { phase: "bound", exit, lastProbe };
-  for (;;) {
-    if (fs.existsSync(sockPath)) {
-      const probe = await probeStats(sockPath);
-      if (probe.served) return { phase: "serving" };
-      lastProbe = probe.why;
+  const exited = new AbortController();
+  const onExit = () => exited.abort();
+  child.once("exit", onExit);
+  if (child.exitCode !== null || child.signalCode !== null) onExit();
+  const end = AbortSignal.any([until, exited.signal]);
+  try {
+    while (!end.aborted) {
+      if (fs.existsSync(sockPath)) {
+        const probe = await probeStats(sockPath, end);
+        if (probe.served && !end.aborted) return { phase: "serving" };
+        if (!probe.served) lastProbe = probe.why;
+      }
+      try {
+        await sleep(READINESS_POLL_MS, undefined, { signal: end });
+      } catch (error) {
+        if (!end.aborted) throw error;
+      }
     }
-    const exit = exitedAlready(child);
-    if (exit !== null) return failed(exit);
-    if (until.aborted) return failed(null);
-    await new Promise((r) => setTimeout(r, READINESS_POLL_MS));
+    return failed(
+      exited.signal.aborted
+        ? { code: child.exitCode, signal: child.signalCode }
+        : null,
+    );
+  } finally {
+    child.off("exit", onExit);
   }
-}
-
-// [LAW:one-source-of-truth] Node retains the terminal code/signal on the
-// ChildProcess after `exit` fires, which is what makes reading it directly
-// race-free — the same property `waitForExit`'s pre-check reads in
-// scripts/lib/daemon/wire.ts. This is that read's polling half: one synchronous look per
-// poll, so no `once("exit")` listener accumulates across iterations. It is asked
-// only while nothing has answered yet, which is the whole window in which a
-// refusal is the explanation.
-function exitedAlready(child: ChildProcess): ExitResult | null {
-  if (child.exitCode === null && child.signalCode === null) return null;
-  return { code: child.exitCode, signal: child.signalCode };
 }
 
 // A stats round trip: served, or why it was not.
@@ -275,12 +279,13 @@ type Probe =
   | { readonly served: true }
   | { readonly served: false; readonly why: string };
 
-async function probeStats(sockPath: string): Promise<Probe> {
+async function probeStats(sockPath: string, end: AbortSignal): Promise<Probe> {
   try {
-    const resp = await sendDaemonRequest(
+    const resp = await overSocket(
       sockPath,
       { v: PROTOCOL_VERSION, kind: "stats" },
       STATS_REPLY_BUDGET_MS,
+      end,
     );
     return resp.ok
       ? { served: true }

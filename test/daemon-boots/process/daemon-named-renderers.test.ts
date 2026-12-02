@@ -32,9 +32,8 @@ import {
   EDIT_MODE_ARRANGE,
   EDIT_MODE_KEY,
 } from "../../../src/config/loader/edit-mode";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
-import { until } from "../../../scripts/lib/until";
-import { testDir } from "../../helpers/test-end";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
+import { eventually, testChanges, testDir } from "../../helpers/test-end";
 import { readProbe, readsOf, type Read } from "../../helpers/daemon-read-probe";
 import { TEST_ENV } from "../../helpers/session-environment";
 import { readDiagnostics } from "../../helpers/diagnostics-viewer";
@@ -174,7 +173,7 @@ test("two named renderer processes draw separately and share config, transcript 
     let primary = "";
     const expectedExpiry = (hour: string) =>
       `expiry=${Date.parse(`2026-11-19T${hour}:00:00.000Z`) / 1000}`;
-    await until(
+    await eventually(
       async () => {
         primary = textOf(await request("main-session"));
         return (
@@ -183,7 +182,6 @@ test("two named renderer processes draw separately and share config, transcript 
         );
       },
       () => `primary plugin source was read, last frame: ${primary}`,
-      8000,
     );
     expect(primary).toContain("Opus 4.7");
     expect(primary).not.toContain(WORKTREE_MODEL);
@@ -206,13 +204,16 @@ test("two named renderer processes draw separately and share config, transcript 
       },
     );
     const pushEnded = once(push, "exit");
+    const output = testChanges();
     let pushed = "";
     let pushErrors = "";
     push.stdout.setEncoding("utf8").on("data", (text: string) => {
       pushed += text;
+      output.notify();
     });
     push.stderr.setEncoding("utf8").on("data", (text: string) => {
       pushErrors += text;
+      output.notify();
     });
     try {
       push.stdin.write(
@@ -221,12 +222,11 @@ test("two named renderer processes draw separately and share config, transcript 
           transcript_path: secondTranscript,
         }) + "\n",
       );
-      await until(
+      await output.waitFor(
         () =>
           pushed.includes(WORKTREE_MODEL) &&
           pushed.includes("one-shared-plugin-read"),
         () => `the named statusline feed: ${pushed || pushErrors}`,
-        8000,
       );
     } finally {
       push.stdin.end();
@@ -263,7 +263,7 @@ test("two named renderer processes draw separately and share config, transcript 
     // current file version and again after an append.
     expect(textOf(await request("main-session"))).toContain("Opus 4.7");
     let alias = "";
-    await until(
+    await eventually(
       async () => {
         alias = textOf(
           await request("alias-session", selected, firstTranscript),
@@ -271,7 +271,6 @@ test("two named renderer processes draw separately and share config, transcript 
         return alias.includes(expectedExpiry("13"));
       },
       () => `the worktree showed no expiry for the shared transcript: ${alias}`,
-      8000,
     );
     expect(alias).toContain(WORKTREE_MODEL);
     const beforeAppend = count(readsOf(reads), firstTranscript);
@@ -280,7 +279,7 @@ test("two named renderer processes draw separately and share config, transcript 
       firstTranscript,
       cacheEntry("updated", "2026-11-19T14:00:00.000Z"),
     );
-    await until(
+    await eventually(
       async () => {
         const [standard, alternative] = await Promise.all([
           request("main-session"),
@@ -291,10 +290,11 @@ test("two named renderer processes draw separately and share config, transcript 
         );
       },
       () => "both renderers to observe the appended transcript entry",
-      10_000,
     );
     expect(count(readsOf(reads), firstTranscript)).toBe(beforeAppend + 2);
 
+    const feeds = testChanges();
+    let streamFailure: string | undefined;
     const follow = (session: string) => {
       const frames: string[] = [];
       const stream = openFrameStream(
@@ -304,23 +304,29 @@ test("two named renderer processes draw separately and share config, transcript 
         (frame) => {
           if (frame.ok && "output" in frame && typeof frame.output === "string")
             frames.push(decodeAnsi(frame.output).plain);
+          feeds.notify();
         },
-        () => {},
+        (end) => {
+          streamFailure = JSON.stringify(end);
+          feeds.notify();
+        },
       );
       stopFeeds.push(() => stream.close());
       return frames;
     };
     const standard = follow("main-session");
     const alternative = follow("secondary-session");
-    const delivered = (contents: string) =>
-      standard.some(
+    const delivered = (contents: string) => {
+      if (streamFailure) throw Error("statusline feed ended: " + streamFailure);
+      return standard.some(
         (frame) => frame.includes("Opus 4.7") && frame.includes(contents),
       ) &&
       alternative.some(
         (frame) => frame.includes(WORKTREE_MODEL) && frame.includes(contents),
       );
+    };
     const updatedSource = "one-shared-plugin-refresh";
-    await until(
+    await feeds.waitFor(
       () => delivered("one-shared-plugin-read"),
       "both pushed frames",
     );
@@ -328,10 +334,9 @@ test("two named renderer processes draw separately and share config, transcript 
     fs.writeFileSync(source, `${updatedSource}\n`);
     // Both draw from the same file refresh, without another statusline
     // request re-admitting either renderer's subscriptions.
-    await until(
+    await feeds.waitFor(
       () => delivered(updatedSource),
       "both pushed frames to observe one source invalidation",
-      10_000,
     );
     expect(count(readsOf(reads), source)).toBe(priorReads + 1);
 
@@ -362,7 +367,7 @@ test("two named renderer processes draw separately and share config, transcript 
     const wider = linksOf(isolatedFrame).find((link) => link.text === "WIDER");
     if (wider === undefined) throw new Error("the worktree did not draw WIDER");
     await click(isolated.sockPath, wider.url);
-    await until(
+    await feeds.waitFor(
       () => delivered("padding=2"),
       "both renderers drawing the landed config",
     );
@@ -426,21 +431,19 @@ test("two named renderer processes draw separately and share config, transcript 
     process.kill(worktreePid, "SIGKILL");
     const afterEnd = "main-feed-survives-worktree-end";
     fs.writeFileSync(source, `${afterEnd}\n`);
-    await until(
+    await eventually(
       () =>
         standard.some((frame) => frame.includes(afterEnd)) &&
         /renderer worktree\[2\] started pid=/.test(readLog()),
       "the primary feed stays live during worktree recovery",
-      8000,
     );
     // Both subscriptions survived the change of process. A fresh file
     // observation reaches its existing feed without another render request.
     const afterRecovery = "existing-feeds-after-worktree-restart";
     fs.writeFileSync(source, `${afterRecovery}\n`);
-    await until(
+    await feeds.waitFor(
       () => delivered(afterRecovery),
       "both existing feeds draw after the renderer restart",
-      8_000,
     );
     expect(readLog().match(/renderer main\[\d+\] started pid=/g)).toHaveLength(
       1,
@@ -579,7 +582,7 @@ test("one project approval from an earlier frame covers both renderers, a config
       }),
     });
   const bothSee = (labels: readonly string[], afterRestart = false) =>
-    until(
+    eventually(
       async () => {
         const frames = await Promise.all([
           draw("main", afterRestart),
@@ -588,7 +591,6 @@ test("one project approval from an earlier frame covers both renderers, a config
         return frames.map(textOf).every((text) => labels.every((label) => text.includes(label)));
       },
       () => `both renderers to show ${labels.join(", ")}`,
-      8_000,
     );
   execFileSync("git", ["init", "-q", project]);
   fs.copyFileSync(worktreeBuilt, alternate);
@@ -679,7 +681,7 @@ test("a delivered pane frame settles in the subprocess that drew it", async () =
   try {
     await pane.waitFor((line) => line.includes(text), text);
     let pending: number | undefined;
-    await until(
+    await eventually(
       async () => {
         const response = await sendDaemonRequest(daemon.sockPath, {
           v: PROTOCOL_VERSION,
@@ -692,7 +694,6 @@ test("a delivered pane frame settles in the subprocess that drew it", async () =
         return main.framesDrawn > 0 && pending === 0;
       },
       () => `the delivered pane frame settled (${pending} pending)`,
-      2_000,
     );
   } finally {
     pane.close();
@@ -805,7 +806,7 @@ test("the named renderer receives its pane control and earlier statusline run", 
   await draw(worktreeSession, "moved value", false);
   await click(daemon.sockPath, oldLink);
   const expected = JSON.stringify(["first value", "first value"]);
-  await until(
+  await eventually(
     () =>
       fs.existsSync(record) && fs.readFileSync(record, "utf8") === expected,
     "the earlier worktree run's captured data",

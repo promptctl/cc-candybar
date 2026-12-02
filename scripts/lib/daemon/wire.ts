@@ -7,10 +7,14 @@
 import type { ChildProcess } from "node:child_process";
 import { hostOf } from "../host";
 import net from "node:net";
+import type { Duplex } from "node:stream";
 
 import { logPath } from "../../../src/daemon/paths";
 import { sendOne } from "../../../src/daemon/foundations/protocol";
-import type { Request, Response } from "../../../src/daemon/foundations/protocol";
+import type {
+  Request,
+  Response,
+} from "../../../src/daemon/foundations/protocol";
 import { systemTimekeeper } from "../system-clock";
 import { stateHomeOf } from "./layout";
 
@@ -21,7 +25,11 @@ export const REPLY_BUDGET_MS = 5000;
 // daemon writes, and the clock its clients state a deadline on. `req` stays
 // loosely typed: the wire is untrusted JSON from the caller's perspective too.
 export interface DaemonEndpoint {
-  send(req: Record<string, unknown>, budgetMs: number): Promise<Response>;
+  send(
+    req: Record<string, unknown>,
+    budgetMs: number,
+    end?: AbortSignal,
+  ): Promise<Response>;
   readonly log: string;
   // [LAW:one-source-of-truth] A request's budget is its deadline less its
   // arrival, so the two are read off one clock: the machine's, for a real
@@ -39,7 +47,7 @@ export type DaemonTarget = string | DaemonEndpoint;
 export function endpointOf(target: DaemonTarget): DaemonEndpoint {
   if (typeof target !== "string") return target;
   return {
-    send: (req, budgetMs) => overSocket(target, req, budgetMs),
+    send: (req, budgetMs, end) => overSocket(target, req, budgetMs, end),
     // The log the daemon itself writes (logPath), under the state home its
     // socket is in.
     log: logPath(hostOf({ XDG_STATE_HOME: stateHomeOf(target) })),
@@ -51,8 +59,47 @@ export function sendDaemonRequest(
   target: DaemonTarget,
   req: Record<string, unknown>,
   timeoutMs: number = REPLY_BUDGET_MS,
+  end?: AbortSignal,
 ): Promise<Response> {
-  return endpointOf(target).send(req, timeoutMs);
+  return endpointOf(target).send(req, timeoutMs, end);
+}
+
+// Cancelling a pending request closes its transport. Once a reply has been
+// read, the peer still owns its write completion and normal half-close.
+export async function duringRequest(
+  owner: AbortSignal | undefined,
+  exchange: (pending?: AbortSignal) => Promise<Response>,
+): Promise<Response> {
+  if (!owner) return exchange();
+  owner.throwIfAborted();
+  const pending = new AbortController();
+  const cancel = () => pending.abort(owner.reason);
+  owner.addEventListener("abort", cancel, { once: true });
+  try {
+    return await exchange(pending.signal);
+  } finally {
+    owner.removeEventListener("abort", cancel);
+  }
+}
+
+// The client owns an exchange that failed locally. A successful reply still
+// lets the server finish its write before the connection closes normally.
+export async function requestOn(
+  socket: Duplex,
+  request: Request | Record<string, unknown>,
+  budgetMs: number,
+): Promise<Response> {
+  try {
+    return await sendOne(
+      socket,
+      request as Request,
+      Date.now() + budgetMs,
+      systemTimekeeper,
+    );
+  } catch (error) {
+    socket.destroy();
+    throw error;
+  }
 }
 
 // [LAW:one-source-of-truth] A thin connect-then-delegate wrapper around
@@ -64,39 +111,39 @@ export function sendDaemonRequest(
 // instead of re-deriving is the fix, not patching the duplicate to match. `req`
 // is narrowed at this one boundary, mirroring how the daemon's own request
 // handler treats incoming JSON.
-function overSocket(
+export function overSocket(
   sockPath: string,
   req: Record<string, unknown>,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<Response> {
-  return new Promise((resolve, reject) => {
-    const sock = net.connect(sockPath);
-    // [LAW:no-ambient-temporal-coupling] Covers the connect phase, which
-    // sendOne (entered only after "connect") does not budget for — a hung
-    // connect() would otherwise wait forever with neither "error" nor
-    // "connect" firing.
-    const connectTimer = setTimeout(() => {
-      sock.destroy();
-      reject(new Error(`connect did not complete within ${timeoutMs}ms`));
-    }, timeoutMs);
-    // [LAW:locality-or-seam] Owned and removed by this wrapper on the
-    // connect handoff below: `sendOne` removes only the listeners it added.
-    const onConnectError = (err: Error): void => {
-      clearTimeout(connectTimer);
-      reject(err);
-    };
-    sock.once("error", onConnectError);
-    sock.once("connect", () => {
-      clearTimeout(connectTimer);
-      sock.removeListener("error", onConnectError);
-      sendOne(
-        sock,
-        req as unknown as Request,
-        Date.now() + timeoutMs,
-        systemTimekeeper,
-      ).then(resolve, reject);
-    });
-  });
+  return duringRequest(
+    signal,
+    (pending) =>
+      new Promise((resolve, reject) => {
+        const sock = net.connect({ path: sockPath, signal: pending });
+        // [LAW:no-ambient-temporal-coupling] Covers the connect phase, which
+        // sendOne (entered only after "connect") does not budget for — a hung
+        // connect() would otherwise wait forever with neither "error" nor
+        // "connect" firing.
+        const connectTimer = setTimeout(() => {
+          sock.destroy();
+          reject(new Error(`connect did not complete within ${timeoutMs}ms`));
+        }, timeoutMs);
+        // [LAW:locality-or-seam] Owned and removed by this wrapper on the
+        // connect handoff below: `sendOne` removes only the listeners it added.
+        const onConnectError = (err: Error): void => {
+          clearTimeout(connectTimer);
+          reject(err);
+        };
+        sock.once("error", onConnectError);
+        sock.once("connect", () => {
+          clearTimeout(connectTimer);
+          sock.removeListener("error", onConnectError);
+          requestOn(sock, req, timeoutMs).then(resolve, reject);
+        });
+      }),
+  );
 }
 
 export interface ExitResult {

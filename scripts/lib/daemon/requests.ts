@@ -14,13 +14,10 @@ import {
 } from "../../../src/daemon/foundations/protocol";
 import type { Environment } from "../../../src/daemon/foundations/session-env";
 import { logLines } from "../../../src/daemon/log";
-import {
-  composeBar,
-  parseFrame,
-  type Frame,
-} from "../../../src/render/frame";
+import { parseFrame, type Frame } from "../../../src/render/frame";
 import type { RenderEncoding } from "../../../src/render/encodings";
-import { until } from "../until";
+import type { Condition, What } from "../until";
+
 import {
   answeredRenders,
   drewAwaitedPending,
@@ -34,6 +31,8 @@ import {
   sendDaemonRequest,
   type DaemonTarget,
 } from "./wire";
+
+type WaitForLog = (reached: Condition, what: What) => Promise<void>;
 
 // [LAW:types-are-the-program] A render request as a client sends one, less
 // its version. A full render states the environment its session was started
@@ -104,6 +103,7 @@ export const sendRender = (
   request: RenderAsk | SessionRenderAsk,
   encoding: RenderEncoding,
   replyBudgetMs = REPLY_BUDGET_MS,
+  end?: AbortSignal,
 ): Promise<Response> =>
   sendDaemonRequest(
     target,
@@ -115,12 +115,12 @@ export const sendRender = (
       encoding,
     },
     replyBudgetMs,
+    end,
   );
 
 // The Frame of a render, as a reader of one render's answer asks for it:
 // retried on TIMEOUT and on an answer that drew a source pending, within the
-// budgets above. The one spelling of the transient contract: `renderOutput`
-// below reads its bytes from it.
+// budgets above.
 // [LAW:no-ambient-temporal-coupling] Its asks of a session are one at a time,
 // so the session's first event past an ask's count that drew pending is that
 // ask's: an earlier ask that drew pending was waited for, and an earlier one
@@ -128,16 +128,20 @@ export const sendRender = (
 export async function renderFrame(
   target: DaemonTarget,
   request: RenderAsk | SessionRenderAsk,
-  replyBudgetMs = REPLY_BUDGET_MS,
+  replyBudgetMs: number,
+  waitForLog: WaitForLog,
+  end?: AbortSignal,
 ): Promise<Frame> {
   const { log } = endpointOf(target);
   const sessionId = request.hookData.session_id;
   const asked = logLines(log).length;
   const firstAskMs = Date.now();
   for (let attempt = 1; ; attempt++) {
+    end?.throwIfAborted();
     const before = answeredEvents(log, sessionId).length;
     const linesBefore = logLines(log).length;
-    const resp = await sendRender(target, request, "frame", replyBudgetMs);
+    const resp = await sendRender(target, request, "frame", replyBudgetMs, end);
+    end?.throwIfAborted();
     if (!resp.ok) {
       if (askAgain("render", resp, firstAskMs, replyBudgetMs)) continue;
       // [LAW:nothing-unseen] What the daemon logged across every attempt,
@@ -158,7 +162,7 @@ export async function renderFrame(
     // A frame that drew a value pending was no plain render, so its event is
     // written, once its reply's fate is known.
     let event = "";
-    await until(
+    await waitForLog(
       () =>
         (event =
           answeredEvents(log, sessionId).slice(before).find(drewPending) ??
@@ -186,7 +190,7 @@ export async function renderFrame(
     // before it would have been drawn.
     const owed = owedLandings(event);
     if (owed.length > 0)
-      await until(
+      await waitForLog(
         () =>
           logLines(log)
             .slice(linesBefore)
@@ -194,18 +198,6 @@ export async function renderFrame(
         `${owed.join(" or ")} after ${sessionId}'s answer`,
       );
   }
-}
-
-// The bytes of a render, as Claude Code's client reads them.
-// [LAW:one-source-of-truth] The daemon's ANSI answer is this composer over the
-// frame it published (src/daemon/foundations/render-answers.ts), so these are
-// its bytes; the encoding e2e test holds the two to each other.
-export async function renderOutput(
-  target: DaemonTarget,
-  request: RenderAsk | SessionRenderAsk,
-  replyBudgetMs = REPLY_BUDGET_MS,
-): Promise<string> {
-  return composeBar(await renderFrame(target, request, replyBudgetMs));
 }
 
 // A click as `cc-candybar url-handle` sends it: the link as it was clicked.
@@ -241,4 +233,3 @@ export async function sendClick(
 // What the daemon said of the click, in full.
 export const saidOf = (resp: Response): string =>
   resp.ok ? "ok" : `${resp.error} (${resp.code})`;
-

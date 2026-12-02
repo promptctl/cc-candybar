@@ -163,7 +163,6 @@ describe("candybar-config-engine-71o.6: a daemon's segment-palette click → per
         projectDir,
         (b) => !sameDraw(b, opened),
         "a change from the opened render",
-        10_000,
       );
       expect(afterClick.rows).not.toEqual(opened.rows);
       // The status row — nothing to do with `directory` — is the same run for

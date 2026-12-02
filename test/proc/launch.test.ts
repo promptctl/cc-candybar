@@ -16,7 +16,7 @@ import {
   type Launcher,
 } from "../../src/proc/launcher.js";
 import type { LaunchStatsHandle } from "../../src/proc/stats-handle";
-import { until } from "../../scripts/lib/until";
+import { eventually, testChanges } from "../helpers/test-end";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { heldGrandchild } from "../helpers/held-grandchild";
 import { processProbe } from "../helpers/host";
@@ -52,16 +52,18 @@ function makeSpyHandle(): {
 // pass-through spy records the launcher's own promise — SIGTERM first, SIGKILL
 // only after the grace — independent of which signal the scheduler let the
 // child die of.
-function recordGroupSignals(): { sent: string[]; restore(): void } {
+function recordGroupSignals() {
+  const signals = testChanges();
   const sent: string[] = [];
   const realKill = process.kill.bind(process);
   const spy = jest.spyOn(process, "kill").mockImplementation((pid, sig) => {
     if (typeof pid === "number" && pid < 0 && typeof sig === "string") {
       sent.push(sig);
+      signals.notify();
     }
     return realKill(pid, sig);
   });
-  return { sent, restore: () => spy.mockRestore() };
+  return { sent, signals, restore: () => spy.mockRestore() };
 }
 
 // A node child that ignores SIGTERM, provably: it writes `marker` only after
@@ -119,7 +121,7 @@ afterEach(async () => {
   for (const { launcher } of owned) {
     // EPERM cases keep the refused child running until the test releases it.
     // Wait for its OS exit to reach the launcher before ending this case.
-    await until(
+    await eventually(
       async () => (await launcher.settled()).unreaped.length === 0,
       "the case's launcher to reap its last child",
     );
@@ -212,7 +214,7 @@ describe("launch (async)", () => {
         );
         expect(r[stream]).toBe("a".repeat(MAX_CAPTURED_BYTES));
         const pid = Number(fs.readFileSync(pidFile, "utf8"));
-        await until(() => !processProbe.alive(pid), "the endless writer's end");
+        await eventually(() => !processProbe.alive(pid), "the endless writer's end");
       });
     },
   );
@@ -318,7 +320,7 @@ describe("launch (async)", () => {
         category: "user-shell",
         signal: controller.signal,
       });
-      await until(() => fs.existsSync(marker), "the child's SIGTERM handler");
+      await eventually(() => fs.existsSync(marker), "the child's SIGTERM handler");
       controller.abort();
       const r = await pending;
       expect(r).toMatchObject({
@@ -356,7 +358,7 @@ describe("launch (async)", () => {
     // condition for "the timeout fired first" — not at a wall-clock offset
     // guessed to land inside the grace window.
     const controller = new AbortController();
-    const { sent, restore } = recordGroupSignals();
+    const { sent, signals, restore } = recordGroupSignals();
     try {
       const pending = launch({
         ...OWNER_CONTEXT,
@@ -366,7 +368,7 @@ describe("launch (async)", () => {
         category: "user-shell",
         signal: controller.signal,
       });
-      await until(() => sent.includes("SIGTERM"), "the timeout's SIGTERM");
+      await signals.waitFor(() => sent.includes("SIGTERM"), "the timeout's SIGTERM");
       controller.abort();
       expect(await pending).toMatchObject({ ok: false, reason: "timeout" });
     } finally {
@@ -437,7 +439,7 @@ describe("launch (async)", () => {
       });
       expect(r).toMatchObject({ ok: false, reason: "signal-refused" });
       decoded.mockClear();
-      await until(
+      await eventually(
         () => fs.existsSync(survived),
         "the refused child's last write",
       );
@@ -586,12 +588,12 @@ describe("launch (async)", () => {
       // stdout, stderr and the input.
       expect(drains.opened).toHaveLength(3);
       read();
-      await until(
+      await eventually(
         () => fs.existsSync(counted) && fs.readFileSync(counted, "utf8") !== "",
         "the reader's count",
       );
       expect(fs.readFileSync(counted, "utf8").trim()).toBe(String(1024 * 1024));
-      await until(
+      await eventually(
         () => drains.closed.length === drains.opened.length,
         "every held pipe closed",
       );
@@ -627,7 +629,7 @@ describe("launch (async)", () => {
       const held = drains.opened.length;
       expect(held).toBe(3);
       closing.abort();
-      await until(
+      await eventually(
         () => drains.closed.length === held,
         "the held pipes closed with the launcher",
       );
@@ -848,7 +850,7 @@ describe("the lifeline", () => {
     const first = launch(shell(firstChild.command));
     const { pid: lostPid } = lifeline();
     process.kill(lostPid!, "SIGKILL");
-    await until(
+    await eventually(
       () => heard.includes("exited SIGKILL"),
       "the lost lifeline's fault",
     );
@@ -862,7 +864,7 @@ describe("the lifeline", () => {
     const replacement = lifeline();
     expect(replacement.pid).not.toBe(lostPid);
     await Promise.all([firstChild.started(), secondChild.started()]);
-    await until(() => lifelineWarning() === null, "the replacement running");
+    await eventually(() => lifelineWarning() === null, "the replacement running");
     expect(heard.at(-1)).toBe(null);
     replacement.cut();
     expect(await first).toMatchObject({ ok: false, reason: "signal" });
@@ -917,7 +919,7 @@ describe("a launcher's scope", () => {
       args: ["-c", `touch '${marker}'; exec sleep 30`],
       category: "user-shell",
     });
-    await until(() => fs.existsSync(marker), "the child started");
+    await eventually(() => fs.existsSync(marker), "the child started");
 
     closing.abort();
 
@@ -1129,7 +1131,7 @@ describe("a launcher's scope", () => {
     });
 
     expect(lifeline().pid).toBeUndefined();
-    await until(() => !processProbe.alive(pid!), "the lifeline exiting");
+    await eventually(() => !processProbe.alive(pid!), "the lifeline exiting");
     expect(heard.filter((fault) => fault !== null)).toEqual([]);
   });
 });

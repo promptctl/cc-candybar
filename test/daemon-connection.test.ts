@@ -11,6 +11,7 @@ import {
   handleConnection,
   type ConnectionDaemon,
 } from "../src/daemon/connection";
+import { requestOn } from "../scripts/lib/daemon/wire";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { clockOver, systemTimers } from "../src/time";
 import { NOTHING_TO_SETTLE } from "../src/daemon/statusline-answer";
@@ -35,7 +36,6 @@ import { renderFailed } from "../src/daemon/foundations/render-answers";
 import { RuntimeStats } from "../src/daemon/stats";
 import { memoryConnection } from "./helpers/memory-connection";
 import { openedOn, type Opened } from "./helpers/opened-connection";
-import { until } from "../scripts/lib/until";
 
 jest.setTimeout(30_000);
 
@@ -179,6 +179,15 @@ describe("a connection over a stream", () => {
     await expect(gaveUp).rejects.toThrow("TIMEOUT");
     await settled();
     expect(daemon.stats.inFlight).toBe(0);
+  });
+
+  test("a malformed reply releases the connection even if its sender remains open", async () => {
+    const { client, daemonEnd } = memoryConnection();
+    daemonEnd.once("data", () => daemonEnd.write(encodeFrame({})));
+    await expect(requestOn(client, STATS, 5000)).rejects.toThrow("not a response");
+    expect(client.destroyed).toBe(true);
+    await settled();
+    expect(daemonEnd.destroyed).toBe(true);
   });
 
   test("a request is answered, the connection ends, and it is settled delivered once the client holds it", async () => {
@@ -1142,7 +1151,7 @@ describe("a connection over a stream", () => {
     });
 
     test("a subscriber slower than the frames gets the newest, never a backlog", async () => {
-      const { client, send, received } = open(subscribing());
+      const { client, send, received, waitFor } = open(subscribing());
       send(SUBSCRIBE);
       await settled();
 
@@ -1159,7 +1168,7 @@ describe("a connection over a stream", () => {
       ["a", "b", "c", "d"].forEach(frame);
       await settled();
       client.resume();
-      await until(() => received.length >= 2, "the newest frame");
+      await waitFor(() => received.length >= 2, "the newest frame");
       expect(Object.fromEntries(confirmed)).toEqual({
         a: true,
         b: false,

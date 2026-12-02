@@ -10,7 +10,7 @@ import path from "node:path";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { renderBody } from "../../helpers/daemon-e2e";
 import { heldGrandchild } from "../../helpers/held-grandchild";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,

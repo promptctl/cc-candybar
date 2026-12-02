@@ -4,7 +4,7 @@ import path from "node:path";
 import { isConnectable } from "../../../scripts/lib/daemon/wire";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { spawnTestDaemon } from "../../helpers/spawn-test-daemon";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 
 // [LAW:behavior-not-structure] The unit tests in test/daemon-acquire.test.ts call resetSpawnBackoff()
 // directly — they pin its arithmetic but not its WIRING. This spawns a real
@@ -24,17 +24,16 @@ describe("resetSpawnBackoff wiring into onListening (integration: real daemon)",
     fs.writeFileSync(backoffPath, "3", { mode: 0o600 });
 
     await spawnTestDaemon(env);
-    await until(() => isConnectable(sockPath), "the daemon's socket", 8000);
+    await eventually(() => isConnectable(sockPath), "the daemon's socket");
     // [LAW:no-ambient-temporal-coupling] Kernel connectability begins when
     // listen(2) completes — BEFORE the daemon's 'listening' JS callback
     // (where resetSpawnBackoff runs) has executed. An instant existsSync
     // here races that callback and loses on slow CI runners. The contract
     // is "a serving daemon promptly clears the streak", so await exactly
     // that: the file's disappearance, within a bounded budget.
-    await until(
+    await eventually(
       () => !fs.existsSync(backoffPath),
       "the backoff wire's removal",
-      8000,
     );
   });
 });

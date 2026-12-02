@@ -9,14 +9,15 @@ import {
 import { fixtureLauncher } from "../../helpers/host";
 import { productionBarPaneEdge } from "../../../src/daemon/lane-edge";
 import { tmuxEnvOf } from "../../../src/tmux-hint";
-import { until } from "../../../scripts/lib/until";
+import { ObservedChanges } from "../../../scripts/lib/observed-changes";
 import { tmuxCall } from "../../helpers/tmux-guard";
 import { tmuxCommandPeer } from "../../helpers/tmux-command-peer";
-import { testDir } from "../../helpers/test-end";
+import { testAnswer, testDir, untilTestEnds } from "../../helpers/test-end";
 test("the live follower handles resize, zoom, mouse and refusal on one addressed stream", async () => {
   const dir = testDir("ccb-pane-pty-");
   const instance = randomUUID();
   const pathName = path.join(dir, "feed.sock");
+  const activity = new ObservedChanges();
   let wire: net.Socket | undefined;
   let enrollments = 0;
   const actions: string[] = [];
@@ -42,6 +43,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
             if (req.kind === "pointer") pointer = req.owner.hover;
             sock.end(encodeFrame({ ok: true, output: "" }));
           }
+          activity.notify();
           return "done";
         },
         (error) => sock.destroy(error),
@@ -113,6 +115,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
         expect(actions).toContain("fixture-click");
         effects.push("source focus");
       }
+      activity.notify();
       return {};
     });
     const env = {
@@ -146,14 +149,35 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
     }
     const { child, closed: ended, resize } = privatePty(argv.slice(at), env);
     let output = "";
-    child.stdout.on("data", (part) => (output += part));
-    child.stderr.on("data", (part) => (output += part));
-    await Promise.race([
-      until(() => wire !== undefined, "packaged pane enrollment"),
-      ended.then(() => {
-        throw Error("pane exited before enrollment: " + output);
-      }),
-    ]);
+    const record = (part: Buffer) => {
+      output += part;
+      activity.notify();
+    };
+    child.stdout.on("data", record);
+    child.stderr.on("data", record);
+    let termination: string | undefined;
+    const terminated = (reason: string) => {
+      termination = reason;
+      activity.notify();
+    };
+    void ended.then(
+      ([code, signal]) => terminated(`code ${code}, signal ${signal}`),
+      (error) => terminated(String(error)),
+    );
+    const waitFor = (seen: () => boolean, what: string) =>
+      untilTestEnds(
+        (end) =>
+          activity.until(() => {
+            if (seen()) return true;
+            if (termination !== undefined)
+              throw new Error(
+                `${what}: pane exited (${termination}); output: ${output}`,
+              );
+            return false;
+          }, end),
+        what,
+      );
+    await waitFor(() => wire !== undefined, "packaged pane enrollment");
     const frame = (output: string, shown = true, zoomed = false) =>
       wire!.write(
         encodeFrame({
@@ -180,25 +204,25 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
         }),
       );
     frame("a\nb");
-    await until(() => rowCounts.includes(2), "two-row resize");
+    await waitFor(() => rowCounts.includes(2), "two-row resize");
     zoomed = true;
     frame("stale");
-    await until(
+    await waitFor(
       () => effects.includes("guarded"),
       "stale resize respects current zoom",
     );
     frame("zoomed", true, true);
-    await until(
+    await waitFor(
       () => output.includes("zoomed"),
       "the zoomed frame was painted",
     );
     child.stdin.write("\x1b[<35;1;1M");
-    await until(() => pointer === "fixture", "hover on zoomed pane");
+    await waitFor(() => pointer === "fixture", "hover on zoomed pane");
     zoomed = false;
     frame("again");
-    await until(() => rowCounts.includes(1), "one-row resize after unzoom");
+    await waitFor(() => rowCounts.includes(1), "one-row resize after unzoom");
     child.stdin.write("\x1b[<0;1;1M");
-    await until(
+    await waitFor(
       () => effects.includes("source focus"),
       "click followed by source focus",
     );
@@ -210,7 +234,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
         error: "setting disabled",
       }),
     );
-    const [status] = await ended;
+    const [status] = await testAnswer(ended, "the packaged pane to exit after SWITCHED_OFF");
     expect(status).toBe(0);
     expect(enrollments).toBe(1);
   } finally {

@@ -15,7 +15,7 @@ import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import type { TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { readDiagnostics } from "../../helpers/diagnostics-viewer";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { fileHistoryStorage } from "../../../src/daemon/history-file";
 import { writeAtomic } from "../../../src/utils/atomic-write";
 import { SESSION_BOOK_FILE } from "../../../src/daemon/session-book";
@@ -149,7 +149,7 @@ describe("a per-session file whose write fails", () => {
 
     // Every bar, not only the session that wrote.
     let rows: string[] = [];
-    await until(
+    await eventually(
       async () => (rows = await behindOn("behind-b")).length === 3,
       () =>
         `three files behind on another session's bar, saw:\n${rows.join("\n")}`,
@@ -190,7 +190,7 @@ describe("a per-session file whose write fails", () => {
     // history, still refused, stand.
     refused.value = false;
     await clickOn("behind-a", "[pad+]");
-    await until(
+    await eventually(
       async () => {
         rows = await behindOn("behind-b");
         return rows.every((r) => !r.includes(bare(picksFile)));
@@ -203,7 +203,7 @@ describe("a per-session file whose write fails", () => {
     // The history's row clears when its own write lands.
     historyRefused.value = false;
     await clickOn("behind-a", "[keep]");
-    await until(
+    await eventually(
       async () => {
         rows = await behindOn("behind-b");
         return rows.every((r) => !r.includes(bare(historyFile)));

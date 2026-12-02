@@ -56,8 +56,7 @@ import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { heldGrandchild } from "../../helpers/held-grandchild";
 import { SOURCE_ENTRY } from "../../../scripts/lib/daemon/process";
 import { type IsolatedDaemonHandle } from "../../../scripts/lib/daemon/isolated";
-import { until } from "../../../scripts/lib/until";
-import { testDir } from "../../helpers/test-end";
+import { eventually, testDir } from "../../helpers/test-end";
 import {
   oversizedRendererHistory,
   oversizedSession,
@@ -515,10 +514,9 @@ describe("the daemon's renderer process", () => {
     expect(textOf(await drawProfile())).not.toContain("profile-body");
 
     process.kill(pid!, "SIGKILL");
-    await until(
+    await eventually(
       () => rendererStarts(handle).length === 2,
       () => "the renderer to be started again",
-      10_000,
     );
     expect(rendererStarts(handle)[1]).not.toBe(pid);
     // The first draw after the replacement starts carries the warning.
@@ -706,7 +704,7 @@ describe("the daemon's renderer process", () => {
         ["pane", paneUrl],
       ] as const) {
         await click(handle.sockPath, url);
-        await until(
+        await eventually(
           () =>
             fs.existsSync(record) && fs.readFileSync(record, "utf8") === wanted,
           `the run's captured argv and env from the ${surface}`,

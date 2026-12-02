@@ -1,5 +1,5 @@
 import { unscriptedLauncher } from "./helpers/scripted-launcher";
-import { until } from "../scripts/lib/until";
+import { testAnswer } from "./helpers/test-end";
 
 import {
   makeLimits,
@@ -318,15 +318,16 @@ describe("limits.check", () => {
   test("the attribution completes before the snapshot starts", async () => {
     const rec = newRec();
     rec.fakeRss = 250 * MB;
-    let answer!: (report: string) => void;
+    const entered = Promise.withResolvers<(report: string) => void>();
     const limits = makeLimits(
       makeDeps(rec, {
         limitBytes: 200 * MB,
-        captureMemoryReport: () => new Promise((resolve) => (answer = resolve)),
+        captureMemoryReport: () =>
+          new Promise((resolve) => entered.resolve(resolve)),
       }),
     );
     const checking = limits.check();
-    await until(() => answer !== undefined, "the attribution to start");
+    const answer = await testAnswer(entered.promise, "the attribution to start");
     expect(rec.snapshotsWritten).toEqual([]);
     answer("report");
     expect(await checking).toBe(true);
@@ -338,15 +339,16 @@ describe("limits.check", () => {
   test("a close during the attribution writes no snapshot and does not shut down", async () => {
     const rec = newRec();
     rec.fakeRss = 250 * MB;
-    let answer!: (report: string) => void;
+    const entered = Promise.withResolvers<(report: string) => void>();
     const limits = makeLimits(
       makeDeps(rec, {
         limitBytes: 200 * MB,
-        captureMemoryReport: () => new Promise((resolve) => (answer = resolve)),
+        captureMemoryReport: () =>
+          new Promise((resolve) => entered.resolve(resolve)),
       }),
     );
     const checking = limits.check();
-    await until(() => answer !== undefined, "the attribution to start");
+    const answer = await testAnswer(entered.promise, "the attribution to start");
     limits.disarm();
     answer("report");
     expect(await checking).toBe(false);
@@ -360,7 +362,7 @@ describe("limits.check", () => {
   test("a close during a renderer's heap snapshot does not end it", async () => {
     const rec = newRec();
     rec.renderers = [rendererAt(WORKTREE, 4444, 250 * MB)];
-    let written!: () => void;
+    const entered = Promise.withResolvers<() => void>();
     const listed = makeDeps(rec).renderers;
     const limits = makeLimits(
       makeDeps(rec, {
@@ -369,13 +371,13 @@ describe("limits.check", () => {
           listed().map((renderer) => ({
             ...renderer,
             heapSnapshot: () =>
-              new Promise<void>((resolve) => (written = resolve)),
+              new Promise<void>((resolve) => entered.resolve(resolve)),
           })),
       }),
     );
     const checking = limits.check();
-    await until(
-      () => written !== undefined,
+    const written = await testAnswer(
+      entered.promise,
       "the renderer's snapshot to start",
     );
     limits.disarm();
@@ -393,7 +395,7 @@ describe("limits.check", () => {
       rendererAt(WORKTREE, 4444, 250 * MB),
       rendererAt(MAIN_RENDERER, 4343, 250 * MB),
     ];
-    let written!: () => void;
+    const entered = Promise.withResolvers<() => void>();
     const listed = makeDeps(rec).renderers;
     const limits = makeLimits(
       makeDeps(rec, {
@@ -402,13 +404,13 @@ describe("limits.check", () => {
           listed().map((renderer) => ({
             ...renderer,
             heapSnapshot: () =>
-              new Promise<void>((resolve) => (written = resolve)),
+              new Promise<void>((resolve) => entered.resolve(resolve)),
           })),
       }),
     );
     const checking = limits.check();
-    await until(
-      () => written !== undefined,
+    const written = await testAnswer(
+      entered.promise,
       "the first renderer's snapshot to start",
     );
     limits.disarm();

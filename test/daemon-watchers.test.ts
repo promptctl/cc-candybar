@@ -29,7 +29,7 @@ import { type GitRead } from "../src/segments/git";
 import { GitService } from "../src/daemon/cache/git-service";
 import { ABSENT, ok, type Outcome } from "../src/utils/outcome";
 import { References } from "../src/utils/references";
-import { until } from "../scripts/lib/until";
+import { eventually } from "./helpers/test-end";
 import { untilHeard } from "./helpers/reload-signal";
 import { laneOutcome } from "../src/utils/reading";
 import { readPolledEntry } from "../src/daemon/foundations/polled-entry";
@@ -737,12 +737,13 @@ describe("WatcherRegistry", () => {
     });
   });
 
-  test("a deaf directory refused again for another reason tells its slot the new fault", async () => {
+  test("a deaf directory refused again for another reason tells its slot the new fault", () => {
+    const clock = heldClock(new Date(0));
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), "watch-redeaf-"));
     const dir = path.join(parent, "later");
     const reg = new WatcherRegistry({
       watchDirectory: manualDirectoryWatches().open,
-      clock: systemTimekeeper,
+      clock,
       logger: () => {},
     });
     const heard: Invalidation[] = [];
@@ -756,7 +757,7 @@ describe("WatcherRegistry", () => {
       fs.mkdirSync(dir);
       using _denied = refuseFile(dir, "opendirSync", "readdirSync");
       reg.judge();
-      await until(() => heard.length === 1, "the new refusal's window");
+      clock.advance(DEBOUNCE_MS);
       expect(handle.deaf[0]?.reason).toContain("EACCES");
       expect(heard).toEqual([
         { kind: "failed", reason: expect.stringContaining("EACCES") },
@@ -767,13 +768,14 @@ describe("WatcherRegistry", () => {
     }
   });
 
-  test("an error after open reaches the consumer and the stats", async () => {
+  test("an error after open reaches the consumer and the stats", () => {
+    const clock = heldClock(new Date(0));
     const fake = standIn();
     try {
       const counters = zeroCounters();
       const reg = new WatcherRegistry({
         watchDirectory: fake.open,
-        clock: systemTimekeeper,
+        clock,
         counters,
         logger: () => {},
       });
@@ -784,7 +786,7 @@ describe("WatcherRegistry", () => {
       fake
         .opensOf("/w")[0]!
         .emitter.emit("error", new Error("EMFILE: too many open files"));
-      await until(() => seen.length > 0, "the error's invalidation");
+      clock.advance(DEBOUNCE_MS);
       expect(seen).toEqual([
         { kind: "failed", reason: "/w: EMFILE: too many open files" },
       ]);
@@ -823,7 +825,8 @@ describe("WatcherRegistry", () => {
   // name. While the folder at the path is no longer the one the handle bound,
   // the handle moves onto the folder made again, and every slot on it
   // re-reads what went unheard.
-  test("a directory watched whole whose folder is replaced at its path moves onto the new folder, and its slots hear what went unheard", async () => {
+  test("a directory watched whole whose folder is replaced at its path moves onto the new folder, and its slots hear what went unheard", () => {
+    const clock = heldClock(new Date(0));
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "watch-self-"));
     const conf = path.join(root, "conf");
     fs.mkdirSync(conf);
@@ -831,7 +834,7 @@ describe("WatcherRegistry", () => {
     try {
       const reg = new WatcherRegistry({
         watchDirectory: fake.open,
-        clock: systemTimekeeper,
+        clock,
         logger: () => {},
       });
       const seen: Invalidation[] = [];
@@ -842,12 +845,12 @@ describe("WatcherRegistry", () => {
       fs.renameSync(conf, path.join(root, "old"));
       fs.mkdirSync(conf);
       changed("conf");
-      await until(() => seen.length === 1, "the replacement's invalidation");
+      clock.advance(DEBOUNCE_MS);
       expect(seen).toEqual([{ kind: "unknown" }]);
       expect(fake.opensOf(conf)).toHaveLength(2);
       expect(fake.opensOf(conf)[0]!.closed).toBe(true);
       fake.opensOf(conf)[1]!.changed("config.json5");
-      await until(() => seen.length === 2, "the watched name's invalidation");
+      clock.advance(DEBOUNCE_MS);
       expect(seen[1]).toEqual({
         kind: "changed",
         paths: [path.join(conf, "config.json5")],
@@ -859,12 +862,13 @@ describe("WatcherRegistry", () => {
     }
   });
 
-  test("every reader of a key hears each window", async () => {
+  test("every reader of a key hears each window", () => {
+    const clock = heldClock(new Date(0));
     const fake = standIn();
     try {
       const reg = new WatcherRegistry({
         watchDirectory: fake.open,
-        clock: systemTimekeeper,
+        clock,
         logger: () => {},
       });
       const first: Invalidation[] = [];
@@ -877,10 +881,7 @@ describe("WatcherRegistry", () => {
       );
       expect(fake.opened).toHaveLength(1);
       fake.opensOf("/w")[0]!.changed("a");
-      await until(
-        () => first.length === 1 && second.length === 1,
-        "both readers' windows",
-      );
+      clock.advance(DEBOUNCE_MS);
       expect(second).toEqual(first);
       reg.closeAll();
     } finally {
@@ -965,7 +966,8 @@ describe("WatcherRegistry", () => {
   // self-move, never its parent's, so the handle stays listening, bound to a
   // folder no longer at its path. The period's judgment is the one trigger
   // that reaches it; a folder unchanged or gone is left alone.
-  test("a directory whose strict ancestor is replaced by rename is reopened by the period's judgment, and its slot hears what went unheard", async () => {
+  test("a directory whose strict ancestor is replaced by rename is reopened by the period's judgment, and its slot hears what went unheard", () => {
+    const clock = heldClock(new Date(0));
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "watch-ancestor-"));
     const conf = path.join(root, "proj", "conf");
     fs.mkdirSync(conf, { recursive: true });
@@ -974,7 +976,7 @@ describe("WatcherRegistry", () => {
       const counters = zeroCounters();
       const reg = new WatcherRegistry({
         watchDirectory: fake.open,
-        clock: systemTimekeeper,
+        clock,
         counters,
         logger: () => {},
       });
@@ -991,13 +993,13 @@ describe("WatcherRegistry", () => {
       reg.judge();
       expect(fake.opensOf(conf)).toHaveLength(2);
       expect(fake.opensOf(conf)[0]!.closed).toBe(true);
-      await until(() => seen.length === 1, "the reopen's window");
+      clock.advance(DEBOUNCE_MS);
       expect(seen).toEqual([{ kind: "unknown" }]);
       // Bound to the folder there now: judged again, nothing reopens.
       reg.judge();
       expect(fake.opensOf(conf)).toHaveLength(2);
       fake.opensOf(conf)[1]!.changed("config.json5");
-      await until(() => seen.length === 2, "the watched name's window");
+      clock.advance(DEBOUNCE_MS);
       expect(seen[1]).toEqual({
         kind: "changed",
         paths: [path.join(conf, "config.json5")],
@@ -1019,13 +1021,14 @@ describe("WatcherRegistry", () => {
   // git and watch_file sources follow on the failed window its handle told,
   // and a follow that retried would retry an error that recurs on every
   // reopen at the debounce cadence.
-  test("a directory whose handle errors is deaf to every slot on it until the period's judgment reopens it alone; a kept follow opens nothing", async () => {
+  test("a directory whose handle errors is deaf to every slot on it until the period's judgment reopens it alone; a kept follow opens nothing", () => {
+    const clock = heldClock(new Date(0));
     const fake = standIn();
     try {
       const counters = zeroCounters();
       const reg = new WatcherRegistry({
         watchDirectory: fake.open,
-        clock: systemTimekeeper,
+        clock,
         counters,
         logger: () => {},
       });
@@ -1043,10 +1046,7 @@ describe("WatcherRegistry", () => {
       fake
         .opensOf("/w")[0]!
         .emitter.emit("error", new Error("EMFILE: too many open files"));
-      await until(
-        () => seen.length === 1 && other.length === 1,
-        "both slots' failed windows",
-      );
+      clock.advance(DEBOUNCE_MS);
       expect(other).toEqual([
         { kind: "failed", reason: "/w: EMFILE: too many open files" },
       ]);
@@ -1064,10 +1064,7 @@ describe("WatcherRegistry", () => {
       expect(fake.opensOf("/v")[0]!.closed).toBe(false);
       expect(watch.handle.deaf).toEqual([]);
       // Every slot on it hears the recovery, so the fault each reported clears.
-      await until(
-        () => seen.length === 2 && other.length === 2,
-        "both slots' recovery windows",
-      );
+      clock.advance(DEBOUNCE_MS);
       expect(seen[1]).toEqual({ kind: "unknown" });
       expect(other[1]).toEqual({ kind: "unknown" });
       expect(counters).toEqual({
@@ -1282,7 +1279,7 @@ async function hearsRefOnlyMove(
       "a re-read storing the moved ref's head",
     );
     // A change mid-read queues one re-read after it, so the last move lands.
-    await until(
+    await eventually(
       () => storedHead() === sha(branch, workingDir),
       () => `the last move's head; stored ${storedHead()}`,
     );

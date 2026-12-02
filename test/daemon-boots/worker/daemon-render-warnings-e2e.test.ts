@@ -32,11 +32,12 @@ import {
 } from "../../helpers/in-worker-daemon";
 import { heldClock } from "../../helpers/held-clock";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { renderEventsOf, renderLines } from "../../../scripts/lib/daemon/log";
+import { renderLines } from "../../helpers/logged-lines";
+import { renderEventsOf } from "../../../scripts/lib/daemon/log";
 import { drawRecords } from "../../helpers/renderers";
 import { manualDirectoryWatches } from "../../../scripts/lib/draw-fixtures/directory-watches";
 import { untilHeard } from "../../helpers/reload-signal";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 
 jest.setTimeout(30_000);
 
@@ -310,7 +311,7 @@ describe("a daemon render's event names every warning, and the indicator offers 
       // [LAW:no-ambient-temporal-coupling] The reopened watch hears an
       // unknown window, which re-resolves the config on its own turn: a bar
       // drawn once that lands says nothing.
-      await until(
+      await eventually(
         async () => indicatorOf(await render(daemon, sid, dir)) === null,
         "a bar drawn once the OS listens",
       );

@@ -28,7 +28,7 @@ import {
 } from "../../helpers/in-worker-daemon";
 import { answerRepo } from "../../helpers/repo-approval";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 
 jest.setTimeout(60_000);
 
@@ -241,7 +241,7 @@ describe("save writes the layer it is asked for", () => {
           },
         );
         try {
-          await until(() => {
+          await eventually(() => {
             if (ended !== null)
               throw new Error(
                 `the pane stream ended: ${JSON.stringify(ended)}`,

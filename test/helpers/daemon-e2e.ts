@@ -17,7 +17,7 @@ import path from "node:path";
 
 import type { ClientHints } from "../../src/daemon/foundations/protocol";
 import type { TmuxHint } from "../../src/tmux-hint";
-import { textOf, type Frame } from "../../src/render/frame";
+import { composeBar, textOf, type Frame } from "../../src/render/frame";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { linkKeyFile, linkKeyFromFile } from "../../src/daemon/link-key";
 import {
@@ -33,7 +33,6 @@ import type { DslConfig } from "../../src/config/dsl-types";
 import {
   endpointOf,
   REPLY_BUDGET_MS,
-  sendDaemonRequest,
   type DaemonTarget,
 } from "../../scripts/lib/daemon/wire";
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
@@ -41,7 +40,6 @@ import { logLines } from "../../src/daemon/log";
 import { renderEventsOf } from "../../scripts/lib/daemon/log";
 import {
   renderFrame,
-  renderOutput,
   saidOf,
   sendClick,
   sendRender,
@@ -51,11 +49,13 @@ import {
 import { statusHook } from "../../scripts/lib/hook-data";
 import { detectClaudeConfigDir } from "../../src/claude-settings";
 import { RENDER_TIMED_OUT } from "../../src/outcome-plan";
-import { until } from "../../scripts/lib/until";
-export { findUrl, observePane, urlsOfAnsi };
+import { eventually, untilTestEnds } from "./test-end";
+export { findUrl, urlsOfAnsi };
+export const observePane = (socket: string, session: string) =>
+  observePaneWithin(socket, session, untilTestEnds);
 import {
   findUrl,
-  observePane,
+  observePane as observePaneWithin,
   urlsOfAnsi,
 } from "../../scripts/lib/pane-observer";
 import { TEST_ENV, tmuxReport } from "./session-environment";
@@ -97,7 +97,8 @@ export const renderRequest = (
   target: DaemonTarget,
   request: SuiteAsk,
   replyBudgetMs = REPLY_BUDGET_MS,
-): Promise<string> => renderOutput(target, asked(request), replyBudgetMs);
+): Promise<string> =>
+  frameRequest(target, request, replyBudgetMs).then(composeBar);
 
 // The daemon's own ANSI answer to one render, asked once: the bytes a case
 // holds a Frame's to. `renderRequest` composes its bytes from the Frame it
@@ -106,7 +107,10 @@ export async function ansiAnswer(
   target: DaemonTarget,
   request: SuiteAsk,
 ): Promise<string> {
-  const resp = await sendRender(target, asked(request), "ansi");
+  const resp = await untilTestEnds(
+    (end) => sendRender(target, asked(request), "ansi", REPLY_BUDGET_MS, end),
+    `the ANSI render for ${request.hookData.session_id}`,
+  );
   if (!resp.ok || !("output" in resp))
     throw new Error(`expected an ANSI answer: ${JSON.stringify(resp)}`);
   return resp.output;
@@ -117,7 +121,11 @@ export const frameRequest = (
   target: DaemonTarget,
   request: SuiteAsk,
   replyBudgetMs = REPLY_BUDGET_MS,
-): Promise<Frame> => renderFrame(target, asked(request), replyBudgetMs);
+): Promise<Frame> =>
+  untilTestEnds(
+    (end) => renderFrame(target, asked(request), replyBudgetMs, eventually, end),
+    `the frame render for ${request.hookData.session_id}`,
+  );
 
 // The hints a case states for a session. A `tmux` hint is stated as what the
 // session's environment reads back as, and travels as that environment: the
@@ -178,7 +186,7 @@ export async function landedLog(
   await render(target, sessionId, cwd);
   const { log } = endpointOf(target);
   let lines: readonly string[] = [];
-  await until(
+  await eventually(
     () => renderEventsOf((lines = logLines(log)), sessionId).length > 0,
     `the event of ${sessionId}, logged after every line before it`,
   );
@@ -236,31 +244,22 @@ export async function refusedClick(
   expect(resp.ok ? "ok" : resp.code).toBe(REPLY_CODE[outcome]);
 }
 
-// [LAW:no-ambient-temporal-coupling] Render until the daemon's own state
-// catches up, or fail loudly at the deadline. A durable (`persist`) write
-// lands in a file that RenderCache reloads through an fs WATCHER, so the
-// reload is genuinely asynchronous with respect to the click's response —
-// there is no happens-after signal to await (brandon-testing-82q tracks
-// publishing one). Asserting on a single post-click render therefore encodes
-// a bet on watcher latency; re-rendering until the expected state appears
-// encodes the actual contract ("the write becomes visible"), and the budget
-// makes a broken write fail with the last render in hand rather than hanging.
+// A durable write reaches RenderCache through a file watcher. Observe the
+// rendered result until it matches, reporting the last frame at test end.
 export async function renderUntil(
   target: DaemonTarget,
   sessionId: string,
   projectDir: string,
   accepts: (rendered: Frame) => boolean,
   what: string,
-  timeoutMs = 5_000,
 ): Promise<Frame> {
   let last: Frame | undefined;
-  await until(
+  await eventually(
     async () => accepts((last = await render(target, sessionId, projectDir))),
     () =>
       last === undefined
-        ? `a render of ${what}; no render answered within the budget`
+        ? `a render of ${what}; no render answered`
         : `a render of ${what}; last render was:\n${textOf(last)}`,
-    timeoutMs,
   );
   return last!;
 }

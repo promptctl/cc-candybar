@@ -13,7 +13,7 @@ import path from "node:path";
 
 import { cellLen } from "@promptctl/rich-js";
 
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import {
   describeLink,
   linksOf,
@@ -139,7 +139,7 @@ describe("drive-bar", () => {
       text.split("\n").filter((line) => cellLen(line) > width);
 
     let closed = "";
-    await until(
+    await eventually(
       async () => {
         closed = textOf(await bar!.render());
         return closed.includes("▸");

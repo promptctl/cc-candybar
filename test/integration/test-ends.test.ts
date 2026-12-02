@@ -49,6 +49,14 @@ test("a failed boot fails only its own describe, a test's fixture is released af
       status: "failed",
       failure: expect.stringContaining("the boot failed"),
     },
+    "a shared setup with no answer names its missing condition": {
+      status: "failed",
+      failure: expect.stringContaining('the server to accept the setup connection: still waiting when the beforeAll hook'),
+    },
+    "an unanswered per-test setup names the setup wait": {
+      status: "failed",
+      failure: expect.stringContaining("the per-test daemon to start: still waiting when the beforeEach hook"),
+    },
     "a later describe still boots": { status: "passed", failure: "" },
     "a test's fixture registers its release": { status: "passed", failure: "" },
     "a test's fixture is released after every afterEach of its test": {

@@ -58,8 +58,14 @@ class Scope {
         return await wait(signal);
       } catch (error) {
         if (!signal.aborted) throw error;
+        // The operation can say which part was outstanding (for example the
+        // pool slot, or a bound daemon that never answered its first request).
+        const cause = error && typeof error === "object" ? error : null;
+        const cancelled = cause && "name" in cause && cause.name === "AbortError";
+        const detail = error !== signal.reason && !cancelled
+          ? `: ${cause && "message" in cause ? cause.message : String(error)}` : "";
         const stopped = new Error(
-          `${what()}: still waiting when ${signal.reason.message}`,
+          `${what()}: still waiting when ${signal.reason.message}${detail}`,
           { cause: error },
         );
         settle(stopped.message);
@@ -163,8 +169,8 @@ async function finish(end, ms) {
   }
 }
 
-function testEnds() {
-  const file = ending("the file");
+function testEnds(name = "the file") {
+  const file = ending(name);
   const running = new Map();
 
   // [LAW:no-silent-failure] What a test's body registers after its test

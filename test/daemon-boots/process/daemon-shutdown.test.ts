@@ -10,10 +10,8 @@ import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { click, render, drawnLink } from "../../helpers/daemon-e2e";
 import { type IsolatedDaemonHandle } from "../../../scripts/lib/daemon/isolated";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv, spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
-import {
-  sendDaemonRequest,
-  waitForExit,
-} from "../../../scripts/lib/daemon/wire";
+import { waitForExit } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 
 // [LAW:verifiable-goals] Contract: a daemon that receives a `shutdown` request
 // MUST exit within a bounded wall-clock budget. The bound has to be tight

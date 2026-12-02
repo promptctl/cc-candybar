@@ -6,6 +6,8 @@
 // bound on it. A fixture a test makes is released at that test's end too, after
 // its waits have stopped, within that same timeout.
 
+import { beforeEnd } from "../../scripts/lib/before-end";
+import { ObservedChanges } from "../../scripts/lib/observed-changes";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -66,4 +68,21 @@ export function testDir(prefix: string): string {
     rmSync(dir, { recursive: true, force: true }),
   );
   return dir;
+}
+
+// A wait on a producer's notifications, including an answer it already
+// recorded before the reader subscribed.
+export function testChanges() {
+  const changes = new ObservedChanges();
+  return {
+    notify: () => changes.notify(),
+    waitFor: (reached: () => boolean, what: What) =>
+      untilTestEnds((end) => changes.until(reached, end), what),
+  };
+}
+
+// An already-started operation announces its own completion. Its owner
+// decides when its answer stops being relevant.
+export function testAnswer<T>(answer: Promise<T>, what: What): Promise<T> {
+  return untilTestEnds((end) => beforeEnd(answer, end), what);
 }

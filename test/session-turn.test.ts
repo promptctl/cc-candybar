@@ -1,4 +1,3 @@
-import { fixtureFakeLauncher } from "./helpers/scripted-launcher";
 import { manualWatcherRegistry } from "../scripts/lib/draw-fixtures/directory-watches";
 // A session's view draws from one turn (candybar-gather-renderer-76bb.6pj.83l):
 // the world state, the payload composed from it and the globals the draw's
@@ -41,9 +40,9 @@ import {
   settledRequest,
 } from "./helpers/session-rig";
 import { sessionBar } from "../scripts/lib/draw-fixtures/session-bar";
-import { until } from "../scripts/lib/until";
+import { whenObserved } from "./helpers/observed-value";
+import { testAnswer } from "./helpers/test-end";
 import { SourceRuns } from "../src/daemon/source-runs";
-import { exits, runsFor, shell } from "../src/proc/spawner-fake";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import { originOf } from "./helpers/config-host";
 
@@ -96,7 +95,7 @@ describe("one turn", () => {
       return declare(...args);
     }) as typeof declare;
     const view = await openSettled(rig, dir, cleanups, "compact");
-    await until(
+    await whenObserved(
       () => view.source.facts().builtins.git.kind === "ok",
       "the repository's first read",
     );
@@ -351,13 +350,15 @@ describe("the all-pending document", () => {
 describe("a request's wait", () => {
   test("covers a run whose key lands after the request arrived", async () => {
     const rig = sessionRig(dir, cleanups);
-    // The run takes real time to answer, so a wait that ended before the host
-    // subscribed it would draw it pending.
-    const runs = fixtureFakeLauncher(systemTimekeeper, {});
-    runs.spawner.program(shell("echo hi"), runsFor(30, exits(0, "hi\n")));
+    const began = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const sourceRuns = new SourceRuns({
       watchers: manualWatcherRegistry(systemTimekeeper),
-      launcher: runs.launcher,
+      launcher: { launch: async () => {
+        began.resolve();
+        await release.promise;
+        return { ok: true, stdout: "hi\n", stderr: "", exitCode: 0 };
+      } },
       clock: systemTimekeeper,
     });
     cleanups.push(() => sourceRuns.close());
@@ -365,7 +366,7 @@ describe("a request's wait", () => {
     // The repository lands after the request's own refresh has, as a real
     // read of it does, so the key moves while the wait is already listening.
     const landed = observable.box(false);
-    setTimeout(() => runInAction(() => landed.set(true)), 20);
+    const arrival = Promise.withResolvers<void>();
     const declare = rig.providers.gitProvider.declare;
     rig.providers.gitProvider.declare = ((
       ...args: Parameters<typeof declare>
@@ -378,7 +379,7 @@ describe("a request's wait", () => {
             : {
                 kind: "pending",
                 why: "unread",
-                landed: until(() => landed.get(), "git"),
+                landed: arrival.promise,
               },
       };
     }) as typeof declare;
@@ -388,11 +389,19 @@ describe("a request's wait", () => {
       `{ variables: { branchy: { kind: "shell", command: "echo hi", cache: { key: "{{ .git.branch }}" } } },
          segments: { mine: { template: "b={{ .branchy }}" } }, root: { h: ["mine"] } }`,
     );
-    const view = await settledRequest(rig, dir, configFile, cleanups);
-    const run = view.registry.namedRuns().get("branchy");
-    expect(run).toBeDefined();
-    expect(view.source.run(run!.digest).reading).toMatchObject({
-      kind: "ok",
+    // Capture what the request saw when it answered, before the source can
+    // change the same live view again.
+    const answer = settledRequest(rig, dir, configFile, cleanups).then((view) => {
+      const run = view.registry.namedRuns().get("branchy");
+      return run && view.source.run(run.digest).reading;
     });
+    runInAction(() => landed.set(true));
+    arrival.resolve();
+    try {
+      await testAnswer(began.promise, "the run keyed on the repository to start");
+    } finally {
+      release.resolve();
+    }
+    expect(await testAnswer(answer, "the request to include the run's answer")).toMatchObject({ kind: "ok" });
   });
 });

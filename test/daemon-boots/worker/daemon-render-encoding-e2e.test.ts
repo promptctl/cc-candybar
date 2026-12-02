@@ -27,7 +27,7 @@ import {
   renderBody,
 } from "../../helpers/daemon-e2e";
 import { logLines } from "../../../scripts/lib/daemon/log";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import {
   startDaemon,
   type InWorkerDaemon,
@@ -35,7 +35,7 @@ import {
 import { heldClock } from "../../helpers/held-clock";
 import { field, landedEvents } from "../../helpers/request-event";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 
 jest.setTimeout(30_000);
 
@@ -125,7 +125,7 @@ describe("a render answers in the encoding it asks for", () => {
     });
     expect(resp).toMatchObject({ ok: false, code: "BAD_REQUEST" });
     expect(resp).toMatchObject({ error: expect.stringContaining('"yaml"') });
-    await until(
+    await eventually(
       () => refusedLines('\\"yaml\\"').length > 0,
       "the refused render's event",
     );

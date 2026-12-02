@@ -24,15 +24,19 @@ spawnerContract("the fake spawner", () => {
   let made = 0;
   return {
     spawner,
+    monotonic: clock.monotonic,
     realise: (behaviour): Program => {
       const bin = `fake-program-${made++}`;
       spawner.program(program(bin), behaviour);
       return { bin, args: [] };
     },
     missing: { bin: "fake-program-never-registered", args: [] },
-    settle: async (ms) => {
+    advance: async (ms) => {
+      // Stream writes and EOF can arm a zero-delay exit on their next tick.
+      await turns();
       clock.advance(ms);
       await turns();
+      while (clock.advanceNext(clock.monotonic())) await turns();
     },
   };
 });

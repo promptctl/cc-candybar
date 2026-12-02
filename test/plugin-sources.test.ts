@@ -75,7 +75,8 @@ import { textOf, ansiOf, parseFrame } from "../src/render/frame";
 import { heardRequest } from "./helpers/click";
 import { viewFacts } from "../scripts/lib/draw-fixtures/view-facts";
 import { ReloadSignal } from "./helpers/reload-signal";
-import { until } from "../scripts/lib/until";
+import { whenObserved } from "./helpers/observed-value";
+import { eventually } from "./helpers/test-end";
 import { manualDirectoryWatches } from "../scripts/lib/draw-fixtures/directory-watches";
 import { locations, stateDir } from "../src/daemon/paths";
 import { bareGates } from "./helpers/gates";
@@ -370,7 +371,7 @@ async function answered(
   view: SessionView<SessionSource>,
   name = STATUS,
 ): Promise<void> {
-  await until(
+  await whenObserved(
     () => view.source.facts().sources[name]?.kind !== "pending",
     `${name}'s first read`,
   );
@@ -384,7 +385,7 @@ function writeAndShow(
 ): Promise<void> {
   programWrites(folder, sid, document);
   rig.directories.change(fs.realpathSync(folder), `${sid}.json`);
-  return until(shown, what);
+  return eventually(shown, what);
 }
 
 describe("a source's declaration", () => {
@@ -916,7 +917,7 @@ describe("a session's first bar", () => {
     await ask();
     // [LAW:no-ambient-temporal-coupling] A pending receipt can hold the
     // session across a sweep. Keep sweeping until the idle session retires.
-    await until(() => {
+    await eventually(() => {
       r.collector.sweep();
       return r.collector.stats().sessions === 0;
     }, "the session's retire answered");
@@ -1078,7 +1079,7 @@ describe("a session's world state", () => {
     const r = rig();
     const view = viewOf(r, config(["mine", "plugins.p.gated"]));
     await answered(view);
-    await until(
+    await whenObserved(
       () => view.source.facts().sources[STATUS]?.kind === "absent",
       "the source's first answer in the document",
     );
@@ -1291,7 +1292,7 @@ describe("a storage folder's watch", () => {
     const lost = r.providers.managedStorage.stats().lost;
     fs.rmSync(storage, { recursive: true });
     r.directories.change(storage, path.basename(storage));
-    await until(() => r.providers.managedStorage.stats().lost > lost, "the loss of the removed folder");
+    await eventually(() => r.providers.managedStorage.stats().lost > lost, "the loss of the removed folder");
     expect(fs.existsSync(storage)).toBe(false);
     r.fileEvents.notify({ kind: "period" });
     expect(fs.statSync(storage).isDirectory()).toBe(true);
@@ -1405,10 +1406,9 @@ describe("an installed plugin's storage", () => {
     expect(installFromRepo(repo, root(), "repo", host.home)).toEqual([
       { path: path.join(root(), "p", "plugin.json5"), placed: "replaced" },
     ]);
-    await until(
+    await eventually(
       () => entry.state.sources.get(STATUS) === installed,
       "the reload onto the installed folder",
-      10_000,
     );
     const view = viewOf(r, file);
     await answered(view);

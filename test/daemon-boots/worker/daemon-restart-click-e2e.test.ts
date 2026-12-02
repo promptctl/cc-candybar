@@ -16,7 +16,7 @@ import { listResolvablePaletteNames } from "../../../src/themes/policy";
 import type { TmuxHint } from "../../../src/tmux-hint";
 import { answeredEvents, saidOf, sendClick } from "../../../scripts/lib/daemon/requests";
 import { click, frameRequest, hookData, linkTo, render } from "../../helpers/daemon-e2e";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { environmentKey } from "../../../src/daemon/foundations/session-env";
 import { PROTOCOL_VERSION, URL_FRAME_VERSION } from "../../../src/daemon/foundations/protocol";
 import type { AsyncLaunchOpts } from "../../../src/proc/launcher";

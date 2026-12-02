@@ -4,7 +4,7 @@ import {
   fakeLauncher,
   type FakeLauncher,
 } from "../../../scripts/lib/draw-fixtures/fake-launcher";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { daemonClock } from "../../../src/host";
 import { exits } from "../../../src/proc/spawner-fake";
 import {
@@ -114,7 +114,7 @@ test("an upgraded host restores its old status layout while drawing the ordinary
             s.bin === "tmux" &&
             ["set-option", "source-file"].includes(s.args[2]!),
         );
-    await until(
+    await eventually(
       () =>
         writes().some(
           (s) => s.args[2] === "set-option" && s.args.includes(BINDING_OPTION),

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { hostOf } from "../scripts/lib/host";
-import { until } from "../scripts/lib/until";
+import { testAnswer } from "./helpers/test-end";
 import { worldOf } from "./helpers/host";
 import { heldClock } from "./helpers/held-clock";
 import { heldGrandchild } from "./helpers/held-grandchild";
@@ -326,22 +326,18 @@ describe("the statusline's client says which bundle is recorded", () => {
   // [LAW:verifiable-goals] The question's bound ends the whole command, so a
   // statusline that hangs leaves nothing it started running. The launch's
   // clock is held until the command's process is up, so the bound ends a
-  // process that exists; from then it runs a second a round.
+  // process that exists.
   test("a statusline that starts a process and hangs times out, and leaves nothing it started running", async () => {
     await using started = await heldGrandchild();
     const clock = heldClock(new Date());
     const { root, world, userFile } = machine(clock);
     writeJson(userFile, running(started.command));
     const asking = recordIfInstall(bundleIn(root, "checkout"), world);
-    let ended = false;
-    const end = () => (ended = true);
-    asking.then(end, end);
     await started.started();
-    await until(() => {
-      clock.advance(1_000);
-      return ended;
-    }, "the question to end");
-    const outcome = await asking;
+    // The statusline has installed its deadline and its descendant is alive.
+    // Run the command deadline at the instant its launcher scheduled it.
+    expect(clock.advanceNext(Infinity)).toBe(true);
+    const outcome = await testAnswer(asking, "the timed-out statusline command to finish");
     expect(recordingFails(outcome)).toBe(true);
     expect(recordingMessage(outcome)).toMatch(
       /and it did not say which bundle it runs: timed out after .+\.\n$/,

@@ -5,15 +5,12 @@ import path from "node:path";
 import { seedHostBundle } from "../../helpers/host-bundle";
 import { spawnCooldownPath } from "../../../src/daemon/paths";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
-import {
-  isConnectable,
-  sendDaemonRequest,
-} from "../../../scripts/lib/daemon/wire";
+import { isConnectable } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { hostOf } from "../../../scripts/lib/host";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { type TestDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { testDir } from "../../helpers/test-end";
-import { until } from "../../../scripts/lib/until";
+import { eventually, testDir } from "../../helpers/test-end";
 
 // [LAW:behavior-not-structure] A statusline client finds no host and starts
 // one, through the same spawn production takes: a real client process, a real
@@ -41,10 +38,9 @@ afterEach(async () => {
       v: PROTOCOL_VERSION,
       kind: "shutdown",
     });
-    await until(
+    await eventually(
       async () => !(await isConnectable(prepared.sockPath)),
       "the host's socket closing",
-      8_000,
     );
   }
 });
@@ -80,15 +76,14 @@ describe("a client that finds no host starts the one the install recorded", () =
 
     tick(worktree);
 
-    await until(
+    await eventually(
       () => isConnectable(prepared.sockPath),
       "the host the worktree's client started",
-      15_000,
     );
     // A bound socket is not yet a host that answers: ask until stats come back.
     let seen: unknown;
     let bundle: string | undefined;
-    await until(
+    await eventually(
       async () => {
         seen = await sendDaemonRequest(prepared.sockPath, {
           v: PROTOCOL_VERSION,
@@ -98,7 +93,6 @@ describe("a client that finds no host starts the one the install recorded", () =
         return bundle !== undefined;
       },
       () => `the host's stats; the last answer was ${JSON.stringify(seen)}`,
-      15_000,
     );
     expect(bundle).toBe(installed);
     expect(bundle).not.toBe(worktree);

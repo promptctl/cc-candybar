@@ -13,8 +13,7 @@ import type { RecordingEntry } from "../../../src/renderer-interface/recording";
 import { replayRecording } from "../../../src/renderer/replay";
 import { click, frameRequest, observePane, renderBody } from "../../helpers/daemon-e2e";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
-import { testDir } from "../../helpers/test-end";
+import { eventually, testDir } from "../../helpers/test-end";
 
 // This case runs a real daemon through two recorded sessions, a reload and a
 // replay: CI takes 21 to 33 s, past the suite's 30 s.
@@ -135,7 +134,10 @@ test("the running host records two independent renderer sessions for offline rep
   } finally {
     pane.close();
   }
-  await until(() => liveLog().includes(`feed sid="${namedSession}" closed`), "the closing pane's renderer diagnostic");
+  await eventually(
+    () => liveLog().includes(`feed sid="${namedSession}" closed`),
+    "the closing pane's renderer diagnostic",
+  );
 
   await command("record", "stop", "--renderer", "worktree");
   await command("record", "stop");
@@ -146,7 +148,7 @@ test("the running host records two independent renderer sessions for offline rep
 
   await command("record", "start", refusedCapture, "--renderer", "private");
   let current = "";
-  await until(async () => {
+  await eventually(async () => {
     current = textOf(await draw("recorded-private", privateConfig, "private"));
     return current.includes(`private=${ENV_VALUE}`);
   }, () => `the configured env variable in the live bar (${current})`);

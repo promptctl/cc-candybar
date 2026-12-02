@@ -35,7 +35,6 @@ import { FEED_PERIODS } from "../../../src/renderer/feeds";
 import * as sessionSources from "../../../src/renderer/session-source";
 import {
   followFrames,
-  SWITCHED_OFF_RETRY_MS,
 } from "../../../src/daemon/frame-follow";
 import {
   PROTOCOL_VERSION,
@@ -56,7 +55,7 @@ import {
   urlWriting,
   drawnLink,
 } from "../../helpers/daemon-e2e";
-import { sendDaemonRequest } from "../../../scripts/lib/daemon/wire";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { HANDOFF_BUTTON } from "../../../src/renderer/lane-handoff";
 import { linksOf } from "../../../src/click/read";
 import { decodeAnsi, Style } from "@promptctl/rich-js";
@@ -72,14 +71,16 @@ import { pageOf, viewerLink } from "../../helpers/diagnostics-viewer";
 import { barOf } from "../../helpers/drawn-frame";
 import { untilHeard } from "../../helpers/reload-signal";
 import { writeAtomic } from "../../../src/utils/atomic-write";
-import { until, type Condition } from "../../../scripts/lib/until";
-import { elapsedMs } from "../../../src/time";
 import {
-  loggedLines,
-  logLines,
-  renderEventsOf,
-  renderLines,
-} from "../../../scripts/lib/daemon/log";
+  atTestEnd,
+  eventually,
+  testAnswer,
+  testChanges,
+} from "../../helpers/test-end";
+import type { Condition } from "../../../scripts/lib/until";
+import { elapsedMs } from "../../../src/time";
+import { loggedLines, renderLines } from "../../helpers/logged-lines";
+import { logLines, renderEventsOf } from "../../../scripts/lib/daemon/log";
 import { drawRecords } from "../../helpers/renderers";
 import { POLLED } from "../../../src/config/settings-menu";
 import {
@@ -175,12 +176,13 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     during: (feed: {
       received: ReadonlyArray<Pushed>;
       elapsed: () => number;
-      waitFor: typeof until;
+      waitFor: ReturnType<typeof testChanges>["waitFor"];
       untilHeard: typeof untilHeard;
     }) => Promise<void>,
     lane: "pane" | "statusline" = "statusline",
   ): Promise<Pushed[]> {
     const frames: Pushed[] = [];
+    const changes = testChanges();
     const opened = Date.now();
     const elapsed = (): number => Date.now() - opened;
     let ended: Error | null = null;
@@ -189,7 +191,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         sockPath,
         sessionId,
         lane,
-        (resp) => frames.push({ at: elapsed(), resp }),
+        (resp) => {
+          frames.push({ at: elapsed(), resp });
+          changes.notify();
+        },
         (end) => {
           if (end.kind === "refused" && end.resp.code === "TIMEOUT")
             stream = open();
@@ -197,6 +202,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
             ended = new Error(
               `the stream ended before the test closed it: ${end.kind === "failed" ? end.error.message : JSON.stringify(end)}`,
             );
+          changes.notify();
         },
       );
     const live =
@@ -205,8 +211,11 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         if (ended !== null) throw ended;
         return reached();
       };
-    const waitFor: typeof until = (reached, what, budgetMs) =>
-      until(live(reached), what, budgetMs);
+    const waitFor: typeof changes.waitFor = (reached, what) =>
+      changes.waitFor(() => {
+        if (ended !== null) throw ended;
+        return reached();
+      }, what);
     const untilHeardLive: typeof untilHeard = (mutate, heard, what) =>
       untilHeard(mutate, live(heard), what);
     let stream = open();
@@ -646,7 +655,14 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const frames = await framesOf(
       "feed-early",
       async ({ received, waitFor }) => {
-        await sleep(200);
+        await eventually(
+          () => logLines(env).some((line) =>
+            line.includes('feed sid="feed-early" subscribed lane=statusline') &&
+            line.includes("view=N"),
+          ),
+          "the statusline subscription to be registered before the first render",
+        );
+        expect(received).toHaveLength(0);
         await render(sockPath, "feed-early", projectDir, {}, args("still"));
         await waitFor(() => received.length > 0, "the first render's frame");
       },
@@ -654,7 +670,6 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(bars(frames).map(textOf)).toEqual([
       expect.stringContaining("a still mark"),
     ]);
-    expect(frames[0]!.at).toBeGreaterThanOrEqual(200);
   });
 
   test("a moving bar in a pane nobody can see is drawn at the still rate", async () => {
@@ -668,18 +683,17 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const { clock } = daemon.daemon;
     let feeds = 0;
     let span = 0;
-    await framesOf("feed-unseen", async ({ waitFor }) => {
+    await framesOf("feed-unseen", async () => {
       // [LAW:no-ambient-temporal-coupling] Until the pane's server answers,
       // the pane counts as shown and its bar draws at the moving rate, so the
       // case waits for the answer, which is held before its line is logged.
       const server = `visibility socket=${JSON.stringify(tmux.socket)} `;
       const answers = (): string[] =>
         logLines(env).filter((l) => l.includes(server));
-      await waitFor(
+      await eventually(
         () => answers().some((l) => l.includes(server) && l.includes(" shown=-")),
         () =>
           `the pane's server saying it shows no pane; its lines:\n${answers().join("\n")}`,
-        10_000,
       );
       // [LAW:one-source-of-truth] The span is read on the daemon's clock, the
       // one its frames are spaced on, and opens before the count it is
@@ -687,10 +701,9 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       const from = clock.monotonic();
       const before = await feedStats();
       feeds = before.feeds;
-      await waitFor(
+      await eventually(
         async () => (await feedStats()).drawn - before.drawn >= 3,
         "three frames drawn once the pane is known unseen",
-        10_000,
       );
       span = elapsedMs(clock, from);
     });
@@ -741,19 +754,32 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       gestures: ["left", "ctrl+right", "hover"],
       hover,
     });
+    const changes = testChanges();
+    let ended: StreamEnd | undefined;
     const frames: Response[] = [];
     const stream = openFrameStream(
       sockPath,
       sid,
       lane,
-      (resp) => frames.push(resp),
-      () => {},
+      (resp) => {
+        frames.push(resp);
+        changes.notify();
+      },
+      (end) => {
+        ended = end;
+        changes.notify();
+      },
       owner(null),
     );
     try {
-      const shown = (text: string) => () =>
-        frames.some((resp) => plainOf(resp)?.includes(text) === true);
-      await until(shown("no hover on left ctrl+right hover"), "the owner's surface");
+      const shown = (text: string) => () => {
+        if (ended) throw Error(JSON.stringify(ended));
+        return frames.some((resp) => plainOf(resp)?.includes(text) === true);
+      };
+      await changes.waitFor(
+        shown("no hover on left ctrl+right hover"),
+        "the owner's surface",
+      );
       const refused = await sendDaemonRequest(
         sockPath,
         {
@@ -780,25 +806,27 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         5_000,
       );
       expect(reported).toMatchObject({ ok: true });
-      await until(shown("over copy on left ctrl+right hover"), "the hover");
+      await changes.waitFor(
+        shown("over copy on left ctrl+right hover"),
+        "the hover",
+      );
     } finally {
       stream.close();
     }
     // The owner's subscription ended: its report is refused, and the bar is
     // drawn for a link again.
-    await until(async () => {
-      const late = await sendDaemonRequest(
-        sockPath,
-        {
-          v: PROTOCOL_VERSION,
-          kind: "pointer",
-          sessionId: sid,
-          owner: owner("late"),
-        },
-        5_000,
-      );
-      return !late.ok;
-    }, "the owner's end");
+    await closedSummary(sid);
+    const late = await sendDaemonRequest(sockPath, {
+      v: PROTOCOL_VERSION,
+      kind: "pointer",
+      sessionId: sid,
+      owner: owner("late"),
+    });
+    expect(late).toMatchObject({
+      ok: false,
+      code: "BAD_REQUEST",
+      error: expect.stringContaining(`no owner "pane-a" follows session "${sid}"`),
+    });
     expect(textOf(await render(sockPath, sid, projectDir, {}, args("pointed")))).toContain(
       "no hover on left",
     );
@@ -840,24 +868,40 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
 
   // The lane toggles (candybar-animation-wbxz.81o.azo).
   const subscribeUntilEnd = (sessionId: string, lane: Lane) => {
+    const changes = testChanges();
     const frames: Response[] = [];
     let end: StreamEnd | null = null;
-    const ended = new Promise<StreamEnd>((resolve) =>
-      openFrameStream(
+    const ended = Promise.withResolvers<StreamEnd>();
+    const stream = openFrameStream(
         sockPath,
         sessionId,
         lane,
-        (resp) => frames.push(resp),
-        (e) => resolve((end = e)),
-      ),
+        (resp) => {
+          frames.push(resp);
+          changes.notify();
+        },
+        (e) => {
+          ended.resolve((end = e));
+          changes.notify();
+        },
     );
+    atTestEnd(`the ${lane} subscription for ${sessionId}`, () => stream.close());
     // The frames so far, or the stream's end, thrown, once it has ended.
     const live = (): ReadonlyArray<Response> => {
       if (end !== null)
         throw new Error(`the ${lane} stream ended: ${JSON.stringify(end)}`);
       return frames;
     };
-    return { frames, ended, live };
+    return {
+      frames,
+      live,
+      waitFor: changes.waitFor,
+      ended: () =>
+        testAnswer(
+          ended.promise,
+          `the remote end of the ${lane} subscription for ${sessionId}`,
+        ),
+    };
   };
   // A reader of the handoff line is told what the line is: still text, over a
   // bar that can move again once its button brings it back.
@@ -866,7 +910,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const body = renderBody(sid, projectDir, {}, args("handoffMoving"));
     await frameRequest(sockPath, body);
     const stream = subscribeUntilEnd(sid, "pane");
-    await until(() => stream.live().length > 0, "the stream's frame");
+    await stream.waitFor(() => stream.live().length > 0, "the stream's frame");
     const output = await ansiAnswer(sockPath, body);
     const frame = await frameRequest(sockPath, body);
     expect(textOf(frame)).toContain(HANDOFF_BUTTON);
@@ -880,7 +924,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       sockPath,
       linksOf(frame).find((l) => l.text.includes("⟲"))!.url,
     );
-    await stream.ended;
+    await stream.ended();
   });
 
   // The daemon log's lines for `sid`: its render events, and how each of its
@@ -918,7 +962,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       throw new Error(
         `expected a timeout for the expired draw: ${JSON.stringify(expired)}`,
       );
-    await until(
+    await eventually(
       () =>
         renderEvents(sid).some(
           (line) =>
@@ -933,7 +977,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       expect(event).toMatch(/ handoff=- /);
     // The stream draws the whole bar.
     const stream = subscribeUntilEnd(sid, "pane");
-    await until(() => stream.live().length > 0, "the stream's frame");
+    await stream.waitFor(() => stream.live().length > 0, "the stream's frame");
     expect(barText(stream.frames[0]!)).toEqual(
       expect.stringContaining("a handed-off mark"),
     );
@@ -964,7 +1008,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       textOf(await render(sockPath, sid, projectDir, {}, args("handoff"))),
     ).toContain("a handed-off mark");
     // The pane subscription ends once its preference is off.
-    expect(await stream.ended).toMatchObject({ kind: "refused" });
+    expect(await stream.ended()).toMatchObject({ kind: "refused" });
   });
 
   test("a height-blocked window measures the menu closing in the interactive statusline", async () => {
@@ -974,6 +1018,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await click(sockPath, linkTo(closed, "🍫"));
     const opened = await draw();
     expect(opened.rows.length).toBeGreaterThan(closed.rows.length);
+    const changes = testChanges();
     const heights: number[] = [];
     let end: StreamEnd | undefined;
     const measure = openFrameStream(
@@ -983,15 +1028,17 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       (response) => {
         const frame = frameOf(response);
         if (frame) heights.push(frame.rows.length);
+        changes.notify();
       },
       (reason) => {
         end = reason;
+        changes.notify();
       },
       "measure-window",
     );
     try {
       const waitForHeight = (height: number) =>
-        until(() => {
+        changes.waitFor(() => {
           if (end) throw new Error(JSON.stringify(end));
           return heights.at(-1) === height;
         }, `the window to receive ${height} rows`);
@@ -1033,14 +1080,14 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       textOf(await render(sockPath, sid, projectDir, {}, args("windowed"))),
     ).toContain("door shut");
     const stream = subscribeUntilEnd(sid, "window");
-    await until(() => stream.live().length > 0, "the window's frame");
+    await stream.waitFor(() => stream.live().length > 0, "the window's frame");
     // A window is pushed the Frame, not the ANSI.
     expect(stream.frames[0]).not.toHaveProperty("output");
     const first = frameOf(stream.frames[0]!)!;
     expect(textOf(first)).toContain("door shut");
     // The windowed door's actions are the toggle's.
     await click(sockPath, urlWriting(first, "face", "open", TOGGLE_CONFIG));
-    await until(
+    await stream.waitFor(
       () => stream.live().some((resp) => plainOf(resp)?.includes("door open")),
       "the clicked window",
     );
@@ -1060,7 +1107,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(
       textOf(await render(sockPath, sid, projectDir, {}, args("windowed"))),
     ).toContain("door open");
-    expect(await stream.ended).toMatchObject({
+    expect(await stream.ended()).toMatchObject({
       kind: "refused",
       resp: { code: "SWITCHED_OFF" },
     });
@@ -1073,7 +1120,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const sid = "feed-handoff-warned";
     await render(sockPath, sid, projectDir, {}, args("warned"));
     const stream = subscribeUntilEnd(sid, "pane");
-    await until(
+    await stream.waitFor(
       () => stream.live().some((f) => String(barText(f)).includes("⚠ 1")),
       "a stream frame carrying the indicator",
     );
@@ -1139,7 +1186,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await render(sockPath, "feed-off", projectDir, {}, args("off"));
     const before = await feedStats();
     const { frames, ended } = subscribeUntilEnd("feed-off", "statusline");
-    expect(await ended).toMatchObject({
+    expect(await ended()).toMatchObject({
       kind: "refused",
       resp: {
         ok: false,
@@ -1163,20 +1210,23 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const stream = subscribeUntilEnd("feed-lane", "statusline");
     // Another lane of the same session is still off.
     const pane = subscribeUntilEnd("feed-lane", "pane");
-    expect(await pane.ended).toMatchObject({
+    expect(await pane.ended()).toMatchObject({
       kind: "refused",
       resp: {
         code: "SWITCHED_OFF",
         error: expect.stringContaining("experimentalPane"),
       },
     });
-    await until(() => stream.live().length > 0, "the switched-on lane's frame");
+    await stream.waitFor(
+      () => stream.live().length > 0,
+      "the switched-on lane's frame",
+    );
     expect(stream.frames.map(barText)).toEqual([
       expect.stringContaining("an unswitched mark"),
     ]);
     // Switching it off wakes the feed, whose next frame ends the stream.
     await setState("feed-lane", "experimentalStatusline", "false");
-    expect(await stream.ended).toMatchObject({
+    expect(await stream.ended()).toMatchObject({
       kind: "refused",
       resp: { code: "SWITCHED_OFF" },
     });
@@ -1207,9 +1257,12 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       "the statusline feed enabled by the config reload",
     );
     const stream = subscribeUntilEnd(sid, "statusline");
-    await until(() => stream.live().length > 0, "the enabled feed's first frame");
+    await stream.waitFor(
+      () => stream.live().length > 0,
+      "the enabled feed's first frame",
+    );
     await setState(sid, "experimentalStatusline", "false");
-    expect(await stream.ended).toMatchObject({
+    expect(await stream.ended()).toMatchObject({
       kind: "refused",
       resp: { code: "SWITCHED_OFF" },
     });
@@ -1217,22 +1270,40 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
 
   test("a follower waits out a lane switched off and resumes the frames once it is on", async () => {
     await render(sockPath, "feed-follow", projectDir, {}, args("off"));
+    const changes = testChanges();
     const seen: string[] = [];
     let offs = 0;
-    const follower = followFrames(WORLD, sockPath, "feed-follow", "statusline", {
-      frame: (resp) => seen.push(String(barText(resp))),
-      off: () => offs++,
-      fault: (reason) => seen.push(`fault: ${reason}`),
-      exit: (reason) => seen.push(`exit: ${reason}`),
-    });
+    const follower = followFrames(
+      WORLD,
+      sockPath,
+      "feed-follow",
+      "statusline",
+      {
+        frame: (resp) => {
+          seen.push(String(barText(resp)));
+          changes.notify();
+        },
+        off: () => {
+          offs++;
+          changes.notify();
+        },
+        fault: (reason) => {
+          seen.push(`fault: ${reason}`);
+          changes.notify();
+        },
+        exit: (reason) => {
+          seen.push(`exit: ${reason}`);
+          changes.notify();
+        },
+      },
+    );
     try {
-      await until(() => offs > 0, "the lane switched off", 2000);
+      await changes.waitFor(() => offs > 0, "the lane switched off");
       expect(offs).toBe(1);
       await setState("feed-follow", "experimentalStatusline", "true");
-      await until(
+      await changes.waitFor(
         () => seen.length > 0,
         "a frame once the lane is on",
-        SWITCHED_OFF_RETRY_MS + 3000,
       );
       // The first frame resumed is the bar.
       expect(seen[0]).toEqual(expect.stringContaining("an unswitched mark"));
@@ -1274,7 +1345,6 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       await waitFor(
         () => received.some((f) => shows([f], "⚠ 1")),
         "a frame that counts the warning",
-        8000,
       );
     });
     // The session's list is every renderer's, so the lane may count what the
@@ -1298,8 +1368,8 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const before = await revision();
     const drawnBefore = (await feedStats()).drawn;
     let after = before;
-    const frames = await framesOf(sid, async () => {
-      await sleep(1500);
+    const frames = await framesOf(sid, async ({ received, waitFor }) => {
+      await waitFor(() => received.length > 0, "the first warning frame");
       // Read while the stream is open, so every frame drawn is counted.
       after = await revision();
     });
@@ -1371,7 +1441,6 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         await waitFor(
           () => hold(received).clearAt > 0,
           "a frame past the hold",
-          CLICK_ERROR_HOLD_S * 1000 + 10_000,
         );
       },
     );
@@ -1424,10 +1493,11 @@ test("a running pane recovers from a failed view on the next config edit", async
     });
   let daemon: InWorkerDaemon | undefined;
   let stream: FrameStream | undefined;
+  const changes = testChanges();
   const responses: Response[] = [];
   let ended: StreamEnd | undefined;
   const reaches = (predicate: (answer: Response) => boolean, name: string) =>
-    until(() => {
+    changes.waitFor(() => {
       if (ended !== undefined)
         throw new Error(`pane feed ended: ${JSON.stringify(ended)}`);
       return responses.some(predicate);
@@ -1449,9 +1519,13 @@ test("a running pane recovers from a failed view on the next config edit", async
       sockPath,
       sid,
       "pane",
-      (answer) => responses.push(answer),
+      (answer) => {
+        responses.push(answer);
+        changes.notify();
+      },
       (end) => {
         ended = end;
+        changes.notify();
       },
     );
     await reaches(shows("paneBefore"), "initial pane frame");
@@ -1468,7 +1542,7 @@ test("a running pane recovers from a failed view on the next config edit", async
     const drawnOf = async (): Promise<number> =>
       rendererStatsOf(await statsOf(running), MAIN_RENDERER).framesDrawn;
     const failedAt = await drawnOf();
-    await until(
+    await eventually(
       async () => (await drawnOf()) > failedAt,
       "another frame tick during the failure",
     );

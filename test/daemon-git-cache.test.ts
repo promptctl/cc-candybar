@@ -29,7 +29,7 @@ import { GitService } from "../src/daemon/cache/git-service";
 import { ABSENT, failed, ok, type Outcome } from "../src/utils/outcome";
 import { References } from "../src/utils/references";
 import { answered } from "../src/utils/reading";
-import { until } from "../scripts/lib/until";
+import { eventually } from "./helpers/test-end";
 import { untilHeard } from "./helpers/reload-signal";
 
 class StubGitService extends GitService {
@@ -1409,7 +1409,7 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
       // The worktree is removed and one of the same name added.
       fs.rmSync(gitDir, { recursive: true, force: true });
       create();
-      await until(
+      await eventually(
         () => counters.watchersOpened === 2,
         "the period's pass rebound the watch",
       );
@@ -1482,7 +1482,7 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
       // passes over the gap number one or more; every one keeps the watch.
       fs.rmSync(gitDir, { recursive: true, force: true });
       svc.changed(repo);
-      await until(() => passes(logs).length >= 2, "the pass over the gap");
+      await eventually(() => passes(logs).length >= 2, "the pass over the gap");
       expect(new Set(watchMoves())).toEqual(new Set(["kept"]));
       expect(counters).toEqual({
         watchersOpened: 1,
@@ -1496,7 +1496,7 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
 
       create();
       svc.changed(repo);
-      await until(
+      await eventually(
         () => watchMoves().includes("rebound"),
         "the pass after the re-add",
       );
@@ -1532,7 +1532,7 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
     try {
       const outcome = await gitOf(svc, new References(), repo);
       expect(outcome.kind).toBe("ok");
-      await until(() => passes(logs).length >= 2, "a period pass landed");
+      await eventually(() => passes(logs).length >= 2, "a period pass landed");
       expect(logs.some((l) => l.startsWith("git refresh threw"))).toBe(false);
       expect(passes(logs)[0]).toMatch(/ watch=kept /);
       // The refs tree under it is refused, on every platform.

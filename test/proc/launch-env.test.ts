@@ -19,7 +19,7 @@ import {
 import { systemSpawner, type Spawner } from "../../src/proc/spawner";
 import { REPOSITORY_SCOPED_ENV } from "../../src/repository-cli";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import { until } from "../../scripts/lib/until";
+import { eventually, testChanges } from "../helpers/test-end";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-launch-env-"));
 afterAll(() => fs.rmSync(scratch, { recursive: true, force: true }));
@@ -131,7 +131,7 @@ describe("a child that inherits its owner's environment", () => {
           category: "daemon-spawn",
         }).ok,
       ).toBe(true);
-      await until(() => fs.existsSync(out), "the detached child's record");
+      await eventually(() => fs.existsSync(out), "the detached child's record");
       const env = parsed(fs.readFileSync(out, "utf8"));
       expect(scoped(env)).toEqual([]);
       expect(env.KEPT).toBe("kept");
@@ -150,7 +150,7 @@ describe("a child that inherits its owner's environment", () => {
       );
       if (!job.ok) throw new Error(`job refused: ${job.error}`);
       job.release();
-      await until(() => fs.existsSync(files.status), "the job's verdict");
+      await eventually(() => fs.existsSync(files.status), "the job's verdict");
       const env = parsed(fs.readFileSync(files.stdout, "utf8"));
       expect(scoped(env)).toEqual([]);
       expect(env.KEPT).toBe("kept");
@@ -158,15 +158,22 @@ describe("a child that inherits its owner's environment", () => {
 
   it("lacks them by launchChannel", () =>
     withLauncher(async (launcher) => {
+      const output = testChanges();
       let said = "";
       const channel = launcher.launchChannel({
         ...OWNER_CONTEXT,
         ...printsEnv(),
         category: "renderer",
-        heard: { stdout: (text) => (said += text), stderr: () => {} },
+        heard: {
+          stdout: (text) => {
+            said += text;
+            output.notify();
+          },
+          stderr: () => {},
+        },
       });
       expect(await channel.ended).toMatchObject({ ok: true });
-      await until(() => said.endsWith("}"), "the channel's print");
+      await output.waitFor(() => said.endsWith("}"), "the channel's print");
       const env = parsed(said);
       expect(scoped(env)).toEqual([]);
       expect(env.KEPT).toBe("kept");

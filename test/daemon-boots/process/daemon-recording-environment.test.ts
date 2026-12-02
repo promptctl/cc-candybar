@@ -10,8 +10,7 @@ import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
 } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
-import { testDir } from "../../helpers/test-end";
+import { eventually, testDir } from "../../helpers/test-end";
 
 const exec = promisify(execFile);
 const BUNDLE = path.resolve("dist/index.mjs");
@@ -108,7 +107,7 @@ test("the running host refuses shell stdout and stderr derived from an environme
   const safe = host.config("absent", source("printf 'exposed no environment'"));
   const saved = await host.open("absent");
   // The source's first run may still be on its way when the bar draws.
-  await until(
+  await eventually(
     async () =>
       textOf(await host.draw("absent", safe, {})).includes(
         "exposed no environment",
@@ -142,7 +141,7 @@ test("the running host refuses shell stdout and stderr derived from an environme
   expect(
     textOf(await host.draw("stderr", failed, { [VARIABLE]: ENV_VALUE })),
   ).toContain("source=");
-  await until(
+  await eventually(
     () => host.logged(`source-stderr:${DERIVED}`),
     "the shell source's live failure",
   );
@@ -164,7 +163,7 @@ test("failed action stderr is refused live, after persistence, and after a rende
   };
   const live = await host.open(name);
   await startClick(name, config);
-  await until(
+  await eventually(
     async () => textOf(await host.draw(name, config, env)).includes("⚠"),
     "the failed action reaching the live renderer",
   );
@@ -183,13 +182,13 @@ test("failed action stderr is refused live, after persistence, and after a rende
   const script = `/usr/bin/touch '${started}'; read value < '${fifo}'; ${failAfterReadingEnvironment}`;
   const delayed = host.config("outlived", failure(script));
   await startClick("outlived", delayed);
-  await until(
+  await eventually(
     () => fs.existsSync(started),
     "the original worker's action reaching its barrier",
   );
   const replacement = await host.open("outlived");
   await host.draw("outlived", delayed, env);
-  await until(() => {
+  await eventually(() => {
     let fd: number;
     try {
       fd = fs.openSync(fifo, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK);
@@ -204,7 +203,7 @@ test("failed action stderr is refused live, after persistence, and after a rende
     }
     return true;
   }, "the original action still waiting on its barrier");
-  await until(
+  await eventually(
     async () => textOf(await host.draw("outlived", delayed, env)).includes("⚠"),
     "the orphaned action failure on the replacement's statusline",
   );

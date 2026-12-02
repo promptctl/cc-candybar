@@ -25,9 +25,9 @@ import {
   viewerLink,
 } from "../../helpers/diagnostics-viewer";
 import { effectsOf } from "../../helpers/click";
-import { renderLines } from "../../../scripts/lib/daemon/log";
+import { renderLines } from "../../helpers/logged-lines";
 import { drawRecords } from "../../helpers/renderers";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { SETTINGS_ANCHOR } from "../../../src/config/settings-menu";
 import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../../src/config/disclosure";
 
@@ -151,7 +151,7 @@ describe("a config that cannot be drawn as written", () => {
     expect(pageOf(shown).position).toBe("2/2");
     expect(pageOf(shown).text).toContain('"transcript_path"');
     writeFileSync(a[2]!, declare("transcript_path"));
-    await until(
+    await eventually(
       async () => pageOf(await draw()).position === "1/1",
       "the fixed file's reload",
     );

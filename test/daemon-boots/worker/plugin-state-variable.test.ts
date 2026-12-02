@@ -10,7 +10,7 @@ import path from "node:path";
 import { textOf } from "../../../src/render/frame";
 import { startBar, type Bar } from "../../../scripts/lib/drive-bar";
 import { startBarDaemon } from "../../helpers/in-worker-daemon";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 import { WORKER_SHELL } from "../../helpers/session-environment";
 
 let dir: string;
@@ -66,7 +66,7 @@ describe("a plugin segment's state variable", () => {
     // render may still show the empty document.
     const started = bar;
     let closed = "";
-    await until(
+    await eventually(
       async () => (closed = textOf(await started.render())).includes("n-1"),
       () => `the bar showing n-1; last:\n${closed}`,
     );

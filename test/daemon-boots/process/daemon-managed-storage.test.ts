@@ -14,8 +14,12 @@ import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { logLines } from "../../../scripts/lib/daemon/log";
 import { TEST_ENV } from "../../helpers/session-environment";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
-import { atTestEnd, testDir } from "../../helpers/test-end";
+import {
+  eventually,
+  testChanges,
+  atTestEnd,
+  testDir,
+} from "../../helpers/test-end";
 import { readProbe, readsOf } from "../../helpers/daemon-read-probe";
 import { untilHeard } from "../../helpers/reload-signal";
 
@@ -34,12 +38,14 @@ async function rendererBootGate(entry: string, bundle: string, socket: string) {
      await import(${JSON.stringify(pathToFileURL(bundle).href)});`,
   );
   let open = true;
+  const changes = testChanges();
   const waiting = new Set<net.Socket>();
   const server = net.createServer((child) => {
     child.on("error", () => child.destroy());
     if (open) child.end("1");
     else {
       waiting.add(child);
+      changes.notify();
       child.once("close", () => void waiting.delete(child));
     }
   });
@@ -58,7 +64,11 @@ async function rendererBootGate(entry: string, bundle: string, socket: string) {
   );
   return {
     hold: () => void (open = false),
-    held: () => waiting.size > 0,
+    held: () =>
+      changes.waitFor(
+        () => waiting.size > 0,
+        "the replacement child to wait at the boot gate",
+      ),
     release: () => {
       open = true;
       for (const child of waiting) child.end("1");
@@ -177,13 +187,14 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
         }),
       };
       await frameRequest(isolated.sockPath, request);
-      await until(
+      await eventually(
         () => fs.existsSync(folder),
         "the host to provision plugin storage",
       );
     }
 
     // From here on both views are driven by real subscriptions and writes.
+    const feeds = testChanges();
     const follow = (session: string) => {
       const frames = new Set<string>();
       let ended: StreamEnd | undefined;
@@ -198,10 +209,12 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
             typeof frame.output === "string"
           ) {
             frames.add(decodeAnsi(frame.output).plain);
+            feeds.notify();
           }
         },
         (reason) => {
           ended = reason;
+          feeds.notify();
         },
       );
       stopFeeds.push(() => stream.close());
@@ -236,7 +249,7 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     if (configAtRestart === "invalid") {
       const since = log().length;
       fs.writeFileSync(config(worktree), "{ invalid:");
-      await until(
+      await eventually(
         () =>
           log()
             .slice(since)
@@ -249,7 +262,7 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
         "the live worktree to report its invalid config",
       );
       write(worktree, "last good before restart");
-      await until(
+      await feeds.waitFor(
         () => namedFeed("last good before restart"),
         "the retained plugin to draw after the load error",
       );
@@ -267,7 +280,7 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     }
     gate.hold();
     process.kill(pid, "SIGKILL");
-    await until(
+    await eventually(
       () =>
         log().some((line) =>
           line.includes("renderer worktree[1] killed by SIGKILL"),
@@ -277,7 +290,7 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     const duringRestart = () => log().slice(before.length);
     for (const session of [primary, worktree])
       write(session, `changed ${session}`);
-    await until(
+    await eventually(
       () => {
         const log = duringRestart();
         return (
@@ -287,9 +300,8 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
         );
       },
       "both managed files refreshed before the replacement boots",
-      8_000,
     );
-    await until(gate.held, "the replacement child to wait at the boot gate");
+    await gate.held();
     const beforeBoot = duringRestart();
     expect(reads(beforeBoot, worktree)).toHaveLength(1);
     expect(reads(beforeBoot, primary)).toHaveLength(1);
@@ -299,10 +311,9 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
       ),
     ).toBe(false);
     gate.release();
-    await until(
+    await feeds.waitFor(
       () => namedFeed(`changed ${worktree}`),
       "the restarted renderer to push the managed value without a new request",
-      8_000,
     );
     const recovered = log();
     // Both renderer processes inherit the same probe. Every physical read
@@ -323,25 +334,23 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     expect(watches(recovered, "closed")).toHaveLength(0);
 
     configure(worktree, false);
-    await until(
+    await eventually(
       () =>
         namedFeed(`removed ${worktree}`) &&
         declares(log().slice(recovered.length), worktree).some(
           (line) => Number(fieldOf(line, "released")) > 0,
         ),
       "the named renderer to drop its managed source",
-      8_000,
     );
     const remaining = log();
     expect(watches(remaining, "closed")).toHaveLength(0);
     const beforeWrite = readsOf(ioLog).length;
     write(primary, "remaining consumer");
-    await until(
+    await eventually(
       () =>
         mainFeed("remaining consumer") &&
         reads(log().slice(remaining.length), primary).length > 0,
       "the primary feed to observe a new atomic write after its sibling leaves",
-      8_000,
     );
     expect(reads(log().slice(remaining.length), primary)).toHaveLength(1);
 
@@ -353,12 +362,11 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
       },
     ]);
     configure(primary, false);
-    await until(
+    await eventually(
       () =>
         mainFeed(`removed ${primary}`) &&
         watches(log(), "closed").length >= 1,
       "the last consumer to release its one managed watch",
-      8_000,
     );
     const final = log();
     expect(watches(final, "opened")).toHaveLength(1);

@@ -29,7 +29,7 @@ import {
   type InWorkerDaemon,
 } from "../../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
-import { until } from "../../../scripts/lib/until";
+import { eventually } from "../../helpers/test-end";
 
 jest.setTimeout(90_000);
 
@@ -235,7 +235,7 @@ describe("a stale pick and the domain that returns", () => {
         );
 
         declareVapor(rig.userFile);
-        await until(
+        await eventually(
           async () =>
             textOf(await render(rig.daemon, UNSAVED, rig.project)).includes(
               "STYLE=vapor",

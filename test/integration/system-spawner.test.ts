@@ -23,7 +23,7 @@ function script(b: Behaviour): string {
 
 spawnerContract("the system spawner", () => ({
   spawner: systemSpawner,
+  monotonic: () => performance.now(),
   realise: (b): Program => ({ bin: "/bin/sh", args: ["-c", script(b)] }),
   missing: { bin: "/nonexistent/spawner-contract-program", args: [] },
-  settle: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }));

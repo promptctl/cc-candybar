@@ -40,7 +40,7 @@ import {
   readDiagnostics,
   type ViewerPage,
 } from "../../helpers/diagnostics-viewer";
-import { loggedWhen } from "../../../scripts/lib/daemon/log";
+import { loggedWhen } from "../../helpers/logged-lines";
 import { valueOf } from "../../../src/utils/logfmt";
 
 jest.setTimeout(60_000);

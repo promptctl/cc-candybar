@@ -68,7 +68,9 @@ import {
 } from "./helpers/click";
 import { TEST_LINK_KEY, TEST_SIGNER } from "./helpers/link-signer";
 import { heardRequest } from "./helpers/click";
-import { throughout, until } from "../scripts/lib/until";
+import { whenObserved } from "./helpers/observed-value";
+import { eventually, testAnswer } from "./helpers/test-end";
+import { throughout } from "../scripts/lib/until";
 import { textOf } from "../src/render/frame";
 import { publishingFrames } from "../src/daemon/foundations/frame-publication";
 import { stateDir } from "../src/daemon/paths";
@@ -346,7 +348,7 @@ async function answered(
   view: SessionView<SessionSource>,
   name: string,
 ): Promise<void> {
-  await until(
+  await whenObserved(
     () => view.source.facts().sources[name]?.kind !== "pending",
     `${name}'s first read`,
   );
@@ -369,7 +371,7 @@ async function writeUntilRead(
   fs.writeFileSync(tmp, JSON.stringify(doc));
   fs.renameSync(tmp, path.join(folder, `${sid}.json`));
   rig.directoryEvents.change(folder, `${sid}.json`);
-  await until(read, `${name}'s write being read`);
+  await eventually(read, `${name}'s write being read`);
 }
 
 // The run link a draw made: its URL and what it carries.
@@ -810,7 +812,7 @@ describe("a click on a run link", () => {
     );
 
     program.exit();
-    await until(
+    await eventually(
       () => draw(view).text.includes("home=/h/new"),
       "the program's write",
     );
@@ -828,10 +830,9 @@ describe("a click on a run link", () => {
       }),
       running(r),
     );
-    await until(
+    await eventually(
       () => draw(view).text.includes("home=/h/new"),
       "the program's write",
-      10_000,
     );
     expect(r.runs.stats()).toMatchObject({ started: 1, running: 0, failed: 0 });
     expect(lastClickError(r.sessionState, SID)).toBeNull();
@@ -851,7 +852,7 @@ describe("a click on a run link", () => {
     // The run's one line comes once it has ended, its sources resumed.
     const line =
       /^info act kind=run sid=s1 id=\d+ outcome=ok — run plugins\.p\.go: program=\.\/write\.sh ended=ok exit=0 took=\d+ refreshed=plugins\.p\.status$/;
-    await until(() => r.lines.some((l) => line.test(l)), "the run's line");
+    await eventually(() => r.lines.some((l) => line.test(l)), "the run's line");
   });
 });
 
@@ -919,8 +920,9 @@ describe("the run owner", () => {
     const o = owner();
     const ended = o.runs.start(o.run(`echo "  it broke  " >&2; exit 3`));
     expect(o.held).toEqual([`supersede /s ${SID}`]);
-    await until(() => o.runs.stats().running === 0, "the run's end");
-    const { outcome } = await ended;
+    const result = await testAnswer(ended, "the run's end");
+    expect(o.runs.stats().running).toBe(0);
+    const { outcome } = result;
     expect(outcome).toMatchObject({
       kind: "failed",
       reason: "exited with code 3: it broke",
@@ -932,7 +934,7 @@ describe("the run owner", () => {
       failed: 1,
       timedOut: 0,
     });
-    expect((await ended).said).toMatch(
+    expect(result.said).toMatch(
       /^program=\/bin\/sh ended=exit exit=3 took=\d+ refreshed=plugins\.p\.status — exited with code 3: it broke$/,
     );
   });
@@ -940,8 +942,9 @@ describe("the run owner", () => {
   test("a non-zero exit that says nothing fails with the reason", async () => {
     const o = owner();
     const ended = o.runs.start(o.run("exit 4"));
-    await until(() => o.runs.stats().running === 0, "the run's end");
-    expect((await ended).outcome).toEqual({
+    const result = await testAnswer(ended, "the run's end");
+    expect(o.runs.stats().running).toBe(0);
+    expect(result.outcome).toEqual({
       kind: "failed",
       reason: "exited with code 4",
     });
@@ -950,8 +953,9 @@ describe("the run owner", () => {
   test("a timeout fails with the reason, resumes its sources, and counts as timed out", async () => {
     const o = owner(200);
     const ended = o.runs.start(o.run("sleep 5"));
-    await until(() => o.runs.stats().running === 0, "the timeout");
-    expect((await ended).outcome).toEqual({
+    const result = await testAnswer(ended, "the timeout");
+    expect(o.runs.stats().running).toBe(0);
+    expect(result.outcome).toEqual({
       kind: "failed",
       reason: "timed out after 0.2 s",
     });
@@ -961,20 +965,21 @@ describe("the run owner", () => {
       failed: 0,
       timedOut: 1,
     });
-    expect((await ended).said).toContain("ended=timeout");
+    expect(result.said).toContain("ended=timeout");
   });
 
   test("a program that floods its output fails with the limit, not the flood, and counts as failed", async () => {
     const o = owner();
     const ended = o.runs.start(o.run("yes >&2"));
-    await until(() => o.runs.stats().running === 0, "the flood's end");
-    expect((await ended).outcome).toEqual({
+    const result = await testAnswer(ended, "the flood's end");
+    expect(o.runs.stats().running).toBe(0);
+    expect(result.outcome).toEqual({
       kind: "failed",
       reason: `output exceeded ${MAX_CAPTURED_BYTES} bytes`,
     });
     expect(o.held).toContain(`resume /s ${SID}`);
     expect(o.runs.stats()).toMatchObject({ failed: 1, timedOut: 0 });
-    expect((await ended).said).toContain("ended=output-limit");
+    expect(result.said).toContain("ended=output-limit");
   });
 
   test("a run its launcher ended for a failed pipe fails with the pipe's error, not its cut-short words", async () => {
@@ -988,13 +993,14 @@ describe("the run owner", () => {
       error: "a pipe failed to read: EIO",
     }));
     const ended = o.runs.start(o.run(""));
-    await until(() => o.runs.stats().running === 0, "the run's end");
-    expect((await ended).outcome).toEqual({
+    const result = await testAnswer(ended, "the run's end");
+    expect(o.runs.stats().running).toBe(0);
+    expect(result.outcome).toEqual({
       kind: "failed",
       reason: "a pipe failed to read: EIO",
     });
     expect(o.runs.stats()).toMatchObject({ failed: 1 });
-    expect((await ended).said).toContain("ended=pipe");
+    expect(result.said).toContain("ended=pipe");
   });
 
   test("a program that cannot start fails saying why, and counts as failed", async () => {
@@ -1004,14 +1010,15 @@ describe("the run owner", () => {
       program: "./no-such-program",
       args: [],
     });
-    await until(() => o.runs.stats().running === 0, "the failed launch");
-    expect((await ended).outcome).toEqual({
+    const result = await testAnswer(ended, "the failed launch");
+    expect(o.runs.stats().running).toBe(0);
+    expect(result.outcome).toEqual({
       kind: "failed",
       reason: expect.stringMatching(/ENOENT/),
     });
     expect(o.held).toContain(`resume /s ${SID}`);
     expect(o.runs.stats()).toMatchObject({ failed: 1 });
-    expect((await ended).said).toContain(
+    expect(result.said).toContain(
       "program=./no-such-program ended=launch exit=-",
     );
   });
@@ -1021,10 +1028,11 @@ describe("the run owner", () => {
     const ended = o.runs.start(o.run("sleep 30"));
     expect(o.runs.stats().running).toBe(1);
     o.runs.close();
-    await until(() => o.runs.stats().running === 0, "the aborted run's end");
+    const result = await testAnswer(ended, "the aborted run's end");
+    expect(o.runs.stats().running).toBe(0);
     expect(o.held).toEqual([`supersede /s ${SID}`, `resume /s ${SID}`]);
-    expect((await ended).said).toContain("ended=aborted");
-    expect((await ended).outcome).toEqual({
+    expect(result.said).toContain("ended=aborted");
+    expect(result.outcome).toEqual({
       kind: "closing",
       reason: "the daemon closed under it",
     });

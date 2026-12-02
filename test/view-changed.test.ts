@@ -19,7 +19,8 @@ import { WatcherRegistry } from "../src/daemon/cache/watchers";
 import { SessionState } from "../src/renderer/session-state";
 import { viewFacts } from "../scripts/lib/draw-fixtures/view-facts";
 import { writeAtomic } from "../src/utils/atomic-write";
-import { until } from "../scripts/lib/until";
+import { whenObserved } from "./helpers/observed-value";
+
 import { stateDir } from "../src/daemon/paths";
 import { bareGates } from "./helpers/gates";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
@@ -127,7 +128,7 @@ test("a view says so as it opens, once per session", () => {
 test("a source re-read that finds what it stored wakes nothing; a new value wakes once", async () => {
   const { status, changed, open } = setUp();
   using reference = open("s");
-  await until(
+  await whenObserved(
     () => reference.view.store.stored("status") === "green",
     "the source's first read",
   );
@@ -138,7 +139,7 @@ test("a source re-read that finds what it stored wakes nothing; a new value wake
   await sleep(1000);
   expect(changed).toHaveLength(settled);
   writeAtomic(status, "red");
-  await until(
+  await whenObserved(
     () => reference.view.store.stored("status") === "red",
     "the new value",
   );
@@ -166,7 +167,7 @@ test("a reload names the sessions that drew from its entry, whether or not it lo
 test("a view a reload retired says nothing more while a render still references it", async () => {
   const { status, changed, writeConfig, reload, open } = setUp();
   using old = open("s");
-  await until(
+  await whenObserved(
     () => old.view.store.stored("status") === "green",
     "the first read",
   );
@@ -177,14 +178,14 @@ test("a view a reload retired says nothing more while a render still references 
   reload();
   using now = open("s");
   expect(now.view).not.toBe(old.view);
-  await until(
+  await whenObserved(
     () => now.view.store.stored("status") === "green",
     "the successor's first read",
   );
   await sleep(200);
   const settled = changed.length;
   writeAtomic(status, "red");
-  await until(
+  await whenObserved(
     () =>
       old.view.store.stored("status") === "red" &&
       now.view.store.stored("status") === "red",
