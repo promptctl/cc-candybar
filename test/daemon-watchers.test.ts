@@ -1205,15 +1205,17 @@ class StubInner extends GitService {
   }
 }
 
-// Pack the ref before opening the watch. Checking it out then changes HEAD,
-// while the first write to the loose ref comes from the final update-ref.
+// Seed this fresh repository with a packed ref. Creating a loose ref and then
+// packing it can leave a native event for its path queued before the watch
+// opens. Here the final update-ref is the first writer of that path.
 async function hearsRefOnlyMove(workingDir: string, branch: string): Promise<void> {
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: workingDir, encoding: "utf8" }).trim();
   const tip = git("rev-parse", "HEAD");
   const parent = git("rev-parse", "HEAD~1");
-  git("branch", branch, tip);
-  git("pack-refs", "--all");
+  const packed = path.resolve(workingDir, git("rev-parse", "--git-path", "packed-refs"));
+  fs.writeFileSync(packed, `${tip} refs/heads/${branch}\n`, { flag: "wx" });
+  expect(git("rev-parse", branch)).toBe(tip);
   const heads = fs.realpathSync(path.resolve(workingDir, git("rev-parse", "--git-path", "refs/heads")));
   const looseRef = path.join(heads, branch);
   expect(fs.existsSync(path.dirname(looseRef))).toBe(false);
