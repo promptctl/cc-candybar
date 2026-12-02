@@ -24,6 +24,11 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "panel",
     }
     receiver = stacking
     stacking.attach(to: target)
+    // The parent owns the write end, including when a test timeout kills it.
+    DispatchQueue.global().async {
+        _ = FileHandle.standardInput.readDataToEndOfFile()
+        exit(0)
+    }
     withExtendedLifetime(stacking) { app.run() }
 }
 
@@ -45,6 +50,7 @@ func checkStacking(helper: URL) throws {
         let child = Process()
         child.executableURL = helper
         child.arguments = ["panel", String(targetID)]
+        child.standardInput = Pipe()
         try child.run()
         helpers.append(child)
     }
