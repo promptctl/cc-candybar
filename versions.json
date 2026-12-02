@@ -4,15 +4,22 @@
     {
       "version": "pr-1021",
       "ref": "refs/pull/1021/merge",
-      "sha": "9ee6379906c66bfd7fceccc0fbb26e2bdbcfde6a",
-      "timestamp": "2026-12-02T21:10:34.382Z",
+      "sha": "4dc233382c2d4260f8feff1943dcc806b5870cdf",
+      "timestamp": "2026-12-02T21:14:30.256Z",
       "commits": [
         {
-          "sha": "9ee6379906c66bfd7fceccc0fbb26e2bdbcfde6a",
+          "sha": "4dc233382c2d4260f8feff1943dcc806b5870cdf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T21:09:19Z",
-          "message": "Merge 4d47113d7a9c8c13af6f182f4a719b10edc18441 into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
+          "timestamp": "2026-12-02T21:13:12Z",
+          "message": "Merge bbc5893acecfa3ff9639f9d59c2594d1e619247a into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
+        },
+        {
+          "sha": "bbc5893acecfa3ff9639f9d59c2594d1e619247a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:12:58-07:00",
+          "message": "Release request cancellation when the client receives its reply\n"
         },
         {
           "sha": "4d47113d7a9c8c13af6f182f4a719b10edc18441",
