@@ -1,3 +1,9 @@
+## [1.247.1](https://github.com/promptctl/cc-candybar/compare/v1.247.0...v1.247.1) (2026-12-02)
+
+### Bug Fixes
+
+* require sources to share the daemon refresh ledger ([#1025](https://github.com/promptctl/cc-candybar/issues/1025)) ([ead687b](https://github.com/promptctl/cc-candybar/commit/ead687b81ea1850fc9e66a6141a160bc150595a2))
+
 ## [1.247.0](https://github.com/promptctl/cc-candybar/compare/v1.246.7...v1.247.0) (2026-12-02)
 
 ### Features
