@@ -16,12 +16,16 @@ class FixtureEnvironment extends TestEnvironment {
     );
     this.testEnds = testEnds();
     this.hookWaits = new AsyncLocalStorage();
-    this.sharedHooks = new Map();
+    this.activeHooks = new Map();
     this.setupFailures = new Map();
     this.global.releaseTestFixture = this.testEnds.atFileEnd;
     this.global.testEnds = {
-      untilTestEnds: (test, wait, what) =>
-        (this.hookWaits.getStore() ?? this.testEnds).untilTestEnds(test, wait, what),
+      untilTestEnds: (test, wait, what) => {
+        const hook = this.hookWaits.getStore();
+        return hook
+          ? hook.untilTestEnds(undefined, wait, what)
+          : this.testEnds.untilTestEnds(test, wait, what);
+      },
       atTestEnd: this.testEnds.atTestEnd,
     };
   }
@@ -34,27 +38,32 @@ class FixtureEnvironment extends TestEnvironment {
     // The file's own end is bounded as circus bounds its tests, by the
     // timeout circus holds when the file's run ends.
     this.testTimeout = state.testTimeout;
-    // A shared hook owns waits only while it runs. Fixtures it successfully
-    // creates are still released at file end. A timed-out callback keeps its
-    // original scope through any later asynchronous work.
+    // Each hook owns its waits. Fixtures keep their test or file lifetime.
+    // A timed-out callback keeps its original scope in later async work.
     const hook = event.hook;
-    if (hook && (hook.type === "beforeAll" || hook.type === "afterAll")) {
+    if (hook) {
       if (event.name === "hook_start") {
-        const scope = testEnds(`the ${hook.type} hook of "${hook.parent.name}"`);
-        this.sharedHooks.set(hook, { scope, fn: hook.fn });
+        const scope = testEnds(
+          `the ${hook.type} hook of "${hook.parent.name}"`,
+        );
+        this.activeHooks.set(hook, { scope, fn: hook.fn });
         // Preserve arity for callback-style Jest hooks.
         hook.fn = new Proxy(hook.fn, {
           apply: (fn, receiver, args) =>
             this.hookWaits.run(scope, () => Reflect.apply(fn, receiver, args)),
         });
-      } else if (event.name === "hook_failure" || event.name === "hook_success") {
-        const { scope, fn } = this.sharedHooks.get(hook);
-        this.sharedHooks.delete(hook);
+      } else if (
+        event.name === "hook_failure" ||
+        event.name === "hook_success"
+      ) {
+        const { scope, fn } = this.activeHooks.get(hook);
+        this.activeHooks.delete(hook);
         hook.fn = fn;
         const failed = await scope.close(hook.timeout || state.testTimeout);
         if (failed.length) {
           const error = new Error(failed.join("\n"));
-          if (hook.type === "afterAll") state.unhandledErrors.push(error);
+          if (event.test) event.test.errors.push(error);
+          else if (hook.type === "afterAll") state.unhandledErrors.push(error);
           else {
             const failures = this.setupFailures.get(hook.parent) ?? [];
             failures.push(error);

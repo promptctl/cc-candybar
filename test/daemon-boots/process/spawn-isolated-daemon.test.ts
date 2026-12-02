@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import net from "node:net";
 import { once } from "node:events";
+import { beforeEnd } from "../../../scripts/lib/before-end";
 import { startDaemonWithEnv } from "../../../scripts/lib/daemon/isolated";
 import { fromThePool } from "../../helpers/spawn-test-daemon";
 import { untilTestEnds } from "../../helpers/test-end";
@@ -114,15 +115,26 @@ test("ending startup closes the unanswered stats connection and releases the chi
       ])) as [net.Socket];
       try {
         await once(sock, "data", { signal: bound });
-        const closed = once(sock, "close", { signal: owner });
+        // A peer closing with an unread reply can reset this side on Linux.
+        // In either case the close event proves the connection actually ended.
+        let peerError: NodeJS.ErrnoException | undefined;
+        sock.on("error", (error) => {
+          peerError = error;
+        });
+        const closed = new Promise<void>((resolve) =>
+          sock.once("close", () => resolve()),
+        );
         // Both actions run in this turn. The client can read the reply only
         // after its owner has stopped waiting.
         sock.write(encodeFrame({ ok: true, output: "" }));
         end.abort(new Error("the owner ended during stats"));
-        await expect(starting).rejects.toThrow(
-          /bound .+ but never answered a stats round trip/,
-        );
-        await closed;
+        await Promise.all([
+          expect(starting).rejects.toThrow(
+            /bound .+ but never answered a stats round trip/,
+          ),
+          beforeEnd(closed, owner),
+        ]);
+        if (peerError) expect(peerError.code).toBe("ECONNRESET");
         expect(released).toBe(true);
       } finally {
         end.abort();

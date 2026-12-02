@@ -24,7 +24,11 @@ export const REPLY_BUDGET_MS = 5000;
 // daemon writes, and the clock its clients state a deadline on. `req` stays
 // loosely typed: the wire is untrusted JSON from the caller's perspective too.
 export interface DaemonEndpoint {
-  send(req: Record<string, unknown>, budgetMs: number): Promise<Response>;
+  send(
+    req: Record<string, unknown>,
+    budgetMs: number,
+    end?: AbortSignal,
+  ): Promise<Response>;
   readonly log: string;
   // [LAW:one-source-of-truth] A request's budget is its deadline less its
   // arrival, so the two are read off one clock: the machine's, for a real
@@ -42,7 +46,7 @@ export type DaemonTarget = string | DaemonEndpoint;
 export function endpointOf(target: DaemonTarget): DaemonEndpoint {
   if (typeof target !== "string") return target;
   return {
-    send: (req, budgetMs) => overSocket(target, req, budgetMs),
+    send: (req, budgetMs, end) => overSocket(target, req, budgetMs, end),
     // The log the daemon itself writes (logPath), under the state home its
     // socket is in.
     log: logPath(hostOf({ XDG_STATE_HOME: stateHomeOf(target) })),
@@ -54,8 +58,9 @@ export function sendDaemonRequest(
   target: DaemonTarget,
   req: Record<string, unknown>,
   timeoutMs: number = REPLY_BUDGET_MS,
+  end?: AbortSignal,
 ): Promise<Response> {
-  return endpointOf(target).send(req, timeoutMs);
+  return endpointOf(target).send(req, timeoutMs, end);
 }
 
 // [LAW:one-source-of-truth] A thin connect-then-delegate wrapper around

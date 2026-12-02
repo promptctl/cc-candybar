@@ -446,7 +446,7 @@ describe("a daemon in this worker", () => {
       {
         log,
         now,
-        send: (req, budgetMs) =>
+        send: (req, budgetMs, end) =>
           ++asked === 1
             ? Promise.resolve({
                 ok: false,
@@ -454,7 +454,7 @@ describe("a daemon in this worker", () => {
                 code: "TIMEOUT",
                 request: 1 as RequestId,
               })
-            : send(req, budgetMs),
+            : send(req, budgetMs, end),
       },
       renderBody("in-worker-timeout", projectDir),
     );

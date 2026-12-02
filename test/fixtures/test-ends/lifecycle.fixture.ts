@@ -29,6 +29,29 @@ describe("a shared setup with no answer", () => {
   test("names its missing condition", () => {});
 });
 
+let cleanupSawCancellation = false;
+describe("an unanswered per-test setup", () => {
+  let stopped = false;
+  beforeEach(
+    () =>
+      untilTestEnds(
+        (end) =>
+          new Promise<never>((_, reject) => {
+            end.addEventListener("abort", () => {
+              stopped = true;
+              reject(end.reason);
+            });
+          }),
+        "the per-test daemon to start",
+      ),
+    100,
+  );
+  afterEach(() => {
+    cleanupSawCancellation = stopped;
+  });
+  test("names the setup wait", () => {});
+});
+
 describe("a later describe", () => {
   let booted = "";
   beforeAll(async () => {
@@ -37,6 +60,7 @@ describe("a later describe", () => {
   test("still boots", () => {
     expect(booted).toBe("booted");
     expect(setupStopped).toBe(true);
+    expect(cleanupSawCancellation).toBe(true);
   });
 });
 

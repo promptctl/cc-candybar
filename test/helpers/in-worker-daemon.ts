@@ -11,7 +11,7 @@ import { HOST } from "../../scripts/lib/host";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import type { Duplex } from "node:stream";
+import { addAbortSignal, type Duplex } from "node:stream";
 
 import { handleConnection } from "../../src/daemon/connection";
 import {
@@ -374,13 +374,16 @@ export function startDaemon(
           resolve();
         });
       }),
-    send: (req, budgetMs) =>
-      sendOne(
-        connect(),
+    send: (req, budgetMs, end) => {
+      end?.throwIfAborted();
+      const client = connect();
+      return sendOne(
+        end ? addAbortSignal(end, client) : client,
         req as unknown as Request,
         Date.now() + budgetMs,
         systemTimekeeper,
-      ),
+      );
+    },
     stop,
   };
 }

@@ -16,6 +16,7 @@ export interface Subject {
   readonly realise: (behaviour: Behaviour) => Program;
   // A program that does not exist on the subject's machine.
   readonly missing: Program;
+  readonly monotonic: () => number;
   readonly advance?: (ms: number) => Promise<void>;
 }
 
@@ -134,11 +135,18 @@ export function spawnerContract(name: string, make: () => Subject): void {
     });
 
     test("a program that runs for a while is still running before that, and exits after", async () => {
-      const w = begin({ runsFor: 300, exitCode: 0 });
-      await subject!.advance?.(20);
-      expect(w.exit).toBeNull();
-      await subject!.advance?.(280);
-      await observed(w, "exit", () => w.exit !== null);
+      subject = make();
+      const duration = 300;
+      const program = subject.realise({ runsFor: duration, exitCode: 0 });
+      const from = subject.monotonic();
+      const w = start(subject, program);
+      if (subject.advance) {
+        await subject.advance(duration - 1);
+        expect(w.exit).toBeNull();
+        await subject.advance(1);
+      }
+      await observed(w, "the timed program's exit", () => w.exit !== null);
+      expect(subject.monotonic() - from).toBeGreaterThanOrEqual(duration);
       expect(w.exit).toEqual({ code: 0, signal: null });
     });
 

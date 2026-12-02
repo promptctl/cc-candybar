@@ -24,6 +24,7 @@ spawnerContract("the fake spawner", () => {
   let made = 0;
   return {
     spawner,
+    monotonic: clock.monotonic,
     realise: (behaviour): Program => {
       const bin = `fake-program-${made++}`;
       spawner.program(program(bin), behaviour);

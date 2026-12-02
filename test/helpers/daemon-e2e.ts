@@ -17,7 +17,7 @@ import path from "node:path";
 
 import type { ClientHints } from "../../src/daemon/foundations/protocol";
 import type { TmuxHint } from "../../src/tmux-hint";
-import { textOf, type Frame } from "../../src/render/frame";
+import { composeBar, textOf, type Frame } from "../../src/render/frame";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { linkKeyFile, linkKeyFromFile } from "../../src/daemon/link-key";
 import {
@@ -41,7 +41,6 @@ import { logLines } from "../../src/daemon/log";
 import { renderEventsOf } from "../../scripts/lib/daemon/log";
 import {
   renderFrame,
-  renderOutput,
   saidOf,
   sendClick,
   sendRender,
@@ -100,7 +99,7 @@ export const renderRequest = (
   request: SuiteAsk,
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<string> =>
-  renderOutput(target, asked(request), replyBudgetMs, eventually);
+  frameRequest(target, request, replyBudgetMs).then(composeBar);
 
 // The daemon's own ANSI answer to one render, asked once: the bytes a case
 // holds a Frame's to. `renderRequest` composes its bytes from the Frame it
@@ -109,7 +108,10 @@ export async function ansiAnswer(
   target: DaemonTarget,
   request: SuiteAsk,
 ): Promise<string> {
-  const resp = await sendRender(target, asked(request), "ansi");
+  const resp = await untilTestEnds(
+    (end) => sendRender(target, asked(request), "ansi", REPLY_BUDGET_MS, end),
+    `the ANSI render for ${request.hookData.session_id}`,
+  );
   if (!resp.ok || !("output" in resp))
     throw new Error(`expected an ANSI answer: ${JSON.stringify(resp)}`);
   return resp.output;
@@ -121,7 +123,10 @@ export const frameRequest = (
   request: SuiteAsk,
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<Frame> =>
-  renderFrame(target, asked(request), replyBudgetMs, eventually);
+  untilTestEnds(
+    (end) => renderFrame(target, asked(request), replyBudgetMs, eventually, end),
+    `the frame render for ${request.hookData.session_id}`,
+  );
 
 // The hints a case states for a session. A `tmux` hint is stated as what the
 // session's environment reads back as, and travels as that environment: the
