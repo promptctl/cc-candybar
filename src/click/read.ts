@@ -13,6 +13,7 @@ import {
   VERB_RUN,
   VERB_COPY,
   VERB_COPY_DIAGNOSTIC,
+  VERB_SCROLL_DIAGNOSTIC,
   VERB_DISPATCH,
   VERB_OPEN_VSCODE,
   SEGMENTED_VERBS,
@@ -106,6 +107,7 @@ export function describeLink(link: DrawnLink, sessionId: string): string {
  */
 export const HOST_VERBS: ReadonlyMap<string, string> = new Map([
   [VERB_COPY, "copies to the clipboard"],
+  [VERB_SCROLL_DIAGNOSTIC, "scrolls the diagnostic viewer"],
   [VERB_COPY_DIAGNOSTIC, "copies a diagnostic to the clipboard"],
   [VERB_OPEN_VSCODE, "opens a file in VS Code"],
   [VERB_RUN, "runs a program the config declares"],

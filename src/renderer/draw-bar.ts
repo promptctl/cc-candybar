@@ -102,7 +102,7 @@ import {
   type DiagnosticList,
   viewedIndex,
   viewerRowCap,
-  viewerRows,
+  diagnosticPanel,
   type DiagnosticGeometry,
 } from "../render/diagnostics.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
@@ -760,13 +760,17 @@ export function drawRender(
     sessionState.get(sessionId, DIAGNOSTICS_VIEWING),
     diagnostics,
   );
-  const body: Frame =
-    viewing === null
-      ? frame
-      : standIn(
-          frame,
-          viewerRows(diagnostics, viewing, sessionId, drawing.by, geometry),
-        );
+  const panel =
+    viewing &&
+    diagnosticPanel(
+      diagnostics,
+      viewing,
+      sessionId,
+      drawing.by,
+      geometry,
+      readings,
+    );
+  const body = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
   const fx = memory.motion.frame;
   // Each placement wearing its own effect, on its own clock; `-` for none.
   const own =
@@ -854,7 +858,7 @@ export function drawRender(
     viewer:
       viewing === null
         ? "-"
-        : `${viewing.index}/${diagnostics.length}p${viewing.page + 1}`,
+        : `${viewing.index}/${diagnostics.length}@${panel!.top.line + 1}+${panel!.top.offset}`,
   });
   return {
     drawn: {

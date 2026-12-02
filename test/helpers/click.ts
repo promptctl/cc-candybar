@@ -315,6 +315,7 @@ export function testVerbContext(
     clickLanded: () => {},
     log: () => {},
     now: () => instantOf(new Date()),
+    tick: () => 0,
     // The config the session renders with: a test whose click reads it (a
     // save, a step from an unset key, any session write once the session has
     // rendered — the write closes what it closes in that config) hands it in;
