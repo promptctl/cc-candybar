@@ -4,15 +4,22 @@
     {
       "version": "pr-1021",
       "ref": "refs/pull/1021/merge",
-      "sha": "b019197ce8298a0a20040a17fa8f453b9d8fdeaf",
-      "timestamp": "2026-12-02T21:08:20.087Z",
+      "sha": "9ee6379906c66bfd7fceccc0fbb26e2bdbcfde6a",
+      "timestamp": "2026-12-02T21:10:34.382Z",
       "commits": [
         {
-          "sha": "b019197ce8298a0a20040a17fa8f453b9d8fdeaf",
+          "sha": "9ee6379906c66bfd7fceccc0fbb26e2bdbcfde6a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T21:07:03Z",
-          "message": "Merge 8141ec8d3fc8f3f3f65fc3e20dd8729eb425e420 into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
+          "timestamp": "2026-12-02T21:09:19Z",
+          "message": "Merge 4d47113d7a9c8c13af6f182f4a719b10edc18441 into 7cd7a3de6a2aa853e5fe443261d0f18e38c92da9\n"
+        },
+        {
+          "sha": "4d47113d7a9c8c13af6f182f4a719b10edc18441",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T14:09:00-07:00",
+          "message": "Tie raw test requests and pane exit observations to the test lifetime\n"
         },
         {
           "sha": "8141ec8d3fc8f3f3f65fc3e20dd8729eb425e420",
