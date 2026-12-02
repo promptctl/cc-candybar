@@ -175,15 +175,6 @@ test("a failed `due` whose turn declares a later tick is armed for it unheld, an
   expect(r.said).toHaveLength(1);
 });
 
-test("a tick further off than Node's longest timer arms the longest, which waits out the rest", async () => {
-  const r = rig();
-  r.wake.declare(tick(60 * 60 * 24 * 365));
-  expect(r.live().map((t) => t.at)).toEqual([2 ** 31 - 1]);
-  await r.fire();
-  expect(r.dues).toEqual([]);
-  expect(r.live()).toHaveLength(1);
-});
-
 test("a `due` that rejected is heard as one that failed: said, and the wake arms again", async () => {
   const r = rig(() => {
     throw new Error("the record broke");

@@ -5,8 +5,7 @@
 // frame — waits on this one.
 //
 // [LAW:no-ambient-temporal-coupling] Ticks are the host's monotonic seconds,
-// so a wall clock stepped moves no wake. A timer that fires early waits out
-// the rest: the tick, not the timer, says when a `due` is made.
+// so a wall clock stepped moves no wake. The clock waits out the delay.
 
 import type { Timekeeper } from "../time.js";
 import { tickAt, type Tick } from "../utils/instant.js";
@@ -23,10 +22,6 @@ import { failureOf } from "./foundations/host-failure.js";
 // for a tick no later than its own: a renderer whose due turn throws before
 // any owner of the tick moved on is not handed it again at once.
 export const FAILED_DUE_HOLD_S = 1;
-
-// The longest timer the wake arms: Node runs a longer one at once, and one
-// that fires early waits out the rest.
-const LONGEST_TIMER_MS = 2 ** 31 - 1;
 
 // How often the wake writes its summary to the log.
 const SUMMARY_EVERY_S = 60;
@@ -125,17 +120,9 @@ export class RendererWake {
 
   private timer(tick: Tick): () => void {
     const { clock } = this.deps;
-    const ms = Math.min(
-      LONGEST_TIMER_MS,
-      Math.max(0, (tick - tickAt(clock)) * 1000),
-    );
+    const ms = Math.max(0, (tick - tickAt(clock)) * 1000);
     return clock.after(this.deps.task, ms, () => {
       if (this.state.kind !== "armed" || this.state.tick !== tick) return;
-      // Fired early: the rest is waited out.
-      if (tickAt(clock) < tick) {
-        this.state = { kind: "armed", tick, cancel: this.timer(tick) };
-        return;
-      }
       this.state = { kind: "queued" };
       // [LAW:no-silent-failure] A `due` that rejected failed: the wake
       // hears it as one that threw, so it is said and the wake arms again.

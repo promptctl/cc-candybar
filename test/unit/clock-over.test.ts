@@ -20,6 +20,39 @@ function rig() {
 
 const broke = new Error("it broke");
 
+test("a native interval delivered early waits for its monotonic deadline", () => {
+  const clock = heldClock(START, (source) => clockOver({
+    ...source,
+    interval: (ms, fire, options) => source.interval(Math.max(1, ms - 1), fire, options),
+  }, rethrowing));
+  const fire = jest.fn();
+  const stop = clock.every("probe", 5, fire);
+  for (let count = 0; count < 2; count++) {
+    clock.advance(4);
+    expect(fire).toHaveBeenCalledTimes(count);
+    clock.advance(1);
+    expect(fire).toHaveBeenCalledTimes(count + 1);
+  }
+  stop();
+  expect(clock.pending()).toBe(0);
+});
+
+test("every portion of an unreferenced multi-week wait lets the process exit", () => {
+  const unref: Array<boolean | undefined> = [];
+  const clock = heldClock(START, (source) => clockOver({
+    ...source,
+    timer(ms, fire, options) {
+      unref.push(options?.unref);
+      return source.timer(ms, fire, options);
+    },
+  }, rethrowing));
+  const duration = 600 * 60 * 60 * 1000;
+  clock.after("long expiry", duration, () => {}, { unref: true });
+  clock.advance(duration);
+  expect(unref.length).toBeGreaterThan(1);
+  expect(unref.every((value) => value === true)).toBe(true);
+});
+
 // A rejection is caught a few microtasks after the task returns; the unit
 // tier takes no turn of the real loop, so the case drains them.
 const drained = async (): Promise<void> => {

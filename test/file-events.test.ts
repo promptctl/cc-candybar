@@ -1,3 +1,4 @@
+import { heldClock, type HeldClock } from "./helpers/held-clock";
 import { systemTimekeeper } from "../scripts/lib/system-clock";
 import fs from "node:fs";
 import os from "node:os";
@@ -30,6 +31,7 @@ import { until } from "../scripts/lib/until";
 // lines it logs and its stats — never which internal function ran.
 
 interface Rig {
+  readonly clock: HeldClock;
   readonly watches: ReturnType<typeof manualDirectoryWatches>;
   readonly folder: string;
   readonly events: FileEventDelivery;
@@ -45,23 +47,11 @@ const owners: FileEventDelivery[] = [];
 afterEach(() => {
   for (const owner of owners.splice(0)) owner.close();
   jest.restoreAllMocks();
-  jest.useRealTimers();
   for (const root of roots.splice(0)) {
     fs.chmodSync(root, 0o755);
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
-
-const fakeClock = () =>
-  jest.useFakeTimers({
-    doNotFake: [
-      "setTimeout",
-      "clearTimeout",
-      "setImmediate",
-      "nextTick",
-      "queueMicrotask",
-    ],
-  });
 
 function rig(opts: { nativeWatch?: boolean; identityOf?: IdentityRead } = {}): Rig {
   const watches = manualDirectoryWatches();
@@ -71,8 +61,11 @@ function rig(opts: { nativeWatch?: boolean; identityOf?: IdentityRead } = {}): R
   roots.push(root);
   const lines: string[] = [];
   const logger = (level: string, msg: string) => lines.push(`${level} ${msg}`);
+  // Probe periods advance by hand. The directory watcher debounces real I/O
+  // on the system clock, including when the case uses a native watch.
+  const clock = heldClock(new Date(1_700_000_000_000));
   const events = new FileEventDelivery({
-    clock: systemTimekeeper,
+    clock,
     watchers: new WatcherRegistry({
       watchDirectory: opts.nativeWatch ? systemWatchDirectory : watches.open,
       clock: systemTimekeeper,
@@ -88,6 +81,7 @@ function rig(opts: { nativeWatch?: boolean; identityOf?: IdentityRead } = {}): R
     notice.kind === "period" ? periods++ : notices.push(notice),
   );
   return {
+    clock,
     watches,
     folder: path.join(root, "watch-probe"),
     events,
@@ -97,7 +91,7 @@ function rig(opts: { nativeWatch?: boolean; identityOf?: IdentityRead } = {}): R
   };
 }
 
-const period = () => jest.advanceTimersByTime(PROBE_EVERY_MS);
+const period = (r: Rig) => r.clock.advance(PROBE_EVERY_MS);
 // Long enough for a debounce window to close and nothing to follow it: only
 // for asserting that something did not happen.
 const quiet = () =>
@@ -123,14 +117,13 @@ describe("FileEventDelivery", () => {
   });
 
   test("a watch that reports each probe stays delivering", async () => {
-    fakeClock();
     const r = rig();
     r.events.start(r.folder);
     for (let i = 1; i <= 4; i++) {
       await probes(r, i);
       r.watches.opened[0]!.changed(PROBE_FILE);
       await quiet();
-      period();
+      period(r);
     }
     await probes(r, 5);
     expect(r.events.delivery()).toMatchObject({
@@ -143,12 +136,11 @@ describe("FileEventDelivery", () => {
 
   // libuv's macOS watch drops what lands while it rebuilds its one stream.
   test("one probe unreported is not a stall", async () => {
-    fakeClock();
     const r = rig();
     r.events.start(r.folder);
     for (let i = 1; i <= 3; i++) {
       await probes(r, i);
-      period();
+      period(r);
       await probes(r, i + 1);
       r.watches.opened[0]!.changed(PROBE_FILE);
       await quiet();
@@ -158,22 +150,21 @@ describe("FileEventDelivery", () => {
   });
 
   test("within two periods with nothing reported it is stalled since the first unreported probe, warned once", async () => {
-    fakeClock();
     const r = rig();
-    const first = Date.now();
+    const first = r.clock.now();
     r.events.start(r.folder);
     await probes(r, 1);
-    period();
+    period(r);
     await probes(r, 2);
     expect(kind(r)).toBe("delivering");
-    period();
+    period(r);
     await probes(r, 3);
     expect(r.events.delivery()).toEqual({
       kind: "stalled",
       missedSince: first,
     });
-    period();
-    period();
+    period(r);
+    period(r);
     await probes(r, 5);
     expect(r.events.stats()).toMatchObject({ stalls: 1 });
     expect(warnings(r, "warn file events stalled")).toEqual([
@@ -183,13 +174,12 @@ describe("FileEventDelivery", () => {
   });
 
   test("one reported event recovers a stall: one catch-up carrying its start, with the span's length logged", async () => {
-    fakeClock();
     const r = rig();
-    const first = Date.now();
+    const first = r.clock.now();
     r.events.start(r.folder);
     await probes(r, 1);
-    period();
-    period();
+    period(r);
+    period(r);
     await probes(r, 3);
     expect(kind(r)).toBe("stalled");
     r.watches.opened[0]!.changed(PROBE_FILE);
@@ -207,15 +197,14 @@ describe("FileEventDelivery", () => {
   });
 
   test("a failed probe write is unmeasured with its error, opening the span; the next write that lands measures again, and its report is one catch-up", async () => {
-    fakeClock();
     const r = rig();
     r.events.start(r.folder);
     await probes(r, 1);
     r.watches.opened[0]!.changed(PROBE_FILE);
     await quiet();
     fs.chmodSync(probeFile(r), 0o444);
-    period();
-    const failedAt = Date.now();
+    period(r);
+    const failedAt = r.clock.now();
     await failures(r, 1);
     expect(r.events.delivery()).toEqual({
       kind: "unmeasured",
@@ -226,12 +215,12 @@ describe("FileEventDelivery", () => {
       missedSince: failedAt,
     });
     // A second failure for the same reason is not another move.
-    period();
+    period(r);
     await failures(r, 2);
     expect(warnings(r, "warn file events unmeasured")).toHaveLength(1);
     fs.chmodSync(probeFile(r), 0o644);
-    period();
-    const landedAt = Date.now();
+    period(r);
+    const landedAt = r.clock.now();
     await probes(r, 2);
     expect(r.events.delivery()).toEqual({
       kind: "delivering",
@@ -249,24 +238,23 @@ describe("FileEventDelivery", () => {
   });
 
   test("stalled, then unmeasured by a failed write, then delivering by a write that lands and is reported: the row stands until one catch-up carrying the stall's start", async () => {
-    fakeClock();
     const r = rig();
-    const first = Date.now();
+    const first = r.clock.now();
     r.events.start(r.folder);
     await probes(r, 1);
-    period();
-    period();
+    period(r);
+    period(r);
     await probes(r, 3);
     expect(kind(r)).toBe("stalled");
     fs.chmodSync(probeFile(r), 0o444);
-    period();
+    period(r);
     await failures(r, 1);
     expect(r.events.delivery()).toMatchObject({
       kind: "unmeasured",
       missedSince: first,
     });
     fs.chmodSync(probeFile(r), 0o644);
-    period();
+    period(r);
     await probes(r, 4);
     expect(r.events.delivery()).toMatchObject({
       kind: "delivering",
@@ -298,7 +286,7 @@ describe("FileEventDelivery", () => {
       const notices = r.notices.length;
       const written = r.events.stats().probes;
       const periods = r.periods();
-      for (let i = 0; i < 4; i++) period();
+      for (let i = 0; i < 4; i++) period(r);
       fire();
       await quiet();
       expect(kind(r)).toBe("unmeasured");
@@ -312,7 +300,6 @@ describe("FileEventDelivery", () => {
     }
 
     test("a folder it cannot make", async () => {
-      fakeClock();
       const r = rig();
       fs.writeFileSync(r.folder, "");
       r.events.start(path.join(r.folder, "under-a-file"));
@@ -326,7 +313,6 @@ describe("FileEventDelivery", () => {
     });
 
     test("a folder gone as it was made", async () => {
-      fakeClock();
       const r = rig({ identityOf: () => "gone" });
       r.events.start(r.folder);
       expect(r.events.delivery()).toMatchObject({
@@ -340,8 +326,7 @@ describe("FileEventDelivery", () => {
     test("a watch the OS refused", async () => {
       const r = rig();
       r.watches.refused.add(r.folder);
-      fakeClock();
-      const at = Date.now();
+      const at = r.clock.now();
       r.events.start(r.folder);
       expect(r.events.delivery()).toEqual({
         kind: "unmeasured",
@@ -356,7 +341,6 @@ describe("FileEventDelivery", () => {
     });
 
     test("a watch that reports a failure", async () => {
-      fakeClock();
       const r = rig();
       r.events.start(r.folder);
       await probes(r, 1);
@@ -371,13 +355,12 @@ describe("FileEventDelivery", () => {
     });
 
     test("its folder removed", async () => {
-      fakeClock();
       const r = rig();
       r.events.start(r.folder);
       await probes(r, 1);
       fs.rmSync(r.folder, { recursive: true });
-      period();
-      const at = Date.now();
+      period(r);
+      const at = r.clock.now();
       expect(r.events.delivery()).toEqual({
         kind: "unmeasured",
         since: at,
@@ -388,7 +371,6 @@ describe("FileEventDelivery", () => {
     });
 
     test("its folder unreadable", async () => {
-      fakeClock();
       let refused = false;
       const identityOf: IdentityRead = (folder) => {
         if (refused) throw new Error("EACCES: permission denied");
@@ -398,7 +380,7 @@ describe("FileEventDelivery", () => {
       r.events.start(r.folder);
       await probes(r, 1);
       refused = true;
-      period();
+      period(r);
       expect(r.events.delivery()).toMatchObject({
         kind: "unmeasured",
         reason:
@@ -408,7 +390,6 @@ describe("FileEventDelivery", () => {
     });
 
     test("its folder replaced at the path", async () => {
-      fakeClock();
       let replaced = false;
       const identityOf: IdentityRead = (folder) => {
         const real = statIdentity(folder);
@@ -420,7 +401,7 @@ describe("FileEventDelivery", () => {
       r.events.start(r.folder);
       await probes(r, 1);
       replaced = true;
-      period();
+      period(r);
       expect(r.events.delivery()).toMatchObject({
         kind: "unmeasured",
         reason: "the probe folder was replaced; restart the daemon",
@@ -429,22 +410,21 @@ describe("FileEventDelivery", () => {
     });
 
     test("a stall ended by its folder's removal keeps the stall's span open, and never catches up", async () => {
-      fakeClock();
       const r = rig();
-      const first = Date.now();
+      const first = r.clock.now();
       r.events.start(r.folder);
       await probes(r, 1);
-      period();
-      period();
+      period(r);
+      period(r);
       await probes(r, 3);
       fs.rmSync(r.folder, { recursive: true });
-      period();
+      period(r);
       expect(r.events.delivery()).toMatchObject({
         kind: "unmeasured",
         missedSince: first,
       });
       const notices = r.notices.length;
-      for (let i = 0; i < 4; i++) period();
+      for (let i = 0; i < 4; i++) period(r);
       await quiet();
       expect(r.notices).toHaveLength(notices);
       expect(r.events.stats().catchUps).toBe(0);
@@ -452,7 +432,6 @@ describe("FileEventDelivery", () => {
   });
 
   test("a probe still in flight when the owner closes judges nothing", async () => {
-    fakeClock();
     let fail: (e: Error) => void = () => {};
     jest
       .spyOn(fs.promises, "writeFile")
@@ -471,12 +450,11 @@ describe("FileEventDelivery", () => {
   // A loaded Mac's fseventsd can stop delivering altogether, and then this
   // reads the stall it exists to catch: CI's runner judges it.
   test("a real watch reports the probe's own write, so a folder nobody else writes keeps delivering", async () => {
-    fakeClock();
     const r = rig({ nativeWatch: true });
     r.events.start(r.folder);
     for (let i = 0; i < 2; i++) {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
-      period();
+      period(r);
     }
     await quiet();
     expect(r.events.stats()).toMatchObject({ stalls: 0 });

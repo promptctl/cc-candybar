@@ -48,8 +48,7 @@ import {
   type Subscriptions,
 } from "../../src/renderer-interface/interface";
 import type { WorldState } from "../../src/facts/world-state";
-import type { Monotonic } from "../../src/time";
-import { handClock } from "../helpers/hand-clock";
+import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { ABSENT, failed } from "../../src/utils/outcome";
 import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
 
@@ -91,15 +90,9 @@ const NO_SUBSCRIPTIONS: Subscriptions = {
   configSelections: [],
   configs: [],
 };
-// The request's deadline is a timer the case fires itself (`deadlines`).
-const deadlines = new Set<() => void>();
-const CLOCK = handClock({
-  monotonic: () => 0 as Monotonic,
-  now: () => 1_700_000_000_000,
-  timer: (_ms, fire) => {
-    deadlines.add(fire);
-    return () => void deadlines.delete(fire);
-  },
+let CLOCK: HeldClock;
+beforeEach(() => {
+  CLOCK = heldClock(new Date(1_700_000_000_000));
 });
 const NOT_CLOSING = new AbortController().signal;
 
@@ -649,8 +642,8 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       waitEndsAt: 5000,
     });
     // The deadline is armed once the first draw is back and the wait begins.
-    while (deadlines.size === 0) await drained();
-    for (const fire of deadlines) fire();
+    while (CLOCK.pending() === 0) await drained();
+    CLOCK.advance(5000);
     const { answered, facts } = await answering;
     expect(answered.resp).toEqual({ ok: true, frame: FRAME });
     expect(requests).toHaveLength(1);
