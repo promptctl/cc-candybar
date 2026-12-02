@@ -1105,7 +1105,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
   },
 
   // ─── Styles ───────────────────────────────────────────────────────────────
-  // Named theme ADAPTATIONS — each is a full rich-js ThemeKey applied on top
+  // Named theme ADAPTATIONS — each is a full rich-js ColorAdjustment applied on top
   // of whatever base theme is active (a transform, not a palette), so every
   // style composes with every theme: pick theme, then pick style. Selected per
   // session via the `style` SessionState key (an action `{ set: "style", from:

@@ -19,8 +19,8 @@ import { drawPayload } from "../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../scripts/lib/draw-fixtures/fake-launcher";
 import { textOf } from "../src/render/frame";
 import type { Frame } from "../src/render/frame";
-import { ColorDepth, getThemePalette, transposePalette } from "@promptctl/rich-js";
-import type { RichText, ThemeKey } from "@promptctl/rich-js";
+import { ColorDepth, getThemePalette, adjustPalette } from "@promptctl/rich-js";
+import type { RichText, ColorAdjustment } from "@promptctl/rich-js";
 import { parseAndValidate } from "../scripts/lib/draw-fixtures/parse-and-validate";
 import { VariableStore } from "../src/var-system/store";
 import { SourceRegistry } from "../src/var-system/sources";
@@ -90,7 +90,7 @@ function segmentAddresses(root: CompiledNode): { name: string; address: Address 
   return walk(root, []);
 }
 
-function build(src: string, look?: ThemeKey, dflt?: DslConfig) {
+function build(src: string, look?: ColorAdjustment, dflt?: DslConfig) {
   const config = parseAndValidate("<test>", src, ALLOWED, dflt);
   const store = new VariableStore(systemTimekeeper);
   const sessionState = new SessionState();
@@ -124,12 +124,12 @@ function build(src: string, look?: ThemeKey, dflt?: DslConfig) {
   };
   const fgOf = (name: string): string =>
     resolvedStyle(segments.get(name)![0]!.style).color?.value?.hex ?? "(no fg)";
-  // [LAW:behavior-not-structure] rich-js `transposePalette` directly, never the
+  // [LAW:behavior-not-structure] rich-js `adjustPalette` directly, never the
   // render's memoized `transposedPalette`: the function under test cannot be
   // the oracle that checks it.
   const expectedTint = (name: string, variation?: VariationName, shade?: ShadeName): string =>
     decorFor(
-      transposePalette(getThemePalette(THEME), look ?? IDENTITY_KEY),
+      adjustPalette(getThemePalette(THEME), look ?? IDENTITY_KEY),
       decorOf(variation, shade),
       addressOf(root, name),
       DRAWN_AT,
@@ -137,7 +137,7 @@ function build(src: string, look?: ThemeKey, dflt?: DslConfig) {
   return { render, root, bgOf, fgOf, expectedTint, sessionState, dispose: () => registry.dispose() };
 }
 
-const IDENTITY_KEY: ThemeKey = {
+const IDENTITY_KEY: ColorAdjustment = {
   hueShift: 0,
   chromaScale: 1,
   lightnessScale: 1,
@@ -379,7 +379,7 @@ describe("candybar-render-ai7.4 — the walk paints the closed cell with decorFo
   });
 
   test("the render's look reaches the tint: it is read from the one transposed palette", () => {
-    const inverted: ThemeKey = {
+    const inverted: ColorAdjustment = {
       hueShift: 0,
       chromaScale: 1,
       lightnessScale: -1,
@@ -515,7 +515,7 @@ describe("candybar-render-ai7.8 — `distribution` is authored per placer", () =
     const plain = build(tree(""));
     const rt = build(tree(", distribution: 'monotonic'"));
     rt.render();
-    const palette = transposePalette(getThemePalette(THEME), IDENTITY_KEY);
+    const palette = adjustPalette(getThemePalette(THEME), IDENTITY_KEY);
     for (const name of ["a", "b", "c"]) {
       // The row places every step under it: its cells, and whatever they
       // nest — edit mode wraps each cell with its `+`/`-` in a unit that
@@ -544,7 +544,7 @@ describe("candybar-render-ai7.8 — `distribution` is authored per placer", () =
     const rt = build(tree("", ", distribution: 'uniform'"));
     rt.render();
     plain.render();
-    const palette = transposePalette(getThemePalette(THEME), IDENTITY_KEY);
+    const palette = adjustPalette(getThemePalette(THEME), IDENTITY_KEY);
     for (const name of CELLS) {
       const authored = addressOf(rt.root, name);
       const unauthored = addressOf(plain.root, name);

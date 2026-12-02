@@ -1,19 +1,19 @@
 import { clickValue } from "../../click/wire-value.js";
 // [LAW:types-are-the-program] The `styles` schema: each style is a named rich-js
-// ThemeKey — an ADAPTATION applied on top of whatever base theme is active (a
+// ColorAdjustment — an ADAPTATION applied on top of whatever base theme is active (a
 // transform, not a palette), so one style composes with every theme. The config
-// spelling mirrors ThemeKey's field names VERBATIM (hueShift / chromaScale /
-// lightnessScale / lightnessShift) and the parsed output IS a rich-js ThemeKey —
+// spelling mirrors ColorAdjustment's field names VERBATIM (hueShift / chromaScale /
+// lightnessScale / lightnessShift) and the parsed output IS a rich-js ColorAdjustment —
 // no translation layer to drift, and a rich-js field rename fails this module's
 // compile instead of silently diverging. [LAW:one-source-of-truth]
 //
-// The adaptation vocabulary is CAPPED at ThemeKey's four axes. Role remap (the
+// The adaptation vocabulary is CAPPED at ColorAdjustment's four axes. Role remap (the
 // old surface/button "role emphasis") is deferred; its exit plan is a future
 // rich-js resolver-level role→role operation carried as an additive `roles`
 // field here — growing the vocabulary means growing rich-js, never adding color
 // math to cc-candybar.
 
-import type { ThemeKey } from "@promptctl/rich-js";
+import type { ColorAdjustment } from "@promptctl/rich-js";
 import { IDENTITY } from "@promptctl/rich-js";
 import {
   describeType,
@@ -39,7 +39,7 @@ export function endcapsNameMessage(
 }
 
 // [LAW:types-are-the-program] The AUTHORING shape: every axis optional, absent =
-// identity. Distinct from ThemeKey (all fields required) so the record engine's
+// identity. Distinct from ColorAdjustment (all fields required) so the record engine's
 // omit-absent output is honestly typed; validateStyles normalizes each parsed
 // spec onto IDENTITY, and past this module a partial style is unrepresentable.
 interface StyleSpec {
@@ -68,7 +68,7 @@ const STYLE_SCHEMA: RecordSchema<StyleSpec> = {
 export function validateStyles(
   ctx: ValidateCtx,
   raw: unknown,
-): Readonly<Record<string, ThemeKey>> {
+): Readonly<Record<string, ColorAdjustment>> {
   if (!isPlainObject(raw)) {
     ctx.issues.push({
       path: "styles",
@@ -77,7 +77,7 @@ export function validateStyles(
     });
     return {};
   }
-  const out: Record<string, ThemeKey> = {};
+  const out: Record<string, ColorAdjustment> = {};
   for (const [name, value] of Object.entries(raw)) {
     // [LAW:no-silent-failure] A style name is a deliverable set-state value —
     // a style picker writes it on the wire, which rejects empty values and
@@ -107,7 +107,7 @@ export function validateStyles(
     const parsed = record(ctx, STYLE_SCHEMA, `styles.${name}`, value);
     // [LAW:one-source-of-truth] Normalization onto IDENTITY is the single
     // "absent axis = identity" site — downstream consumers receive a total
-    // ThemeKey and never re-default a missing axis.
+    // ColorAdjustment and never re-default a missing axis.
     if (parsed !== null) out[name] = { ...IDENTITY, ...parsed };
   }
   return out;

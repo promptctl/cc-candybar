@@ -14,19 +14,18 @@ import {
   ColorDepth,
   ColorSpec,
   ControlType,
-  DEFAULT_TERMINAL_THEME,
   EFFECT_CATALOGUE,
   Effected,
   FlexStrip,
   Group,
-  JOINERS,
+  SEPARATOR_STYLES,
   RichText,
   Segment,
   Style,
   render,
-  resolveDestination,
+  resolveOutputTarget,
   segmentsToString,
-  type Destination,
+  type OutputTarget,
   type LoopName,
   type Renderable,
 } from "@promptctl/rich-js";
@@ -36,7 +35,7 @@ import {
   mergedRuns,
   plainOf,
   runLines,
-  type Attribute,
+
   type Run,
 } from "../../src/render/frame";
 import { drawStripCells } from "../../src/render/strip";
@@ -78,11 +77,13 @@ const COLORS: readonly (string | ColorSpec | undefined)[] = [
 
 // Every attribute on, then off, then all of them together: a style that sets
 // one false writes nothing for it.
-const ATTRIBUTES = Object.keys(new Style().attributes) as Attribute[];
-const LOOKS: readonly Readonly<Partial<Record<Attribute, boolean>>>[] = [
+const ATTRIBUTES = Object.keys(new Style().attributes) as (keyof Style["attributes"])[];
+const LOOKS: readonly NonNullable<ConstructorParameters<typeof Style>[0]>[] = [
   {},
   ...ATTRIBUTES.map((name) => ({ [name]: true })),
   ...ATTRIBUTES.map((name) => ({ [name]: false })),
+  { underline: "curly", underlineColor: "#4455ff" },
+  { underline: "double" },
   Object.fromEntries(ATTRIBUTES.map((name) => [name, true])),
 ];
 
@@ -128,7 +129,7 @@ const HOST = {};
 // `destination`, at `time`.
 function drawn(
   renderable: Renderable,
-  destination: Destination,
+  destination: OutputTarget,
   time: number,
   width: number,
 ): Segment[] {
@@ -174,13 +175,12 @@ function cells(): RichText[] {
 const LOOPS = Object.keys(EFFECT_CATALOGUE.loops) as LoopName[];
 const TIMES = [0, 0.75, 1.5, 3, 5, 8, 13, 21, 34, 55];
 function underMotion(loop: LoopName, depth: ColorCompatibility) {
-  const destination = resolveDestination(depth);
+  const destination = resolveOutputTarget(depth);
   const effect = EFFECT_CATALOGUE.loops[loop]({ z: 0 });
   return TIMES.map((time) => {
-    const strip = new FlexStrip(cells(), { joiner: JOINERS.prism });
+    const strip = new FlexStrip(cells(), { separator: SEPARATOR_STYLES.prism });
     const row = new Effected(strip, effect, {
       key: "row",
-      theme: DEFAULT_TERMINAL_THEME,
     });
     const segments = drawn(row, destination, time, WIDTH);
     return { segments, ansi: segmentsToString(segments, destination) };
@@ -215,7 +215,7 @@ function expectDrawnAt(
 
 describe("encodeAnsi over runLines writes what rich-js's encoder writes", () => {
   describe.each(DEPTHS)("at %s", (depth) => {
-    const destination = resolveDestination(depth);
+    const destination = resolveOutputTarget(depth);
 
     test("a grid of every kind of colour, attribute and link", () => {
       const segments = grid();
@@ -256,7 +256,7 @@ describe("the reach of those comparisons", () => {
   });
 
   test("a wrapped strip is several lines", () => {
-    const { colorSystem } = resolveDestination("truecolor");
+    const { colorSystem } = resolveOutputTarget("truecolor");
     for (const { segments } of underMotion("wheel", "truecolor")) {
       expect(runLines(segments, colorSystem).length).toBeGreaterThan(1);
     }
@@ -264,7 +264,7 @@ describe("the reach of those comparisons", () => {
 });
 
 describe("a run", () => {
-  const { colorSystem: truecolor } = resolveDestination("truecolor");
+  const { colorSystem: truecolor } = resolveOutputTarget("truecolor");
 
   test("holds a flattened translucent colour as the hex it draws", () => {
     const ink = new Segment("x", new Style({ color: "#ffffff80" }));
@@ -290,7 +290,7 @@ describe("a run", () => {
   });
 
   test("holds one spelling of a drawn colour, so runs drawn alike are one look", () => {
-    const { colorSystem: ansi } = resolveDestination("ansi");
+    const { colorSystem: ansi } = resolveOutputTarget("ansi");
     const runs = runLines(
       ["#800000", "red", "color(1)"].map(
         (color) => new Segment("x", new Style({ color, link: LINK })),
@@ -306,7 +306,7 @@ describe("a run", () => {
     const cell = new RichText("x", {
       style: new Style({ link: `${LINK}\x1b]0;evil\x07` }),
     });
-    const segments = drawn(cell, resolveDestination("truecolor"), 0, 10);
+    const segments = drawn(cell, resolveOutputTarget("truecolor"), 0, 10);
     const [[run]] = runLines(segments, truecolor) as [[Run]];
     expect(run.link).toBe(`${LINK}]0;evil`);
   });
@@ -314,13 +314,13 @@ describe("a run", () => {
   test("holds only the attributes that are on", () => {
     const style = new Style({ bold: false, italic: true, underline: true });
     expect(runLines([new Segment("x", style)], truecolor)).toEqual([
-      [{ text: "x", attrs: ["italic", "underline"] }],
+      [{ text: "x", attrs: ["italic"], underline: "single" }],
     ]);
   });
 
   test("keeps its link and no look at depth none", () => {
     const style = new Style({ color: "red", bold: true, link: LINK });
-    const { colorSystem: none } = resolveDestination("none");
+    const { colorSystem: none } = resolveOutputTarget("none");
     expect(runLines([new Segment("x", style)], none)).toEqual([
       [{ text: "x", link: LINK }],
     ]);

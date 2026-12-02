@@ -8,12 +8,12 @@
 // everything an open menu draws — the segment that opened it, its ✕ and leads,
 // the plane its rows sit on and their items.
 
-import { ColorDepth, Style } from "@promptctl/rich-js";
+import { ColorDepth, Palette, Style } from "@promptctl/rich-js";
 import {
   contrastRatio,
   getThemePalette,
   listThemePalettes,
-  transposePalette,
+  adjustPalette,
 } from "@promptctl/rich-js";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { floorOf } from "../../src/config/globals-fields";
@@ -313,9 +313,11 @@ describe("a dial window at a depth", () => {
       fewerThanNamed: 0,
       flat: 0,
     };
+    const base = getThemePalette("nord");
+    const flat = new Palette("flat", true, base.mapRoles(() => base.get("surface")));
     for (const drawnAt of DRAWN) {
       const shown = shownAt(drawnAt);
-      for (const palette of REGISTRY) {
+      for (const palette of [...REGISTRY, flat]) {
         for (const hue of DECOR_HUES) {
           const drawn = (tone: RoleShade): string =>
             shown(palette.get(shadeRole(hue, tone))).hex;
@@ -392,7 +394,7 @@ describe("a dial window at a depth", () => {
     // short of the dial's count to leave the press a colour (a ladder drawing
     // as many colours as the position names), held to the colours a ladder
     // draws where it draws fewer than the position names, and the flat
-    // ladders (textual-ansi's) — and at truecolor, outside a flat ladder,
+    // ladders — and at truecolor, outside a flat ladder,
     // every window is the dial's own.
     expect([
       seen.kept > 0,
@@ -401,7 +403,7 @@ describe("a dial window at a depth", () => {
       seen.fewerThanNamed > 0,
       seen.flat > 0,
     ]).toEqual([true, true, true, true, true]);
-    for (const palette of REGISTRY.filter((p) => p.name !== "textual-ansi")) {
+    for (const palette of REGISTRY) {
       for (const hue of DECOR_HUES) {
         for (const shade of SHADE_NAMES) {
           expect([
@@ -1175,7 +1177,7 @@ describe("where a row turns hue", () => {
   ] as const)(
     "%s under the %s style at %s: alt's seven-cell second row at ansi keeps each cell's hue and draws every two cells side by side as two colours",
     (theme, style, shade) => {
-      const palette = transposePalette(
+      const palette = adjustPalette(
         getThemePalette(theme)!,
         DEFAULT_DSL_CONFIG.styles![style]!,
       );

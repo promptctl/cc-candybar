@@ -15,7 +15,7 @@ import type { FuncMap, TemplateFunc } from "@promptctl/go-template-js";
 import type { ColorDepth } from "@promptctl/rich-js";
 import {
   contrastRatio,
-  drawnColour,
+  compositedColor,
   Oklch,
   resolveColorRef,
   STANDARD_TABLE,
@@ -240,7 +240,7 @@ function errorRed(
   ground: ColorRgba,
   depth: ColorDepth,
 ): ColorRgba {
-  const shown = drawnColour(ground, depth);
+  const shown = compositedColor(ground, depth);
   const [farther, nearer] = [...POLES].sort(
     (x, y) => contrastRatio(y.pole, shown) - contrastRatio(x.pole, shown),
   );
@@ -254,7 +254,7 @@ function errorRed(
   // depth, so the list the reduce ranks is never empty.
   return [...themed, ...TERMINAL_REDS]
     .map((colour) => {
-      const drawn = drawnColour(colour, depth);
+      const drawn = compositedColor(colour, depth);
       return { colour, drawn, ratio: counted(contrastRatio(drawn, shown)) };
     })
     .filter(({ drawn }) => readsRed(drawn))

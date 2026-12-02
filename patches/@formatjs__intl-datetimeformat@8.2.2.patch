@@ -32,7 +32,7 @@ index fa13968d0457f3281e00a78677792a90250772e3..68de9e6cf2245da6cd66250a8c6e8f60
 +
 +export declare function gregorianFields(formatter: InstanceType<DateTimeFormatConstructor>, epoch: number): {
 +  year: number; month: number; day: number; weekday: number; hour: number;
-+  minute: number; second: number; ms: number; offsetMinutes: number;
++  minute: number; second: number; ms: number; offsetSeconds: number;
 +};
 diff --git a/index.js b/index.js
 index 327bb1351728423b2dabf29ee940d7d1d3127bcf..6cb920c6dc71917b1bb1e01318c58bf571be4491 100755
@@ -168,7 +168,7 @@ index 327bb1351728423b2dabf29ee940d7d1d3127bcf..6cb920c6dc71917b1bb1e01318c58bf5
 +  return { year: YearFromTime(local), month: MonthFromTime(local) + 1,
 +    day: DateFromTime(local), weekday: WeekDay(local), hour: HourFromTime(local),
 +    minute: MinFromTime(local), second: SecFromTime(local), ms: msFromTime(local),
-+    offsetMinutes: Math.trunc(offset / 60000) };
++    offsetSeconds: offset / 1000 };
  }
  const intervalCandidates = /* @__PURE__ */ new WeakMap();
  const getIntervalCandidates = intervalCandidates.get.bind(intervalCandidates);

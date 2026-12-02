@@ -41,10 +41,10 @@
 
 import {
   ColorDepth,
-  drawnColour,
+  compositedColor,
   getThemePalette,
   listThemePalettes,
-  transposePalette,
+  adjustPalette,
   type ColorRgba,
   type Palette,
   type RichText,
@@ -102,7 +102,7 @@ const AT = instantOf(new Date("2026-10-30T12:00:00Z"));
 // Every shade of a role a cell can wear: the ladder and the muted form.
 const ROLE_SHADES: readonly RoleShade[] = [...LADDER, "muted"];
 
-// The bundled styles, by name: the ThemeKey a style pick transposes the
+// The bundled styles, by name: the ColorAdjustment a style pick transposes the
 // palette by. Every rig draws the bundled default, so these are its styles.
 const STYLES = validateConfig(
   unauthored(DEFAULT_DSL_CONFIG),
@@ -208,7 +208,7 @@ function flatShades(
     palette.get(shadeRole(hue, shade));
   return new Set(
     DECOR_HUES.flatMap((hue) =>
-      new Set(LADDER.map((rung) => drawnColour(named(hue, rung), drawnAt).hex))
+      new Set(LADDER.map((rung) => compositedColor(named(hue, rung), drawnAt).hex))
         .size === 1
         ? ROLE_SHADES.map((shade) => named(hue, shade).hex)
         : [],
@@ -229,7 +229,7 @@ function pressHasNoneToGive(
   const hue = hueOf({ decor, depth });
   const taken = besidePress(palette, decor, depth, drawnAt);
   return LADDER.every((rung) =>
-    taken.has(drawnColour(palette.get(shadeRole(hue, rung)), drawnAt).hex),
+    taken.has(compositedColor(palette.get(shadeRole(hue, rung)), drawnAt).hex),
   );
 }
 
@@ -325,7 +325,7 @@ export function sweepSeams(
       for (const theme of THEMES) {
         // Through rich-js, never the render's own transposition, so the
         // policy is not its own oracle.
-        const palette = transposePalette(
+        const palette = adjustPalette(
           getThemePalette(theme)!,
           STYLES[look.style]!,
         );
@@ -373,7 +373,7 @@ export function sweepSeams(
               if (bg === undefined) continue;
               const key = known(
                 visible(cell.plain),
-                drawnColour(bg, drawnAt).hex,
+                compositedColor(bg, drawnAt).hex,
               );
               worn.set(key, new Set([...(worn.get(key) ?? []), bg.hex]));
             }

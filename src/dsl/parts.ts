@@ -66,7 +66,7 @@ import {
   type ExpressionSlot,
 } from "../themes/policy.js";
 import { decideThemeName } from "../themes/palette-resolvers.js";
-import type { ThemeKey } from "@promptctl/rich-js";
+import type { ColorAdjustment } from "@promptctl/rich-js";
 import { drawProjectionAt, slotAt } from "../config/payload-inputs.js";
 import { CONFIG_KEY_TO_EFFECTIVE_VAR } from "../config/setting-projections.js";
 import type { Selections, ViewSource } from "./view-source.js";
@@ -110,7 +110,7 @@ export interface PartsSource {
     ExpressionSlot,
     ReadonlyMap<string, CompiledRule>
   >;
-  readonly styles: Readonly<Record<string, ThemeKey>>;
+  readonly styles: Readonly<Record<string, ColorAdjustment>>;
   // The runtime the compile's template functions read the render through.
   readonly runtime: ActionRuntime;
 }

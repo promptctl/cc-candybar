@@ -24,7 +24,7 @@ import { calmed } from "../test/helpers/seam-sweep";
 import {
   ColorDepth,
   ColorRgba,
-  drawnColour,
+  compositedColor,
   getThemePalette,
   listThemePalettes,
   Oklch,
@@ -144,7 +144,7 @@ describe("done-when: every background the closed bar draws is a colour its theme
       let measured = 0;
       for (const theme of THEMES) {
         const palette = [...getThemePalette(theme)!.vars.values()].map((c) =>
-          drawnColour(c, ColorDepth.TRUECOLOR),
+          compositedColor(c, ColorDepth.TRUECOLOR),
         );
         // A colour the palette names exactly is ΔE 0 from it; only another is measured.
         const exact = new Set(palette.map((c) => c.hex));

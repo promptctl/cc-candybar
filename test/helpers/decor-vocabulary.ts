@@ -4,7 +4,7 @@
 // [LAW:one-source-of-truth] Spelled once, so test/decor.test.ts and
 // audits/decor-registry.audit.ts measure the same thing by the same words.
 
-import { ColorDepth, drawnColour, type Palette } from "@promptctl/rich-js";
+import { ColorDepth, compositedColor, type Palette } from "@promptctl/rich-js";
 import {
   ColorRgba,
   getThemePalette,
@@ -55,7 +55,7 @@ export const LADDER: readonly RoleShade[] = [
 export const shownAt =
   (drawnAt: ColorDepth) =>
   (c: ColorRgba): ColorRgba =>
-    drawnColour(c, drawnAt);
+    compositedColor(c, drawnAt);
 
 export const VDC = DISTRIBUTIONS["van-der-corput"];
 export const row = (index: number, count: number): AddressStep => ({
@@ -107,7 +107,7 @@ export function besidePress(
   const { variation, shade } = decor;
   const dealt = (hue: DecorHue): string[] =>
     windowAt(palette, hue, shade, drawnAt).map(
-      (tone) => drawnColour(palette.get(shadeRole(hue, tone)), drawnAt).hex,
+      (tone) => compositedColor(palette.get(shadeRole(hue, tone)), drawnAt).hex,
     );
   const keystone: readonly DecorHue[] =
     variation.keystones.length > 0 ? [KEYSTONE_HUE] : [];
@@ -117,7 +117,7 @@ export function besidePress(
       ? [...variation.hues, ...keystone].flatMap(dealt)
       : [
           ...dealt(hueOf(up)),
-          drawnColour(bandFor(palette, up, drawnAt).state, drawnAt).hex,
+          compositedColor(bandFor(palette, up, drawnAt).state, drawnAt).hex,
         ];
   return new Set([...dealt(hueOf({ decor, depth })), ...beside]);
 }

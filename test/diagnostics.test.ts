@@ -13,7 +13,7 @@ import {
   RichText,
   Segment,
   Style,
-  resolveDestination,
+  resolveOutputTarget,
   segmentsToString,
 } from "@promptctl/rich-js";
 import {
@@ -464,7 +464,7 @@ describe("the viewer and the handoff line at every colour depth", () => {
                 }),
               ),
           ),
-          resolveDestination(depth),
+          resolveOutputTarget(depth),
         ),
       )
       .join("\n");

@@ -1,5 +1,5 @@
 import { plainOf, type Run } from "../../src/render/frame";
-import { JOINERS, cellLen } from "@promptctl/rich-js";
+import { SEPARATOR_STYLES, cellLen } from "@promptctl/rich-js";
 import {
   drawStripCells,
   stripChromeCols,
@@ -30,10 +30,10 @@ const row = (endcaps: Endcaps, separator?: string): readonly Run[] =>
   ).lines.flat();
 
 describe("endcaps are rich-js's named joiners", () => {
-  test("the endcaps vocabulary and its option domain are exactly JOINERS' names", () => {
-    expect([...ENDCAPS_SHAPES]).toEqual(Object.keys(JOINERS));
+  test("the endcaps vocabulary and its option domain are exactly SEPARATOR_STYLES' names", () => {
+    expect([...ENDCAPS_SHAPES]).toEqual(Object.keys(SEPARATOR_STYLES));
     expect([...resolveOptionDomain("endcaps", new Map()).members]).toEqual(
-      Object.keys(JOINERS),
+      Object.keys(SEPARATOR_STYLES),
     );
   });
 

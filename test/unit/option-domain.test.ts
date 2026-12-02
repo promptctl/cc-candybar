@@ -180,7 +180,7 @@ describe("a colour-valued domain resolves its own painter", () => {
     );
   });
 
-  test("`styles` answers with the BASE transposed by that style's ThemeKey", () => {
+  test("`styles` answers with the BASE transposed by that style's ColorAdjustment", () => {
     const looks = {
       none: {
         hueShift: 0,
@@ -203,7 +203,7 @@ describe("a colour-valued domain resolves its own painter", () => {
     const { members, paletteOf } = resolveOptionDomain("styles", domains);
     expect(members).toEqual(["none", "dim"]);
     expect(paletteOf!("dim", RENDER)).toBe(transposedPalette(BASE, looks.dim));
-    // The identity key is byte-exact through transposePalette's fast path, so
+    // The identity key is byte-exact through adjustPalette's fast path, so
     // the floor answers with the base itself — the honest "picking this changes
     // nothing".
     expect(paletteOf!("none", RENDER)).toBe(

@@ -18,7 +18,7 @@ import { effectsUrl, VERB_SET_STATE } from "../src/click/wire";
 import { resolveStyleSelection } from "../src/themes";
 import { effectivePresetName } from "../src/config/presets";
 import type { Globals, PresetDecl } from "../src/config/dsl-types";
-import type { ThemeKey } from "@promptctl/rich-js";
+import type { ColorAdjustment } from "@promptctl/rich-js";
 import { PADDING_RANGE } from "../src/themes/policy";
 import { floorOf } from "../src/config/globals-fields";
 import {
@@ -281,13 +281,13 @@ describe("a session value outside the domain is not a session value", () => {
 describe("a stale session pick falls to the config default, not the floor", () => {
   // Identity adaptations / empty fragments: these resolvers read only the KEYS
   // (is this name declared?), so the values need to typecheck and nothing more.
-  const IDENTITY: ThemeKey = {
+  const IDENTITY: ColorAdjustment = {
     hueShift: 0,
     chromaScale: 1,
     lightnessScale: 1,
     lightnessShift: 0,
   };
-  const STYLES: Record<string, ThemeKey> = {
+  const STYLES: Record<string, ColorAdjustment> = {
     none: IDENTITY,
     vivid: IDENTITY,
     muted: IDENTITY,

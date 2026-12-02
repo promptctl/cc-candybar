@@ -5,6 +5,6 @@ import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
 
 describe("PROTOCOL_VERSION", () => {
   it("changes only by a deliberate edit, because a bump is for a wire change old and new cannot speak across, not for an added request kind", () => {
-    expect(PROTOCOL_VERSION).toBe(4);
+    expect(PROTOCOL_VERSION).toBe(5);
   });
 });

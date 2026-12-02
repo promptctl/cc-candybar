@@ -22,14 +22,14 @@
 // visiting any other node. [LAW:one-way-deps] A leaf of the themes module — it
 // imports only its memo and rich-js, which owns every colour operation used
 // (`ensureContrast`, `contrastFor`, `contrastRatio`, all for text, and
-// `drawnColour`, to ask whether a depth draws two shades as one colour);
+// `compositedColor`, to ask whether a depth draws two shades as one colour);
 // cc-candybar keeps the POLICY (which roles, which shades, which address
 // formula) and no colour arithmetic of its own.
 
 import {
   contrastFor,
   contrastRatio,
-  drawnColour,
+  compositedColor,
   ensureContrast,
   type ColorDepth,
   type ColorRgba,
@@ -466,7 +466,7 @@ export type Tones = readonly [RoleShade, ...RoleShade[]];
  * that kept them would deal two neighbours one colour where the role had
  * another to give.
  *
- * Alike means drawn as one colour: rich-js's `drawnColour`, the ground the
+ * Alike means drawn as one colour: rich-js's `compositedColor`, the ground the
  * writer emits at that depth, compared for identity. No distance between two
  * colours decides anything; only whether the terminal is sent one or two.
  *
@@ -569,7 +569,7 @@ const WINDOWS = memoPerPalette<Tones>();
 const drawnIn =
   (palette: Palette, hue: DecorHue, drawnAt: ColorDepth) =>
   (tone: RoleShade): string =>
-    drawnColour(palette.get(shadeRole(hue, tone)), drawnAt).hex;
+    compositedColor(palette.get(shadeRole(hue, tone)), drawnAt).hex;
 
 /**
  * [LAW:single-enforcer] The one widening, for a window and for a pressed

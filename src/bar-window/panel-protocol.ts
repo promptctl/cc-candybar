@@ -1,3 +1,5 @@
+import type { UnderlineKind } from "@promptctl/rich-js";
+
 // The follower and WebKit page exchange these values through the native panel.
 export interface PanelFrame {
   readonly kind: "frame";
@@ -7,6 +9,8 @@ export interface PanelFrame {
       readonly text: string;
       readonly fg?: string;
       readonly bg?: string;
+      readonly underline?: UnderlineKind;
+      readonly underlineColor?: string;
       readonly attrs?: readonly string[];
       readonly clickable: boolean;
       readonly action?: string;

@@ -1,12 +1,12 @@
 // Memoized Palette construction over rich-js. cc-candybar moves theme
-// NAMES and ThemeKey axes (data); rich-js owns every color value operation. Two
-// memos live here: a theme name -> base palette, and a (palette, ThemeKey) ->
+// NAMES and ColorAdjustment axes (data); rich-js owns every color value operation. Two
+// memos live here: a theme name -> base palette, and a (palette, ColorAdjustment) ->
 // transposed palette. They compose — the per-render base palette feeds the
 // per-render style transposition.
 //
 // [LAW:no-shared-mutable-globals] Single owner: this module. Both are pure
 // memos of pure rich-js functions, keyed by immutable inputs (resolved theme
-// name; the palette object + the four ThemeKey axes). rich-js palettes are
+// name; the palette object + the four ColorAdjustment axes). rich-js palettes are
 // immutable, so a cached palette never goes stale. Key spaces are bounded by
 // #themes and #themes × #declared styles (style axes bounded by the loaded
 // configs' styles blocks) — both small. Shared on purpose: a theme's base
@@ -14,8 +14,8 @@
 // per process, not once per RenderCache entry or per render. Read/written only
 // through the two functions below.
 
-import { transposePalette, getThemePalette } from "@promptctl/rich-js";
-import type { ThemeKey, Palette } from "@promptctl/rich-js";
+import { adjustPalette, getThemePalette } from "@promptctl/rich-js";
+import type { ColorAdjustment, Palette } from "@promptctl/rich-js";
 import { memoPerPalette } from "./palette-memo.js";
 import {
   FOLLOW_BAR,
@@ -66,13 +66,13 @@ export function placementPalette(theme: string, bar: Palette): Palette {
 }
 
 /**
- * `base` transposed by a full ThemeKey — the adapted-palette constructor:
+ * `base` transposed by a full ColorAdjustment — the adapted-palette constructor:
  * (base palette, key) → palette. The caller composes whatever axes it carries
- * (a style's four axes) into ONE key and this makes ONE transposePalette call —
+ * (a style's four axes) into ONE key and this makes ONE adjustPalette call —
  * never chain two transpositions: chaining double-pays OKLCH quantization.
  *
  * [LAW:dataflow-not-control-flow] The key is data; the identity key flows
- * through transposePalette's isIdentityKey fast-path (byte-exact, no
+ * through adjustPalette's isIdentityKey fast-path (byte-exact, no
  * round-trip) — no branch here. rich-js hue-locks ANCHORED_ROOTS
  * (error/success/warning), so semantic meaning is preserved by construction —
  * no local exemption list to drift.
@@ -80,16 +80,19 @@ export function placementPalette(theme: string, bar: Palette): Palette {
  * [LAW:single-enforcer] The sole place a transposed palette is built — a
  * future style `roles` remap is additive at this one seam.
  * [LAW:one-source-of-truth] Memoised per palette object (`memoPerPalette`) and
- * every axis of the ThemeKey, so the memo answers what `transposePalette` would
+ * every axis of the ColorAdjustment, so the memo answers what `adjustPalette` would
  * for exactly this input. Keyed by the palette's NAME, which transposition
  * keeps, a chained call was handed whichever answer for that name was cached
  * first.
  */
-export function transposedPalette(base: Palette, key: ThemeKey): Palette {
+export function transposedPalette(
+  base: Palette,
+  key: ColorAdjustment,
+): Palette {
   return TRANSPOSED(
     base,
     `${key.hueShift} ${key.chromaScale} ${key.lightnessScale} ${key.lightnessShift}`,
-    () => transposePalette(base, key),
+    () => adjustPalette(base, key),
   );
 }
 const TRANSPOSED = memoPerPalette<Palette>();

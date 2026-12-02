@@ -48,7 +48,7 @@ import type { Timekeeper } from "../../time";
 // kick on a permanent error. A bump for an additive change taxes every user with
 // blank-statusbar minutes for a feature their session doesn't even use.
 // Don't bump for growth.
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 export const SESSION_RENDER_KIND = "render-session";
 export const ENVIRONMENT_NEEDED = "environment";
 // The precise v3 refusal that proves an older host did not draw a frame.

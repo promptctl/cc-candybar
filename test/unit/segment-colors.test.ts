@@ -19,9 +19,9 @@ import {
   darken,
   blendRgb,
   contrastFor,
-  drawnColour,
+  compositedColor,
   ColorDepth,
-  transposePalette,
+  adjustPalette,
 } from "@promptctl/rich-js";
 import { createCcCandybarEngine } from "../../src/template-engine/engine";
 import {
@@ -51,7 +51,7 @@ import type {
   PaletteRole,
   RichText,
   Style,
-  ThemeKey,
+  ColorAdjustment,
 } from "@promptctl/rich-js";
 import { resolvedStyle } from "../../src/render/rich-theme.js";
 
@@ -78,7 +78,6 @@ function makeTestPalette(name = "test", primaryHex = "4488ff"): Palette {
     ["secondary", parseRgbHex("44aaff")],
     ["success", parseRgbHex("44cc88")],
     ["surface", parseRgbHex("1a1a2e")],
-    ["text", parseRgbHex("eeeeee")],
     // The two poles `textOn` chooses an unauthored foreground between.
     ["foreground", parseRgbHex("eeeeee")],
     ["background", parseRgbHex("12121a")],
@@ -273,7 +272,7 @@ describe("readsRed: a colour reads as red by its hue and its chroma", () => {
       ColorDepth.STANDARD,
     ]) {
       for (const red of TERMINAL_REDS) {
-        expect(readsRed(drawnColour(red, depth))).toBe(true);
+        expect(readsRed(compositedColor(red, depth))).toBe(true);
       }
     }
   });
@@ -311,7 +310,7 @@ describe("errorRedOn: the door's ✖ is the theme's own error red as the depth d
   };
   const theme = (name: string) => getThemePalette(name)!;
   const drawn = (hex: string, depth: ColorDepth) =>
-    drawnColour(parseRgbHex(hex.slice(1)), depth);
+    compositedColor(parseRgbHex(hex.slice(1)), depth);
   const themeReds = (palette: Palette) =>
     ERROR_REDS.map((name) => palette.get(name)!);
 
@@ -358,15 +357,14 @@ describe("errorRedOn: the door's ✖ is the theme's own error red as the depth d
   test("at sixteen colours, where every theme red is drawn grey or silver, it is the terminal's red", () => {
     const palette = theme("catppuccin-frappe");
     for (const c of themeReds(palette)) {
-      expect(readsRed(drawnColour(c, ColorDepth.STANDARD))).toBe(false);
+      expect(readsRed(compositedColor(c, ColorDepth.STANDARD))).toBe(false);
     }
     const red = on("#000000", palette, ColorDepth.STANDARD);
     expect(TERMINAL_REDS.map((c) => c.hex)).toContain(red);
   });
 
   test("a near-white error text colour is never taken for red, at any depth", () => {
-    // textual-ansi's text-error is #fffffe.
-    const palette = theme("textual-ansi");
+    const palette = withRoles("near-white text", new Map([...RED, ["text-error", parseRgbHex("fffffe")]]));
     for (const depth of [
       ColorDepth.TRUECOLOR,
       ColorDepth.EIGHT_BIT,
@@ -412,7 +410,7 @@ describe("bg/fg color references", () => {
 
   test("static fg resolves without bg context", () => {
     const h = makeHarness();
-    const style = resolve(h, makeTestPalette(), undefined, h.parse("text"));
+    const style = resolve(h, makeTestPalette(), undefined, h.parse("foreground"));
     expect(style.color?.value?.hex).toBe("#eeeeee");
   });
 });
@@ -656,7 +654,7 @@ describe("both bg and fg resolved", () => {
       h,
       makeTestPalette(),
       h.parse("surface"),
-      h.parse("text"),
+      h.parse("foreground"),
     );
     expect(style.bgcolor?.value?.hex).toBe("#1a1a2e");
     expect(style.color?.value?.hex).toBe("#eeeeee");
@@ -670,7 +668,7 @@ describe("both bg and fg resolved", () => {
 // handed to resolveSegmentColors, not an option of it. These assert the
 // observable: resolved hex through a transposed palette. The anchor rule itself
 // (error/success/warning hue-locked, the rest not) is owned + exhaustively tested in
-// rich-js (transposePalette / ANCHORED_ROOTS); here we assert only that
+// rich-js (adjustPalette / ANCHORED_ROOTS); here we assert only that
 // cc-candybar wires it through correctly.
 // ────────────────────────────────────────────────────────────────────────────
 
@@ -685,9 +683,9 @@ function maxChannelDelta(a: ColorRgba, b: ColorRgba): number {
 
 describe("per-segment hue via palette transposition", () => {
   const base = makeTestPalette();
-  // A hue-only ThemeKey — the shape drawDsl composes for a segment when no
+  // A hue-only ColorAdjustment — the shape drawDsl composes for a segment when no
   // style is active (the other three axes identity).
-  const hueKey = (hueShift: number): ThemeKey => ({
+  const hueKey = (hueShift: number): ColorAdjustment => ({
     hueShift,
     chromaScale: 1,
     lightnessScale: 1,
@@ -740,7 +738,7 @@ describe("per-segment hue via palette transposition", () => {
     const chained = transposedPalette(shifted, hueKey(30));
     expect(chained).not.toBe(shifted);
     expect(chained.get("primary")!.hex).toBe(
-      transposePalette(shifted, hueKey(30)).get("primary")!.hex,
+      adjustPalette(shifted, hueKey(30)).get("primary")!.hex,
     );
   });
 
@@ -759,15 +757,15 @@ describe("per-segment hue via palette transposition", () => {
 });
 
 // ────────────────────────────────────────────────────────────────────────────
-// 9b. The other three ThemeKey axes — a style's chromaScale/lightnessScale/
+// 9b. The other three ColorAdjustment axes — a style's chromaScale/lightnessScale/
 // lightnessShift, transposed through the same transposedPalette as hueShift
 // (brandon-themes-07p). Asserted in OKLCH terms (Oklch.fromRgba) so "the
 // saturation moved" is a checked number, not an inference from a differing hex.
 // ────────────────────────────────────────────────────────────────────────────
 
-describe("non-hue ThemeKey axes via palette transposition", () => {
+describe("non-hue ColorAdjustment axes via palette transposition", () => {
   const base = makeTestPalette();
-  const key = (overrides: Partial<ThemeKey>): ThemeKey => ({
+  const key = (overrides: Partial<ColorAdjustment>): ColorAdjustment => ({
     hueShift: 0,
     chromaScale: 1,
     lightnessScale: 1,

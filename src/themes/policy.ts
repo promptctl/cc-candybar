@@ -17,11 +17,11 @@ import {
   ColorDepth,
   explicitColorSystem,
   IDENTITY,
-  JOINERS,
+  SEPARATOR_STYLES,
   EFFECT_CATALOGUE,
   listThemePalettes,
   type LoopName,
-  type ThemeKey,
+  type ColorAdjustment,
 } from "@promptctl/rich-js";
 import {
   SHADES,
@@ -290,7 +290,7 @@ export function effectiveMemberName(
 //
 // [LAW:one-type-per-behavior] ONE type for both fields, because what differs
 // between them is only DATA: what a settled name denotes (`T` — a style's
-// ThemeKey, a theme's Palette) and the lookup that turns the name into it. The
+// ColorAdjustment, a theme's Palette) and the lookup that turns the name into it. The
 // name and the value travel TOGETHER in the decided arm, out of ONE lookup, so a
 // label and the thing it labels cannot disagree [LAW:one-source-of-truth].
 export type Selection<T> =
@@ -391,10 +391,10 @@ export function finishSelection<T>(
 // — and they must all land on the same name.
 export const STYLE_FLOOR = "none";
 
-// The style instances of the two types above. A style's `value` is the ThemeKey
+// The style instances of the two types above. A style's `value` is the ColorAdjustment
 // the render transposes the base palette by.
-export type StyleSelection = Selection<ThemeKey>;
-export type DecidedStyle = Decided<ThemeKey>;
+export type StyleSelection = Selection<ColorAdjustment>;
+export type DecidedStyle = Decided<ColorAdjustment>;
 
 // One rung's contribution: the style this name selects, or null when it names no
 // declared style — which is not a pick at all, so the fold moves on.
@@ -403,7 +403,7 @@ export type DecidedStyle = Decided<ThemeKey>;
 // declared style and must not decide one.
 export function namedStyle(
   name: string,
-  declaredStyles: Readonly<Record<string, ThemeKey>>,
+  declaredStyles: Readonly<Record<string, ColorAdjustment>>,
 ): DecidedStyle | null {
   if (!Object.hasOwn(declaredStyles, name)) return null;
   return { kind: "decided", name, value: declaredStyles[name]! };
@@ -428,7 +428,7 @@ export function namedStyle(
 // nothing downstream can tell the two apart or needs to.
 export function decideStyleName(
   name: string,
-  declaredStyles: Readonly<Record<string, ThemeKey>>,
+  declaredStyles: Readonly<Record<string, ColorAdjustment>>,
 ): DecidedStyle {
   return (
     namedStyle(name, declaredStyles) ??
@@ -447,7 +447,7 @@ export function resolveStyleSelection(
   stagedStyle: string | undefined,
   sessionStyle: string | null,
   globalsStyle: string | undefined,
-  declaredStyles: Readonly<Record<string, ThemeKey>>,
+  declaredStyles: Readonly<Record<string, ColorAdjustment>>,
 ): Folded<StyleSelection> {
   return resolveSelection(
     stagedStyle,
@@ -490,7 +490,7 @@ export function ruleFloorMessage(
 // can wear are rich-js's catalogue, by name: this list is the floor and the
 // catalogue's keys, so a loop rich-js adds is offered by the loader, the settings
 // control and the session gate with no edit here — as `ENDCAPS_SHAPES` is the
-// keys of `JOINERS`.
+// keys of `SEPARATOR_STYLES`.
 export type EffectName = typeof EFFECT_FLOOR | LoopName;
 export const EFFECT_NAMES: readonly EffectName[] = Object.freeze([
   EFFECT_FLOOR,
@@ -570,14 +570,14 @@ export function resolveEffectSelection(
 // --- Powerline strip-style identifiers ---
 
 // [LAW:one-source-of-truth][LAW:types-are-the-program] The joiners a render can
-// take are rich-js's bundled `JOINERS`, by name: rich-js owns what each one
+// take are rich-js's bundled `SEPARATOR_STYLES`, by name: rich-js owns what each one
 // draws, and this list is its keys, so the picker's option domain, the
 // SessionState validator, the `endcaps()` template binding and `pickJoiner`'s
 // lookup all name exactly the joiners that exist — a joiner rich-js adds is
 // offered with no edit here, and one it drops is a compile error wherever a
 // name is spelled.
 export const ENDCAPS_SHAPES = Object.freeze(
-  Object.keys(JOINERS) as Array<keyof typeof JOINERS>,
+  Object.keys(SEPARATOR_STYLES) as Array<keyof typeof SEPARATOR_STYLES>,
 );
 export type Endcaps = (typeof ENDCAPS_SHAPES)[number];
 

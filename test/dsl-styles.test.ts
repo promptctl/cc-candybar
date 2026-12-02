@@ -214,7 +214,7 @@ describe("the renamed keys refuse their old spellings", () => {
 // ─── Normalization + merge ────────────────────────────────────────────────────
 
 describe("styles block — normalization and merge", () => {
-  test("absent axes normalize to identity at parse (a full ThemeKey downstream)", () => {
+  test("absent axes normalize to identity at parse (a full ColorAdjustment downstream)", () => {
     const raw = parseDslConfig(
       "<looks>",
       `{ styles: { vapor: { hueShift: 30 } } }`,
@@ -312,7 +312,7 @@ describe('from: "styles" — rendered options and the derived gate share the con
 // ─── Live recolor: the whole loop, composing with the theme ───────────────────
 
 // Mirrors the daemon's per-render resolution verbatim (draw-bar.ts): basePalette
-// from resolveThemeSelection, the style ThemeKey from effectiveStyleName →
+// from resolveThemeSelection, the style ColorAdjustment from effectiveStyleName →
 // styleKeyByName, threaded into drawDsl. The click drives the REAL wire.
 describe("style click — live whole-bar recolor over the active theme", () => {
   const SRC = `{

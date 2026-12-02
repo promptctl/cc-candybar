@@ -1,0 +1,223 @@
+diff --git a/dist/core/cells.js b/dist/core/cells.js
+index 1987acf56e2a73a11fe0a9bd8d15de4a5f335d21..170419045790f8a10a34c7949f3155258c469f0d 100644
+--- a/dist/core/cells.js
++++ b/dist/core/cells.js
+@@ -1,3 +1,4 @@
++import { graphemeSegments } from "unicode-segmenter/grapheme";
+ /**
+  * Terminal cell width calculation: Rich's `cell_len`, ported.
+  */
+@@ -14,10 +15,6 @@ const VS16 = 0xfe0f;
+ export const EXTENDER = `[\\p{Grapheme_Extend}\\p{Emoji_Modifier}${ZWJ_CHARACTER}]`;
+ const SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
+ const PRINTABLE_ASCII = pattern(/^[ -~]*$/);
+-// Segmented afresh on every call: a cursor's step costs a few microseconds
+-// even in 10k code units, and a cache of segmentations would hold native
+-// memory for every string it kept.
+-const SEGMENTER = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+ const WORD_JOINER = "\u2060";
+ /**
+  * Whether `character` is a Prepend (UAX #29 GB9b), which a segmenter joins to
+@@ -71,22 +68,26 @@ function* ownCells({ index, segment }) {
+ // segmenter made it.
+ const leadsWithPrepend = (segment) => isPrependCodePoint(segment.codePointAt(0));
+ function* clustersOf(text) {
+-    for (const cluster of SEGMENTER.segment(text)) {
++    for (const cluster of graphemeSegments(text)) {
+         if (leadsWithPrepend(cluster.segment))
+             yield* ownCells(cluster);
+         else
+             yield cluster;
+     }
+ }
+-/** The cluster of `segments`, one segmentation of a text, holding code unit `at`. */
+-function clusterContaining(segments, at) {
+-    const raw = segments.containing(at);
+-    if (raw === undefined || !leadsWithPrepend(raw.segment))
+-        return raw;
+-    for (const cluster of ownCells(raw))
+-        if (at < cluster.index + cluster.segment.length)
+-            return cluster;
+-    return undefined;
++// Reuse the pinned segmentation for repeated cursor lookups.
++function indexedClusters(text) {
++    const clusters = Array.from(clustersOf(text));
++    return (at) => {
++        if (at < 0 || at >= text.length) return undefined;
++        let lo = 0, hi = clusters.length;
++        while (lo + 1 < hi) {
++            const middle = Math.floor((lo + hi) / 2);
++            if (clusters[middle].index <= at) lo = middle;
++            else hi = middle;
++        }
++        return clusters[lo];
++    };
+ }
+ /**
+  * `text` as written before `after`, a WORD JOINER after each Prepend that
+@@ -452,20 +453,21 @@ export function graphemes(text) {
+  * stops early pays only for the clusters it reads.
+  */
+ export function* clustersFrom(text, start) {
+-    const segments = SEGMENTER.segment(text);
+-    for (let at = start, s = clusterContaining(segments, at); s; s = clusterContaining(segments, at)) {
+-        const end = s.index + s.segment.length;
+-        yield text.slice(at, end);
+-        at = asCodePoint(end);
++    for (const { index, segment } of clustersOf(text)) {
++        const end = index + segment.length;
++        if (end > start) yield text.slice(Math.max(start, index), end);
+     }
+ }
+ /** `clustersFrom` backwards: the clusters of `text` before code unit `end`, nearest first. */
+ export function* clustersBefore(text, end) {
+-    const segments = SEGMENTER.segment(text);
+-    for (let at = end; at > 0;) {
+-        const { index } = clusterContaining(segments, at - 1);
+-        yield text.slice(index, at);
+-        at = asCodePoint(index);
++    const clusters = [];
++    for (const cluster of clustersOf(text)) {
++        if (cluster.index >= end) break;
++        clusters.push(cluster);
++    }
++    for (let i = clusters.length - 1; i >= 0; i--) {
++        const { index, segment } = clusters[i];
++        yield text.slice(index, Math.min(end, index + segment.length));
+     }
+ }
+ /**
+@@ -543,19 +545,19 @@ export function graphemeBoundary(s, cu) {
+ }
+ /** The start of the grapheme cluster holding the code unit at `cu`. */
+ export function clusterStart(s, cu) {
+-    const cluster = clusterContaining(SEGMENTER.segment(s), cu);
++    const cluster = indexedClusters(s)(cu);
+     return asCodePoint(cluster === undefined ? cu : cluster.index);
+ }
+ /** `graphemeBoundary` over one text for many offsets, segmenting it once. */
+ export function graphemeBoundaries(s) {
+     // Printable ASCII is one cluster per character, so every whole offset is a boundary.
+     const ascii = PRINTABLE_ASCII.test(s);
+-    const clusters = SEGMENTER.segment(s);
++    const containing = indexedClusters(s);
+     return (cu) => {
+         if (ascii && Number.isInteger(cu))
+             return asCodePoint(Math.min(cu, s.length));
+         const at = Math.min(cu, s.length);
+-        const cluster = clusterContaining(clusters, at);
++        const cluster = containing(at);
+         return asCodePoint(cluster === undefined || cluster.index === at ? at : cluster.index + cluster.segment.length);
+     };
+ }
+diff --git a/dist/core/color.d.ts b/dist/core/color.d.ts
+index bfdb2f723ed9302fcf7519bcb62a1acf724086a5..ea27d5217a4bb10ece1ea3c9e9eefb73f9c2a2b6 100644
+--- a/dist/core/color.d.ts
++++ b/dist/core/color.d.ts
+@@ -224,6 +224,8 @@ export interface DestinationOptions extends DetectColorOptions {
+  * color preferences, leave them alone. A FORCE_COLOR that forces color on
+  * declares the destination takes escapes, so it keeps links on a pipe too.
+  */
++export declare function explicitColorSystem(spec: Exclude<ColorSystemName, "auto">): ColorDepth | null;
++export declare function explicitOutputTarget(spec: Exclude<ColorSystemName, "auto"> | ColorDepth | null, reducedMotion?: boolean, textOrder?: TextOrder, isTerminal?: boolean, underlines?: UnderlineSupport): OutputTarget;
+ export declare function resolveOutputTarget(spec: ColorSystemName | ColorDepth | null, options?: DestinationOptions): OutputTarget;
+ /**
+  * Resolve a color system name into a `ColorDepth` (or `null` for no color).
+diff --git a/dist/core/color.js b/dist/core/color.js
+index 5eae66ab0a66613e242503ecfea4fb156428ed6e..9a04db86be9da4e9a7ae16ae00c1d37cd734bfc9 100644
+--- a/dist/core/color.js
++++ b/dist/core/color.js
+@@ -394,6 +394,9 @@ const PLAIN_UNDERLINES = { styles: false, color: false };
+  * color preferences, leave them alone. A FORCE_COLOR that forces color on
+  * declares the destination takes escapes, so it keeps links on a pipe too.
+  */
++export function explicitOutputTarget(spec, reducedMotion = false, textOrder = "plain", isTerminal = false, underlines = ALL_UNDERLINES) {
++    return { colorSystem: typeof spec === "string" ? explicitColorSystem(spec) : spec, hyperlinks: true, reducedMotion, textOrder, isTerminal, underlines };
++}
+ export function resolveOutputTarget(spec, options = {}) {
+     const reducedMotion = options.reducedMotion ?? false;
+     // Ahead of both arms: a color spec says nothing about order.
+@@ -401,14 +404,7 @@ export function resolveOutputTarget(spec, options = {}) {
+     const isTerminal = isTTYOf(options);
+     const underlines = options.underlines ?? (isTerminal ? PLAIN_UNDERLINES : ALL_UNDERLINES);
+     if (spec !== "auto") {
+-        return {
+-            colorSystem: typeof spec === "string" ? resolveColorSystem(spec) : spec,
+-            hyperlinks: true,
+-            reducedMotion,
+-            textOrder,
+-            isTerminal,
+-            underlines,
+-        };
++        return explicitOutputTarget(spec, reducedMotion, textOrder, isTerminal, underlines);
+     }
+     return {
+         colorSystem: detectColorSystem(options),
+@@ -432,6 +428,9 @@ export function resolveOutputTarget(spec, options = {}) {
+ export function resolveColorSystem(spec, options) {
+     if (spec === "auto")
+         return detectColorSystem(options);
++    return explicitColorSystem(spec);
++}
++export function explicitColorSystem(spec) {
+     if (Object.hasOwn(COLOR_SYSTEM_DEPTHS, spec))
+         return COLOR_SYSTEM_DEPTHS[spec];
+     throw new ColorParseError(`Unknown color system name: ${JSON.stringify(spec)} (expected "auto", "truecolor", "256", "ansi", or "none")`);
+diff --git a/dist/core/wrap.js b/dist/core/wrap.js
+index e9beb6c7ec4ac6c108da84a79ba171e6aa7a3d10..eaf0718a3eb4d1eef19861009ac060b3c8467fdf 100644
+--- a/dist/core/wrap.js
++++ b/dist/core/wrap.js
+@@ -29,12 +29,9 @@ import { asCellCol, asCodePoint, cellLen, chopCells } from "./cells.js";
+ import { pattern } from "./pattern.js";
+ const SOFT_HYPHEN = "\u00ad";
+ const ZWSP = "\u200b";
+-// The scripts UAX #14 sends to a dictionary (line break class SA) and ICU has one
+-// for. Which words it finds varies by ICU, and a dictionary cannot be vendored as
+-// the width table is; a word it misses is folded like any other.
+-const UNSPACED = "[\\p{Script_Extensions=Thai}\\p{Script_Extensions=Lao}\\p{Script_Extensions=Khmer}\\p{Script_Extensions=Myanmar}]+";
+-const BREAKABLE = pattern(new RegExp(`[${SOFT_HYPHEN}${ZWSP}]|${UNSPACED}`, "u"));
+-const WORD_SEGMENTER = new Intl.Segmenter(undefined, { granularity: "word" });
++// Use explicit text boundaries. Scripts that need a dictionary fold at cell
++// boundaries if they exceed the width, identically on every renderer host.
++const BREAKABLE = pattern(new RegExp(`[${SOFT_HYPHEN}${ZWSP}]`, "u"));
+ // A break needs a glyph on both sides of it: with none before, nothing breaks away
+ // or takes a hyphen, and with none after, the word was already over.
+ const UNDRAWN = "\\s\\p{Cf}\\p{Mn}";
+@@ -77,13 +74,6 @@ function breaksIn(word) {
+     // One break to a run of marks: a second would open a piece with nothing in it.
+     for (const { 0: mark, index } of word.matchAll(new RegExp(`(?<![${SOFT_HYPHEN}${ZWSP}])[${SOFT_HYPHEN}${ZWSP}]`, "gu")))
+         found.add(index + mark.length);
+-    for (const { 0: run, index } of word.matchAll(new RegExp(UNSPACED, "gu"))) {
+-        // A run's start is where the segmenter's input began, not a boundary it found:
+-        // UAX #14 has these scripts break as letters do against what comes before them.
+-        for (const { index: at } of WORD_SEGMENTER.segment(run))
+-            if (at > 0)
+-                found.add(index + at);
+-    }
+     const start = OPENING.exec(word)[0].length;
+     const end = THROUGH_LAST_GLYPH.exec(word)?.[0].length ?? 0;
+     return [...found].filter((at) => at > start && at < end).sort((a, b) => a - b);
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 95ca4919f2cabdfd069b1e7e6bec1f515dad08a0..cf41bd31d2a17a98cc1f99c7ff92bc52d710ad31 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -1,6 +1,6 @@
+ export { cellLen, setCellSize, splitText, chopCells, cellFit, graphemes, asCellCol, asCodePoint, } from "./core/cells.js";
+ export type { CellCol, CodeUnit, CodePoint } from "./core/cells.js";
+-export { ColorRgba, ColorTable, ColorDepth, ColorSpec, ColorParseError, TerminalTheme, type TerminalColors, parseRgbHex, parseRgbaHex, parseHexColor, blendRgb, resolveColorSystem, detectColorSystem, resolveOutputTarget, STANDARD_TABLE, EIGHT_BIT_TABLE, WINDOWS_TABLE, ANSI_COLOR_NAMES, ALL_UNDERLINES, } from "./core/color.js";
++export { ColorRgba, ColorTable, ColorDepth, ColorSpec, ColorParseError, TerminalTheme, type TerminalColors, parseRgbHex, parseRgbaHex, parseHexColor, blendRgb, resolveColorSystem, detectColorSystem, explicitColorSystem, explicitOutputTarget, resolveOutputTarget, STANDARD_TABLE, EIGHT_BIT_TABLE, WINDOWS_TABLE, ANSI_COLOR_NAMES, ALL_UNDERLINES, } from "./core/color.js";
+ export type { ColorSystemName, DetectColorOptions, OutputTarget, DestinationOptions, UnderlineSupport } from "./core/color.js";
+ export type { TextOrder } from "./core/text-order.js";
+ export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
+diff --git a/dist/index.js b/dist/index.js
+index 320cffd50a28a782bca765411b4fadeb46736314..70a101617a950471729467d1a2201a0eb6c7309b 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1,6 +1,6 @@
+ // Core primitives
+ export { cellLen, setCellSize, splitText, chopCells, cellFit, graphemes, asCellCol, asCodePoint, } from "./core/cells.js";
+-export { ColorRgba, ColorTable, ColorDepth, ColorSpec, ColorParseError, TerminalTheme, parseRgbHex, parseRgbaHex, parseHexColor, blendRgb, resolveColorSystem, detectColorSystem, resolveOutputTarget, STANDARD_TABLE, EIGHT_BIT_TABLE, WINDOWS_TABLE, ANSI_COLOR_NAMES, ALL_UNDERLINES, } from "./core/color.js";
++export { ColorRgba, ColorTable, ColorDepth, ColorSpec, ColorParseError, TerminalTheme, parseRgbHex, parseRgbaHex, parseHexColor, blendRgb, resolveColorSystem, detectColorSystem, explicitColorSystem, explicitOutputTarget, resolveOutputTarget, STANDARD_TABLE, EIGHT_BIT_TABLE, WINDOWS_TABLE, ANSI_COLOR_NAMES, ALL_UNDERLINES, } from "./core/color.js";
+ // Perceptually-uniform color space (manipulation, adjustment).
+ export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
+ // Themes — semantic palettes (distinct from ColorTable quantization LUTs)

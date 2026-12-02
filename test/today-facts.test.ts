@@ -54,18 +54,18 @@ test("the recorded calendar selects the host bucket at midnight and spans both l
 });
 
 test.each([
-  ["Pacific/Kiritimati", "+275760-09-13T00:00:00.000Z", "275760-09-13", 840],
-  ["America/New_York", "-271821-04-20T00:00:00.000Z", "-271821-04-19", -296],
-  ["Europe/Kiev", "2026-11-30T22:30:00Z", "2026-12-01", 120],
-  ["Europe/Kyiv", "2026-11-30T22:30:00Z", "2026-12-01", 120],
-  ["US/Eastern", "2110-07-15T03:59:59Z", "2110-07-14", -240],
-  ["America/New_York", "2110-07-15T03:59:59Z", "2110-07-14", -240],
+  ["Pacific/Kiritimati", "+275760-09-13T00:00:00.000Z", "275760-09-13", 50400],
+  ["America/New_York", "-271821-04-20T00:00:00.000Z", "-271821-04-19", -17762],
+  ["Europe/Kiev", "2026-11-30T22:30:00Z", "2026-12-01", 7200],
+  ["Europe/Kyiv", "2026-11-30T22:30:00Z", "2026-12-01", 7200],
+  ["US/Eastern", "2110-07-15T03:59:59Z", "2110-07-14", -14400],
+  ["America/New_York", "2110-07-15T03:59:59Z", "2110-07-14", -14400],
   ["Africa/Casablanca", "2026-11-30T23:30:00Z", "2026-11-30", 0],
-] as const)("uses the shipped transition rules for %s at %s", (zone, iso, dayKey, offsetMinutes) => {
+] as const)("uses the shipped transition rules for %s at %s", (zone, iso, dayKey, offsetSeconds) => {
   const calendar = new ZonedCalendar(zone);
   const date = new Date(iso);
   expect(calendar.dayKey(date)).toBe(dayKey);
-  expect(calendar.partsAt(date).offsetMinutes).toBe(offsetMinutes);
+  expect(calendar.partsAt(date).offsetSeconds).toBe(offsetSeconds);
 });
 
 describe("projectToday", () => {

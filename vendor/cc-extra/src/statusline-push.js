@@ -30,7 +30,7 @@
 // and a UTF-8 JSON body; a request names the protocol version it speaks; the daemon listens on the
 // socket `CC_CANDYBAR_SOCKET` names, else the one derived from the user's uid. A daemon on another
 // version answers VERSION_MISMATCH, which this module reports and stops on — never guesses past.
-const PROTOCOL_VERSION = 4;
+const PROTOCOL_VERSION = 5;
 const HEADER_BYTES = 4;
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 

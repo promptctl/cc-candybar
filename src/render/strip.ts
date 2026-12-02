@@ -2,13 +2,13 @@ import {
   Strip,
   RichText,
   Style,
-  CellJoiner,
-  JOINERS,
+  CellSeparator,
+  SEPARATOR_STYLES,
   FlexStrip,
   Segment,
   render,
-  explicitDestination,
-  type Joiner,
+  explicitOutputTarget,
+  type Separator,
   type SeamForm,
   type Renderable,
 } from "@promptctl/rich-js";
@@ -30,7 +30,7 @@ const ROW_HOST = {};
 // seconds, at which something on it next changes without new data — a looping
 // effect, a transition in flight, the closing flash, a template's `frames` —
 // or Infinity when nothing will. Read off what was drawn (rich-js
-// `Segment.nextChange`, and the holds the render was told) rather than
+// `Segment.validUntil`, and the holds the render was told) rather than
 // inferred from what the config asked for, so motion a template draws counts
 // exactly as an effect does. Every animation on a row is drawn on the host
 // clock (`FrameClock`), so its cells, whatever drew them, say one time.
@@ -47,7 +47,7 @@ export interface DrawnRow {
 // motion is drawn for its frame's `time`, the one moment rich-js hands every
 // animation placed in it; a still row is drawn for none.
 // [LAW:one-source-of-truth] rich-js's hold of a frame is its cells' holds and
-// the holds it was told that no cell carries (`RenderOptions.onHold`), so the
+// the holds it was told that no cell carries (`RenderOptions.onValidity`), so the
 // row's next change is the soonest of both.
 function draw(
   renderable: Renderable,
@@ -57,7 +57,7 @@ function draw(
     readonly time?: number;
   },
 ): DrawnRow {
-  const destination = explicitDestination(options.colorSystem);
+  const destination = explicitOutputTarget(options.colorSystem);
   const { time } = options;
   let told = Infinity;
   const segments = [
@@ -74,14 +74,14 @@ function draw(
       onStyleError: (error) => {
         throw error;
       },
-      onHold: ({ nextChange }) => {
-        told = Math.min(told, nextChange);
+      onValidity: ({ validUntil }) => {
+        told = Math.min(told, validUntil);
       },
     }),
   ];
   return {
     lines: runLines(segments, destination.colorSystem),
-    nextChange: Math.min(Segment.nextChange(segments), told),
+    nextChange: Math.min(Segment.validUntil(segments), told),
   };
 }
 
@@ -132,8 +132,8 @@ export interface BuildLineOptions {
 // rich-js builds a joiner's ascii form up front and refuses a non-ASCII glyph
 // in it; the bar never draws that form, so plain's own fills the slot.
 // Memoised per separator, so a render does not re-parse it.
-const separatorJoiners = new Map<string, CellJoiner>();
-function plainWith(separator: string): CellJoiner {
+const separatorJoiners = new Map<string, CellSeparator>();
+function plainWith(separator: string): CellSeparator {
   const known = separatorJoiners.get(separator);
   if (known !== undefined) return known;
   const withGlyph = (form: SeamForm): SeamForm => {
@@ -144,8 +144,8 @@ function plainWith(separator: string): CellJoiner {
     );
     return { seam };
   };
-  const { seam, caps } = JOINERS.plain;
-  const joiner = new CellJoiner(
+  const { seam, caps } = SEPARATOR_STYLES.plain;
+  const joiner = new CellSeparator(
     {
       glyph: withGlyph(seam.glyph),
       ascii: seam.ascii,
@@ -156,14 +156,14 @@ function plainWith(separator: string): CellJoiner {
   return joiner;
 }
 
-// [LAW:dataflow-not-control-flow] The joiner is a lookup: rich-js's `JOINERS`
+// [LAW:dataflow-not-control-flow] The joiner is a lookup: rich-js's `SEPARATOR_STYLES`
 // holds every one by the name `Endcaps` admits, so there is no arm per shape
 // to keep in step with the list. Plain alone reads the authored separator,
 // which is user data.
-function pickJoiner(endcaps: Endcaps, separator?: string): Joiner {
+function pickJoiner(endcaps: Endcaps, separator?: string): Separator {
   return endcaps === "plain" && separator !== undefined
     ? plainWith(separator)
-    : JOINERS[endcaps];
+    : SEPARATOR_STYLES[endcaps];
 }
 
 type StripShape = Pick<BuildLineOptions, "endcaps" | "separator">;
@@ -289,7 +289,7 @@ export function drawStripCells(
     ...(flex ? { width: options.width } : {}),
   };
   const strip = flex
-    ? new FlexStrip([...cells], { joiner })
+    ? new FlexStrip([...cells], { separator: joiner })
     : new Strip([...cells], joiner);
   // [LAW:single-enforcer] An effect wraps the whole composed strip, here, so a
   // powerline seam's ink — its left cell's fill — moves with that cell. The

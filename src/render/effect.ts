@@ -294,7 +294,7 @@ function together(parts: readonly RowPart[]): Effect {
 const ASSUMED_TERMINAL = DEFAULT_TERMINAL_THEME;
 
 // [LAW:one-source-of-truth] rich-js veils a fade toward the ground of the
-// terminal its frame is drawn on (`Drawn.theme`), and the daemon cannot see the
+// terminal its frame is drawn on (`Drawn.terminal`), and the daemon cannot see the
 // client's: a cell fades in from, and dissolves into, its placement's ground
 // (`CellPlacement`). Only the transitions see that ground; every contrast the
 // loops measure stays on ASSUMED_TERMINAL.
@@ -305,7 +305,7 @@ function fromGround(effect: Effect, ground: ColorRgba): Effect {
     ASSUMED_TERMINAL.ansiColors,
     ASSUMED_TERMINAL.palette,
   );
-  return (drawn) => effect({ ...drawn, theme: terminal });
+  return (drawn) => effect({ ...drawn, terminal });
 }
 
 // [LAW:one-source-of-truth] A loop on a bar measures the ROW — its cells'
@@ -347,7 +347,7 @@ function closingFlash(
   text: ColorRgba,
   begins: number,
 ): Effect {
-  const lit: CellFrame = (look, { terminal }) => ({
+  const lit: CellFrame = (look, { pair: { terminal } }) => ({
     ...look,
     bg: terminal.bg ? look.bg : fill,
     fg: terminal.fg ? look.fg : terminal.bg ? fill : text,
@@ -759,7 +759,7 @@ export class SessionEffects<Line> {
               // veils: the menu is about to close.
               ...flashed,
             ]),
-            { key: rowKey, theme: ASSUMED_TERMINAL },
+            { key: rowKey },
           ),
       };
     };
