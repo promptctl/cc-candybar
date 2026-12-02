@@ -805,6 +805,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     feeds,
   };
   const verbCtx: DaemonVerbContext = {
+    tick: () => time.tick,
     gates,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),

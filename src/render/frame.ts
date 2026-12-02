@@ -93,15 +93,22 @@ export function parseFrame<Link>(wire: WireFrame<Link>): Frame<Link> {
 }
 
 // [LAW:one-source-of-truth] Rows drawn in `frame`'s place: the diagnostics
-// viewer, or the handoff line. They are still text, so a feed drawing them waits
-// a still period, not the hidden bar's beat, though that bar can move again once
-// it is back. They drew none of its sources, so none of them are pending here.
-export function standIn(frame: Frame, rows: readonly Row[]): Frame {
+// viewer, or the handoff line. Only the replacement's own deadline can wake
+// it. The underlying bar may move again when the reader closes the viewer.
+export function standIn(
+  frame: Frame,
+  rows: readonly Row[],
+  nextChange = Infinity,
+): Frame {
   return {
     depth: frame.depth,
     rows,
-    nextChange: Infinity,
-    motion: frame.motion === "still" ? "still" : "can-move",
+    nextChange,
+    motion: Number.isFinite(nextChange)
+      ? "moves"
+      : frame.motion === "still"
+        ? "still"
+        : "can-move",
     pending: [],
   };
 }

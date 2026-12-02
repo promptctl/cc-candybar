@@ -1,3 +1,5 @@
+import { scrollKey, scrollOf } from "../../render/diagnostics.js";
+import { DIAGNOSTICS_VIEWING } from "../../config/door.js";
 import {
   heldAside,
   routedWrites,
@@ -144,6 +146,7 @@ import {
   VERB_UNDO,
   VERB_SLASH,
   VERB_COPY_DIAGNOSTIC,
+  VERB_SCROLL_DIAGNOSTIC,
   type AdmittedClick,
   type StateWriteEffect,
   type ClickStep,
@@ -237,6 +240,7 @@ export interface DaemonContext {
 }
 
 export interface VerbContext extends DaemonContext {
+  readonly tick: () => number;
   readonly placementSuffix: () => string;
   // THIS click's session as the host's book holds it.
   readonly context: SessionContext | null;
@@ -313,6 +317,27 @@ const copyDiagnostic: VerbHandler = (args, ctx) => {
       `that message is no longer listed in session ${sid}'s diagnostics — open the indicator beside the settings door again and copy from there`,
     );
   ask(ctx, { kind: "copy", session: sid, text });
+};
+
+const scrollDiagnostic: VerbHandler = (args, ctx) => {
+  const [key, line, offset, pages, speed, auto] = args;
+  if (args.length !== 6 || (auto !== "on" && auto !== "off"))
+    throw new BadVerbArgs("invalid diagnostic scroll control");
+  const state = scrollOf([key, line, offset, pages, speed, "off"].join(":"));
+  if (!state) throw new BadVerbArgs("invalid diagnostic scroll position");
+  const current = scrollOf(
+    ctx.sessionState.get(ctx.session, DIAGNOSTICS_VIEWING),
+  );
+  if (current?.key !== state.key)
+    throw new BadVerbArgs("that diagnostic is no longer open");
+  ctx.sessionState.set(
+    ctx.session,
+    DIAGNOSTICS_VIEWING,
+    scrollKey(state.key, {
+      ...state.scroll,
+      since: auto === "on" ? ctx.tick() : null,
+    }),
+  );
 };
 
 // [LAW:single-enforcer] One verb writes SessionState — for every key the
@@ -1544,6 +1569,7 @@ const SESSION_HANDLERS: Record<
   [VERB_REWIND]: rewind,
   [VERB_SLASH]: slash,
   [VERB_COPY_DIAGNOSTIC]: copyDiagnostic,
+  [VERB_SCROLL_DIAGNOSTIC]: scrollDiagnostic,
 };
 
 // A failure as the bar reports it: under its step's verb. A run of state writes

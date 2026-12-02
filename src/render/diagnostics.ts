@@ -4,21 +4,30 @@
 // template reads the projection below); a click opens the viewer, which takes
 // the body's place and shows one message in full.
 //
-// [LAW:one-source-of-truth] A message's rows are ordinary render data: every
-// word becomes a cell that flows through the SAME drawStripCells the bar's
-// own rows use, so the viewer wraps by the same width measure (rich-js
-// cellLength), the same FlexStrip pack and the same colour downsampling as the
-// bar, and its rows reach bytes as the bar's do. [LAW:single-enforcer]
-//
+// The text panel fits the viewer's text and controls to the surface. Its
+// styled rows and the handoff line use the same colour and link encoder
+// as the rest of the bar.
 // [LAW:effects-at-boundaries] Pure: (messages, geometry, viewing) → rows.
 
 import { digestOf } from "../utils/plain.js";
 
 import { RichText, Style, asCellCol, chopCells } from "@promptctl/rich-js";
-import { VERB_COPY_DIAGNOSTIC, VERB_SET_STATE } from "../click/wire.js";
+import {
+  VERB_COPY_DIAGNOSTIC,
+  VERB_SCROLL_DIAGNOSTIC,
+  VERB_SET_STATE,
+} from "../click/wire.js";
 import type { About } from "../config/about.js";
 import { DIAGNOSTICS_CLOSED, DIAGNOSTICS_VIEWING } from "../config/door.js";
 import type { Drawing } from "../config/lanes.js";
+import {
+  MANUAL_SCROLL,
+  textPanel,
+  type PanelScroll,
+  type PanelMove,
+  type TextPosition,
+} from "./text-panel.js";
+import type { Readings } from "../utils/instant.js";
 import { sanitizeText } from "./diagnostic-text.js";
 import {
   DIAGNOSTIC_ERROR_COLORS,
@@ -199,7 +208,7 @@ export function collectDiagnostics(
           [
             diagnosticSpan(
               message.lines[0][0].text,
-              copyLink(sessionId, by, pageKey(stop, 0), i + 1),
+              copyLink(sessionId, by, messageKey(stop), i + 1),
             ),
           ],
           ...message.lines.slice(1),
@@ -234,7 +243,7 @@ export function diagnosticCopies(
   list: DiagnosticList,
 ): ReadonlyMap<string, string> {
   return new Map(
-    list.map((message) => [pageKey(message.stop, 0), message.copy]),
+    list.map((message) => [messageKey(message.stop), message.copy]),
   );
 }
 
@@ -268,11 +277,10 @@ export function worstLevel(list: DiagnosticList): DiagnosticLevel | null {
 // one that shrank and grew again would reopen it. The identity is the
 // severity and what the message is about, digested, and which of
 // the list's messages of that identity it is, so two alike are two stops. The
-// page of the message shown rides in the same key, so a message has at most
-// PAGES pages: the viewer never draws a page its key cannot name.
+// message key stays independent of its scroll position and of the surface
+// whose delivered copy is looked up by that key.
 const IDENTITY_BITS = 32;
 const OCCURRENCES = 256;
-export const PAGES = 4096;
 function identityOf(message: DiagnosticMessage): number {
   const digest = digestOf([
     message.severity.level,
@@ -285,23 +293,58 @@ function identityOf(message: DiagnosticMessage): number {
   );
 }
 
-const pageKey = (stop: number, page: number) => String(stop * PAGES + page + 1);
+const messageKey = (stop: number) => String(stop + 1);
 
-// The key showing page `page` of the message at `at` (0-based). A positive
-// integer below 2^52, so the viewer's key keeps the integer gate every click
-// to it crosses.
-export function viewerKey(
-  list: DiagnosticList,
-  at: number,
-  page: number,
-): string {
-  return pageKey(list[at]!.stop, page);
+export function viewerKey(list: DiagnosticList, at: number): string {
+  return messageKey(list[at]!.stop);
 }
 
-// Where the viewer stands: the message (1-based) and its page (0-based).
 export interface ViewerPosition {
   readonly index: number;
-  readonly page: number;
+  readonly scroll: PanelScroll;
+}
+
+// The generic open/close action writes a single numeric key. A scroll click
+// writes this same key with its position and clock; reopening starts fresh.
+export function scrollKey(key: string, scroll: PanelScroll): string {
+  return [
+    key,
+    scroll.anchor.line,
+    scroll.anchor.offset,
+    scroll.pages,
+    scroll.speed,
+    scroll.since ?? "off",
+  ].join(":");
+}
+
+export function scrollOf(
+  raw: string | null,
+): { key: string; scroll: PanelScroll } | null {
+  const match =
+    /^([1-9]\d*)(?::(\d+):(\d+):(-?\d+):([12]):(off|\d+(?:\.\d+)?))?$/u.exec(
+      raw ?? "",
+    );
+  if (!match) return null;
+  const [, key, line, offset, pages, speed, since] = match;
+  if (!Number.isSafeInteger(Number(key))) return null;
+  if (line === undefined) return { key: key!, scroll: MANUAL_SCROLL };
+  const top = { line: Number(line), offset: Number(offset) };
+  if (
+    !Number.isSafeInteger(top.line) ||
+    !Number.isSafeInteger(top.offset) ||
+    !Number.isSafeInteger(Number(pages)) ||
+    (since !== "off" && !Number.isFinite(Number(since)))
+  )
+    return null;
+  return {
+    key: key!,
+    scroll: {
+      anchor: top,
+      pages: Number(pages),
+      speed: speed === "2" ? 2 : 1,
+      since: since === "off" ? null : Number(since),
+    },
+  };
 }
 
 // [LAW:one-source-of-truth] What the door's indicator reads (the `diagnostics`
@@ -331,7 +374,7 @@ export function diagnosticsProjection(
         : `${glyph} ${n > INDICATOR_CAP ? `${INDICATOR_CAP}+` : n}`,
     fg: colors.fg,
     bg: colors.bg,
-    open: list.length === 0 ? DIAGNOSTICS_CLOSED : viewerKey(list, 0, 0),
+    open: list.length === 0 ? DIAGNOSTICS_CLOSED : viewerKey(list, 0),
   };
 }
 
@@ -342,12 +385,12 @@ export function viewedIndex(
   raw: string | null,
   list: DiagnosticList,
 ): ViewerPosition | null {
-  const key = Number(raw) - 1;
-  const stop = Math.floor(key / PAGES);
-  const at = list.findIndex((message) => message.stop === stop);
-  return raw === null || at === -1
-    ? null
-    : { index: at + 1, page: key % PAGES };
+  const state = scrollOf(raw);
+  if (!state) return null;
+  const index = list.findIndex(
+    (message) => messageKey(message.stop) === state.key,
+  );
+  return index < 0 ? null : { index: index + 1, scroll: state.scroll };
 }
 
 // [LAW:one-source-of-truth] The viewer's ceiling: a bar that eats the screen
@@ -362,109 +405,110 @@ export function viewerRowCap(termRows: number | undefined): number {
 export interface DiagnosticGeometry {
   // Usable cells per row — the same post-reserve width the bar renders at.
   readonly width: number;
-  // The most rows the viewer may draw, header included (viewerRowCap).
+  // The most rows the viewer may draw, toolbar included (viewerRowCap).
   readonly rows: number;
   readonly colorCompatibility: ColorCompatibility;
 }
 
-// The viewer, standing in for the body: a header row — ✕ to close, ‹ › to the
-// neighbouring page (the message's own, then the neighbouring message's; each
-// only where there is one), the position, and ⧉ to copy the whole message —
-// then one page of the message at `at.index` (1-based, in range), wrapped at
-// the width, the header and the page together within the geometry's rows.
-export function viewerRows(
+// The host owns diagnostic identity, links and severity; scrolling and the
+// space reserved for the gutter and toolbar belong to the text panel.
+export function diagnosticPanel(
   list: DiagnosticList,
   at: ViewerPosition,
   sessionId: string,
   by: Drawing["by"],
   geometry: DiagnosticGeometry,
-): readonly Row[] {
-  const { index } = at;
+  time: Readings,
+): { rows: readonly Row[]; top: TextPosition; nextChange: number } {
+  const { index, scroll } = at;
   const shown = list[index - 1]!;
-  const opts = viewerOptions(geometry);
-  const body = channelRows(shown, opts, []);
+  const key = viewerKey(list, index - 1);
   const colors = colorsOf(shown.severity);
   const style = new Style({ bgcolor: colors.bg, color: colors.fg });
-  const button = (text: string, link: DrawnAction | null): RichText =>
-    cell(text, link === null ? style : styleWithLink(style, link));
-  // [LAW:dataflow-not-control-flow] A step with nowhere to go is a blank of
-  // the arrow's width, so the header never shifts as the reader pages.
-  const step = (glyph: string, to: ViewerPosition | null): RichText =>
-    to === null
-      ? button(" ", null)
-      : button(
-          glyph,
-          viewerLink(
+  const text = (s: string, link?: DrawnLink | null) =>
+    new RichText(s, {
+      end: "",
+      style: link ? styleWithLink(style, link) : style,
+    });
+  const control = (move: PanelMove, says: string) =>
+    actionTarget(
+      [
+        {
+          verb: VERB_SCROLL_DIAGNOSTIC,
+          args: [
             sessionId,
-            viewerKey(list, to.index - 1, to.page),
-            `show diagnostic ${to.index} of ${list.length} page ${to.page + 1}`,
+            key,
+            String(move.anchor.line),
+            String(move.anchor.offset),
+            String(move.pages),
+            String(move.speed),
+            move.auto ? "on" : "off",
+          ],
+        },
+      ],
+      says,
+    );
+  const content = shown.lines.map((line) => {
+    const row = text("");
+    line.forEach((span, j) => {
+      if (j) row.append(" ");
+      row.append(text(span.text, span.link));
+    });
+    return row;
+  });
+  const panel = textPanel(content, {
+    background: text(""),
+    width: geometry.width,
+    maxLines: geometry.rows,
+    scroll,
+    tick: time.tick,
+    leading: text("")
+      .append(text("✕", viewerLink(sessionId, DIAGNOSTICS_CLOSED)))
+      .append(" " + shown.severity.glyph + " "),
+    button: (label, to, says) =>
+      to
+        ? text(label, control(to, says))
+        : new RichText(label, {
+            end: "",
+            style: style.add(new Style({ dim: true })),
+          }),
+    extraControls: (compact) => {
+      const buttons: RichText[] = [];
+      if (index > 1)
+        buttons.push(
+          text(
+            "‹",
+            viewerLink(
+              sessionId,
+              viewerKey(list, index - 2),
+              `show diagnostic ${index - 1} of ${list.length}`,
+            ),
           ),
         );
-  // The header for a message of `pages` pages, shown at `page`.
-  const headerOf = (pages: number, page: number): readonly Row[] => {
-    const back =
-      page > 0
-        ? { index, page: page - 1 }
-        : index > 1
-          ? { index: index - 1, page: 0 }
-          : null;
-    const on =
-      page < pages - 1
-        ? { index, page: page + 1 }
-        : index < list.length
-          ? { index: index + 1, page: 0 }
-          : null;
-    const steps = list.length > 1 || pages > 1;
-    const position =
-      pages > 1
-        ? `[${index}/${list.length} ${page + 1}/${pages}]`
-        : `[${index}/${list.length}]`;
-    return drawnRows(
-      [
-        button("✕", viewerLink(sessionId, DIAGNOSTICS_CLOSED)),
-        ...(steps ? [step("‹", back)] : []),
-        button(position, null),
-        ...(steps ? [step("›", on)] : []),
-        button(
-          "⧉ copy",
-          copyLink(sessionId, by, viewerKey(list, index - 1, 0), index),
-        ),
-      ],
-      opts,
-    );
-  };
-  // [LAW:one-source-of-truth] The page is what the rows left by the header
-  // hold, the header measured as drawn: a narrow pane wraps it, and its
-  // position text grows with the page count, so the two settle together.
-  // Fewer rows per page only adds pages, so the header only grows, and the
-  // settling ends. A header too tall for the cap still leaves the page a row.
-  let headerRows = 1;
-  for (;;) {
-    const perPage = Math.max(1, geometry.rows - headerRows);
-    const pages = Math.min(PAGES, Math.ceil(body.length / perPage));
-    // A message that shrank under an open viewer shows its last page.
-    const page = Math.min(at.page, pages - 1);
-    const header = headerOf(pages, page);
-    if (header.length > headerRows) {
-      headerRows = header.length;
-      continue;
-    }
-    const rows = body.slice(page * perPage, (page + 1) * perPage);
-    // [LAW:no-silent-failure] Past the pages a key can name, the last page
-    // says how much it leaves out, and ⧉ copies the whole message.
-    const left = body.length - (page + 1) * perPage;
-    const shownRows =
-      page === pages - 1 && left > 0
-        ? [
-            ...rows.slice(0, -1),
-            ...drawnRows(
-              [button(`… ${left + 1} more rows: ⧉ copy has them all`, null)],
-              { ...opts, wrap: false },
+      buttons.push(text(`[${index}/${list.length}]`));
+      if (index < list.length)
+        buttons.push(
+          text(
+            "›",
+            viewerLink(
+              sessionId,
+              viewerKey(list, index),
+              `show diagnostic ${index + 1} of ${list.length}`,
             ),
-          ]
-        : rows;
-    return [...header, ...shownRows];
-  }
+          ),
+        );
+      buttons.push(
+        text(compact ? "⧉" : "⧉ copy", copyLink(sessionId, by, key, index)),
+      );
+      return buttons;
+    },
+  });
+  const options = viewerOptions(geometry);
+  return {
+    top: panel.top,
+    rows: panel.rows.flatMap((row) => drawnRows([row], options)),
+    nextChange: time.at + panel.nextIn,
+  };
 }
 
 // [LAW:single-enforcer] The statusline's handoff line (src/renderer/lane-handoff.ts)

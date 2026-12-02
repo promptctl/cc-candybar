@@ -224,7 +224,7 @@ describe("a config that cannot be drawn as written", () => {
     expect(
       draws
         .of(sid)
-        .some((r) => r.get("diag") === "1" && r.get("viewer") === "1/1p1"),
+        .some((r) => r.get("diag") === "1" && r.get("viewer") === "1/1@1+0"),
     ).toBe(true);
   });
 

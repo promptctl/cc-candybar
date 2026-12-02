@@ -55,13 +55,21 @@ export interface ViewerPage<F extends Pick<Frame, "rows"> = Frame> {
 export function pageOf<F extends Pick<Frame, "rows">>(
   rendered: F,
 ): ViewerPage<F> {
-  const [header = "", ...body] = rendered.rows.map(({ runs }) => plainOf(runs));
-  const position = /\[(\d+\/\d+)\]/.exec(header)?.[1];
+  const last = rendered.rows.at(-1);
+  const position = /\[(\d+\/\d+)\]/.exec(last ? plainOf(last.runs) : "")?.[1];
   if (position === undefined)
     throw new Error(`not the viewer: ${textOf(rendered)}`);
   return {
     position,
-    text: body.join(" ").replace(/\s+/g, " ").trim(),
+    text: rendered.rows.map((row, i) => {
+      const controls = row === last ? row.runs.findIndex((run) =>
+        linksOf({ rows: [{ ...row, runs: [run] }] }).some(({ url, text }) =>
+          effectsOf(url).some(({ verb }) => verb === "scroll-diagnostic") && !["│", "▲", "▼"].includes(text),
+        ),
+      ) : -1;
+      const line = plainOf(controls < 0 ? row.runs : row.runs.slice(0, controls));
+      return (i === 0 ? line.replace(/^\s*✕\s*/u, "") : line).replace(/[│▲▼]$/u, "");
+    }).join(" ").replace(/\s+/g, " ").trim(),
     rendered,
   };
 }

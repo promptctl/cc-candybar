@@ -200,6 +200,7 @@ export function repoAnswerFields(
 // frame's bytes never grow with what it copies; the text is read at click time
 // from that renderer's last delivered frame, and a message no longer listed is
 // refused loudly.
+export const VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
 export const VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
 
 // [LAW:types-are-the-program] What a `run` link carries of the draw's
@@ -390,6 +391,7 @@ const SAYS = {
   [VERB_REPO_CONFIG]: ([, dir, answer]) => [
     said(`mark config in ${dir} ${answer}`, dir),
   ],
+  [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")],
 } satisfies Record<string, (args: readonly string[]) => Said[]>;
 
@@ -599,6 +601,7 @@ export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([
   VERB_RUN,
   VERB_REPO_CONFIG,
   VERB_COPY_DIAGNOSTIC,
+  VERB_SCROLL_DIAGNOSTIC,
 ]);
 
 // [LAW:types-are-the-program] Only copy and open carry no session of their own.

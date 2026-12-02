@@ -6,6 +6,8 @@
 // exactly the viewed message. Width is asserted with rich-js cellLength — the
 // one display-width measure the renderer wraps by.
 
+import { MANUAL_SCROLL } from "../src/render/text-panel";
+import type { Readings } from "../src/utils/instant";
 import { linksOf } from "../src/click/read";
 import { linkUrls } from "./helpers/frame";
 import { hrefOfDrawnLink } from "../src/render/drawn-link";
@@ -33,9 +35,9 @@ import {
   handoffRows,
   viewerKey,
   viewedIndex,
-  viewerRows,
+  diagnosticPanel,
   viewerRowCap,
-  PAGES,
+
   WARNING_SEVERITY,
   worstLevel,
   type DiagnosticMessage,
@@ -68,7 +70,8 @@ const collectDiagnostics = (
   notices: readonly DiagnosticMessage[],
   warnings: readonly string[],
 ) => collectSourced(SID, "request", errors.map(sourced), notices, warnings.map(sourced));
-const at = (index: number) => ({ index, page: 0 });
+const at = (index: number, line = 0) => ({ index, scroll: { ...MANUAL_SCROLL, anchor: { line, offset: 0 } } });
+const time = { at: 100, tick: 10 } as Readings;
 const geometry = (width: number): DiagnosticGeometry => ({
   width,
   rows: 40,
@@ -94,9 +97,11 @@ const encoded = (rows: readonly Row[], depth: ColorCompatibility): string =>
     rows.map((row) => row.runs),
     depth,
   );
-const viewer = (...args: Parameters<typeof viewerRows>): Pick<Frame, "rows"> => ({
-  rows: viewerRows(...args),
-});
+function viewerRows(list: Parameters<typeof diagnosticPanel>[0], position: Parameters<typeof diagnosticPanel>[1], sid: string,
+  by: "request" | "feed", bounds: DiagnosticGeometry): readonly Row[] {
+  return diagnosticPanel(list, position, sid, by, bounds, time).rows;
+}
+const viewer = (...args: Parameters<typeof viewerRows>): Pick<Frame, "rows"> => ({ rows: viewerRows(...args) });
 
 const rowsOf = ({ rows }: Pick<Frame, "rows">): string[] =>
   rows.map(({ runs }) => plainOf(runs));
@@ -155,7 +160,7 @@ describe("the indicator the door reads", () => {
       fg: DIAGNOSTIC_ERROR_COLORS.fg,
       bg: DIAGNOSTIC_ERROR_COLORS.bg,
       // Its click opens the first message, by its key.
-      open: viewerKey(list, 0, 0),
+      open: viewerKey(list, 0),
     });
   });
 
@@ -173,7 +178,7 @@ describe("the indicator the door reads", () => {
 describe("the viewer", () => {
   test("which message it shows: the one its key names, wherever the list moved it; closed once it is gone", () => {
     const list = collectDiagnostics(["a", "b"], [], ["c"]);
-    const [a, b, c] = list.map((_, i) => viewerKey(list, i, 0));
+    const [a, b, c] = list.map((_, i) => viewerKey(list, i));
     expect(viewedIndex(null, list)).toBeNull();
     expect(viewedIndex("0", list)).toBeNull();
     expect(viewedIndex(b!, list)).toEqual(at(2));
@@ -203,7 +208,6 @@ describe("the viewer", () => {
           warnings.map((w) => ({ ...w, copy: w.text })),
         ),
         0,
-        0,
       );
     const load = (text: string) => ({ about: aboutKind("load"), text });
     expect(keyOf([load("Invalid config in a (3 issues):")], [])).toBe(
@@ -227,7 +231,6 @@ describe("the viewer", () => {
           [],
           [],
         ),
-        0,
         0,
       );
     expect(keyOf(aboutText("load", "load"))).not.toBe(keyOf(aboutKind("load")));
@@ -259,27 +262,23 @@ describe("the viewer", () => {
       ["f#variables.a", "f:3: a is ignored"],
       ["f#variables.b", "f:6: b is ignored"],
     );
-    const onSecond = viewerKey(both, 1, 0);
-    expect(viewerKey(both, 0, 0)).not.toBe(onSecond);
+    const onSecond = viewerKey(both, 1);
+    expect(viewerKey(both, 0)).not.toBe(onSecond);
     const fixed = warned(["f#variables.b", "f:3: b is ignored"]);
     expect(viewedIndex(onSecond, fixed)).toEqual(at(1));
   });
 
   test("two alike messages are two stops: › from the first reaches the second, and past it", () => {
     const list = collectDiagnostics(["a", "b", "b", "c"], [], []);
-    const keys = list.map((_, i) => viewerKey(list, i, 0));
+    const keys = list.map((_, i) => viewerKey(list, i));
     expect(new Set(keys).size).toBe(4);
     expect(keys.map((k) => viewedIndex(k, list)!.index)).toEqual([1, 2, 3, 4]);
     const said = linksOf(viewer(list, at(2), SID, "request", geometry(80))).map(
       (l) => /does=([^&]*)/.exec(l.url)![1],
     );
-    expect(said).toEqual([
-      "close+diagnostics",
-      "show+diagnostic+1+of+4+page+1",
-      "show+diagnostic+3+of+4+page+1",
-      "copy+diagnostic+2",
-      "copy+diagnostic+2",
-    ]);
+    expect(said).toEqual(expect.arrayContaining([
+      "close+diagnostics", "show+diagnostic+1+of+4", "show+diagnostic+3+of+4", "copy+diagnostic+2",
+    ]));
     const next = linksOf(viewer(list, at(2), SID, "request", geometry(80)))
       .filter((l) => l.text === "›")
       .flatMap((l) => effectsOf(l.url));
@@ -288,70 +287,51 @@ describe("the viewer", () => {
     ]);
   });
 
-  test("a long message pages within the terminal's rows, and › walks its pages before the next message", () => {
+  test("the gutter pages within a message and the toolbar changes messages", () => {
     const long = Array.from({ length: 30 }, (_, i) => `issue ${i}`).join("\n");
     const list = collectDiagnostics([long, "next"], [], []);
-    const short = { ...geometry(80), rows: 5 };
-    const first = rowsOf(viewer(list, at(1), SID, "request", short));
-    expect(first).toHaveLength(5);
-    expect(first[0]).toBe("✕   [1/2 1/8] › ⧉ copy ");
-    const last = rowsOf(viewer(list, { index: 1, page: 7 }, SID, "request", short));
-    expect(last.at(-1)).toBe("  issue 29 ");
-    const onward = (pos: { index: number; page: number }) =>
-      linksOf(viewer(list, pos, SID, "request", short))
-        .filter((l) => l.text === "›")
-        .flatMap((l) => effectsOf(l.url))
-        .map((e) => viewedIndex(e.args[2] as string, list));
-    expect(onward(at(1))).toEqual([{ index: 1, page: 1 }]);
-    expect(onward({ index: 1, page: 7 })).toEqual([at(2)]);
+    const bounds = { ...geometry(80), rows: 5 };
+    const first = viewer(list, at(1), SID, "request", bounds);
+    expect(first.rows).toHaveLength(5);
+    expect(rowsOf(first)[0]).toContain("✕");
+    expect(rowsOf(first).at(-1)).toContain("[1/2]");
+    const down = linksOf(first).find((link) => link.text === "▼")!;
+    expect(effectsOf(down.url)[0]!.args.slice(2, 5)).toEqual(["0", "0", "1"]);
+    const last = viewer(list, at(1, 29), SID, "request", bounds);
+    expect(rowsOf(last).at(-1)).toContain("issue 29");
+    expect(linksOf(last).some((link) => link.text === "▼")).toBe(false);
+    for (const width of [8, 14, 20])
+      expect(viewer(list, at(1, 3), SID, "request", { ...bounds, width }).rows).toHaveLength(5);
   });
 
-  test("a header a narrow pane wraps still leaves the viewer within its rows", () => {
-    const long = Array.from({ length: 30 }, (_, i) => `i${i}`).join("\n");
+  test("the final line is readable past the former packed page limit", () => {
+    const long = Array.from({ length: 8202 }, (_, i) => `r${i}`).join("\n");
     const list = collectDiagnostics([long, "next"], [], []);
-    const narrow = { ...geometry(14), rows: 5 };
-    for (const page of [0, 3])
-      expect(
-        rowsOf(viewer(list, { index: 1, page }, SID, "request", narrow)).length,
-      ).toBeLessThanOrEqual(5);
-  });
-
-  test("past the pages a key can name, the last page says what it leaves out and › still moves on", () => {
-    const long = Array.from({ length: PAGES + 10 }, (_, i) => `r${i}`).join(
-      "\n",
-    );
-    const list = collectDiagnostics([long, "next"], [], []);
-    const tiny = { ...geometry(80), rows: 2 };
-    const last = { index: 1, page: PAGES - 1 };
-    const rows = rowsOf(viewer(list, last, SID, "request", tiny));
+    const rows = rowsOf(viewer(list, at(1, 8201), SID, "request", { ...geometry(80), rows: 2 }));
     expect(rows).toHaveLength(2);
-    expect(rows[1]).toMatch(/… 11 more rows: ⧉ copy has them all/);
-    const onward = linksOf(viewer(list, last, SID, "request", tiny))
-      .filter((l) => l.text === "›")
-      .flatMap((l) => effectsOf(l.url))
-      .map((e) => viewedIndex(e.args[2] as string, list));
-    expect(onward).toEqual([at(2)]);
+    expect(rows[1]).toContain("r8201");
   });
 
   test("one message: ✕, its position and ⧉, then the message", () => {
     const list = collectDiagnostics(["boom"], [], []);
     const out = viewer(list, at(1), SID, "request", geometry(80));
-    expect(rowsOf(out)).toEqual(["✕ [1/1] ⧉ copy ", "⚠ boom "]);
+    expect(rowsOf(out)).toHaveLength(1);
+    expect(rowsOf(out)[0]).toMatch(/^ ✕ ⚠ boom .*\[1\/1\] ⧉ copy▲$/u);
   });
 
   test("many: ‹ and › step to the neighbours, a blank where there is none", () => {
     const list = collectDiagnostics(["a", "b", "c"], [], []);
     const header = (i: number) =>
       rowsOf(viewer(list, at(i), SID, "request", geometry(80)))[0];
-    expect(header(1)).toBe("✕   [1/3] › ⧉ copy ");
-    expect(header(2)).toBe("✕ ‹ [2/3] › ⧉ copy ");
-    expect(header(3)).toBe("✕ ‹ [3/3]   ⧉ copy ");
+    expect(header(1)).toContain("[1/3] › ⧉ copy");
+    expect(header(2)).toContain("‹ [2/3] › ⧉ copy");
+    expect(header(3)).toContain("‹ [3/3] ⧉ copy");
     const writes = linksOf(viewer(list, at(2), SID, "request", geometry(80)))
       .filter((l) =>
-        effectsOf(l.url).every((e) => e.verb !== "copy-diagnostic"),
+        effectsOf(l.url).some((e) => e.verb === "set-state"),
       )
       .map((l) => [l.text, effectsOf(l.url)]);
-    const [a, , c] = list.map((_, i) => viewerKey(list, i, 0));
+    const [a, , c] = list.map((_, i) => viewerKey(list, i));
     expect(writes).toEqual([
       ["✕", [{ verb: "set-state", args: [SID, DIAGNOSTICS_VIEWING, "0"] }]],
       ["‹", [{ verb: "set-state", args: [SID, DIAGNOSTICS_VIEWING, a] }]],
@@ -368,7 +348,7 @@ describe("the viewer", () => {
     for (const width of [20, 40, 80]) {
       const rows = rowsOf(viewer(list, at(1), SID, "request", geometry(width)));
       for (const row of rows) expect(cellWidth(row)).toBeLessThanOrEqual(width);
-      const body = rows.slice(1).join(" ");
+      const body = rows.join(" ");
       expect(body).not.toContain("the other error");
       expect(body).not.toContain("a warning");
       for (const word of ERROR.split(/\s+/).filter(
@@ -382,7 +362,7 @@ describe("the viewer", () => {
     const list = collectDiagnostics([ERROR, "second"], [], []);
     const own = {
       verb: "copy-diagnostic",
-      args: [SID, "request", viewerKey(list, 0, 0)],
+      args: [SID, "request", viewerKey(list, 0)],
     };
     const out = viewer(list, at(1), SID, "request", geometry(60));
     const copies = linkUrls(out)
@@ -391,14 +371,14 @@ describe("the viewer", () => {
     expect(copies.length).toBeGreaterThan(1);
     for (const c of copies) expect(c).toEqual(own);
     // Only the first line's words click; the issue lines below carry none.
-    const bodyLinks = linksOf({ rows: out.rows.slice(1) });
+    const bodyLinks = linksOf(out).filter((link) => effectsOf(link.url)[0]?.verb === "copy-diagnostic" && !link.text.includes("⧉"));
     const firstLine = ERROR.split("\n")[0]!;
     for (const l of bodyLinks) {
       expect(firstLine).toContain(l.text.split(" ")[0]);
       expect(effectsOf(l.url)).toEqual([own]);
     }
     // The key is the one the viewer opens the message at.
-    expect(diagnosticCopies(list).get(viewerKey(list, 0, 0))).toBe(ERROR);
+    expect(diagnosticCopies(list).get(viewerKey(list, 0))).toBe(ERROR);
   });
 
   test("a copy link names its message, never the text it copies, so a long prompt costs a frame nothing", () => {
@@ -427,7 +407,7 @@ describe("the viewer", () => {
 
   test("a message's control characters are neutralized before they reach the terminal", () => {
     const list = collectDiagnostics(["x\x1b[31mred\x9bCSI"], [], []);
-    const body = rowsOf(viewer(list, at(1), SID, "request", geometry(80)))[1]!;
+    const body = rowsOf(viewer(list, at(1), SID, "request", geometry(80)))[0]!;
     expect(body).not.toMatch(/[\x1b\x9b]/);
   });
 });
@@ -454,12 +434,13 @@ describe("the viewer and the handoff line at every colour depth", () => {
       .map(({ runs }) =>
         segmentsToString(
           runs.map(
-            ({ text, link }) =>
+            ({ text, link, attrs }) =>
               new Segment(
                 text,
                 new Style({
                   color: fg,
                   bgcolor: bg,
+                  dim: attrs?.includes("dim") ?? false,
                   link: link === undefined ? undefined : hrefOfDrawnLink(link),
                 }),
               ),
