@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { MetricsProvider } from "../../src/daemon/cache/metrics-provider";
 import { metricsOver } from "../../src/segments/metrics";
@@ -17,11 +18,13 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
 describe("Metrics Provider", () => {
   let tempDir: string;
+  let ledger: RefreshLedger;
   let metricsProvider: MetricsProvider;
 
   beforeEach(() => {
     tempDir = mkdtempSync(join(tmpdir(), "metrics-test-"));
-    metricsProvider = new MetricsProvider({ clock: systemTimekeeper });
+    ledger = new RefreshLedger();
+    metricsProvider = new MetricsProvider({ ledger, clock: systemTimekeeper });
   });
 
   afterEach(() => {
@@ -52,6 +55,9 @@ describe("Metrics Provider", () => {
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     const metrics = outcome.value;
+    expect(ledger.snapshot()).toMatchObject([
+      { name: "metrics", refreshes: { change: 1 } },
+    ]);
     expect(metrics.messageCount).toBe(2);
     expect(metrics.lastResponseTime).toBeGreaterThan(0);
   });

@@ -6,6 +6,7 @@
 // Every sample is checked against what the fixture holds, so a read that
 // returned early, empty or stale is a failure and not a fast sample.
 
+import { RefreshLedger } from "../../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../lib/draw-fixtures/sample-region.js";
 import path from "node:path";
 
@@ -126,6 +127,7 @@ const coldFold = ([
       const { world } = plan;
       const ms = await repeat(plan.samples, async () => {
         const store = new SessionUsageStore({
+          ledger: new RefreshLedger(),
           timeZone: SAMPLE_REGION.timeZone,
           host: world.host,
           prices: PRICES,
@@ -163,6 +165,7 @@ const warmFold = (
       writeTranscript(transcript, SESSION, root, WARM_TURNS);
       const { world } = plan;
       const store = new SessionUsageStore({
+        ledger: new RefreshLedger(),
         timeZone: SAMPLE_REGION.timeZone,
         host: world.host,
         prices: PRICES,

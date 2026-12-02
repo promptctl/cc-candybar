@@ -1,3 +1,5 @@
+import type { DaemonLogger } from "../../src/utils/logger";
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { unscriptedLauncher } from "../helpers/scripted-launcher";
 import {
   manualWatcherRegistry,
@@ -179,23 +181,26 @@ function makeCache(
   const logs: string[] = [];
   let throwOn = opts.throwOn;
   const clock = clockOver(systemTimers, opts.report ?? rethrowing);
+  const logger: DaemonLogger = (_level, message) => {
+    if (throwOn !== undefined && message.includes(throwOn)) {
+      throwOn = undefined;
+      throw new Error("logger bug");
+    }
+    logs.push(message);
+  };
+  const ledger = new RefreshLedger(logger);
   const svc = new GitDataProvider({
+    ledger,
     clock,
     watchers: manualWatcherRegistry(clock),
     periodMs: opts.periodMs,
     maxRepos: opts.maxRepos,
     maxPrLookups: opts.maxPrLookups,
     inner,
-    logger: (_level, message) => {
-      if (throwOn !== undefined && message.includes(throwOn)) {
-        throwOn = undefined;
-        throw new Error("logger bug");
-      }
-      logs.push(message);
-    },
+    logger,
   });
   built.push(svc);
-  return { svc, inner, logs, references: new References() };
+  return { svc, ledger, inner, logs, references: new References() };
 }
 
 // The git passes' refresh events, without the PR lookups' between them.
@@ -250,7 +255,7 @@ async function tick(times = 5): Promise<void> {
 
 describe("GitDataProvider", () => {
   test("two cwds in same repo share one state", async () => {
-    const { svc, inner, references } = makeCache();
+    const { svc, ledger, inner, references } = makeCache();
     inner.repoRootByDir = {
       "/repo/a": "/repo",
       "/repo/b": "/repo",
@@ -260,6 +265,10 @@ describe("GitDataProvider", () => {
     await gitOf(svc, references, "/repo/a");
     await gitOf(svc, references, "/repo/b");
 
+    expect(ledger.snapshot()).toMatchObject([
+      { name: "git", refreshes: { first: 1 } },
+      { name: "pr", refreshes: { first: 1 } },
+    ]);
     expect(inner.computeCalls).toHaveLength(1);
     expect(svc.getStats()).toMatchObject({ size: 1, hits: 1, misses: 1 });
   });
@@ -1296,6 +1305,7 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
       logger,
     });
     const svc = new GitDataProvider({
+      ledger: new RefreshLedger(logger),
       clock: systemTimekeeper,
       ...opts,
       inner,

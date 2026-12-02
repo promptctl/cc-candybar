@@ -1,3 +1,4 @@
+import type { RefreshLedger } from "../../../src/utils/refresh-ledger";
 import { manualWatcherRegistry } from "./directory-watches";
 import {
   createLauncher,
@@ -62,8 +63,9 @@ export function fakeLauncher(
 
 // A source-runs owner over the unscripted launcher, for owners whose runs a
 // case never starts: one per caller, so no test's holds reach another's.
-export const unscriptedRuns = (): SourceRuns =>
+export const unscriptedRuns = (ledger: RefreshLedger): SourceRuns =>
   new SourceRuns({
+    ledger,
     watchers: manualWatcherRegistry(systemTimekeeper),
     launcher: {
       launch: async ({ bin }) => ({

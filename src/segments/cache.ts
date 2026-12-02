@@ -29,14 +29,13 @@ import {
   type Outcome,
   type Reading,
 } from "../utils/outcome.js";
-import {
+import type {
   RefreshLedger,
-  type RefreshTrigger,
-  type Refreshes,
+  RefreshTrigger,
+  Refreshes,
 } from "../utils/refresh-ledger.js";
 import type { SourceStats } from "../utils/keyed-source.js";
 import { valueOf } from "../utils/logfmt.js";
-import { quietLogger, type DaemonLogger } from "../utils/logger.js";
 import { readTailText, statStamp } from "../utils/transcript-fs.js";
 import { lineOf } from "../utils/claude.js";
 import { elapsedMs, type Timekeeper } from "../time.js";
@@ -97,8 +96,7 @@ export class CacheExpiryProvider {
   constructor(
     // [LAW:effects-at-boundaries] Times each read of the tail.
     private readonly clock: Pick<Timekeeper, "monotonic">,
-    logger: DaemonLogger = quietLogger,
-    ledger: RefreshLedger = new RefreshLedger(logger),
+    ledger: RefreshLedger,
   ) {
     this.refreshes = ledger.declare<RefreshTrigger>({
       name: "cache",

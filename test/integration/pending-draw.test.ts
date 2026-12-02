@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
 import { manualWatcherRegistry } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -89,12 +90,14 @@ function renderer(cfg: ValidatedConfig) {
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
   declareDslVariables(cfg, registry, "/tmp", EVERY_SCOPE);
   // The runs its sources name, held as the host holds a session's.
+  const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({
+    ledger,
     watchers: manualWatcherRegistry(clock),
     launcher,
     clock,
   });
-  const runs = collectedRuns(sourceRuns, registry, TEST_ENVIRONMENT);
+  const runs = collectedRuns({ sourceRuns, ledger }, registry, TEST_ENVIRONMENT);
   const drawn = lastBinding(compiled.menuRuntime.action);
   return {
     store,

@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:behavior-not-structure] A plugin, end to end, as the two programs that
@@ -966,7 +967,9 @@ describe("an installed plugin", () => {
       { budgetBytes: () => renderCacheBudget(memoryLimitBytes({})) },
     );
     // The runs each view's sources name, held as the host holds a session's.
+    const ledger = new RefreshLedger();
     const sourceRuns = new SourceRuns({
+      ledger,
       watchers,
       launcher: processLauncher,
       clock: systemTimekeeper,
@@ -999,7 +1002,7 @@ describe("an installed plugin", () => {
           const s = reference.state;
           expect(s).toBe(states[i]);
           const runs = collectedRuns(
-            sourceRuns,
+            { sourceRuns, ledger },
             reference.view.registry,
             TEST_ENVIRONMENT,
           );

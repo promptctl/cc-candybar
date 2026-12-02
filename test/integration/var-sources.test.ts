@@ -116,7 +116,7 @@ const liveRuns = new Set<SourceRuns>();
 // `shell` and `file` sources run in this suite.
 const references = new Map<
   SourceRegistry,
-  { reference: CollectedRuns; runs: SourceRuns }
+  { reference: CollectedRuns; runs: ReturnType<typeof runsOver> }
 >();
 afterEach(() => {
   for (const registry of live) registry.dispose();
@@ -138,7 +138,7 @@ const referenceOf = (registry: SourceRegistry) => {
 // test process's own unless the test states one.
 function reference(
   registry: SourceRegistry,
-  runs: SourceRuns,
+  runs: ReturnType<typeof runsOver>,
   environment: Environment = plainEnvironment(process.env),
 ): void {
   const reference = collectedRuns(runs, registry, ok(environment));
@@ -193,16 +193,18 @@ const settledOf = (
   );
 // A source-runs owner for a test's registries: over the process launcher on
 // the real clock unless the test says otherwise, closed after the test.
-function runsOver(deps: Partial<SourceRunsDeps> = {}): SourceRuns {
+function runsOver(deps: Partial<SourceRunsDeps> = {}) {
+  const ledger = deps.ledger ?? new RefreshLedger();
   const runs = new SourceRuns({
     launcher: processLauncher,
     clock: systemTimekeeper,
     ...deps,
+    ledger,
     watchers:
       deps.watchers ?? manualWatcherRegistry(deps.clock ?? systemTimekeeper),
   });
   liveRuns.add(runs);
-  return runs;
+  return { sourceRuns: runs, ledger };
 }
 function registryOver(
   store: VariableStore,
@@ -210,7 +212,7 @@ function registryOver(
   sessionState?: SessionState,
   parent?: SourceRegistry | null,
   env?: Environment,
-  runs: SourceRuns = runsOver(),
+  runs = runsOver(),
 ): SourceRegistry {
   const registry = new SourceRegistry(
     store, SAMPLE_REGION,
@@ -1276,7 +1278,7 @@ describe("SourceRegistry — shell: ttl cache policy", () => {
 
       // One record per read kind, each refresh naming its digest (spec
       // section 21): the file record exists at zero, as distinct from none.
-      expect(ledger.snapshot()).toEqual([
+      expect(ledger.snapshot().filter((row) => row.name.startsWith("source."))).toEqual([
         {
           name: "source.file",
           scope: "daemon",
@@ -2106,9 +2108,9 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
       // a run nobody holds is dropped, its watch with it.
       referenceOf(view).reference.close();
       referenceOf(registry).reference.close();
-      expect(runs.stats().file).toMatchObject({ entries: 0, referenced: 0 });
+      expect(runs.sourceRuns.stats().file).toMatchObject({ entries: 0, referenced: 0 });
       expect(events.listening()).toBe(1);
-      runs.close();
+      runs.sourceRuns.close();
       expect(events.listening()).toBe(0);
     } finally {
       cleanup();
@@ -3740,7 +3742,7 @@ describe("SourceRegistry — in-flight runs", () => {
     await child.started();
     registry.dispose();
     referenceOf(registry).reference.close();
-    referenceOf(registry).runs.close();
+    referenceOf(registry).runs.sourceRuns.close();
     await child.ended();
     expect(store.stored("s")).toEqual(pendingOf("unread"));
     expect(registry.getLastError("s")).toBeUndefined();

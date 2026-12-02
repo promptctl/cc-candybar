@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../../src/utils/refresh-ledger";
 import {
   WatcherRegistry,
   systemWatchDirectory,
@@ -54,14 +55,14 @@ export interface CollectedRuns {
 // `registry`'s runs, referenced for session `session` in `cwd` by a collector over
 // `sourceRuns`, with `environment` as what the host heard of the session's.
 export function collectedRuns(
-  sourceRuns: Pick<SourceRuns, "declare">,
+  { sourceRuns, ledger }: { sourceRuns: Pick<SourceRuns, "declare">; ledger: RefreshLedger },
   registry: SourceRegistry,
   environment: SessionEnvironment,
   { cwd = "/tmp", session = "s1" }: { cwd?: string; session?: string } = {},
 ): CollectedRuns {
   const sid = sessionIdOf(session);
   const owners = withTranscriptLanes({
-    ...absentOwners(environment),
+    ...absentOwners(environment, ledger),
     sourceRuns,
   });
   // The session's latest world state, as the collector last handed it in.
@@ -155,7 +156,9 @@ export function referencedRuns(
   environment: SessionEnvironment,
   cleanups: Array<() => void>,
 ): HeldRuns {
+  const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({
+    ledger,
     watchers: new WatcherRegistry({
       clock: systemTimekeeper,
       watchDirectory: systemWatchDirectory,
@@ -179,7 +182,7 @@ export function referencedRuns(
         references.get(view.sessionId)?.readings.env(name) ?? UNREAD_ENV,
     }),
     reference: (view) => {
-      const reference = collectedRuns(sourceRuns, view.registry, environment, {
+      const reference = collectedRuns({ sourceRuns, ledger }, view.registry, environment, {
         session: view.sessionId,
       });
       const prior = references.get(view.sessionId);

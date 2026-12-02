@@ -9,10 +9,10 @@ import { type GitService } from "./git-service";
 import { ABSENT, failed, ok, type Outcome } from "../../utils/outcome";
 import { quietLogger } from "../../utils/logger";
 import { valueOf as logfmtValue } from "../../utils/logfmt";
-import {
+import type {
   RefreshLedger,
-  type RefreshTrigger,
-  type Refreshes,
+  RefreshTrigger,
+  Refreshes,
 } from "../../utils/refresh-ledger";
 import type { WatcherRegistry } from "./watchers";
 import {
@@ -333,7 +333,7 @@ export class GitDataProvider {
     // non-daemon consumers leave the default (debug-routed, quiet
     // unless CC_CANDYBAR_DEBUG is set).
     logger?: GitProviderLogger;
-    ledger?: RefreshLedger;
+    ledger: RefreshLedger;
   }) {
     this.inner = opts.inner;
     this.clock = opts.clock;
@@ -341,7 +341,7 @@ export class GitDataProvider {
     this.maxRepos = opts.maxRepos ?? DEFAULT_MAX_REPOS;
     this.forgeLookups = new Limiter(opts.maxPrLookups ?? DEFAULT_PR_LOOKUPS);
     this.logger = opts.logger ?? quietLogger;
-    const ledger = opts.ledger ?? new RefreshLedger(this.logger);
+    const ledger = opts.ledger;
     this.gitRefreshes = ledger.declare({
       name: "git",
       scope: "repo",

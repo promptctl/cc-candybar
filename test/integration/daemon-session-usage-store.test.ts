@@ -1,3 +1,4 @@
+import type { DaemonLogger } from "../../src/utils/logger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { reaction } from "mobx";
@@ -125,6 +126,7 @@ describe("SessionUsageStore — session projection", () => {
     writeFileSync(t, usageLine("a", new Date(), 0.01));
     const table = jest.fn(settledPrices.table);
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: { table },
       clock: systemTimekeeper,
@@ -211,6 +213,7 @@ describe("SessionUsageStore — session projection", () => {
       usageLine("a1", new Date(), 0.01) + usageLine("a2", new Date(), 0.02),
     );
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -264,13 +267,15 @@ describe("SessionUsageStore — session projection", () => {
       }) + "\n",
     );
     const lines: string[] = [];
+    const logger: DaemonLogger = (_level, msg) => lines.push(msg);
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
       sweepIntervalMs: 0,
-      logger: (_level, msg) => lines.push(msg),
+      logger,
     });
     try {
       const info = await usageFold(store, SID_W, t);
@@ -296,14 +301,16 @@ describe("SessionUsageStore — session projection", () => {
     const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     writeFileSync(t, usageLine("a", lastWeek, 0.01));
     const lines: string[] = [];
+    const logger: DaemonLogger = (_level, msg) => lines.push(msg);
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
       sweepIntervalMs: 0,
       staleAgeMs: 1,
-      logger: (_level, msg) => lines.push(msg),
+      logger,
     });
     try {
       await usageFold(store, SID_A, t);
@@ -325,14 +332,16 @@ describe("SessionUsageStore — session projection", () => {
     const at = new Date();
     writeFileSync(t, usageLine("a", at, 0.01));
     const lines: string[] = [];
+    const logger: DaemonLogger = (_level, msg) => lines.push(msg);
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
       sweepIntervalMs: 0,
       staleAgeMs: 1,
-      logger: (_level, msg) => lines.push(msg),
+      logger,
     });
     try {
       await todayInfo(store, references, hook("A", t), dir, instantOf(at));
@@ -351,6 +360,7 @@ describe("SessionUsageStore — session projection", () => {
     const t = join(dir, "A.jsonl");
     writeFileSync(t, usageLine("a", new Date(), 0.01));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -374,14 +384,16 @@ describe("SessionUsageStore — session projection", () => {
     const lines: string[] = [];
     let now = Date.now();
     const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
+    const logger: DaemonLogger = (_level, msg) => lines.push(msg);
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
       sweepIntervalMs: 0,
       staleAgeMs: 1,
-      logger: (_level, msg) => lines.push(msg),
+      logger,
     });
     try {
       await store.refresh(SID_R, undefined, "change").speed(1_000);
@@ -412,6 +424,7 @@ describe("SessionUsageStore — session projection", () => {
     let now = Date.now();
     const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -440,6 +453,7 @@ describe("SessionUsageStore — session projection", () => {
   // empty record — two facts a draw must not confuse.
   test("a draw before the session's refresh is not answered; after one it is what the refresh answered", async () => {
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -469,6 +483,7 @@ describe("SessionUsageStore — session projection", () => {
     const at = new Date();
     writeFileSync(t, usageLine("a", at, 0.01));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -517,6 +532,7 @@ describe("SessionUsageStore — session projection", () => {
         block("msg-2", "req-2"),
     );
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -548,6 +564,7 @@ describe("SessionUsageStore — session projection", () => {
     const at = new Date();
     writeFileSync(t, usageLine("a", at, 0.01));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -580,6 +597,7 @@ describe("SessionUsageStore — session projection", () => {
     const t = join(dir, "A.jsonl");
     writeFileSync(t, usageLine("a", new Date(), 0.01));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -595,6 +613,7 @@ describe("SessionUsageStore — session projection", () => {
       // Fresh store: K concurrent first-reads coalesce onto
       // one flight, so cumulative fs ops stay near a single parse, not K×.
       const store2 = new SessionUsageStore({
+        ledger: new RefreshLedger(),
         timeZone: SAMPLE_REGION.timeZone,
         prices: settledPrices,
         clock: systemTimekeeper,
@@ -666,6 +685,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   test("a second session's directory is seeded on first sight and keeps its own sum", async () => {
     const other = mkdtempSync(join(tmpdir(), "cc-candybar-store-other-"));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -740,6 +760,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
   test("seed aggregates today cost across every session", async () => {
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -771,6 +792,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   test("today sums every session the seed ingests, however many", async () => {
     const many = mkdtempSync(join(tmpdir(), "cc-candybar-store-many-"));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -808,6 +830,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   test("today counts a response once however many session files hold a copy of it", async () => {
     const tree = mkdtempSync(join(tmpdir(), "cc-candybar-store-fork-"));
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -863,14 +886,16 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     const tree = mkdtempSync(join(tmpdir(), "cc-candybar-store-rescan-"));
     const PERIOD_MS = 50;
     const lines: string[] = [];
+    const logger: DaemonLogger = (level, msg) => lines.push(`${level} ${msg}`);
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
       sweepIntervalMs: 0,
       rescan: { okMs: PERIOD_MS, failedMs: PERIOD_MS },
-      logger: (level, msg) => lines.push(`${level} ${msg}`),
+      logger,
     });
     try {
       const pdir = join(tree, "projects", "proj");
@@ -950,20 +975,22 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     const tree = mkdtempSync(join(tmpdir(), "cc-candybar-store-scan-fail-"));
     const lines: string[] = [];
     let failNextScan = true;
+    const logger: DaemonLogger = (level, msg) => {
+      if (failNextScan && msg.startsWith("usageStore scan dirs=")) {
+        failNextScan = false;
+        throw new Error("scan broke");
+      }
+      lines.push(`${level} ${msg}`);
+    };
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
       sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 50 },
-      logger: (level, msg) => {
-        if (failNextScan && msg.startsWith("usageStore scan dirs=")) {
-          failNextScan = false;
-          throw new Error("scan broke");
-        }
-        lines.push(`${level} ${msg}`);
-      },
+      logger,
     });
     try {
       const pdir = join(tree, "projects", "proj");
@@ -1018,6 +1045,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     const pdir = join(tree, "projects", "proj");
     const headless = join(pdir, "headless.jsonl");
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -1063,14 +1091,16 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     const tree = mkdtempSync(join(tmpdir(), "cc candybar store unlisted-"));
     const locked = join(tree, "projects", "locked");
     const lines: string[] = [];
+    const logger: DaemonLogger = (level, msg) => lines.push(`${level} ${msg}`);
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
       sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 60_000 },
-      logger: (level, msg) => lines.push(`${level} ${msg}`),
+      logger,
     });
     try {
       const pdir = join(tree, "projects", "proj");
@@ -1112,6 +1142,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     const tree = mkdtempSync(join(tmpdir(), "cc-candybar-store-noprojects-"));
     const projects = join(tree, "projects");
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -1143,6 +1174,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   // no record changed and nothing read, it is the new day's — nothing spent.
   test("a frame past midnight reads the new day with no refresh", async () => {
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -1179,6 +1211,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
   test("after the seed, N renders with an unchanged session do ZERO transcript fs work", async () => {
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -1211,6 +1244,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
   test("a changed session re-parses only itself, not the tree", async () => {
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -1242,6 +1276,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
   test("a closed store answers a late declaration of today as closed", () => {
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,

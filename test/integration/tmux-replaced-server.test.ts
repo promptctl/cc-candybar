@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { WindowLayout } from "../../src/bar-window/layout";
 import { TmuxService } from "../../src/daemon/cache/tmux";
 import { productionClaudeInputEdge } from "../../src/claude-input/edge";
@@ -172,6 +173,7 @@ describe("a hint's pane on a server that replaced its own", () => {
   test("the session name of a pane of the first server reads nothing from the second", async () => {
     const { first, second, launcher } = twoServers();
     const names = new TmuxService({
+      ledger: new RefreshLedger(),
       launcher,
       clock: systemTimekeeper,
     });

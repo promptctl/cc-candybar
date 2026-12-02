@@ -5,7 +5,7 @@
 // from a real 0/"" — so the DSL input fallback chain (default + last_error)
 // fires. [LAW:no-silent-failure][LAW:single-enforcer][LAW:one-type-per-behavior]
 
-import { CacheExpiryProvider } from "../../src/segments/cache";
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,7 +42,6 @@ import {
   settled,
   type FixtureOwners,
 } from "../../scripts/lib/draw-fixtures/payload-owners";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 
 type LogEntry = { level: string; msg: string };
@@ -53,7 +52,7 @@ function depsWith(
   overrides: Partial<FixtureOwners> = {},
 ): FixtureOwners {
   return {
-    ...absentOwners(TEST_ENVIRONMENT),
+    ...absentOwners(TEST_ENVIRONMENT, overrides.ledger),
     gitProvider: fakeGit(async () => gitOutcome),
     usageStore: fakeUsage({
       usage: async () => ABSENT,
@@ -242,9 +241,7 @@ describe("payloadOf — cache outcome lane", () => {
     const logs: LogEntry[] = [];
     // The owner logs the refresh that failed, once, as the daemon's does.
     const deps = depsWith(ABSENT, logs, {
-      cacheExpiry: new CacheExpiryProvider(systemTimekeeper, (level, msg) =>
-        logs.push({ level, msg }),
-      ),
+      ledger: new RefreshLedger((level, msg) => logs.push({ level, msg })),
     });
     const payload = await requestPayload(
       hookData(transcript),
@@ -258,9 +255,9 @@ describe("payloadOf — cache outcome lane", () => {
     chmodSync(transcript, 0o644);
 
     expect(payload.cache).toBeUndefined();
-    expect(logs).toHaveLength(1);
-    expect(logs[0]!.level).toBe("warn");
-    expect(logs[0]!.msg).toContain("readTail");
+    expect(logs.filter((entry) => entry.level === "warn")).toEqual([
+      { level: "warn", msg: expect.stringContaining("readTail") },
+    ]);
   });
 
   test("cache-bearing transcript: cache.expiresAt projected, nothing logged", async () => {

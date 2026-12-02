@@ -41,7 +41,6 @@ import {
 } from "./cache/file-events.js";
 import type { References } from "../utils/references.js";
 import { KeyedSource, NO_WATCH } from "../utils/keyed-source.js";
-import { quietLogger, type DaemonLogger } from "../utils/logger.js";
 import { failed, ok, type Asked, type Outcome } from "../utils/outcome.js";
 import { digestOf, ownValue } from "../utils/plain.js";
 import type {
@@ -49,7 +48,10 @@ import type {
   SessionEnvironment,
 } from "./foundations/session-env.js";
 import { settledLane, type Current } from "../utils/reading.js";
-import { RefreshLedger, REFRESH_TRIGGERS } from "../utils/refresh-ledger.js";
+import {
+  type RefreshLedger,
+  REFRESH_TRIGGERS,
+} from "../utils/refresh-ledger.js";
 import { valueOf } from "../utils/logfmt.js";
 import { shortDigest } from "../facts/world-state.js";
 import type { Timekeeper } from "../time";
@@ -341,10 +343,9 @@ export interface SourceRunsDeps {
   readonly launcher: Pick<Launcher, "launch">;
   // What the periods are armed and the refreshes timed on: the daemon's.
   readonly clock: Pick<Timekeeper, "monotonic" | "after" | "every" | "detach">;
-  readonly logger?: DaemonLogger;
   // [LAW:single-enforcer] The daemon's one ledger, which every run is recorded
   // in; an owner outside the daemon keeps its own.
-  readonly ledger?: RefreshLedger;
+  readonly ledger: RefreshLedger;
   // [LAW:single-enforcer] The daemon's one watcher registry, which references every
   // watch and polled path a `watch_file` run needs.
   readonly watchers: WatcherRegistry;
@@ -368,8 +369,6 @@ export class SourceRuns {
   });
 
   constructor(deps: SourceRunsDeps) {
-    const logger = deps.logger ?? quietLogger;
-    const ledger = deps.ledger ?? new RefreshLedger(logger);
     this.watchMgr = new PathWatches(
       deps.watchers,
       deps.fileEvents ?? NO_FILE_EVENTS,
@@ -423,7 +422,7 @@ export class SourceRuns {
         // watch, so a key that moves every tick leaves no child behind.
         maxEntries: 0,
         lines: REFRESH_TRIGGERS,
-        ledger,
+        ledger: deps.ledger,
         clock: deps.clock,
       });
     this.byKind = { shell: source("shell"), file: source("file") };

@@ -852,7 +852,7 @@ describe("a statusline request", () => {
         line({ isMeta: true }),
         line({ origin: { kind: "task-notification" } }),
       ].join("\n") + "\n");
-      const provider = new MetricsProvider({ clock: systemTimekeeper });
+      const provider = new MetricsProvider({ ledger: t.rig.providers.ledger, clock: systemTimekeeper });
       const fold = await provider.refresh(SESSION, transcript, "change");
       t.rig.providers.metricsProvider = fakeMetrics(() => fold);
       await t.rig.providers.metricsProvider.refresh(SESSION, transcript);

@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import {
   manualWatcherRegistry,
   manualDirectoryWatches,
@@ -1223,6 +1224,7 @@ async function hearsRefOnlyMove(workingDir: string, branch: string): Promise<voi
   const reported = new Set<string>();
   let openingDirectory = true;
   const svc = new GitDataProvider({
+    ledger: new RefreshLedger(),
     clock,
     inner: new GitService(processLauncher),
     watchers: new WatcherRegistry({
@@ -1430,6 +1432,7 @@ describe("GitDataProvider + watchers integration", () => {
     const inner = new StubInner(repo);
     const clock = watchClock();
     const svc = new GitDataProvider({
+      ledger: new RefreshLedger(),
       watchers: manualWatcherRegistry(clock),
       clock,
       inner,
@@ -1457,6 +1460,7 @@ describe("GitDataProvider + watchers integration", () => {
     const repo = makeRepo();
     const inner = new StubInner(repo);
     const svc = new GitDataProvider({
+      ledger: new RefreshLedger(),
       watchers: manualWatcherRegistry(systemTimekeeper),
       clock: systemTimekeeper,
       inner,
@@ -1482,6 +1486,7 @@ describe("GitDataProvider + watchers integration", () => {
     const repo = makeRepo();
     const inner = new StubInner(repo);
     const svc = new GitDataProvider({
+      ledger: new RefreshLedger(),
       watchers: manualWatcherRegistry(systemTimekeeper),
       clock: systemTimekeeper,
       inner,

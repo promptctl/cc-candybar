@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { heldClock } from "../helpers/held-clock";
 import { refuseFile } from "../helpers/refuse-file";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -40,6 +41,7 @@ const A = sessionIdOf("session-a");
 const B = sessionIdOf("session-b");
 
 interface Rig {
+  readonly ledger: RefreshLedger;
   readonly watches: ReturnType<typeof manualDirectoryWatches>;
   readonly root: string;
   readonly folder: string;
@@ -94,7 +96,9 @@ function rig(
     logger,
   });
   const fileEvents = handDelivery();
+  const ledger = new RefreshLedger(logger);
   const storage = new ManagedStorage({
+    ledger,
     clock: opts.clock ?? systemTimekeeper,
     watchers,
     logger,
@@ -107,6 +111,7 @@ function rig(
     path: path.join(folder, `${sessionId}.json`), text, method: "replace",
   });
   const made: Rig = {
+    ledger,
     watches,
     root,
     folder,
@@ -197,6 +202,9 @@ describe("ManagedStorage reads", () => {
         `^${path.join(r.folder, "session-b.json")}: JSON parse failed`,
       ),
     );
+    expect(r.ledger.snapshot()).toMatchObject([
+      { name: "plugin storage", refreshes: { first: 4 }, failures: 1 },
+    ]);
     // Each read is one refresh event naming its file and its trigger.
     expect(refreshes(r, "first")).toContainEqual(
       expect.stringMatching(

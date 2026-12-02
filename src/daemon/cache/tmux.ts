@@ -8,8 +8,10 @@ import {
   NO_WATCH,
   type KeyedSourceStats,
 } from "../../utils/keyed-source";
-import { quietLogger, type DaemonLogger } from "../../utils/logger";
-import { RefreshLedger, REFRESH_TRIGGERS } from "../../utils/refresh-ledger";
+import {
+  type RefreshLedger,
+  REFRESH_TRIGGERS,
+} from "../../utils/refresh-ledger";
 import type { Lane } from "../../utils/reading";
 import { valueOf } from "../../utils/logfmt";
 import { ABSENT, failed, ok, type Outcome } from "../../utils/outcome";
@@ -40,10 +42,8 @@ export class TmuxService {
     readonly launcher: Launcher;
     // [LAW:effects-at-boundaries] Times each refresh and arms each pane's period.
     readonly clock: Pick<Timekeeper, "monotonic" | "after" | "detach">;
-    readonly logger?: DaemonLogger;
-    readonly ledger?: RefreshLedger;
+    readonly ledger: RefreshLedger;
   }) {
-    const logger = opts.logger ?? quietLogger;
     this.names = new KeyedSource<TmuxHint, string>({
       name: "tmux",
       scope: "pane",
@@ -55,7 +55,7 @@ export class TmuxService {
       watch: NO_WATCH,
       maxEntries: MAX_ENTRIES,
       lines: REFRESH_TRIGGERS,
-      ledger: opts.ledger ?? new RefreshLedger(logger),
+      ledger: opts.ledger,
       clock: opts.clock,
     });
   }

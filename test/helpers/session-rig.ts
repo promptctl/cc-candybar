@@ -1,3 +1,4 @@
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // A session's view, opened through the daemon's own composition (the render
@@ -84,9 +85,10 @@ function started<
 // draw.
 export function fixedOwners(
   log: (level: string, message: string) => void = () => {},
+  ledger = new RefreshLedger(log),
 ) {
   return {
-    ...absentOwners(TEST_ENVIRONMENT),
+    ...absentOwners(TEST_ENVIRONMENT, ledger),
     home: "/home/tester",
     log,
     gitProvider: started(
@@ -166,7 +168,7 @@ export function sessionRig(
     readonly editRevision?: RenderDeps<SessionSource>["editRevision"];
   } = {},
 ) {
-  const providers = withTranscriptLanes({ ...fixedOwners(log), ...owners });
+  const providers = withTranscriptLanes({ ...fixedOwners(log, owners.ledger), ...owners });
   const sessionState = new SessionState();
   const served = collected(
     { owners: providers as never, daemon, log },

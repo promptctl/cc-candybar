@@ -22,6 +22,7 @@ function providers() {
     clock: systemTimekeeper,
     logger: log,
   });
+  const ledger = new RefreshLedger(log);
   const built = createPayloadProviders({
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
@@ -35,8 +36,8 @@ function providers() {
       logger: log,
     }),
     logger: log,
-    ledger: new RefreshLedger(log),
-    sourceRuns: unscriptedRuns(),
+    ledger,
+    sourceRuns: unscriptedRuns(ledger),
   });
   return { built, watchers };
 }

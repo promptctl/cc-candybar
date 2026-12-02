@@ -24,7 +24,7 @@ import type { ParsedEntry } from "../utils/claude";
 import type { ToolCall, TodoItem } from "../utils/transcript-activity";
 import { TranscriptFold, type FoldOutcome } from "../utils/transcript-fold";
 import { quietLogger, type DaemonLogger } from "../utils/logger";
-import { RefreshLedger, type RefreshTrigger } from "../utils/refresh-ledger";
+import type { RefreshLedger, RefreshTrigger } from "../utils/refresh-ledger";
 import type { Timekeeper } from "../time";
 import { failed, ok, type Outcome, type Reading } from "../utils/outcome";
 import type { SessionId } from "../daemon/foundations/session-id";
@@ -153,13 +153,13 @@ export class ActivityProvider {
   constructor(opts: {
     readonly clock: Pick<Timekeeper, "monotonic">;
     readonly logger?: DaemonLogger;
-    readonly ledger?: RefreshLedger;
+    readonly ledger: RefreshLedger;
   }) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold<ActivityState>(
       EMPTY,
       step,
-      (opts.ledger ?? new RefreshLedger(logger)).declare<RefreshTrigger>({
+      opts.ledger.declare<RefreshTrigger>({
         name: "activity",
         scope: "session",
         refresh: ["first", "period", "change"],

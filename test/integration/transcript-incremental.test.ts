@@ -7,6 +7,8 @@
 // incremental fold is OBSERVATIONALLY EQUAL to a from-scratch read of the final
 // file — the optimization changes cost, never output.
 
+import type { DaemonLogger } from "../../src/utils/logger";
+import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import {
@@ -543,6 +545,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     const incPath = join(dir, "inc.jsonl");
     writeFileSync(incPath, "");
     const incStore = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -564,6 +567,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     const fullPath = join(dir, "full.jsonl");
     writeFileSync(fullPath, contents.join(""));
     const freshStore = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -604,6 +608,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     const l3 = line(new Date(), 0.03, 300, 60);
 
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -634,6 +639,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       const fullPath = join(dir, "Rfull.jsonl");
       writeFileSync(fullPath, l1 + l2 + l3);
       const fresh = new SessionUsageStore({
+        ledger: new RefreshLedger(),
         timeZone: SAMPLE_REGION.timeZone,
         prices: settledPrices,
         clock: systemTimekeeper,
@@ -665,6 +671,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
   test("a newer fold that lands after an older one is still the one stored", async () => {
     const t = join(dir, "N.jsonl");
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -738,6 +745,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     );
 
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -769,15 +777,17 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     writeFileSync(garbled, "{not json\n");
 
     const logged: string[] = [];
+    const logger: DaemonLogger = (level, line) => {
+      if (level === "warn") logged.push(line);
+    };
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
       sweepIntervalMs: 0,
-      logger: (level, line) => {
-        if (level === "warn") logged.push(line);
-      },
+      logger,
     });
     try {
       expect(store.lossesOf(sid)).toEqual([]);
@@ -837,6 +847,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       JSON.stringify({ sessionId: sid }) + "\n" + line(new Date(), 0.1),
     );
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -903,6 +914,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
         }) + "\n",
       );
       const store = new SessionUsageStore({
+        ledger: new RefreshLedger(),
         timeZone: SAMPLE_REGION.timeZone,
         prices: settledPrices,
         clock: systemTimekeeper,
@@ -939,6 +951,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       line(new Date(), 0.01) + line(new Date(), 0.02) + line(new Date(), 0.03),
     );
     const store = new SessionUsageStore({
+      ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
