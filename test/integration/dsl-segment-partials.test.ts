@@ -361,6 +361,9 @@ describe("capturing the current segment's named pieces", () => {
   test.each([
     '{{ . | include "part" -}}',
     '{{include "part" (.)}}',
+    '{{(.) | include "part"}}',
+    '{{include "part" ( ( . ) )}}',
+    '{{$r := .}}{{include "part" $r}}',
     '{{include "part" .|toString}}',
     String.raw`{{include "p\u0061rt" .}}`,
     '{{define "inline"}}{{ .clock }}{{end}}{{include "inline" .}}',
@@ -370,7 +373,18 @@ describe("capturing the current segment's named pieces", () => {
       variables: { clock: { kind: "time", layout: "15:04" } },
       segments: { s: { template } }, root: "s",
     });
-    expect(textOf(render(source, {}))).toMatch(/\d{2}:\d{2}/);
+    const { config, compiled, store, registry } = build(source);
+    try {
+      for (const time of ["09:30", "09:31"]) {
+        const frame = drawPayload(
+          config, compiled, store, registry, {},
+          instantOf(new Date(`2026-01-02T${time}:00Z`)), OPTS,
+        ).frame;
+        expect(textOf(frame)).toContain(time);
+      }
+    } finally {
+      registry.dispose();
+    }
   });
 
   test("a setting read in an inline definition is checked on the calling segment", () => {
