@@ -53,6 +53,7 @@ export class RendererDown extends Error {
 // so a failure is classified where it was thrown and travels as this.
 export interface Failure {
   readonly kind: "bad-request" | "threw" | "closing" | "abandoned" | "down";
+  // The reason shown to the user, including when a throw supplied no message.
   readonly message: string;
   readonly detail: string;
 }
@@ -97,9 +98,10 @@ export function classified(
   try {
     if (thrown instanceof CrossedFailure) return thrown.failure;
     const detail = detailOf(thrown);
+    const message = isReportedError(thrown) ? errorMessage(thrown) : detail;
     return {
       kind: KINDS.find(([as]) => thrown instanceof as)?.[1] ?? "threw",
-      message: isReportedError(thrown) ? errorMessage(thrown) : detail,
+      message: message.trim() ? message : "No error message was provided",
       detail,
     };
   } catch {

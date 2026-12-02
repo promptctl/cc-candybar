@@ -29,12 +29,12 @@ import { unexpectedTimingProblem, NO_TROUBLE } from "../helpers/renderers";
 
 // A renderer that answers with a diagnostic. Its turns
 // take no time, so both ends time them alike.
-function talkingRenderer(): TimedRenderer {
+function talkingRenderer(closeMessage = "close refused"): TimedRenderer {
   return timed(
     {
       answer: async (input) => {
         if (input.event.kind === "close-views")
-          throw new Error("close refused");
+          throw new Error(closeMessage);
         return {
           kind: "answered",
           record: [],
@@ -431,16 +431,23 @@ describe("the renderer over lines", () => {
     expect(output.at(-1)).toEqual({ kind: "ping", n: 16, usage: { rss: 1, heapTotal: 1 } });
   });
 
-  test("a command that rejected fails as it does in this process, its failure kept", async () => {
-    const here = talkingRenderer().answer(command("close-views"));
-    const there = linesOver().renderer.answer(command("close-views"));
+  test.each([
+    ["close refused", "close refused"],
+    ["  close refused  ", "  close refused  "],
+    ["", "No error message was provided"],
+    [" \t", "No error message was provided"],
+  ])("a rejected command with message %j gives the same reason locally and over the wire", async (source, reason) => {
+    const here = talkingRenderer(source).answer(command("close-views"));
+    const remote = linesOver(undefined, { renderer: talkingRenderer(source) });
+    const there = remote.renderer.answer(command("close-views"));
     const thrownHere = failureOf(await here.catch((e: unknown) => e));
     const thrownThere = await there.catch((e: unknown) => e);
     expect(thrownThere).toBeInstanceOf(CrossedFailure);
+    expect(thrownHere.message).toBe(reason);
     expect(failureOf(thrownThere)).toEqual({
       kind: thrownHere.kind,
       message: thrownHere.message,
-      detail: "Error: close refused",
+      detail: new Error(source).toString(),
     });
   });
 
