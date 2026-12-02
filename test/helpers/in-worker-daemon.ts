@@ -238,9 +238,8 @@ export interface InWorkerDaemon extends DaemonEndpoint {
   readonly daemon: ServedDaemon;
   // A client's end of a new connection.
   connect(): Duplex;
-  // Serves a real socket too, for a client that opens one itself: the frame
-  // stream, and the doctor's CLI. Each connection is the daemon's own, as one
-  // from `connect` is.
+  // Exposes the same daemon on a real socket for clients that open their
+  // own connection, including the frame stream.
   listen(sockPath: string): Promise<void>;
   stop(): Promise<void>;
 }

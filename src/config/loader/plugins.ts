@@ -1,9 +1,10 @@
 // [LAW:decomposition] A PLUGIN is another program's contribution to the bar:
 // a DEFINITION file (json5, written once by the app's developer) declaring the
 // plugin's variables, segments, helpers and actions, and the path of a DATA
-// file (plain JSON, rewritten by the running app). This module turns the paths
-// a config lists under `plugins:` into one layer of the merge — bundled <
-// plugins < the user's file — and nothing else.
+// file (plain JSON, rewritten by the running app). The loader starts with
+// bundled defaults and applies installed plugins. For each file in the config
+// chain it applies that file's listed plugins, then the file's own declarations
+// (src/config/dsl-loader.ts).
 //
 // [LAW:one-type-per-behavior] A plugin is not a new kind of anything. Its data
 // is the existing `file` source with `parse: { json: true }`, watched, read in

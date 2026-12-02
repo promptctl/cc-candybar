@@ -81,11 +81,10 @@ The command runs under `/bin/sh -c` in the directory Claude Code started the
 statusline in — the directory the bar's git facts are read in — so a command that
 asks about "this repo" answers for the session's repo. It runs in the
 session's environment, the one Claude Code gave the statusline, so a script on
-that `PATH` is found. It sees only the variables it needs: `HOME`, `LANG`,
-`LC_ALL`, `LC_CTYPE`, `LOGNAME`, `PATH`, `SHELL`, `TMPDIR`, `USER`,
-the XDG base directories (`XDG_CONFIG_HOME` and the rest), and any more it
-names in `env` (Step 2), such as `SSH_AUTH_SOCK` for a command that reaches a
-remote over ssh. A command the
+that `PATH` is found. Each command receives the [base environment](../src/config/shell-env.ts)
+defined by `SHELL_BASE_ENV` and any variables it names in `env` (Step 2).
+For example, a command that contacts a remote over SSH can declare `SSH_AUTH_SOCK`.
+A command the
 shell cannot find fails its run with `exited with code 127`, followed by
 what the shell wrote to stderr, and
 what that failure renders as depends on the `default` you declare (Step 2).

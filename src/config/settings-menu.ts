@@ -322,16 +322,10 @@ const anyResettable = (
     ? "false"
     : `(or ${controls.map((c) => `(and (${c.shown}) .${controlResettable(c.name)})`).join(" ")})`;
 
-// ─── The animation lanes' toggles (brandon-menus-sjhy.amf) ────────────────
-//
-// Brandon: "Each toggle should explain what it does. Each toggle also needs to
-// do all of the work needed to turn its lane on, not just part of it." A
-// lane's switch only lets its subscriber's frames through, and the toggle is
-// a plain setting: the daemon opens or closes the tmux pane from the value
-// each session renders by (src/daemon/declared-bar-panes.ts), and lane B's
-// subscriber is a Claude Code started under the attach launcher. Beside it, a
-// `(?)` says what the lane is and what turning it on does, from the help
-// corpus `--help` prints.
+// The switches control which surfaces receive a session's frames. The daemon
+// reconciles the tmux bar pane from its switch (src/daemon/declared-bar-panes.ts).
+// The attached statusline receives frames when Claude Code starts under the
+// attach launcher. Each control draws its help from the same text as `--help`.
 const laneSettings = LANE_NAMES.map(
   (lane) => [LANES[lane].switch.setting, lane] as const,
 );

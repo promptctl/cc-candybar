@@ -35,7 +35,6 @@ export interface DaemonParts {
   readonly accountHome: () => string;
   // The user's home: the default Claude Code directory is under it.
   readonly home: string;
-  // The temporary directory a click's handoff writes under.
   readonly clock: Timekeeper;
   readonly checkoutLocation: Locate;
   readonly launcher: Launcher;

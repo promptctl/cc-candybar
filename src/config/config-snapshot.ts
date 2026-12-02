@@ -16,7 +16,7 @@ export type { Checkout } from "../utils/git-root.js";
 // [LAW:types-are-the-program] It holds every fact a load learns from the
 // filesystem, so the loader never asks the disk for one.
 export interface ConfigSnapshot {
-  readonly chain: readonly Layer[]; // lowest precedence first; every layer in it is writable
+  readonly chain: readonly Layer[]; // lowest precedence first, including layers whose contents could not be read
   readonly repo: RepoQuestion | null; // null: the origin's directories hold nothing to ask about
   readonly plugins: readonly PluginFile[]; // installed and the approved repository's, one per scope and name
   readonly strays: readonly Stray[]; // loose files in a plugin root, each dropped naming where it belongs

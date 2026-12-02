@@ -6,9 +6,8 @@
 // treats the source as text with a span map over it and rewrites exactly one
 // span per edit; every byte outside that span survives verbatim.
 //
-// [LAW:effects-at-boundaries] Pure: text in, text out. No fs, no clock. The
-// daemon's config-file store (src/renderer/config-file-store.ts) is the one
-// edge that reads and writes the file.
+// [LAW:effects-at-boundaries] This editor takes text and returns text. The
+// host applies config changes to files in src/daemon/effect-interpreter.ts.
 //
 // [LAW:single-enforcer] The scanner finds token BOUNDARIES only; every leaf
 // (string, number, identifier word) is decoded by JSON5.parse over its own

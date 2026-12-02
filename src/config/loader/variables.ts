@@ -1,10 +1,6 @@
-// [LAW:types-are-the-program] The variable schema: a AuthoredVariableDecl is discriminated
-// by `kind` (literal / input / env / file / shell / template / time / state),
-// declared as DATA (VARIABLE_SCHEMA) and interpreted by the tag-by-field-value
-// engine (taggedUnion). Each arm is a `fields` schema over its member's non-`kind`
-// fields, except `input`, whose `default` must match its `type` — a genuine
-// cross-field invariant carried as a closure. This file changes when a source
-// kind's shape changes; adding a kind is one new arm here plus its runtime impl.
+// [LAW:types-are-the-program] VARIABLE_SCHEMA selects an authored variable's
+// fields by its kind. For an input or template, typedDefaultSpec checks the
+// default against the type declared on the same variable.
 
 import {
   type ParseDecl,

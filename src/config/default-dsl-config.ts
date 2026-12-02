@@ -1080,9 +1080,8 @@ export const RAW_DEFAULT_DSL_CONFIG = {
   // they derive no state validator (no gate) — they are pure click effects.
   //
   // [LAW:single-enforcer] Each template emits a RAW value; the click-wire codec
-  // (effectsUrl → encodeSegments) owns ALL percent-encoding and the verb's
-  // `oneArg` owns the single matching decode — so the template never hand-rolls
-  // a `urlEncode`, and the path round-trips untouched through one codec.
+  // encodes it for the link and decodes the whole copy/open value once,
+  // preserving slashes and percent signs in paths.
   //
   // open* route through the open-vscode verb (`open -a "Visual Studio Code"
   // <path>`), so they pass a bare filesystem path — a directory or a file the
