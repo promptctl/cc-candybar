@@ -7,11 +7,9 @@
 // config file < session pick, and the session pick never claims to be the
 // durable answer.
 //
-// [LAW:effects-at-boundaries] This module is the ONE edge that reads and
-// writes the config file. Everything it computes over
-// the file's text is the pure editor in src/config/json5-edit.ts, so a
-// hand-authored file keeps its comments, key order, quoting, and trailing
-// commas: exactly one span changes per edit.
+// [LAW:effects-at-boundaries] The renderer prepares edits against the config
+// snapshot. The host applies them to the file in src/daemon/effect-interpreter.ts.
+// The JSON5 editor preserves the text outside each edited span.
 //
 // [LAW:dataflow-not-control-flow] A VALUE write is one splice at the path its
 // key spells: `globals` merge per field, and so do `segments.<name>` and

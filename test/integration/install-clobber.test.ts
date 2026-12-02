@@ -119,8 +119,6 @@ describe("the statusLine command install writes", () => {
     );
   });
 
-  // brandon-effects-2gka.21e: the doctor's effectRefresh fix writes
-  // `statusLine.refreshInterval`. Reinstalling changes only the command.
   test("a re-install keeps every other statusLine key and every other byte", () => {
     const legacy = "pnpm dlx @promptctl/cc-candybar@1.17.5";
     const before = `{

@@ -5,10 +5,8 @@
 // NODE_OPTIONS — measured on 2.1.289), so this runs inside the `claude`
 // process, before a line of the app: nothing has compiled, nothing has drawn,
 // and the terminal is as the shell left it. It replaces the process (execve,
-// same pid) with `node bun-attach.js <this binary> <its arguments>` — the
-// command lane B's restart starts — so the pane's job is the launcher, as
-// after a restart, and lane B reads it as attached (`runsAttached`,
-// src/daemon/lane-edge.ts).
+// same pid) with `node bun-attach.js <this binary> <its arguments>`. The
+// attach launcher then supervises Claude Code for the lifetime of this session.
 //
 // Why exec and not spawn-and-wait: a parent left waiting would be a second
 // process for every signal, every job-control stop and the exit status to
@@ -125,9 +123,8 @@ export type LauncherNode =
 // [LAW:single-enforcer] The node the attach launcher runs under: the first
 // `node` on `pathVariable`, as the launcher's own `#!/usr/bin/env node` finds
 // it — the shell `claude` was typed into is the only place that knows which
-// node this user runs — and never Bun. The preload asks it at Claude Code's
-// start, and lane B's restart asks it of the PATH Claude Code was started
-// with before ending it (src/daemon/lane-setup.ts).
+// node this user runs. The preload resolves that executable at startup and
+// refuses a path that resolves back to Bun.
 export function launcherNode(
   pathVariable: string | undefined,
   isExecutable: (file: string) => boolean,

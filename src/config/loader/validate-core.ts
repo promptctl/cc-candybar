@@ -350,8 +350,8 @@ export function reject<M>(
 }
 
 // [LAW:types-are-the-program] A tag-by-which-key-present union: every member
-// carries exactly one own key (CacheDecl's ttl/watch_file/…, an action's
-// set/copy/open). PresentArm parses the VALUE held at that key into its member
+// carries one discriminator key, such as a cache declaration's ttl or key.
+// PresentArm parses the value held at that key into its member
 // shape; the arm map must cover every present-key (the `-?` + Extract force an
 // arm per member, typed to return exactly that member — forgetting one is a
 // compile error). The bespoke per-arm message lives in its parse closure as DATA.

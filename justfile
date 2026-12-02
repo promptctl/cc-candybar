@@ -16,7 +16,7 @@ deploy:
 # is a separate, gitignored artifact. CI stages release binaries into the
 # per-platform npm packages instead (see .github/workflows/release.yml).
 # The build is stamped with the digest of the crate's source (Cargo.toml,
-# Cargo.lock, src/), so the doctor can tell a binary from the source it was
+# Cargo.lock, src/), so the bench can match the binary to the source it was
 # built from. `cargo metadata` settles Cargo.lock before the digest is taken,
 # and `--locked` refuses a build that would change it after.
 install-rust:

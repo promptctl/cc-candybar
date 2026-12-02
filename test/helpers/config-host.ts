@@ -125,8 +125,8 @@ export function followManagedStorage(
   );
 }
 
-// A load of what discovery finds at one origin now, as the doctor's CLI makes
-// one: no cache, no watch.
+// Load the current discovery snapshot for one origin without retaining a
+// cache or opening a watch.
 export function loadDiscovered(
   projectDir: string,
   cwd: string,

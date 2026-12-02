@@ -66,7 +66,6 @@ const REAL_LAUNCHER_EXCEPTIONS = [
   "test/integration/git-stash-count.test.ts",
   "test/integration/git-worktree.test.ts",
   "test/integration/daemon-watchers.test.ts",
-  "test/doctor-segment-data.test.ts",
   // tmux
   "test/integration/claude-input.test.ts",
   "test/integration/click-order.test.ts",
@@ -76,13 +75,11 @@ const REAL_LAUNCHER_EXCEPTIONS = [
   "test/integration/click-launch.test.ts",
   "test/integration/daemon-process-fingerprint.test.ts",
   "test/integration/derived-payload.test.ts",
-  "test/journal-turns.test.ts",
   "test/unit/memory-report.test.ts",
   "test/integration/plugin-sources.test.ts",
   "test/integration/plugins.test.ts",
   "test/integration/run-action.test.ts",
   "test/integration/session-views.test.ts",
-  "test/update-act.test.ts",
   "test/integration/var-sources.test.ts",
 ];
 // The suite, and what it shares with the tools.

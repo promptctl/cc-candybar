@@ -402,9 +402,8 @@ describe("parseHandlerUrl — verb split, value raw", () => {
   });
 
   test("a direct single-arg link keeps its unencoded slashes in the raw value", () => {
-    // Regression: the copy handler decodes the WHOLE value (oneArg →
-    // decodeURIComponent), so an old `copy/a/b` link copies "a/b", not "a".
-    // parseHandlerUrl hands the raw tail; only the verb is split off.
+    // The URL parser returns the entire raw value, including the slash in
+    // "a/b". Click admission decodes that value before dispatching copy.
     expect(parseHandlerUrl("cc-candybar://copy/a/b")).toEqual({
       ok: true,
       verb: "copy",

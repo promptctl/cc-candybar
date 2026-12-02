@@ -578,7 +578,7 @@ export function parseHandlerUrl(rawUrl: string): HandlerUrl {
 
 // [LAW:one-source-of-truth] The verbs whose handler splits its value into
 // `/`-separated segments (decodeSegments); every other verb decodes its whole
-// value as one argument (oneArg).
+// value as one argument.
 // It is what src/click/read.ts decodes a click's effects by, to describe them
 // as the handler will read them; a handler that changes codec changes its row.
 export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([

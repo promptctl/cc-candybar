@@ -1,10 +1,6 @@
-// Where the attach launcher lane B restarts Claude Code under sits: cc-extra's
-// `bun-attach.js`, vendored at vendor/cc-extra (scripts/vendor-cc-extra.mjs),
-// which the build lays beside the bundle (tsdown.config.ts) and an install
-// stages beside it (src/install/index.ts).
-//
-// [LAW:one-source-of-truth] The one spelling of that place, for the build's
-// consumers: the install that stages it and the lane that runs it.
+// [LAW:one-source-of-truth] The build stages cc-extra's Bun attach launcher
+// beside the bundle. Installation and the Claude Code preload use these
+// paths to locate the staged files.
 
 import path from "node:path";
 import {
