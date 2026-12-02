@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1023",
+      "ref": "refs/pull/1023/merge",
+      "sha": "9e6c55416d996c7e5e7d12b2d6b91f1b60c71d56",
+      "timestamp": "2026-12-02T22:03:13.143Z",
+      "commits": [
+        {
+          "sha": "9e6c55416d996c7e5e7d12b2d6b91f1b60c71d56",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T15:02:03-07:00",
+          "message": "Merge 802ed73b0537b71d0d67b3934450e6202e869477 into 71b82d378e5ae7bbb0a0646ffb4a5a90bebdb588\n"
+        },
+        {
+          "sha": "802ed73b0537b71d0d67b3934450e6202e869477",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T15:01:41-07:00",
+          "message": "test: prove the pane confirms the warning carried by its own write\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "71b82d378e5ae7bbb0a0646ffb4a5a90bebdb588",
