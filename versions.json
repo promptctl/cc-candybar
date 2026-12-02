@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1024",
+      "ref": "refs/pull/1024/merge",
+      "sha": "e8434320373b7f0848c5ce455227ac80bf6bf07e",
+      "timestamp": "2026-12-02T22:18:39.025Z",
+      "commits": [
+        {
+          "sha": "e8434320373b7f0848c5ce455227ac80bf6bf07e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T15:17:23-07:00",
+          "message": "Merge f957468f6fe089745b3ad616b9e55f8524bff4ae into 872b64ef52080e60a3358b278467e72843f6dfba\n"
+        },
+        {
+          "sha": "f957468f6fe089745b3ad616b9e55f8524bff4ae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T15:16:52-07:00",
+          "message": "test: organize suites by the architectural layer they verify\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "872b64ef52080e60a3358b278467e72843f6dfba",
