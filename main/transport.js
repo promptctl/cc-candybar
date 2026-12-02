@@ -29250,7 +29250,7 @@ init_globals();
 var CLIENT_KINDS = ["native", "node", "frames"];
 
 // src/daemon/foundations/protocol.ts
-var PROTOCOL_VERSION = 3;
+var PROTOCOL_VERSION = 4;
 var SESSION_RENDER_KIND = "render-session";
 var ENVIRONMENT_NEEDED = "environment";
 var UNKNOWN_REQUEST_KIND = "unknown kind";
@@ -83218,7 +83218,7 @@ function configLoadedLine(entry, cause, settled3) {
   return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled3} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 function configDisposeLine(teardown, released) {
-  return `config disposed reason=${teardown.reason} released=${released} held=${teardown.held}`;
+  return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
 }
 function authoredRoots(config, raw) {
   return new Set(
@@ -83526,12 +83526,9 @@ var RenderCache = class {
     return this.closing.aborted;
   }
   // Every state the map serves or served, until reclaimed.
-  holds = observable.map(
-    void 0,
-    {
-      deep: false
-    }
-  );
+  stateReferences = observable.map(void 0, {
+    deep: false
+  });
   // [LAW:one-source-of-truth] Each session's ONE view: of the entry its latest
   // render resolved to. A render from another entry replaces it.
   views = observable.map(
@@ -83546,7 +83543,7 @@ var RenderCache = class {
     }
   });
   // Every view the cache serves or served, until reclaimed.
-  viewHolds = /* @__PURE__ */ new Map();
+  viewReferences = /* @__PURE__ */ new Map();
   // [LAW:no-ambient-temporal-coupling] The sessions an open feed draws, by
   // how many pins each holds: their entries are never evicted (`fit`), for as
   // long as the feed is open. The collector asks the feeds themselves whether
@@ -83692,54 +83689,54 @@ var RenderCache = class {
     ]);
     return entry;
   }
-  // [LAW:no-ambient-temporal-coupling] A render holds the state it draws
+  // [LAW:no-ambient-temporal-coupling] A render references the state it draws
   // with for as long as it runs — across the payload await, where another
   // session's first render can evict its entry and a saved file can reload
-  // it. Either retires the state; the cache disposes it when this hold is
+  // it. Either retires the state; the cache disposes it when this reference is
   // released, so the render finishes on the state it resolved its payload
   // from. `using` at the call site releases on
   // every exit, a throw included.
-  hold(origin) {
+  reference(origin) {
     const entry = this.getOrCreate(origin);
-    return this.holdState(entry, entry.state);
+    return this.referenceState(entry, entry.state);
   }
-  // The hold on `entry`'s state that `hold` and `holdView` hand out.
-  holdState(entry, state) {
-    const hold2 = this.holdOf(state);
-    hold2.holders++;
+  // The reference on `entry`'s state that `reference` and `referenceView` hand out.
+  referenceState(entry, state) {
+    const reference = this.referencesOf(state);
+    reference.count++;
     let released = false;
     return {
       entry,
       state,
       [disposeSymbol]: () => {
-        if (released) throw new Error("render-cache hold released twice");
+        if (released) throw new Error("render-cache reference released twice");
         released = true;
-        hold2.holders--;
-        this.reclaim(state, hold2);
+        reference.count--;
+        this.reclaim(state, reference);
       }
     };
   }
-  // [LAW:no-ambient-temporal-coupling] A render's hold on the session's view
-  // of the state it draws with, for the same reason as `hold`: a move, a
+  // [LAW:no-ambient-temporal-coupling] A render's reference on the session's view
+  // of the state it draws with, for the same reason as `reference`: a move, a
   // reload, an eviction or the host's retire retires the view, and the cache
-  // disposes it when this hold is released.
+  // disposes it when this reference is released.
   //
   // [LAW:single-enforcer] `facts` is the request the render is drawn for: the
   // view draws by it from here, opened (openView) or kept (`requested`), so
   // no view is drawn for another request.
-  holdSession(origin, facts) {
+  referenceSession(origin, facts) {
     const entry = this.getOrCreate(origin, facts.hookData.session_id);
-    const held = this.holdState(entry, entry.state);
+    const reference = this.referenceState(entry, entry.state);
     let view;
     let lease;
     try {
-      view = this.viewOf(held.entry, held.state, facts, "request");
+      view = this.viewOf(reference.entry, reference.state, facts, "request");
       lease = this.leaseOf(view);
     } catch (err) {
-      held[disposeSymbol]();
+      reference[disposeSymbol]();
       throw err;
     }
-    return this.holdViewOf(held, view, lease);
+    return this.referenceViewOf(reference, view, lease);
   }
   // The edit turn switched the session's config input. Move its existing
   // view now so pushed frames and click validation see the same draft.
@@ -83761,17 +83758,17 @@ var RenderCache = class {
     const entry = this.entries.get(key);
     if (entry !== void 0) this.drop(key, entry, "evict");
   }
-  // [LAW:single-enforcer] The door to a session's current view, held for a
-  // synchronous read as `holdSession` holds one, or none: a frame's draw and
+  // [LAW:single-enforcer] The door to a session's current view, referenced for a
+  // synchronous read as `referenceSession` references one, or none: a frame's draw and
   // the lane declaration's read of each view. It creates nothing — no entry,
   // no view, no declaration — so a frame performs no I/O; only an event opens
   // a view (ViewOpening).
-  holdView(sessionId2) {
+  referenceView(sessionId2) {
     const view = this.views.get(sessionId2);
     if (view === void 0) return null;
     const lease = this.leaseOf(view);
-    return this.holdViewOf(
-      this.holdState(lease.entry, view.state),
+    return this.referenceViewOf(
+      this.referenceState(lease.entry, view.state),
       view,
       lease
     );
@@ -83780,26 +83777,27 @@ var RenderCache = class {
   committedState(origin) {
     return this.entries.get(originKey(origin))?.state ?? null;
   }
-  // `held` with `lease` on `view` beside it, both released by the one
-  // `using`. Nothing in it throws, so `held` is never stranded.
-  holdViewOf(held, view, lease) {
-    lease.holders++;
+  // `referenced` with `lease` on `view` beside it, both released by the one
+  // `using`. Nothing in it throws, so `referenced` is never stranded.
+  referenceViewOf(reference, view, lease) {
+    lease.count++;
     let released = false;
     return {
-      entry: held.entry,
-      state: held.state,
+      entry: reference.entry,
+      state: reference.state,
       view,
       [disposeSymbol]: () => {
-        if (released) throw new Error("render-cache view hold released twice");
+        if (released)
+          throw new Error("render-cache view reference released twice");
         released = true;
-        lease.holders--;
+        lease.count--;
         this.reclaimView(view, lease);
-        held[disposeSymbol]();
+        reference[disposeSymbol]();
       }
     };
   }
   // Why the session has no view, when its last opening threw: what a frame
-  // draws in place of the view `holdView` found none of.
+  // draws in place of the view `referenceView` found none of.
   openFailure(sessionId2) {
     return this.openFailures.get(sessionId2) ?? null;
   }
@@ -83888,7 +83886,7 @@ var RenderCache = class {
     }
     this.openFailures.delete(sessionId2);
     runInAction(() => this.views.set(sessionId2, view));
-    this.viewHolds.set(view, { entry, holders: 0, retired: null });
+    this.viewReferences.set(view, { entry, count: 0, retired: null });
     this.log(
       "info",
       `session view opened sid=${JSON.stringify(sessionId2)} by=${by} cwd=${cwd2} views=${this.views.size}`
@@ -83915,12 +83913,12 @@ var RenderCache = class {
     return { kind: "available", roles: state.writable };
   }
   leaseOf(view) {
-    const lease = this.viewHolds.get(view);
+    const lease = this.viewReferences.get(view);
     if (lease === void 0) throw new Error("render-cache view never served");
     return lease;
   }
   // The cache stopped serving `view`; its teardown is due now, or when the
-  // last render holding it returns.
+  // last render referencing it returns.
   retireView(view, reason) {
     if (this.views.get(view.sessionId) === view)
       runInAction(() => this.views.delete(view.sessionId));
@@ -83932,16 +83930,16 @@ var RenderCache = class {
     );
     view.retire();
     const lease = this.leaseOf(view);
-    lease.retired = { reason, held: lease.holders };
+    lease.retired = { reason, references: lease.count };
     this.reclaimView(view, lease);
   }
-  // [LAW:single-enforcer] The one place a view is disposed: retired and unheld.
+  // [LAW:single-enforcer] The one place a view is disposed: retired and unreferenced.
   reclaimView(view, lease) {
-    if (lease.retired === null || lease.holders > 0) return;
-    this.viewHolds.delete(view);
+    if (lease.retired === null || lease.count > 0) return;
+    this.viewReferences.delete(view);
     this.log(
       "info",
-      `session view closed sid=${JSON.stringify(view.sessionId)} reason=${lease.retired.reason} released=${view.dispose()} held=${lease.retired.held} views=${this.views.size}`
+      `session view closed sid=${JSON.stringify(view.sessionId)} reason=${lease.retired.reason} released=${view.dispose()} references=${lease.retired.references} views=${this.views.size}`
     );
   }
   // [LAW:single-enforcer] The host ended the session (its collector's
@@ -83971,10 +83969,10 @@ var RenderCache = class {
     ];
   }
   // [LAW:one-source-of-truth] A retired state can still serve an in-flight
-  // draw. Its folders go with its last holder, just like its compile.
+  // draw. Its folders go with its last reader, just like its compile.
   managedFolders() {
     const folders = /* @__PURE__ */ new Set();
-    for (const state of this.holds.keys())
+    for (const state of this.stateReferences.keys())
       for (const folder of state.sources.values()) folders.add(folder);
     return [...folders].sort();
   }
@@ -83995,7 +83993,7 @@ var RenderCache = class {
     };
   }
   // The cache's teardown: every entry is dropped, so its state is disposed now
-  // or when the render holding it returns. The entries' registries would
+  // or when the render referencing it returns. The entries' registries would
   // otherwise keep the cache, and every compile it serves, alive for as long
   // as the process runs.
   close() {
@@ -84067,19 +84065,19 @@ var RenderCache = class {
     this.retire(entry.state, reason, null);
   }
   get stats() {
-    let held = 0;
+    let referenced = 0;
     let retired2 = 0;
-    for (const hold2 of this.holds.values()) {
-      if (hold2.holders > 0) held++;
-      if (hold2.retired !== null) retired2++;
+    for (const reference of this.stateReferences.values()) {
+      if (reference.count > 0) referenced++;
+      if (reference.retired !== null) retired2++;
     }
     let retiredViews = 0;
-    for (const lease of this.viewHolds.values()) {
+    for (const lease of this.viewReferences.values()) {
       if (lease.retired !== null) retiredViews++;
     }
     return {
       size: this.entries.size,
-      held,
+      referenced,
       retired: retired2,
       compiles: this.compiles.size,
       views: this.views.size,
@@ -84129,7 +84127,7 @@ var RenderCache = class {
     }
     return chosen;
   }
-  // The cache starts serving `state`: unheld, and not yet retired — and the
+  // The cache starts serving `state`: unreferenced, and not yet retired — and the
   // compile it carries is the table's for its key. Whatever can throw runs
   // before the cache holds it, so a throw leaves nothing entered.
   serve(state) {
@@ -84143,17 +84141,20 @@ var RenderCache = class {
         "info",
         `render-cache compile built key=${state.compileKey.slice(0, 12)} compiles=${this.compiles.size + 1}`
       );
-    runInAction(() => this.holds.set(state, { holders: 0, retired: null }));
+    runInAction(
+      () => this.stateReferences.set(state, { count: 0, retired: null })
+    );
     this.compiles.set(state.compileKey, state.compiled);
   }
-  holdOf(state) {
-    const hold2 = this.holds.get(state);
-    if (hold2 === void 0) throw new Error("render-cache state never served");
-    return hold2;
+  referencesOf(state) {
+    const reference = this.stateReferences.get(state);
+    if (reference === void 0)
+      throw new Error("render-cache state never served");
+    return reference;
   }
   // The cache stopped serving `state`: it left the map, or a reload
   // replaced it with `successor`. Its teardown is due — now, or at its last
-  // holder's return.
+  // reader's return.
   retire(state, reason, successor) {
     for (const view of [...this.views.values()]) {
       if (view.state !== state) continue;
@@ -84161,9 +84162,9 @@ var RenderCache = class {
         this.reopen(successor, view.sessionId, view.facts);
       this.retireView(view, reason);
     }
-    const hold2 = this.holdOf(state);
-    hold2.retired = { reason, held: hold2.holders };
-    this.reclaim(state, hold2);
+    const reference = this.referencesOf(state);
+    reference.retired = { reason, references: reference.count };
+    this.reclaim(state, reference);
   }
   // [LAW:single-enforcer] A reload opens a successor once. A failed opening
   // remains visible to its feed and leaves the other sessions recoverable.
@@ -84178,14 +84179,19 @@ var RenderCache = class {
     }
   }
   // [LAW:single-enforcer] The one place a state is disposed: once it is
-  // retired AND unheld, from whichever of the two transitions came last. The
+  // retired AND unreferenced, from whichever of the two transitions came last. The
   // registry owns timers, fs watchers and MobX reactions — dropping it
   // without dispose leaks every handle the config declared.
-  reclaim(state, hold2) {
-    if (hold2.retired === null || hold2.holders > 0) return;
-    runInAction(() => this.holds.delete(state));
-    this.log("info", configDisposeLine(hold2.retired, state.registry.dispose()));
-    if (![...this.holds.keys()].some((s) => s.compileKey === state.compileKey))
+  reclaim(state, reference) {
+    if (reference.retired === null || reference.count > 0) return;
+    runInAction(() => this.stateReferences.delete(state));
+    this.log(
+      "info",
+      configDisposeLine(reference.retired, state.registry.dispose())
+    );
+    if (![...this.stateReferences.keys()].some(
+      (s) => s.compileKey === state.compileKey
+    ))
       this.compiles.delete(state.compileKey);
   }
   // [LAW:one-source-of-truth] The sessions whose views draw from `entry`'s
@@ -84201,7 +84207,7 @@ var RenderCache = class {
   //
   // [LAW:single-enforcer] hot-reload contract: any reload that produces a
   // new DslConfig retires the old state, and `reclaim` disposes its
-  // SourceRegistry — at once when no render holds it, else when the last
+  // SourceRegistry — at once when no render references it, else when the last
   // one returns. Dropping the reference without that would leak every
   // timer, watcher and MobX reaction it owns.
   //
@@ -85370,9 +85376,10 @@ function viewLanes(parts, sessionId2, committed) {
   var _stack = [];
   try {
     const { renderCache } = parts;
-    const hold2 = __using(_stack, renderCache.holdView(sessionId2));
-    if (hold2 === null) return null;
-    if (committed === null) return declaredLanes(hold2.view.source.effective());
+    const reference = __using(_stack, renderCache.referenceView(sessionId2));
+    if (reference === null) return null;
+    if (committed === null)
+      return declaredLanes(reference.view.source.effective());
     const { config, authoredRoots: authoredRoots2 } = committed.state;
     return declaredLanes(
       resolveEffectiveGlobals(
@@ -85405,7 +85412,7 @@ function contextFacts(req, facts) {
 }
 var hintsErrorOf = (req) => refusedHintsError(refusedHints(req, req.hints));
 function openSession(parts, session) {
-  holdSessionAt(parts, parts.worldStates.requestOf(session))[disposeSymbol]();
+  referenceSessionAt(parts, parts.worldStates.requestOf(session))[disposeSymbol]();
 }
 function retireSession(parts, session) {
   runInAction(() => {
@@ -85413,18 +85420,26 @@ function retireSession(parts, session) {
     parts.renderCache.retireSession(session);
   });
 }
-function holdSessionAt(parts, req) {
-  return parts.renderCache.holdSession(req.requested, req);
+function referenceSessionAt(parts, req) {
+  return parts.renderCache.referenceSession(req.requested, req);
 }
 function setUpRender(parts, req, readings, facts, terminal) {
   const hintsError = hintsErrorOf(req);
-  const hold2 = holdSessionAt(parts, req);
-  return setUpDraw(parts, hold2, req, hintsError, readings, facts, terminal);
+  const reference = referenceSessionAt(parts, req);
+  return setUpDraw(
+    parts,
+    reference,
+    req,
+    hintsError,
+    readings,
+    facts,
+    terminal
+  );
 }
 function setUpFrame(parts, sessionId2, readings, facts) {
   const { renderCache } = parts;
-  const hold2 = renderCache.holdView(sessionId2);
-  if (hold2 === null) {
+  const reference = renderCache.referenceView(sessionId2);
+  if (reference === null) {
     const failed3 = renderCache.openFailure(sessionId2);
     if (failed3 !== null) throw failed3.error;
     return null;
@@ -85432,18 +85447,18 @@ function setUpFrame(parts, sessionId2, readings, facts) {
   let req;
   let hintsError;
   try {
-    req = hold2.view.facts();
+    req = reference.view.facts();
     contextFacts(req, facts);
     hintsError = hintsErrorOf(req);
   } catch (e) {
-    hold2[disposeSymbol]();
+    reference[disposeSymbol]();
     throw e;
   }
-  return setUpDraw(parts, hold2, req, hintsError, readings, facts);
+  return setUpDraw(parts, reference, req, hintsError, readings, facts);
 }
-function setUpDraw(parts, hold2, req, hintsError, readings, facts, terminal) {
+function setUpDraw(parts, reference, req, hintsError, readings, facts, terminal) {
   try {
-    const { entry, state, view } = hold2;
+    const { entry, state, view } = reference;
     noteFacts(facts, { at: readings.at.toFixed(3) });
     return {
       req,
@@ -85455,10 +85470,10 @@ function setUpDraw(parts, hold2, req, hintsError, readings, facts, terminal) {
       view,
       hintsError,
       terminal,
-      [disposeSymbol]: () => hold2[disposeSymbol]()
+      [disposeSymbol]: () => reference[disposeSymbol]()
     };
   } catch (e) {
-    hold2[disposeSymbol]();
+    reference[disposeSymbol]();
     throw e;
   }
 }
@@ -93505,18 +93520,18 @@ function watchFault(label2, watch2, beyond) {
       // Every reason names the path it stopped at, the kernel's and the loop's.
       (u) => `cannot follow a link chain \u2014 ${u.reason}`
     ),
-    ...watch2.held.handle.deaf.map(
+    ...watch2.reference.handle.deaf.map(
       (d) => d.kind === "refused" ? `cannot watch ${d.path} \u2014 ${d.reason}` : `watching ${d.path} failed \u2014 ${d.reason}`
     ),
     ...beyond === null ? [] : [beyond]
   ];
   return reasons.length === 0 ? null : `${label2}: ${reasons.join("; ")}`;
 }
-function followWatch(held, spec, acquire) {
-  if (held !== null && (held.key === spec.key || spec.unbound))
-    return { watch: held, move: "kept" };
+function followWatch(reference, spec, acquire) {
+  if (reference !== null && (reference.key === spec.key || spec.unbound))
+    return { watch: reference, move: "kept" };
   const watch2 = { key: spec.key, handle: acquire(spec.key, spec.targets) };
-  held?.handle.release();
+  reference?.handle.release();
   return { watch: watch2, move: "rebound" };
 }
 
@@ -93850,9 +93865,9 @@ var Period = class {
     this.last = { at, periodMs };
     this.schedule();
   }
-  hold(held) {
+  setReferenced(referenced) {
     if (this.state === "disposed") return;
-    const next2 = held ? "held" : "released";
+    const next2 = referenced ? "referenced" : "released";
     if (next2 === this.state) return;
     this.state = next2;
     this.schedule();
@@ -93863,7 +93878,7 @@ var Period = class {
   }
   schedule() {
     this.cancel();
-    if (this.state !== "held" || this.last === null) return;
+    if (this.state !== "referenced" || this.last === null) return;
     const wait = Math.max(
       0,
       this.last.at + this.last.periodMs - this.clock.monotonic()
@@ -93901,9 +93916,9 @@ var KeyedSource = class {
   entries = /* @__PURE__ */ new Map();
   refreshes;
   closed = false;
-  // [LAW:single-enforcer] The one way into an entry: `holds` takes it — the
-  // home holds it until a declaration of the home's takes it no more, or the
-  // home is disposed, which keeps the entry for its next hold — and the lane
+  // [LAW:single-enforcer] The one way into an entry: `references` takes it — the
+  // home references it until a declaration of the home's takes it no more, or the
+  // home is disposed, which keeps the entry for its next reference — and the lane
   // reads it as it stands, never awaited and taking nothing. A key never read
   // is created pending and read once, its first refresh.
   //
@@ -93911,12 +93926,12 @@ var KeyedSource = class {
   // and a refresh that throws past it is its clock task's, which every bar
   // shows, so its caller reports none. A declaration that THROWS is a bug
   // neither saw, reported by the session's declaration (declareLanes).
-  declare(holds3, input) {
+  declare(references, input) {
     if (this.closed)
       return settledLane(failed(`${this.spec.name} closed`, "read"));
     const key = this.spec.keyOf(input);
     const entry = this.touched(key) ?? this.firstRead(this.created(key, input));
-    holds3.take(`${this.spec.name}:${key}`, () => this.hold(entry));
+    references.take(`${this.spec.name}:${key}`, () => this.reference(entry));
     return { current: () => currentOf(entry) };
   }
   // [LAW:one-source-of-truth] The one supersede rule (SOURCES-AND-FRAMES.md):
@@ -93946,9 +93961,9 @@ var KeyedSource = class {
         this.refresh(entry, "supersede");
     };
   }
-  // The world changed under every held entry `affected` names (a watched file
+  // The world changed under every referenced entry `affected` names (a watched file
   // was written): each is read again, after the read in flight when one is
-  // out. An entry nobody holds is read when a hold returns to it.
+  // out. An entry nobody references is read when a reference returns to it.
   changed(affected) {
     for (const entry of this.entries.values()) {
       if (affected(entry.input)) this.heard(entry);
@@ -93956,40 +93971,41 @@ var KeyedSource = class {
   }
   // [LAW:single-enforcer] The one rule for a change under an entry, whether
   // the owner's or the entry's own watch reports it: the entry owes a re-read
-  // (`owed`). One nobody holds keeps the debt for its hold's return, so a
+  // (`owed`). One nobody references keeps the debt for its reference's return, so a
   // session back from idle never draws a write it missed while away.
   heard(entry) {
     entry.changed = true;
     this.owed(entry);
   }
   // [LAW:no-ambient-temporal-coupling] The one place an owed change is read:
-  // whichever of a change, a landing or a hold's return finds the entry held
+  // whichever of a change, a landing or a reference's return finds the entry referenced
   // and idle starts it, and starting any read pays the debt.
   owed(entry) {
-    if (entry.changed && entry.holders > 0 && entry.flight === null)
+    if (entry.changed && entry.references > 0 && entry.flight === null)
       this.refresh(entry, "change");
   }
-  // Whether some home holds an entry `match` names now.
-  isHeld(match) {
+  // Whether some home references an entry `match` names now.
+  isReferenced(match) {
     for (const entry of this.entries.values()) {
-      if (entry.holders > 0 && match(entry.input)) return true;
+      if (entry.references > 0 && match(entry.input)) return true;
     }
     return false;
   }
   stats() {
-    let held = 0;
-    for (const entry of this.entries.values()) if (entry.holders > 0) held++;
+    let referenced = 0;
+    for (const entry of this.entries.values())
+      if (entry.references > 0) referenced++;
     const { refreshes, failures, abandoned, lastMs } = this.refreshes.record();
     return {
       entries: this.entries.size,
-      held,
+      referenced,
       refreshes,
       failures,
       abandoned,
       lastMs
     };
   }
-  // Ends every entry's period: a held entry's period re-arms on every landing,
+  // Ends every entry's period: a referenced entry's period re-arms on every landing,
   // so an owner that is not closed keeps its timers for good.
   close() {
     this.closed = true;
@@ -94011,14 +94027,14 @@ var KeyedSource = class {
       input,
       task,
       reading: unread(),
-      holders: 0,
+      references: 0,
       flight: null,
       changed: false,
       superseding: 0,
       revisit: revisitOf(this.spec.every(input), this.spec.clock, {
         task,
         period: () => this.refresh(entry, "period"),
-        holdReturned: () => this.refresh(entry, "change")
+        referenceReturned: () => this.refresh(entry, "change")
       }),
       unwatch: () => {
       }
@@ -94058,7 +94074,7 @@ var KeyedSource = class {
     });
   }
   eventFields(entry) {
-    return `${this.spec.fields(entry.input)} sharedBy=${entry.holders}`;
+    return `${this.spec.fields(entry.input)} sharedBy=${entry.references}`;
   }
   store(entry, outcome) {
     entry.flight = null;
@@ -94069,28 +94085,28 @@ var KeyedSource = class {
       this.owed(entry);
     }
   }
-  hold(entry) {
-    entry.holders++;
-    entry.revisit.hold(true);
+  reference(entry) {
+    entry.references++;
+    entry.revisit.setReferenced(true);
     this.owed(entry);
     this.evict();
     return () => {
-      entry.holders--;
-      entry.revisit.hold(entry.holders > 0);
+      entry.references--;
+      entry.revisit.setReferenced(entry.references > 0);
       this.evict();
     };
   }
-  // A held entry is never evicted, so held entries are bounded by their
-  // holders (the render cache's budget).
-  // [LAW:single-enforcer] Run by every claim that can add an entry (a hold, a
+  // A referenced entry is never evicted, so referenced entries are bounded by their
+  // readers (the render cache's budget).
+  // [LAW:single-enforcer] Run by every claim that can add an entry (a reference, a
   // supersede) and by every release, so an entry over the bound is dropped
-  // the moment nobody holds it. An entry mid-supersede is kept like a held
-  // one: dropped, a hold returning during the move would read the world
+  // the moment nobody references it. An entry mid-supersede is kept like a referenced
+  // one: dropped, a reference returning during the move would read the world
   // from before it.
   evict() {
     for (const entry of [...this.entries.values()]) {
       if (this.entries.size <= this.spec.maxEntries) return;
-      if (entry.holders === 0 && entry.superseding === 0) this.drop(entry);
+      if (entry.references === 0 && entry.superseding === 0) this.drop(entry);
     }
   }
   drop(entry) {
@@ -94108,15 +94124,15 @@ var KeyedSource = class {
   }
 };
 function revisitOf(every2, clock, read3) {
-  if (every2 === null) return new HoldReturn(read3.holdReturned);
+  if (every2 === null) return new ReferenceReturn(read3.referenceReturned);
   const period = new Period(read3.task, read3.period, clock);
   return {
     landed: (outcome) => period.landed(periodOf(every2, outcome)),
-    hold: (held) => period.hold(held),
+    setReferenced: (referenced) => period.setReferenced(referenced),
     dispose: () => period.dispose()
   };
 }
-var HoldReturn = class {
+var ReferenceReturn = class {
   constructor(reread) {
     this.reread = reread;
   }
@@ -94126,10 +94142,10 @@ var HoldReturn = class {
   landed() {
     this.answered = true;
   }
-  hold(held) {
+  setReferenced(referenced) {
     if (this.state === "disposed") return;
-    const returned2 = held && this.state === "released" && this.answered;
-    this.state = held ? "held" : "released";
+    const returned2 = referenced && this.state === "released" && this.answered;
+    this.state = referenced ? "referenced" : "released";
     if (returned2) this.reread();
   }
   dispose() {
@@ -94310,7 +94326,7 @@ var PathWatches = class {
     const entry = {
       bound: {
         derived: watch2,
-        held: this.watchers.follow(
+        reference: this.watchers.follow(
           null,
           watch2,
           () => this.heard(filePath2, entry)
@@ -94326,11 +94342,11 @@ var PathWatches = class {
   rederive(filePath2, entry) {
     const paths2 = derived(filePath2);
     const { watch: watch2 } = this.watchers.follow(
-      entry.bound.held,
+      entry.bound.reference,
       paths2,
       () => this.heard(filePath2, entry)
     );
-    entry.bound = { derived: paths2, held: watch2 };
+    entry.bound = { derived: paths2, reference: watch2 };
     this.report(filePath2, entry);
   }
   // A window re-derives and re-reads: every path it watches is one the
@@ -94343,12 +94359,12 @@ var PathWatches = class {
     const fault = this.faultOf(filePath2, entry);
     for (const onFault of entry.subscribers.values()) onFault(fault);
   }
-  // The watch's fault, derived from what it holds now and whether the OS is
+  // The watch's fault, derived from what it references now and whether the OS is
   // delivering what it would hear. A stall is the fault only of a watch that
   // rides the delivery owner's stream: a file is polled and keeps refreshing
   // through one, and a directory watched whole does not.
   faultOf(filePath2, entry) {
-    const { handle } = entry.bound.held;
+    const { handle } = entry.bound.reference;
     return watchFault(
       `watch_file ${filePath2}`,
       entry.bound,
@@ -94379,14 +94395,14 @@ var PathWatches = class {
     if (!entry) return;
     entry.subscribers.delete(callback);
     if (entry.subscribers.size === 0) {
-      entry.bound.held.handle.release();
+      entry.bound.reference.handle.release();
       this.entries.delete(filePath2);
     }
   }
   dispose() {
     this.releaseDelivery();
     for (const entry of this.entries.values())
-      entry.bound.held.handle.release();
+      entry.bound.reference.handle.release();
     this.entries.clear();
   }
   size() {
@@ -94445,7 +94461,7 @@ var SourceRuns = class {
           runInAction(() => this.faults.delete(digest2));
         };
       },
-      // [LAW:no-ambient-temporal-coupling] A run lives while it is held:
+      // [LAW:no-ambient-temporal-coupling] A run lives while it is referenced:
       // the last release drops it, ending its child, its period and its
       // watch, so a key that moves every tick leaves no child behind.
       maxEntries: 0,
@@ -94455,14 +94471,14 @@ var SourceRuns = class {
     });
     this.byKind = { shell: source("shell"), file: source("file") };
   }
-  // [LAW:single-enforcer] The one way to a run: `holds` takes the entry for
+  // [LAW:single-enforcer] The one way to a run: `references` takes the entry for
   // the session's run of an accepted declaration, created and read once on
-  // its first hold, and the lane reads it as it stands. A refused run reaches
+  // its first reference, and the lane reads it as it stands. A refused run reaches
   // no reader: its lane answers its refusal for good, and the refusal is its
   // standing fault, so the bar draws the source's fallback beside a ⚠ that
   // says why. A shell run for a session whose environment the host does not
-  // hold is refused the same way: the host's own is never a session's.
-  declare(holds3, judged, environment2) {
+  // reference is refused the same way: the host's own is never a session's.
+  declare(references, judged, environment2) {
     const { digest: digest2 } = judged;
     const run2 = sessionRunOf(judged, environment2);
     if (run2.kind === "failed") {
@@ -94470,7 +94486,10 @@ var SourceRuns = class {
       return { digest: digest2, current: () => lane2.current(), fault: () => run2.reason };
     }
     const held = run2.value;
-    const lane = this.byKind[held.run.identity.read.kind].declare(holds3, held);
+    const lane = this.byKind[held.run.identity.read.kind].declare(
+      references,
+      held
+    );
     return environmentOutput(
       {
         digest: digest2,
@@ -94494,11 +94513,11 @@ var SourceRuns = class {
     this.watchMgr.dispose();
   }
 };
-function declareRuns(sourceRuns, holds3, runs, environment2, take) {
+function declareRuns(sourceRuns, references, runs, environment2, take) {
   return new Map(
     [...runs].map(([digest2, judged]) => [
       digest2,
-      take(digest2, () => sourceRuns.declare(holds3, judged, environment2))
+      take(digest2, () => sourceRuns.declare(references, judged, environment2))
     ])
   );
 }
@@ -94563,7 +94582,7 @@ function gitAt({
     hookData2.workspace?.project_dir
   ];
 }
-function declareLanes(owners, holds3, facts, sources) {
+function declareLanes(owners, references, facts, sources) {
   const { environment: environment2 } = facts;
   const pane = paneHint(facts.hints.tmux);
   const faults = [];
@@ -94578,24 +94597,30 @@ function declareLanes(owners, holds3, facts, sources) {
   const lanes = {
     git: declare(
       "git",
-      () => owners.gitProvider.declare(holds3, ...gitAt(facts))
+      () => owners.gitProvider.declare(references, ...gitAt(facts))
     ),
-    tmux: pane === null ? settledLane(ABSENT2) : declare("tmux", () => owners.tmuxService.declare(holds3, pane)),
-    hostName: declare("host.name", () => owners.hostService.declareName(holds3)),
-    hostUser: declare("host.user", () => owners.hostService.declareUser(holds3)),
+    tmux: pane === null ? settledLane(ABSENT2) : declare("tmux", () => owners.tmuxService.declare(references, pane)),
+    hostName: declare(
+      "host.name",
+      () => owners.hostService.declareName(references)
+    ),
+    hostUser: declare(
+      "host.user",
+      () => owners.hostService.declareUser(references)
+    ),
     today: declare(
       "today",
-      () => owners.usageStore.declareToday(holds3, facts.hints.claudeConfigDir)
+      () => owners.usageStore.declareToday(references, facts.hints.claudeConfigDir)
     ),
     transcript: declare(
       "transcript",
-      () => owners.transcriptLanes.declare(holds3, {
+      () => owners.transcriptLanes.declare(references, {
         session: facts.hookData.session_id,
         transcript: facts.hookData.transcript_path,
         settings: settingsPathOf(facts.hints, owners.home)
       })
     ),
-    // [LAW:one-source-of-truth] Each source's hold at (its storage folder,
+    // [LAW:one-source-of-truth] Each source's reference at (its storage folder,
     // the session the checkpoint parsed).
     sources: new Map(
       [...sources.plugins].map(([name, folder]) => [
@@ -94603,7 +94628,7 @@ function declareLanes(owners, holds3, facts, sources) {
         declare(
           name,
           () => owners.managedStorage.declare(
-            holds3,
+            references,
             folder,
             facts.hookData.session_id
           )
@@ -94614,7 +94639,7 @@ function declareLanes(owners, holds3, facts, sources) {
     // a declared run's own lane carries its watch's fault.
     runs: declareRuns(
       owners.sourceRuns,
-      holds3,
+      references,
       sources.runs,
       environment2,
       (digest2, take) => ({
@@ -94823,7 +94848,7 @@ async function answerStatusline(host, publish, collector, clock, closing, locate
     const unlessClosing = (event) => () => closing.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event };
     const abandoned = () => !closing.aborted && recipient.gone();
     const worldState = collector.requested(req, environment2);
-    const release3 = collector.holding(session);
+    const release3 = collector.referenceSession(session);
     let configured;
     let drawing2 = null;
     const drawnBy2 = (turn) => {
@@ -96455,13 +96480,13 @@ function sourceSnapshots(parts) {
       session: usageStore.getStats().size,
       pane: tmux2.entries
     },
-    held: {
-      git: git.held,
-      tmux: tmux2.held,
-      host: hostService.held(),
-      today: today.held,
-      pluginStorage: storage.held,
-      transcript: transcriptLanes.stats().held
+    referenced: {
+      git: git.referenced,
+      tmux: tmux2.referenced,
+      host: hostService.referencedCount(),
+      today: today.referenced,
+      pluginStorage: storage.referenced,
+      transcript: transcriptLanes.stats().referenced
     },
     pluginStorage: {
       folders: storage.folders,
@@ -96846,7 +96871,7 @@ function triggerOf(asked) {
   if (asked.includes("first")) return "first";
   return asked.length === 0 ? "period" : "change";
 }
-function holdKey(root) {
+function referenceKey(root) {
   return `git:${root}`;
 }
 function watchSpec(gitDir, commonDir) {
@@ -96929,11 +96954,12 @@ var GitDataProvider = class {
     return this.watchers;
   }
   getStats() {
-    let held = 0;
-    for (const state of this.repos.values()) if (state.holders > 0) held++;
+    let referenced = 0;
+    for (const state of this.repos.values())
+      if (state.references > 0) referenced++;
     return {
       size: this.repos.size,
-      held,
+      referenced,
       hits: this.hits,
       misses: this.misses,
       changes: this.changes,
@@ -96943,7 +96969,7 @@ var GitDataProvider = class {
   // One TTL over ALL THREE outcome kinds [LAW:one-type-per-behavior]: being
   // that stale about "is this a repo" promises nothing new. The walk is
   // synchronous fs (`GitService.resolveEffectiveGitDir`), so a declaration
-  // knows its repo in the turn it asks and takes its hold then; the window
+  // knows its repo in the turn it asks and takes its reference then; the window
   // bounds the walk to one per directory per window (brandon-git-cache-y2t),
   // and only a declaration consults it — a draw reads the lane it was handed
   // and never resolves.
@@ -96977,7 +97003,7 @@ var GitDataProvider = class {
     return known;
   }
   // [LAW:single-enforcer] The one way into a repo: a home's declaration of
-  // what its draws read. `holds` takes the repo, its value and its PR — held
+  // what its draws read. `references` takes the repo, its value and its PR — referenced
   // until a declaration of the home's takes them no more, or the home is
   // disposed, which is what keeps the repo on its periods — and the lane reads
   // them as they stand, never awaited and taking nothing. A value never read
@@ -96989,8 +97015,8 @@ var GitDataProvider = class {
   // lane carries; one that throws past that is its clock task's, which every
   // bar shows. So its caller reports none. A declaration that THROWS is a bug
   // neither saw, reported by the view's declaration (declareLanes).
-  declare(holds3, workingDir, projectDir) {
-    const asked = this.asked(holds3, workingDir, projectDir);
+  declare(references, workingDir, projectDir) {
+    const asked = this.asked(references, workingDir, projectDir);
     if (asked.kind === "settled") return settledLane(asked.outcome);
     const { state } = asked;
     if (state.value.reading.get().kind === "pending") this.misses++;
@@ -97003,12 +97029,12 @@ var GitDataProvider = class {
   // provider builds no state: a declaration landing after close (a render
   // that was mid-wait) would otherwise build a repo, and its watch, that
   // nothing drops, whose period re-arms after every pass while that home
-  // holds it.
-  asked(holds3, workingDir, projectDir) {
+  // references it.
+  asked(references, workingDir, projectDir) {
     if (this.closed) return { kind: "settled", outcome: CLOSED };
     const dir = this.resolution(workingDir, projectDir);
     if (dir.kind !== "ok") return { kind: "settled", outcome: dir };
-    return { kind: "asked", state: this.ask(dir.value, holds3) };
+    return { kind: "asked", state: this.ask(dir.value, references) };
   }
   // A watch's window, whatever it says: the repo changed since any read in
   // flight began.
@@ -97016,7 +97042,7 @@ var GitDataProvider = class {
     const state = this.repos.get(root);
     if (!state) return;
     this.changes++;
-    if (state.holders === 0) {
+    if (state.references === 0) {
       state.value.missed = true;
       return;
     }
@@ -97059,7 +97085,7 @@ var GitDataProvider = class {
       ),
       value: { reading: unread(), missed: false },
       pr,
-      holders: 0,
+      references: 0,
       asked: /* @__PURE__ */ new Set()
     };
     this.repos.set(root, state);
@@ -97069,10 +97095,14 @@ var GitDataProvider = class {
   // state's build and for every pass: the git directories resolved from the
   // root as they stand now, followed by the registry's one rule. A pass calls
   // it first, before any await, so the watch follows the repo's paths.
-  followWatch(root, held) {
+  followWatch(root, reference) {
     const gitDir = this.inner.resolveGitDir(root);
     const spec = watchSpec(gitDir, this.inner.resolveCommonGitDir(gitDir));
-    const followed = this.watchers.follow(held, spec, () => this.changed(root));
+    const followed = this.watchers.follow(
+      reference,
+      spec,
+      () => this.changed(root)
+    );
     if (followed.move === "rebound") {
       this.logger(
         "info",
@@ -97104,25 +97134,25 @@ var GitDataProvider = class {
       state.period.landed(this.periodMs);
     }
   }
-  // One hold of a home: the repo, its value and its PR. A value or a PR key a
+  // One reference of a home: the repo, its value and its PR. A value or a PR key a
   // change went by is read by the pass `ask` queues, while this reader takes
   // what is stored. [LAW:one-source-of-truth] A PR read beside a value a
   // change went by would answer the branch the latest pass read, not the one
   // the repo is on now, so it is owed: the reader waits for the pass that
   // reads the value and keys the PR in one turn ([LAW:single-enforcer]
   // `movePr`).
-  hold(state) {
-    state.holders++;
+  reference(state) {
+    state.references++;
     if (state.value.missed) {
       owe(state.pr);
       state.asked.add("resume");
     }
     if (state.pr.missed && state.pr.key !== "") state.asked.add("owed");
-    this.held(state);
+    this.updatePeriods(state);
     this.evict();
     return () => {
-      state.holders--;
-      this.held(state);
+      state.references--;
+      this.updatePeriods(state);
     };
   }
   // Whatever an ask added to `asked` is read by ONE pass, queued once it is all
@@ -97132,21 +97162,21 @@ var GitDataProvider = class {
   queue(state, before) {
     if (state.asked.size > before) this.runPass(state);
   }
-  held(state) {
-    state.period.hold(state.holders > 0);
-    state.pr.period.hold(state.holders > 0 && !state.pr.missed);
+  updatePeriods(state) {
+    state.period.setReferenced(state.references > 0);
+    state.pr.period.setReferenced(state.references > 0 && !state.pr.missed);
   }
   // What one read asks of its repo: the repo's state, built pending on its
-  // first ask, held by `holds` before any pass is queued, so the pass sees its
+  // first ask, referenced by `references` before any pass is queued, so the pass sees its
   // reader, and a first value and the PR's first key ride one pass (which reads
   // the remote beside the value).
-  ask(root, holds3) {
+  ask(root, references) {
     const known = this.repos.get(root);
     if (known !== void 0) this.touch(known);
     const state = known ?? this.built(root);
     const before = state.asked.size;
     if (known === void 0) state.asked.add("first");
-    holds3.take(holdKey(root), () => this.hold(state));
+    references.take(referenceKey(root), () => this.reference(state));
     this.queue(state, before);
     return state;
   }
@@ -97175,7 +97205,7 @@ var GitDataProvider = class {
     }
     const branch = branchOf(outcome);
     const prMove = branch === void 0 ? unkeyedPr(state.pr, failures) : this.movePr(state, branch, remote);
-    this.held(state);
+    this.updatePeriods(state);
     this.gitRefreshes.recorded(
       `${state.root} asked=${asked.join(",") || "-"} pr=${prMove} watch=${followed.move}`,
       triggerOf(asked),
@@ -97210,7 +97240,7 @@ var GitDataProvider = class {
       pr.period.landed(prPeriodOf(known), known.at);
       return "recalled";
     }
-    if (state.holders === 0) {
+    if (state.references === 0) {
       owe(pr);
       return "owed";
     }
@@ -97271,12 +97301,12 @@ var GitDataProvider = class {
     state.period.dispose();
     state.pr.period.dispose();
   }
-  // The LRU bounds the repos nothing holds; a held repo is never evicted, so
-  // those are bounded by their holders (the render cache's budget).
+  // The LRU bounds the repos nothing references; a referenced repo is never evicted, so
+  // those are bounded by their readers (the render cache's budget).
   evict() {
     for (const state of this.repos.values()) {
       if (this.repos.size <= this.maxRepos) return;
-      if (state.holders > 0) continue;
+      if (state.references > 0) continue;
       this.drop(state);
       this.logger("info", `gitCache evict ${state.root}`);
     }
@@ -98093,7 +98123,7 @@ function speedSampleOf(breakdown, turnOpen, atMs) {
 var DEFAULT_STALE_AGE_MS = 24 * 60 * 60 * 1e3;
 var DEFAULT_SWEEP_INTERVAL_MS = 5 * 60 * 1e3;
 var DEFAULT_RESCAN = { okMs: 60 * 1e3, failedMs: 10 * 1e3 };
-var MAX_UNHELD_SCANS = 8;
+var MAX_UNREFERENCED_SCANS = 8;
 var SEED_CONCURRENCY = 8;
 var EMPTY_USAGE = {
   calculatedCost: null,
@@ -98289,7 +98319,7 @@ var SessionUsageStore = class {
       read: (paths2) => this.scan(paths2),
       every: () => opts.rescan ?? DEFAULT_RESCAN,
       watch: NO_WATCH,
-      maxEntries: MAX_UNHELD_SCANS,
+      maxEntries: MAX_UNREFERENCED_SCANS,
       lines: REFRESH_TRIGGERS,
       ledger: this.ledger,
       clock: this.clock
@@ -98314,7 +98344,7 @@ var SessionUsageStore = class {
       sweeps: this.sweeps
     };
   }
-  // The scans as a source: the directory sets kept, those a home holds, the
+  // The scans as a source: the directory sets kept, those a home references, the
   // seeds (`first`) and rescans (`period`), and how many failed.
   scanStats() {
     return this.scans.stats();
@@ -98403,14 +98433,14 @@ var SessionUsageStore = class {
   // over the sessions that had asked, would move with which other sessions
   // happened to have rendered.
   // [LAW:single-enforcer] A session's declaration of `today` (declareLanes in
-  // src/renderer/render-payload.ts): the directory set's scans, held, so a set
+  // src/renderer/render-payload.ts): the directory set's scans, referenced, so a set
   // no scan has answered starts its first one now — before the request or the
   // frame that reads it. The lane answers the set's day sums once a scan has
   // answered; which day of them is the draw's (`projectToday`).
-  declareToday(holds3, claudeConfigDir2) {
+  declareToday(references, claudeConfigDir2) {
     if (this.closed) return settledLane(failed("usage store closed", "read"));
     const claudePaths = getClaudePaths(claudeConfigDir2, this.host.home);
-    const scans = this.scans.declare(holds3, claudePaths);
+    const scans = this.scans.declare(references, claudePaths);
     const set2 = this.daySet(claudePaths);
     return {
       current: () => {
@@ -99876,8 +99906,8 @@ var TmuxService = class {
   // [LAW:types-are-the-program] Takes the pane to ask about. "Not in tmux" is
   // the caller's fact (the hint is null), so there is no pane-less call to
   // answer.
-  declare(holds3, hint) {
-    return this.names.declare(holds3, hint);
+  declare(references, hint) {
+    return this.names.declare(references, hint);
   }
   getStats() {
     return this.names.stats();
@@ -99945,15 +99975,15 @@ var HostService = class {
       read: () => syscall("user", opts.reads.username)
     });
   }
-  declareName(holds3) {
-    return this.name.declare(holds3, null);
+  declareName(references) {
+    return this.name.declare(references, null);
   }
-  declareUser(holds3) {
-    return this.user.declare(holds3, null);
+  declareUser(references) {
+    return this.user.declare(references, null);
   }
-  // How many of its two sources a view holds now.
-  held() {
-    return this.name.stats().held + this.user.stats().held;
+  // How many of its two sources a view references now.
+  referencedCount() {
+    return this.name.stats().referenced + this.user.stats().referenced;
   }
   close() {
     this.name.close();
@@ -100319,7 +100349,7 @@ var ManagedStorage = class {
       fields: (f) => `file=${valueOf(fileOf(f))}`,
       read: (f, signal) => this.read(f, signal),
       // [LAW:types-are-the-program] A plugin source has no period: its watch
-      // is its trigger, and a hold's return re-reads a kept entry.
+      // is its trigger, and a reference's return re-reads a kept entry.
       every: () => null,
       watch: NO_WATCH,
       maxEntries: MAX_ENTRIES3,
@@ -100343,13 +100373,15 @@ var ManagedStorage = class {
     this.refreshFolders(changed);
   }
   // A physical config observation retries only the retained plugin folders it
-  // observed. A renderer redraw or another holder joining reads no directory.
+  // observed. A renderer redraw or another reader joining reads no directory.
   recheck(observed2) {
     if (this.closed) return;
-    const held = [...observed2].filter((folder) => this.folders.has(folder));
-    this.refreshFolders(this.reconcile(held, "config"));
+    const referenced = [...observed2].filter(
+      (folder) => this.folders.has(folder)
+    );
+    this.refreshFolders(this.reconcile(referenced, "config"));
   }
-  // [LAW:single-enforcer] The one way a trigger asks again of a held folder.
+  // [LAW:single-enforcer] The one way a trigger asks again of a referenced folder.
   // A generation's folder is read, never made: a stat that fails keeps the
   // generation, and the registry judges its watch again, as it does for an
   // acquire joining the slot, so a deaf watch reopens on the owner's own
@@ -100378,11 +100410,11 @@ var ManagedStorage = class {
       if (this.asked(folder, trigger)) changed.add(folder);
     return changed;
   }
-  // A session's declaration of one session's file: held at (folder, session
+  // A session's declaration of one session's file: referenced at (folder, session
   // id) until the session's next declaration takes it no more. If its folder
   // demand leaves first, the remaining lane refreshes as absent.
-  declare(holds3, folder, sessionId2) {
-    return this.sessions.declare(holds3, { folder, sessionId: sessionId2 });
+  declare(references, folder, sessionId2) {
+    return this.sessions.declare(references, { folder, sessionId: sessionId2 });
   }
   // [LAW:one-source-of-truth] The keyed source's one supersede: a program run
   // for the session is about to write this file.
@@ -100404,8 +100436,8 @@ var ManagedStorage = class {
     this.sessions.close();
     for (const folder of this.folders.keys()) this.moved(folder, void 0);
   }
-  // What a folder's path holds once made: the storage folder is made first,
-  // so its program has somewhere to write before any session reads it.
+  // Create the storage folder and read its identity before any session
+  // asks the plugin for data, so the plugin has somewhere to write.
   // [LAW:no-silent-failure] A folder that cannot be made or read is a standing
   // fault of every source in it, never a throw: one plugin's folder fails only
   // that plugin's sources, not the build.
@@ -100454,7 +100486,7 @@ var ManagedStorage = class {
       kind: "watching",
       key,
       identity: identity3,
-      // [LAW:single-enforcer] The only holder of this registry key past an
+      // [LAW:single-enforcer] The only reader of this registry key past an
       // acquire, so the slot's one lasting callback is this generation's own.
       handle: this.watchers.acquire(
         watchKey(key),
@@ -100525,10 +100557,10 @@ var ManagedStorage = class {
     return moved;
   }
   // [LAW:dataflow-not-control-flow] Routing by what the window named: the
-  // held files it names re-read; the folder's own name or an error is judged
+  // referenced files it names re-read; the folder's own name or an error is judged
   // against the disk. An `unknown` window may hold the folder's own event (an
   // unnamed one, or a named one the window folded), so it is judged as the
-  // folder's own name is, re-reading every held file in the folder still
+  // folder's own name is, re-reading every referenced file in the folder still
   // there. The OS reports a change to the watched folder itself under the
   // folder's own name, as though it were a child, so that path is the folder
   // joined with its own name. A generation no longer the folder's state has
@@ -100570,10 +100602,10 @@ var ManagedStorage = class {
     this.moved(key.folder, { kind: "lost" });
   }
   // [LAW:one-source-of-truth] What the delivery owner says reaches every
-  // folder. Each period and each catch-up asks again of every held folder:
+  // folder. Each period and each catch-up asks again of every referenced folder:
   // the event naming a removed folder can drop without a stall, and a fault
   // stands only while its answer does. Every change of delivery and every
-  // catch-up re-reads every held file, so no lane keeps a stall after
+  // catch-up re-reads every referenced file, so no lane keeps a stall after
   // delivery moves on, and a file written during a span lands.
   noticed(notice) {
     switch (notice.kind) {
@@ -100616,7 +100648,7 @@ var ManagedStorage = class {
     return parsed2.kind === "failed" ? failed(`${file}: ${parsed2.reason}`, parsed2.failedAt) : parsed2;
   }
   // Removes every `*.json` file nobody has written for 30 days, unless a
-  // session holds it now. One event per sweep.
+  // session references it now. One event per sweep.
   async sweep(key) {
     const startedAt = this.clock.monotonic();
     const cutoff = this.clock.now() - STORAGE_FILE_MAX_AGE_MS;
@@ -100633,10 +100665,10 @@ var ManagedStorage = class {
         const file = import_node_path17.default.join(key.folder, entry.name);
         try {
           const { mtimeMs } = await fs_default.promises.stat(file);
-          const held = this.sessions.isHeld(
+          const referenced = this.sessions.isReferenced(
             (f) => f.folder === key.folder && fileName(f.sessionId) === entry.name
           );
-          if (mtimeMs >= cutoff || held) continue;
+          if (mtimeMs >= cutoff || referenced) continue;
           await fs_default.promises.unlink(file);
           removed++;
         } catch (e) {
@@ -100680,10 +100712,10 @@ var TranscriptLanes = class {
   }
   deps;
   source;
-  // [LAW:single-enforcer] A session's declaration of its lanes: `holds` takes
+  // [LAW:single-enforcer] A session's declaration of its lanes: `references` takes
   // the entry, so a session no entry follows yet starts its first read now.
-  declare(holds3, followed) {
-    return this.source.declare(holds3, followed);
+  declare(references, followed) {
+    return this.source.declare(references, followed);
   }
   stats() {
     return this.source.stats();
@@ -100853,13 +100885,13 @@ var failedOf = (d) => ({
   kind: "failed",
   reason: `${d.path}: ${d.reason}`
 });
-var heldBy2 = (state, handle) => state.kind === "listening" && state.handle === handle;
+var watchedBy = (state, handle) => state.kind === "listening" && state.handle === handle;
 var UNSEEN = /* @__PURE__ */ Symbol("unseen");
 var NO_OBSERVATIONS = /* @__PURE__ */ new Map();
 var dirId = (target) => `${target.recursive === true ? "tree" : "dir"}:${target.path}`;
 var isBelow = (at, root) => at.startsWith(root + import_node_path18.default.sep);
-function dirsBelow(at, held, trusted, unlisted) {
-  const heldIn = (dir) => [...held].filter((p2) => p2 === dir || isBelow(p2, dir));
+function dirsBelow(at, watchedPaths, trusted, unlisted) {
+  const watchedIn = (dir) => [...watchedPaths].filter((p2) => p2 === dir || isBelow(p2, dir));
   let entries2;
   try {
     entries2 = fs_default.readdirSync(at, { withFileTypes: true });
@@ -100867,11 +100899,11 @@ function dirsBelow(at, held, trusted, unlisted) {
     const code = e.code;
     if (code === "ENOENT" || code === "ENOTDIR") return [];
     unlisted.push(at);
-    return [...held].filter((p2) => isBelow(p2, at));
+    return [...watchedPaths].filter((p2) => isBelow(p2, at));
   }
   return entries2.filter((e) => e.isDirectory()).flatMap((e) => {
     const below2 = import_node_path18.default.join(at, e.name);
-    return trusted && held.has(below2) ? heldIn(below2) : [below2, ...dirsBelow(below2, held, false, unlisted)];
+    return trusted && watchedPaths.has(below2) ? watchedIn(below2) : [below2, ...dirsBelow(below2, watchedPaths, false, unlisted)];
   });
 }
 var WatcherRegistry = class {
@@ -100901,8 +100933,8 @@ var WatcherRegistry = class {
     const acquire = (key, targets, onInvalidate, observed2) => this.acquired(key, targets, onInvalidate, observed2, window2);
     return {
       acquire,
-      follow: (held, spec, onInvalidate, observed2 = NO_OBSERVATIONS) => this.followed(
-        held,
+      follow: (reference, spec, onInvalidate, observed2 = NO_OBSERVATIONS) => this.followed(
+        reference,
         spec,
         observed2,
         (key, targets) => acquire(key, targets, onInvalidate, observed2)
@@ -100910,7 +100942,7 @@ var WatcherRegistry = class {
     };
   }
   // Acquire (or share) the watch keyed by `key`. Every acquire of a key is a
-  // holder of one slot, and each holder's callback hears every window.
+  // reader of one slot, and each reader's callback hears every window.
   // `targets` from the first acquire wins; subsequent acquires keep the
   // original target set (consumers must use a fresh key if they need different
   // targets). A consumer that needs no more than "something changed" ignores
@@ -100950,38 +100982,38 @@ var WatcherRegistry = class {
       observed2
     );
     const slot = shared ?? this.opened(key, targets, window2 ?? { pending: null }, observed2);
-    const holder = { onInvalidate, observed: /* @__PURE__ */ new Map() };
-    slot.holders.add(holder);
-    const handle = this.makeHandle(slot, holder);
+    const reference = { onInvalidate, observed: /* @__PURE__ */ new Map() };
+    slot.references.add(reference);
+    const handle = this.makeHandle(slot, reference);
     handle.observed(observed2);
     return handle;
   }
-  // The held watch following `spec` (`followWatch`).
-  follow(held, spec, onInvalidate, observed2 = NO_OBSERVATIONS) {
+  // The referenced watch following `spec` (`followWatch`).
+  follow(reference, spec, onInvalidate, observed2 = NO_OBSERVATIONS) {
     return this.followed(
-      held,
+      reference,
       spec,
       observed2,
       (key, targets) => this.acquire(key, targets, onInvalidate, observed2)
     );
   }
-  followed(held, spec, observed2, acquire) {
-    const followed = followWatch(held, spec, acquire);
+  followed(reference, spec, observed2, acquire) {
+    const followed = followWatch(reference, spec, acquire);
     if (followed.move === "kept") {
       this.sighted(this.slots.get(followed.watch.key)?.polled ?? [], observed2);
       followed.watch.handle.observed(observed2);
     }
     return followed;
   }
-  // [LAW:no-ambient-temporal-coupling] A holder acquiring or following may
+  // [LAW:no-ambient-temporal-coupling] A reader acquiring or following may
   // have read a polled path since the last sweep, and read a state no sweep
   // saw. Where the disk differs from the swept entry now, the next sweep
   // fires it whatever it reads, so a change undone before the sweep is still
   // heard. Only the sweep fires, so the work a path drives stays once a
-  // period; a change undone before the holder acquired or followed is one no
+  // period; a change undone before the reader acquired or followed is one no
   // poll sees.
   // [LAW:escape-local-minima] exception: a child that does its own reads
-  // cannot supply descriptor evidence to its parent. Its hold still compares
+  // cannot supply descriptor evidence to its parent. Its reference still compares
   // against the registry's best available observation.
   sighted(records, observed2) {
     for (const record3 of records)
@@ -100994,7 +101026,7 @@ var WatcherRegistry = class {
       targets: targets.dirs,
       listeners: /* @__PURE__ */ new Map(),
       polled: [],
-      holders: /* @__PURE__ */ new Set(),
+      references: /* @__PURE__ */ new Set(),
       window: window2
     };
     this.reconciled(slot, "acquire", null);
@@ -101022,27 +101054,29 @@ var WatcherRegistry = class {
   // heard by the OS on its own. `heardIn` is the directory an event was heard
   // in, or null for the whole of every target: an event moves only what its
   // own directory lists, so only that listing is read again.
-  dirsOf(targets, heardIn, held, unlisted) {
+  dirsOf(targets, heardIn, watchedPaths, unlisted) {
     return targets.flatMap((target) => {
       if (target.recursive !== true || !this.nodeWalksTrees) return [target];
       const at = heardIn ?? target.path;
       if (at !== target.path && !isBelow(at, target.path)) return [];
-      const below2 = dirsBelow(at, held, heardIn !== null, unlisted);
+      const below2 = dirsBelow(at, watchedPaths, heardIn !== null, unlisted);
       return [...heardIn === null ? [at] : [], ...below2].map((dir) => ({
         path: dir
       }));
     });
   }
-  // [LAW:dataflow-not-control-flow] A slot holds a watch on exactly the
+  // [LAW:dataflow-not-control-flow] A slot references a watch on exactly the
   // directories its targets name now, below the directory listed again: one
   // it lacks joins, one no longer named leaves. Run whole at its acquire and
   // on every period, and for the directory each event its watches hear is
   // heard in, so a tree's new directory is heard from the event that made it.
   reconciled(slot, cause, heardIn) {
-    const held = new Set([...slot.listeners.values()].map((l) => l.dir.path));
+    const watchedPaths = new Set(
+      [...slot.listeners.values()].map((l) => l.dir.path)
+    );
     const unlisted = [];
     const named2 = new Map(
-      this.dirsOf(slot.targets, heardIn, held, unlisted).map((t2) => [
+      this.dirsOf(slot.targets, heardIn, watchedPaths, unlisted).map((t2) => [
         dirId(t2),
         t2
       ])
@@ -101058,7 +101092,7 @@ var WatcherRegistry = class {
         const listener = { slot, dir };
         dir.listeners.add(listener);
         slot.listeners.set(id2, listener);
-        if (slot.holders.size > 0 && dir.state.kind === "deaf")
+        if (slot.references.size > 0 && dir.state.kind === "deaf")
           this.fire(slot, failedOf(dir.state.deafness));
       }
     for (const at of unlisted) {
@@ -101096,14 +101130,14 @@ var WatcherRegistry = class {
     return dir;
   }
   // [LAW:single-enforcer] The one rule that a directory watch names the
-  // folder at its path, applied whenever a holder acquires the directory,
+  // folder at its path, applied whenever a reader acquires the directory,
   // whenever an event says the folder there moved, and on every period
   // (`judge`). A deaf one is opened again; a listening one whose path holds
   // another folder than the one it bound (removed and made again, or a strict
   // ancestor renamed away and another tree put at its path: inotify hears the
   // old inode, and the bound folder is what an event naming the directory is
   // judged against) is reopened in place. A path that binds nothing right now
-  // keeps the listening handle, as `follow` keeps a held watch: a macOS watch
+  // keeps the listening handle, as `follow` keeps a referenced watch: a macOS watch
   // on the path hears the folder come back.
   judged(dir, cause) {
     if (dir.state.kind === "deaf") {
@@ -101120,7 +101154,7 @@ var WatcherRegistry = class {
   // handle for (a strict ancestor renamed away and another tree put at its
   // path: inotify reports a directory's own removal or self-move, never its
   // parent's), and the retry of a directory the OS refused or whose handle
-  // errored while no holder newly acquires it. A directory staying as it is
+  // errored while no reader newly acquires it. A directory staying as it is
   // costs one stat, or one refused open, and tells nothing; a tree heard
   // directory by directory costs a listing of each directory too.
   judge() {
@@ -101131,7 +101165,7 @@ var WatcherRegistry = class {
   // [LAW:no-silent-failure] Every slot on the directory hears it change
   // state. Going deaf, or deaf for another reason, it hears the fault.
   // Listening again, it hears an `unknown` window: whatever changed while the
-  // directory was deaf or bound to another folder went unheard, and a holder
+  // directory was deaf or bound to another folder went unheard, and a reader
   // that re-derives on it reports its fault cleared. Deaf for the same reason
   // is no change and tells nothing.
   reopen(dir, cause) {
@@ -101159,7 +101193,7 @@ var WatcherRegistry = class {
         const dir = dirOf();
         this.logger("warn", `watcher error ${at}: ${e.message}`);
         if (this.counters) this.counters.watchErrors++;
-        if (!heldBy2(dir.state, handle)) return;
+        if (!watchedBy(dir.state, handle)) return;
         this.closeHandle(at, handle, "error");
         const deafness = {
           kind: "failed",
@@ -101191,7 +101225,7 @@ var WatcherRegistry = class {
   // event naming the directory is judged against the folder there.
   heard(dir, handle, changed) {
     const { state } = dir;
-    if (!heldBy2(state, handle)) return;
+    if (!watchedBy(state, handle)) return;
     this.tell(dir, namedOf(dir.path, changed));
     if (changed === import_node_path18.default.basename(dir.path) && boundKey(boundOf(dir.path)) !== state.bound)
       this.judged(dir, "moved");
@@ -101201,19 +101235,19 @@ var WatcherRegistry = class {
   tell(dir, invalidation) {
     for (const { slot } of dir.listeners) this.fire(slot, invalidation);
   }
-  // [LAW:no-silent-failure] Every holder hears the window, whatever one before
+  // [LAW:no-silent-failure] Every reader hears the window, whatever one before
   // it threw: each hearing is a clock task named for its watch, so what it
   // throws reaches the bar as that watch's, in its own words.
-  // [LAW:no-ambient-temporal-coupling] A slot an earlier holder closed, or a
-  // holder it released, hears nothing: each is judged as its turn comes.
+  // [LAW:no-ambient-temporal-coupling] A slot an earlier reader closed, or a
+  // reader it released, hears nothing: each is judged as its turn comes.
   deliver(changes, completed) {
     for (const [changed, gathered] of changes) {
       if (this.slots.get(changed.key) !== changed) continue;
       const heard = heardOf(gathered);
-      for (const holder of changed.holders)
+      for (const reference of changed.references)
         this.clock.detach(
-          `watch ${changed.key} holder`,
-          () => holder.onInvalidate(heard)
+          `watch ${changed.key} reader`,
+          () => reference.onInvalidate(heard)
         );
     }
     completed?.();
@@ -101242,7 +101276,7 @@ var WatcherRegistry = class {
       gathered !== void 0 ? folded(gathered, invalidation) : invalidation.kind === "changed" ? { kind: "changed", paths: new Set(invalidation.paths) } : invalidation
     );
   }
-  makeHandle(slot, holder) {
+  makeHandle(slot, reference) {
     return {
       get deaf() {
         return [...slot.listeners.values()].flatMap(
@@ -101252,15 +101286,16 @@ var WatcherRegistry = class {
       // [LAW:one-source-of-truth] The slot's OS watches are what ride it.
       ridesStream: slot.listeners.size > 0,
       observed: (files) => {
-        if (!slot.holders.has(holder)) return;
-        holder.observed.clear();
+        if (!slot.references.has(reference)) return;
+        reference.observed.clear();
         for (const { path: path34 } of slot.polled) {
           const seen = files.get(path34);
-          if (seen !== void 0) holder.observed.set(path34, seen);
+          if (seen !== void 0) reference.observed.set(path34, seen);
         }
       },
       release: () => {
-        if (!slot.holders.delete(holder) || slot.holders.size > 0) return;
+        if (!slot.references.delete(reference) || slot.references.size > 0)
+          return;
         if (this.slots.get(slot.key) !== slot) return;
         this.closeSlot(slot, "last release");
         this.slots.delete(slot.key);
@@ -101341,9 +101376,9 @@ var WatcherRegistry = class {
       record3.entry = now3;
       for (const slot of record3.slots) {
         let changed = false;
-        for (const holder of slot.holders) {
-          const seen = holder.observed.get(record3.path) ?? previous2;
-          holder.observed.delete(record3.path);
+        for (const reference of slot.references) {
+          const seen = reference.observed.get(record3.path) ?? previous2;
+          reference.observed.delete(record3.path);
           changed ||= now3 !== seen;
         }
         if (changed)
@@ -101351,7 +101386,7 @@ var WatcherRegistry = class {
       }
     }
   }
-  // The slots held now.
+  // The slots referenced now.
   size() {
     return this.slots.size;
   }
@@ -101363,7 +101398,7 @@ var WatcherRegistry = class {
   dirWatches() {
     return [...this.dirs.values()].filter((d) => d.state.kind === "listening").length;
   }
-  // Every directory a held watch targets.
+  // Every directory a referenced watch targets.
   watchedDirs() {
     return [...this.dirs.values()].map((d) => d.path);
   }
@@ -102187,26 +102222,26 @@ var StatedTroubles = class {
 // src/daemon/collector.ts
 init_globals();
 
-// src/utils/holds.ts
+// src/utils/references.ts
 init_globals();
-var Holds = class {
-  held = /* @__PURE__ */ new Map();
+var References = class {
+  references = /* @__PURE__ */ new Map();
   // The keys the declaration in progress has taken, and how many of them it
   // acquired.
   declaring = null;
   closed = false;
-  // `acquire` runs only for an entry this home does not hold now.
+  // `acquire` runs only for an entry this home does not reference.
   take(key, acquire) {
-    if (this.closed) throw new Error(`hold taken after close: ${key}`);
+    if (this.closed) throw new Error(`reference taken after close: ${key}`);
     this.declaring?.taken.add(key);
-    if (this.held.has(key)) return;
-    this.held.set(key, acquire());
+    if (this.references.has(key)) return;
+    this.references.set(key, acquire());
     if (this.declaring !== null) this.declaring.acquired++;
   }
   // [LAW:no-ambient-temporal-coupling] One declaration: `body` takes every
-  // hold the home's draws read, and each hold it did not take is released
-  // once it returns, so the home holds exactly what it declared. Returns what
-  // the body answered, and how many holds it acquired and released.
+  // reference the home's draws read, and each reference it did not take is released
+  // once it returns, so the home references exactly what it declared. Returns what
+  // the body answered, and how many references it acquired and released.
   declare(body) {
     if (this.declaring !== null) throw new Error("declaration within one");
     const declaring = { taken: /* @__PURE__ */ new Set(), acquired: 0 };
@@ -102218,24 +102253,24 @@ var Holds = class {
       this.declaring = null;
     }
     let released = 0;
-    for (const [key, release3] of this.held) {
+    for (const [key, release3] of this.references) {
       if (declaring.taken.has(key)) continue;
-      this.held.delete(key);
+      this.references.delete(key);
       release3();
       released++;
     }
     return { result, acquired: declaring.acquired, released };
   }
-  // Releases every hold and refuses new ones: the home is gone.
+  // Releases every reference and refuses new ones: the home is gone.
   close() {
     this.closed = true;
-    const count = this.held.size;
-    for (const release3 of this.held.values()) release3();
-    this.held.clear();
+    const count = this.references.size;
+    for (const release3 of this.references.values()) release3();
+    this.references.clear();
     return count;
   }
   get size() {
-    return this.held.size;
+    return this.references.size;
   }
 };
 
@@ -102433,10 +102468,10 @@ var sourcesOf2 = (subscriptions, prior) => ({
 var sameSources = (a, b) => a.plugins.size === b.plugins.size && [...a.plugins].every(([name, folder]) => b.plugins.get(name) === folder) && a.runs.size === b.runs.size && [...a.runs.keys()].every((digest2) => b.runs.has(digest2)) && a.env.length === b.env.length && a.env.every((name, i) => b.env[i] === name);
 function release2({
   stop: stop2,
-  holds: holds3
+  references
 }) {
   stop2();
-  holds3.close();
+  references.close();
 }
 var Collector = class {
   constructor(deps) {
@@ -102474,7 +102509,9 @@ var Collector = class {
       held.active = true;
       const { phase } = held;
       if (phase.kind === "live")
-        phase.declared.set(this.declared({ ...held, request: request2 }, phase.holds));
+        phase.declared.set(
+          this.declared({ ...held, request: request2 }, phase.references)
+        );
       const live = phase.kind === "live" ? phase : this.live(held, request2);
       held.phase = live;
       this.stamp(held, live.inputs.get());
@@ -102512,7 +102549,7 @@ var Collector = class {
   }
   // [LAW:one-source-of-truth] The aggregate of the renderers' subscriptions:
   // a session whose set moved is declared again, and one absent from them has
-  // no plugin sources. A retiring session takes its set too, and holds none
+  // no plugin sources. A retiring session takes its set too, and references none
   // of it.
   subscribed(subscriptions) {
     const sources = new Map(
@@ -102544,20 +102581,20 @@ var Collector = class {
           phase.declared.set(
             this.declared(
               { ...record3, request: phase.declared.get() },
-              phase.holds
+              phase.references
             )
           );
       }
     });
   }
-  // [LAW:no-ambient-temporal-coupling] A turn on a session holds it for as
+  // [LAW:no-ambient-temporal-coupling] A turn on a session references it for as
   // long as it runs, however long that is, so no sweep retires the session
   // under a turn still drawing it. Its release says nothing of activity: only
   // a request keeps a session past the next sweep, so a turn the collector's
   // own deliveries start never keeps a session nobody draws. Only a live
-  // session is held: a retiring one has released its reads, and its record
+  // session is referenced: a retiring one has released its reads, and its record
   // goes once the retire settles, as one with no record has gone.
-  holding(session) {
+  referenceSession(session) {
     const record3 = this.records.get(session);
     if (record3?.phase.kind !== "live") return () => {
     };
@@ -102595,7 +102632,7 @@ var Collector = class {
       retiring: all2.filter((r) => r.phase.kind === "retiring").length
     };
   }
-  // Every session's holds close with the daemon.
+  // Every session's references close with the daemon.
   close() {
     this.disarmSweep();
     for (const { phase } of this.records.values())
@@ -102622,7 +102659,7 @@ var Collector = class {
         first2.windowIssue
       );
     } catch (e) {
-      reader.holds.close();
+      reader.references.close();
       throw e;
     }
     const stamped = observable(
@@ -102648,7 +102685,7 @@ var Collector = class {
       }
     );
   }
-  // A retiring record read again: holds at the request's keys, and its stamps
+  // A retiring record read again: references at the request's keys, and its stamps
   // go on from the document it kept.
   live(record3, request2) {
     return this.watch(
@@ -102658,13 +102695,13 @@ var Collector = class {
     );
   }
   reader(keys3) {
-    const holds3 = new Holds();
-    const declared = observable.box(this.declared(keys3, holds3), {
+    const references = new References();
+    const declared = observable.box(this.declared(keys3, references), {
       deep: false
     });
     const owners = computed(() => this.read(declared.get()));
     return {
-      holds: holds3,
+      references,
       declared,
       inputs: computed(() => ({
         owners: owners.get(),
@@ -102701,23 +102738,23 @@ var Collector = class {
     );
     return { kind: "live", ...reader, stop: stop2 };
   }
-  // [LAW:single-enforcer] The one taker of a session's holds: every keyed
+  // [LAW:single-enforcer] The one taker of a session's references: every keyed
   // entry at its locator's keys and each subscribed plugin source, taken in
-  // one body, so the entry a moved key names is held before the one it left
-  // is released (`Holds.declare`).
-  // [LAW:no-silent-failure] A declaration that throws keeps the holds it had,
+  // one body, so the entry a moved key names is referenced before the one it left
+  // is released (`References.declare`).
+  // [LAW:no-silent-failure] A declaration that throws keeps the references it had,
   // and its lanes answer its failure, naming the cause, which is logged here.
-  declared({ session, request: request2, subscriptions }, holds3) {
+  declared({ session, request: request2, subscriptions }, references) {
     const sid = JSON.stringify(session);
     try {
       const {
         result: { lanes, faults },
         acquired,
         released
-      } = holds3.declare(
+      } = references.declare(
         () => declareLanes(
           this.deps.owners,
-          holds3,
+          references,
           locatorOf(request2),
           subscriptions
         )
@@ -102727,7 +102764,7 @@ var Collector = class {
       if (acquired + released > 0)
         this.deps.log(
           "info",
-          `session declared sid=${sid} acquired=${acquired} released=${released} held=${holds3.size}`
+          `session declared sid=${sid} acquired=${acquired} released=${released} references=${references.size}`
         );
       return { ...request2, lanes };
     } catch (e) {
@@ -102797,7 +102834,7 @@ var Collector = class {
       );
     }
   }
-  // [LAW:no-ambient-temporal-coupling] A retired session holds nothing at
+  // [LAW:no-ambient-temporal-coupling] A retired session references nothing at
   // once, and its record stays `retiring` until the retire settles: an output
   // taken meanwhile may still name it. A settled retire, answered or threw,
   // leaves the renderer holding none of the session's document
@@ -104482,7 +104519,7 @@ var SOURCE_PANE_CLOSED = 66;
 
 // src/renderer-interface/wire.ts
 init_globals();
-var RENDERER_WIRE_VERSION = 26;
+var RENDERER_WIRE_VERSION = 27;
 function lineSplitter(heard) {
   let rest2 = "";
   return {
@@ -105299,7 +105336,7 @@ var KEYED_SOURCE = object({
   abandoned: number,
   lastMs: nullable(number),
   entries: number,
-  held: number
+  referenced: number
 });
 var SCOPE = word({
   daemon: true,
@@ -105360,7 +105397,7 @@ var PROCESS_MEMORY = object({
 var RENDERER_STATS_SHAPE = object({
   renderCache: object({
     size: number,
-    held: number,
+    referenced: number,
     retired: number,
     compiles: number,
     views: number,
@@ -105423,7 +105460,7 @@ var STATS_SHAPE = object({
   unknownHookFields: list2(text4),
   gitCache: object({
     size: number,
-    held: number,
+    referenced: number,
     hits: number,
     misses: number,
     changes: number,
@@ -105453,7 +105490,7 @@ var STATS_SHAPE = object({
       session: number,
       pane: number
     }),
-    held: object({
+    referenced: object({
       git: number,
       tmux: number,
       host: number,
@@ -106111,7 +106148,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     let output;
     let sentAt;
     try {
-      if (session !== null) release3 = collector.holding(session);
+      if (session !== null) release3 = collector.referenceSession(session);
       sentAt = clock.monotonic();
       output = await renderer.answer(input);
     } catch (thrown2) {
@@ -107853,9 +107890,9 @@ var ConfigDiscovery = class {
   invalidated = /* @__PURE__ */ new Set();
   texts;
   closed = false;
-  // [LAW:single-enforcer] Use the same holder to name demands, send a config
+  // [LAW:single-enforcer] Use the same renderer to name demands, send a config
   // turn and resolve edits. A queued reload for a dropped origin cannot read
-  // through another renderer's hold.
+  // through another renderer's reference.
   forRenderer(renderer) {
     const held = (origin) => {
       const followed = this.followed.get(originKey(origin));
@@ -107910,7 +107947,7 @@ var ConfigDiscovery = class {
     return admitted;
   }
   // [LAW:single-enforcer] Only this renderer's demands are replaced. Acquire
-  // any new watches in one batch before releasing the final holds, so a
+  // any new watches in one batch before releasing the final references, so a
   // directory both name keeps its OS handle.
   follow(renderer, origins) {
     if (this.closed) return;
@@ -107991,7 +108028,7 @@ var ConfigDiscovery = class {
     ) ? old.snapshot : "current";
   }
   // Rediscover origins watching a file the turn wrote or could not restore.
-  // The writer reloads in this slot; the other holders get their own turns.
+  // The writer reloads in this slot; the other subscribed renderers get their own turns.
   landed(writer, files) {
     const landingPath = directoryEntries();
     const changed = files.flatMap((file) => [file, landingPath(file)]);
@@ -108030,7 +108067,7 @@ var ConfigDiscovery = class {
       this.deps.clock.failed(`config discovery ${key}`, thrown2);
     return this.publish(moved, writer);
   }
-  // [LAW:single-enforcer] The snapshot's current holders define recipients
+  // [LAW:single-enforcer] The renderers referencing the snapshot define recipients
   // for both a watch and a landed write. Only the writer already has a slot.
   publish(moved, writer) {
     const byRenderer = /* @__PURE__ */ new Map();
@@ -108116,7 +108153,7 @@ var ConfigDiscovery = class {
   // What discovery finds at `origin` now, with its watch following the
   // targets that finding names, and what that watch cannot hear in the
   // snapshot.
-  discovered(origin, shared, held) {
+  discovered(origin, shared, reference) {
     const found2 = discover(
       {
         ...configQuery(origin.projectDir, origin.target),
@@ -108131,7 +108168,7 @@ var ConfigDiscovery = class {
       key: `config:${JSON.stringify(key)}:${paths2.key}`
     };
     const { watch: watch2, move } = this.watches.follow(
-      held,
+      reference,
       spec,
       () => {
         this.invalidated.add(key);
@@ -108141,7 +108178,11 @@ var ConfigDiscovery = class {
     if (move === "rebound") this.bound(origin, paths2);
     const snapshot = {
       ...found2.snapshot,
-      watch: watchFault("config watch", { derived: spec, held: watch2 }, null)
+      watch: watchFault(
+        "config watch",
+        { derived: spec, reference: watch2 },
+        null
+      )
     };
     const managedFolders = new Set(
       pluginFiles(snapshot).flatMap(
@@ -108355,7 +108396,7 @@ function createDaemon(inputs) {
     },
     restateFaults
   );
-  const heldBy3 = (kind, slot) => {
+  const heldBy2 = (kind, slot) => {
     const event = slot.event();
     return event === null ? [] : [{ kind, about: kind, event }];
   };
@@ -108367,8 +108408,8 @@ function createDaemon(inputs) {
         unsaved: [...unsaved.values(), ...behind.values()],
         held: [
           ...launchPipes.held(),
-          ...heldBy3("renderer-ended", rendererEnded),
-          ...heldBy3("act-failed", actFailed),
+          ...heldBy2("renderer-ended", rendererEnded),
+          ...heldBy2("act-failed", actFailed),
           ...taskThrows.held(),
           ...storeLoads.held()
         ]
@@ -108861,7 +108902,7 @@ function createDaemon(inputs) {
           frameFeeds.took(name, routed, settled3);
         },
         stored: (writes2) => stores.take(writes2),
-        holding: (session) => collector.holding(session),
+        referenceSession: (session) => collector.referenceSession(session),
         recorded: () => {
         }
       },
@@ -109175,8 +109216,8 @@ function createDaemon(inputs) {
       ["pricing close", () => pricing.close()],
       ...payloadProviders.closes,
       ["runs close", () => runs.close()],
-      // After the collector, which holds every session's runs: its close
-      // releases them first, so this close drops nothing still held.
+      // After the collector, which references every session's runs: its close
+      // releases them first, so this close drops nothing still referenced.
       ["sourceRuns close", () => sourceRuns.close()],
       ["fileEvents close", () => fileEvents.close()],
       ["watcherRegistry close", () => watcherRegistry.closeAll()],
@@ -109313,8 +109354,8 @@ var DaemonLog = class {
   // Every time the log broke off since it began, never reset: a line it was
   // handed reached no file (dropped while too much waited, or refused by the
   // disk), or it opened a file again (rotated, or replaced at its path).
-  // After a break, the file being written may not hold a line a record of
-  // what the log said vouches for.
+  // After a break, the current file may omit a line the render record
+  // counts as written.
   broke = 0;
   // Whether the log has opened a file yet.
   everOpened = false;

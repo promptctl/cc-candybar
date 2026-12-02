@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1010",
-      "ref": "refs/pull/1010/merge",
-      "sha": "80e217fcd17add69fd67d79fdc061e4369962ae5",
-      "timestamp": "2026-12-02T15:13:16.288Z",
-      "commits": [
-        {
-          "sha": "80e217fcd17add69fd67d79fdc061e4369962ae5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:12:05Z",
-          "message": "Merge f8e4ea2be1be925e6c585174722c4bfb883c5a30 into 6faad76e0c506742b7cb0942c3188194143d94ff\n"
-        },
-        {
-          "sha": "f8e4ea2be1be925e6c585174722c4bfb883c5a30",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T08:11:47-07:00",
-          "message": "test: keep the expected storage filenames in sorted order\n"
-        },
-        {
-          "sha": "d37e27653c857d72bd906b9e433604d8949dfd97",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T08:08:06-07:00",
-          "message": "fix: align the protocol pin and remaining reference terminology\n"
-        },
-        {
-          "sha": "aa0acb92c60444c0b11af179ef967461b9293e06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T08:00:50-07:00",
-          "message": "refactor: name releasable references consistently across the shipped bundle\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "6faad76e0c506742b7cb0942c3188194143d94ff",
-      "timestamp": "2026-12-01T11:53:32.384Z",
+      "sha": "366f0f9000e969040f892606ec156422f774f9a4",
+      "timestamp": "2026-12-02T15:17:02.682Z",
       "commits": [
         {
-          "sha": "6faad76e0c506742b7cb0942c3188194143d94ff",
+          "sha": "366f0f9000e969040f892606ec156422f774f9a4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-01T04:52:26-07:00",
-          "message": "fix(render): a row's effect follows the placement that laid it, not its line number (#1008)\n\n* test(until): a script's budget failure is judged by what it says, not by a loader's deprecation warning\n\nThe child runs under tsx, which prints a Node deprecation warning to stderr on\nnewer Node, so comparing the whole of stderr failed there with nothing wrong\nin the script. The child now runs without deprecation warnings.\n\n* fix(render): a row's effect follows the placement that laid it, not its line number\n\nA row's effect object and noise offset were keyed by its line number within its\nkind, so a line appearing above a row (a placement its when shows, a placement\na config edit adds, a line landing in an open body) handed every lower row its\nupper neighbour's effect, and rows whose content had not changed drew other\ncolours.\n\nA line now carries the placement that laid it, and a row is named by that\nplacement and its ordinal among that placement's lines. A composed row is named\nby the first placement an author put under its container: edit mode's chrome\nstands in every tree and its leading + follows a row's siblings, so naming a\nrow from it renamed the row when a placement was added above it.\n\nEvery effect-wearing row's noise offset changes once, so the frame-bytes\nsnapshots regenerate; with colour sequences stripped they are unchanged. The\nper-draw control test found its row by a run holding the control's tag whole,\nwhich an effect's colours can split, so it finds the row by its first word.\n\n* fix(render): a row's name is fixed where its line is laid\n\nLaw review pass 1 found that naming rows from the finished root lines still\nrenamed them: a segment's dropped menu rows counted after its inline lines, so\nan inline line appearing shifted them, and an `above` body lifting a trigger's\nfirst line shifted the trigger's remaining ones.\n\nA line now carries its row name, built where the segment or container lays it\nand kept through every lift, merge and replay. A segment names its inline lines\nand its dropped menus apart; a composed row takes the first authored placement\nunder its container. lineNames and its counter are gone, and the second copy of\na segment's placement id with them.\n\nTests cover a composed row under a config edit, a head its `when` hides, and a\nmenu row beside a segment's own line. frame-bytes snapshots regenerate: with SGR\nstripped they equal main's, and the SGR count is unchanged.\n\n* fix(render): a dropped menu's row is named by the menu that dropped it\n\nLaw review pass 2 found that a menu's rows were still named by their place among\nthe segment's open drops, so another menu opening before them renamed them and\nhanded them its motion. Edit mode reaches this with one authored menu: the\nconfigure menu drops after the segment's own.\n\nA drop now carries the state key of the `{{ menu }}` or `{{ picker }}` that\ndropped it, and its row is named from that key. Row names are JSON arrays, so no\ntwo spellings meet whatever an id or a key holds, and RowName lives beside the\neffect code so `motion.row` takes only a name a constructor made.\n\nTests add two menus in one segment, one opening before the other's open rows.\nframe-bytes snapshots regenerate: with SGR stripped they equal main's, and the\nSGR count is unchanged.\n\n* docs(render): row-naming comments say what the code does\n\nLaw review pass 3 found no major finding and noted two claims wider than the\ncode: a drop's key is a picker's page cursor, not the picker, and a composed\nrow skips only edit chrome, so the settings door can name the first row. The\ncomments and the memory line now say so.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "timestamp": "2026-12-02T08:15:26-07:00",
+          "message": "refactor: use reference terminology across the daemon and renderer (#1010)\n\n* refactor: name releasable references consistently across the shipped bundle\n\n* fix: align the protocol pin and remaining reference terminology\n\n* test: keep the expected storage filenames in sorted order"
         }
       ]
     }
