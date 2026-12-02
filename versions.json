@@ -4,15 +4,22 @@
     {
       "version": "pr-1026",
       "ref": "refs/pull/1026/merge",
-      "sha": "70b4c8522e9042db9484f9bf77e0a10704c11920",
-      "timestamp": "2026-12-02T23:04:37.050Z",
+      "sha": "f7169637e2b0159d54c0b4c42f8fd8aa6b9dbe73",
+      "timestamp": "2026-12-02T23:13:48.119Z",
       "commits": [
         {
-          "sha": "70b4c8522e9042db9484f9bf77e0a10704c11920",
+          "sha": "f7169637e2b0159d54c0b4c42f8fd8aa6b9dbe73",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T23:03:30Z",
-          "message": "Merge 325125ba1651d4a884c49183a5a1051f99fbd470 into a21088fc1fa4b06c908ca28f70c9e57dca66dd43\n"
+          "timestamp": "2026-12-02T23:12:34Z",
+          "message": "Merge 63034ad32e28696db39b7fe3ff2144a79c8ac3ed into a21088fc1fa4b06c908ca28f70c9e57dca66dd43\n"
+        },
+        {
+          "sha": "63034ad32e28696db39b7fe3ff2144a79c8ac3ed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T16:12:18-07:00",
+          "message": "fix: validate calls reachable through computed local partials\n"
         },
         {
           "sha": "325125ba1651d4a884c49183a5a1051f99fbd470",

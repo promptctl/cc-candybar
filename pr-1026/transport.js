@@ -63013,7 +63013,7 @@ function bodiesOf(helpers) {
   inheritedBodies.set(helpers, bodies);
   return bodies;
 }
-function* callGraphBlocks(template, helpers) {
+function* callGraphBlocks(template, helpers, possibleEntries = []) {
   const walked = /* @__PURE__ */ new Set();
   const local = declaredBodies(template);
   const shared = bodiesOf(helpers);
@@ -63031,6 +63031,10 @@ function* callGraphBlocks(template, helpers) {
     }
   }
   yield* walk3(local.entry, "", null, /* @__PURE__ */ new Set());
+  for (const name of possibleEntries) {
+    const body = local.bodies.get(name) ?? shared.get(name);
+    if (body !== void 0) yield* walk3(body, null, name, /* @__PURE__ */ new Set([name]));
+  }
 }
 function perTemplate(answer2) {
   const answers = /* @__PURE__ */ new Map();
@@ -63132,9 +63136,10 @@ function includesComputedName(template, helpers) {
     ({ code }) => /(?<![\w.$])include\b(?!\s*"")/.test(code.replace(STRING_LITERAL_RE, '""'))
   );
 }
-function templateHelperCalls(template, helpers) {
-  const called2 = /* @__PURE__ */ new Set();
-  for (const { code, dot, root } of callGraph(template, helpers)) {
+function templateHelperCalls(template, helpers, possibleEntries = []) {
+  const called2 = new Set(possibleEntries);
+  const blocks = possibleEntries.length ? callGraphBlocks(template, helpers, possibleEntries) : callGraph(template, helpers);
+  for (const { code, dot, root } of blocks) {
     for (const { name } of helperCalls(code, dot, root)) called2.add(name);
   }
   return called2;
@@ -81788,9 +81793,8 @@ function parseInScope(engine, src, scope) {
   };
   check(literalIncludes(parsed2), "");
   if (scope?.literalIncludes.size) {
-    const names = templateHelperCalls(src, scope.bodies);
-    const reachable = includesComputedName(src, scope.bodies) ? /* @__PURE__ */ new Set([...names, ...scope.localNames]) : names;
-    for (const name of reachable) {
+    const candidates = includesComputedName(src, scope.bodies) ? scope.localNames : [];
+    for (const name of templateHelperCalls(src, scope.bodies, candidates)) {
       const called2 = scope.literalIncludes.get(name);
       if (called2) check(called2.names, ` in ${called2.path}`);
     }
