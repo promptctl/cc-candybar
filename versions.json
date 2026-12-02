@@ -4,9 +4,17 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "0409be1615654de92dae714a989ad6be4f8f0490",
-      "timestamp": "2026-12-02T17:15:56.248Z",
-      "commits": []
+      "sha": "b7f483e99b7d1eec50c6192f57e43e082e6f5de3",
+      "timestamp": "2026-12-02T17:22:43.367Z",
+      "commits": [
+        {
+          "sha": "b7f483e99b7d1eec50c6192f57e43e082e6f5de3",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-02T17:21:19Z",
+          "message": "chore(release): set `package.json` to 1.246.5\n\n## [1.246.5](https://github.com/promptctl/cc-candybar/compare/v1.246.4...v1.246.5) (2026-12-02)\n\n### Bug Fixes\n\n* keep window bars stacked with their terminal ([#1014](https://github.com/promptctl/cc-candybar/issues/1014)) ([0409be1](https://github.com/promptctl/cc-candybar/commit/0409be1615654de92dae714a989ad6be4f8f0490))\n* measure and report the prepared config's first draw ([#1013](https://github.com/promptctl/cc-candybar/issues/1013)) ([be50372](https://github.com/promptctl/cc-candybar/commit/be50372c7d874d21cd50c7462e8eaaf739a1d6e0))\n"
+        }
+      ]
     }
   ]
 }
