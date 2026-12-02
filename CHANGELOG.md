@@ -1,3 +1,9 @@
+## [1.246.4](https://github.com/promptctl/cc-candybar/compare/v1.246.3...v1.246.4) (2026-12-02)
+
+### Bug Fixes
+
+* schedule redraws from visible animation on rich-js 0.30 ([#1011](https://github.com/promptctl/cc-candybar/issues/1011)) ([be397e5](https://github.com/promptctl/cc-candybar/commit/be397e518a1290f4f136eefe2715c5071fe3b802))
+
 ## [1.246.3](https://github.com/promptctl/cc-candybar/compare/v1.246.2...v1.246.3) (2026-12-02)
 
 ### Bug Fixes
