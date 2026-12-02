@@ -4,15 +4,22 @@
     {
       "version": "pr-1027",
       "ref": "refs/pull/1027/merge",
-      "sha": "c4887b4a61f800a6da021bace662180d953be511",
-      "timestamp": "2026-12-02T23:19:56.072Z",
+      "sha": "088d9f190b3e9f2f28cace0311bdab3396341f58",
+      "timestamp": "2026-12-02T23:21:33.705Z",
       "commits": [
         {
-          "sha": "c4887b4a61f800a6da021bace662180d953be511",
+          "sha": "088d9f190b3e9f2f28cace0311bdab3396341f58",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:18:47-07:00",
-          "message": "Merge 4c4009d5b8e052ccebf66db24fb8975d9b86806e into a21088fc1fa4b06c908ca28f70c9e57dca66dd43\n"
+          "timestamp": "2026-12-02T23:20:16Z",
+          "message": "Merge c328e04f3b946540bd2a065f920b650263863edc into a21088fc1fa4b06c908ca28f70c9e57dca66dd43\n"
+        },
+        {
+          "sha": "c328e04f3b946540bd2a065f920b650263863edc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T16:20:01-07:00",
+          "message": "docs: distinguish spawn attempts and scoped click errors\n"
         },
         {
           "sha": "4c4009d5b8e052ccebf66db24fb8975d9b86806e",
