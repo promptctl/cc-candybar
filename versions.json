@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "be397e518a1290f4f136eefe2715c5071fe3b802",
-      "timestamp": "2026-12-02T16:00:22.678Z",
+      "sha": "ea4a5c6a0561066fce4f75e26f486dc995bdf1a3",
+      "timestamp": "2026-12-02T16:04:02.873Z",
       "commits": [
         {
-          "sha": "be397e518a1290f4f136eefe2715c5071fe3b802",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T08:59:00-07:00",
-          "message": "fix: schedule redraws from visible animation on rich-js 0.30 (#1011)"
+          "sha": "ea4a5c6a0561066fce4f75e26f486dc995bdf1a3",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-02T16:02:39Z",
+          "message": "chore(release): set `package.json` to 1.246.4\n\n## [1.246.4](https://github.com/promptctl/cc-candybar/compare/v1.246.3...v1.246.4) (2026-12-02)\n\n### Bug Fixes\n\n* schedule redraws from visible animation on rich-js 0.30 ([#1011](https://github.com/promptctl/cc-candybar/issues/1011)) ([be397e5](https://github.com/promptctl/cc-candybar/commit/be397e518a1290f4f136eefe2715c5071fe3b802))\n"
         }
       ]
     }
