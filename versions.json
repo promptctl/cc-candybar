@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1019",
+      "ref": "refs/pull/1019/merge",
+      "sha": "e47d5e64f4ed4b2f49187b18ab91edf011251861",
+      "timestamp": "2026-12-02T19:51:55.518Z",
+      "commits": [
+        {
+          "sha": "e47d5e64f4ed4b2f49187b18ab91edf011251861",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T12:50:41-07:00",
+          "message": "Merge 9acbe798062fe8d0c8693319a4aab850e1d09598 into 7733800921cfb7d1139ca9a1655b40729e96f814\n"
+        },
+        {
+          "sha": "9acbe798062fe8d0c8693319a4aab850e1d09598",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T12:50:12-07:00",
+          "message": "feat: scroll diagnostic text in a bounded panel\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "7733800921cfb7d1139ca9a1655b40729e96f814",
