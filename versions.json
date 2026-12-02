@@ -2,31 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1027",
-      "ref": "refs/pull/1027/merge",
-      "sha": "088d9f190b3e9f2f28cace0311bdab3396341f58",
-      "timestamp": "2026-12-02T23:21:33.705Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b12e19322e94c836bf6ab5ff234adc57b2488128",
+      "timestamp": "2026-12-02T23:24:49.281Z",
       "commits": [
         {
-          "sha": "088d9f190b3e9f2f28cace0311bdab3396341f58",
+          "sha": "b12e19322e94c836bf6ab5ff234adc57b2488128",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T23:20:16Z",
-          "message": "Merge c328e04f3b946540bd2a065f920b650263863edc into a21088fc1fa4b06c908ca28f70c9e57dca66dd43\n"
-        },
-        {
-          "sha": "c328e04f3b946540bd2a065f920b650263863edc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:20:01-07:00",
-          "message": "docs: distinguish spawn attempts and scoped click errors\n"
-        },
-        {
-          "sha": "4c4009d5b8e052ccebf66db24fb8975d9b86806e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:18:24-07:00",
-          "message": "docs: align authoring and source comments with current behavior\n"
+          "timestamp": "2026-12-02T16:23:25-07:00",
+          "message": "docs: align authoring guidance and source comments with current behavior (#1027)\n\n* docs: align authoring and source comments with current behavior\n\n* docs: distinguish spawn attempts and scoped click errors"
         }
       ]
     },
@@ -63,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-02T15:53:03-07:00",
           "message": "feat: capture named template output with its links and styles\n\nUse go-template-js 0.13.0, the first release whose includeFragments retains the original rich runs. Both the renderer and its Rich bindings resolve the same evaluator. Keep the pinned time-zone adapter when rebasing the package patch.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a21088fc1fa4b06c908ca28f70c9e57dca66dd43",
-      "timestamp": "2026-12-02T22:45:23.232Z",
-      "commits": [
-        {
-          "sha": "a21088fc1fa4b06c908ca28f70c9e57dca66dd43",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-02T22:44:15Z",
-          "message": "chore(release): set `package.json` to 1.247.1\n\n## [1.247.1](https://github.com/promptctl/cc-candybar/compare/v1.247.0...v1.247.1) (2026-12-02)\n\n### Bug Fixes\n\n* require sources to share the daemon refresh ledger ([#1025](https://github.com/promptctl/cc-candybar/issues/1025)) ([ead687b](https://github.com/promptctl/cc-candybar/commit/ead687b81ea1850fc9e66a6141a160bc150595a2))\n"
         }
       ]
     }
