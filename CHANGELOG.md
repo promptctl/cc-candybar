@@ -1,3 +1,9 @@
+## [1.248.1](https://github.com/promptctl/cc-candybar/compare/v1.248.0...v1.248.1) (2026-12-03)
+
+### Bug Fixes
+
+* preserve styled template strings on go-template-js 0.12 ([#1028](https://github.com/promptctl/cc-candybar/issues/1028)) ([0b148cd](https://github.com/promptctl/cc-candybar/commit/0b148cd9defd4fe7d6d920558500aad3b8fdea54))
+
 ## [1.248.0](https://github.com/promptctl/cc-candybar/compare/v1.247.1...v1.248.0) (2026-12-03)
 
 ### Features
