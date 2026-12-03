@@ -28,3 +28,12 @@ test("only a matching link issued in this draw recovers the typed target", () =>
   expect(read(bytes.replace(target.url, other))).toBe(other);
   expect(read(styledString(RichText.styled("site", new Style({ link: target.url })), current))).toBe(target.url);
 });
+
+test.each(["\u2067אבג\u2069 next", "\u202eabc\u202c next"])("a style boundary retains the paragraph's bidi controls", (label) => {
+  const text = new RichText(label);
+  text.stylize("red", 2, 3);
+  const restored = fromStyledString(styledString(text));
+  expect(restored.plain).toBe(label);
+  expect(restored.spans).toHaveLength(1);
+  expect(restored.spans[0]).toMatchObject({ start: 2, end: 3 });
+});

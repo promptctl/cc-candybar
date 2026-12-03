@@ -62,10 +62,15 @@ export function styledString(text: RichText, links?: DrawnStringLinks): string {
   function encode(label: string, style: Style): string {
     const link = linkFromStyle(style);
     const uri = link === undefined ? undefined : hrefOfDrawnLink(link);
-    const bytes = encodeSegments(
-      [new Segment(label, style.withLink(uri))],
+    // The terminal encoder seals bidi controls for their final destination.
+    // Capture only its wrappers here. The label still belongs to the paragraph
+    // the caller is assembling. A closing SGR or OSC 8 has no newline.
+    const wrapper = encodeSegments(
+      [new Segment("\n", style.withLink(uri))],
       "truecolor",
     );
+    const at = wrapper.lastIndexOf("\n");
+    const bytes = wrapper.slice(0, at) + label + wrapper.slice(at + 1);
     const id =
       typeof link === "object" ? links?.id(style.link!, link) : undefined;
     // SGR is final terminal paint. Alpha and explicit attribute clears still
@@ -171,5 +176,15 @@ export function fromStyledString(
     start = match.index + match[0].length;
   }
   append(text.length);
-  return parts.length === 1 ? parts[0]! : RichText.fromFragments(parts);
+  if (parts.length === 1) return parts[0]!;
+  // A style boundary is inside one logical text. Appending separate RichTexts
+  // would close the bidi embedding at every boundary.
+  const result = new RichText(parts.map((part) => part.plain).join(""));
+  let offset = 0;
+  for (const part of parts) {
+    const end = offset + part.plain.length;
+    result.stylize(part.style, offset, end);
+    offset = end;
+  }
+  return result;
 }
