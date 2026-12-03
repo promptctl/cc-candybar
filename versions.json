@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "0b148cd9defd4fe7d6d920558500aad3b8fdea54",
-      "timestamp": "2026-12-03T06:04:11.339Z",
+      "sha": "939647aad89c94a72fe1bfc5592c871c34968542",
+      "timestamp": "2026-12-03T06:08:54.489Z",
       "commits": [
         {
-          "sha": "0b148cd9defd4fe7d6d920558500aad3b8fdea54",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T23:02:52-07:00",
-          "message": "fix: preserve styled template strings on go-template-js 0.12 (#1028)\n\n* fix: preserve styled template strings on go-template-js 0.12\n\nUse the standard string-returning include and let Candybar serialize its colours, hyperlinks and draw-local action bindings. Restore the 0.12 datetime adapter and remove the 0.13 peer override.\n\n* fix: retain directional text across captured style spans"
+          "sha": "939647aad89c94a72fe1bfc5592c871c34968542",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-03T06:07:38Z",
+          "message": "chore(release): set `package.json` to 1.248.1\n\n## [1.248.1](https://github.com/promptctl/cc-candybar/compare/v1.248.0...v1.248.1) (2026-12-03)\n\n### Bug Fixes\n\n* preserve styled template strings on go-template-js 0.12 ([#1028](https://github.com/promptctl/cc-candybar/issues/1028)) ([0b148cd](https://github.com/promptctl/cc-candybar/commit/0b148cd9defd4fe7d6d920558500aad3b8fdea54))\n"
         }
       ]
     }
