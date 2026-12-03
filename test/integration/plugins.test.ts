@@ -2114,6 +2114,7 @@ describe("a plugin names itself without its scope", () => {
 
   test.each([
     ["direct", "{{.self.label}}/{{.self.data.self.label}}"],
+    ["saved argument", '{{define "piece"}}{{$me := .}}{{$me.self.label}}{{end}}{{include "piece" .}}/{{include "piece" .self.data}}'],
     ["included", [
       '{{define "piece"}}{{.self.label}}{{end}}',
       '{{include "piece" .}}',

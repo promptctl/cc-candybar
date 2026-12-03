@@ -22,6 +22,7 @@ import {
   includesComputedName,
   declaredVariables,
   perTemplate,
+  possibleCaptureReads,
   templateActionRefs,
   templateFunctions,
   templateReads,
@@ -58,6 +59,7 @@ export interface ValueReads {
   // Every function that draw calls, by name, over the same texts.
   calls(template: string): ReadonlySet<string>;
   includesComputedName(template: string): boolean;
+  possibleCaptureReads(template: string): readonly string[];
   // Every read a variable makes.
   ofVariable(decl: VariableDecl): readonly VariableRead[];
 }
@@ -120,6 +122,9 @@ export function valueReads({ names, helpers, actions }: ReadBasis): ValueReads {
     ofTemplate,
     calls,
     ofVariable,
+    possibleCaptureReads: perTemplate((template) =>
+      texts(template).flatMap((text) => possibleCaptureReads(text, helpers)),
+    ),
     includesComputedName: perTemplate((template) =>
       texts(template).some((text) => includesComputedName(text, helpers)),
     ),

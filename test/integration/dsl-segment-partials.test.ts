@@ -364,6 +364,7 @@ describe("capturing the current segment's named pieces", () => {
     '{{(.) | include "part"}}',
     '{{include "part" ( ( . ) )}}',
     '{{$r := .}}{{include "part" $r}}',
+    '{{$r := .}}{{if true}}{{$r = .}}{{end}}{{include "part" $r}}',
     '{{include "part" .|toString}}',
     String.raw`{{include "p\u0061rt" .}}`,
     '{{define "inline"}}{{ .clock }}{{end}}{{include "inline" .}}',

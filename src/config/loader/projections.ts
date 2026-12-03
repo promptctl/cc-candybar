@@ -53,6 +53,16 @@ export interface InstantBasis {
 function instantRead(template: string, basis: InstantBasis): string | null {
   if (basis.reads.includesComputedName(template))
     return "includes a computed template name";
+  for (const read of basis.reads.possibleCaptureReads(template)) {
+    for (const name of basis.projections.keys()) {
+      if (
+        name === read ||
+        name.endsWith(`.${read}`) ||
+        read.startsWith(`${name}.`)
+      )
+        return `includes a computed scope that may read "${name}"`;
+    }
+  }
   for (const name of basis.reads.calls(template)) {
     if (basis.clock.has(name)) return `calls "${name}"`;
   }

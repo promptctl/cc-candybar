@@ -49,6 +49,9 @@ export type SegmentPresence =
 // alike from a repository and from an install.
 export const SELF = "self";
 
+// Template binding used where a named body can receive either the bar or a document.
+export const PLUGIN_CONTEXT = "pluginContext";
+
 // The plugin scope a name sits in — the scope's own root included — if any.
 export function scopeOf(name: string): PluginScope | undefined {
   return PLUGIN_SCOPES.find((s) => name === s || name.startsWith(`${s}.`));

@@ -37,6 +37,8 @@
 //    budget AND duration/time-remaining formatters moved to DSL helper templates
 //    — see DEFAULT_DSL_CONFIG.helpers.)
 
+import { PLUGIN_CONTEXT } from "../config/loader/plugin-scope.js";
+import { pluginContext } from "./scope.js";
 import { disposeSymbol } from "../utils/dispose-symbol.js";
 import { type RegionalSettings } from "../utils/region.js";
 import {
@@ -223,6 +225,11 @@ export function createCcCandybarEngine(opts: {
     missingKey: "error",
     funcs: {
       include: includeFragments,
+      [PLUGIN_CONTEXT]: {
+        fn: pluginContext,
+        argTypes: ["value", "string"],
+        arity: { kind: "exact" },
+      },
       ...sprigDefaults(),
       ...sprigStrings(),
       ...sprigLists(),
