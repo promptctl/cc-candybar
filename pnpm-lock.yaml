@@ -10,9 +10,9 @@ patchedDependencies:
   '@formatjs/intl-datetimeformat@8.2.2':
     hash: cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc
     path: patches/@formatjs__intl-datetimeformat@8.2.2.patch
-  '@promptctl/go-template-js@0.12.0':
-    hash: 4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba
-    path: patches/@promptctl__go-template-js@0.12.0.patch
+  '@promptctl/go-template-js@0.13.0':
+    hash: 3847fb46eaee9b74fea720e8bebd1e93ed8b5cc0a25a2e8f23e0a48ad198685a
+    path: patches/@promptctl__go-template-js@0.13.0.patch
   '@promptctl/rich-js@0.30.0':
     hash: 2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea83fe3c080e031d
     path: patches/@promptctl__rich-js@0.30.0.patch
@@ -46,11 +46,11 @@ importers:
         specifier: 0.11.0
         version: 0.11.0
       '@promptctl/go-template-js':
-        specifier: ^0.12.0
-        version: 0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba)
+        specifier: ^0.13.0
+        version: 0.13.0(patch_hash=3847fb46eaee9b74fea720e8bebd1e93ed8b5cc0a25a2e8f23e0a48ad198685a)
       '@promptctl/rich-js':
         specifier: ^0.30.0
-        version: 0.30.0(patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea83fe3c080e031d)(@promptctl/go-template-js@0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba))(mobx@7.0.6)
+        version: 0.30.0(patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea83fe3c080e031d)(@promptctl/go-template-js@0.13.0(patch_hash=3847fb46eaee9b74fea720e8bebd1e93ed8b5cc0a25a2e8f23e0a48ad198685a))(mobx@7.0.6)
       '@semantic-release/changelog':
         specifier: ^6.0.3
         version: 6.0.3(semantic-release@25.0.3(typescript@5.9.3))
@@ -1063,8 +1063,8 @@ packages:
     resolution: {integrity: sha512-h104Kh26rR8tm+a3Qkc5S4VLYint3FE48as7+/5oCEcKR2idC/pF1G6AhIXKI+eHPJa/3J9i5z0Al47IeGHPkA==}
     engines: {node: '>=12'}
 
-  '@promptctl/go-template-js@0.12.0':
-    resolution: {integrity: sha512-sbckasqbZmWmRaeiSAnU8tHrg16VtUTumupVOS9xrVk8C4bhhbCgMhIY283ySZvKv1TZA9tFKjNPZZQFojwohA==}
+  '@promptctl/go-template-js@0.13.0':
+    resolution: {integrity: sha512-7rIVfBAusvxXhNuwKLu6tu7Pqd/sStAqpfYm9tCdW7yl0DFEC+0QuqWxJX122pNOVn6ya6+XzzOjz6TdvC9Ycg==}
     engines: {node: '>=20.19.0'}
 
   '@promptctl/rich-js@0.30.0':
@@ -4561,15 +4561,15 @@ snapshots:
       '@pnpm/network.ca-file': 1.0.2
       config-chain: 1.1.13
 
-  '@promptctl/go-template-js@0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba)':
+  '@promptctl/go-template-js@0.13.0(patch_hash=3847fb46eaee9b74fea720e8bebd1e93ed8b5cc0a25a2e8f23e0a48ad198685a)':
     dependencies:
       '@noble/hashes': 2.2.0
 
-  '@promptctl/rich-js@0.30.0(patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea83fe3c080e031d)(@promptctl/go-template-js@0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba))(mobx@7.0.6)':
+  '@promptctl/rich-js@0.30.0(patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea83fe3c080e031d)(@promptctl/go-template-js@0.13.0(patch_hash=3847fb46eaee9b74fea720e8bebd1e93ed8b5cc0a25a2e8f23e0a48ad198685a))(mobx@7.0.6)':
     dependencies:
       unicode-segmenter: 0.17.3
     optionalDependencies:
-      '@promptctl/go-template-js': 0.12.0(patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba)
+      '@promptctl/go-template-js': 0.13.0(patch_hash=3847fb46eaee9b74fea720e8bebd1e93ed8b5cc0a25a2e8f23e0a48ad198685a)
       mobx: 7.0.6
 
   '@quansync/fs@1.0.0':

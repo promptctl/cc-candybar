@@ -2112,6 +2112,28 @@ describe("a plugin names itself without its scope", () => {
     expect(message).toContain(`write self.h`);
   });
 
+  test.each([
+    ["direct", "{{.self.label}}/{{.self.data.self.label}}"],
+    ["saved argument", '{{define "piece"}}{{$me := .}}{{$me.self.label}}{{end}}{{include "piece" .}}/{{include "piece" .self.data}}'],
+    ["included", [
+      '{{define "piece"}}{{.self.label}}{{end}}',
+      '{{include "piece" .}}',
+      '/',
+      '{{include "piece" .self.data}}',
+    ].join("")],
+  ])("%s output reads self from the argument of each call", async (_form, template) => {
+    write("repo/.cc-candybar/plugins/deploy/plugin.json5", JSON.stringify({
+      data: "./state.json",
+      variables: { label: { kind: "literal", value: "plugin" } },
+      segments: { status: { template } },
+    }));
+    write("repo/.cc-candybar/plugins/deploy/state.json", '{"self":{"label":"document"}}');
+    write("repo/.cc-candybar.json5", '{ root: "repo.deploy.status" }');
+    const repo = path.join(dir, "repo");
+    answerRepo(repo);
+    expect(drawn(await renderConfig(world, undefined, repo))).toContain("plugin/document");
+  });
+
   test("a cache's depends_on names a variable through self", async () => {
     write(
       path.join(userRoot, "plugin.json5"),
@@ -2300,6 +2322,14 @@ describe("binding self", () => {
     [
       '{{ template "self.h" .self.data }}',
       '{{ template "repo.lit.h" .repo.lit.data }}',
+    ],
+    [
+      '{{ $x := include "self.h" .self.data }}',
+      '{{ $x := include "repo.lit.h" .repo.lit.data }}',
+    ],
+    [
+      String.raw`{{ include "s\u0065lf.h" . }}`,
+      '{{ include "repo.lit.h" . }}',
     ],
     ['{{ action "self.go" "[go]" }}', '{{ action "repo.lit.go" "[go]" }}'],
     [

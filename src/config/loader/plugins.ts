@@ -810,6 +810,7 @@ function fragmentOf(
 // names, each template through the reference lexer every load question asks.
 function boundToSelf(ns: string, fragment: RawDslConfig): RawDslConfig {
   const bind = (template: string): string => bindSelf(template, SELF, ns);
+  const bindBody = (body: string): string => bindSelf(body, SELF, ns, true);
   const named = (name: string): string =>
     ownedBy(SELF)(name) ? `${ns}${name.slice(SELF.length)}` : name;
   const each = <T>(
@@ -835,7 +836,7 @@ function boundToSelf(ns: string, fragment: RawDslConfig): RawDslConfig {
       // template/bg/fg/when — `self` binds inside one exactly as it does
       // there (candybar-templates-zh8b.53s).
       ...(seg.partials !== undefined && {
-        partials: each(seg.partials, bind),
+        partials: each(seg.partials, bindBody),
       }),
       ...(seg.vars !== undefined && {
         vars: each(seg.vars, (v) =>
@@ -843,7 +844,7 @@ function boundToSelf(ns: string, fragment: RawDslConfig): RawDslConfig {
         ),
       }),
     })),
-    helpers: each(fragment.helpers, bind),
+    helpers: each(fragment.helpers, bindBody),
     actions: each(fragment.actions, (a) =>
       mapActionNames(mapActionTemplates(a, bind), named),
     ),

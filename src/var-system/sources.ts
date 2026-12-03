@@ -9,6 +9,10 @@
 // - SourceRegistry: source-kind semantics (path resolution, fallback chain,
 //   last_error tracking)
 
+import {
+  parseInScope,
+  type HelperScope,
+} from "../config/loader/template-scope.js";
 import { ZonedCalendar } from "../utils/calendar.js";
 import { type RegionalSettings } from "../utils/region.js";
 import {
@@ -94,7 +98,11 @@ export const TORN_WRITE_SETTLE_MS = 250;
 export type CachePolicy =
   | { readonly kind: "ttl"; readonly durationMs: number }
   | { readonly kind: "watch_file"; readonly path: string }
-  | { readonly kind: "key"; readonly template: string }
+  | {
+      readonly kind: "key";
+      readonly template: string;
+      readonly helpers?: HelperScope;
+    }
   | { readonly kind: "depends_on"; readonly varNames: readonly string[] }
   | { readonly kind: "never" };
 
@@ -146,6 +154,7 @@ export interface FileOptions {
 }
 
 export interface TemplateOptions {
+  readonly helpers?: HelperScope;
   // What the template's text is read as.
   readonly type: VarType;
   readonly varDefault?: VarValue;
@@ -887,7 +896,7 @@ export class SourceRegistry {
     // Parse once at declaration time — parse() is expensive; evaluate() is cheap.
     // A ParseError propagates here so invalid templates fail at config load, not
     // at the first render.
-    const parsedTpl = this.engine.parse(template);
+    const parsedTpl = parseInScope(this.engine, template, opts.helpers);
     this.declareDerived(
       name,
       opts.type,
@@ -1119,7 +1128,11 @@ export class SourceRegistry {
         // variable it reads changes.
         // [LAW:dataflow-not-control-flow] The key template is the sole
         // selector — no manual dep declarations, no conditional checks.
-        const parsedKey = this.engine.parse(policy.template);
+        const parsedKey = parseInScope(
+          this.engine,
+          policy.template,
+          policy.helpers,
+        );
         // [LAW:no-silent-failure] A key that throws is no key: it is the
         // variable's standing fault until the key evaluates again, and the
         // source keeps what its last run yielded. Folding the throw into a

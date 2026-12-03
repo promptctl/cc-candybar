@@ -88,6 +88,23 @@ describe("an action's other gestures", () => {
     ]);
   });
 
+  test("capturing a mixed body preserves styled runs, links and click gestures through a draw", () => {
+    const body = '{{ define "badge" }}L{{ fg "#ff0000" "red" }}{{ link "https://example.org/" "site" }}{{ action "open" "go" }}{{ end }}';
+    const direct = draw(config(BOUND, body + '{{ template "badge" . }}'));
+    const captured = draw(config(BOUND, body + '{{ $b := include "badge" . }}{{ with $b }}{{ . }}{{ end }}'));
+    expect(captured).toEqual(direct);
+    expect(captured.find((run) => run.text === "red")?.fg).toBe("#ff0000");
+    const site = captured.find((run) => run.text === "site")?.link;
+    expect(site && hrefOfDrawnLink(site)).toBe("https://example.org/");
+    expect(captured.find((run) => run.text === "go")?.link).toMatchObject({
+      kind: "action", region: { name: "open", gestures: { right: expect.any(Array) } },
+    });
+    const plain = draw(config(BOUND, body + '{{ include "badge" . | toString }}'));
+    const label = plain.find((run) => run.text.includes("Lredsitego"));
+    expect(label).toBeDefined();
+    expect(label?.link).toBeUndefined();
+  });
+
   test("an action with no gestures draws a region of its own and no others", () => {
     const runs = draw(config(BOUND, '{{ action "close" "x" }}'));
     const link = runs.find((run) => run.text.includes("x"))?.link;

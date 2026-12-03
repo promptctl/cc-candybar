@@ -20,6 +20,19 @@ export function buildScope(store: VariableStore): object {
   return makeProxy(store, names, "");
 }
 
+// [LAW:types-are-the-program] Only the bar's root carries this identity.
+const BAR_ROOT = Symbol("Candybar template root");
+
+export function pluginContext(data: unknown, namespace: string): unknown {
+  if (typeof data !== "object" || data === null || !(BAR_ROOT in data))
+    return data;
+  const [scope, plugin] = namespace.split(".");
+  const plugins: unknown = Reflect.get(data, scope!);
+  return typeof plugins === "object" && plugins !== null && plugin! in plugins
+    ? { self: Reflect.get(plugins, plugin!) }
+    : {};
+}
+
 function makeProxy(
   store: VariableStore,
   names: Set<string>,
@@ -27,6 +40,7 @@ function makeProxy(
 ): object {
   return new Proxy(Object.create(null) as object, {
     has(_, key: string | symbol): boolean {
+      if (key === BAR_ROOT) return prefix === "";
       if (typeof key !== "string") return false;
       const fullKey = prefix ? `${prefix}.${key}` : key;
       // Leaf: exact variable — but an absent document is a missing field,

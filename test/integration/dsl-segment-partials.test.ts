@@ -2,9 +2,7 @@
 // `template` may be an array of strings joined with no separator, and a
 // segment may declare `partials` — named sub-templates scoped to it, chained
 // onto the config's shared `helpers` so a partial may call a helper, but
-// never reachable from another segment's templates. The dynamic `partial`
-// function (a computed name) is a separate, upstream-blocked follow-up
-// (candybar-templates-zh8b.ph5) and is not exercised here.
+// never reachable from another segment's templates.
 
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { EMPTY_DEFAULT } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -316,4 +314,136 @@ describe("candybar-templates-zh8b.53s — segment-scoped partials", () => {
     expect(out).toContain("A-USER");
     expect(out).toContain("B-BASE"); // retained, not dropped by the delta
   });
+});
+
+describe("capturing the current segment's named pieces", () => {
+  test("a shared helper can capture a local partial declared later in each segment", () => {
+    const source = JSON.stringify({
+      helpers: { badge: '{{ $x := include "slot" . }}{{ with $x }}[{{ . }}]{{ end }}' },
+      segments: {
+        a: { template: '{{ include "badge" . }}', partials: { slot: '{{ include "label" . }}', label: "alpha" } },
+        b: { template: '{{ include "badge" . }}', partials: { slot: "beta" } },
+        c: { template: '{{ with include "slot" . }}visible{{ else }}empty{{ end }}', partials: { slot: '{{ if false }}x{{ end }}' } },
+      },
+      root: { h: ["a", "b", "c"] },
+    });
+    const out = textOf(render(source, {}));
+    expect(out).toContain("[alpha]");
+    expect(out).toContain("[beta]");
+    expect(out).toContain("empty");
+  });
+
+  test("a missing literal inside a reached partial names the partial and target at compile", () => {
+    const source = JSON.stringify({
+      segments: { a: { template: '{{ template "nested" . }}', partials: { nested: '{{ include "missing" . }}' } } },
+      root: "a",
+    });
+    expect(issuesOf(source)).toMatch(/template "missing" is not defined in segments\.a\.partials\.nested/);
+  });
+
+  test("an inline define is visible to the expression that includes it", () => {
+    const source = JSON.stringify({
+      segments: { a: { template: '{{ define "inline" }}local{{ end }}{{ include "inline" . }}' } },
+      root: "a",
+    });
+    expect(textOf(render(source, {}))).toContain("local");
+  });
+
+  test("a computed selector reads the chosen clock on the frame and reports its actual missing name", () => {
+    const source = JSON.stringify({
+      variables: { selected: { kind: "input", path: "selected", type: "string" } },
+      segments: { a: { template: '{{ include .selected . }}', partials: { timepiece: '{{ now | date "15:04" }}' } } },
+      root: "a",
+    });
+    expect(textOf(render(source, { selected: "timepiece" }))).toMatch(/\d{2}:\d{2}/);
+    expect(textOf(render(source, { selected: "missing" }))).toContain('template "missing" is not defined');
+  });
+  test.each([
+    '{{ . | include "part" -}}',
+    '{{include "part" (.)}}',
+    '{{(.) | include "part"}}',
+    '{{include "part" ( ( . ) )}}',
+    '{{$r := .}}{{include "part" $r}}',
+    '{{$r := .}}{{if true}}{{$r = .}}{{end}}{{include "part" $r}}',
+    '{{include "part" .|toString}}',
+    String.raw`{{include "p\u0061rt" .}}`,
+    '{{define "inline"}}{{ .clock }}{{end}}{{include "inline" .}}',
+  ])("evaluates the named piece's clock on the frame: %s", (template) => {
+    const source = JSON.stringify({
+      helpers: { part: "{{ .clock }}" },
+      variables: { clock: { kind: "time", layout: "15:04" } },
+      segments: { s: { template } }, root: "s",
+    });
+    const { config, compiled, store, registry } = build(source);
+    try {
+      for (const time of ["09:30", "09:31"]) {
+        const frame = drawPayload(
+          config, compiled, store, registry, {},
+          instantOf(new Date(`2026-01-02T${time}:00Z`)), OPTS,
+        ).frame;
+        expect(textOf(frame)).toContain(time);
+      }
+    } finally {
+      registry.dispose();
+    }
+  });
+
+  test("a setting read in an inline definition is checked on the calling segment", () => {
+    const source = JSON.stringify({
+      segments: { s: { template: '{{define "part"}}{{ .settings.undeclared }}{{end}}{{include "part" .}}' } },
+      root: "s",
+    });
+    expect(issuesOf(source)).toMatch(/segment "s" has no setting "undeclared"/);
+  });
+
+  test("a computed local target still has its own literal references checked", () => {
+    const source = JSON.stringify({
+      variables: { choice: { kind: "literal", value: "bad" } },
+      segments: { s: { template: '{{ include .choice . }}', partials: { bad: '{{include "missing" .}}' } } },
+      root: "s",
+    });
+    expect(issuesOf(source)).toMatch(/template "missing" is not defined in segments\.s\.partials\.bad/);
+  });
+
+  test.each([
+    '{{include "shared" .}}',
+    '{{template "shared" .}}',
+  ])("a computed local target follows %s into the shared helper at compile", (partial) => {
+    const source = JSON.stringify({
+      helpers: { shared: '{{include "missing" .}}' },
+      variables: { choice: { kind: "literal", value: "bad" } },
+      segments: { s: { template: '{{include .choice .}}', partials: { bad: partial } } },
+      root: "s",
+    });
+    expect(issuesOf(source)).toMatch(/template "missing" is not defined in helpers\.shared/);
+  });
+
+  test("a template variable sees its config's shared definitions", () => {
+    const source = JSON.stringify({
+      helpers: { piece: "value from helper" },
+      variables: { v: { kind: "template", template: '{{include "piece" .}}' } },
+      segments: { s: { template: "{{.v}}" } }, root: "s",
+    });
+    expect(textOf(render(source, {}))).toContain("value from helper");
+  });
+
+
+  test("a shell source cache key sees its config's shared definitions", () => {
+    const { registry } = build(JSON.stringify({
+      helpers: { piece: "stable key" },
+      variables: {
+        probe: { kind: "shell", command: "echo yes", cache: { key: '{{include "piece" .}}' } },
+        plain: { kind: "shell", command: "echo yes", cache: { key: "stable key" } },
+      },
+      segments: { s: { template: "{{.probe}}" } }, root: "s",
+    }));
+    try {
+      const runs = registry.namedRuns();
+      expect(runs.get("plain")?.identity.refresh.kind).toBe("key");
+      expect(runs.get("probe")?.identity.refresh).toEqual(runs.get("plain")!.identity.refresh);
+    } finally {
+      registry.dispose();
+    }
+  });
+
 });

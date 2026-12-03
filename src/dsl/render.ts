@@ -1,3 +1,9 @@
+import {
+  compileHelpers,
+  parseInScope,
+  sharedHelpers,
+  type HelperScope,
+} from "../config/loader/template-scope.js";
 // [LAW:single-enforcer] registerCompiled + drawDsl are THE two spine
 // functions the daemon calls verbatim (through its render cache).
 // registerDslConfig is registerCompiled over a fresh compile, for tests and
@@ -16,7 +22,7 @@ import type { LaidCell } from "../template-engine/layout.js";
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
 import type { ColorDepth, RichText, ColorAdjustment } from "@promptctl/rich-js";
-import { Defines, type Engine, type Template } from "@promptctl/go-template-js";
+import { type Template } from "@promptctl/go-template-js";
 import type { Instant } from "../utils/instant.js";
 import {
   type ValidatedConfig,
@@ -261,14 +267,14 @@ export interface CompiledConfig {
 // [LAW:dataflow-not-control-flow] One arm per CacheDecl variant; the in-check
 // is the discriminator, not control flow. Adding a new variant requires one
 // new arm here and a matching CacheDecl arm in dsl-types.
-function toCachePolicy(cache: CacheDecl): CachePolicy {
+function toCachePolicy(cache: CacheDecl, helpers: HelperScope): CachePolicy {
   if ("ttl" in cache)
     return { kind: "ttl", durationMs: parseDuration(cache.ttl) };
   if ("watch_file" in cache)
     return { kind: "watch_file", path: cache.watch_file };
   if ("depends_on" in cache)
     return { kind: "depends_on", varNames: cache.depends_on };
-  if ("key" in cache) return { kind: "key", template: cache.key };
+  if ("key" in cache) return { kind: "key", template: cache.key, helpers };
   if ("never" in cache) return { kind: "never" };
   throw new Error(
     `Unknown CacheDecl discriminator — loader invariant violated: ${JSON.stringify(cache)}`,
@@ -310,6 +316,7 @@ function declareOne(
   decl: ResolvedVariableDecl,
   cwd: string,
   derivation: Derivation,
+  helpers: HelperScope,
 ): void {
   switch (decl.kind) {
     case "literal":
@@ -344,7 +351,7 @@ function declareOne(
     case "file":
       registry.declareFile(name, decl.path, {
         readMode: decl.readMode,
-        cache: toCachePolicy(decl.cache),
+        cache: toCachePolicy(decl.cache, helpers),
         parse: toSourceParse(decl.parse, decl.default),
       });
       break;
@@ -353,13 +360,14 @@ function declareOne(
       registry.declareShell(name, decl.command, {
         cwd,
         env: shellEnvOf(decl.env),
-        cache: toCachePolicy(decl.cache),
+        cache: toCachePolicy(decl.cache, helpers),
         parse: toSourceParse(decl.parse, decl.default),
       });
       break;
 
     case "template":
       registry.declareTemplate(name, decl.template, {
+        helpers,
         type: decl.type,
         varDefault: decl.default,
         derivation,
@@ -394,49 +402,6 @@ function declareOne(
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-// [LAW:single-enforcer] Compile the config's shared helper templates into ONE
-// define set: each name→body is parsed as its own `{{ define "name" }}body{{ end }}`
-// unit, chained onto the previous helpers' set, so the result is one `Defines`
-// every template this config parses inherits (`engine.parse(src, helpers)`).
-// [LAW:one-source-of-truth] Inherited by link, never by copy. The previous
-// shape — the defines' SOURCE prepended to every parse — re-parsed the whole
-// helper block into every template: ~100 KB of AST per parse for the 2 KB
-// stdlib block, ~287 parses per config, ~30 MB per config, and a daemon
-// holding twenty configs sat at 600 MB of nothing but duplicated helper ASTs
-// (the 2026-09-02 RSS-breach snapshot and the 2026-09-03 crash-loop).
-// [LAW:no-silent-failure] Each body is parsed in ISOLATION, so a malformed
-// helper surfaces a per-helper diagnostic rather than a confusing error blamed
-// on the first segment that happens to call it; the redefinition check the
-// parser applies against the inherited set is what makes helper names unique.
-// [LAW:locality-or-seam] `inherit` lets a caller chain a second define set
-// onto the first without re-parsing it: candybar-templates-zh8b.53s's
-// per-segment `partials` chain onto the config's one shared `helpers` Defines
-// this way, rather than each segment re-parsing the global helpers block.
-// `errorPath` is the diagnostic namespace ("helpers" or
-// "segments.<name>.partials") so a malformed partial names itself, not a
-// helper of the same name in another segment.
-function compileHelpers(
-  engine: Engine<RichText>,
-  bodies: Readonly<Record<string, string>>,
-  errorPath: string,
-  inherit: Defines = Defines.EMPTY,
-): Defines {
-  let defines = inherit;
-  for (const [name, body] of Object.entries(bodies)) {
-    try {
-      defines = engine
-        .parse(`{{ define "${name}" }}${body}{{ end }}`, defines)
-        .defines();
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${errorPath}.${name}: ${(e as Error).message}`,
-        { cause: e },
-      );
-    }
-  }
-  return defines;
-}
 
 // ─── registerDslConfig ────────────────────────────────────────────────────────
 
@@ -648,6 +613,7 @@ export function declareDslVariables(
 ): readonly Advisory[] {
   const scopeOf = variableScopes(config);
   const projections = projectionsOf(config);
+  const helpers = sharedHelpers(config.helpers);
   // [LAW:dataflow-not-control-flow] One variable failing to declare does not
   // abort the rest. Errors are data (accumulated in loadWarnings); the store
   // simply lacks the broken variable. Segments that reference it get a
@@ -663,6 +629,7 @@ export function declareDslVariables(
         decl,
         cwd,
         projections.has(name) ? "projection" : "computed",
+        helpers,
       );
     } catch (err) {
       loadWarnings.push(
@@ -782,13 +749,13 @@ export function compileDslConfig({
   // shared AST. One closure, not raw engine.parse scattered across sites, so
   // there is exactly one boundary where helpers come into scope (and one place
   // a helper could fail to be visible). The helpers are parsed ONCE here.
-  const helpers = compileHelpers(engine, config.helpers, "helpers");
+  const helpers = sharedHelpers(config.helpers);
   // Every template parsed, with its text: which read the instant is decided
   // once all are parsed (below), since a `{{ layoutPreview }}` reads every
   // layout gate.
   const sources = new Map<Template<RichText>, string>();
-  const parse = (src: string): Template<RichText> => {
-    const parsed = engine.parse(src, helpers);
+  const parse = (src: string, scope = helpers): Template<RichText> => {
+    const parsed = parseInScope(engine, src, scope);
     sources.set(parsed, src);
     return parsed;
   };
@@ -837,17 +804,9 @@ export function compileDslConfig({
     const segDefines =
       seg.partials === undefined
         ? helpers
-        : compileHelpers(
-            engine,
-            seg.partials,
-            `segments.${segName}.partials`,
-            helpers,
-          );
-    const segParse = (src: string): Template<RichText> => {
-      const parsed = engine.parse(src, segDefines);
-      sources.set(parsed, src);
-      return parsed;
-    };
+        : compileHelpers(seg.partials, `segments.${segName}.partials`, helpers);
+    const segParse = (src: string): Template<RichText> =>
+      parse(src, segDefines);
     // [LAW:one-source-of-truth] `nodeTemplates` (parseShared) is keyed by
     // source text alone, under the one assumption every entry in it parsed
     // against the SAME Defines — true of every layout-node `when` and, before
