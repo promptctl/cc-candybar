@@ -43,10 +43,11 @@ import { disposeSymbol } from "../utils/dispose-symbol.js";
 import { type RegionalSettings } from "../utils/region.js";
 import {
   createEngine,
-  includeFragments,
+  include,
   type EngineConfig,
   type Engine,
   type FuncMap,
+  type TemplateFunc,
   sprigDefaults,
   sprigStrings,
   sprigLists,
@@ -68,6 +69,11 @@ import { ccCandybarFuncs, formatterFuncs, relativeTimeFuncs } from "./funcs.js";
 import type { Clock } from "./clock.js";
 import { DATE_CLOCK_FUNCTIONS, dateFunctions } from "./datetime.js";
 import { dateOf, type Instant } from "../utils/instant.js";
+import {
+  type DrawnStringLinks,
+  fromStyledString,
+  styledString,
+} from "./styled-string.js";
 import { authoredLinks } from "../render/link-style.js";
 
 // [LAW:no-shared-mutable-globals] The draw in progress: the one record every
@@ -79,6 +85,7 @@ import { authoredLinks } from "../render/link-style.js";
 // [LAW:no-silent-failure] — only a projection reads the clock, and only a draw
 // evaluates one (brandon-unfiled-3248.8ro6, step 6).
 interface Drawing {
+  readonly links?: DrawnStringLinks;
   readonly at: Instant;
   readonly timeline: Timeline;
   readonly frame: TemplateFrame;
@@ -101,11 +108,16 @@ export interface BoundClock extends Disposable {
 // [LAW:one-source-of-truth] Emitted fragments carry their validity on the
 // cells. A template decision can affect output without emitting a fragment,
 // so the draw also collects the validity intervals reported by those decisions.
-export function bindClock(at: Instant, timeline: Timeline): BoundClock {
+export function bindClock(
+  at: Instant,
+  timeline: Timeline,
+  links?: DrawnStringLinks,
+): BoundClock {
   if (drawing !== null) {
     throw new Error("a draw is already in progress: draws do not nest");
   }
   const bound: Drawing = {
+    links,
     at,
     timeline,
     frame: {
@@ -157,13 +169,26 @@ const CLOCK: Clock = {
 };
 
 const textConfig: EngineConfig<RichText> = {
-  fromString: (s) => new RichText(s),
-  toString: (rt) => (rt instanceof Date ? rt.toString() : rt.plain),
+  fromString: (s) => fromStyledString(s, drawing?.links),
+  toString: (rt) =>
+    rt instanceof Date ? rt.toString() : styledString(rt, drawing?.links),
   // A bare document in a template (`{{ .doc }}` for `{{ .doc.field }}`)
   // prints as Go prints a map, instead of leaking the object into the
   // fragments as if it were text.
   isT: (v): v is RichText => v instanceof RichText,
 };
+
+// The author-facing toString asks for the visible label. Delegate Go values
+// (including lists, maps and nil) to the evaluator's own formatting rules.
+const formatValue =
+  createEngine<RichText>(textConfig).compile("{{ toString . }}");
+function visibleString(value: unknown): string {
+  if (value instanceof RichText) return value.plain;
+  if (typeof value === "string") return fromStyledString(value).plain;
+  return formatValue(value)
+    .map((part) => part.plain)
+    .join("");
+}
 
 // Both function pairs mark values for the same engine hooks. Only their
 // timeline differs: decoration runs at session speed, realtime at wall time.
@@ -224,7 +249,13 @@ export function createCcCandybarEngine(opts: {
     // depend on MissingFieldError to drive varDefault / defaultEmptyValue.
     missingKey: "error",
     funcs: {
-      include: includeFragments,
+      include,
+      toString: {
+        fn: visibleString,
+        argTypes: ["value"],
+        arity: { kind: "exact" },
+        returnType: "string",
+      } satisfies TemplateFunc,
       [PLUGIN_CONTEXT]: {
         fn: pluginContext,
         argTypes: ["value", "string"],

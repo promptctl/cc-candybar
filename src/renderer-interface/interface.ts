@@ -53,6 +53,8 @@ import type { RegionalSettings } from "../utils/region.js";
 // [LAW:one-source-of-truth] Every renderer starts from locations the host
 // resolved and the stored values it holds at the moment the renderer starts.
 export interface RendererBoot {
+  // Per boot, recorded for replay. Only template link ids are derived from it.
+  readonly templateLinkSeed: string;
   readonly stored: StoredState;
   readonly locations: Locations;
   readonly region: RegionalSettings;

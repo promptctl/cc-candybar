@@ -239,6 +239,14 @@ function segmentOf({
   );
 }
 
+// Shared by frame output and terminal strings captured before layout.
+export function encodeSegments(
+  segments: Iterable<Segment>,
+  depth: ColorCompatibility,
+): string {
+  return segmentsToString(segments, explicitOutputTarget(depth));
+}
+
 // [LAW:one-source-of-truth] The one path from a draw to bytes: each run is
 // written alone, its own SGR pair and OSC 8 link, by rich-js's one encoder, and
 // lines join with a newline. A caller holding no Frame hands its depth here.
@@ -246,9 +254,8 @@ export function encodeAnsi(
   lines: ReadonlyArray<readonly Run[]>,
   depth: ColorCompatibility,
 ): string {
-  const destination = explicitOutputTarget(depth);
   return lines
-    .map((runs) => segmentsToString(runs.map(segmentOf), destination))
+    .map((runs) => encodeSegments(runs.map(segmentOf), depth))
     .join("\n");
 }
 

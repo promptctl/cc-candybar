@@ -1,3 +1,4 @@
+import { drawnStringLinks } from "../../src/template-engine/styled-string";
 import { EditTransactions } from "../../src/renderer/edit-transaction.js";
 // The main renderer's parts over a test's own render cache, session state,
 // world states and owners (src/renderer/draw-bar.ts RendererParts).
@@ -57,6 +58,7 @@ export function rendererParts({
   return {
     // The rig's own time: a test drawing outside a turn runs it in one
     // (`time.during`).
+    stringLinks: drawnStringLinks("00".repeat(32)),
     time: new TurnTime(),
     turnLog: new TurnLog(),
     configWrites: { close: () => {} },

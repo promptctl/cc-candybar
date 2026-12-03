@@ -1,5 +1,6 @@
 // One render of a session, a request's or a frame's, and what it records.
 
+import type { DrawnStringLinks } from "../template-engine/styled-string.js";
 import { disposeSymbol } from "../utils/dispose-symbol.js";
 import type { FileEventsWarning } from "../daemon/foundations/file-events-warnings";
 import type { LifelineWarning } from "../proc/launcher";
@@ -127,6 +128,7 @@ import {
 
 // The renderer's own state, including the world state its views were handed.
 export interface RendererParts {
+  readonly stringLinks: () => DrawnStringLinks;
   // The turn's time, handed in by the host: no draw reads a clock.
   readonly time: TurnTime;
   readonly sessionState: SessionStateRW;
@@ -707,6 +709,7 @@ export function drawRender(
       // fields read.
       {
         ...effective,
+        stringLinks: parts.stringLinks(),
         effects,
         record: presentations.layout(sessionId, drawing.by, target)?.record,
         idleSince: idleSince ?? undefined,

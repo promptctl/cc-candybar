@@ -35,7 +35,7 @@ import {
 // [LAW:one-source-of-truth] Change this when the private renderer transport
 // becomes incompatible. A build digest identifies a build, and carries no
 // compatibility decision.
-export const RENDERER_WIRE_VERSION = 28;
+export const RENDERER_WIRE_VERSION = 29;
 type RendererWireVersion = typeof RENDERER_WIRE_VERSION;
 
 // [LAW:parse-dont-validate] Both boot checkpoints read the peer's raw
@@ -59,6 +59,12 @@ export function rendererBootFrom(raw: unknown): RendererBoot {
   if (mismatch !== null) throw new Error(mismatch);
   const boot = raw.boot;
   if (!isPlainObject(boot)) throw new Error("renderer boot must be an object");
+  const { templateLinkSeed } = boot;
+  if (
+    typeof templateLinkSeed !== "string" ||
+    !/^[0-9a-f]{64}$/.test(templateLinkSeed)
+  )
+    throw new Error("renderer boot has an invalid template link seed");
   const locations = boot.locations;
   if (!isPlainObject(locations))
     throw new Error("renderer boot has no resolved locations");
@@ -97,6 +103,7 @@ export function rendererBootFrom(raw: unknown): RendererBoot {
   if (!isIntegerPresentation(integers))
     throw new Error("renderer boot has invalid integer presentation");
   return {
+    templateLinkSeed,
     locations: { home, configHome, dataHome, dataDirs },
     region: { locale, timeZone, integers },
     memoryLimitBytes,

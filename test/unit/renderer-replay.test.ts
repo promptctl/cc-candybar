@@ -11,6 +11,7 @@ const settings: RendererBoot = {
   stored: EMPTY_STORED_STATE,
   locations: { home: "/offline", configHome: "/offline/config", dataHome: "/offline/data", dataDirs: [] },
   region: SAMPLE_REGION,
+  templateLinkSeed: "00".repeat(32),
   memoryLimitBytes: 1024 * 1024 * 1024,
 };
 const boot = {
@@ -96,6 +97,11 @@ test("historical wire 22 recordings replay until an insertion needs its missing 
     await expect(replayRecording(linesOf(boot, { ...stats, input: { ...input, event: { ...input.event, placementSeed } } }, { ...end, turns: 1 }))).rejects.toThrow("invalid click placement seed");
   await expect(replayRecording(linesOf(historical, {...stats, input}, { ...end, turns: 1 })))
     .rejects.toThrow("this historical insertion had no recorded placement seed");
+});
+
+test("replays a wire 28 recording made before template link ids", async () => {
+  const { templateLinkSeed: _seed, ...input } = settings;
+  expect(await replayRecording(linesOf({ ...boot, wireVersion: 28, input }, end))).toEqual({ turns: 0 });
 });
 
 test.each([22, 23])("wire %d requires reconstructible number data", async wireVersion => {
