@@ -54103,10 +54103,12 @@ function styledString(text6, links) {
   function encode(label2, style) {
     const link = linkFromStyle(style);
     const uri = link === void 0 ? void 0 : hrefOfDrawnLink(link);
-    const bytes = encodeSegments2(
-      [new Segment(label2, style.withLink(uri))],
+    const wrapper = encodeSegments2(
+      [new Segment("\n", style.withLink(uri))],
       "truecolor"
     );
+    const at = wrapper.lastIndexOf("\n");
+    const bytes = wrapper.slice(0, at) + label2 + wrapper.slice(at + 1);
     const id2 = typeof link === "object" ? links?.id(style.link, link) : void 0;
     const layered2 = style.underline === false || Object.values(style.attributes).includes(false) || [style.color, style.bgcolor, style.underlineColor].some(
       (c) => (c?.value?.alpha ?? 1) < 1
@@ -54193,7 +54195,15 @@ function fromStyledString(text6, links) {
     start = match.index + match[0].length;
   }
   append2(text6.length);
-  return parts.length === 1 ? parts[0] : RichText.fromFragments(parts);
+  if (parts.length === 1) return parts[0];
+  const result = new RichText(parts.map((part) => part.plain).join(""));
+  let offset = 0;
+  for (const part of parts) {
+    const end = offset + part.plain.length;
+    result.stylize(part.style, offset, end);
+    offset = end;
+  }
+  return result;
 }
 
 // src/renderer/draw-bar.ts

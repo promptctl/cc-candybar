@@ -4,15 +4,22 @@
     {
       "version": "pr-1028",
       "ref": "refs/pull/1028/merge",
-      "sha": "18fc98b8a2ab51a9fed181eb27d319117d7dec96",
-      "timestamp": "2026-12-03T05:58:43.021Z",
+      "sha": "0ef36a78305ba86252e7e9477f59fe94a5233732",
+      "timestamp": "2026-12-03T06:00:18.167Z",
       "commits": [
         {
-          "sha": "18fc98b8a2ab51a9fed181eb27d319117d7dec96",
+          "sha": "0ef36a78305ba86252e7e9477f59fe94a5233732",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T22:57:20-07:00",
-          "message": "Merge 2e5c03b0854f356d30196b5504773aff563e5b79 into 8a92076721eeff709733b6daeeb831fdd5d74209\n"
+          "timestamp": "2026-12-03T05:59:11Z",
+          "message": "Merge 7ec7ac294e55991b5da73f94539d6b43f54699ff into 8a92076721eeff709733b6daeeb831fdd5d74209\n"
+        },
+        {
+          "sha": "7ec7ac294e55991b5da73f94539d6b43f54699ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T22:58:57-07:00",
+          "message": "fix: retain directional text across captured style spans\n"
         },
         {
           "sha": "2e5c03b0854f356d30196b5504773aff563e5b79",
