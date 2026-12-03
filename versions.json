@@ -4,15 +4,22 @@
     {
       "version": "pr-1026",
       "ref": "refs/pull/1026/merge",
-      "sha": "a39d708732ccbbcd7ea029c775ff6c3d33d69122",
-      "timestamp": "2026-12-02T23:26:54.462Z",
+      "sha": "8fca8cead625a25afe1dd2171d1a5a4c3995c21c",
+      "timestamp": "2026-12-03T01:35:14.674Z",
       "commits": [
         {
-          "sha": "a39d708732ccbbcd7ea029c775ff6c3d33d69122",
+          "sha": "8fca8cead625a25afe1dd2171d1a5a4c3995c21c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T23:25:34Z",
-          "message": "Merge eb4c7fc827ee964053c53a1b0d4e95b784c27381 into b12e19322e94c836bf6ab5ff234adc57b2488128\n"
+          "timestamp": "2026-12-03T01:34:10Z",
+          "message": "Merge 10317397ca8eabd0feba090a9f254978c9544744 into b12e19322e94c836bf6ab5ff234adc57b2488128\n"
+        },
+        {
+          "sha": "10317397ca8eabd0feba090a9f254978c9544744",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-02T18:33:53-07:00",
+          "message": "fix: keep include arguments in their calling scope\n\nResolve plugin self against the actual argument of a reusable body. Follow grouped paths and saved roots for frame scheduling, including a possible projection reached through a conditionally reassigned argument.\n"
         },
         {
           "sha": "eb4c7fc827ee964053c53a1b0d4e95b784c27381",

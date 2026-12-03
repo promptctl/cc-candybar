@@ -56881,6 +56881,7 @@ function ownedBy(ns) {
   return (name) => name === ns || name.startsWith(`${ns}.`);
 }
 var SELF = "self";
+var PLUGIN_CONTEXT = "pluginContext";
 function scopeOf(name) {
   return PLUGIN_SCOPES.find((s) => name === s || name.startsWith(`${s}.`));
 }
@@ -62907,8 +62908,8 @@ var OPERAND_RE = new RegExp(
 );
 function operandAt(text6, dot, root) {
   const input = text6.trimStart();
-  const wrapped2 = /^(\(+)\s*([^() |]+)\s*(\)+)(?=[\s)|]|$)/.exec(input);
-  const path34 = wrapped2 && wrapped2[1].length === wrapped2[3].length ? wrapped2[2] : input;
+  const wrapped2 = /^(\(\s*)+([^() |]+)(?:\s*\))+(?=[\s)|]|$)/.exec(input);
+  const path34 = wrapped2 ? wrapped2[2] : input;
   const m = OPERAND_RE.exec(path34);
   if (m === null) return null;
   const [base, field] = m[1] !== void 0 ? [root, m[2]] : [dot, m[3]];
@@ -62917,28 +62918,85 @@ function operandAt(text6, dot, root) {
 }
 var KEYWORD_RE = /^(\w+)\b\s*([\s\S]*)$/;
 var codeOf = (block) => block.text.replace(/^-(?=\s)|(?<=\s)-$/g, "").trim();
-function* scopedBlocks(template, root) {
-  const stack = [root];
+var PROJECTED_SCOPE_RE = new RegExp(`\\(${PLUGIN_CONTEXT} ([.$][\\w.$]*) $`);
+function analysisCode(code, dot, root) {
+  if (!code.includes(PLUGIN_CONTEXT)) return code;
+  let end = 0;
+  let result = "";
+  for (const literal of code.matchAll(STRING_LITERAL_RE)) {
+    const prefix2 = code.slice(end, literal.index);
+    const match = PROJECTED_SCOPE_RE.exec(prefix2);
+    const after = literal.index + literal[0].length;
+    if (match && code.startsWith(").self", after)) {
+      const receiver = match[1];
+      const base = operandAt(receiver, dot, root);
+      const field = base === "" ? literalName(literal[0]) : "self";
+      result += prefix2.slice(0, match.index) + (receiver === "." ? "." : receiver + ".") + field;
+      end = after + ").self".length;
+    } else {
+      result += prefix2 + literal[0];
+      end = after;
+    }
+  }
+  return result + code.slice(end);
+}
+var VARIABLE_OR_LITERAL = new RegExp(
+  `${STRING_LITERAL_RE.source}|\\$${IDENTIFIER_TOKEN}`,
+  "g"
+);
+function expandAliases(code, aliases, root) {
+  if (aliases.size === 0 || root === null) return code;
+  return code.replace(VARIABLE_OR_LITERAL, (token) => {
+    const at = aliases.get(token);
+    if (at == null || !at.startsWith(root)) return token;
+    const field = at.slice(root.length).replace(/\.$/, "");
+    return field ? `$.${field}` : "$";
+  });
+}
+function* scopedBlocks(template, root, named2 = false) {
+  const stack = [{ dot: root, named: named2, aliases: /* @__PURE__ */ new Map() }];
   for (const block of templateBlocks(template)) {
-    const code = codeOf(block);
-    const [, keyword = "", rest2 = ""] = KEYWORD_RE.exec(code) ?? [];
     const top = stack[stack.length - 1];
-    const outer = stack.length > 1 ? stack[stack.length - 2] : top;
+    const raw = codeOf(block);
+    const [, keyword = ""] = KEYWORD_RE.exec(raw) ?? [];
     if (keyword === "end") {
       if (stack.length > 1) stack.pop();
       continue;
     }
+    const outer = stack[stack.length - 2] ?? top;
+    const frame2 = keyword === "else" ? outer : top;
+    const dot = frame2.dot;
+    const expand = (code2) => expandAliases(code2, frame2.aliases, root);
+    const code = analysisCode(expand(raw), dot, root);
+    const rest2 = KEYWORD_RE.exec(code)?.[2] ?? "";
+    const withValue = rest2.replace(/^\$\w+\s*(?::=|=)\s*/, "");
+    yield { code, dot, block, named: frame2.named };
     if (keyword === "else") {
-      yield { code, dot: outer, block };
       const chained = /^with\b([\s\S]*)$/.exec(rest2);
-      stack[stack.length - 1] = chained === null ? outer : operandAt(chained[1], outer, root);
+      top.dot = chained === null ? dot : operandAt(chained[1], dot, root);
+      top.aliases = new Map(outer.aliases);
       continue;
     }
-    yield { code, dot: top, block };
-    if (keyword === "if") stack.push(top);
-    if (keyword === "with") stack.push(operandAt(rest2, top, root));
-    if (keyword === "range" || keyword === "define" || keyword === "block")
-      stack.push(null);
+    if (["if", "with", "range", "define", "block"].includes(keyword)) {
+      const definition = keyword === "define" || keyword === "block";
+      stack.push({
+        dot: keyword === "with" ? operandAt(withValue, dot, root) : keyword === "if" ? dot : null,
+        named: frame2.named || definition,
+        aliases: definition ? /* @__PURE__ */ new Map() : new Map(frame2.aliases)
+      });
+    }
+    const binding = /^(?:if\s+|with\s+|range\s+)?(\$\w+)\s*(:=|=)\s*([\s\S]+)$/.exec(raw);
+    if (binding) {
+      const [, name, op, value] = binding;
+      const target = stack[stack.length - 1];
+      if (op === "=") for (const scope of stack) scope.aliases.delete(name);
+      const path34 = expand(value).trim();
+      const single = /^[()\s]*[.$][.\w$]*[()\s]*$/.test(path34);
+      target.aliases.set(
+        name,
+        keyword !== "range" && single ? operandAt(path34, dot, root) : null
+      );
+    }
   }
 }
 function literalName(spelling) {
@@ -62950,7 +63008,7 @@ function literalName(spelling) {
 }
 var HELPER_KEYWORD_RE = /(?<![.$])\b(template|include)\s+$/;
 var PIPED_PATH_RE = new RegExp(
-  `(?:^|\\(|:=|=|\\b(?:if|with|range)\\s+)\\s*((?:\\$?\\.(?:${PATH})?|\\$))\\s*\\|\\s*$`
+  `(?:^|\\(|:=|=|\\b(?:if|with|range)\\s+)\\s*(?:\\(\\s*)*((?:\\$?\\.(?:${PATH})?|\\$))(?:\\s*\\))*\\s*\\|\\s*$`
 );
 function* helperCalls(code, dot, root) {
   let cursor = 0;
@@ -62962,6 +63020,7 @@ function* helperCalls(code, dot, root) {
       const fromPipe = keyword[1] === "include" && /^(?:$|[)|])/.test(after);
       const data = fromPipe ? PIPED_PATH_RE.exec(code.slice(0, cursor + keyword.index))?.[1] ?? "" : after;
       yield {
+        capture: keyword[1] === "include",
         name: literalName(s[0]),
         spelling: s[0],
         at: operandAt(data, dot, root),
@@ -63017,16 +63076,23 @@ function* callGraphBlocks(template, helpers, possibleEntries = []) {
   const walked = /* @__PURE__ */ new Set();
   const local = declaredBodies(template);
   const shared = bodiesOf(helpers);
-  function* walk3(src, root, via, chain) {
+  function* walk3(src, root, via, chain, unknownCapture = false) {
     for (const { code, dot } of [...scopedBlocks(src, root)]) {
-      yield { code, dot, root, via };
+      yield { code, dot, root, via, unknownCapture };
       for (const call of [...helperCalls(code, dot, root)]) {
         const body = local.bodies.get(call.name) ?? shared.get(call.name);
-        const key = `${call.name}\0${call.at ?? "\0"}`;
+        const uncertain = unknownCapture || call.capture && call.at === null;
+        const key = `${call.name}\0${call.at ?? "\0"}\0${uncertain}`;
         if (body === void 0 || chain.has(call.name) || walked.has(key))
           continue;
         walked.add(key);
-        yield* walk3(body, call.at, call.name, /* @__PURE__ */ new Set([...chain, call.name]));
+        yield* walk3(
+          body,
+          call.at,
+          call.name,
+          /* @__PURE__ */ new Set([...chain, call.name]),
+          uncertain
+        );
       }
     }
   }
@@ -63136,6 +63202,17 @@ function includesComputedName(template, helpers) {
     ({ code }) => /(?<![\w.$])include\b(?!\s*"")/.test(code.replace(STRING_LITERAL_RE, '""'))
   );
 }
+function possibleCaptureReads(template, helpers) {
+  return callGraph(template, helpers).flatMap(
+    (block) => block.unknownCapture && (block.dot === null || block.root === null) ? [
+      ...dotRefs({
+        ...block,
+        dot: block.dot === null ? "" : null,
+        root: block.root === null ? "" : null
+      })
+    ] : []
+  );
+}
 function templateHelperCalls(template, helpers, possibleEntries = []) {
   const called2 = new Set(possibleEntries);
   const blocks = possibleEntries.length ? callGraphBlocks(template, helpers, possibleEntries) : callGraph(template, helpers);
@@ -63144,20 +63221,33 @@ function templateHelperCalls(template, helpers, possibleEntries = []) {
   }
   return called2;
 }
-var SELF_REF_RE = (self2) => new RegExp(`(?<![A-Za-z0-9_)$])(\\$?)\\.${self2}(?![A-Za-z0-9_])`, "g");
-function bindSelf(template, self2, ns) {
+var SELF_REF_RE = (self2) => new RegExp(
+  `(?<![A-Za-z0-9_)$])(\\$(?:${IDENTIFIER_TOKEN})?)?\\.${self2}(?![A-Za-z0-9_])`,
+  "g"
+);
+function bindSelf(template, self2, ns, namedBody = false) {
   const refRe = SELF_REF_RE(self2);
   const named2 = ownedBy(self2);
   const edits = /* @__PURE__ */ new Map();
-  for (const { dot, block } of scopedBlocks(template, "")) {
+  for (const { dot, block, named: inDefinition } of scopedBlocks(
+    template,
+    "",
+    namedBody
+  )) {
     const code = block.text.replace(
       STRING_LITERAL_RE,
       (s) => " ".repeat(s.length)
     );
     for (const r of code.matchAll(refRe)) {
       const base = r[1] === "$" ? "" : dot;
-      if (base === "")
-        edits.set(block.at(r.index + r[1].length + 1), {
+      if (inDefinition || r[1] && r[1] !== "$") {
+        const receiver = r[1] || ".";
+        edits.set(block.at(r.index), {
+          length: r[0].length,
+          value: `(${PLUGIN_CONTEXT} ${receiver} ${JSON.stringify(ns)}).self`
+        });
+      } else if (base === "")
+        edits.set(block.at(r.index + (r[1]?.length ?? 0) + 1), {
           length: self2.length,
           value: ns
         });
@@ -65436,6 +65526,75 @@ init_globals();
 
 // src/template-engine/engine.ts
 init_globals();
+
+// src/template-engine/scope.ts
+init_globals();
+function buildScope(store) {
+  const names = new Set(store.names());
+  return makeProxy(store, names, "");
+}
+var BAR_ROOT = /* @__PURE__ */ Symbol("Candybar template root");
+function pluginContext(data, namespace) {
+  if (typeof data !== "object" || data === null || !(BAR_ROOT in data))
+    return data;
+  const [scope, plugin] = namespace.split(".");
+  const plugins2 = Reflect.get(data, scope);
+  return typeof plugins2 === "object" && plugins2 !== null && plugin in plugins2 ? { self: Reflect.get(plugins2, plugin) } : {};
+}
+function makeProxy(store, names, prefix2) {
+  return new Proxy(/* @__PURE__ */ Object.create(null), {
+    has(_, key) {
+      if (key === BAR_ROOT) return prefix2 === "";
+      if (typeof key !== "string") return false;
+      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
+      if (names.has(fullKey)) return !absentDocument(store, fullKey);
+      const nsPrefix = `${fullKey}.`;
+      for (const n of names) {
+        if (n.startsWith(nsPrefix)) return true;
+      }
+      return false;
+    },
+    get(_, key) {
+      if (typeof key !== "string") return void 0;
+      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
+      if (names.has(fullKey)) {
+        if (store.getKind(fullKey) !== "document") return store.read(fullKey);
+        const doc = store.readDocument(fullKey);
+        return doc.kind === "absent" ? void 0 : unwrapDocument(fullKey, doc);
+      }
+      const nsPrefix = `${fullKey}.`;
+      for (const n of names) {
+        if (n.startsWith(nsPrefix)) {
+          return makeProxy(store, names, fullKey);
+        }
+      }
+      return void 0;
+    }
+  });
+}
+function placementScope(scope, settings) {
+  return new Proxy(scope, {
+    has: (target, key) => key === "settings" || Reflect.has(target, key),
+    get: (target, key) => key === "settings" ? settings : Reflect.get(target, key)
+  });
+}
+function absentDocument(store, name) {
+  return store.getKind(name) === "document" && store.readDocument(name).kind === "absent";
+}
+function unwrapDocument(name, doc) {
+  switch (doc.kind) {
+    case "ok":
+      return doc.value;
+    case "pending":
+      throw new PendingValueError(
+        name,
+        doc.why,
+        `variable "${name}" has no value yet: its source has not completed a scan`
+      );
+    case "failed":
+      throw new Error(`variable "${name}": ${doc.reason}`);
+  }
+}
 
 // node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 init_globals();
@@ -77083,6 +77242,11 @@ function createCcCandybarEngine(opts) {
     missingKey: "error",
     funcs: {
       include: includeFragments,
+      [PLUGIN_CONTEXT]: {
+        fn: pluginContext,
+        argTypes: ["value", "string"],
+        arity: { kind: "exact" }
+      },
       ...sprigDefaults(),
       ...sprigStrings(),
       ...sprigLists(),
@@ -77172,6 +77336,9 @@ function valueReads({ names, helpers, actions }) {
     ofTemplate,
     calls,
     ofVariable,
+    possibleCaptureReads: perTemplate(
+      (template) => texts(template).flatMap((text6) => possibleCaptureReads(text6, helpers))
+    ),
     includesComputedName: perTemplate(
       (template) => texts(template).some((text6) => includesComputedName(text6, helpers))
     )
@@ -77205,6 +77372,12 @@ function valueReadsOf(config) {
 function instantRead(template, basis) {
   if (basis.reads.includesComputedName(template))
     return "includes a computed template name";
+  for (const read3 of basis.reads.possibleCaptureReads(template)) {
+    for (const name of basis.projections.keys()) {
+      if (name === read3 || name.endsWith(`.${read3}`) || read3.startsWith(`${name}.`))
+        return `includes a computed scope that may read "${name}"`;
+    }
+  }
   for (const name of basis.reads.calls(template)) {
     if (basis.clock.has(name)) return `calls "${name}"`;
   }
@@ -77746,6 +77919,7 @@ function fragmentOf(file, { dir, storage }, id2, { source, json: json2 }, { chec
 }
 function boundToSelf(ns, fragment) {
   const bind3 = (template) => bindSelf(template, SELF, ns);
+  const bindBody = (body) => bindSelf(body, SELF, ns, true);
   const named2 = (name) => ownedBy(SELF)(name) ? `${ns}${name.slice(SELF.length)}` : name;
   const each = (table, f) => Object.fromEntries(
     Object.entries(table ?? {}).map(([name, value]) => [name, f(value)])
@@ -77767,7 +77941,7 @@ function boundToSelf(ns, fragment) {
       // template/bg/fg/when — `self` binds inside one exactly as it does
       // there (candybar-templates-zh8b.53s).
       ...seg2.partials !== void 0 && {
-        partials: each(seg2.partials, bind3)
+        partials: each(seg2.partials, bindBody)
       },
       ...seg2.vars !== void 0 && {
         vars: each(
@@ -77776,7 +77950,7 @@ function boundToSelf(ns, fragment) {
         )
       }
     })),
-    helpers: each(fragment.helpers, bind3),
+    helpers: each(fragment.helpers, bindBody),
     actions: each(
       fragment.actions,
       (a) => mapActionNames(mapActionTemplates(a, bind3), named2)
@@ -82300,66 +82474,6 @@ var VariableStore = class {
     runInAction(() => this.nodes.set(name, node));
   }
 };
-
-// src/template-engine/scope.ts
-init_globals();
-function buildScope(store) {
-  const names = new Set(store.names());
-  return makeProxy(store, names, "");
-}
-function makeProxy(store, names, prefix2) {
-  return new Proxy(/* @__PURE__ */ Object.create(null), {
-    has(_, key) {
-      if (typeof key !== "string") return false;
-      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
-      if (names.has(fullKey)) return !absentDocument(store, fullKey);
-      const nsPrefix = `${fullKey}.`;
-      for (const n of names) {
-        if (n.startsWith(nsPrefix)) return true;
-      }
-      return false;
-    },
-    get(_, key) {
-      if (typeof key !== "string") return void 0;
-      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
-      if (names.has(fullKey)) {
-        if (store.getKind(fullKey) !== "document") return store.read(fullKey);
-        const doc = store.readDocument(fullKey);
-        return doc.kind === "absent" ? void 0 : unwrapDocument(fullKey, doc);
-      }
-      const nsPrefix = `${fullKey}.`;
-      for (const n of names) {
-        if (n.startsWith(nsPrefix)) {
-          return makeProxy(store, names, fullKey);
-        }
-      }
-      return void 0;
-    }
-  });
-}
-function placementScope(scope, settings) {
-  return new Proxy(scope, {
-    has: (target, key) => key === "settings" || Reflect.has(target, key),
-    get: (target, key) => key === "settings" ? settings : Reflect.get(target, key)
-  });
-}
-function absentDocument(store, name) {
-  return store.getKind(name) === "document" && store.readDocument(name).kind === "absent";
-}
-function unwrapDocument(name, doc) {
-  switch (doc.kind) {
-    case "ok":
-      return doc.value;
-    case "pending":
-      throw new PendingValueError(
-        name,
-        doc.why,
-        `variable "${name}" has no value yet: its source has not completed a scan`
-      );
-    case "failed":
-      throw new Error(`variable "${name}": ${doc.reason}`);
-  }
-}
 
 // src/facts/source-identity.ts
 init_globals();
