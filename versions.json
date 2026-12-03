@@ -2,74 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1026",
-      "ref": "refs/pull/1026/merge",
-      "sha": "8fca8cead625a25afe1dd2171d1a5a4c3995c21c",
-      "timestamp": "2026-12-03T01:35:14.674Z",
-      "commits": [
-        {
-          "sha": "8fca8cead625a25afe1dd2171d1a5a4c3995c21c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-03T01:34:10Z",
-          "message": "Merge 10317397ca8eabd0feba090a9f254978c9544744 into b12e19322e94c836bf6ab5ff234adc57b2488128\n"
-        },
-        {
-          "sha": "10317397ca8eabd0feba090a9f254978c9544744",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T18:33:53-07:00",
-          "message": "fix: keep include arguments in their calling scope\n\nResolve plugin self against the actual argument of a reusable body. Follow grouped paths and saved roots for frame scheduling, including a possible projection reached through a conditionally reassigned argument.\n"
-        },
-        {
-          "sha": "eb4c7fc827ee964053c53a1b0d4e95b784c27381",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:25:21-07:00",
-          "message": "test: reproduce outstanding scoped include failures\n"
-        },
-        {
-          "sha": "8c447ca95ab37f859bab302933ce6fa42573b60c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:24:26-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/template-include\n"
-        },
-        {
-          "sha": "63034ad32e28696db39b7fe3ff2144a79c8ac3ed",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:12:18-07:00",
-          "message": "fix: validate calls reachable through computed local partials\n"
-        },
-        {
-          "sha": "325125ba1651d4a884c49183a5a1051f99fbd470",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:03:17-07:00",
-          "message": "fix: resolve template captures in the same scope at load and draw\n"
-        },
-        {
-          "sha": "83d3db239b7b3b0daf0e3c45fa5197f2569cf872",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T15:53:03-07:00",
-          "message": "feat: capture named template output with its links and styles\n\nUse go-template-js 0.13.0, the first release whose includeFragments retains the original rich runs. Both the renderer and its Rich bindings resolve the same evaluator. Keep the pinned time-zone adapter when rebasing the package patch.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b12e19322e94c836bf6ab5ff234adc57b2488128",
-      "timestamp": "2026-12-02T23:24:49.281Z",
+      "sha": "6f5763c079fdf620f663bf93db9e9d82f6ed0f8e",
+      "timestamp": "2026-12-03T01:38:51.712Z",
       "commits": [
         {
-          "sha": "b12e19322e94c836bf6ab5ff234adc57b2488128",
+          "sha": "6f5763c079fdf620f663bf93db9e9d82f6ed0f8e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-02T16:23:25-07:00",
-          "message": "docs: align authoring guidance and source comments with current behavior (#1027)\n\n* docs: align authoring and source comments with current behavior\n\n* docs: distinguish spawn attempts and scoped click errors"
+          "timestamp": "2026-12-02T18:37:27-07:00",
+          "message": "feat: preserve rich output when capturing a named template (#1026)\n\nUse @promptctl/go-template-js ^0.13.0, the first release with includeFragments. Register it as include so a template can test a named piece and emit the original styles, links and click actions. The bundled tool tallies and git pieces use the rendered value to decide their separators.\n\nFollow grouped and saved arguments for frame-time reads and resolve plugin self on the argument passed to each named body. Explicit toString yields the visible label. Bundle and preset goldens retain their original output.\n\nTicket candybar-templates-zh8b.0hc."
         }
       ]
     }

@@ -30601,10 +30601,10 @@ function canonical(value) {
   return value;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/cells.js
 init_globals();
 
 // node_modules/.pnpm/unicode-segmenter@0.17.3/node_modules/unicode-segmenter/grapheme.js
@@ -30769,7 +30769,7 @@ function* graphemeSegments(input) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
 init_globals();
 var RANGES = [
   [0, 31, 0],
@@ -31472,7 +31472,7 @@ function widensToEmoji(codePoint) {
   return NARROW_TO_WIDE.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/control-codes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/control-codes.js
 init_globals();
 var strip = (first2, last2) => ({ first: first2, last: last2, disposition: "strip" });
 var keep = (first2, last2) => ({ first: first2, last: last2, disposition: "keep" });
@@ -31595,7 +31595,7 @@ function rowOf(codePoint) {
   return void 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
 init_globals();
 var PREPEND = /* @__PURE__ */ new Set([
   1536,
@@ -31631,7 +31631,7 @@ function isPrependCodePoint(codePoint) {
   return PREPEND.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/memo.js
 init_globals();
 var MEMO_MAX = 4096;
 var Memo = class {
@@ -31662,7 +31662,7 @@ var WeakMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/pattern.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/pattern.js
 init_globals();
 function pattern(re) {
   if (re.global || re.sticky) {
@@ -31671,7 +31671,7 @@ function pattern(re) {
   return re;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/cells.js
 var cellLenMemo = new Memo();
 var ZWJ = 8205;
 var ZWJ_CHARACTER = String.fromCodePoint(ZWJ);
@@ -32016,16 +32016,16 @@ function expandTabs(text6, tabSize) {
   return { text: expanded, offsetOf };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/color.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/text-order.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/text-order.js
 init_globals();
 function laidOutVisually(order3) {
   return order3 === "visual" || order3 === "words";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/color.js
 function hex2(byte) {
   return byte.toString(16).padStart(2, "0");
 }
@@ -33056,7 +33056,7 @@ var ANSI_COLOR_NAMES = withGrayAliases({
 });
 var COLOR_NAMES = ["default", ...Object.keys(ANSI_COLOR_NAMES)];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/oklch.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/oklch.js
 init_globals();
 var _a;
 var OKLCH_AXES = ["l", "c", "h", "alpha"];
@@ -33297,7 +33297,7 @@ var Oklch = class {
 };
 _a = Oklch;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/palette.js
 init_globals();
 var Palette = class {
   name;
@@ -33324,13 +33324,13 @@ function drawnOn(name, background) {
   return (color) => color.alpha === 0 ? color : color.compositeOver(background);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/text-on.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
 init_globals();
 var LEVEL_STEP = 0.1;
 function rgbToHsl(c) {
@@ -33491,7 +33491,7 @@ function ensureContrastToward(fg, bg, minRatio, toward) {
   return new Oklch(pass, lab.c, lab.h, lab.alpha).toRgba();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/text-on.js
 var DRAWN_AT_TRUECOLOR = { depth: ColorDepth.TRUECOLOR };
 function readsOn(fg, ground, floor3, drawnAt = DRAWN_AT_TRUECOLOR) {
   return drawnContrast(fg, ground, drawnAt) >= floor3;
@@ -33679,7 +33679,7 @@ function slotted(palette, text6, ground, fit, drawnAt, terminal, table) {
   return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
 var ColorRefError = class extends Error {
   ref;
   constructor(ref, detail, options) {
@@ -33713,7 +33713,7 @@ function suggest(palette, miss) {
   return near.length === 0 ? "" : `; did you mean: ${near.join(", ")}`;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
 init_globals();
 var MUTED_BLEND = 0.7;
 var TEXT_ALPHA = 0.66;
@@ -33897,16 +33897,16 @@ function heldOn(color, grounds, floor3, side) {
   return grounds.reduce((held, ground) => ensureContrastToward(held, ground, floor3(ground), side), color);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/registry.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
 init_globals();
 var theme = {
   name: "atom-one-dark",
@@ -34085,7 +34085,7 @@ var theme = {
 };
 var atom_one_dark_default = theme;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
 init_globals();
 var theme2 = {
   name: "atom-one-light",
@@ -34264,7 +34264,7 @@ var theme2 = {
 };
 var atom_one_light_default = theme2;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
 init_globals();
 var theme3 = {
   name: "catppuccin-frappe",
@@ -34443,7 +34443,7 @@ var theme3 = {
 };
 var catppuccin_frappe_default = theme3;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
 init_globals();
 var theme4 = {
   name: "catppuccin-latte",
@@ -34622,7 +34622,7 @@ var theme4 = {
 };
 var catppuccin_latte_default = theme4;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
 init_globals();
 var theme5 = {
   name: "catppuccin-macchiato",
@@ -34801,7 +34801,7 @@ var theme5 = {
 };
 var catppuccin_macchiato_default = theme5;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
 init_globals();
 var theme6 = {
   name: "catppuccin-mocha",
@@ -34980,13 +34980,13 @@ var theme6 = {
 };
 var catppuccin_mocha_default = theme6;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/types.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/types.js
 init_globals();
 var ANSI_SLOTS = [
   "black",
@@ -35007,7 +35007,7 @@ var ANSI_SLOTS = [
   "brightWhite"
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 var VGA_ANSI = Object.fromEntries(ANSI_SLOTS.map((slot, n) => [slot, STANDARD_TABLE.get(n).hex]));
 var TEXTUAL_DARK_ANSI = {
   black: "#1A1A1A",
@@ -35046,7 +35046,7 @@ var TEXTUAL_LIGHT_ANSI = {
   brightWhite: "#F7F7F7"
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 var theme7 = {
   name: "cyberpunk",
   dark: true,
@@ -35225,7 +35225,7 @@ var theme7 = {
 };
 var cyberpunk_default = theme7;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/default.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/default.js
 init_globals();
 var theme8 = {
   name: "default",
@@ -35386,7 +35386,7 @@ var theme8 = {
 };
 var default_default = theme8;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
 init_globals();
 var theme9 = {
   name: "dracula",
@@ -35565,7 +35565,7 @@ var theme9 = {
 };
 var dracula_default = theme9;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
 init_globals();
 var theme10 = {
   name: "flexoki",
@@ -35744,7 +35744,7 @@ var theme10 = {
 };
 var flexoki_default = theme10;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
 init_globals();
 var theme11 = {
   name: "gruvbox",
@@ -35923,7 +35923,7 @@ var theme11 = {
 };
 var gruvbox_default = theme11;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
 init_globals();
 var theme12 = {
   name: "monokai",
@@ -36102,7 +36102,7 @@ var theme12 = {
 };
 var monokai_default = theme12;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
 init_globals();
 var theme13 = {
   name: "nord",
@@ -36281,7 +36281,7 @@ var theme13 = {
 };
 var nord_default = theme13;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
 init_globals();
 var theme14 = {
   name: "rose-pine",
@@ -36460,7 +36460,7 @@ var theme14 = {
 };
 var rose_pine_default = theme14;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
 init_globals();
 var theme15 = {
   name: "rose-pine-dawn",
@@ -36639,7 +36639,7 @@ var theme15 = {
 };
 var rose_pine_dawn_default = theme15;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
 init_globals();
 var theme16 = {
   name: "rose-pine-moon",
@@ -36818,7 +36818,7 @@ var theme16 = {
 };
 var rose_pine_moon_default = theme16;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
 init_globals();
 var theme17 = {
   name: "solarized-dark",
@@ -36997,7 +36997,7 @@ var theme17 = {
 };
 var solarized_dark_default = theme17;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
 init_globals();
 var theme18 = {
   name: "solarized-light",
@@ -37176,7 +37176,7 @@ var theme18 = {
 };
 var solarized_light_default = theme18;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
 init_globals();
 var theme19 = {
   name: "svg-export",
@@ -37355,7 +37355,7 @@ var theme19 = {
 };
 var svg_export_default = theme19;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
 init_globals();
 var theme20 = {
   name: "textual-ansi",
@@ -37376,7 +37376,7 @@ var theme20 = {
 };
 var textual_ansi_default = theme20;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
 init_globals();
 var theme21 = {
   name: "textual-dark",
@@ -37537,7 +37537,7 @@ var theme21 = {
 };
 var textual_dark_default = theme21;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
 init_globals();
 var theme22 = {
   name: "textual-light",
@@ -37698,7 +37698,7 @@ var theme22 = {
 };
 var textual_light_default = theme22;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
 init_globals();
 var theme23 = {
   name: "tokyo-night",
@@ -37877,7 +37877,7 @@ var theme23 = {
 };
 var tokyo_night_default = theme23;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 var THEMES = {
   "atom-one-dark": atom_one_dark_default,
   "atom-one-light": atom_one_light_default,
@@ -37904,7 +37904,7 @@ var THEMES = {
   "tokyo-night": tokyo_night_default
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/registry.js
 var THEME_NAMES = Object.freeze(Object.keys(THEMES).sort());
 var cache = new Memo();
 function listThemePalettes() {
@@ -37959,7 +37959,7 @@ function parseOpaqueHex(value, theme24, key) {
   return color;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 function defineTheme(name) {
   const palette = getThemePalette(name);
   const { ansi, ansiMuted } = getThemeBaseColors(name);
@@ -37989,7 +37989,7 @@ var TEXTUAL_DARK = defineTheme("textual-dark");
 var TEXTUAL_LIGHT = defineTheme("textual-light");
 var TEXTUAL_ANSI = defineTheme("textual-ansi");
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/adjust.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/adjust.js
 init_globals();
 var HUE_LOCKED_ROOTS = /* @__PURE__ */ new Set([
   "error",
@@ -38015,13 +38015,13 @@ function adjustPalette(palette, key, name) {
   return new Palette(name ?? palette.name, newDark, next2);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/animation.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/easing.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/easing.js
 init_globals();
 function cubicBezier(x1, y1, x2, y2) {
   for (const [name, v] of [["x1", x1], ["y1", y1], ["x2", x2], ["y2", y2]]) {
@@ -38328,16 +38328,16 @@ var WrapMode = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/measure.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/protocol.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/style.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/anchor.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/anchor.js
 init_globals();
 function shiftAnchor(anchor, cells) {
   return {
@@ -38357,7 +38357,7 @@ function levelOf(anchor, owner2) {
   return level;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/style.js
 var ATTRIBUTE_NAMES = [
   "bold",
   "dim",
@@ -39171,7 +39171,7 @@ function anchorsEqual(a, b) {
   return a.owner === b.owner && a.row === b.row && a.col === b.col && anchorsEqual(a.inner, b.inner);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/protocol.js
 var isAscii = (text6) => /^[\x00-\x7F]*$/.test(text6);
 function drawable(options, chosen, ascii2, glyphs = String) {
   return options.asciiOnly === true && !isAscii(glyphs(chosen)) ? ascii2 : chosen;
@@ -39287,7 +39287,7 @@ function isMeasurable(obj) {
   return typeof obj === "object" && obj !== null && "measure" in obj && typeof obj.measure === "function";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/measure.js
 var Measurement = class _Measurement {
   minimum;
   maximum;
@@ -39340,7 +39340,7 @@ var Measurement = class _Measurement {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/segment.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/segment.js
 init_globals();
 var ControlType;
 (function(ControlType2) {
@@ -39928,7 +39928,7 @@ function rowClusters(pieces) {
   return out;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/animation.js
 function shownAt(animation2, t2, motion) {
   const reduced = motion.reducedMotion === true;
   const drawn = reduced ? animation2.reduced() : animation2;
@@ -40187,7 +40187,7 @@ var Animation = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/tween.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/tween.js
 init_globals();
 function tween(from, to, timing) {
   for (const [name, v] of [["from", from], ["to", to]]) {
@@ -40213,7 +40213,7 @@ function tween(from, to, timing) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 var ColorRamp = class _ColorRamp {
   ease;
   stops;
@@ -40332,7 +40332,7 @@ function turnOf(what, v) {
   return into < 1 ? into : 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/timeline.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/timeline.js
 init_globals();
 function finiteSeconds(what, seconds) {
   if (!Number.isFinite(seconds))
@@ -40441,13 +40441,13 @@ var Timeline = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/text.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/bidi.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
 init_globals();
 var BIDI_CLASSES = ["R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"];
 var JOINING_TYPES = ["R", "L", "D", "C", "T"];
@@ -42322,7 +42322,7 @@ var PRESENTATION_FORMS = [
   [1747, 64432, 64433, 0, 0]
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/bidi.js
 var REMOVED = -1;
 var MAX_DEPTH = 125;
 var MAX_OPEN_BRACKETS = 63;
@@ -42836,7 +42836,7 @@ function shaped(clusters) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/orient.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/orient.js
 init_globals();
 var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
 var THROUGH_CONTENT = pattern(/^[^]*[^\s\p{Cf}]/u);
@@ -43004,7 +43004,7 @@ function ordered(text6, direction) {
   return visualOrder(lineLevels(text6, levels, level));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/wrap.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/wrap.js
 init_globals();
 var SOFT_HYPHEN = "\xAD";
 var ZWSP = "\u200B";
@@ -43091,10 +43091,10 @@ function divideLine(text6, width, options) {
   return breaks;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/osc8.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
 init_globals();
 var utf8 = new TextEncoder();
 function fnv1a(text6) {
@@ -43105,7 +43105,7 @@ function fnv1a(text6) {
   return (hash2 >>> 0).toString(16).padStart(8, "0");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/osc8.js
 var ABORTS = "\\x18\\x1a";
 var STRING_STOPS = `\\x1b\\x07${ABORTS}\\x80-\\x9f`;
 function stripOscControls(text6) {
@@ -43118,7 +43118,7 @@ function osc8Open(url) {
 var OSC8_CLOSE = "\x1B]8;;\x1B\\";
 var OSC8 = pattern(new RegExp(`(?:\\x1b\\]|\\x9d)8;([^;${STRING_STOPS}]*);([^${STRING_STOPS}]*)(?:\\x1b\\\\|\\x07|\\x9c)`));
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/state.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/state.js
 init_globals();
 var RenderWriteError = class extends Error {
   constructor() {
@@ -43165,7 +43165,7 @@ function refuseRenderWrite(owner2) {
     throw new RenderWriteError();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/text.js
 var STRIPPED = pattern(new RegExp(controlClass((disposition) => disposition === "strip"), "u"));
 var STOOD_IN_FOR = pattern(new RegExp(controlClass((disposition) => disposition === "line-break" || disposition === "pictured"), "u"));
 function standIn(character) {
@@ -44163,7 +44163,7 @@ function clustered(draft) {
   return { text: text6, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/strip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/strip.js
 init_globals();
 var JOIN = Object.freeze({ name: "join" });
 function drawJoin(separator, left, right, context) {
@@ -44551,10 +44551,10 @@ var SEPARATOR_STYLES2 = Object.freeze({
   plain: new CellSeparator(SEPARATORS.plain, END_CAPS.flat)
 });
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/render.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/seal.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/seal.js
 init_globals();
 var LRI = "\u2066";
 var RLI = "\u2067";
@@ -44778,7 +44778,7 @@ function* contained(segments, order3) {
   yield* flush();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/render.js
 function shownOn(segment, destination) {
   const style = destination.reducedMotion ? segment.style?.reduced() : segment.style;
   return style === segment.style ? segment : new Segment(segment.text, style, segment.control);
@@ -44801,7 +44801,7 @@ function segmentsToString(segments, destination) {
   return parts.join("");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/embed.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/renderables/embed.js
 init_globals();
 function setIntoLine(text6) {
   text6.end = "";
@@ -44809,7 +44809,7 @@ function setIntoLine(text6) {
   return text6.expandTabs();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 init_globals();
 function validityOver(anyCell, shown, t2) {
   return anyCell ? validityOf(shown, t2) : NEVER_CHANGES;
@@ -45173,10 +45173,10 @@ function sameColor(a, b) {
   return a.red === b.red && a.green === b.green && a.blue === b.blue && a.alpha === b.alpha;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/core/noise.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/core/noise.js
 init_globals();
 var P = (() => {
   const base = [
@@ -45489,7 +45489,7 @@ function smoothstep(a, b, x) {
   return t2 * t2 * (3 - 2 * t2);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 var LEGIBLE = 4.5;
 var LEVELS = 96;
 var STRENGTHS = Array.from({ length: LEVELS }, (_, i) => (i + 1) / LEVELS);
@@ -46045,7 +46045,7 @@ var EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
 init_globals();
 function placeGlyphs(segments, key) {
   let index = 0;
@@ -46108,7 +46108,7 @@ function standsApart(placed3, shown) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
 init_globals();
 function blank(glyph) {
   return " ".repeat(cellLen(glyph));
@@ -46283,7 +46283,7 @@ var GLYPH_EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/frames.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/renderables/frames.js
 init_globals();
 var FrameSequence = class {
   /** Which frame is in progress when: the steps are the frames' seconds, in order. */
@@ -46337,7 +46337,7 @@ var FrameSequence = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
 init_globals();
 function renderToBlock(r, options) {
   const segments = [...Segment.settled(render(r, { ...options, justify: void 0 }))];
@@ -56881,6 +56881,7 @@ function ownedBy(ns) {
   return (name) => name === ns || name.startsWith(`${ns}.`);
 }
 var SELF = "self";
+var PLUGIN_CONTEXT = "pluginContext";
 function scopeOf(name) {
   return PLUGIN_SCOPES.find((s) => name === s || name.startsWith(`${s}.`));
 }
@@ -57483,7 +57484,7 @@ function synthesizeGroupDecls(ctx, out) {
 // src/config/loader/menu-synth.ts
 init_globals();
 
-// node_modules/.pnpm/@promptctl+go-template-js@0.12.0_patch_hash=4d789a2336304d2b6f942596354acd81d72166571c3fc8f0843be8853a5ddeba/node_modules/@promptctl/go-template-js/dist/index.js
+// node_modules/.pnpm/@promptctl+go-template-js@0.13.0_patch_hash=3847fb46eaee9b74fea720e8bebd1e93ed8b5cc0a25a2e8f23e0a48ad198685a/node_modules/@promptctl/go-template-js/dist/index.js
 init_globals();
 var TemplateError = class extends Error {
   name = "TemplateError";
@@ -58800,12 +58801,52 @@ function markLazy(fn) {
 function isLazy(fn) {
   return LAZY_FUNCS.has(fn);
 }
+var render2 = () => {
+  throw new Error("include was called outside the evaluator's dispatch");
+};
+var include = {
+  fn: render2,
+  argTypes: ["string", "value"],
+  arity: { kind: "exact" },
+  returnType: "string"
+};
+var renderFragments = () => {
+  throw new Error("includeFragments was called outside the evaluator's dispatch");
+};
+var includeFragments = {
+  ...include,
+  fn: renderFragments,
+  returnType: "value"
+};
+function includeKind(fn) {
+  if (fn.fn === render2) return "text";
+  if (fn.fn === renderFragments) return "fragments";
+}
+var captureText = /* @__PURE__ */ Symbol.for("@promptctl/go-template-js/captureText");
+function isCapturedText(value) {
+  if (typeof value !== "object" || value === null) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype !== null && Object.hasOwn(prototype, captureText);
+}
+var CapturedText = class {
+  #text;
+  constructor(text6) {
+    this.#text = text6;
+  }
+  get [captureText]() {
+    return this.#text;
+  }
+  toString() {
+    return this[captureText];
+  }
+};
 function isTruthy(value) {
   if (value === null || value === void 0) return false;
   if (value === false) return false;
   if (typeof value === "number") return value !== 0 && !Number.isNaN(value);
   if (typeof value === "bigint") return value !== 0n;
   if (typeof value === "string") return value.length > 0;
+  if (isCapturedText(value)) return value.toString().length > 0;
   if (Array.isArray(value)) return value.length > 0;
   if (value instanceof Map) return value.size > 0;
   if (value instanceof Set) return value.size > 0;
@@ -59274,12 +59315,6 @@ function isPlainObject3(value) {
   const proto = Object.getPrototypeOf(value);
   return proto === null || Object.getPrototypeOf(proto) === null;
 }
-var render2 = () => {
-  throw new Error("include was called outside the evaluator's dispatch");
-};
-function isInclude(fn) {
-  return fn.fn === render2;
-}
 var NO_MARKS = /* @__PURE__ */ new Set();
 var createMarked;
 var openMarked;
@@ -59591,6 +59626,7 @@ var Engine = class {
   fromString;
   toString;
   isT;
+  captures = /* @__PURE__ */ new WeakMap();
   funcs;
   missingKey;
   delims;
@@ -59602,7 +59638,8 @@ var Engine = class {
     this.toString = userToString ?? defaultToString;
     this.missingKey = validateMissingKey(config.missingKey);
     this.delims = validateDelims(config.delims);
-    this.isT = config.isT ?? DEFAULT_IS_T;
+    const isT = config.isT ?? DEFAULT_IS_T;
+    this.isT = (value) => !isCapturedText(value) && isT(value);
     this.emitted = config.emitted ?? ((value) => value);
     this.decided = config.decided ?? (() => {
     });
@@ -59676,7 +59713,7 @@ var Engine = class {
       case "Action":
         this.read(ctx, (reads) => {
           const value = this.evalPipe(node.pipe, scope, ctx, reads);
-          if (node.pipe.decls.length === 0) ctx.emit(this.lift(value, node.pos, ctx.source), unionMarks(reads, ctx.marks));
+          if (node.pipe.decls.length === 0) this.emitValue(value, node.pos, ctx, unionMarks(reads, ctx.marks));
         });
         return;
       case "List":
@@ -59794,11 +59831,13 @@ var Engine = class {
       });
     }
   }
-  include(registered3, name, data, pos, ctx, reads) {
+  include(kind, registered3, name, data, pos, ctx, reads) {
     const entry = this.definedEntry(name, pos, ctx);
     const parts = [];
+    const fragments = kind === "fragments" ? [] : void 0;
     const emit = (value, marks) => {
       parts.push(this.toString(value));
+      fragments?.push(value);
       for (const mark2 of marks) reads.add(mark2);
     };
     const decided = (marks) => {
@@ -59823,7 +59862,11 @@ var Engine = class {
         cause: e
       });
     }
-    return parts.join("");
+    const text6 = parts.join("");
+    if (!fragments) return text6;
+    const capture4 = new CapturedText(text6);
+    this.captures.set(capture4, fragments);
+    return capture4;
   }
   evalBlock(node, scope, ctx) {
     const dot = this.invocationDot(node.pipe, scope, ctx);
@@ -59934,7 +59977,8 @@ var Engine = class {
     }
     let result;
     try {
-      result = readCarrier(isInclude(fn) ? this.include(name, args[0], args[1], pos, ctx, reads) : fn.fn(...args), reads);
+      const kind = includeKind(fn);
+      result = readCarrier(kind !== void 0 ? this.include(kind, name, args[0], args[1], pos, ctx, reads) : fn.fn(...args), reads);
     } catch (thrown2) {
       const e = readCarrier(thrown2, reads);
       if (e instanceof TypeMismatchError) throw new TypeMismatchError(e.funcName, e.argIndex, e.expected, e.receivedSummary, pos, { source: ctx.source });
@@ -60004,6 +60048,15 @@ var Engine = class {
   readDot(scope, reads) {
     for (const mark2 of scope.dot.marks) reads.add(mark2);
     return scope.dot.value;
+  }
+  emitValue(value, pos, ctx, marks) {
+    if (isCapturedText(value)) {
+      const fragments = this.captures.get(value);
+      if (!fragments) throw new EvalError("cannot emit fragments captured by a different engine", pos, { source: ctx.source });
+      for (const fragment of fragments) ctx.emit(fragment, marks);
+      return;
+    }
+    ctx.emit(this.lift(value, pos, ctx.source), marks);
   }
   lift(value, pos, source) {
     if (value === null || value === void 0) return this.fromString("<no value>");
@@ -61124,16 +61177,7 @@ function sprigDatetimeIn(clock, timeZone, parts, parseString) {
   };
 }
 function empty(value) {
-  if (value === null || value === void 0) return true;
-  if (value === false) return true;
-  if (typeof value === "number") return value === 0 || Number.isNaN(value);
-  if (typeof value === "bigint") return value === 0n;
-  if (typeof value === "string") return value.length === 0;
-  if (Array.isArray(value)) return value.length === 0;
-  if (value instanceof Map) return value.size === 0;
-  if (value instanceof Set) return value.size === 0;
-  if (typeof value === "object") return Object.keys(value).length === 0;
-  return false;
+  return !isTruthy(value);
 }
 function coalesce(...values2) {
   for (const v of values2) if (!empty(v)) return v;
@@ -62846,6 +62890,8 @@ function* templateBlocks(template) {
     }
     if (i >= template.length) return;
     yield {
+      open: open2,
+      after: i + 2,
       text: block,
       at: (index) => {
         let [from, to] = spans[0];
@@ -62858,71 +62904,203 @@ function* templateBlocks(template) {
 }
 var PATH = `${IDENTIFIER_TOKEN}(?:\\.${IDENTIFIER_TOKEN})*`;
 var OPERAND_RE = new RegExp(
-  `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)]|$)`
+  `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)|]|$)`
 );
 function operandAt(text6, dot, root) {
-  const m = OPERAND_RE.exec(text6.trimStart());
+  const input = text6.trimStart();
+  const wrapped2 = /^(\(\s*)+([^() |]+)(?:\s*\))+(?=[\s)|]|$)/.exec(input);
+  const path34 = wrapped2 ? wrapped2[2] : input;
+  const m = OPERAND_RE.exec(path34);
   if (m === null) return null;
   const [base, field] = m[1] !== void 0 ? [root, m[2]] : [dot, m[3]];
   if (base === null) return null;
   return field === void 0 ? base : `${base}${field}.`;
 }
 var KEYWORD_RE = /^(\w+)\b\s*([\s\S]*)$/;
-function* scopedBlocks(template, root) {
-  const stack = [root];
+var codeOf = (block) => block.text.replace(/^-(?=\s)|(?<=\s)-$/g, "").trim();
+var PROJECTED_SCOPE_RE = new RegExp(`\\(${PLUGIN_CONTEXT} ([.$][\\w.$]*) $`);
+function analysisCode(code, dot, root) {
+  if (!code.includes(PLUGIN_CONTEXT)) return code;
+  let end = 0;
+  let result = "";
+  for (const literal of code.matchAll(STRING_LITERAL_RE)) {
+    const prefix2 = code.slice(end, literal.index);
+    const match = PROJECTED_SCOPE_RE.exec(prefix2);
+    const after = literal.index + literal[0].length;
+    if (match && code.startsWith(").self", after)) {
+      const receiver = match[1];
+      const base = operandAt(receiver, dot, root);
+      const field = base === "" ? literalName(literal[0]) : "self";
+      result += prefix2.slice(0, match.index) + (receiver === "." ? "." : receiver + ".") + field;
+      end = after + ").self".length;
+    } else {
+      result += prefix2 + literal[0];
+      end = after;
+    }
+  }
+  return result + code.slice(end);
+}
+var VARIABLE_OR_LITERAL = new RegExp(
+  `${STRING_LITERAL_RE.source}|\\$${IDENTIFIER_TOKEN}`,
+  "g"
+);
+function expandAliases(code, aliases, root) {
+  if (aliases.size === 0 || root === null) return code;
+  return code.replace(VARIABLE_OR_LITERAL, (token) => {
+    const at = aliases.get(token);
+    if (at == null || !at.startsWith(root)) return token;
+    const field = at.slice(root.length).replace(/\.$/, "");
+    return field ? `$.${field}` : "$";
+  });
+}
+function* scopedBlocks(template, root, named2 = false) {
+  const stack = [{ dot: root, named: named2, aliases: /* @__PURE__ */ new Map() }];
   for (const block of templateBlocks(template)) {
-    const code = block.text.replace(/^-(?=\s)/, "").trim();
-    const [, keyword = "", rest2 = ""] = KEYWORD_RE.exec(code) ?? [];
     const top = stack[stack.length - 1];
-    const outer = stack.length > 1 ? stack[stack.length - 2] : top;
+    const raw = codeOf(block);
+    const [, keyword = ""] = KEYWORD_RE.exec(raw) ?? [];
     if (keyword === "end") {
       if (stack.length > 1) stack.pop();
       continue;
     }
+    const outer = stack[stack.length - 2] ?? top;
+    const frame2 = keyword === "else" ? outer : top;
+    const dot = frame2.dot;
+    const expand = (code2) => expandAliases(code2, frame2.aliases, root);
+    const code = analysisCode(expand(raw), dot, root);
+    const rest2 = KEYWORD_RE.exec(code)?.[2] ?? "";
+    const withValue = rest2.replace(/^\$\w+\s*(?::=|=)\s*/, "");
+    yield { code, dot, block, named: frame2.named };
     if (keyword === "else") {
-      yield { code, dot: outer, block };
       const chained = /^with\b([\s\S]*)$/.exec(rest2);
-      stack[stack.length - 1] = chained === null ? outer : operandAt(chained[1], outer, root);
+      top.dot = chained === null ? dot : operandAt(chained[1], dot, root);
+      top.aliases = new Map(outer.aliases);
       continue;
     }
-    yield { code, dot: top, block };
-    if (keyword === "if") stack.push(top);
-    if (keyword === "with") stack.push(operandAt(rest2, top, root));
-    if (keyword === "range" || keyword === "define" || keyword === "block")
-      stack.push(null);
+    if (["if", "with", "range", "define", "block"].includes(keyword)) {
+      const definition = keyword === "define" || keyword === "block";
+      stack.push({
+        dot: keyword === "with" ? operandAt(withValue, dot, root) : keyword === "if" ? dot : null,
+        named: frame2.named || definition,
+        aliases: definition ? /* @__PURE__ */ new Map() : new Map(frame2.aliases)
+      });
+    }
+    const binding = /^(?:if\s+|with\s+|range\s+)?(\$\w+)\s*(:=|=)\s*([\s\S]+)$/.exec(raw);
+    if (binding) {
+      const [, name, op, value] = binding;
+      const target = stack[stack.length - 1];
+      if (op === "=") for (const scope of stack) scope.aliases.delete(name);
+      const path34 = expand(value).trim();
+      const single = /^[()\s]*[.$][.\w$]*[()\s]*$/.test(path34);
+      target.aliases.set(
+        name,
+        keyword !== "range" && single ? operandAt(path34, dot, root) : null
+      );
+    }
   }
 }
-var TEMPLATE_KEYWORD_RE = /(?<![.$])\btemplate\s+$/;
+function literalName(spelling) {
+  if (spelling[0] === "`" || !spelling.includes("\\"))
+    return spelling.slice(1, -1);
+  return SYNTAX_ENGINE.parse(
+    `{{ include ${spelling} . }}`
+  ).referencedCalls()[0].args[0];
+}
+var HELPER_KEYWORD_RE = /(?<![.$])\b(template|include)\s+$/;
+var PIPED_PATH_RE = new RegExp(
+  `(?:^|\\(|:=|=|\\b(?:if|with|range)\\s+)\\s*(?:\\(\\s*)*((?:\\$?\\.(?:${PATH})?|\\$))(?:\\s*\\))*\\s*\\|\\s*$`
+);
 function* helperCalls(code, dot, root) {
   let cursor = 0;
-  for (const s of [...code.matchAll(STRING_LITERAL_RE)]) {
-    const end = s.index + s[0].length;
-    if (TEMPLATE_KEYWORD_RE.test(code.slice(cursor, s.index))) {
+  for (const s of code.matchAll(STRING_LITERAL_RE)) {
+    const prefix2 = code.slice(cursor, s.index);
+    const keyword = HELPER_KEYWORD_RE.exec(prefix2);
+    if (keyword !== null) {
+      const after = code.slice(s.index + s[0].length).trimStart();
+      const fromPipe = keyword[1] === "include" && /^(?:$|[)|])/.test(after);
+      const data = fromPipe ? PIPED_PATH_RE.exec(code.slice(0, cursor + keyword.index))?.[1] ?? "" : after;
       yield {
-        name: s[0].slice(1, -1),
-        at: operandAt(code.slice(end), dot, root),
+        capture: keyword[1] === "include",
+        name: literalName(s[0]),
+        spelling: s[0],
+        at: operandAt(data, dot, root),
         index: s.index
       };
     }
-    cursor = end;
+    cursor = s.index + s[0].length;
   }
 }
-function* callGraphBlocks(template, helpers) {
+function declaredBodies(template) {
+  const bodies = /* @__PURE__ */ new Map();
+  if (!template.includes("define")) return { entry: template, bodies };
+  let current = { entry: "", start: 0 };
+  const stack = [];
+  for (const block of templateBlocks(template)) {
+    const [, keyword, rest2] = KEYWORD_RE.exec(codeOf(block)) ?? [];
+    if (keyword === "end") {
+      const closed2 = stack.pop();
+      if (closed2) {
+        bodies.set(
+          closed2.name,
+          current.entry + template.slice(current.start, block.open)
+        );
+        current = closed2.parent;
+        current.start = block.after;
+      }
+    } else if (keyword === "define") {
+      const literal = rest2?.match(STRING_LITERAL_RE)?.[0];
+      if (!literal) continue;
+      current.entry += template.slice(current.start, block.open);
+      stack.push({ name: literalName(literal), parent: current });
+      current = { entry: "", start: block.after };
+    } else if (keyword === "range" || keyword === "if" || keyword === "with" || keyword === "block") {
+      stack.push(null);
+    }
+  }
+  return { entry: current.entry + template.slice(current.start), bodies };
+}
+var inheritedBodies = /* @__PURE__ */ new WeakMap();
+function bodiesOf(helpers) {
+  const known = inheritedBodies.get(helpers);
+  if (known) return known;
+  const bodies = /* @__PURE__ */ new Map();
+  for (const [name, source] of Object.entries(helpers)) {
+    const split4 = declaredBodies(source);
+    bodies.set(name, split4.entry);
+    for (const [nested, body] of split4.bodies) bodies.set(nested, body);
+  }
+  inheritedBodies.set(helpers, bodies);
+  return bodies;
+}
+function* callGraphBlocks(template, helpers, possibleEntries = []) {
   const walked = /* @__PURE__ */ new Set();
-  function* walk3(src, root, via, chain) {
+  const local = declaredBodies(template);
+  const shared = bodiesOf(helpers);
+  function* walk3(src, root, via, chain, unknownCapture = false) {
     for (const { code, dot } of [...scopedBlocks(src, root)]) {
-      yield { code, dot, root, via };
+      yield { code, dot, root, via, unknownCapture };
       for (const call of [...helperCalls(code, dot, root)]) {
-        const body = Object.hasOwn(helpers, call.name) ? helpers[call.name] : void 0;
-        const key = `${call.name}\0${call.at ?? "\0"}`;
+        const body = local.bodies.get(call.name) ?? shared.get(call.name);
+        const uncertain = unknownCapture || call.capture && call.at === null;
+        const key = `${call.name}\0${call.at ?? "\0"}\0${uncertain}`;
         if (body === void 0 || chain.has(call.name) || walked.has(key))
           continue;
         walked.add(key);
-        yield* walk3(body, call.at, call.name, /* @__PURE__ */ new Set([...chain, call.name]));
+        yield* walk3(
+          body,
+          call.at,
+          call.name,
+          /* @__PURE__ */ new Set([...chain, call.name]),
+          uncertain
+        );
       }
     }
   }
-  yield* walk3(template, "", null, /* @__PURE__ */ new Set());
+  yield* walk3(local.entry, "", null, /* @__PURE__ */ new Set());
+  for (const name of possibleEntries) {
+    const body = local.bodies.get(name) ?? shared.get(name);
+    if (body !== void 0) yield* walk3(body, null, name, /* @__PURE__ */ new Set([name]));
+  }
 }
 function perTemplate(answer2) {
   const answers = /* @__PURE__ */ new Map();
@@ -63019,36 +63197,75 @@ function templateFunctions(template, helpers) {
   }
   return called2;
 }
-function templateHelperCalls(template, helpers) {
-  const called2 = /* @__PURE__ */ new Set();
-  for (const { code, dot, root } of callGraph(template, helpers)) {
+function includesComputedName(template, helpers) {
+  return callGraph(template, helpers).some(
+    ({ code }) => /(?<![\w.$])include\b(?!\s*"")/.test(code.replace(STRING_LITERAL_RE, '""'))
+  );
+}
+function possibleCaptureReads(template, helpers) {
+  return callGraph(template, helpers).flatMap(
+    (block) => block.unknownCapture && (block.dot === null || block.root === null) ? [
+      ...dotRefs({
+        ...block,
+        dot: block.dot === null ? "" : null,
+        root: block.root === null ? "" : null
+      })
+    ] : []
+  );
+}
+function templateHelperCalls(template, helpers, possibleEntries = []) {
+  const called2 = new Set(possibleEntries);
+  const blocks = possibleEntries.length ? callGraphBlocks(template, helpers, possibleEntries) : callGraph(template, helpers);
+  for (const { code, dot, root } of blocks) {
     for (const { name } of helperCalls(code, dot, root)) called2.add(name);
   }
   return called2;
 }
-var SELF_REF_RE = (self2) => new RegExp(`(?<![A-Za-z0-9_)$])(\\$?)\\.${self2}(?![A-Za-z0-9_])`, "g");
-function bindSelf(template, self2, ns) {
+var SELF_REF_RE = (self2) => new RegExp(
+  `(?<![A-Za-z0-9_)$])(\\$(?:${IDENTIFIER_TOKEN})?)?\\.${self2}(?![A-Za-z0-9_])`,
+  "g"
+);
+function bindSelf(template, self2, ns, namedBody = false) {
   const refRe = SELF_REF_RE(self2);
   const named2 = ownedBy(self2);
-  const starts = [];
-  for (const { dot, block } of scopedBlocks(template, "")) {
+  const edits = /* @__PURE__ */ new Map();
+  for (const { dot, block, named: inDefinition } of scopedBlocks(
+    template,
+    "",
+    namedBody
+  )) {
     const code = block.text.replace(
       STRING_LITERAL_RE,
       (s) => " ".repeat(s.length)
     );
     for (const r of code.matchAll(refRe)) {
       const base = r[1] === "$" ? "" : dot;
-      if (base === "") starts.push(block.at(r.index + r[1].length + 1));
+      if (inDefinition || r[1] && r[1] !== "$") {
+        const receiver = r[1] || ".";
+        edits.set(block.at(r.index), {
+          length: r[0].length,
+          value: `(${PLUGIN_CONTEXT} ${receiver} ${JSON.stringify(ns)}).self`
+        });
+      } else if (base === "")
+        edits.set(block.at(r.index + (r[1]?.length ?? 0) + 1), {
+          length: self2.length,
+          value: ns
+        });
     }
-    for (const { name, index } of [
-      ...helperCalls(block.text, dot, ""),
-      ...actionBindings(block.text)
-    ]) {
-      if (named2(name)) starts.push(block.at(index + 1));
+    for (const { name, index, spelling } of helperCalls(block.text, dot, "")) {
+      if (named2(name))
+        edits.set(block.at(index), {
+          length: spelling.length,
+          value: JSON.stringify(ns + name.slice(self2.length))
+        });
+    }
+    for (const { name, index } of actionBindings(block.text)) {
+      if (named2(name))
+        edits.set(block.at(index + 1), { length: self2.length, value: ns });
     }
   }
-  return [...new Set(starts)].sort((a, b) => b - a).reduce(
-    (t2, start) => t2.slice(0, start) + ns + t2.slice(start + self2.length),
+  return [...edits].sort(([a], [b]) => b - a).reduce(
+    (text6, [at, edit]) => text6.slice(0, at) + edit.value + text6.slice(at + edit.length),
     template
   );
 }
@@ -65310,13 +65527,82 @@ init_globals();
 // src/template-engine/engine.ts
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// src/template-engine/scope.ts
+init_globals();
+function buildScope(store) {
+  const names = new Set(store.names());
+  return makeProxy(store, names, "");
+}
+var BAR_ROOT = /* @__PURE__ */ Symbol("Candybar template root");
+function pluginContext(data, namespace) {
+  if (typeof data !== "object" || data === null || !(BAR_ROOT in data))
+    return data;
+  const [scope, plugin] = namespace.split(".");
+  const plugins2 = Reflect.get(data, scope);
+  return typeof plugins2 === "object" && plugins2 !== null && plugin in plugins2 ? { self: Reflect.get(plugins2, plugin) } : {};
+}
+function makeProxy(store, names, prefix2) {
+  return new Proxy(/* @__PURE__ */ Object.create(null), {
+    has(_, key) {
+      if (key === BAR_ROOT) return prefix2 === "";
+      if (typeof key !== "string") return false;
+      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
+      if (names.has(fullKey)) return !absentDocument(store, fullKey);
+      const nsPrefix = `${fullKey}.`;
+      for (const n of names) {
+        if (n.startsWith(nsPrefix)) return true;
+      }
+      return false;
+    },
+    get(_, key) {
+      if (typeof key !== "string") return void 0;
+      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
+      if (names.has(fullKey)) {
+        if (store.getKind(fullKey) !== "document") return store.read(fullKey);
+        const doc = store.readDocument(fullKey);
+        return doc.kind === "absent" ? void 0 : unwrapDocument(fullKey, doc);
+      }
+      const nsPrefix = `${fullKey}.`;
+      for (const n of names) {
+        if (n.startsWith(nsPrefix)) {
+          return makeProxy(store, names, fullKey);
+        }
+      }
+      return void 0;
+    }
+  });
+}
+function placementScope(scope, settings) {
+  return new Proxy(scope, {
+    has: (target, key) => key === "settings" || Reflect.has(target, key),
+    get: (target, key) => key === "settings" ? settings : Reflect.get(target, key)
+  });
+}
+function absentDocument(store, name) {
+  return store.getKind(name) === "document" && store.readDocument(name).kind === "absent";
+}
+function unwrapDocument(name, doc) {
+  switch (doc.kind) {
+    case "ok":
+      return doc.value;
+    case "pending":
+      throw new PendingValueError(
+        name,
+        doc.why,
+        `variable "${name}" has no value yet: its source has not completed a scan`
+      );
+    case "failed":
+      throw new Error(`variable "${name}": ${doc.reason}`);
+  }
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
 init_globals();
 function applyStyleToFragment(child, style) {
   const fragment = asFragment(child);
@@ -65331,7 +65617,7 @@ function asFragment(child) {
   return child;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 function attrFunc(style) {
   return {
     fn: ((child) => applyStyleToFragment(child, style)),
@@ -65395,7 +65681,7 @@ function richTextStyleFuncs() {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
 init_globals();
 function asColor(value, func) {
   let color;
@@ -65471,7 +65757,7 @@ function colorFuncs(drawnAt = () => DRAWN_AT_TRUECOLOR) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
 init_globals();
 function colorStops(tail, palette) {
   if (tail.length % 2 !== 0) {
@@ -65514,7 +65800,7 @@ function paletteFuncs(getPalette, place = {}) {
   return { color: colorFunc2, ramp: rampFunc, textOn: textOnFunc };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
 init_globals();
 var ValidityMark = class {
   validity;
@@ -65639,7 +65925,7 @@ function withAnimation(config, frame2, options = {}) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_56cedcf7b453074a3d7e902175fd70b8/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_c01fe6d382f3cd2491b189de83e1834c/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 function richTextFuncs(drawnAt) {
   return { ...richTextStyleFuncs(), ...colorFuncs(drawnAt) };
 }
@@ -76955,6 +77241,12 @@ function createCcCandybarEngine(opts) {
     // depend on MissingFieldError to drive varDefault / defaultEmptyValue.
     missingKey: "error",
     funcs: {
+      include: includeFragments,
+      [PLUGIN_CONTEXT]: {
+        fn: pluginContext,
+        argTypes: ["value", "string"],
+        arity: { kind: "exact" }
+      },
       ...sprigDefaults(),
       ...sprigStrings(),
       ...sprigLists(),
@@ -77040,7 +77332,17 @@ function valueReads({ names, helpers, actions }) {
       field: "cache.depends_on"
     })) : []
   ];
-  return { ofTemplate, calls, ofVariable };
+  return {
+    ofTemplate,
+    calls,
+    ofVariable,
+    possibleCaptureReads: perTemplate(
+      (template) => texts(template).flatMap((text6) => possibleCaptureReads(text6, helpers))
+    ),
+    includesComputedName: perTemplate(
+      (template) => texts(template).some((text6) => includesComputedName(text6, helpers))
+    )
+  };
 }
 function payloadPathOf(name, decl) {
   switch (decl.kind) {
@@ -77068,6 +77370,14 @@ function valueReadsOf(config) {
 
 // src/config/loader/projections.ts
 function instantRead(template, basis) {
+  if (basis.reads.includesComputedName(template))
+    return "includes a computed template name";
+  for (const read3 of basis.reads.possibleCaptureReads(template)) {
+    for (const name of basis.projections.keys()) {
+      if (name === read3 || name.endsWith(`.${read3}`) || read3.startsWith(`${name}.`))
+        return `includes a computed scope that may read "${name}"`;
+    }
+  }
   for (const name of basis.reads.calls(template)) {
     if (basis.clock.has(name)) return `calls "${name}"`;
   }
@@ -77609,6 +77919,7 @@ function fragmentOf(file, { dir, storage }, id2, { source, json: json2 }, { chec
 }
 function boundToSelf(ns, fragment) {
   const bind3 = (template) => bindSelf(template, SELF, ns);
+  const bindBody = (body) => bindSelf(body, SELF, ns, true);
   const named2 = (name) => ownedBy(SELF)(name) ? `${ns}${name.slice(SELF.length)}` : name;
   const each = (table, f) => Object.fromEntries(
     Object.entries(table ?? {}).map(([name, value]) => [name, f(value)])
@@ -77630,7 +77941,7 @@ function boundToSelf(ns, fragment) {
       // template/bg/fg/when — `self` binds inside one exactly as it does
       // there (candybar-templates-zh8b.53s).
       ...seg2.partials !== void 0 && {
-        partials: each(seg2.partials, bind3)
+        partials: each(seg2.partials, bindBody)
       },
       ...seg2.vars !== void 0 && {
         vars: each(
@@ -77639,7 +77950,7 @@ function boundToSelf(ns, fragment) {
         )
       }
     })),
-    helpers: each(fragment.helpers, bind3),
+    helpers: each(fragment.helpers, bindBody),
     actions: each(
       fragment.actions,
       (a) => mapActionNames(mapActionTemplates(a, bind3), named2)
@@ -80293,7 +80604,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
     activity: {
       group: "activity",
       description: "What Claude is doing: the slash command that opened the turn, the in-progress todo, and the tools in flight.",
-      template: '{{ if .activity.command }} \u2318 {{ .activity.command }}{{ end }}{{ if .activity.todo.total }}{{ if .activity.todo.active }} \u2610 {{ .activity.todo.position }}/{{ .activity.todo.total }} {{ abbrev 32 .activity.todo.active }}{{ else }} \u2611 {{ .activity.todo.completed }}/{{ .activity.todo.total }}{{ end }}{{ end }}{{ if .activity.tool.running }} \u27F3 {{ template "formatToolTally" .activity.tool.running }}{{ end }}{{ if .activity.tool.done }} \u2713 {{ template "formatToolTally" .activity.tool.done }}{{ end }} ',
+      template: '{{ if .activity.command }} \u2318 {{ .activity.command }}{{ end }}{{ if .activity.todo.total }}{{ if .activity.todo.active }} \u2610 {{ .activity.todo.position }}/{{ .activity.todo.total }} {{ abbrev 32 .activity.todo.active }}{{ else }} \u2611 {{ .activity.todo.completed }}/{{ .activity.todo.total }}{{ end }}{{ end }}{{ with include "formatToolTally" .activity.tool.running }} \u27F3 {{ . }}{{ end }}{{ with include "formatToolTally" .activity.tool.done }} \u2713 {{ . }}{{ end }} ',
       // Boolean arms, for the reason spelled on `metrics` above: a `when` is
       // hidden only by the literal text "false".
       when: '{{ or (ne .activity.command "") (gt .activity.todo.total 0) (ne .activity.tool.running "") (ne .activity.tool.done "") }}'
@@ -80781,8 +81092,9 @@ var RAW_DEFAULT_DSL_CONFIG = {
     gitRepo: '{{ if and .settings.repo (ne .git.repoName "") }} {{ .git.repoName }}{{ end }}',
     gitOperation: '{{ if and .settings.operation (ne .git.operation "") }} [{{ .git.operation }}]{{ end }}',
     gitSha: '{{ if and .settings.sha (ne .git.sha "") }} {{ .git.sha }}{{ end }}',
-    gitFlags: '{{ if and .settings.flags (or (gt .git.staged 0) (gt .git.unstaged 0) (gt .git.untracked 0) (gt .git.conflicts 0)) }} {{ if gt .git.staged 0 }}{{ template "gitPaint" (dict "color" .git.color.staged "text" "S") }}{{ end }}{{ if gt .git.unstaged 0 }}{{ template "gitPaint" (dict "color" .git.color.unstaged "text" "U") }}{{ end }}{{ if gt .git.untracked 0 }}{{ template "gitPaint" (dict "color" .git.color.untracked "text" "?") }}{{ end }}{{ if gt .git.conflicts 0 }}{{ template "gitPaint" (dict "color" .git.color.conflicts "text" (printf "!%v" .git.conflicts)) }}{{ end }}{{ end }}',
-    gitAheadBehind: '{{ if and .settings.aheadBehind (or (gt .git.ahead 0) (gt .git.behind 0)) }} {{ if gt .git.ahead 0 }}{{ template "gitPaint" (dict "color" .git.color.ahead "text" (printf "+%v" .git.ahead)) }}{{ end }}{{ if and (gt .git.ahead 0) (gt .git.behind 0) }}/{{ end }}{{ if gt .git.behind 0 }}{{ template "gitPaint" (dict "color" .git.color.behind "text" (printf "-%v" .git.behind)) }}{{ end }}{{ end }}',
+    gitFlags: '{{ if .settings.flags }}{{ with include "gitFlagTokens" . }} {{ . }}{{ end }}{{ end }}',
+    gitFlagTokens: '{{ if gt .git.staged 0 }}{{ template "gitPaint" (dict "color" .git.color.staged "text" "S") }}{{ end }}{{ if gt .git.unstaged 0 }}{{ template "gitPaint" (dict "color" .git.color.unstaged "text" "U") }}{{ end }}{{ if gt .git.untracked 0 }}{{ template "gitPaint" (dict "color" .git.color.untracked "text" "?") }}{{ end }}{{ if gt .git.conflicts 0 }}{{ template "gitPaint" (dict "color" .git.color.conflicts "text" (printf "!%v" .git.conflicts)) }}{{ end }}',
+    gitAheadBehind: '{{ if .settings.aheadBehind }}{{ $ahead := and (gt .git.ahead 0) (include "gitPaint" (dict "color" .git.color.ahead "text" (printf "+%v" .git.ahead))) }}{{ $behind := and (gt .git.behind 0) (include "gitPaint" (dict "color" .git.color.behind "text" (printf "-%v" .git.behind))) }}{{ with $ahead }} {{ . }}{{ end }}{{ with $behind }}{{ if $ahead }}/{{ else }} {{ end }}{{ . }}{{ end }}{{ end }}',
     gitUpstream: '{{ if and .settings.upstream (ne .git.upstream "") }} [{{ .git.upstream }}{{ template "gitAheadBehind" . }}]{{ end }}',
     gitStash: '{{ if and .settings.stash (gt .git.stash 0) }} {{ template "gitPaint" (dict "color" .git.color.stash "text" (printf "(%v stashed)" .git.stash)) }}{{ end }}',
     gitAge: '{{ $age := .git.timeSinceCommit }}{{ if and .settings.age (gt $age 0) }} \u25F7 {{ template "formatTimeSince" $age }}{{ end }}',
@@ -80801,10 +81113,9 @@ var RAW_DEFAULT_DSL_CONFIG = {
     // multiplier, so the common case reads as a plain tool name.
     // [LAW:one-source-of-truth] ONE helper for both fields, because the payload
     // gives them one shape; a second spelling would be a second policy for
-    // "how a tool tally reads". The caller must gate on the value being
-    // non-empty — an empty tally is absent in the payload, and `splitList` on ""
-    // yields one positionless member.
-    formatToolTally: '{{ $names := splitList "," . }}{{ range $i, $pair := $names }}{{ if lt $i 2 }}{{ if $i }} {{ end }}{{ $kv := splitList ":" $pair }}{{ index $kv 0 }}{{ if ne (index $kv 1) "1" }}\xD7{{ index $kv 1 }}{{ end }}{{ end }}{{ end }}{{ if gt (len $names) 2 }} +{{ sub (len $names) 2 }}{{ end }}',
+    // "how a tool tally reads". An empty tally emits nothing so its caller
+    // can decide whether to prefix the formatted result.
+    formatToolTally: '{{ with . }}{{ $names := splitList "," . }}{{ range $i, $pair := $names }}{{ if lt $i 2 }}{{ if $i }} {{ end }}{{ $kv := splitList ":" $pair }}{{ index $kv 0 }}{{ if ne (index $kv 1) "1" }}\xD7{{ index $kv 1 }}{{ end }}{{ end }}{{ end }}{{ if gt (len $names) 2 }} +{{ sub (len $names) 2 }}{{ end }}{{ end }}',
     // Burn rate: "$X.XX/hr" when projectable, "—/hr" otherwise. The daemon
     // emits -1 (a structurally-impossible rate) for not-projectable, so the
     // branch reads a VALUE, never a hidden control-flow flag. Reuses formatCost
@@ -81602,6 +81913,68 @@ var PresentedFrames = class {
 // src/dsl/render.ts
 init_globals();
 
+// src/config/loader/template-scope.ts
+init_globals();
+function literalIncludes(template) {
+  return template.referencedCalls().flatMap(
+    (call) => call.name === "include" && typeof call.args[0] === "string" ? [call.args[0]] : []
+  );
+}
+function compileHelpers(bodies, errorPath, inherit) {
+  let defines = inherit?.defines ?? Defines.EMPTY;
+  const includes3 = new Map(inherit?.literalIncludes);
+  for (const [name, body] of Object.entries(bodies)) {
+    try {
+      const parsed2 = SYNTAX_ENGINE.parse(
+        `{{ define "${name}" }}${body}{{ end }}`,
+        defines
+      );
+      defines = parsed2.defines();
+      const names = literalIncludes(parsed2);
+      if (names.length)
+        includes3.set(name, { path: `${errorPath}.${name}`, names });
+    } catch (e) {
+      throw new Error(
+        `Template parse error in ${errorPath}.${name}: ${e.message}`,
+        { cause: e }
+      );
+    }
+  }
+  return {
+    defines,
+    localNames: inherit ? Object.keys(bodies) : [],
+    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
+    literalIncludes: includes3
+  };
+}
+var sharedScopes = /* @__PURE__ */ new WeakMap();
+function sharedHelpers(bodies) {
+  const known = sharedScopes.get(bodies);
+  if (known) return known;
+  const scope = compileHelpers(bodies, "helpers");
+  sharedScopes.set(bodies, scope);
+  return scope;
+}
+function parseInScope(engine, src, scope) {
+  const parsed2 = engine.parse(src, scope?.defines);
+  const defines = parsed2.defines();
+  const check = (names, via) => {
+    for (const name of names) {
+      if (!defines.has(name))
+        throw new Error(`include: template "${name}" is not defined${via}`);
+    }
+  };
+  check(literalIncludes(parsed2), "");
+  if (scope?.literalIncludes.size) {
+    const candidates = includesComputedName(src, scope.bodies) ? scope.localNames : [];
+    for (const name of templateHelperCalls(src, scope.bodies, candidates)) {
+      const called2 = scope.literalIncludes.get(name);
+      if (called2) check(called2.names, ` in ${called2.path}`);
+    }
+  }
+  return parsed2;
+}
+
 // src/config/shell-env.ts
 init_globals();
 var SHELL_BASE_ENV = [
@@ -82101,66 +82474,6 @@ var VariableStore = class {
     runInAction(() => this.nodes.set(name, node));
   }
 };
-
-// src/template-engine/scope.ts
-init_globals();
-function buildScope(store) {
-  const names = new Set(store.names());
-  return makeProxy(store, names, "");
-}
-function makeProxy(store, names, prefix2) {
-  return new Proxy(/* @__PURE__ */ Object.create(null), {
-    has(_, key) {
-      if (typeof key !== "string") return false;
-      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
-      if (names.has(fullKey)) return !absentDocument(store, fullKey);
-      const nsPrefix = `${fullKey}.`;
-      for (const n of names) {
-        if (n.startsWith(nsPrefix)) return true;
-      }
-      return false;
-    },
-    get(_, key) {
-      if (typeof key !== "string") return void 0;
-      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
-      if (names.has(fullKey)) {
-        if (store.getKind(fullKey) !== "document") return store.read(fullKey);
-        const doc = store.readDocument(fullKey);
-        return doc.kind === "absent" ? void 0 : unwrapDocument(fullKey, doc);
-      }
-      const nsPrefix = `${fullKey}.`;
-      for (const n of names) {
-        if (n.startsWith(nsPrefix)) {
-          return makeProxy(store, names, fullKey);
-        }
-      }
-      return void 0;
-    }
-  });
-}
-function placementScope(scope, settings) {
-  return new Proxy(scope, {
-    has: (target, key) => key === "settings" || Reflect.has(target, key),
-    get: (target, key) => key === "settings" ? settings : Reflect.get(target, key)
-  });
-}
-function absentDocument(store, name) {
-  return store.getKind(name) === "document" && store.readDocument(name).kind === "absent";
-}
-function unwrapDocument(name, doc) {
-  switch (doc.kind) {
-    case "ok":
-      return doc.value;
-    case "pending":
-      throw new PendingValueError(
-        name,
-        doc.why,
-        `variable "${name}" has no value yet: its source has not completed a scan`
-      );
-    case "failed":
-      throw new Error(`variable "${name}": ${doc.reason}`);
-  }
-}
 
 // src/facts/source-identity.ts
 init_globals();
@@ -82745,7 +83058,7 @@ var SourceRegistry = class _SourceRegistry {
   // (one that reads the instant: src/config/loader/projections.ts) is derived
   // again by every read, at the draw in progress.
   declareTemplate(name, template, opts) {
-    const parsedTpl = this.engine.parse(template);
+    const parsedTpl = parseInScope(this.engine, template, opts.helpers);
     this.declareDerived(
       name,
       opts.type,
@@ -82910,7 +83223,11 @@ var SourceRegistry = class _SourceRegistry {
       case "watch_file":
         return () => ok({ kind: "watch_file", path: policy.path });
       case "key": {
-        const parsedKey = this.engine.parse(policy.template);
+        const parsedKey = parseInScope(
+          this.engine,
+          policy.template,
+          policy.helpers
+        );
         return this.answeredUnder(name, () => {
           try {
             return ok(
@@ -86269,14 +86586,14 @@ function decoratedStyles(ref, node, palette, region, drawnAt) {
 }
 
 // src/dsl/render.ts
-function toCachePolicy(cache2) {
+function toCachePolicy(cache2, helpers) {
   if ("ttl" in cache2)
     return { kind: "ttl", durationMs: parseDuration(cache2.ttl) };
   if ("watch_file" in cache2)
     return { kind: "watch_file", path: cache2.watch_file };
   if ("depends_on" in cache2)
     return { kind: "depends_on", varNames: cache2.depends_on };
-  if ("key" in cache2) return { kind: "key", template: cache2.key };
+  if ("key" in cache2) return { kind: "key", template: cache2.key, helpers };
   if ("never" in cache2) return { kind: "never" };
   throw new Error(
     `Unknown CacheDecl discriminator \u2014 loader invariant violated: ${JSON.stringify(cache2)}`
@@ -86296,7 +86613,7 @@ function toSourceParse(parse3, dflt) {
       return { kind: "text", default: dflt };
   }
 }
-function declareOne(registry2, name, decl, cwd2, derivation) {
+function declareOne(registry2, name, decl, cwd2, derivation, helpers) {
   switch (decl.kind) {
     case "literal":
       registry2.declareLiteral(name, decl.value);
@@ -86325,7 +86642,7 @@ function declareOne(registry2, name, decl, cwd2, derivation) {
     case "file":
       registry2.declareFile(name, decl.path, {
         readMode: decl.readMode,
-        cache: toCachePolicy(decl.cache),
+        cache: toCachePolicy(decl.cache, helpers),
         parse: toSourceParse(decl.parse, decl.default)
       });
       break;
@@ -86333,12 +86650,13 @@ function declareOne(registry2, name, decl, cwd2, derivation) {
       registry2.declareShell(name, decl.command, {
         cwd: cwd2,
         env: shellEnvOf(decl.env),
-        cache: toCachePolicy(decl.cache),
+        cache: toCachePolicy(decl.cache, helpers),
         parse: toSourceParse(decl.parse, decl.default)
       });
       break;
     case "template":
       registry2.declareTemplate(name, decl.template, {
+        helpers,
         type: decl.type,
         varDefault: decl.default,
         derivation
@@ -86367,20 +86685,6 @@ function declareOne(registry2, name, decl, cwd2, derivation) {
       break;
     }
   }
-}
-function compileHelpers(engine, bodies, errorPath, inherit = Defines.EMPTY) {
-  let defines = inherit;
-  for (const [name, body] of Object.entries(bodies)) {
-    try {
-      defines = engine.parse(`{{ define "${name}" }}${body}{{ end }}`, defines).defines();
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${errorPath}.${name}: ${e.message}`,
-        { cause: e }
-      );
-    }
-  }
-  return defines;
 }
 var compileAlone = (_key, input) => compileDslConfig(input);
 function registerCompiled(config, registry2, cwd2, compile, scopes = EVERY_SCOPE) {
@@ -86429,6 +86733,7 @@ function compileKey(input) {
 function declareDslVariables(config, registry2, cwd2, scopes) {
   const scopeOf3 = variableScopes(config);
   const projections = projectionsOf(config);
+  const helpers = sharedHelpers(config.helpers);
   const loadWarnings = [];
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf3.get(name))) continue;
@@ -86438,7 +86743,8 @@ function declareDslVariables(config, registry2, cwd2, scopes) {
         name,
         decl,
         cwd2,
-        projections.has(name) ? "projection" : "computed"
+        projections.has(name) ? "projection" : "computed",
+        helpers
       );
     } catch (err) {
       loadWarnings.push(
@@ -86514,10 +86820,10 @@ function compileDslConfig({
     },
     drawnAt
   });
-  const helpers = compileHelpers(engine, config.helpers, "helpers");
+  const helpers = sharedHelpers(config.helpers);
   const sources = /* @__PURE__ */ new Map();
-  const parse3 = (src) => {
-    const parsed2 = engine.parse(src, helpers);
+  const parse3 = (src, scope = helpers) => {
+    const parsed2 = parseInScope(engine, src, scope);
     sources.set(parsed2, src);
     return parsed2;
   };
@@ -86540,17 +86846,8 @@ function compileDslConfig({
     null
   );
   for (const [segName, seg2] of Object.entries(config.segments)) {
-    const segDefines = seg2.partials === void 0 ? helpers : compileHelpers(
-      engine,
-      seg2.partials,
-      `segments.${segName}.partials`,
-      helpers
-    );
-    const segParse = (src) => {
-      const parsed2 = engine.parse(src, segDefines);
-      sources.set(parsed2, src);
-      return parsed2;
-    };
+    const segDefines = seg2.partials === void 0 ? helpers : compileHelpers(seg2.partials, `segments.${segName}.partials`, helpers);
+    const segParse = (src) => parse3(src, segDefines);
     const parseField = (src, field, read3 = seg2.partials === void 0 ? parseShared : segParse) => {
       try {
         return read3(src);
