@@ -18,6 +18,7 @@ import {
 // the input values (kind discriminators, layout length, palette presence)
 // govern output, not whether operations run.
 
+import type { DrawnStringLinks } from "../template-engine/styled-string.js";
 import type { LaidCell } from "../template-engine/layout.js";
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
@@ -1302,6 +1303,7 @@ export type DrawSelection = Pick<
   EffectiveGlobals,
   ValuedField | "preset" | "decidedBy"
 > & {
+  readonly stringLinks?: DrawnStringLinks;
   // The session's effect memory: when its effect came into force (the effect's
   // own t = 0) and the effects already made for its rows. The daemon hands
   // each session its own; an omitting caller draws with a fresh one, so its
@@ -1349,7 +1351,7 @@ export function drawDsl(
   // engines' one clock for the walk and unbound on every exit: every time read
   // below — a template's `now`, a `time` variable — reads the one instant,
   // and every hold an animation function tells the frame is heard here.
-  using drawClock = bindClock(at, clock.timeline);
+  using drawClock = bindClock(at, clock.timeline, selection.stringLinks);
   const parts = partsOf(compiled, store);
   // [LAW:one-source-of-truth] The depth the bytes are written at is the
   // view's — the one every contrast floor below is measured on.

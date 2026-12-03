@@ -450,8 +450,9 @@ helpers. Each segment’s private partials belong to that segment.
 
 This renders the badge once. An empty label takes the empty branch. A visible
 label keeps its original styles, links and click targets when emitted.
-For a string operation, explicitly convert the value, as in
-`{{ $badge | toString | upper }}`. The result is plain text.
+The value is a string. Colour and hyperlink escapes travel with the label
+through operations such as `printf "%s"`. Use `{{ $badge | toString | upper }}`
+to operate on the visible label alone.
 
 A literal include name is checked when the config compiles. A computed name,
 such as `{{ include .chosenPiece . }}`, is looked up when the segment draws.

@@ -78,6 +78,7 @@ const COMPATIBLE_BOOT = {
       dataDirs: [],
     },
     region: SAMPLE_REGION,
+    templateLinkSeed: "00".repeat(32),
     memoryLimitBytes: 1,
   },
 } satisfies Omit<Extract<HostLine, { kind: "boot" }>, "kind">;

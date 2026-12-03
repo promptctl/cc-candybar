@@ -225,7 +225,8 @@ function constructionOf(entry: Record<string, unknown>): {
   // Older recordings only carry a locale name. Recover its presentation at
   // the offline boundary. Whole-output verification still detects any drift.
   const legacyRegion = entry.wireVersion === 22 || entry.wireVersion === 23;
-  if (!legacyRegion && entry.wireVersion !== RENDERER_WIRE_VERSION)
+  const legacyLinks = legacyRegion || entry.wireVersion === 28;
+  if (!legacyLinks && entry.wireVersion !== RENDERER_WIRE_VERSION)
     throw new Error(
       `recording line 1 needs renderer wire version ${RENDERER_WIRE_VERSION}`,
     );
@@ -237,6 +238,10 @@ function constructionOf(entry: Record<string, unknown>): {
       if (typeof locale === "string" && typeof timeZone === "string")
         input = { ...input, region: regionFor(locale, timeZone) };
     }
+    // Older recordings could never inspect a template link id. A fixed seed
+    // reproduces their typed output and stays confined to offline replay.
+    if (legacyLinks && isPlainObject(input))
+      input = { ...input, templateLinkSeed: "00".repeat(32) };
     boot = rendererBootFrom({
       kind: "boot",
       wireVersion: RENDERER_WIRE_VERSION,

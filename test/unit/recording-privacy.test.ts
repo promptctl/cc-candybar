@@ -70,6 +70,7 @@ const BOOT: RendererBoot = {
     dataDirs: [],
   },
   region: SAMPLE_REGION,
+  templateLinkSeed: "00".repeat(32),
   memoryLimitBytes: 1024 * 1024 * 1024,
 };
 const SELECTED = "CANDYBAR_CAPTURE_SELECTED";

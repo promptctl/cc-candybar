@@ -1,4 +1,5 @@
 // Draw a sample through the same view binding and draw as a session.
+import { drawnStringLinks } from "../../../src/template-engine/styled-string.js";
 import type { ValidatedConfig } from "../../../src/config/dsl-types";
 import {
   drawDsl,
@@ -49,9 +50,11 @@ export function bindSample(
     readings,
   );
   bindView(compiled, store, registry, source);
+  const links = drawnStringLinks("00".repeat(32));
   return (at) => {
     const frame = drawDsl(config, compiled, store, registry, projected, at, opts, {
       ...selection,
+      stringLinks: links(),
       record: selection.record ?? records.get(store),
     });
     records.set(store, frame.memory.record);

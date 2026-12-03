@@ -93,6 +93,10 @@ describe("an action's other gestures", () => {
     const direct = draw(config(BOUND, body + '{{ template "badge" . }}'));
     const captured = draw(config(BOUND, body + '{{ $b := include "badge" . }}{{ with $b }}{{ . }}{{ end }}'));
     expect(captured).toEqual(direct);
+    // trimPrefix requires a string. Keep the same bytes through a second
+    // capture and a string-only pipeline, then compare the published runs.
+    const nested = body + '{{ define "wrapped" }}prefix:{{ include "badge" . }}{{ end }}';
+    expect(draw(config(BOUND, nested + '{{ include "wrapped" . | trimPrefix "prefix:" }}'))).toEqual(direct);
     expect(captured.find((run) => run.text === "red")?.fg).toBe("#ff0000");
     const site = captured.find((run) => run.text === "site")?.link;
     expect(site && hrefOfDrawnLink(site)).toBe("https://example.org/");
