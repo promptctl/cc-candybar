@@ -1,3 +1,9 @@
+## [1.248.0](https://github.com/promptctl/cc-candybar/compare/v1.247.1...v1.248.0) (2026-12-03)
+
+### Features
+
+* preserve rich output when capturing a named template ([#1026](https://github.com/promptctl/cc-candybar/issues/1026)) ([6f5763c](https://github.com/promptctl/cc-candybar/commit/6f5763c079fdf620f663bf93db9e9d82f6ed0f8e))
+
 ## [1.247.1](https://github.com/promptctl/cc-candybar/compare/v1.247.0...v1.247.1) (2026-12-02)
 
 ### Bug Fixes
