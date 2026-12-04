@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1029",
+      "ref": "refs/pull/1029/merge",
+      "sha": "eeaaf86377dd4f83f324068d3591eee62b7971aa",
+      "timestamp": "2026-12-04T11:15:02.727Z",
+      "commits": [
+        {
+          "sha": "eeaaf86377dd4f83f324068d3591eee62b7971aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T04:13:54-07:00",
+          "message": "Merge 51673df79017144e8998b631d0685fa93fb5b5f6 into 9bd62f8e1e312a0135a47d9753c9ad7d9297a013\n"
+        },
+        {
+          "sha": "51673df79017144e8998b631d0685fa93fb5b5f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T04:13:18-07:00",
+          "message": "feat: compose captured templates as native rich text\n\nUse the go-template-js 0.14 output composer so capture, trimming and replay preserve rich-js ranges and typed actions. Remove the terminal-string transport and draw-local link seed. Keep older recordings readable and the recorded-zone datetime adapter intact.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9bd62f8e1e312a0135a47d9753c9ad7d9297a013",
