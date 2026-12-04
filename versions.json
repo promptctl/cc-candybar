@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "1b91322b4f8f054ee05233661c4138ca551f1a02",
-      "timestamp": "2026-12-04T19:59:15.872Z",
+      "sha": "fdae18c9c67a221649b13ad7926154698c06b8db",
+      "timestamp": "2026-12-04T20:02:52.939Z",
       "commits": [
         {
-          "sha": "1b91322b4f8f054ee05233661c4138ca551f1a02",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:57:53-07:00",
-          "message": "feat: select and layer multiple bar animations (#1031)\n\n* feat: select and layer multiple bar animations\n\n* test: exercise stale links from the placement effect menu\n\n* fix: share picker logic and preserve per-loop diagnostics\n\n* fix: retain inherited animation phases and canonicalize picker choices\n\n* refactor: derive multi-select actions and controls from the setting domain\n\n* fix: detach a placement from the visible arrange-mode selection"
+          "sha": "fdae18c9c67a221649b13ad7926154698c06b8db",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-04T20:01:42Z",
+          "message": "chore(release): set `package.json` to 1.253.0\n\n## [1.253.0](https://github.com/promptctl/cc-candybar/compare/v1.252.0...v1.253.0) (2026-12-04)\n\n### Features\n\n* select and layer multiple bar animations ([#1031](https://github.com/promptctl/cc-candybar/issues/1031)) ([1b91322](https://github.com/promptctl/cc-candybar/commit/1b91322b4f8f054ee05233661c4138ca551f1a02))\n"
         }
       ]
     },
