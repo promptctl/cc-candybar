@@ -362,8 +362,11 @@ a save that asks which layer it writes binds the layer as its value
 takes the first free name `custom-1`, `custom-2`, … (rename it in the file) and
 copies the preset you are in — its arrangement, comments included, and its
 `globals` — then pins over those every setting your session renders
-differently, drafts included. The session switches to the new preset and
-drops the picks it now holds, so the only draft left is the switch itself.
+differently, drafts included. The new preset also keeps the active theme,
+even when it came from the global settings or the built-in default. If a
+template chooses the theme, the preset keeps that template. The session
+switches to the new preset and drops the picks it now holds, so the only draft
+left is the switch itself.
 `{ preset: "delete", name }` removes a preset your file declares — and
 `globals.preset` too when it selects that preset — but never a bundled one.
 Each click is one undo step. Neither click writes a file that would not load:

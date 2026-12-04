@@ -348,17 +348,26 @@ export function presetSnapshot(
   sessionPick: (key: string) => string | null,
 ): PresetSnapshot {
   const session = sessionGlobals(config, sessionPick);
+  const globals = presetByName(config.presets, session.preset).globals ?? {};
+  // A preset cannot select another preset. Its schema excludes that row.
+  const picks = differing(
+    SETTING_ROWS.filter(([name]) => name !== "preset"),
+    session,
+    baseOf(config, sessionPick),
+    (row) => row.configKey,
+  );
+  const palette =
+    session.theme.kind === "decided"
+      ? session.theme.name
+      : session.theme.source;
   return {
     from: session.preset,
-    globals: presetByName(config.presets, session.preset).globals ?? {},
-    // [LAW:types-are-the-program] A preset cannot select a preset: its
-    // globals schema refuses `preset`, so the row is not offered.
-    picks: differing(
-      SETTING_ROWS.filter(([n]) => n !== "preset"),
-      session,
-      baseOf(config, sessionPick),
-      (row) => row.configKey,
-    ),
+    // The writer applies explicit picks over these globals. Capture an
+    // inherited palette here, including the source of a theme rule.
+    globals: picks.some((pick) => pick.configKey === "palette")
+      ? globals
+      : { ...globals, palette },
+    picks,
     // The copy is of the preset the session is in, so a draft filed under
     // another preset is not part of it.
     placements: placementDraftsIn(config, session.preset, sessionPick),

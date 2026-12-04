@@ -1202,21 +1202,21 @@ describe("save as preset", () => {
     await showTab(r, "presets");
     return link("+ preset")!;
   };
-  const effective = () =>
+  const effective = (bar = r) =>
     resolveEffectiveGlobals(
-      r.config,
-      (key) => r.sessionState.get(SID, key),
+      bar.config,
+      (key) => bar.sessionState.get(SID, key),
       () => false,
     );
   // The door, 📚 saves & presets, then the preset control's ▸: the ring and
   // the rows beneath it.
-  const openPresets = async () => {
-    await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
-    await showTab(r, "presets");
-    await r.click(
-      linksOf(r.render()).find((l) =>
+  const openPresets = async (bar = r) => {
+    await bar.click(writesTo(bar.config, bar.render(), "candybar.menu")[0]!);
+    await showTab(bar, "presets");
+    await bar.click(
+      linksOf(bar.render()).find((l) =>
         effectsOf(l.url).some((e) =>
-          landsAt(r.config, e, PICKERS_KEY, "candybar.apply.preset"),
+          landsAt(bar.config, e, PICKERS_KEY, "candybar.apply.preset"),
         ),
       )!.url,
     );
@@ -1287,6 +1287,39 @@ describe("save as preset", () => {
     expect(effective().theme).toMatchObject({ name: "dracula" });
     expect(effective().style).toMatchObject({ name: "dim" });
   });
+
+  test.each([
+    ["built-in default", undefined],
+    ["global palette", "nord"],
+    ["global rule", "{{ if .session_id }}nord{{ else }}dracula{{ end }}"],
+  ])(
+    "a saved preset keeps its %s after the global theme changes",
+    async (_, palette) => {
+      await start(JSON.stringify({ globals: { palette } }));
+      const { theme } = effective();
+      const original = theme.kind === "decided" ? theme.name : theme.source;
+      await r.click(await savePreset());
+      const saved = durable.parsed();
+      expect(saved.presets).toMatchObject({
+        "custom-1": { globals: { palette: original } },
+      });
+
+      const reloaded = rig(
+        JSON.stringify({ ...saved, globals: { palette: "dracula" } }),
+      );
+      try {
+        await openPresets(reloaded);
+        expect(effective(reloaded).theme).toMatchObject({ name: "dracula" });
+        await reloaded.click(
+          linksOf(reloaded.render()).find(({ text }) => text === "custom-1")!
+            .url,
+        );
+        expect(effective(reloaded).theme).toEqual(theme);
+      } finally {
+        reloaded.dispose();
+      }
+    },
+  );
 
   test("a second save takes the next free name", async () => {
     await start(USER_PRESETS, {
