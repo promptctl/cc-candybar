@@ -4,15 +4,22 @@
     {
       "version": "pr-1031",
       "ref": "refs/pull/1031/merge",
-      "sha": "3544d1fd314a022af1a190aedca636b6f6a2d140",
-      "timestamp": "2026-12-04T19:25:29.090Z",
+      "sha": "aef3ec9518100f6fe0c0832cba1732275b3bd1d3",
+      "timestamp": "2026-12-04T19:26:51.059Z",
       "commits": [
         {
-          "sha": "3544d1fd314a022af1a190aedca636b6f6a2d140",
+          "sha": "aef3ec9518100f6fe0c0832cba1732275b3bd1d3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:24:18-07:00",
-          "message": "Merge 8677a4bb907a1c56982aa07aca620b7de03fc64b into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
+          "timestamp": "2026-12-04T19:25:22Z",
+          "message": "Merge 159c159753ce1aedf36b936ba855bab63cccb570 into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
+        },
+        {
+          "sha": "159c159753ce1aedf36b936ba855bab63cccb570",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T12:25:10-07:00",
+          "message": "test: exercise stale links from the placement effect menu\n"
         },
         {
           "sha": "8677a4bb907a1c56982aa07aca620b7de03fc64b",
