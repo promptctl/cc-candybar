@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "fb3015f7275fa7de2e4f690d49e16a4116edb9f7",
-      "timestamp": "2026-12-04T15:24:45.150Z",
+      "sha": "3576eeb631d5df3085587d3d8f4db65129e25bca",
+      "timestamp": "2026-12-04T15:29:27.112Z",
       "commits": [
         {
-          "sha": "fb3015f7275fa7de2e4f690d49e16a4116edb9f7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T08:23:17-07:00",
-          "message": "feat(window): braid a fading prism wake behind the pointer\n"
+          "sha": "3576eeb631d5df3085587d3d8f4db65129e25bca",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-04T15:28:05Z",
+          "message": "chore(release): set `package.json` to 1.251.0\n\n## [1.251.0](https://github.com/promptctl/cc-candybar/compare/v1.250.0...v1.251.0) (2026-12-04)\n\n### Features\n\n* **window:** braid a fading prism wake behind the pointer ([fb3015f](https://github.com/promptctl/cc-candybar/commit/fb3015f7275fa7de2e4f690d49e16a4116edb9f7))\n"
         }
       ]
     }
