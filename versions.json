@@ -4,15 +4,22 @@
     {
       "version": "pr-1029",
       "ref": "refs/pull/1029/merge",
-      "sha": "eeaaf86377dd4f83f324068d3591eee62b7971aa",
-      "timestamp": "2026-12-04T11:15:02.727Z",
+      "sha": "24f2f464457db6bad5dbf5d75f27d5a5b5e4c1b5",
+      "timestamp": "2026-12-04T11:18:04.056Z",
       "commits": [
         {
-          "sha": "eeaaf86377dd4f83f324068d3591eee62b7971aa",
+          "sha": "24f2f464457db6bad5dbf5d75f27d5a5b5e4c1b5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T04:13:54-07:00",
-          "message": "Merge 51673df79017144e8998b631d0685fa93fb5b5f6 into 9bd62f8e1e312a0135a47d9753c9ad7d9297a013\n"
+          "timestamp": "2026-12-04T11:17:04Z",
+          "message": "Merge 5e739c2e40ae5ca94a54ce0c0742514e8cb85375 into 9bd62f8e1e312a0135a47d9753c9ad7d9297a013\n"
+        },
+        {
+          "sha": "5e739c2e40ae5ca94a54ce0c0742514e8cb85375",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T04:16:51-07:00",
+          "message": "fix: retain terminal formatting on source string input\n"
         },
         {
           "sha": "51673df79017144e8998b631d0685fa93fb5b5f6",
