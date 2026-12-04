@@ -1,6 +1,5 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
-import { randomBytes } from "node:crypto";
 import { SessionBook } from "./session-book.js";
 import type { SessionFileStorage } from "./session-state-file.js";
 import type { DurableContext } from "../renderer-interface/request-context.js";
@@ -981,7 +980,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     );
     // [LAW:one-source-of-truth] Each start reads the latest held profile.
     const boot = (): RendererBoot => ({
-      templateLinkSeed: randomBytes(32).toString("hex"),
       stored: stores.current(),
       locations: locs,
       region: inputs.region,

@@ -1,8 +1,8 @@
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 646869ee2c9a01490f27e4fb6d545cd96101faef..a5e337251f4e679093441418f19c6150ff8ff4d2 100644
+index e8e1251..4e5be22 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -736,6 +736,12 @@ type Clock = () => Date;
+@@ -749,6 +749,12 @@ type Clock = () => Date;
   *   `EngineConfig.clock`).
   */
  declare function sprigDatetime(clock?: Clock): FuncMap;
@@ -15,19 +15,19 @@ index 646869ee2c9a01490f27e4fb6d545cd96101faef..a5e337251f4e679093441418f19c6150
  //#endregion
  //#region src/sprig/defaults/index.d.ts
  declare function sprigDefaults(): FuncMap;
-@@ -796,5 +802,5 @@ declare function sprigStrings(): FuncMap;
+@@ -809,5 +815,5 @@ declare function sprigStrings(): FuncMap;
  //#region src/sprig/types/index.d.ts
  declare function sprigTypes(): FuncMap;
  //#endregion
--export { type ArgCount, ArgCountError, type ArgType, type Arity, Defines, type Delims, Engine, type EngineConfig, type ErrorKind, EvalError, FailError, type FuncMap, FuncNotFoundError, type Marked, MissingFieldError, type MissingKeyOption, NotIntegerError, ParseError, type ReferencedArg, type ReferencedCall, type ReferencedLiteral, Template, TemplateError, type TemplateFunc, TypeMismatchError, createEngine, include, marked, sprigConversions, sprigDatetime, sprigDefaults, sprigDicts, sprigFlow, sprigHash, sprigLists, sprigMath, sprigRandom, sprigRegex, sprigSemver, sprigStrings, sprigTypes, staticDictEntries, unmarked };
-+export { type ArgCount, ArgCountError, type ArgType, type Arity, Defines, type Delims, Engine, type EngineConfig, type ErrorKind, EvalError, FailError, type FuncMap, FuncNotFoundError, type Marked, MissingFieldError, type MissingKeyOption, NotIntegerError, ParseError, type ReferencedArg, type ReferencedCall, type ReferencedLiteral, Template, TemplateError, type TemplateFunc, TypeMismatchError, createEngine, include, marked, sprigConversions, sprigDatetime, sprigDatetimeIn, sprigDefaults, sprigDicts, sprigFlow, sprigHash, sprigLists, sprigMath, sprigRandom, sprigRegex, sprigSemver, sprigStrings, sprigTypes, staticDictEntries, unmarked };
+-export { type ArgCount, ArgCountError, type ArgType, type Arity, Defines, type Delims, Engine, type EngineConfig, type ErrorKind, EvalError, FailError, type FuncMap, FuncNotFoundError, type Marked, MissingFieldError, type MissingKeyOption, NotIntegerError, type OutputComposition, ParseError, type ReferencedArg, type ReferencedCall, type ReferencedLiteral, Template, TemplateError, type TemplateFunc, TypeMismatchError, createEngine, include, marked, sprigConversions, sprigDatetime, sprigDefaults, sprigDicts, sprigFlow, sprigHash, sprigLists, sprigMath, sprigRandom, sprigRegex, sprigSemver, sprigStrings, sprigTypes, staticDictEntries, unmarked };
++export { type ArgCount, ArgCountError, type ArgType, type Arity, Defines, type Delims, Engine, type EngineConfig, type ErrorKind, EvalError, FailError, type FuncMap, FuncNotFoundError, type Marked, MissingFieldError, type MissingKeyOption, NotIntegerError, type OutputComposition, ParseError, type ReferencedArg, type ReferencedCall, type ReferencedLiteral, Template, TemplateError, type TemplateFunc, TypeMismatchError, createEngine, include, marked, sprigConversions, sprigDatetime, sprigDatetimeIn, sprigDefaults, sprigDicts, sprigFlow, sprigHash, sprigLists, sprigMath, sprigRandom, sprigRegex, sprigSemver, sprigStrings, sprigTypes, staticDictEntries, unmarked };
  //# sourceMappingURL=index.d.ts.map
 \ No newline at end of file
 diff --git a/dist/index.js b/dist/index.js
-index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e48b7202b 100644
+index 39e6e8c..937b12f 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -3312,12 +3312,12 @@ function secondsToNs(s) {
+@@ -3333,12 +3333,12 @@ function secondsToNs(s) {
  * [LAW:single-enforcer] One place owns `t → Date` normalisation.
  * All date functions call this; none duplicate the logic.
  */
@@ -42,7 +42,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  		if (!Number.isNaN(parsed.getTime())) return parsed;
  		throw new Error(`sprig: cannot parse date value ${JSON.stringify(t)}`);
  	}
-@@ -3329,8 +3329,8 @@ function resolveDate(t) {
+@@ -3350,8 +3350,8 @@ function resolveDate(t) {
  * `ago t` — Go-style duration since `t`.
  * Mirrors Go sprig: `time.Since(t).Round(time.Second).String()`.
  */
@@ -53,7 +53,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  	return formatDurationNs(Math.round(ms / 1e3) * 1e9);
  }
  //#endregion
-@@ -3607,7 +3607,7 @@ function localTz() {
+@@ -3628,7 +3628,7 @@ function localTz() {
  * in the host timezone (mirrors Go's `date` which uses `time.Local`).
  */
  function date(format, t) {
@@ -62,7 +62,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  }
  //#endregion
  //#region src/sprig/datetime/dateInZone.ts
-@@ -3615,8 +3615,8 @@ function date(format, t) {
+@@ -3636,8 +3636,8 @@ function date(format, t) {
  * `dateInZone format t zone` — format `t` using Go's reference-time
  * layout, displayed in the named IANA timezone.
  */
@@ -73,7 +73,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  }
  //#endregion
  //#region src/sprig/datetime/dateModify.ts
-@@ -3624,8 +3624,7 @@ function dateInZone(format, t, zone) {
+@@ -3645,8 +3645,7 @@ function dateInZone(format, t, zone) {
  * `dateModify duration t` — add or subtract a Go duration from `t`.
  * `duration` is a Go duration string: "1h30m", "-24h", "300ms".
  */
@@ -83,7 +83,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  	const ns = parseDurationNs(duration);
  	if (Number.isNaN(ns)) return d;
  	return new Date(d.getTime() + ns / 1e6);
-@@ -3683,13 +3682,13 @@ function durationRound(d) {
+@@ -3704,13 +3703,13 @@ function durationRound(d) {
  //#region src/sprig/datetime/htmlDate.ts
  /** `htmlDate t` — YYYY-MM-DD in the host timezone. */
  function htmlDate(t) {
@@ -100,7 +100,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  }
  //#endregion
  //#region src/sprig/datetime/now.ts
-@@ -4099,8 +4098,8 @@ function toDate(format, value) {
+@@ -4120,8 +4119,8 @@ function toDate(format, value) {
  //#endregion
  //#region src/sprig/datetime/unixEpoch.ts
  /** `unixEpoch t` — seconds since Unix epoch as a decimal string. */
@@ -111,7 +111,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  }
  //#endregion
  //#region src/sprig/datetime/index.ts
-@@ -4112,6 +4111,10 @@ function unixEpoch(t) {
+@@ -4133,6 +4132,10 @@ function unixEpoch(t) {
  *   `EngineConfig.clock`).
  */
  function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
@@ -122,7 +122,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  	return {
  		now: {
  			fn: () => now(clock),
-@@ -4119,12 +4122,12 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
+@@ -4140,12 +4143,12 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
  			arity: { kind: "exact" }
  		},
  		date: {
@@ -137,7 +137,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  			argTypes: [
  				"string",
  				"value",
-@@ -4133,17 +4136,17 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
+@@ -4154,17 +4157,17 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
  			arity: { kind: "exact" }
  		},
  		dateModify: {
@@ -158,7 +158,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  			argTypes: ["value", "string"],
  			arity: { kind: "exact" }
  		},
-@@ -4163,12 +4166,12 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
+@@ -4184,12 +4187,12 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
  			arity: { kind: "exact" }
  		},
  		ago: {
@@ -173,7 +173,7 @@ index d8c8f63b7ac3aa2b6cd5d351e6ed983576907084..7e3198a7b6ccef68eb79a5a65a711e2e
  			argTypes: ["value"],
  			arity: { kind: "exact" }
  		}
-@@ -6935,6 +6938,6 @@ function sprigTypes() {
+@@ -6925,6 +6928,6 @@ function sprigTypes() {
  	};
  }
  //#endregion

@@ -93,10 +93,9 @@ describe("an action's other gestures", () => {
     const direct = draw(config(BOUND, body + '{{ template "badge" . }}'));
     const captured = draw(config(BOUND, body + '{{ $b := include "badge" . }}{{ with $b }}{{ . }}{{ end }}'));
     expect(captured).toEqual(direct);
-    // trimPrefix requires a string. Keep the same bytes through a second
-    // capture and a string-only pipeline, then compare the published runs.
-    const nested = body + '{{ define "wrapped" }}prefix:{{ include "badge" . }}{{ end }}';
-    expect(draw(config(BOUND, nested + '{{ include "wrapped" . | trimPrefix "prefix:" }}'))).toEqual(direct);
+    const wrapped = body + '{{ define "wrapped" }}[{{ include "badge" . }}]{{ end }}';
+    const transformed = '{{ $saved := include "wrapped" . | trimPrefix "[" | trimSuffix "]" }}{{ $saved }}';
+    expect(draw(config(BOUND, wrapped + transformed))).toEqual(direct);
     expect(captured.find((run) => run.text === "red")?.fg).toBe("#ff0000");
     const site = captured.find((run) => run.text === "site")?.link;
     expect(site && hrefOfDrawnLink(site)).toBe("https://example.org/");
@@ -107,6 +106,31 @@ describe("an action's other gestures", () => {
     const label = plain.find((run) => run.text.includes("Lredsitego"));
     expect(label).toBeDefined();
     expect(label?.link).toBeUndefined();
+  });
+
+  test("a saved rich value draws between the same segment separators as its direct body", () => {
+    const badge = 'L{{ fg "#ff0000" (link "https://example.org/" "site") }}{{ action "open" "go" }}R';
+    const render = (body: string) => draw(`{
+      variables: { panel: { kind: 'state', key: 'panel', default: 'open' }, focus: { kind: 'state', key: 'focus', default: 'off' } },
+      actions: { ${BOUND} },
+      segments: {
+        left: { template: 'before', bg: '#111111' },
+        badge: { template: '${body}', bg: '#222222' },
+        right: { template: 'after', bg: '#333333' },
+      }, root: { h: ['left', 'badge', 'right'] },
+    }`);
+    const direct = render(badge);
+    const saved = render('{{ define "piece" }}[' + badge + ']{{ end }}{{ $saved := include "piece" . | trimPrefix "[" | trimSuffix "]" }}{{ $saved }}');
+    expect(saved).toEqual(direct);
+    const visible = saved.map((run) => run.text).join("");
+    expect(visible).toMatch(/before.+LsitegoR.+after/u);
+    for (const label of ["before", "L", "R", "after"]) {
+      const neighbor = saved.find((run) => run.text === label);
+      expect(neighbor).toBeDefined();
+      expect(neighbor?.link).toBeUndefined();
+    }
+    expect(saved.find((run) => run.text === "site")).toMatchObject({ fg: "#ff0000", link: "https://example.org/" });
+    expect(saved.find((run) => run.text === "go")?.link).toMatchObject({ kind: "action", region: { gestures: { right: expect.any(Array) } } });
   });
 
   test("an action with no gestures draws a region of its own and no others", () => {

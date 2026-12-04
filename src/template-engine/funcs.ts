@@ -4,7 +4,12 @@
 // dispatch site; the bodies here trust the runtime types they declared.
 
 import path from "path-browserify";
-import type { FuncMap } from "@promptctl/go-template-js";
+import {
+  sprigStrings,
+  type FuncMap,
+  type TemplateFunc,
+} from "@promptctl/go-template-js";
+import { RichText } from "@promptctl/rich-js";
 import {
   formatInteger,
   type IntegerPresentation,
@@ -28,6 +33,38 @@ import {
 import { cascadeAt, parseCascadeStops } from "./cascade.js";
 import { renderSparkline, parseSeries } from "./sparkline.js";
 import { refuseSurplus } from "./optional-tail.js";
+
+// [LAW:one-source-of-truth] Sprig decides what to trim. For native text the
+// same surviving UTF-16 range selects the original paint and link targets.
+export function stringFunctions(): FuncMap {
+  const strings = sprigStrings();
+  function trim(name: "trimPrefix" | "trimSuffix"): TemplateFunc {
+    const original = strings[name]!;
+    return {
+      argTypes: ["string", "value"],
+      arity: original.arity,
+      fn: (affix: string, value: unknown) => {
+        if (typeof value !== "string" && !(value instanceof RichText))
+          throw new TypeError(`${name} expects a string or RichText`);
+        const label = typeof value === "string" ? value : value.plain;
+        const kept: string = Reflect.apply(original.fn, undefined, [
+          affix,
+          label,
+        ]);
+        if (typeof value === "string") return kept;
+        if (kept.length === label.length) return value;
+        return name === "trimPrefix"
+          ? value.slice(label.length - kept.length)
+          : value.slice(0, kept.length);
+      },
+    };
+  }
+  return {
+    ...strings,
+    trimPrefix: trim("trimPrefix"),
+    trimSuffix: trim("trimSuffix"),
+  };
+}
 
 // [LAW:one-source-of-truth] The DSL `themes()` and `endcaps()` bindings
 // project the SAME canonical sources the set-state validator consults
