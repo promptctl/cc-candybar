@@ -387,8 +387,18 @@ describe("configure mode: one placement's settings at a time", () => {
     expect(after).toContain(CONFIGURE_GLYPH);
   });
 
-  test("the first local toggle starts with the global rule the placement showed", async () => {
-    const source = SRC.replace("globals: {}", `globals: { effect: '{{ "shimmer+wheel" }}' }`);
+  test.each([
+    ["a global rule", `globals: { effect: '{{ "shimmer+wheel" }}' }`],
+    [
+      "an arrange-mode selection",
+      `globals: { effect: 'pulse' }, editGlobals: { effect: 'wheel+shimmer' }`,
+    ],
+    [
+      "an arrange-mode selection over a rule",
+      `globals: { effect: '{{ "pulse" }}' }, editGlobals: { effect: 'wheel+shimmer' }`,
+    ],
+  ])("the first local toggle keeps the visible parent loops from %s", async (_label, globals) => {
+    const source = SRC.replace("globals: {}", globals);
     durable.write(source);
     const rt = configureBar(source);
     await rt.enter();

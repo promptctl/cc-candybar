@@ -122,6 +122,7 @@ import {
   settingDrafts,
   unsavedCount,
   themeDefaultSave,
+  visibleSettingValue,
 } from "../setting-drafts";
 import { SETTINGS } from "../../config/setting-projections";
 import { actionValueSpelling } from "../../config/loader/persist-target";
@@ -537,7 +538,7 @@ const toggleMember: VerbHandler = (args, ctx) => {
   const inherited = domain.inherit;
   const current =
     (inherited && shown === inherited.value
-      ? stateKeyShown(config, pick, inherited.key)
+      ? stateKeyShown(config, pick, inherited.key, visibleSettingValue)
       : shown) ?? ruleSeed;
   const next = domain.toggle(current, member);
   if (next === null)
