@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1030",
+      "ref": "refs/pull/1030/merge",
+      "sha": "ea387befedb7d4d5fd895f0433552c5f37f01a07",
+      "timestamp": "2026-12-04T19:23:10.826Z",
+      "commits": [
+        {
+          "sha": "ea387befedb7d4d5fd895f0433552c5f37f01a07",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T12:21:54-07:00",
+          "message": "Merge 5298ed18b4feac316921f794f840c244b94bb496 into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
+        },
+        {
+          "sha": "5298ed18b4feac316921f794f840c244b94bb496",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T12:21:37-07:00",
+          "message": "feat: choose the session renderer from a Claude skill\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e5afca67d598f08bb4abfd368c4dbaf3fbb74718",
