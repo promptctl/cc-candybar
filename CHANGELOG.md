@@ -1,3 +1,9 @@
+## [1.250.0](https://github.com/promptctl/cc-candybar/compare/v1.249.0...v1.250.0) (2026-12-04)
+
+### Features
+
+* compose captured templates as native rich text ([#1029](https://github.com/promptctl/cc-candybar/issues/1029)) ([25dd884](https://github.com/promptctl/cc-candybar/commit/25dd8845a91b7999e2ef8b10abc901bc452cfc13))
+
 ## [1.249.0](https://github.com/promptctl/cc-candybar/compare/v1.248.1...v1.249.0) (2026-12-04)
 
 ### Features
