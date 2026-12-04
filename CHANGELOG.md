@@ -1,3 +1,9 @@
+## [1.251.0](https://github.com/promptctl/cc-candybar/compare/v1.250.0...v1.251.0) (2026-12-04)
+
+### Features
+
+* **window:** braid a fading prism wake behind the pointer ([fb3015f](https://github.com/promptctl/cc-candybar/commit/fb3015f7275fa7de2e4f690d49e16a4116edb9f7))
+
 ## [1.250.0](https://github.com/promptctl/cc-candybar/compare/v1.249.0...v1.250.0) (2026-12-04)
 
 ### Features
