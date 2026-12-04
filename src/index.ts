@@ -48,6 +48,7 @@ import { runFrames } from "./frames-cli";
 import { runBarWindow } from "./bar-window";
 import { runBarPane } from "./bar-pane";
 import { runTmuxObserver } from "./daemon/tmux-server-observer";
+import { rendererChoicePlan } from "./renderer-choice-cli.js";
 import { exitWith } from "./cli-plan";
 import { recordPlan, replayPlan } from "./recording-cli.js";
 import { replayRecording } from "./renderer/replay.js";
@@ -119,6 +120,8 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
       ),
     );
   },
+  "renderer-choice": async (args) =>
+    exitWith(await rendererChoicePlan(commandWorld(), args)),
   "record-host-bundle": async () => {
     process.exit(
       recordingFails(await recordIfInstall(RUNNING_BUNDLE, recordingWorld()))

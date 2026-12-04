@@ -1,3 +1,4 @@
+import type { SessionId } from "./foundations/session-id.js";
 import type { TmuxSourceAuthority } from "./tmux-source-authority.js";
 import type { SessionBook } from "./session-book.js";
 import type { Collector } from "./collector.js";
@@ -70,6 +71,7 @@ export interface DaemonParts {
     readonly renderer: RendererHost;
     readonly process: RendererProcessState;
   }>;
+  readonly rendererForSession: (session: SessionId) => RendererHost | undefined;
   readonly rendererForClick: (name: RendererName) => RendererHost | undefined;
   readonly rendererFor?: (
     request: CheckedRenderRequest,

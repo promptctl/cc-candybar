@@ -585,6 +585,7 @@ export interface PaneHello {
 export type PaneEnrollment = PaneHello & { v: number; kind: "pane-enroll" };
 
 export type Request =
+  | { v: number; kind: "renderer-choice"; sessionId: string; choice?: string }
   | PaneEnrollment
   | ReaderRenderRequest
   | SessionRenderRequest

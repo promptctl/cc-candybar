@@ -1,4 +1,5 @@
 import { parsePaneHello, type PaneHello } from "./pane-subscription.js";
+import { chooseRenderer, rendererOptions } from "../renderer-choice.js";
 import { paneHint } from "../tmux-hint.js";
 import type { PaneEnrollment } from "./foundations/protocol.js";
 // A daemon's answer to a request: the checkpoint, then a reply per kind.
@@ -332,6 +333,7 @@ export type ReplyRequest = Exclude<Request, SubscribeRequest | PaneEnrollment>;
 const REPLY_EVENTS: Readonly<
   Record<ReplyRequest["kind"], "render" | "click" | "request">
 > = {
+  "renderer-choice": "request",
   recording: "request",
   render: "render",
   [SESSION_RENDER_KIND]: "render",
@@ -535,6 +537,64 @@ export async function replyTo(
     bundle,
     sourceDigest,
   } = parts;
+  if (req.kind === "renderer-choice") {
+    const parsed = parseSessionId(req.sessionId);
+    if (!parsed.ok) return stay(clickReply(badRequest(parsed.problem)));
+    const sid = parsed.id;
+    const request = frameFeeds.latest(sid);
+    const enabled = frameFeeds.switches(sid);
+    const target = parts.rendererForSession(sid);
+    if (!request || !enabled || !target)
+      return stay(
+        clickReply(
+          badRequest(
+            "Candybar has no rendered bar for this session yet. Wait for the statusline and try again.",
+          ),
+        ),
+      );
+    const options = rendererOptions(
+      enabled,
+      request.hints.tmux,
+      request.hints.ssh === true,
+      process.platform,
+    );
+    if (req.choice === undefined)
+      return stay({ ok: true, output: JSON.stringify(options) });
+    const option = options.find((o) => o.choice === req.choice);
+    if (!option || option.unavailable)
+      return stay(
+        clickReply(
+          badRequest(option?.unavailable ?? "Unknown renderer choice."),
+        ),
+      );
+    const { outcome } = await clickEvent(
+      parts,
+      accepted,
+      timedOut,
+      clientLeft,
+      (facts, click) => {
+        noteFacts(facts, { via: "renderer-choice" });
+        return handleClick(
+          parts,
+          {
+            click: chooseRenderer(sid, option.choice),
+            target,
+            actsOn: ACTS_ON_DAEMON,
+            runEvidence: [],
+          },
+          facts,
+          click,
+        );
+      },
+    );
+    return outcome.kind === "ok"
+      ? stay({
+          ok: true,
+          output:
+            option.label + " selected for this session. " + option.description,
+        })
+      : stay(clickReply(outcome));
+  }
   if (req.kind === "shutdown") {
     return replyOf({ ok: true, output: "" }, 0);
   }
@@ -1236,7 +1296,10 @@ async function handleClick(
     runEvidence,
     actsOn,
     target,
-  }: Extract<RoutedClick, { kind: "link" }>,
+  }: Pick<
+    Extract<RoutedClick, { kind: "link" }>,
+    "click" | "runEvidence" | "target" | "actsOn"
+  >,
   facts: RequestFacts,
   click: ClickInFlight,
 ): Promise<Clicked> {

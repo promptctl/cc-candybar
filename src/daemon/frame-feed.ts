@@ -610,6 +610,10 @@ export class FrameFeeds<Req> {
     return this.requests.get(sessionId)?.req ?? null;
   }
 
+  switches(sessionId: SessionId): LaneSwitches | undefined {
+    return this.lanes[sessionId];
+  }
+
   *knownRequests(): IterableIterator<Req> {
     for (const { req } of this.requests.values()) yield req;
   }

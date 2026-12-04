@@ -74,6 +74,7 @@ function host(
     clock: systemTimekeeper,
     payloadProviders: {},
     frameFeeds: { latest: () => null },
+    rendererForSession: () => undefined,
     rendererForClick: () => undefined,
     log: (_level: string, line: string) => events.push(line),
     ...clickParts(verbCtx, undefined, world),

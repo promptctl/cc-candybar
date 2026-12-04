@@ -34,7 +34,8 @@ That single command (re-run it any time to update to the latest release):
 
 1. Stages the runtime at a stable path independent of any package-manager cache — `~/Library/Application Support/CCCandybar/` on macOS, `$XDG_DATA_HOME/cc-candybar/` on Linux — as `bin/cc-candybar` (the prebuilt native render binary for your platform, or a node entry where none exists) beside `dist/index.mjs` (the daemon and CLI) and the portable renderer module that the CLI imports.
 2. On macOS, builds `~/Applications/CCCandybarURLHandler.app` and registers the `cc-candybar://` URL scheme with Launch Services.
-3. Writes the staged `bin/cc-candybar` path alone as the statusline command in `~/.claude/settings.json`. Install preserves a customized command, including arguments you added. Pass `install --force` to replace it. Configure the bar in its config file.
+3. Installs or updates the `/candybar renderer` skill in Claude’s user skills directory.
+4. Writes the staged `bin/cc-candybar` path alone as the statusline command in `~/.claude/settings.json`. Install preserves a customized command, including arguments you added. Pass `install --force` to replace it. Configure the bar in its config file.
 
 On an upgrade, install prepares the new runtime and signs the macOS app while the previous installation remains available. A second installer reports which process is active. If that process is killed, the next installer recovers its filesystem changes before reading settings. It restores interrupted publications and cleans up backups from a completed publication.
 
@@ -43,6 +44,8 @@ Install creates a missing settings file. If an existing settings file is blank, 
 If installation fails, it restores the files it changed and reports any path it could not restore.
 
 Restart Claude Code. The statusline appears with the bundled default layout — an identity row (host, directory, gitaculous) over a status row (model, context, autocompact, cacheTimer, block, weekly, activity). On macOS, Cmd-clicking clickable cells fires `cc-candybar://` URL verbs that the daemon dispatches (via the URL handler registered in step 2).
+
+**Choose a renderer from Claude Code.** Type `/candybar renderer` and pick Native statusline (A), Animated statusline (B), tmux pane (C), or WebKit window (D). The same install command above includes the skill. It works over plain SSH, accepts keyboard selection, and shows which displays your session can use. The choice applies to this session. B animates when Claude runs under the attach launcher. C needs tmux, and D follows a local macOS terminal running tmux.
 
 **Plain clicks over SSH with tmux.** On the machine running Claude Code, use tmux with mouse mode enabled and support for `mouse_hyperlink`. Run `cc-candybar tmux-clicks | tmux source-file -` inside tmux, then left-click 🍫 in the native statusline to open the menu. The terminal sends its ordinary mouse event over SSH. tmux forwards the signed link to Candybar on that host. This needs no software on the connecting machine. Actions such as opening a file take place on the SSH host. To load the binding on server startup, add `run-shell 'cc-candybar tmux-clicks | tmux source-file -'` to the host's tmux config. The binding uses the standard `MouseDown1Pane` action for other clicks. If you have customized that key, use your existing action in the final branch of the printed binding.
 
