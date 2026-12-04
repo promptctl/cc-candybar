@@ -1,3 +1,9 @@
+## [1.253.0](https://github.com/promptctl/cc-candybar/compare/v1.252.0...v1.253.0) (2026-12-04)
+
+### Features
+
+* select and layer multiple bar animations ([#1031](https://github.com/promptctl/cc-candybar/issues/1031)) ([1b91322](https://github.com/promptctl/cc-candybar/commit/1b91322b4f8f054ee05233661c4138ca551f1a02))
+
 ## [1.252.0](https://github.com/promptctl/cc-candybar/compare/v1.251.0...v1.252.0) (2026-12-04)
 
 ### Features
