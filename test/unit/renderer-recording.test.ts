@@ -24,7 +24,6 @@ const boot: RendererBoot = {
     dataDirs: [],
   },
   region: SAMPLE_REGION,
-  templateLinkSeed: "00".repeat(32),
   memoryLimitBytes: 1024,
 };
 const input: EventInput = {

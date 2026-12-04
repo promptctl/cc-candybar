@@ -41,7 +41,6 @@ export const bootOf = (stored = EMPTY_STORED_STATE): RendererBoot => ({
     dataDirs: [],
   },
   region: SAMPLE_REGION,
-  templateLinkSeed: "00".repeat(32),
   memoryLimitBytes: 1024 * 1024 * 1024,
 });
 

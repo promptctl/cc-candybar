@@ -445,14 +445,21 @@ placement settings. Template variables and source cache keys can call the shared
 helpers. Each segment’s private partials belong to that segment.
 
 ```gotemplate
-{{ $badge := include "badge" . }}{{ with $badge }} · {{ . }}{{ end }}
+{{ define "badge" }}[{{ link "https://example.org/docs" "Docs" }}]{{ end }}
+{{ $badge := include "badge" . | trimPrefix "[" | trimSuffix "]" }}
+{{ with $badge }} · {{ . }}{{ end }}
 ```
 
-This renders the badge once. An empty label takes the empty branch. A visible
-label keeps its original styles, links and click targets when emitted.
-The value is a string. Colour and hyperlink escapes travel with the label
-through operations such as `printf "%s"`. Use `{{ $badge | toString | upper }}`
-to operate on the visible label alone.
+This evaluates the badge once, removes the brackets, and later draws **Docs**
+with its original hyperlink. A captured value is rich text. An empty label
+takes the empty branch of `with`. Painting functions such as `bold` accept
+the captured value directly. `trimPrefix` and `trimSuffix` preserve colours
+and click targets on the characters they keep.
+
+Use `{{ $badge | toString | upper }}` for a string-only operation on the
+visible label. `printf "%s" $badge` also formats the label as plain text.
+Emit `{{ $badge }}` to keep its styling and actions. Source strings that
+already contain terminal colours or OSC 8 hyperlinks retain them on display.
 
 A literal include name is checked when the config compiles. A computed name,
 such as `{{ include .chosenPiece . }}`, is looked up when the segment draws.

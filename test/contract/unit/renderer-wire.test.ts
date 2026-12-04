@@ -313,7 +313,6 @@ describe("a renderer's boot line", () => {
     locations,
     stored,
     region: SAMPLE_REGION,
-    templateLinkSeed: "00".repeat(32),
     memoryLimitBytes: Number.MAX_SAFE_INTEGER * 1024 * 1024,
   };
   const read = (value: unknown) =>
@@ -350,7 +349,6 @@ describe("a renderer's boot line", () => {
       { ...boot, region: { locale: "en-US", timeZone: "invented" } },
       "unsupported locale or time zone",
     ],
-    [{ ...boot, templateLinkSeed: "invalid" }, "template link seed"],
     [{ ...boot, memoryLimitBytes: -1 }, "memoryLimitBytes"],
     [{ ...boot, stored: {} }, "stored.sessions"],
     [

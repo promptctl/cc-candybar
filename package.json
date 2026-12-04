@@ -76,7 +76,7 @@
     "@formatjs/intl-datetimeformat": "8.2.2",
     "@noble/hashes": "2.2.0",
     "@pkgjs/parseargs": "0.11.0",
-    "@promptctl/go-template-js": "^0.12.0",
+    "@promptctl/go-template-js": "^0.14.0",
     "@promptctl/rich-js": "^0.30.0",
     "@semantic-release/changelog": "^6.0.3",
     "@semantic-release/commit-analyzer": "^13.0.1",

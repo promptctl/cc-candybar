@@ -88,7 +88,6 @@ const RENDERER_BOOT = {
     dataDirs: [],
   },
   region: SAMPLE_REGION,
-  templateLinkSeed: "00".repeat(32),
   memoryLimitBytes: 1,
   stored: EMPTY_STORED_STATE,
 } satisfies Extract<HostLine, { kind: "boot" }>["boot"];

@@ -1,6 +1,7 @@
 // [LAW:behavior-not-structure] Tests assert template evaluation outcomes
 // (fragment text, error types/messages), never internal AST shapes.
 
+import { RichText, Style } from "@promptctl/rich-js";
 import { TEST_ENGINE } from "../helpers/test-engine";
 import { createCcCandybarEngine } from "../../src/template-engine/engine";
 import { buildScope } from "../../src/template-engine/scope";
@@ -590,5 +591,50 @@ describe("themes / endcaps domain-list bindings", () => {
     expect(endcapsEntry).toBeDefined();
     expect(themesEntry?.argTypes).toEqual([]);
     expect(endcapsEntry?.argTypes).toEqual([]);
+  });
+});
+
+describe("native rich includes", () => {
+  test("source strings retain ANSI paint, ordinary hyperlinks and paragraph text", () => {
+    const url = "https://example.org/docs";
+    const input = `\u2067א\x1b[31mב\x1b[0mג\u2069\t\x1b]8;;${url}\x07Docs\x1b]8;;\x07\n`;
+    const engine = createCcCandybarEngine(TEST_ENGINE);
+    const [result] = engine.parse("{{ .source }}").evaluate({ source: input });
+    expect(result!.plain).toBe("\u2067אבג\u2069\tDocs\n");
+    expect(result!.spans).toEqual([
+      expect.objectContaining({ start: 2, end: 3, style: expect.objectContaining({ color: expect.objectContaining({ number: 1 }) }) }),
+      expect.objectContaining({ start: 6, end: 10, style: expect.objectContaining({ link: url }) }),
+    ]);
+    const [painted] = engine.parse("{{ .source }}").evaluate({ source: "\x1b[31mhi\x1b[0m" });
+    expect(painted!.plain).toBe("hi");
+    expect(painted!.style).toMatchObject({ color: expect.objectContaining({ number: 1 }) });
+  });
+
+  test("nested transforms retain original UTF-16 ranges, directional controls and paint", () => {
+    const piece = new RichText("[[\u2067אבג\u2069 🌙]]");
+    const look = Style.parse("not bold #ff000080 link https://example.org/");
+    piece.stylize(look, 4, 5);
+    const template = createCcCandybarEngine(TEST_ENGINE).parse(
+      '{{ define "inner" }}{{ .piece }}{{ end }}{{ define "outer" }}{{ include "inner" . }}{{ end }}' +
+      '{{ $value := include "outer" . | trimPrefix "[[" | trimSuffix "]]" }}{{ $value }}',
+    );
+    const [result] = template.evaluate({ piece });
+    expect(result).toBeInstanceOf(RichText);
+    expect(result!.plain).toBe("\u2067אבג\u2069 🌙");
+    expect(result!.spans).toContainEqual(expect.objectContaining({ start: 2, end: 3, style: look }));
+  });
+
+  test.each([["", "empty|fallback|true"], ["x", "present|x|false"]])(
+    "control flow and Sprig use the visible label %j", (label, expected) => {
+      expect(evalText('{{ define "piece" }}{{ bold .label }}{{ end }}{{ $p := include "piece" . }}' +
+        '{{ if $p }}present{{ else }}empty{{ end }}|{{ default "fallback" $p }}|{{ empty $p }}', { label })).toBe(expected);
+    },
+  );
+
+  test("plain trimming stays usable by string-only functions and printf projects the label", () => {
+    expect(evalText('{{ "prefix-x!" | trimPrefix "prefix-" | trimSuffix "!" | upper }}', {})).toBe("X");
+    const [formatted] = createCcCandybarEngine(TEST_ENGINE).parse('{{ define "label" }}{{ link "https://example.org" "Docs" }}{{ end }}{{ printf "%s" (include "label" .) }}').evaluate({});
+    expect(formatted!.plain).toBe("Docs");
+    expect(formatted!.spans).toHaveLength(0);
   });
 });

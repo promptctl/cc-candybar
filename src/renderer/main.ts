@@ -14,7 +14,6 @@
 // read, which origins' config the renderer holds, and when it next wants a
 // turn, as they stand once the turn's act has landed.
 
-import { drawnStringLinks } from "../template-engine/styled-string.js";
 import {
   answerRequest,
   deliver,
@@ -799,7 +798,6 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     periods: FEED_PERIODS,
   });
   const parts: RendererParts = {
-    stringLinks: drawnStringLinks(inputs.templateLinkSeed),
     time,
     sessionState: edits.view,
     renderCache,
