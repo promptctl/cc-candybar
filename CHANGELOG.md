@@ -1,3 +1,13 @@
+## [1.249.0](https://github.com/promptctl/cc-candybar/compare/v1.248.1...v1.249.0) (2026-12-04)
+
+### Features
+
+* focus Arrange on segment editing and preserve the active end caps ([017ba2f](https://github.com/promptctl/cc-candybar/commit/017ba2f780a8ea60a995413105e39aba1775b261))
+
+### Bug Fixes
+
+* preserve the active theme when saving a preset ([5262da5](https://github.com/promptctl/cc-candybar/commit/5262da52208d68a7435dec1134298e61cc7cc60c))
+
 ## [1.248.1](https://github.com/promptctl/cc-candybar/compare/v1.248.0...v1.248.1) (2026-12-03)
 
 ### Bug Fixes
