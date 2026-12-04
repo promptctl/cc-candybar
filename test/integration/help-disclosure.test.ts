@@ -427,7 +427,7 @@ describe("edit mode's (?) survives any root shape", () => {
   });
 
   test.each(shapes)("%s: and rides a row (%p)", async (_name, src, rides) => {
-    const rt = helpBar(src);
+    const rt = helpBar(src.replace("{", "{ editGlobals: { endcaps: 'plain', default_separator: ' | ' },"));
     await enterEditMode(rt);
     const [host] = triggerLines(rt);
 

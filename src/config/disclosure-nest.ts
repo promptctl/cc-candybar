@@ -44,7 +44,7 @@ export interface DisclosureNest {
   readonly defaultOf: (key: string) => string;
   // Every menu: a disclosure that hangs a body or drops a `{{ menu }}`, the
   // rows a frame counts as menu rows and flashes. A toggle that hangs neither
-  // (edit mode, its `☑ live`, an author's `when` gate) is not one.
+  // (edit mode, its `☑ Live View`, an author's `when` gate) is not one.
   readonly menus: readonly Disclosure[];
 }
 

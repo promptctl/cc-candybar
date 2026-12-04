@@ -66,7 +66,14 @@ import { TEXT_MIN_CONTRAST } from "../themes/decor.js";
 import { NO_FILL } from "../template-engine/colors.js";
 import { EDIT_MODE_HELP } from "../help-text.js";
 import { ADD_GLYPH, CONFIGURE_GLYPH, REMOVE_GLYPH } from "./edit-glyphs.js";
-import { UNSAVED_VAR, USER_LAYER_WRITABLE } from "./settings-menu.js";
+import {
+  ARRANGE_BACK_SEG,
+  ARRANGE_ISSUES_SEG,
+  HISTORY_SEG,
+  MENU_CONTROL_STYLE,
+  UNSAVED_VAR,
+  USER_LAYER_WRITABLE,
+} from "./settings-menu.js";
 import {
   FIRST_PAGE,
   menuActionName,
@@ -90,13 +97,13 @@ import {
 // [LAW:one-source-of-truth] Edit mode shows the ARRANGEMENT: every content
 // cell reads as its segment's name, so a segment whose own `when` hides it
 // (no ssh session, an idle cache timer) is still there to move or remove —
-// its `-` would otherwise sit beside nothing. `☐ live` swaps the names back
+// its `-` would otherwise sit beside nothing. `☐ Live View` swaps the names back
 // for the live output. It is a binary toggle over one SessionState key, which
 // is what a disclosure ref already names, so both gates below derive from the
 // one term spelling rather than a second `eq`.
 export const EDIT_LIVE_KEY = `${EDIT_NS}live`;
 // The toggle's text per state, names view (closed) first.
-export const EDIT_LIVE_DISPLAY = ["☐ live", "☑ live"] as const;
+export const EDIT_LIVE_DISPLAY = ["☐ Live View", "☑ Live View"] as const;
 // Leaving edit mode, kept: `✓ save` while there is something to keep, `✓ done`
 // while there is not. The two are one action: write the session's unsaved
 // settings and layout as one transaction, then leave.
@@ -415,11 +422,11 @@ function configureParts(
     );
     Object.assign(ctx.artifacts.actions, control.actions);
     Object.assign(ctx.artifacts.variables, control.variables);
-    if (control.kind === "inline") {
-      ctx.artifacts.segments[segName] = { template: control.template };
-      return { kind: "segment", name: segName };
-    }
-    ctx.artifacts.segments[segName] = { template: control.template };
+    ctx.artifacts.segments[segName] = {
+      ...MENU_CONTROL_STYLE,
+      template: control.template,
+    };
+    if (control.kind === "inline") return { kind: "segment", name: segName };
     const rows = control.list.rows.map((template, row): LayoutNode => {
       const listSeg = `${segName}.list.${row}`;
       ctx.artifacts.segments[listSeg] = { template };
@@ -842,6 +849,7 @@ function wrapWithPresetRows(
   // persist actions left to register it) doesn't orphan this exact click.
   artifacts.actions[actionName] = { reset: rootKey };
   artifacts.segments[chromeSegName] = {
+    ...MENU_CONTROL_STYLE,
     template: `{{ action "${actionName}" "↺ reset layout" }}`,
     when: CUSTOMIZED_BANNER_GATE,
   };
@@ -855,7 +863,13 @@ function wrapWithPresetRows(
       {
         kind: "container",
         direction: "horizontal",
-        children: [...lead, { kind: "segment", name: chromeSegName }, live],
+        when: EDIT_MODE_GATE,
+        children: [
+          ...lead,
+          { kind: "segment", name: chromeSegName },
+          live,
+          { kind: "segment", name: ARRANGE_ISSUES_SEG },
+        ],
       },
       // The `(?)`'s body drops BELOW the row the trigger rides while the
       // disclosure is open, like every other disclosure body in this codebase.
@@ -1005,6 +1019,7 @@ export function synthesizeEditChrome(config: DslConfig): DslConfig {
     EDIT_LIVE_REF.member,
   );
   artifacts.segments[EDIT_LIVE_KEY] = {
+    ...MENU_CONTROL_STYLE,
     template: disclosureTrigger(EDIT_LIVE_KEY, ...EDIT_LIVE_DISPLAY),
     when: EDIT_MODE_GATE,
   };
@@ -1022,6 +1037,7 @@ export function synthesizeEditChrome(config: DslConfig): DslConfig {
   // and closes the draft. Staged layout edits already name their layers.
   artifacts.actions[EDIT_DONE_SEG] = { save: true };
   artifacts.segments[EDIT_DONE_SEG] = {
+    ...MENU_CONTROL_STYLE,
     template:
       `{{ if ${TO_KEEP} }}{{ if ${USER_LAYER_WRITABLE} }}{{ action "${EDIT_DONE_SEG}" "✓ save" }}{{ end }}` +
       `{{ else }}{{ action "${EDIT_DONE_SEG}" "✓ done" }}{{ end }}`,
@@ -1031,12 +1047,15 @@ export function synthesizeEditChrome(config: DslConfig): DslConfig {
   // [LAW:dataflow-not-control-flow] Hidden by data, not by a branch: with
   // nothing to keep there is nothing to discard.
   artifacts.segments[EDIT_CANCEL_SEG] = {
+    ...MENU_CONTROL_STYLE,
     template: `{{ action "${EDIT_CANCEL_SEG}" "↩ cancel" }}`,
     when: `{{ and ${disclosureTerm(EDIT_MODE_REF)} ${TO_KEEP} }}`,
   };
   const lead: LayoutNode[] = [
     { kind: "segment", name: EDIT_DONE_SEG },
     { kind: "segment", name: EDIT_CANCEL_SEG },
+    { kind: "segment", name: ARRANGE_BACK_SEG },
+    { kind: "segment", name: HISTORY_SEG },
   ];
   const presets: Record<string, PresetDecl> = { ...config.presets };
   for (const name of presetNames(config.presets)) {

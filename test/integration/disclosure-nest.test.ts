@@ -156,7 +156,7 @@ describe("cases 4 and 5: what edit mode opened closes when it is left", () => {
     await rt.clickWriting(gap.stateKey, gap.apply);
     const key = gap.stateKey;
     expect(rt.held(key)).toBe(gap.apply);
-    await rt.clickWriting(EDIT_MODE_KEY, DISCLOSURE_CLOSED);
+    await CLICK_VERBS.get("save")!(`${SID}/user`, rt.ctx);
     await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
     expect(rt.held(key)).toBe(DISCLOSURE_CLOSED);
   });
@@ -165,7 +165,7 @@ describe("cases 4 and 5: what edit mode opened closes when it is left", () => {
     const rt = nestBar(BUNDLED);
     await arrange(rt);
     await rt.clickWriting("edit.help", "open");
-    await rt.clickWriting(EDIT_MODE_KEY, DISCLOSURE_CLOSED);
+    await CLICK_VERBS.get("save")!(`${SID}/user`, rt.ctx);
     await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
     expect(rt.held("edit.help")).toBe(DISCLOSURE_CLOSED);
   });
@@ -174,7 +174,7 @@ describe("cases 4 and 5: what edit mode opened closes when it is left", () => {
     const rt = nestBar(BUNDLED);
     await arrange(rt);
     await rt.clickWriting("edit.help", "open");
-    await rt.clickWriting(SETTINGS_ANCHOR, DISCLOSURE_CLOSED);
+    await CLICK_VERBS.get("set-state")!(`${SID}/${SETTINGS_ANCHOR}/${DISCLOSURE_CLOSED}`, rt.ctx);
     expect(rt.held(EDIT_MODE_KEY)).toBe(DISCLOSURE_CLOSED);
     expect(rt.held("edit.help")).toBe(DISCLOSURE_CLOSED);
     expect(textOf(rt.render())).not.toContain("✓ done");
@@ -200,7 +200,7 @@ test("Back reopens the door after an edit closes without carrying old edit menus
   await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
   const gap = insertGap("default", "directory", "before");
   await rt.clickWriting(gap.stateKey, gap.apply);
-  await rt.clickWriting(SETTINGS_ANCHOR, DISCLOSURE_CLOSED);
+  await CLICK_VERBS.get("set-state")!(`${SID}/${SETTINGS_ANCHOR}/${DISCLOSURE_CLOSED}`, rt.ctx);
   await CLICK_VERBS.get("back")!(SID, rt.ctx);
   expect(rt.held(SETTINGS_ANCHOR)).toBe("open");
   expect(rt.held(gap.stateKey)).toBe(DISCLOSURE_CLOSED);
@@ -215,7 +215,7 @@ test("Back past a closed edit skips the views only its own state told apart", as
   await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
   const gap = insertGap("default", "directory", "before");
   await rt.clickWriting(gap.stateKey, gap.apply);
-  await rt.clickWriting(SETTINGS_ANCHOR, DISCLOSURE_CLOSED);
+  await CLICK_VERBS.get("set-state")!(`${SID}/${SETTINGS_ANCHOR}/${DISCLOSURE_CLOSED}`, rt.ctx);
   await CLICK_VERBS.get("back")!(SID, rt.ctx);
   expect(rt.held(SETTINGS_ANCHOR)).toBe("open");
   // The views between differ only in the closed edit's own state, which no

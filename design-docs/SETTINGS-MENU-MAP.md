@@ -30,14 +30,14 @@ The settings declaration assigns each control its place and row. CLI help and la
 brandon-edit-mode-8ps (#251) put `✎ done` on a row of its own above the bar, drew each remove button inside its segment's cell, and gave each add button a cell of its own. What is left is save and cancel, and the glyphs and colours below. Brandon: "move the 'done' button to the upper left … ideally as a 'Save' and 'Cancel' type situation that lets users either persist or discard changes they made here."
 
 ```
-✓ save  ↩ cancel  ↺ reset layout  ☐ live
-🍫 | ✚ | ✖ host🔧 | ✚ | ✖ directory🔧 | ✚ | ✖ gitaculous🔧 | ✚
+✓ save  ↩ cancel  ↺ reset layout  ☐ Live View
+✚ | ✖ host🔧 | ✚ | ✖ directory🔧 | ✚ | ✖ gitaculous🔧 | ✚
 ```
 
 - **Save** commits the previewed settings and layout as one change, then leaves edit mode. With nothing to keep it reads `✓ done`, and cancel is hidden.
 - **Cancel** discards the draft and leaves edit mode.
 - **Undo and redo** step through the draft while editing. Other sessions see the committed config until Save succeeds.
-- **`☐ live`** is on this row now, not at the end of the bar's last row. It is an edit-mode control like the other three.
+- **`☐ Live View`** is on this row now, not at the end of the bar's last row. It is an edit-mode control like the other three.
 - **`↺ reset layout`** is today's `↺ default customized`, renamed. It shows only when the config file has its own layout for the active preset, and clicking it restores the bundled layout. The old label didn't say that.
 
 ### Add and remove
@@ -45,7 +45,7 @@ brandon-edit-mode-8ps (#251) put `✎ done` on a row of its own above the bar, d
 Now:
 
 ```
-🍫  |  ✚  |  ✖ host🔧  |  ✚  |  ✖ directory🔧  |  ✚  |  ✖ gitaculous🔧  |  ✚
+✚  |  ✖ host🔧  |  ✚  |  ✖ directory🔧  |  ✚  |  ✖ gitaculous🔧  |  ✚
 ```
 
 The positions are what Brandon asked for. The glyphs and colours are not: "use symbols that are more clear what they're for and some colors that make it more obvious (maybe solid red for the 'remove' action) and blue or green for 'add'. Please do not use a background on the add/remove characters, just style the text itself."
@@ -121,7 +121,7 @@ Under epic brandon-menu-ia-q30 unless noted, in this order:
 4. **The look tab:** four `◀ name ▶` selectors. The name opens a plain menu whose choices show their effect in text colour on one shared background.
 5. **Charset and colour depth leave the menu** and lose their session halves; their `SETTINGS` rows move to `UNCONTROLLED_GLOBALS`.
 6. **Session tab additions:** `⎘ resume` and `↗ config`.
-7. **Edit mode save and cancel:** cancel discards the draft, `↺ reset layout` is renamed, and `☐ live` moves onto the save row.
+7. **Edit mode save and cancel:** cancel discards the draft, `↺ reset layout` is renamed, and `☐ Live View` moves onto the save row.
 8. **Edit mode glyphs:** `✖` in red and `✚` in green, text colour only, with `✚` drawn on no fill.
 9. **The `alt` variation:** the hue changes every few cells partway along a row, which today's colour model cannot express.
 10. **Clicking `directory` copies the full path.** The click is the bundled `copyDir` action, which nothing clicked before.

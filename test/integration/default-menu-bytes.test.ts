@@ -27,7 +27,6 @@ import { linksOf, type DrawnLink } from "../../src/click/read";
 import { createEngine } from "@promptctl/go-template-js";
 
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { ADD_GLYPH } from "../../src/config/edit-glyphs";
 import { EDIT_MODE_KEY } from "../../src/config/loader/edit-mode";
 import { EDIT_NS } from "../../src/config/reserved-names";
@@ -196,7 +195,7 @@ describe("every {{ menu }} the bundled default renders", () => {
     const barRow = (out: Frame): string =>
       textOf(out)
         .split("\n")
-        .find((line) => line.includes(DOOR_GLYPH))!;
+        .find((line) => line.includes(ADD_GLYPH))!;
 
     test("closed: exact bytes of the whole edit-mode bar", () => {
       const rig = editRig();

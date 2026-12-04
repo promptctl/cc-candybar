@@ -237,7 +237,7 @@ describe("the close is the write the door's ✕ makes, on a click's own path", (
     );
     expect(rt.held(EDIT_MODE_KEY)).toBe(EDIT_MODE_ARRANGE);
     expect(rt.ctx.edits.draft(SID)).not.toBeNull();
-    await rt.clickWriting(SETTINGS_ANCHOR, DISCLOSURE_CLOSED);
+    await CLICK_VERBS.get("set-state")!(`${SID}/${SETTINGS_ANCHOR}/${DISCLOSURE_CLOSED}`, rt.ctx);
     expect(rt.held(EDIT_MODE_KEY)).not.toBe(EDIT_MODE_ARRANGE);
     expect(rt.ctx.edits.draft(SID)).toBeNull();
     await CLICK_VERBS.get("back")!(SID, rt.ctx);

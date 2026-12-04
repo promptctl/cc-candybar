@@ -246,7 +246,7 @@ describe("editGlobals — the loader's contract", () => {
 
   test("a user fragment merges FIELD by field over the bundled one", () => {
     // [LAW:one-source-of-truth] The `globals` cascade, not the by-name cascade:
-    // retuning the separator must not silently drop the bundled `plain`.
+    // overriding the separator leaves the end caps inherited from the active bar.
     const config: ValidatedConfig = parseAndValidate(
       "<edit-look>",
       `{ editGlobals: { default_separator: ' ~ ' } }`,
@@ -259,8 +259,11 @@ describe("editGlobals — the loader's contract", () => {
 });
 
 describe("the bundled default's edit look", () => {
-  test("ships plain joiners with a stated separator", () => {
-    expect(DEFAULT_DSL_CONFIG.editGlobals.endcaps).toBe("plain");
-    expect(DEFAULT_DSL_CONFIG.editGlobals.default_separator).toBe(" | ");
+  test("inherits a session's selected end caps in Arrange", async () => {
+    const { sessionState, effectiveNow } = editLookBar(src());
+    await setState(sessionState, "endcaps", "capsule");
+    await enterEditMode(sessionState);
+    expect(effectiveNow().endcaps).toBe("capsule");
+    expect(DEFAULT_DSL_CONFIG.editGlobals.default_separator).toBeUndefined();
   });
 });

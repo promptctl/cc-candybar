@@ -1770,7 +1770,7 @@ describe("bundled preset library renders clean at every width — brandon-preset
   // remove it, as it offers none for the door. samplePayload's render is a
   // request's answer, so the readout is the polled one.
   test.each(presetNames(DEFAULT_DSL_CONFIG.presets))(
-    'preset "%s" carries the frame rate right after the door, in edit mode too',
+    'preset "%s" carries the frame rate beside the door only outside Arrange',
     (name) => {
       const afterDoor = new RegExp(
         `${DOOR_GLYPH}[^\\p{L}\\p{N}]*${POLLED}`,
@@ -1782,24 +1782,11 @@ describe("bundled preset library renders clean at every width — brandon-preset
       const editing = textOf(
         renderPreset(name, 120, undefined, editingSession).rendered,
       );
-      expect(editing).toMatch(afterDoor);
-      expect(editing).not.toMatch(
-        new RegExp(`${REMOVE_GLYPH}\\s*${POLLED}`, "u"),
-      );
+      expect(editing).not.toContain(DOOR_GLYPH);
+      expect(editing).not.toContain(POLLED);
+      expect(editing).toContain("Live View");
     },
   );
-
-  test("edit mode stages its separator over every preset's own style", () => {
-    // The staged fragment is the rightmost rung: a preset declaring its own
-    // `style` still renders with edit mode's joiner while the mode is on.
-    for (const name of presetNames(DEFAULT_DSL_CONFIG.presets)) {
-      const editing = renderPreset(name, 120, undefined, editingSession);
-      expect(editing.segmentErrors).toEqual([]);
-      expect(textOf(editing.rendered)).toContain(
-        DEFAULT_DSL_CONFIG.editGlobals.default_separator,
-      );
-    }
-  });
 
   // The powerline joiner's arrow (rich-js's glyph).
   const POWERLINE_ARROW = "\uE0B0";

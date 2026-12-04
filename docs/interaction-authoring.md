@@ -537,7 +537,7 @@ menus — every disclosure body and dropped `{{ menu }}` — stay open with no
 click in that session, counted from the later of that click and the first
 frame that drew them. They flash for their last 7.5 s, every lit cell a solid
 `warning` fill, then close as if their ✕ were clicked, with everything open
-inside them. A toggle that opens no menu, such as edit mode's `☑ live`, is
+inside them. A toggle that opens no menu, such as edit mode's `☑ Live View`, is
 left as it is. Claude Code redraws its statusline only on events unless
 its `statusLine` sets `refreshInterval: 1`, so without it neither the flash
 nor the close shows until the next event. It has a session half, the
@@ -1308,7 +1308,7 @@ synthesizes:
   the body's `✕` returns to arranging.
 - While edit mode is open each segment reads as its **name**, whether or not
   its own `when` or an enclosing container's would show it, so a segment hidden right now can still be
-  found and removed. `☐ live` (the `edit.live` toggle, on the row above the
+  found and removed. `☐ Live View` (the `edit.live` toggle, on the row above the
   bar) puts the live output back; a segment with no cell right now —
   hidden, or rendering nothing — then has no `✖` either, so find it in the
   names view (a failing segment keeps its `✖` and `🔧` on its `⚠` cell).
@@ -1316,12 +1316,11 @@ synthesizes:
   keep. Save commits the layout and unsaved settings, including placement settings,
   and leaves edit mode. `↩ cancel` discards the draft. Undo and redo preview each
   edit within the draft. `↺ reset layout` restores the bundled layout when the file
-  authors its own layout for the active preset. `☐ live` switches to the live view.
+  authors its own layout for the active preset. `☐ Live View` switches to the live view.
   The menu's idle timeout leaves an edit draft with changes available.
 
 **Every bar has it.** The global settings menu (below) is in every config, and
-its `✎ arrange` entry fires the same switch (through a `do` that also closes the
-menu), so edit mode is live in any config you write, for every row in every
+its `✎ arrange` entry fires the same switch, so edit mode is live in any config you write, for every row in every
 preset. You never declare the toggle yourself; reference it from your own
 template if you want a second way in.
 
@@ -1336,30 +1335,10 @@ by hand.
 
 ### Edit mode's own display settings: `editGlobals`
 
-Powerline joiners exist to make adjacent segments read as one continuous
-strip — the opposite of what you want while deciding where one segment ends
-and the next begins. So edit mode stages its own display globals: a top-level
-`editGlobals` block, applied while the mode is on and only then.
-
-The bundled default stages plain joiners with a visible separator:
+Arrange inherits the active end caps and separator, so both the names view and Live View show the joins the user selected. An author can explicitly override display fields just while arranging. For example:
 
 ```json5 check:pass
-{
-  editGlobals: { endcaps: 'plain', default_separator: ' | ' },
-  segments: {
-    directory: { template: '~/project' },
-    editControl: { template: '{{ action "edit.toggle" "✎" }}' },
-  },
-  root: { h: ['directory', 'editControl'] },
-}
-```
-
-It is an ordinary `globals` fragment, so any display field is fair game —
-`padding`, `palette`, `style`, `autoWrap` — and it merges field by field with
-the bundled one, so retuning the separator keeps `endcaps: 'plain'`:
-
-```json5 check:pass
-{ editGlobals: { default_separator: ' :: ' } }
+{ editGlobals: { endcaps: 'plain', default_separator: ' :: ' } }
 ```
 
 Two things it is not. It is **not** a preset: it carries no `root`, because
@@ -1613,8 +1592,7 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   `menuGlyph` are free text and are set in the config file only, as is
   `colorCompatibility` (`truecolor`, `256`, `ansi`, `none`), which has no
   control at all.
-- **`✎ arrange`** enters edit mode (and `✎ done` leaves it, as `✓ done` and `↩ cancel` do on the edit row). The
-  menu stays open, so `◁ back` and the tabs stay in reach while you arrange.
+- **`✎ arrange`** opens the Arrange toolbar. The settings tabs return when you finish. Back, Undo and Redo appear on the toolbar as editing makes them available.
 
 Preset, style, variation, shade and endcaps are each `◀ label ▶`: `◀` and `▶`
 apply the previous and next value, and clicking the label opens the list of

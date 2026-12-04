@@ -980,11 +980,12 @@ describe("a preset root's own top-level `when` hides content, not the menu or ba
     ["{{ false }}", false],
     ["{{ true }}", true],
   ])(
-    "under a root gate of %s the content follows the gate; the door and banner show",
+    "under a root gate of %s the content follows the gate; the Arrange toolbar stays available",
     (gate, contentShown) => {
       const rendered = renderGated(buildConfig(gate));
       expect(rendered.includes("GATED_CONTENT")).toBe(contentShown);
-      expect(rendered).toContain(DOOR_GLYPH);
+      expect(rendered).not.toContain(DOOR_GLYPH);
+      expect(rendered).toContain("✓ done");
       expect(rendered).toContain("↺ reset layout");
     },
   );

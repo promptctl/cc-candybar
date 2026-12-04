@@ -137,13 +137,13 @@ describe("a placement removed and added back is a new placement", () => {
     await enter(b);
     await b.click("🔧", 2);
     expect(textOf((await b.click("▶")).rendered)).toContain("n 2");
-    await b.click("✖", 3);
+    await b.click("✖", 2);
     let frame = await addFromLibrary(b, "clock", 2);
     const [, fresh] = placementIds(frame);
     expect(fresh).toMatch(/^clock-[0-9a-f]{6}$/);
     // In edit mode: no configure panel, and the live bar draws it clean.
     expect(textOf(frame)).not.toContain("◀ n");
-    frame = (await b.click("☐ live")).rendered;
+    frame = (await b.click("☐ Live View")).rendered;
     expect(textOf(frame)).toContain("c1 ▸");
     expect(textOf(frame)).not.toContain("▾");
     // Through undo and redo: the redone insert is the same clean placement.
@@ -165,7 +165,7 @@ describe("a placement removed and added back is a new placement", () => {
     const b = await barOf(CONFIG);
     await b.click("▸");
     await enter(b);
-    await b.click("✖", 3);
+    await b.click("✖", 2);
     await b.click("✓ save");
     const frame = (await b.click("↶")).rendered;
     expect(fs.readFileSync(b.configPath, "utf8")).toBe(CONFIG);
@@ -178,8 +178,6 @@ describe("edit mode leaves nothing behind", () => {
     [
       ["save", async (b) => await b.click("✓ save")],
       ["cancel", async (b) => await b.click("↩ cancel")],
-      ["done", async (b) => await b.click("✎ done")],
-      ["closing the door", async (b) => await b.click("✖", 1)],
       ["a restart", async () => {}],
     ];
   test.each(leaves)(
@@ -187,7 +185,7 @@ describe("edit mode leaves nothing behind", () => {
     async (_how, leave) => {
       const b = await barOf(CONFIG);
       await enter(b);
-      await b.click("☐ live");
+      await b.click("☐ Live View");
       await b.click("🔧", 2);
       await b.click("▶");
       await b.click("✚", 1);
@@ -225,7 +223,7 @@ describe("cancel drops every session write the edit held", () => {
     const b = await barOf(CONFIG);
     await b.click("▸");
     await enter(b);
-    await b.click("☐ live");
+    await b.click("☐ Live View");
     let frame = await addFromLibrary(b, "clock", 1);
     const [fresh] = placementIds(frame).filter(
       (id) => id !== "plain" && id !== "clock",
@@ -251,7 +249,7 @@ describe("a write to an edit-mode key with no edit open", () => {
   test("a stale click from an older render leaves nothing stored", async () => {
     const b = await barOf(CONFIG);
     const arranged = await enter(b);
-    const live: DrawnLink = linksOf(arranged).find((l) => l.text === "☐ live")!;
+    const live: DrawnLink = linksOf(arranged).find((l) => l.text === "☐ Live View")!;
     await b.click("✓ done");
     const clicked = await b.stale(live);
     expect(textOf(clicked.rendered)).not.toContain("✓ done");
@@ -277,7 +275,7 @@ describe("one view of the session, in edit mode and out of it", () => {
     await enter(b);
     await b.click("🔧", 2);
     expect(textOf((await b.click("▶")).rendered)).toContain("n 2");
-    await b.click("✖", 3);
+    await b.click("✖", 2);
     await b.click("✓ save");
     const frame = (await b.click("↶")).rendered;
     expect(fs.readFileSync(b.configPath, "utf8")).toBe(CONFIG);

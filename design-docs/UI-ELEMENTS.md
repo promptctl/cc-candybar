@@ -99,21 +99,21 @@ What a click does depends on the action's kind:
 
 ### Toggle
 
-A [cycle action](#action-region) with one display per member. A click writes the next member, wrapping, so a two-member cycle is an on/off switch. The settings menu's layout tab, with `☑ wrap`, and edit mode's top row, with `☐ live`:
+A [cycle action](#action-region) with one display per member. A click writes the next member, wrapping, so a two-member cycle is an on/off switch. The settings menu's layout tab, with `☑ wrap`, and edit mode's top row, with `☐ Live View`:
 
 ```
  ✕  + preset  ✎ arrange  ☑ wrap ↺  ◀ padding 1 ▶ ↺
 ```
 
 ```
- ✓ done  |  ☐ live
+ ✓ done  |  ☐ Live View
 ```
 
 | Region | Click |
 |---|---|
 | The glyph and label | session key ← the next member |
 
-- **Use cases:** boolean settings such as `wrap`, edit mode's `☐ live`, the git segment's `▸`/`◂`, every disclosure trigger (a disclosure is a two-member cycle, `closed` and open).
+- **Use cases:** boolean settings such as `wrap`, edit mode's `☐ Live View`, the git segment's `▸`/`◂`, every disclosure trigger (a disclosure is a two-member cycle, `closed` and open).
 - **Authored as:** `{ set: k, cycle: [a, b] }` and `{{ action "name" "☐ x" "☑ x" }}`. `src/render/action.ts`; the per-state displays are chosen by `pickCycleDisplay` in `src/config/disclosure.ts`.
 
 ### Stepper
@@ -474,7 +474,7 @@ The style ring also carries the theme preview; the variation ring carries the la
 | Region | Click |
 |---|---|
 | `+ preset` | saves the active preset, with this session's settings, as `custom-N` in the config file, and switches to it |
-| `✎ arrange` | enters [edit mode](#edit-mode); reads `✎ done` while in it |
+| `✎ arrange` | enters [edit mode](#edit-mode); the settings tabs give way to the Arrange toolbar |
 | `☑ wrap` | toggles `autoWrap` |
 | `◀ padding 1 ▶` | [stepper](#stepper) for padding |
 
@@ -486,19 +486,19 @@ The style ring also carries the theme preview; the variation ring carries the la
 
 ## Edit mode
 
-`✎ arrange` turns the bar into an editor of the active preset's layout (`synthesizeEditChrome`, `src/config/edit-chrome.ts`). The seams become `|` (edit mode's own `endcaps: plain`), every placement shows its name, and a row of edit controls sits above the bar. From the menu, the menu stays open while arranging. With it closed, at 200 columns:
+`✎ arrange` turns the bar into an editor of the active preset's layout (`synthesizeEditChrome`, `src/config/edit-chrome.ts`). The bar keeps its selected end caps. Placement names sit below an editing toolbar that replaces the settings menu. With plain separators selected, a wide bar looks like this:
 
 ```
- ✓ done  |  ☐ live
- 🍫  |  ✚  |  ✖ host 🔧  |  ✚  |  ✖ directory 🔧  |  ✚  |  ✖ gitaculous 🔧  |  ✚
+ ✓ done  |  ☐ Live View
+ ✚  |  ✖ host 🔧  |  ✚  |  ✖ directory 🔧  |  ✚  |  ✖ gitaculous 🔧  |  ✚
  ✚  |  ✖ model 🔧  |  ✚  |  ✚  |  ✖ context 🔧  |  ✚  |  ✖ autocompact 🔧  |  ✚  |  ✖ cacheTimer 🔧  |  ✚  |  ✖ block 🔧  |  ✚  |  ✖ weekly 🔧  |  ✚  |  ✖ activity 🔧  |  ✚  |  (?)
 ```
 
 At 80 columns the rows wrap:
 
 ```
- ✓ done  |  ☐ live
- 🍫  |  ✚  |  ✖ host 🔧  |  ✚  |  ✖ directory 🔧  |  ✚  |  ✖ gitaculous 🔧
+ ✓ done  |  ☐ Live View
+ ✚  |  ✖ host 🔧  |  ✚  |  ✖ directory 🔧  |  ✚  |  ✖ gitaculous 🔧
  ✚
  ✚  |  ✖ model 🔧  |  ✚  |  ✚  |  ✖ context 🔧  |  ✚  |  ✖ autocompact 🔧
  ✚  |  ✖ cacheTimer 🔧  |  ✚  |  ✖ block 🔧  |  ✚  |  ✖ weekly 🔧  |  ✚
@@ -508,8 +508,8 @@ At 80 columns the rows wrap:
 After a change (here, `✖` on host), the edit row grows:
 
 ```
- ✓ save  |  ↩ cancel  |  ↺ reset layout  |  ☐ live
- 🍫  |  ✚  |  ✖ directory 🔧  |  ✚  |  ✖ gitaculous 🔧  |  ✚
+ ✓ save  |  ↩ cancel  |  ↺ reset layout  |  ☐ Live View
+ ✚  |  ✖ directory 🔧  |  ✚  |  ✖ gitaculous 🔧  |  ✚
 ```
 
 | Region | Click |
@@ -517,7 +517,7 @@ After a change (here, `✖` on host), the edit row grows:
 | `✓ done` / `✓ save` | commits the draft's layout and unsaved settings, then leaves edit mode. Reads `✓ done` when there is nothing to save or cancel |
 | `↩ cancel` | `rewind` discards the draft and leaves edit mode. Shown only after a change |
 | `↺ reset layout` | removes the config file's own layout for this preset, restoring the bundled one. Shown only when the file has one |
-| `☐ live` / `☑ live` | shows each placement's live output instead of its name |
+| `☐ Live View` / `☑ Live View` | shows each placement's live output instead of its name |
 | `✖` (red, inside a placement's cell) | removes that placement from the draft's `presets.<name>.root` |
 | `✚` (green, no fill) | opens the [library](#library-pages) at that position; becomes `✕` while open. Picking a row inserts that segment there |
 | `🔧` | enters [configure mode](#configure-mode) for that placement |
@@ -538,8 +538,8 @@ The `(?)` body:
 `🔧` on a placement opens that placement's settings below its name, one [setting control](#setting-control) per setting. While a placement is configured, the bar shows live output rather than names, so a change is visible as it is made. Configuring `gitaculous`, at 80 columns:
 
 ```
- ✓ done  |  ☐ live
- 🍫  |  ✚  |  ✖ ⇄ bmf@mmu 🔧  |  ✚  |  ✖ ~/c/cc-candybar 🔧  |  ✚
+ ✓ done  |  ☐ Live View
+ ✚  |  ✖ ⇄ bmf@mmu 🔧  |  ✚  |  ✖ ~/c/cc-candybar 🔧  |  ✚
  ✖ gitaculous 🔧  |  ✖ ⎇ docs/ui-elements-inventory +1 ? ▸ 🔧  |  ✚
  ✕  |  ☑ ahead/behind
     |  ☑ dirty flags
@@ -684,7 +684,7 @@ Found while drawing the above. Each is for Brandon to decide; none is changed he
 
 1. **A value outside a carousel's domain counts as its first member.** A stale value steps from the first member, so `▶` skips that member, and a colour-valued domain shows the first member's swatch.
 3. **Configure mode draws the configured placement twice.** The row shows `✖ gitaculous 🔧` (its name label, which the settings hang from) and then `✖ ⎇ docs/… ▸ 🔧` (its live cell), so one placement has two `✖` and two `🔧`. The same happens for `block`. At 200 columns the theme control also moves under an empty row and loses the body's `|` lead.
-4. **Two `✚` side by side.** Between `model` and `context`, edit mode draws adjacent `✚` with nothing between them, because `context` and `autocompact` are nested as one unit and the row has an insertion point on each side of the unit's boundary. With `☑ live` on, a placement that renders nothing leaves its two `✚` adjacent too.
+4. **Two `✚` side by side.** Between `model` and `context`, edit mode draws adjacent `✚` with nothing between them, because `context` and `autocompact` are nested as one unit and the row has an insertion point on each side of the unit's boundary. With `☑ Live View` on, a placement that renders nothing leaves its two `✚` adjacent too.
 5. **`✖` means two things on one screen.** In edit mode with the menu open, `✖` closes the menu (the door) and `✖` removes a segment, both visible at once. Bodies close with `✕`.
 6. **Four ways to choose one value.** A [menu](#menu)'s grid (`✕ asc desc`), a [carousel](#carousel) (`◀ none ▶`), a ring row that opens a carousel (`◐ none ▸`), and [library pages](#library-pages). The settings menu uses the ring row and carousel; edit mode uses the menu and library; nothing bundled uses a bare menu over a plain list.
 7. **No control names its field.** The settings rings and tabs are labelled by glyph (`🎨`, `◐`, `✦`, `🎼`, `🔣`, `🌈`), while configure mode labels controls with words (`theme`, `warning at %`). This is the proposal's state 1 complaint, and the two conventions differ today.

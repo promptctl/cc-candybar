@@ -523,7 +523,7 @@ export interface DslConfig {
   // on — the `globals` half of the fragment whose `root` half edit chrome
   // already stages (src/config/edit-chrome.ts). Merges FIELD BY FIELD with the
   // bundled default's (like `globals` itself and `root`'s rows), so a
-  // user retuning the separator keeps the bundled `endcaps: "plain"`.
+  // user can override a single field while the others follow the active bar.
   //
   // [LAW:types-are-the-program] `Partial<Globals>`, deliberately NOT
   // `PresetDecl`: a preset is root + globals, and edit mode needs only the

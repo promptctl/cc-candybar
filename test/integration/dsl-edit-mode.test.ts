@@ -801,7 +801,7 @@ describe("edit mode shows the arrangement: each content cell reads as its name",
   // The settings menu's synthesis, not withTrailingCell, lifts a gated root
   // under an ungated wrapper row (the door's), so the tail lands outside the
   // gate; edit mode needs `session.id`, which always brings the menu.
-  test("`☐ live` under a gated root cannot hide the toggle that brings the names view back", async () => {
+  test("`☐ Live View` under a gated root cannot hide the toggle that brings the names view back", async () => {
     const { lands, render, click, ctx } = buildEditRuntime(
       BASE.replace(
         "root: { v: [ { h: ['directory', 'git'] }, 'trigger' ] },",
@@ -860,7 +860,7 @@ describe("edit mode click flow: toggle → remove → insert (menu) → undo × 
     const opened = textOf(render());
     expect(opened).toContain(REMOVE_GLYPH);
     // Edit mode shows each content cell as its segment's name, so the
-    // trigger reads "trigger" until `☐ live` puts the live output back.
+    // trigger reads "trigger" until `☐ Live View` puts the live output back.
     expect(opened).toContain("trigger");
     expect(opened).not.toContain(" e ");
     const liveUrl = ownUrls(render()).find((u) =>
@@ -1036,7 +1036,7 @@ describe("edit mode's save and cancel", () => {
     await open(rt);
     expect(topRow(rt)).toContain("✓ done");
     expect(topRow(rt)).not.toContain("cancel");
-    expect(topRow(rt)).toContain("☐ live");
+    expect(topRow(rt)).toContain("☐ Live View");
     await removeGit(rt);
     expect(topRow(rt)).toContain("✓ save");
     expect(topRow(rt)).toContain("↩ cancel");

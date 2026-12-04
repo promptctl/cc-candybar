@@ -96,8 +96,8 @@ describe("drive-bar", () => {
     await bar.render();
     await bar.click(DOOR_GLYPH);
     await bar.click("✎ arrange");
-    // ✖ #1 is the risen door; #2 removes host, #3 directory.
-    expect(textOf((await bar.click("✖", 3)).rendered)).not.toContain(
+    // Arrange only offers removal crosses: host first, directory second.
+    expect(textOf((await bar.click("✖", 2)).rendered)).not.toContain(
       "✖ directory",
     );
     // Undo writes the file back; the render after it must already draw it.

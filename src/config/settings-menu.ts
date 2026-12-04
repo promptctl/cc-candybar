@@ -73,14 +73,18 @@ import {
   disclosureTriggerCall,
   templateLiteral,
 } from "./disclosure.js";
-import { EDIT_TOGGLE_ACTION, editModeArtifacts } from "./loader/edit-mode.js";
+import {
+  EDIT_MODE_REF,
+  EDIT_TOGGLE_ACTION,
+  editModeArtifacts,
+} from "./loader/edit-mode.js";
 import { presetByName, presetNames, presetRoot } from "./presets.js";
 import { quickActions } from "./quick-actions.js";
 import { commandTray } from "./command-tray.js";
 import { autocompactControl } from "./autocompact-control.js";
 import { formatTokenCount } from "./format-token-count.js";
 import { confirmStep } from "./confirm-step.js";
-import { SETTINGS_NS } from "./reserved-names.js";
+import { EDIT_NS, SETTINGS_NS } from "./reserved-names.js";
 import {
   DEFAULT_WRITE_LAYER,
   LAYER_ROLES,
@@ -239,7 +243,11 @@ const BACK_STEP = `${BACK_ACTION}.step`;
 const BACK_COUNT = `${SETTINGS_NS}navigation.back`;
 const BACK_SEG = BACK_ACTION;
 const BACK_GLYPH = "◁";
+// [LAW:one-source-of-truth] Navigation and editing controls share the theme’s panel
+// ground. The bar’s placements keep the decorative colours of their own themes.
+export const MENU_CONTROL_STYLE = { bg: "panel", fg: "foreground" } as const;
 const BACK_CELL: SegmentDecl = {
+  ...MENU_CONTROL_STYLE,
   template:
     `{{ if gt .${BACK_COUNT} 0 }}{{ action "${BACK_ACTION}" "${BACK_GLYPH}" }}` +
     `{{ else }}{{ fg (${QUIET_TEXT}) "${BACK_GLYPH}" }}{{ end }}`,
@@ -406,6 +414,7 @@ const DIAGNOSTICS_INDICATOR =
   `{{ bg .diagnostics.bg (fg .diagnostics.fg (action "${DIAGNOSTICS_VIEWING}" .diagnostics.label .diagnostics.open)) }}` +
   `{{ end }}`;
 
+const OUTSIDE_ARRANGE = `{{ not ${disclosureTerm(EDIT_MODE_REF)} }}`;
 const FPS_SEG = `${SETTINGS_NS}fps`;
 
 // [LAW:one-source-of-truth] The click mode's control (src/config/click-mode.ts):
@@ -426,7 +435,7 @@ const SURFACE_HAS = (gesture: string): string =>
 const MODE_GESTURES = CLICK_MODES.filter((m) => m !== DEFAULT_CLICK_MODE).map(
   (m) => MODE_GESTURE[m],
 );
-const CLICK_MODE_WHEN = `{{ not (and ${MODE_GESTURES.map(SURFACE_HAS).join(" ")}) }}`;
+const CLICK_MODE_WHEN = `{{ and (not (and ${MODE_GESTURES.map(SURFACE_HAS).join(" ")})) (or (not ${disclosureTerm(EDIT_MODE_REF)}) (ne .${CLICK_MODE_KEY} "${DEFAULT_CLICK_MODE}")) }}`;
 
 // [LAW:dataflow-not-control-flow] What keeps a control working in every mode:
 // its click under each mode's gesture is its own, declared as data on the
@@ -582,13 +591,19 @@ const SAVE_BODY =
   `{{ if ${HAS_OTHER_LAYER} }}{{ ${SAVE_LABEL} }}:${SAVE_TARGETS}` +
   `{{ else if ${USER_LAYER_WRITABLE} }}{{ action "${SAVE_SEG}" ${SAVE_LABEL} "${DEFAULT_WRITE_LAYER}" }}{{ end }}`;
 
+const HISTORY_PARTS = [
+  counted("history.undo", `{{ action "${UNDO_ACTION}" "↶" }}`),
+  counted("history.redo", `{{ action "${REDO_ACTION}" "↷" }}`),
+];
+export const ARRANGE_BACK_SEG = `${EDIT_NS}back`;
+export const ARRANGE_ISSUES_SEG = `${EDIT_NS}issues`;
+export const HISTORY_SEG = `${EDIT_NS}history`;
 const SAVE_PARTS: readonly SavePart[] = [
   {
     body: SAVE_BODY,
     shown: `(and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER})`,
   },
-  counted("history.undo", `{{ action "${UNDO_ACTION}" "↶" }}`),
-  counted("history.redo", `{{ action "${REDO_ACTION}" "↷" }}`),
+  ...HISTORY_PARTS,
   {
     body: RESET_ALL.template,
     shown: `(and ${USER_LAYER_WRITABLE} (or ${anyResettable(CONTROLS)} ${RESET_ALL.armed}))`,
@@ -599,14 +614,18 @@ const SAVE_PARTS: readonly SavePart[] = [
 // [LAW:dataflow-not-control-flow] The gate is a boolean `or` of booleans: a
 // `when` hides only on the literal "false", so an `or` over bare counts would
 // render "0" and show an empty cell.
-const SAVE_CELL: SegmentDecl = {
-  when: `{{ or ${SAVE_PARTS.map((p) => p.shown).join(" ")} }}`,
+const controlParts = (parts: readonly SavePart[]): SegmentDecl => ({
+  ...MENU_CONTROL_STYLE,
+  when: `{{ or ${parts.map((p) => p.shown).join(" ")} }}`,
   template:
     `{{ $sep := "" }}` +
-    SAVE_PARTS.map(
-      (p) => `{{ if ${p.shown} }}{{ $sep }}${p.body}{{ $sep = " " }}{{ end }}`,
-    ).join(""),
-};
+    parts
+      .map(
+        (p) =>
+          `{{ if ${p.shown} }}{{ $sep }}${p.body}{{ $sep = " " }}{{ end }}`,
+      )
+      .join(""),
+});
 // [LAW:one-source-of-truth] Every two-click step the menu holds, with the view
 // it sits in. Every click that can bring a confirm into view disarms it — the
 // door every one, a tab click every one that sits in a tab — so a confirm is
@@ -984,6 +1003,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       // red on every theme. Closed,
       // the author's glyph keeps the cell's own text.
       [SETTINGS_ANCHOR]: {
+        when: OUTSIDE_ARRANGE,
         template:
           `{{ $door := ${disclosureTriggerCall(SETTINGS_ANCHOR, templateLiteral(doorGlyph), templateLiteral(DOOR_CLOSE_GLYPH))} }}` +
           `{{ if ${disclosureTerm(SETTINGS_REF)} }}` +
@@ -991,7 +1011,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
           `{{ else }}{{ $door }}{{ end }}` +
           DIAGNOSTICS_INDICATOR,
       },
-      [FPS_SEG]: { template: FRAME_RATE },
+      [FPS_SEG]: { template: FRAME_RATE, when: OUTSIDE_ARRANGE },
       [CLICK_MODE_KEY]: {
         template: `{{ action "${CLICK_MODE_TOGGLE}" ${CLICK_MODES.map((m) => templateLiteral(CLICK_MODE_GLYPHS[m])).join(" ")} }}`,
         when: CLICK_MODE_WHEN,
@@ -1004,17 +1024,21 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         when: AUTOCOMPACT.when,
       },
       [BACK_SEG]: BACK_CELL,
-      [SAVE_SEG]: SAVE_CELL,
+      [ARRANGE_BACK_SEG]: { ...BACK_CELL, when: `{{ gt .${BACK_COUNT} 0 }}` },
+      [ARRANGE_ISSUES_SEG]: {
+        template: DIAGNOSTICS_INDICATOR,
+        when: '{{ ne .diagnostics.label "" }}',
+      },
+      [SAVE_SEG]: controlParts(SAVE_PARTS),
+      [HISTORY_SEG]: controlParts(HISTORY_PARTS),
       [THEME_DEFAULT_SEG]: THEME_DEFAULT_CELL,
       [PRESET_SAVE]: {
         template: `{{ action "${PRESET_SAVE}" "+ preset" }}`,
         when: `{{ ${USER_LAYER_WRITABLE} }}`,
       },
       [EDIT_SEG]: {
-        // Entering or leaving edit mode is a click like every other in the
-        // menu: the menu stays as it was, so `◁ back` and the tabs stay in
-        // reach while the bar is arranged.
-        template: `{{ action "${EDIT_TOGGLE_ACTION}" "✎ arrange" "✎ done" }}`,
+        ...MENU_CONTROL_STYLE,
+        template: `{{ action "${EDIT_TOGGLE_ACTION}" "✎ arrange" }}`,
       },
     },
   };
@@ -1070,6 +1094,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
     };
     const display = markedDisplay(member);
     artifacts.segments[tabSeg(member)] = {
+      ...MENU_CONTROL_STYLE,
       template: `{{ ${disclosureTriggerCall(
         tabSeg(member),
         display(label),
@@ -1114,6 +1139,7 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
     // Whom a control is offered to gates where it is laid (`nodesForControl`); its
     // list hangs on it, so hiding it hides the list.
     artifacts.segments[controlSeg(c.name)] = {
+      ...MENU_CONTROL_STYLE,
       template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}`,
     };
     if (c.control.kind === "picker") {
@@ -1138,6 +1164,7 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
       ref.member,
     );
     artifacts.segments[submenuSeg(name)] = {
+      ...MENU_CONTROL_STYLE,
       template: `{{ action "${submenuToggle(name)}" ${markedDisplay(name)(SUBMENUS[name].trigger)} }}`,
     };
   }

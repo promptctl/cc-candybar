@@ -84,13 +84,13 @@ describe("candybar-settings-ui-aok.1: a daemon, a real user config", () => {
 
       // 3. Edit mode is genuinely entered from the menu's first line: the
       //    row's edit chrome is on screen the moment edit mode is, and the
-      //    menu stays open above it.
+      //    general settings give way to the Arrange toolbar.
       const bodyOut = await render(daemon, SID, projectDir);
       expect(textOf(bodyOut)).toContain("✎ arrange");
       await click(daemon, urlWriting(bodyOut, EDIT_MODE_KEY, "arrange"));
       const editing = await render(daemon, SID, projectDir);
-      expect(textOf(editing)).toContain(DOOR_CLOSE_GLYPH);
-      expect(textOf(editing)).toContain("⚡ session");
+      expect(textOf(editing)).toContain("✓ done");
+      expect(textOf(editing)).not.toContain("⚡ session");
       expect(
         linkUrls(editing).filter((u) => u.includes("apply-layout-op")).length,
       ).toBeGreaterThan(0);

@@ -180,9 +180,9 @@ describe("save writes the layer it is asked for", () => {
       async ({ daemon, project, userFile, projectFile }) => {
         const draw = () => render(daemon, SID, project);
         await click(daemon, linkTo(await draw(), DOOR_GLYPH));
-        await click(daemon, linkTo(await draw(), "✎ arrange"));
         await click(daemon, linkTo(await draw(), "⚙ config"));
         await click(daemon, linkTo(await draw(), "☑ wrap"));
+        await click(daemon, linkTo(await draw(), "✎ arrange"));
 
         const frame = await draw();
         expect(
@@ -197,7 +197,7 @@ describe("save writes the layer it is asked for", () => {
           (f) => !linksOf(f).some(({ text }) => text === "✓ save"),
           "the edit preview without Save while its destination is unreadable",
         );
-        expect(textOf(preserved)).toContain("☐ wrap");
+        expect(textOf(preserved)).not.toContain("⚙ config");
         expect(textOf(preserved)).toContain("↩ cancel");
         expect(textOf(preserved)).toContain("⚠");
         fs.rmSync(userFile, { recursive: true });

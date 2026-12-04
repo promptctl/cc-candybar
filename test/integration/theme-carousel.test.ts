@@ -1003,53 +1003,19 @@ describe("the preset control's list carries the layout beneath it", () => {
     },
   );
 
-  test("edit mode's +/- and reset banner are not part of the arrangement the preview draws", async () => {
-    const rt = rig(`{}`);
+  test("Arrange hides the preset picker and its preview in both views", async () => {
+    const rt = rig(`{ root: { h: ['model', { seg: 'model', id: 'model-2' }] } }`);
     await openPicker(rt, "preset");
-    const outside = previewLabels(rt.render());
+    const before = previewLabels(rt.render());
+    expect(before.flat().filter((name) => name === "model")).toHaveLength(2);
     rt.sessionState.set(SID, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
+    expect(textOf(rt.render())).toContain("model-2");
+    expect(rt.segments().has("candybar.list.preset.1")).toBe(false);
     rt.sessionState.set(SID, EDIT_LIVE_KEY, "open");
-    const rendered = rt.render();
-    // Edit mode is on: its chrome is on the bar the preview describes.
-    expect(
-      [...rt.segments().keys()].some((name) => name.startsWith(EDIT_NS)),
-    ).toBe(true);
-    expect(previewLabels(rendered)).toEqual(outside);
-    rt.dispose();
-  });
-
-  test("in edit mode's names view the preview draws every placed segment, shown or not", async () => {
-    const rt = rig(`{}`);
-    await openPicker(rt, "preset");
-    rt.sessionState.set(SID, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
-    // Every segment the default preset places, in order: the labels stand in
-    // for them whether or not this payload renders them (it renders no host,
-    // context, cache timer, or activity).
-    const placed = [
-      ["menu", "fps", "clickMode", "host", "directory", "gitaculous"],
-      [
-        "model",
-        "context",
-        "autocompact",
-        "cacheTimer",
-        "block",
-        "weekly",
-        "activity",
-      ],
-    ];
-    expect(previewLabels(rt.render())).toEqual(placed);
-    rt.dispose();
-  });
-
-  test("in the names view a placement with its own id stands for its segment", async () => {
-    const rt = rig(
-      `{ root: { rows: { status: { h: ['model', { seg: 'model', id: 'model-2' }] } } } }`,
-    );
-    await openPicker(rt, "preset");
-    rt.sessionState.set(SID, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
-    const rendered = rt.render();
-    expect(textOf(rendered)).not.toContain("⚠");
-    expect(previewLabels(rendered)[1]).toEqual(["model", "model"]);
+    expect(textOf(rt.render())).toContain("Opus 4.7");
+    expect(rt.segments().has("candybar.list.preset.1")).toBe(false);
+    rt.sessionState.clear(SID, EDIT_MODE_KEY);
+    expect(previewLabels(rt.render())).toEqual(before);
     rt.dispose();
   });
 

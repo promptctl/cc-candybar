@@ -682,23 +682,17 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
     },
   );
 
-  test("every control that leaves edit mode closes the configured placement", async () => {
+  test("Done closes the configured placement", async () => {
     durable.write(SRC);
     const rt = configureBar(SRC);
-    for (const leaves of [
-      (e: ReturnType<typeof effectsOf>[number]) => e.verb === VERB_SAVE,
-      (e: ReturnType<typeof effectsOf>[number]) =>
-        landsAt(rt.config, e, EDIT_MODE_KEY, DISCLOSURE_CLOSED),
-    ]) {
-      await rt.enter();
-      rt.ctx.sessionState.set(SID, EDIT_CONFIGURE_KEY, memberOf("vcs2"));
-      const leaving = linkUrls(rt.render()).find((u) =>
-        effectsOf(u).some(leaves),
-      );
-      await rt.click(leaving!);
-      expect(rt.ctx.edits.view.get(SID, EDIT_CONFIGURE_KEY)).toBeNull();
-      expect(rt.ctx.edits.view.get(SID, EDIT_MODE_KEY)).toBeNull();
-    }
+    await rt.enter();
+    rt.ctx.sessionState.set(SID, EDIT_CONFIGURE_KEY, memberOf("vcs2"));
+    const done = linkUrls(rt.render()).find((url) =>
+      effectsOf(url).some((effect) => effect.verb === VERB_SAVE),
+    );
+    await rt.click(done!);
+    expect(rt.ctx.edits.view.get(SID, EDIT_CONFIGURE_KEY)).toBeNull();
+    expect(rt.ctx.edits.view.get(SID, EDIT_MODE_KEY)).toBeNull();
   });
 
   test("an enclosing row's gate does not hide the placement being configured", () => {

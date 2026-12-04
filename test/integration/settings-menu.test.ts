@@ -176,15 +176,18 @@ describe("the global settings menu is reachable from a user config", () => {
   // brandon-menu-ia-q30.4oj: the menu opens ABOVE the bar and leaves the
   // bar's own rows as they were.
 
-  test("edit mode is genuinely reachable: the menu's ✎ writes edit.mode and leaves the menu open", async () => {
+  test("edit mode is genuinely reachable: the menu gives way to Arrange and returns on Done", async () => {
     const { render, clickWriting, sessionState, ctx, click } = menuBar(
       userConfig(TWO_SEGMENT_ROW),
     );
     await clickWriting(render(), SETTINGS_ANCHOR, "open");
     await clickWriting(render(), EDIT_MODE_KEY, "arrange");
     expect(ctx.edits.view.get(S1, EDIT_MODE_KEY)).toBe("arrange");
-    // The menu stays as it was, so its tabs and ◁ back stay in reach while
-    // the bar is arranged.
+    const editor = textOf(render());
+    expect(editor).toContain("✓ done");
+    expect(editor).toContain("☐ Live View");
+    for (const hidden of ["🎨 look", "📚 saves & presets", "⚙ config", "✎ done", "⚡ session"])
+      expect(editor).not.toContain(hidden);
     expect(sessionState.get(S1, SETTINGS_ANCHOR)).toBe("open");
     // Edit mode being ON is what makes the `+`/`-` chrome visible. Asserted on the affordances' own verb, not on a bare "-" glyph that
     // any template could have produced.
@@ -199,6 +202,7 @@ describe("the global settings menu is reachable from a user config", () => {
     );
     await click(done!);
     expect(ctx.edits.view.get(S1, EDIT_MODE_KEY)).toBeNull();
+    expect(textOf(render())).toContain("🎨 look");
   });
 
   test("the preset picker's ▶ is admitted by the derived gate and lands the next preset", async () => {

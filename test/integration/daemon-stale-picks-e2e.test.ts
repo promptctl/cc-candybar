@@ -37,6 +37,7 @@ jest.setTimeout(90_000);
 // back.
 const configWith = (vapor: boolean) => ({
   globals: { padding: 1 },
+  editGlobals: { endcaps: "plain" },
   styles: vapor ? { vapor: { hueShift: 90 } } : {},
   presets: { roomy: { globals: { padding: 3 } } },
   actions: {
