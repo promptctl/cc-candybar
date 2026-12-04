@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "3e4cac52a6967be617d94a94786d37e8d983b12e",
-      "timestamp": "2026-12-04T15:35:08.216Z",
+      "sha": "e5afca67d598f08bb4abfd368c4dbaf3fbb74718",
+      "timestamp": "2026-12-04T15:38:50.142Z",
       "commits": [
         {
-          "sha": "3e4cac52a6967be617d94a94786d37e8d983b12e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T08:33:54-07:00",
-          "message": "feat: dispatch native statusline clicks inside tmux over SSH\n"
+          "sha": "e5afca67d598f08bb4abfd368c4dbaf3fbb74718",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-04T15:37:38Z",
+          "message": "chore(release): set `package.json` to 1.252.0\n\n## [1.252.0](https://github.com/promptctl/cc-candybar/compare/v1.251.0...v1.252.0) (2026-12-04)\n\n### Features\n\n* dispatch native statusline clicks inside tmux over SSH ([3e4cac5](https://github.com/promptctl/cc-candybar/commit/3e4cac52a6967be617d94a94786d37e8d983b12e))\n"
         }
       ]
     }
