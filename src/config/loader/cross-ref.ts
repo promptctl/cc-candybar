@@ -51,7 +51,7 @@ import { optionDomainOf } from "../globals-fields.js";
 import { CONFIG_ONLY_KEYS, SETTINGS } from "../setting-projections.js";
 import { describeControlDomain } from "../setting-control.js";
 import {
-  effectScopeOf,
+  memberDomainOf,
   settingTable,
   type SettingRow,
 } from "../setting-table.js";
@@ -1420,11 +1420,11 @@ export function validateDeclarations(
       });
     }
     const row = settingTable(cfg).rows.get(a.set);
-    if ("toggleEffect" in a) {
-      if (effectScopeOf(row) === undefined) {
+    if ("toggleMember" in a) {
+      if (memberDomainOf(row) === undefined) {
         ctx.issues.push({
           path: `actions.${name}.set`,
-          message: `actions.${name}: toggleEffect requires an effect setting, got "${a.set}"`,
+          message: `actions.${name}: toggleMember requires a multi-select setting, got "${a.set}"`,
           line: findKeyLine(ctx.source, ["actions", name, "set"]),
         });
       }

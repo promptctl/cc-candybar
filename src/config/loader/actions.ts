@@ -569,9 +569,9 @@ function writes(key: "set" | "persist"): Family {
     ...(key === "set"
       ? [
           source(
-            "toggleEffect",
-            { toggleEffect: choice([true], "must be the literal true") },
-            (p, set) => ({ set, toggleEffect: p.toggleEffect }),
+            "toggleMember",
+            { toggleMember: choice([true], "must be the literal true") },
+            (p, set) => ({ set, toggleMember: p.toggleMember }),
           ),
           source(
             "int",

@@ -11,6 +11,8 @@
 // helpers — nothing about menus, presets or edit chrome — so both callers
 // depend down onto it.
 
+import { IMPLIED_MEMBER_DOMAINS } from "./dsl-types.js";
+import type { MemberDomain } from "./member-domain.js";
 import type { ActionDecl } from "./action.js";
 import {
   DISCLOSURE_CLOSED,
@@ -36,17 +38,11 @@ import {
   type OptionDomain,
   type ResolvedDomain,
 } from "./option-domain.js";
-import {
-  BOOLEAN_MEMBERS,
-  EFFECT_DOMAIN,
-  EFFECT_FLOOR,
-  FOLLOW_BAR,
-  oneOf,
-} from "../themes/policy.js";
+import { BOOLEAN_MEMBERS, oneOf } from "../themes/policy.js";
 
 // [LAW:types-are-the-program] What a control can range: a flag, a bounded
 // integer, the members of an option domain — a registered name ("styles",
-// "presets", …) or an inline list of words — themes, or independent effects.
+// "presets", …) or an inline list of words — themes, or independently selected members.
 // Every declaration projects onto a domain, and the shape of
 // the control follows from the arm alone. Themes are an arm of their own
 // because a theme is chosen by looking at it (brandon-theme-swatch-8v9r): its
@@ -58,7 +54,7 @@ export type ControlDomain =
   | SettingRange
   | { readonly from: OptionDomain }
   | { readonly themes: ThemeDomain }
-  | { readonly effects: "global" | "placement" };
+  | { readonly multiple: MemberDomain };
 
 // The option domain a control over named options ranges.
 const optionsOf = (
@@ -101,7 +97,7 @@ export function describeControlDomain(
   listing: (members: readonly string[]) => string = oneOf,
 ): string {
   if (domain === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("effects" in domain) return EFFECT_DOMAIN[domain.effects].description;
+  if ("multiple" in domain) return domain.multiple.description;
   if (!("min" in domain)) {
     const { members } = resolveOptionDomain(
       optionsOf(domain),
@@ -122,9 +118,10 @@ export function controlDeclOf(decl: SettingDecl): ControlDecl {
 // narrowing alone, so a new arm is a compile error here, not a stepper minted
 // over an undefined range.
 function controlDomainOf(domain: SettingDecl["domain"]): ControlDomain {
-  if (domain === "effects") return { effects: "placement" };
   if (domain === "theme") return { themes: PLACEMENT_THEMES };
   if (domain === "bool") return domain;
+  if (typeof domain === "string")
+    return { multiple: IMPLIED_MEMBER_DOMAINS[domain] };
   return "min" in domain ? domain : { from: domain };
 }
 
@@ -145,7 +142,7 @@ export function settingControl(
   readVar: string,
   name: string,
   listKey: string,
-  inheritedEffectVar: string = readVar,
+  projections?: ReadonlyMap<string, string>,
 ): Affordance {
   const label = escapeTemplateLiteral(decl.label);
   const { domain } = decl;
@@ -158,26 +155,30 @@ export function settingControl(
       variables: {},
     };
   }
-  if ("effects" in domain) {
+  if ("multiple" in domain) {
+    const { empty, inherit } = domain.multiple;
     const ref: DisclosureRef = {
       variable: listKey,
       key: listKey,
       member: name,
     };
     const open = menuActionName(listKey, name);
-    const choices =
-      domain.effects === "placement"
-        ? [FOLLOW_BAR, EFFECT_FLOOR]
-        : [EFFECT_FLOOR];
     const actions: Record<string, ActionDecl> = {
       [open]: disclosureCycleAction(listKey, name),
-      [name]: { set: key, toggleEffect: true },
+      [name]: { set: key, toggleMember: true },
     };
-    const boxes = choices.map((choice) => {
-      const pick = `${name}.${choice}`;
-      actions[pick] = { set: key, to: choice };
-      return `{{ action "${pick}" $checks.${choice} }}`;
-    });
+    const box = (value: string, label: string) => {
+      const pick = `${name}.${value}`;
+      actions[pick] = { set: key, to: value };
+      return `{{ action "${pick}" $checks.${label} }}`;
+    };
+    const fixed = [
+      ...(inherit ? [box(inherit.value, "follow")] : []),
+      box(empty, "empty"),
+    ];
+    const parentRead = inherit
+      ? (projections?.get(inherit.key) ?? inherit.key)
+      : readVar;
     return {
       kind: "picker",
       template: `{{ action "${open}" "${label}" }}`,
@@ -186,9 +187,9 @@ export function settingControl(
       list: {
         ref,
         rows: [
-          `{{ $checks := effectChecks .${readVar} .${inheritedEffectVar} }}` +
-            boxes.join(" ") +
-            `{{ range $checks.loops }} {{ action "${name}" .label .name }}{{ end }}`,
+          `{{ $checks := memberChecks "${name}" .${readVar} .${parentRead} }}` +
+            fixed.join(" ") +
+            `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`,
         ],
       },
     };

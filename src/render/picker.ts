@@ -244,7 +244,8 @@ export type OptionHelper =
   | "carousel"
   | "swatch"
   | "swatches"
-  | "themePreview";
+  | "themePreview"
+  | "memberChecks";
 
 export type OptionAction = Extract<
   CompiledActionDecl,
@@ -565,6 +566,39 @@ export function pickerFuncs(
   activeSegment: ActiveSegmentRef,
 ): FuncMap {
   return {
+    // [LAW:carrying-cost] A placement compiles one range. The action supplies
+    // the choices; their check marks depend only on the current draw.
+    memberChecks: {
+      fn: (name: string, held: string, parent: string) => {
+        const { domain } = requireKind(
+          runtime,
+          name,
+          "toggle-member",
+          "a toggleMember action",
+          "memberChecks",
+        );
+        const following = domain.inherit?.value === held;
+        const worn = following ? parent : held;
+        const selection = domain.parse(worn);
+        if (selection === null || selection === domain.inherit?.value)
+          throw new Error(
+            `memberChecks "${name}": invalid selection "${worn}"`,
+          );
+        const members = domain.membersOf(selection);
+        const label = (value: string, selected: boolean) =>
+          `${selected ? "☑" : "☐"} ${value}`;
+        return {
+          empty: label(domain.empty, held === domain.empty),
+          follow: domain.inherit && label(domain.inherit.value, following),
+          members: domain.members.map((name) => ({
+            name,
+            label: label(name, members.includes(name)),
+          })),
+        };
+      },
+      argTypes: ["string", "string", "string"],
+      arity: { kind: "exact" },
+    },
     picker: {
       fn: (
         applyName: string,

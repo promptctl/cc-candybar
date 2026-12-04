@@ -387,6 +387,22 @@ describe("configure mode: one placement's settings at a time", () => {
     expect(after).toContain(CONFIGURE_GLYPH);
   });
 
+  test("the first local toggle starts with the global rule the placement showed", async () => {
+    const source = SRC.replace("globals: {}", `globals: { effect: '{{ "shimmer+wheel" }}' }`);
+    durable.write(source);
+    const rt = configureBar(source);
+    await rt.enter();
+    rt.ctx.sessionState.set(SID, EDIT_CONFIGURE_KEY, memberOf("vcs"));
+    await rt.click(linksOf(rt.render()).find((item) => item.text === "effect")!.url);
+    const frame = rt.render();
+    expect(textOf(frame)).toContain("☑ bar");
+    expect(textOf(frame)).toContain("☑ wheel");
+    expect(textOf(frame)).toContain("☑ shimmer");
+    const key = draftKey("vcs", "effect");
+    await rt.click(rt.urlWriting(frame, key, "shimmer"));
+    expect(rt.ctx.edits.view.get(SID, key)).toBe("wheel");
+  });
+
   test("a placement can follow the bar, choose loops, undo and save", async () => {
     const source = SRC.replace("globals: {}", 'globals: { effect: "shimmer" }');
     durable.write(source);

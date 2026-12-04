@@ -25,7 +25,16 @@
           ],
           "anyOf": [
             {
-              "pattern": "^(?:none|(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))*)$"
+              "enum": [
+                "none",
+                "wheel",
+                "shimmer",
+                "pulse",
+                "sparkle"
+              ]
+            },
+            {
+              "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
             },
             {
               "pattern": "\\{\\{"
@@ -854,7 +863,7 @@
                 "minLength": 1,
                 "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
               },
-              "toggleEffect": {
+              "toggleMember": {
                 "enum": [
                   true
                 ]
@@ -865,7 +874,7 @@
             },
             "required": [
               "set",
-              "toggleEffect"
+              "toggleMember"
             ],
             "additionalProperties": false
           },
@@ -1582,7 +1591,16 @@
                 ],
                 "anyOf": [
                   {
-                    "pattern": "^(?:none|(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))*)$"
+                    "enum": [
+                      "none",
+                      "wheel",
+                      "shimmer",
+                      "pulse",
+                      "sparkle"
+                    ]
+                  },
+                  {
+                    "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
                   },
                   {
                     "pattern": "\\{\\{"
@@ -1755,7 +1773,16 @@
           ],
           "anyOf": [
             {
-              "pattern": "^(?:none|(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))*)$"
+              "enum": [
+                "none",
+                "wheel",
+                "shimmer",
+                "pulse",
+                "sparkle"
+              ]
+            },
+            {
+              "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
             },
             {
               "pattern": "\\{\\{"
@@ -3578,10 +3605,17 @@
                   ],
                   "anyOf": [
                     {
-                      "const": "bar"
+                      "enum": [
+                        "bar",
+                        "none",
+                        "wheel",
+                        "shimmer",
+                        "pulse",
+                        "sparkle"
+                      ]
                     },
                     {
-                      "pattern": "^(?:none|(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))*)$"
+                      "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
                     }
                   ]
                 }
@@ -3700,10 +3734,17 @@
                   ],
                   "anyOf": [
                     {
-                      "const": "bar"
+                      "enum": [
+                        "bar",
+                        "none",
+                        "wheel",
+                        "shimmer",
+                        "pulse",
+                        "sparkle"
+                      ]
                     },
                     {
-                      "pattern": "^(?:none|(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))*)$"
+                      "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
                     }
                   ]
                 }

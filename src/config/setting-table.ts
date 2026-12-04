@@ -31,6 +31,7 @@ import {
   type SettingName,
 } from "./globals-fields.js";
 import { controlDeclOf, type ControlDomain } from "./setting-control.js";
+import type { MemberDomain } from "./member-domain.js";
 import { presetMember, presetNames, presetRoot } from "./presets.js";
 import {
   foldSetting,
@@ -54,12 +55,12 @@ export interface SettingRow {
   readonly parse: (raw: string) => Admitted | null;
 }
 
-export function effectScopeOf(
+export function memberDomainOf(
   row: SettingRow | undefined,
-): "global" | "placement" | undefined {
+): MemberDomain | undefined {
   const domain = row?.domain;
-  return domain && domain !== "bool" && "effects" in domain
-    ? domain.effects
+  return domain && domain !== "bool" && "multiple" in domain
+    ? domain.multiple
     : undefined;
 }
 
@@ -79,12 +80,15 @@ export interface SettingTable {
   readonly placements: readonly PlacementRow[];
 }
 
+type SettingConfig = Pick<DslConfig, "styles"> &
+  Parameters<typeof presetRoot>[0];
+
 // [LAW:parse-dont-validate] The parse of each globals setting, by its field:
 // a selection's membership in this config's own domain, any other its row's
 // parse — the same function the fold reads (effective-globals.ts), so the two
 // cannot admit different spellings.
 function globalParse(
-  config: Pick<DslConfig, "styles" | "presets">,
+  config: SettingConfig,
   field: ControlledField,
 ): (raw: string) => Admitted | null {
   const row = GLOBAL_FIELDS[field];
@@ -121,11 +125,11 @@ export function placementFold(
   return foldSetting(undefined, heldBy(raw, row.parse), row.beneath);
 }
 
-const TABLES = new WeakMap<DslConfig, SettingTable>();
+const TABLES = new WeakMap<SettingConfig, SettingTable>();
 
 // [LAW:one-source-of-truth] Derived from the config, never stored beside it:
 // memoised by the config object it was read from.
-export function settingTable(config: DslConfig): SettingTable {
+export function settingTable(config: SettingConfig): SettingTable {
   const known = TABLES.get(config);
   if (known !== undefined) return known;
   const globals = Object.fromEntries(

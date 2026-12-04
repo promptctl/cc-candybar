@@ -16,7 +16,6 @@
 // `persist` action's keyspace) — two keyspaces, one mechanism.
 
 import {
-  EFFECT_DOMAIN,
   ENDCAPS_SHAPES,
   installedTheme,
   installedThemesNote,
@@ -28,7 +27,7 @@ import {
   type ResolvedDomain,
 } from "../../config/option-domain";
 import type { DslConfig } from "../../config/dsl-types";
-import { effectScopeOf, settingTable } from "../../config/setting-table";
+import { memberDomainOf, settingTable } from "../../config/setting-table";
 import {
   createKeyspace,
   mergeContributions,
@@ -122,12 +121,11 @@ function actionKeySpecs(
       },
     ];
   }
-  if ("toggleEffect" in a) {
-    const scope = effectScopeOf(settingTable(config).rows.get(a.set));
-    if (scope === undefined) throw new Error(`no effect setting at "${a.set}"`);
-    return [
-      { key: a.set, spec: { kind: "domain", domain: EFFECT_DOMAIN[scope] } },
-    ];
+  if ("toggleMember" in a) {
+    const domain = memberDomainOf(settingTable(config).rows.get(a.set));
+    if (domain === undefined)
+      throw new Error(`no multi-select setting at "${a.set}"`);
+    return [{ key: a.set, spec: { kind: "domain", domain } }];
   }
   if ("int" in a) {
     return [{ key: a.set, spec: { kind: "int" } }];

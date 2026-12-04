@@ -230,7 +230,7 @@ type ActionArm =
       readonly by: number;
     }
   | { readonly set: string; readonly int: true }
-  | { readonly set: string; readonly toggleEffect: true }
+  | { readonly set: string; readonly toggleMember: true }
   | { readonly set: string; readonly cycle: readonly string[] }
   | ({ readonly persist: string; readonly to: string } & Writes)
   | ({ readonly persist: string; readonly from: OptionDomain } & Writes)
@@ -416,7 +416,7 @@ export function actionBindsTemplateValue(a: ActionDecl): boolean {
   return (
     "from" in a ||
     "int" in a ||
-    "toggleEffect" in a ||
+    "toggleMember" in a ||
     "insertSegmentFrom" in a ||
     ("save" in a && a.layer === "ask")
   );

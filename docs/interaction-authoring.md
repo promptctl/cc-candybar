@@ -75,7 +75,7 @@ declares exactly one value source:
 | `{ set: key, from: "themes" \| "endcaps" \| "styles" \| "variations" \| [...] }` | write the option the template binds (picker/menu domain) — a registered domain name, or an inline array of literal values needing no registration |
 | `{ set: key, min: 0, max: 60, by: 2 }` | step the current value by `by`, wrapping in `[min, max]` |
 | `{ set: key, int: true }` | write any integer the render binds (a page cursor) |
-| `{ set: key, toggleEffect: true }` | toggle one loop on an effect setting. Bind its name in the template, for example `{{ action "toggleLoop" "Toggle shimmer" "shimmer" }}`. The click reads the selection in force when it arrives. |
+| `{ set: key, toggleMember: true }` | toggle one member of a multi-select setting. For the effect setting, bind a loop name, for example `{{ action "toggleLoop" "Toggle shimmer" "shimmer" }}`. The click updates the current selection. |
 | `{ set: key, cycle: ["a", "b", "c"] }` | step to the **successor** of the value the key holds when the click arrives, wrapping; order members default-state-first. The link names the step, never the member, so it is the same on every draw and clicks that land before the bar redraws add up |
 | `{ persist: field, to \| from \| min/max/by \| cycle, … }` | the SAME four value sources as `set`, but writes the field into your **config file** (every session, survives daemon restart) instead of one session: `globals.<field>`, or `presets.<name>.globals.<field>` when the preset your session renders names that field, since a top-level value is shadowed there — see below. No `int` arm: a page cursor is never persisted. |
 | `{ reset: field }` | return the setting to the bundled default: delete `globals.<field>` (and the field in a bundled preset's fragment and, for `shade`, `variation` or `style`, in every theme's default) from your config file and clear this session's pick of it |
@@ -160,6 +160,14 @@ toolbar:
 - A bare `{{ action }}` on a `set … int` action must render a **numeric**
   display — the display *is* the integer written; a non-integer is rejected
   loudly at click time.
+
+For a custom multi-select menu, `memberChecks "toggleLoop" held parent`
+reads the choices from the named `toggleMember` action. Pass the setting's
+current value as `held` and its parent's current value as `parent`. For a
+global setting, pass the same value twice. The result has a checkbox label
+for the empty selection (`.empty`), a label for inheritance where available
+(`.follow`), and a `.members` list. Inside that list's `range`, use
+`{{ action "toggleLoop" .label .name }}` to bind each checkbox to its member.
 
 ### Inline option domains — a picker with no registration
 
@@ -2640,7 +2648,7 @@ Template references unknown variable ".curent_dir"
 ```
 
 ```error
-a set action declares exactly one value source: to, from, min, cycle, toggleEffect, int — found: to, from
+a set action declares exactly one value source: to, from, min, cycle, toggleMember, int — found: to, from
 ```
 
 ### A `do` member that takes its value from the template, listed after the first

@@ -29,11 +29,6 @@ import {
 import {
   listResolvablePaletteNames,
   ENDCAPS_SHAPES,
-  EFFECT_FLOOR,
-  FOLLOW_BAR,
-  LOOP_NAMES,
-  decideEffectName,
-  effectLoops,
 } from "../themes/policy.js";
 import { cascadeAt, parseCascadeStops } from "./cascade.js";
 import { renderSparkline, parseSeries } from "./sparkline.js";
@@ -177,27 +172,6 @@ export function ccCandybarFuncs(): FuncMap {
     themes: {
       fn: () => THEMES_LIST,
       argTypes: [],
-      arity: { kind: "exact" },
-    },
-    // [LAW:carrying-cost] Every placement compiles one range over these choices.
-    // Their marks belong to the draw and depend only on its resolved settings.
-    effectChecks: {
-      fn: (held: string, bar: string) => {
-        const loops = effectLoops(
-          decideEffectName(held === FOLLOW_BAR ? bar : held).value,
-        );
-        const label = (choice: string, selected: boolean) =>
-          `${selected ? "☑" : "☐"} ${choice}`;
-        return {
-          [FOLLOW_BAR]: label(FOLLOW_BAR, held === FOLLOW_BAR),
-          [EFFECT_FLOOR]: label(EFFECT_FLOOR, held === EFFECT_FLOOR),
-          loops: LOOP_NAMES.map((name) => ({
-            name,
-            label: label(name, loops.includes(name)),
-          })),
-        };
-      },
-      argTypes: ["string", "string"],
       arity: { kind: "exact" },
     },
     endcaps: {

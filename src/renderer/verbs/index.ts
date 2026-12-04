@@ -125,13 +125,7 @@ import {
 } from "../setting-drafts";
 import { SETTINGS } from "../../config/setting-projections";
 import { actionValueSpelling } from "../../config/loader/persist-target";
-import {
-  FOLLOW_BAR,
-  LOOP_NAMES,
-  namedEffect,
-  toggleEffect,
-} from "../../themes/policy";
-import { effectScopeOf, settingTable } from "../../config/setting-table";
+import { memberDomainOf, settingTable } from "../../config/setting-table";
 import { decodeLayoutOp } from "../../config/layout-ops";
 import {
   VERB_APPLY_LAYOUT_OP,
@@ -149,7 +143,7 @@ import {
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
   VERB_STEP_STATE,
-  VERB_TOGGLE_EFFECT,
+  VERB_TOGGLE_MEMBER,
   VERB_TURN_PAGE,
   VERB_UNDO,
   VERB_SLASH,
@@ -519,34 +513,42 @@ const stepState: VerbHandler = (args, ctx) => {
   );
 };
 
-// [LAW:no-ambient-temporal-coupling] Read the selection when clicked.
-// A placement following the bar starts with the global selection. A ruled
-// global with no named pick starts with the decision the user saw.
-const toggleEffectMember: VerbHandler = (args, ctx) => {
-  const [key, loop, ruleSeed] = args;
-  if (!key || ruleSeed === undefined || args.length !== 3)
+// [LAW:no-ambient-temporal-coupling] The selected members come from this click's
+// live setting. Only a rule decision with no live name comes from the draw.
+const toggleMember: VerbHandler = (args, ctx) => {
+  const [key, member, ruleSeed] = args;
+  if (
+    !key ||
+    member === undefined ||
+    ruleSeed === undefined ||
+    args.length !== 3
+  )
     throw new BadVerbArgs(
-      "toggle-effect: expected a setting key, loop and rule seed",
+      "toggle-member: expected a setting key, member and rule seed",
     );
   const config = sessionConfig(ctx);
-  const row = settingTable(config).rows.get(key);
-  const member = LOOP_NAMES.find((name) => name === loop);
-  if (effectScopeOf(row) === undefined || member === undefined)
+  const domain = memberDomainOf(settingTable(config).rows.get(key));
+  if (domain === undefined)
     throw new BadVerbArgs(
-      `toggle-effect: expected an effect setting and a loop, got "${key}" and "${loop}"`,
+      `toggle-member: "${key}" is not a multi-select setting`,
     );
   const pick = (k: string) => ctx.sessionState.get(ctx.session, k);
   const shown = stateKeyShown(config, pick, key);
-  const prior =
-    shown === FOLLOW_BAR
-      ? stateKeyShown(config, pick, SETTINGS.effect.sessionKey)
-      : shown;
-  const selected = namedEffect(prior ?? ruleSeed);
-  if (!selected)
+  const inherited = domain.inherit;
+  const current =
+    (inherited && shown === inherited.value
+      ? stateKeyShown(config, pick, inherited.key)
+      : shown) ?? ruleSeed;
+  const next = domain.toggle(current, member);
+  if (next === null)
     throw new BadVerbArgs(
-      `toggle-effect: missing or invalid selection for "${key}"`,
+      `toggle-member: cannot toggle "${member}" in "${current}" for "${key}" (have: ${domain.members.join(", ")})`,
     );
-  setState([key, toggleEffect(selected.value, member)], ctx);
+  setState([key, next], ctx);
+  ctx.log(
+    "info",
+    `toggle-member: ${key} ${current}→${next} (member=${member}, session=${ctx.session})`,
+  );
 };
 
 // [LAW:no-silent-failure] An unsaved pick of a placement's setting lands only
@@ -1592,7 +1594,7 @@ const SESSION_HANDLERS: Record<
   Extract<ClickStep, { kind: "session" }>["verb"],
   VerbHandler
 > = {
-  [VERB_TOGGLE_EFFECT]: toggleEffectMember,
+  [VERB_TOGGLE_MEMBER]: toggleMember,
   [VERB_STEP_STATE]: stepState,
   [VERB_RING_CONFIG]: ringConfig,
   [VERB_TURN_PAGE]: turnPage,

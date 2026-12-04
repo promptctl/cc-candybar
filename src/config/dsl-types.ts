@@ -36,7 +36,6 @@ import {
   parseSessionBoolean,
   parseSessionInt,
   EFFECT_DOMAIN,
-  placementEffect,
 } from "../themes/policy.js";
 
 // [LAW:types-are-the-program] Three stages, three names.
@@ -926,6 +925,12 @@ export function* stateVarDecls(
   }
 }
 
+// [LAW:one-way-deps] A placement slot crosses the compile boundary as JSON.
+// Its declared domain name resolves back to its parser and control members.
+export const IMPLIED_MEMBER_DOMAINS = {
+  effects: EFFECT_DOMAIN.placement,
+} as const;
+
 // The settings every placement has without its segment declaring them.
 export const THEME_SETTING = "theme";
 export const EFFECT_SETTING = "effect";
@@ -1002,7 +1007,7 @@ export type SettingDecl =
       // The theme and effect settings every placement inherits from the bar.
       // Their domains are implied by settingsOf, never declared by a segment.
       readonly label: string;
-      readonly domain: "theme" | "effects";
+      readonly domain: "theme" | keyof typeof IMPLIED_MEMBER_DOMAINS;
       readonly default: string;
     };
 
@@ -1072,11 +1077,14 @@ export function inSettingDomain(
 ): boolean {
   const { domain } = decl;
   if (domain === "bool") return typeof value === "boolean";
-  if (domain === "effects")
-    return typeof value === "string" && placementEffect(value) !== null;
   if (domain === "theme") {
     return typeof value === "string" && isPlacementThemeName(value);
   }
+  if (typeof domain === "string")
+    return (
+      typeof value === "string" &&
+      IMPLIED_MEMBER_DOMAINS[domain].parse(value) !== null
+    );
   if ("min" in domain) {
     return (
       typeof value === "number" &&
@@ -1109,7 +1117,8 @@ export function parseSettingSpelling(
   // [LAW:one-source-of-truth] A boolean is spelled in the session store as
   // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
   if (domain === "bool") return parseSessionBoolean(raw) ?? undefined;
-  if (domain === "effects") return placementEffect(raw) ?? undefined;
+  if (typeof domain === "string" && domain !== "theme")
+    return IMPLIED_MEMBER_DOMAINS[domain].parse(raw) ?? undefined;
   return inSettingDomain(decl, raw) ? raw : undefined;
 }
 
@@ -1118,10 +1127,11 @@ export function parseSettingSpelling(
 export function describeSettingDomain(decl: SettingDecl): string {
   const { domain } = decl;
   if (domain === "bool") return "true or false";
-  if (domain === "effects") return EFFECT_DOMAIN.placement.description;
   if (domain === "theme") {
     return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
   }
+  if (typeof domain === "string")
+    return IMPLIED_MEMBER_DOMAINS[domain].description;
   if ("min" in domain) return `an integer from ${domain.min} to ${domain.max}`;
   return oneOf(domain);
 }

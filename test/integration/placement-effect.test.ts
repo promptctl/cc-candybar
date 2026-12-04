@@ -1,3 +1,4 @@
+import { EFFECT_CATALOGUE } from "@promptctl/rich-js";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { plainOf, textOf, type Frame, type Run } from "../../src/render/frame";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -16,7 +17,7 @@ import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { registerDslConfig } from "../../src/dsl/render";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { settingsOf, type ValidatedConfig } from "../../src/config/dsl-types";
+import { parseSettingSpelling, settingsOf, type ValidatedConfig } from "../../src/config/dsl-types";
 import { SessionEffects } from "../../src/render/effect";
 import type { RenderedLine } from "../../src/dsl/node-registry";
 import { menuStateKey } from "../../src/config/menu-keys";
@@ -119,12 +120,20 @@ function middleColumns(line: readonly Run[]): { from: number; to: number } {
 }
 
 describe("a placement's effect setting", () => {
-  test("every placement has it: the bar's by default, any effect by name", () => {
-    expect(settingsOf({ template: "x" }).effect).toEqual({
-      label: "effect",
-      domain: "effects",
-      default: "bar",
-    });
+  test("a fresh placement follows the bar and accepts any set of catalogue loops", () => {
+    const setting = settingsOf({ template: "x" }).effect!;
+    expect(setting.default).toBe("bar");
+    const parse = (value: string) => parseSettingSpelling(setting, value);
+    const catalogue = Object.keys(EFFECT_CATALOGUE.loops);
+    for (const value of ["bar", "none", ...catalogue]) {
+      expect(parse(value)).toBe(value);
+    }
+    expect(parse("shimmer+wheel")).toBe("wheel+shimmer");
+    expect(parse(catalogue.join("+"))).toBe(
+      ["wheel", ...catalogue.filter((name) => name !== "wheel")].join("+"),
+    );
+    expect(parse("wheel+wheel")).toBeUndefined();
+    expect(parse("bar+wheel")).toBeUndefined();
   });
 
   test.each(

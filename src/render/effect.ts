@@ -3,15 +3,10 @@
 // (brandon-effects-2gka.bm1), and the transitions a placement passes through
 // as it appears (brandon-effects-2gka.631) and leaves (brandon-effects-2gka.3vt).
 //
-// rich-js owns the effects themselves (`EFFECT_CATALOGUE`, `Effected`,
-// `confined`): each made from the frame it draws into an animation of how that
-// frame's colours move, read at a time `t`. This
-// module owns the facts about a SESSION those functions need and cannot know —
-// when each effect came into force, which is that effect's own t = 0, the
-// effect objects already made for its rows, which rich-js reuses a frame's
-// settled shares on only when it is handed the same object again, and what
-// each placement the last frame drew, which is what makes a placement appear,
-// and what one that leaves replays as it dissolves.
+// rich-js supplies the catalogue effects, layers them on a row and confines
+// their paint to selected cells. The session keeps each loop's start and
+// origin, the row effects rich-js has already measured, and the previous
+// placements a transition compares with or replays as it dissolves.
 
 import {
   Animation,
@@ -166,6 +161,8 @@ interface LoopStart {
   readonly origin: Scope;
 }
 
+// The canonical selection name keys the unchanged-frame fast path. selected()
+// constructs its ordered starts from that same name when membership changes.
 interface InForce {
   readonly name: EffectName;
   readonly loops: readonly LoopStart[];
@@ -191,24 +188,21 @@ function selected(
   };
 }
 
-// The composite and its catalogue effects share the row's settled geometry
-// across frames. A retained loop also keeps its effect across selection edits.
+// A row owns its composite and the individual layers that have measured its
+// geometry. selected() returns the same InForce for unchanged membership and
+// retains each surviving LoopStart object across edits. Those references key
+// the composite and layer caches, respectively.
 interface RowEffect {
   readonly selection: InForce;
   readonly layers: ReadonlyMap<LoopStart, Effect>;
   readonly effect: Effect;
 }
 
-// [LAW:types-are-the-program] One frame's reading of the session's animation
-// clock (brandon-menus-sjhy.nt2): the wall instant the frame is drawn at, and
-// the session's animation timeline — rich-js's map from the host clock to
-// animation time, at the speed it runs at from this frame on. Read once before
-// the walk (`SessionEffects.clockAt`) and handed to every consumer — the
-// templates' `frames`, and `motion` — so all of a frame's animations run on one
-// timeline; kept as the clock's anchor once the frame is drawn.
-// [LAW:one-source-of-truth] Every animation of a frame is drawn at `wall` and
-// says when it next changes on that one host clock, carried there by
-// `Timeline.run`, so a frame's cells, whatever drew them, say one time.
+// [LAW:types-are-the-program] The host instant of one render and the
+// session clock at that instant. Decorative loops, transitions and template
+// `frames` use the session rate; the menu timeout runs on the host clock.
+// [LAW:one-source-of-truth] Timeline.run maps each part's next change back
+// to host time so the row can report its earliest redraw.
 export interface FrameClock {
   readonly wall: Instant;
   readonly timeline: Timeline;
@@ -219,8 +213,8 @@ export const animationAt = (clock: FrameClock): AnimationTime =>
   Timeline.at(clock.timeline, clock.wall) as AnimationTime;
 
 // [LAW:one-source-of-truth] Report the same start times used to draw the
-// loops. The phases follow the effect's catalogue order, including an empty
-// list for a still bar or placement.
+// loops. The phases follow the selection's wheel-first paint order. A still
+// bar or placement has no phases.
 interface SelectionFrame {
   readonly effect: EffectName;
   readonly loopTimes: readonly number[];
@@ -505,10 +499,8 @@ export class SessionEffects<Line> {
   ): FrameMotion<Line> {
     // Loop and transition starts are readings of the session animation clock.
     const at = animationAt(clock);
-    // [LAW:one-source-of-truth] A part `t` seconds into its own clock at this
-    // frame counts on the session's timeline, sought so it reads `t` at the
-    // frame's instant: it moves at the session's speed, and says when it next
-    // changes on the host clock.
+    // [LAW:one-source-of-truth] A transition reads its elapsed time on a
+    // timeline that advances at the session rate and schedules on the host.
     const onSession = (t: number): Timeline =>
       Timeline.seek(clock.timeline, clock.wall, t);
     const { kept } = this;
@@ -684,14 +676,17 @@ export class SessionEffects<Line> {
           const loop = EFFECT_CATALOGUE.loops[start.name]({
             z: noiseOffset(element) * NOISE_DEPTH,
           });
+          // This inner timeline reads elapsed time on the session clock.
+          // together() applies the host-to-session timeline to this composite.
           const timeline = Timeline.play(start.since);
           layer = (drawn) => Timeline.run(timeline, loop(drawn));
         }
         layers.set(start, layer);
         return layer;
       };
-      // [LAW:composability] Compose on the session clock in catalogue paint
-      // order. Only overlapping paints need rich-js's combined contrast floor.
+      // [LAW:composability] selected() supplies wheel first, followed by the
+      // lighting loops in catalogue order. rich-js enforces their combined
+      // contrast floor wherever these layers paint the same colour.
       const [first, ...others] = selection.loops;
       const base = paint(first);
       const effect =

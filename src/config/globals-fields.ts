@@ -30,7 +30,6 @@
 import {
   ANIMATION_SPEED_NAMES,
   COLOR_COMPATIBILITIES,
-  EFFECT_SPELLING,
   EFFECT_DOMAIN,
   ENDCAPS_SHAPES,
   PADDING_RANGE,
@@ -140,10 +139,13 @@ export interface SessionRow<T, D extends boolean = boolean> extends Valued<T> {
   readonly themeDefault: D;
 }
 // The loader and the writer share a selection's canonical file spelling.
-// Selections without a lift are stored as the string the click carries.
 interface SelectionSpec extends FieldSpec<string> {
-  readonly lift?: (raw: string) => FileValue<string>;
+  readonly lift: (raw: string) => FileValue<string>;
 }
+const verbatimSelection = (spec: FieldSpec<string>): SelectionSpec => ({
+  ...spec,
+  lift: (value) => ({ value }),
+});
 export interface SelectionRow<
   S extends string = string,
   D extends boolean = boolean,
@@ -364,7 +366,7 @@ const effectOrRuleSpec: SelectionSpec = {
     type: "string",
     description: `Use ${EFFECT_DOMAIN.global.description}, or a template choosing a selection.`,
     examples: ["wheel+shimmer"],
-    anyOf: [{ pattern: EFFECT_SPELLING.source }, { pattern: "\\{\\{" }],
+    anyOf: [...EFFECT_DOMAIN.global.schema, { pattern: "\\{\\{" }],
   },
   parse: (ctx, path, field, raw) => {
     const value = raw[field];
@@ -422,7 +424,7 @@ export const GLOBAL_FIELDS = {
   // than `bar` ignores it.
   palette: selection(
     "theme",
-    paletteOrRuleSpec,
+    verbatimSelection(paletteOrRuleSpec),
     { themes: "themes" },
     control("🎨 theme", "look"),
   ),
@@ -434,7 +436,7 @@ export const GLOBAL_FIELDS = {
   // active.
   preset: selection(
     "preset",
-    optionalStringSpec(),
+    verbatimSelection(optionalStringSpec()),
     { from: "presets" },
     control("▦ preset", "presets", { previews: ["layout", "presetDelete"] }),
   ),
@@ -443,7 +445,7 @@ export const GLOBAL_FIELDS = {
   // Membership in the merged `styles` map is cross-ref's, which exempts a rule.
   style: selection(
     "style",
-    optionalStringSpec(),
+    verbatimSelection(optionalStringSpec()),
     { from: "styles" },
     control("◐ style", "gear", { previews: ["palette"] }),
     { themeDefault: true },
@@ -453,7 +455,7 @@ export const GLOBAL_FIELDS = {
   effect: selection(
     "effect",
     effectOrRuleSpec,
-    { effects: "global" },
+    { multiple: EFFECT_DOMAIN.global },
     control("✨ effect", "look", { line: 1 }),
   ),
   // The powerline cap/separator SHAPE — one of rich-js's bundled joiners.
@@ -720,7 +722,7 @@ export type FileValue<T = string | number | boolean> =
 
 export function liftToFile(field: GlobalField, raw: string): FileValue {
   const row = GLOBAL_FIELDS[field];
-  if (row.kind === "selection" && row.spec.lift) return row.spec.lift(raw);
+  if (row.kind === "selection") return row.spec.lift(raw);
   const kind = wireKindOf(field);
   if (kind === "string") return { value: raw };
   if (kind === "number") {

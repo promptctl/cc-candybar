@@ -13,6 +13,7 @@
 // darken/contrast, hue/transpose) lives in rich-js, as does the semantic/anchor
 // knowledge of which tokens keep their hue (ANCHORED_ROOTS).
 
+import { memberDomain, type MemberSelection } from "../config/member-domain.js";
 import {
   ColorDepth,
   explicitColorSystem,
@@ -496,48 +497,31 @@ export const LOOP_NAMES: readonly LoopName[] = Object.freeze([
   ...catalogueLoops.filter((name) => name !== "wheel"),
 ]);
 
-// [LAW:parse-dont-validate] Only this constructor can mint the compound
-// spelling. Session picks, rules and saves name loops in compositor order.
-type CombinedEffect = string & { readonly __combinedEffect: unique symbol };
-export type EffectName = typeof EFFECT_FLOOR | LoopName | CombinedEffect;
-function effectName(loops: readonly LoopName[]): EffectName {
-  return loops.length > 1
-    ? (loops.join("+") as CombinedEffect)
-    : (loops[0] ?? EFFECT_FLOOR);
-}
+// [LAW:one-source-of-truth] Both settings select from the same ordered
+// catalogue; only the placement can inherit a value from the global setting.
+const effectMembers = {
+  members: LOOP_NAMES,
+  empty: EFFECT_FLOOR,
+  noun: "loop names",
+} as const;
+export const EFFECT_DOMAIN = {
+  global: memberDomain(effectMembers),
+  placement: memberDomain({
+    ...effectMembers,
+    inherit: { value: FOLLOW_BAR, key: "effect", label: "the bar's loops" },
+  }),
+};
 
-export function effectLoops(selection: EffectName): readonly LoopName[] {
-  return selection === EFFECT_FLOOR ? [] : (selection.split("+") as LoopName[]);
-}
+export type EffectName = MemberSelection<LoopName, typeof EFFECT_FLOOR>;
+export const effectLoops = EFFECT_DOMAIN.global.membersOf;
 
 export function toggleEffect(
   selection: EffectName,
   member: LoopName,
 ): EffectName {
-  const selected = effectLoops(selection);
-  return effectName(
-    LOOP_NAMES.filter((name) => selected.includes(name) !== (name === member)),
-  );
+  // [LAW:parse-dont-validate] Both arguments already belong to this catalogue.
+  return EFFECT_DOMAIN.global.toggle(selection, member)!;
 }
-
-const loopWord = `(?:${LOOP_NAMES.join("|")})`;
-// A repeated whole member disqualifies the selection. Both the loader and
-// its published JSON schema use this same grammar.
-const repeatedLoop = `(?:${loopWord}\\+)*(${loopWord})(?:\\+${loopWord})*\\+\\1(?:\\+|$)`;
-export const EFFECT_SPELLING = new RegExp(
-  `^(?:${EFFECT_FLOOR}|(?!${repeatedLoop})${loopWord}(?:\\+${loopWord})*)$`,
-);
-const loopChoices = `"${EFFECT_FLOOR}" or distinct loop names joined by "+" (${LOOP_NAMES.join(", ")})`;
-// [LAW:one-source-of-truth] A placement adds inheritance to exactly the
-// global choice. Its loader, control and stale-pick warning describe that
-// same domain, including what the inheritance marker means.
-export const EFFECT_DOMAIN = {
-  global: { parse: parseEffectName, description: loopChoices },
-  placement: {
-    parse: placementEffect,
-    description: `"${FOLLOW_BAR}" (the bar's loops), ${loopChoices}`,
-  },
-} as const;
 
 // [LAW:one-source-of-truth] How fast the bar's animations run
 // (brandon-menus-sjhy.nt2), by name: the keys are the `globals.animationSpeed`
@@ -559,21 +543,13 @@ export const ANIMATION_SPEED_NAMES = Object.keys(
 // its own loops, including none. The name crosses the config boundary. Each
 // row makes its own rich-js effects because their geometry belongs to it.
 export type PlacementEffect = typeof FOLLOW_BAR | EffectName;
-export function placementEffect(raw: string): PlacementEffect | null {
-  return raw === FOLLOW_BAR ? FOLLOW_BAR : parseEffectName(raw);
-}
+export const placementEffect = EFFECT_DOMAIN.placement.parse;
 
 export type EffectSelection = Selection<EffectName>;
 export type DecidedEffect = Decided<EffectName>;
 
-function parseEffectName(name: string): EffectName | null {
-  if (!EFFECT_SPELLING.test(name)) return null;
-  const members = name.split("+");
-  return effectName(LOOP_NAMES.filter((member) => members.includes(member)));
-}
-
 export function namedEffect(name: string): DecidedEffect | null {
-  const value = parseEffectName(name);
+  const value = EFFECT_DOMAIN.global.parse(name);
   return value === null ? null : { kind: "decided", name: value, value };
 }
 

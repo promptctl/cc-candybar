@@ -20,7 +20,6 @@ import {
 } from "../dsl-types.js";
 import {
   EFFECT_DOMAIN,
-  EFFECT_SPELLING,
   FOLLOW_BAR,
   placementEffect,
 } from "../../themes/policy.js";
@@ -206,7 +205,7 @@ export function isSettingValue(v: unknown): v is SettingValue {
 // here until its refusal says how.
 const IMPLIED_HINTS: Readonly<Record<ImpliedSetting, string>> = {
   theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
-  effect: `a placement follows the bar’s loops, or sets its own with settings: { effect: "wheel+shimmer" }`,
+  effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`,
 };
 
 function isImplied(name: string): name is ImpliedSetting {
@@ -300,8 +299,9 @@ export function placementIdSpec(): FieldSpec<string> {
   };
 }
 
-// A placement's setting values: name → value. Which names the segment
-// declares, and each value's domain, are checked on the merged config.
+// The implied effect setting has the same domain on every placement, so
+// its spelling can be resolved while reading the file. The merged segment
+// supplies the declarations and domains for its own settings.
 export function placementSettingsSpec(): FieldSpec<
   Readonly<Record<string, SettingValue>>
 > {
@@ -315,7 +315,7 @@ export function placementSettingsSpec(): FieldSpec<
           type: "string",
           description: `Use ${EFFECT_DOMAIN.placement.description}.`,
           examples: [FOLLOW_BAR, "wheel+shimmer"],
-          anyOf: [{ const: FOLLOW_BAR }, { pattern: EFFECT_SPELLING.source }],
+          anyOf: EFFECT_DOMAIN.placement.schema,
         },
       },
       additionalProperties: SETTING_VALUE_JSON,

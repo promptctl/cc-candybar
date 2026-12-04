@@ -18,9 +18,9 @@
 // authors it.
 
 import type { Globals } from "../dsl-types.js";
-import { SETTINGS } from "../setting-projections.js";
-import { EFFECT_DOMAIN } from "../../themes/policy.js";
+import { SESSION_KEY_TO_SETTING, SETTINGS } from "../setting-projections.js";
 import {
+  globalsControlDomain,
   liftToFile,
   THEME_DEFAULT_FIELDS,
   wireKindOf,
@@ -182,24 +182,26 @@ export function persistedValueOf(target: ValueTarget, raw: string): FileValue {
     : liftToFile(target.field, raw);
 }
 
-// [LAW:one-source-of-truth] An action's declared choices, its template-bound
-// values and its click gate compare the same effect spelling. Other destinations
-// own their words verbatim; their words may happen to name loops as well.
+// [LAW:one-source-of-truth] A set-valued setting owns the same spelling for a
+// declared choice, a template-bound member and the value in its file. An
+// unparsed value reaches the normal validator with the author's spelling.
 export function actionValueSpelling(
   write: "set" | "persist",
   key: string,
 ): ((value: string) => string) | undefined {
-  if (write === "set")
-    return key === SETTINGS.effect.sessionKey ? effectSpelling : undefined;
-  const target = parsePersistTarget(key);
-  return target &&
-    "field" in target &&
-    target.field === SETTINGS.effect.configKey
-    ? effectSpelling
+  const session = write === "set" ? SESSION_KEY_TO_SETTING.get(key) : undefined;
+  const target = write === "persist" ? parsePersistTarget(key) : undefined;
+  const field =
+    session !== undefined
+      ? SETTINGS[session].configKey
+      : target && "field" in target
+        ? target.field
+        : undefined;
+  const domain = field === undefined ? undefined : globalsControlDomain(field);
+  return typeof domain === "object" && "multiple" in domain
+    ? (raw) => domain.multiple.parse(raw) ?? raw
     : undefined;
 }
-const effectSpelling = (value: string) =>
-  EFFECT_DOMAIN.global.parse(value) ?? value;
 
 // Whether the file holds an integer at a target, which is all a stepper writes.
 export function holdsInteger(target: ValueTarget): boolean {
