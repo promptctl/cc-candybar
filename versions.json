@@ -4,22 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "5262da52208d68a7435dec1134298e61cc7cc60c",
-      "timestamp": "2026-12-04T11:04:19.543Z",
+      "sha": "9bd62f8e1e312a0135a47d9753c9ad7d9297a013",
+      "timestamp": "2026-12-04T11:09:11.231Z",
       "commits": [
         {
-          "sha": "5262da52208d68a7435dec1134298e61cc7cc60c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T04:00:22-07:00",
-          "message": "fix: preserve the active theme when saving a preset\n"
-        },
-        {
-          "sha": "017ba2f780a8ea60a995413105e39aba1775b261",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T03:56:37-07:00",
-          "message": "feat: focus Arrange on segment editing and preserve the active end caps\n"
+          "sha": "9bd62f8e1e312a0135a47d9753c9ad7d9297a013",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-04T11:07:50Z",
+          "message": "chore(release): set `package.json` to 1.249.0\n\n## [1.249.0](https://github.com/promptctl/cc-candybar/compare/v1.248.1...v1.249.0) (2026-12-04)\n\n### Features\n\n* focus Arrange on segment editing and preserve the active end caps ([017ba2f](https://github.com/promptctl/cc-candybar/commit/017ba2f780a8ea60a995413105e39aba1775b261))\n\n### Bug Fixes\n\n* preserve the active theme when saving a preset ([5262da5](https://github.com/promptctl/cc-candybar/commit/5262da52208d68a7435dec1134298e61cc7cc60c))\n"
         }
       ]
     }
