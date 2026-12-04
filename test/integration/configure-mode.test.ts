@@ -397,6 +397,8 @@ describe("configure mode: one placement's settings at a time", () => {
     await rt.click(open.url);
     const before = rt.render();
     expect(textOf(before)).toContain("☑ bar");
+    expect(textOf(before)).toContain("☑ shimmer");
+    expect(textOf(before)).toContain("☐ wheel");
     const key = draftKey("vcs", "effect");
     const wheel = rt.urlWriting(before, key, "wheel");
     await rt.click(wheel);
@@ -410,7 +412,9 @@ describe("configure mode: one placement's settings at a time", () => {
     await CLICK_VERBS.get(VERB_UNDO)!(SID, rt.ctx);
     expect(rt.ctx.edits.view.get(SID, key)).toBe("wheel+shimmer");
     expect(durable.text()).toBe(source);
-    const save = linkUrls(rt.render()).find((u) => effectsOf(u).some((e) => e.verb === VERB_SAVE))!;
+    const save = linkUrls(rt.render()).find((u) =>
+      effectsOf(u).some((e) => e.verb === VERB_SAVE),
+    )!;
     await rt.click(save);
     expect(durable.text()).toContain('effect: "wheel+shimmer"');
     expect(rt.ctx.edits.view.get(SID, key)).toBeNull();

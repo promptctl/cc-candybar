@@ -48,8 +48,8 @@ import {
 
 // [LAW:types-are-the-program] What a control can range: a flag, a bounded
 // integer, the members of an option domain — a registered name ("styles",
-// "presets", …) or an inline list of words — or THEMES. Effects offer checkboxes for independent loops. Every declaration a
-// setting source can write projects onto a domain, and the shape of
+// "presets", …) or an inline list of words — themes, or independent effects.
+// Every declaration projects onto a domain, and the shape of
 // the control follows from the arm alone. Themes are an arm of their own
 // because a theme is chosen by looking at it (brandon-theme-swatch-8v9r): its
 // control is the theme picker, swatches and a demo, never a list of names. The

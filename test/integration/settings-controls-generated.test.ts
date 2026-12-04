@@ -134,7 +134,10 @@ describe("each controlled field's control is generated from its declared domain"
       const writers = writersOf(config, row.sessionKey);
       expect(writers.length).toBeGreaterThan(0);
       if (typeof domain === "object" && "effects" in domain) {
-        expect(writers).toContainEqual({set: row.sessionKey, toggleEffect: true});
+        expect(writers).toContainEqual({
+          set: row.sessionKey,
+          toggleEffect: true,
+        });
       } else if (typeof domain === "object" && !("min" in domain)) {
         const declared = "from" in domain ? domain.from : domain.themes;
         expect(writers).toContainEqual({ set: row.sessionKey, from: declared });
@@ -151,7 +154,10 @@ describe("each controlled field's control is generated from its declared domain"
         expect(admit("false").ok).toBe(true);
         expect(admit("yes").ok).toBe(false);
       } else if ("effects" in domain) {
-        expect(admit("shimmer+wheel").ok).toBe(true);
+        expect(admit("shimmer+wheel")).toEqual({
+          ok: true,
+          value: "wheel+shimmer",
+        });
         expect(admit("bar").ok).toBe(false);
         expect(admit("wheel+unknown").ok).toBe(false);
       } else if (!("min" in domain)) {

@@ -425,7 +425,8 @@ describe("the config menu, reached from a user config whose root is one row", ()
     const open = linksOf(r.render()).find((item) => item.text === "✨ effect")!;
     await r.click(open.url);
     const before = r.render();
-    const checkbox = (label: string) => linksOf(before).find((item) => item.text === label)!.url;
+    const checkbox = (label: string) =>
+      linksOf(before).find((item) => item.text === label)!.url;
     expect(textOf(before)).toContain("☑ none");
     const wheel = checkbox("☐ wheel");
     const shimmer = checkbox("☐ shimmer");
