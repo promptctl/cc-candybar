@@ -11,6 +11,7 @@
 // helpers — nothing about menus, presets or edit chrome — so both callers
 // depend down onto it.
 
+import { SETTINGS } from "./setting-projections.js";
 import type { ActionDecl } from "./action.js";
 import {
   DISCLOSURE_CLOSED,
@@ -36,12 +37,19 @@ import {
   type OptionDomain,
   type ResolvedDomain,
 } from "./option-domain.js";
-import { BOOLEAN_MEMBERS, oneOf } from "../themes/policy.js";
+import {
+  BOOLEAN_MEMBERS,
+  EFFECT_DESCRIPTION,
+  EFFECT_FLOOR,
+  FOLLOW_BAR,
+  LOOP_NAMES,
+  oneOf,
+} from "../themes/policy.js";
 
 // [LAW:types-are-the-program] What a control can range: a flag, a bounded
 // integer, the members of an option domain — a registered name ("styles",
-// "presets", …) or an inline list of words — or THEMES. Every declaration a
-// setting source can write projects onto one of these four, and the shape of
+// "presets", …) or an inline list of words — or THEMES. Effects offer checkboxes for independent loops. Every declaration a
+// setting source can write projects onto a domain, and the shape of
 // the control follows from the arm alone. Themes are an arm of their own
 // because a theme is chosen by looking at it (brandon-theme-swatch-8v9r): its
 // control is the theme picker, swatches and a demo, never a list of names. The
@@ -51,7 +59,8 @@ export type ControlDomain =
   | "bool"
   | SettingRange
   | { readonly from: OptionDomain }
-  | { readonly themes: ThemeDomain };
+  | { readonly themes: ThemeDomain }
+  | { readonly effects: "global" | "placement" };
 
 // The option domain a control over named options ranges.
 const optionsOf = (
@@ -94,6 +103,8 @@ export function describeControlDomain(
   listing: (members: readonly string[]) => string = oneOf,
 ): string {
   if (domain === "bool") return BOOLEAN_MEMBERS.join(" or ");
+  if ("effects" in domain)
+    return `${EFFECT_DESCRIPTION}${domain.effects === "placement" ? ` or ${FOLLOW_BAR}` : ""}`;
   if (!("min" in domain)) {
     const { members } = resolveOptionDomain(
       optionsOf(domain),
@@ -114,6 +125,7 @@ export function controlDeclOf(decl: SettingDecl): ControlDecl {
 // narrowing alone, so a new arm is a compile error here, not a stepper minted
 // over an undefined range.
 function controlDomainOf(domain: SettingDecl["domain"]): ControlDomain {
+  if (domain === "effects") return { effects: "placement" };
   if (domain === "theme") return { themes: PLACEMENT_THEMES };
   if (domain === "bool") return domain;
   return "min" in domain ? domain : { from: domain };
@@ -146,6 +158,51 @@ export function settingControl(
       template: `{{ action "${name}" "☑ ${label}" "☐ ${label}" }}`,
       actions: { [name]: { set: key, cycle: [...BOOLEAN_MEMBERS] } },
       variables: {},
+    };
+  }
+  if ("effects" in domain) {
+    const ref: DisclosureRef = {
+      variable: listKey,
+      key: listKey,
+      member: name,
+    };
+    const open = menuActionName(listKey, name);
+    const held = `.${readVar}`;
+    const choices =
+      domain.effects === "placement"
+        ? [FOLLOW_BAR, EFFECT_FLOOR]
+        : [EFFECT_FLOOR];
+    const actions: Record<string, ActionDecl> = {
+      [open]: disclosureCycleAction(listKey, name),
+      [name]: { set: key, toggleEffect: true },
+    };
+    const boxes = choices.map((choice) => {
+      const pick = `${name}.${choice}`;
+      actions[pick] = { set: key, to: choice };
+      return `{{ action "${pick}" (ternary "☑ ${choice}" "☐ ${choice}" (eq ${held} "${choice}")) }}`;
+    });
+    // [LAW:one-source-of-truth] A following placement shows the loops it wears.
+    // Its first toggle changes that selection and makes the result its own.
+    const worn =
+      domain.effects === "placement"
+        ? `(ternary .${SETTINGS.effect.effectiveVar} ${held} (eq ${held} "${FOLLOW_BAR}"))`
+        : held;
+    const members = LOOP_NAMES.map(
+      (loop) =>
+        `{{ action "${name}" (ternary "☑ ${loop}" "☐ ${loop}" (has "${loop}" $loops)) "${loop}" }}`,
+    );
+    return {
+      kind: "picker",
+      template: `{{ action "${open}" "${label}" }}`,
+      actions,
+      variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
+      list: {
+        ref,
+        rows: [
+          `{{ $loops := splitList "+" ${worn} }}` +
+            [...boxes, ...members].join(" "),
+        ],
+      },
     };
   }
   if ("from" in domain) {

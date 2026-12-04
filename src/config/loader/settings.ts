@@ -12,11 +12,18 @@ import {
   inSettingDomain,
   IMPLIED_SETTINGS,
   THEME_SETTING,
+  EFFECT_SETTING,
   describeSettingDomain,
   type ImpliedSetting,
   type SettingDecl,
   type SettingValue,
 } from "../dsl-types.js";
+import {
+  EFFECT_DESCRIPTION,
+  EFFECT_SPELLING,
+  FOLLOW_BAR,
+  placementEffect,
+} from "../../themes/policy.js";
 import { findKeyLine } from "./diagnostics.js";
 import { isReservedName, RESERVED_NAMESPACES } from "../reserved-names.js";
 import {
@@ -208,7 +215,7 @@ export function isSettingValue(v: unknown): v is SettingValue {
 // here until its refusal says how.
 const IMPLIED_HINTS: Readonly<Record<ImpliedSetting, string>> = {
   theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
-  effect: `a placement follows the bar's effect, or sets its own with settings: { effect: "<effect>" }`,
+  effect: `a placement follows the bar’s loops, or sets its own with settings: { effect: "wheel+shimmer" }`,
 };
 
 function isImplied(name: string): name is ImpliedSetting {
@@ -312,6 +319,12 @@ export function placementSettingsSpec(): FieldSpec<
     json: {
       type: "object",
       propertyNames: SETTING_NAME_JSON,
+      properties: {
+        [EFFECT_SETTING]: {
+          type: "string",
+          anyOf: [{ const: FOLLOW_BAR }, { pattern: EFFECT_SPELLING.source }],
+        },
+      },
       additionalProperties: SETTING_VALUE_JSON,
     },
     parse: (ctx, path, field, raw) => {
@@ -327,7 +340,17 @@ export function placementSettingsSpec(): FieldSpec<
       }
       const out = Object.create(null) as Record<string, SettingValue>;
       for (const [name, value] of Object.entries(v)) {
-        if (isSettingValue(value)) out[name] = value;
+        if (name === EFFECT_SETTING) {
+          const selection =
+            typeof value === "string" ? placementEffect(value) : null;
+          if (selection !== null) out[name] = selection;
+          else
+            issue(
+              ctx,
+              `${at}.${name}`,
+              `a placement's effect must be "${FOLLOW_BAR}", ${EFFECT_DESCRIPTION}, got ${describeValue(value)}`,
+            );
+        } else if (isSettingValue(value)) out[name] = value;
         else
           issue(
             ctx,

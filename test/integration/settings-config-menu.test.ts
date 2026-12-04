@@ -420,6 +420,35 @@ describe("the config menu, reached from a user config whose root is one row", ()
       effectsOf(l.url).some((e) => e.verb === "save"),
     )?.url;
 
+  test("effect checkboxes apply old links to the live set and save it", async () => {
+    await showTab(r, "look");
+    const open = linksOf(r.render()).find((item) => item.text === "✨ effect")!;
+    await r.click(open.url);
+    const before = r.render();
+    const checkbox = (label: string) => linksOf(before).find((item) => item.text === label)!.url;
+    expect(textOf(before)).toContain("☑ none");
+    const wheel = checkbox("☐ wheel");
+    const shimmer = checkbox("☐ shimmer");
+    await r.click(wheel);
+    await r.click(shimmer);
+    const both = textOf(r.render());
+    expect(both).toContain("☑ wheel");
+    expect(both).toContain("☑ shimmer");
+    await r.click(wheel);
+    expect(textOf(r.render())).toContain("☐ wheel");
+    expect(textOf(r.render())).toContain("☑ shimmer");
+    await r.click(checkbox("☑ none"));
+    expect(textOf(r.render())).toContain("☑ none");
+    await r.click(shimmer);
+    await r.click(wheel);
+    await r.click(saveUrl()!);
+    expect(durable.parsed().globals).toMatchObject({ effect: "wheel+shimmer" });
+    expect(r.sessionState.get(SID, "effect")).toBeNull();
+    const saved = textOf(r.render());
+    expect(saved).toContain("☑ wheel");
+    expect(saved).toContain("☑ shimmer");
+  });
+
   test("every setting the menu owns is one control, reachable from that root", async () => {
     const tabs: string[] = [];
     for (const tab of ["look", "presets", "config"]) {
@@ -464,7 +493,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await showTab(r, "look");
     const look = lines();
     inOrder(look[1], ["🎨 theme ▀▀▀", "⚙", "◀ ✦ endcaps ▶"]);
-    inOrder(look[2], ["◀ ✨ effect ▶", "◀ speed ▶"]);
+    inOrder(look[2], ["✨ effect", "◀ speed ▶"]);
     expect(look[3]).toContain("☐ fade in/out");
     expect(look.join("\n")).not.toMatch(/▦ preset|wrap|padding/);
     await showTab(r, "presets");

@@ -30,7 +30,9 @@
 import {
   ANIMATION_SPEED_NAMES,
   COLOR_COMPATIBILITIES,
-  EFFECT_NAMES,
+  EFFECT_SPELLING,
+  EFFECT_DESCRIPTION,
+  namedEffect,
   ENDCAPS_SHAPES,
   PADDING_RANGE,
   SHADE_NAMES,
@@ -43,6 +45,7 @@ import {
   type ColorCompatibility,
 } from "../themes/policy.js";
 import {
+  describeValue,
   optionalBooleanSpec,
   optionalEnum,
   optionalEnumSpec,
@@ -336,20 +339,37 @@ const paletteOrRuleSpec: FieldSpec<string> = {
   },
 };
 
-// [LAW:types-are-the-program] `globals.effect` admits a NAME of the closed
-// effect domain or a RULE, `globals.palette`'s two shapes over an enum: a name
-// is checked by membership here, a rule is parsed eagerly by registerDslConfig
-// and its result gets the forgiveness `decideEffectName` owns.
+// An authored selection uses the same set grammar that reads a rule's
+// answer or a session pick. Only the config rung can also carry a rule.
+export function effectFileValue(
+  raw: unknown,
+): { value: string } | { reason: string } {
+  if (typeof raw === "string") {
+    if (isExpression(raw)) return { value: raw };
+    const selected = namedEffect(raw);
+    if (selected !== null) return { value: selected.value };
+  }
+  return {
+    reason: `must be ${EFFECT_DESCRIPTION} or a template, got ${describeValue(raw)}`,
+  };
+}
 const effectOrRuleSpec: FieldSpec<string> = {
   required: false,
   json: {
-    anyOf: [{ enum: [...EFFECT_NAMES] }, { type: "string", pattern: "\\{\\{" }],
+    type: "string",
+    anyOf: [{ pattern: EFFECT_SPELLING.source }, { pattern: "\\{\\{" }],
   },
   parse: (ctx, path, field, raw) => {
-    const v = raw[field];
-    return typeof v === "string" && isExpression(v)
-      ? v
-      : optionalEnum(ctx, path, raw, field, EFFECT_NAMES);
+    const value = raw[field];
+    if (value === undefined) return undefined;
+    const result = effectFileValue(value);
+    if ("value" in result) return result.value;
+    ctx.issues.push({
+      path: `${path}.${field}`,
+      message: `${path}.${field} ${result.reason}`,
+      line: findKeyLine(ctx.source, [...path.split("."), field]),
+    });
+    return undefined;
   },
 };
 
@@ -426,11 +446,11 @@ export const GLOBAL_FIELDS = {
     { themeDefault: true },
   ),
   // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
-  // or a rich-js catalogue loop name, or a rule rendering one.
+  // or a selection of rich-js catalogue loops, or a rule rendering one.
   effect: selection(
     "effect",
     effectOrRuleSpec,
-    { from: EFFECT_NAMES },
+    { effects: "global" },
     control("✨ effect", "look", { line: 1 }),
   ),
   // The powerline cap/separator SHAPE — one of rich-js's bundled joiners.

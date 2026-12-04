@@ -1,3 +1,4 @@
+import { FOLLOW_BAR, namedEffect } from "../../themes/policy.js";
 import { clickValue } from "../../click/wire-value.js";
 // [LAW:one-type-per-behavior] The keyed-validator ALGEBRA, extracted from
 // state-validators.ts (candybar-config-engine-71o.2) so it has exactly ONE
@@ -29,7 +30,7 @@ export type KeyValidator = (rawValue: string) => ValidateResult;
 
 // [LAW:types-are-the-program] A derived key's SEMANTIC identity — the data an
 // action's `set`/`persist` declares about a key, from which the validator is
-// residue. A key is one of three key shapes: an integer (a menu's page
+// residue. A key holds an effect selection, an integer (a menu's page
 // index), an allow-list (the union of values some button can write), or a
 // bounded integer range (a stepper's value). A gate compares specs to decide
 // whether two contributions can share a key (same `kind`) and merges them by
@@ -41,6 +42,7 @@ export type KeyValidator = (rawValue: string) => ValidateResult;
 // members + range bounds), never the human label — the label is a pure
 // function of the key, computed where the validator is built.
 export type DerivedValidatorSpec =
+  | { readonly kind: "effects"; readonly follow: boolean }
   | { readonly kind: "int" }
   | { readonly kind: "allow-list"; readonly allowed: readonly string[] }
   | {
@@ -168,6 +170,22 @@ export function mergeKeySpecs(
   const allowed = specs.flatMap((s) =>
     s.kind === "allow-list" ? s.allowed : [],
   );
+  const effects = specs.filter((s) => s.kind === "effects");
+  if (effects.length > 0) {
+    if (
+      hasInt ||
+      ranges.length ||
+      allowed.some((name) => name !== FOLLOW_BAR && namedEffect(name) === null)
+    ) {
+      throw new Error(
+        `${noun} action table: key "${key}" toggles effects and also writes outside the effect domain`,
+      );
+    }
+    return {
+      kind: "effects",
+      follow: allowed.includes(FOLLOW_BAR) || effects.some((s) => s.follow),
+    };
+  }
   if (ranges.length === 0 && !hasInt) {
     return { kind: "allow-list", allowed: [...new Set(allowed)] };
   }
@@ -229,6 +247,16 @@ function validatorForSpec(
   spec: DerivedValidatorSpec,
   noun: string,
 ): KeyValidator {
+  if (spec.kind === "effects")
+    return (raw) => {
+      const value =
+        spec.follow && raw === FOLLOW_BAR
+          ? FOLLOW_BAR
+          : namedEffect(raw)?.value;
+      return value === undefined
+        ? { ok: false, reason: `unknown effect selection "${raw}" for ${key}` }
+        : { ok: true, value };
+    };
   if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
   if (spec.kind === "range")
     return makeRangeValidator(spec.min, spec.max, `${noun} stepper "${key}"`);
@@ -294,12 +322,17 @@ function createGate(
   const validators = new Map<string, KeyValidator>(Object.entries(baseline));
   const ranges = new Map<string, RangeParams>();
   const daemonKeys = new Set(daemonWide.map((d) => d.key));
+  const domain = {
+    int: "a paged cursor (int)",
+    range: "a bounded value (range)",
+    effects: "an effect selection",
+  };
   for (const { key, spec } of derived) {
     if (daemonKeys.has(key) && spec.kind !== "allow-list") {
       throw new Error(
         `${noun} gate: key "${key}" is written by the daemon's own links as ` +
           `one of a list of values, and cannot be declared as ` +
-          `${spec.kind === "int" ? "a paged cursor (int)" : "a bounded value (range)"}. ` +
+          `${domain[spec.kind]}. ` +
           `Use a distinct key.`,
       );
     }

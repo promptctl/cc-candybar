@@ -19,6 +19,7 @@
 
 import type { Globals } from "../dsl-types.js";
 import {
+  effectFileValue,
   liftToFile,
   THEME_DEFAULT_FIELDS,
   wireKindOf,
@@ -184,6 +185,8 @@ function wireKindOfTarget(target: ValueTarget): WireKind {
 // string a write carries — or the reason there is none, which a click throws
 // and the loader reports.
 export function persistedValueOf(target: ValueTarget, raw: string): FileValue {
+  if (target.scope !== "segment-palette" && target.field === "effect")
+    return effectFileValue(raw);
   return liftToFile(wireKindOfTarget(target), raw);
 }
 

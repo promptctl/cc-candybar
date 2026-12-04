@@ -20,7 +20,7 @@ import { settingsOf, type ValidatedConfig } from "../../src/config/dsl-types";
 import { SessionEffects } from "../../src/render/effect";
 import type { RenderedLine } from "../../src/dsl/node-registry";
 import { menuStateKey } from "../../src/config/menu-keys";
-import { decideEffectName, EFFECT_NAMES, type EffectName } from "../../src/themes";
+import { decideEffectName, toggleEffect, type EffectName } from "../../src/themes";
 import type { Instant } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -122,7 +122,7 @@ describe("a placement's effect setting", () => {
   test("every placement has it: the bar's by default, any effect by name", () => {
     expect(settingsOf({ template: "x" }).effect).toEqual({
       label: "effect",
-      domain: ["bar", ...EFFECT_NAMES],
+      domain: "effects",
       default: "bar",
     });
   });
@@ -194,6 +194,33 @@ describe("a placement's effect setting", () => {
     } finally {
       pulsing.dispose();
       plain.dispose();
+    }
+  });
+
+  test("a placement retains a surviving loop and rejoins both global loops when set to bar", () => {
+    const global = toggleEffect("shimmer", "wheel");
+    const followed = renderer(PLAIN);
+    const own = renderer(row('{ seg: "middle", settings: { effect: "wheel+shimmer" } }'));
+    const wheel = renderer(row('{ seg: "middle", settings: { effect: "wheel" } }'));
+    try {
+      const active = new SessionEffects<RenderedLine>("s");
+      const reference = new SessionEffects<RenderedLine>("s");
+      wheel.render(global, at(0), active);
+      wheel.render(global, at(0), reference);
+      own.render(global, at(30), active);
+      const lit = INSTANTS.some((s) =>
+        !sameDraw(own.render(global, at(30 + s), active), wheel.render(global, at(30 + s), reference)),
+      );
+      expect(lit).toBe(true);
+      expect(wheel.render(global, at(340), active).rows).toEqual(wheel.render(global, at(340), reference).rows);
+      const baseline = new SessionEffects<RenderedLine>("s");
+      followed.render(global, at(0), baseline);
+      expect(followed.render(global, at(360), active).rows).toEqual(followed.render(global, at(360), baseline).rows);
+      expect(active.lastFrame().own).toEqual([]);
+    } finally {
+      wheel.dispose();
+      own.dispose();
+      followed.dispose();
     }
   });
 

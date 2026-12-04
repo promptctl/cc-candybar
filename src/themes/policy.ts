@@ -486,16 +486,47 @@ export function ruleFloorMessage(
   return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
 }
 
-// [LAW:one-source-of-truth][LAW:types-are-the-program] The looping effects a bar
-// can wear are rich-js's catalogue, by name: this list is the floor and the
-// catalogue's keys, so a loop rich-js adds is offered by the loader, the settings
-// control and the session gate with no edit here — as `ENDCAPS_SHAPES` is the
-// keys of `SEPARATOR_STYLES`.
-export type EffectName = typeof EFFECT_FLOOR | LoopName;
-export const EFFECT_NAMES: readonly EffectName[] = Object.freeze([
-  EFFECT_FLOOR,
-  ...(Object.keys(EFFECT_CATALOGUE.loops) as LoopName[]),
+// [LAW:one-source-of-truth] Wheel turns the original hues before the lighting
+// loops move them. Other loops keep their catalogue order, regardless of the
+// order in which they were selected.
+const catalogueLoops = Object.keys(EFFECT_CATALOGUE.loops) as LoopName[];
+export const LOOP_NAMES: readonly LoopName[] = Object.freeze([
+  "wheel",
+  ...catalogueLoops.filter((name) => name !== "wheel"),
 ]);
+
+// [LAW:parse-dont-validate] Only this constructor can mint the compound
+// spelling. Session picks, rules and saves name loops in compositor order.
+type CombinedEffect = string & { readonly __combinedEffect: unique symbol };
+export type EffectName = typeof EFFECT_FLOOR | LoopName | CombinedEffect;
+function effectName(loops: readonly LoopName[]): EffectName {
+  return loops.length > 1
+    ? (loops.join("+") as CombinedEffect)
+    : (loops[0] ?? EFFECT_FLOOR);
+}
+
+export function effectLoops(selection: EffectName): readonly LoopName[] {
+  return selection === EFFECT_FLOOR ? [] : (selection.split("+") as LoopName[]);
+}
+
+export function toggleEffect(
+  selection: EffectName,
+  member: LoopName,
+): EffectName {
+  const selected = effectLoops(selection);
+  return effectName(
+    LOOP_NAMES.filter((name) => selected.includes(name) !== (name === member)),
+  );
+}
+
+const loopWord = `(?:${LOOP_NAMES.join("|")})`;
+// A repeated whole member disqualifies the selection. Both the loader and
+// its published JSON schema use this same grammar.
+const repeatedLoop = `(?:${loopWord}\\+)*(${loopWord})(?:\\+${loopWord})*\\+\\1(?:\\+|$)`;
+export const EFFECT_SPELLING = new RegExp(
+  `^(?:${EFFECT_FLOOR}|(?!${repeatedLoop})${loopWord}(?:\\+${loopWord})*)$`,
+);
+export const EFFECT_DESCRIPTION = `"${EFFECT_FLOOR}" or distinct loop names joined by "+" (${LOOP_NAMES.join(", ")})`;
 
 // [LAW:one-source-of-truth] How fast the bar's animations run
 // (brandon-menus-sjhy.nt2), by name: the keys are the `globals.animationSpeed`
@@ -513,28 +544,23 @@ export const ANIMATION_SPEED_NAMES = Object.keys(
   ANIMATION_SPEEDS,
 ) as readonly AnimationSpeedName[];
 
-// [LAW:types-are-the-program] What a placement's `effect` setting may hold
-// (brandon-effects-2gka.bm1): the bar's own effect — `globals.effect` as the
-// session resolves it, the setting's default — or any effect by name, `none`
-// included, so a placement can stand still on a moving bar. Following the bar
-// is a MEMBER, as it is for a placement's theme, and no catalogue loop is
-// named `bar`.
+// A placement either follows the bar or selects its own loops, including
+// none. Only the placement accepts the inheritance marker.
 export type PlacementEffect = typeof FOLLOW_BAR | EffectName;
-export const PLACEMENT_EFFECTS: readonly PlacementEffect[] = Object.freeze([
-  FOLLOW_BAR,
-  ...EFFECT_NAMES,
-]);
+export function placementEffect(raw: string): PlacementEffect | null {
+  return raw === FOLLOW_BAR ? FOLLOW_BAR : (namedEffect(raw)?.value ?? null);
+}
 
-// An effect's selection carries its NAME as its value: what a settled name
-// denotes is a catalogue entry made per row by the render (each row sits at its
-// own place in the noise and keeps its own effect object across frames), so the
-// name is the whole of what crosses here.
 export type EffectSelection = Selection<EffectName>;
 export type DecidedEffect = Decided<EffectName>;
 
 export function namedEffect(name: string): DecidedEffect | null {
-  const value = EFFECT_NAMES.find((member) => member === name);
-  return value === undefined ? null : { kind: "decided", name, value };
+  if (!EFFECT_SPELLING.test(name)) return null;
+  const members = name.split("+");
+  const value = effectName(
+    LOOP_NAMES.filter((member) => members.includes(member)),
+  );
+  return { kind: "decided", name: value, value };
 }
 
 // [LAW:single-enforcer] The membership policy for an effect NAME, wherever it

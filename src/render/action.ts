@@ -47,6 +47,7 @@ import { resolvedStyle } from "./rich-theme.js";
 import {
   CONFIG_KEY_TO_EFFECTIVE_VAR,
   EXPRESSION_SLOT_OF_KEY,
+  SETTINGS,
 } from "../config/setting-projections.js";
 import type { ExpressionSlot } from "../themes/policy.js";
 import { encodeLayoutOp, type LayoutOp } from "../config/layout-ops.js";
@@ -70,6 +71,7 @@ import {
   VERB_SET_STATE,
   VERB_STEP_CONFIG,
   VERB_STEP_STATE,
+  VERB_TOGGLE_EFFECT,
   VERB_UNDO,
   VERB_SLASH,
 } from "../click/wire.js";
@@ -104,6 +106,7 @@ import {
 // from the template at render; a bounded carries its [min,max]/by navigation.
 // copy/open carry a pre-parsed template evaluated against the live scope.
 type CompiledActionShape =
+  | { readonly kind: "toggle-effect"; readonly key: string }
   | {
       readonly kind: "set-literal";
       readonly key: string;
@@ -535,6 +538,8 @@ function compileAction(
         library: domain.library,
       };
     }
+    if ("toggleEffect" in action)
+      return { kind: "toggle-effect", key: action.set };
     if ("int" in action) {
       return { kind: "set-int", key: action.set, stateVar };
     }
@@ -851,6 +856,24 @@ export function realize(
       return {
         effects: [{ verb: VERB_SET_STATE, args: [sessionId, c.key, value] }],
         active: current === value,
+      };
+    }
+    case "toggle-effect": {
+      // Only a rule's result belongs to this frame. Named selections and all
+      // session picks are re-read when the click arrives. [LAW:no-ambient-temporal-coupling]
+      const global = SETTINGS.effect;
+      const seed = ruledName(binding, {
+        key: global.sessionKey,
+        stateVar: global.effectiveVar,
+      });
+      return {
+        effects: [
+          {
+            verb: VERB_TOGGLE_EFFECT,
+            args: [sessionId, c.key, boundValue ?? display, seed],
+          },
+        ],
+        active: false,
       };
     }
     case "set-int": {

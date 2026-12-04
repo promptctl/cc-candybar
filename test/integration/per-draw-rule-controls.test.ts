@@ -11,7 +11,7 @@ import { linksOf, effectsOf } from "../../src/click/read";
 import { VERB_SET_STATE, VERB_TURN_PAGE } from "../../src/click/wire";
 import { plainOf, textOf, type Frame, type Row } from "../../src/render/frame";
 import { instantOf, type Instant } from "../../src/utils/instant";
-import { EFFECT_NAMES } from "../../src/themes/policy";
+import { EFFECT_FLOOR, LOOP_NAMES } from "../../src/themes/policy";
 import { CAROUSEL_NEXT, CAROUSEL_PREV } from "../../src/render/carousel";
 import { SWATCHES_RANDOM } from "../../src/render/swatches";
 import { landing, STEP_RANDOM } from "../../src/render/option-ring";
@@ -166,7 +166,7 @@ const DOMAINS: readonly Domain[] = [
   {
     field: "effect",
     key: "effect",
-    from: EFFECT_NAMES,
+    from: [EFFECT_FLOOR, ...LOOP_NAMES],
     at02: "pulse",
     at03: "sparkle",
     controls: [CAROUSEL, PICKER],
@@ -207,6 +207,28 @@ const rigOf = (d: Domain) => {
     rig.draw({ opts: { width: 400, wrap: true }, at }).frame;
   return { ...rig, draw };
 };
+
+test("a loop toggle starts from the drawn rule result, then follows the session selection", async () => {
+  const toggle = 'fx {{ action "toggle" "shimmer" "shimmer" }}';
+  const rig = buildRig({
+    source: JSON.stringify({
+      globals: { effect: rule("shimmer+wheel", "pulse") },
+      actions: { toggle: { set: "effect", toggleEffect: true } },
+      segments: { fx: { template: toggle } },
+      root: { h: ["fx"] },
+    }),
+    base: DEFAULT_DSL_CONFIG,
+    sessionId: SID,
+  });
+  rigs.push(rig);
+  const draw = (at: Instant) => rig.draw({ opts: { width: 120, wrap: true }, at }).frame;
+  const shimmer = linksOf(draw(AT_02)).find((l) => l.text === "shimmer")!;
+  draw(AT_03);
+  await rig.click(shimmer.url);
+  expect(rig.sessionState.get(SID, "effect")).toBe("wheel");
+  await rig.click(shimmer.url);
+  expect(rig.sessionState.get(SID, "effect")).toBe("wheel+shimmer");
+});
 
 // The option ring as the picker draws it: every option, in the domain's
 // order, which holds while the picker draws its whole domain on one page.

@@ -124,6 +124,12 @@ import {
   themeDefaultSave,
 } from "../setting-drafts";
 import { SETTINGS } from "../../config/setting-projections";
+import {
+  FOLLOW_BAR,
+  LOOP_NAMES,
+  namedEffect,
+  toggleEffect,
+} from "../../themes/policy";
 import { settingTable } from "../../config/setting-table";
 import { decodeLayoutOp } from "../../config/layout-ops";
 import {
@@ -142,6 +148,7 @@ import {
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
   VERB_STEP_STATE,
+  VERB_TOGGLE_EFFECT,
   VERB_TURN_PAGE,
   VERB_UNDO,
   VERB_SLASH,
@@ -509,6 +516,38 @@ const stepState: VerbHandler = (args, ctx) => {
     "info",
     `step-state: ${key} ${clamped}→${result.value} (by ${by}, session=${sid})`,
   );
+};
+
+// [LAW:no-ambient-temporal-coupling] Read the selection when clicked.
+// A placement following the bar starts with the global selection. A ruled
+// global with no named pick starts with the decision the user saw.
+const toggleEffectMember: VerbHandler = (args, ctx) => {
+  const [key = "", loop, ruleSeed = ""] = args;
+  const config = sessionConfig(ctx);
+  const row = settingTable(config).rows.get(key);
+  const member = LOOP_NAMES.find((name) => name === loop);
+  if (
+    !row ||
+    row.domain === "bool" ||
+    !("effects" in row.domain) ||
+    member === undefined ||
+    args.length !== 3
+  )
+    throw new BadVerbArgs(
+      `toggle-effect: expected an effect setting and a loop, got "${key}" and "${loop}"`,
+    );
+  const pick = (k: string) => ctx.sessionState.get(ctx.session, k);
+  const shown = stateKeyShown(config, pick, key);
+  const prior =
+    shown === FOLLOW_BAR
+      ? stateKeyShown(config, pick, SETTINGS.effect.sessionKey)
+      : shown;
+  const selected = namedEffect(prior ?? ruleSeed);
+  if (!selected)
+    throw new BadVerbArgs(
+      `toggle-effect: missing or invalid selection for "${key}"`,
+    );
+  setState([key, toggleEffect(selected.value, member)], ctx);
 };
 
 // [LAW:no-silent-failure] An unsaved pick of a placement's setting lands only
@@ -1552,6 +1591,7 @@ const SESSION_HANDLERS: Record<
   Extract<ClickStep, { kind: "session" }>["verb"],
   VerbHandler
 > = {
+  [VERB_TOGGLE_EFFECT]: toggleEffectMember,
   [VERB_STEP_STATE]: stepState,
   [VERB_RING_CONFIG]: ringConfig,
   [VERB_TURN_PAGE]: turnPage,

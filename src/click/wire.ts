@@ -70,6 +70,7 @@ export const VERB_SET_STATE = "set-state";
 // from live state, so the link carries no `current` snapshot and N rapid clicks
 // each re-read-and-write. Additive: old set-state links still resolve.
 export const VERB_STEP_STATE = "step-state";
+export const VERB_TOGGLE_EFFECT = "toggle-effect";
 // [LAW:types-are-the-program] A step through an option action's ring, resolved
 // when the click lands. Args: `[sessionId, action, step, centre, ...turn]`:
 // the action whose domain is the ring, a step (a signed whole number of
@@ -343,6 +344,9 @@ const SAYS = {
     pairs.flatMap((key, i) =>
       i % 2 === 0 ? [said(sayWrite(key, pairs[i + 1]!))] : [],
     ),
+  [VERB_TOGGLE_EFFECT]: ([, key, member]) => [
+    said(`toggle ${member} on ${key}`),
+  ],
   [VERB_STEP_STATE]: ([, key, by]) => [said(sayStep(key!, by!))],
   [VERB_RING_STATE]: ([, action, step]) => [said(sayRing(action!, step!))],
   // A turn names the list it turns, as a write to its page key does, so two
@@ -415,6 +419,7 @@ export function saysOf(effects: readonly Effect[]): Said[] {
   const writesSession = (e: Effect): boolean =>
     e.verb === VERB_SET_STATE ||
     e.verb === VERB_STEP_STATE ||
+    e.verb === VERB_TOGGLE_EFFECT ||
     e.verb === VERB_RING_STATE ||
     e.verb === VERB_TURN_PAGE;
   return [
@@ -584,6 +589,7 @@ export function parseHandlerUrl(rawUrl: string): HandlerUrl {
 export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([
   VERB_SET_STATE,
   VERB_STEP_STATE,
+  VERB_TOGGLE_EFFECT,
   VERB_RING_STATE,
   VERB_TURN_PAGE,
   VERB_SET_CONFIG,

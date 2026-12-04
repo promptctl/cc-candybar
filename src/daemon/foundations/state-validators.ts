@@ -119,6 +119,8 @@ function actionKeySpecs(
       },
     ];
   }
+  if ("toggleEffect" in a)
+    return [{ key: a.set, spec: { kind: "effects", follow: false } }];
   if ("int" in a) {
     return [{ key: a.set, spec: { kind: "int" } }];
   }
