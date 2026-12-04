@@ -1,3 +1,9 @@
+## [1.252.0](https://github.com/promptctl/cc-candybar/compare/v1.251.0...v1.252.0) (2026-12-04)
+
+### Features
+
+* dispatch native statusline clicks inside tmux over SSH ([3e4cac5](https://github.com/promptctl/cc-candybar/commit/3e4cac52a6967be617d94a94786d37e8d983b12e))
+
 ## [1.251.0](https://github.com/promptctl/cc-candybar/compare/v1.250.0...v1.251.0) (2026-12-04)
 
 ### Features
