@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const crypto = require("node:crypto");
+const { spawn } = require("node:child_process");
+
+const self = fs.realpathSync(__filename);
+function executable(file) {
+  try {
+    fs.accessSync(file, fs.constants.X_OK);
+    return fs.statSync(file).isFile() && fs.realpathSync(file) !== self;
+  } catch {
+    return false;
+  }
+}
+const real = process.env.PATH.split(path.delimiter)
+  .map((dir) => path.resolve(dir, "claude"))
+  .find(executable);
+if (!real)
+  throw Error(
+    "Candybar could not find the installed Claude Code executable on PATH",
+  );
+const args = process.argv.slice(2);
+const interactive =
+  args.length === 0 || (args.length === 2 && args[0] === "--session-id");
+if (
+  !interactive ||
+  !process.env.SSH_TTY ||
+  process.env.TMUX ||
+  !process.stdin.isTTY ||
+  !process.stdout.isTTY
+) {
+  process.execve(real, [real, ...args], process.env);
+}
+const { Terminal } = require("@xterm/headless");
+const pty = require("node-pty");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "candy-click-"));
+const color = crypto.randomInt(16, 232);
+const root = path.resolve(path.dirname(self), "../../..");
+const preload = path
+  .join(path.dirname(self), "../.stage/attach-preload.cjs")
+  .replace(/[\\\s]/g, "\\$&");
+const env = {
+  ...process.env,
+  BUN_OPTIONS: [process.env.BUN_OPTIONS, "--preload " + preload]
+    .filter(Boolean)
+    .join(" "),
+  CANDY_CLICK_DIR: dir,
+  CANDY_CLICK_PALETTE: String(color),
+};
+const size = () => ({
+  cols: process.stdout.columns,
+  rows: process.stdout.rows,
+});
+const term = new Terminal({ ...size(), allowProposedApi: true, scrollback: 0 });
+term.loadAddon(new (require("@xterm/addon-unicode11").Unicode11Addon)());
+term.unicode.activeVersion = "11";
+const child = pty.spawn(real, args, {
+  ...size(),
+  cwd: process.cwd(),
+  env,
+  name: process.env.TERM || "xterm-256color",
+});
+child.onData((data) => {
+  term.write(data, () => process.stdout.write(data));
+});
+process.stdout.on("resize", () => {
+  const { cols, rows } = size();
+  term.resize(cols, rows);
+  child.resize(cols, rows);
+});
+function target(x, y) {
+  const buf = term.buffer.active;
+  const line = buf.getLine(buf.baseY + y - 1);
+  let cell = line?.getCell(x - 1);
+  if (cell?.getWidth() === 0 && x > 1) cell = line.getCell(x - 2);
+  if (
+    cell?.getChars() !== "🍫" ||
+    !cell.isItalic() ||
+    !cell.isFgPalette() ||
+    cell.getFgColor() !== color
+  )
+    return;
+  try {
+    return fs.readFileSync(path.join(dir, "menu"), "utf8");
+  } catch (err) {
+    if (err.code !== "ENOENT") throw err;
+  }
+}
+const packet = /\x1b\[<(\d+);(\d+);(\d+)([Mm])/g;
+const partial = /(?:\x1b|\x1b\[|\x1b\[<[\d;]*)$/;
+let carry = "",
+  pending,
+  timeout;
+function forward(data) {
+  if (pending) {
+    child.write(pending.raw);
+    pending = undefined;
+  }
+  if (data) child.write(data);
+}
+function input(data) {
+  clearTimeout(timeout);
+  const whole = carry + data;
+  carry = whole.match(partial)?.[0] || "";
+  const complete = whole.slice(0, whole.length - carry.length);
+  let pos = 0;
+  for (const m of complete.matchAll(packet)) {
+    if (m.index > pos) forward(complete.slice(pos, m.index));
+    const x = Number(m[2]),
+      y = Number(m[3]);
+    const url = m[1] === "0" && target(x, y);
+    if (url && m[4] === "M") {
+      forward("");
+      pending = { raw: m[0], x, y, url };
+    } else if (
+      url &&
+      pending?.url === url &&
+      x === pending.x &&
+      y === pending.y &&
+      m[4] === "m"
+    ) {
+      pending = undefined;
+      const dispatch = spawn(
+        path.join(root, "bin/cc-candybar"),
+        ["url-handle", url],
+        { stdio: ["ignore", "ignore", "inherit"] },
+      );
+      dispatch.on("error", (err) => process.stderr.write(err.message + "\n"));
+    } else forward(m[0]);
+    pos = m.index + m[0].length;
+  }
+  if (pos < complete.length) forward(complete.slice(pos));
+  if (carry)
+    timeout = setTimeout(() => {
+      forward(carry);
+      carry = "";
+    }, 80);
+}
+process.stdin.setRawMode(true);
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", input);
+function cleanup() {
+  try {
+    if (process.stdin.isTTY) process.stdin.setRawMode(false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+process.once("exit", cleanup);
+for (const signal of ["SIGHUP", "SIGTERM"])
+  process.once(signal, () => {
+    child.kill(signal);
+  });
+child.onExit(({ exitCode }) => process.exit(exitCode));

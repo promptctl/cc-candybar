@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>One click over SSH · Candybar</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: light;
+      --paper: #f8f5ed;
+      --ink: #28251f;
+      --muted: #5e5a50;
+      --line: #d8d3c6;
+      --accent: #842f20;
+      --shell: #202626;
+      --mint: #b6f1d6;
+    }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font:
+        16px/1.45 "Inter",
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+    }
+    main {
+      max-width: 1100px;
+      margin: auto;
+      padding: 34px 42px 24px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 14px;
+      font:
+        600 12px/1.3 ui-monospace,
+        monospace;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    header b {
+      color: var(--accent);
+    }
+    h1 {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-weight: 500;
+      font-size: clamp(49px, 7vw, 86px);
+      line-height: 1;
+      letter-spacing: -0.057em;
+      margin: 27px 0 12px;
+    }
+    .lead {
+      font-size: clamp(17px, 1.8vw, 22px);
+      margin: 0 0 24px;
+      color: #48443e;
+    }
+    code,
+    .mono,
+    .term {
+      font-family:
+        "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    code {
+      font-size: 0.91em;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 28px;
+      align-items: stretch;
+    }
+    .term {
+      background: var(--shell);
+      color: #f8f7ef;
+      border-radius: 12px;
+      overflow: hidden;
+      padding: 0 23px 20px;
+      min-height: 222px;
+      box-shadow: 0 5px 0 #d8d1c4;
+      font-size: 14px;
+    }
+    .termhead {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      border-bottom: 1px solid #49514e;
+      color: #ccdad4;
+      padding: 14px 0 11px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .light {
+      display: inline-block;
+      background: #a2e5bd;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .cmd {
+      margin: 19px 0 9px;
+    }
+    .cmd span {
+      color: var(--mint);
+    }
+    .status {
+      border-top: 1px solid #657269;
+      padding: 12px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: wrap;
+      min-height: 44px;
+    }
+    .cell,
+    button.choc {
+      display: inline-block;
+      background: #424e4a;
+      color: #eef6eb;
+      padding: 3px 7px;
+      border-radius: 2px;
+      font: inherit;
+      font-size: 13px;
+    }
+    .cell.blue {
+      background: #415771;
+    }
+    button.choc {
+      cursor: pointer;
+      background: #a7d6ee;
+      border: 0;
+      font-size: 19px;
+      line-height: 22px;
+    }
+    .note {
+      font:
+        12px/1.4 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+      color: #c2cfc8;
+      margin: 12px 0 0;
+    }
+    .menu {
+      color: #f7eecc;
+      background: #4a412d;
+    }
+    .hide {
+      display: none !important;
+    }
+    .story h2,
+    .results h2,
+    .decision h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      letter-spacing: -0.035em;
+    }
+    .story p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .results {
+      margin: 24px 0 0;
+      border-top: 1px solid var(--line);
+      padding-top: 17px;
+    }
+    .checks {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 17px;
+      margin: 10px 0 18px;
+    }
+    .checks article {
+      border-left: 3px solid #9aafa0;
+      padding-left: 12px;
+    }
+    .checks strong {
+      display: block;
+      font-size: 19px;
+      letter-spacing: -0.03em;
+    }
+    .checks p {
+      margin: 2px 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .decision {
+      border-top: 1px solid var(--line);
+      padding: 15px 0 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 22px;
+    }
+    .decision p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    button:focus-visible {
+      outline: 3px solid #f4c16e;
+      outline-offset: 3px;
+    }
+    #replay {
+      background: transparent;
+      color: var(--mint);
+      padding: 2px 0;
+      border: 0;
+      border-bottom: 1px solid #94b7a5;
+      cursor: pointer;
+      font: inherit;
+      font-size: 12px;
+    }
+    .meta {
+      margin: 15px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    @media (max-width: 720px) {
+      main {
+        padding: 20px;
+      }
+      .hero,
+      .decision {
+        grid-template-columns: 1fr;
+        gap: 17px;
+      }
+      .term {
+        min-height: 0;
+      }
+      .checks {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      header {
+        font-size: 10px;
+      }
+      .results {
+        margin-top: 14px;
+      }
+      h1 {
+        margin-top: 22px;
+      }
+      .lead {
+        margin-bottom: 18px;
+      }
+    }
+    @media print {
+      main {
+        padding: 0;
+      }
+      .term {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      #replay {
+        display: none;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <b>Candybar</b><span>SSH interaction study · 04 Dec 2026</span>
+    </header>
+    <h1>One click over SSH.</h1>
+    <p class="lead">
+      Install Candybar on the host. Start <code>claude</code>. Click 🍫 to open
+      its menu.
+    </p>
+    <div class="hero">
+      <section
+        class="term"
+        aria-label="Interactive illustration of the SSH test"
+      >
+        <div class="termhead">
+          <i class="light"></i> SSH HOST &nbsp; / &nbsp; CLAUDE CODE
+        </div>
+        <p class="cmd"><span>$</span> claude</p>
+        <div class="status" id="closed">
+          <button
+            class="choc"
+            id="open"
+            aria-label="Replay the verified menu click"
+          >
+            🍫</button
+          ><span class="cell blue">polled</span><span class="cell">⇄ host</span
+          ><span class="cell">~/project</span>
+        </div>
+        <div class="status hide" id="opened">
+          <span class="cell menu">✖</span><span class="cell menu">🎨 look</span
+          ><span class="cell menu">📚 saves &amp; presets</span
+          ><span class="cell menu">✎ arrange</span>
+        </div>
+        <p class="note" id="message" aria-live="polite">
+          Click the chocolate to replay the observed result.
+        </p>
+        <button class="hide" id="replay">Reset replay</button>
+      </section>
+      <section class="story">
+        <h2>What B makes possible</h2>
+        <p>
+          Candybar knows what 🍫 does. Claude draws the emoji, then strips its
+          hyperlink. B sees the signed action before that happens, even with
+          animation off.
+        </p>
+        <p>
+          The host launcher marks the emoji, tracks its two terminal cells, and
+          sends a plain click to the session that drew it. SSH carries the mouse
+          event. The laptop needs only its terminal.
+        </p>
+      </section>
+    </div>
+    <section class="results">
+      <h2>What happened in two real SSH sessions</h2>
+      <div class="checks">
+        <article>
+          <strong>1 click → 1 menu</strong>
+          <p>
+            Both the polled and animated bars opened once, each in its own
+            session.
+          </p>
+        </article>
+        <article>
+          <strong>100 → 48 columns</strong>
+          <p>
+            🍫 moved from row 29 to 28. Clicking its right-hand cell still
+            worked.
+          </p>
+        </article>
+        <article>
+          <strong>0 stray actions</strong>
+          <p>
+            A neighboring click and a drag from 🍫 left the menu closed. Typed
+            text reached Claude.
+          </p>
+        </article>
+      </div>
+    </section>
+    <div class="decision">
+      <section>
+        <h2>What installation changes</h2>
+        <p>
+          The prototype installer adds a removable entry to the host’s zsh
+          profile. A fresh SSH login starts the launcher on ordinary
+          <code>claude</code>. The test used a disposable profile, with tmux
+          absent and SSH forwarding disabled.
+        </p>
+      </section>
+      <section>
+        <h2>What I’d ship next</h2>
+        <p>
+          Keep the same startup experience. Give every menu control a reliable
+          clickable region, so a user can select a renderer after opening 🍫.
+          Replace the prototype’s color marker and verify Bash, Linux, and more
+          terminals before enabling it by default.
+        </p>
+      </section>
+    </div>
+    <p class="meta">
+      Prototype branch · macOS host · zsh · Claude Code 2.1.299 · automated
+      terminal mouse reports over SSH
+    </p>
+  </main>
+  <script>
+    const openButton = document.querySelector("#open"),
+      reset = document.querySelector("#replay");
+    function showMenu(open) {
+      document.querySelector("#closed").classList.toggle("hide", open);
+      document.querySelector("#opened").classList.toggle("hide", !open);
+      reset.classList.toggle("hide", !open);
+      document.querySelector("#message").textContent = open
+        ? "The SSH host opened the menu for this session."
+        : "Click the chocolate to replay the observed result.";
+      (open ? reset : openButton).focus();
+    }
+    openButton.onclick = () => showMenu(true);
+    reset.onclick = () => showMenu(false);
+  </script>
+</html>
