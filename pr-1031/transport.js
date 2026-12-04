@@ -47287,6 +47287,83 @@ init_globals();
 // src/themes/policy.ts
 init_globals();
 
+// src/config/member-domain.ts
+init_globals();
+
+// src/click/wire-value.ts
+init_globals();
+var clickDelimiters = [
+  { chars: "/", rule: "slash-free" },
+  { chars: "\r\n", rule: "newline-free" }
+];
+function wireShape(delimiters) {
+  const excluded = delimiters.map(({ chars }) => JSON.stringify(chars).slice(1, -1)).join("");
+  const pattern2 = `^[^${excluded}]+(?![\\s\\S])`;
+  const expression = new RegExp(pattern2);
+  const conditions = ["non-empty", ...delimiters.map(({ rule: rule2 }) => rule2)];
+  const rule = "must be " + conditions.slice(0, -1).join(", ") + ", and " + conditions.at(-1);
+  return {
+    json: { type: "string", minLength: 1, pattern: pattern2 },
+    rule,
+    parse(raw) {
+      return typeof raw === "string" && expression.test(raw) ? raw : null;
+    }
+  };
+}
+var clickValue = wireShape(clickDelimiters);
+var layoutComponent = wireShape([
+  ...clickDelimiters,
+  { chars: ":", rule: "colon-free" }
+]);
+
+// src/config/member-domain.ts
+function memberDomain(options) {
+  const { empty: empty2, inherit, noun } = options;
+  const members = Object.freeze([...options.members]);
+  const singletons = [...inherit ? [inherit.value] : [], empty2, ...members];
+  if (members.length === 0 || singletons.some(
+    (name) => clickValue.parse(name) === null || name.includes("+")
+  ) || new Set(singletons).size !== singletons.length)
+    throw new Error(`Invalid member domain: ${JSON.stringify(singletons)}`);
+  const word2 = `(?:${members.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`;
+  const repeated = `(?:${word2}\\+)*(${word2})(?:\\+${word2})*\\+\\1(?:\\+|$)`;
+  const compound = new RegExp(
+    `^(?!${repeated})${word2}(?:\\+${word2})+(?![\\s\\S])`
+  );
+  const known = new Set(members);
+  const isMember = (name) => known.has(name);
+  function decode(raw) {
+    if (raw === empty2) return [];
+    if (isMember(raw)) return [raw];
+    if (!compound.test(raw)) return null;
+    const names = raw.split("+");
+    return members.filter((m) => names.includes(m));
+  }
+  function encode(names) {
+    return names.length > 1 ? names.join("+") : names[0] ?? empty2;
+  }
+  const choices = `${JSON.stringify(empty2)} or distinct ${noun} joined by "+" (${members.join(", ")})`;
+  return {
+    members,
+    empty: empty2,
+    inherit,
+    description: inherit ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}` : choices,
+    schema: [{ enum: singletons }, { pattern: compound.source }],
+    parse(raw) {
+      if (inherit && raw === inherit.value) return inherit.value;
+      const names = decode(raw);
+      return names === null ? null : encode(names);
+    },
+    // [LAW:parse-dont-validate] The parser has already proved and ordered
+    // this selection. Draws can read the members without validating again.
+    membersOf: (selection2) => selection2 === empty2 || selection2 === inherit?.value ? [] : selection2.split("+"),
+    toggle(raw, member) {
+      const names = decode(raw);
+      return names === null || !isMember(member) ? null : encode(members.filter((m) => names.includes(m) !== (m === member)));
+    }
+  };
+}
+
 // src/themes/decor.ts
 init_globals();
 
@@ -47953,31 +48030,19 @@ var LOOP_NAMES = Object.freeze([
   ...catalogueLoops.filter((name) => name === "wheel"),
   ...catalogueLoops.filter((name) => name !== "wheel")
 ]);
-function effectName(loops) {
-  return loops.length > 1 ? loops.join("+") : loops[0] ?? EFFECT_FLOOR;
-}
-function effectLoops(selection2) {
-  return selection2 === EFFECT_FLOOR ? [] : selection2.split("+");
-}
-function toggleEffect(selection2, member) {
-  const selected2 = effectLoops(selection2);
-  return effectName(
-    LOOP_NAMES.filter((name) => selected2.includes(name) !== (name === member))
-  );
-}
-var loopWord = `(?:${LOOP_NAMES.join("|")})`;
-var repeatedLoop = `(?:${loopWord}\\+)*(${loopWord})(?:\\+${loopWord})*\\+\\1(?:\\+|$)`;
-var EFFECT_SPELLING = new RegExp(
-  `^(?:${EFFECT_FLOOR}|(?!${repeatedLoop})${loopWord}(?:\\+${loopWord})*)$`
-);
-var loopChoices = `"${EFFECT_FLOOR}" or distinct loop names joined by "+" (${LOOP_NAMES.join(", ")})`;
-var EFFECT_DOMAIN = {
-  global: { parse: parseEffectName, description: loopChoices },
-  placement: {
-    parse: placementEffect,
-    description: `"${FOLLOW_BAR}" (the bar's loops), ${loopChoices}`
-  }
+var effectMembers = {
+  members: LOOP_NAMES,
+  empty: EFFECT_FLOOR,
+  noun: "loop names"
 };
+var EFFECT_DOMAIN = {
+  global: memberDomain(effectMembers),
+  placement: memberDomain({
+    ...effectMembers,
+    inherit: { value: FOLLOW_BAR, key: "effect", label: "the bar's loops" }
+  })
+};
+var effectLoops = EFFECT_DOMAIN.global.membersOf;
 var ANIMATION_SPEEDS = Object.freeze({
   "1x": 1,
   "5x": 5,
@@ -47987,16 +48052,9 @@ var ANIMATION_SPEEDS = Object.freeze({
 var ANIMATION_SPEED_NAMES = Object.keys(
   ANIMATION_SPEEDS
 );
-function placementEffect(raw) {
-  return raw === FOLLOW_BAR ? FOLLOW_BAR : parseEffectName(raw);
-}
-function parseEffectName(name) {
-  if (!EFFECT_SPELLING.test(name)) return null;
-  const members = name.split("+");
-  return effectName(LOOP_NAMES.filter((member) => members.includes(member)));
-}
+var placementEffect = EFFECT_DOMAIN.placement.parse;
 function namedEffect(name) {
-  const value = parseEffectName(name);
+  const value = EFFECT_DOMAIN.global.parse(name);
   return value === null ? null : { kind: "decided", name: value, value };
 }
 function decideEffectName(name) {
@@ -48160,6 +48218,9 @@ function* stateVarDecls(config) {
     }
   }
 }
+var IMPLIED_MEMBER_DOMAINS = {
+  effects: EFFECT_DOMAIN.placement
+};
 var THEME_SETTING = "theme";
 var EFFECT_SETTING = "effect";
 var IMPLIED_SETTINGS = [THEME_SETTING, EFFECT_SETTING];
@@ -48204,11 +48265,11 @@ function settingOrderProblems(decls, values2) {
 function inSettingDomain(decl, value) {
   const { domain: domain2 } = decl;
   if (domain2 === "bool") return typeof value === "boolean";
-  if (domain2 === "effects")
-    return typeof value === "string" && placementEffect(value) !== null;
   if (domain2 === "theme") {
     return typeof value === "string" && isPlacementThemeName(value);
   }
+  if (typeof domain2 === "string")
+    return typeof value === "string" && IMPLIED_MEMBER_DOMAINS[domain2].parse(value) !== null;
   if ("min" in domain2) {
     return typeof value === "number" && Number.isInteger(value) && value >= domain2.min && value <= domain2.max;
   }
@@ -48223,16 +48284,18 @@ function parseSettingSpelling(decl, raw) {
     return parseSessionInt(raw, domain2) ?? void 0;
   }
   if (domain2 === "bool") return parseSessionBoolean(raw) ?? void 0;
-  if (domain2 === "effects") return placementEffect(raw) ?? void 0;
+  if (typeof domain2 === "string" && domain2 !== "theme")
+    return IMPLIED_MEMBER_DOMAINS[domain2].parse(raw) ?? void 0;
   return inSettingDomain(decl, raw) ? raw : void 0;
 }
 function describeSettingDomain(decl) {
   const { domain: domain2 } = decl;
   if (domain2 === "bool") return "true or false";
-  if (domain2 === "effects") return EFFECT_DOMAIN.placement.description;
   if (domain2 === "theme") {
     return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
   }
+  if (typeof domain2 === "string")
+    return IMPLIED_MEMBER_DOMAINS[domain2].description;
   if ("min" in domain2) return `an integer from ${domain2.min} to ${domain2.max}`;
   return oneOf(domain2);
 }
@@ -48723,6 +48786,10 @@ var closesAt = (since, timeoutS) => since + timeoutS;
 var flashBegins = (timeoutS) => timeoutS - CLOSING_FLASH_SECONDS;
 
 // src/config/globals-fields.ts
+var verbatimSelection = (spec) => ({
+  ...spec,
+  lift: (value) => ({ value })
+});
 var control = (label2, place, {
   line = 0,
   previews = [],
@@ -48837,7 +48904,7 @@ var effectOrRuleSpec = {
     type: "string",
     description: `Use ${EFFECT_DOMAIN.global.description}, or a template choosing a selection.`,
     examples: ["wheel+shimmer"],
-    anyOf: [{ pattern: EFFECT_SPELLING.source }, { pattern: "\\{\\{" }]
+    anyOf: [...EFFECT_DOMAIN.global.schema, { pattern: "\\{\\{" }]
   },
   parse: (ctx, path34, field, raw) => {
     const value = raw[field];
@@ -48884,7 +48951,7 @@ var GLOBAL_FIELDS = {
   // than `bar` ignores it.
   palette: selection(
     "theme",
-    paletteOrRuleSpec,
+    verbatimSelection(paletteOrRuleSpec),
     { themes: "themes" },
     control("\u{1F3A8} theme", "look")
   ),
@@ -48896,7 +48963,7 @@ var GLOBAL_FIELDS = {
   // active.
   preset: selection(
     "preset",
-    optionalStringSpec(),
+    verbatimSelection(optionalStringSpec()),
     { from: "presets" },
     control("\u25A6 preset", "presets", { previews: ["layout", "presetDelete"] })
   ),
@@ -48905,7 +48972,7 @@ var GLOBAL_FIELDS = {
   // Membership in the merged `styles` map is cross-ref's, which exempts a rule.
   style: selection(
     "style",
-    optionalStringSpec(),
+    verbatimSelection(optionalStringSpec()),
     { from: "styles" },
     control("\u25D0 style", "gear", { previews: ["palette"] }),
     { themeDefault: true }
@@ -48915,7 +48982,7 @@ var GLOBAL_FIELDS = {
   effect: selection(
     "effect",
     effectOrRuleSpec,
-    { effects: "global" },
+    { multiple: EFFECT_DOMAIN.global },
     control("\u2728 effect", "look", { line: 1 })
   ),
   // The powerline cap/separator SHAPE — one of rich-js's bundled joiners.
@@ -49059,7 +49126,7 @@ var BOOLEAN_TRUTHY = /* @__PURE__ */ new Set(["1", "true"]);
 var BOOLEAN_FALSY = /* @__PURE__ */ new Set(["0", "false", ""]);
 function liftToFile(field, raw) {
   const row = GLOBAL_FIELDS[field];
-  if (row.kind === "selection" && row.spec.lift) return row.spec.lift(raw);
+  if (row.kind === "selection") return row.spec.lift(raw);
   const kind = wireKindOf(field);
   if (kind === "string") return { value: raw };
   if (kind === "number") {
@@ -49071,6 +49138,10 @@ function liftToFile(field, raw) {
   return {
     reason: `expects boolean-ish (1, 0, true, false), got "${raw}"`
   };
+}
+function globalsControlDomain(field) {
+  const row = GLOBAL_FIELDS[field];
+  return row.kind === "text" ? "text" : rangedDomain(row);
 }
 function settingControlDomain(field) {
   return rangedDomain(GLOBAL_FIELDS[field]);
@@ -49496,7 +49567,7 @@ var isBarLink = (url) => url.startsWith(`${URL_SCHEME}://`);
 var VERB_DISPATCH = "dispatch";
 var VERB_SET_STATE = "set-state";
 var VERB_STEP_STATE = "step-state";
-var VERB_TOGGLE_EFFECT = "toggle-effect";
+var VERB_TOGGLE_MEMBER = "toggle-member";
 var VERB_RING_STATE = "ring-state";
 var VERB_TURN_PAGE = "turn-page";
 var VERB_COPY = "copy";
@@ -49572,7 +49643,7 @@ var SAYS = {
   [VERB_SET_STATE]: ([, ...pairs2]) => pairs2.flatMap(
     (key, i) => i % 2 === 0 ? [said(sayWrite(key, pairs2[i + 1]))] : []
   ),
-  [VERB_TOGGLE_EFFECT]: ([, key, member]) => [
+  [VERB_TOGGLE_MEMBER]: ([, key, member]) => [
     said(`toggle ${member} on ${key}`)
   ],
   [VERB_STEP_STATE]: ([, key, by]) => [said(sayStep(key, by))],
@@ -49627,7 +49698,7 @@ var SAYS = {
 };
 var spell = (text6) => encodeURIComponent(text6).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
 function saysOf(effects) {
-  const writesSession = (e) => e.verb === VERB_SET_STATE || e.verb === VERB_STEP_STATE || e.verb === VERB_TOGGLE_EFFECT || e.verb === VERB_RING_STATE || e.verb === VERB_TURN_PAGE;
+  const writesSession = (e) => e.verb === VERB_SET_STATE || e.verb === VERB_STEP_STATE || e.verb === VERB_TOGGLE_MEMBER || e.verb === VERB_RING_STATE || e.verb === VERB_TURN_PAGE;
   return [
     ...effects.filter((e) => !writesSession(e)),
     ...effects.filter(writesSession)
@@ -49702,7 +49773,7 @@ function parseHandlerUrl(rawUrl) {
 var SEGMENTED_VERBS = /* @__PURE__ */ new Set([
   VERB_SET_STATE,
   VERB_STEP_STATE,
-  VERB_TOGGLE_EFFECT,
+  VERB_TOGGLE_MEMBER,
   VERB_RING_STATE,
   VERB_TURN_PAGE,
   VERB_SET_CONFIG,
@@ -55838,7 +55909,7 @@ function unknownOptionDomain(from, perConfigDomains) {
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("effects" in domain2) return EFFECT_DOMAIN[domain2.effects].description;
+  if ("multiple" in domain2) return domain2.multiple.description;
   if (!("min" in domain2)) {
     const { members } = resolveOptionDomain(
       optionsOf(domain2),
@@ -55852,12 +55923,13 @@ function controlDeclOf(decl) {
   return { label: decl.label, domain: controlDomainOf(decl.domain) };
 }
 function controlDomainOf(domain2) {
-  if (domain2 === "effects") return { effects: "placement" };
   if (domain2 === "theme") return { themes: PLACEMENT_THEMES };
   if (domain2 === "bool") return domain2;
+  if (typeof domain2 === "string")
+    return { multiple: IMPLIED_MEMBER_DOMAINS[domain2] };
   return "min" in domain2 ? domain2 : { from: domain2 };
 }
-function settingControl(decl, key, readVar2, name, listKey, inheritedEffectVar = readVar2) {
+function settingControl(decl, key, readVar2, name, listKey, projections) {
   const label2 = escapeTemplateLiteral(decl.label);
   const { domain: domain2 } = decl;
   if (domain2 === "bool") {
@@ -55868,23 +55940,28 @@ function settingControl(decl, key, readVar2, name, listKey, inheritedEffectVar =
       variables: {}
     };
   }
-  if ("effects" in domain2) {
+  if ("multiple" in domain2) {
+    const { empty: empty2, inherit } = domain2.multiple;
     const ref = {
       variable: listKey,
       key: listKey,
       member: name
     };
     const open2 = menuActionName(listKey, name);
-    const choices = domain2.effects === "placement" ? [FOLLOW_BAR, EFFECT_FLOOR] : [EFFECT_FLOOR];
     const actions = {
       [open2]: disclosureCycleAction(listKey, name),
-      [name]: { set: key, toggleEffect: true }
+      [name]: { set: key, toggleMember: true }
     };
-    const boxes = choices.map((choice2) => {
-      const pick2 = `${name}.${choice2}`;
-      actions[pick2] = { set: key, to: choice2 };
-      return `{{ action "${pick2}" $checks.${choice2} }}`;
-    });
+    const box = (value, label3) => {
+      const pick2 = `${name}.${value}`;
+      actions[pick2] = { set: key, to: value };
+      return `{{ action "${pick2}" $checks.${label3} }}`;
+    };
+    const fixed2 = [
+      ...inherit ? [box(inherit.value, "follow")] : [],
+      box(empty2, "empty")
+    ];
+    const parentRead = inherit ? projections?.get(inherit.key) ?? inherit.key : readVar2;
     return {
       kind: "picker",
       template: `{{ action "${open2}" "${label2}" }}`,
@@ -55893,7 +55970,7 @@ function settingControl(decl, key, readVar2, name, listKey, inheritedEffectVar =
       list: {
         ref,
         rows: [
-          `{{ $checks := effectChecks .${readVar2} .${inheritedEffectVar} }}` + boxes.join(" ") + `{{ range $checks.loops }} {{ action "${name}" .label .name }}{{ end }}`
+          `{{ $checks := memberChecks "${name}" .${readVar2} .${parentRead} }}` + fixed2.join(" ") + `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`
         ]
       }
     };
@@ -55955,9 +56032,9 @@ function optionPicker(key, name, listKey, from, face) {
 }
 
 // src/config/setting-table.ts
-function effectScopeOf(row) {
+function memberDomainOf(row) {
   const domain2 = row?.domain;
-  return domain2 && domain2 !== "bool" && "effects" in domain2 ? domain2.effects : void 0;
+  return domain2 && domain2 !== "bool" && "multiple" in domain2 ? domain2.multiple : void 0;
 }
 function globalParse(config, field) {
   const row = GLOBAL_FIELDS[field];
@@ -56240,32 +56317,6 @@ init_globals();
 
 // src/config/loader/segments.ts
 init_globals();
-
-// src/click/wire-value.ts
-init_globals();
-var clickDelimiters = [
-  { chars: "/", rule: "slash-free" },
-  { chars: "\r\n", rule: "newline-free" }
-];
-function wireShape(delimiters) {
-  const excluded = delimiters.map(({ chars }) => JSON.stringify(chars).slice(1, -1)).join("");
-  const pattern2 = `^[^${excluded}]+(?![\\s\\S])`;
-  const expression = new RegExp(pattern2);
-  const conditions = ["non-empty", ...delimiters.map(({ rule: rule2 }) => rule2)];
-  const rule = "must be " + conditions.slice(0, -1).join(", ") + ", and " + conditions.at(-1);
-  return {
-    json: { type: "string", minLength: 1, pattern: pattern2 },
-    rule,
-    parse(raw) {
-      return typeof raw === "string" && expression.test(raw) ? raw : null;
-    }
-  };
-}
-var clickValue = wireShape(clickDelimiters);
-var layoutComponent = wireShape([
-  ...clickDelimiters,
-  { chars: ":", rule: "colon-free" }
-]);
 
 // src/config/segment-groups.ts
 init_globals();
@@ -56998,7 +57049,7 @@ function isSettingValue(v) {
 }
 var IMPLIED_HINTS = {
   theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
-  effect: `a placement follows the bar\u2019s loops, or sets its own with settings: { effect: "wheel+shimmer" }`
+  effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`
 };
 function isImplied(name) {
   return IMPLIED_SETTINGS.includes(name);
@@ -57084,7 +57135,7 @@ function placementSettingsSpec() {
           type: "string",
           description: `Use ${EFFECT_DOMAIN.placement.description}.`,
           examples: [FOLLOW_BAR, "wheel+shimmer"],
-          anyOf: [{ const: FOLLOW_BAR }, { pattern: EFFECT_SPELLING.source }]
+          anyOf: EFFECT_DOMAIN.placement.schema
         }
       },
       additionalProperties: SETTING_VALUE_JSON
@@ -57370,12 +57421,12 @@ function persistedValueOf(target, raw) {
   return target.scope === "segment-palette" ? { value: raw } : liftToFile(target.field, raw);
 }
 function actionValueSpelling(write, key) {
-  if (write === "set")
-    return key === SETTINGS.effect.sessionKey ? effectSpelling : void 0;
-  const target = parsePersistTarget(key);
-  return target && "field" in target && target.field === SETTINGS.effect.configKey ? effectSpelling : void 0;
+  const session = write === "set" ? SESSION_KEY_TO_SETTING.get(key) : void 0;
+  const target = write === "persist" ? parsePersistTarget(key) : void 0;
+  const field = session !== void 0 ? SETTINGS[session].configKey : target && "field" in target ? target.field : void 0;
+  const domain2 = field === void 0 ? void 0 : globalsControlDomain(field);
+  return typeof domain2 === "object" && "multiple" in domain2 ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
 }
-var effectSpelling = (value) => EFFECT_DOMAIN.global.parse(value) ?? value;
 function holdsInteger(target) {
   return target.scope !== "segment-palette" && wireKindOf(target.field) === "number";
 }
@@ -63558,7 +63609,7 @@ function mapActionTemplates(a, f) {
   return a;
 }
 function actionBindsTemplateValue(a) {
-  return "from" in a || "int" in a || "toggleEffect" in a || "insertSegmentFrom" in a || "save" in a && a.layer === "ask";
+  return "from" in a || "int" in a || "toggleMember" in a || "insertSegmentFrom" in a || "save" in a && a.layer === "ask";
 }
 function bindsTemplateValue(actions, a) {
   const head = headOf(actions, a);
@@ -63924,7 +63975,7 @@ function templateReads(template, helpers) {
   }
   return reads;
 }
-var BINDING_KEYWORD_RE = /(?<![.$])\b(action|picker|menu|carousel|swatches|swatch|themePreview)\s+$/;
+var BINDING_KEYWORD_RE = /(?<![.$])\b(action|picker|menu|carousel|swatches|swatch|themePreview|memberChecks)\s+$/;
 var NAME_ARGS = {
   action: 1,
   picker: 2,
@@ -63932,7 +63983,8 @@ var NAME_ARGS = {
   carousel: 2,
   swatch: 1,
   swatches: 2,
-  themePreview: 1
+  themePreview: 1,
+  memberChecks: 1
 };
 function* actionBindings(code) {
   let cursor = 0;
@@ -63943,7 +63995,7 @@ function* actionBindings(code) {
     const kw = BINDING_KEYWORD_RE.exec(between);
     if (kw !== null) {
       pending2 = NAME_ARGS[kw[1]];
-      site = kw[1] === "action" ? "action" : "options";
+      site = kw[1] === "action" || kw[1] === "memberChecks" ? "action" : "options";
     } else if (between.trim() !== "") {
       pending2 = 0;
     }
@@ -65322,7 +65374,7 @@ function configureParts(ctx, node, decls) {
       variable,
       segName,
       listKey,
-      SETTINGS.effect.effectiveVar
+      SESSION_KEY_TO_EFFECTIVE_VAR
     );
     Object.assign(ctx.artifacts.actions, control2.actions);
     Object.assign(ctx.artifacts.variables, control2.variables);
@@ -66008,9 +66060,9 @@ function writes(key) {
     })),
     ...key === "set" ? [
       source(
-        "toggleEffect",
-        { toggleEffect: choice([true], "must be the literal true") },
-        (p2, set2) => ({ set: set2, toggleEffect: p2.toggleEffect })
+        "toggleMember",
+        { toggleMember: choice([true], "must be the literal true") },
+        (p2, set2) => ({ set: set2, toggleMember: p2.toggleMember })
       ),
       source(
         "int",
@@ -67020,26 +67072,6 @@ function ccCandybarFuncs() {
     themes: {
       fn: () => THEMES_LIST,
       argTypes: [],
-      arity: { kind: "exact" }
-    },
-    // [LAW:carrying-cost] Every placement compiles one range over these choices.
-    // Their marks belong to the draw and depend only on its resolved settings.
-    effectChecks: {
-      fn: (held, bar) => {
-        const loops = effectLoops(
-          decideEffectName(held === FOLLOW_BAR ? bar : held).value
-        );
-        const label2 = (choice2, selected2) => `${selected2 ? "\u2611" : "\u2610"} ${choice2}`;
-        return {
-          [FOLLOW_BAR]: label2(FOLLOW_BAR, held === FOLLOW_BAR),
-          [EFFECT_FLOOR]: label2(EFFECT_FLOOR, held === EFFECT_FLOOR),
-          loops: LOOP_NAMES.map((name) => ({
-            name,
-            label: label2(name, loops.includes(name))
-          }))
-        };
-      },
-      argTypes: ["string", "string"],
       arity: { kind: "exact" }
     },
     endcaps: {
@@ -79809,11 +79841,11 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
       });
     }
     const row = settingTable(cfg).rows.get(a.set);
-    if ("toggleEffect" in a) {
-      if (effectScopeOf(row) === void 0) {
+    if ("toggleMember" in a) {
+      if (memberDomainOf(row) === void 0) {
         ctx.issues.push({
           path: `actions.${name}.set`,
-          message: `actions.${name}: toggleEffect requires an effect setting, got "${a.set}"`,
+          message: `actions.${name}: toggleMember requires a multi-select setting, got "${a.set}"`,
           line: findKeyLine(ctx.source, ["actions", name, "set"])
         });
       }
@@ -84590,7 +84622,7 @@ function bindRender(runtime, binding) {
     }
   };
 }
-function compileActions(parse3, actions, stateKeyToVar, perConfigDomains) {
+function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settings) {
   const out = /* @__PURE__ */ new Map();
   const entries2 = Object.entries(actions);
   for (const [name, action2] of [
@@ -84603,6 +84635,7 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains) {
       action2,
       stateKeyToVar,
       perConfigDomains,
+      settings,
       out
     );
     out.set(name, {
@@ -84613,7 +84646,7 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains) {
   }
   return out;
 }
-function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, compiled) {
+function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, settings, compiled) {
   if ("set" in action2) {
     const stateVar = stateKeyToVar.get(action2.set) ?? action2.set;
     if ("to" in action2) {
@@ -84637,8 +84670,20 @@ function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, c
         library: domain2.library
       };
     }
-    if ("toggleEffect" in action2)
-      return { kind: "toggle-effect", key: action2.set };
+    if ("toggleMember" in action2) {
+      const domain2 = memberDomainOf(settings.get(action2.set));
+      if (domain2 === void 0)
+        throw new Error(
+          `toggleMember action "${name}" needs a multi-select setting at "${action2.set}"`
+        );
+      const key = domain2.inherit?.key ?? action2.set;
+      return {
+        kind: "toggle-member",
+        key: action2.set,
+        domain: domain2,
+        rule: { key, stateVar: stateKeyToVar.get(key) ?? key }
+      };
+    }
     if ("int" in action2) {
       return { kind: "set-int", key: action2.set, stateVar };
     }
@@ -84864,17 +84909,18 @@ function realize(c, display, boundValue, binding, sessionId2) {
         active: current === value
       };
     }
-    case "toggle-effect": {
-      const global2 = SETTINGS.effect;
-      const seed = ruledName(binding, {
-        key: global2.sessionKey,
-        stateVar: global2.effectiveVar
-      });
+    case "toggle-member": {
+      const member = boundValue ?? display;
+      if (!c.domain.members.includes(member))
+        throw new Error(
+          `toggleMember for "${c.key}": unknown member "${member}" (have: ${c.domain.members.join(", ")})`
+        );
+      const seed = ruledName(binding, c.rule);
       return {
         effects: [
           {
-            verb: VERB_TOGGLE_EFFECT,
-            args: [sessionId2, c.key, boundValue ?? display, seed]
+            verb: VERB_TOGGLE_MEMBER,
+            args: [sessionId2, c.key, member, seed]
           }
         ],
         active: false
@@ -85747,6 +85793,38 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
 }
 function pickerFuncs(runtime, activeSegment) {
   return {
+    // [LAW:carrying-cost] A placement compiles one range. The action supplies
+    // the choices; their check marks depend only on the current draw.
+    memberChecks: {
+      fn: (name, held, parent) => {
+        const { domain: domain2 } = requireKind(
+          runtime,
+          name,
+          "toggle-member",
+          "a toggleMember action",
+          "memberChecks"
+        );
+        const following = domain2.inherit?.value === held;
+        const worn = following ? parent : held;
+        const selection2 = domain2.parse(worn);
+        if (selection2 === null || selection2 === domain2.inherit?.value)
+          throw new Error(
+            `memberChecks "${name}": invalid selection "${worn}"`
+          );
+        const members = domain2.membersOf(selection2);
+        const label2 = (value, selected2) => `${selected2 ? "\u2611" : "\u2610"} ${value}`;
+        return {
+          empty: label2(domain2.empty, held === domain2.empty),
+          follow: domain2.inherit && label2(domain2.inherit.value, following),
+          members: domain2.members.map((name2) => ({
+            name: name2,
+            label: label2(name2, members.includes(name2))
+          }))
+        };
+      },
+      argTypes: ["string", "string", "string"],
+      arity: { kind: "exact" }
+    },
     picker: {
       fn: (applyName, pageName, closeOnPick, paged, inBody, ...extra) => {
         refuseSurplus(
@@ -87769,7 +87847,8 @@ function compileDslConfig({
     parse3,
     config.actions,
     stateKeyToVar,
-    perConfigDomains
+    perConfigDomains,
+    settingTable(config).rows
   );
   const compiled = /* @__PURE__ */ Object.create(
     null
@@ -88666,12 +88745,11 @@ function actionKeySpecs2(a, perConfigDomains, config) {
       }
     ];
   }
-  if ("toggleEffect" in a) {
-    const scope = effectScopeOf(settingTable(config).rows.get(a.set));
-    if (scope === void 0) throw new Error(`no effect setting at "${a.set}"`);
-    return [
-      { key: a.set, spec: { kind: "domain", domain: EFFECT_DOMAIN[scope] } }
-    ];
+  if ("toggleMember" in a) {
+    const domain2 = memberDomainOf(settingTable(config).rows.get(a.set));
+    if (domain2 === void 0)
+      throw new Error(`no multi-select setting at "${a.set}"`);
+    return [{ key: a.set, spec: { kind: "domain", domain: domain2 } }];
   }
   if ("int" in a) {
     return [{ key: a.set, spec: { kind: "int" } }];
@@ -94356,28 +94434,32 @@ var stepState = (args, ctx) => {
     `step-state: ${key} ${clamped}\u2192${result.value} (by ${by}, session=${sid})`
   );
 };
-var toggleEffectMember = (args, ctx) => {
-  const [key, loop, ruleSeed] = args;
-  if (!key || ruleSeed === void 0 || args.length !== 3)
+var toggleMember = (args, ctx) => {
+  const [key, member, ruleSeed] = args;
+  if (!key || member === void 0 || ruleSeed === void 0 || args.length !== 3)
     throw new BadVerbArgs(
-      "toggle-effect: expected a setting key, loop and rule seed"
+      "toggle-member: expected a setting key, member and rule seed"
     );
   const config = sessionConfig(ctx);
-  const row = settingTable(config).rows.get(key);
-  const member = LOOP_NAMES.find((name) => name === loop);
-  if (effectScopeOf(row) === void 0 || member === void 0)
+  const domain2 = memberDomainOf(settingTable(config).rows.get(key));
+  if (domain2 === void 0)
     throw new BadVerbArgs(
-      `toggle-effect: expected an effect setting and a loop, got "${key}" and "${loop}"`
+      `toggle-member: "${key}" is not a multi-select setting`
     );
   const pick2 = (k) => ctx.sessionState.get(ctx.session, k);
   const shown = stateKeyShown(config, pick2, key);
-  const prior = shown === FOLLOW_BAR ? stateKeyShown(config, pick2, SETTINGS.effect.sessionKey) : shown;
-  const selected2 = namedEffect(prior ?? ruleSeed);
-  if (!selected2)
+  const inherited = domain2.inherit;
+  const current = (inherited && shown === inherited.value ? stateKeyShown(config, pick2, inherited.key) : shown) ?? ruleSeed;
+  const next3 = domain2.toggle(current, member);
+  if (next3 === null)
     throw new BadVerbArgs(
-      `toggle-effect: missing or invalid selection for "${key}"`
+      `toggle-member: cannot toggle "${member}" in "${current}" for "${key}" (have: ${domain2.members.join(", ")})`
     );
-  setState([key, toggleEffect(selected2.value, member)], ctx);
+  setState([key, next3], ctx);
+  ctx.log(
+    "info",
+    `toggle-member: ${key} ${current}\u2192${next3} (member=${member}, session=${ctx.session})`
+  );
 };
 function refuseDisorderedPicks(ctx, verb, writes2) {
   const picks = writes2.filter((w) => isPlacementDraftKey(w.key));
@@ -95006,7 +95088,7 @@ function runOf3({ action: action2, capture: capture4 }, ctx) {
   };
 }
 var SESSION_HANDLERS = {
-  [VERB_TOGGLE_EFFECT]: toggleEffectMember,
+  [VERB_TOGGLE_MEMBER]: toggleMember,
   [VERB_STEP_STATE]: stepState,
   [VERB_RING_CONFIG]: ringConfig,
   [VERB_TURN_PAGE]: turnPage,

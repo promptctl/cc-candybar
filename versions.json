@@ -4,15 +4,22 @@
     {
       "version": "pr-1031",
       "ref": "refs/pull/1031/merge",
-      "sha": "4578f434fb75698224762a635c2abb7fe4ad84c9",
-      "timestamp": "2026-12-04T19:43:31.613Z",
+      "sha": "6540db195f4a96c0d2cf3b0aab289c610690153c",
+      "timestamp": "2026-12-04T19:52:38.205Z",
       "commits": [
         {
-          "sha": "4578f434fb75698224762a635c2abb7fe4ad84c9",
+          "sha": "6540db195f4a96c0d2cf3b0aab289c610690153c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T19:42:29Z",
-          "message": "Merge 1a2dd6c58c82be35115fdc9e62ab0c0a737185d9 into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
+          "timestamp": "2026-12-04T19:51:27Z",
+          "message": "Merge 22e3223105ee60df01a38ceffc0664bc54cb5161 into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
+        },
+        {
+          "sha": "22e3223105ee60df01a38ceffc0664bc54cb5161",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T12:51:15-07:00",
+          "message": "refactor: derive multi-select actions and controls from the setting domain\n"
         },
         {
           "sha": "1a2dd6c58c82be35115fdc9e62ab0c0a737185d9",
