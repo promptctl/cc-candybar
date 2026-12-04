@@ -82293,6 +82293,10 @@ function differing(rows, session, baseOf2, targetOf) {
 function sessionSettingValue(config, sessionPick, name) {
   return spelled(sessionGlobals(config, sessionPick), name);
 }
+function visibleSettingValue(config, sessionPick, name) {
+  const visible = resolveEffectiveGlobals(config, sessionPick, NOT_CUSTOMIZED);
+  return spelled(visible, name);
+}
 function settingDrafts(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
   return differing(
@@ -93518,10 +93522,10 @@ var EditTransactions = class {
 
 // src/renderer/verbs/key-seeds.ts
 init_globals();
-function stateKeyShown(config, sessionPick, key) {
+function stateKeyShown(config, sessionPick, key, readGlobal = sessionSettingValue) {
   const setting = SESSION_KEY_TO_SETTING.get(key);
   if (setting !== void 0) {
-    return sessionSettingValue(config, sessionPick, setting);
+    return readGlobal(config, sessionPick, setting);
   }
   const placement = settingTable(config).placements.find((p2) => p2.key === key);
   if (placement !== void 0) {
@@ -94449,7 +94453,7 @@ var toggleMember = (args, ctx) => {
   const pick2 = (k) => ctx.sessionState.get(ctx.session, k);
   const shown = stateKeyShown(config, pick2, key);
   const inherited = domain2.inherit;
-  const current = (inherited && shown === inherited.value ? stateKeyShown(config, pick2, inherited.key) : shown) ?? ruleSeed;
+  const current = (inherited && shown === inherited.value ? stateKeyShown(config, pick2, inherited.key, visibleSettingValue) : shown) ?? ruleSeed;
   const next3 = domain2.toggle(current, member);
   if (next3 === null)
     throw new BadVerbArgs(

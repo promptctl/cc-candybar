@@ -4,15 +4,22 @@
     {
       "version": "pr-1031",
       "ref": "refs/pull/1031/merge",
-      "sha": "6540db195f4a96c0d2cf3b0aab289c610690153c",
-      "timestamp": "2026-12-04T19:52:38.205Z",
+      "sha": "84dbacce9517e6d9260ee3d5673fa1ba927d0399",
+      "timestamp": "2026-12-04T19:55:29.876Z",
       "commits": [
         {
-          "sha": "6540db195f4a96c0d2cf3b0aab289c610690153c",
+          "sha": "84dbacce9517e6d9260ee3d5673fa1ba927d0399",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T19:51:27Z",
-          "message": "Merge 22e3223105ee60df01a38ceffc0664bc54cb5161 into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
+          "timestamp": "2026-12-04T19:54:26Z",
+          "message": "Merge 1eccf6c97909bc9edeba49dcac7221d80c727ddc into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
+        },
+        {
+          "sha": "1eccf6c97909bc9edeba49dcac7221d80c727ddc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T12:54:14-07:00",
+          "message": "fix: detach a placement from the visible arrange-mode selection\n"
         },
         {
           "sha": "22e3223105ee60df01a38ceffc0664bc54cb5161",
