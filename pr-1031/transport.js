@@ -30091,16 +30091,16 @@ function formatIssues(file, issues) {
   const lines2 = [
     `Invalid config in ${file} (${issues.length} issue${issues.length === 1 ? "" : "s"}):`
   ];
-  for (const issue3 of issues) {
+  for (const issue2 of issues) {
     const locParts = [];
-    if (issue3.line !== void 0) {
+    if (issue2.line !== void 0) {
       locParts.push(
-        `line ${issue3.line}${issue3.col !== void 0 ? `:${issue3.col}` : ""}`
+        `line ${issue2.line}${issue2.col !== void 0 ? `:${issue2.col}` : ""}`
       );
     }
-    if (issue3.path) locParts.push(issue3.path);
+    if (issue2.path) locParts.push(issue2.path);
     const loc = locParts.length > 0 ? `[${locParts.join(" \u2022 ")}] ` : "";
-    lines2.push(`  ${loc}${issue3.message}`);
+    lines2.push(`  ${loc}${issue2.message}`);
   }
   return lines2.join("\n");
 }
@@ -47188,8 +47188,8 @@ function cycleDisplayIssue(subject, count, members) {
   return void 0;
 }
 function pickCycleDisplay(subject, displays, members, index) {
-  const issue3 = cycleDisplayIssue(subject, displays.length, members);
-  if (issue3 !== void 0) throw new Error(issue3);
+  const issue2 = cycleDisplayIssue(subject, displays.length, members);
+  if (issue2 !== void 0) throw new Error(issue2);
   return displays.length === 1 ? displays[0] : displays[index];
 }
 function escapeTemplateLiteral(s) {
@@ -47970,7 +47970,11 @@ var repeatedLoop = `(?:${loopWord}\\+)*(${loopWord})(?:\\+${loopWord})*\\+\\1(?:
 var EFFECT_SPELLING = new RegExp(
   `^(?:${EFFECT_FLOOR}|(?!${repeatedLoop})${loopWord}(?:\\+${loopWord})*)$`
 );
-var EFFECT_DESCRIPTION = `"${EFFECT_FLOOR}" or distinct loop names joined by "+" (${LOOP_NAMES.join(", ")})`;
+var loopChoices = `"${EFFECT_FLOOR}" or distinct loop names joined by "+" (${LOOP_NAMES.join(", ")})`;
+var EFFECT_DESCRIPTION = {
+  global: loopChoices,
+  placement: `"${FOLLOW_BAR}" (the bar's loops), ${loopChoices}`
+};
 var ANIMATION_SPEEDS = Object.freeze({
   "1x": 1,
   "5x": 5,
@@ -48166,6 +48170,8 @@ function settingsOf(seg2) {
       domain: "theme",
       default: seg2.palette ?? FOLLOW_BAR
     },
+    // [LAW:one-type-per-behavior] A placement inherits or toggles loops. Its
+    // effect domain supplies both the set parser and the multi-select control.
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
       domain: "effects",
@@ -48219,8 +48225,7 @@ function parseSettingSpelling(decl, raw) {
 function describeSettingDomain(decl) {
   const { domain: domain2 } = decl;
   if (domain2 === "bool") return "true or false";
-  if (domain2 === "effects")
-    return `"${FOLLOW_BAR}" (the bar\u2019s loops), ${EFFECT_DESCRIPTION}`;
+  if (domain2 === "effects") return EFFECT_DESCRIPTION.placement;
   if (domain2 === "theme") {
     return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
   }
@@ -48368,12 +48373,16 @@ function rejectUnknownKeys(ctx, path34, raw, noun, allowed, spokenFor = EMPTY_PA
     }
   }
 }
-function reject(ctx, path34, message) {
+function issue(ctx, path34, message) {
   ctx.issues.push({
     path: path34,
     message,
     line: findKeyLine(ctx.source, path34.split("."))
   });
+  return void 0;
+}
+function reject(ctx, path34, message) {
+  issue(ctx, path34, message);
   return null;
 }
 function oneOfPresent(ctx, schema, path34, raw) {
@@ -48814,10 +48823,11 @@ function effectFileValue(raw) {
     if (selected2 !== null) return { value: selected2.value };
   }
   return {
-    reason: `must be ${EFFECT_DESCRIPTION} or a template, got ${describeValue2(raw)}`
+    reason: `must be ${EFFECT_DESCRIPTION.global} or a template, got ${describeValue2(raw)}`
   };
 }
 var effectOrRuleSpec = {
+  lift: effectFileValue,
   required: false,
   json: {
     type: "string",
@@ -48828,12 +48838,8 @@ var effectOrRuleSpec = {
     if (value === void 0) return void 0;
     const result = effectFileValue(value);
     if ("value" in result) return result.value;
-    ctx.issues.push({
-      path: `${path34}.${field}`,
-      message: `${path34}.${field} ${result.reason}`,
-      line: findKeyLine(ctx.source, [...path34.split("."), field])
-    });
-    return void 0;
+    const at = `${path34}.${field}`;
+    return issue(ctx, at, `${at} ${result.reason}`);
   }
 };
 var MENU_GLYPH = /^[^\r\n]*\S[^\r\n]*$/u;
@@ -49045,7 +49051,10 @@ function optionDomainOf(key) {
 }
 var BOOLEAN_TRUTHY = /* @__PURE__ */ new Set(["1", "true"]);
 var BOOLEAN_FALSY = /* @__PURE__ */ new Set(["0", "false", ""]);
-function liftToFile(kind, raw) {
+function liftToFile(field, raw) {
+  const row = GLOBAL_FIELDS[field];
+  if (row.kind === "selection" && row.spec.lift) return row.spec.lift(raw);
+  const kind = wireKindOf(field);
   if (kind === "string") return { value: raw };
   if (kind === "number") {
     const n = Number(raw);
@@ -50263,7 +50272,6 @@ function selected(name, at, last2) {
   if (last2?.name === name) return last2;
   return {
     name,
-    since: at,
     loops: effectLoops(name).map(
       (loop) => last2?.loops.find((active2) => active2.name === loop) ?? {
         name: loop,
@@ -50273,6 +50281,9 @@ function selected(name, at, last2) {
   };
 }
 var animationAt = (clock) => Timeline.at(clock.timeline, clock.wall);
+function selectionFrame({ name, loops }, at) {
+  return { effect: name, loopTimes: loops.map(({ since }) => at - since) };
+}
 var BAR_SCOPE = /* @__PURE__ */ Symbol("bar");
 function together(parts) {
   return (drawn) => Animation.map(
@@ -50327,7 +50338,7 @@ var NO_MOTION = {
   made: /* @__PURE__ */ new Map(),
   frame: {
     effect: EFFECT_FLOOR,
-    t: 0,
+    loopTimes: [],
     speed: 1,
     made: 0,
     reused: 0,
@@ -50345,9 +50356,8 @@ var SessionEffects = class {
   }
   key;
   kept;
-  // The latest frame's effects: the bar's, at what t, how many of its rows'
-  // effects were made fresh rather than reused — one made every frame pays
-  // rich-js's share settling every frame — and each placement's own.
+  // The loops drawn and their phases, globally and per placement, and how
+  // many row effects reused rich-js's settled shares.
   lastFrame() {
     return this.kept.frame;
   }
@@ -50409,8 +50419,7 @@ var SessionEffects = class {
     const fading = [];
     const leaving = [];
     const frame2 = {
-      effect: name,
-      t: at - inForce.since,
+      ...selectionFrame(inForce, at),
       speed: clock.timeline.rate,
       made: 0,
       reused: 0,
@@ -50466,7 +50475,7 @@ var SessionEffects = class {
       if (selection2 === void 0) {
         selection2 = selected(name2, at, knownPlacements.get(placement));
         placements.set(placement, selection2);
-        own2.push({ placement, effect: name2, t: at - selection2.since });
+        own2.push({ placement, ...selectionFrame(selection2, at) });
       }
       return { scope: placement, selection: selection2 };
     };
@@ -55806,8 +55815,7 @@ function unknownOptionDomain(from, perConfigDomains) {
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("effects" in domain2)
-    return `${EFFECT_DESCRIPTION}${domain2.effects === "placement" ? ` or ${FOLLOW_BAR}` : ""}`;
+  if ("effects" in domain2) return EFFECT_DESCRIPTION[domain2.effects];
   if (!("min" in domain2)) {
     const { members } = resolveOptionDomain(
       optionsOf(domain2),
@@ -55844,7 +55852,6 @@ function settingControl(decl, key, readVar2, name, listKey) {
       member: name
     };
     const open2 = menuActionName(listKey, name);
-    const held = `.${readVar2}`;
     const choices = domain2.effects === "placement" ? [FOLLOW_BAR, EFFECT_FLOOR] : [EFFECT_FLOOR];
     const actions = {
       [open2]: disclosureCycleAction(listKey, name),
@@ -55853,12 +55860,8 @@ function settingControl(decl, key, readVar2, name, listKey) {
     const boxes = choices.map((choice2) => {
       const pick2 = `${name}.${choice2}`;
       actions[pick2] = { set: key, to: choice2 };
-      return `{{ action "${pick2}" (ternary "\u2611 ${choice2}" "\u2610 ${choice2}" (eq ${held} "${choice2}")) }}`;
+      return `{{ action "${pick2}" $checks.${choice2} }}`;
     });
-    const worn = domain2.effects === "placement" ? `(ternary .${SETTINGS.effect.effectiveVar} ${held} (eq ${held} "${FOLLOW_BAR}"))` : held;
-    const members = LOOP_NAMES.map(
-      (loop) => `{{ action "${name}" (ternary "\u2611 ${loop}" "\u2610 ${loop}" (has "${loop}" $loops)) "${loop}" }}`
-    );
     return {
       kind: "picker",
       template: `{{ action "${open2}" "${label2}" }}`,
@@ -55867,7 +55870,7 @@ function settingControl(decl, key, readVar2, name, listKey) {
       list: {
         ref,
         rows: [
-          `{{ $loops := splitList "+" ${worn} }}` + [...boxes, ...members].join(" ")
+          `{{ $checks := effectChecks .${readVar2} .${SETTINGS.effect.effectiveVar} }}` + boxes.join(" ") + `{{ range $checks.loops }} {{ action "${name}" .label .name }}{{ end }}`
         ]
       }
     };
@@ -55929,6 +55932,10 @@ function optionPicker(key, name, listKey, from, face) {
 }
 
 // src/config/setting-table.ts
+function effectScopeOf(row) {
+  const domain2 = row?.domain;
+  return domain2 && domain2 !== "bool" && "effects" in domain2 ? domain2.effects : void 0;
+}
 function globalParse(config, field) {
   const row = GLOBAL_FIELDS[field];
   if (row.kind === "session") return row.parse;
@@ -56874,14 +56881,6 @@ var SETTING_DECL_JSON = {
 };
 var DECL_KEYS = ["label", "domain", "default"];
 var RANGE_KEYS = ["min", "max", "step", "atLeast"];
-function issue(ctx, path34, message) {
-  ctx.issues.push({
-    path: path34,
-    message,
-    line: findKeyLine(ctx.source, path34.split("."))
-  });
-  return void 0;
-}
 function parseDomain(ctx, path34, raw) {
   if (raw === "bool") return "bool";
   if (Array.isArray(raw)) {
@@ -57085,7 +57084,7 @@ function placementSettingsSpec() {
             issue(
               ctx,
               `${at}.${name}`,
-              `a placement's effect must be "${FOLLOW_BAR}", ${EFFECT_DESCRIPTION}, got ${describeValue2(value)}`
+              `a placement's effect must be ${EFFECT_DESCRIPTION.placement}, got ${describeValue2(value)}`
             );
         } else if (isSettingValue(value)) out[name] = value;
         else
@@ -57342,16 +57341,11 @@ var PLACE_SCHEMAS = {
   "theme-default": THEME_DEFAULT_SCHEMA,
   "segment-palette": SEGMENT_DELTA_SCHEMA
 };
-function wireKindOfTarget(target) {
-  return target.scope === "segment-palette" ? "string" : wireKindOf(target.field);
-}
 function persistedValueOf(target, raw) {
-  if (target.scope !== "segment-palette" && target.field === "effect")
-    return effectFileValue(raw);
-  return liftToFile(wireKindOfTarget(target), raw);
+  return target.scope === "segment-palette" ? { value: raw } : liftToFile(target.field, raw);
 }
 function holdsInteger(target) {
-  return wireKindOfTarget(target) === "number";
+  return target.scope !== "segment-palette" && wireKindOf(target.field) === "number";
 }
 function persistedValueIssue(ctx, target, raw) {
   const lifted = persistedValueOf(target, raw);
@@ -63243,15 +63237,15 @@ var isDictCall = (e) => e.kind === "call" && e.name === "dict";
 var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
 var legalDisplayCount = (count) => cycleDisplayIssue("", count, 2) === void 0;
 function analyzeMenuCall(call) {
-  const issue3 = (message) => ({ kind: "issue", message });
+  const issue2 = (message) => ({ kind: "issue", message });
   const [applyArg, ...tail] = call.argExprs;
   if (applyArg === void 0) {
-    return issue3(
+    return issue2(
       `with no arguments \u2014 it takes an apply-action name and its trigger text (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
     );
   }
   if (applyArg.kind !== "literal" || typeof applyArg.value !== "string") {
-    return issue3(
+    return issue2(
       `whose apply action is not a string literal \u2014 a menu's identity is its apply-action name, which must be a literal so it can be gated at load (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
     );
   }
@@ -63259,20 +63253,20 @@ function analyzeMenuCall(call) {
   const optsArg = last2 !== void 0 && isDictCall(last2) ? last2 : void 0;
   const displays = optsArg === void 0 ? tail : tail.slice(0, -1);
   if (displays.some(isDictCall)) {
-    return issue3(
+    return issue2(
       `whose options (dict \u2026) is not its last argument \u2014 ${MIGRATION}`
     );
   }
   if (last2 !== void 0 && optsArg === void 0 && !isNonObjectLiteral(last2) && legalDisplayCount(displays.length - 1)) {
-    return issue3(
+    return issue2(
       `whose last argument is neither a literal nor a literal (dict \u2026) \u2014 the renderer tells a display from the options dict by the value it evaluates to, so this call could be read as ${displays.length} displays or as ${displays.length - 1} plus options, and both are legal. Make the options explicit as a trailing (dict \u2026) \u2014 {{ menu "${applyArg.value}" (printf "\u2026") (printf "\u2026") (dict) }} binds dynamic displays unambiguously \u2014 or bind the trigger text as literals`
     );
   }
   const arity = cycleDisplayIssue("whose trigger", displays.length, 2);
-  if (arity !== void 0) return issue3(`${arity} \u2014 ${MIGRATION}`);
+  if (arity !== void 0) return issue2(`${arity} \u2014 ${MIGRATION}`);
   const entries2 = optsArg === void 0 ? {} : staticDictEntries(optsArg);
   if (entries2 === null) {
-    return issue3(
+    return issue2(
       `whose options (dict \u2026) is not fully literal \u2014 every option value must be a literal so the menu can be gated at load (a dynamic entry like (dict "key" .x) cannot)`
     );
   }
@@ -63280,7 +63274,7 @@ function analyzeMenuCall(call) {
   try {
     options = parseMenuOptions(entries2);
   } catch (e) {
-    return issue3(`with invalid options \u2014 ${e.message}`);
+    return issue2(`with invalid options \u2014 ${e.message}`);
   }
   return { kind: "ok", apply: applyArg.value, options };
 }
@@ -63400,7 +63394,7 @@ function synthesizePlacementMenus(config, issues) {
   const actions = {};
   const callsOf = /* @__PURE__ */ new Map();
   const reported2 = /* @__PURE__ */ new Set();
-  const issue3 = (segName, message) => {
+  const issue2 = (segName, message) => {
     const path34 = `segments.${segName}`;
     if (reported2.has(`${path34}\0${message}`)) return;
     reported2.add(`${path34}\0${message}`);
@@ -63430,7 +63424,7 @@ function synthesizePlacementMenus(config, issues) {
         const claimant = `${node.name}\0${index}`;
         const prior = claimed.get(identity4);
         if (prior !== void 0 && prior !== claimant) {
-          issue3(
+          issue2(
             node.name,
             `two {{ menu }} disclosures resolve to the same identity ("${identity4}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
           );
@@ -65655,7 +65649,7 @@ var import_path_browserify5 = __toESM(require_path_browserify(), 1);
 function validateActions(ctx, raw, home) {
   if (raw === void 0) return {};
   if (!isPlainObject(raw)) {
-    issue2(
+    issue(
       ctx,
       "actions",
       `actions must be an object, got ${describeType(raw)}`
@@ -65669,16 +65663,9 @@ function validateActions(ctx, raw, home) {
   }
   return out;
 }
-function issue2(ctx, path34, message) {
-  ctx.issues.push({
-    path: path34,
-    message,
-    line: findKeyLine(ctx.source, path34.split("."))
-  });
-}
 function validateGestures(ctx, path34, raw) {
   if (!isPlainObject(raw)) {
-    issue2(
+    issue(
       ctx,
       `${path34}.on`,
       `${path34}.on must map gestures to action names, got ${describeType(raw)}`
@@ -65691,23 +65678,23 @@ function validateGestures(ctx, path34, raw) {
     const at = `${path34}.on.${spelling}`;
     const gesture = parseOneDelivered(spelling);
     if (gesture.kind === "failed") {
-      issue2(ctx, at, gesture.reason);
+      issue(ctx, at, gesture.reason);
       valid = false;
       continue;
     }
     const name = gesture.value;
     if (name === PLAIN_CLICK) {
-      issue2(
+      issue(
         ctx,
         at,
         `"${spelling}" is the plain click, which is the action's own effects: declare them on the action`
       );
       valid = false;
     } else if (name in out) {
-      issue2(ctx, at, `"${spelling}" is the gesture ${name}, bound twice`);
+      issue(ctx, at, `"${spelling}" is the gesture ${name}, bound twice`);
       valid = false;
     } else if (typeof target !== "string" || target === "") {
-      issue2(
+      issue(
         ctx,
         at,
         `${at} must name a declared action, got ${describeValue2(target)}`
@@ -65728,7 +65715,7 @@ function required(json2, read3) {
     parse(ctx, path34, name, raw) {
       const parsed2 = read3(raw[name], name);
       if ("value" in parsed2) return parsed2.value;
-      issue2(ctx, path34 + "." + name, parsed2.error);
+      issue(ctx, path34 + "." + name, parsed2.error);
       return void 0;
     }
   };
@@ -65784,7 +65771,7 @@ function domain(shape, end) {
       const v = raw[name];
       if (typeof v !== "string") return list3.parse(ctx, path34, name, raw, home);
       if (v !== "") return v;
-      issue2(ctx, path34 + "." + name, `${name} must be a non-empty domain name`);
+      issue(ctx, path34 + "." + name, `${name} must be a non-empty domain name`);
       return void 0;
     }
   };
@@ -65818,7 +65805,7 @@ var programInFile = {
   parse(ctx, path34, name, raw, home) {
     const run2 = program.parse(ctx, path34, name, raw, home);
     if ("text" in home) {
-      issue2(
+      issue(
         ctx,
         path34 + "." + name,
         `a run action runs in the directory of the file that declares it, and ${home.text} is no file`
@@ -65887,7 +65874,7 @@ function sharedFields(key) {
 function unknownKeys(ctx, path34, raw, key, keys3) {
   for (const name of Object.keys(raw)) {
     if (keys3.includes(name)) continue;
-    issue2(
+    issue(
       ctx,
       path34 + "." + name,
       name === "layer" && !LAYER_CHOICES[key] ? `a ${key} action writes no config, so it names no layer. Expected only: ${keys3.join(", ")}` : `Unknown key "${name}" on a ${key} action. Expected only: ${keys3.join(", ")}`
@@ -65957,7 +65944,7 @@ function writes(key) {
         description,
         (available, ctx, path34) => {
           const reason = check?.(available);
-          if (reason) issue2(ctx, path34 + "." + name, reason);
+          if (reason) issue(ctx, path34 + "." + name, reason);
         }
       )
     };
@@ -66081,7 +66068,7 @@ var registry = {
 var keys2 = Object.keys(registry);
 function validateActionDecl(ctx, path34, raw, home) {
   if (!isPlainObject(raw)) {
-    issue2(
+    issue(
       ctx,
       path34,
       `${path34} must be an action object, got ${describeType(raw)}`
@@ -66089,7 +66076,7 @@ function validateActionDecl(ctx, path34, raw, home) {
     return null;
   }
   if (Object.hasOwn(raw, "persistWhen")) {
-    issue2(
+    issue(
       ctx,
       path34,
       `${path34}.persistWhen was removed: declare the \`set\` alone \u2014 a session pick is a draft until a \`{ save: true }\` action writes every unsaved setting to the config file`
@@ -66098,7 +66085,7 @@ function validateActionDecl(ctx, path34, raw, home) {
   }
   const present = keys2.filter((k) => Object.hasOwn(raw, k));
   if (present.length !== 1) {
-    issue2(
+    issue(
       ctx,
       path34,
       `action must declare exactly one of: ${keys2.join(", ")}${present.length > 1 ? " (found: " + present.join(", ") + ")" : ""}`
@@ -66113,7 +66100,7 @@ function validateActionDecl(ctx, path34, raw, home) {
     unknownKeys(ctx, path34, raw, key, [
       ...new Set(family.arms.flatMap((a) => a.keys))
     ]);
-    issue2(ctx, path34, selected2.error);
+    issue(ctx, path34, selected2.error);
     return null;
   }
   return selected2.parse(ctx, path34, raw, home);
@@ -66984,6 +66971,26 @@ function ccCandybarFuncs() {
     themes: {
       fn: () => THEMES_LIST,
       argTypes: [],
+      arity: { kind: "exact" }
+    },
+    // [LAW:carrying-cost] Every placement compiles one range over these choices.
+    // Their marks belong to the draw and depend only on its resolved settings.
+    effectChecks: {
+      fn: (held, bar) => {
+        const loops = effectLoops(
+          decideEffectName(held === FOLLOW_BAR ? bar : held).value
+        );
+        const label2 = (choice2, selected2) => `${selected2 ? "\u2611" : "\u2610"} ${choice2}`;
+        return {
+          [FOLLOW_BAR]: label2(FOLLOW_BAR, held === FOLLOW_BAR),
+          [EFFECT_FLOOR]: label2(EFFECT_FLOOR, held === EFFECT_FLOOR),
+          loops: LOOP_NAMES.map((name) => ({
+            name,
+            label: label2(name, loops.includes(name))
+          }))
+        };
+      },
+      argTypes: ["string", "string"],
       arity: { kind: "exact" }
     },
     endcaps: {
@@ -79754,7 +79761,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
     }
     const row = settingTable(cfg).rows.get(a.set);
     if ("toggleEffect" in a) {
-      if (!row || row.domain === "bool" || !("effects" in row.domain)) {
+      if (effectScopeOf(row) === void 0) {
         ctx.issues.push({
           path: `actions.${name}.set`,
           message: `actions.${name}: toggleEffect requires an effect setting, got "${a.set}"`,
@@ -80392,7 +80399,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
           return { ...acc, taken: [...acc.taken, cell3] };
         } catch (err) {
           if (!(err instanceof ConfigError)) throw err;
-          const why = err.issues.filter((issue3) => !own2.has(issue3.message)).map((issue3) => issue3.message).join("; ");
+          const why = err.issues.filter((issue2) => !own2.has(issue2.message)).map((issue2) => issue2.message).join("; ");
           return {
             ...acc,
             refused: [
@@ -80514,17 +80521,17 @@ function layerInserts(top, beneath, presence2) {
 }
 function droppedByFile(filePath2, segments, ctx, presence2, beneath, filed) {
   const byFile = /* @__PURE__ */ new Map();
-  const add3 = (file, issue3) => {
-    byFile.set(file, [...byFile.get(file) ?? [], issue3]);
+  const add3 = (file, issue2) => {
+    byFile.set(file, [...byFile.get(file) ?? [], issue2]);
   };
-  for (const { file, issue: issue3 } of filed) add3(file, issue3);
-  for (const issue3 of ctx.unplaced) add3(filePath2, issue3);
-  for (const { name, ...issue3 } of ctx.inherited) {
+  for (const { file, issue: issue2 } of filed) add3(file, issue2);
+  for (const issue2 of ctx.unplaced) add3(filePath2, issue2);
+  for (const { name, ...issue2 } of ctx.inherited) {
     const author = beneath.flatMap((layer) => {
       const at = authoredPlacement(layer.raw, name);
       return at === void 0 ? [] : [{ layer, ...at }];
     })[0];
-    if (author === void 0) add3(filePath2, issue3);
+    if (author === void 0) add3(filePath2, issue2);
     else
       add3(author.layer.path, {
         path: author.path,
@@ -88241,6 +88248,9 @@ init_globals();
 // src/daemon/foundations/validator-registry.ts
 init_globals();
 var INT_RE = /^-?\d+$/;
+function effectParser(scope) {
+  return scope === "placement" ? placementEffect : (raw) => namedEffect(raw)?.value ?? null;
+}
 function makeAllowListValidator(allowed, label2, wire = "set-state") {
   const refused2 = allowed.filter((option) => clickValue.parse(option) === null);
   if (refused2.length)
@@ -88288,17 +88298,15 @@ function mergeKeySpecs(key, specs, noun = "state") {
   const allowed = specs.flatMap(
     (s) => s.kind === "allow-list" ? s.allowed : []
   );
-  const effects = specs.filter((s) => s.kind === "effects");
-  if (effects.length > 0) {
-    if (hasInt || ranges.length || allowed.some((name) => name !== FOLLOW_BAR && namedEffect(name) === null)) {
+  const effect = specs.find((s) => s.kind === "effects");
+  if (effect !== void 0) {
+    const parse3 = effectParser(effect.scope);
+    if (hasInt || ranges.length || allowed.some((name) => parse3(name) === null)) {
       throw new Error(
         `${noun} action table: key "${key}" toggles effects and also writes outside the effect domain`
       );
     }
-    return {
-      kind: "effects",
-      follow: allowed.includes(FOLLOW_BAR) || effects.some((s) => s.follow)
-    };
+    return effect;
   }
   if (ranges.length === 0 && !hasInt) {
     return { kind: "allow-list", allowed: [...new Set(allowed)] };
@@ -88334,11 +88342,13 @@ function wireForNoun(noun) {
   return noun === "config" ? "set-config" : "set-state";
 }
 function validatorForSpec(key, spec, noun) {
-  if (spec.kind === "effects")
+  if (spec.kind === "effects") {
+    const parse3 = effectParser(spec.scope);
     return (raw) => {
-      const value = spec.follow && raw === FOLLOW_BAR ? FOLLOW_BAR : namedEffect(raw)?.value;
-      return value === void 0 ? { ok: false, reason: `unknown effect selection "${raw}" for ${key}` } : { ok: true, value };
+      const value = parse3(raw);
+      return value === null ? { ok: false, reason: `unknown effect selection "${raw}" for ${key}` } : { ok: true, value };
     };
+  }
   if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
   if (spec.kind === "range")
     return makeRangeValidator(spec.min, spec.max, `${noun} stepper "${key}"`);
@@ -88581,7 +88591,7 @@ var BASELINE = {
 function makeStateKeyspace() {
   return createKeyspace(BASELINE, "state", deriveActionValidators);
 }
-function actionKeySpecs2(a, perConfigDomains) {
+function actionKeySpecs2(a, perConfigDomains, config) {
   if (!("set" in a)) return [];
   if ("to" in a) {
     return [{ key: a.set, spec: { kind: "allow-list", allowed: [a.to] } }];
@@ -88597,8 +88607,11 @@ function actionKeySpecs2(a, perConfigDomains) {
       }
     ];
   }
-  if ("toggleEffect" in a)
-    return [{ key: a.set, spec: { kind: "effects", follow: false } }];
+  if ("toggleEffect" in a) {
+    const scope = effectScopeOf(settingTable(config).rows.get(a.set));
+    if (scope === void 0) throw new Error(`no effect setting at "${a.set}"`);
+    return [{ key: a.set, spec: { kind: "effects", scope } }];
+  }
   if ("int" in a) {
     return [{ key: a.set, spec: { kind: "int" } }];
   }
@@ -88621,7 +88634,7 @@ function actionContributions2(config) {
   const perConfigDomains = configOptionDomains(config);
   return dropBaselineAllowLists(
     Object.values(config.actions).flatMap(
-      (a) => actionKeySpecs2(a, perConfigDomains)
+      (a) => actionKeySpecs2(a, perConfigDomains, config)
     )
   );
 }
@@ -91215,7 +91228,8 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
   );
   const body = panel ? standIn2(frame2, panel.rows, panel.nextChange) : frame2;
   const fx = memory.motion.frame;
-  const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${o.t.toFixed(3)}`).join(",") || "-";
+  const loopTimes = (times) => times.map((t2) => t2.toFixed(3)).join("+") || "-";
+  const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`).join(",") || "-";
   const passages = (frames) => frames.map((f) => `${f.placement}@${f.t.toFixed(3)}`).join(",") || "-";
   const warnings = drawnWarnings.map(describeWarning);
   const warned = [
@@ -91240,7 +91254,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
   );
   noteFacts(facts, {
     effect: fx.effect,
-    effectT: fx.t.toFixed(3),
+    effectT: loopTimes(fx.loopTimes),
     // The rate the session's animation clock ran at for this frame.
     speed: `${fx.speed}x`,
     effectRows: `${fx.made}made/${fx.reused}reused`,
@@ -93874,17 +93888,17 @@ function refuseNewDrops(into, was, will) {
   const prior = was();
   if (prior === null) return;
   const issuesOf = (chain) => chain.dropped.flatMap(
-    (e) => e.issues.map((issue3) => ({ file: e.file, issue: issue3 }))
+    (e) => e.issues.map((issue2) => ({ file: e.file, issue: issue2 }))
   );
   const held = new Set(
-    issuesOf(prior).map(({ file, issue: issue3 }) => `${file}\0${issue3.message}`)
+    issuesOf(prior).map(({ file, issue: issue2 }) => `${file}\0${issue2.message}`)
   );
   const added = issuesOf(will).filter(
-    ({ file, issue: issue3 }) => !held.has(`${file}\0${issue3.message}`)
+    ({ file, issue: issue2 }) => !held.has(`${file}\0${issue2.message}`)
   );
   if (added.length > 0) {
     throw new BadVerbArgs(
-      `refused: this click would leave a placement of a segment nothing declares \u2014 ${added.map(({ file, issue: issue3 }) => new ConfigError(file, [issue3]).message).join("\n")}`
+      `refused: this click would leave a placement of a segment nothing declares \u2014 ${added.map(({ file, issue: issue2 }) => new ConfigError(file, [issue2]).message).join("\n")}`
     );
   }
 }
@@ -94286,7 +94300,7 @@ var toggleEffectMember = (args, ctx) => {
   const config = sessionConfig(ctx);
   const row = settingTable(config).rows.get(key);
   const member = LOOP_NAMES.find((name) => name === loop);
-  if (!row || row.domain === "bool" || !("effects" in row.domain) || member === void 0 || args.length !== 3)
+  if (effectScopeOf(row) === void 0 || member === void 0 || args.length !== 3)
     throw new BadVerbArgs(
       `toggle-effect: expected an effect setting and a loop, got "${key}" and "${loop}"`
     );
