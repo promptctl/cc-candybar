@@ -72,6 +72,7 @@ import {
 import type { Clock } from "./clock.js";
 import { DATE_CLOCK_FUNCTIONS, dateFunctions } from "./datetime.js";
 import { dateOf, type Instant } from "../utils/instant.js";
+import { inputText } from "./input-text.js";
 import { authoredLinks } from "../render/link-style.js";
 
 // [LAW:no-shared-mutable-globals] The draw in progress: the one record every
@@ -164,7 +165,7 @@ const textConfig: EngineConfig<RichText> = {
   // [LAW:one-source-of-truth] Capture composes the same styled ranges that
   // layout receives. String formatting and emptiness use their visible label.
   concat: (parts) => RichText.fromFragments(parts),
-  fromString: (s) => new RichText(s),
+  fromString: inputText,
   toString: (rt) => (rt instanceof Date ? rt.toString() : rt.plain),
   // A bare document in a template (`{{ .doc }}` for `{{ .doc.field }}`)
   // prints as Go prints a map, instead of leaking the object into the

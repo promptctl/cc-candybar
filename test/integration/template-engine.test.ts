@@ -595,6 +595,21 @@ describe("themes / endcaps domain-list bindings", () => {
 });
 
 describe("native rich includes", () => {
+  test("source strings retain ANSI paint, ordinary hyperlinks and paragraph text", () => {
+    const url = "https://example.org/docs";
+    const input = `\u2067א\x1b[31mב\x1b[0mג\u2069\t\x1b]8;;${url}\x07Docs\x1b]8;;\x07\n`;
+    const engine = createCcCandybarEngine(TEST_ENGINE);
+    const [result] = engine.parse("{{ .source }}").evaluate({ source: input });
+    expect(result!.plain).toBe("\u2067אבג\u2069\tDocs\n");
+    expect(result!.spans).toEqual([
+      expect.objectContaining({ start: 2, end: 3, style: expect.objectContaining({ color: expect.objectContaining({ number: 1 }) }) }),
+      expect.objectContaining({ start: 6, end: 10, style: expect.objectContaining({ link: url }) }),
+    ]);
+    const [painted] = engine.parse("{{ .source }}").evaluate({ source: "\x1b[31mhi\x1b[0m" });
+    expect(painted!.plain).toBe("hi");
+    expect(painted!.style).toMatchObject({ color: expect.objectContaining({ number: 1 }) });
+  });
+
   test("nested transforms retain original UTF-16 ranges, directional controls and paint", () => {
     const piece = new RichText("[[\u2067אבג\u2069 🌙]]");
     const look = Style.parse("not bold #ff000080 link https://example.org/");

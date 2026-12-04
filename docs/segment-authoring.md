@@ -458,7 +458,8 @@ and click targets on the characters they keep.
 
 Use `{{ $badge | toString | upper }}` for a string-only operation on the
 visible label. `printf "%s" $badge` also formats the label as plain text.
-Emit `{{ $badge }}` to keep its styling and actions.
+Emit `{{ $badge }}` to keep its styling and actions. Source strings that
+already contain terminal colours or OSC 8 hyperlinks retain them on display.
 
 A literal include name is checked when the config compiles. A computed name,
 such as `{{ include .chosenPiece . }}`, is looked up when the segment draws.
