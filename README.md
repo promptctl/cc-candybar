@@ -98,6 +98,8 @@ Saving the file triggers a hot-reload of every active session.
 
 In a local tmux session, open **⚙ config → 📺 renderer**, enable **🧪 window (D)**. The selection applies to this session immediately. Use **Save** to keep it in the configuration file. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Claude Code shows a **[⟲ claude]** button that returns the bar to the statusline.
 
+Sweep the pointer across the window to draw a **prism wake**. Three strands of light braid behind the pointer and dissolve when it stops. The window respects the macOS Reduce Motion setting.
+
 **Window placement** defaults to **inset**. It reserves just enough rows under Claude’s tmux pane, including in a side-by-side split. Choose **docked** to release those rows and draw the bar below the terminal, or along its bottom edge when the window reaches the edge of the display. If an open menu makes the inset too tall, you can close it in Claude Code’s statusline and the window returns when it fits. The helper needs macOS Accessibility access to follow the terminal. When the window cannot be placed, Claude Code keeps the bar and reports the reason in diagnostics.
 
 iTerm2 and Terminal.app report cell positions through Accessibility. Kitty uses its authorized local remote-control socket. When Ghostty or WezTerm supplies grid dimensions without a cell origin, Candybar estimates the side margins from the space around the grid. WezTerm also assumes its default half-row of bottom padding. Custom padding can shift the inset. In WezTerm the bar can stay visible during GUI scrollback.
