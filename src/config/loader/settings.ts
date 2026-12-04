@@ -12,14 +12,20 @@ import {
   inSettingDomain,
   IMPLIED_SETTINGS,
   THEME_SETTING,
+  EFFECT_SETTING,
   describeSettingDomain,
   type ImpliedSetting,
   type SettingDecl,
   type SettingValue,
 } from "../dsl-types.js";
-import { findKeyLine } from "./diagnostics.js";
+import {
+  EFFECT_DOMAIN,
+  FOLLOW_BAR,
+  placementEffect,
+} from "../../themes/policy.js";
 import { isReservedName, RESERVED_NAMESPACES } from "../reserved-names.js";
 import {
+  issue,
   describeType,
   describeValue,
   isPlainObject,
@@ -70,15 +76,6 @@ const SETTING_DECL_JSON = {
 
 const DECL_KEYS = ["label", "domain", "default"];
 const RANGE_KEYS = ["min", "max", "step", "atLeast"];
-
-function issue(ctx: ValidateCtx, path: string, message: string): undefined {
-  ctx.issues.push({
-    path,
-    message,
-    line: findKeyLine(ctx.source, path.split(".")),
-  });
-  return undefined;
-}
 
 // [LAW:parse-dont-validate] The authored domain, parsed into the arm of
 // SettingDecl it names. `undefined` means an issue was pushed.
@@ -208,7 +205,7 @@ export function isSettingValue(v: unknown): v is SettingValue {
 // here until its refusal says how.
 const IMPLIED_HINTS: Readonly<Record<ImpliedSetting, string>> = {
   theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
-  effect: `a placement follows the bar's effect, or sets its own with settings: { effect: "<effect>" }`,
+  effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`,
 };
 
 function isImplied(name: string): name is ImpliedSetting {
@@ -302,8 +299,9 @@ export function placementIdSpec(): FieldSpec<string> {
   };
 }
 
-// A placement's setting values: name → value. Which names the segment
-// declares, and each value's domain, are checked on the merged config.
+// The implied effect setting has the same domain on every placement, so
+// its spelling can be resolved while reading the file. The merged segment
+// supplies the declarations and domains for its own settings.
 export function placementSettingsSpec(): FieldSpec<
   Readonly<Record<string, SettingValue>>
 > {
@@ -312,6 +310,14 @@ export function placementSettingsSpec(): FieldSpec<
     json: {
       type: "object",
       propertyNames: SETTING_NAME_JSON,
+      properties: {
+        [EFFECT_SETTING]: {
+          type: "string",
+          description: `Use ${EFFECT_DOMAIN.placement.description}.`,
+          examples: [FOLLOW_BAR, "wheel+shimmer"],
+          anyOf: EFFECT_DOMAIN.placement.schema,
+        },
+      },
       additionalProperties: SETTING_VALUE_JSON,
     },
     parse: (ctx, path, field, raw) => {
@@ -327,7 +333,17 @@ export function placementSettingsSpec(): FieldSpec<
       }
       const out = Object.create(null) as Record<string, SettingValue>;
       for (const [name, value] of Object.entries(v)) {
-        if (isSettingValue(value)) out[name] = value;
+        if (name === EFFECT_SETTING) {
+          const selection =
+            typeof value === "string" ? placementEffect(value) : null;
+          if (selection !== null) out[name] = selection;
+          else
+            issue(
+              ctx,
+              `${at}.${name}`,
+              `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue(value)}`,
+            );
+        } else if (isSettingValue(value)) out[name] = value;
         else
           issue(
             ctx,

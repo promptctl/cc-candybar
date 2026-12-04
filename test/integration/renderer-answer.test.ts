@@ -356,8 +356,8 @@ const configure = async (
 const request = async (
   t: { r: Renderer; rig: SessionRig },
   readings = READ,
+  context = checked(),
 ) => {
-  const context = checked();
   await configure(t, context);
   return t.r.answer({
     kind: "event",
@@ -1306,7 +1306,9 @@ describe("a feed's frame", () => {
 
   test("an older feed receipt keeps its layout without rewinding the newer request's motion", async () => {
     const t = renderer();
-    const initial = presentOf(answered(await request(t)).effects);
+    const context = checked();
+    fs.writeFileSync(path.join(dir, "config.json5"), '{ globals: { effect: "wheel" } }');
+    const initial = presentOf(answered(await request(t, READ, context)).effects);
     answered(await done(t.r, initial, true));
     answered(await followFeed(t.r));
     const feed = await dueFrame(t.r, 1);
@@ -1315,12 +1317,12 @@ describe("a feed's frame", () => {
         await request(t, {
           at: (READ.at + 3) as Instant,
           tick: (READ.tick + 3) as Tick,
-        }),
+        }, context),
       ).effects,
     );
     answered(await done(t.r, requestFrame, true));
     const motion = t.rig.cache.presentations.effects(SESSION).lastFrame();
-    expect(motion.t).toBe(3);
+    expect(motion.loopTimes).toEqual([3]);
     const requestLayout = presentation(t.rig, "request");
 
     answered(await done(t.r, { session: SESSION, id: feed.receipt }, true));

@@ -32,7 +32,8 @@ import { SessionEffects } from "../../src/render/effect";
 import { segmentRow, type RenderedLine } from "../../src/dsl/node-registry";
 import {
   decideEffectName,
-  EFFECT_NAMES,
+  LOOP_NAMES,
+  toggleEffect,
   type ColorCompatibility,
   type EffectName,
 } from "../../src/themes";
@@ -108,8 +109,8 @@ function renderer(
 }
 
 describe("globals.effect: the whole bar wears a looping effect", () => {
-  test("the domain is none and every catalogue loop, by rich-js's own names", () => {
-    expect(EFFECT_NAMES).toEqual(["none", ...LOOPS]);
+  test("the paint order starts with wheel and includes every catalogue loop", () => {
+    expect(LOOP_NAMES).toEqual(["wheel", ...LOOPS.filter((loop) => loop !== "wheel")]);
   });
 
   test("the assumed terminal is the one rich-js resolves for an unnamed terminal", () => {
@@ -266,6 +267,25 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
     // At ansi the loop holds every cell still, and the row says so rather than
     // asking to be drawn again every frame.
     expect(nextChange(ColorDepth.STANDARD)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  test("a wheel and shimmer row holds still under reduced motion", () => {
+    const effects = new SessionEffects<RenderedLine>("s");
+    const motion = effects.motion(
+      toggleEffect("wheel", "shimmer"), effects.clockAt(at(0), 1), STILL_FRAME,
+    );
+    const moving = motion.row(segmentRow("row", 0), "bar", []);
+    if (moving.kind !== "moving") throw new Error("the selected loops were dropped");
+    const strip = new RichText("abc", { style: "white on #235680" });
+    const row = moving.wrap(strip);
+    const draw = (t: number) => [...drawSegments(row, {
+      frame: { time: at(t), host: effects }, maxWidth: 80,
+      colorSystem: ColorDepth.TRUECOLOR, reducedMotion: true,
+    })];
+    const first = draw(0);
+    const later = draw(200);
+    expect(later).toEqual(first);
+    expect(Segment.validUntil(later)).toBe(Number.POSITIVE_INFINITY);
   });
 
   test("a row keeps its motion when lines of another kind appear above it", () => {
@@ -595,6 +615,53 @@ describe("the wheel paces each segment by where it sits", () => {
     if (ground === undefined) throw new Error(`${word} is drawn without its own ground`);
     return ground;
   };
+
+  // The shimmer band reaches a marked segment at these instants. Adding it
+  // second starts its sweep thirty seconds later.
+  test.each([
+    ["wheel", "shimmer", 148],
+    ["shimmer", "wheel", 120],
+  ] as const)("adding %s then %s paints both and preserves either survivor's phase", (first, second, crossing) => {
+    const { render, dispose } = renderer(WHEELED);
+    const session = () => new SessionEffects<RenderedLine>("s");
+    const layered = session();
+    const firstOnly = session();
+    const secondOnly = session();
+    const both = toggleEffect(first, second);
+    try {
+      render(first, at(0), layered);
+      render(first, at(0), firstOnly);
+      render(both, at(30), layered);
+      render(second, at(30), secondOnly);
+
+      const frame = render(both, at(crossing), layered);
+      const soloA = render(first, at(crossing), firstOnly);
+      const soloB = render(second, at(crossing), secondOnly);
+      expect(SEGMENTS.some((word) => {
+        const fill = fillOf(frame, word);
+        return fill !== fillOf(soloA, word) && fill !== fillOf(soloB, word);
+      })).toBe(true);
+      expect(layered.lastFrame().made).toBe(0);
+
+      // Replay the same two choices. The loop that joined late has a different
+      // clock from the first; either survivor must match its own solo run.
+      for (const [survivor, solo] of [[first, firstOnly], [second, secondOnly]] as const) {
+        const fork = session();
+        const restarted = session();
+        render(first, at(0), fork);
+        render(both, at(30), fork);
+        let visiblyContinued = false;
+        for (const t of [360, 390, 440, 480, 510]) {
+          const actual = render(survivor, at(t), fork);
+          expect(actual.rows).toEqual(render(survivor, at(t), solo).rows);
+          if (!sameDraw(actual, render(survivor, at(t), restarted))) visiblyContinued = true;
+        }
+        expect(visiblyContinued).toBe(true);
+      }
+    } finally {
+      dispose();
+    }
+  });
 
   test("segments of one fill at different places turn to different colours, from the frame they all began in", () => {
     const { render, dispose } = renderer(WHEELED);

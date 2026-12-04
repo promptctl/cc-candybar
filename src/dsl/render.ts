@@ -781,6 +781,7 @@ export function compileDslConfig({
     config.actions,
     stateKeyToVar,
     perConfigDomains,
+    settingTable(config).rows,
   );
 
   // Pre-parse all segment templates once.

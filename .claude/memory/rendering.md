@@ -53,9 +53,9 @@ The indicator and viewer depend on the `cc-candybar://` handler, and that is acc
 
 ## Effects
 
-- An effect's clock is per session and kept only in memory, so a restart starts every effect at zero.
+- Each selected loop keeps its own start time within the session and scope (the bar or a placement). Adding or removing another loop preserves that start time. Restarting the daemon restarts all loops.
 - rich-js reuses a frame's settled colour shares only when it gets the same effect object, so effect objects are kept per row across renders, under a name the row carries from where it is laid. A name taken from a position (a line number, a count of lines of a kind, an index among siblings) moves when a line lands before the row and hands it its upper neighbour's motion, so a row is named by the placement or menu that laid it. A composed row takes the first placement under its container that is not edit chrome, in the tree and not the drawing: chrome stands in every tree, and a row's leading `+` follows its siblings, so a row named from it would be renamed by a placement added above it.
-- A placement with its own effect is drawn confined: the loop gets the whole row's cells but paints only that placement's items. Confining narrows the extent a loop uses to place itself, so without this a placement at a row's edge would shift the bar's effect on every other cell.
+- A placement with its own selection turns hues with wheel before applying lighting loops in their catalogue order. It confines the result to that placement. The loops read the whole row's geometry, which keeps the bar's animation aligned across cells that follow it.
 - Animation speed changes the slope of an animation clock anchored at the last drawn frame. So a speed change never jumps phase, and a render that throws doesn't move the clock. Real-time readouts (the lane spinner, the menu-timeout flash) stay on the wall clock.
 
 ## Transitions
@@ -67,6 +67,6 @@ The indicator and viewer depend on the `cc-candybar://` handler, and that is acc
 
 ## Motion
 
-A frame reports when it next changes, read off what it drew: its cells' holds, and the holds told to the draw by animations that draw no cell of their own, such as a colour that steps. Every animation in a frame is placed on the host clock, so those holds are wall seconds whatever drew them. A part that counts on the session's animation clock runs on the session timeline, and the closing flash, which counts down to a real close, runs on the host clock at rate 1. An effect is never wrapped in an outer timeline run: the effect wrapper answers "changes now" and only its own render stamps its exact hold, so a wrapper built on it would make every effect row, the flash and a colourless effect included, claim continuous motion.
+A frame reports when it next changes, read off what it drew: its cells' holds, and the holds told to the draw by animations that draw no cell of their own, such as a colour that steps. Every animation in a frame is placed on the host clock, so those holds are wall seconds whatever drew them. A part that counts on the session's animation clock runs on the session timeline, and the closing flash, which counts down to a real close, runs on the host clock at rate 1. Each catalogue loop runs on a timeline offset by its own start before the row layers are composed. The outer row reports the hold stamped by its render, so the closing flash can sleep between changes and a colourless row can stay still.
 
 The flash is one animation over the whole idle period, dark until it begins, so a frame says when the flash starts. A frame that only appeared would leave its start unannounced.

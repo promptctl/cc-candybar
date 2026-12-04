@@ -13,6 +13,7 @@
 // darken/contrast, hue/transpose) lives in rich-js, as does the semantic/anchor
 // knowledge of which tokens keep their hue (ANCHORED_ROOTS).
 
+import { memberDomain, type MemberSelection } from "../config/member-domain.js";
 import {
   ColorDepth,
   explicitColorSystem,
@@ -486,16 +487,41 @@ export function ruleFloorMessage(
   return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
 }
 
-// [LAW:one-source-of-truth][LAW:types-are-the-program] The looping effects a bar
-// can wear are rich-js's catalogue, by name: this list is the floor and the
-// catalogue's keys, so a loop rich-js adds is offered by the loader, the settings
-// control and the session gate with no edit here — as `ENDCAPS_SHAPES` is the
-// keys of `SEPARATOR_STYLES`.
-export type EffectName = typeof EFFECT_FLOOR | LoopName;
-export const EFFECT_NAMES: readonly EffectName[] = Object.freeze([
-  EFFECT_FLOOR,
-  ...(Object.keys(EFFECT_CATALOGUE.loops) as LoopName[]),
+// [LAW:one-source-of-truth][LAW:types-are-the-program] Rich-js's catalogue
+// supplies both the LoopName type and the members the loader and controls
+// admit. Wheel turns the original hues before the lighting loops move them.
+// Other loops keep their catalogue order, regardless of selection order.
+const catalogueLoops = Object.keys(EFFECT_CATALOGUE.loops) as LoopName[];
+export const LOOP_NAMES: readonly LoopName[] = Object.freeze([
+  ...catalogueLoops.filter((name) => name === "wheel"),
+  ...catalogueLoops.filter((name) => name !== "wheel"),
 ]);
+
+// [LAW:one-source-of-truth] Both settings select from the same ordered
+// catalogue; only the placement can inherit a value from the global setting.
+const effectMembers = {
+  members: LOOP_NAMES,
+  empty: EFFECT_FLOOR,
+  noun: "loop names",
+} as const;
+export const EFFECT_DOMAIN = {
+  global: memberDomain(effectMembers),
+  placement: memberDomain({
+    ...effectMembers,
+    inherit: { value: FOLLOW_BAR, key: "effect", label: "the bar's loops" },
+  }),
+};
+
+export type EffectName = MemberSelection<LoopName, typeof EFFECT_FLOOR>;
+export const effectLoops = EFFECT_DOMAIN.global.membersOf;
+
+export function toggleEffect(
+  selection: EffectName,
+  member: LoopName,
+): EffectName {
+  // [LAW:parse-dont-validate] Both arguments already belong to this catalogue.
+  return EFFECT_DOMAIN.global.toggle(selection, member)!;
+}
 
 // [LAW:one-source-of-truth] How fast the bar's animations run
 // (brandon-menus-sjhy.nt2), by name: the keys are the `globals.animationSpeed`
@@ -513,28 +539,18 @@ export const ANIMATION_SPEED_NAMES = Object.keys(
   ANIMATION_SPEEDS,
 ) as readonly AnimationSpeedName[];
 
-// [LAW:types-are-the-program] What a placement's `effect` setting may hold
-// (brandon-effects-2gka.bm1): the bar's own effect — `globals.effect` as the
-// session resolves it, the setting's default — or any effect by name, `none`
-// included, so a placement can stand still on a moving bar. Following the bar
-// is a MEMBER, as it is for a placement's theme, and no catalogue loop is
-// named `bar`.
+// [LAW:types-are-the-program] A placement either follows the bar or selects
+// its own loops, including none. The name crosses the config boundary. Each
+// row makes its own rich-js effects because their geometry belongs to it.
 export type PlacementEffect = typeof FOLLOW_BAR | EffectName;
-export const PLACEMENT_EFFECTS: readonly PlacementEffect[] = Object.freeze([
-  FOLLOW_BAR,
-  ...EFFECT_NAMES,
-]);
+export const placementEffect = EFFECT_DOMAIN.placement.parse;
 
-// An effect's selection carries its NAME as its value: what a settled name
-// denotes is a catalogue entry made per row by the render (each row sits at its
-// own place in the noise and keeps its own effect object across frames), so the
-// name is the whole of what crosses here.
 export type EffectSelection = Selection<EffectName>;
 export type DecidedEffect = Decided<EffectName>;
 
 export function namedEffect(name: string): DecidedEffect | null {
-  const value = EFFECT_NAMES.find((member) => member === name);
-  return value === undefined ? null : { kind: "decided", name, value };
+  const value = EFFECT_DOMAIN.global.parse(name);
+  return value === null ? null : { kind: "decided", name: value, value };
 }
 
 // [LAW:single-enforcer] The membership policy for an effect NAME, wherever it

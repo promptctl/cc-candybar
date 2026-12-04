@@ -50,7 +50,11 @@ import { listGlobalsFieldNames, removedGlobalPointer } from "./globals.js";
 import { optionDomainOf } from "../globals-fields.js";
 import { CONFIG_ONLY_KEYS, SETTINGS } from "../setting-projections.js";
 import { describeControlDomain } from "../setting-control.js";
-import { settingTable, type SettingRow } from "../setting-table.js";
+import {
+  memberDomainOf,
+  settingTable,
+  type SettingRow,
+} from "../setting-table.js";
 import {
   EXPRESSION_SLOTS,
   isExpression,
@@ -1416,6 +1420,16 @@ export function validateDeclarations(
       });
     }
     const row = settingTable(cfg).rows.get(a.set);
+    if ("toggleMember" in a) {
+      if (memberDomainOf(row) === undefined) {
+        ctx.issues.push({
+          path: `actions.${name}.set`,
+          message: `actions.${name}: toggleMember requires a multi-select setting, got "${a.set}"`,
+          line: findKeyLine(ctx.source, ["actions", name, "set"]),
+        });
+      }
+      continue;
+    }
     if (row !== undefined) {
       checkSettingWrites(ctx, name, a, row, optionDomains);
     }

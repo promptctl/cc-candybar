@@ -11,6 +11,8 @@
 // helpers — nothing about menus, presets or edit chrome — so both callers
 // depend down onto it.
 
+import { IMPLIED_MEMBER_DOMAINS } from "./dsl-types.js";
+import type { MemberDomain } from "./member-domain.js";
 import type { ActionDecl } from "./action.js";
 import {
   DISCLOSURE_CLOSED,
@@ -40,8 +42,8 @@ import { BOOLEAN_MEMBERS, oneOf } from "../themes/policy.js";
 
 // [LAW:types-are-the-program] What a control can range: a flag, a bounded
 // integer, the members of an option domain — a registered name ("styles",
-// "presets", …) or an inline list of words — or THEMES. Every declaration a
-// setting source can write projects onto one of these four, and the shape of
+// "presets", …) or an inline list of words — themes, or independently selected members.
+// Every declaration projects onto a domain, and the shape of
 // the control follows from the arm alone. Themes are an arm of their own
 // because a theme is chosen by looking at it (brandon-theme-swatch-8v9r): its
 // control is the theme picker, swatches and a demo, never a list of names. The
@@ -51,7 +53,8 @@ export type ControlDomain =
   | "bool"
   | SettingRange
   | { readonly from: OptionDomain }
-  | { readonly themes: ThemeDomain };
+  | { readonly themes: ThemeDomain }
+  | { readonly multiple: MemberDomain };
 
 // The option domain a control over named options ranges.
 const optionsOf = (
@@ -94,6 +97,7 @@ export function describeControlDomain(
   listing: (members: readonly string[]) => string = oneOf,
 ): string {
   if (domain === "bool") return BOOLEAN_MEMBERS.join(" or ");
+  if ("multiple" in domain) return domain.multiple.description;
   if (!("min" in domain)) {
     const { members } = resolveOptionDomain(
       optionsOf(domain),
@@ -116,6 +120,8 @@ export function controlDeclOf(decl: SettingDecl): ControlDecl {
 function controlDomainOf(domain: SettingDecl["domain"]): ControlDomain {
   if (domain === "theme") return { themes: PLACEMENT_THEMES };
   if (domain === "bool") return domain;
+  if (typeof domain === "string")
+    return { multiple: IMPLIED_MEMBER_DOMAINS[domain] };
   return "min" in domain ? domain : { from: domain };
 }
 
@@ -136,6 +142,7 @@ export function settingControl(
   readVar: string,
   name: string,
   listKey: string,
+  projections?: ReadonlyMap<string, string>,
 ): Affordance {
   const label = escapeTemplateLiteral(decl.label);
   const { domain } = decl;
@@ -146,6 +153,45 @@ export function settingControl(
       template: `{{ action "${name}" "☑ ${label}" "☐ ${label}" }}`,
       actions: { [name]: { set: key, cycle: [...BOOLEAN_MEMBERS] } },
       variables: {},
+    };
+  }
+  if ("multiple" in domain) {
+    const { empty, inherit } = domain.multiple;
+    const ref: DisclosureRef = {
+      variable: listKey,
+      key: listKey,
+      member: name,
+    };
+    const open = menuActionName(listKey, name);
+    const actions: Record<string, ActionDecl> = {
+      [open]: disclosureCycleAction(listKey, name),
+      [name]: { set: key, toggleMember: true },
+    };
+    const box = (value: string, label: string) => {
+      const pick = `${name}.${value}`;
+      actions[pick] = { set: key, to: value };
+      return `{{ action "${pick}" $checks.${label} }}`;
+    };
+    const fixed = [
+      ...(inherit ? [box(inherit.value, "follow")] : []),
+      box(empty, "empty"),
+    ];
+    const parentRead = inherit
+      ? (projections?.get(inherit.key) ?? inherit.key)
+      : readVar;
+    return {
+      kind: "picker",
+      template: `{{ action "${open}" "${label}" }}`,
+      actions,
+      variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
+      list: {
+        ref,
+        rows: [
+          `{{ $checks := memberChecks "${name}" .${readVar} .${parentRead} }}` +
+            fixed.join(" ") +
+            `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`,
+        ],
+      },
     };
   }
   if ("from" in domain) {

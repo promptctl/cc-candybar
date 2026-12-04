@@ -18,13 +18,14 @@
 // authors it.
 
 import type { Globals } from "../dsl-types.js";
+import { SESSION_KEY_TO_SETTING, SETTINGS } from "../setting-projections.js";
 import {
+  globalsControlDomain,
   liftToFile,
   THEME_DEFAULT_FIELDS,
   wireKindOf,
   type FileValue,
   type ThemeDefaultField,
-  type WireKind,
 } from "../globals-fields.js";
 import {
   GLOBALS_SCHEMA,
@@ -172,24 +173,41 @@ const PLACE_SCHEMAS: Readonly<
   "segment-palette": SEGMENT_DELTA_SCHEMA,
 };
 
-// The primitive the file holds at a target. A segment's palette is a name; it
-// is the one value target that is no globals field, so it has no row to ask.
-function wireKindOfTarget(target: ValueTarget): WireKind {
-  return target.scope === "segment-palette"
-    ? "string"
-    : wireKindOf(target.field);
-}
-
 // [LAW:parse-dont-validate] The typed value the file holds at a target, from the
 // string a write carries — or the reason there is none, which a click throws
 // and the loader reports.
 export function persistedValueOf(target: ValueTarget, raw: string): FileValue {
-  return liftToFile(wireKindOfTarget(target), raw);
+  return target.scope === "segment-palette"
+    ? { value: raw }
+    : liftToFile(target.field, raw);
+}
+
+// [LAW:one-source-of-truth] A set-valued setting owns the same spelling for a
+// declared choice, a template-bound member and the value in its file. An
+// unparsed value reaches the normal validator with the author's spelling.
+export function actionValueSpelling(
+  write: "set" | "persist",
+  key: string,
+): ((value: string) => string) | undefined {
+  const session = write === "set" ? SESSION_KEY_TO_SETTING.get(key) : undefined;
+  const target = write === "persist" ? parsePersistTarget(key) : undefined;
+  const field =
+    session !== undefined
+      ? SETTINGS[session].configKey
+      : target && "field" in target
+        ? target.field
+        : undefined;
+  const domain = field === undefined ? undefined : globalsControlDomain(field);
+  return typeof domain === "object" && "multiple" in domain
+    ? (raw) => domain.multiple.parse(raw) ?? raw
+    : undefined;
 }
 
 // Whether the file holds an integer at a target, which is all a stepper writes.
 export function holdsInteger(target: ValueTarget): boolean {
-  return wireKindOfTarget(target) === "number";
+  return (
+    target.scope !== "segment-palette" && wireKindOf(target.field) === "number"
+  );
 }
 
 // [LAW:single-enforcer] The loader's own verdict on the value a click would

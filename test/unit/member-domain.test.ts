@@ -1,0 +1,53 @@
+import Ajv from "ajv";
+import { memberDomain } from "../../src/config/member-domain";
+
+// [LAW:verifiable-goals] Non-effect names exercise the same set grammar as
+// the live bar, including names with meaning in a JSON Schema pattern.
+const choices = {
+  members: ["c.$", "a(b)", "b|z"],
+  empty: "off",
+  noun: "names",
+} as const;
+const global = memberDomain(choices);
+const local = memberDomain({
+  ...choices,
+  inherit: { value: "follow", key: "colors", label: "the parent's choices" },
+});
+
+test("editor suggestions include all singletons and inherit only where declared", () => {
+  expect(global.schema[0].enum).toEqual(["off", ...choices.members]);
+  expect(local.schema[0].enum).toEqual(["follow", "off", ...choices.members]);
+  expect(global.parse("follow")).toBeNull();
+  expect(local.parse("follow")).toBe("follow");
+  expect(local.toggle("follow", "c.$")).toBeNull();
+});
+
+test("schema and parser agree on distinct members, even when names contain regex metacharacters", () => {
+  const validate = new Ajv().compile({ type: "string", anyOf: local.schema });
+  const examples: Record<string, string | null> = {
+    "a(b)+b|z+c.$": "c.$+a(b)+b|z",
+    "b|z+c.$": "c.$+b|z",
+    "c.$+c.$": null,
+    "a(b)+b|z+a(b)": null,
+    "cx+a(b)": null,
+    "c.$+a(b)\n": null,
+    "a(b)+off": null,
+    "off+": null,
+    "follow+a(b)": null,
+    "": null,
+  };
+  for (const [spelling, expected] of Object.entries(examples)) {
+    expect(local.parse(spelling)).toBe(expected);
+    expect(validate(spelling)).toBe(expected !== null);
+  }
+});
+
+test("a toggle preserves the other members in declaration order", () => {
+  expect(global.toggle("a(b)", "c.$")).toBe("c.$+a(b)");
+  expect(global.toggle("c.$", "a(b)")).toBe("c.$+a(b)");
+  expect(global.membersOf(global.parse("a(b)+c.$")!)).toEqual(["c.$", "a(b)"]);
+  expect(global.toggle("a(b)+c.$", "c.$")).toBe("a(b)");
+  expect(global.toggle("a(b)", "a(b)")).toBe("off");
+  expect(global.toggle("off", "unknown")).toBeNull();
+  expect(global.toggle("c.$+c.$", "a(b)")).toBeNull();
+});

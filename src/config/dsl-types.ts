@@ -35,7 +35,7 @@ import {
   oneOf,
   parseSessionBoolean,
   parseSessionInt,
-  PLACEMENT_EFFECTS,
+  EFFECT_DOMAIN,
 } from "../themes/policy.js";
 
 // [LAW:types-are-the-program] Three stages, three names.
@@ -925,6 +925,12 @@ export function* stateVarDecls(
   }
 }
 
+// [LAW:one-way-deps] A placement slot crosses the compile boundary as JSON.
+// Its declared domain name resolves back to its parser and control members.
+export const IMPLIED_MEMBER_DOMAINS = {
+  effects: EFFECT_DOMAIN.placement,
+} as const;
+
 // The settings every placement has without its segment declaring them.
 export const THEME_SETTING = "theme";
 export const EFFECT_SETTING = "effect";
@@ -962,12 +968,11 @@ export function settingsOf(
       domain: "theme",
       default: seg.palette ?? FOLLOW_BAR,
     },
-    // [LAW:one-type-per-behavior] A closed list of names, so the word-list arm
-    // every authored setting uses: the loader's membership test, configure
-    // mode's picker and save need nothing of their own for it.
+    // [LAW:one-type-per-behavior] A placement inherits or toggles loops. Its
+    // effect domain supplies both the set parser and the multi-select control.
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
-      domain: PLACEMENT_EFFECTS,
+      domain: "effects",
       default: FOLLOW_BAR,
     },
   };
@@ -999,11 +1004,10 @@ export type SettingDecl =
       readonly default: number;
     }
   | {
-      // The placement's theme (brandon-settings-menu-6c5): `bar` or an
-      // installed theme name (`placementThemeNames`). Implied on every
-      // segment by `settingsOf`, never authored.
+      // The theme and effect settings every placement inherits from the bar.
+      // Their domains are implied by settingsOf, never declared by a segment.
       readonly label: string;
-      readonly domain: "theme";
+      readonly domain: "theme" | keyof typeof IMPLIED_MEMBER_DOMAINS;
       readonly default: string;
     };
 
@@ -1076,6 +1080,11 @@ export function inSettingDomain(
   if (domain === "theme") {
     return typeof value === "string" && isPlacementThemeName(value);
   }
+  if (typeof domain === "string")
+    return (
+      typeof value === "string" &&
+      IMPLIED_MEMBER_DOMAINS[domain].parse(value) !== null
+    );
   if ("min" in domain) {
     return (
       typeof value === "number" &&
@@ -1108,6 +1117,8 @@ export function parseSettingSpelling(
   // [LAW:one-source-of-truth] A boolean is spelled in the session store as
   // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
   if (domain === "bool") return parseSessionBoolean(raw) ?? undefined;
+  if (typeof domain === "string" && domain !== "theme")
+    return IMPLIED_MEMBER_DOMAINS[domain].parse(raw) ?? undefined;
   return inSettingDomain(decl, raw) ? raw : undefined;
 }
 
@@ -1119,6 +1130,8 @@ export function describeSettingDomain(decl: SettingDecl): string {
   if (domain === "theme") {
     return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
   }
+  if (typeof domain === "string")
+    return IMPLIED_MEMBER_DOMAINS[domain].description;
   if ("min" in domain) return `an integer from ${domain.min} to ${domain.max}`;
   return oneOf(domain);
 }

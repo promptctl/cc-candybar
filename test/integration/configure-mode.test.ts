@@ -387,6 +387,65 @@ describe("configure mode: one placement's settings at a time", () => {
     expect(after).toContain(CONFIGURE_GLYPH);
   });
 
+  test.each([
+    ["a global rule", `globals: { effect: '{{ "shimmer+wheel" }}' }`],
+    [
+      "an arrange-mode selection",
+      `globals: { effect: 'pulse' }, editGlobals: { effect: 'wheel+shimmer' }`,
+    ],
+    [
+      "an arrange-mode selection over a rule",
+      `globals: { effect: '{{ "pulse" }}' }, editGlobals: { effect: 'wheel+shimmer' }`,
+    ],
+  ])("the first local toggle keeps the visible parent loops from %s", async (_label, globals) => {
+    const source = SRC.replace("globals: {}", globals);
+    durable.write(source);
+    const rt = configureBar(source);
+    await rt.enter();
+    rt.ctx.sessionState.set(SID, EDIT_CONFIGURE_KEY, memberOf("vcs"));
+    await rt.click(linksOf(rt.render()).find((item) => item.text === "effect")!.url);
+    const frame = rt.render();
+    expect(textOf(frame)).toContain("☑ bar");
+    expect(textOf(frame)).toContain("☑ wheel");
+    expect(textOf(frame)).toContain("☑ shimmer");
+    const key = draftKey("vcs", "effect");
+    await rt.click(rt.urlWriting(frame, key, "shimmer"));
+    expect(rt.ctx.edits.view.get(SID, key)).toBe("wheel");
+  });
+
+  test("a placement can follow the bar, choose loops, undo and save", async () => {
+    const source = SRC.replace("globals: {}", 'globals: { effect: "shimmer" }');
+    durable.write(source);
+    const rt = configureBar(source);
+    await rt.enter();
+    rt.ctx.sessionState.set(SID, EDIT_CONFIGURE_KEY, memberOf("vcs"));
+    const open = linksOf(rt.render()).find((item) => item.text === "effect")!;
+    await rt.click(open.url);
+    const before = rt.render();
+    expect(textOf(before)).toContain("☑ bar");
+    expect(textOf(before)).toContain("☑ shimmer");
+    expect(textOf(before)).toContain("☐ wheel");
+    const key = draftKey("vcs", "effect");
+    const wheel = rt.urlWriting(before, key, "wheel");
+    await rt.click(wheel);
+    expect(rt.ctx.edits.view.get(SID, key)).toBe("wheel+shimmer");
+    await rt.click(rt.urlWriting(rt.render(), key, "none"));
+    expect(rt.ctx.edits.view.get(SID, key)).toBe("none");
+    await rt.click(rt.urlWriting(rt.render(), key, "bar"));
+    expect(textOf(rt.render())).toContain("☑ bar");
+    await CLICK_VERBS.get(VERB_UNDO)!(SID, rt.ctx);
+    expect(rt.ctx.edits.view.get(SID, key)).toBe("none");
+    await CLICK_VERBS.get(VERB_UNDO)!(SID, rt.ctx);
+    expect(rt.ctx.edits.view.get(SID, key)).toBe("wheel+shimmer");
+    expect(durable.text()).toBe(source);
+    const save = linkUrls(rt.render()).find((u) =>
+      effectsOf(u).some((e) => e.verb === VERB_SAVE),
+    )!;
+    await rt.click(save);
+    expect(durable.text()).toContain('effect: "wheel+shimmer"');
+    expect(rt.ctx.edits.view.get(SID, key)).toBeNull();
+  });
+
   test("edit mode previews the configured placement and commits its settings on Save", async () => {
     durable.write(SRC);
     const rt = configureBar(SRC);

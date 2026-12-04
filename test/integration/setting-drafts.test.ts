@@ -13,10 +13,10 @@ import {
 } from "../../src/config/loader/persist-target";
 import { presetGlobals } from "../../src/config/presets";
 import { settingDrafts } from "../../src/renderer/setting-drafts";
-import { listResolvablePaletteNames } from "../../src/themes/policy";
+import { effectLoops, listResolvablePaletteNames, toggleEffect } from "../../src/themes/policy";
 import { EMPTY_DEFAULT, parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { SETTINGS } from "../../src/config/setting-projections";
-import { writeValues } from "../../src/renderer/config-file-store";
+import { persistValueText, writeValues } from "../../src/renderer/config-file-store";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,6 +87,31 @@ describe("settingDrafts", () => {
     ]);
   });
 
+  test("file, pick and persist agree on the same loops in either order", () => {
+    const source = '{ globals: { effect: "shimmer+wheel" } }';
+    const fromWheel = toggleEffect("wheel", "shimmer");
+    const fromShimmer = toggleEffect("shimmer", "wheel");
+    expect(fromWheel).toBe(fromShimmer);
+    expect(effectLoops(fromWheel)).toEqual(["wheel", "shimmer"]);
+    expect(toggleEffect(fromWheel, "wheel")).toBe("shimmer");
+    expect(toggleEffect(fromShimmer, "shimmer")).toBe("wheel");
+    expect(config(source).globals.effect).toBe(fromWheel);
+    expect(drafts(source, { effect: "wheel+shimmer" })).toEqual([]);
+    expect(drafts(source, { effect: "shimmer+wheel" })).toEqual([]);
+    expect(persistValueText("effect", "shimmer+wheel")).toBe(JSON.stringify(fromWheel));
+    expect(persistValueText("presets.compact.globals.effect", "wheel+shimmer")).toBe(JSON.stringify(fromWheel));
+    const rule = '{{ if .busy }}wheel+shimmer{{ else }}none{{ end }}';
+    expect(persistValueText("effect", rule)).toBe(JSON.stringify(rule));
+  });
+
+  test.each(["wheel+wheel", "none+shimmer", "wheel+missing", "wheel+", "bar"])(
+    "an invalid globals selection %s fails at both file boundaries",
+    (effect) => {
+      expect(() => config(JSON.stringify({ globals: { effect } }))).toThrow(/effect/);
+      expect(() => persistValueText("effect", effect)).toThrow(/effect/);
+    },
+  );
+
   test("edit mode's staged globals are never a draft", () => {
     expect(drafts(FILE, { "edit.mode": "arrange" })).toEqual([]);
   });
@@ -141,7 +166,7 @@ type PinnedSetting = Exclude<keyof typeof SETTINGS, "preset">;
 const PIN_AND_PICK: Record<PinnedSetting, { pin: string; pick: string }> = {
   theme: { pin: "'nord'", pick: "gruvbox" },
   style: { pin: "'dim'", pick: "vivid" },
-  effect: { pin: "'pulse'", pick: "shimmer" },
+  effect: { pin: "'pulse'", pick: "wheel+shimmer" },
   animationSpeed: { pin: "'5x'", pick: "20x" },
   endcaps: { pin: "'capsule'", pick: "plain" },
   variation: { pin: "'mono'", pick: "duo" },

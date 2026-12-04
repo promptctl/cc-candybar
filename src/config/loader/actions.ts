@@ -7,6 +7,7 @@ import {
   type ActionKey,
   type OptionDomain,
 } from "../action.js";
+import { actionValueSpelling } from "./persist-target.js";
 import { DEFAULT_WRITE_LAYER, type LayerChoice } from "../layer-role.js";
 import {
   gestureBindingSpellings,
@@ -15,7 +16,6 @@ import {
   type GestureName,
 } from "../../click/gesture.js";
 import { clickValue, layoutComponent } from "../../click/wire-value.js";
-import { findKeyLine } from "./diagnostics.js";
 import {
   parseSlashLine,
   SLASH_LINE_PATTERN,
@@ -26,6 +26,7 @@ import {
   describeValue,
   ENV_NAME,
   isPlainObject,
+  issue,
   objectJson,
   type JsonNode,
   type ValidateCtx,
@@ -57,16 +58,6 @@ export function validateActions(
     if (parsed !== null) out[name] = parsed;
   }
   return out;
-}
-
-// [LAW:single-enforcer] One place pushes an issue with the resolved source line —
-// the line derivation is mechanical from the path, so no callsite restates it.
-function issue(ctx: ValidateCtx, path: string, message: string): void {
-  ctx.issues.push({
-    path,
-    message,
-    line: findKeyLine(ctx.source, path.split(".")),
-  });
 }
 
 // [LAW:parse-dont-validate] An action's `on:` as canonical gestures, each
@@ -578,6 +569,11 @@ function writes(key: "set" | "persist"): Family {
     ...(key === "set"
       ? [
           source(
+            "toggleMember",
+            { toggleMember: choice([true], "must be the literal true") },
+            (p, set) => ({ set, toggleMember: p.toggleMember }),
+          ),
+          source(
             "int",
             { int: choice([true], "must be the literal true") },
             (p, set) => ({ set, int: p.int }),
@@ -670,6 +666,29 @@ const registry = {
 } satisfies Record<ActionKey, Family>;
 const keys = Object.keys(registry) as ActionKey[];
 
+// [LAW:parse-dont-validate] Parse option spellings before the source fields
+// check uniqueness. A cycle cannot have two positions for the same selection.
+function actionSource(
+  write: "set" | "persist",
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const key = raw[write];
+  if (typeof key !== "string") return raw;
+  const spell = actionValueSpelling(write, key);
+  if (spell === undefined) return raw;
+  if (typeof raw.to === "string") return { ...raw, to: spell(raw.to) };
+  const memberField = Array.isArray(raw.cycle) ? "cycle" : "from";
+  const members = raw[memberField];
+  return Array.isArray(members)
+    ? {
+        ...raw,
+        [memberField]: members.map((m: unknown) =>
+          typeof m === "string" ? spell(m) : m,
+        ),
+      }
+    : raw;
+}
+
 function validateActionDecl(
   ctx: ValidateCtx,
   path: string,
@@ -712,7 +731,9 @@ function validateActionDecl(
     issue(ctx, path, selected.error);
     return null;
   }
-  return selected.parse(ctx, path, raw, home);
+  const source =
+    key === "set" || key === "persist" ? actionSource(key, raw) : raw;
+  return selected.parse(ctx, path, source, home);
 }
 export function actionsJson(): JsonNode {
   return {

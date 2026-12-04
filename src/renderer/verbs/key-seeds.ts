@@ -28,10 +28,11 @@ export function stateKeyShown(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
   key: string,
+  readGlobal = sessionSettingValue,
 ): string | null {
   const setting = SESSION_KEY_TO_SETTING.get(key);
   if (setting !== undefined) {
-    return sessionSettingValue(config, sessionPick, setting);
+    return readGlobal(config, sessionPick, setting);
   }
   const placement = settingTable(config).placements.find((p) => p.key === key);
   if (placement !== undefined) {

@@ -1,3 +1,4 @@
+import { EFFECT_CATALOGUE } from "@promptctl/rich-js";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { plainOf, textOf, type Frame, type Run } from "../../src/render/frame";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -16,11 +17,11 @@ import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { registerDslConfig } from "../../src/dsl/render";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { settingsOf, type ValidatedConfig } from "../../src/config/dsl-types";
+import { parseSettingSpelling, settingsOf, type ValidatedConfig } from "../../src/config/dsl-types";
 import { SessionEffects } from "../../src/render/effect";
 import type { RenderedLine } from "../../src/dsl/node-registry";
 import { menuStateKey } from "../../src/config/menu-keys";
-import { decideEffectName, EFFECT_NAMES, type EffectName } from "../../src/themes";
+import { decideEffectName, toggleEffect, type EffectName } from "../../src/themes";
 import type { Instant } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -119,12 +120,20 @@ function middleColumns(line: readonly Run[]): { from: number; to: number } {
 }
 
 describe("a placement's effect setting", () => {
-  test("every placement has it: the bar's by default, any effect by name", () => {
-    expect(settingsOf({ template: "x" }).effect).toEqual({
-      label: "effect",
-      domain: ["bar", ...EFFECT_NAMES],
-      default: "bar",
-    });
+  test("a fresh placement follows the bar and accepts any set of catalogue loops", () => {
+    const setting = settingsOf({ template: "x" }).effect!;
+    expect(setting.default).toBe("bar");
+    const parse = (value: string) => parseSettingSpelling(setting, value);
+    const catalogue = Object.keys(EFFECT_CATALOGUE.loops);
+    for (const value of ["bar", "none", ...catalogue]) {
+      expect(parse(value)).toBe(value);
+    }
+    expect(parse("shimmer+wheel")).toBe("wheel+shimmer");
+    expect(parse(catalogue.join("+"))).toBe(
+      ["wheel", ...catalogue.filter((name) => name !== "wheel")].join("+"),
+    );
+    expect(parse("wheel+wheel")).toBeUndefined();
+    expect(parse("bar+wheel")).toBeUndefined();
   });
 
   test.each(
@@ -182,11 +191,11 @@ describe("a placement's effect setting", () => {
         plain.render("none", at(300), new SessionEffects<RenderedLine>("s")).rows,
       );
       expect(effects.lastFrame().own).toEqual([
-        { placement: "middle", effect: "pulse", t: 0 },
+        { placement: "middle", effect: "pulse", loopTimes: [0] },
       ]);
       pulsing.render("none", at(312), effects);
       expect(effects.lastFrame().own).toEqual([
-        { placement: "middle", effect: "pulse", t: 12 },
+        { placement: "middle", effect: "pulse", loopTimes: [12] },
       ]);
       // Dropped from the bar, it is no longer in force for the session.
       plain.render("none", at(320), effects);
@@ -194,6 +203,76 @@ describe("a placement's effect setting", () => {
     } finally {
       pulsing.dispose();
       plain.dispose();
+    }
+  });
+
+  test("a placement retains a surviving loop and rejoins both global loops when set to bar", () => {
+    const global = toggleEffect("shimmer", "wheel");
+    const followed = renderer(PLAIN);
+    const own = renderer(row('{ seg: "middle", settings: { effect: "wheel+shimmer" } }'));
+    const wheel = renderer(row('{ seg: "middle", settings: { effect: "wheel" } }'));
+    try {
+      const active = new SessionEffects<RenderedLine>("s");
+      const reference = new SessionEffects<RenderedLine>("s");
+      wheel.render(global, at(0), active);
+      wheel.render(global, at(0), reference);
+      own.render(global, at(30), active);
+      expect(active.lastFrame().own).toEqual([
+        { placement: "middle", effect: "wheel+shimmer", loopTimes: [30, 0] },
+      ]);
+      const lit = INSTANTS.some((s) =>
+        !sameDraw(own.render(global, at(30 + s), active), wheel.render(global, at(30 + s), reference)),
+      );
+      expect(lit).toBe(true);
+      expect(wheel.render(global, at(340), active).rows).toEqual(wheel.render(global, at(340), reference).rows);
+      const baseline = new SessionEffects<RenderedLine>("s");
+      followed.render(global, at(0), baseline);
+      expect(followed.render(global, at(360), active).rows).toEqual(followed.render(global, at(360), baseline).rows);
+      expect(active.lastFrame().own).toEqual([]);
+    } finally {
+      wheel.dispose();
+      own.dispose();
+      followed.dispose();
+    }
+  });
+
+  test("turning off an inherited wheel preserves the placement's running shimmer", () => {
+    const global = toggleEffect("wheel", "shimmer");
+    const bar = renderer(PLAIN);
+    const detached = renderer(row('{ seg: "middle", settings: { effect: "shimmer" } }'));
+    const newcomer = renderer(row('{ seg: "middle", id: "new", settings: { effect: "shimmer" } }'));
+    const middle = (frame: Frame) => {
+      const { runs } = frame.rows.find(({ runs }) => plainOf(runs).includes("MIDDLE"))!;
+      const { from, to } = middleColumns(runs);
+      return screenCells(runs).slice(from + 1, to - 1);
+    };
+    try {
+      const active = new SessionEffects<RenderedLine>("s");
+      const solo = new SessionEffects<RenderedLine>("s");
+      bar.render(global, at(0), active);
+      const resting = middle(bar.render("shimmer", at(0), solo));
+      let swept = false;
+      for (const offset of INSTANTS) {
+        const t = 30 + offset;
+        const cells = middle(detached.render(global, at(t), active));
+        expect(active.lastFrame().own).toEqual([
+          { placement: "middle", effect: "shimmer", loopTimes: [t] },
+        ]);
+        expect(cells).toEqual(middle(bar.render("shimmer", at(t), solo)));
+        if (cells.some((cell, index) => cell !== resting[index])) swept = true;
+      }
+      expect(swept).toBe(true);
+
+      // The same explicit selection on a placement that has never followed
+      // the bar starts its own loop when it first appears.
+      newcomer.render(global, at(350), active);
+      expect(active.lastFrame().own).toEqual([
+        { placement: "new", effect: "shimmer", loopTimes: [0] },
+      ]);
+    } finally {
+      bar.dispose();
+      detached.dispose();
+      newcomer.dispose();
     }
   });
 

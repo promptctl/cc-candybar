@@ -75,6 +75,7 @@ declares exactly one value source:
 | `{ set: key, from: "themes" \| "endcaps" \| "styles" \| "variations" \| [...] }` | write the option the template binds (picker/menu domain) — a registered domain name, or an inline array of literal values needing no registration |
 | `{ set: key, min: 0, max: 60, by: 2 }` | step the current value by `by`, wrapping in `[min, max]` |
 | `{ set: key, int: true }` | write any integer the render binds (a page cursor) |
+| `{ set: key, toggleMember: true }` | toggle one member of a multi-select setting. For the effect setting, bind a loop name, for example `{{ action "toggleLoop" "Toggle shimmer" "shimmer" }}`. The click updates the current selection. |
 | `{ set: key, cycle: ["a", "b", "c"] }` | step to the **successor** of the value the key holds when the click arrives, wrapping; order members default-state-first. The link names the step, never the member, so it is the same on every draw and clicks that land before the bar redraws add up |
 | `{ persist: field, to \| from \| min/max/by \| cycle, … }` | the SAME four value sources as `set`, but writes the field into your **config file** (every session, survives daemon restart) instead of one session: `globals.<field>`, or `presets.<name>.globals.<field>` when the preset your session renders names that field, since a top-level value is shadowed there — see below. No `int` arm: a page cursor is never persisted. |
 | `{ reset: field }` | return the setting to the bundled default: delete `globals.<field>` (and the field in a bundled preset's fragment and, for `shade`, `variation` or `style`, in every theme's default) from your config file and clear this session's pick of it |
@@ -159,6 +160,14 @@ toolbar:
 - A bare `{{ action }}` on a `set … int` action must render a **numeric**
   display — the display *is* the integer written; a non-integer is rejected
   loudly at click time.
+
+For a custom multi-select menu, `memberChecks "toggleLoop" held parent`
+reads the choices from the named `toggleMember` action. Pass the setting's
+current value as `held` and its parent's current value as `parent`. For a
+global setting, pass the same value twice. The result has a checkbox label
+for the empty selection (`.empty`), a label for inheritance where available
+(`.follow`), and a `.members` list. Inside that list's `range`, use
+`{{ action "toggleLoop" .label .name }}` to bind each checkbox to its member.
 
 ### Inline option domains — a picker with no registration
 
@@ -1538,7 +1547,7 @@ theme's `⚙` is open:
 ✖ ◁ ▾ 🎨 look •   📚 saves & presets   ✎ arrange   💾 save 2 ↶ ⟲
 ✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
-  ◀ ✨ effect ▶   ◀ speed ▶
+  ✨ effect   ◀ speed ▶
   ☐ fade in/out
   ⚡ session   ⚙ config
 polled   host   directory   gitaculous    ← the bar, less the door
@@ -1589,7 +1598,8 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   or closed, so what differs from the default is findable without opening
   each one. The
   controls are generated from the `globals` declarations: a field with a list
-  of values gets a `◀ label ▶` picker, a boolean a `☑`/`☐` toggle, a bounded number a
+  of alternatives gets a `◀ label ▶` picker, `effect` gets a list of independent
+  toggles, a boolean gets a `☑`/`☐` toggle, and a bounded number gets a
   `◀ ▶` stepper — the same controls configure mode generates for a
   placement's `settings`. `default_empty_value`, `default_separator` and
   `menuGlyph` are free text and are set in the config file only, as is
@@ -2101,45 +2111,46 @@ rule there could never be evaluated.
 
 ### The whole bar in motion: `globals.effect`
 
-`globals.effect` sets a looping effect the whole bar wears: `none` (the
-default), `shimmer` (a band of light crossing the bar), `pulse` (a slow
-breath), `sparkle` (short lit strokes) or `wheel` (every hue drifting round, far
-too slowly to see move, each segment at a pace set by where it sits, so one that
-changes place takes that place's colour at once). An effect changes colours
-only: the text, the links and every click target stay exactly as they are. The
-settings menu's `🎨 look` tab has a `✨` control for it, and `💾 save` writes your
-pick here.
+`globals.effect` selects the loops that colour the whole bar. Join loop names
+with `+` to run them together. For example, `wheel+shimmer` turns each
+segment's hue at a pace set by its position while a band of light crosses
+the row. The other loops are `pulse` (a slow breath) and `sparkle` (short
+lit strokes). The default, `none`, leaves the bar still.
+
+Open `✨ effect` under `🎨 look` to see which loops are on. Click a loop
+to switch it on or off. The others keep their place in the animation.
+Click `none` to clear the selection, or `💾 save` to write it to the config.
 
 ```json5 check:pass
-{ globals: { effect: "pulse" } }
+{ globals: { effect: "wheel+shimmer" } }
 ```
 
 It is the same slot as `style`: a template there picks the effect from live
 data, a session pick outranks it, a result naming no effect becomes `none`
 in silence, and a template that fails when it runs becomes `none` under a
-reason above the bar. Shimmer while a tool runs, still otherwise:
+reason above the bar. This rule adds shimmer to the turning hues while a tool runs.
 
 ```json5 check:pass
 {
   globals: {
-    effect: '{{ if .activity.tool.running }}shimmer{{ else }}none{{ end }}',
+    effect: '{{ if .activity.tool.running }}wheel+shimmer{{ else }}wheel{{ end }}',
   },
 }
 ```
 
-A name outside the list is a load error:
+An unknown loop in a literal selection is a load error.
 
 ```json5 check:fail
-{ globals: { effect: "glitter" } }
+{ globals: { effect: "wheel+glitter" } }
 ```
 
 ```error
-globals.effect must be one of: none, shimmer, pulse, sparkle, wheel
+globals.effect must be "none" or distinct loop names joined by "+" (wheel, shimmer, pulse, sparkle) or a template, got "wheel+glitter"
 ```
 
 The effects are slow by design, tuned for Claude Code's fastest statusline
-refresh of one frame a second: shimmer's band crosses about every 109 seconds,
-pulse breathes over 43, and wheel takes 907 seconds for a full turn. Set
+refresh of one frame a second. At `1x`, pulse breathes over 53 seconds and
+wheel has a 907-second cycle. Shimmer sends bands at irregular intervals. Set
 `statusLine.refreshInterval: 1` in Claude Code's settings: without it the bar
 redraws only on events (a new message, a mode change), and the motion jumps
 from one to the next. Each effect starts
@@ -2637,7 +2648,7 @@ Template references unknown variable ".curent_dir"
 ```
 
 ```error
-a set action declares exactly one value source: to, from, min, cycle, int — found: to, from
+a set action declares exactly one value source: to, from, min, cycle, toggleMember, int — found: to, from
 ```
 
 ### A `do` member that takes its value from the template, listed after the first

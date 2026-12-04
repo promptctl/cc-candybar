@@ -192,6 +192,17 @@ export function sessionSettingValue(
   return spelled(sessionGlobals(config, sessionPick), name);
 }
 
+// A placement inherits the global value on screen, including arrange mode's
+// preview. A rule still needs its value from the frame that drew the link.
+export function visibleSettingValue(
+  config: DslConfig,
+  sessionPick: (key: string) => string | null,
+  name: SettingName | ConfigOnlyField,
+): string | null {
+  const visible = resolveEffectiveGlobals(config, sessionPick, NOT_CUSTOMIZED);
+  return spelled(visible, name);
+}
+
 // Every setting the session renders differently from the config file. The
 // preset is the layer every other field resolves through, so the preset
 // compares against the file alone and every other field against the file

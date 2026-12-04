@@ -479,7 +479,7 @@ export type ActionSite = "action" | "options";
 // carousel's spelled label, is never misread as one. A keyword after `.` or
 // `$` is a field read (`eq .menu "open"`), never a call.
 const BINDING_KEYWORD_RE =
-  /(?<![.$])\b(action|picker|menu|carousel|swatches|swatch|themePreview)\s+$/;
+  /(?<![.$])\b(action|picker|menu|carousel|swatches|swatch|themePreview|memberChecks)\s+$/;
 const NAME_ARGS: Readonly<Record<string, number>> = {
   action: 1,
   picker: 2,
@@ -488,6 +488,7 @@ const NAME_ARGS: Readonly<Record<string, number>> = {
   swatch: 1,
   swatches: 2,
   themePreview: 1,
+  memberChecks: 1,
 };
 function* actionBindings(
   code: string,
@@ -500,7 +501,8 @@ function* actionBindings(
     const kw = BINDING_KEYWORD_RE.exec(between);
     if (kw !== null) {
       pending = NAME_ARGS[kw[1]!]!;
-      site = kw[1] === "action" ? "action" : "options";
+      site =
+        kw[1] === "action" || kw[1] === "memberChecks" ? "action" : "options";
     } else if (between.trim() !== "") {
       pending = 0;
     }

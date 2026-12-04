@@ -795,13 +795,17 @@ the palette that placement renders in. It is `"bar"` (the bar's own theme,
 style included) or an installed theme name, which pins that placement to that
 theme whatever the bar's theme and style are. A segment's `palette:` is the
 default for every placement of it; a placement's own `theme` overrides it for
-that placement alone, `"bar"` included. `effect` is the looping effect that
-placement's cell wears: `"bar"` (the default: whatever `globals.effect` puts on
-the bar), `"none"`, or a catalogue loop (`shimmer`, `pulse`, `sparkle`,
-`wheel`). An effect of its own replaces the bar's on that placement's cell and
-the seams beside it, with its own clock starting when it comes into force;
-every other cell of the row moves as the bar's effect moves it. A template
-reads either as `.settings.theme` / `.settings.effect` like any other setting.
+that placement alone, `"bar"` included. A placement's `effect` defaults to
+`"bar"` and follows the loops selected in `globals.effect`. To give the cell
+and its seams their own animation, set `effect` to one or more loop names
+(`wheel`, `shimmer`, `pulse`, `sparkle`) joined by `+`. Each loop starts when
+you switch it on. Set `effect` to `"none"` to keep that placement still while
+the rest of the bar moves. In the placement's effect menu, `bar` marks
+inheritance and the checked loops show what the cell currently wears.
+Toggling one of those loops gives the placement its own selection. The
+loops it keeps continue from the same point in their animation. Select
+`bar` again to rejoin the global animation at its current phase. A template
+can read these settings as `.settings.theme` and `.settings.effect`.
 
 ```json5 check:pass
 {
@@ -810,7 +814,7 @@ reads either as `.settings.theme` / `.settings.effect` like any other setting.
   },
   root: { h: [
     "modelTag",
-    { seg: "modelTag", id: "barTag", settings: { theme: "bar", effect: "pulse" } },
+    { seg: "modelTag", id: "barTag", settings: { theme: "bar", effect: "wheel+pulse" } },
   ] },
 }
 ```
@@ -819,7 +823,7 @@ A setting is also changeable from the bar. In edit mode every placement
 carries a `🔧` after its name (every placement has `theme` and `effect`); clicking it
 configures that one placement: the `+`/`-` chrome goes away and one control
 per setting hangs below the cell, one row each (a toggle for `"bool"`, a `◀ label ▶` control over a list for a word
-list, a `◀ ▶` stepper for `{ min, max }`, and for `theme` the theme picker,
+list, a `◀ ▶` stepper for `{ min, max }`, a list of loop toggles for `effect`, and for `theme` the theme picker,
 whose every option is drawn in the palette it would put on the placement),
 bounded by the declaration. A change shows at once and is unsaved until `💾 save`, which
 writes it into that placement in the config file — a bare `"modelTag"`

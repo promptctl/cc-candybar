@@ -259,10 +259,11 @@ describe("a write to an edit-mode key with no edit open", () => {
   test("a stale placement-setting click records no undo step", async () => {
     const b = await barOf(CONFIG);
     await enter(b);
-    const configuring = (await b.click("🔧", 2)).rendered;
-    const step = linksOf(configuring).filter((l) => l.text === "▶")[1]!;
+    await b.click("🔧", 2);
+    const effects = (await b.click("effect")).rendered;
+    const wheel = linksOf(effects).find((link) => link.text === "☐ wheel")!;
     await b.click("✓ done");
-    const frame = (await b.stale(step)).rendered;
+    const frame = (await b.stale(wheel)).rendered;
     expect(textOf(frame)).toContain("✎ arrange");
     expect(linksOf(frame).map((l) => l.text)).not.toContain("↶");
     expect(await storedEditKeys(b)).toEqual([]);

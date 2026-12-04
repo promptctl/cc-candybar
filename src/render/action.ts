@@ -48,6 +48,9 @@ import {
   CONFIG_KEY_TO_EFFECTIVE_VAR,
   EXPRESSION_SLOT_OF_KEY,
 } from "../config/setting-projections.js";
+import { actionValueSpelling } from "../config/loader/persist-target.js";
+import { memberDomainOf, type SettingRow } from "../config/setting-table.js";
+import type { MemberDomain } from "../config/member-domain.js";
 import type { ExpressionSlot } from "../themes/policy.js";
 import { encodeLayoutOp, type LayoutOp } from "../config/layout-ops.js";
 import type { Decor } from "../themes/decor.js";
@@ -70,6 +73,7 @@ import {
   VERB_SET_STATE,
   VERB_STEP_CONFIG,
   VERB_STEP_STATE,
+  VERB_TOGGLE_MEMBER,
   VERB_UNDO,
   VERB_SLASH,
 } from "../click/wire.js";
@@ -105,6 +109,12 @@ import {
 // copy/open carry a pre-parsed template evaluated against the live scope.
 type CompiledActionShape =
   | {
+      readonly kind: "toggle-member";
+      readonly key: string;
+      readonly domain: MemberDomain;
+      readonly rule: { readonly key: string; readonly stateVar: string };
+    }
+  | {
       readonly kind: "set-literal";
       readonly key: string;
       readonly value: string;
@@ -112,6 +122,7 @@ type CompiledActionShape =
     }
   | {
       readonly kind: "set-option";
+      readonly spell: (value: string) => string;
       readonly key: string;
       readonly stateVar: string;
       // The resolved option domain. Stored at compile so a picker can iterate it
@@ -184,6 +195,7 @@ type CompiledActionShape =
     }
   | {
       readonly kind: "persist-option";
+      readonly spell: (value: string) => string;
       readonly key: string;
       readonly layer: LayerRole;
       readonly stateVar: string;
@@ -472,6 +484,7 @@ export function compileActions(
   // config's merged style names) — resolveOptionDomain checks these before
   // falling back to the global registry (themes/endcaps).
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
+  settings: ReadonlyMap<string, SettingRow>,
 ): CompiledActions {
   const out = new Map<string, CompiledActionDecl>();
   // A `do` is built from its members' compiled entries, so every `do` compiles
@@ -488,6 +501,7 @@ export function compileActions(
       action,
       stateKeyToVar,
       perConfigDomains,
+      settings,
       out,
     );
     // [LAW:one-source-of-truth] The loader and the compiled entry share a
@@ -511,6 +525,7 @@ function compileAction(
   action: ResolvedActionDecl,
   stateKeyToVar: ReadonlyMap<string, string>,
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
+  settings: ReadonlyMap<string, SettingRow>,
   compiled: CompiledActions,
 ): CompiledActionShape {
   if ("set" in action) {
@@ -527,12 +542,27 @@ function compileAction(
       const domain = resolveOptionDomain(action.from, perConfigDomains);
       return {
         kind: "set-option",
+        spell: actionValueSpelling("set", action.set) ?? String,
         key: action.set,
         stateVar,
         options: [...domain.members],
         paletteOf: domain.paletteOf,
         labelOf: domain.labelOf,
         library: domain.library,
+      };
+    }
+    if ("toggleMember" in action) {
+      const domain = memberDomainOf(settings.get(action.set));
+      if (domain === undefined)
+        throw new Error(
+          `toggleMember action "${name}" needs a multi-select setting at "${action.set}"`,
+        );
+      const key = domain.inherit?.key ?? action.set;
+      return {
+        kind: "toggle-member",
+        key: action.set,
+        domain,
+        rule: { key, stateVar: stateKeyToVar.get(key) ?? key },
       };
     }
     if ("int" in action) {
@@ -570,6 +600,7 @@ function compileAction(
       const domain = resolveOptionDomain(action.from, perConfigDomains);
       return {
         kind: "persist-option",
+        spell: actionValueSpelling("persist", action.persist) ?? String,
         key: action.persist,
         layer,
         stateVar,
@@ -846,11 +877,30 @@ export function realize(
       };
     }
     case "set-option": {
-      const value = boundValue ?? display;
+      const value = c.spell(boundValue ?? display);
       const current = readVar(store, c.stateVar);
       return {
         effects: [{ verb: VERB_SET_STATE, args: [sessionId, c.key, value] }],
         active: current === value,
+      };
+    }
+    case "toggle-member": {
+      // Only a rule's result belongs to this frame. Named selections and all
+      // session picks are re-read when the click arrives. [LAW:no-ambient-temporal-coupling]
+      const member = boundValue ?? display;
+      if (!c.domain.members.includes(member))
+        throw new Error(
+          `toggleMember for "${c.key}": unknown member "${member}" (have: ${c.domain.members.join(", ")})`,
+        );
+      const seed = ruledName(binding, c.rule);
+      return {
+        effects: [
+          {
+            verb: VERB_TOGGLE_MEMBER,
+            args: [sessionId, c.key, member, seed],
+          },
+        ],
+        active: false,
       };
     }
     case "set-int": {
@@ -946,7 +996,7 @@ export function realize(
       };
     }
     case "persist-option": {
-      const value = boundValue ?? display;
+      const value = c.spell(boundValue ?? display);
       const current = readVar(store, c.stateVar);
       return {
         effects: [

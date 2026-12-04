@@ -32,6 +32,47 @@ const rigOf = (source: string, width = 200) => {
   return { ...rig, draw, urlOf };
 };
 
+test("authored effect actions mark and step from the composition they wrote", async () => {
+  const rt = rigOf(`{
+    variables: { cursor: { kind: 'state', key: 'cursor', default: '0' } },
+    actions: {
+      both: { set: 'effect', to: 'shimmer+wheel' },
+      pick: { set: 'effect', from: ['none', 'shimmer+wheel', 'shimmer'] },
+      page: { set: 'cursor', int: true },
+      word: { set: 'custom-effect', to: 'shimmer+wheel' },
+      cycle: { set: 'effect', cycle: ['none', 'shimmer+wheel', 'shimmer'] },
+    },
+    segments: { choices: { template:
+      '{{ action "both" "Both" }} {{ action "pick" "Bound" "shimmer+wheel" }} {{ action "word" "Word" }} {{ action "cycle" "Off" "Together" "Shimmer" }} {{ picker "pick" "page" false true }}'
+    } },
+    root: { h: ['choices'] },
+  }`);
+  try {
+    await rt.click(rt.urlOf(rt.draw(), "Both"));
+    expect(rt.sessionState.get(SID, "effect")).toBe("wheel+shimmer");
+    const selected = rt.draw();
+    const marked = selected.rows.flatMap(({ runs }) =>
+      runs.filter((r) => r.attrs?.includes("bold")).map((r) => r.text.trim()),
+    );
+    expect(marked).toEqual(
+      expect.arrayContaining(["Both", "Bound", "wheel+shimmer"]),
+    );
+    expect(textOf(selected)).toContain("Together");
+    await rt.click(rt.urlOf(selected, "Together"));
+    expect(rt.sessionState.get(SID, "effect")).toBe("shimmer");
+    await rt.click(rt.urlOf(selected, "Word"));
+    expect(rt.sessionState.get(SID, "custom-effect")).toBe("shimmer+wheel");
+  } finally {
+    rt.dispose();
+  }
+});
+
+test.each(["from", "cycle"])("an effect %s cannot list one composition twice", (source) => {
+  expect(() => rigOf(`{
+    actions: { pick: { set: 'effect', ${source}: ['shimmer+wheel', 'wheel+shimmer'] } }
+  }`)).toThrow(/members must be unique/);
+});
+
 // A row of swatches over the session's theme, paged by its own cursor.
 const SWATCHES = `{
   variables: { themesPage: { kind: 'state', key: 'themes-page', default: '0' } },

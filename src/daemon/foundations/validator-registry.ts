@@ -27,20 +27,19 @@ export type ValidateResult =
 // is: does this raw string belong in this key's value-set?
 export type KeyValidator = (rawValue: string) => ValidateResult;
 
-// [LAW:types-are-the-program] A derived key's SEMANTIC identity — the data an
-// action's `set`/`persist` declares about a key, from which the validator is
-// residue. A key is one of three key shapes: an integer (a menu's page
-// index), an allow-list (the union of values some button can write), or a
-// bounded integer range (a stepper's value). A gate compares specs to decide
-// whether two contributions can share a key (same `kind`) and merges them by
-// unioning content (allow-list members; range bounds); the opaque
-// `KeyValidator` it builds from the spec cannot be compared or merged, which
-// is why a contribution is the spec and the gate owns validator construction.
-//
-// [LAW:one-source-of-truth] The spec carries only content (kind + allow-list
-// members + range bounds), never the human label — the label is a pure
-// function of the key, computed where the validator is built.
+// [LAW:one-way-deps] The key's declaring domain supplies its parser and the
+// spelling an operator can use. The same parser identifies compatible
+// contributions, checks authored options and canonicalizes a wire value.
+interface ParsedDomain {
+  readonly parse: (raw: string) => string | null;
+  readonly description: string;
+}
+
+// [LAW:types-are-the-program] Each action contributes the shape it writes.
+// A named domain supplies its own membership; integer, range and allow-list
+// contributions state their members or bounds directly.
 export type DerivedValidatorSpec =
+  | { readonly kind: "domain"; readonly domain: ParsedDomain }
   | { readonly kind: "int" }
   | { readonly kind: "allow-list"; readonly allowed: readonly string[] }
   | {
@@ -144,8 +143,8 @@ export function makeRangeValidator(
 }
 
 // [LAW:types-are-the-program] Collapse one key's spec contributions into the
-// single spec that gates it. A key is an INTEGER spec (a paged cursor `int`
-// or a bounded `range`) or an allow-list — never both. An integer spec
+// single spec that gates it. A parsed domain admits compatible allow-list
+// members and repeated contributions of the same parser. An integer spec
 // ABSORBS integer allow-list members (a trigger writing "0" to a page cursor
 // is a legal int write), and a NON-integer member aimed at it is the genuine
 // contradiction that throws. Two ranges widen-union; two allow-lists union;
@@ -168,6 +167,29 @@ export function mergeKeySpecs(
   const allowed = specs.flatMap((s) =>
     s.kind === "allow-list" ? s.allowed : [],
   );
+  const parsed = specs.find((s) => s.kind === "domain");
+  if (parsed !== undefined) {
+    const { domain } = parsed;
+    if (
+      hasInt ||
+      ranges.length ||
+      specs.some((s) => s.kind === "domain" && s.domain.parse !== domain.parse)
+    ) {
+      throw new Error(
+        `${noun} action table: key "${key}" is declared with incompatible value domains`,
+      );
+    }
+    const outside = allowed.find(
+      (value) =>
+        clickValue.parse(value) === null || domain.parse(value) === null,
+    );
+    if (outside !== undefined) {
+      throw new Error(
+        `${noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain.description})`,
+      );
+    }
+    return parsed;
+  }
   if (ranges.length === 0 && !hasInt) {
     return { kind: "allow-list", allowed: [...new Set(allowed)] };
   }
@@ -229,6 +251,18 @@ function validatorForSpec(
   spec: DerivedValidatorSpec,
   noun: string,
 ): KeyValidator {
+  if (spec.kind === "domain") {
+    const { parse, description } = spec.domain;
+    return (raw) => {
+      const value = parse(raw);
+      return value === null
+        ? {
+            ok: false,
+            reason: `${noun} "${key}" expects ${description}, got ${JSON.stringify(raw)}`,
+          }
+        : { ok: true, value };
+    };
+  }
   if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
   if (spec.kind === "range")
     return makeRangeValidator(spec.min, spec.max, `${noun} stepper "${key}"`);
@@ -294,12 +328,17 @@ function createGate(
   const validators = new Map<string, KeyValidator>(Object.entries(baseline));
   const ranges = new Map<string, RangeParams>();
   const daemonKeys = new Set(daemonWide.map((d) => d.key));
+  const domain = {
+    int: "a paged cursor (int)",
+    range: "a bounded value (range)",
+    domain: "a parsed value domain",
+  };
   for (const { key, spec } of derived) {
     if (daemonKeys.has(key) && spec.kind !== "allow-list") {
       throw new Error(
         `${noun} gate: key "${key}" is written by the daemon's own links as ` +
           `one of a list of values, and cannot be declared as ` +
-          `${spec.kind === "int" ? "a paged cursor (int)" : "a bounded value (range)"}. ` +
+          `${domain[spec.kind]}. ` +
           `Use a distinct key.`,
       );
     }

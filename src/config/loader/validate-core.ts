@@ -333,6 +333,21 @@ function rejectUnknownKeys(
   }
 }
 
+// [LAW:single-enforcer] The path locates the authored value. A rejected
+// optional field returns undefined after reporting the diagnostic at its line.
+export function issue(
+  ctx: ValidateCtx,
+  path: string,
+  message: string,
+): undefined {
+  ctx.issues.push({
+    path,
+    message,
+    line: findKeyLine(ctx.source, path.split(".")),
+  });
+  return undefined;
+}
+
 // [LAW:single-enforcer] One arm helper to push a variant's bespoke message and
 // drop — the message is the only thing that varies per arm, carried as DATA.
 // Shared by every present-key schema (cache, parse).
@@ -341,11 +356,7 @@ export function reject<M>(
   path: string,
   message: string,
 ): M | null {
-  ctx.issues.push({
-    path,
-    message,
-    line: findKeyLine(ctx.source, path.split(".")),
-  });
+  issue(ctx, path, message);
   return null;
 }
 

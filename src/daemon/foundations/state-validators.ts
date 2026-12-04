@@ -27,6 +27,7 @@ import {
   type ResolvedDomain,
 } from "../../config/option-domain";
 import type { DslConfig } from "../../config/dsl-types";
+import { memberDomainOf, settingTable } from "../../config/setting-table";
 import {
   createKeyspace,
   mergeContributions,
@@ -103,6 +104,7 @@ export function makeStateKeyspace(): Keyspace<DslConfig> {
 function actionKeySpecs(
   a: ActionDecl,
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
+  config: DslConfig,
 ): KeySpecContribution[] {
   if (!("set" in a)) return [];
   if ("to" in a) {
@@ -118,6 +120,12 @@ function actionKeySpecs(
         },
       },
     ];
+  }
+  if ("toggleMember" in a) {
+    const domain = memberDomainOf(settingTable(config).rows.get(a.set));
+    if (domain === undefined)
+      throw new Error(`no multi-select setting at "${a.set}"`);
+    return [{ key: a.set, spec: { kind: "domain", domain } }];
   }
   if ("int" in a) {
     return [{ key: a.set, spec: { kind: "int" } }];
@@ -153,7 +161,7 @@ function actionContributions(config: DslConfig): KeySpecContribution[] {
   const perConfigDomains = configOptionDomains(config);
   return dropBaselineAllowLists(
     Object.values(config.actions).flatMap((a) =>
-      actionKeySpecs(a, perConfigDomains),
+      actionKeySpecs(a, perConfigDomains, config),
     ),
   );
 }

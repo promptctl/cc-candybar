@@ -772,10 +772,13 @@ export function drawRender(
     );
   const body = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
   const fx = memory.motion.frame;
-  // Each placement wearing its own effect, on its own clock; `-` for none.
+  // Each named selection lists its loop times in the same order as its
+  // plus-joined names. A still selection has no loop clock.
+  const loopTimes = (times: readonly number[]): string =>
+    times.map((t) => t.toFixed(3)).join("+") || "-";
   const own =
     fx.own
-      .map((o) => `${o.placement}:${o.effect}@${o.t.toFixed(3)}`)
+      .map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`)
       .join(",") || "-";
   // Each placement fading in, and each dissolving out, on its own clock;
   // `-` for none.
@@ -817,7 +820,7 @@ export function drawRender(
   );
   noteFacts(facts, {
     effect: fx.effect,
-    effectT: fx.t.toFixed(3),
+    effectT: loopTimes(fx.loopTimes),
     // The rate the session's animation clock ran at for this frame.
     speed: `${fx.speed}x`,
     effectRows: `${fx.made}made/${fx.reused}reused`,

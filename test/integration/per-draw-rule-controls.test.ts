@@ -11,7 +11,7 @@ import { linksOf, effectsOf } from "../../src/click/read";
 import { VERB_SET_STATE, VERB_TURN_PAGE } from "../../src/click/wire";
 import { plainOf, textOf, type Frame, type Row } from "../../src/render/frame";
 import { instantOf, type Instant } from "../../src/utils/instant";
-import { EFFECT_NAMES } from "../../src/themes/policy";
+import { EFFECT_FLOOR, LOOP_NAMES } from "../../src/themes/policy";
 import { CAROUSEL_NEXT, CAROUSEL_PREV } from "../../src/render/carousel";
 import { SWATCHES_RANDOM } from "../../src/render/swatches";
 import { landing, STEP_RANDOM } from "../../src/render/option-ring";
@@ -166,7 +166,7 @@ const DOMAINS: readonly Domain[] = [
   {
     field: "effect",
     key: "effect",
-    from: EFFECT_NAMES,
+    from: [EFFECT_FLOOR, ...LOOP_NAMES],
     at02: "pulse",
     at03: "sparkle",
     controls: [CAROUSEL, PICKER],
@@ -207,6 +207,52 @@ const rigOf = (d: Domain) => {
     rig.draw({ opts: { width: 400, wrap: true }, at }).frame;
   return { ...rig, draw };
 };
+
+test("a toggle with an unknown member explains the draw failure without emitting a click", () => {
+  const rig = buildRig({
+    source: JSON.stringify({
+      actions: { toggle: { set: "effect", toggleMember: true } },
+      segments: { fx: { template: 'fx {{ action "toggle" "Sparkle" "missing" }}' } },
+      root: { h: ["fx"] },
+    }),
+    base: DEFAULT_DSL_CONFIG,
+    sessionId: SID,
+  });
+  rigs.push(rig);
+  const { frame, warnings } = rig.draw();
+  expect(warnings).toContainEqual(expect.objectContaining({
+    kind: "segment",
+    message: expect.stringContaining('unknown member "missing"'),
+  }));
+  expect(linksOf(frame).map((link) => link.text)).not.toContain("Sparkle");
+});
+
+test("a loop toggle starts from the drawn rule result, then follows the session selection", async () => {
+  const toggle = 'fx {{ action "toggle" "Toggle lighting" "shimmer" }}';
+  const rig = buildRig({
+    source: JSON.stringify({
+      globals: { effect: rule("shimmer+wheel", "pulse") },
+      actions: { toggle: { set: "effect", toggleMember: true } },
+      segments: { fx: { template: toggle } },
+      root: { h: ["fx"] },
+    }),
+    base: DEFAULT_DSL_CONFIG,
+    sessionId: SID,
+  });
+  rigs.push(rig);
+  const draw = (at: Instant) => rig.draw({ opts: { width: 120, wrap: true }, at }).frame;
+  const shimmer = linksOf(draw(AT_02)).find((l) => l.text === "Toggle lighting")!;
+  draw(AT_03);
+  const log = jest.fn();
+  await clickUrl(shimmer.url, { ...rig.ctx, log });
+  expect(log).toHaveBeenCalledWith(
+    "info",
+    `toggle-member: effect wheel+shimmer→wheel (member=shimmer, session=${SID})`,
+  );
+  expect(rig.sessionState.get(SID, "effect")).toBe("wheel");
+  await rig.click(shimmer.url);
+  expect(rig.sessionState.get(SID, "effect")).toBe("wheel+shimmer");
+});
 
 // The option ring as the picker draws it: every option, in the domain's
 // order, which holds while the picker draws its whole domain on one page.

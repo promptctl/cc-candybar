@@ -18,18 +18,25 @@
           "type": "string"
         },
         "effect": {
+          "type": "string",
+          "description": "Use \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle), or a template choosing a selection.",
+          "examples": [
+            "wheel+shimmer"
+          ],
           "anyOf": [
             {
               "enum": [
                 "none",
+                "wheel",
                 "shimmer",
                 "pulse",
-                "sparkle",
-                "wheel"
+                "sparkle"
               ]
             },
             {
-              "type": "string",
+              "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
+            },
+            {
               "pattern": "\\{\\{"
             }
           ]
@@ -856,6 +863,29 @@
                 "minLength": 1,
                 "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
               },
+              "toggleMember": {
+                "enum": [
+                  true
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              }
+            },
+            "required": [
+              "set",
+              "toggleMember"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "set": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
               "int": {
                 "enum": [
                   true
@@ -1554,18 +1584,25 @@
                 "type": "string"
               },
               "effect": {
+                "type": "string",
+                "description": "Use \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle), or a template choosing a selection.",
+                "examples": [
+                  "wheel+shimmer"
+                ],
                 "anyOf": [
                   {
                     "enum": [
                       "none",
+                      "wheel",
                       "shimmer",
                       "pulse",
-                      "sparkle",
-                      "wheel"
+                      "sparkle"
                     ]
                   },
                   {
-                    "type": "string",
+                    "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
+                  },
+                  {
                     "pattern": "\\{\\{"
                   }
                 ]
@@ -1729,18 +1766,25 @@
           }
         },
         "effect": {
+          "type": "string",
+          "description": "Use \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle), or a template choosing a selection.",
+          "examples": [
+            "wheel+shimmer"
+          ],
           "anyOf": [
             {
               "enum": [
                 "none",
+                "wheel",
                 "shimmer",
                 "pulse",
-                "sparkle",
-                "wheel"
+                "sparkle"
               ]
             },
             {
-              "type": "string",
+              "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
+            },
+            {
               "pattern": "\\{\\{"
             }
           ],
@@ -3551,6 +3595,31 @@
               "propertyNames": {
                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
               },
+              "properties": {
+                "effect": {
+                  "type": "string",
+                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle).",
+                  "examples": [
+                    "bar",
+                    "wheel+shimmer"
+                  ],
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "bar",
+                        "none",
+                        "wheel",
+                        "shimmer",
+                        "pulse",
+                        "sparkle"
+                      ]
+                    },
+                    {
+                      "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
+                    }
+                  ]
+                }
+              },
               "additionalProperties": {
                 "anyOf": [
                   {
@@ -3654,6 +3723,31 @@
               "type": "object",
               "propertyNames": {
                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+              },
+              "properties": {
+                "effect": {
+                  "type": "string",
+                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle).",
+                  "examples": [
+                    "bar",
+                    "wheel+shimmer"
+                  ],
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "bar",
+                        "none",
+                        "wheel",
+                        "shimmer",
+                        "pulse",
+                        "sparkle"
+                      ]
+                    },
+                    {
+                      "pattern": "^(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))+(?![\\s\\S])"
+                    }
+                  ]
+                }
               },
               "additionalProperties": {
                 "anyOf": [

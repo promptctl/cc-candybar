@@ -30,7 +30,7 @@
 import {
   ANIMATION_SPEED_NAMES,
   COLOR_COMPATIBILITIES,
-  EFFECT_NAMES,
+  EFFECT_DOMAIN,
   ENDCAPS_SHAPES,
   PADDING_RANGE,
   SHADE_NAMES,
@@ -43,6 +43,8 @@ import {
   type ColorCompatibility,
 } from "../themes/policy.js";
 import {
+  describeValue,
+  issue,
   optionalBooleanSpec,
   optionalEnum,
   optionalEnumSpec,
@@ -136,6 +138,14 @@ export interface SessionRow<T, D extends boolean = boolean> extends Valued<T> {
   // Whether a theme's default look may carry it (themeDefaults:, ix8).
   readonly themeDefault: D;
 }
+// The loader and the writer share a selection's canonical file spelling.
+interface SelectionSpec extends FieldSpec<string> {
+  readonly lift: (raw: string) => FileValue<string>;
+}
+const verbatimSelection = (spec: FieldSpec<string>): SelectionSpec => ({
+  ...spec,
+  lift: (value) => ({ value }),
+});
 export interface SelectionRow<
   S extends string = string,
   D extends boolean = boolean,
@@ -145,7 +155,7 @@ export interface SelectionRow<
   // the field's own name unless history made them differ (`palette` is
   // `theme` in the session).
   readonly sessionKey: S;
-  readonly spec: FieldSpec<string>;
+  readonly spec: SelectionSpec;
   readonly domain: ControlDomain;
   readonly control: Control;
   readonly themeDefault: D;
@@ -261,7 +271,7 @@ function intSetting(
 
 function selection<const S extends string, const D extends boolean = false>(
   sessionKey: S,
-  spec: FieldSpec<string>,
+  spec: SelectionSpec,
   domain: ControlDomain,
   shown: Control,
   extra: { readonly themeDefault?: D } = {},
@@ -336,20 +346,35 @@ const paletteOrRuleSpec: FieldSpec<string> = {
   },
 };
 
-// [LAW:types-are-the-program] `globals.effect` admits a NAME of the closed
-// effect domain or a RULE, `globals.palette`'s two shapes over an enum: a name
-// is checked by membership here, a rule is parsed eagerly by registerDslConfig
-// and its result gets the forgiveness `decideEffectName` owns.
-const effectOrRuleSpec: FieldSpec<string> = {
+// [LAW:single-enforcer] Both the loader and a persist click read the same
+// file value: a rule stays authored text, and a literal selection is written
+// in the same order it renders and compares against a draft.
+function effectFileValue(raw: unknown): FileValue<string> {
+  if (typeof raw === "string") {
+    if (isExpression(raw)) return { value: raw };
+    const value = EFFECT_DOMAIN.global.parse(raw);
+    if (value !== null) return { value };
+  }
+  return {
+    reason: `must be ${EFFECT_DOMAIN.global.description} or a template, got ${describeValue(raw)}`,
+  };
+}
+const effectOrRuleSpec: SelectionSpec = {
+  lift: effectFileValue,
   required: false,
   json: {
-    anyOf: [{ enum: [...EFFECT_NAMES] }, { type: "string", pattern: "\\{\\{" }],
+    type: "string",
+    description: `Use ${EFFECT_DOMAIN.global.description}, or a template choosing a selection.`,
+    examples: ["wheel+shimmer"],
+    anyOf: [...EFFECT_DOMAIN.global.schema, { pattern: "\\{\\{" }],
   },
   parse: (ctx, path, field, raw) => {
-    const v = raw[field];
-    return typeof v === "string" && isExpression(v)
-      ? v
-      : optionalEnum(ctx, path, raw, field, EFFECT_NAMES);
+    const value = raw[field];
+    if (value === undefined) return undefined;
+    const result = effectFileValue(value);
+    if ("value" in result) return result.value;
+    const at = `${path}.${field}`;
+    return issue(ctx, at, `${at} ${result.reason}`);
   },
 };
 
@@ -399,7 +424,7 @@ export const GLOBAL_FIELDS = {
   // than `bar` ignores it.
   palette: selection(
     "theme",
-    paletteOrRuleSpec,
+    verbatimSelection(paletteOrRuleSpec),
     { themes: "themes" },
     control("🎨 theme", "look"),
   ),
@@ -411,7 +436,7 @@ export const GLOBAL_FIELDS = {
   // active.
   preset: selection(
     "preset",
-    optionalStringSpec(),
+    verbatimSelection(optionalStringSpec()),
     { from: "presets" },
     control("▦ preset", "presets", { previews: ["layout", "presetDelete"] }),
   ),
@@ -420,17 +445,17 @@ export const GLOBAL_FIELDS = {
   // Membership in the merged `styles` map is cross-ref's, which exempts a rule.
   style: selection(
     "style",
-    optionalStringSpec(),
+    verbatimSelection(optionalStringSpec()),
     { from: "styles" },
     control("◐ style", "gear", { previews: ["palette"] }),
     { themeDefault: true },
   ),
   // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
-  // or a rich-js catalogue loop name, or a rule rendering one.
+  // or a selection of rich-js catalogue loops, or a rule rendering one.
   effect: selection(
     "effect",
     effectOrRuleSpec,
-    { from: EFFECT_NAMES },
+    { multiple: EFFECT_DOMAIN.global },
     control("✨ effect", "look", { line: 1 }),
   ),
   // The powerline cap/separator SHAPE — one of rich-js's bundled joiners.
@@ -691,11 +716,14 @@ const BOOLEAN_FALSY = new Set(["0", "false", ""]);
 // and the loader reports. The one lift from the wire's string into the file's
 // primitive, read by what writes the file and by what judges what it would
 // write.
-export type FileValue =
-  | { readonly value: string | number | boolean }
+export type FileValue<T = string | number | boolean> =
+  | { readonly value: T }
   | { readonly reason: string };
 
-export function liftToFile(kind: WireKind, raw: string): FileValue {
+export function liftToFile(field: GlobalField, raw: string): FileValue {
+  const row = GLOBAL_FIELDS[field];
+  if (row.kind === "selection") return row.spec.lift(raw);
+  const kind = wireKindOf(field);
   if (kind === "string") return { value: raw };
   if (kind === "number") {
     // Every number field is an integer range, and the file holds the integer

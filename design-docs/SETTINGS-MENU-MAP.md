@@ -68,10 +68,13 @@ gitPr       The pull request open for this branch, as a link; `⚠ PR` when the 
 
 The theme label opens the swatch row with previous, random, next and page controls. The active theme is bracketed, and two preview rows show it in use. The gear opens a separate row for style, variation and shade. Arrows step each selector, and the label opens its list.
 
+`✨ effect` opens a list of loop toggles. Each selected loop has a mark.
+Select `none` to switch them all off.
+
 ```
 🎨 theme ▀▀▀  ⚙  ◀ ✦ endcaps ▶
    ◀ ◐ style ▀▀▀ ▶  ◀ 🎼 variation ▶  ◀ 🔆 shade ▶
-◀ ✨ effect ▶  ◀ speed ▶
+✨ effect  ◀ speed ▶
 ☐ fade in/out
 ```
 

@@ -122,9 +122,11 @@ import {
   settingDrafts,
   unsavedCount,
   themeDefaultSave,
+  visibleSettingValue,
 } from "../setting-drafts";
 import { SETTINGS } from "../../config/setting-projections";
-import { settingTable } from "../../config/setting-table";
+import { actionValueSpelling } from "../../config/loader/persist-target";
+import { memberDomainOf, settingTable } from "../../config/setting-table";
 import { decodeLayoutOp } from "../../config/layout-ops";
 import {
   VERB_APPLY_LAYOUT_OP,
@@ -142,6 +144,7 @@ import {
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
   VERB_STEP_STATE,
+  VERB_TOGGLE_MEMBER,
   VERB_TURN_PAGE,
   VERB_UNDO,
   VERB_SLASH,
@@ -508,6 +511,44 @@ const stepState: VerbHandler = (args, ctx) => {
   ctx.log(
     "info",
     `step-state: ${key} ${clamped}→${result.value} (by ${by}, session=${sid})`,
+  );
+};
+
+// [LAW:no-ambient-temporal-coupling] The selected members come from this click's
+// live setting. Only a rule decision with no live name comes from the draw.
+const toggleMember: VerbHandler = (args, ctx) => {
+  const [key, member, ruleSeed] = args;
+  if (
+    !key ||
+    member === undefined ||
+    ruleSeed === undefined ||
+    args.length !== 3
+  )
+    throw new BadVerbArgs(
+      "toggle-member: expected a setting key, member and rule seed",
+    );
+  const config = sessionConfig(ctx);
+  const domain = memberDomainOf(settingTable(config).rows.get(key));
+  if (domain === undefined)
+    throw new BadVerbArgs(
+      `toggle-member: "${key}" is not a multi-select setting`,
+    );
+  const pick = (k: string) => ctx.sessionState.get(ctx.session, k);
+  const shown = stateKeyShown(config, pick, key);
+  const inherited = domain.inherit;
+  const current =
+    (inherited && shown === inherited.value
+      ? stateKeyShown(config, pick, inherited.key, visibleSettingValue)
+      : shown) ?? ruleSeed;
+  const next = domain.toggle(current, member);
+  if (next === null)
+    throw new BadVerbArgs(
+      `toggle-member: cannot toggle "${member}" in "${current}" for "${key}" (have: ${domain.members.join(", ")})`,
+    );
+  setState([key, next], ctx);
+  ctx.log(
+    "info",
+    `toggle-member: ${key} ${current}→${next} (member=${member}, session=${ctx.session})`,
   );
 };
 
@@ -1027,7 +1068,9 @@ function declaredName(
   key: string,
 ): string | undefined {
   const declared = readDeclared(file, text, key);
-  return declared.kind === "text" ? declared.value : undefined;
+  if (declared.kind !== "text") return undefined;
+  const spell = actionValueSpelling("persist", key);
+  return spell ? spell(declared.value) : declared.value;
 }
 
 // `persist`'s twin of a ring-state step: the option lands in the layer's file
@@ -1552,6 +1595,7 @@ const SESSION_HANDLERS: Record<
   Extract<ClickStep, { kind: "session" }>["verb"],
   VerbHandler
 > = {
+  [VERB_TOGGLE_MEMBER]: toggleMember,
   [VERB_STEP_STATE]: stepState,
   [VERB_RING_CONFIG]: ringConfig,
   [VERB_TURN_PAGE]: turnPage,
