@@ -64220,6 +64220,8 @@ Subcommands:
                            install runs it after a build (\`just deploy\`).
   url-handle URL           Send a cc-candybar:// link to the daemon as a
                            click. Terminal links use the URL handler app.
+  tmux-clicks              Print a tmux mouse binding for plain clicks on
+                           Candybar links in the native statusline over SSH.
   ssh-config ALIAS         Print the ~/.ssh/config lines that make a click on
                            this machine's bar reach this machine's daemon when
                            the terminal is on another machine. ALIAS is the
