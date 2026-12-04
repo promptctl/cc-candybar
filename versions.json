@@ -2,59 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1031",
-      "ref": "refs/pull/1031/merge",
-      "sha": "84dbacce9517e6d9260ee3d5673fa1ba927d0399",
-      "timestamp": "2026-12-04T19:55:29.876Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "1b91322b4f8f054ee05233661c4138ca551f1a02",
+      "timestamp": "2026-12-04T19:59:15.872Z",
       "commits": [
         {
-          "sha": "84dbacce9517e6d9260ee3d5673fa1ba927d0399",
+          "sha": "1b91322b4f8f054ee05233661c4138ca551f1a02",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T19:54:26Z",
-          "message": "Merge 1eccf6c97909bc9edeba49dcac7221d80c727ddc into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
-        },
-        {
-          "sha": "1eccf6c97909bc9edeba49dcac7221d80c727ddc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:54:14-07:00",
-          "message": "fix: detach a placement from the visible arrange-mode selection\n"
-        },
-        {
-          "sha": "22e3223105ee60df01a38ceffc0664bc54cb5161",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:51:15-07:00",
-          "message": "refactor: derive multi-select actions and controls from the setting domain\n"
-        },
-        {
-          "sha": "1a2dd6c58c82be35115fdc9e62ab0c0a737185d9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:42:15-07:00",
-          "message": "fix: retain inherited animation phases and canonicalize picker choices\n"
-        },
-        {
-          "sha": "183735558b92c7a33b03dc9c9210616002ff1c30",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:35:19-07:00",
-          "message": "fix: share picker logic and preserve per-loop diagnostics\n"
-        },
-        {
-          "sha": "159c159753ce1aedf36b936ba855bab63cccb570",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:25:10-07:00",
-          "message": "test: exercise stale links from the placement effect menu\n"
-        },
-        {
-          "sha": "8677a4bb907a1c56982aa07aca620b7de03fc64b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:24:04-07:00",
-          "message": "feat: select and layer multiple bar animations\n"
+          "timestamp": "2026-12-04T12:57:53-07:00",
+          "message": "feat: select and layer multiple bar animations (#1031)\n\n* feat: select and layer multiple bar animations\n\n* test: exercise stale links from the placement effect menu\n\n* fix: share picker logic and preserve per-loop diagnostics\n\n* fix: retain inherited animation phases and canonicalize picker choices\n\n* refactor: derive multi-select actions and controls from the setting domain\n\n* fix: detach a placement from the visible arrange-mode selection"
         }
       ]
     },
@@ -77,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-04T12:21:37-07:00",
           "message": "feat: choose the session renderer from a Claude skill\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e5afca67d598f08bb4abfd368c4dbaf3fbb74718",
-      "timestamp": "2026-12-04T15:38:50.142Z",
-      "commits": [
-        {
-          "sha": "e5afca67d598f08bb4abfd368c4dbaf3fbb74718",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-04T15:37:38Z",
-          "message": "chore(release): set `package.json` to 1.252.0\n\n## [1.252.0](https://github.com/promptctl/cc-candybar/compare/v1.251.0...v1.252.0) (2026-12-04)\n\n### Features\n\n* dispatch native statusline clicks inside tmux over SSH ([3e4cac5](https://github.com/promptctl/cc-candybar/commit/3e4cac52a6967be617d94a94786d37e8d983b12e))\n"
         }
       ]
     }

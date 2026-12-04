@@ -30091,16 +30091,16 @@ function formatIssues(file, issues) {
   const lines2 = [
     `Invalid config in ${file} (${issues.length} issue${issues.length === 1 ? "" : "s"}):`
   ];
-  for (const issue3 of issues) {
+  for (const issue2 of issues) {
     const locParts = [];
-    if (issue3.line !== void 0) {
+    if (issue2.line !== void 0) {
       locParts.push(
-        `line ${issue3.line}${issue3.col !== void 0 ? `:${issue3.col}` : ""}`
+        `line ${issue2.line}${issue2.col !== void 0 ? `:${issue2.col}` : ""}`
       );
     }
-    if (issue3.path) locParts.push(issue3.path);
+    if (issue2.path) locParts.push(issue2.path);
     const loc = locParts.length > 0 ? `[${locParts.join(" \u2022 ")}] ` : "";
-    lines2.push(`  ${loc}${issue3.message}`);
+    lines2.push(`  ${loc}${issue2.message}`);
   }
   return lines2.join("\n");
 }
@@ -46585,6 +46585,10 @@ function wheel(curve, z) {
 function hueTurned(color, degrees) {
   return degrees === 0 ? { looks: color, either: [color] } : atLuminance(color, degrees, relativeLuminance(color));
 }
+function greyOf(color) {
+  const { l, h, alpha } = Oklch.fromRgba(color);
+  return new Oklch(l, 0, h, alpha).toRgba();
+}
 function atLuminance(color, degrees, luminance) {
   const from = Oklch.fromRgba(color);
   const at = (l) => new Oklch(l, from.c, from.h + degrees, from.alpha).toRgba();
@@ -46632,6 +46636,63 @@ function nearestOf2(color, offered) {
       best = [candidate, apart];
   }
   return best?.[0];
+}
+var MEASURE = 1e-9;
+function reachOf(depth, terminal) {
+  return depth === ColorDepth.TRUECOLOR ? [0, Math.log(21)] : extent(measuredIndexed(depth, terminal).map((candidate) => candidate.stop));
+}
+function groundBounds(pairs2, depth, terminal) {
+  const [bottom, top] = reachOf(depth, terminal);
+  const bounds = /* @__PURE__ */ new Map();
+  for (const pair of pairs2) {
+    const [gap, rests] = [Math.log(floorOf(pair, depth)), stop(pair.bg)];
+    const { lo, hi } = bounds.get(pair.bg.hex) ?? UNBOUNDED;
+    bounds.set(pair.bg.hex, stop(pair.fg) >= rests ? { lo, hi: Math.min(hi, Math.max(rests, top - gap)) } : { lo: Math.max(lo, Math.min(rests, bottom + gap)), hi });
+  }
+  return bounds;
+}
+function layered(...effects) {
+  const settled2 = new WeakMemo();
+  return (drawn) => {
+    const { depth, terminal } = drawn;
+    const grounds = settled2.get(terminal, () => new Memo()).get(drawnKey(drawn), () => groundBounds(drawn.pairs, depth, terminal));
+    const words3 = new Set(drawn.pairs.map(pairKey));
+    const offered = depth === ColorDepth.TRUECOLOR ? void 0 : measuredIndexed(depth, terminal);
+    const landing2 = (color, rested, ...bounds) => {
+      const at = stop(color);
+      for (const { lo, hi } of bounds) {
+        const inside = (stop2) => stop2 >= lo - MEASURE && stop2 <= hi + MEASURE;
+        if (inside(at))
+          return color;
+        const aim = 0.05 * Math.exp(Math.min(hi, Math.max(lo, at))) - 0.05;
+        const found2 = nearestOf2(color, [measured3(rested), ...offered ?? [color, greyOf(color)].flatMap((from) => atLuminance(from, 0, aim).either.map(measured3))].filter(({ stop: stop2 }) => inside(stop2)));
+        if (found2 !== void 0)
+          return found2.color;
+      }
+      return color;
+    };
+    const floored = (pair, moved2) => {
+      const ground = landing2(Effected.shows(pair, moved2, depth, terminal).bg, pair.bg, grounds.get(pair.bg.hex) ?? UNBOUNDED);
+      const { fg } = Effected.shows(pair, { fg: moved2.fg, bg: ground }, depth, terminal);
+      const floor3 = floorOf(pair, depth);
+      if (!words3.has(pairKey(pair)) || contrastRatio(fg, ground) >= floor3)
+        return { fg, bg: ground };
+      const gap = Math.log(floor3);
+      const [above, below2] = [{ lo: stop(ground) + gap, hi: Infinity }, { lo: -Infinity, hi: stop(ground) - gap }];
+      const [near, far] = stop(fg) >= stop(ground) ? [above, below2] : [below2, above];
+      return { fg: landing2(fg, pair.fg, near, far), bg: ground };
+    };
+    return Animation.map(Animation.all(effects.map((effect) => effect(drawn))), (frames) => {
+      const landed = /* @__PURE__ */ new Map();
+      return (look, cell3) => {
+        const moved2 = frames.reduce((under2, frame2) => frame2(under2, cell3), look);
+        const key = `${pairKey(cell3.pair)} ${moved2.fg.hex} ${moved2.bg.hex}`;
+        const colors = landed.get(key) ?? floored(cell3.pair, moved2);
+        landed.set(key, colors);
+        return { ...moved2, ...colors };
+      };
+    });
+  };
 }
 function blink({ attribute, off, on: on2 }) {
   const rhythm = stepSequence([off, on2]);
@@ -47127,8 +47188,8 @@ function cycleDisplayIssue(subject, count, members) {
   return void 0;
 }
 function pickCycleDisplay(subject, displays, members, index) {
-  const issue3 = cycleDisplayIssue(subject, displays.length, members);
-  if (issue3 !== void 0) throw new Error(issue3);
+  const issue2 = cycleDisplayIssue(subject, displays.length, members);
+  if (issue2 !== void 0) throw new Error(issue2);
   return displays.length === 1 ? displays[0] : displays[index];
 }
 function escapeTemplateLiteral(s) {
@@ -47225,6 +47286,83 @@ init_globals();
 
 // src/themes/policy.ts
 init_globals();
+
+// src/config/member-domain.ts
+init_globals();
+
+// src/click/wire-value.ts
+init_globals();
+var clickDelimiters = [
+  { chars: "/", rule: "slash-free" },
+  { chars: "\r\n", rule: "newline-free" }
+];
+function wireShape(delimiters) {
+  const excluded = delimiters.map(({ chars }) => JSON.stringify(chars).slice(1, -1)).join("");
+  const pattern2 = `^[^${excluded}]+(?![\\s\\S])`;
+  const expression = new RegExp(pattern2);
+  const conditions = ["non-empty", ...delimiters.map(({ rule: rule2 }) => rule2)];
+  const rule = "must be " + conditions.slice(0, -1).join(", ") + ", and " + conditions.at(-1);
+  return {
+    json: { type: "string", minLength: 1, pattern: pattern2 },
+    rule,
+    parse(raw) {
+      return typeof raw === "string" && expression.test(raw) ? raw : null;
+    }
+  };
+}
+var clickValue = wireShape(clickDelimiters);
+var layoutComponent = wireShape([
+  ...clickDelimiters,
+  { chars: ":", rule: "colon-free" }
+]);
+
+// src/config/member-domain.ts
+function memberDomain(options) {
+  const { empty: empty2, inherit, noun } = options;
+  const members = Object.freeze([...options.members]);
+  const singletons = [...inherit ? [inherit.value] : [], empty2, ...members];
+  if (members.length === 0 || singletons.some(
+    (name) => clickValue.parse(name) === null || name.includes("+")
+  ) || new Set(singletons).size !== singletons.length)
+    throw new Error(`Invalid member domain: ${JSON.stringify(singletons)}`);
+  const word2 = `(?:${members.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`;
+  const repeated = `(?:${word2}\\+)*(${word2})(?:\\+${word2})*\\+\\1(?:\\+|$)`;
+  const compound = new RegExp(
+    `^(?!${repeated})${word2}(?:\\+${word2})+(?![\\s\\S])`
+  );
+  const known = new Set(members);
+  const isMember = (name) => known.has(name);
+  function decode(raw) {
+    if (raw === empty2) return [];
+    if (isMember(raw)) return [raw];
+    if (!compound.test(raw)) return null;
+    const names = raw.split("+");
+    return members.filter((m) => names.includes(m));
+  }
+  function encode(names) {
+    return names.length > 1 ? names.join("+") : names[0] ?? empty2;
+  }
+  const choices = `${JSON.stringify(empty2)} or distinct ${noun} joined by "+" (${members.join(", ")})`;
+  return {
+    members,
+    empty: empty2,
+    inherit,
+    description: inherit ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}` : choices,
+    schema: [{ enum: singletons }, { pattern: compound.source }],
+    parse(raw) {
+      if (inherit && raw === inherit.value) return inherit.value;
+      const names = decode(raw);
+      return names === null ? null : encode(names);
+    },
+    // [LAW:parse-dont-validate] The parser has already proved and ordered
+    // this selection. Draws can read the members without validating again.
+    membersOf: (selection2) => selection2 === empty2 || selection2 === inherit?.value ? [] : selection2.split("+"),
+    toggle(raw, member) {
+      const names = decode(raw);
+      return names === null || !isMember(member) ? null : encode(members.filter((m) => names.includes(m) !== (m === member)));
+    }
+  };
+}
 
 // src/themes/decor.ts
 init_globals();
@@ -47887,10 +48025,24 @@ var SLOT_FLOORS = {
 function ruleFloorMessage(where, slot, why) {
   return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
 }
-var EFFECT_NAMES = Object.freeze([
-  EFFECT_FLOOR,
-  ...Object.keys(EFFECT_CATALOGUE.loops)
+var catalogueLoops = Object.keys(EFFECT_CATALOGUE.loops);
+var LOOP_NAMES = Object.freeze([
+  ...catalogueLoops.filter((name) => name === "wheel"),
+  ...catalogueLoops.filter((name) => name !== "wheel")
 ]);
+var effectMembers = {
+  members: LOOP_NAMES,
+  empty: EFFECT_FLOOR,
+  noun: "loop names"
+};
+var EFFECT_DOMAIN = {
+  global: memberDomain(effectMembers),
+  placement: memberDomain({
+    ...effectMembers,
+    inherit: { value: FOLLOW_BAR, key: "effect", label: "the bar's loops" }
+  })
+};
+var effectLoops = EFFECT_DOMAIN.global.membersOf;
 var ANIMATION_SPEEDS = Object.freeze({
   "1x": 1,
   "5x": 5,
@@ -47900,13 +48052,10 @@ var ANIMATION_SPEEDS = Object.freeze({
 var ANIMATION_SPEED_NAMES = Object.keys(
   ANIMATION_SPEEDS
 );
-var PLACEMENT_EFFECTS = Object.freeze([
-  FOLLOW_BAR,
-  ...EFFECT_NAMES
-]);
+var placementEffect = EFFECT_DOMAIN.placement.parse;
 function namedEffect(name) {
-  const value = EFFECT_NAMES.find((member) => member === name);
-  return value === void 0 ? null : { kind: "decided", name, value };
+  const value = EFFECT_DOMAIN.global.parse(name);
+  return value === null ? null : { kind: "decided", name: value, value };
 }
 function decideEffectName(name) {
   return namedEffect(name) ?? {
@@ -48069,6 +48218,9 @@ function* stateVarDecls(config) {
     }
   }
 }
+var IMPLIED_MEMBER_DOMAINS = {
+  effects: EFFECT_DOMAIN.placement
+};
 var THEME_SETTING = "theme";
 var EFFECT_SETTING = "effect";
 var IMPLIED_SETTINGS = [THEME_SETTING, EFFECT_SETTING];
@@ -48083,12 +48235,11 @@ function settingsOf(seg2) {
       domain: "theme",
       default: seg2.palette ?? FOLLOW_BAR
     },
-    // [LAW:one-type-per-behavior] A closed list of names, so the word-list arm
-    // every authored setting uses: the loader's membership test, configure
-    // mode's picker and save need nothing of their own for it.
+    // [LAW:one-type-per-behavior] A placement inherits or toggles loops. Its
+    // effect domain supplies both the set parser and the multi-select control.
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
-      domain: PLACEMENT_EFFECTS,
+      domain: "effects",
       default: FOLLOW_BAR
     }
   };
@@ -48117,6 +48268,8 @@ function inSettingDomain(decl, value) {
   if (domain2 === "theme") {
     return typeof value === "string" && isPlacementThemeName(value);
   }
+  if (typeof domain2 === "string")
+    return typeof value === "string" && IMPLIED_MEMBER_DOMAINS[domain2].parse(value) !== null;
   if ("min" in domain2) {
     return typeof value === "number" && Number.isInteger(value) && value >= domain2.min && value <= domain2.max;
   }
@@ -48131,6 +48284,8 @@ function parseSettingSpelling(decl, raw) {
     return parseSessionInt(raw, domain2) ?? void 0;
   }
   if (domain2 === "bool") return parseSessionBoolean(raw) ?? void 0;
+  if (typeof domain2 === "string" && domain2 !== "theme")
+    return IMPLIED_MEMBER_DOMAINS[domain2].parse(raw) ?? void 0;
   return inSettingDomain(decl, raw) ? raw : void 0;
 }
 function describeSettingDomain(decl) {
@@ -48139,6 +48294,8 @@ function describeSettingDomain(decl) {
   if (domain2 === "theme") {
     return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
   }
+  if (typeof domain2 === "string")
+    return IMPLIED_MEMBER_DOMAINS[domain2].description;
   if ("min" in domain2) return `an integer from ${domain2.min} to ${domain2.max}`;
   return oneOf(domain2);
 }
@@ -48283,12 +48440,16 @@ function rejectUnknownKeys(ctx, path34, raw, noun, allowed, spokenFor = EMPTY_PA
     }
   }
 }
-function reject(ctx, path34, message) {
+function issue(ctx, path34, message) {
   ctx.issues.push({
     path: path34,
     message,
     line: findKeyLine(ctx.source, path34.split("."))
   });
+  return void 0;
+}
+function reject(ctx, path34, message) {
+  issue(ctx, path34, message);
   return null;
 }
 function oneOfPresent(ctx, schema, path34, raw) {
@@ -48625,6 +48786,10 @@ var closesAt = (since, timeoutS) => since + timeoutS;
 var flashBegins = (timeoutS) => timeoutS - CLOSING_FLASH_SECONDS;
 
 // src/config/globals-fields.ts
+var verbatimSelection = (spec) => ({
+  ...spec,
+  lift: (value) => ({ value })
+});
 var control = (label2, place, {
   line = 0,
   previews = [],
@@ -48722,14 +48887,32 @@ var paletteOrRuleSpec = {
     return isExpression(v) ? v : validatePaletteName(ctx, path34, raw);
   }
 };
+function effectFileValue(raw) {
+  if (typeof raw === "string") {
+    if (isExpression(raw)) return { value: raw };
+    const value = EFFECT_DOMAIN.global.parse(raw);
+    if (value !== null) return { value };
+  }
+  return {
+    reason: `must be ${EFFECT_DOMAIN.global.description} or a template, got ${describeValue2(raw)}`
+  };
+}
 var effectOrRuleSpec = {
+  lift: effectFileValue,
   required: false,
   json: {
-    anyOf: [{ enum: [...EFFECT_NAMES] }, { type: "string", pattern: "\\{\\{" }]
+    type: "string",
+    description: `Use ${EFFECT_DOMAIN.global.description}, or a template choosing a selection.`,
+    examples: ["wheel+shimmer"],
+    anyOf: [...EFFECT_DOMAIN.global.schema, { pattern: "\\{\\{" }]
   },
   parse: (ctx, path34, field, raw) => {
-    const v = raw[field];
-    return typeof v === "string" && isExpression(v) ? v : optionalEnum(ctx, path34, raw, field, EFFECT_NAMES);
+    const value = raw[field];
+    if (value === void 0) return void 0;
+    const result = effectFileValue(value);
+    if ("value" in result) return result.value;
+    const at = `${path34}.${field}`;
+    return issue(ctx, at, `${at} ${result.reason}`);
   }
 };
 var MENU_GLYPH = /^[^\r\n]*\S[^\r\n]*$/u;
@@ -48768,7 +48951,7 @@ var GLOBAL_FIELDS = {
   // than `bar` ignores it.
   palette: selection(
     "theme",
-    paletteOrRuleSpec,
+    verbatimSelection(paletteOrRuleSpec),
     { themes: "themes" },
     control("\u{1F3A8} theme", "look")
   ),
@@ -48780,7 +48963,7 @@ var GLOBAL_FIELDS = {
   // active.
   preset: selection(
     "preset",
-    optionalStringSpec(),
+    verbatimSelection(optionalStringSpec()),
     { from: "presets" },
     control("\u25A6 preset", "presets", { previews: ["layout", "presetDelete"] })
   ),
@@ -48789,17 +48972,17 @@ var GLOBAL_FIELDS = {
   // Membership in the merged `styles` map is cross-ref's, which exempts a rule.
   style: selection(
     "style",
-    optionalStringSpec(),
+    verbatimSelection(optionalStringSpec()),
     { from: "styles" },
     control("\u25D0 style", "gear", { previews: ["palette"] }),
     { themeDefault: true }
   ),
   // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
-  // or a rich-js catalogue loop name, or a rule rendering one.
+  // or a selection of rich-js catalogue loops, or a rule rendering one.
   effect: selection(
     "effect",
     effectOrRuleSpec,
-    { from: EFFECT_NAMES },
+    { multiple: EFFECT_DOMAIN.global },
     control("\u2728 effect", "look", { line: 1 })
   ),
   // The powerline cap/separator SHAPE — one of rich-js's bundled joiners.
@@ -48941,7 +49124,10 @@ function optionDomainOf(key) {
 }
 var BOOLEAN_TRUTHY = /* @__PURE__ */ new Set(["1", "true"]);
 var BOOLEAN_FALSY = /* @__PURE__ */ new Set(["0", "false", ""]);
-function liftToFile(kind, raw) {
+function liftToFile(field, raw) {
+  const row = GLOBAL_FIELDS[field];
+  if (row.kind === "selection") return row.spec.lift(raw);
+  const kind = wireKindOf(field);
   if (kind === "string") return { value: raw };
   if (kind === "number") {
     const n = Number(raw);
@@ -48952,6 +49138,10 @@ function liftToFile(kind, raw) {
   return {
     reason: `expects boolean-ish (1, 0, true, false), got "${raw}"`
   };
+}
+function globalsControlDomain(field) {
+  const row = GLOBAL_FIELDS[field];
+  return row.kind === "text" ? "text" : rangedDomain(row);
 }
 function settingControlDomain(field) {
   return rangedDomain(GLOBAL_FIELDS[field]);
@@ -49377,6 +49567,7 @@ var isBarLink = (url) => url.startsWith(`${URL_SCHEME}://`);
 var VERB_DISPATCH = "dispatch";
 var VERB_SET_STATE = "set-state";
 var VERB_STEP_STATE = "step-state";
+var VERB_TOGGLE_MEMBER = "toggle-member";
 var VERB_RING_STATE = "ring-state";
 var VERB_TURN_PAGE = "turn-page";
 var VERB_COPY = "copy";
@@ -49452,6 +49643,9 @@ var SAYS = {
   [VERB_SET_STATE]: ([, ...pairs2]) => pairs2.flatMap(
     (key, i) => i % 2 === 0 ? [said(sayWrite(key, pairs2[i + 1]))] : []
   ),
+  [VERB_TOGGLE_MEMBER]: ([, key, member]) => [
+    said(`toggle ${member} on ${key}`)
+  ],
   [VERB_STEP_STATE]: ([, key, by]) => [said(sayStep(key, by))],
   [VERB_RING_STATE]: ([, action2, step4]) => [said(sayRing(action2, step4))],
   // A turn names the list it turns, as a write to its page key does, so two
@@ -49504,7 +49698,7 @@ var SAYS = {
 };
 var spell = (text6) => encodeURIComponent(text6).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
 function saysOf(effects) {
-  const writesSession = (e) => e.verb === VERB_SET_STATE || e.verb === VERB_STEP_STATE || e.verb === VERB_RING_STATE || e.verb === VERB_TURN_PAGE;
+  const writesSession = (e) => e.verb === VERB_SET_STATE || e.verb === VERB_STEP_STATE || e.verb === VERB_TOGGLE_MEMBER || e.verb === VERB_RING_STATE || e.verb === VERB_TURN_PAGE;
   return [
     ...effects.filter((e) => !writesSession(e)),
     ...effects.filter(writesSession)
@@ -49579,6 +49773,7 @@ function parseHandlerUrl(rawUrl) {
 var SEGMENTED_VERBS = /* @__PURE__ */ new Set([
   VERB_SET_STATE,
   VERB_STEP_STATE,
+  VERB_TOGGLE_MEMBER,
   VERB_RING_STATE,
   VERB_TURN_PAGE,
   VERB_SET_CONFIG,
@@ -50150,10 +50345,26 @@ function resolvedStyle(style) {
 // src/render/effect.ts
 init_globals();
 var STILL3 = { kind: "still" };
-var animationAt = (clock) => Timeline.at(clock.timeline, clock.wall);
 var BAR_SCOPE = /* @__PURE__ */ Symbol("bar");
+function selected(name, at, origin, last2) {
+  if (last2?.name === name) return last2;
+  return {
+    name,
+    loops: effectLoops(name).map(
+      (loop) => last2?.loops.find((active2) => active2.name === loop) ?? {
+        name: loop,
+        since: at,
+        origin
+      }
+    )
+  };
+}
+var animationAt = (clock) => Timeline.at(clock.timeline, clock.wall);
+function selectionFrame({ name, loops }, at) {
+  return { effect: name, loopTimes: loops.map(({ since }) => at - since) };
+}
 function isMoving(part) {
-  return part.name !== EFFECT_FLOOR;
+  return part.selection.loops.length > 0;
 }
 function together(parts) {
   return (drawn) => Animation.map(
@@ -50208,7 +50419,7 @@ var NO_MOTION = {
   made: /* @__PURE__ */ new Map(),
   frame: {
     effect: EFFECT_FLOOR,
-    t: 0,
+    loopTimes: [],
     speed: 1,
     made: 0,
     reused: 0,
@@ -50226,9 +50437,8 @@ var SessionEffects = class {
   }
   key;
   kept;
-  // The latest frame's effects: the bar's, at what t, how many of its rows'
-  // effects were made fresh rather than reused — one made every frame pays
-  // rich-js's share settling every frame — and each placement's own.
+  // The loops drawn and their phases, globally and per placement, and how
+  // many row effects reused rich-js's settled shares.
   lastFrame() {
     return this.kept.frame;
   }
@@ -50257,9 +50467,8 @@ var SessionEffects = class {
   }
   /**
    * The motion of each row of a render drawn at `clock` whose bar wears `name`,
-   * given the row's strip items. Records an effect coming into force — the
-   * bar's, or a placement's — when it differs from the last render's, so every
-   * catalogue effect starts calm at its t = 0: pulse at rest, shimmer entering
+   * given the row's strip items. Each loop newly selected by the bar or a
+   * placement starts calm at its own t = 0: pulse at rest, shimmer entering
    * from off the row, wheel at the theme's own hues. Records every placement
    * the render draws, fades in each one the last frame did not, and dissolves
    * out each one the last frame drew and this one does not. All of it comes
@@ -50269,12 +50478,8 @@ var SessionEffects = class {
     const at = animationAt(clock);
     const onSession = (t2) => Timeline.seek(clock.timeline, clock.wall, t2);
     const { kept: kept3 } = this;
-    const inForce = kept3.inForce?.name === name ? kept3.inForce : { name, since: at };
-    const bar = {
-      scope: BAR_SCOPE,
-      name,
-      t: at - inForce.since
-    };
+    const inForce = selected(name, at, BAR_SCOPE, kept3.inForce);
+    const bar = { scope: BAR_SCOPE, selection: inForce };
     const knownPlacements = kept3.placements;
     const placements = /* @__PURE__ */ new Map();
     const known = kept3.made;
@@ -50295,8 +50500,7 @@ var SessionEffects = class {
     const fading = [];
     const leaving = [];
     const frame2 = {
-      effect: name,
-      t: bar.t,
+      ...selectionFrame(inForce, at),
       speed: clock.timeline.rate,
       made: 0,
       reused: 0,
@@ -50348,28 +50552,49 @@ var SessionEffects = class {
       return drawing2 === null ? [...now3.drawing.own, ...deeper] : lines2;
     };
     const ownPart = (placement, name2) => {
-      const last3 = placements.get(placement) ?? knownPlacements.get(placement);
-      const since = last3?.name === name2 ? last3 : { name: name2, since: at };
-      const t2 = at - since.since;
-      if (!placements.has(placement)) {
-        placements.set(placement, since);
-        own2.push({ placement, effect: name2, t: t2 });
+      let selection2 = placements.get(placement);
+      if (selection2 === void 0) {
+        selection2 = selected(
+          name2,
+          at,
+          placement,
+          knownPlacements.get(placement)
+        );
+        placements.set(placement, selection2);
+        own2.push({ placement, ...selectionFrame(selection2, at) });
       }
-      return { scope: placement, name: name2, t: t2 };
+      return { scope: placement, selection: selection2 };
     };
-    const effectOf = (rowKey, part) => {
+    const effectOf = (rowKey, { scope, selection: selection2 }) => {
       const row2 = made.get(rowKey) ?? /* @__PURE__ */ new Map();
       made.set(rowKey, row2);
-      const current = row2.get(part.scope);
+      const current = row2.get(scope);
       if (current !== void 0) return current.effect;
-      const last3 = known.get(rowKey)?.get(part.scope);
-      const reuse = last3?.name === part.name;
-      const z = noiseOffset(
-        part.scope === BAR_SCOPE ? rowKey : `${rowKey}@${part.scope}`
-      );
-      const effect = reuse ? last3.effect : EFFECT_CATALOGUE.loops[part.name]({ z: z * NOISE_DEPTH });
-      frame2[reuse ? "reused" : "made"]++;
-      row2.set(part.scope, { name: part.name, effect });
+      const last3 = known.get(rowKey)?.get(scope);
+      if (last3?.selection === selection2) {
+        frame2.reused++;
+        row2.set(scope, last3);
+        return last3.effect;
+      }
+      const layers = /* @__PURE__ */ new Map();
+      const paint = (start) => {
+        let layer = last3?.layers.get(start) ?? known.get(rowKey)?.get(start.origin)?.layers.get(start);
+        if (layer === void 0) {
+          const element = start.origin === BAR_SCOPE ? rowKey : `${rowKey}@${start.origin}`;
+          const loop = EFFECT_CATALOGUE.loops[start.name]({
+            z: noiseOffset(element) * NOISE_DEPTH
+          });
+          const timeline = Timeline.play(start.since);
+          layer = (drawn) => Timeline.run(timeline, loop(drawn));
+        }
+        layers.set(start, layer);
+        return layer;
+      };
+      const [first2, ...others] = selection2.loops;
+      const base = paint(first2);
+      const effect = others.length === 0 ? base : layered(base, ...others.map(paint));
+      frame2.made++;
+      row2.set(scope, { selection: selection2, layers, effect });
       return effect;
     };
     const byScope = (items) => {
@@ -50412,9 +50637,13 @@ var SessionEffects = class {
     ];
     const flashing = (kind) => kind === "menu" ? flashPart : [];
     const row = (rowName, kind, items) => {
-      const parts = items.some(
-        (i) => i.placement.effect !== FOLLOW_BAR
-      ) ? byScope(items) : [{ ...bar, owners: void 0 }];
+      let hasOwn3 = false;
+      for (const { placement } of items) {
+        if (placement.effect !== FOLLOW_BAR) hasOwn3 = true;
+        else if (inForce.loops.length > 0)
+          placements.set(placement.id, inForce);
+      }
+      const parts = hasOwn3 ? byScope(items) : [{ ...bar, owners: void 0 }];
       const moving = parts.filter(isMoving);
       const passing = passagesOf(items);
       const flashed = flashing(kind);
@@ -50430,7 +50659,7 @@ var SessionEffects = class {
             ...moving.map((part) => {
               const effect = effectOf(rowKey, part);
               return {
-                timeline: onSession(part.t),
+                timeline: clock.timeline,
                 effect: part.owners === void 0 ? effect : paintedOn(effect, part.owners)
               };
             }),
@@ -55680,6 +55909,7 @@ function unknownOptionDomain(from, perConfigDomains) {
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS.join(" or ");
+  if ("multiple" in domain2) return domain2.multiple.description;
   if (!("min" in domain2)) {
     const { members } = resolveOptionDomain(
       optionsOf(domain2),
@@ -55695,9 +55925,11 @@ function controlDeclOf(decl) {
 function controlDomainOf(domain2) {
   if (domain2 === "theme") return { themes: PLACEMENT_THEMES };
   if (domain2 === "bool") return domain2;
+  if (typeof domain2 === "string")
+    return { multiple: IMPLIED_MEMBER_DOMAINS[domain2] };
   return "min" in domain2 ? domain2 : { from: domain2 };
 }
-function settingControl(decl, key, readVar2, name, listKey) {
+function settingControl(decl, key, readVar2, name, listKey, projections) {
   const label2 = escapeTemplateLiteral(decl.label);
   const { domain: domain2 } = decl;
   if (domain2 === "bool") {
@@ -55706,6 +55938,41 @@ function settingControl(decl, key, readVar2, name, listKey) {
       template: `{{ action "${name}" "\u2611 ${label2}" "\u2610 ${label2}" }}`,
       actions: { [name]: { set: key, cycle: [...BOOLEAN_MEMBERS] } },
       variables: {}
+    };
+  }
+  if ("multiple" in domain2) {
+    const { empty: empty2, inherit } = domain2.multiple;
+    const ref = {
+      variable: listKey,
+      key: listKey,
+      member: name
+    };
+    const open2 = menuActionName(listKey, name);
+    const actions = {
+      [open2]: disclosureCycleAction(listKey, name),
+      [name]: { set: key, toggleMember: true }
+    };
+    const box = (value, label3) => {
+      const pick2 = `${name}.${value}`;
+      actions[pick2] = { set: key, to: value };
+      return `{{ action "${pick2}" $checks.${label3} }}`;
+    };
+    const fixed2 = [
+      ...inherit ? [box(inherit.value, "follow")] : [],
+      box(empty2, "empty")
+    ];
+    const parentRead = inherit ? projections?.get(inherit.key) ?? inherit.key : readVar2;
+    return {
+      kind: "picker",
+      template: `{{ action "${open2}" "${label2}" }}`,
+      actions,
+      variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
+      list: {
+        ref,
+        rows: [
+          `{{ $checks := memberChecks "${name}" .${readVar2} .${parentRead} }}` + fixed2.join(" ") + `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`
+        ]
+      }
     };
   }
   if ("from" in domain2) {
@@ -55765,6 +56032,10 @@ function optionPicker(key, name, listKey, from, face) {
 }
 
 // src/config/setting-table.ts
+function memberDomainOf(row) {
+  const domain2 = row?.domain;
+  return domain2 && domain2 !== "bool" && "multiple" in domain2 ? domain2.multiple : void 0;
+}
 function globalParse(config, field) {
   const row = GLOBAL_FIELDS[field];
   if (row.kind === "session") return row.parse;
@@ -56046,32 +56317,6 @@ init_globals();
 
 // src/config/loader/segments.ts
 init_globals();
-
-// src/click/wire-value.ts
-init_globals();
-var clickDelimiters = [
-  { chars: "/", rule: "slash-free" },
-  { chars: "\r\n", rule: "newline-free" }
-];
-function wireShape(delimiters) {
-  const excluded = delimiters.map(({ chars }) => JSON.stringify(chars).slice(1, -1)).join("");
-  const pattern2 = `^[^${excluded}]+(?![\\s\\S])`;
-  const expression = new RegExp(pattern2);
-  const conditions = ["non-empty", ...delimiters.map(({ rule: rule2 }) => rule2)];
-  const rule = "must be " + conditions.slice(0, -1).join(", ") + ", and " + conditions.at(-1);
-  return {
-    json: { type: "string", minLength: 1, pattern: pattern2 },
-    rule,
-    parse(raw) {
-      return typeof raw === "string" && expression.test(raw) ? raw : null;
-    }
-  };
-}
-var clickValue = wireShape(clickDelimiters);
-var layoutComponent = wireShape([
-  ...clickDelimiters,
-  { chars: ":", rule: "colon-free" }
-]);
 
 // src/config/segment-groups.ts
 init_globals();
@@ -56710,14 +56955,6 @@ var SETTING_DECL_JSON = {
 };
 var DECL_KEYS = ["label", "domain", "default"];
 var RANGE_KEYS = ["min", "max", "step", "atLeast"];
-function issue(ctx, path34, message) {
-  ctx.issues.push({
-    path: path34,
-    message,
-    line: findKeyLine(ctx.source, path34.split("."))
-  });
-  return void 0;
-}
 function parseDomain(ctx, path34, raw) {
   if (raw === "bool") return "bool";
   if (Array.isArray(raw)) {
@@ -56812,7 +57049,7 @@ function isSettingValue(v) {
 }
 var IMPLIED_HINTS = {
   theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
-  effect: `a placement follows the bar's effect, or sets its own with settings: { effect: "<effect>" }`
+  effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`
 };
 function isImplied(name) {
   return IMPLIED_SETTINGS.includes(name);
@@ -56893,6 +57130,14 @@ function placementSettingsSpec() {
     json: {
       type: "object",
       propertyNames: SETTING_NAME_JSON,
+      properties: {
+        [EFFECT_SETTING]: {
+          type: "string",
+          description: `Use ${EFFECT_DOMAIN.placement.description}.`,
+          examples: [FOLLOW_BAR, "wheel+shimmer"],
+          anyOf: EFFECT_DOMAIN.placement.schema
+        }
+      },
       additionalProperties: SETTING_VALUE_JSON
     },
     parse: (ctx, path34, field, raw) => {
@@ -56908,7 +57153,16 @@ function placementSettingsSpec() {
       }
       const out = /* @__PURE__ */ Object.create(null);
       for (const [name, value] of Object.entries(v)) {
-        if (isSettingValue(value)) out[name] = value;
+        if (name === EFFECT_SETTING) {
+          const selection2 = typeof value === "string" ? placementEffect(value) : null;
+          if (selection2 !== null) out[name] = selection2;
+          else
+            issue(
+              ctx,
+              `${at}.${name}`,
+              `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue2(value)}`
+            );
+        } else if (isSettingValue(value)) out[name] = value;
         else
           issue(
             ctx,
@@ -57163,14 +57417,18 @@ var PLACE_SCHEMAS = {
   "theme-default": THEME_DEFAULT_SCHEMA,
   "segment-palette": SEGMENT_DELTA_SCHEMA
 };
-function wireKindOfTarget(target) {
-  return target.scope === "segment-palette" ? "string" : wireKindOf(target.field);
-}
 function persistedValueOf(target, raw) {
-  return liftToFile(wireKindOfTarget(target), raw);
+  return target.scope === "segment-palette" ? { value: raw } : liftToFile(target.field, raw);
+}
+function actionValueSpelling(write, key) {
+  const session = write === "set" ? SESSION_KEY_TO_SETTING.get(key) : void 0;
+  const target = write === "persist" ? parsePersistTarget(key) : void 0;
+  const field = session !== void 0 ? SETTINGS[session].configKey : target && "field" in target ? target.field : void 0;
+  const domain2 = field === void 0 ? void 0 : globalsControlDomain(field);
+  return typeof domain2 === "object" && "multiple" in domain2 ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
 }
 function holdsInteger(target) {
-  return wireKindOfTarget(target) === "number";
+  return target.scope !== "segment-palette" && wireKindOf(target.field) === "number";
 }
 function persistedValueIssue(ctx, target, raw) {
   const lifted = persistedValueOf(target, raw);
@@ -63062,15 +63320,15 @@ var isDictCall = (e) => e.kind === "call" && e.name === "dict";
 var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
 var legalDisplayCount = (count) => cycleDisplayIssue("", count, 2) === void 0;
 function analyzeMenuCall(call) {
-  const issue3 = (message) => ({ kind: "issue", message });
+  const issue2 = (message) => ({ kind: "issue", message });
   const [applyArg, ...tail] = call.argExprs;
   if (applyArg === void 0) {
-    return issue3(
+    return issue2(
       `with no arguments \u2014 it takes an apply-action name and its trigger text (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
     );
   }
   if (applyArg.kind !== "literal" || typeof applyArg.value !== "string") {
-    return issue3(
+    return issue2(
       `whose apply action is not a string literal \u2014 a menu's identity is its apply-action name, which must be a literal so it can be gated at load (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
     );
   }
@@ -63078,20 +63336,20 @@ function analyzeMenuCall(call) {
   const optsArg = last2 !== void 0 && isDictCall(last2) ? last2 : void 0;
   const displays = optsArg === void 0 ? tail : tail.slice(0, -1);
   if (displays.some(isDictCall)) {
-    return issue3(
+    return issue2(
       `whose options (dict \u2026) is not its last argument \u2014 ${MIGRATION}`
     );
   }
   if (last2 !== void 0 && optsArg === void 0 && !isNonObjectLiteral(last2) && legalDisplayCount(displays.length - 1)) {
-    return issue3(
+    return issue2(
       `whose last argument is neither a literal nor a literal (dict \u2026) \u2014 the renderer tells a display from the options dict by the value it evaluates to, so this call could be read as ${displays.length} displays or as ${displays.length - 1} plus options, and both are legal. Make the options explicit as a trailing (dict \u2026) \u2014 {{ menu "${applyArg.value}" (printf "\u2026") (printf "\u2026") (dict) }} binds dynamic displays unambiguously \u2014 or bind the trigger text as literals`
     );
   }
   const arity = cycleDisplayIssue("whose trigger", displays.length, 2);
-  if (arity !== void 0) return issue3(`${arity} \u2014 ${MIGRATION}`);
+  if (arity !== void 0) return issue2(`${arity} \u2014 ${MIGRATION}`);
   const entries2 = optsArg === void 0 ? {} : staticDictEntries(optsArg);
   if (entries2 === null) {
-    return issue3(
+    return issue2(
       `whose options (dict \u2026) is not fully literal \u2014 every option value must be a literal so the menu can be gated at load (a dynamic entry like (dict "key" .x) cannot)`
     );
   }
@@ -63099,7 +63357,7 @@ function analyzeMenuCall(call) {
   try {
     options = parseMenuOptions(entries2);
   } catch (e) {
-    return issue3(`with invalid options \u2014 ${e.message}`);
+    return issue2(`with invalid options \u2014 ${e.message}`);
   }
   return { kind: "ok", apply: applyArg.value, options };
 }
@@ -63219,7 +63477,7 @@ function synthesizePlacementMenus(config, issues) {
   const actions = {};
   const callsOf = /* @__PURE__ */ new Map();
   const reported2 = /* @__PURE__ */ new Set();
-  const issue3 = (segName, message) => {
+  const issue2 = (segName, message) => {
     const path34 = `segments.${segName}`;
     if (reported2.has(`${path34}\0${message}`)) return;
     reported2.add(`${path34}\0${message}`);
@@ -63249,7 +63507,7 @@ function synthesizePlacementMenus(config, issues) {
         const claimant = `${node.name}\0${index}`;
         const prior = claimed.get(identity4);
         if (prior !== void 0 && prior !== claimant) {
-          issue3(
+          issue2(
             node.name,
             `two {{ menu }} disclosures resolve to the same identity ("${identity4}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
           );
@@ -63351,7 +63609,7 @@ function mapActionTemplates(a, f) {
   return a;
 }
 function actionBindsTemplateValue(a) {
-  return "from" in a || "int" in a || "insertSegmentFrom" in a || "save" in a && a.layer === "ask";
+  return "from" in a || "int" in a || "toggleMember" in a || "insertSegmentFrom" in a || "save" in a && a.layer === "ask";
 }
 function bindsTemplateValue(actions, a) {
   const head = headOf(actions, a);
@@ -63717,7 +63975,7 @@ function templateReads(template, helpers) {
   }
   return reads;
 }
-var BINDING_KEYWORD_RE = /(?<![.$])\b(action|picker|menu|carousel|swatches|swatch|themePreview)\s+$/;
+var BINDING_KEYWORD_RE = /(?<![.$])\b(action|picker|menu|carousel|swatches|swatch|themePreview|memberChecks)\s+$/;
 var NAME_ARGS = {
   action: 1,
   picker: 2,
@@ -63725,7 +63983,8 @@ var NAME_ARGS = {
   carousel: 2,
   swatch: 1,
   swatches: 2,
-  themePreview: 1
+  themePreview: 1,
+  memberChecks: 1
 };
 function* actionBindings(code) {
   let cursor = 0;
@@ -63736,7 +63995,7 @@ function* actionBindings(code) {
     const kw = BINDING_KEYWORD_RE.exec(between);
     if (kw !== null) {
       pending2 = NAME_ARGS[kw[1]];
-      site = kw[1] === "action" ? "action" : "options";
+      site = kw[1] === "action" || kw[1] === "memberChecks" ? "action" : "options";
     } else if (between.trim() !== "") {
       pending2 = 0;
     }
@@ -65114,7 +65373,8 @@ function configureParts(ctx, node, decls) {
       key,
       variable,
       segName,
-      listKey
+      listKey,
+      SESSION_KEY_TO_EFFECTIVE_VAR
     );
     Object.assign(ctx.artifacts.actions, control2.actions);
     Object.assign(ctx.artifacts.variables, control2.variables);
@@ -65474,7 +65734,7 @@ var import_path_browserify5 = __toESM(require_path_browserify(), 1);
 function validateActions(ctx, raw, home) {
   if (raw === void 0) return {};
   if (!isPlainObject(raw)) {
-    issue2(
+    issue(
       ctx,
       "actions",
       `actions must be an object, got ${describeType(raw)}`
@@ -65488,16 +65748,9 @@ function validateActions(ctx, raw, home) {
   }
   return out;
 }
-function issue2(ctx, path34, message) {
-  ctx.issues.push({
-    path: path34,
-    message,
-    line: findKeyLine(ctx.source, path34.split("."))
-  });
-}
 function validateGestures(ctx, path34, raw) {
   if (!isPlainObject(raw)) {
-    issue2(
+    issue(
       ctx,
       `${path34}.on`,
       `${path34}.on must map gestures to action names, got ${describeType(raw)}`
@@ -65510,23 +65763,23 @@ function validateGestures(ctx, path34, raw) {
     const at = `${path34}.on.${spelling}`;
     const gesture = parseOneDelivered(spelling);
     if (gesture.kind === "failed") {
-      issue2(ctx, at, gesture.reason);
+      issue(ctx, at, gesture.reason);
       valid = false;
       continue;
     }
     const name = gesture.value;
     if (name === PLAIN_CLICK) {
-      issue2(
+      issue(
         ctx,
         at,
         `"${spelling}" is the plain click, which is the action's own effects: declare them on the action`
       );
       valid = false;
     } else if (name in out) {
-      issue2(ctx, at, `"${spelling}" is the gesture ${name}, bound twice`);
+      issue(ctx, at, `"${spelling}" is the gesture ${name}, bound twice`);
       valid = false;
     } else if (typeof target !== "string" || target === "") {
-      issue2(
+      issue(
         ctx,
         at,
         `${at} must name a declared action, got ${describeValue2(target)}`
@@ -65547,7 +65800,7 @@ function required(json2, read3) {
     parse(ctx, path34, name, raw) {
       const parsed2 = read3(raw[name], name);
       if ("value" in parsed2) return parsed2.value;
-      issue2(ctx, path34 + "." + name, parsed2.error);
+      issue(ctx, path34 + "." + name, parsed2.error);
       return void 0;
     }
   };
@@ -65603,7 +65856,7 @@ function domain(shape, end) {
       const v = raw[name];
       if (typeof v !== "string") return list3.parse(ctx, path34, name, raw, home);
       if (v !== "") return v;
-      issue2(ctx, path34 + "." + name, `${name} must be a non-empty domain name`);
+      issue(ctx, path34 + "." + name, `${name} must be a non-empty domain name`);
       return void 0;
     }
   };
@@ -65637,7 +65890,7 @@ var programInFile = {
   parse(ctx, path34, name, raw, home) {
     const run2 = program.parse(ctx, path34, name, raw, home);
     if ("text" in home) {
-      issue2(
+      issue(
         ctx,
         path34 + "." + name,
         `a run action runs in the directory of the file that declares it, and ${home.text} is no file`
@@ -65706,7 +65959,7 @@ function sharedFields(key) {
 function unknownKeys(ctx, path34, raw, key, keys3) {
   for (const name of Object.keys(raw)) {
     if (keys3.includes(name)) continue;
-    issue2(
+    issue(
       ctx,
       path34 + "." + name,
       name === "layer" && !LAYER_CHOICES[key] ? `a ${key} action writes no config, so it names no layer. Expected only: ${keys3.join(", ")}` : `Unknown key "${name}" on a ${key} action. Expected only: ${keys3.join(", ")}`
@@ -65776,7 +66029,7 @@ function writes(key) {
         description,
         (available, ctx, path34) => {
           const reason = check?.(available);
-          if (reason) issue2(ctx, path34 + "." + name, reason);
+          if (reason) issue(ctx, path34 + "." + name, reason);
         }
       )
     };
@@ -65806,6 +66059,11 @@ function writes(key) {
       cycle: p2.cycle
     })),
     ...key === "set" ? [
+      source(
+        "toggleMember",
+        { toggleMember: choice([true], "must be the literal true") },
+        (p2, set2) => ({ set: set2, toggleMember: p2.toggleMember })
+      ),
       source(
         "int",
         { int: choice([true], "must be the literal true") },
@@ -65893,9 +66151,24 @@ var registry = {
   do: sole(arm2("do", { do: composition }, (p2) => p2))
 };
 var keys2 = Object.keys(registry);
+function actionSource(write, raw) {
+  const key = raw[write];
+  if (typeof key !== "string") return raw;
+  const spell2 = actionValueSpelling(write, key);
+  if (spell2 === void 0) return raw;
+  if (typeof raw.to === "string") return { ...raw, to: spell2(raw.to) };
+  const memberField = Array.isArray(raw.cycle) ? "cycle" : "from";
+  const members = raw[memberField];
+  return Array.isArray(members) ? {
+    ...raw,
+    [memberField]: members.map(
+      (m) => typeof m === "string" ? spell2(m) : m
+    )
+  } : raw;
+}
 function validateActionDecl(ctx, path34, raw, home) {
   if (!isPlainObject(raw)) {
-    issue2(
+    issue(
       ctx,
       path34,
       `${path34} must be an action object, got ${describeType(raw)}`
@@ -65903,7 +66176,7 @@ function validateActionDecl(ctx, path34, raw, home) {
     return null;
   }
   if (Object.hasOwn(raw, "persistWhen")) {
-    issue2(
+    issue(
       ctx,
       path34,
       `${path34}.persistWhen was removed: declare the \`set\` alone \u2014 a session pick is a draft until a \`{ save: true }\` action writes every unsaved setting to the config file`
@@ -65912,7 +66185,7 @@ function validateActionDecl(ctx, path34, raw, home) {
   }
   const present = keys2.filter((k) => Object.hasOwn(raw, k));
   if (present.length !== 1) {
-    issue2(
+    issue(
       ctx,
       path34,
       `action must declare exactly one of: ${keys2.join(", ")}${present.length > 1 ? " (found: " + present.join(", ") + ")" : ""}`
@@ -65921,16 +66194,17 @@ function validateActionDecl(ctx, path34, raw, home) {
   }
   const key = present[0];
   const family = registry[key];
-  const selected = family.select(raw, ctx, path34, home);
-  if ("error" in selected) {
+  const selected2 = family.select(raw, ctx, path34, home);
+  if ("error" in selected2) {
     readMembers(ctx, path34, raw, home, sharedFields(key));
     unknownKeys(ctx, path34, raw, key, [
       ...new Set(family.arms.flatMap((a) => a.keys))
     ]);
-    issue2(ctx, path34, selected.error);
+    issue(ctx, path34, selected2.error);
     return null;
   }
-  return selected.parse(ctx, path34, raw, home);
+  const source = key === "set" || key === "persist" ? actionSource(key, raw) : raw;
+  return selected2.parse(ctx, path34, source, home);
 }
 
 // src/config/loader/styles.ts
@@ -70273,10 +70547,10 @@ function registerLocaleData(locale, data, localeData, availableLocales) {
   for (let index = -1; index < (aliases?.length ?? 0); index++) {
     const tag = index === -1 ? locale : aliases[index];
     const owner2 = apply$7(getOwner, owners, [tag]) ?? tag;
-    const selected = localeData[tag];
+    const selected2 = localeData[tag];
     const addFallback = (fallback) => {
       if (!HasOwnProperty(localeData, fallback)) {
-        setDataProperty2(localeData, fallback, selected);
+        setDataProperty2(localeData, fallback, selected2);
         apply$7(setOwner, owners, [fallback, owner2]);
       }
       apply$7(add2, availableLocales, [fallback]);
@@ -72003,9 +72277,9 @@ function PartitionDateTimeRangePattern(dtf, x, y, implDetails) {
     for (let index = 0; index < result2.length; index++) setDataProperty2(result2[index], "source", RangePatternType.shared);
     return result2;
   }
-  const selected = rangePatterns[differentField];
-  let rangePattern = selected;
-  if (!selected || arraySome(DATE_FIELDS, (field) => stringIncludes(pattern2, field) && !arraySome(selected.patternParts, (part) => part.pattern === "{0}" || part.pattern === "{1}" || stringIncludes(part.pattern, field)))) rangePattern = rangePatterns.default;
+  const selected2 = rangePatterns[differentField];
+  let rangePattern = selected2;
+  if (!selected2 || arraySome(DATE_FIELDS, (field) => stringIncludes(pattern2, field) && !arraySome(selected2.patternParts, (part) => part.pattern === "{0}" || part.pattern === "{1}" || stringIncludes(part.pattern, field)))) rangePattern = rangePatterns.default;
   if (!rangePattern) {
     const parsed2 = PartitionPattern(dataLocaleData.intervalFormatFallback);
     const patternParts = [];
@@ -72742,7 +73016,7 @@ function InitializeDateTimeFormat(dtf, locales, opts, { getInternalSlots: getInt
     if (kind !== "PlainTime" && kind !== "PlainMonthDay") setDataProperty2(allowed, `${allowed.length}`, "era");
     if (kind === "Instant") setDataProperty2(allowed, `${allowed.length}`, "timeZoneName");
     const selectedOptions = { __proto__: null };
-    let selected;
+    let selected2;
     if (dateStyle !== void 0 || timeStyle !== void 0) {
       if (kind === "PlainTime" && timeStyle === void 0 || (kind === "PlainDate" || kind === "PlainYearMonth" || kind === "PlainMonthDay") && dateStyle === void 0) throw new TypeErrorConstructor$1("DateTimeFormat styles do not overlap the Temporal type");
       for (let index = 0; index < allowed.length; index++) {
@@ -72751,7 +73025,7 @@ function InitializeDateTimeFormat(dtf, locales, opts, { getInternalSlots: getInt
       }
       const conflicting = arraySome(DATE_TIME_PROPS, (key) => bestFormat[key] !== void 0 && !arrayIncludes2(allowed, key));
       selectedOptions.hour12 = uses12HourCycle;
-      selected = !conflicting ? bestFormat : formatMatcher === "basic" ? BasicFormatMatcher(selectedOptions, formats) : BestFitFormatMatcher(selectedOptions, formats);
+      selected2 = !conflicting ? bestFormat : formatMatcher === "basic" ? BasicFormatMatcher(selectedOptions, formats) : BestFitFormatMatcher(selectedOptions, formats);
     } else {
       for (let index = 0; index < allowed.length; index++) {
         const key = allowed[index];
@@ -72763,20 +73037,20 @@ function InitializeDateTimeFormat(dtf, locales, opts, { getInternalSlots: getInt
         if (kind === "Instant" && localeTimeZone !== void 0 && selectedOptions.timeZoneName === void 0) selectedOptions.timeZoneName = "short";
       }
       selectedOptions.hour12 = uses12HourCycle;
-      selected = matchComponents(selectedOptions, formats, dataLocaleData, formatMatcher);
+      selected2 = matchComponents(selectedOptions, formats, dataLocaleData, formatMatcher);
     }
     const slots = { ...internalSlots };
     for (let index = 0; index < DATE_TIME_PROPS.length; index++) {
       const key = DATE_TIME_PROPS[index];
-      setDataProperty2(slots, key, selected[key]);
+      setDataProperty2(slots, key, selected2[key]);
     }
     slots.hourCycle = resolvedHourCycle;
-    const use12 = selected.hour !== void 0 && uses12HourCycle;
-    slots.pattern = applyExplicitTimePatternOptions(use12 ? selected.pattern12 : selected.pattern, selectedOptions, slots.locale, slots.numberingSystem);
+    const use12 = selected2.hour !== void 0 && uses12HourCycle;
+    slots.pattern = applyExplicitTimePatternOptions(use12 ? selected2.pattern12 : selected2.pattern, selectedOptions, slots.locale, slots.numberingSystem);
     if (selectedOptions.dayPeriod !== void 0 && temporalFormatApply(timePatternIndexOf, slots.pattern, ["{dayPeriod}"]) >= 0) slots.dayPeriod = selectedOptions.dayPeriod;
     if (selectedOptions.fractionalSecondDigits !== void 0 && temporalFormatApply(timePatternIndexOf, slots.pattern, ["{fractionalSecondDigits}"]) >= 0) slots.fractionalSecondDigits = selectedOptions.fractionalSecondDigits;
-    slots.format = selected;
-    slots.rangePatterns = matchRangeWidths(use12 ? selected.rangePatterns12 : selected.rangePatterns, slots, selectedOptions);
+    slots.format = selected2;
+    slots.rangePatterns = matchRangeWidths(use12 ? selected2.rangePatterns12 : selected2.rangePatterns, slots, selectedOptions);
     temporalFormatApply(temporalFormatMapSet, temporalFormats, [kind, slots]);
     return slots;
   };
@@ -79567,6 +79841,16 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
       });
     }
     const row = settingTable(cfg).rows.get(a.set);
+    if ("toggleMember" in a) {
+      if (memberDomainOf(row) === void 0) {
+        ctx.issues.push({
+          path: `actions.${name}.set`,
+          message: `actions.${name}: toggleMember requires a multi-select setting, got "${a.set}"`,
+          line: findKeyLine(ctx.source, ["actions", name, "set"])
+        });
+      }
+      continue;
+    }
     if (row !== void 0) {
       checkSettingWrites(ctx, name, a, row, optionDomains);
     }
@@ -80196,7 +80480,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
           return { ...acc, taken: [...acc.taken, cell3] };
         } catch (err) {
           if (!(err instanceof ConfigError)) throw err;
-          const why = err.issues.filter((issue3) => !own2.has(issue3.message)).map((issue3) => issue3.message).join("; ");
+          const why = err.issues.filter((issue2) => !own2.has(issue2.message)).map((issue2) => issue2.message).join("; ");
           return {
             ...acc,
             refused: [
@@ -80318,17 +80602,17 @@ function layerInserts(top, beneath, presence2) {
 }
 function droppedByFile(filePath2, segments, ctx, presence2, beneath, filed) {
   const byFile = /* @__PURE__ */ new Map();
-  const add3 = (file, issue3) => {
-    byFile.set(file, [...byFile.get(file) ?? [], issue3]);
+  const add3 = (file, issue2) => {
+    byFile.set(file, [...byFile.get(file) ?? [], issue2]);
   };
-  for (const { file, issue: issue3 } of filed) add3(file, issue3);
-  for (const issue3 of ctx.unplaced) add3(filePath2, issue3);
-  for (const { name, ...issue3 } of ctx.inherited) {
+  for (const { file, issue: issue2 } of filed) add3(file, issue2);
+  for (const issue2 of ctx.unplaced) add3(filePath2, issue2);
+  for (const { name, ...issue2 } of ctx.inherited) {
     const author = beneath.flatMap((layer) => {
       const at = authoredPlacement(layer.raw, name);
       return at === void 0 ? [] : [{ layer, ...at }];
     })[0];
-    if (author === void 0) add3(filePath2, issue3);
+    if (author === void 0) add3(filePath2, issue2);
     else
       add3(author.layer.path, {
         path: author.path,
@@ -82009,6 +82293,10 @@ function differing(rows, session, baseOf2, targetOf) {
 function sessionSettingValue(config, sessionPick, name) {
   return spelled(sessionGlobals(config, sessionPick), name);
 }
+function visibleSettingValue(config, sessionPick, name) {
+  const visible = resolveEffectiveGlobals(config, sessionPick, NOT_CUSTOMIZED);
+  return spelled(visible, name);
+}
 function settingDrafts(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
   return differing(
@@ -82180,8 +82468,8 @@ function contentOfText(text6) {
 function writable(content) {
   return content.kind !== "unreadable";
 }
-function retainsConfig(target, selected, current) {
-  return selected?.standing !== "approved" || target.source !== "argument-only" && current?.standing === "approved" && current.dir === selected.dir;
+function retainsConfig(target, selected2, current) {
+  return selected2?.standing !== "approved" || target.source !== "argument-only" && current?.standing === "approved" && current.dir === selected2.dir;
 }
 
 // src/renderer/lane-handoff.ts
@@ -84338,7 +84626,7 @@ function bindRender(runtime, binding) {
     }
   };
 }
-function compileActions(parse3, actions, stateKeyToVar, perConfigDomains) {
+function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settings) {
   const out = /* @__PURE__ */ new Map();
   const entries2 = Object.entries(actions);
   for (const [name, action2] of [
@@ -84351,6 +84639,7 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains) {
       action2,
       stateKeyToVar,
       perConfigDomains,
+      settings,
       out
     );
     out.set(name, {
@@ -84361,7 +84650,7 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains) {
   }
   return out;
 }
-function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, compiled) {
+function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, settings, compiled) {
   if ("set" in action2) {
     const stateVar = stateKeyToVar.get(action2.set) ?? action2.set;
     if ("to" in action2) {
@@ -84376,12 +84665,27 @@ function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, c
       const domain2 = resolveOptionDomain(action2.from, perConfigDomains);
       return {
         kind: "set-option",
+        spell: actionValueSpelling("set", action2.set) ?? String,
         key: action2.set,
         stateVar,
         options: [...domain2.members],
         paletteOf: domain2.paletteOf,
         labelOf: domain2.labelOf,
         library: domain2.library
+      };
+    }
+    if ("toggleMember" in action2) {
+      const domain2 = memberDomainOf(settings.get(action2.set));
+      if (domain2 === void 0)
+        throw new Error(
+          `toggleMember action "${name}" needs a multi-select setting at "${action2.set}"`
+        );
+      const key = domain2.inherit?.key ?? action2.set;
+      return {
+        kind: "toggle-member",
+        key: action2.set,
+        domain: domain2,
+        rule: { key, stateVar: stateKeyToVar.get(key) ?? key }
       };
     }
     if ("int" in action2) {
@@ -84418,6 +84722,7 @@ function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, c
       const domain2 = resolveOptionDomain(action2.from, perConfigDomains);
       return {
         kind: "persist-option",
+        spell: actionValueSpelling("persist", action2.persist) ?? String,
         key: action2.persist,
         layer,
         stateVar,
@@ -84601,11 +84906,28 @@ function realize(c, display, boundValue, binding, sessionId2) {
       };
     }
     case "set-option": {
-      const value = boundValue ?? display;
+      const value = c.spell(boundValue ?? display);
       const current = readVar(store, c.stateVar);
       return {
         effects: [{ verb: VERB_SET_STATE, args: [sessionId2, c.key, value] }],
         active: current === value
+      };
+    }
+    case "toggle-member": {
+      const member = boundValue ?? display;
+      if (!c.domain.members.includes(member))
+        throw new Error(
+          `toggleMember for "${c.key}": unknown member "${member}" (have: ${c.domain.members.join(", ")})`
+        );
+      const seed = ruledName(binding, c.rule);
+      return {
+        effects: [
+          {
+            verb: VERB_TOGGLE_MEMBER,
+            args: [sessionId2, c.key, member, seed]
+          }
+        ],
+        active: false
       };
     }
     case "set-int": {
@@ -84686,7 +85008,7 @@ function realize(c, display, boundValue, binding, sessionId2) {
       };
     }
     case "persist-option": {
-      const value = boundValue ?? display;
+      const value = c.spell(boundValue ?? display);
       const current = readVar(store, c.stateVar);
       return {
         effects: [
@@ -85475,6 +85797,38 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
 }
 function pickerFuncs(runtime, activeSegment) {
   return {
+    // [LAW:carrying-cost] A placement compiles one range. The action supplies
+    // the choices; their check marks depend only on the current draw.
+    memberChecks: {
+      fn: (name, held, parent) => {
+        const { domain: domain2 } = requireKind(
+          runtime,
+          name,
+          "toggle-member",
+          "a toggleMember action",
+          "memberChecks"
+        );
+        const following = domain2.inherit?.value === held;
+        const worn = following ? parent : held;
+        const selection2 = domain2.parse(worn);
+        if (selection2 === null || selection2 === domain2.inherit?.value)
+          throw new Error(
+            `memberChecks "${name}": invalid selection "${worn}"`
+          );
+        const members = domain2.membersOf(selection2);
+        const label2 = (value, selected2) => `${selected2 ? "\u2611" : "\u2610"} ${value}`;
+        return {
+          empty: label2(domain2.empty, held === domain2.empty),
+          follow: domain2.inherit && label2(domain2.inherit.value, following),
+          members: domain2.members.map((name2) => ({
+            name: name2,
+            label: label2(name2, members.includes(name2))
+          }))
+        };
+      },
+      argTypes: ["string", "string", "string"],
+      arity: { kind: "exact" }
+    },
     picker: {
       fn: (applyName, pageName, closeOnPick, paged, inBody, ...extra) => {
         refuseSurplus(
@@ -86281,7 +86635,7 @@ function spanOf(node) {
     return { width: 1, reach: 1 };
   }
   const laid = laidOut(node);
-  return { width: widthOf2(laid), reach: reachOf(laid) };
+  return { width: widthOf2(laid), reach: reachOf2(laid) };
 }
 function laidOut(node) {
   const spans = node.children.map(spanOf);
@@ -86297,7 +86651,7 @@ function laidOut(node) {
   });
 }
 var widthOf2 = (laid) => laid.reduce((sum, { span, ownLine }) => sum + (ownLine ? 0 : span.width), 0);
-var reachOf = (laid) => laid.reduce((most, { start, span }) => Math.max(most, start + span.reach), 0);
+var reachOf2 = (laid) => laid.reduce((most, { start, span }) => Math.max(most, start + span.reach), 0);
 function placeChildren(node, at) {
   const laid = laidOut(node);
   if (at?.axis === "cell") {
@@ -86308,7 +86662,7 @@ function placeChildren(node, at) {
   }
   const axis = AXIS_OF[node.direction];
   const distribution = placedBy(node.distribution);
-  const [places, count, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf(laid), widthOf2(laid) - 1];
+  const [places, count, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf2(laid), widthOf2(laid) - 1];
   return places.map((index) => ({
     index,
     count,
@@ -87497,7 +87851,8 @@ function compileDslConfig({
     parse3,
     config.actions,
     stateKeyToVar,
-    perConfigDomains
+    perConfigDomains,
+    settingTable(config).rows
   );
   const compiled = /* @__PURE__ */ Object.create(
     null
@@ -88074,6 +88429,24 @@ function mergeKeySpecs(key, specs, noun = "state") {
   const allowed = specs.flatMap(
     (s) => s.kind === "allow-list" ? s.allowed : []
   );
+  const parsed2 = specs.find((s) => s.kind === "domain");
+  if (parsed2 !== void 0) {
+    const { domain: domain2 } = parsed2;
+    if (hasInt || ranges.length || specs.some((s) => s.kind === "domain" && s.domain.parse !== domain2.parse)) {
+      throw new Error(
+        `${noun} action table: key "${key}" is declared with incompatible value domains`
+      );
+    }
+    const outside = allowed.find(
+      (value) => clickValue.parse(value) === null || domain2.parse(value) === null
+    );
+    if (outside !== void 0) {
+      throw new Error(
+        `${noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain2.description})`
+      );
+    }
+    return parsed2;
+  }
   if (ranges.length === 0 && !hasInt) {
     return { kind: "allow-list", allowed: [...new Set(allowed)] };
   }
@@ -88108,6 +88481,16 @@ function wireForNoun(noun) {
   return noun === "config" ? "set-config" : "set-state";
 }
 function validatorForSpec(key, spec, noun) {
+  if (spec.kind === "domain") {
+    const { parse: parse3, description } = spec.domain;
+    return (raw) => {
+      const value = parse3(raw);
+      return value === null ? {
+        ok: false,
+        reason: `${noun} "${key}" expects ${description}, got ${JSON.stringify(raw)}`
+      } : { ok: true, value };
+    };
+  }
   if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
   if (spec.kind === "range")
     return makeRangeValidator(spec.min, spec.max, `${noun} stepper "${key}"`);
@@ -88133,10 +88516,15 @@ function createGate(baseline, daemonWide, derived3, noun) {
   const validators = new Map(Object.entries(baseline));
   const ranges = /* @__PURE__ */ new Map();
   const daemonKeys = new Set(daemonWide.map((d) => d.key));
+  const domain2 = {
+    int: "a paged cursor (int)",
+    range: "a bounded value (range)",
+    domain: "a parsed value domain"
+  };
   for (const { key, spec } of derived3) {
     if (daemonKeys.has(key) && spec.kind !== "allow-list") {
       throw new Error(
-        `${noun} gate: key "${key}" is written by the daemon's own links as one of a list of values, and cannot be declared as ${spec.kind === "int" ? "a paged cursor (int)" : "a bounded value (range)"}. Use a distinct key.`
+        `${noun} gate: key "${key}" is written by the daemon's own links as one of a list of values, and cannot be declared as ${domain2[spec.kind]}. Use a distinct key.`
       );
     }
   }
@@ -88345,7 +88733,7 @@ var BASELINE = {
 function makeStateKeyspace() {
   return createKeyspace(BASELINE, "state", deriveActionValidators);
 }
-function actionKeySpecs2(a, perConfigDomains) {
+function actionKeySpecs2(a, perConfigDomains, config) {
   if (!("set" in a)) return [];
   if ("to" in a) {
     return [{ key: a.set, spec: { kind: "allow-list", allowed: [a.to] } }];
@@ -88360,6 +88748,12 @@ function actionKeySpecs2(a, perConfigDomains) {
         }
       }
     ];
+  }
+  if ("toggleMember" in a) {
+    const domain2 = memberDomainOf(settingTable(config).rows.get(a.set));
+    if (domain2 === void 0)
+      throw new Error(`no multi-select setting at "${a.set}"`);
+    return [{ key: a.set, spec: { kind: "domain", domain: domain2 } }];
   }
   if ("int" in a) {
     return [{ key: a.set, spec: { kind: "int" } }];
@@ -88383,7 +88777,7 @@ function actionContributions2(config) {
   const perConfigDomains = configOptionDomains(config);
   return dropBaselineAllowLists(
     Object.values(config.actions).flatMap(
-      (a) => actionKeySpecs2(a, perConfigDomains)
+      (a) => actionKeySpecs2(a, perConfigDomains, config)
     )
   );
 }
@@ -88937,14 +89331,14 @@ var RenderCache = class {
     }
     if (existing !== void 0) this.drop(key, existing, "evict");
     const { projectDir, cwd: cwd2 } = origin;
-    const { loaded, selected } = this.enter(origin, offered, null);
+    const { loaded, selected: selected2 } = this.enter(origin, offered, null);
     const entry = {
       origin,
       get configLayers() {
         return configPaths(this.revision.snapshot);
       },
       revision: offered,
-      selected,
+      selected: selected2,
       lastError: loaded.error,
       fault: null,
       lastWarnings: loaded.warnings,
@@ -89263,9 +89657,9 @@ var RenderCache = class {
     return [...folders].sort();
   }
   configSelections() {
-    return [...this.entries].filter(([key, entry]) => key === originKey(entry.origin)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, { origin, selected }]) => ({
+    return [...this.entries].filter(([key, entry]) => key === originKey(entry.origin)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, { origin, selected: selected2 }]) => ({
       origin,
-      digest: selected.kind === "authored" ? selected.digest : null
+      digest: selected2.kind === "authored" ? selected2.digest : null
     }));
   }
   subscriptions() {
@@ -89523,11 +89917,11 @@ var RenderCache = class {
       );
       throw error;
     }
-    const { loaded, selected } = chosen;
-    const replaced = selected.state !== served;
+    const { loaded, selected: selected2 } = chosen;
+    const replaced = selected2.state !== served;
     runInAction(() => {
       entry.revision = revision2;
-      entry.selected = selected;
+      entry.selected = selected2;
       entry.lastError = loaded.error;
       entry.fault = null;
       entry.lastWarnings = loaded.warnings;
@@ -90977,7 +91371,8 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
   );
   const body = panel ? standIn2(frame2, panel.rows, panel.nextChange) : frame2;
   const fx = memory.motion.frame;
-  const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${o.t.toFixed(3)}`).join(",") || "-";
+  const loopTimes = (times) => times.map((t2) => t2.toFixed(3)).join("+") || "-";
+  const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`).join(",") || "-";
   const passages = (frames) => frames.map((f) => `${f.placement}@${f.t.toFixed(3)}`).join(",") || "-";
   const warnings = drawnWarnings.map(describeWarning);
   const warned = [
@@ -91002,7 +91397,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
   );
   noteFacts(facts, {
     effect: fx.effect,
-    effectT: fx.t.toFixed(3),
+    effectT: loopTimes(fx.loopTimes),
     // The rate the session's animation clock ran at for this frame.
     speed: `${fx.speed}x`,
     effectRows: `${fx.made}made/${fx.reused}reused`,
@@ -93127,10 +93522,10 @@ var EditTransactions = class {
 
 // src/renderer/verbs/key-seeds.ts
 init_globals();
-function stateKeyShown(config, sessionPick, key) {
+function stateKeyShown(config, sessionPick, key, readGlobal = sessionSettingValue) {
   const setting = SESSION_KEY_TO_SETTING.get(key);
   if (setting !== void 0) {
-    return sessionSettingValue(config, sessionPick, setting);
+    return readGlobal(config, sessionPick, setting);
   }
   const placement = settingTable(config).placements.find((p2) => p2.key === key);
   if (placement !== void 0) {
@@ -93636,17 +94031,17 @@ function refuseNewDrops(into, was, will) {
   const prior = was();
   if (prior === null) return;
   const issuesOf = (chain) => chain.dropped.flatMap(
-    (e) => e.issues.map((issue3) => ({ file: e.file, issue: issue3 }))
+    (e) => e.issues.map((issue2) => ({ file: e.file, issue: issue2 }))
   );
   const held = new Set(
-    issuesOf(prior).map(({ file, issue: issue3 }) => `${file}\0${issue3.message}`)
+    issuesOf(prior).map(({ file, issue: issue2 }) => `${file}\0${issue2.message}`)
   );
   const added = issuesOf(will).filter(
-    ({ file, issue: issue3 }) => !held.has(`${file}\0${issue3.message}`)
+    ({ file, issue: issue2 }) => !held.has(`${file}\0${issue2.message}`)
   );
   if (added.length > 0) {
     throw new BadVerbArgs(
-      `refused: this click would leave a placement of a segment nothing declares \u2014 ${added.map(({ file, issue: issue3 }) => new ConfigError(file, [issue3]).message).join("\n")}`
+      `refused: this click would leave a placement of a segment nothing declares \u2014 ${added.map(({ file, issue: issue2 }) => new ConfigError(file, [issue2]).message).join("\n")}`
     );
   }
 }
@@ -93850,10 +94245,10 @@ function deletePreset(store, layer, name) {
       `cannot delete preset "${name}": ${into.path} declares no ${own2.join(".")} \u2014 the bar you clicked is stale; it reloads on the next render`
     );
   }
-  const selected = nodeAt(doc, ["globals", "preset"]);
+  const selected2 = nodeAt(doc, ["globals", "preset"]);
   const paths2 = [
     own2,
-    ...selected?.kind === "string" && selected.value === name ? [["globals", "preset"]] : []
+    ...selected2?.kind === "string" && selected2.value === name ? [["globals", "preset"]] : []
   ];
   commit2(
     store,
@@ -94041,6 +94436,33 @@ var stepState = (args, ctx) => {
   ctx.log(
     "info",
     `step-state: ${key} ${clamped}\u2192${result.value} (by ${by}, session=${sid})`
+  );
+};
+var toggleMember = (args, ctx) => {
+  const [key, member, ruleSeed] = args;
+  if (!key || member === void 0 || ruleSeed === void 0 || args.length !== 3)
+    throw new BadVerbArgs(
+      "toggle-member: expected a setting key, member and rule seed"
+    );
+  const config = sessionConfig(ctx);
+  const domain2 = memberDomainOf(settingTable(config).rows.get(key));
+  if (domain2 === void 0)
+    throw new BadVerbArgs(
+      `toggle-member: "${key}" is not a multi-select setting`
+    );
+  const pick2 = (k) => ctx.sessionState.get(ctx.session, k);
+  const shown = stateKeyShown(config, pick2, key);
+  const inherited = domain2.inherit;
+  const current = (inherited && shown === inherited.value ? stateKeyShown(config, pick2, inherited.key, visibleSettingValue) : shown) ?? ruleSeed;
+  const next3 = domain2.toggle(current, member);
+  if (next3 === null)
+    throw new BadVerbArgs(
+      `toggle-member: cannot toggle "${member}" in "${current}" for "${key}" (have: ${domain2.members.join(", ")})`
+    );
+  setState([key, next3], ctx);
+  ctx.log(
+    "info",
+    `toggle-member: ${key} ${current}\u2192${next3} (member=${member}, session=${ctx.session})`
   );
 };
 function refuseDisorderedPicks(ctx, verb, writes2) {
@@ -94325,7 +94747,9 @@ function landStateWrites(writes2, ctx) {
 }
 function declaredName(file, text6, key) {
   const declared = readDeclared(file, text6, key);
-  return declared.kind === "text" ? declared.value : void 0;
+  if (declared.kind !== "text") return void 0;
+  const spell2 = actionValueSpelling("persist", key);
+  return spell2 ? spell2(declared.value) : declared.value;
 }
 var ringConfig = (args, ctx) => {
   const {
@@ -94668,6 +95092,7 @@ function runOf3({ action: action2, capture: capture4 }, ctx) {
   };
 }
 var SESSION_HANDLERS = {
+  [VERB_TOGGLE_MEMBER]: toggleMember,
   [VERB_STEP_STATE]: stepState,
   [VERB_RING_CONFIG]: ringConfig,
   [VERB_TURN_PAGE]: turnPage,
@@ -110813,7 +111238,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   let declared;
   let origins;
   let followedOrigins = [];
-  let selected;
+  let selected2;
   let followFailure = null;
   let startFailure = null;
   const endedStart = (result) => {
@@ -110824,7 +111249,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       configs.set(originKey(origin), { kind: "received", config });
     declared = void 0;
     origins = void 0;
-    selected = void 0;
+    selected2 = void 0;
     followFailure = null;
   };
   const follow = (wanted) => {
@@ -111192,12 +111617,12 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       if (followFailure !== null)
         return { kind: "failed", failure: followFailure };
       const entries2 = subscriptions.configSelections;
-      if (selected !== entries2) {
+      if (selected2 !== entries2) {
         world.configs.selected(entries2, (origin) => {
           const delivered = configs.get(originKey(origin));
           return delivered?.kind === "received" ? delivered.config : void 0;
         });
-        selected = entries2;
+        selected2 = entries2;
       }
       if ((declared?.sources !== subscriptions.sources || declared?.managedFolders !== subscriptions.managedFolders || declared?.lanes !== subscriptions.lanes) && recordTaken(
         "subscriptions",
@@ -112322,11 +112747,11 @@ function observeConfigLocations(locations2, files, selectedBase = null) {
 }
 function searchConfig(locs, readAnswers, query, files = discoveryFiles()) {
   const searched = configLocations(locs, query);
-  const selected = query.kind === "chain" && query.projectDir !== void 0 && query.path !== void 0 ? files.realpath(query.path) : null;
+  const selected2 = query.kind === "chain" && query.projectDir !== void 0 && query.path !== void 0 ? files.realpath(query.path) : null;
   const locations2 = observeConfigLocations(
     searched,
     files,
-    typeof selected === "string" ? selected : null
+    typeof selected2 === "string" ? selected2 : null
   );
   const candidates = searched.flatMap(
     ({ candidates: candidates2 }) => candidates2.map(({ file }) => file)
@@ -112744,12 +113169,12 @@ var ConfigDiscovery = class {
       this.reloaded(observed2);
     }
     let released = 0;
-    for (const [key, { renderers, selected, watch: watch2 }] of this.followed) {
+    for (const [key, { renderers, selected: selected2, watch: watch2 }] of this.followed) {
       if (wanted.has(key)) {
         renderers.add(renderer);
         continue;
       }
-      selected.delete(renderer);
+      selected2.delete(renderer);
       if (!renderers.delete(renderer) || renderers.size > 0) continue;
       this.followed.delete(key);
       watch2.handle.release();
@@ -112786,10 +113211,10 @@ var ConfigDiscovery = class {
       );
       next3.set(key, shared ?? observation);
     }
-    for (const [key, { selected }] of this.followed) {
+    for (const [key, { selected: selected2 }] of this.followed) {
       const observation = next3.get(key);
-      if (observation === void 0) selected.delete(renderer);
-      else selected.set(renderer, observation);
+      if (observation === void 0) selected2.delete(renderer);
+      else selected2.set(renderer, observation);
     }
   }
   retainedOf(renderer, origin) {
