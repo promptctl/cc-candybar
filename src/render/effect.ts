@@ -161,7 +161,6 @@ interface LoopStart {
 
 interface InForce {
   readonly name: EffectName;
-  readonly since: AnimationTime;
   readonly loops: readonly LoopStart[];
 }
 
@@ -173,7 +172,6 @@ function selected(
   if (last?.name === name) return last;
   return {
     name,
-    since: at,
     loops: effectLoops(name).map(
       (loop) =>
         last?.loops.find((active) => active.name === loop) ?? {
@@ -211,11 +209,23 @@ export interface FrameClock {
 export const animationAt = (clock: FrameClock): AnimationTime =>
   Timeline.at(clock.timeline, clock.wall) as AnimationTime;
 
-// A placement wearing its own effect in one render, as its event reports it.
-export interface OwnEffectFrame {
-  readonly placement: string;
+// [LAW:one-source-of-truth] Report the same start times used to draw the
+// loops. The phases follow the effect's catalogue order, including an empty
+// list for a still bar or placement.
+interface SelectionFrame {
   readonly effect: EffectName;
-  readonly t: number;
+  readonly loopTimes: readonly number[];
+}
+
+function selectionFrame(
+  { name, loops }: InForce,
+  at: AnimationTime,
+): SelectionFrame {
+  return { effect: name, loopTimes: loops.map(({ since }) => at - since) };
+}
+
+export interface OwnEffectFrame extends SelectionFrame {
+  readonly placement: string;
 }
 
 // A placement fading in or dissolving out, on its own clock, as a render's
@@ -233,10 +243,7 @@ export interface PassageFrame {
 export type FadeBasis = "off" | "fresh" | "compared";
 
 // One render's effects, as its event reports them.
-export interface EffectFrame {
-  readonly effect: EffectName;
-  // Seconds since the selection last changed. Each member has its own start.
-  readonly t: number;
+export interface EffectFrame extends SelectionFrame {
   // The rate the animation clock ran at for this frame.
   readonly speed: number;
   // Effects made for rows this render, and ones that reused last frame's.
@@ -276,19 +283,13 @@ interface Part {
   readonly owners: readonly RichText[] | undefined;
 }
 
-// [LAW:one-type-per-behavior] Several effects, each on its own clock, as the one
-// `Effect` an `Effected` takes: every part's animation is made from the frame's
-// `drawn` and run on the timeline it counts on — a map from the host clock the
-// row is drawn on to the part's own `t` — then the frames fold over the cell in
-// the order given. The loops are confined to disjoint items, so at most one of
-// them moves any one colour; a transition is confined to its placement's items,
-// which a loop may light too, and comes after the loops so it veils the lit
-// colours — the order is the meaning. Composed with `Animation.all`, the row
-// changes when the soonest of its parts does, on the host clock, so a row whose
-// parts all hold still says so, and one that moves says exactly when.
-// [LAW:types-are-the-program] Which clock a part counts on is a value it
-// carries, not a rule here: the session's animation timeline for what is
-// decoration, the host clock for what counts down to a real moment.
+// [LAW:one-type-per-behavior] Fold the row's scopes, transitions and closing
+// flash into the effect drawn by one Effected. Scopes paint disjoint cells;
+// within each scope the selected loops can paint the same cell. Transitions
+// veil the resulting colours, and the closing flash paints last.
+// [LAW:types-are-the-program] Each part carries its timeline. Animation.all
+// reports the soonest change on the host clock, including a menu flash whose
+// deadline is independent of the session's animation speed.
 interface RowPart {
   readonly timeline: Timeline;
   readonly effect: Effect;
@@ -398,13 +399,12 @@ export interface SessionMotion {
   // never its reading, so no loop jumps phase. The host clock itself before
   // the session's first frame.
   readonly anchor: Timeline;
-  // The same fact for each placement wearing its own effect, by placement id,
-  // kept for the placements the latest frame drew: one that stopped being
-  // drawn starts its effect again at t = 0 when it is drawn again, as the
-  // effect comes into force for it again.
+  // The selection and loop starts of each placement with its own selection.
+  // A placement that disappears drops its starts; its loops begin again when
+  // it returns.
   readonly placements: ReadonlyMap<string, InForce>;
   // The effects made for the rows the latest frame drew, by row and scope (the
-  // bar's, or one placement's), with the name each was made for. Each frame
+  // bar's, or one placement's), with the loop starts each was made for. Each frame
   // starts an empty map and keeps only what it draws, so a row that stopped
   // being drawn (a menu closed) takes its effects and their settled shares with
   // it.
@@ -420,7 +420,7 @@ const NO_MOTION: SessionMotion = {
   made: new Map(),
   frame: {
     effect: EFFECT_FLOOR,
-    t: 0,
+    loopTimes: [],
     speed: 1,
     made: 0,
     reused: 0,
@@ -444,9 +444,8 @@ export class SessionEffects<Line> {
     private kept: SessionMotion = NO_MOTION,
   ) {}
 
-  // The latest frame's effects: the bar's, at what t, how many of its rows'
-  // effects were made fresh rather than reused — one made every frame pays
-  // rich-js's share settling every frame — and each placement's own.
+  // The loops drawn and their phases, globally and per placement, and how
+  // many row effects reused rich-js's settled shares.
   lastFrame(): EffectFrame {
     return this.kept.frame;
   }
@@ -492,8 +491,7 @@ export class SessionEffects<Line> {
     given: FrameTransitions<Line>,
     flash: MenuFlash = null,
   ): FrameMotion<Line> {
-    // Every animation of the frame reads the animation clock: `at` is the
-    // time it reads, and every `since` is a reading of the same clock.
+    // Loop and transition starts are readings of the session animation clock.
     const at = animationAt(clock);
     // [LAW:one-source-of-truth] A part `t` seconds into its own clock at this
     // frame counts on the session's timeline, sought so it reads `t` at the
@@ -537,8 +535,7 @@ export class SessionEffects<Line> {
     const fading: PassageFrame[] = [];
     const leaving: PassageFrame[] = [];
     const frame = {
-      effect: name,
-      t: at - inForce.since,
+      ...selectionFrame(inForce, at),
       speed: clock.timeline.rate,
       made: 0,
       reused: 0,
@@ -636,7 +633,7 @@ export class SessionEffects<Line> {
       if (selection === undefined) {
         selection = selected(name, at, knownPlacements.get(placement));
         placements.set(placement, selection);
-        own.push({ placement, effect: name, t: at - selection.since });
+        own.push({ placement, ...selectionFrame(selection, at) });
       }
       return { scope: placement, selection };
     };
@@ -652,6 +649,9 @@ export class SessionEffects<Line> {
         return last.effect;
       }
 
+      // [LAW:one-source-of-truth] Global loops take their noise offset from
+      // the row, so a neighbour choosing its own loops leaves the global
+      // pattern in place. A placement's pattern also follows its own id.
       const z =
         noiseOffset(scope === BAR_SCOPE ? rowKey : `${rowKey}@${scope}`) *
         NOISE_DEPTH;

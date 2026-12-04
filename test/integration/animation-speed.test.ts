@@ -52,7 +52,7 @@ const loopT = (
     STILL_FRAME,
   );
   fx.keep(motion.memory().motion);
-  return fx.lastFrame().t;
+  return fx.lastFrame().loopTimes[0]!;
 };
 
 // [LAW:types-are-the-program] A table keyed by every speed: a speed added to

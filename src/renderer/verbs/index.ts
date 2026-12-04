@@ -130,7 +130,7 @@ import {
   namedEffect,
   toggleEffect,
 } from "../../themes/policy";
-import { settingTable } from "../../config/setting-table";
+import { effectScopeOf, settingTable } from "../../config/setting-table";
 import { decodeLayoutOp } from "../../config/layout-ops";
 import {
   VERB_APPLY_LAYOUT_OP,
@@ -527,9 +527,7 @@ const toggleEffectMember: VerbHandler = (args, ctx) => {
   const row = settingTable(config).rows.get(key);
   const member = LOOP_NAMES.find((name) => name === loop);
   if (
-    !row ||
-    row.domain === "bool" ||
-    !("effects" in row.domain) ||
+    effectScopeOf(row) === undefined ||
     member === undefined ||
     args.length !== 3
   )

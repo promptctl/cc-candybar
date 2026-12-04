@@ -1,4 +1,4 @@
-import { FOLLOW_BAR, namedEffect } from "../../themes/policy.js";
+import { namedEffect, placementEffect } from "../../themes/policy.js";
 import { clickValue } from "../../click/wire-value.js";
 // [LAW:one-type-per-behavior] The keyed-validator ALGEBRA, extracted from
 // state-validators.ts (candybar-config-engine-71o.2) so it has exactly ONE
@@ -42,7 +42,7 @@ export type KeyValidator = (rawValue: string) => ValidateResult;
 // members + range bounds), never the human label — the label is a pure
 // function of the key, computed where the validator is built.
 export type DerivedValidatorSpec =
-  | { readonly kind: "effects"; readonly follow: boolean }
+  | { readonly kind: "effects"; readonly scope: "global" | "placement" }
   | { readonly kind: "int" }
   | { readonly kind: "allow-list"; readonly allowed: readonly string[] }
   | {
@@ -65,6 +65,16 @@ export interface KeySpecContribution {
 }
 
 const INT_RE = /^-?\d+$/;
+
+// [LAW:single-enforcer] Direct writes to an effect key use the same
+// scope-specific parser as the config that declared it.
+function effectParser(
+  scope: "global" | "placement",
+): (raw: string) => string | null {
+  return scope === "placement"
+    ? placementEffect
+    : (raw) => namedEffect(raw)?.value ?? null;
+}
 
 // [LAW:one-type-per-behavior] The "values come from list Y" pattern IS the
 // canonical widget-config use case (theme picker draws from themes(), style
@@ -170,21 +180,19 @@ export function mergeKeySpecs(
   const allowed = specs.flatMap((s) =>
     s.kind === "allow-list" ? s.allowed : [],
   );
-  const effects = specs.filter((s) => s.kind === "effects");
-  if (effects.length > 0) {
+  const effect = specs.find((s) => s.kind === "effects");
+  if (effect !== undefined) {
+    const parse = effectParser(effect.scope);
     if (
       hasInt ||
       ranges.length ||
-      allowed.some((name) => name !== FOLLOW_BAR && namedEffect(name) === null)
+      allowed.some((name) => parse(name) === null)
     ) {
       throw new Error(
         `${noun} action table: key "${key}" toggles effects and also writes outside the effect domain`,
       );
     }
-    return {
-      kind: "effects",
-      follow: allowed.includes(FOLLOW_BAR) || effects.some((s) => s.follow),
-    };
+    return effect;
   }
   if (ranges.length === 0 && !hasInt) {
     return { kind: "allow-list", allowed: [...new Set(allowed)] };
@@ -247,16 +255,15 @@ function validatorForSpec(
   spec: DerivedValidatorSpec,
   noun: string,
 ): KeyValidator {
-  if (spec.kind === "effects")
+  if (spec.kind === "effects") {
+    const parse = effectParser(spec.scope);
     return (raw) => {
-      const value =
-        spec.follow && raw === FOLLOW_BAR
-          ? FOLLOW_BAR
-          : namedEffect(raw)?.value;
-      return value === undefined
+      const value = parse(raw);
+      return value === null
         ? { ok: false, reason: `unknown effect selection "${raw}" for ${key}` }
         : { ok: true, value };
     };
+  }
   if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
   if (spec.kind === "range")
     return makeRangeValidator(spec.min, spec.max, `${noun} stepper "${key}"`);

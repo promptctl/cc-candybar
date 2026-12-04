@@ -46,6 +46,7 @@ import {
 } from "../themes/policy.js";
 import {
   describeValue,
+  issue,
   optionalBooleanSpec,
   optionalEnum,
   optionalEnumSpec,
@@ -139,6 +140,11 @@ export interface SessionRow<T, D extends boolean = boolean> extends Valued<T> {
   // Whether a theme's default look may carry it (themeDefaults:, ix8).
   readonly themeDefault: D;
 }
+// The loader and the writer share a selection's canonical file spelling.
+// Selections without a lift are stored as the string the click carries.
+interface SelectionSpec extends FieldSpec<string> {
+  readonly lift?: (raw: string) => FileValue<string>;
+}
 export interface SelectionRow<
   S extends string = string,
   D extends boolean = boolean,
@@ -148,7 +154,7 @@ export interface SelectionRow<
   // the field's own name unless history made them differ (`palette` is
   // `theme` in the session).
   readonly sessionKey: S;
-  readonly spec: FieldSpec<string>;
+  readonly spec: SelectionSpec;
   readonly domain: ControlDomain;
   readonly control: Control;
   readonly themeDefault: D;
@@ -264,7 +270,7 @@ function intSetting(
 
 function selection<const S extends string, const D extends boolean = false>(
   sessionKey: S,
-  spec: FieldSpec<string>,
+  spec: SelectionSpec,
   domain: ControlDomain,
   shown: Control,
   extra: { readonly themeDefault?: D } = {},
@@ -339,21 +345,21 @@ const paletteOrRuleSpec: FieldSpec<string> = {
   },
 };
 
-// An authored selection uses the same set grammar that reads a rule's
-// answer or a session pick. Only the config rung can also carry a rule.
-export function effectFileValue(
-  raw: unknown,
-): { value: string } | { reason: string } {
+// [LAW:single-enforcer] Both the loader and a persist click read the same
+// file value: a rule stays authored text, and a literal selection is written
+// in the same order it renders and compares against a draft.
+function effectFileValue(raw: unknown): FileValue<string> {
   if (typeof raw === "string") {
     if (isExpression(raw)) return { value: raw };
     const selected = namedEffect(raw);
     if (selected !== null) return { value: selected.value };
   }
   return {
-    reason: `must be ${EFFECT_DESCRIPTION} or a template, got ${describeValue(raw)}`,
+    reason: `must be ${EFFECT_DESCRIPTION.global} or a template, got ${describeValue(raw)}`,
   };
 }
-const effectOrRuleSpec: FieldSpec<string> = {
+const effectOrRuleSpec: SelectionSpec = {
+  lift: effectFileValue,
   required: false,
   json: {
     type: "string",
@@ -364,12 +370,8 @@ const effectOrRuleSpec: FieldSpec<string> = {
     if (value === undefined) return undefined;
     const result = effectFileValue(value);
     if ("value" in result) return result.value;
-    ctx.issues.push({
-      path: `${path}.${field}`,
-      message: `${path}.${field} ${result.reason}`,
-      line: findKeyLine(ctx.source, [...path.split("."), field]),
-    });
-    return undefined;
+    const at = `${path}.${field}`;
+    return issue(ctx, at, `${at} ${result.reason}`);
   },
 };
 
@@ -711,11 +713,14 @@ const BOOLEAN_FALSY = new Set(["0", "false", ""]);
 // and the loader reports. The one lift from the wire's string into the file's
 // primitive, read by what writes the file and by what judges what it would
 // write.
-export type FileValue =
-  | { readonly value: string | number | boolean }
+export type FileValue<T = string | number | boolean> =
+  | { readonly value: T }
   | { readonly reason: string };
 
-export function liftToFile(kind: WireKind, raw: string): FileValue {
+export function liftToFile(field: GlobalField, raw: string): FileValue {
+  const row = GLOBAL_FIELDS[field];
+  if (row.kind === "selection" && row.spec.lift) return row.spec.lift(raw);
+  const kind = wireKindOf(field);
   if (kind === "string") return { value: raw };
   if (kind === "number") {
     // Every number field is an integer range, and the file holds the integer

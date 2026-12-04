@@ -24,9 +24,9 @@ import {
   FOLLOW_BAR,
   placementEffect,
 } from "../../themes/policy.js";
-import { findKeyLine } from "./diagnostics.js";
 import { isReservedName, RESERVED_NAMESPACES } from "../reserved-names.js";
 import {
+  issue,
   describeType,
   describeValue,
   isPlainObject,
@@ -77,15 +77,6 @@ const SETTING_DECL_JSON = {
 
 const DECL_KEYS = ["label", "domain", "default"];
 const RANGE_KEYS = ["min", "max", "step", "atLeast"];
-
-function issue(ctx: ValidateCtx, path: string, message: string): undefined {
-  ctx.issues.push({
-    path,
-    message,
-    line: findKeyLine(ctx.source, path.split(".")),
-  });
-  return undefined;
-}
 
 // [LAW:parse-dont-validate] The authored domain, parsed into the arm of
 // SettingDecl it names. `undefined` means an issue was pushed.
@@ -348,7 +339,7 @@ export function placementSettingsSpec(): FieldSpec<
             issue(
               ctx,
               `${at}.${name}`,
-              `a placement's effect must be "${FOLLOW_BAR}", ${EFFECT_DESCRIPTION}, got ${describeValue(value)}`,
+              `a placement's effect must be ${EFFECT_DESCRIPTION.placement}, got ${describeValue(value)}`,
             );
         } else if (isSettingValue(value)) out[name] = value;
         else

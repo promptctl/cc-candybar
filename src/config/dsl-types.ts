@@ -963,6 +963,8 @@ export function settingsOf(
       domain: "theme",
       default: seg.palette ?? FOLLOW_BAR,
     },
+    // [LAW:one-type-per-behavior] A placement inherits or toggles loops. Its
+    // effect domain supplies both the set parser and the multi-select control.
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
       domain: "effects",
@@ -1116,8 +1118,7 @@ export function parseSettingSpelling(
 export function describeSettingDomain(decl: SettingDecl): string {
   const { domain } = decl;
   if (domain === "bool") return "true or false";
-  if (domain === "effects")
-    return `"${FOLLOW_BAR}" (the bar’s loops), ${EFFECT_DESCRIPTION}`;
+  if (domain === "effects") return EFFECT_DESCRIPTION.placement;
   if (domain === "theme") {
     return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
   }

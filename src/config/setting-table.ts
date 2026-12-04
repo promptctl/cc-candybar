@@ -54,6 +54,15 @@ export interface SettingRow {
   readonly parse: (raw: string) => Admitted | null;
 }
 
+export function effectScopeOf(
+  row: SettingRow | undefined,
+): "global" | "placement" | undefined {
+  const domain = row?.domain;
+  return domain && domain !== "bool" && "effects" in domain
+    ? domain.effects
+    : undefined;
+}
+
 // A placement's setting: its row, beside the slot it was minted from — the
 // preset and placement it belongs to and the value its file gives it, which
 // is what lies beneath a pick.

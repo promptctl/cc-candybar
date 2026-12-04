@@ -42,7 +42,6 @@ import {
   EFFECT_DESCRIPTION,
   EFFECT_FLOOR,
   FOLLOW_BAR,
-  LOOP_NAMES,
   oneOf,
 } from "../themes/policy.js";
 
@@ -103,8 +102,7 @@ export function describeControlDomain(
   listing: (members: readonly string[]) => string = oneOf,
 ): string {
   if (domain === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("effects" in domain)
-    return `${EFFECT_DESCRIPTION}${domain.effects === "placement" ? ` or ${FOLLOW_BAR}` : ""}`;
+  if ("effects" in domain) return EFFECT_DESCRIPTION[domain.effects];
   if (!("min" in domain)) {
     const { members } = resolveOptionDomain(
       optionsOf(domain),
@@ -167,7 +165,6 @@ export function settingControl(
       member: name,
     };
     const open = menuActionName(listKey, name);
-    const held = `.${readVar}`;
     const choices =
       domain.effects === "placement"
         ? [FOLLOW_BAR, EFFECT_FLOOR]
@@ -179,18 +176,8 @@ export function settingControl(
     const boxes = choices.map((choice) => {
       const pick = `${name}.${choice}`;
       actions[pick] = { set: key, to: choice };
-      return `{{ action "${pick}" (ternary "☑ ${choice}" "☐ ${choice}" (eq ${held} "${choice}")) }}`;
+      return `{{ action "${pick}" $checks.${choice} }}`;
     });
-    // [LAW:one-source-of-truth] A following placement shows the loops it wears.
-    // Its first toggle changes that selection and makes the result its own.
-    const worn =
-      domain.effects === "placement"
-        ? `(ternary .${SETTINGS.effect.effectiveVar} ${held} (eq ${held} "${FOLLOW_BAR}"))`
-        : held;
-    const members = LOOP_NAMES.map(
-      (loop) =>
-        `{{ action "${name}" (ternary "☑ ${loop}" "☐ ${loop}" (has "${loop}" $loops)) "${loop}" }}`,
-    );
     return {
       kind: "picker",
       template: `{{ action "${open}" "${label}" }}`,
@@ -199,8 +186,9 @@ export function settingControl(
       list: {
         ref,
         rows: [
-          `{{ $loops := splitList "+" ${worn} }}` +
-            [...boxes, ...members].join(" "),
+          `{{ $checks := effectChecks .${readVar} .${SETTINGS.effect.effectiveVar} }}` +
+            boxes.join(" ") +
+            `{{ range $checks.loops }} {{ action "${name}" .label .name }}{{ end }}`,
         ],
       },
     };

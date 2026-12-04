@@ -50,7 +50,11 @@ import { listGlobalsFieldNames, removedGlobalPointer } from "./globals.js";
 import { optionDomainOf } from "../globals-fields.js";
 import { CONFIG_ONLY_KEYS, SETTINGS } from "../setting-projections.js";
 import { describeControlDomain } from "../setting-control.js";
-import { settingTable, type SettingRow } from "../setting-table.js";
+import {
+  effectScopeOf,
+  settingTable,
+  type SettingRow,
+} from "../setting-table.js";
 import {
   EXPRESSION_SLOTS,
   isExpression,
@@ -1417,7 +1421,7 @@ export function validateDeclarations(
     }
     const row = settingTable(cfg).rows.get(a.set);
     if ("toggleEffect" in a) {
-      if (!row || row.domain === "bool" || !("effects" in row.domain)) {
+      if (effectScopeOf(row) === undefined) {
         ctx.issues.push({
           path: `actions.${name}.set`,
           message: `actions.${name}: toggleEffect requires an effect setting, got "${a.set}"`,

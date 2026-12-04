@@ -94,6 +94,35 @@ describe("a daemon render's event names the effect it wore", () => {
     expect(ownT(last.own)).toBe(0.05);
   });
 
+  test("draw events report the individual loop clocks as the selection changes", async () => {
+    const sessionId = "effect-e2e-join";
+    const file = path.join(projectDir, "join.json5");
+    writeFileSync(file, `{
+      variables: { loops: { kind: "input", path: "model.display_name", type: "string" } },
+      globals: { effect: "{{ .loops }}" },
+      segments: { a: { template: "steady" } },
+      root: { h: ["a"] },
+    }`);
+    const draw = async (selection: string) => {
+      await renderRequest(daemon, {
+        hookData: {
+          ...hookData(sessionId, projectDir),
+          model: { id: "claude-opus-4-7", display_name: selection },
+        },
+        args: ["cc-candybar", "--config", file],
+        cwd: projectDir,
+      });
+      const record = draws.of(sessionId).at(-1)!;
+      return [record.get("effect"), record.get("effectT")];
+    };
+    expect(await draw("wheel")).toEqual(["wheel", "0.000"]);
+    clock.advance(2000);
+    expect(await draw("wheel+shimmer")).toEqual(["wheel+shimmer", "2.000+0.000"]);
+    clock.advance(3000);
+    expect(await draw("shimmer")).toEqual(["shimmer", "3.000"]);
+    expect(await draw("none")).toEqual(["none", "-"]);
+  });
+
   // brandon-menus-sjhy.nt2: the event names the speed the session's animation
   // clock ran at, and the effect's clock runs at it.
   test("a session at 20x names its speed, and its effect's clock runs twenty times the wall's", async () => {

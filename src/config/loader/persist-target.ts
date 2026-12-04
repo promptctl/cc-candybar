@@ -19,13 +19,11 @@
 
 import type { Globals } from "../dsl-types.js";
 import {
-  effectFileValue,
   liftToFile,
   THEME_DEFAULT_FIELDS,
   wireKindOf,
   type FileValue,
   type ThemeDefaultField,
-  type WireKind,
 } from "../globals-fields.js";
 import {
   GLOBALS_SCHEMA,
@@ -173,26 +171,20 @@ const PLACE_SCHEMAS: Readonly<
   "segment-palette": SEGMENT_DELTA_SCHEMA,
 };
 
-// The primitive the file holds at a target. A segment's palette is a name; it
-// is the one value target that is no globals field, so it has no row to ask.
-function wireKindOfTarget(target: ValueTarget): WireKind {
-  return target.scope === "segment-palette"
-    ? "string"
-    : wireKindOf(target.field);
-}
-
 // [LAW:parse-dont-validate] The typed value the file holds at a target, from the
 // string a write carries — or the reason there is none, which a click throws
 // and the loader reports.
 export function persistedValueOf(target: ValueTarget, raw: string): FileValue {
-  if (target.scope !== "segment-palette" && target.field === "effect")
-    return effectFileValue(raw);
-  return liftToFile(wireKindOfTarget(target), raw);
+  return target.scope === "segment-palette"
+    ? { value: raw }
+    : liftToFile(target.field, raw);
 }
 
 // Whether the file holds an integer at a target, which is all a stepper writes.
 export function holdsInteger(target: ValueTarget): boolean {
-  return wireKindOfTarget(target) === "number";
+  return (
+    target.scope !== "segment-palette" && wireKindOf(target.field) === "number"
+  );
 }
 
 // [LAW:single-enforcer] The loader's own verdict on the value a click would

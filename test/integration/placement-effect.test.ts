@@ -182,11 +182,11 @@ describe("a placement's effect setting", () => {
         plain.render("none", at(300), new SessionEffects<RenderedLine>("s")).rows,
       );
       expect(effects.lastFrame().own).toEqual([
-        { placement: "middle", effect: "pulse", t: 0 },
+        { placement: "middle", effect: "pulse", loopTimes: [0] },
       ]);
       pulsing.render("none", at(312), effects);
       expect(effects.lastFrame().own).toEqual([
-        { placement: "middle", effect: "pulse", t: 12 },
+        { placement: "middle", effect: "pulse", loopTimes: [12] },
       ]);
       // Dropped from the bar, it is no longer in force for the session.
       plain.render("none", at(320), effects);
@@ -208,6 +208,9 @@ describe("a placement's effect setting", () => {
       wheel.render(global, at(0), active);
       wheel.render(global, at(0), reference);
       own.render(global, at(30), active);
+      expect(active.lastFrame().own).toEqual([
+        { placement: "middle", effect: "wheel+shimmer", loopTimes: [30, 0] },
+      ]);
       const lit = INSTANTS.some((s) =>
         !sameDraw(own.render(global, at(30 + s), active), wheel.render(global, at(30 + s), reference)),
       );

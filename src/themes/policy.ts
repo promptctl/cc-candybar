@@ -486,9 +486,10 @@ export function ruleFloorMessage(
   return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
 }
 
-// [LAW:one-source-of-truth] Wheel turns the original hues before the lighting
-// loops move them. Other loops keep their catalogue order, regardless of the
-// order in which they were selected.
+// [LAW:one-source-of-truth][LAW:types-are-the-program] Rich-js's catalogue
+// supplies both the LoopName type and the members the loader and controls
+// admit. Wheel turns the original hues before the lighting loops move them.
+// Other loops keep their catalogue order, regardless of selection order.
 const catalogueLoops = Object.keys(EFFECT_CATALOGUE.loops) as LoopName[];
 export const LOOP_NAMES: readonly LoopName[] = Object.freeze([
   "wheel",
@@ -526,7 +527,14 @@ const repeatedLoop = `(?:${loopWord}\\+)*(${loopWord})(?:\\+${loopWord})*\\+\\1(
 export const EFFECT_SPELLING = new RegExp(
   `^(?:${EFFECT_FLOOR}|(?!${repeatedLoop})${loopWord}(?:\\+${loopWord})*)$`,
 );
-export const EFFECT_DESCRIPTION = `"${EFFECT_FLOOR}" or distinct loop names joined by "+" (${LOOP_NAMES.join(", ")})`;
+const loopChoices = `"${EFFECT_FLOOR}" or distinct loop names joined by "+" (${LOOP_NAMES.join(", ")})`;
+// [LAW:one-source-of-truth] A placement adds inheritance to exactly the
+// global choice. Its loader, control and stale-pick warning describe that
+// same domain, including what the inheritance marker means.
+export const EFFECT_DESCRIPTION = {
+  global: loopChoices,
+  placement: `"${FOLLOW_BAR}" (the bar's loops), ${loopChoices}`,
+} as const;
 
 // [LAW:one-source-of-truth] How fast the bar's animations run
 // (brandon-menus-sjhy.nt2), by name: the keys are the `globals.animationSpeed`

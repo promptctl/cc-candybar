@@ -15,7 +15,6 @@ import {
   type GestureName,
 } from "../../click/gesture.js";
 import { clickValue, layoutComponent } from "../../click/wire-value.js";
-import { findKeyLine } from "./diagnostics.js";
 import {
   parseSlashLine,
   SLASH_LINE_PATTERN,
@@ -26,6 +25,7 @@ import {
   describeValue,
   ENV_NAME,
   isPlainObject,
+  issue,
   objectJson,
   type JsonNode,
   type ValidateCtx,
@@ -57,16 +57,6 @@ export function validateActions(
     if (parsed !== null) out[name] = parsed;
   }
   return out;
-}
-
-// [LAW:single-enforcer] One place pushes an issue with the resolved source line —
-// the line derivation is mechanical from the path, so no callsite restates it.
-function issue(ctx: ValidateCtx, path: string, message: string): void {
-  ctx.issues.push({
-    path,
-    message,
-    line: findKeyLine(ctx.source, path.split(".")),
-  });
 }
 
 // [LAW:parse-dont-validate] An action's `on:` as canonical gestures, each
