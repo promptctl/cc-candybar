@@ -4,15 +4,22 @@
     {
       "version": "pr-1031",
       "ref": "refs/pull/1031/merge",
-      "sha": "41fbf940cfd7f7fbc7b6268019c4fc36d91f9308",
-      "timestamp": "2026-12-04T19:36:32.661Z",
+      "sha": "4578f434fb75698224762a635c2abb7fe4ad84c9",
+      "timestamp": "2026-12-04T19:43:31.613Z",
       "commits": [
         {
-          "sha": "41fbf940cfd7f7fbc7b6268019c4fc36d91f9308",
+          "sha": "4578f434fb75698224762a635c2abb7fe4ad84c9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T19:35:31Z",
-          "message": "Merge 183735558b92c7a33b03dc9c9210616002ff1c30 into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
+          "timestamp": "2026-12-04T19:42:29Z",
+          "message": "Merge 1a2dd6c58c82be35115fdc9e62ab0c0a737185d9 into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
+        },
+        {
+          "sha": "1a2dd6c58c82be35115fdc9e62ab0c0a737185d9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T12:42:15-07:00",
+          "message": "fix: retain inherited animation phases and canonicalize picker choices\n"
         },
         {
           "sha": "183735558b92c7a33b03dc9c9210616002ff1c30",

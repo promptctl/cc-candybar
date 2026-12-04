@@ -47950,7 +47950,7 @@ function ruleFloorMessage(where, slot, why) {
 }
 var catalogueLoops = Object.keys(EFFECT_CATALOGUE.loops);
 var LOOP_NAMES = Object.freeze([
-  "wheel",
+  ...catalogueLoops.filter((name) => name === "wheel"),
   ...catalogueLoops.filter((name) => name !== "wheel")
 ]);
 function effectName(loops) {
@@ -47971,9 +47971,12 @@ var EFFECT_SPELLING = new RegExp(
   `^(?:${EFFECT_FLOOR}|(?!${repeatedLoop})${loopWord}(?:\\+${loopWord})*)$`
 );
 var loopChoices = `"${EFFECT_FLOOR}" or distinct loop names joined by "+" (${LOOP_NAMES.join(", ")})`;
-var EFFECT_DESCRIPTION = {
-  global: loopChoices,
-  placement: `"${FOLLOW_BAR}" (the bar's loops), ${loopChoices}`
+var EFFECT_DOMAIN = {
+  global: { parse: parseEffectName, description: loopChoices },
+  placement: {
+    parse: placementEffect,
+    description: `"${FOLLOW_BAR}" (the bar's loops), ${loopChoices}`
+  }
 };
 var ANIMATION_SPEEDS = Object.freeze({
   "1x": 1,
@@ -47985,15 +47988,16 @@ var ANIMATION_SPEED_NAMES = Object.keys(
   ANIMATION_SPEEDS
 );
 function placementEffect(raw) {
-  return raw === FOLLOW_BAR ? FOLLOW_BAR : namedEffect(raw)?.value ?? null;
+  return raw === FOLLOW_BAR ? FOLLOW_BAR : parseEffectName(raw);
 }
-function namedEffect(name) {
+function parseEffectName(name) {
   if (!EFFECT_SPELLING.test(name)) return null;
   const members = name.split("+");
-  const value = effectName(
-    LOOP_NAMES.filter((member) => members.includes(member))
-  );
-  return { kind: "decided", name: value, value };
+  return effectName(LOOP_NAMES.filter((member) => members.includes(member)));
+}
+function namedEffect(name) {
+  const value = parseEffectName(name);
+  return value === null ? null : { kind: "decided", name: value, value };
 }
 function decideEffectName(name) {
   return namedEffect(name) ?? {
@@ -48225,7 +48229,7 @@ function parseSettingSpelling(decl, raw) {
 function describeSettingDomain(decl) {
   const { domain: domain2 } = decl;
   if (domain2 === "bool") return "true or false";
-  if (domain2 === "effects") return EFFECT_DESCRIPTION.placement;
+  if (domain2 === "effects") return EFFECT_DOMAIN.placement.description;
   if (domain2 === "theme") {
     return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
   }
@@ -48819,11 +48823,11 @@ var paletteOrRuleSpec = {
 function effectFileValue(raw) {
   if (typeof raw === "string") {
     if (isExpression(raw)) return { value: raw };
-    const selected2 = namedEffect(raw);
-    if (selected2 !== null) return { value: selected2.value };
+    const value = EFFECT_DOMAIN.global.parse(raw);
+    if (value !== null) return { value };
   }
   return {
-    reason: `must be ${EFFECT_DESCRIPTION.global} or a template, got ${describeValue2(raw)}`
+    reason: `must be ${EFFECT_DOMAIN.global.description} or a template, got ${describeValue2(raw)}`
   };
 }
 var effectOrRuleSpec = {
@@ -48831,6 +48835,8 @@ var effectOrRuleSpec = {
   required: false,
   json: {
     type: "string",
+    description: `Use ${EFFECT_DOMAIN.global.description}, or a template choosing a selection.`,
+    examples: ["wheel+shimmer"],
     anyOf: [{ pattern: EFFECT_SPELLING.source }, { pattern: "\\{\\{" }]
   },
   parse: (ctx, path34, field, raw) => {
@@ -50268,14 +50274,16 @@ function resolvedStyle(style) {
 // src/render/effect.ts
 init_globals();
 var STILL3 = { kind: "still" };
-function selected(name, at, last2) {
+var BAR_SCOPE = /* @__PURE__ */ Symbol("bar");
+function selected(name, at, origin, last2) {
   if (last2?.name === name) return last2;
   return {
     name,
     loops: effectLoops(name).map(
       (loop) => last2?.loops.find((active2) => active2.name === loop) ?? {
         name: loop,
-        since: at
+        since: at,
+        origin
       }
     )
   };
@@ -50284,7 +50292,9 @@ var animationAt = (clock) => Timeline.at(clock.timeline, clock.wall);
 function selectionFrame({ name, loops }, at) {
   return { effect: name, loopTimes: loops.map(({ since }) => at - since) };
 }
-var BAR_SCOPE = /* @__PURE__ */ Symbol("bar");
+function isMoving(part) {
+  return part.selection.loops.length > 0;
+}
 function together(parts) {
   return (drawn) => Animation.map(
     Animation.all(
@@ -50397,7 +50407,7 @@ var SessionEffects = class {
     const at = animationAt(clock);
     const onSession = (t2) => Timeline.seek(clock.timeline, clock.wall, t2);
     const { kept: kept3 } = this;
-    const inForce = selected(name, at, kept3.inForce);
+    const inForce = selected(name, at, BAR_SCOPE, kept3.inForce);
     const bar = { scope: BAR_SCOPE, selection: inForce };
     const knownPlacements = kept3.placements;
     const placements = /* @__PURE__ */ new Map();
@@ -50473,7 +50483,12 @@ var SessionEffects = class {
     const ownPart = (placement, name2) => {
       let selection2 = placements.get(placement);
       if (selection2 === void 0) {
-        selection2 = selected(name2, at, knownPlacements.get(placement));
+        selection2 = selected(
+          name2,
+          at,
+          placement,
+          knownPlacements.get(placement)
+        );
         placements.set(placement, selection2);
         own2.push({ placement, ...selectionFrame(selection2, at) });
       }
@@ -50490,19 +50505,23 @@ var SessionEffects = class {
         row2.set(scope, last3);
         return last3.effect;
       }
-      const z = noiseOffset(scope === BAR_SCOPE ? rowKey : `${rowKey}@${scope}`) * NOISE_DEPTH;
       const layers = /* @__PURE__ */ new Map();
-      for (const start of selection2.loops) {
-        let layer = last3?.layers.get(start);
+      const paint = (start) => {
+        let layer = last3?.layers.get(start) ?? known.get(rowKey)?.get(start.origin)?.layers.get(start);
         if (layer === void 0) {
-          const loop = EFFECT_CATALOGUE.loops[start.name]({ z });
+          const element = start.origin === BAR_SCOPE ? rowKey : `${rowKey}@${start.origin}`;
+          const loop = EFFECT_CATALOGUE.loops[start.name]({
+            z: noiseOffset(element) * NOISE_DEPTH
+          });
           const timeline = Timeline.play(start.since);
           layer = (drawn) => Timeline.run(timeline, loop(drawn));
         }
         layers.set(start, layer);
-      }
-      const paints = [...layers.values()];
-      const effect = paints.length === 1 ? paints[0] : layered(...paints);
+        return layer;
+      };
+      const [first2, ...others] = selection2.loops;
+      const base = paint(first2);
+      const effect = others.length === 0 ? base : layered(base, ...others.map(paint));
       frame2.made++;
       row2.set(scope, { selection: selection2, layers, effect });
       return effect;
@@ -50547,10 +50566,14 @@ var SessionEffects = class {
     ];
     const flashing = (kind) => kind === "menu" ? flashPart : [];
     const row = (rowName, kind, items) => {
-      const parts = items.some(
-        (i) => i.placement.effect !== FOLLOW_BAR
-      ) ? byScope(items) : [{ ...bar, owners: void 0 }];
-      const moving = parts.filter((part) => part.selection.loops.length > 0);
+      let hasOwn3 = false;
+      for (const { placement } of items) {
+        if (placement.effect !== FOLLOW_BAR) hasOwn3 = true;
+        else if (inForce.loops.length > 0)
+          placements.set(placement.id, inForce);
+      }
+      const parts = hasOwn3 ? byScope(items) : [{ ...bar, owners: void 0 }];
+      const moving = parts.filter(isMoving);
       const passing = passagesOf(items);
       const flashed = flashing(kind);
       if (moving.length === 0 && passing.length === 0 && flashed.length === 0)
@@ -55815,7 +55838,7 @@ function unknownOptionDomain(from, perConfigDomains) {
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("effects" in domain2) return EFFECT_DESCRIPTION[domain2.effects];
+  if ("effects" in domain2) return EFFECT_DOMAIN[domain2.effects].description;
   if (!("min" in domain2)) {
     const { members } = resolveOptionDomain(
       optionsOf(domain2),
@@ -55834,7 +55857,7 @@ function controlDomainOf(domain2) {
   if (domain2 === "bool") return domain2;
   return "min" in domain2 ? domain2 : { from: domain2 };
 }
-function settingControl(decl, key, readVar2, name, listKey) {
+function settingControl(decl, key, readVar2, name, listKey, inheritedEffectVar = readVar2) {
   const label2 = escapeTemplateLiteral(decl.label);
   const { domain: domain2 } = decl;
   if (domain2 === "bool") {
@@ -55870,7 +55893,7 @@ function settingControl(decl, key, readVar2, name, listKey) {
       list: {
         ref,
         rows: [
-          `{{ $checks := effectChecks .${readVar2} .${SETTINGS.effect.effectiveVar} }}` + boxes.join(" ") + `{{ range $checks.loops }} {{ action "${name}" .label .name }}{{ end }}`
+          `{{ $checks := effectChecks .${readVar2} .${inheritedEffectVar} }}` + boxes.join(" ") + `{{ range $checks.loops }} {{ action "${name}" .label .name }}{{ end }}`
         ]
       }
     };
@@ -57059,6 +57082,8 @@ function placementSettingsSpec() {
       properties: {
         [EFFECT_SETTING]: {
           type: "string",
+          description: `Use ${EFFECT_DOMAIN.placement.description}.`,
+          examples: [FOLLOW_BAR, "wheel+shimmer"],
           anyOf: [{ const: FOLLOW_BAR }, { pattern: EFFECT_SPELLING.source }]
         }
       },
@@ -57084,7 +57109,7 @@ function placementSettingsSpec() {
             issue(
               ctx,
               `${at}.${name}`,
-              `a placement's effect must be ${EFFECT_DESCRIPTION.placement}, got ${describeValue2(value)}`
+              `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue2(value)}`
             );
         } else if (isSettingValue(value)) out[name] = value;
         else
@@ -57344,6 +57369,13 @@ var PLACE_SCHEMAS = {
 function persistedValueOf(target, raw) {
   return target.scope === "segment-palette" ? { value: raw } : liftToFile(target.field, raw);
 }
+function actionValueSpelling(write, key) {
+  if (write === "set")
+    return key === SETTINGS.effect.sessionKey ? effectSpelling : void 0;
+  const target = parsePersistTarget(key);
+  return target && "field" in target && target.field === SETTINGS.effect.configKey ? effectSpelling : void 0;
+}
+var effectSpelling = (value) => EFFECT_DOMAIN.global.parse(value) ?? value;
 function holdsInteger(target) {
   return target.scope !== "segment-palette" && wireKindOf(target.field) === "number";
 }
@@ -65289,7 +65321,8 @@ function configureParts(ctx, node, decls) {
       key,
       variable,
       segName,
-      listKey
+      listKey,
+      SETTINGS.effect.effectiveVar
     );
     Object.assign(ctx.artifacts.actions, control2.actions);
     Object.assign(ctx.artifacts.variables, control2.variables);
@@ -66066,6 +66099,21 @@ var registry = {
   do: sole(arm2("do", { do: composition }, (p2) => p2))
 };
 var keys2 = Object.keys(registry);
+function actionSource(write, raw) {
+  const key = raw[write];
+  if (typeof key !== "string") return raw;
+  const spell2 = actionValueSpelling(write, key);
+  if (spell2 === void 0) return raw;
+  if (typeof raw.to === "string") return { ...raw, to: spell2(raw.to) };
+  const memberField = Array.isArray(raw.cycle) ? "cycle" : "from";
+  const members = raw[memberField];
+  return Array.isArray(members) ? {
+    ...raw,
+    [memberField]: members.map(
+      (m) => typeof m === "string" ? spell2(m) : m
+    )
+  } : raw;
+}
 function validateActionDecl(ctx, path34, raw, home) {
   if (!isPlainObject(raw)) {
     issue(
@@ -66103,7 +66151,8 @@ function validateActionDecl(ctx, path34, raw, home) {
     issue(ctx, path34, selected2.error);
     return null;
   }
-  return selected2.parse(ctx, path34, raw, home);
+  const source = key === "set" || key === "persist" ? actionSource(key, raw) : raw;
+  return selected2.parse(ctx, path34, source, home);
 }
 
 // src/config/loader/styles.ts
@@ -84579,6 +84628,7 @@ function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, c
       const domain2 = resolveOptionDomain(action2.from, perConfigDomains);
       return {
         kind: "set-option",
+        spell: actionValueSpelling("set", action2.set) ?? String,
         key: action2.set,
         stateVar,
         options: [...domain2.members],
@@ -84623,6 +84673,7 @@ function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, c
       const domain2 = resolveOptionDomain(action2.from, perConfigDomains);
       return {
         kind: "persist-option",
+        spell: actionValueSpelling("persist", action2.persist) ?? String,
         key: action2.persist,
         layer,
         stateVar,
@@ -84806,7 +84857,7 @@ function realize(c, display, boundValue, binding, sessionId2) {
       };
     }
     case "set-option": {
-      const value = boundValue ?? display;
+      const value = c.spell(boundValue ?? display);
       const current = readVar(store, c.stateVar);
       return {
         effects: [{ verb: VERB_SET_STATE, args: [sessionId2, c.key, value] }],
@@ -84907,7 +84958,7 @@ function realize(c, display, boundValue, binding, sessionId2) {
       };
     }
     case "persist-option": {
-      const value = boundValue ?? display;
+      const value = c.spell(boundValue ?? display);
       const current = readVar(store, c.stateVar);
       return {
         effects: [
@@ -88248,9 +88299,6 @@ init_globals();
 // src/daemon/foundations/validator-registry.ts
 init_globals();
 var INT_RE = /^-?\d+$/;
-function effectParser(scope) {
-  return scope === "placement" ? placementEffect : (raw) => namedEffect(raw)?.value ?? null;
-}
 function makeAllowListValidator(allowed, label2, wire = "set-state") {
   const refused2 = allowed.filter((option) => clickValue.parse(option) === null);
   if (refused2.length)
@@ -88298,15 +88346,23 @@ function mergeKeySpecs(key, specs, noun = "state") {
   const allowed = specs.flatMap(
     (s) => s.kind === "allow-list" ? s.allowed : []
   );
-  const effect = specs.find((s) => s.kind === "effects");
-  if (effect !== void 0) {
-    const parse3 = effectParser(effect.scope);
-    if (hasInt || ranges.length || allowed.some((name) => parse3(name) === null)) {
+  const parsed2 = specs.find((s) => s.kind === "domain");
+  if (parsed2 !== void 0) {
+    const { domain: domain2 } = parsed2;
+    if (hasInt || ranges.length || specs.some((s) => s.kind === "domain" && s.domain.parse !== domain2.parse)) {
       throw new Error(
-        `${noun} action table: key "${key}" toggles effects and also writes outside the effect domain`
+        `${noun} action table: key "${key}" is declared with incompatible value domains`
       );
     }
-    return effect;
+    const outside = allowed.find(
+      (value) => clickValue.parse(value) === null || domain2.parse(value) === null
+    );
+    if (outside !== void 0) {
+      throw new Error(
+        `${noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain2.description})`
+      );
+    }
+    return parsed2;
   }
   if (ranges.length === 0 && !hasInt) {
     return { kind: "allow-list", allowed: [...new Set(allowed)] };
@@ -88342,11 +88398,14 @@ function wireForNoun(noun) {
   return noun === "config" ? "set-config" : "set-state";
 }
 function validatorForSpec(key, spec, noun) {
-  if (spec.kind === "effects") {
-    const parse3 = effectParser(spec.scope);
+  if (spec.kind === "domain") {
+    const { parse: parse3, description } = spec.domain;
     return (raw) => {
       const value = parse3(raw);
-      return value === null ? { ok: false, reason: `unknown effect selection "${raw}" for ${key}` } : { ok: true, value };
+      return value === null ? {
+        ok: false,
+        reason: `${noun} "${key}" expects ${description}, got ${JSON.stringify(raw)}`
+      } : { ok: true, value };
     };
   }
   if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
@@ -88377,7 +88436,7 @@ function createGate(baseline, daemonWide, derived3, noun) {
   const domain2 = {
     int: "a paged cursor (int)",
     range: "a bounded value (range)",
-    effects: "an effect selection"
+    domain: "a parsed value domain"
   };
   for (const { key, spec } of derived3) {
     if (daemonKeys.has(key) && spec.kind !== "allow-list") {
@@ -88610,7 +88669,9 @@ function actionKeySpecs2(a, perConfigDomains, config) {
   if ("toggleEffect" in a) {
     const scope = effectScopeOf(settingTable(config).rows.get(a.set));
     if (scope === void 0) throw new Error(`no effect setting at "${a.set}"`);
-    return [{ key: a.set, spec: { kind: "effects", scope } }];
+    return [
+      { key: a.set, spec: { kind: "domain", domain: EFFECT_DOMAIN[scope] } }
+    ];
   }
   if ("int" in a) {
     return [{ key: a.set, spec: { kind: "int" } }];
@@ -94296,11 +94357,15 @@ var stepState = (args, ctx) => {
   );
 };
 var toggleEffectMember = (args, ctx) => {
-  const [key = "", loop, ruleSeed = ""] = args;
+  const [key, loop, ruleSeed] = args;
+  if (!key || ruleSeed === void 0 || args.length !== 3)
+    throw new BadVerbArgs(
+      "toggle-effect: expected a setting key, loop and rule seed"
+    );
   const config = sessionConfig(ctx);
   const row = settingTable(config).rows.get(key);
   const member = LOOP_NAMES.find((name) => name === loop);
-  if (effectScopeOf(row) === void 0 || member === void 0 || args.length !== 3)
+  if (effectScopeOf(row) === void 0 || member === void 0)
     throw new BadVerbArgs(
       `toggle-effect: expected an effect setting and a loop, got "${key}" and "${loop}"`
     );
@@ -94596,7 +94661,9 @@ function landStateWrites(writes2, ctx) {
 }
 function declaredName(file, text6, key) {
   const declared = readDeclared(file, text6, key);
-  return declared.kind === "text" ? declared.value : void 0;
+  if (declared.kind !== "text") return void 0;
+  const spell2 = actionValueSpelling("persist", key);
+  return spell2 ? spell2(declared.value) : declared.value;
 }
 var ringConfig = (args, ctx) => {
   const {
