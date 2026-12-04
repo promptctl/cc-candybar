@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "25dd8845a91b7999e2ef8b10abc901bc452cfc13",
-      "timestamp": "2026-12-04T11:21:45.943Z",
+      "sha": "a862836e1be745d1e10b3efe732458d223cca984",
+      "timestamp": "2026-12-04T11:25:51.750Z",
       "commits": [
         {
-          "sha": "25dd8845a91b7999e2ef8b10abc901bc452cfc13",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T04:20:29-07:00",
-          "message": "feat: compose captured templates as native rich text (#1029)\n\n* feat: compose captured templates as native rich text\n\nUse the go-template-js 0.14 output composer so capture, trimming and replay preserve rich-js ranges and typed actions. Remove the terminal-string transport and draw-local link seed. Keep older recordings readable and the recorded-zone datetime adapter intact.\n\n* fix: retain terminal formatting on source string input"
+          "sha": "a862836e1be745d1e10b3efe732458d223cca984",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-04T11:24:41Z",
+          "message": "chore(release): set `package.json` to 1.250.0\n\n## [1.250.0](https://github.com/promptctl/cc-candybar/compare/v1.249.0...v1.250.0) (2026-12-04)\n\n### Features\n\n* compose captured templates as native rich text ([#1029](https://github.com/promptctl/cc-candybar/issues/1029)) ([25dd884](https://github.com/promptctl/cc-candybar/commit/25dd8845a91b7999e2ef8b10abc901bc452cfc13))\n"
         }
       ]
     }
