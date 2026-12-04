@@ -227,6 +227,46 @@ describe("a placement's effect setting", () => {
     }
   });
 
+  test("turning off an inherited wheel preserves the placement's running shimmer", () => {
+    const global = toggleEffect("wheel", "shimmer");
+    const bar = renderer(PLAIN);
+    const detached = renderer(row('{ seg: "middle", settings: { effect: "shimmer" } }'));
+    const newcomer = renderer(row('{ seg: "middle", id: "new", settings: { effect: "shimmer" } }'));
+    const middle = (frame: Frame) => {
+      const { runs } = frame.rows.find(({ runs }) => plainOf(runs).includes("MIDDLE"))!;
+      const { from, to } = middleColumns(runs);
+      return screenCells(runs).slice(from + 1, to - 1);
+    };
+    try {
+      const active = new SessionEffects<RenderedLine>("s");
+      const solo = new SessionEffects<RenderedLine>("s");
+      bar.render(global, at(0), active);
+      const resting = middle(bar.render("shimmer", at(0), solo));
+      let swept = false;
+      for (const offset of INSTANTS) {
+        const t = 30 + offset;
+        const cells = middle(detached.render(global, at(t), active));
+        expect(active.lastFrame().own).toEqual([
+          { placement: "middle", effect: "shimmer", loopTimes: [t] },
+        ]);
+        expect(cells).toEqual(middle(bar.render("shimmer", at(t), solo)));
+        if (cells.some((cell, index) => cell !== resting[index])) swept = true;
+      }
+      expect(swept).toBe(true);
+
+      // The same explicit selection on a placement that has never followed
+      // the bar starts its own loop when it first appears.
+      newcomer.render(global, at(350), active);
+      expect(active.lastFrame().own).toEqual([
+        { placement: "new", effect: "shimmer", loopTimes: [0] },
+      ]);
+    } finally {
+      bar.dispose();
+      detached.dispose();
+      newcomer.dispose();
+    }
+  });
+
   test("none stands a placement still on a moving bar", () => {
     const still = renderer(row(`{ seg: "middle", settings: { effect: "none" } }`));
     try {

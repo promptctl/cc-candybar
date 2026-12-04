@@ -11,7 +11,6 @@
 // helpers — nothing about menus, presets or edit chrome — so both callers
 // depend down onto it.
 
-import { SETTINGS } from "./setting-projections.js";
 import type { ActionDecl } from "./action.js";
 import {
   DISCLOSURE_CLOSED,
@@ -39,7 +38,7 @@ import {
 } from "./option-domain.js";
 import {
   BOOLEAN_MEMBERS,
-  EFFECT_DESCRIPTION,
+  EFFECT_DOMAIN,
   EFFECT_FLOOR,
   FOLLOW_BAR,
   oneOf,
@@ -102,7 +101,7 @@ export function describeControlDomain(
   listing: (members: readonly string[]) => string = oneOf,
 ): string {
   if (domain === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("effects" in domain) return EFFECT_DESCRIPTION[domain.effects];
+  if ("effects" in domain) return EFFECT_DOMAIN[domain.effects].description;
   if (!("min" in domain)) {
     const { members } = resolveOptionDomain(
       optionsOf(domain),
@@ -146,6 +145,7 @@ export function settingControl(
   readVar: string,
   name: string,
   listKey: string,
+  inheritedEffectVar: string = readVar,
 ): Affordance {
   const label = escapeTemplateLiteral(decl.label);
   const { domain } = decl;
@@ -186,7 +186,7 @@ export function settingControl(
       list: {
         ref,
         rows: [
-          `{{ $checks := effectChecks .${readVar} .${SETTINGS.effect.effectiveVar} }}` +
+          `{{ $checks := effectChecks .${readVar} .${inheritedEffectVar} }}` +
             boxes.join(" ") +
             `{{ range $checks.loops }} {{ action "${name}" .label .name }}{{ end }}`,
         ],

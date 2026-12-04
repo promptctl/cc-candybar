@@ -19,7 +19,7 @@ import {
   type SettingValue,
 } from "../dsl-types.js";
 import {
-  EFFECT_DESCRIPTION,
+  EFFECT_DOMAIN,
   EFFECT_SPELLING,
   FOLLOW_BAR,
   placementEffect,
@@ -313,6 +313,8 @@ export function placementSettingsSpec(): FieldSpec<
       properties: {
         [EFFECT_SETTING]: {
           type: "string",
+          description: `Use ${EFFECT_DOMAIN.placement.description}.`,
+          examples: [FOLLOW_BAR, "wheel+shimmer"],
           anyOf: [{ const: FOLLOW_BAR }, { pattern: EFFECT_SPELLING.source }],
         },
       },
@@ -339,7 +341,7 @@ export function placementSettingsSpec(): FieldSpec<
             issue(
               ctx,
               `${at}.${name}`,
-              `a placement's effect must be ${EFFECT_DESCRIPTION.placement}, got ${describeValue(value)}`,
+              `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue(value)}`,
             );
         } else if (isSettingValue(value)) out[name] = value;
         else

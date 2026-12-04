@@ -18,6 +18,8 @@
 // authors it.
 
 import type { Globals } from "../dsl-types.js";
+import { SETTINGS } from "../setting-projections.js";
+import { EFFECT_DOMAIN } from "../../themes/policy.js";
 import {
   liftToFile,
   THEME_DEFAULT_FIELDS,
@@ -179,6 +181,25 @@ export function persistedValueOf(target: ValueTarget, raw: string): FileValue {
     ? { value: raw }
     : liftToFile(target.field, raw);
 }
+
+// [LAW:one-source-of-truth] An action's declared choices, its template-bound
+// values and its click gate compare the same effect spelling. Other destinations
+// own their words verbatim; their words may happen to name loops as well.
+export function actionValueSpelling(
+  write: "set" | "persist",
+  key: string,
+): ((value: string) => string) | undefined {
+  if (write === "set")
+    return key === SETTINGS.effect.sessionKey ? effectSpelling : undefined;
+  const target = parsePersistTarget(key);
+  return target &&
+    "field" in target &&
+    target.field === SETTINGS.effect.configKey
+    ? effectSpelling
+    : undefined;
+}
+const effectSpelling = (value: string) =>
+  EFFECT_DOMAIN.global.parse(value) ?? value;
 
 // Whether the file holds an integer at a target, which is all a stepper writes.
 export function holdsInteger(target: ValueTarget): boolean {

@@ -35,7 +35,7 @@ import {
   oneOf,
   parseSessionBoolean,
   parseSessionInt,
-  EFFECT_DESCRIPTION,
+  EFFECT_DOMAIN,
   placementEffect,
 } from "../themes/policy.js";
 
@@ -1118,7 +1118,7 @@ export function parseSettingSpelling(
 export function describeSettingDomain(decl: SettingDecl): string {
   const { domain } = decl;
   if (domain === "bool") return "true or false";
-  if (domain === "effects") return EFFECT_DESCRIPTION.placement;
+  if (domain === "effects") return EFFECT_DOMAIN.placement.description;
   if (domain === "theme") {
     return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
   }

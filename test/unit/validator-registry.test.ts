@@ -82,6 +82,64 @@ describe("two configs declaring one key", () => {
 });
 
 describe("one config's own contributions", () => {
+  test("one parser gates repeated declarations and every compatible list member", () => {
+    const parse = (raw: string) => (raw.toLowerCase() === "red" ? "red" : null);
+    const parsed = {
+      kind: "domain",
+      domain: { parse, description: "red" },
+    } as const;
+    const gate = keyspace().gateFor(
+      declares(
+        { key: "color", spec: parsed },
+        { key: "color", spec: { kind: "allow-list", allowed: ["RED"] } },
+        { key: "color", spec: parsed },
+      ),
+    );
+    expect(gate.validate("color", "Red")).toEqual({ ok: true, value: "red" });
+    expect(gate.validate("color", "blue").ok).toBe(false);
+    expect(() =>
+      keyspace().gateFor(
+        declares(
+          { key: "color", spec: parsed },
+          {
+            key: "color",
+            spec: { kind: "allow-list", allowed: ["RED", "blue"] },
+          },
+        ),
+      ),
+    ).toThrow(/"blue" outside its domain/);
+  });
+
+  test("different parsers and integer declarations cannot share a parsed key in either order", () => {
+    const parsed = {
+      kind: "domain",
+      domain: { parse: (raw: string) => raw, description: "a word" },
+    } as const;
+    const others: KeySpecContribution["spec"][] = [
+      {
+        kind: "domain",
+        domain: {
+          parse: (raw) => raw.toLowerCase(),
+          description: "a lowercase word",
+        },
+      },
+      { kind: "int" },
+      { kind: "range", min: 0, max: 1 },
+    ];
+    for (const other of others) {
+      for (const pair of [
+        [parsed, other],
+        [other, parsed],
+      ]) {
+        expect(() =>
+          keyspace().gateFor(
+            declares(...pair.map((spec) => ({ key: "color", spec }))),
+          ),
+        ).toThrow(/key "color".*incompatible value domains/);
+      }
+    }
+  });
+
   test("an empty allow-list and a range coexist, gated by the range", () => {
     // Every config's settings menu makes `padding` a clearable key (an empty
     // allow-list) while a user's own `persist` stepper makes it a range.

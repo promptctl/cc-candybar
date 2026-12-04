@@ -46,6 +46,7 @@ import {
 import { presetByName, presetNames, presetRoot } from "./presets.js";
 import { perConfigDomainsFor, type ResolvedDomain } from "./option-domain.js";
 import { controlDeclOf, settingControl } from "./setting-control.js";
+import { SETTINGS } from "./setting-projections.js";
 import { presetRootKey } from "./loader/persist-target.js";
 import { escapedIdent } from "./ident.js";
 import {
@@ -419,6 +420,7 @@ function configureParts(
       variable,
       segName,
       listKey,
+      SETTINGS.effect.effectiveVar,
     );
     Object.assign(ctx.artifacts.actions, control.actions);
     Object.assign(ctx.artifacts.variables, control.variables);

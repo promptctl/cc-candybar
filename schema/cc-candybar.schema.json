@@ -19,6 +19,10 @@
         },
         "effect": {
           "type": "string",
+          "description": "Use \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle), or a template choosing a selection.",
+          "examples": [
+            "wheel+shimmer"
+          ],
           "anyOf": [
             {
               "pattern": "^(?:none|(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))*)$"
@@ -1572,6 +1576,10 @@
               },
               "effect": {
                 "type": "string",
+                "description": "Use \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle), or a template choosing a selection.",
+                "examples": [
+                  "wheel+shimmer"
+                ],
                 "anyOf": [
                   {
                     "pattern": "^(?:none|(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))*)$"
@@ -1741,6 +1749,10 @@
         },
         "effect": {
           "type": "string",
+          "description": "Use \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle), or a template choosing a selection.",
+          "examples": [
+            "wheel+shimmer"
+          ],
           "anyOf": [
             {
               "pattern": "^(?:none|(?!(?:(?:wheel|shimmer|pulse|sparkle)\\+)*((?:wheel|shimmer|pulse|sparkle))(?:\\+(?:wheel|shimmer|pulse|sparkle))*\\+\\1(?:\\+|$))(?:wheel|shimmer|pulse|sparkle)(?:\\+(?:wheel|shimmer|pulse|sparkle))*)$"
@@ -3559,6 +3571,11 @@
               "properties": {
                 "effect": {
                   "type": "string",
+                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle).",
+                  "examples": [
+                    "bar",
+                    "wheel+shimmer"
+                  ],
                   "anyOf": [
                     {
                       "const": "bar"
@@ -3676,6 +3693,11 @@
               "properties": {
                 "effect": {
                   "type": "string",
+                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\" (wheel, shimmer, pulse, sparkle).",
+                  "examples": [
+                    "bar",
+                    "wheel+shimmer"
+                  ],
                   "anyOf": [
                     {
                       "const": "bar"

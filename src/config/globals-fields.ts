@@ -31,8 +31,7 @@ import {
   ANIMATION_SPEED_NAMES,
   COLOR_COMPATIBILITIES,
   EFFECT_SPELLING,
-  EFFECT_DESCRIPTION,
-  namedEffect,
+  EFFECT_DOMAIN,
   ENDCAPS_SHAPES,
   PADDING_RANGE,
   SHADE_NAMES,
@@ -351,11 +350,11 @@ const paletteOrRuleSpec: FieldSpec<string> = {
 function effectFileValue(raw: unknown): FileValue<string> {
   if (typeof raw === "string") {
     if (isExpression(raw)) return { value: raw };
-    const selected = namedEffect(raw);
-    if (selected !== null) return { value: selected.value };
+    const value = EFFECT_DOMAIN.global.parse(raw);
+    if (value !== null) return { value };
   }
   return {
-    reason: `must be ${EFFECT_DESCRIPTION.global} or a template, got ${describeValue(raw)}`,
+    reason: `must be ${EFFECT_DOMAIN.global.description} or a template, got ${describeValue(raw)}`,
   };
 }
 const effectOrRuleSpec: SelectionSpec = {
@@ -363,6 +362,8 @@ const effectOrRuleSpec: SelectionSpec = {
   required: false,
   json: {
     type: "string",
+    description: `Use ${EFFECT_DOMAIN.global.description}, or a template choosing a selection.`,
+    examples: ["wheel+shimmer"],
     anyOf: [{ pattern: EFFECT_SPELLING.source }, { pattern: "\\{\\{" }],
   },
   parse: (ctx, path, field, raw) => {

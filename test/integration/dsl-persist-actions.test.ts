@@ -738,6 +738,22 @@ describe("persist action click → the config file", () => {
     return landed;
   };
 
+  test("a durable effect cycle steps from either order already written in its layer", async () => {
+    const source = `{
+      globals: { effect: 'none' },
+      actions: { step: { persist: 'effect', cycle: ['none', 'shimmer+wheel', 'wheel'] } },
+      segments: { bar: { template: '{{ action "step" "Step" }}' } },
+      root: 'bar',
+    }`;
+    const { render, click } = buildPersistRuntime(source);
+    const url = ownUrls(render())[0]!;
+    durable.write(source.replace("effect: 'none'", "effect: 'shimmer+wheel'"));
+    await click(url);
+    expect(globalsInFile().effect).toBe("wheel");
+    await click(url);
+    expect(globalsInFile().effect).toBe("none");
+  });
+
   test("a persist-cycle link clicked five times with no redraw steps five times through its members", async () => {
     const { render, click } = buildPersistRuntime(SRC3);
     const url = ownUrls(render())[0]!;

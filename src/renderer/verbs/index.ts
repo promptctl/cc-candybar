@@ -124,6 +124,7 @@ import {
   themeDefaultSave,
 } from "../setting-drafts";
 import { SETTINGS } from "../../config/setting-projections";
+import { actionValueSpelling } from "../../config/loader/persist-target";
 import {
   FOLLOW_BAR,
   LOOP_NAMES,
@@ -522,15 +523,15 @@ const stepState: VerbHandler = (args, ctx) => {
 // A placement following the bar starts with the global selection. A ruled
 // global with no named pick starts with the decision the user saw.
 const toggleEffectMember: VerbHandler = (args, ctx) => {
-  const [key = "", loop, ruleSeed = ""] = args;
+  const [key, loop, ruleSeed] = args;
+  if (!key || ruleSeed === undefined || args.length !== 3)
+    throw new BadVerbArgs(
+      "toggle-effect: expected a setting key, loop and rule seed",
+    );
   const config = sessionConfig(ctx);
   const row = settingTable(config).rows.get(key);
   const member = LOOP_NAMES.find((name) => name === loop);
-  if (
-    effectScopeOf(row) === undefined ||
-    member === undefined ||
-    args.length !== 3
-  )
+  if (effectScopeOf(row) === undefined || member === undefined)
     throw new BadVerbArgs(
       `toggle-effect: expected an effect setting and a loop, got "${key}" and "${loop}"`,
     );
@@ -1064,7 +1065,9 @@ function declaredName(
   key: string,
 ): string | undefined {
   const declared = readDeclared(file, text, key);
-  return declared.kind === "text" ? declared.value : undefined;
+  if (declared.kind !== "text") return undefined;
+  const spell = actionValueSpelling("persist", key);
+  return spell ? spell(declared.value) : declared.value;
 }
 
 // `persist`'s twin of a ring-state step: the option lands in the layer's file

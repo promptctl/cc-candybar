@@ -528,6 +528,7 @@ describe("ccCandybarFuncs registry", () => {
       // here and not with the palette readers because it needs no palette.
       "cascade",
       "dirname",
+      "effectChecks",
       "endcaps",
       "int",
       "sparkline",

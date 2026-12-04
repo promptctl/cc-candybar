@@ -49,6 +49,7 @@ import {
   EXPRESSION_SLOT_OF_KEY,
   SETTINGS,
 } from "../config/setting-projections.js";
+import { actionValueSpelling } from "../config/loader/persist-target.js";
 import type { ExpressionSlot } from "../themes/policy.js";
 import { encodeLayoutOp, type LayoutOp } from "../config/layout-ops.js";
 import type { Decor } from "../themes/decor.js";
@@ -115,6 +116,7 @@ type CompiledActionShape =
     }
   | {
       readonly kind: "set-option";
+      readonly spell: (value: string) => string;
       readonly key: string;
       readonly stateVar: string;
       // The resolved option domain. Stored at compile so a picker can iterate it
@@ -187,6 +189,7 @@ type CompiledActionShape =
     }
   | {
       readonly kind: "persist-option";
+      readonly spell: (value: string) => string;
       readonly key: string;
       readonly layer: LayerRole;
       readonly stateVar: string;
@@ -530,6 +533,7 @@ function compileAction(
       const domain = resolveOptionDomain(action.from, perConfigDomains);
       return {
         kind: "set-option",
+        spell: actionValueSpelling("set", action.set) ?? String,
         key: action.set,
         stateVar,
         options: [...domain.members],
@@ -575,6 +579,7 @@ function compileAction(
       const domain = resolveOptionDomain(action.from, perConfigDomains);
       return {
         kind: "persist-option",
+        spell: actionValueSpelling("persist", action.persist) ?? String,
         key: action.persist,
         layer,
         stateVar,
@@ -851,7 +856,7 @@ export function realize(
       };
     }
     case "set-option": {
-      const value = boundValue ?? display;
+      const value = c.spell(boundValue ?? display);
       const current = readVar(store, c.stateVar);
       return {
         effects: [{ verb: VERB_SET_STATE, args: [sessionId, c.key, value] }],
@@ -969,7 +974,7 @@ export function realize(
       };
     }
     case "persist-option": {
-      const value = boundValue ?? display;
+      const value = c.spell(boundValue ?? display);
       const current = readVar(store, c.stateVar);
       return {
         effects: [

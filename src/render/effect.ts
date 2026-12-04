@@ -152,11 +152,18 @@ export type MenuFlash = null | {
   readonly text: ColorRgba;
 };
 
+// [LAW:types-are-the-program] Whose effect a part of a row is: the bar's, or
+// the placement's of that id. The bar's is a symbol, which no placement id can
+// equal — a placement is free to be named `bar`.
+const BAR_SCOPE = Symbol("bar");
+type Scope = typeof BAR_SCOPE | string;
+
 // [LAW:no-ambient-temporal-coupling] Each loop keeps the instant it began on
 // the session clock while other loops join or leave its selection.
 interface LoopStart {
   readonly name: LoopName;
   readonly since: AnimationTime;
+  readonly origin: Scope;
 }
 
 interface InForce {
@@ -167,6 +174,7 @@ interface InForce {
 function selected(
   name: EffectName,
   at: AnimationTime,
+  origin: Scope,
   last: InForce | null | undefined,
 ): InForce {
   if (last?.name === name) return last;
@@ -177,6 +185,7 @@ function selected(
         last?.loops.find((active) => active.name === loop) ?? {
           name: loop,
           since: at,
+          origin,
         },
     ),
   };
@@ -267,12 +276,6 @@ interface Placed<Line> {
   readonly passage: Passage | null;
 }
 
-// [LAW:types-are-the-program] Whose effect a part of a row is: the bar's, or
-// the placement's of that id. The bar's is a symbol, which no placement id can
-// equal — a placement is free to be named `bar`.
-const BAR_SCOPE = Symbol("bar");
-type Scope = typeof BAR_SCOPE | string;
-
 // Which effect of a row a cell is drawn under, and on which clock.
 interface Part {
   // What the row's made effect is kept under, so every cell following the bar
@@ -281,6 +284,15 @@ interface Part {
   readonly selection: InForce;
   // The items it is confined to, or none: the whole row.
   readonly owners: readonly RichText[] | undefined;
+}
+
+type MovingPart = Part & {
+  readonly selection: InForce & {
+    readonly loops: readonly [LoopStart, ...LoopStart[]];
+  };
+};
+function isMoving(part: Part): part is MovingPart {
+  return part.selection.loops.length > 0;
 }
 
 // [LAW:one-type-per-behavior] Fold the row's scopes, transitions and closing
@@ -399,9 +411,9 @@ export interface SessionMotion {
   // never its reading, so no loop jumps phase. The host clock itself before
   // the session's first frame.
   readonly anchor: Timeline;
-  // The selection and loop starts of each placement with its own selection.
-  // A placement that disappears drops its starts; its loops begin again when
-  // it returns.
+  // Placements that followed the moving bar share its InForce by reference.
+  // Keeping that membership lets a placement detach with the loops it wore.
+  // A placement absent from the last draw has no loops to carry forward.
   readonly placements: ReadonlyMap<string, InForce>;
   // The effects made for the rows the latest frame drew, by row and scope (the
   // bar's, or one placement's), with the loop starts each was made for. Each frame
@@ -500,7 +512,7 @@ export class SessionEffects<Line> {
     const onSession = (t: number): Timeline =>
       Timeline.seek(clock.timeline, clock.wall, t);
     const { kept } = this;
-    const inForce = selected(name, at, kept.inForce);
+    const inForce = selected(name, at, BAR_SCOPE, kept.inForce);
     const bar: Omit<Part, "owners"> = { scope: BAR_SCOPE, selection: inForce };
     const knownPlacements = kept.placements;
     const placements = new Map<string, InForce>();
@@ -631,13 +643,21 @@ export class SessionEffects<Line> {
     ): Omit<Part, "owners"> => {
       let selection = placements.get(placement);
       if (selection === undefined) {
-        selection = selected(name, at, knownPlacements.get(placement));
+        selection = selected(
+          name,
+          at,
+          placement,
+          knownPlacements.get(placement),
+        );
         placements.set(placement, selection);
         own.push({ placement, ...selectionFrame(selection, at) });
       }
       return { scope: placement, selection };
     };
-    const effectOf = (rowKey: string, { scope, selection }: Part): Effect => {
+    const effectOf = (
+      rowKey: string,
+      { scope, selection }: MovingPart,
+    ): Effect => {
       const row = made.get(rowKey) ?? new Map<Scope, RowEffect>();
       made.set(rowKey, row);
       const current = row.get(scope);
@@ -649,26 +669,33 @@ export class SessionEffects<Line> {
         return last.effect;
       }
 
-      // [LAW:one-source-of-truth] Global loops take their noise offset from
-      // the row, so a neighbour choosing its own loops leaves the global
-      // pattern in place. A placement's pattern also follows its own id.
-      const z =
-        noiseOffset(scope === BAR_SCOPE ? rowKey : `${rowKey}@${scope}`) *
-        NOISE_DEPTH;
       const layers = new Map<LoopStart, Effect>();
-      for (const start of selection.loops) {
-        let layer = last?.layers.get(start);
+      const paint = (start: LoopStart): Effect => {
+        // [LAW:one-source-of-truth] A loop's origin chooses its noise: the
+        // row for a global loop, the row and id for a placement's own. A
+        // placement detaching from the bar keeps its surviving loops' pattern
+        // as well as their phase, even on a row that must make them afresh.
+        let layer =
+          last?.layers.get(start) ??
+          known.get(rowKey)?.get(start.origin)?.layers.get(start);
         if (layer === undefined) {
-          const loop = EFFECT_CATALOGUE.loops[start.name]({ z });
+          const element =
+            start.origin === BAR_SCOPE ? rowKey : `${rowKey}@${start.origin}`;
+          const loop = EFFECT_CATALOGUE.loops[start.name]({
+            z: noiseOffset(element) * NOISE_DEPTH,
+          });
           const timeline = Timeline.play(start.since);
           layer = (drawn) => Timeline.run(timeline, loop(drawn));
         }
         layers.set(start, layer);
-      }
+        return layer;
+      };
       // [LAW:composability] Compose on the session clock in catalogue paint
       // order. Only overlapping paints need rich-js's combined contrast floor.
-      const paints = [...layers.values()];
-      const effect = paints.length === 1 ? paints[0]! : layered(...paints);
+      const [first, ...others] = selection.loops;
+      const base = paint(first);
+      const effect =
+        others.length === 0 ? base : layered(base, ...others.map(paint));
       frame.made++;
       row.set(scope, { selection, layers, effect });
       return effect;
@@ -747,16 +774,20 @@ export class SessionEffects<Line> {
       // the bar's confined to every item following it; with no item wearing
       // its own, everywhere else is the whole row, and the bar's needs no
       // confining.
-      const parts: readonly Part[] = items.some(
-        (i) => i.placement.effect !== FOLLOW_BAR,
-      )
+      let hasOwn = false;
+      for (const { placement } of items) {
+        if (placement.effect !== FOLLOW_BAR) hasOwn = true;
+        else if (inForce.loops.length > 0)
+          placements.set(placement.id, inForce);
+      }
+      const parts: readonly Part[] = hasOwn
         ? byScope(items)
         : [{ ...bar, owners: undefined }];
       // `none` is the floor of the effect domain and has no catalogue entry:
       // a part wearing it is drawn as it stands, and a row of such parts with
       // nothing passing through a transition is still — no `Effected` at all,
       // so it draws the bytes it always drew.
-      const moving = parts.filter((part) => part.selection.loops.length > 0);
+      const moving = parts.filter(isMoving);
       const passing = passagesOf(items);
       const flashed = flashing(kind);
       if (moving.length === 0 && passing.length === 0 && flashed.length === 0)

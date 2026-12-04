@@ -7,6 +7,7 @@ import {
   type ActionKey,
   type OptionDomain,
 } from "../action.js";
+import { actionValueSpelling } from "./persist-target.js";
 import { DEFAULT_WRITE_LAYER, type LayerChoice } from "../layer-role.js";
 import {
   gestureBindingSpellings,
@@ -665,6 +666,29 @@ const registry = {
 } satisfies Record<ActionKey, Family>;
 const keys = Object.keys(registry) as ActionKey[];
 
+// [LAW:parse-dont-validate] Parse option spellings before the source fields
+// check uniqueness. A cycle cannot have two positions for the same selection.
+function actionSource(
+  write: "set" | "persist",
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const key = raw[write];
+  if (typeof key !== "string") return raw;
+  const spell = actionValueSpelling(write, key);
+  if (spell === undefined) return raw;
+  if (typeof raw.to === "string") return { ...raw, to: spell(raw.to) };
+  const memberField = Array.isArray(raw.cycle) ? "cycle" : "from";
+  const members = raw[memberField];
+  return Array.isArray(members)
+    ? {
+        ...raw,
+        [memberField]: members.map((m: unknown) =>
+          typeof m === "string" ? spell(m) : m,
+        ),
+      }
+    : raw;
+}
+
 function validateActionDecl(
   ctx: ValidateCtx,
   path: string,
@@ -707,7 +731,9 @@ function validateActionDecl(
     issue(ctx, path, selected.error);
     return null;
   }
-  return selected.parse(ctx, path, raw, home);
+  const source =
+    key === "set" || key === "persist" ? actionSource(key, raw) : raw;
+  return selected.parse(ctx, path, source, home);
 }
 export function actionsJson(): JsonNode {
   return {

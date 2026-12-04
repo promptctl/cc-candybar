@@ -29,6 +29,7 @@ import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { deriveActionValidators } from "../../src/daemon/foundations/state-validators";
 import { bareGates, stateGate } from "../helpers/gates";
 import { ConfigError } from "../../src/config/dsl-loader";
+import { placementDraftKey } from "../../src/config/edit-chrome";
 import { registerOptionDomain } from "../../src/config/option-domain";
 import { effectsOf, CLICK_VERBS } from "../helpers/click";
 import { buildRig } from "../helpers/rig";
@@ -549,6 +550,32 @@ describe("2de.12 — copy / open actions derive no gate", () => {
 // ─── per-key merge: daemon-wide keys, and one config's actions ─────────────────
 
 describe("2de.12 — same-key specs merge, daemon-wide and derived", () => {
+  test("global and placement effect writes keep their own scope and canonical order", () => {
+    const config = parseAndValidate(
+      "<test>",
+      `{
+      actions: { both: { set: 'effect', to: 'shimmer+wheel' } },
+      segments: { cell: { template: 'x' } },
+      root: { seg: 'cell', id: 'example' },
+    }`,
+      ALLOWED,
+    );
+    const gate = stateGate(config);
+    const placed = placementDraftKey(
+      { preset: "default", id: "example", segment: "cell" },
+      "effect",
+    );
+    for (const key of ["effect", placed]) {
+      expect(gate.validate(key, "shimmer+wheel")).toEqual({
+        ok: true,
+        value: "wheel+shimmer",
+      });
+      expect(gate.validate(key, "wheel+wheel").ok).toBe(false);
+    }
+    expect(gate.validate("effect", "bar").ok).toBe(false);
+    expect(gate.validate(placed, "bar")).toEqual({ ok: true, value: "bar" });
+  });
+
   // `k` is a daemon-wide key here on purpose: the keyspace's `register` is the
   // subject. No config declares it, so what a config's gate says about `k` is
   // exactly what the daemon-wide registrations contribute.
