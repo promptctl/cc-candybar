@@ -4,15 +4,22 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "939647aad89c94a72fe1bfc5592c871c34968542",
-      "timestamp": "2026-12-03T06:08:54.489Z",
+      "sha": "5262da52208d68a7435dec1134298e61cc7cc60c",
+      "timestamp": "2026-12-04T11:04:19.543Z",
       "commits": [
         {
-          "sha": "939647aad89c94a72fe1bfc5592c871c34968542",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-03T06:07:38Z",
-          "message": "chore(release): set `package.json` to 1.248.1\n\n## [1.248.1](https://github.com/promptctl/cc-candybar/compare/v1.248.0...v1.248.1) (2026-12-03)\n\n### Bug Fixes\n\n* preserve styled template strings on go-template-js 0.12 ([#1028](https://github.com/promptctl/cc-candybar/issues/1028)) ([0b148cd](https://github.com/promptctl/cc-candybar/commit/0b148cd9defd4fe7d6d920558500aad3b8fdea54))\n"
+          "sha": "5262da52208d68a7435dec1134298e61cc7cc60c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T04:00:22-07:00",
+          "message": "fix: preserve the active theme when saving a preset\n"
+        },
+        {
+          "sha": "017ba2f780a8ea60a995413105e39aba1775b261",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-04T03:56:37-07:00",
+          "message": "feat: focus Arrange on segment editing and preserve the active end caps\n"
         }
       ]
     }

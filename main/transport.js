@@ -64596,7 +64596,9 @@ var BACK_STEP = `${BACK_ACTION}.step`;
 var BACK_COUNT = `${SETTINGS_NS}navigation.back`;
 var BACK_SEG = BACK_ACTION;
 var BACK_GLYPH = "\u25C1";
+var MENU_CONTROL_STYLE = { bg: "panel", fg: "foreground" };
 var BACK_CELL = {
+  ...MENU_CONTROL_STYLE,
   template: `{{ if gt .${BACK_COUNT} 0 }}{{ action "${BACK_ACTION}" "${BACK_GLYPH}" }}{{ else }}{{ fg (${QUIET_TEXT}) "${BACK_GLYPH}" }}{{ end }}`
 };
 var REDO_ACTION = `${SETTINGS_NS}redo`;
@@ -64660,6 +64662,7 @@ var laneReadout = (lane) => {
   );
 };
 var DIAGNOSTICS_INDICATOR = `{{ if .diagnostics.label }} {{ bg .diagnostics.bg (fg .diagnostics.fg (action "${DIAGNOSTICS_VIEWING}" .diagnostics.label .diagnostics.open)) }}{{ end }}`;
+var OUTSIDE_ARRANGE = `{{ not ${disclosureTerm(EDIT_MODE_REF)} }}`;
 var FPS_SEG = `${SETTINGS_NS}fps`;
 var CLICK_MODE_CYCLE = `${CLICK_MODE_KEY}.cycle`;
 var CLICK_MODE_TOGGLE = `${CLICK_MODE_KEY}.toggle`;
@@ -64672,7 +64675,7 @@ var SURFACE_HAS = (gesture) => `(has ${templateLiteral(gesture)} (splitList " " 
 var MODE_GESTURES = CLICK_MODES.filter((m) => m !== DEFAULT_CLICK_MODE).map(
   (m) => MODE_GESTURE[m]
 );
-var CLICK_MODE_WHEN = `{{ not (and ${MODE_GESTURES.map(SURFACE_HAS).join(" ")}) }}`;
+var CLICK_MODE_WHEN = `{{ and (not (and ${MODE_GESTURES.map(SURFACE_HAS).join(" ")})) (or (not ${disclosureTerm(EDIT_MODE_REF)}) (ne .${CLICK_MODE_KEY} "${DEFAULT_CLICK_MODE}")) }}`;
 var worksInEveryMode = (action2) => ({
   on: Object.fromEntries(MODE_GESTURES.map((gesture) => [gesture, action2]))
 });
@@ -64751,24 +64754,31 @@ var SAVE_TARGETS = LAYER_ROLES.map(
   (role) => `{{ if .${layerVar(role)} }} {{ action "${SAVE_SEG}" "${role}" "${role}" }}{{ end }}`
 ).join("");
 var SAVE_BODY = `{{ if ${HAS_OTHER_LAYER} }}{{ ${SAVE_LABEL} }}:${SAVE_TARGETS}{{ else if ${USER_LAYER_WRITABLE} }}{{ action "${SAVE_SEG}" ${SAVE_LABEL} "${DEFAULT_WRITE_LAYER}" }}{{ end }}`;
+var HISTORY_PARTS = [
+  counted("history.undo", `{{ action "${UNDO_ACTION}" "\u21B6" }}`),
+  counted("history.redo", `{{ action "${REDO_ACTION}" "\u21B7" }}`)
+];
+var ARRANGE_BACK_SEG = `${EDIT_NS}back`;
+var ARRANGE_ISSUES_SEG = `${EDIT_NS}issues`;
+var HISTORY_SEG = `${EDIT_NS}history`;
 var SAVE_PARTS = [
   {
     body: SAVE_BODY,
     shown: `(and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER})`
   },
-  counted("history.undo", `{{ action "${UNDO_ACTION}" "\u21B6" }}`),
-  counted("history.redo", `{{ action "${REDO_ACTION}" "\u21B7" }}`),
+  ...HISTORY_PARTS,
   {
     body: RESET_ALL.template,
     shown: `(and ${USER_LAYER_WRITABLE} (or ${anyResettable(CONTROLS)} ${RESET_ALL.armed}))`
   }
 ];
-var SAVE_CELL = {
-  when: `{{ or ${SAVE_PARTS.map((p2) => p2.shown).join(" ")} }}`,
-  template: `{{ $sep := "" }}` + SAVE_PARTS.map(
+var controlParts = (parts) => ({
+  ...MENU_CONTROL_STYLE,
+  when: `{{ or ${parts.map((p2) => p2.shown).join(" ")} }}`,
+  template: `{{ $sep := "" }}` + parts.map(
     (p2) => `{{ if ${p2.shown} }}{{ $sep }}${p2.body}{{ $sep = " " }}{{ end }}`
   ).join("")
-};
+});
 var CONFIRMS = [
   { step: RESET_ALL, place: "door" },
   { step: COMMANDS2, place: "session" }
@@ -65003,9 +65013,10 @@ function settingsArtifacts(doorGlyph) {
       // red on every theme. Closed,
       // the author's glyph keeps the cell's own text.
       [SETTINGS_ANCHOR]: {
+        when: OUTSIDE_ARRANGE,
         template: `{{ $door := ${disclosureTriggerCall(SETTINGS_ANCHOR, templateLiteral(doorGlyph), templateLiteral(DOOR_CLOSE_GLYPH))} }}{{ if ${disclosureTerm(SETTINGS_REF)} }}{{ fg (errorRedOn (bgOf)) $door }}{{ else }}{{ $door }}{{ end }}` + DIAGNOSTICS_INDICATOR
       },
-      [FPS_SEG]: { template: FRAME_RATE },
+      [FPS_SEG]: { template: FRAME_RATE, when: OUTSIDE_ARRANGE },
       [CLICK_MODE_KEY]: {
         template: `{{ action "${CLICK_MODE_TOGGLE}" ${CLICK_MODES.map((m) => templateLiteral(CLICK_MODE_GLYPHS[m])).join(" ")} }}`,
         when: CLICK_MODE_WHEN
@@ -65018,17 +65029,21 @@ function settingsArtifacts(doorGlyph) {
         when: AUTOCOMPACT.when
       },
       [BACK_SEG]: BACK_CELL,
-      [SAVE_SEG]: SAVE_CELL,
+      [ARRANGE_BACK_SEG]: { ...BACK_CELL, when: `{{ gt .${BACK_COUNT} 0 }}` },
+      [ARRANGE_ISSUES_SEG]: {
+        template: DIAGNOSTICS_INDICATOR,
+        when: '{{ ne .diagnostics.label "" }}'
+      },
+      [SAVE_SEG]: controlParts(SAVE_PARTS),
+      [HISTORY_SEG]: controlParts(HISTORY_PARTS),
       [THEME_DEFAULT_SEG]: THEME_DEFAULT_CELL,
       [PRESET_SAVE]: {
         template: `{{ action "${PRESET_SAVE}" "+ preset" }}`,
         when: `{{ ${USER_LAYER_WRITABLE} }}`
       },
       [EDIT_SEG]: {
-        // Entering or leaving edit mode is a click like every other in the
-        // menu: the menu stays as it was, so `◁ back` and the tabs stay in
-        // reach while the bar is arranged.
-        template: `{{ action "${EDIT_TOGGLE_ACTION}" "\u270E arrange" "\u270E done" }}`
+        ...MENU_CONTROL_STYLE,
+        template: `{{ action "${EDIT_TOGGLE_ACTION}" "\u270E arrange" }}`
       }
     }
   };
@@ -65077,6 +65092,7 @@ function settingsArtifacts(doorGlyph) {
     };
     const display = markedDisplay(member);
     artifacts.segments[tabSeg(member)] = {
+      ...MENU_CONTROL_STYLE,
       template: `{{ ${disclosureTriggerCall(
         tabSeg(member),
         display(label2),
@@ -65102,6 +65118,7 @@ function declareSettingControls(artifacts) {
     const resetCell = `{{ if and ${USER_LAYER_WRITABLE} .${controlResettable(c.name)} }} {{ action "${reset}" "\u21BA" }}{{ end }}`;
     Object.assign(artifacts.variables, c.control.variables);
     artifacts.segments[controlSeg(c.name)] = {
+      ...MENU_CONTROL_STYLE,
       template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}`
     };
     if (c.control.kind === "picker") {
@@ -65124,6 +65141,7 @@ function declareSettingControls(artifacts) {
       ref.member
     );
     artifacts.segments[submenuSeg(name)] = {
+      ...MENU_CONTROL_STYLE,
       template: `{{ action "${submenuToggle(name)}" ${markedDisplay(name)(SUBMENUS[name].trigger)} }}`
     };
   }
@@ -65244,7 +65262,7 @@ function resolveRef(palette, ref, role) {
 
 // src/config/edit-chrome.ts
 var EDIT_LIVE_KEY = `${EDIT_NS}live`;
-var EDIT_LIVE_DISPLAY = ["\u2610 live", "\u2611 live"];
+var EDIT_LIVE_DISPLAY = ["\u2610 Live View", "\u2611 Live View"];
 var EDIT_DONE_SEG = `${EDIT_NS}done`;
 var EDIT_CANCEL_SEG = `${EDIT_NS}cancel`;
 var EDIT_CHANGES_VAR = `${EDIT_NS}changes`;
@@ -65379,11 +65397,11 @@ function configureParts(ctx, node, decls) {
     );
     Object.assign(ctx.artifacts.actions, control2.actions);
     Object.assign(ctx.artifacts.variables, control2.variables);
-    if (control2.kind === "inline") {
-      ctx.artifacts.segments[segName] = { template: control2.template };
-      return { kind: "segment", name: segName };
-    }
-    ctx.artifacts.segments[segName] = { template: control2.template };
+    ctx.artifacts.segments[segName] = {
+      ...MENU_CONTROL_STYLE,
+      template: control2.template
+    };
+    if (control2.kind === "inline") return { kind: "segment", name: segName };
     const rows = control2.list.rows.map((template, row) => {
       const listSeg = `${segName}.list.${row}`;
       ctx.artifacts.segments[listSeg] = { template };
@@ -65588,6 +65606,7 @@ function wrapWithPresetRows(splicedRoot, presetIdent, rootKey, artifacts, lead, 
   const chromeSegName = `${EDIT_NS}${presetIdent}.customized`;
   artifacts.actions[actionName] = { reset: rootKey };
   artifacts.segments[chromeSegName] = {
+    ...MENU_CONTROL_STYLE,
     template: `{{ action "${actionName}" "\u21BA reset layout" }}`,
     when: CUSTOMIZED_BANNER_GATE
   };
@@ -65601,7 +65620,13 @@ function wrapWithPresetRows(splicedRoot, presetIdent, rootKey, artifacts, lead, 
       {
         kind: "container",
         direction: "horizontal",
-        children: [...lead, { kind: "segment", name: chromeSegName }, live]
+        when: EDIT_MODE_GATE,
+        children: [
+          ...lead,
+          { kind: "segment", name: chromeSegName },
+          live,
+          { kind: "segment", name: ARRANGE_ISSUES_SEG }
+        ]
       },
       // The `(?)`'s body drops BELOW the row the trigger rides while the
       // disclosure is open, like every other disclosure body in this codebase.
@@ -65671,6 +65696,7 @@ function synthesizeEditChrome(config) {
     EDIT_LIVE_REF.member
   );
   artifacts.segments[EDIT_LIVE_KEY] = {
+    ...MENU_CONTROL_STYLE,
     template: disclosureTrigger(EDIT_LIVE_KEY, ...EDIT_LIVE_DISPLAY),
     when: EDIT_MODE_GATE
   };
@@ -65684,17 +65710,21 @@ function synthesizeEditChrome(config) {
   };
   artifacts.actions[EDIT_DONE_SEG] = { save: true };
   artifacts.segments[EDIT_DONE_SEG] = {
+    ...MENU_CONTROL_STYLE,
     template: `{{ if ${TO_KEEP} }}{{ if ${USER_LAYER_WRITABLE} }}{{ action "${EDIT_DONE_SEG}" "\u2713 save" }}{{ end }}{{ else }}{{ action "${EDIT_DONE_SEG}" "\u2713 done" }}{{ end }}`,
     when: EDIT_MODE_GATE
   };
   artifacts.actions[EDIT_CANCEL_SEG] = { rewind: true };
   artifacts.segments[EDIT_CANCEL_SEG] = {
+    ...MENU_CONTROL_STYLE,
     template: `{{ action "${EDIT_CANCEL_SEG}" "\u21A9 cancel" }}`,
     when: `{{ and ${disclosureTerm(EDIT_MODE_REF)} ${TO_KEEP} }}`
   };
   const lead = [
     { kind: "segment", name: EDIT_DONE_SEG },
-    { kind: "segment", name: EDIT_CANCEL_SEG }
+    { kind: "segment", name: EDIT_CANCEL_SEG },
+    { kind: "segment", name: ARRANGE_BACK_SEG },
+    { kind: "segment", name: HISTORY_SEG }
   ];
   const presets = { ...config.presets };
   for (const name of presetNames(config.presets)) {
@@ -81891,21 +81921,8 @@ var RAW_DEFAULT_DSL_CONFIG = {
       globals: { padding: 0 }
     }
   },
-  // [LAW:one-source-of-truth] What edit mode LOOKS like, as config a user can
-  // retune — the whole point of candybar-settings-ui-aok.5, whose predecessor
-  // was renderer constants. Powerline chrome exists to make adjacent segments
-  // read as one continuous strip, which is precisely the wrong signal while a
-  // user is trying to see where one segment ends and the next begins; `plain`
-  // trades the caps for a visible separator between every cell.
-  //
-  // The separator is stated rather than left to the bundled `plain` joiner's
-  // glyph: this fragment layers over the user's globals, so a config that set
-  // `default_separator` for its own powerline bar would otherwise carry that
-  // choice into edit mode, where the separator is the entire affordance.
-  editGlobals: {
-    endcaps: "plain",
-    default_separator: " | "
-  },
+  // Arrange inherits the selected bar style unless the author supplies an override.
+  editGlobals: {},
   // [LAW:single-enforcer] / [LAW:one-source-of-truth] Display-formatting policy
   // for the cost/token/budget family lives here as named template helpers, each
   // DEFINED ONCE and called from every segment via `{{ template "name" .arg }}`
@@ -82289,17 +82306,20 @@ function slotsOf(config, preset) {
 }
 function presetSnapshot(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
+  const globals = presetByName(config.presets, session.preset).globals ?? {};
+  const picks = differing(
+    SETTING_ROWS.filter(([name]) => name !== "preset"),
+    session,
+    baseOf(config, sessionPick),
+    (row) => row.configKey
+  );
+  const palette = session.theme.kind === "decided" ? session.theme.name : session.theme.source;
   return {
     from: session.preset,
-    globals: presetByName(config.presets, session.preset).globals ?? {},
-    // [LAW:types-are-the-program] A preset cannot select a preset: its
-    // globals schema refuses `preset`, so the row is not offered.
-    picks: differing(
-      SETTING_ROWS.filter(([n]) => n !== "preset"),
-      session,
-      baseOf(config, sessionPick),
-      (row) => row.configKey
-    ),
+    // The writer applies explicit picks over these globals. Capture an
+    // inherited palette here, including the source of a theme rule.
+    globals: picks.some((pick2) => pick2.configKey === "palette") ? globals : { ...globals, palette },
+    picks,
     // The copy is of the preset the session is in, so a draft filed under
     // another preset is not part of it.
     placements: placementDraftsIn(config, session.preset, sessionPick)
