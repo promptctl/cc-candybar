@@ -4,15 +4,22 @@
     {
       "version": "pr-1033",
       "ref": "refs/pull/1033/merge",
-      "sha": "d1e30b18ac3c75085cb143c742c644b2b394a612",
-      "timestamp": "2026-12-05T14:03:52.345Z",
+      "sha": "14e175fe61a3750366eb12539580e4830a6e288c",
+      "timestamp": "2026-12-05T14:32:56.877Z",
       "commits": [
         {
-          "sha": "d1e30b18ac3c75085cb143c742c644b2b394a612",
+          "sha": "14e175fe61a3750366eb12539580e4830a6e288c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T14:02:38Z",
-          "message": "Merge da2ac6a440aaf1121d3a8f87f835ef998848c166 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+          "timestamp": "2026-12-05T14:31:49Z",
+          "message": "Merge 0ed161ffdbb3995476a7a9cffb8fa6419ac37eb1 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+        },
+        {
+          "sha": "0ed161ffdbb3995476a7a9cffb8fa6419ac37eb1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T07:31:38-07:00",
+          "message": "fix(renderer-wire): a run click launches only a run its bar drew\n\nThe fixed link token says a bar drew some link, not this one, and every\nrecording and capture of the terminal carries it. A run link named its own\nprogram, so whoever held one bar link could run any program under a\ndeclared run name. A run click now launches only an evaluation a frame the\nrenderer delivered for that session drew, read back from the presented\nframes the way a diagnostic's copy is; the link's own text proves nothing.\n\nAlong the same click path:\n- The tail check compares the token by its bytes, refuses each malformed\n  tail with its own reason, and spells the session as a link's arguments\n  are. One function finds where a tail begins.\n- Every refused click records the link it refused, without its tail.\n- The tail is derived once per key, not at every click and boot; a\n  renderer decides at boot whether it can draw links, and says what\n  recovers it.\n- A click follows the daemon's one routing rule for a session, now stated,\n  and the arm for a click with no renderer, which nothing reached, is gone.\n- The statusline answer is encoded before its delivery is prepared.\n- The tail's mark, separator and stripping function lose their MAC and\n  proof names in both runtimes; comments, docs and memory stop describing\n  signing.\n"
         },
         {
           "sha": "da2ac6a440aaf1121d3a8f87f835ef998848c166",

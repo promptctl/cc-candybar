@@ -66181,10 +66181,24 @@ function hrefOfDrawnLink(link) {
 function emitted(effect) {
   if ("verb" in effect) return effect;
   const { session, action: action2 } = effect;
-  return {
-    verb: VERB_RUN,
-    args: [session, action2, JSON.stringify(effect.evaluated)]
-  };
+  return { verb: VERB_RUN, args: [session, action2, evaluatedArg(effect)] };
+}
+var evaluatedArg = (run2) => JSON.stringify(run2.evaluated);
+var drawnRunKey = (action2, evaluated2) => JSON.stringify([action2, evaluated2]);
+function drawnRuns({ rows }) {
+  return new Set(
+    rows.flatMap(({ runs }) => runs.flatMap(({ link }) => effectsOfLink(link))).flatMap(
+      (effect) => "verb" in effect ? [] : [drawnRunKey(effect.action, evaluatedArg(effect))]
+    )
+  );
+}
+function effectsOfLink(link) {
+  if (link === void 0 || typeof link === "string" || link.kind !== "action")
+    return [];
+  return [
+    ...link.effects,
+    ...Object.values(link.region?.gestures ?? {}).flat()
+  ];
 }
 
 // src/render/link-style.ts
@@ -88085,6 +88099,11 @@ var PresentedFrames = class {
   copy(session, by, key) {
     return this.on(session, by)?.copies?.get(key);
   }
+  // Whether a frame either surface last delivered for the session drew the
+  // run under `key`.
+  drewRun(session, key) {
+    return SURFACES.some((by) => this.on(session, by)?.runs?.has(key) === true);
+  }
   retireView(session, targets, successor) {
     const prior = this.sessions.get(session);
     if (prior === void 0) return;
@@ -88096,7 +88115,8 @@ var PresentedFrames = class {
       surfaces[by] = {
         ...held,
         layout: null,
-        copies: successor ? held.copies : null
+        copies: successor ? held.copies : null,
+        runs: successor ? held.runs : null
       };
     }
     this.sessions.set(session, { ...prior, surfaces });
@@ -88109,7 +88129,7 @@ var PresentedFrames = class {
       ...prior,
       surfaces: {
         ...prior.surfaces,
-        [by]: { ...held, layout: null, copies: null }
+        [by]: { ...held, layout: null, copies: null, runs: null }
       }
     });
   }
@@ -90304,8 +90324,8 @@ function realize(c, display, boundValue, binding, sessionId2) {
         active: false
       };
     // [LAW:one-source-of-truth] The one evaluation of a run: here, in the
-    // draw, as copy's text is. The host signs the captured evaluation when it
-    // publishes the frame, so the click runs what the bar showed.
+    // draw, as copy's text is. Its click runs it only while a frame the
+    // renderer delivered drew it (src/render/drawn-link.ts).
     // Never "active": a run is a one-shot trigger.
     case "run": {
       const scope = buildScope(store);
@@ -95117,6 +95137,11 @@ var RenderCache = class {
   drawnCopy(sessionId2, by, key) {
     return this.presentations.copy(sessionId2, by, key);
   }
+  // Whether a frame the session's surfaces last delivered drew the run under
+  // `key` (src/render/drawn-link.ts). Reads, never opens, like drawnCopy.
+  drewRun(sessionId2, key) {
+    return this.presentations.drewRun(sessionId2, key);
+  }
   // Closing a feed retires that surface's presentation and the receipts
   // still on their way to it.
   stopDrawing(sessionId2, by) {
@@ -96629,6 +96654,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     readings
   );
   const body = panel ? standIn2(frame2, panel.rows, panel.nextChange) : frame2;
+  const runs = drawnRuns(body);
   const fx = memory.motion.frame;
   const loopTimes = (times) => times.map((t2) => t2.toFixed(3)).join("+") || "-";
   const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`).join(",") || "-";
@@ -96725,6 +96751,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
         motion: memory.motion,
         diagnostics: diagnosticsRecord,
         copies,
+        runs,
         menu: {
           tick: readings.tick,
           // [LAW:no-ambient-temporal-coupling] A click mode the user left on
@@ -97361,8 +97388,8 @@ function readClick({ link, session }, record3) {
 
 // src/click/link-tail.ts
 init_globals();
-var LINK_MAC_MARK = "#";
-var LINK_PROOF_SEPARATOR = "/";
+var LINK_TAIL_MARK = "#";
+var LINK_TAIL_SEPARATOR = "/";
 var LINK_KEY_ID_CHARS = 8;
 var LINK_KEY_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 var isLinkKeyId = (text6) => text6.length === LINK_KEY_ID_CHARS && [...text6].every((c) => LINK_KEY_ID_ALPHABET.includes(c));
@@ -97372,16 +97399,13 @@ function transitForm(link) {
     encodeURIComponent
   );
 }
-function unprovenLink(link) {
-  const mark2 = isBarLink(link) ? link.lastIndexOf(LINK_MAC_MARK) : -1;
-  return mark2 === -1 ? link : link.slice(0, mark2);
+function splitTail(link) {
+  const mark2 = isBarLink(link) ? link.lastIndexOf(LINK_TAIL_MARK) : -1;
+  return mark2 === -1 ? { href: link, tail: null } : { href: link.slice(0, mark2), tail: link.slice(mark2 + 1) };
 }
+var untailedLink = (link) => splitTail(link).href;
 function tailedLink(link, session, { id: id2, token }) {
-  return `${transitForm(link)}${LINK_MAC_MARK}${[
-    id2,
-    encodeURIComponent(JSON.stringify(session)),
-    token
-  ].join(LINK_PROOF_SEPARATOR)}`;
+  return `${transitForm(link)}${LINK_TAIL_MARK}${[id2, session, token].map(encodeURIComponent).join(LINK_TAIL_SEPARATOR)}`;
 }
 
 // src/renderer/verbs/port.ts
@@ -100345,6 +100369,10 @@ function runOf3({ action: action2, evaluated: evaluated2 }, ctx) {
       `"${action2}" is not a run action this session's config declares`
     );
   }
+  if (!ctx.drewRun(sid, drawnRunKey(action2, evaluated2)))
+    throw new BadVerbArgs(
+      `run ${action2}: the bar does not draw this run as the link names it (the link is from an older frame, or the bar never drew it), so nothing runs: click it on the bar as it is drawn now`
+    );
   const sources = ctx.sourcesFor(origin);
   return {
     kind: "run",
@@ -101117,17 +101145,18 @@ function mainRenderer(parts, stores) {
           );
         const { frame: frame2, delivery, displayedEvents, awaiting, trouble } = answerRequest(parts, current, event.context.hints, record3);
         opening2.delete(current.hookData.session_id);
+        const answer2 = drawnAnswer(
+          frame2,
+          event.context.encoding,
+          parts.tailed(event.context.hookData.session_id)
+        );
         effects.push({
           kind: "present",
           id: prepare2(delivery),
           session: event.context.hookData.session_id,
           surface: "statusline",
           request: event.id,
-          answer: drawnAnswer(
-            frame2,
-            event.context.encoding,
-            parts.tailed(event.context.hookData.session_id)
-          ),
+          answer: answer2,
           motion: frame2.motion,
           pending: frame2.pending,
           displayedEvents,
@@ -101388,6 +101417,14 @@ function closeIdleMenus2(parts, effects, busy) {
     }
   }
 }
+function tailerOf(links) {
+  if (links.kind === "ok")
+    return (session) => (href) => tailedLink(href, session, links.value);
+  const why = `no bar link can be drawn: ${links.reason}; this renderer took the daemon's link key as it started, so its links return once the daemon restarts`;
+  return () => () => {
+    throw new Error(why);
+  };
+}
 function mainRendererOf(inputs) {
   const turnLog = new TurnLog();
   return turnLog.during(() => {
@@ -101502,13 +101539,7 @@ function build(inputs, turnLog) {
     feeds,
     // Each at its place in the line that carried the boot.
     unknownBoot: unknownsIn({ boot: inputs }),
-    // [LAW:no-silent-failure] A daemon with no link key has no tail to give:
-    // a draw with a bar link fails saying why.
-    tailed: (session) => (href) => {
-      if (inputs.links.kind === "failed")
-        throw new Error(`no bar link can be drawn: ${inputs.links.reason}`);
-      return tailedLink(href, session, inputs.links.value);
-    }
+    tailed: tailerOf(inputs.links)
   };
   const verbCtx = {
     tick: () => time.tick,
@@ -101531,7 +101562,8 @@ function build(inputs, turnLog) {
     configFor: (origin, sid) => renderCache.getOrCreate(origin, sid).state.config,
     // The storage folders of the same entry `configFor` reads the config of.
     sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
-    diagnosticCopy: (sessionId2, by, key) => renderCache.drawnCopy(sessionId2, by, key)
+    diagnosticCopy: (sessionId2, by, key) => renderCache.drawnCopy(sessionId2, by, key),
+    drewRun: (sessionId2, key) => renderCache.drewRun(sessionId2, key)
   };
   return mainRenderer(
     {
@@ -103176,7 +103208,7 @@ function decodeArgs(verb, value) {
   return [decodeURIComponent(value)];
 }
 function clickOf(url) {
-  const link = parseHandlerUrl(unprovenLink(url));
+  const link = parseHandlerUrl(untailedLink(url));
   if (!link.ok) throw new Error(link.problem);
   return { verb: link.verb, value: link.value };
 }
@@ -106332,49 +106364,51 @@ function readEnvironment(req) {
 // src/daemon/click-reading.ts
 init_globals();
 function parseClick(url, own2) {
-  if (!isBarLink(url))
-    return {
-      kind: "refused",
-      problem: `expected a ${URL_SCHEME}:// link, got: ${url}`
-    };
-  const opened2 = own2.kind === "ok" ? openLink(url, own2.value) : own2;
-  return opened2.kind === "failed" ? { kind: "refused", problem: opened2.reason } : { kind: "link", ...opened2.value };
+  const opened2 = !isBarLink(url) ? {
+    kind: "failed",
+    reason: `expected a ${URL_SCHEME}:// link, got: ${url}`
+  } : own2.kind === "ok" ? openLink(url, own2.value) : own2;
+  return opened2.kind === "failed" ? { kind: "refused", problem: opened2.reason, link: untailedLink(url) } : { kind: "link", ...opened2.value };
 }
 function openLink(link, own2) {
-  const mark2 = link.lastIndexOf(LINK_MAC_MARK);
-  if (mark2 === -1)
-    return {
-      kind: "failed",
-      reason: "the link carries no token: the bar did not draw it, or drew it before its links carried one, and its next redraw does"
-    };
-  const [id2, encoded2, token, ...rest3] = link.slice(mark2 + 1).split(LINK_PROOF_SEPARATOR);
-  if (id2 === void 0 || !isLinkKeyId(id2))
-    return {
-      kind: "failed",
-      reason: "the link's tail does not begin with the id of the daemon that drew it: it was changed after the bar drew it"
-    };
+  const failed3 = (reason) => ({
+    kind: "failed",
+    reason
+  });
+  const { href, tail } = splitTail(link);
+  if (tail === null)
+    return failed3("the link carries no token: the bar did not draw it");
+  const fields3 = tail.split(LINK_TAIL_SEPARATOR);
+  if (fields3.length !== 3)
+    return failed3(
+      `the link's tail holds ${fields3.length} fields, not a daemon's id, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`
+    );
+  const [id2, encoded2, token] = fields3;
+  if (!isLinkKeyId(id2))
+    return failed3(
+      "the link's tail does not begin with the id of the daemon that drew it: it was changed after the bar drew it"
+    );
   if (id2 !== own2.id)
-    return {
-      kind: "failed",
-      reason: `the link names daemon ${id2}, not this one (${own2.id}): if a bar on another machine drew it, no ssh forward for that daemon is open here (\`cc-candybar ssh-config ALIAS\` run on that machine prints one); if this machine's bar drew it, its link key has been replaced since`
-    };
-  if (encoded2 === void 0 || token === void 0 || rest3.length > 0 || token.length !== own2.token.length || !timingSafeEqual(import_buffer.Buffer.from(token), import_buffer.Buffer.from(own2.token)))
-    return {
-      kind: "failed",
-      reason: "the link does not carry this daemon's token: the bar did not draw it, or drew it before its links carried one, and its next redraw does"
-    };
+    return failed3(
+      `the link names daemon ${id2}, not this one (${own2.id}): if a bar on another machine drew it, no ssh forward for that daemon is open here (\`cc-candybar ssh-config ALIAS\` run on that machine prints one); if this machine's bar drew it, its link key has been replaced since`
+    );
+  const given2 = import_buffer.Buffer.from(token);
+  const held = import_buffer.Buffer.from(own2.token);
+  if (given2.length !== held.length || !timingSafeEqual(given2, held))
+    return failed3(
+      "the link does not carry this daemon's token: the bar did not draw it"
+    );
+  const session = sessionOfTail(encoded2);
+  return session.ok ? { kind: "ok", value: { href, session: session.id } } : failed3(`the link's session ${session.problem}`);
+}
+function sessionOfTail(encoded2) {
+  let text6;
   try {
-    const session = parseSessionId(JSON.parse(decodeURIComponent(encoded2)));
-    return session.ok ? {
-      kind: "ok",
-      value: { href: link.slice(0, mark2), session: session.id }
-    } : { kind: "failed", reason: `the link's session ${session.problem}` };
+    text6 = decodeURIComponent(encoded2);
   } catch (error) {
-    return {
-      kind: "failed",
-      reason: `the link's session is malformed: ${String(error)}`
-    };
+    return { ok: false, problem: `is not escaped: ${String(error)}` };
   }
+  return parseSessionId(text6);
 }
 
 // src/daemon/foundations/stages.ts
@@ -107374,17 +107408,20 @@ function readUrlFrame(frame2, parts) {
   const { urlV, url, actsOn = ACTS_ON_DAEMON } = frame2;
   if (typeof urlV !== "number" || !URL_FRAME_VERSIONS.has(urlV))
     return refusedClick(
-      `the URL handler's frame version ${inspect(urlV)} is not one this daemon speaks (${[...URL_FRAME_VERSIONS].join(", ")})`
+      `the URL handler's frame version ${inspect(urlV)} is not one this daemon speaks (${[...URL_FRAME_VERSIONS].join(", ")})`,
+      url
     );
   if (typeof url !== "string")
-    return refusedClick("the URL handler's frame carries no url string");
+    return refusedClick("the URL handler's frame carries no url string", url);
   if (actsOn !== ACTS_ON_DAEMON && actsOn !== ACTS_ON_DESKTOP)
     return refusedClick(
-      `the URL handler's frame asks its acts on ${inspect(actsOn)}, which is not a place this daemon knows (${ACTS_ON_DAEMON}, ${ACTS_ON_DESKTOP})`
+      `the URL handler's frame asks its acts on ${inspect(actsOn)}, which is not a place this daemon knows (${ACTS_ON_DAEMON}, ${ACTS_ON_DESKTOP})`,
+      url
     );
   if (actsOn === ACTS_ON_DESKTOP && !awaitsVerdict(urlV))
     return refusedClick(
-      `a version ${urlV} frame reads no verdict, so the acts it asks on the desktop cannot reach it`
+      `a version ${urlV} frame reads no verdict, so the acts it asks on the desktop cannot reach it`,
+      url
     );
   return routeClick(parts, parseClick(url, parts.linkTail()), actsOn);
 }
@@ -107433,26 +107470,20 @@ function landedReply(parts, { desktop, outcome }) {
   );
   return reply;
 }
-function refusedClick(problem) {
-  return { kind: "refused", failure: badRequest(problem) };
+function refusedClick(problem, url) {
+  return {
+    kind: "refused",
+    failure: badRequest(problem),
+    link: typeof url === "string" ? untailedLink(url) : inspect(url)
+  };
 }
 function routeClick(parts, read3, actsOn) {
-  if (read3.kind === "refused") return refusedClick(read3.problem);
-  const target = parts.rendererForClick(read3.session);
-  return target === void 0 ? {
-    kind: "refused",
-    failure: failureOf(
-      new RendererDown(
-        `session ${read3.session} has no renderer to take the click`
-      )
-    ),
-    link: read3.href
-  } : { ...read3, target, actsOn };
+  return read3.kind === "refused" ? { kind: "refused", failure: badRequest(read3.problem), link: read3.link } : { ...read3, target: parts.rendererForClick(read3.session), actsOn };
 }
 async function ranClick(parts, read3, facts, click2) {
   switch (read3.kind) {
     case "refused":
-      if (read3.link !== void 0) noteFacts(facts, { link: read3.link });
+      noteFacts(facts, { link: read3.link });
       return nothingLeft(read3.failure);
     case "link":
       noteFacts(facts, { link: read3.href });
@@ -115471,12 +115502,20 @@ function linkKeyId(key) {
   return base64url(digest.subarray(0, LINK_KEY_ID_CHARS * 3 / 4));
 }
 function linkTailOf(key) {
-  if (key.length !== LINK_KEY_BYTES)
-    throw new Error(`a link key is ${LINK_KEY_BYTES} bytes, got ${key.length}`);
   const token = createHmac("sha256", key).update(LINK_TOKEN_DOMAIN).digest();
   return {
     id: linkKeyId(key),
     token: base64url(token.subarray(0, LINK_TOKEN_BYTES))
+  };
+}
+function linkTailFrom(key) {
+  let derived3;
+  return () => {
+    const read3 = key();
+    if (read3.kind === "failed") return read3;
+    if (derived3?.key !== read3.value)
+      derived3 = { key: read3.value, tail: linkTailOf(read3.value) };
+    return { kind: "ok", value: derived3.tail };
   };
 }
 function linkKeyFile(dir) {
@@ -118481,10 +118520,7 @@ function createDaemon(inputs) {
       );
     }
   });
-  const linkTail = () => {
-    const key = inputs.linkKey();
-    return key.kind === "ok" ? { kind: "ok", value: linkTailOf(key.value) } : key;
-  };
+  const linkTail = linkTailFrom(inputs.linkKey);
   const sessionBook = new SessionBook(
     inputs.sessionBook(log),
     clock,
@@ -119040,7 +119076,7 @@ function createDaemon(inputs) {
     renderer: primary.renderer,
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: (session) => renderers.get(nameOf4(session))?.renderer,
+    rendererForClick: (session) => (renderers.get(nameOf4(session)) ?? primary).renderer,
     rendererFor
   };
   fileEvents.subscribe((notice) => {
