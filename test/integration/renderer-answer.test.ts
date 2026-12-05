@@ -23,14 +23,18 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import {
+  parseResponse,
   PROTOCOL_VERSION,
   type ReaderRenderRequest,
+  type Response,
 } from "../../src/daemon/foundations/protocol";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import type {
   Effect,
   Event,
+  FeedAnswers,
   Notification,
   Renderer,
   RendererOutput,
@@ -90,11 +94,11 @@ import type {
   RendererVerbs,
 } from "../../src/renderer/verbs/port";
 import { answerStatusline } from "../../src/daemon/statusline-answer";
-import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
-import { TEST_SIGNER } from "../helpers/link-signer";
+import { TEST_LINK_TAIL } from "../helpers/link-tail";
+import { presentedFrame, responseOf } from "../helpers/reply-json";
+import { openLink } from "../../src/daemon/click-reading";
 import { linksOf } from "../../src/click/read";
 import {
-  admitClick,
   encodeSegments,
   isBarLink,
   VERB_UNDO,
@@ -444,6 +448,20 @@ async function dueFrame(r: Renderer, elapsed = 0) {
   return pushed.frame;
 }
 
+// What a pushed frame shows a terminal lane that follows the session: its
+// answer's text, as the terminal draws it.
+function feedText(
+  drawn: Extract<FeedAnswers, { readonly kind: "drawn" }>,
+  lane: "statusline" | "pane" = "statusline",
+): string {
+  const answer = drawn.answers[lane];
+  if (answer === undefined) throw new Error(`the frame has no ${lane} answer`);
+  const resp = parseResponse(JSON.parse(answer));
+  if (!resp.ok || !("output" in resp))
+    throw new Error(`the ${lane} answer is no ANSI: ${answer}`);
+  return stripVTControlCharacters(resp.output);
+}
+
 async function restartableRendererHost(context: CheckedRenderRequest) {
   const prior = renderer();
   let current = prior;
@@ -476,7 +494,7 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
     host.answer(() => ({ kind: "event", event }));
   const draw = async () => {
     const { effects } = await submit({ kind: "request", id: REQUEST, context });
-    return textOf(parseFrame(presentOf(effects).frame));
+    return textOf(presentedFrame(presentOf(effects)));
   };
   expect(await submit({ kind: "context", context, worldState })).toMatchObject({
     kind: "answered",
@@ -729,7 +747,7 @@ describe("a statusline request", () => {
     expect(first.subscriptions.configs).toEqual(
       expect.arrayContaining([context.requested, inactive]),
     );
-    expect((await dueFrame(t.r)).bar.rows.length).toBeGreaterThan(0);
+    expect(feedText(await dueFrame(t.r), "pane")).not.toBe("");
   });
 
   test("a start whose retained build throws still records the latest offer and opens its session", async () => {
@@ -775,7 +793,7 @@ describe("a statusline request", () => {
     answered(await done(t.r, shown, true));
 
     const next = answered(await request(t));
-    expect(presentOf(next.effects).frame.rows).toEqual(shown.frame.rows);
+    expect(presentedFrame(presentOf(next.effects)).rows).toEqual(presentedFrame(shown).rows);
     expect(next.subscriptions).toBe(first.subscriptions);
   });
 
@@ -831,7 +849,7 @@ describe("a statusline request", () => {
       session: SESSION,
       request: REQUEST,
     });
-    expect(present.frame.rows.length).toBeGreaterThan(0);
+    expect(presentedFrame(present).rows.length).toBeGreaterThan(0);
     // The turn's record is the draw's half of the render event.
     expect(new Map(record).has("at")).toBe(true);
   });
@@ -1233,7 +1251,7 @@ describe("a feed's frame", () => {
     },
   );
 
-  test("whose render threw names the failure for the host to publish", () => {
+  test("whose render threw names the failure for the host to send", () => {
     const parts = {
       renderCache: {
         referenceView: () => null,
@@ -1362,7 +1380,7 @@ describe("a feed's frame", () => {
     await configure(t, context);
     answered(await followFeed(t.r));
     const first = await dueFrame(t.r);
-    expect(textOf(parseFrame(first.bar))).not.toContain("ADDED");
+    expect(feedText(first)).not.toContain("ADDED");
     answered(await done(t.r, { session: SESSION, id: first.receipt }, true));
     const view = viewOf(t.rig)!;
     const prior = presentation(t.rig, "feed");
@@ -1377,7 +1395,7 @@ describe("a feed's frame", () => {
       },
     });
     const next = await dueFrame(t.r, 2);
-    expect(textOf(parseFrame(next.bar))).toContain("ADDED");
+    expect(feedText(next)).toContain("ADDED");
     expect(viewOf(t.rig)).toBe(view);
     expect(presentation(t.rig, "feed")).toBe(prior);
     answered(await done(t.r, { session: SESSION, id: next.receipt }, false));
@@ -1386,21 +1404,39 @@ describe("a feed's frame", () => {
     expect(t.recorded).toHaveLength(deliveries);
   });
 
-  test("draws unsigned clickable addresses for the host to publish", async () => {
+  // [LAW:single-enforcer] The renderer spells every bar link whole, so the
+  // daemon reads nothing of a draw before its client is sent it.
+  test("ends each bar link it draws with the daemon's tail for the session it drew, in a request's answer and a feed's alike", async () => {
     const t = renderer();
-    await configure(t, checked());
-    answered(await followFeed(t.r));
-    const frame = await dueFrame(t.r);
-    const links = linksOf(parseFrame(frame.bar)).filter(({ url }) =>
-      isBarLink(url),
+    const present = presentOf(answered(await request(t)).effects);
+    answered(await done(t.r, present, true));
+    answered(
+      await handIn(t.r, {
+        kind: "viewers",
+        viewers: {
+          [SESSION]: {
+            lanes: { window: { subscribers: 1, drawing: true } },
+            pointer: null,
+            shown: true,
+            joined: 1,
+          },
+        },
+      }),
     );
-    expect(links.length).toBeGreaterThan(0);
-    for (const { url } of links)
-      expect(TEST_SIGNER.openLink(url)).toMatchObject({
-        kind: "failed",
-        reason: expect.stringContaining("no signature"),
-      });
-    answered(await done(t.r, { session: SESSION, id: frame.receipt }, false));
+    const pushed = await dueFrame(t.r);
+    const window = responseOf({ answer: pushed.answers.window ?? "" });
+    if (!window.ok || !("frame" in window))
+      throw new Error(`the window lane's answer is no frame`);
+    for (const frame of [presentedFrame(present), parseFrame(window.frame)]) {
+      const links = linksOf(frame).filter(({ url }) => isBarLink(url));
+      expect(links.length).toBeGreaterThan(0);
+      for (const { url } of links)
+        expect(openLink(url, TEST_LINK_TAIL)).toMatchObject({
+          kind: "ok",
+          value: { session: SESSION },
+        });
+    }
+    answered(await done(t.r, { session: SESSION, id: pushed.receipt }, false));
   });
 
   // A feed that opens again draws its first frame, fading nothing in from
@@ -1579,7 +1615,6 @@ function productionAnswer(
     () =>
       answerStatusline(
         host,
-        publishingFrames(TEST_SIGNER),
         t.rig.served.collector,
         systemTimekeeper,
         closing,
@@ -1650,7 +1685,6 @@ describe("the session's config, ahead of its request", () => {
     const facts: Array<readonly [string, string]> = [];
     const answered = await answerStatusline(
       host,
-      publishingFrames(TEST_SIGNER),
       t.rig.served.collector,
       systemTimekeeper,
       new AbortController().signal,
@@ -1662,7 +1696,7 @@ describe("the session's config, ahead of its request", () => {
       facts as never,
     );
     expect(kinds).toEqual(["context"]);
-    expect(answered.resp).toMatchObject({
+    expect(responseOf(answered)).toMatchObject({
       ok: false,
       error: expect.stringMatching(
         /^renderer main: its context turn: the opening broke/,
@@ -1679,7 +1713,7 @@ describe("the session's config, ahead of its request", () => {
     const seen: Event[] = [];
     const ask = productionAnswer(t, seen);
     const reply = await ask();
-    expect(reply.resp.ok).toBe(true);
+    expect(responseOf(reply).ok).toBe(true);
 
     expect(seen.map((event) => event.kind)).toEqual([
       "context",
@@ -1712,7 +1746,7 @@ describe("the session's config, ahead of its request", () => {
     const seen: Event[] = [];
     const ask = productionAnswer(t, seen);
     const reply = await ask();
-    expect(reply.resp).toMatchObject({
+    expect(responseOf(reply)).toMatchObject({
       ok: false,
       error: "renderer main: its config turn: config load broke",
     });
@@ -1740,7 +1774,7 @@ describe("the session's config, ahead of its request", () => {
       closing.signal,
     );
     const reply = await ask();
-    expect(reply.resp).toMatchObject({
+    expect(responseOf(reply)).toMatchObject({
       ok: false,
       error: "renderer main: the daemon closed: render refused",
     });
@@ -1765,13 +1799,13 @@ describe("the session's config, ahead of its request", () => {
       },
     });
     const reply = await ask();
-    expect(reply.resp).toMatchObject({
+    expect(responseOf(reply)).toMatchObject({
       ok: false,
       error: "renderer main: its config turn: config discovery broke",
     });
     expect(seen.map((event) => event.kind)).toEqual(["context"]);
     const ready = await ask();
-    expect(ready.resp.ok).toBe(true);
+    expect(responseOf(ready).ok).toBe(true);
     ready.settled(lostBecause("the client left"));
     await ask.drain();
     expect(seen.map((event) => event.kind)).toEqual([
@@ -1798,7 +1832,7 @@ describe("the session's config, ahead of its request", () => {
       },
     });
     const reply = await ask();
-    expect(reply.resp).toMatchObject({
+    expect(responseOf(reply)).toMatchObject({
       ok: false,
       error:
         "renderer main: its config turn: config snapshot could not be sent",
@@ -1807,7 +1841,7 @@ describe("the session's config, ahead of its request", () => {
     await ask.drain();
     expect(attempts).toBe(1);
     const ready = await ask();
-    expect(ready.resp.ok).toBe(true);
+    expect(responseOf(ready).ok).toBe(true);
     ready.settled(TAKEN);
     await ask.drain();
     expect(seen.map((event) => event.kind)).toEqual([
@@ -1870,14 +1904,10 @@ describe("the session's config, ahead of its request", () => {
         configFailure: { message: "first snapshot unavailable" },
       });
 
-      const click = admitClick(
-        VERB_UNDO,
-        encodeSegments([session]),
-        TEST_SIGNER,
-      ).click;
+      const link = `cc-candybar://${VERB_UNDO}/${encodeSegments([session])}`;
       const result = await host.answerClick(session, "desktop", () => ({
         kind: "event",
-        event: { kind: "click", placementSeed: placementSeedOf("test-click"), click, context: heardContextOf(clicked) },
+        event: { kind: "click", link, session, placementSeed: placementSeedOf("test-click"), context: heardContextOf(clicked) },
       }));
       expect(result).toMatchObject({
         kind: "threw",
@@ -2035,7 +2065,6 @@ describe("two requests of one session at different keys", () => {
     const ask = (pane: string, id: number) =>
       answerStatusline(
         host,
-        publishingFrames(TEST_SIGNER),
         t.rig.served.collector,
         systemTimekeeper,
         new AbortController().signal,
@@ -2071,7 +2100,7 @@ describe("two requests of one session at different keys", () => {
     landings.get("%2")!();
     const answered = await Promise.all([first, second]);
     for (const answer of answered) {
-      expect(answer.resp).toMatchObject({ ok: true });
+      expect(responseOf(answer)).toMatchObject({ ok: true });
       answer.settled(TAKEN);
     }
     // Each drew once with its pane unread, and again as the wait ended.
@@ -2156,7 +2185,6 @@ test("overlapping requests draw the latest pane with each client's width, then a
   ) =>
     answerStatusline(
       host,
-      publishingFrames(TEST_SIGNER),
       sources,
       systemTimekeeper,
       new AbortController().signal,
@@ -2185,13 +2213,13 @@ test("overlapping requests draw the latest pane with each client's width, then a
   // Each drew once with its pane unread; then the newer drew as its pane
   // landed, and the older once the case let it.
   expect(drawings).toEqual([1, 2, 2, 1]);
-  const expectFrame = (resp: typeof newer.resp) => {
+  const expectFrame = (resp: Response) => {
     if (!resp.ok || !("frame" in resp))
       throw new Error(`expected a frame: ${JSON.stringify(resp)}`);
     return parseFrame(resp.frame);
   };
-  const wideFrame = expectFrame(newer.resp);
-  const narrowFrame = expectFrame(older.resp);
+  const wideFrame = expectFrame(responseOf(newer));
+  const narrowFrame = expectFrame(responseOf(older));
   const label = (request: CheckedRenderRequest) =>
     `width=${renderWidth(request.hints)} pane=%2 world=on %2`;
   expect(textOf(narrowFrame)).toContain(label(narrow));
@@ -2211,11 +2239,11 @@ test("overlapping requests draw the latest pane with each client's width, then a
   expect(view.source.payload().term.cols).toBe(renderWidth(wide.hints));
   answered(await followFeed(t.r));
   const feed = await dueFrame(t.r);
-  expect(textOf(parseFrame(feed.bar))).toContain(label(wide));
+  expect(feedText(feed)).toContain(label(wide));
   answered(await done(t.r, { session: SESSION, id: feed.receipt }, true));
 
   const again = await ask(wide, 3, collector);
-  expect(textOf(expectFrame(again.resp))).toContain(label(wide));
+  expect(textOf(expectFrame(responseOf(again)))).toContain(label(wide));
   again.settled(TAKEN);
 });
 
@@ -2240,13 +2268,12 @@ test("diagnostics use the requesting client's rows or its own default ceiling", 
 });
 
 describe("a click", () => {
-  // A click on the rig's session's link, delivered by the CLI.
-  const click = (
-    verb: string,
-    live: CheckedRenderRequest | null = null,
-  ): Event => ({
-    kind: "click", placementSeed: placementSeedOf("test-click"),
-    click: { scope: "session", verb, session: SESSION, steps: [] },
+  // A click on a link the rig's session drew, delivered by the CLI.
+  const click = (live: CheckedRenderRequest | null = null): Event => ({
+    kind: "click",
+    link: `cc-candybar://${VERB_UNDO}/${encodeSegments([SESSION])}`,
+    session: SESSION,
+    placementSeed: placementSeedOf("test-click"),
     context: live === null ? null : heardContextOf(live),
   });
 
@@ -2259,7 +2286,7 @@ describe("a click", () => {
     const first = checked("%1", "first.json5");
     const current = checked("%2");
     const firstWaiting = answered(await contextTurn(t, first));
-    expect(threw(await handIn(t.r, click("act"))).failure.message).toContain(
+    expect(threw(await handIn(t.r, click())).failure.message).toContain(
       "no configuration for this click",
     );
 
@@ -2268,7 +2295,7 @@ describe("a click", () => {
     expect(seen).toEqual([]);
     answered(await configsNamed(t, currentWaiting));
     expect(seen).toEqual([]);
-    answered(await handIn(t.r, click("act", current)));
+    answered(await handIn(t.r, click(current)));
     expect(seen).toEqual([heardContextOf(current)]);
   });
 
@@ -2301,11 +2328,11 @@ describe("a click", () => {
     const event = { kind: "request", context, id: REQUEST } as const;
     const ordinary = () => handIn(t.r, event);
     const first = presentOf(answered(await ordinary()).effects);
-    expect(textOf(first.frame)).toContain("WRITABLE");
+    expect(textOf(presentedFrame(first))).toContain("WRITABLE");
     answered(await done(t.r, first, true));
     answered(await followFeed(t.r));
     const ready = await dueFrame(t.r);
-    expect(textOf(parseFrame(ready.bar))).toContain("WRITABLE");
+    expect(feedText(ready)).toContain("WRITABLE");
     answered(await done(t.r, { session: SESSION, id: ready.receipt }, true));
 
     // The host discovered an edit: the same layers, the user's text moved.
@@ -2333,7 +2360,7 @@ describe("a click", () => {
     // Until a load of the offer is taken, the live frame and every write
     // see the throw, though the bar still draws what it last loaded.
     const faulted = await dueFrame(t.r, 1);
-    expect(textOf(parseFrame(faulted.bar))).toContain("UNAVAILABLE");
+    expect(feedText(faulted)).toContain("UNAVAILABLE");
     const access = viewOf(t.rig)?.configAccess();
     expect(access?.kind).toBe("unavailable");
     expect(access?.kind === "unavailable" && access.error).toContain(
@@ -2345,7 +2372,7 @@ describe("a click", () => {
     // No second config turn: the next request loads what the host offered.
     home.unreadable = false;
     const recovered = presentOf(answered(await ordinary()).effects);
-    expect(textOf(recovered.frame)).toContain("WRITABLE");
+    expect(textOf(presentedFrame(recovered))).toContain("WRITABLE");
     answered(await done(t.r, recovered, true));
     expect(t.rig.cache.getOrCreate(origin).revision.snapshot).toBe(edited);
 
@@ -2404,7 +2431,7 @@ describe("a click", () => {
     answered(await configure(t, context));
     const event = { kind: "request", context, id: REQUEST } as const;
     const first = presentOf(answered(await handIn(t.r, event)).effects);
-    expect(textOf(first.frame)).toContain("BEFORE-EDIT");
+    expect(textOf(presentedFrame(first))).toContain("BEFORE-EDIT");
     answered(await done(t.r, first, true));
 
     const origin = context.requested;
@@ -2445,7 +2472,7 @@ describe("a click", () => {
       t.rig.cache.getOrCreate(origin, SESSION).revision.snapshot.notices,
     ).toEqual([NOTICE]);
     const next = presentOf(answered(await handIn(t.r, event)).effects);
-    expect(textOf(next.frame)).toContain("BEFORE-EDIT");
+    expect(textOf(presentedFrame(next))).toContain("BEFORE-EDIT");
     expect(loads()).toBe(loaded);
   });
 
@@ -2480,7 +2507,7 @@ describe("a click", () => {
     );
     const context = checked();
     answered(await contextTurn(t, context));
-    expect(threw(await handIn(t.r, click("act", context))).failure.message).toContain(
+    expect(threw(await handIn(t.r, click(context))).failure.message).toContain(
       "no configuration for this click",
     );
     const { discovery } = t.rig.cache.configs;
@@ -2504,7 +2531,7 @@ describe("a click", () => {
     answered(await handIn(t.r, configEvent));
     expect(viewOf(t.rig)?.facts()).toEqual(takenRequestOf(context));
     expect(acted).not.toHaveBeenCalled();
-    answered(await handIn(t.r, click("act", context)));
+    answered(await handIn(t.r, click(context)));
     expect(acted).toHaveBeenCalledTimes(1);
   });
 
@@ -2513,7 +2540,7 @@ describe("a click", () => {
     const t = renderer({ ...NO_VERBS, click: acted });
     const context = checked();
     const waiting = answered(await contextTurn(t, context));
-    expect(threw(await handIn(t.r, click("act", context))).failure.message).toContain(
+    expect(threw(await handIn(t.r, click(context))).failure.message).toContain(
       "no configuration for this click",
     );
 
@@ -2541,12 +2568,13 @@ describe("a click", () => {
     const before = await request(t);
     expect(Object.keys(before.subscriptions.sources)).toEqual([SESSION]);
     const { effects, subscriptions, record } = answered(
-      await handIn(t.r, click("act")),
+      await handIn(t.r, click()),
     );
     expect(effects).toEqual([]);
     expect(subscriptions.sources).toEqual({});
-    // The host records what it knows of the click; this act waited on nothing.
-    expect(record).toEqual([]);
+    // The turn records the verb it read off the link, and this act waited on
+    // nothing.
+    expect(record).toEqual([["verb", VERB_UNDO]]);
   });
 
   test("that throws once its handler has acted names what the open views read then", async () => {
@@ -2564,7 +2592,7 @@ describe("a click", () => {
     };
     const before = await request(t);
     expect(Object.keys(before.subscriptions.sources)).toEqual([SESSION]);
-    const thrown = threw(await handIn(t.r, click("act")));
+    const thrown = threw(await handIn(t.r, click()));
     expect(thrown.failure.message).toBe("a later step broke");
     expect(thrown.subscriptions.sources).toEqual({});
   });
@@ -2585,7 +2613,7 @@ describe("a click", () => {
     const latest = checked("%3");
     // The entry its request loaded still names the origin, so the click's
     // config is held and it runs in its own turn.
-    answered(await handIn(t.r, click("act", latest)));
+    answered(await handIn(t.r, click(latest)));
     expect(seen).toEqual(heardContextOf(latest));
   });
 });

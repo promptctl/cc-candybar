@@ -13,21 +13,8 @@
 
 import { inspect } from "node:util";
 import { PROTOCOL_VERSION, type Refusal } from "./foundations/protocol";
-import {
-  failedWith,
-  renderFailed,
-  FEED_ANSWERS,
-} from "./foundations/render-answers";
-import type { FrameSource } from "../click/link-signer.js";
-import type { RendererName } from "./foundations/renderer-name.js";
-import type { PublishFrame } from "./foundations/frame-publication.js";
-import {
-  answerOf,
-  LANES,
-  LANE_NAMES,
-  type Lane,
-  type LaneSwitches,
-} from "../config/lanes";
+import { failedWith } from "./foundations/render-answers";
+import { LANE_NAMES, type Lane, type LaneSwitches } from "../config/lanes";
 import { laneOffReason } from "../config/menu-places";
 import type { SessionId } from "./foundations/session-id";
 import type { FeedStats } from "./foundations/stats-snapshot";
@@ -35,7 +22,7 @@ import type { LogLevel } from "../utils/logger";
 import { sameDaemonEvent, type DaemonEvent } from "../utils/event-hold.js";
 import type { Pointer } from "../click/gesture";
 import type {
-  FeedFrame,
+  FeedAnswers,
   LaneViewers,
   PushedFrame,
   SessionViewers,
@@ -68,7 +55,6 @@ export interface Subscriber {
 }
 
 export interface FeedDeps<Req> {
-  readonly publishFrame: PublishFrame;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   // Which accepted request changed independently of a renderer's declaration.
   readonly requestChanged: (
@@ -153,10 +139,11 @@ interface EncodedAnswer {
   readonly displayedEvents?: readonly DaemonEvent[];
 }
 
-// A frame as its subscribers are sent it: each lane's answer, and the failure
+// A frame as its subscribers are sent it: each lane's answer, none for a lane
+// that did not follow the session when the renderer drew it, and the failure
 // it is when it is one, which every lane is sent alike.
 interface EncodedFeed {
-  answer(lane: Lane): EncodedAnswer;
+  answer(lane: Lane): EncodedAnswer | null;
   readonly failure: string | null;
 }
 
@@ -186,40 +173,17 @@ function settleWrite(write: PendingWrite, delivered: boolean): void {
   done?.(delivered);
 }
 
-// [LAW:single-enforcer] Encode the host's structured frame once for all of
-// its subscribers. With no separate handoff there is only one presentation.
-function encodeFeed(
-  frame: FeedFrame,
-  publish: PublishFrame,
-  source: FrameSource,
-): EncodedFeed {
+// [LAW:single-enforcer] The renderer's answers as every subscriber of the
+// session is sent them, relayed unread. [LAW:one-source-of-truth] Each lane's
+// answer is its own value, encoded by the renderer for that lane, so one
+// lane's bytes never change with another's.
+function feedOf(frame: FeedAnswers): EncodedFeed {
   if (frame.kind === "failed") return failedFeed(failedWith(frame.message));
-  // [LAW:one-source-of-truth] Each lane's answer is its own value: the frame
-  // it shows (the bar, or the statusline's handoff) in the encoding its lane
-  // names, so one lane's bytes never change with another's. Each body is
-  // published once, whichever lanes show it.
-  const bar = publish(frame.bar, source);
-  const shown = {
-    resp: bar,
-    statusline: frame.handoff === null ? bar : publish(frame.handoff, source),
-  };
-  // [LAW:carrying-cost] A lane's answer is built when a subscriber of that
-  // lane is first offered it, so a session one lane follows pays for one
-  // encode of its frame.
-  const answers = new Map<Lane, EncodedAnswer>();
+  const { answers, displayedEvents } = frame;
   return {
     answer(lane) {
-      let answer = answers.get(lane);
-      if (answer === undefined) {
-        answer = {
-          json: JSON.stringify(
-            FEED_ANSWERS[LANES[lane].encoding](answerOf(shown, lane)),
-          ),
-          displayedEvents: frame.displayedEvents,
-        };
-        answers.set(lane, answer);
-      }
-      return answer;
+      const json = answers[lane];
+      return json === undefined ? null : { json, displayedEvents };
     },
     failure: null,
   };
@@ -529,7 +493,6 @@ export class FrameFeeds<Req> {
   // The frames a renderer's turn drew: each kept as its session's last, and
   // sent to each of its subscribers whose lane's answer it changed.
   took(
-    renderer: RendererName,
     frames: readonly PushedFrame[],
     settled: (pushed: PushedFrame, delivered: boolean) => void,
   ): void {
@@ -540,31 +503,9 @@ export class FrameFeeds<Req> {
         settled(pushed, false);
         continue;
       }
-      let encoded: EncodedFeed;
-      let drawn = frame.kind === "drawn";
-      try {
-        encoded = encodeFeed(frame, this.deps.publishFrame, {
-          renderer,
-          session,
-        });
-        // [LAW:no-silent-failure] The answers this frame is about to be offered
-        // are built here, where a failure is this frame's, not a later
-        // subscriber's or another session's.
-        for (const { lane } of watched.followers.keys()) encoded.answer(lane);
-      } catch (error) {
-        // [LAW:no-silent-failure] A bad presentation is visible to the lane,
-        // and leaves other sessions' frames deliverable.
-        const refused = renderFailed(error);
-        encoded = failedFeed(refused);
-        if (watched.last?.failure !== encoded.failure)
-          this.deps.log(
-            "error",
-            `frame sid=${JSON.stringify(session)} error=${JSON.stringify(refused.error)}`,
-          );
-        drawn = false;
-      }
+      const encoded = feedOf(frame);
       watched.last = encoded;
-      if (drawn) {
+      if (frame.kind === "drawn") {
         this.publish(session, watched, encoded, (ok) => settled(pushed, ok));
       } else {
         this.publish(session, watched, encoded);
@@ -673,11 +614,13 @@ export class FrameFeeds<Req> {
     done?: Delivered,
   ): void {
     const follower = watched.followers.get(sub);
-    if (follower === undefined) {
+    // A lane the draw has no answer for joined after the renderer drew it,
+    // and declines this frame: its handover asks for a draw that has one.
+    const answer = encoded.answer(sub.lane);
+    if (follower === undefined || answer === null) {
       done?.(false);
       return;
     }
-    const answer = encoded.answer(sub.lane);
     let latest: PendingWrite | undefined;
     for (const write of follower.writes) latest = write;
     if (latest !== undefined && covers(latest.answer, answer)) {

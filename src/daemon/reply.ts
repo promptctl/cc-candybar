@@ -8,7 +8,11 @@ import { randomUUID } from "node:crypto";
 import { placementSeedOf } from "../config/layout-ops.js";
 import type { DaemonParts } from "./daemon-parts.js";
 import { cacheTallyFacts } from "./readings.js";
-import { failedWith, framedResponse } from "./foundations/render-answers.js";
+import {
+  failedWith,
+  framed,
+  type Framed,
+} from "./foundations/render-answers.js";
 import {
   answerStatusline,
   NOTHING_TO_SETTLE,
@@ -39,6 +43,7 @@ import {
 import { parseDelivered } from "../click/gesture.js";
 import type { PointerOwner } from "./frame-feed.js";
 import type { Asked } from "../utils/outcome.js";
+import type { LinkTail } from "../click/link-tail.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id";
 import type {
   MailboxStats,
@@ -107,11 +112,11 @@ interface ClickInFlight {
 // [LAW:effects-at-boundaries] handleRequest computes the description; the
 // socket boundary performs it.
 export interface Reply {
-  // [LAW:single-enforcer] The response as its client is sent it, framed once
-  // where the reply is made (`replyOf`): one too big to send is RENDER_FAILED
-  // here, with why it was `unsent`, so whoever records the request records
-  // what its client got.
-  readonly resp: Response;
+  // [LAW:single-enforcer] The response's JSON text as its client is sent it,
+  // framed once where the reply is made (`replyOf`): one too big to send is
+  // RENDER_FAILED here, with why it was `unsent`, so whoever records the
+  // request records what its client got.
+  readonly json: string;
   readonly frame: Buffer;
   readonly unsent: Error | null;
   readonly exitAfterFlush: number | null;
@@ -166,17 +171,34 @@ const toldAtOnce = (
     ? { when: "at-once", verdict, land }
     : { when: "never", land };
 
-// The one way a reply is made.
+// [LAW:single-enforcer] The one way a reply is made, from a response the
+// host built or the JSON text a renderer encoded.
+function replyFrom(
+  { json, frame, unsent }: Framed<unknown>,
+  exitAfterFlush: number | null,
+  settled: (delivery: Delivery) => void,
+): Reply {
+  return { json, frame, unsent, exitAfterFlush, settled };
+}
+
 export function replyOf(
   resp: Response,
   exitAfterFlush: number | null = null,
   settled: (delivery: Delivery) => void = NOTHING_TO_SETTLE,
 ): Reply {
-  const { sent, frame, unsent } = framedResponse(resp);
-  return { resp: sent, frame, unsent, exitAfterFlush, settled };
+  return replyFrom(
+    framed(resp, JSON.stringify, (failed) => failed),
+    exitAfterFlush,
+    settled,
+  );
 }
 
 const stay = (resp: Response): Reply => replyOf(resp);
+
+// The daemon's link id, which every bar link names and an ssh forward is
+// named by, or why the link key cannot be had.
+const linkIdOf = (tail: Asked<LinkTail>): Asked<string> =>
+  tail.kind === "ok" ? { kind: "ok", value: tail.value.id } : tail;
 
 export type RenderRecord = { readonly reply: Reply } & Rendered;
 
@@ -186,11 +208,15 @@ export type RenderRecord = { readonly reply: Reply } & Rendered;
 // as it is to its client, stating what its frame met.
 export function renderRecord(
   rendered: Rendered & {
-    readonly resp: Response;
+    readonly answer: string;
     readonly settled: (delivery: Delivery) => void;
   },
 ): RenderRecord {
-  const reply = replyOf(rendered.resp, null, rendered.settled);
+  const reply = replyFrom(
+    framed(rendered.answer, (json) => json, JSON.stringify),
+    null,
+    rendered.settled,
+  );
   return reply.unsent === null
     ? { ...rendered, reply }
     : {
@@ -630,7 +656,7 @@ export async function replyTo(
         clients: renderSightings.list(instantAt(clock)),
         bundle,
         sourceDigest,
-        linkKeyId: parts.linkSigner.keyId(),
+        linkKeyId: linkIdOf(parts.linkTail()),
         host: limits.host(),
         renderers,
       }),
@@ -707,7 +733,7 @@ export async function replyTo(
         outcome: failure,
         clean: false,
         stated,
-        resp: failedWith(failure.message),
+        answer: JSON.stringify(failedWith(failure.message)),
         settled: NOTHING_TO_SETTLE,
       });
     };
@@ -768,7 +794,6 @@ export async function replyTo(
         );
         answered = await answerStatusline(
           renderer,
-          parts.publishFrame,
           parts.collector,
           clock,
           parts.closing,
@@ -1065,7 +1090,7 @@ async function clickOutcome(
     );
   return ranClick(
     parts,
-    routeClick(parts, parseClick(url, parts.linkSigner), ACTS_ON_DAEMON),
+    routeClick(parts, parseClick(url, parts.linkTail()), ACTS_ON_DAEMON),
     facts,
     click,
   );
@@ -1096,7 +1121,7 @@ function readUrlFrame(
     return refusedClick(
       `a version ${urlV} frame reads no verdict, so the acts it asks on the desktop cannot reach it`,
     );
-  return routeClick(parts, parseClick(url, parts.linkSigner), actsOn);
+  return routeClick(parts, parseClick(url, parts.linkTail()), actsOn);
 }
 
 // [LAW:no-silent-failure] The URL handler's frame, answered with its verdict
@@ -1182,37 +1207,32 @@ type RoutedClick =
   | {
       readonly kind: "refused";
       readonly failure: Failure;
-      readonly signed: Extract<ReadClick, { kind: "refused" }>["signed"];
+      // The link, when its tail opened.
+      readonly link?: string;
     };
 
-function refusedClick(
-  problem: string,
-  signed?: Extract<ReadClick, { kind: "refused" }>["signed"],
-): RoutedClick {
-  return { kind: "refused", failure: badRequest(problem), signed };
+function refusedClick(problem: string): RoutedClick {
+  return { kind: "refused", failure: badRequest(problem) };
 }
 
-// [LAW:single-enforcer] Both entrances resolve the signed publisher before
-// they promise delivery. A link never admits a renderer bundle of its own.
+// [LAW:single-enforcer] Both entrances find the renderer of the session the
+// link was drawn for before they promise delivery.
 function routeClick(
   parts: DaemonParts,
   read: ReadClick,
   actsOn: ActsOn,
 ): RoutedClick {
-  if (read.kind === "refused") return refusedClick(read.problem, read.signed);
-
-  const { source } = read;
-  if (source === undefined) return { ...read, target: parts.renderer, actsOn };
-  const target = parts.rendererForClick(source.renderer);
+  if (read.kind === "refused") return refusedClick(read.problem);
+  const target = parts.rendererForClick(read.session);
   return target === undefined
     ? {
         kind: "refused",
         failure: failureOf(
           new RendererDown(
-            `renderer ${source.renderer} has no statusline client's bundle`,
+            `session ${read.session} has no renderer to take the click`,
           ),
         ),
-        signed: { link: read.link, verb: read.click.verb },
+        link: read.href,
       }
     : { ...read, target, actsOn };
 }
@@ -1227,57 +1247,47 @@ async function ranClick(
 ): Promise<Clicked> {
   switch (read.kind) {
     case "refused":
-      if (read.signed !== undefined) noteFacts(facts, read.signed);
+      if (read.link !== undefined) noteFacts(facts, { link: read.link });
       return nothingLeft(read.failure);
     case "link":
-      noteFacts(facts, { link: read.link });
+      noteFacts(facts, { link: read.href });
       return handleClick(parts, read, facts, click);
   }
 }
 
-// [LAW:single-enforcer] A click that runs a verb is one turn of the renderer,
-// which decides what it means and acts on it (src/renderer/click.ts); the
-// host parses its session at the one session-id checkpoint, holds the session
-// for as long as the turn runs, and records the turn on the click's event.
+// [LAW:single-enforcer] A click that runs a verb is one turn of the renderer
+// that drew its link, which decides what it means and acts on it
+// (src/renderer/click.ts); the host holds the session the link was drawn for
+// as long as the turn runs, and records the turn on the click's event.
 // [LAW:types-are-the-program] A turn that threw is the click's outcome by its
 // failure's kind, never by its message (`failureOf`): a bad argument (an
 // unknown verb, invalid arguments) is a bad request, anything else the
 // daemon's failure.
 async function handleClick(
   parts: DaemonParts,
-  {
-    click: admitted,
-    runEvidence,
-    actsOn,
-    target,
-  }: Extract<RoutedClick, { kind: "link" }>,
+  { href, session, actsOn, target }: Extract<RoutedClick, { kind: "link" }>,
   facts: RequestFacts,
   click: ClickInFlight,
 ): Promise<Clicked> {
-  const { verb } = admitted;
-  const session = admitted.session ?? null;
-  noteFacts(facts, { verb, sid: session ?? "-", renderer: target.name });
-  if (session !== null) parts.collector.clicked(session);
+  noteFacts(facts, { sid: session, renderer: target.name });
+  parts.collector.clicked(session);
   // [LAW:no-ambient-temporal-coupling] Made as its turn comes: a click whose
   // client took a TIMEOUT never lands, since TIMEOUT told that client it did
   // not run, and one whose client left while it waited has no one to answer.
   const delivered = await target.answerClick(session, actsOn, () =>
     click.gone()
-      ? failureOf(new ClickAbandoned(verb))
+      ? failureOf(new ClickAbandoned(href))
       : {
           kind: "event",
-          runEvidence,
           event: {
             kind: "click",
-            click: admitted,
+            link: href,
+            session,
             placementSeed: placementSeedOf(randomUUID()),
-            context:
-              admitted.scope === "global"
-                ? null
-                : parts.sessionBook.contextOf(
-                    admitted.session,
-                    parts.frameFeeds.latest(admitted.session),
-                  ),
+            context: parts.sessionBook.contextOf(
+              session,
+              parts.frameFeeds.latest(session),
+            ),
           },
         },
   );
@@ -1356,11 +1366,11 @@ const refusedRender = (problems: string[]) => ({
   outcome: badRequest(...problems),
   clean: false as const,
   stated: null,
-  resp: {
+  answer: JSON.stringify({
     ok: false,
     error: `malformed hookData: ${problems.join("; ")}`,
     code: "BAD_REQUEST",
     daemonV: PROTOCOL_VERSION,
-  } satisfies Response,
+  } satisfies Response),
   settled: NOTHING_TO_SETTLE,
 });

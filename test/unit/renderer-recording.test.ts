@@ -16,6 +16,7 @@ import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
 import { rendererLineOf } from "../../src/renderer-interface/wire";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import type { Instant, Tick } from "../../src/utils/instant";
+import { TEST_LINK_TAIL } from "../helpers/link-tail";
 
 const boot: RendererBoot = {
   stored: EMPTY_STORED_STATE,
@@ -27,6 +28,7 @@ const boot: RendererBoot = {
   },
   region: SAMPLE_REGION,
   memoryLimitBytes: byteCountOf(1024),
+  links: { kind: "ok", value: TEST_LINK_TAIL },
 };
 const input: EventInput = {
   kind: "event",

@@ -171,12 +171,7 @@ import type {
   DeclaredSources,
   SessionContext,
 } from "../../renderer-interface/request-context";
-import {
-  headOf,
-  runDeclaration,
-  type ActionDecl,
-  type SlashAction,
-} from "../../config/action";
+import { headOf, type ActionDecl, type SlashAction } from "../../config/action";
 import type { RenderOrigin } from "../../config-hint";
 import { tmuxPaneOf } from "../../tmux-hint";
 import {
@@ -1557,10 +1552,11 @@ const slash: VerbHandler = (args, ctx) => {
 
 // ─── Run (a `run` action) ───────────────────────────────────────────────────
 
-// [LAW:effects-at-boundaries] Supply the session's current declaration and
-// source context. The host verifies the evidence and owns the launch.
+// [LAW:effects-at-boundaries] Supply what the clicked link carries of the
+// draw's evaluation and the declaration's source context. The host owns the
+// launch.
 function runOf(
-  { action, capture }: Extract<ClickStep, { kind: "run" }>,
+  { action, evaluated }: Extract<ClickStep, { kind: "run" }>,
   ctx: ClickContext,
 ): Extract<ActRequest, { kind: "run" }> {
   const sid = ctx.session;
@@ -1577,8 +1573,7 @@ function runOf(
     kind: "run",
     session: sid,
     action,
-    declaration: runDeclaration(decl),
-    capture,
+    evaluated,
     // The bundled config's runs go in the user's home.
     cwd: decl.cwd ?? ctx.locations.home,
     // The loader proved every name a declared source of this config, whose

@@ -12,6 +12,7 @@ import type { EffectId } from "../../src/renderer-interface/interface";
 import { TurnTime } from "../../src/renderer/turn-time";
 import { TurnLog } from "../../src/renderer/turn-log";
 import { FEED_PERIODS, Feeds } from "../../src/renderer/feeds";
+import { tailed } from "./link-tail";
 
 // A renderer that acts no verb: every click names a verb it does not have,
 // and an idle close is refused, so a test that clicks hands in the act it
@@ -72,6 +73,8 @@ export function rendererParts({
     verbs,
     edits: new EditTransactions(sessionState, () => {}),
     mint: minter(),
+    // The test daemon's tail on every bar link the rig draws.
+    tailed: (session) => (href) => tailed(href, session),
     // A rig's verbs ask no act, so no `effect-done` is an act's.
     acts: { done: () => false },
   };

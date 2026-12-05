@@ -891,7 +891,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   ): Promise<void> =>
     await click(
       sockPath,
-      drawnLink(sockPath, effectsUrl([{ verb: VERB_SET_STATE, args: [sid, key, value] }])),
+      drawnLink(sockPath, effectsUrl([{ verb: VERB_SET_STATE, args: [sid, key, value] }]), sid),
     );
 
   // brandon-menus-sjhy.amf — Brandon: "When we're showing the bar in either
@@ -1328,6 +1328,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const bad = drawnLink(
       sockPath,
       effectsUrl([{ verb: VERB_SET_STATE, args: [sid, "face", "bogus"] }]),
+      sid,
     );
     // The statusline lane draws the bar where Claude Code does, so with it
     // followed a render answers the bar, where a lane that draws it elsewhere
@@ -1352,6 +1353,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       effectsUrl([
         { verb: VERB_SET_STATE, args: ["feed-click-error", "face", "bogus"] },
       ]),
+      "feed-click-error",
     );
     // The error is the one message the bar holds, so the indicator counts it.
     const shows = (text: string): boolean => text.includes("⚠ 1");

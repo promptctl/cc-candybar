@@ -42,14 +42,14 @@ export interface Run<Link = DrawnLink> {
   readonly underline?: UnderlineKind;
   readonly underlineColor?: string;
   readonly link?: Link;
-  // What a run's other gestures open, as links, once the host has published
-  // them (src/daemon/foundations/frame-publication.ts). A drawn run carries
-  // them in its link's target.
-  readonly region?: PublishedRegion;
+  // What a run's other gestures open, as links, once the renderer has placed
+  // them in its answer (src/render/answer.ts). A drawn run carries them in
+  // its link's target.
+  readonly region?: PlacedRegion;
 }
 
 // The action a run is bound to, and the link each other gesture opens.
-export interface PublishedRegion {
+export interface PlacedRegion {
   readonly name: string;
   readonly gestures: Readonly<Record<GestureName, string>>;
 }

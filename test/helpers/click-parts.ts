@@ -8,7 +8,7 @@ import type { SessionId } from "../../src/daemon/foundations/session-id";
 import { holdable, hostHeld, NOTHING_STORED, NO_ACTS, NO_CONFIGS } from "./renderers";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { minter, noFeeds } from "./renderer-parts";
-import { TEST_SIGNER } from "./link-signer";
+import { TEST_LINK_TAIL } from "./link-tail";
 import type { Collector } from "../../src/daemon/collector";
 import type { DaemonParts } from "../../src/daemon/daemon-parts";
 import { rendererHost, type HostWorld } from "../../src/daemon/renderer-host";
@@ -65,7 +65,7 @@ export function clickParts(
   // name, so a test whose click asks one hands in its own performer.
   world: HostWorld = clickWorld(),
   clock: Timekeeper = systemTimekeeper,
-): Pick<DaemonParts, "renderer" | "linkSigner"> & {
+): Pick<DaemonParts, "renderer" | "linkTail" | "rendererForClick"> & {
   collector: Pick<Collector, "referenceSession" | "clicked">;
   sessionBook: Pick<SessionBook, "heard" | "contextOf">;
   // Another turn, held in the renderer's mailbox until `open`: every input
@@ -167,7 +167,9 @@ export function clickParts(
           ? bookedContext(verbCtx.sessionState, session)
           : heardContextOf(live),
     },
-    linkSigner: TEST_SIGNER,
+    linkTail: () => ({ kind: "ok", value: TEST_LINK_TAIL }),
+    // The one renderer serves every session a click names.
+    rendererForClick: () => renderer,
     menuIdle,
     park: () => {
       const open = held.hold();

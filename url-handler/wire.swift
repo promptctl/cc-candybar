@@ -160,15 +160,15 @@ struct ForwardError: Error, Equatable {
 }
 
 // Where a link goes. A bar drawn by a daemon on another machine (the terminal
-// is an ssh session) is signed by that daemon, and the click opens here. Only
-// the daemon that signed a link opens it, and a link names its signer: the
-// first field of its proof, `#<key id>/…`. The user's ssh forwards that
+// is an ssh session) is drawn by that daemon, and the click opens here. Only
+// the daemon that drew a link opens it, and a link names that daemon: the
+// first field of its tail, `#<key id>/…`. The user's ssh forwards that
 // daemon's socket to `<key id>.<alias>.sock` in REMOTE_SOCKET_DIR_UNDER_HOME
 // (`cc-candybar ssh-config` on that machine prints the lines), so the link goes
 // to the one daemon it names: no route and no key is learned, nothing is tried
 // in turn, and no daemon sees a link that is not its own. A link that names no
 // forward on this Mac, its own or one whose ssh connection is not set up, goes
-// to this Mac's daemon, which says which daemon signed it. A frame sent down a
+// to this Mac's daemon, which says which daemon drew it. A frame sent down a
 // forward asks for its copy and open acts to come back, because the daemon's
 // machine is not the person's.
 // [LAW:single-enforcer] One route decides the socket, where the acts go and

@@ -118,6 +118,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
           effectsUrl([
             { verb: VERB_SET_STATE, args: [SID, "candybar.menu", "open"] },
           ]),
+          SID,
         ),
       );
 
@@ -129,6 +130,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
           effectsUrl([
             { verb: VERB_SET_STATE, args: [SID, "candybar.tab", "look"] },
           ]),
+          SID,
         ),
       );
 
@@ -234,6 +236,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
             { verb: VERB_SET_STATE, args: [OTHER_SID, "candybar.tab", "look"] },
             { verb: VERB_SET_STATE, args: [OTHER_SID, ...OPEN_THEME_PICKER] },
           ]),
+          OTHER_SID,
         ),
       );
       const otherBar = await render(daemon, OTHER_SID, projectDir);
@@ -265,6 +268,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
           effectsUrl([
             { verb: VERB_SET_STATE, args: [SID, "candybar.tab", "config"] },
           ]),
+          SID,
         ),
       );
       const configTab = await render(daemon, SID, projectDir);
@@ -316,6 +320,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
             { verb: VERB_SET_STATE, args: [SID, "candybar.tab", "look"] },
             { verb: VERB_SET_STATE, args: [SID, ...OPEN_THEME_PICKER] },
           ]),
+          SID,
         ),
       );
       const committing = await renderUntil(
@@ -367,6 +372,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
             { verb: VERB_SET_STATE, args: [FRESH_SID, "candybar.tab", "look"] },
             { verb: VERB_SET_STATE, args: [FRESH_SID, ...OPEN_THEME_PICKER] },
           ]),
+          FRESH_SID,
         ),
       );
       const freshOut = await renderUntil(

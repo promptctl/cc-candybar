@@ -76,9 +76,8 @@ import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
-import { linkSignerOver } from "../click/link-signer.js";
-import { authorizeRun } from "./foundations/run-authorization.js";
-import { publishingFrames } from "./foundations/frame-publication.js";
+import type { LinkTail } from "../click/link-tail.js";
+import { linkTailOf } from "./link-key.js";
 import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { rendererHost, type RendererHost } from "./renderer-host.js";
@@ -569,8 +568,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       );
     }
   });
-  const linkSigner = linkSignerOver(inputs.linkKey);
-  const publishFrame = publishingFrames(linkSigner);
+  // [LAW:one-source-of-truth] What every bar link ends with, from the one
+  // link key: handed to each renderer as it starts, and checked on each click.
+  const linkTail = (): Asked<LinkTail> => {
+    const key = inputs.linkKey();
+    return key.kind === "ok"
+      ? { kind: "ok", value: linkTailOf(key.value) }
+      : key;
+  };
   const sessionBook = new SessionBook(
     inputs.sessionBook(log),
     clock,
@@ -764,7 +769,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // handed to the renderer, whose feeds draw them, and what each subscriber
   // was sent.
   const frameFeeds: FrameFeeds<CheckedRenderRequest> = new FrameFeeds({
-    publishFrame,
     acknowledgeDisplayed,
     requestChanged: (session) => {
       declaredSurfaces.reported();
@@ -1007,6 +1011,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       locations: locs,
       region: inputs.region,
       memoryLimitBytes,
+      links: linkTail(),
     });
     const prepared = inputs.renderer({
       name,
@@ -1092,15 +1097,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             settled(frame, false);
             return false;
           });
-          frameFeeds.took(name, routed, settled);
+          frameFeeds.took(routed, settled);
         },
         stored: (writes) => stores.take(writes),
         referenceSession: (session) => collector.referenceSession(session),
         recorded: () => {},
       },
       {
-        authorizeRun: (request, captures) =>
-          authorizeRun(linkSigner, request, captures),
         perform: (act, actsOn) => acts.perform(act, actsOn),
         stateDir: paths.state,
         configs: configDiscovery.forRenderer(name),
@@ -1255,8 +1258,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     sourceDigest: bundle.digest,
     sessionBook,
     stats,
-    linkSigner,
-    publishFrame,
+    linkTail,
     renderSightings,
     statedTroubles,
     watcherRegistry,
@@ -1273,7 +1275,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     renderer: primary.renderer,
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: (name) => renderers.get(name)?.renderer,
+    rendererForClick: (session) => renderers.get(nameOf(session))?.renderer,
     rendererFor,
   };
 

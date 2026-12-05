@@ -31,7 +31,6 @@ import { toString as varToString } from "../var-system/types.js";
 import { buildScope } from "../template-engine/scope.js";
 import {
   bindsTemplateValue,
-  runDeclaration,
   type ResolvedActionDecl,
 } from "../config/action.js";
 import {
@@ -287,13 +286,12 @@ type CompiledActionShape =
   // The declared slash command, compiled in from the declaration.
   | { readonly kind: "slash"; readonly line: string }
   // [LAW:one-source-of-truth] A `run`: its program, arguments and environment
-  // values pre-parsed, evaluated by the draw into the link it signs. It
-  // carries its own name and its declaration, which the link signs: the click
-  // looks the declaration up by name and verifies it is the one drawn.
+  // values pre-parsed, evaluated by the draw into its link, so the click runs
+  // what the bar drew. It carries its own name, which the click looks the
+  // declaration up by.
   | {
       readonly kind: "run";
       readonly name: string;
-      readonly declaration: string;
       readonly argv: ReadonlyArray<Template<RichText>>;
       readonly env: ReadonlyArray<
         readonly [name: string, value: Template<RichText>]
@@ -685,7 +683,6 @@ function compileAction(
     return {
       kind: "run",
       name,
-      declaration: runDeclaration(action),
       argv: action.run.map((item) => parseActionTemplate(parse, item, name)),
       env: Object.entries(action.env).map(
         ([variable, value]) =>
@@ -1117,7 +1114,6 @@ export function realize(
             kind: "run",
             session: sessionId,
             action: c.name,
-            declaration: c.declaration,
             evaluated,
           },
         ],

@@ -62,6 +62,7 @@ import { openedOn } from "../helpers/opened-connection";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually } from "../helpers/test-end";
 import { lostBecause } from "../../src/daemon/foundations/delivery";
+import { responseOf } from "../helpers/reply-json";
 
 jest.setTimeout(30_000);
 
@@ -165,7 +166,7 @@ describe("a daemon in this worker", () => {
     const url = drawnLink(daemon, effectsUrl([
       { verb, args: ["fixture"] },
       { verb: VERB_SET_STATE, args: [sid, "padding", "4"] },
-    ]));
+    ]), sid);
     await click(daemon, url);
     await click(daemon, url);
 
@@ -186,7 +187,7 @@ describe("a daemon in this worker", () => {
     await render(daemon, sid, projectDir);
     await refusedClick(
       daemon,
-      drawnLink(daemon, effectsUrl([{ verb: VERB_SET_STATE, args: [sid, "no-such-key", "x"] }])),
+      drawnLink(daemon, effectsUrl([{ verb: VERB_SET_STATE, args: [sid, "no-such-key", "x"] }]), sid),
       "bad-request",
     );
     await render(daemon, sid, projectDir);
@@ -252,7 +253,7 @@ describe("a daemon in this worker", () => {
     daemon = running;
     const pipeEvent = (): HeldEvent | null => pipeHeld;
     const pending = async () => {
-      const { resp, settled } = await running.daemon.reply(
+      const reply = await running.daemon.reply(
         {
           ...renderBody(sid, projectDir),
           v: PROTOCOL_VERSION,
@@ -263,14 +264,16 @@ describe("a daemon in this worker", () => {
         running.daemon.stats.accept(),
         () => false,
       );
+      const resp = responseOf(reply);
       if (!resp.ok || !("frame" in resp))
         throw new Error(`expected a frame: ${JSON.stringify(resp)}`);
-      return { frame: parseFrame(resp.frame), settled };
+      return { frame: parseFrame(resp.frame), settled: reply.settled };
     };
     try {
       const url = drawnLink(
         running,
         effectsUrl([{ verb: VERB_COPY, args: ["copy failure"] }]),
+        sid,
       );
       await refusedClick(running, url, "threw");
       expect(spawner.spawned.find((child) => child.bin === bin)?.stdin).toBe(
@@ -486,7 +489,7 @@ describe("a daemon in this worker", () => {
     );
   });
 
-  test("a named copy uses its drawing session and an earlier desktop link keeps fallback", async () => {
+  test("a named copy uses the environment of the session it was drawn for", async () => {
     const session = "desktop-worktree";
     const bundle = path.join(projectDir, "worktree.mjs");
     writeFileSync(bundle, "// in-process fixture bundle");
@@ -528,11 +531,6 @@ describe("a daemon in this worker", () => {
     });
     await click(daemon, copy);
 
-    const legacy = drawnLink(daemon, effectsUrl([
-      { verb: VERB_OPEN_VSCODE, args: ["legacy-target"] },
-    ]));
-    await click(daemon, legacy);
-
     const desktop = fake?.started().filter(
       ({ bin }) => bin === "/usr/bin/pbcopy" || bin === "/usr/bin/open",
     );
@@ -542,7 +540,6 @@ describe("a daemon in this worker", () => {
       marker: options.env?.CANDYBAR_DESKTOP_PROOF,
     }))).toEqual([
       { bin: "/usr/bin/pbcopy", cwd: projectDir, marker: "session" },
-      { bin: "/usr/bin/open", cwd: undefined, marker: "daemon" },
     ]);
   });
 

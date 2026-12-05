@@ -8,12 +8,14 @@ import { replayRecording } from "../../src/renderer/replay";
 import type { Instant, Tick } from "../../src/utils/instant";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { picksOf } from "../helpers/stored-state";
+import { TEST_LINK_TAIL } from "../helpers/link-tail";
 
 const settings: RendererBoot = {
   stored: EMPTY_STORED_STATE,
   locations: { home: "/offline", configHome: "/offline/config", dataHome: "/offline/data", dataDirs: [] },
   region: SAMPLE_REGION,
   memoryLimitBytes: byteCountOf(1024 * 1024 * 1024),
+  links: { kind: "ok", value: TEST_LINK_TAIL },
 };
 const boot = {
   kind: "boot", input: settings, result: { kind: "built" },
@@ -80,14 +82,13 @@ test.each([
   await expect(replayRecording(lines)).rejects.toThrow(problem);
 });
 
-const step = { kind: "session", verb: "apply-layout-op", args: ["user", "presets.default.root", "insert:added:anchor:after"] };
-const click = { kind: "click", context: null, click: { scope: "session", session: "session", verb: "apply-layout-op", steps: [step] } };
+const click = { kind: "click", context: null, link: "cc-candybar://apply-layout-op/session/user", session: "session" };
 
 // [LAW:no-silent-failure] A turn this build cannot read was not replayed, so
 // the recording is not verified, and the rest of it still replays.
 test.each([
   { event: { kind: "not-a-turn" }, where: "input.event.kind" },
-  { event: { kind: "click" }, where: "input.event.click" },
+  { event: { kind: "click" }, where: "input.event.link" },
   { event: click, where: "input.event.placementSeed" },
   { event: { ...click, placementSeed: "" }, where: "input.event.placementSeed" },
   { event: { ...click, placementSeed: 42 }, where: "input.event.placementSeed" },

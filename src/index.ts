@@ -33,6 +33,7 @@ import { DEBUG_WHATS } from "./daemon/foundations/debug-types";
 import { schemaPlan } from "./config-cli";
 import { sshConfigFacts, sshConfigPlan } from "./ssh-cli";
 import { shellWord, singleQuoted } from "./shell-word.js";
+import { URL_SCHEME } from "./click/wire.js";
 import { runPlugin } from "./plugin-install";
 import { obtainDaemonKick } from "./daemon/acquire";
 import { planAfterKick, planOutcome } from "./outcome-plan";
@@ -140,12 +141,14 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
   "tmux-clicks": async () => {
     // [LAW:effects-at-boundaries] Quote paths for the shell and escape literal
     // hashes for tmux's format pass. tmux quotes the live link at click time.
+    // [LAW:single-enforcer] Every bar link is forwarded, whatever its grammar:
+    // the daemon checks its tail, and its renderer reads the rest.
     const cli = [process.execPath, RUNNING_BUNDLE]
       .map((path) => shellWord(path.replaceAll("#", "##")))
       .join(" ");
     const click = singleQuoted(`${cli} url-handle #{q:mouse_hyperlink}`);
     process.stdout.write(
-      "bind-key -T root MouseDown1Pane if-shell -F '#{m:cc-candybar://dispatch/*,#{mouse_hyperlink}}' {\n" +
+      `bind-key -T root MouseDown1Pane if-shell -F '#{m:${URL_SCHEME}://*,#{mouse_hyperlink}}' {\n` +
         `  run-shell -b ${click}\n` +
         "} { select-pane -t = ; send-keys -M }\n",
     );

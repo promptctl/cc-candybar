@@ -1,17 +1,21 @@
-// Where a pointer can act on a published frame, and the link the bar pane finds
-// there (src/render/hit-map.ts, src/bar-pane/hit-test.ts). Every link is signed
-// by the host's one signer, so the pane can only find one, never make one.
+// Where a pointer can act on a drawn frame, and the link the bar pane finds
+// there (src/render/hit-map.ts, src/bar-pane/hit-test.ts). The pane finds a
+// link the renderer drew, tail and all, and never makes one.
 
 import { parseGesture } from "../../src/click/gesture";
 import { actionAt, linkPressed, touchOf } from "../../src/bar-pane/hit-test";
 import { lineAtRow, paintedLines } from "../../src/bar-pane/paint";
-import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
 import type { Frame, Run } from "../../src/render/frame";
+import { drawnAnswer } from "../../src/render/answer";
 import { actionTarget } from "../../src/render/drawn-link";
 import { hitMapOf } from "../../src/render/hit-map";
-import { transitForm } from "../../src/click/link-signer";
-import { TEST_SIGNER } from "../helpers/link-signer";
+import { transitForm } from "../../src/click/link-tail";
+import { openLink } from "../../src/daemon/click-reading";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { TEST_LINK_TAIL, tailed } from "../helpers/link-tail";
+
+const SESSION = sessionIdOf("hit-map");
 
 const copy = (text: string) => [{ verb: VERB_COPY, args: [text] }] as const;
 
@@ -23,12 +27,15 @@ const frameOf = (...rows: Run[][]): Frame => ({
   pending: [],
 });
 
-const published = (...rows: Run[][]) =>
-  publishingFrames(TEST_SIGNER)(frameOf(...rows));
+// The frame as the renderer answers it, each link in place.
+const drawnFrame = (...rows: Run[][]): Frame<string> =>
+  JSON.parse(
+    drawnAnswer(frameOf(...rows), "frame", (href) => tailed(href, SESSION)),
+  ).frame;
 
-// What a published link opens, once the host's signer has read it.
+// What a drawn link opens, once the daemon has checked its tail.
 const openedAs = (link: string): string => {
-  const opened = TEST_SIGNER.openLink(link);
+  const opened = openLink(link, TEST_LINK_TAIL);
   if (opened.kind !== "ok") throw new Error(opened.reason);
   return opened.value.href;
 };
@@ -45,9 +52,9 @@ const region = actionTarget(copy("left"), undefined, {
   gestures: { right: copy("right"), "ctrl+left": copy("ctrl-left") },
 });
 
-describe("the hit map of a published frame", () => {
+describe("the hit map of a drawn frame", () => {
   it("covers a region's cells once, however many runs the layout split it into", () => {
-    const sent = published([
+    const sent = drawnFrame([
       { text: "ab" },
       { text: "c", link: region },
       { text: "d", link: region, fg: "#fff" },
@@ -59,15 +66,15 @@ describe("the hit map of a published frame", () => {
   });
 
   it("measures a run by its cells, so a wide glyph moves what follows it", () => {
-    const sent = published([
+    const sent = drawnFrame([
       { text: "🍫" },
       { text: "go", link: actionTarget(copy("x")) },
     ]);
     expect(hitMapOf(sent)[0]!.map((h) => [h.from, h.to])).toEqual([[2, 4]]);
   });
 
-  it("holds one signed link per gesture, the run's own link being the plain click", () => {
-    const [hit] = hitMapOf(published([{ text: "go", link: region }]))[0]!;
+  it("holds one link per gesture, the run's own link being the plain click", () => {
+    const [hit] = hitMapOf(drawnFrame([{ text: "go", link: region }]))[0]!;
     expect(Object.keys(hit!.links).sort()).toEqual([
       "ctrl+left",
       "left",
@@ -83,7 +90,7 @@ describe("the hit map of a published frame", () => {
   });
 
   it("leaves out a link of another scheme, which belongs to the terminal", () => {
-    const sent = published([
+    const sent = drawnFrame([
       { text: "pr", link: "https://example.test/pull/1" },
     ]);
     expect(hitMapOf(sent)).toEqual([[]]);
@@ -91,7 +98,7 @@ describe("the hit map of a published frame", () => {
 
   it("names no action for a region drawn from effects alone", () => {
     const [hit] = hitMapOf(
-      published([{ text: "go", link: actionTarget(copy("x")) }]),
+      drawnFrame([{ text: "go", link: actionTarget(copy("x")) }]),
     )[0]!;
     expect(hit!.action).toBeNull();
     expect(Object.keys(hit!.links)).toEqual(["left"]);
@@ -100,13 +107,13 @@ describe("the hit map of a published frame", () => {
 
 describe("what a press finds", () => {
   const hits = hitMapOf(
-    published(
+    drawnFrame(
       [{ text: "..." }, { text: "go", link: region }],
       [{ text: "x", link: actionTarget(copy("below")) }],
     ),
   );
 
-  it("is the link signed for the gesture, on a cell the region covers", () => {
+  it("is the link drawn for the gesture, on a cell the region covers", () => {
     const at = { column: 4, row: 1 };
     expect(openedAs(linkPressed(hits, 2, at, gesture("right"))!)).toBe(
       hrefOf("right"),
@@ -157,7 +164,7 @@ describe("what a press finds", () => {
   // line is on is not mistaken for a blank line below it.
   it("finds the last painted line when the frame ends in blank ones", () => {
     const cut = hitMapOf(
-      published([{ text: "a" }], [{ text: "b", link: region }], [{ text: "" }]),
+      drawnFrame([{ text: "a" }], [{ text: "b", link: region }], [{ text: "" }]),
     ).slice(0, paintedLines("a\nb\n\n").length);
     expect(cut).toHaveLength(2);
     expect(actionAt(cut, 2, { column: 1, row: 2 })).toBe("copyIt");

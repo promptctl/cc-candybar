@@ -28,4 +28,4 @@ A draw produces a frame: rows of styled runs in the colours drawn at its depth (
 
 **Readers of the scheme:** `parseHandlerUrl` and `isBarLink` in `src/click/read.ts` and `src/click/wire.ts`. The wire still accepts direct `cc-candybar://<verb>/…` URLs, so a reader must take both forms.
 
-**Signing** (`src/click/link-signer.ts`): the host publishes each bar link with a mac over its whole text, and opens each click before any renderer sees it. A `run` link and the repository question's answer carry a mac of their own as well, over what they prove beyond the link: that the action's declaration is unchanged since the draw, and that the question, not a config, drew the answer.
+**Link tails** (`src/click/link-tail.ts`): a renderer ends each bar link it draws with its daemon's id, the session and the daemon's link token, and the host checks that tail on each click before handing the link to the session's renderer, which reads the rest.

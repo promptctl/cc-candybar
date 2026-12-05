@@ -42,7 +42,6 @@ import {
   parseSessionId,
   type SessionId,
 } from "../daemon/foundations/session-id";
-import type { LinkSigner, SignedFields } from "./link-signer.js";
 
 // [LAW:one-source-of-truth] The scheme string lives here, with the codec that
 // emits it; install/ (Launch Services registration) imports it.
@@ -167,33 +166,17 @@ export const VERB_REWIND = "rewind";
 export const VERB_SLASH = "slash";
 
 // [LAW:effects-at-boundaries] Run a `run` action's program for a session.
-// Args: `[sessionId, action, evaluated, mac]` — `evaluated` is the JSON of the
-// program, arguments and environment the draw evaluated (EvaluatedRun), and
-// `mac` signs the first three (src/click/link-signer.ts). The action must be
-// a `run` the session's config declares; the directory it runs in and the
-// sources it refreshes come from that declaration, never the URL.
+// Args: `[sessionId, action, evaluated]` — `evaluated` is the JSON of the
+// program, arguments and environment the draw evaluated (EvaluatedRun). The
+// action must be a `run` the session's config declares; the directory it
+// runs in and the sources it refreshes come from that declaration, never the
+// URL.
 export const VERB_RUN = "run";
 
 // [LAW:effects-at-boundaries] Answer the bar's question about a repository's
-// cc-candybar config. Args: `[sessionId, dir, answer, mac]` — `answer` is
-// approved or declined, and `mac` signs the session, directory and answer
-// so only an answer the bar drew is recorded.
+// cc-candybar config. Args: `[sessionId, dir, answer]` — `answer` is
+// approved or declined.
 export const VERB_REPO_CONFIG = "repo-config";
-
-// [LAW:single-enforcer] The same fields sign a drawn decision and verify an
-// answer from a terminal. Their spelling preserves already-issued links.
-export function repoAnswerFields(
-  sessionId: SessionId,
-  dir: string,
-  answer: RepoAnswer,
-): SignedFields {
-  return {
-    sessionId,
-    action: VERB_REPO_CONFIG,
-    declaration: dir,
-    evaluated: answer,
-  };
-}
 
 // Copy what a diagnostic message copies (src/render/diagnostics.ts): its text,
 // or the prompt that fixes what it reports. Args: `[sessionId, by, key]` — the
@@ -210,32 +193,6 @@ export const VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
 export interface EvaluatedRun {
   readonly run: readonly string[];
   readonly env: Readonly<Record<string, string>>;
-}
-
-// [LAW:types-are-the-program] Keep the precise legacy bytes the host verifies.
-// The declaration to check is supplied by the renderer's current config.
-export interface RunEvidence {
-  readonly session: SessionId;
-  readonly action: string;
-  readonly evaluated: string;
-  readonly mac: string;
-}
-
-// [LAW:single-enforcer] Publication and authorization use the same field
-// projection, preserving the legacy signatures.
-export function runLinkFields(
-  {
-    session,
-    action,
-    declaration,
-  }: {
-    readonly session: SessionId;
-    readonly action: string;
-    readonly declaration: string;
-  },
-  evaluated: string,
-): SignedFields {
-  return { sessionId: session, action, declaration, evaluated };
 }
 
 // [LAW:types-are-the-program] An effect to EMIT: a verb plus its raw (unencoded)
@@ -665,7 +622,8 @@ export type ClickStep =
       readonly kind: "run";
       readonly verb: typeof VERB_RUN;
       readonly action: string;
-      readonly capture: number;
+      // The JSON of what the draw evaluated (EvaluatedRun).
+      readonly evaluated: string;
     };
 
 export type AdmittedClick =
@@ -683,13 +641,6 @@ export type AdmittedClick =
       readonly steps: readonly ClickStep[];
     };
 
-// [LAW:effects-at-boundaries] Only the click crosses into the renderer.
-// Its capture index refers to evidence the host holds in this turn.
-export interface ClickAdmission {
-  readonly click: AdmittedClick;
-  readonly runEvidence: readonly RunEvidence[];
-}
-
 export const VERB_NAMES: readonly string[] = Object.freeze([
   ...Object.keys(SAYS),
   VERB_DISPATCH,
@@ -704,17 +655,12 @@ export function isEffectVerb(verb: string): verb is EffectVerb {
 // An invalid session cannot reach a renderer. An invalid argument after a
 // valid session is that step's failure, so the bar can report it and the
 // other steps still run in order.
-export function admitClick(
-  verb: string,
-  value: string,
-  signer: Pick<LinkSigner, "verify">,
-): ClickAdmission {
+export function admitClick(verb: string, value: string): AdmittedClick {
   if (verb !== VERB_DISPATCH && !isEffectVerb(verb))
     throw new BadVerbArgs(`unknown click verb: ${verb}`);
 
   const raw = verb === VERB_DISPATCH ? parseEffects(value) : [{ verb, value }];
   const global: GlobalStep[] = [];
-  const runEvidence: RunEvidence[] = [];
   let scoped: { id: SessionId; steps: ClickStep[] } | undefined;
 
   for (const step of batchAdjacentWrites(raw)) {
@@ -772,18 +718,11 @@ export function admitClick(
             );
       switch (name) {
         case VERB_REPO_CONFIG:
-          scoped.steps.push(admitRepoAnswer(scoped.id, args, signer));
+          scoped.steps.push(admitRepoAnswer(args));
           break;
         case VERB_RUN: {
-          const [action = "", evaluated = "", mac = ""] = args;
-          const capture = runEvidence.length;
-          runEvidence.push({ session: scoped.id, action, evaluated, mac });
-          scoped.steps.push({
-            kind: "run",
-            verb: name,
-            action,
-            capture,
-          });
+          const [action = "", evaluated = ""] = args;
+          scoped.steps.push({ kind: "run", verb: name, action, evaluated });
           break;
         }
         case VERB_SET_STATE:
@@ -798,11 +737,9 @@ export function admitClick(
       scoped.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
     }
   }
-  const click: AdmittedClick =
-    scoped === undefined
-      ? { scope: "global", verb, steps: global }
-      : { scope: "session", verb, session: scoped.id, steps: scoped.steps };
-  return { click, runEvidence };
+  return scoped === undefined
+    ? { scope: "global", verb, steps: global }
+    : { scope: "session", verb, session: scoped.id, steps: scoped.steps };
 }
 
 // [LAW:single-enforcer] A click's adjacent state writes are one step: the
@@ -820,21 +757,14 @@ function joinStateWrite(steps: ClickStep[], write: StateWriteEffect): void {
   else steps.push({ kind: "state-writes", writes: [write] });
 }
 
-// [LAW:parse-dont-validate] An outer signature is also given to authored URLs.
-// Only a valid inner proof projects a repository answer into the typed event.
-function admitRepoAnswer(
-  session: SessionId,
-  [dir = "", value = "", mac = ""]: readonly string[],
-  signer: Pick<LinkSigner, "verify">,
-): Extract<ClickStep, { kind: "repo-answer" }> {
+// [LAW:parse-dont-validate] A repository answer is one of the answers the
+// question offers.
+function admitRepoAnswer([dir = "", value = ""]: readonly string[]): Extract<
+  ClickStep,
+  { kind: "repo-answer" }
+> {
   const answer = REPO_ANSWERS.find((known) => known === value);
-  if (
-    answer === undefined ||
-    !signer.verify(repoAnswerFields(session, dir, answer), mac)
-  ) {
-    throw new BadVerbArgs(
-      "the answer's signature does not match what it carries: it was not drawn by this daemon",
-    );
-  }
+  if (answer === undefined)
+    throw new BadVerbArgs(`not an answer to a repository's config: ${value}`);
   return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer };
 }

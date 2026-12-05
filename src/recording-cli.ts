@@ -13,7 +13,7 @@ import {
   rendererNameOf,
 } from "./daemon/foundations/renderer-name.js";
 import type { RecordingCommand } from "./daemon/foundations/recording-command.js";
-import type { WireFrame } from "./render/frame.js";
+import { LANE_NAMES, type Lane } from "./config/lanes.js";
 import type {
   EventInput,
   RendererOutput,
@@ -123,12 +123,14 @@ function replayArgs(args: readonly string[]): {
 
 function collectFrames(lines: string[]): ReplayTurn {
   let bytes = 0;
+  // Each answer as its client was sent it: a reply by the surface it was
+  // presented to, a pushed frame by its lane.
   const emit = (
     session: string,
-    surface: "statusline" | "bar",
-    frame: WireFrame,
+    to: { readonly surface: "statusline" } | { readonly lane: Lane },
+    answer: string,
   ): void => {
-    const line = JSON.stringify({ session, surface, frame }) + "\n";
+    const line = JSON.stringify({ session, ...to, answer }) + "\n";
     bytes += Buffer.byteLength(line);
     // [LAW:carrying-cost] Frame export holds output until verification.
     // Keep the optional buffer bounded. Summary mode allocates no buffer.
@@ -141,12 +143,14 @@ function collectFrames(lines: string[]): ReplayTurn {
   return (_input, output) => {
     for (const effect of output.effects) {
       if (effect.kind === "present")
-        emit(effect.session, effect.surface, effect.frame);
+        emit(effect.session, { surface: effect.surface }, effect.answer);
     }
     for (const { session, frame } of output.frames) {
       if (frame.kind !== "drawn") continue;
-      emit(session, "bar", frame.bar);
-      if (frame.handoff !== null) emit(session, "statusline", frame.handoff);
+      for (const lane of LANE_NAMES) {
+        const answer = frame.answers[lane];
+        if (answer !== undefined) emit(session, { lane }, answer);
+      }
     }
   };
 }

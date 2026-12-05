@@ -20,7 +20,6 @@ import {
   findUrl,
   render,
   renderUntil,
-  refusedClick,
 } from "../helpers/daemon-e2e";
 import type { DaemonTarget } from "../../scripts/lib/daemon/wire";
 import {
@@ -154,12 +153,8 @@ describe("a repository's config waits for the user's one answer", () => {
         lines.some((l) => l.includes("config loaded ") && l.includes(loadedLine)),
       "the config loaded event naming the waiting repository",
     );
-
-    // A link whose signature is not the bar's is refused, and records nothing.
-    const approve = answerUrl(rendered, "approved");
-    const forged = approve.replace(/[0-9a-f]{64}/, "0".repeat(64));
-    expect(forged).not.toBe(approve);
-    await refusedClick(daemon, forged, "bad-request");
+    // Asking records nothing: the answer is the user's click.
+    expect(answerUrl(rendered, "approved")).toContain("repo-config");
     expect(fs.existsSync(repoConfigsPath(stateDir(hostOf(isolated.env))))).toBe(
       false,
     );

@@ -12,9 +12,7 @@ import type { TmuxHint } from "../../src/tmux-hint";
 import { bareGates } from "./gates";
 import { HOST } from "../../scripts/lib/host";
 import type { Host } from "../../src/host";
-import { TEST_SIGNER } from "./link-signer";
-import type { LinkSigner } from "../../src/click/link-signer";
-import { authorizeRun } from "../../src/daemon/foundations/run-authorization";
+import { decodeRun } from "../../src/daemon/foundations/run-authorization";
 import { NavigationHistory } from "../../src/renderer/navigation-history";
 import { menuOfKey, menuPageKey } from "../../src/config/menu-keys";
 import { clickOf } from "../../src/click/read";
@@ -59,7 +57,7 @@ import {
   type ReaderRenderRequest,
 } from "../../src/daemon/foundations/protocol";
 import type { ConfigTarget } from "../../src/config-hint";
-import { admitClick, VERB_NAMES, type ClickAdmission, type RunEvidence } from "../../src/click/wire";
+import { admitClick, VERB_NAMES, type AdmittedClick } from "../../src/click/wire";
 import type { VerbContext } from "../../src/renderer/verbs";
 import type { SessionStateRW } from "../../src/renderer-interface/session-state";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
@@ -392,15 +390,14 @@ export async function clickUrl(url: string, ctx: VerbContext): Promise<void> {
 export const CLICK_VERBS: ReadonlyMap<string, (value: string, ctx: VerbContext) => void> =
   new Map(VERB_NAMES.map((verb) => [verb, (value, ctx) => clickVerb(verb, value, ctx)]));
 
-// Enter through the same admission and dispatch as the daemon.
-export function clickVerb(verb: string, value: string, ctx: VerbContext): ClickAdmission {
-  const admission = admitClick(verb, value, TEST_SIGNER);
-  const { click } = admission;
+// Enter through the same admission and dispatch as the renderer.
+export function clickVerb(verb: string, value: string, ctx: VerbContext): AdmittedClick {
+  const click = admitClick(verb, value);
   runClick(click, {
     ...ctx,
     context: click.scope === "session" ? bookedContext(ctx.sessionState, click.session) : null,
   });
-  return admission;
+  return click;
 }
 
 type TestActDeps = Partial<ActPrograms & Omit<ActDeps, "programsFor">>;
@@ -438,7 +435,6 @@ export function actingWorld(
 ): HostWorld {
   const acts = testActs(ctx.log, deps);
   return {
-    authorizeRun: (request, captures) => authorizeRun(TEST_SIGNER, request, captures),
     perform: (act, actsOn) => acts.perform(act, actsOn),
     stateDir: stateDir(HOST),
     configs: { ...NO_CONFIGS, ...discoveryNow(HOST) },
@@ -462,8 +458,6 @@ export function actingWorld(
 export async function performActs(
   ctx: VerbContext,
   deps: TestActDeps = {},
-  signer: Pick<LinkSigner, "verify"> = TEST_SIGNER,
-  captures: readonly RunEvidence[] = [],
 ): Promise<EffectOutcome[]> {
   const acts = testActs(ctx.log, deps);
   const asked = actsOf(ctx);
@@ -473,7 +467,7 @@ export async function performActs(
   for (const act of asked) {
     if (act.kind === "approve-repo") continue;
     const read = act.kind === "run"
-      ? authorizeRun(signer, act, captures)
+      ? decodeRun(act)
       : { kind: "ok", value: act } as const;
     if (read.kind === "failed") {
       const outcome = { kind: "refused", reason: `run: ${read.reason}` } as const;
@@ -499,11 +493,10 @@ export async function clickActing(
   url: string,
   ctx: VerbContext,
   deps: TestActDeps = {},
-  signer: Pick<LinkSigner, "verify"> = TEST_SIGNER,
 ): Promise<EffectOutcome[]> {
   const { verb, value } = linkClick(url);
-  const { runEvidence } = clickVerb(verb, value, ctx);
-  return performActs(ctx, deps, signer, runEvidence);
+  clickVerb(verb, value, ctx);
+  return performActs(ctx, deps);
 }
 
 // The menu a link's effects trigger: a step through the menu's `[closed,

@@ -15,7 +15,7 @@ An inventory read from the code, plus the requirements any browser listener has 
 
 ## What a loopback listener has to meet
 
-Loopback TCP has neither the unix socket's directory protection nor its file mode. Any local process and any browser page can reach it, so every data route needs a token. A page that can read frames can fire clicks, because frames carry session ids and signed `run` and `repo-config` links, and any web page can open a `cc-candybar://` link (`src/click/link-signer.ts`). Frame-read auth has to be as strong as click auth.
+Loopback TCP has neither the unix socket's directory protection nor its file mode. Any local process and any browser page can reach it, so every data route needs a token. A page that can read frames can fire clicks, because frames carry session ids and signed `run` and `repo-config` links, and any web page can open a `cc-candybar://` link (`src/click/link-tail.ts`). Frame-read auth has to be as strong as click auth.
 
 - **Bind** `127.0.0.1` only.
 - **Token:** 32 random bytes in a 0600 file.

@@ -5,14 +5,15 @@ import {
   DISCLOSURE_GLYPH_CLOSE,
 } from "../../src/config/disclosure";
 import { parseClick } from "../../src/daemon/click-reading";
-import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { drawnAnswer } from "../../src/render/answer";
 import { disclosureCloseFragment } from "../../src/render/disclosure-close";
+import { readClick } from "../../src/renderer/click";
 import { runLines } from "../../src/render/frame";
 import { RENDER_THEME, resolvedStyle } from "../../src/render/rich-theme";
 import { createCcCandybarEngine } from "../../src/template-engine/engine";
 import { heldCell } from "../../src/template-engine/layout";
-import { TEST_SIGNER } from "../helpers/link-signer";
+import { TEST_LINK_TAIL, tailed } from "../helpers/link-tail";
 import { TEST_ENGINE } from "../helpers/test-engine";
 
 const SESSION = sessionIdOf("session");
@@ -104,43 +105,49 @@ test("named style overlays keep the original safe href and a held placement carr
   expect(runs([held.text])).toEqual([{ text: CLOSE }]);
 });
 
-test("the host signs the generated control and retains legacy authored click behavior", () => {
+test("the renderer tails the generated control and an authored link alike, and reads each back as the click it drew", () => {
   const raw = effectsUrl(ACTION.effects);
   const control = disclosureCloseFragment(SESSION, KEY);
   const copy = "cc-candybar://copy/literal%20text";
   const authored = template('{{ link .copy "literal" }}', { copy });
-  const frame = publishingFrames(TEST_SIGNER)({
-    depth: "none",
-    rows: [{ kind: "bar", runs: runs([control, ...authored]) }],
-    nextChange: null,
-    motion: "still",
-    pending: [],
-  });
-  const signed = TEST_SIGNER.signLink(raw);
-  expect(frame.rows[0]?.runs).toEqual([
-    { text: CLOSE, link: signed },
-    { text: "literal", link: TEST_SIGNER.signLink(copy) },
+  const answer = drawnAnswer(
+    {
+      depth: "none",
+      rows: [{ kind: "bar", runs: runs([control, ...authored]) }],
+      nextChange: Infinity,
+      motion: "still",
+      pending: [],
+    },
+    "frame",
+    (href) => tailed(href, SESSION),
+  );
+  const drawn = tailed(raw, SESSION);
+  const authoredLink = tailed(copy, SESSION);
+  expect(JSON.parse(answer).frame.rows[0]?.runs).toEqual([
+    { text: CLOSE, link: drawn },
+    { text: "literal", link: authoredLink },
   ]);
-  expect(parseClick(signed, TEST_SIGNER)).toMatchObject({
-    kind: "link",
-    click: {
-      scope: "session",
-      session: SESSION,
-      steps: [
-        {
-          kind: "state-writes",
-          writes: [{ verb: VERB_SET_STATE, args: [KEY, DISCLOSURE_CLOSED] }],
-        },
-      ],
-    },
+  // The daemon opens each for the session it was drawn in, and the renderer
+  // reads what it means.
+  const clicked = (link: string) => {
+    const opened = parseClick(link, { kind: "ok", value: TEST_LINK_TAIL });
+    if (opened.kind !== "link") throw new Error(opened.problem);
+    expect(opened.session).toBe(SESSION);
+    return readClick({ link: opened.href, session: opened.session }, []);
+  };
+  expect(clicked(drawn)).toMatchObject({
+    scope: "session",
+    session: SESSION,
+    steps: [
+      {
+        kind: "state-writes",
+        writes: [{ verb: VERB_SET_STATE, args: [KEY, DISCLOSURE_CLOSED] }],
+      },
+    ],
   });
-  expect(
-    parseClick(TEST_SIGNER.signLink(copy), TEST_SIGNER),
-  ).toMatchObject({
-    kind: "link",
-    click: {
-      scope: "global",
-      steps: [{ kind: "global", verb: VERB_COPY, value: "literal text" }],
-    },
+  expect(clicked(authoredLink)).toMatchObject({
+    scope: "global",
+    session: SESSION,
+    steps: [{ kind: "global", verb: VERB_COPY, value: "literal text" }],
   });
 });

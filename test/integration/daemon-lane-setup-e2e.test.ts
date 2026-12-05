@@ -257,6 +257,7 @@ describe("tmux panes follow effective display settings", () => {
             };
           }),
         ),
+        sid,
       ),
     );
   test("renderer switches saved through the menu reach a fresh session on its first render", async () => {

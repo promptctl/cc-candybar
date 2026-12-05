@@ -17,11 +17,9 @@ import {
   type Gate,
 } from "./foundations/state-validators.js";
 import type { WorldState } from "../facts/world-state.js";
-import type { WireFrame } from "../render/frame.js";
 import type {
   EventInput,
   RendererBoot,
-  RendererOutput,
 } from "../renderer-interface/interface.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { validateHookData } from "../utils/schema-validator.js";
@@ -172,38 +170,6 @@ export function recordingInputProblem({ event }: EventInput): string | null {
     case "retire":
       return null;
   }
-}
-
-function frameHasActionEnvironment({ rows }: WireFrame): boolean {
-  return rows.some(({ runs }) =>
-    runs.some(
-      ({ link }) =>
-        typeof link === "object" &&
-        link.kind === "action" &&
-        link.effects.some(
-          (effect) =>
-            "kind" in effect && Object.keys(effect.evaluated.env).length > 0,
-        ),
-    ),
-  );
-}
-
-// [LAW:one-source-of-truth] Both surfaces carry the same typed action links.
-// The run's environment stays in the link at draw time. On click it is kept
-// as host-only run evidence and is absent from the renderer's run request.
-export function recordingOutputProblem(output: RendererOutput): string | null {
-  return output.effects.some(
-    (effect) =>
-      effect.kind === "present" && frameHasActionEnvironment(effect.frame),
-  ) ||
-    output.frames.some(
-      ({ frame }) =>
-        frame.kind === "drawn" &&
-        (frameHasActionEnvironment(frame.bar) ||
-          (frame.handoff !== null && frameHasActionEnvironment(frame.handoff))),
-    )
-    ? ACTION_ENVIRONMENT
-    : null;
 }
 
 // [LAW:one-source-of-truth] The bundled actions are a public vocabulary of

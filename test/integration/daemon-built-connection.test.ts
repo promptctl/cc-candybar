@@ -62,6 +62,7 @@ import { eventually, testChanges } from "../helpers/test-end";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { rendererPanelOf } from "../../src/daemon/foundations/stats-snapshot";
 import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
+import { responseOf } from "../helpers/reply-json";
 
 jest.setTimeout(30_000);
 
@@ -294,7 +295,7 @@ describe("a connection to a daemon built in this worker", () => {
         running.daemon.stats.accept(),
         () => false,
       );
-      expect(drawn(result.resp)).not.toBe("");
+      expect(drawn(responseOf(result))).not.toBe("");
       return result;
     };
     const held = async () => {
@@ -316,7 +317,7 @@ describe("a connection to a daemon built in this worker", () => {
     const { running, reply, held, report, replace } = daemonWithWarning();
     report();
     const first = await reply();
-    expect(drawn(first.resp)).toMatch(/⚠\s+1/);
+    expect(drawn(responseOf(first))).toMatch(/⚠\s+1/);
     await replace();
     expect(await held()).toMatchObject({ revision: 1, answered: false });
     first.settled(TAKEN);
@@ -431,7 +432,7 @@ describe("a connection to a daemon built in this worker", () => {
     report();
     const first = await reply();
     const concurrent = await reply();
-    expect(drawn(first.resp)).toMatch(/⚠\s+1/);
+    expect(drawn(responseOf(first))).toMatch(/⚠\s+1/);
     const before = standingReads();
     first.settled(TAKEN);
     expect(standingReads()).toBe(before + 1);
@@ -439,7 +440,7 @@ describe("a connection to a daemon built in this worker", () => {
     expect(standingReads()).toBe(before + 1);
 
     const insideHold = await reply();
-    expect(drawn(insideHold.resp)).toMatch(/⚠\s+1/);
+    expect(drawn(responseOf(insideHold))).toMatch(/⚠\s+1/);
     insideHold.settled(TAKEN);
     expect(standingReads()).toBe(before + 1);
   });
@@ -458,7 +459,7 @@ describe("a connection to a daemon built in this worker", () => {
         () => false,
       );
       result.settled(TAKEN);
-      return drawn(result.resp);
+      return drawn(responseOf(result));
     };
     const sweepLines = (count: number) =>
       loggedLines(
@@ -603,14 +604,14 @@ describe("a connection to a daemon built in this worker", () => {
     sessionId: string,
     clientLeft = false,
   ): Promise<Response> => {
-    const { resp, settled } = await running.daemon.reply(
+    const reply = await running.daemon.reply(
       renderRequest(sessionId, clock.now() + 2_000),
       () => false,
       running.daemon.stats.accept(),
       () => clientLeft,
     );
-    settled(clientLeft ? lostBecause("the client left") : TAKEN);
-    return resp;
+    reply.settled(clientLeft ? lostBecause("the client left") : TAKEN);
+    return responseOf(reply);
   };
 
   // [LAW:verifiable-goals] With nothing wrong, a session's renders after its
@@ -745,10 +746,10 @@ describe("a connection to a daemon built in this worker", () => {
       await clock.settle(REQUEST_TIMEOUT_MS + 1);
       release();
       await clock.settle(0);
-      const { resp, settled } = await answer;
-      settled(TAKEN);
+      const reply = await answer;
+      reply.settled(TAKEN);
       expect(draws).toBe(1);
-      expect(drawn(resp).length).toBeGreaterThan(0);
+      expect(drawn(responseOf(reply)).length).toBeGreaterThan(0);
     } finally {
       release();
     }

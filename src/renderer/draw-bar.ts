@@ -63,6 +63,7 @@ import {
   feedsFact,
   LANES,
   LANE_NAMES,
+  answerOf,
   perLane,
   ANSWERING,
   type Drawing,
@@ -72,6 +73,7 @@ import {
   type DeclaredLanes,
 } from "../config/lanes.js";
 import type { Fault } from "../renderer-interface/noted-faults.js";
+import { drawnAnswer } from "../render/answer.js";
 import type { Trouble } from "../renderer-interface/trouble.js";
 import type { Pointer } from "../click/gesture.js";
 import { pointerFacts, surfaceOf } from "../render/pointer-facts.js";
@@ -143,6 +145,9 @@ export interface RendererParts {
   // What the daemon started this renderer with that its build has no form
   // for, at any depth of the boot.
   readonly unknownBoot: readonly UnknownAt[];
+  // A bar link drawn for a session, ended with the tail its click is opened
+  // by.
+  readonly tailed: (session: SessionId) => (href: string) => string;
 }
 
 // One frame of a subscribed session, drawn from its latest request at this
@@ -186,6 +191,21 @@ export function renderFrame(
       handedOffTo(lanes, following),
     );
     const handoff = statusline === bar ? null : statusline;
+    // Encoded before the delivery is prepared, so a frame no encoder can
+    // write is this draw's failure and owes no receipt. [LAW:one-source-of-truth]
+    // Every lane someone subscribes in is sent the draw, drawing or not (a
+    // window that only measures still reads its rows); `following` says only
+    // which of them draw the bar.
+    const answers = Object.fromEntries(
+      LANE_NAMES.filter((lane) => feeds[lane].subscribers > 0).map((lane) => [
+        lane,
+        drawnAnswer(
+          answerOf({ resp: bar, statusline }, lane),
+          LANES[lane].encoding,
+          parts.tailed(sessionId),
+        ),
+      ]),
+    );
     const receipt = prepare({
       candidate,
       clickShown: null,
@@ -196,6 +216,7 @@ export function renderFrame(
         receipt,
         bar,
         handoff,
+        answers,
         displayedEvents: eventsShown,
       },
       evaluated,

@@ -34,7 +34,10 @@ import {
   noteFacts,
   type RequestFacts,
 } from "../daemon/foundations/request-event.js";
-import { clickTurn } from "./click.js";
+import { clickTurn, readClick } from "./click.js";
+import type { AdmittedClick } from "../click/wire.js";
+import { drawnAnswer } from "../render/answer.js";
+import { tailedLink } from "../click/link-tail.js";
 import {
   verbsOver,
   type DaemonVerbContext,
@@ -326,7 +329,13 @@ export function mainRenderer(
           session: event.context.hookData.session_id,
           surface: "statusline",
           request: event.id,
-          frame,
+          answer: drawnAnswer(
+            frame,
+            event.context.encoding,
+            parts.tailed(event.context.hookData.session_id),
+          ),
+          motion: frame.motion,
+          pending: frame.pending,
           displayedEvents,
           awaiting,
           trouble,
@@ -380,7 +389,23 @@ export function mainRenderer(
         return;
       }
       case "click": {
-        const { click } = event;
+        let click: AdmittedClick;
+        try {
+          click = readClick(event, record);
+        } catch (thrown) {
+          // [LAW:no-silent-failure] The host told the URL handler the link
+          // opened, so a link this renderer cannot read (one a renderer of
+          // another build drew) is its session's click error, on its bar as
+          // a step's failure is, and the turn's outcome.
+          holdClickError(
+            parts.sessionState,
+            event.session,
+            rendererFailureOf(thrown).message,
+            time.at,
+          );
+          feeds.wake(event.session, "interaction", time.tick);
+          throw thrown;
+        }
         const live =
           click.scope === "session"
             ? parts.worldStates.contextOf(click.session)
@@ -408,7 +433,7 @@ export function mainRenderer(
           click.scope === "session"
             ? parts.edits.view.revision(click.session)
             : undefined;
-        clickTurn(parts, { ...event, context }, effects, record);
+        clickTurn(parts, click, { ...event, context }, effects, record);
         if (
           click.scope === "session" &&
           prior !== parts.edits.view.revision(click.session)
@@ -806,6 +831,13 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     feeds,
     // Each at its place in the line that carried the boot.
     unknownBoot: unknownsIn({ boot: inputs }),
+    // [LAW:no-silent-failure] A daemon with no link key has no tail to give:
+    // a draw with a bar link fails saying why.
+    tailed: (session) => (href) => {
+      if (inputs.links.kind === "failed")
+        throw new Error(`no bar link can be drawn: ${inputs.links.reason}`);
+      return tailedLink(href, session, inputs.links.value);
+    },
   };
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,

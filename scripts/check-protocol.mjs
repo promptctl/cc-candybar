@@ -69,7 +69,7 @@ const TS_OUTCOME = "src/outcome-plan.ts";
 const TS_DIAG_TEXT = "src/render/diagnostic-text.ts";
 const TS_STYLE = "src/render/diagnostic-style.ts";
 const TS_PATHS = "src/daemon/paths.ts";
-const TS_LINK_SIGNER = "src/click/link-signer.ts";
+const TS_LINK_TAIL = "src/click/link-tail.ts";
 const TS_ACQUIRE = "src/daemon/acquire.ts";
 const TS_LIMITS_TEST = "test/contract/unit/memory-budget.test.ts";
 const TS_LIMITS = "src/daemon/limits.ts";
@@ -333,7 +333,7 @@ const CHECKS = [
   },
   {
     label: "the length of the key id a link names its signer by, as the URL handler reads it",
-    ts: num(TS_LINK_SIGNER, /export const LINK_KEY_ID_CHARS = ([\d\s*]+);/),
+    ts: num(TS_LINK_TAIL, /export const LINK_KEY_ID_CHARS = ([\d\s*]+);/),
     swift: num(SWIFT_WIRE, /^let LINK_KEY_ID_CHARS = ([\d\s*]+)$/m),
   },
   // Where a link's proof starts and where its signer's id ends: the one place
@@ -341,12 +341,12 @@ const CHECKS = [
   // to the wrong daemon with publish still passing.
   {
     label: "the mark a link's proof follows, as the URL handler finds it",
-    ts: lit(TS_LINK_SIGNER, /LINK_MAC_MARK = "([^"]+)"/),
+    ts: lit(TS_LINK_TAIL, /LINK_MAC_MARK = "([^"]+)"/),
     swift: lit(SWIFT_WIRE, /^let LINK_MAC_MARK: Character = "([^"]+)"$/m),
   },
   {
     label: "the separator after a link's key id, as the URL handler finds it",
-    ts: lit(TS_LINK_SIGNER, /LINK_PROOF_SEPARATOR = "([^"]+)"/),
+    ts: lit(TS_LINK_TAIL, /LINK_PROOF_SEPARATOR = "([^"]+)"/),
     swift: lit(
       SWIFT_WIRE,
       /^let LINK_PROOF_SEPARATOR: Character = "([^"]+)"$/m,
@@ -354,7 +354,7 @@ const CHECKS = [
   },
   {
     label: "the alphabet a key id is spelled in, as the URL handler reads it",
-    ts: lit(TS_LINK_SIGNER, /LINK_KEY_ID_ALPHABET =\s*"([^"]+)"/),
+    ts: lit(TS_LINK_TAIL, /LINK_KEY_ID_ALPHABET =\s*"([^"]+)"/),
     swift: lit(SWIFT_WIRE, /^let LINK_KEY_ID_ALPHABET = "([^"]+)"$/m),
   },
   {
