@@ -1094,8 +1094,8 @@ export function realize(
         active: false,
       };
     // [LAW:one-source-of-truth] The one evaluation of a run: here, in the
-    // draw, as copy's text is. The host signs the captured evaluation when it
-    // publishes the frame, so the click runs what the bar showed.
+    // draw, as copy's text is. Its click runs it only while a frame the
+    // renderer delivered drew it (src/render/drawn-link.ts).
     // Never "active": a run is a one-shot trigger.
     case "run": {
       const scope = buildScope(store);

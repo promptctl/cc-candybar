@@ -7,7 +7,7 @@ import {
   LINK_KEY_ID_CHARS,
   tailedLink,
   transitForm,
-  unprovenLink,
+  untailedLink,
 } from "../../src/click/link-tail";
 import { linkKeyId, linkTailOf } from "../../src/daemon/link-key";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
@@ -31,7 +31,7 @@ describe("a link the bar draws", () => {
 
   // The URL handler app reads the daemon from the link without opening it:
   // the tail's first field, up to the first `/` after the last `#`. Its copy
-  // of that rule (url-handler/main.swift) rests on this spelling.
+  // of that rule (url-handler/wire.swift) rests on this spelling.
   test("names its daemon in the first field of its tail", () => {
     const link = tailed(COPY, S);
     const tail = link.slice(link.lastIndexOf("#") + 1);
@@ -70,7 +70,7 @@ describe("a link the bar draws", () => {
   test("keeps what an effect list says when its readers take the tail off", () => {
     const drawn = tailed(COPY, S);
     expect(transitForm(COPY)).toBe(COPY);
-    expect(unprovenLink(drawn)).toBe(COPY);
+    expect(untailedLink(drawn)).toBe(COPY);
     expect(effectsOf(drawn)).toEqual([{ verb: VERB_COPY, args: ["rm -rf ~"] }]);
   });
 
@@ -82,25 +82,24 @@ describe("a link the bar draws", () => {
     expect(restarted).toEqual(TEST_LINK_TAIL);
     expect(openLink(drawn, restarted)).toMatchObject({ kind: "ok" });
   });
-
-  test("a key that is not 32 bytes draws no tail", () => {
-    expect(() => linkTailOf(Buffer.alloc(16, 7))).toThrow(/32 bytes, got 16/);
-  });
 });
 
 describe("a link the bar did not draw", () => {
   const drawn = tailed(COPY, S);
   const refused = (url: string) => parseClick(url, OWN);
+  // A refusal says why, and carries the link without its tail.
+  const refusal = (problem: string, link = COPY) => ({
+    kind: "refused",
+    problem: expect.stringContaining(problem),
+    link,
+  });
   const tailOf = (link: string) =>
     link.slice(link.lastIndexOf("#") + 1).split("/");
   const retailed = (fields: readonly string[]) =>
-    `${unprovenLink(drawn)}#${fields.join("/")}`;
+    `${untailedLink(drawn)}#${fields.join("/")}`;
 
   test("with no tail, as a web page would make one, is refused saying so", () => {
-    expect(refused(COPY)).toEqual({
-      kind: "refused",
-      problem: expect.stringContaining("the link carries no token"),
-    });
+    expect(refused(COPY)).toEqual(refusal("the link carries no token"));
   });
 
   test("with a token that is not this daemon's is refused", () => {
@@ -110,31 +109,28 @@ describe("a link the bar did not draw", () => {
       `${token}A`,
       token.slice(1),
       "",
+      // As many characters as the token, and more bytes.
+      "é".repeat(token.length),
     ])
-      expect(refused(retailed([id, session, forged]))).toEqual({
-        kind: "refused",
-        problem: expect.stringContaining(
-          "the link does not carry this daemon's token",
-        ),
-      });
+      expect(refused(retailed([id, session, forged]))).toEqual(
+        refusal("the link does not carry this daemon's token"),
+      );
   });
 
   test("with a field past its token is refused", () => {
-    expect(refused(`${drawn}/more`)).toEqual({
-      kind: "refused",
-      problem: expect.stringContaining("does not carry this daemon's token"),
-    });
+    expect(refused(`${drawn}/more`)).toEqual(
+      refusal("the link's tail holds 4 fields"),
+    );
   });
 
   test("drawn by another daemon is refused, naming both daemons", () => {
     const otherKey = Buffer.alloc(32, 9);
     const other = tailedLink(COPY, S, linkTailOf(otherKey));
-    expect(refused(other)).toEqual({
-      kind: "refused",
-      problem: expect.stringContaining(
+    expect(refused(other)).toEqual(
+      refusal(
         `names daemon ${linkKeyId(otherKey)}, not this one (${linkKeyId(TEST_LINK_KEY)})`,
       ),
-    });
+    );
   });
 
   test("claiming this daemon's id with another daemon's token is refused", () => {
@@ -143,47 +139,45 @@ describe("a link the bar did not draw", () => {
       linkKeyId(Buffer.alloc(32, 9)),
       linkKeyId(TEST_LINK_KEY),
     );
-    expect(refused(claimed)).toEqual({
-      kind: "refused",
-      problem: expect.stringContaining("does not carry this daemon's token"),
-    });
+    expect(refused(claimed)).toEqual(
+      refusal("does not carry this daemon's token"),
+    );
   });
 
   test.each(["", "short", "AbCd-_1!", "AbCd-_123"])(
     "a tail opening with %j is no daemon id",
     (id) => {
       const [, session, token] = tailOf(drawn) as [string, string, string];
-      expect(refused(retailed([id, session, token]))).toEqual({
-        kind: "refused",
-        problem: expect.stringContaining("does not begin with the id"),
-      });
+      expect(refused(retailed([id, session, token]))).toEqual(
+        refusal("does not begin with the id"),
+      );
     },
   );
 
   test.each([
-    ["no JSON", "%7Bnot"],
-    ["no session id", encodeURIComponent(JSON.stringify(42))],
-    ["an empty session", encodeURIComponent(JSON.stringify(""))],
+    ["a broken escape", "%E0%A4%A"],
+    ["an empty session", ""],
+    ["a folder", encodeURIComponent("..")],
   ])("with %s where its session goes is refused", (_, session) => {
     const [id, , token] = tailOf(drawn) as [string, string, string];
-    expect(refused(retailed([id, session, token]))).toEqual({
-      kind: "refused",
-      problem: expect.stringContaining("the link's session"),
-    });
+    expect(refused(retailed([id, session, token]))).toEqual(
+      refusal("the link's session"),
+    );
   });
 
   test("is refused with the reason the host has no tail of its own", () => {
     expect(parseClick(drawn, { kind: "failed", reason: "no key" })).toEqual({
       kind: "refused",
       problem: "no key",
+      link: COPY,
     });
   });
 
   test("of another scheme is refused before its tail is read", () => {
-    expect(parseClick("https://example.test/#x", OWN)).toEqual({
-      kind: "refused",
-      problem: expect.stringContaining("expected a cc-candybar:// link"),
-    });
+    const url = "https://example.test/#x";
+    expect(parseClick(url, OWN)).toEqual(
+      refusal("expected a cc-candybar:// link", url),
+    );
   });
 });
 
@@ -192,5 +186,6 @@ test("a retired status-line range cannot bypass the tail check", () => {
   expect(parseClick(range, OWN)).toEqual({
     kind: "refused",
     problem: expect.stringContaining("the link carries no token"),
+    link: range,
   });
 });

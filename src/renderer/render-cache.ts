@@ -2157,6 +2157,12 @@ export class RenderCache<
     return this.presentations.copy(sessionId, by, key);
   }
 
+  // Whether a frame the session's surfaces last delivered drew the run under
+  // `key` (src/render/drawn-link.ts). Reads, never opens, like drawnCopy.
+  drewRun(sessionId: SessionId, key: string): boolean {
+    return this.presentations.drewRun(sessionId, key);
+  }
+
   // Closing a feed retires that surface's presentation and the receipts
   // still on their way to it.
   stopDrawing(sessionId: SessionId, by: Drawing["by"]): void {

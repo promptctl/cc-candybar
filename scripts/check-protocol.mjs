@@ -341,15 +341,15 @@ const CHECKS = [
   // to the wrong daemon with publish still passing.
   {
     label: "the mark a link's proof follows, as the URL handler finds it",
-    ts: lit(TS_LINK_TAIL, /LINK_MAC_MARK = "([^"]+)"/),
-    swift: lit(SWIFT_WIRE, /^let LINK_MAC_MARK: Character = "([^"]+)"$/m),
+    ts: lit(TS_LINK_TAIL, /LINK_TAIL_MARK = "([^"]+)"/),
+    swift: lit(SWIFT_WIRE, /^let LINK_TAIL_MARK: Character = "([^"]+)"$/m),
   },
   {
     label: "the separator after a link's key id, as the URL handler finds it",
-    ts: lit(TS_LINK_TAIL, /LINK_PROOF_SEPARATOR = "([^"]+)"/),
+    ts: lit(TS_LINK_TAIL, /LINK_TAIL_SEPARATOR = "([^"]+)"/),
     swift: lit(
       SWIFT_WIRE,
-      /^let LINK_PROOF_SEPARATOR: Character = "([^"]+)"$/m,
+      /^let LINK_TAIL_SEPARATOR: Character = "([^"]+)"$/m,
     ),
   },
   {

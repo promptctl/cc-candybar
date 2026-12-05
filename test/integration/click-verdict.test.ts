@@ -176,19 +176,6 @@ test("a click bench's link is refused for its verb by the renderer, on an event 
   expect(h.events[0]).toContain("unknown click verb: bench-run-0");
 });
 
-test("the forwarder hears that no renderer serves the link's session before delivery is promised", async () => {
-  const h = host(undefined, undefined, () => undefined);
-  const answered = await h.frame(drawn(COPY));
-  expect(toldAtOnce(answered)).toMatchObject({
-    ok: false,
-    error: expect.stringContaining(`session ${S} has no renderer`),
-  });
-  await answered.told.land();
-  expect(h.copied).toEqual([]);
-  expect(h.events).toEqual([expect.stringContaining("outcome=down")]);
-  expect(h.events[0]).not.toContain("mailbox=");
-});
-
 // A renderer that hears every input it is handed and answers each with
 // nothing: what reaches a session's renderer, and what never does.
 function hearingRenderer() {

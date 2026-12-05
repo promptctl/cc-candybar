@@ -78,6 +78,7 @@ import type { Trouble } from "../renderer-interface/trouble.js";
 import type { Pointer } from "../click/gesture.js";
 import { pointerFacts, surfaceOf } from "../render/pointer-facts.js";
 import { inClickMode } from "../render/click-mode-frame.js";
+import { drawnRuns } from "../render/drawn-link.js";
 import {
   CLICK_MODE_KEY,
   HOVER_KEY,
@@ -833,6 +834,9 @@ export function drawRender(
       readings,
     );
   const body = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
+  // What the delivered body's run links launch, read back the same way as
+  // its copies when one is clicked.
+  const runs = drawnRuns(body);
   const fx = memory.motion.frame;
   // Each named selection lists its loop times in the same order as its
   // plus-joined names. A still selection has no loop clock.
@@ -958,6 +962,7 @@ export function drawRender(
         motion: memory.motion,
         diagnostics: diagnosticsRecord,
         copies,
+        runs,
         menu: {
           tick: readings.tick,
           // [LAW:no-ambient-temporal-coupling] A click mode the user left on

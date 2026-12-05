@@ -43,7 +43,7 @@ import {
 import { parseDelivered } from "../click/gesture.js";
 import type { PointerOwner } from "./frame-feed.js";
 import type { Asked } from "../utils/outcome.js";
-import type { LinkTail } from "../click/link-tail.js";
+import { untailedLink, type LinkTail } from "../click/link-tail.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id";
 import type {
   MailboxStats,
@@ -61,7 +61,6 @@ import {
   badRequest,
   ClickAbandoned,
   DaemonClosing,
-  RendererDown,
   renderFailure,
   type Failure,
 } from "./foundations/verb-error";
@@ -1107,19 +1106,22 @@ function readUrlFrame(
   if (typeof urlV !== "number" || !URL_FRAME_VERSIONS.has(urlV))
     return refusedClick(
       `the URL handler's frame version ${inspect(urlV)} is not one this daemon speaks (${[...URL_FRAME_VERSIONS].join(", ")})`,
+      url,
     );
   if (typeof url !== "string")
-    return refusedClick("the URL handler's frame carries no url string");
+    return refusedClick("the URL handler's frame carries no url string", url);
   // [LAW:parse-dont-validate] Where the click's copy and open act, read once
   // here: a place this daemon does not know is refused, and so is a frame whose
   // writer reads no verdict to carry acts on the desktop in.
   if (actsOn !== ACTS_ON_DAEMON && actsOn !== ACTS_ON_DESKTOP)
     return refusedClick(
       `the URL handler's frame asks its acts on ${inspect(actsOn)}, which is not a place this daemon knows (${ACTS_ON_DAEMON}, ${ACTS_ON_DESKTOP})`,
+      url,
     );
   if (actsOn === ACTS_ON_DESKTOP && !awaitsVerdict(urlV))
     return refusedClick(
       `a version ${urlV} frame reads no verdict, so the acts it asks on the desktop cannot reach it`,
+      url,
     );
   return routeClick(parts, parseClick(url, parts.linkTail()), actsOn);
 }
@@ -1202,39 +1204,36 @@ function landedReply(parts: DaemonParts, { desktop, outcome }: Clicked): Reply {
 }
 
 type ClickLink = Extract<ReadClick, { kind: "link" }>;
+// [LAW:types-are-the-program] Every refusal carries the link it refused,
+// without its tail, so its event says which link was clicked.
 type RoutedClick =
   | (ClickLink & { readonly target: RendererHost; readonly actsOn: ActsOn })
   | {
       readonly kind: "refused";
       readonly failure: Failure;
-      // The link, when its tail opened.
-      readonly link?: string;
+      readonly link: string;
     };
 
-function refusedClick(problem: string): RoutedClick {
-  return { kind: "refused", failure: badRequest(problem) };
+// A click refused before its link opened, with what its frame carried for a
+// url: the link without its tail, or the value that is no link.
+function refusedClick(problem: string, url: unknown): RoutedClick {
+  return {
+    kind: "refused",
+    failure: badRequest(problem),
+    link: typeof url === "string" ? untailedLink(url) : inspect(url),
+  };
 }
 
 // [LAW:single-enforcer] Both entrances find the renderer of the session the
-// link was drawn for before they promise delivery.
+// link names before they promise delivery.
 function routeClick(
   parts: DaemonParts,
   read: ReadClick,
   actsOn: ActsOn,
 ): RoutedClick {
-  if (read.kind === "refused") return refusedClick(read.problem);
-  const target = parts.rendererForClick(read.session);
-  return target === undefined
-    ? {
-        kind: "refused",
-        failure: failureOf(
-          new RendererDown(
-            `session ${read.session} has no renderer to take the click`,
-          ),
-        ),
-        link: read.href,
-      }
-    : { ...read, target, actsOn };
+  return read.kind === "refused"
+    ? { kind: "refused", failure: badRequest(read.problem), link: read.link }
+    : { ...read, target: parts.rendererForClick(read.session), actsOn };
 }
 
 // [LAW:types-are-the-program] A refused click has an outcome already.
@@ -1247,7 +1246,7 @@ async function ranClick(
 ): Promise<Clicked> {
   switch (read.kind) {
     case "refused":
-      if (read.link !== undefined) noteFacts(facts, { link: read.link });
+      noteFacts(facts, { link: read.link });
       return nothingLeft(read.failure);
     case "link":
       noteFacts(facts, { link: read.href });

@@ -18,7 +18,7 @@ import {
   VERB_OPEN_VSCODE,
   SEGMENTED_VERBS,
 } from "./wire";
-import { unprovenLink } from "./link-tail";
+import { untailedLink } from "./link-tail";
 
 /** One link the bar drew: its visible text and its URL. */
 export interface DrawnLink {
@@ -69,7 +69,7 @@ function decodeArgs(verb: string, value: string): string[] {
 // wrote, so one the daemon would refuse is a bug in the draw, thrown here
 // rather than carried as a refusal.
 export function clickOf(url: string): { verb: string; value: string } {
-  const link = parseHandlerUrl(unprovenLink(url));
+  const link = parseHandlerUrl(untailedLink(url));
   if (!link.ok) throw new Error(link.problem);
   return { verb: link.verb, value: link.value };
 }

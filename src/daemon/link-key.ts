@@ -36,12 +36,23 @@ export function linkKeyId(key: Buffer): string {
 // The tail the key gives every bar link: the key's id, and its token, a
 // one-way function of the key that no page can know.
 export function linkTailOf(key: Buffer): LinkTail {
-  if (key.length !== LINK_KEY_BYTES)
-    throw new Error(`a link key is ${LINK_KEY_BYTES} bytes, got ${key.length}`);
   const token = createHmac("sha256", key).update(LINK_TOKEN_DOMAIN).digest();
   return {
     id: linkKeyId(key),
     token: base64url(token.subarray(0, LINK_TOKEN_BYTES)),
+  };
+}
+
+// [LAW:one-source-of-truth] The tail of the key `key` serves, derived once
+// for each key it serves rather than at every click and renderer boot.
+export function linkTailFrom(key: () => Asked<Buffer>): () => Asked<LinkTail> {
+  let derived: { readonly key: Buffer; readonly tail: LinkTail } | undefined;
+  return () => {
+    const read = key();
+    if (read.kind === "failed") return read;
+    if (derived?.key !== read.value)
+      derived = { key: read.value, tail: linkTailOf(read.value) };
+    return { kind: "ok", value: derived.tail };
   };
 }
 
@@ -50,8 +61,10 @@ export function linkKeyFile(dir: string): string {
 }
 
 // [LAW:one-source-of-truth] First use reads the file and retains its key
-// for every renderer's boot and every click. An unsuccessful read is retried at the next use, so
-// removing a broken file recovers without restarting the daemon.
+// for every renderer's boot and every click. An unsuccessful read is retried
+// at the next use, so removing a broken file recovers clicks without
+// restarting the daemon. A renderer takes the tail as it starts, so one that
+// started without it draws links again only once the daemon restarts.
 export function linkKeyFromFile(
   file: string,
   log: DaemonLogger = quietLogger,

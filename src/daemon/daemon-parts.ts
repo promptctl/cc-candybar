@@ -69,7 +69,8 @@ export interface DaemonParts {
     readonly renderer: RendererHost;
     readonly process: RendererProcessState;
   }>;
-  readonly rendererForClick: (session: SessionId) => RendererHost | undefined;
+  // The renderer that takes a click on the session's links (src/daemon/daemon.ts).
+  readonly rendererForClick: (session: SessionId) => RendererHost;
   readonly rendererFor?: (
     request: CheckedRenderRequest,
     environment: SessionEnvironment,

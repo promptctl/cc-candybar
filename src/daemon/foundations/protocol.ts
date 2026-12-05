@@ -423,7 +423,7 @@ export interface ShutdownRequest {
   kind: "shutdown";
 }
 
-// A manual `url-handle` request carries the original signed link.
+// A manual `url-handle` request carries the link as its bar drew it, tail and all.
 export interface ClickRequest {
   v: number;
   kind: "click";

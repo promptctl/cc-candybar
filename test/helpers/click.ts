@@ -331,6 +331,8 @@ export function testVerbContext(
     },
     // No draw here lists a diagnostic, so a copy-diagnostic click is refused.
     diagnosticCopy: () => undefined,
+    // No draw here delivered a run, so a run click is refused.
+    drewRun: () => false,
   });
 }
 

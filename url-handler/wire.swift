@@ -5,7 +5,7 @@
 //
 // [LAW:one-source-of-truth] The constants are mirrored from
 // src/daemon/foundations/protocol.ts, src/daemon/paths.ts and
-// src/click/link-signer.ts, and pinned by scripts/check-protocol.mjs.
+// src/click/link-tail.ts, and pinned by scripts/check-protocol.mjs.
 // [LAW:parse-dont-validate] Everything the daemon or the file system hands this
 // app is read once, here, into a type that cannot hold what the app would have
 // to guard against: a host alias, a forward's name, a route, a verdict and its
@@ -37,8 +37,8 @@ let ERROR_CODE_BAD_REQUEST = "BAD_REQUEST"
 
 // Mirrored: paths.ts REMOTE_SOCKET_DIR_UNDER_HOME, REMOTE_SOCKET_SUFFIX,
 // REMOTE_SOCKET_HOST_SEPARATOR, HOST_ALIAS_FIRST, HOST_ALIAS_REST and
-// HOST_ALIAS_MAX_CHARS, and link-signer.ts LINK_KEY_ID_CHARS,
-// LINK_KEY_ID_ALPHABET, LINK_MAC_MARK and LINK_PROOF_SEPARATOR.
+// HOST_ALIAS_MAX_CHARS, and link-tail.ts LINK_KEY_ID_CHARS,
+// LINK_KEY_ID_ALPHABET, LINK_TAIL_MARK and LINK_TAIL_SEPARATOR.
 let REMOTE_SOCKET_DIR_UNDER_HOME = ".cc-candybar/remote"
 let REMOTE_SOCKET_SUFFIX = ".sock"
 let REMOTE_SOCKET_HOST_SEPARATOR = "."
@@ -47,8 +47,8 @@ let HOST_ALIAS_REST = HOST_ALIAS_FIRST + ".-"
 let HOST_ALIAS_MAX_CHARS = 32
 let LINK_KEY_ID_CHARS = 8
 let LINK_KEY_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-let LINK_MAC_MARK: Character = "#"
-let LINK_PROOF_SEPARATOR: Character = "/"
+let LINK_TAIL_MARK: Character = "#"
+let LINK_TAIL_SEPARATOR: Character = "/"
 
 // The editor's link to a path on a machine ssh reaches: VS Code's remote
 // authority names the host by the alias the user's ssh config knows it by. The
@@ -81,15 +81,14 @@ func isKeyId(_ word: some StringProtocol) -> Bool {
   word.count == LINK_KEY_ID_CHARS && word.allSatisfy { LINK_KEY_ID_ALPHABET.contains($0) }
 }
 
-// The key id a link names its signer by, or nil for a link that names none (a
-// proof that does not begin with one, as links drawn before they named a
-// signer do not). The link comes from any web page and the id becomes part of
-// a path, so it is the spelling the signer writes and nothing else.
+// The id of the daemon a link's tail names, or nil for a link whose tail does
+// not begin with one. The link comes from any web page and the id becomes part
+// of a path, so it is the spelling a daemon's id takes and nothing else.
 func keyId(of link: String) -> String? {
-  guard let mark = link.lastIndex(of: LINK_MAC_MARK) else { return nil }
-  let proof = link[link.index(after: mark)...]
-  guard let slash = proof.firstIndex(of: LINK_PROOF_SEPARATOR) else { return nil }
-  let id = proof[..<slash]
+  guard let mark = link.lastIndex(of: LINK_TAIL_MARK) else { return nil }
+  let tail = link[link.index(after: mark)...]
+  guard let slash = tail.firstIndex(of: LINK_TAIL_SEPARATOR) else { return nil }
+  let id = tail[..<slash]
   return isKeyId(id) ? String(id) : nil
 }
 

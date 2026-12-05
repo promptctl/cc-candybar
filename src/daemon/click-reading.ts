@@ -6,88 +6,100 @@
 import { timingSafeEqual } from "node:crypto";
 import {
   isLinkKeyId,
-  LINK_MAC_MARK,
-  LINK_PROOF_SEPARATOR,
+  LINK_TAIL_SEPARATOR,
+  splitTail,
+  untailedLink,
   type LinkTail,
 } from "../click/link-tail.js";
 import { isBarLink, URL_SCHEME } from "../click/wire.js";
 import type { Asked } from "../utils/outcome.js";
-import { parseSessionId, type SessionId } from "./foundations/session-id.js";
+import {
+  parseSessionId,
+  type ParsedSessionId,
+  type SessionId,
+} from "./foundations/session-id.js";
 
-// A bar link the daemon's renderer drew: its address, and the session it
-// was drawn for, which its click acts for.
+// A link whose tail carried this daemon's token: its address, and the session
+// the tail names, which its click acts for. The token says a bar drew some
+// link, not this one, so what the address asks is its renderer's to check.
 export interface OpenedLink {
   readonly href: string;
   readonly session: SessionId;
 }
 
+// A refusal carries the link as a log may show it: without its tail, which
+// holds the token.
 export type ReadClick =
   | ({ readonly kind: "link" } & OpenedLink)
-  | { readonly kind: "refused"; readonly problem: string };
-
-export function parseClick(url: string, own: Asked<LinkTail>): ReadClick {
-  if (!isBarLink(url))
-    return {
-      kind: "refused",
-      problem: `expected a ${URL_SCHEME}:// link, got: ${url}`,
+  | {
+      readonly kind: "refused";
+      readonly problem: string;
+      readonly link: string;
     };
-  const opened = own.kind === "ok" ? openLink(url, own.value) : own;
+
+// [LAW:parse-dont-validate] A click opens only a bar link, and only against
+// the tail this daemon gives its links; either refusal says why.
+export function parseClick(url: string, own: Asked<LinkTail>): ReadClick {
+  const opened: Asked<OpenedLink> = !isBarLink(url)
+    ? {
+        kind: "failed",
+        reason: `expected a ${URL_SCHEME}:// link, got: ${url}`,
+      }
+    : own.kind === "ok"
+      ? openLink(url, own.value)
+      : own;
   return opened.kind === "failed"
-    ? { kind: "refused", problem: opened.reason }
+    ? { kind: "refused", problem: opened.reason, link: untailedLink(url) }
     : { kind: "link", ...opened.value };
 }
 
 // [LAW:parse-dont-validate] The address a bar link carries and the session
-// it was drawn for, or why it is refused: no tail, another daemon's id, or a
-// token that is not this daemon's. Never throws, so a refusal is the click's
-// to say.
+// its tail names, or why it is refused: no tail, a tail of another shape,
+// another daemon's id, a token that is not this daemon's, or no session.
+// Never throws, so a refusal is the click's to say.
 export function openLink(link: string, own: LinkTail): Asked<OpenedLink> {
-  const mark = link.lastIndexOf(LINK_MAC_MARK);
-  if (mark === -1)
-    return {
-      kind: "failed",
-      reason:
-        "the link carries no token: the bar did not draw it, or drew it before its links carried one, and its next redraw does",
-    };
-  const [id, encoded, token, ...rest] = link
-    .slice(mark + 1)
-    .split(LINK_PROOF_SEPARATOR);
-  if (id === undefined || !isLinkKeyId(id))
-    return {
-      kind: "failed",
-      reason:
-        "the link's tail does not begin with the id of the daemon that drew it: it was changed after the bar drew it",
-    };
+  const failed = (reason: string): Asked<OpenedLink> => ({
+    kind: "failed",
+    reason,
+  });
+  const { href, tail } = splitTail(link);
+  if (tail === null)
+    return failed("the link carries no token: the bar did not draw it");
+  const fields = tail.split(LINK_TAIL_SEPARATOR);
+  if (fields.length !== 3)
+    return failed(
+      `the link's tail holds ${fields.length} fields, not a daemon's id, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`,
+    );
+  const [id, encoded, token] = fields as [string, string, string];
+  if (!isLinkKeyId(id))
+    return failed(
+      "the link's tail does not begin with the id of the daemon that drew it: it was changed after the bar drew it",
+    );
   if (id !== own.id)
-    return {
-      kind: "failed",
-      reason: `the link names daemon ${id}, not this one (${own.id}): if a bar on another machine drew it, no ssh forward for that daemon is open here (\`cc-candybar ssh-config ALIAS\` run on that machine prints one); if this machine's bar drew it, its link key has been replaced since`,
-    };
-  // Compared in constant time, once its length says it can be the token.
-  if (
-    encoded === undefined ||
-    token === undefined ||
-    rest.length > 0 ||
-    token.length !== own.token.length ||
-    !timingSafeEqual(Buffer.from(token), Buffer.from(own.token))
-  )
-    return {
-      kind: "failed",
-      reason:
-        "the link does not carry this daemon's token: the bar did not draw it, or drew it before its links carried one, and its next redraw does",
-    };
+    return failed(
+      `the link names daemon ${id}, not this one (${own.id}): if a bar on another machine drew it, no ssh forward for that daemon is open here (\`cc-candybar ssh-config ALIAS\` run on that machine prints one); if this machine's bar drew it, its link key has been replaced since`,
+    );
+  // Compared in constant time, once its length in bytes says it can be the
+  // token.
+  const given = Buffer.from(token);
+  const held = Buffer.from(own.token);
+  if (given.length !== held.length || !timingSafeEqual(given, held))
+    return failed(
+      "the link does not carry this daemon's token: the bar did not draw it",
+    );
+  const session = sessionOfTail(encoded);
+  return session.ok
+    ? { kind: "ok", value: { href, session: session.id } }
+    : failed(`the link's session ${session.problem}`);
+}
+
+// The session a tail names, escaped as a link's arguments are.
+function sessionOfTail(encoded: string): ParsedSessionId {
+  let text: string;
   try {
-    const session = parseSessionId(JSON.parse(decodeURIComponent(encoded)));
-    return session.ok
-      ? {
-          kind: "ok",
-          value: { href: link.slice(0, mark), session: session.id },
-        }
-      : { kind: "failed", reason: `the link's session ${session.problem}` };
+    text = decodeURIComponent(encoded);
   } catch (error) {
-    return {
-      kind: "failed",
-      reason: `the link's session is malformed: ${String(error)}`,
-    };
+    return { ok: false, problem: `is not escaped: ${String(error)}` };
   }
+  return parseSessionId(text);
 }

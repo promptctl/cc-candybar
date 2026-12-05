@@ -76,8 +76,7 @@ import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
-import type { LinkTail } from "../click/link-tail.js";
-import { linkTailOf } from "./link-key.js";
+import { linkTailFrom } from "./link-key.js";
 import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { rendererHost, type RendererHost } from "./renderer-host.js";
@@ -570,12 +569,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
   // [LAW:one-source-of-truth] What every bar link ends with, from the one
   // link key: handed to each renderer as it starts, and checked on each click.
-  const linkTail = (): Asked<LinkTail> => {
-    const key = inputs.linkKey();
-    return key.kind === "ok"
-      ? { kind: "ok", value: linkTailOf(key.value) }
-      : key;
-  };
+  const linkTail = linkTailFrom(inputs.linkKey);
   const sessionBook = new SessionBook(
     inputs.sessionBook(log),
     clock,
@@ -591,7 +585,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   );
   const renderers = new Map<RendererName, RendererRuntime>();
   // [LAW:one-source-of-truth] A session's accepted render request selects
-  // the renderer that receives its subsequent world state and viewer inputs.
+  // the renderer that receives its subsequent world state, viewer inputs and
+  // clicks. A session no request has bound since the daemon started (it
+  // restarted, or the session retired) is the primary's: its bar was most
+  // likely drawn by it, and a link the primary cannot read lands on that
+  // session's bar as the click's error. Refusing instead would leave every
+  // link of an idle session dead after a restart until its next event.
   const routes = new Map<
     SessionId,
     { readonly name: RendererName; readonly order: RequestId }
@@ -1275,7 +1274,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     renderer: primary.renderer,
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: (session) => renderers.get(nameOf(session))?.renderer,
+    rendererForClick: (session) =>
+      (renderers.get(nameOf(session)) ?? primary).renderer,
     rendererFor,
   };
 

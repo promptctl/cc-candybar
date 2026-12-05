@@ -7,7 +7,7 @@
 // renderer as its host drives it, over in-memory storage.
 
 import { placementSeedOf } from "../../src/config/layout-ops";
-import { unprovenLink } from "../../src/click/link-tail";
+import { untailedLink } from "../../src/click/link-tail";
 import { presentedFrame } from "../helpers/reply-json";
 import { textOf } from "../../src/render/frame";
 import type {
@@ -76,7 +76,7 @@ async function drawing(
       await handIn(r, {
         kind: "click",
         placementSeed: placementSeedOf("test-click"),
-        link: unprovenLink(indicator!.url),
+        link: untailedLink(indicator!.url),
         session,
         context: {
           session,

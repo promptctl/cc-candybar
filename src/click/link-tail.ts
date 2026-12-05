@@ -15,8 +15,8 @@ import type { SessionId } from "../daemon/foundations/session-id.js";
 // handler reads without opening the link: the mark before it, and the
 // separator after the daemon's id. Pinned against the handler by
 // scripts/check-protocol.mjs.
-export const LINK_MAC_MARK = "#";
-export const LINK_PROOF_SEPARATOR = "/";
+export const LINK_TAIL_MARK = "#";
+export const LINK_TAIL_SEPARATOR = "/";
 
 // [LAW:one-source-of-truth] Which daemon a link was drawn for, spelled in the
 // link itself: the first field of its tail, `#<id>/…`. A bar drawn over ssh
@@ -57,23 +57,30 @@ export function transitForm(link: string): string {
     );
 }
 
-// A bar link with its tail removed, for a log or debug dump. A link of
-// another scheme carries no tail, so its own `#fragment` stays.
-export function unprovenLink(link: string): string {
-  const mark = isBarLink(link) ? link.lastIndexOf(LINK_MAC_MARK) : -1;
-  return mark === -1 ? link : link.slice(0, mark);
+// [LAW:one-source-of-truth] Where a link's tail begins: the address the bar
+// drew, and the tail after the mark, or null for a link that carries none. A
+// link of another scheme carries no tail, so its own `#fragment` stays.
+export function splitTail(link: string): {
+  readonly href: string;
+  readonly tail: string | null;
+} {
+  const mark = isBarLink(link) ? link.lastIndexOf(LINK_TAIL_MARK) : -1;
+  return mark === -1
+    ? { href: link, tail: null }
+    : { href: link.slice(0, mark), tail: link.slice(mark + 1) };
 }
 
+// A bar link with its tail removed, for a log or debug dump.
+export const untailedLink = (link: string): string => splitTail(link).href;
+
 // A bar link as a renderer draws it for `session`: in its transit form, then
-// its tail.
+// its tail, each field escaped as a link's arguments are.
 export function tailedLink(
   link: string,
   session: SessionId,
   { id, token }: LinkTail,
 ): string {
-  return `${transitForm(link)}${LINK_MAC_MARK}${[
-    id,
-    encodeURIComponent(JSON.stringify(session)),
-    token,
-  ].join(LINK_PROOF_SEPARATOR)}`;
+  return `${transitForm(link)}${LINK_TAIL_MARK}${[id, session, token]
+    .map(encodeURIComponent)
+    .join(LINK_TAIL_SEPARATOR)}`;
 }

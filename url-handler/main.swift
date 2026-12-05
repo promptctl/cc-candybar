@@ -9,7 +9,7 @@
 // [LAW:one-source-of-truth] The app knows a few wire facts, spelled in
 // wire.swift with the reads that decide by them, mirrored from
 // src/daemon/foundations/protocol.ts, src/daemon/paths.ts and
-// src/click/link-signer.ts and pinned by scripts/check-protocol.mjs. The one
+// src/click/link-tail.ts and pinned by scripts/check-protocol.mjs. The one
 // fact spelled here is the socket path, derived from the uid because Launch
 // Services starts the app with no shell's environment. A handler goes stale
 // through what it knows, and this one knows no bundle path, no node binary and

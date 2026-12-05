@@ -31,6 +31,8 @@ export interface FrameObservation {
   readonly motion: DrawnFrame["memory"]["motion"];
   readonly diagnostics: FrameWarnings;
   readonly copies: ReadonlyMap<string, string>;
+  // The runs its links can launch, by their key (src/render/drawn-link.ts).
+  readonly runs: ReadonlySet<string>;
   readonly menu: DrawnMenu;
   readonly config: symbol;
 }
@@ -44,13 +46,14 @@ export interface FrameCandidate {
 
 interface AcceptedFrame extends Omit<
   FrameObservation,
-  "layout" | "copies" | "motion" | "menu"
+  "layout" | "copies" | "runs" | "motion" | "menu"
 > {
   readonly id: EffectId;
   readonly target: symbol;
   // Once its view retires, keep presentation facts that do not hold a layout.
   readonly layout: FrameLayout | null;
   readonly copies: FrameObservation["copies"] | null;
+  readonly runs: FrameObservation["runs"] | null;
 }
 
 interface SessionFrames {
@@ -202,6 +205,12 @@ export class PresentedFrames {
     return this.on(session, by)?.copies?.get(key);
   }
 
+  // Whether a frame either surface last delivered for the session drew the
+  // run under `key`.
+  drewRun(session: SessionId, key: string): boolean {
+    return SURFACES.some((by) => this.on(session, by)?.runs?.has(key) === true);
+  }
+
   retireView(
     session: SessionId,
     targets: Readonly<Record<DrawSurface, symbol>>,
@@ -218,6 +227,7 @@ export class PresentedFrames {
         ...held,
         layout: null,
         copies: successor ? held.copies : null,
+        runs: successor ? held.runs : null,
       };
     }
     this.sessions.set(session, { ...prior, surfaces });
@@ -231,7 +241,7 @@ export class PresentedFrames {
       ...prior,
       surfaces: {
         ...prior.surfaces,
-        [by]: { ...held, layout: null, copies: null },
+        [by]: { ...held, layout: null, copies: null, runs: null },
       },
     });
   }

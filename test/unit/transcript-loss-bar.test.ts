@@ -11,7 +11,7 @@ import type {
   RequestId,
 } from "../../src/renderer-interface/interface";
 import { pageOf, viewerLink } from "../helpers/diagnostics-viewer";
-import { unprovenLink } from "../../src/click/link-tail";
+import { untailedLink } from "../../src/click/link-tail";
 import { presentedFrame } from "../helpers/reply-json";
 import {
   answered,
@@ -77,7 +77,7 @@ test("a transcript's dropped lines and a sidechain whose owner cannot be told ar
     answered(
       await handIn(r, {
         kind: "click", placementSeed: placementSeedOf("test-click"),
-        link: unprovenLink(url),
+        link: untailedLink(url),
         session,
         context: {
           session,

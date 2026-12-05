@@ -555,6 +555,7 @@ function copyCandidate(
       motion: drawn.memory.motion,
       diagnostics: frameWarnings([], []),
       copies: new Map([["7", text]]),
+      runs: new Set(),
       menu: { shown: false, tick: 0 as Tick, timeoutS: 30 },
       config: cache.presentations.configOf(view.state.config),
     },

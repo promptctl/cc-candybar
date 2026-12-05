@@ -24,7 +24,7 @@ import {
   linkKeyFromFile,
   linkTailOf,
 } from "../../src/daemon/link-key";
-import { tailedLink, unprovenLink } from "../../src/click/link-tail";
+import { tailedLink, untailedLink } from "../../src/click/link-tail";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { landsAt } from "./click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -209,7 +209,7 @@ export function drawnLink(
   )();
   if (key.kind === "failed") throw new Error(key.reason);
   return tailedLink(
-    unprovenLink(link),
+    untailedLink(link),
     sessionIdOf(session),
     linkTailOf(key.value),
   );

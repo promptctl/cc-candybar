@@ -7,7 +7,7 @@
 
 import { PRESET_FLOOR } from "../../src/config/presets";
 import { placementSeedOf } from "../../src/config/layout-ops";
-import { unprovenLink } from "../../src/click/link-tail";
+import { untailedLink } from "../../src/click/link-tail";
 import { presentedFrame } from "../helpers/reply-json";
 import { textOf } from "../../src/render/frame";
 import type {
@@ -105,7 +105,7 @@ test("a placement's error draws its ⚠ cell, reaches the ⚠ list in full, and 
   answered(
     await handIn(r, {
       kind: "click", placementSeed: placementSeedOf("test-click"),
-      link: unprovenLink(indicator!.url),
+      link: untailedLink(indicator!.url),
       session,
       context: {
         session,

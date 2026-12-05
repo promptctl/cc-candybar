@@ -323,17 +323,21 @@ export function mainRenderer(
           answerRequest(parts, current, event.context.hints, record);
         // Its answer opened the session's view, so it waits for none.
         opening.delete(current.hookData.session_id);
+        // [LAW:no-ambient-temporal-coupling] Encoded before its delivery is
+        // prepared, so an answer that cannot be encoded leaves no delivery
+        // that no `effect-done` settles.
+        const answer = drawnAnswer(
+          frame,
+          event.context.encoding,
+          parts.tailed(event.context.hookData.session_id),
+        );
         effects.push({
           kind: "present",
           id: prepare(delivery),
           session: event.context.hookData.session_id,
           surface: "statusline",
           request: event.id,
-          answer: drawnAnswer(
-            frame,
-            event.context.encoding,
-            parts.tailed(event.context.hookData.session_id),
-          ),
+          answer,
           motion: frame.motion,
           pending: frame.pending,
           displayedEvents,
@@ -697,6 +701,20 @@ function closeIdleMenus(
   }
 }
 
+// [LAW:no-silent-failure] How this renderer ends each bar link, decided once
+// from its boot: a daemon with no link key has no tail to give, so a draw
+// with a bar link fails saying why, until the daemon restarts with a key.
+function tailerOf(
+  links: RendererBoot["links"],
+): (session: SessionId) => (href: string) => string {
+  if (links.kind === "ok")
+    return (session) => (href) => tailedLink(href, session, links.value);
+  const why = `no bar link can be drawn: ${links.reason}; this renderer took the daemon's link key as it started, so its links return once the daemon restarts`;
+  return () => () => {
+    throw new Error(why);
+  };
+}
+
 // [LAW:single-enforcer] The main renderer is built from its supplied state.
 export function mainRendererOf(inputs: RendererBoot): RendererConstruction {
   const turnLog = new TurnLog();
@@ -831,13 +849,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     feeds,
     // Each at its place in the line that carried the boot.
     unknownBoot: unknownsIn({ boot: inputs }),
-    // [LAW:no-silent-failure] A daemon with no link key has no tail to give:
-    // a draw with a bar link fails saying why.
-    tailed: (session) => (href) => {
-      if (inputs.links.kind === "failed")
-        throw new Error(`no bar link can be drawn: ${inputs.links.reason}`);
-      return tailedLink(href, session, inputs.links.value);
-    },
+    tailed: tailerOf(inputs.links),
   };
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,
@@ -863,6 +875,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
     diagnosticCopy: (sessionId, by, key) =>
       renderCache.drawnCopy(sessionId, by, key),
+    drewRun: (sessionId, key) => renderCache.drewRun(sessionId, key),
   };
   return mainRenderer(
     {
