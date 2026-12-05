@@ -60332,6 +60332,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "answered",
   "answers",
   "arg",
+  "args",
   "armed",
   "at",
   "atLeast",
@@ -60419,7 +60420,6 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "entry",
   "env",
   "error",
-  "evaluated",
   "event",
   "experimentalPane",
   "experimentalStatusline",
@@ -60553,6 +60553,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "presents",
   "preset",
   "presets",
+  "program",
   "projectDir",
   "project_dir",
   "read",
@@ -61052,9 +61053,11 @@ var C210 = /* @__PURE__ */ new Set([
   "kind",
   "session",
   "action",
-  "evaluated",
   "cwd",
-  "refreshes"
+  "refreshes",
+  "program",
+  "args",
+  "env"
 ]);
 var C211 = literal("run");
 var C212 = /* @__PURE__ */ new Set(["name", "folder"]);
@@ -63310,6 +63313,23 @@ function read_UnknownEffect(v) {
     ...unknownOf(o, "kind")
   };
 }
+function read_readonly_kind_ok_readonly_value_string_2(v) {
+  const o = closedFields(v, C16);
+  return {
+    kind: field(o, "kind", C17),
+    value: field(o, "value", string)
+  };
+}
+function read_Asked_string(v) {
+  switch (tag(v, "kind")) {
+    case "failed":
+      return read_readonly_kind_failed_readonly_reason_str(v);
+    case "ok":
+      return read_readonly_kind_ok_readonly_value_string_2(v);
+    default:
+      return unknownTag(v, "kind");
+  }
+}
 function read_readonly_kind_settled_readonly_seq_numbe(v) {
   const o = closedFields(v, C186);
   return {
@@ -63372,7 +63392,7 @@ function read_Present(v) {
     session: field(o, "session", read_SessionId),
     surface: field(o, "surface", C184),
     request: field(o, "request", read_RequestId),
-    answer: field(o, "answer", string),
+    answer: field(o, "answer", read_Asked_string),
     motion: field(o, "motion", C185),
     pending: field(o, "pending", read_readonly_string),
     ...optional(o, "displayedEvents", read_readonly_DaemonEvent),
@@ -63515,6 +63535,12 @@ function read_RunRefresh(v) {
 function read_readonly_RunRefresh(v) {
   return list(v, read_RunRefresh);
 }
+function read_Readonly_Record_string_string(v) {
+  const o = openFields(v);
+  return {
+    ...rest(o, C4, (k) => k, string)
+  };
+}
 function read_readonly_id_EffectId_readonly_kind_run_r(v) {
   const o = closedFields(v, C210);
   return {
@@ -63522,9 +63548,11 @@ function read_readonly_id_EffectId_readonly_kind_run_r(v) {
     kind: field(o, "kind", C211),
     session: field(o, "session", read_SessionId),
     action: field(o, "action", string),
-    evaluated: field(o, "evaluated", string),
     cwd: field(o, "cwd", string),
-    refreshes: field(o, "refreshes", read_readonly_RunRefresh)
+    refreshes: field(o, "refreshes", read_readonly_RunRefresh),
+    program: field(o, "program", string),
+    args: field(o, "args", read_readonly_string),
+    env: field(o, "env", read_Readonly_Record_string_string)
   };
 }
 function read_readonly_id_EffectId_readonly_kind_appro(v) {
@@ -64048,12 +64076,6 @@ function read_Readonly_Record_string_SettingDecl(v) {
   const o = openFields(v);
   return {
     ...rest(o, C4, (k) => k, read_SettingDecl)
-  };
-}
-function read_Readonly_Record_string_string(v) {
-  const o = openFields(v);
-  return {
-    ...rest(o, C4, (k) => k, string)
   };
 }
 function read_SegmentDecl(v) {
@@ -65319,7 +65341,6 @@ init_globals();
 // src/utils/outcome.ts
 init_globals();
 var mapAsked = (asked, f) => asked.kind === "ok" ? { kind: "ok", value: f(asked.value) } : asked;
-var thenAsked = (asked, f) => asked.kind === "ok" ? f(asked.value) : asked;
 function ok(value) {
   return { kind: "ok", value };
 }
@@ -65590,7 +65611,7 @@ var VERB_RUN = "run";
 var VERB_REPO_CONFIG = "repo-config";
 var VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
 var VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
-function parseEvaluatedRun(text6) {
+function parseLaunch(text6) {
   let drawn;
   try {
     drawn = JSON.parse(text6);
@@ -65611,7 +65632,11 @@ function parseEvaluatedRun(text6) {
   const variables = Object.entries(env2);
   const isTextPair = (pair) => isText(pair[1]);
   if (!variables.every(isTextPair)) return malformed;
-  return { kind: "ok", value: { run: run2, env: Object.fromEntries(variables) } };
+  const [program2, ...args] = run2;
+  return program2 === void 0 || program2 === "" ? { kind: "failed", reason: "the program evaluated to nothing" } : {
+    kind: "ok",
+    value: { program: program2, args, env: Object.fromEntries(variables) }
+  };
 }
 function configWriteEffect(verb, session, role, ...payload) {
   return { verb, args: [session, role, ...payload] };
@@ -65861,7 +65886,15 @@ function admitClick(verb, value) {
           break;
         case VERB_RUN: {
           const [action2 = "", evaluated2 = ""] = args;
-          scoped.steps.push({ kind: "run", verb: name, action: action2, evaluated: evaluated2 });
+          const launch = parseLaunch(evaluated2);
+          if (launch.kind === "failed")
+            throw new BadVerbArgs(`${action2}: ${launch.reason}`);
+          scoped.steps.push({
+            kind: "run",
+            verb: name,
+            action: action2,
+            launch: launch.value
+          });
           break;
         }
         case VERB_SET_STATE:
@@ -66206,24 +66239,8 @@ function hrefOfDrawnLink(link) {
 function emitted(effect) {
   if ("verb" in effect) return effect;
   const { session, action: action2 } = effect;
-  return { verb: VERB_RUN, args: [session, action2, evaluatedArg(effect)] };
-}
-var evaluatedArg = (run2) => JSON.stringify(run2.evaluated);
-var drawnRunKey = (action2, evaluated2) => JSON.stringify([action2, evaluated2]);
-function drawnRuns({ rows }) {
-  return new Set(
-    rows.flatMap(({ runs }) => runs.flatMap(({ link }) => effectsOfLink(link))).flatMap(
-      (effect) => "verb" in effect ? [] : [drawnRunKey(effect.action, evaluatedArg(effect))]
-    )
-  );
-}
-function effectsOfLink(link) {
-  if (link === void 0 || typeof link === "string" || link.kind !== "action")
-    return [];
-  return [
-    ...link.effects,
-    ...Object.values(link.region?.gestures ?? {}).flat()
-  ];
+  const evaluated2 = JSON.stringify(effect.evaluated);
+  return { verb: VERB_RUN, args: [session, action2, evaluated2] };
 }
 
 // src/render/link-style.ts
@@ -88031,10 +88048,6 @@ function evictedPast(map, max2) {
 // src/renderer/presented-frames.ts
 var SURFACES = ["request", "feed"];
 var MAX_SESSIONS = 256;
-var MAX_DELIVERED_RUNS = 64;
-var deliveredRuns = (prior, drawn) => new Set(
-  [...prior ?? []].filter((key) => !drawn.has(key)).concat([...drawn]).slice(-MAX_DELIVERED_RUNS)
-);
 var latestOf = ({ request: request2, feed: feed2 }) => request2 !== void 0 && (feed2 === void 0 || request2.id > feed2.id) ? request2 : feed2;
 var PresentedFrames = class {
   constructor(evicted2 = () => {
@@ -88087,11 +88100,7 @@ var PresentedFrames = class {
     if (previous2 !== void 0 && id2 <= previous2.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion, menu, ...surface } = frame2;
-    const runs = deliveredRuns(
-      previous2?.target === target ? previous2.runs : null,
-      surface.runs
-    );
-    const next3 = { ...surface, id: id2, target, runs };
+    const next3 = { ...surface, id: id2, target };
     const newer = latest === void 0 || id2 > latest.id;
     const faults = faultsNote(
       surface.diagnostics.faults,
@@ -88138,11 +88147,6 @@ var PresentedFrames = class {
   copy(session, by, key) {
     return this.on(session, by)?.copies?.get(key);
   }
-  // Whether either surface's view delivered the run under `key` for the
-  // session, in its frames still kept.
-  drewRun(session, key) {
-    return SURFACES.some((by) => this.on(session, by)?.runs?.has(key) === true);
-  }
   retireView(session, targets, successor) {
     const prior = this.sessions.get(session);
     if (prior === void 0) return;
@@ -88154,10 +88158,7 @@ var PresentedFrames = class {
       surfaces[by] = {
         ...held,
         layout: null,
-        copies: successor ? held.copies : null,
-        // A retired view's runs launch nothing, a successor's included: its
-        // config may declare them otherwise.
-        runs: null
+        copies: successor ? held.copies : null
       };
     }
     this.sessions.set(session, { ...prior, surfaces });
@@ -88170,7 +88171,7 @@ var PresentedFrames = class {
       ...prior,
       surfaces: {
         ...prior.surfaces,
-        [by]: { ...held, layout: null, copies: null, runs: null }
+        [by]: { ...held, layout: null, copies: null }
       }
     });
   }
@@ -95178,11 +95179,6 @@ var RenderCache = class {
   drawnCopy(sessionId2, by, key) {
     return this.presentations.copy(sessionId2, by, key);
   }
-  // Whether the session's views delivered the run under `key`
-  // (src/render/drawn-link.ts). Reads, never opens, like drawnCopy.
-  drewRun(sessionId2, key) {
-    return this.presentations.drewRun(sessionId2, key);
-  }
   // Closing a feed retires that surface's presentation and the receipts
   // still on their way to it.
   stopDrawing(sessionId2, by) {
@@ -96682,7 +96678,6 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     readings
   );
   const body = panel ? standIn2(frame2, panel.rows, panel.nextChange) : frame2;
-  const runs = drawnRuns(body);
   const fx = memory.motion.frame;
   const loopTimes = (times) => times.map((t2) => t2.toFixed(3)).join("+") || "-";
   const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`).join(",") || "-";
@@ -96779,7 +96774,6 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
         motion: memory.motion,
         diagnostics: diagnosticsRecord,
         copies,
-        runs,
         menu: {
           tick: readings.tick,
           // [LAW:no-ambient-temporal-coupling] A click mode the user left on
@@ -97432,8 +97426,31 @@ function splitTail(link) {
   return mark2 === -1 ? { href: link, tail: null } : { href: link.slice(0, mark2), tail: link.slice(mark2 + 1) };
 }
 var untailedLink = (link) => splitTail(link).href;
-function tailedLink(link, session, { id: id2, token }) {
-  return `${transitForm(link)}${LINK_TAIL_MARK}${[id2, session, token].map(encodeURIComponent).join(LINK_TAIL_SEPARATOR)}`;
+function tailedLink({ id: id2, token }, session) {
+  const tail = `${LINK_TAIL_MARK}${[id2, session, token].map(encodeURIComponent).join(LINK_TAIL_SEPARATOR)}`;
+  return (link) => `${transitForm(link)}${tail}`;
+}
+function readLinkTail(link) {
+  const failed3 = (reason) => ({
+    kind: "failed",
+    reason
+  });
+  const { href, tail } = splitTail(link);
+  if (tail === null)
+    return failed3("the link carries no token: the bar did not draw it");
+  const fields3 = tail.split(LINK_TAIL_SEPARATOR);
+  if (fields3.length !== 3)
+    return failed3(
+      `the link's tail holds ${fields3.length} fields, not a daemon's id, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`
+    );
+  let decoded;
+  try {
+    decoded = fields3.map(decodeURIComponent);
+  } catch (error) {
+    return failed3(`the link's tail is not escaped: ${String(error)}`);
+  }
+  const [id2, session, token] = decoded;
+  return { kind: "ok", value: { href, id: id2, session, token } };
 }
 
 // src/renderer/verbs/port.ts
@@ -100387,7 +100404,7 @@ var slash2 = (args, ctx) => {
     line: action2.slash
   });
 };
-function runOf3({ action: action2, evaluated: evaluated2 }, ctx) {
+function runOf3({ action: action2, launch }, ctx) {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
   const actions = ctx.configFor(origin).actions;
@@ -100397,16 +100414,12 @@ function runOf3({ action: action2, evaluated: evaluated2 }, ctx) {
       `"${action2}" is not a run action this session's config declares`
     );
   }
-  if (!ctx.drewRun(sid, drawnRunKey(action2, evaluated2)))
-    throw new BadVerbArgs(
-      `run ${action2}: the bar has not drawn this run as the link names it since its config last loaded, or never did, so nothing runs: click it on the bar as it is drawn now`
-    );
   const sources = ctx.sourcesFor(origin);
   return {
     kind: "run",
     session: sid,
     action: action2,
-    evaluated: evaluated2,
+    ...launch,
     // The bundled config's runs go in the user's home.
     cwd: decl.cwd ?? ctx.locations.home,
     // The loader proved every name a declared source of this config, whose
@@ -101173,10 +101186,21 @@ function mainRenderer(parts, stores) {
           );
         const { frame: frame2, delivery, displayedEvents, awaiting, trouble } = answerRequest(parts, current, event.context.hints, record3);
         opening2.delete(current.hookData.session_id);
-        const answer2 = encodedAnswer(
-          placedFrame(frame2, parts.tailed(event.context.hookData.session_id)),
-          event.context.encoding
-        );
+        let answer2;
+        try {
+          answer2 = {
+            kind: "ok",
+            value: encodedAnswer(
+              placedFrame(
+                frame2,
+                parts.tailed(event.context.hookData.session_id)
+              ),
+              event.context.encoding
+            )
+          };
+        } catch (e) {
+          answer2 = { kind: "failed", reason: rendererFailureOf(e).message };
+        }
         effects.push({
           kind: "present",
           id: prepare2(delivery),
@@ -101445,8 +101469,7 @@ function closeIdleMenus2(parts, effects, busy) {
   }
 }
 function tailerOf(links) {
-  if (links.kind === "ok")
-    return (session) => (href) => tailedLink(href, session, links.value);
+  if (links.kind === "ok") return (session) => tailedLink(links.value, session);
   const why = `no bar link can be drawn: ${links.reason}; this renderer took the daemon's link key as it started, so its links return once the daemon restarts`;
   return () => () => {
     throw new Error(why);
@@ -101589,8 +101612,7 @@ function build(inputs, turnLog) {
     configFor: (origin, sid) => renderCache.getOrCreate(origin, sid).state.config,
     // The storage folders of the same entry `configFor` reads the config of.
     sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
-    diagnosticCopy: (sessionId2, by, key) => renderCache.drawnCopy(sessionId2, by, key),
-    drewRun: (sessionId2, key) => renderCache.drewRun(sessionId2, key)
+    diagnosticCopy: (sessionId2, by, key) => renderCache.drawnCopy(sessionId2, by, key)
   };
   return mainRenderer(
     {
@@ -105968,17 +105990,30 @@ async function answerStatusline(host, collector, clock, closing2, locate, arrive
       );
     const done = (present, reason) => settle3(ending.turn, present, reason);
     const presented = ending.answer;
+    const presentedStated = {
+      session,
+      checkoutError,
+      trouble: presented.trouble
+    };
+    if (presented.answer.kind === "failed") {
+      done(presented, presented.answer.reason);
+      return failed2(
+        host,
+        failureOf(new Error(presented.answer.reason)),
+        presentedStated
+      );
+    }
     return {
       outcome: { kind: "ok" },
       // [LAW:single-enforcer] The renderer spelled the answer in the client's
       // encoding; the host relays it unread.
-      answer: presented.answer,
+      answer: presented.answer.value,
       seen: presented.motion,
       // [LAW:single-enforcer] Clean is the one ending that owes nothing, with
       // nothing drawn pending: a frame drawn at its deadline, stalled, stale or
       // for a session gone is no plain render.
       clean: ending.kind === "settled" && presented.pending.length === 0,
-      stated: { session, checkoutError, trouble: presented.trouble },
+      stated: presentedStated,
       settled: (delivery) => done(
         presented,
         delivery.taken ? null : `the client did not take the answer: ${delivery.lost}`
@@ -106392,7 +106427,7 @@ function parseClick(url, own2) {
   const opened2 = !isBarLink(url) ? {
     kind: "failed",
     reason: `expected a ${URL_SCHEME}:// link, got: ${url}`
-  } : thenAsked(own2, (tail) => openLink(url, tail));
+  } : own2.kind === "ok" ? openLink(url, own2.value) : own2;
   return opened2.kind === "failed" ? { kind: "refused", problem: opened2.reason, link: untailedLink(url) } : { kind: "link", ...opened2.value };
 }
 function openLink(link, own2) {
@@ -106400,15 +106435,9 @@ function openLink(link, own2) {
     kind: "failed",
     reason
   });
-  const { href, tail } = splitTail(link);
-  if (tail === null)
-    return failed3("the link carries no token: the bar did not draw it");
-  const fields3 = tail.split(LINK_TAIL_SEPARATOR);
-  if (fields3.length !== 3)
-    return failed3(
-      `the link's tail holds ${fields3.length} fields, not a daemon's id, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`
-    );
-  const [id2, encoded2, token] = fields3;
+  const read3 = readLinkTail(link);
+  if (read3.kind === "failed") return read3;
+  const { href, id: id2, session, token } = read3.value;
   if (!isLinkKeyId(id2))
     return failed3(
       "the link's tail does not begin with the id of the daemon that drew it: it was changed after the bar drew it"
@@ -106423,17 +106452,8 @@ function openLink(link, own2) {
     return failed3(
       "the link does not carry this daemon's token: the bar did not draw it"
     );
-  const session = sessionOfTail(encoded2);
-  return session.ok ? { kind: "ok", value: { href, session: session.id } } : failed3(`the link's session ${session.problem}`);
-}
-function sessionOfTail(encoded2) {
-  let text6;
-  try {
-    text6 = decodeURIComponent(encoded2);
-  } catch (error) {
-    return { ok: false, problem: `is not escaped: ${String(error)}` };
-  }
-  return parseSessionId(text6);
+  const parsed2 = parseSessionId(session);
+  return parsed2.ok ? { kind: "ok", value: { href, session: parsed2.id } } : failed3(`the link's session ${parsed2.problem}`);
 }
 
 // src/daemon/foundations/stages.ts
@@ -113579,8 +113599,16 @@ var FrameFeeds = class {
   // can carry the latest candidate, but only the writer can confirm it.
   send(session, watched, sub2, encoded2, done) {
     const follower = watched.followers.get(sub2);
+    if (follower === void 0) {
+      done?.(false);
+      return;
+    }
     const answer2 = encoded2.answer(sub2.lane);
-    if (follower === void 0 || answer2 === null) {
+    if (answer2 === null) {
+      this.deps.log(
+        "info",
+        `feed sid=${JSON.stringify(session)} declined lane=${sub2.lane} no-answer`
+      );
       done?.(false);
       return;
     }
@@ -115532,14 +115560,6 @@ function linkTailOf(key) {
     token: base64url(token.subarray(0, LINK_TOKEN_BYTES))
   };
 }
-function linkTailFrom(key) {
-  let derived3;
-  const tailOf = (read3) => {
-    if (derived3?.key !== read3) derived3 = { key: read3, tail: linkTailOf(read3) };
-    return derived3.tail;
-  };
-  return () => mapAsked(key(), tailOf);
-}
 function linkKeyFile(dir) {
   return import_node_path21.default.join(dir, "link.key");
 }
@@ -115874,24 +115894,6 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
     will: `${text6}${lead}${entry}
 `
   });
-}
-
-// src/daemon/foundations/run-act.ts
-init_globals();
-function decodeRun(pending2) {
-  const { evaluated: evaluated2, ...request2 } = pending2;
-  const { action: action2 } = request2;
-  const read3 = parseEvaluatedRun(evaluated2);
-  if (read3.kind === "failed")
-    return { kind: "failed", reason: `run ${action2}: ${read3.reason}` };
-  const {
-    run: [program2, ...args],
-    env: env2
-  } = read3.value;
-  return program2 === void 0 || program2 === "" ? {
-    kind: "failed",
-    reason: `run ${action2}: the program evaluated to nothing`
-  } : { kind: "ok", value: { ...request2, program: program2, args, env: env2 } };
 }
 
 // src/daemon/renderer-wake.ts
@@ -116305,17 +116307,6 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       } else if (effect.kind === "change" || effect.kind === "approve-repo") {
         const done = await settleInSlot(effect, configOutcome, stages);
         owed.push(done.settled);
-      } else if (effect.kind === "run") {
-        const checked = decodeRun(effect);
-        if (checked.kind === "ok") acts.push(checked.value);
-        else {
-          const done = await settleInSlot(
-            effect,
-            { kind: "refused", reason: `run: ${checked.reason}` },
-            stages
-          );
-          owed.push(done.settled);
-        }
       } else acts.push(effect);
     }
     let before = Promise.resolve();
@@ -118520,7 +118511,7 @@ function createDaemon(inputs) {
       );
     }
   });
-  const linkTail = linkTailFrom(inputs.linkKey);
+  const linkTail = () => mapAsked(inputs.linkKey(), linkTailOf);
   const sessionBook = new SessionBook(
     inputs.sessionBook(log),
     clock,
@@ -118534,6 +118525,15 @@ function createDaemon(inputs) {
   const renderers = /* @__PURE__ */ new Map();
   const routes = /* @__PURE__ */ new Map();
   const nameOf4 = (session) => routes.get(session)?.name ?? inputs.rendererName;
+  const rendererOf = (session) => {
+    const name = nameOf4(session);
+    const runtime = renderers.get(name);
+    if (runtime === void 0)
+      throw new Error(
+        `session ${session} is routed to renderer ${name}, which never started`
+      );
+    return runtime.renderer;
+  };
   const viewersOf = (name, viewers) => Object.fromEntries(
     Object.entries(viewers).filter(
       ([session]) => nameOf4(session) === name
@@ -118802,8 +118802,7 @@ function createDaemon(inputs) {
     deliver: (event) => {
       const session = event.kind === "retire" ? event.session : event.worldState.session;
       const route = routes.get(session);
-      const renderer = (renderers.get(nameOf4(session)) ?? primary).renderer;
-      return renderer.deliver(() => ({ kind: "event", event }), []).finally(() => {
+      return rendererOf(session).deliver(() => ({ kind: "event", event }), []).finally(() => {
         if (event.kind === "retire" && routes.get(session) === route)
           routes.delete(session);
       });
@@ -119076,7 +119075,7 @@ function createDaemon(inputs) {
     renderer: primary.renderer,
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: (session) => (renderers.get(nameOf4(session)) ?? primary).renderer,
+    rendererForClick: rendererOf,
     rendererFor
   };
   fileEvents.subscribe((notice) => {

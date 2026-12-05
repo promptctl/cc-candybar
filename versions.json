@@ -4,15 +4,22 @@
     {
       "version": "pr-1033",
       "ref": "refs/pull/1033/merge",
-      "sha": "1a2ef19819d74f1ee95af65124ac417ac0fe08bf",
-      "timestamp": "2026-12-05T14:43:15.935Z",
+      "sha": "87b6f51a36e7d51364558731432ea76ae261aae7",
+      "timestamp": "2026-12-05T15:15:54.547Z",
       "commits": [
         {
-          "sha": "1a2ef19819d74f1ee95af65124ac417ac0fe08bf",
+          "sha": "87b6f51a36e7d51364558731432ea76ae261aae7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T14:42:10Z",
-          "message": "Merge 640f0ac681262269328d77000b54698891664935 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+          "timestamp": "2026-12-05T15:14:41Z",
+          "message": "Merge e383dd3694811434b9e5d13f23e9b5aa7e1e6fae into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+        },
+        {
+          "sha": "e383dd3694811434b9e5d13f23e9b5aa7e1e6fae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T08:14:30-07:00",
+          "message": "fix(renderer-wire): a run link runs after a restart or an idle pause; a run act crosses typed\n\nA run click launched only what the renderer remembered drawing, and that\nmemory forgot links the bar still showed: an idle session's after the\ncollector retired it, every link from before a restart, a link whose session\nmoved to another renderer, and the first runs of a frame that drew more than\n64. It also guarded runs alone, while a repository answer starts code too.\nThe plan's trade stands instead: the token keeps out web pages, and whoever\nholds one bar link can write any other. Memory says so plainly, and why\nchecking a link's content against renderer memory fails.\n\n- A run act carries the program, its arguments and its environment, read by\n  the generated wire parse. The renderer reads them from the link where it\n  reads the rest of the link's grammar, and refuses one that names no\n  program; the host's hand-written decode is gone.\n- A statusline frame no encoder can write is still presented, saying why,\n  so its request fails stating what the frame met, and its delivery settles.\n- The link tail is written and read in one module, every field escaped\n  alike, and spelled once per session rather than once per link.\n- Events and clicks reach a session's renderer through one routing\n  function, which says so if a route ever names a renderer never started.\n- A pushed frame a lane has no answer in is logged as it is declined.\n- The tail is derived per use, without an identity-keyed memo.\n- The refusal of a link whose action names another session than its tail\n  is tested again, and stale signing wording is gone from comments, docs,\n  the protocol check's labels and the URL handler's tests.\n"
         },
         {
           "sha": "640f0ac681262269328d77000b54698891664935",
