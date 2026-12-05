@@ -4,15 +4,22 @@
     {
       "version": "pr-1033",
       "ref": "refs/pull/1033/merge",
-      "sha": "43175d797fd97774cb032cff4bb94c2162013c6b",
-      "timestamp": "2026-12-05T15:52:10.466Z",
+      "sha": "6545be22f24cc5d84be6d2a341c406ecf1b53571",
+      "timestamp": "2026-12-05T16:05:44.360Z",
       "commits": [
         {
-          "sha": "43175d797fd97774cb032cff4bb94c2162013c6b",
+          "sha": "6545be22f24cc5d84be6d2a341c406ecf1b53571",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T15:51:00Z",
-          "message": "Merge 1e83e192defbc738f7c0f5a20382f26fbe16b585 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+          "timestamp": "2026-12-05T16:04:22Z",
+          "message": "Merge 0d753533a3855328e0736ce025d21c40367257cd into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+        },
+        {
+          "sha": "0d753533a3855328e0736ce025d21c40367257cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T09:04:11-07:00",
+          "message": "docs(renderer-wire): clicks go to the renderer that drew the link; a renderer's next start brings its links back\n\nThe design doc, the HandlerUrl comment and the click-bench note still\ndescribed pass 2's routing (the session's current renderer, the daemon\nreading every link). Recovery text said links return once the daemon\nrestarts; each renderer start rebuilds its boot and retries the key, so\nthe renderer's next start brings them back. Memory no longer states the\ntoken trade as accepted for recordings, which awaits a ruling.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "1e83e192defbc738f7c0f5a20382f26fbe16b585",

@@ -101485,7 +101485,7 @@ function closeIdleMenus2(parts, effects, busy) {
 }
 function tailerOf(links) {
   if (links.kind === "ok") return (session) => tailedLink(links.value, session);
-  const why = `no bar link can be drawn: ${links.reason}; this renderer took the daemon's link key as it started, so its links return once the daemon restarts`;
+  const why = `no bar link can be drawn: ${links.reason}; this renderer took the daemon's link key as it started, so its links return the next time it starts`;
   return () => () => {
     throw new Error(why);
   };
