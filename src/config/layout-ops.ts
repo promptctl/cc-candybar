@@ -75,17 +75,24 @@ export interface NewPlacement {
   readonly id: string;
 }
 
+declare const PLACEMENT_SEED: unique symbol;
+// The identity an admitted click mints placement IDs from. The host mints a
+// fresh one per click and a recording carries it, so a replayed click
+// repeats its choices.
+export type PlacementSeed = string & { readonly [PLACEMENT_SEED]: true };
+
+// [LAW:parse-dont-validate] An empty seed would give every click holding one
+// the same stream of IDs.
+export function placementSeedOf(seed: string): PlacementSeed {
+  if (seed.length === 0) throw new RangeError("a placement seed is empty");
+  return seed as PlacementSeed;
+}
+
 // [LAW:effects-at-boundaries] Each admitted click owns one candidate stream.
 // A recorded click repeats its choices, including retries against live IDs.
-export function placementSuffixes(seed: string): () => string {
+export function placementSuffixes(seed: PlacementSeed): () => string {
   let index = 0;
-  return () => {
-    if (typeof seed !== "string" || seed.length === 0)
-      throw new Error(
-        "layout insertion needs a placement seed from its recorded click",
-      );
-    return sha256Text(`placement/${seed}/${index++}`).slice(0, 6);
-  };
+  return () => sha256Text(`placement/${seed}/${index++}`).slice(0, 6);
 }
 
 // [LAW:single-enforcer] THE id an insertion mints: the segment's name and a

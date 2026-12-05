@@ -13,6 +13,8 @@ import type {
   Timed,
 } from "../../src/renderer-interface/interface";
 import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
+import { rendererLineOf } from "../../src/renderer-interface/wire";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import type { Instant, Tick } from "../../src/utils/instant";
 
 const boot: RendererBoot = {
@@ -24,7 +26,7 @@ const boot: RendererBoot = {
     dataDirs: [],
   },
   region: SAMPLE_REGION,
-  memoryLimitBytes: 1024,
+  memoryLimitBytes: byteCountOf(1024),
 };
 const input: EventInput = {
   kind: "event",
@@ -121,6 +123,96 @@ test("a failed write preserves a real renderer answer and stop reports why nothi
     "warn",
     expect.stringContaining("outcome=failed"),
   );
+});
+
+// [LAW:no-silent-failure] What a renderer of another build sent that this
+// daemon has no form for kept only its name, so an entry holding it cannot
+// replay what crossed. The capture is refused, naming each item where the
+// one walk finds it, and the renderer's own answer is untouched.
+describe("an entry holding what this daemon has no form for refuses the capture", () => {
+  const BUILD = "record with a daemon of the renderer's build";
+
+  test("a construction result's diagnostic at a level this daemon lacks", async () => {
+    const started = rendererLineOf(
+      JSON.stringify({
+        kind: "started",
+        diagnostics: [{ level: "verbose", line: "x" }],
+      }),
+    );
+    if (started.kind !== "started") throw new Error(`read ${started.kind}`);
+    const { capture, file } = recording();
+    capture.constructed(boot, {
+      kind: "built",
+      diagnostics: started.diagnostics,
+    });
+    await expect(capture.finish()).rejects.toThrow(
+      `this daemon has no level "verbose" at result.diagnostics[0]; ${BUILD}`,
+    );
+    expect(file.append).not.toHaveBeenCalled();
+    expect(file.publish).not.toHaveBeenCalled();
+  });
+
+  const NOTHING_SUBSCRIBED = {
+    sources: {},
+    lanes: {},
+    managedFolders: [],
+    configSelections: [],
+    configs: [],
+  };
+  test.each([
+    [
+      "an effect",
+      { effects: [{ kind: "zoom", id: 1, session: null }] },
+      'this daemon has no kind "zoom" at output.effects[0]',
+    ],
+    [
+      "a source",
+      {
+        subscriptions: {
+          ...NOTHING_SUBSCRIBED,
+          sources: { "a-session": [{ kind: "weather" }] },
+        },
+      },
+      'this daemon has no kind "weather" at output.subscriptions.sources[key 1][0]',
+    ],
+    [
+      "a diagnostic's level",
+      { diagnostics: [{ level: "verbose", line: "x" }] },
+      'this daemon has no level "verbose" at output.diagnostics[0]',
+    ],
+    [
+      "a diagnostic's field",
+      { diagnostics: [{ level: "error", line: "x", tone: "loud" }] },
+      'this daemon has no field "tone" at output.diagnostics[0]',
+    ],
+  ])("an output holding %s", async (_, over, said) => {
+    const line = rendererLineOf(
+      JSON.stringify({
+        kind: "output",
+        n: 1,
+        output: {
+          kind: "answered",
+          record: [],
+          effects: [],
+          frames: [],
+          stored: [],
+          wake: null,
+          turnMs: 0,
+          subscriptions: NOTHING_SUBSCRIBED,
+          ...over,
+        },
+      }),
+    );
+    if (line.kind !== "output") throw new Error(`read a ${line.kind} line`);
+    const { subscriptions, ...answer } = line.output;
+    if (subscriptions === undefined) throw new Error("read no declaration");
+    const answered = { ...answer, subscriptions };
+    const { capture, file } = recording();
+    capture.constructed(boot, { kind: "built" });
+    expect(await capture.turn(input, async () => answered)).toBe(answered);
+    await expect(capture.finish()).rejects.toThrow(`${said}; ${BUILD}`);
+    expect(file.publish).not.toHaveBeenCalled();
+  });
 });
 
 test("a refused construction can be replayed, while an interrupted live input cannot be published", async () => {

@@ -48,7 +48,8 @@ export class HeldStores {
     return [this.sessions.load().report, this.history.load().report];
   }
 
-  // What a renderer built now is built from.
+  // What a renderer built now is built from: what each file's load and each
+  // renderer's write already parsed, assembled.
   // [LAW:locality-or-seam] The boot crosses to the renderer as JSON, so each
   // store goes as a record, and the renderer reads recency off its key order.
   // That order holds only because the session-id parse refuses an id that a

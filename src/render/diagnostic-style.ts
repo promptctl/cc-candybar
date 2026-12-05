@@ -35,6 +35,12 @@ export const DIAGNOSTIC_INFO_COLORS: DiagnosticColors = {
   fg: "#ffffff",
   bg: "#2f6db5",
 };
+// Purple, which 16 colours draw as magenta, apart from red, amber and blue;
+// white on it reads at about 5.2:1.
+export const DIAGNOSTIC_UNCLASSIFIED_COLORS: DiagnosticColors = {
+  fg: "#ffffff",
+  bg: "#8a4fc8",
+};
 export const ANSI_RESET = "\x1b[0m";
 
 // [LAW:one-source-of-truth] The escapes a terminal client writes on its own,

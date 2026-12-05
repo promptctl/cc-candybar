@@ -4,15 +4,20 @@
 import { aboutText } from "../../src/config/about";
 import {
   diagnosticSpan,
+  type DiagnosticLevel,
   type DiagnosticMessage,
   type DiagnosticSeverity,
+  type LeveledText,
 } from "../../src/render/diagnostics";
 
-export const sourced = (text: string) => ({
-  about: aboutText("test", text),
-  text,
-  copy: text,
-});
+export const sourced =
+  (level: DiagnosticLevel) =>
+  (text: string): LeveledText => ({
+    level,
+    about: aboutText("test", text),
+    text,
+    copy: text,
+  });
 
 export const shaped = (
   severity: DiagnosticSeverity,

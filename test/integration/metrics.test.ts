@@ -15,6 +15,7 @@ import { tmpdir } from "os";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 
 describe("Metrics Provider", () => {
   let tempDir: string;
@@ -275,7 +276,10 @@ describe("Metrics Provider", () => {
 describe("metricsOver", () => {
   const fold = { messageCount: 2, nonPrompts: 1, lastResponseTime: 4 };
   const hook = (cost?: ClaudeHookData["cost"]) =>
-    ({ session_id: "s", cost }) as ClaudeHookData;
+    checkedHook({
+      ...statusHook("s", "/tmp", "/tmp/s.jsonl"),
+      ...(cost !== undefined && { cost }),
+    }).sections.costMetrics;
   const cost = {
     total_cost_usd: 0.5,
     total_duration_ms: 120000,

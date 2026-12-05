@@ -68,6 +68,7 @@ import {
 } from "../helpers/click";
 import { TEST_LINK_KEY, TEST_SIGNER } from "../helpers/link-signer";
 import { heardRequest } from "../helpers/click";
+import { takenRequestOf } from "../../src/renderer/world-states";
 import { whenObserved } from "../helpers/observed-value";
 import { eventually, testAnswer } from "../helpers/test-end";
 import { throughout } from "../../scripts/lib/until";
@@ -302,9 +303,9 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     runs,
     lines,
     reference: (configFile, sid) => {
-      const facts = heardRequest(sid, dir, {
-        claudeConfigDir: path.join(dir, "claude"),
-      });
+      const facts = takenRequestOf(
+        heardRequest(sid, dir, { claudeConfigDir: path.join(dir, "claude") }),
+      );
       return served.config(facts, () =>
         cache.referenceSession(originOf(dir, dir, configFile), facts),
       );

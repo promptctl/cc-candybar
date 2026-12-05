@@ -4,19 +4,23 @@ import { disposeSymbol } from "../utils/dispose-symbol.js";
 import type { FileEventsWarning } from "../daemon/foundations/file-events-warnings";
 import type { LifelineWarning } from "../proc/launcher";
 import type { StoreUnsavedWarning } from "../daemon/foundations/stored-file";
+import { noFormAt, type UnknownAt } from "../renderer-interface/unknowns-in.js";
+import { noFormFor } from "../renderer-interface/unknown.js";
 import {
   DAEMON_EVENT_HOLD_S,
   eventHoldAt,
   type DaemonEvent,
+  type DaemonEventKind,
   type EventHold,
 } from "../utils/event-hold.js";
-import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
+import type { TakenRequest } from "./world-states.js";
 import {
-  refusedHints,
   refusedArgsError,
   refusedHintsError,
   type ClientHints,
 } from "../daemon/foundations/protocol";
+import { hookSectionsError } from "../daemon/foundations/hook-sections.js";
+import { rateLimitsSeen } from "../daemon/foundations/sightings.js";
 import { type SessionId } from "../daemon/foundations/session-id";
 import type { EffectId } from "../renderer-interface/interface";
 import { repoQuestions } from "../config/repo-question";
@@ -96,6 +100,7 @@ import { loadAbout } from "../config/loader/diagnostics.js";
 import {
   collectDiagnostics,
   diagnosticCopies,
+  type LeveledText,
   type SourcedText,
   diagnosticsProjection,
   handoffRows,
@@ -130,11 +135,14 @@ export interface RendererParts {
   // The turn's time, handed in by the host: no draw reads a clock.
   readonly time: TurnTime;
   readonly sessionState: SessionStateRW;
-  readonly renderCache: RenderCache<SessionSource, CheckedRenderRequest>;
+  readonly renderCache: RenderCache<SessionSource, TakenRequest>;
   readonly worldStates: WorldStates;
   // What the feeds know of who watches each session, which a request's
   // answer hands the bar to and shows the rate of.
   readonly feeds: Pick<Feeds, "following" | "feedsOf">;
+  // What the daemon started this renderer with that its build has no form
+  // for, at any depth of the boot.
+  readonly unknownBoot: readonly UnknownAt[];
 }
 
 // One frame of a subscribed session, drawn from its latest request at this
@@ -242,7 +250,7 @@ type TerminalSize = Pick<ClientHints, "termCols" | "termRows">;
 // the reference. `facts` is the render event's record, filled as each stage learns
 // its part.
 interface RenderSetup extends Disposable {
-  readonly req: CheckedRenderRequest;
+  readonly req: TakenRequest;
   // The instant the render is drawn for, and the tick of the turn drawing it.
   readonly readings: Readings;
   readonly facts: RequestFacts;
@@ -255,39 +263,29 @@ interface RenderSetup extends Disposable {
 }
 
 // What a render notes of the context it draws by.
-export function contextFacts(
-  req: CheckedRenderRequest,
-  facts: RequestFacts,
-): void {
+export function contextFacts(req: TakenRequest, facts: RequestFacts): void {
   noteFacts(facts, { sid: req.hookData.session_id });
   const { hints } = req;
   noteFacts(facts, {
     termCols: String(hints.termCols ?? "?"),
     termRows: String(hints.termRows ?? "?"),
-    refused:
-      refusedHints(req, hints)
-        .map((r) => r.hint)
-        .join(",") || "-",
+    refused: req.refusedHints.map((r) => r.hint).join(",") || "-",
     badArgs: req.refusedArgs.map((r) => `${r.arg}:${r.why}`).join(",") || "-",
     // Which program drew this bar (src/client-hint.ts); `unreported` for a
     // client too old to say.
     client: hints.client?.kind ?? "unreported",
     // What the sighting recorded of the rate-limit windows — the fact the
     // statusline diagnostics retain (RenderSightings).
-    rateLimits: req.rateLimits,
+    rateLimits: rateLimitsSeen(req.sections),
   });
 }
 
-// The error message for the hints the context refused.
-//
-// [LAW:parse-dont-validate] The ONE checkpoint for everything the client
-// observed and the daemon cannot. Raw `req.*` hint fields are not read past
-// this line; `hints` is the stamped type the render path consumes.
+// The error message for the hints the host's checkpoint refused.
 //
 // The host combined the live terminal observations with facts from the
 // session's environment. The renderer sees the resulting hints.
-const hintsErrorOf = (req: CheckedRenderRequest): string | null =>
-  refusedHintsError(refusedHints(req, req.hints));
+const hintsErrorOf = (req: TakenRequest): string | null =>
+  refusedHintsError(req.refusedHints);
 
 // The session's view opened at the context, and let go: what a `context`
 // waits for its origin's config to do.
@@ -320,8 +318,8 @@ export function retireSession(
 // view before the request draws, the request can open it again at the live context.
 function referenceSessionAt(
   parts: RendererParts,
-  req: CheckedRenderRequest,
-): SessionReference<SessionSource, CheckedRenderRequest> {
+  req: TakenRequest,
+): SessionReference<SessionSource, TakenRequest> {
   // [LAW:one-source-of-truth] The explicit config path has two spellings and
   // ONE precedence: the `--config` flag over the client's `CC_CANDYBAR_CONFIG`
   // hint (checkRenderRequest). Both are client facts; the daemon's own env is
@@ -331,7 +329,7 @@ function referenceSessionAt(
 
 export function setUpRender(
   parts: RendererParts,
-  req: CheckedRenderRequest,
+  req: TakenRequest,
   readings: Readings,
   facts: RequestFacts,
   terminal?: TerminalSize,
@@ -377,7 +375,7 @@ function setUpFrame(
   }
   // [LAW:no-ambient-temporal-coupling] Every read after the reference is taken
   // releases it on a throw, the view's request included.
-  let req: CheckedRenderRequest;
+  let req: TakenRequest;
   let hintsError: string | null;
   try {
     req = reference.view.facts();
@@ -394,8 +392,8 @@ function setUpFrame(
 // it is returned releases it.
 function setUpDraw(
   parts: RendererParts,
-  reference: SessionReference<SessionSource, CheckedRenderRequest>,
-  req: CheckedRenderRequest,
+  reference: SessionReference<SessionSource, TakenRequest>,
+  req: TakenRequest,
   hintsError: string | null,
   readings: Readings,
   facts: RequestFacts,
@@ -522,10 +520,11 @@ export function drawRender(
   // [LAW:no-ambient-temporal-coupling] The daemon's events at this draw's
   // instant and for whom it draws, by the same event hold as the click error.
   const daemonEvents = daemonEventsAt(daemon.held, at, drawing.by);
-  const threw = daemonEvents.filter(isThrew);
+  const threw = daemonEvents.filter(atLevel("error"));
   const errors: readonly DrawError[] = [
     ...said("refused-args", refusedArgsError(req.refusedArgs)),
     ...said("hints", hintsError),
+    ...said("hook", hookSectionsError(req.sections)),
     // A load's error is about the session's config, and a drop about the file
     // that wrote it, so their text may change under an open viewer (an issue
     // fixed) without becoming another message. A drop copies the prompt that
@@ -558,6 +557,15 @@ export function drawRender(
       }),
     ),
   ];
+  // [LAW:no-silent-failure] What a renderer wrote that this daemon cannot
+  // tell the severity of, on every bar. Each subject is one message.
+  const unclassified = daemonEvents
+    .filter(atLevel("unclassified"))
+    .map(({ shown }) => ({
+      about: aboutSubject(shown.kind, shown.about),
+      text: shown.event.text,
+      copy: shown.event.text,
+    }));
   // Show whether config edits reach the daemon and whether launched processes
   // exit with it, alongside watch faults and warnings from loading this config.
   // [LAW:no-silent-failure] A config whose link chain the host's watch cannot
@@ -570,7 +578,7 @@ export function drawRender(
   const eventsShown: readonly DaemonEvent[] = daemonEvents
     .map(({ shown }) => shown)
     .filter(({ event }) => !event.answered);
-  const daemonWarnings = daemonEvents.filter(isWarned).map(
+  const daemonWarnings = daemonEvents.filter(atLevel("warning")).map(
     ({ shown, hold }): Standing<DaemonEventWarning> => ({
       warning: { kind: shown.kind, message: shown.event.text, hold },
       about: aboutSubject(shown.kind, shown.about),
@@ -621,6 +629,32 @@ export function drawRender(
         about: aboutSubject("transcript", loss.path),
       }),
     ),
+    // [LAW:no-silent-failure] What the daemon started this renderer with
+    // that it cannot honour, on every bar it draws. Each item is one
+    // message.
+    ...parts.unknownBoot.map(
+      (unknown): Standing => ({
+        warning: {
+          kind: "unknown-boot",
+          message: `${noFormAt("renderer")(unknown)}; run a renderer of the daemon's build`,
+        },
+        about: aboutSubject(
+          "unknown-boot",
+          `${unknown.where}:${unknown.named}`,
+        ),
+      }),
+    ),
+    // [LAW:no-silent-failure] A kind of source the daemon has no read for
+    // reads nothing for as long as it is asked. Each kind is one message.
+    ...document.unknownReads.map(
+      (kind): Standing => ({
+        warning: {
+          kind: "unknown-read",
+          message: `${noFormFor("daemon", "subscription", kind)}, so none is read; run a daemon of this renderer's build`,
+        },
+        about: aboutSubject("unknown-read", kind),
+      }),
+    ),
   ];
   // [LAW:one-source-of-truth] ONE list per draw, built before it: the door's
   // indicator reads it as the `diagnostics` projection and the viewer pages
@@ -629,26 +663,33 @@ export function drawRender(
   // surface's accepted frame on the same config.
   const config = presentations.configOf(state.config);
   const target = view.presentationTargets[drawing.by];
-  const diagnostics = collectDiagnostics(
-    sessionId,
-    drawing.by,
-    errors,
-    questions,
-    [
-      ...standing.map(({ about, warning }) => ({
-        about,
+  const plainTexts: readonly LeveledText[] = [
+    ...errors.map((error) => ({ ...error, level: "error" as const })),
+    ...unclassified.map((said) => ({
+      ...said,
+      level: "unclassified" as const,
+    })),
+    ...standing.map(({ about, warning }) => ({
+      level: "warning" as const,
+      about,
+      text: warning.message,
+      copy: warning.message,
+    })),
+    // A render warning is about its whole description.
+    ...presentations
+      .warnings(sessionId, drawing.by, config)
+      .map(({ key, warning }) => ({
+        level: "warning" as const,
+        about: aboutText(warning.kind, key),
         text: warning.message,
         copy: warning.message,
       })),
-      // A render warning is about its whole description.
-      ...presentations
-        .warnings(sessionId, drawing.by, config)
-        .map(({ key, warning }) => ({
-          about: aboutText(warning.kind, key),
-          text: warning.message,
-          copy: warning.message,
-        })),
-    ],
+  ];
+  const diagnostics = collectDiagnostics(
+    sessionId,
+    drawing.by,
+    plainTexts,
+    questions,
   );
   // [LAW:one-source-of-truth] The mode this draw is in, once: the session's,
   // unless the surface of the follower that owns the pointer (a link's, with none)
@@ -806,6 +847,9 @@ export function drawRender(
   // an unchanged bar costs no message per tick.
   const faults: ReadonlyArray<Fault<FaultKind>> = [
     ...errors.map(({ about, text }) => faultAbout("error", about, text)),
+    ...unclassified.map(({ about, text }) =>
+      faultAbout("unclassified", about, text),
+    ),
     ...standing.map(({ about, warning }) =>
       faultAbout("warning", about, warning.message),
     ),
@@ -912,6 +956,7 @@ export function drawRender(
 type DrawErrorKind =
   | "refused-args"
   | "hints"
+  | "hook"
   | "load"
   | "dropped"
   | "click"
@@ -925,6 +970,7 @@ interface DrawError extends SourcedText {
 // with no list here to extend.
 type FaultKind =
   | DrawErrorKind
+  | KindAt<"unclassified">
   | StandingWarning["kind"]
   | RenderWarning["kind"];
 
@@ -953,14 +999,21 @@ const faultAbout = (
 // the warning a load carried, beside what a draw could not honour
 // (`load`); what the config's watch cannot hear, so an edit may not reload
 // (`config-watch`); the facts the bar is drawn from being behind, the latest
-// turn not stamped (`facts`); and what a transcript gave the session's folds
-// less of (`transcript`).
+// turn not stamped (`facts`); what a transcript gave the session's folds
+// less of (`transcript`); a field the daemon started this renderer with that
+// its build lacks (`unknown-boot`); and a kind of source the daemon has no
+// read for (`unknown-read`).
 interface MessageWarning {
-  readonly kind: "load" | "config-watch" | "facts" | "transcript" | "window";
+  readonly kind:
+    | "load"
+    | "config-watch"
+    | "facts"
+    | "transcript"
+    | "window"
+    | "unknown-boot"
+    | "unknown-read";
   readonly message: string;
 }
-
-type ThrewEvent = Extract<DaemonEvent, { kind: "task-threw" }>;
 
 // A daemon event a draw shows, and why: inside the hold, or owed past it.
 interface ShownDaemonEvent<Event extends DaemonEvent = DaemonEvent> {
@@ -968,15 +1021,29 @@ interface ShownDaemonEvent<Event extends DaemonEvent = DaemonEvent> {
   readonly hold: Exclude<EventHold, "over">;
 }
 
-// [LAW:single-enforcer] Which of the daemon's events is an error: a task that
-// threw is a fault in the daemon, where each other event is a warning.
-const isThrew = (
-  event: ShownDaemonEvent,
-): event is ShownDaemonEvent<ThrewEvent> => event.shown.kind === "task-threw";
-const isWarned = (
-  event: ShownDaemonEvent,
-): event is ShownDaemonEvent<Exclude<DaemonEvent, ThrewEvent>> =>
-  !isThrew(event);
+// [LAW:single-enforcer] The level each of the daemon's events is shown at: a
+// task that threw is a fault in the daemon, a line a renderer wrote at a
+// severity the daemon cannot tell is that, and each other event is a warning.
+// [LAW:dataflow-not-control-flow] A kind picks a row; nothing branches on it.
+const DAEMON_EVENT_LEVELS = {
+  "task-threw": "error",
+  unclassified: "unclassified",
+  "renderer-ended": "warning",
+  "act-failed": "warning",
+  "launch-pipes": "warning",
+  "store-load": "warning",
+} as const satisfies Record<DaemonEventKind, Fault["level"]>;
+type KindAt<Level extends Fault["level"]> = {
+  [Kind in DaemonEventKind]: (typeof DAEMON_EVENT_LEVELS)[Kind] extends Level
+    ? Kind
+    : never;
+}[DaemonEventKind];
+const atLevel =
+  <Level extends Fault["level"]>(level: Level) =>
+  (
+    event: ShownDaemonEvent,
+  ): event is ShownDaemonEvent<DaemonEvent<KindAt<Level>>> =>
+    DAEMON_EVENT_LEVELS[event.shown.kind] === level;
 
 // [LAW:single-enforcer] Which of the daemon's events a render shows: by the
 // one hold every event of the daemon's own is held by.
@@ -997,7 +1064,7 @@ function daemonEventsAt(
 // with it, so the bar the next one draws
 // says so; and an act that failed where no session's bar could hold it.
 interface DaemonEventWarning {
-  readonly kind: Exclude<DaemonEvent, ThrewEvent>["kind"];
+  readonly kind: KindAt<"warning">;
   readonly message: string;
   readonly hold: ShownDaemonEvent["hold"];
 }
@@ -1052,7 +1119,7 @@ export interface RequestAnswer {
 
 export function answerRequest(
   parts: RendererParts,
-  req: CheckedRenderRequest,
+  req: TakenRequest,
   presentation: TerminalSize & Pick<ClientHints, "client">,
   facts: RequestFacts,
 ): RequestAnswer {

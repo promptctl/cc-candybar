@@ -4,9 +4,9 @@ import { SAMPLE_REGION } from "../../../scripts/lib/draw-fixtures/sample-region.
 
 import {
   lineSplitter,
-  rendererBootFrom,
+  hostLineOf,
+  rendererLineOf,
   rendererOverLines,
-  RENDERER_WIRE_VERSION,
   serveRenderer,
   type HostLine,
   type RendererLine,
@@ -26,6 +26,13 @@ import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import { CrossedFailure } from "../../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../../src/daemon/foundations/host-failure";
 import { unexpectedTimingProblem, NO_TROUBLE } from "../../helpers/renderers";
+import { UNKNOWN_FIELDS } from "../../../src/renderer-interface/unknown";
+import { checkRenderRequest } from "../../../src/daemon/render-checkpoint";
+import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
+import { tmuxReport } from "../../helpers/session-environment";
+import { heardRequest } from "../../helpers/click";
+import { takenRequestOf } from "../../../src/renderer/world-states";
+import { ok } from "../../../src/utils/outcome";
 
 // A renderer that answers with a diagnostic. Its turns
 // take no time, so both ends time them alike.
@@ -33,8 +40,7 @@ function talkingRenderer(closeMessage = "close refused"): TimedRenderer {
   return timed(
     {
       answer: async (input) => {
-        if (input.event.kind === "close-views")
-          throw new Error(closeMessage);
+        if (input.event.kind === "close-views") throw new Error(closeMessage);
         return {
           kind: "answered",
           record: [],
@@ -59,7 +65,8 @@ function talkingRenderer(closeMessage = "close refused"): TimedRenderer {
   );
 }
 
-// Each line crosses as JSON does, and on a later turn, as a pipe carries it.
+// Each line crosses as text and is read where it lands, on a later turn, as
+// a pipe carries it.
 // The renderer's heap is `heap`, its text in pieces.
 function linesOver(
   heap: Parameters<typeof serveRenderer>[0]["heapSnapshot"] = async () => {},
@@ -68,10 +75,9 @@ function linesOver(
     readonly heard?: RendererLine[];
   } = {},
 ) {
-  const crossed = <T>(line: T): T => JSON.parse(JSON.stringify(line)) as T;
-  let toRenderer: (line: HostLine) => void = () => {};
+  let toRenderer: (text: string) => void = () => {};
   const lines = rendererOverLines({
-    send: (line) => queueMicrotask(() => toRenderer(crossed(line))),
+    send: (line) => queueMicrotask(() => toRenderer(JSON.stringify(line))),
     fault: (message) => {
       throw new Error(message);
     },
@@ -79,12 +85,15 @@ function linesOver(
   toRenderer = serveRenderer({
     renderer: options.renderer ?? talkingRenderer(),
     send: (line) => {
-      const received = crossed(line);
+      const received = rendererLineOf(JSON.stringify(line));
       options.heard?.push(received);
       queueMicrotask(() => lines.heard(received));
     },
     memory: () => ({ rss: 1, heapTotal: 1 }),
     heapSnapshot: heap,
+    unreadable: (failure) => {
+      throw new Error(failure.message);
+    },
   });
   return lines;
 }
@@ -315,48 +324,81 @@ describe("a renderer's boot line", () => {
     region: SAMPLE_REGION,
     memoryLimitBytes: Number.MAX_SAFE_INTEGER * 1024 * 1024,
   };
-  const read = (value: unknown) =>
-    rendererBootFrom({
-      kind: "boot",
-      wireVersion: RENDERER_WIRE_VERSION,
-      boot: value,
-    });
+  const read = (value: unknown) => {
+    const line = hostLineOf(JSON.stringify({ kind: "boot", boot: value }));
+    if (line.kind !== "boot") throw new Error(`read a ${line.kind} line`);
+    return line.boot;
+  };
 
-  test("selects the resolved fields and the committed profile", () => {
-    expect(
-      read({
-        ...boot,
-        digest: "a compatible build",
-        locations: { ...locations, tmp: "/unused" },
-      }),
-    ).toEqual(boot);
+  test("reads the resolved fields and the committed profile", () => {
+    expect(read(boot)).toEqual(boot);
   });
+
+  // A daemon of a later build starts a renderer with what it has, at any
+  // record of the boot.
+  test.each([
+    [
+      "the boot",
+      { ...boot, digest: "a newer build" },
+      { ...boot, [UNKNOWN_FIELDS]: ["digest"] },
+    ],
+    [
+      "its locations",
+      { ...boot, locations: { ...locations, cacheHome: "/c" } },
+      { ...boot, locations: { ...locations, [UNKNOWN_FIELDS]: ["cacheHome"] } },
+    ],
+    [
+      "its region",
+      { ...boot, region: { ...SAMPLE_REGION, calendar: "iso8601" } },
+      { ...boot, region: { ...SAMPLE_REGION, [UNKNOWN_FIELDS]: ["calendar"] } },
+    ],
+  ])(
+    "reads a field of %s this build has none of as its name, and the rest as ever",
+    (_, sent, heard) => {
+      expect(read(sent)).toEqual(heard);
+    },
+  );
 
   test.each([
     [
       { ...boot, locations: { ...locations, dataDirs: [1] } },
-      "invalid resolved locations",
+      "boot.locations.dataDirs[0]: expected a string",
     ],
-    [{ ...boot, region: null }, "locale and time zone"],
-    [{ ...boot, region: { ...SAMPLE_REGION, integers: null } }, "integer presentation"],
-    [{ ...boot, region: { ...SAMPLE_REGION, integers: { ...SAMPLE_REGION.integers,
-      negative: ["#"] } } }, "integer presentation"],
+    [{ ...boot, region: null }, "boot.region"],
     [
-      { ...boot, region: { locale: "not valid", timeZone: "UTC" } },
-      "unsupported locale or time zone",
+      { ...boot, region: { ...SAMPLE_REGION, integers: null } },
+      "boot.region.integers: expected an object, found null",
     ],
     [
-      { ...boot, region: { locale: "en-US", timeZone: "invented" } },
-      "unsupported locale or time zone",
+      {
+        ...boot,
+        region: {
+          ...SAMPLE_REGION,
+          integers: { ...SAMPLE_REGION.integers, negative: ["#"] },
+        },
+      },
+      "boot.region: no whole integer presentation",
     ],
-    [{ ...boot, memoryLimitBytes: -1 }, "memoryLimitBytes"],
-    [{ ...boot, stored: {} }, "stored.sessions"],
+    [
+      { ...boot, region: { ...SAMPLE_REGION, locale: "not valid" } },
+      'boot.region: unsupported locale "not valid": ',
+    ],
+    [
+      { ...boot, region: { ...SAMPLE_REGION, timeZone: "invented" } },
+      'boot.region: unsupported time zone "invented": ',
+    ],
+    [{ ...boot, memoryLimitBytes: -1 }, "boot.memoryLimitBytes: "],
+    [{ ...boot, stored: {} }, "boot.stored.sessions: missing"],
     [
       {
         ...boot,
         stored: { ...stored, sessions: { "session-a": { pick: 1 } } },
       },
-      "not a string",
+      'boot.stored.sessions["session-a"].pick: expected a string, found number 1',
+    ],
+    [
+      { ...boot, stored: { ...stored, sessions: { "session-a": {} } } },
+      `boot.stored.sessions["session-a"]: a session's picks holds no picks`,
     ],
     [
       {
@@ -366,12 +408,234 @@ describe("a renderer's boot line", () => {
           history: { "session-a": { past: "one", future: [] } },
         },
       },
-      "not a list of steps",
+      'boot.stored.history["session-a"].past: expected a list, found string "one"',
     ],
   ] as const)(
-    "refuses a malformed boot before the first turn",
+    "refuses a malformed boot before the first turn, naming where",
     (value, reason) => {
       expect(() => read(value)).toThrow(reason);
+    },
+  );
+});
+
+test("a click's placement seed is refused when empty, since every such click would mint the same IDs", () => {
+  const click = (placementSeed: string) =>
+    JSON.stringify({
+      kind: "input",
+      n: 1,
+      input: {
+        kind: "event",
+        at: 1,
+        tick: 0,
+        event: {
+          kind: "click",
+          click: { scope: "global", verb: "noop", steps: [] },
+          placementSeed,
+          context: null,
+        },
+      },
+    });
+  expect(hostLineOf(click("a-click"))).toMatchObject({
+    input: { event: { placementSeed: "a-click" } },
+  });
+  expect(() => hostLineOf(click(""))).toThrow(
+    "input.event.placementSeed: a placement seed is empty",
+  );
+});
+
+// [LAW:one-source-of-truth] What the checkpoint makes of a request is what
+// the renderer reads: the hook's fields past the ones the bar reads, which
+// Claude Code adds on its own schedule, its pane, and a hint it refused.
+test("a request as the checkpoint made it crosses to the renderer whole", () => {
+  const dir = "/p";
+  // A client's line is as untrusted as any JSON, so it is typed as nothing.
+  const checked = checkRenderRequest(
+    {
+      v: PROTOCOL_VERSION,
+      kind: "render",
+      hookData: {
+        hook_event_name: "Status",
+        session_id: "wire-checkpoint",
+        transcript_path: `${dir}/transcript.jsonl`,
+        cwd: dir,
+        model: { id: "claude-opus-4-7", display_name: "Opus 4.7", tier: "max" },
+        workspace: { current_dir: dir, project_dir: dir, added_dirs: [] },
+        effort: { level: "high", budget: [1, null] },
+      },
+      args: ["cc-candybar"],
+      cwd: dir,
+      ...tmuxReport({
+        socket: "/tmp/tmux-1/default",
+        server: 7,
+        pane: "%3",
+        truecolor: null,
+      }),
+      termCols: "wide",
+    } as never,
+    { firstSightOfUnknownHookField: () => false },
+    () => {},
+    "/nowhere/home",
+  );
+  if (!checked.ok) throw new Error(checked.problems.join("; "));
+  const context = checked.req;
+  expect(context.hints.tmux).toMatchObject({ pane: "%3" });
+  expect(context.refusedHints).toContainEqual(
+    expect.objectContaining({ hint: "termCols" }),
+  );
+  const line = hostLineOf(
+    JSON.stringify({
+      kind: "input",
+      n: 1,
+      input: {
+        kind: "event",
+        at: 1,
+        tick: 0,
+        event: { kind: "request", id: 1, context },
+      },
+    }),
+  );
+  if (line.kind !== "input" || line.input.event.kind !== "request")
+    throw new Error(`read a ${line.kind} line`);
+  expect(line.input.event.context).toEqual(JSON.parse(JSON.stringify(context)));
+});
+
+// [LAW:locality-or-seam] How the bar reads Claude Code's hook is the
+// renderer's own: the sections cross inside the hook as Claude Code sent
+// them, and the renderer that takes the request reads them by its build's
+// reader, so changing that reading changes no host and no wire.
+test("the hook's sections cross as Claude Code sent them, and the renderer that takes the request reads them", () => {
+  const dir = "/p";
+  // A Claude Code before 2.1.6 sends its window with no percentages.
+  const window = {
+    context_window_size: 200_000,
+    current_usage: {
+      input_tokens: 9,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+    },
+  };
+  const context = heardRequest("wire-sections", dir, {
+    hookData: {
+      hook_event_name: "Status",
+      session_id: "wire-sections",
+      transcript_path: `${dir}/transcript.jsonl`,
+      cwd: dir,
+      model: { id: "claude-opus-4-7", display_name: "Opus 4.7" },
+      workspace: { current_dir: dir, project_dir: dir, added_dirs: [] },
+      context_window: window,
+    },
+  });
+  expect(context).not.toHaveProperty("sections");
+  expect(context.hookData.context_window).toEqual(window);
+  expect(() =>
+    hostLineOf(
+      JSON.stringify({
+        kind: "input",
+        n: 1,
+        input: {
+          kind: "event",
+          at: 1,
+          tick: 0,
+          event: { kind: "request", id: 1, context: { ...context, sections: {} } },
+        },
+      }),
+    ),
+  ).toThrow("input.event.context.sections: no such field");
+  expect(takenRequestOf(context).sections.contextWindow).toEqual(ok(window));
+});
+
+describe("a renderer's answer from a later build", () => {
+  const session = sessionIdOf("wire-growth");
+  const answer = (over: object) => ({
+    kind: "output",
+    n: 1,
+    output: {
+      kind: "answered",
+      record: [],
+      effects: [],
+      frames: [],
+      stored: [],
+      subscriptions: empty,
+      wake: null,
+      turnMs: 0,
+      ...over,
+    },
+  });
+  const read = (over: object) => {
+    const line = rendererLineOf(JSON.stringify(answer(over)));
+    if (line.kind !== "output") throw new Error(`read a ${line.kind} line`);
+    return line.output;
+  };
+
+  // [LAW:single-enforcer] A command's reply is read whole where it crosses,
+  // so one cut short never reaches the slot its turn's stores land in.
+  test("refuses a command reply whose snapshot is cut short, naming where", () => {
+    expect(() =>
+      read({ reply: { kind: "debug", snapshot: { what: "vars" } } }),
+    ).toThrow("output.reply.snapshot.vars: missing");
+  });
+
+  // [LAW:parse-dont-validate] A write is parsed where it crosses, so what
+  // the host holds has the shape of a session's picks.
+  test("refuses a write of a session's picks that holds none, where it crosses", () => {
+    expect(() =>
+      read({
+        stored: [
+          { kind: "put", store: "session-state", key: session, value: {} },
+        ],
+      }),
+    ).toThrow(
+      `output.stored[0]: matched none of its forms (value: a session's picks holds no picks;`,
+    );
+  });
+
+  test("reads an effect, a source and a diagnostic of a form this build has none of by the name each carried, and the rest of the answer as ever", () => {
+    const copy = { kind: "copy", id: 1, session: null, text: "x" };
+    expect(
+      read({
+        effects: [{ kind: "zoom", id: 2, session, by: 2 }, copy],
+        subscriptions: {
+          ...empty,
+          sources: {
+            [session]: [
+              { kind: "weather", city: "x" },
+              { kind: "env", name: "HOME" },
+            ],
+          },
+        },
+        diagnostics: [
+          { level: "verbose", line: "kept" },
+          { level: "info", line: "as ever" },
+        ],
+      }),
+    ).toMatchObject({
+      effects: [{ kind: "unknown", named: "zoom", id: 2, session }, copy],
+      subscriptions: {
+        sources: {
+          [session]: [
+            { kind: "unknown", named: "weather" },
+            { kind: "env", name: "HOME" },
+          ],
+        },
+      },
+      diagnostics: [
+        { level: "unknown", named: "verbose", line: "kept" },
+        { level: "info", line: "as ever" },
+      ],
+    });
+  });
+
+  test.each([
+    [{ kind: "zoom", session: null }, "output.effects[0].id: missing"],
+    [{ kind: "zoom", id: 2 }, "output.effects[0].session: missing"],
+    [
+      { kind: 7, id: 2, session: null },
+      "output.effects[0].kind: expected a string, found number 7",
+    ],
+  ])(
+    "refuses an effect it has no form for that does not name its id and its bar, naming where",
+    (effect, reason) => {
+      expect(() => read({ effects: [effect] })).toThrow(reason);
     },
   );
 });
@@ -420,15 +684,80 @@ describe("the renderer over lines", () => {
     ]);
   });
 
-  test("a malformed input rejects just its turn and the worker answers the next ping", async () => {
+  // A daemon whose ping grew a field an older renderer has none of.
+  test("a ping the renderer rejects fails with the renderer's reason, naming where", async () => {
+    const sent: HostLine[] = [];
+    const lines = rendererOverLines({
+      send: (line) => sent.push(line),
+      fault: (message) => {
+        throw new Error(message);
+      },
+    });
+    const pinged = lines.ping();
+    const [ping] = sent;
+    if (ping?.kind !== "ping") throw new Error(`sent ${ping?.kind}`);
+    lines.heard({
+      kind: "rejected",
+      n: ping.n,
+      failure: failureOf(
+        new Error(
+          "this renderer cannot read what the daemon sent: shade: no such field",
+        ),
+      ),
+    });
+    await expect(pinged).rejects.toThrow(
+      "renderer answered a ping with rejected: this renderer cannot read what the daemon sent: shade: no such field",
+    );
+  });
+
+  test("an input this renderer cannot read rejects just its turn, naming where, and the worker answers the next ping", () => {
     const output: RendererLine[] = [];
-    const receive = serveRenderer({ renderer: talkingRenderer(), send: line => output.push(line),
-      memory: () => ({ rss: 1, heapTotal: 1 }), heapSnapshot: async () => {} });
-    receive({ kind: "input", n: 15, input: { kind: "event" } } as HostLine);
-    await Promise.resolve();
-    expect(output).toEqual([expect.objectContaining({ kind: "rejected", n: 15 })]);
-    receive({ kind: "ping", n: 16 });
-    expect(output.at(-1)).toEqual({ kind: "ping", n: 16, usage: { rss: 1, heapTotal: 1 } });
+    const unreadable = jest.fn();
+    const receive = serveRenderer({
+      renderer: talkingRenderer(),
+      send: (line) => output.push(line),
+      memory: () => ({ rss: 1, heapTotal: 1 }),
+      heapSnapshot: async () => {},
+      unreadable,
+    });
+    receive(JSON.stringify({ kind: "input", n: 15, input: { kind: "event" } }));
+    expect(output).toEqual([
+      expect.objectContaining({
+        kind: "rejected",
+        n: 15,
+        failure: expect.objectContaining({
+          message:
+            "this renderer cannot read what the daemon sent: input.event: missing",
+        }),
+      }),
+    ]);
+    receive(JSON.stringify({ kind: "ping", n: 16 }));
+    expect(output.at(-1)).toEqual({
+      kind: "ping",
+      n: 16,
+      usage: { rss: 1, heapTotal: 1 },
+    });
+    expect(unreadable).not.toHaveBeenCalled();
+  });
+
+  test("a line this renderer cannot read that names no number ends the serving, saying why", () => {
+    const output: RendererLine[] = [];
+    const unreadable = jest.fn();
+    const receive = serveRenderer({
+      renderer: talkingRenderer(),
+      send: (line) => output.push(line),
+      memory: () => ({ rss: 1, heapTotal: 1 }),
+      heapSnapshot: async () => {},
+      unreadable,
+    });
+    receive('{"kind":"zoom"}');
+    expect(output).toEqual([]);
+    expect(unreadable).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'this renderer cannot read what the daemon sent: kind: unknown kind "zoom"',
+      }),
+    );
   });
 
   test.each([
@@ -436,20 +765,25 @@ describe("the renderer over lines", () => {
     ["  close refused  ", "  close refused  "],
     ["", "No error message was provided"],
     [" \t", "No error message was provided"],
-  ])("a rejected command with message %j gives the same reason locally and over the wire", async (source, reason) => {
-    const here = talkingRenderer(source).answer(command("close-views"));
-    const remote = linesOver(undefined, { renderer: talkingRenderer(source) });
-    const there = remote.renderer.answer(command("close-views"));
-    const thrownHere = failureOf(await here.catch((e: unknown) => e));
-    const thrownThere = await there.catch((e: unknown) => e);
-    expect(thrownThere).toBeInstanceOf(CrossedFailure);
-    expect(thrownHere.message).toBe(reason);
-    expect(failureOf(thrownThere)).toEqual({
-      kind: thrownHere.kind,
-      message: thrownHere.message,
-      detail: new Error(source).toString(),
-    });
-  });
+  ])(
+    "a rejected command with message %j gives the same reason locally and over the wire",
+    async (source, reason) => {
+      const here = talkingRenderer(source).answer(command("close-views"));
+      const remote = linesOver(undefined, {
+        renderer: talkingRenderer(source),
+      });
+      const there = remote.renderer.answer(command("close-views"));
+      const thrownHere = failureOf(await here.catch((e: unknown) => e));
+      const thrownThere = await there.catch((e: unknown) => e);
+      expect(thrownThere).toBeInstanceOf(CrossedFailure);
+      expect(thrownHere.message).toBe(reason);
+      expect(failureOf(thrownThere)).toEqual({
+        kind: thrownHere.kind,
+        message: thrownHere.message,
+        detail: new Error(source).toString(),
+      });
+    },
+  );
 
   test("a line split across chunks is heard whole, and a last line without its newline at the end", () => {
     const heard: string[] = [];

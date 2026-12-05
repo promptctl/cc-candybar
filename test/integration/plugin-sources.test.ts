@@ -73,7 +73,8 @@ import { installFromRepo } from "../../src/plugin-install";
 import { REPO_PLUGIN_DIR } from "../../src/daemon/config-discovery/plugin-folders";
 import { textOf, ansiOf, parseFrame } from "../../src/render/frame";
 import { heardRequest } from "../helpers/click";
-import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
+import { takenRequestOf } from "../../src/renderer/world-states";
+import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
 import { ReloadSignal } from "../helpers/reload-signal";
 import { whenObserved } from "../helpers/observed-value";
 import { eventually } from "../helpers/test-end";
@@ -312,13 +313,13 @@ function rig(): Rig {
     worldStates: served.worldStates,
     route: served.route,
     reference: (configFile, sid = "s1") => {
-      const facts = heardRequest(sid, dir, hints);
+      const facts = takenRequestOf(heardRequest(sid, dir, hints));
       return served.config(facts, () =>
         cache.referenceSession(configs.at(dir, dir, configFile), facts),
       );
     },
     inTurn: (configFile, read) => {
-      const facts = heardRequest("s1", dir, hints);
+      const facts = takenRequestOf(heardRequest("s1", dir, hints));
       let seen: ReturnType<typeof read> | undefined;
       const held = served.config(facts, () => {
         const opened = cache.referenceSession(
@@ -867,7 +868,7 @@ function statusline(r: Rig, configFile: string) {
   cleanups.push(host.closeWake);
   let id = 0;
   return async (): Promise<{ text: string; facts: RequestFacts }> => {
-    const { hookData } = viewFacts(dir, "s1");
+    const hookData = viewHook(dir, "s1");
     const checked = checkRenderRequest(
       {
         v: PROTOCOL_VERSION,

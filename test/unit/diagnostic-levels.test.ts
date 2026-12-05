@@ -1,7 +1,8 @@
 // [LAW:behavior-not-structure] What the door's indicator says for each level a
-// list can hold: an offer or a question is information, never a warning, and
-// a list that also holds something going wrong reads as its worst level and
-// opens on a message of that level.
+// list can hold: an offer or a question is information, never a warning, a
+// line of no severity this daemon can tell is neither, and a list that also
+// holds something going wrong reads as its worst level and opens on a message
+// of that level.
 
 import { RichText } from "@promptctl/rich-js";
 import {
@@ -18,26 +19,28 @@ import { shaped, sourced } from "../helpers/diagnostic-messages";
 import {
   DIAGNOSTIC_ERROR_COLORS,
   DIAGNOSTIC_INFO_COLORS,
+  DIAGNOSTIC_UNCLASSIFIED_COLORS,
   DIAGNOSTIC_WARNING_COLORS,
 } from "../../src/render/diagnostic-style";
 
 const SID = "sid-1";
-const offer = shaped(
-  HANDOFF_SEVERITY,
-  "Drawing in a tmux pane.",
-);
+const offer = shaped(HANDOFF_SEVERITY, "Drawing in a tmux pane.");
 const question = shaped(APPROVAL_SEVERITY, "run this repository's config?");
 const list = (
   errors: readonly string[],
   notices: readonly DiagnosticMessage[],
   warnings: readonly string[],
+  unclassified: readonly string[] = [],
 ) =>
   collectDiagnostics(
     SID,
     "request",
-    errors.map(sourced),
+    [
+      ...errors.map(sourced("error")),
+      ...warnings.map(sourced("warning")),
+      ...unclassified.map(sourced("unclassified")),
+    ],
     notices,
-    warnings.map(sourced),
   );
 
 // The message the indicator's click opens.
@@ -67,6 +70,44 @@ describe("a list with nothing wrong in it", () => {
     const { label } = diagnosticsProjection(list([], many, []));
     expect(label).toBe("ℹ 9+");
     expect(new RichText(label).cellLength).toBe(4);
+  });
+});
+
+// A renderer of another build wrote at a level this daemon has none of, or
+// with fields it cannot read: nothing says it is going wrong, and nothing
+// says it is not.
+describe("a line of no severity this daemon can tell", () => {
+  test("alone is ❓ 1 in its own purple, neither a warning's amber nor information's blue", () => {
+    const projected = diagnosticsProjection(list([], [], [], ["a line"]));
+    expect(projected.label).toBe("❓ 1");
+    expect({ fg: projected.fg, bg: projected.bg }).toEqual(
+      DIAGNOSTIC_UNCLASSIFIED_COLORS,
+    );
+    expect(projected.bg).not.toBe(DIAGNOSTIC_WARNING_COLORS.bg);
+    expect(projected.bg).not.toBe(DIAGNOSTIC_INFO_COLORS.bg);
+  });
+
+  test("❓ 9+ stays within five cells", () => {
+    const many = Array.from({ length: 10 }, (_, i) => `line ${i}`);
+    const { label } = diagnosticsProjection(list([], [], [], many));
+    expect(label).toBe("❓ 9+");
+    expect(new RichText(label).cellLength).toBe(5);
+  });
+
+  test("ranks over an offer: with one it is ❓ 2 that opens on the line", () => {
+    const shown = list([], [offer], [], ["a line"]);
+    expect(diagnosticsProjection(shown).label).toBe("❓ 2");
+    expect(opened(shown)).toBe("a line");
+  });
+
+  test("ranks under a warning: with one it is an amber ⚠ 2 that opens on the warning", () => {
+    const shown = list([], [], ["a warning"], ["a line"]);
+    const projected = diagnosticsProjection(shown);
+    expect(projected.label).toBe("⚠ 2");
+    expect({ fg: projected.fg, bg: projected.bg }).toEqual(
+      DIAGNOSTIC_WARNING_COLORS,
+    );
+    expect(opened(shown)).toBe("a warning");
   });
 });
 

@@ -1,4 +1,4 @@
-import { placementSuffixes } from "../../src/config/layout-ops";
+import { placementSeedOf, placementSuffixes } from "../../src/config/layout-ops";
 import { configQuery } from "../../src/config/loader/chain-places.js";
 import { EditTransactions } from "../../src/renderer/edit-transaction.js";
 // Test helpers for the click wire. A rendered click URL is `dispatch/does=…&e=…`
@@ -297,7 +297,7 @@ export function testVerbContext(
   const configWrites = new LandingAtOnce(mint, stateDir(host), discovered);
   return configWrites.of({
     configWrites,
-    placementSuffix: placementSuffixes("test-clicks"),
+    placementSuffix: placementSuffixes(placementSeedOf("test-clicks")),
     snapshotFor: discovered.snapshotOf,
     acts: new ActsOnTheirWay(mint, (session, reason) =>
       holdClickError(sessionState, session, reason, instantOf(new Date())),
@@ -446,6 +446,9 @@ export function actingWorld(
     acknowledgeDisplayed: () => {},
     reported: () => {},
     unheard,
+    unclassified: (_about, text) => {
+      throw new Error(`a line no level of this daemon's holds: ${text}`);
+    },
   };
 }
 

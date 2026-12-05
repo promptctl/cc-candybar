@@ -5,8 +5,12 @@ import type { RenderOrigin } from "../../src/config-hint";
 import { createGates } from "../../src/daemon/foundations/gates";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { rendererFailureOf, BadVerbArgs,
-  CrossedFailure } from "../../src/daemon/foundations/verb-error";
+import {
+  rendererFailureOf,
+  BadVerbArgs,
+  CrossedFailure,
+  type Failure,
+} from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
 import { rendererHost } from "../../src/daemon/renderer-host";
 import {
@@ -15,6 +19,7 @@ import {
 } from "../../src/renderer-interface/interface";
 import type { StoreWrite } from "../../src/renderer-interface/stored-state";
 import {
+  rendererLineOf,
   rendererOverLines,
   serveRenderer,
   type RendererLine,
@@ -25,6 +30,7 @@ import { SessionState } from "../../src/renderer/session-state";
 import { SettingsHistory } from "../../src/renderer/settings-history";
 import { WorldStates } from "../../src/renderer/world-states";
 import { readingsAt } from "../../src/utils/instant";
+import { clockOver } from "../../src/time";
 import { fieldsOf } from "../../src/utils/logfmt";
 import type { DaemonLogger, LogLine } from "../../src/utils/logger";
 import { heldClock } from "../helpers/held-clock";
@@ -47,7 +53,17 @@ function rig(
     readonly rendererClock?: () => number;
   } = {},
 ) {
-  const clock = heldClock(new Date(0));
+  // What the host puts on every bar, the clock collecting it in place of
+  // ending the case: a fault on a delivered input no other turn carries, and
+  // the failure each was said with.
+  const onBars: string[] = [];
+  const barFailures: Failure[] = [];
+  const clock = heldClock(new Date(0), (source) =>
+    clockOver(source, (task, thrown) => {
+      onBars.push(`${task}: ${(thrown as Error).message}`);
+      if (thrown instanceof CrossedFailure) barFailures.push(thrown.failure);
+    }),
+  );
   const state = new SessionState();
   const history = new SettingsHistory(state, () => {});
   const cache = new (class extends RenderCache {
@@ -107,7 +123,7 @@ function rig(
   // Events and commands go through the actual negotiated JSON
   // transport before the same mailbox that lands production output.
   const pipe = rendererOverLines({
-    send: (input) => receive(JSON.parse(JSON.stringify(input))),
+    send: (input) => receive(JSON.stringify(input)),
     fault: (message) => {
       throw new Error(message);
     },
@@ -115,11 +131,15 @@ function rig(
   const lines: RendererLine[] = [];
   const logged: LogLine[] = [];
   const receive = serveRenderer({
-    renderer: timed(renderer, fault.rendererClock ?? clock.monotonic, (line) => {
-      logged.push({ level: "warn", line });
-    }),
+    renderer: timed(
+      renderer,
+      fault.rendererClock ?? clock.monotonic,
+      (line) => {
+        logged.push({ level: "warn", line });
+      },
+    ),
     send: (line) => {
-      const crossed = JSON.parse(JSON.stringify(line)) as RendererLine;
+      const crossed = rendererLineOf(JSON.stringify(line));
       lines.push(crossed);
       pipe.heard(crossed);
     },
@@ -128,6 +148,9 @@ function rig(
     },
     heapSnapshot: () => {
       throw new Error("unexpected heap snapshot");
+    },
+    unreadable: (failure) => {
+      throw new Error(failure.message);
     },
   });
   const stored: Array<readonly StoreWrite[]> = [];
@@ -147,7 +170,9 @@ function rig(
     NO_ACTS,
   );
   const due = (work: () => void = () => {}) => {
-    parts.time.during(readingsAt(clock), () => parts.time.after("test task", 0, work));
+    parts.time.during(readingsAt(clock), () =>
+      parts.time.after("test task", 0, work),
+    );
     return host.deliver(() => ({ kind: "event", event: { kind: "due" } }), []);
   };
   const setTheme = (theme: string) => state.set(SESSION, "theme", theme);
@@ -164,6 +189,8 @@ function rig(
     journalTheme,
     lines,
     logged,
+    onBars,
+    barFailures,
     renderer,
     say,
     setTheme,
@@ -172,6 +199,14 @@ function rig(
     time: parts.time,
   };
 }
+
+// A delivered turn's failure as the log tells it: its turn line, whose level
+// is its classification's.
+const turnLineOf = (logged: readonly LogLine[]): LogLine => {
+  const turn = logged.find(({ line }) => line.startsWith("turn "));
+  if (turn === undefined) throw new Error("no turn line was logged");
+  return turn;
+};
 
 test("a failed body keeps its classification and the writes already drained", async () => {
   let historyFailed = false;
@@ -188,26 +223,34 @@ test("a failed body keeps its classification and the writes already drained", as
     historyFailed = true;
     throw new BadVerbArgs("invalid menu choice");
   });
-  expect(failed).toMatchObject({
-    kind: "threw",
-    failure: { kind: "bad-request", message: "invalid menu choice" },
-    secondary: [
-      {
-        stage: "settings-history",
-        failure: { kind: "threw", message: "history drain failed" },
-      },
-    ],
-  });
-  expect(
-    fixture.logged.map(({ line }) =>
-      fieldsOf(line).get("finalize.settings-history"),
-    ),
-  ).toEqual([expect.stringContaining("history drain failed")]);
+  expect(failed).toEqual({ kind: "unanswered" });
+  const turn = turnLineOf(fixture.logged);
+  expect(turn.level).toBe("warn");
+  expect(fieldsOf(turn.line).get("error")).toContain("invalid menu choice");
+  expect(fieldsOf(turn.line).get("finalize.settings-history")).toBe(
+    "threw: Error: history drain failed",
+  );
+  // A bad request is the input's fault, not the renderer's.
+  expect(fixture.onBars).toEqual([]);
   historyFailed = false;
   expect(await fixture.due()).toMatchObject({ kind: "answered" });
   expect(fixture.stored).toEqual([
-    [{ kind: "put", store: "session-state", key: SESSION, value: { theme: "nord" } }],
-    [{ kind: "put", store: "session-state", key: SESSION, value: { theme: "dracula" } }],
+    [
+      {
+        kind: "put",
+        store: "session-state",
+        key: SESSION,
+        value: { theme: "nord" },
+      },
+    ],
+    [
+      {
+        kind: "put",
+        store: "session-state",
+        key: SESSION,
+        value: { theme: "dracula" },
+      },
+    ],
     [],
   ]);
 });
@@ -224,9 +267,19 @@ test("a failed end-clock read logs a transport warning and leaves semantic diagn
     fixture.say("info", "menu opened");
     fixture.setTheme("nord");
   });
-  expect(result).toMatchObject({ kind: "answered", turnMs: null });
+  expect(result).toEqual({ kind: "answered" });
+  expect(
+    fixture.lines[0]?.kind === "output" && fixture.lines[0].output.turnMs,
+  ).toBeNull();
   expect(fixture.stored).toEqual([
-    [{ kind: "put", store: "session-state", key: SESSION, value: { theme: "nord" } }],
+    [
+      {
+        kind: "put",
+        store: "session-state",
+        key: SESSION,
+        value: { theme: "nord" },
+      },
+    ],
   ]);
   const line = fixture.lines[0];
   expect(line?.kind === "output" && line.output.diagnostics).toEqual([
@@ -239,7 +292,10 @@ test("a failed end-clock read logs a transport warning and leaves semantic diagn
     },
     { level: "info", line: "menu opened" },
   ]);
-  expect(await fixture.due()).toMatchObject({ kind: "answered", turnMs: 0 });
+  expect(await fixture.due()).toEqual({ kind: "answered" });
+  expect(
+    fixture.lines[1]?.kind === "output" && fixture.lines[1].output.turnMs,
+  ).toBe(0);
   expect(fixture.logged).toHaveLength(2);
 });
 
@@ -293,7 +349,7 @@ test("turn diagnostics cross only with their answer and land once in order", asy
       fixture.say(refused.level, refused.line);
       throw new BadVerbArgs("invalid menu choice");
     }),
-  ).toMatchObject({ kind: "threw", failure: { kind: "bad-request" } });
+  ).toEqual({ kind: "unanswered" });
   badClick = false;
   await fixture.due();
   await expect(fixture.host.command({ kind: "close-journal" })).rejects.toThrow(
@@ -335,19 +391,17 @@ test("the first failure in collection still lands history, holds subscriptions, 
     rejectState = true;
     runInAction(() => blocked.set(true));
   });
-  expect(failed).toMatchObject({
-    kind: "threw",
-    failure: { kind: "threw", message: "session state drain failed" },
-    secondary: [
-      {
-        stage: "subscriptions",
-        failure: { message: "subscription read failed" },
-      },
-    ],
-  });
+  expect(failed).toEqual({ kind: "unanswered" });
+  expect(fixture.onBars).toEqual([
+    "renderer main due: session state drain failed",
+  ]);
+  expect(
+    fieldsOf(turnLineOf(fixture.logged).line).get("finalize.subscriptions"),
+  ).toContain("subscription read failed");
   expect(fixture.stored[1]).toEqual([
     {
-      kind: "put", store: "settings-history",
+      kind: "put",
+      store: "settings-history",
       key: SESSION,
       value: {
         past: [
@@ -369,7 +423,14 @@ test("the first failure in collection still lands history, holds subscriptions, 
   // from the successful part of the failed turn.
   await fixture.host.command({ kind: "close-journal" });
   expect(fixture.stored.slice(2)).toEqual([
-    [{ kind: "put", store: "session-state", key: SESSION, value: { theme: "nord" } }],
+    [
+      {
+        kind: "put",
+        store: "session-state",
+        key: SESSION,
+        value: { theme: "nord" },
+      },
+    ],
     [],
   ]);
   fixture.host.closeWake();
@@ -398,9 +459,11 @@ test("a failed command lands writes and carries both failures without runtime fr
     },
   });
   fixture.setTheme("nord");
-  const failure = await fixture.host.command({ kind: "close-journal" }).then(() => {
-    throw new Error("expected this command to fail");
-  }, failureOf);
+  const failure = await fixture.host
+    .command({ kind: "close-journal" })
+    .then(() => {
+      throw new Error("expected this command to fail");
+    }, failureOf);
   expect(failure).toMatchObject({
     kind: "bad-request",
     message: expect.stringContaining("invalid command"),
@@ -419,7 +482,14 @@ test("a failed command lands writes and carries both failures without runtime fr
   );
   expect(failureOf(primary).detail).toContain("\n    at ");
   expect(fixture.stored).toEqual([
-    [{ kind: "put", store: "session-state", key: SESSION, value: { theme: "nord" } }],
+    [
+      {
+        kind: "put",
+        store: "session-state",
+        key: SESSION,
+        value: { theme: "nord" },
+      },
+    ],
   ]);
 });
 
@@ -435,10 +505,12 @@ test("a renderer answer preserves explicit crossed failure details", async () =>
         throw new CrossedFailure(original);
       },
     });
-    const output = await fixture.due();
-    if (output.kind !== "threw") throw new Error("the failed turn succeeded");
-    expect(output.failure).toEqual(original);
-    return output.failure;
+    expect(await fixture.due()).toEqual({ kind: "unanswered" });
+    expect(fixture.onBars).toEqual([
+      "renderer main due: authored config failed",
+    ]);
+    expect(fixture.barFailures).toEqual([original]);
+    return fixture.barFailures[0]!;
   };
   const first = await report(
     "invalid scalar\n    at /project/settings.json5:19:3",
@@ -464,9 +536,9 @@ test("nested errors have portable details even inside a cyclic cause object", as
         throw new Error("could not build row", { cause });
       },
     });
-    const output = await fixture.due();
-    if (output.kind !== "threw") throw new Error("the failed turn succeeded");
-    return output.failure.detail;
+    expect(await fixture.due()).toEqual({ kind: "unanswered" });
+    expect(fixture.onBars).toEqual(["renderer main due: could not build row"]);
+    return fixture.barFailures[0]!.detail;
   };
   const first = await fail("/one/renderer.mjs");
   expect(await fail("/other/renderer.mjs")).toBe(first);
@@ -496,7 +568,14 @@ test("a successful command reports its first finalizer failure and lands its suc
     kind: "close-journal",
   });
   expect(fixture.stored).toEqual([
-    [{ kind: "put", store: "session-state", key: SESSION, value: { theme: "nord" } }],
+    [
+      {
+        kind: "put",
+        store: "session-state",
+        key: SESSION,
+        value: { theme: "nord" },
+      },
+    ],
     [],
   ]);
 });
@@ -529,10 +608,8 @@ test("a failed prune of an offered config is retried even when the declared orig
       () => ({ kind: "event", event: { kind: "config", origin, config } }),
       [],
     ),
-  ).toMatchObject({
-    kind: "threw",
-    failure: { message: "config prune failed" },
-  });
+  ).toEqual({ kind: "unanswered" });
+  expect(fixture.onBars).toEqual(["renderer main config: config prune failed"]);
   expect(fixture.cache.holdsConfig(origin)).toBe(true);
   blocked = false;
   expect(await fixture.due()).toMatchObject({ kind: "answered" });
@@ -541,27 +618,47 @@ test("a failed prune of an offered config is retried even when the declared orig
 });
 
 test("projecting a thrown value never evaluates its metadata accessors", () => {
-  const get = jest.fn(() => { throw new Error("side effect in diagnostic"); });
+  const get = jest.fn(() => {
+    throw new Error("side effect in diagnostic");
+  });
   const error = Object.defineProperties(new Error("authored"), {
-    cause: { get }, metadata: { value: Object.defineProperty({}, "value", { enumerable: true, get }), enumerable: true },
+    cause: { get },
+    metadata: {
+      value: Object.defineProperty({}, "value", { enumerable: true, get }),
+      enumerable: true,
+    },
   });
   expect(rendererFailureOf(error).detail).toContain("value: [Accessor]");
   expect(get).not.toHaveBeenCalled();
 });
 
 test("native exceptions and uninspectable objects keep an answer", () => {
-  expect(rendererFailureOf(new DOMException("Disconnect", "AbortError"))).toMatchObject({ message: "Disconnect", detail: "AbortError: Disconnect" });
-  expect(rendererFailureOf(new Proxy(new Map(), {})).detail).toContain("Uninspectable");
-  const re = Object.defineProperty(/foo/g, "source", { get() { throw new Error("getter"); } });
+  expect(
+    rendererFailureOf(new DOMException("Disconnect", "AbortError")),
+  ).toMatchObject({ message: "Disconnect", detail: "AbortError: Disconnect" });
+  expect(rendererFailureOf(new Proxy(new Map(), {})).detail).toContain(
+    "Uninspectable",
+  );
+  const re = Object.defineProperty(/foo/g, "source", {
+    get() {
+      throw new Error("getter");
+    },
+  });
   expect(rendererFailureOf(re).detail).toBe("/foo/g");
 });
 
 test("each aggregate slot counts against the diagnostic budget", () => {
   const values = new Array(10000);
   for (let i = 0; i < values.length; i++)
-    Object.defineProperty(values, i, { get() { throw new Error("unread"); } });
+    Object.defineProperty(values, i, {
+      get() {
+        throw new Error("unread");
+      },
+    });
   const descriptor = jest.fn(Reflect.getOwnPropertyDescriptor);
-  const error = Object.assign(new AggregateError([]), { errors: new Proxy(values, { getOwnPropertyDescriptor: descriptor }) });
+  const error = Object.assign(new AggregateError([]), {
+    errors: new Proxy(values, { getOwnPropertyDescriptor: descriptor }),
+  });
   expect(rendererFailureOf(error).detail).toContain("…");
   expect(descriptor.mock.calls.length).toBeLessThanOrEqual(100);
 });

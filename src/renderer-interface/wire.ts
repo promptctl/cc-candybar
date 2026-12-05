@@ -8,20 +8,14 @@
 // the renderer's process,
 // around its answer, and its time crosses with its output.
 
-import { isIntegerPresentation } from "../utils/integer-presentation.js";
-import { ZonedCalendar } from "../utils/calendar.js";
 import type { Failure } from "../daemon/foundations/verb-error.js";
-import { isPlainObject } from "../config/loader/validate-core.js";
 import { compareStructural } from "mobx";
-import { storedStateOf } from "./stored-state.js";
 import type { MemorySizes } from "../daemon/foundations/memory-limit.js";
 import {
   CrossedFailure,
   rendererFailureOf,
 } from "../daemon/foundations/verb-error.js";
 import { failureOf } from "../daemon/foundations/host-failure.js";
-import type { Crosses } from "./crosses.js";
-import type { LogLine } from "../utils/logger.js";
 import {
   type RendererBoot,
   type RendererDiagnostics,
@@ -31,110 +25,26 @@ import {
   type Timed,
   type TimedRenderer,
 } from "./interface.js";
+import { readHostLine, readRendererLine } from "./wire-parse.generated.js";
+import { lineOf, WireUnread } from "./wire-read.js";
 
-// [LAW:one-source-of-truth] Change this when the private renderer transport
-// becomes incompatible. A build digest identifies a build, and carries no
-// compatibility decision.
-export const RENDERER_WIRE_VERSION = 30;
-type RendererWireVersion = typeof RENDERER_WIRE_VERSION;
+// [LAW:parse-dont-validate] The one read of a line each side hears: the
+// parse generated from these types (./wire-parse.generated.ts). No version
+// stands in for it: a peer from another build is read for what it sends, and
+// a line that is not what its type says is refused with where and why.
+export const hostLineOf = lineOf(readHostLine);
+export const rendererLineOf = lineOf(readRendererLine);
 
-// [LAW:parse-dont-validate] Both boot checkpoints read the peer's raw
-// version. A legacy message that omits it admits no renderer input.
-export function rendererWireVersionProblem(
-  peer: "host" | "renderer",
-  version: unknown,
-): string | null {
-  if (version === RENDERER_WIRE_VERSION) return null;
-  const received =
-    version === undefined ? "no version" : `version ${JSON.stringify(version)}`;
-  return `renderer wire version mismatch (${peer} sent ${received}, expected version ${RENDERER_WIRE_VERSION})`;
-}
-
-// [LAW:parse-dont-validate] A worktree's private version is checked before
-// its boot shape. Report a mismatched value before announcing readiness.
-export function rendererBootFrom(raw: unknown): RendererBoot {
-  if (!isPlainObject(raw) || raw.kind !== "boot")
-    throw new Error("expected the renderer boot message first");
-  const mismatch = rendererWireVersionProblem("host", raw.wireVersion);
-  if (mismatch !== null) throw new Error(mismatch);
-  const boot = raw.boot;
-  if (!isPlainObject(boot)) throw new Error("renderer boot must be an object");
-  const locations = boot.locations;
-  if (!isPlainObject(locations))
-    throw new Error("renderer boot has no resolved locations");
-  const { home, configHome, dataHome, dataDirs } = locations;
-  if (
-    typeof home !== "string" ||
-    typeof configHome !== "string" ||
-    typeof dataHome !== "string" ||
-    !Array.isArray(dataDirs) ||
-    !dataDirs.every((dir): dir is string => typeof dir === "string")
-  )
-    throw new Error("renderer boot has invalid resolved locations");
-  const { memoryLimitBytes } = boot;
-  if (
-    typeof memoryLimitBytes !== "number" ||
-    !Number.isFinite(memoryLimitBytes) ||
-    memoryLimitBytes < 0
-  )
-    throw new Error(
-      "renderer boot memoryLimitBytes must be a finite nonnegative number",
-    );
-  const region = boot.region;
-  if (
-    !isPlainObject(region) ||
-    typeof region.locale !== "string" ||
-    typeof region.timeZone !== "string"
-  )
-    throw new Error("renderer boot has no resolved locale and time zone");
-  const { locale, timeZone, integers } = region;
+// [LAW:single-enforcer] The number of a line its receiver could not read,
+// where it has one: an ask is answered by its number even when the rest of
+// it is not this build's, so whoever asked hears why.
+function numberOf(text: string): number | null {
   try {
-    Intl.getCanonicalLocales(locale);
-    new ZonedCalendar(timeZone);
+    const n: unknown = (JSON.parse(text) as { n?: unknown } | null)?.n;
+    return Number.isSafeInteger(n) ? (n as number) : null;
   } catch {
-    throw new Error("renderer boot has an unsupported locale or time zone");
+    return null;
   }
-  if (!isIntegerPresentation(integers))
-    throw new Error("renderer boot has invalid integer presentation");
-  return {
-    locations: { home, configHome, dataHome, dataDirs },
-    region: { locale, timeZone, integers },
-    memoryLimitBytes,
-    stored: storedStateOf(boot.stored),
-  };
-}
-
-// [LAW:parse-dont-validate] A corrupt optional diagnostic batch has its
-// own fault. It cannot poison the answer or be passed to the host log.
-export function rendererDiagnosticsFrom(
-  raw: unknown,
-  fault: () => void,
-): RendererDiagnostics["diagnostics"] {
-  if (raw === undefined) return undefined;
-  if (Array.isArray(raw) && raw.length > 0) {
-    let lines: [LogLine, ...LogLine[]] | undefined;
-    const values: readonly unknown[] = raw;
-    for (const value of values) {
-      if (!isPlainObject(value)) {
-        fault();
-        return undefined;
-      }
-      const { level, line } = value;
-      if (
-        (level !== "info" && level !== "warn" && level !== "error") ||
-        typeof line !== "string"
-      ) {
-        fault();
-        return undefined;
-      }
-      const diagnostic = { level, line } as const;
-      if (lines === undefined) lines = [diagnostic];
-      else lines.push(diagnostic);
-    }
-    return lines;
-  }
-  fault();
-  return undefined;
 }
 
 type Answer = Timed<RendererOutput>;
@@ -143,11 +53,7 @@ type WireAnswer<T extends Answer = Answer> = T extends Answer
   : never;
 
 export type HostLine =
-  | {
-      readonly kind: "boot";
-      readonly wireVersion: RendererWireVersion;
-      readonly boot: RendererBoot;
-    }
+  | { readonly kind: "boot"; readonly boot: RendererBoot }
   | {
       readonly kind: "input";
       readonly n: number;
@@ -161,14 +67,9 @@ export type HostLine =
 
 export type RendererLine =
   // The boot answered: the renderer is built, or why it is not.
-  | (RendererDiagnostics & {
-      readonly kind: "started";
-      readonly pid: number;
-      readonly wireVersion: RendererWireVersion;
-    })
+  | (RendererDiagnostics & { readonly kind: "started" })
   | (RendererDiagnostics & {
       readonly kind: "refused";
-      readonly wireVersion: RendererWireVersion;
       readonly failure: Failure;
     })
   | {
@@ -191,10 +92,6 @@ export type RendererLine =
         | { readonly kind: "ok" }
         | { readonly kind: "failed"; readonly failure: Failure };
     };
-
-// [LAW:types-are-the-program] Every line is plain data.
-export const HOST_LINES_CROSS: Crosses<HostLine> = true;
-export const RENDERER_LINES_CROSS: Crosses<RendererLine> = true;
 
 // [LAW:single-enforcer] One splitter for a stream of lines: each chunk is
 // scanned once, and a last line with no newline is heard at the end.
@@ -302,23 +199,14 @@ export function rendererOverLines(deps: {
       };
     return subscriptions;
   };
-  const received = (output: WireAnswer, n: number): Answer | null => {
+  const received = (output: WireAnswer): Answer | null => {
     const declared =
       output.subscriptions === undefined
         ? subscriptions
         : hold(output.subscriptions);
-    if (declared === undefined) return null;
-    if (output.diagnostics === undefined)
-      return { ...output, subscriptions: declared };
-    const { diagnostics: raw, ...fields } = output;
-    const diagnostics = rendererDiagnosticsFrom(raw, () =>
-      deps.fault(`renderer output ${n} has invalid diagnostics`),
-    );
-    return {
-      ...fields,
-      subscriptions: declared,
-      ...(diagnostics === undefined ? {} : { diagnostics }),
-    };
+    return declared === undefined
+      ? null
+      : { ...output, subscriptions: declared };
   };
   let next = 0;
   let gone: Error | null = null;
@@ -353,11 +241,7 @@ export function rendererOverLines(deps: {
       (n) => ({ kind: "input", n, input }),
       (heard, resolve, reject) => {
         if (heard.kind === "output") {
-          if (!isPlainObject(heard.output)) {
-            reject(new Error(`renderer output ${heard.n} is not an object`));
-            return true;
-          }
-          const output = received(heard.output, heard.n);
+          const output = received(heard.output);
           if (output === null)
             reject(
               new Error("renderer reused subscriptions before declaring them"),
@@ -400,10 +284,13 @@ export function rendererOverLines(deps: {
         }
         owed.delete(line.n);
         // [LAW:no-silent-failure] An answer of another kind than was asked
-        // settles nothing: the ask fails, saying so.
+        // settles nothing: the ask fails, saying so, and a rejection with the
+        // renderer's own reason, which names where it could not read the ask.
         if (!waiting.settle(line))
           waiting.fail(
-            new Error(`renderer answered ${waiting.what} with ${line.kind}`),
+            new Error(
+              `renderer answered ${waiting.what} with ${line.kind}${line.kind === "rejected" ? `: ${line.failure.message}` : ""}`,
+            ),
           );
         return;
       }
@@ -470,7 +357,10 @@ export function serveRenderer(deps: {
   readonly memory: () => MemorySizes;
   // The process's heap as text, each piece handed to `chunk` in order.
   readonly heapSnapshot: (chunk: (text: string) => void) => Promise<void>;
-}): (line: HostLine) => void {
+  // A line this renderer cannot read that names no number to answer by:
+  // nothing the host sends after it can be trusted to be what it says.
+  readonly unreadable: (failure: Failure) => void;
+}): (text: string) => void {
   const { renderer, send } = deps;
   let sent: Subscriptions | undefined;
   const answer = (
@@ -481,21 +371,12 @@ export function serveRenderer(deps: {
     send({ kind: "output", n, output: { ...rest, wake, ...updates } });
     sent = subscriptions;
   };
-  const answerInput = async (input: EventInput) => {
-    if (
-      input.event.kind === "click" &&
-      (typeof input.event.placementSeed !== "string" ||
-        !input.event.placementSeed)
-    )
-      throw new Error("renderer click has no placement seed");
-    return renderer.answer(input);
-  };
-  return (line) => {
+  const served = (line: HostLine): void => {
     switch (line.kind) {
       case "input":
         // [LAW:no-silent-failure] An input whose answer rejected is answered
         // as that input's failure, never left to end the process.
-        void answerInput(line.input).then(
+        void renderer.answer(line.input).then(
           (output) => answer(line.n, output),
           (thrown: unknown) =>
             send({
@@ -526,5 +407,26 @@ export function serveRenderer(deps: {
       case "boot":
         throw new Error("a second boot");
     }
+  };
+  // [LAW:parse-dont-validate] Each line is read where it lands. One this
+  // build cannot read is answered by its number with the reason, so whoever
+  // asked hears why, and the next line is served.
+  return (text) => {
+    let line: HostLine;
+    try {
+      line = hostLineOf(text);
+    } catch (thrown) {
+      if (!(thrown instanceof WireUnread)) throw thrown;
+      const failure = rendererFailureOf(
+        new Error(
+          `this renderer cannot read what the daemon sent: ${thrown.message}`,
+        ),
+      );
+      const n = numberOf(text);
+      if (n === null) deps.unreadable(failure);
+      else send({ kind: "rejected", n, failure });
+      return;
+    }
+    served(line);
   };
 }

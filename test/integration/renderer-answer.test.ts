@@ -10,6 +10,7 @@
 // view composition (test/helpers/session-rig.ts) and narrow fakes for the host
 // parts its side still reaches; no daemon is built.
 
+import { placementSeedOf } from "../../src/config/layout-ops";
 import { fakeMetrics } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { MetricsProvider } from "../../src/daemon/cache/metrics-provider";
 import { requestEvent } from "../../src/daemon/foundations/request-event";
@@ -37,6 +38,7 @@ import type {
   Subscriptions,
 } from "../../src/renderer-interface/interface";
 import { mainRenderer } from "../../src/renderer/main";
+import { takenRequestOf } from "../../src/renderer/world-states";
 import {
   drawRender,
   renderFrame,
@@ -62,7 +64,7 @@ import {
   AT,
   PROJECT,
   SESSION,
-  requestOf,
+  rigHook,
   sessionRig,
   type SessionRig,
 } from "../helpers/session-rig";
@@ -232,16 +234,17 @@ function unreadableHome(): {
 
 // A statusline request for the rig's session, through the host's checkpoint.
 // It passes a flag the client does not know, so its bar lists one error.
-// `pane` is the tmux pane its client reports, if any.
+// `pane` is the tmux pane its client reports, if any, and `hookData` the
+// hook it sends.
 function checked(
   pane?: string,
   file = "config.json5",
   terminal: Pick<ReaderRenderRequest, "termCols" | "termRows"> = {},
   project = PROJECT,
+  hookData = rigHook(),
 ): CheckedRenderRequest {
   const configFile = path.join(dir, file);
   fs.writeFileSync(configFile, "{}");
-  const { hookData } = requestOf(dir);
   const clientEnv =
     pane === undefined
       ? TEST_ENV
@@ -837,9 +840,14 @@ describe("a statusline request", () => {
     "a render event reports the transcript counts when the hook carries cost: %s",
     async (withCost) => {
       const t = renderer();
-      const session = checked();
-      const { cost: _cost, ...hookData } = session.hookData;
-      const context = withCost ? session : { ...session, hookData };
+      const { cost: _cost, ...costless } = rigHook();
+      const context = checked(
+        undefined,
+        "config.json5",
+        {},
+        PROJECT,
+        withCost ? rigHook() : costless,
+      );
       const transcript = path.join(dir, "counts.jsonl");
       const line = (extra: object) => JSON.stringify({
         type: "user",
@@ -927,7 +935,7 @@ describe("a statusline request", () => {
       }),
     );
     expect(presentOf(effects)).toMatchObject({ request: REQUEST });
-    expect(viewOf(t.rig)?.facts()).toBe(context);
+    expect(viewOf(t.rig)?.facts()).toEqual(takenRequestOf(context));
   });
 
   test("owes a request each pipe event past its hold until an answer has carried it, as its own warning", async () => {
@@ -1098,7 +1106,7 @@ describe("a draw", () => {
       "request",
     );
     const draw = () => {
-      using setup = setUpRender(parts, checked(), READ, []);
+      using setup = setUpRender(parts, takenRequestOf(checked()), READ, []);
       const { drawn, candidate } = drawRender(
         parts,
         setup,
@@ -1133,7 +1141,7 @@ describe("a draw", () => {
     const { r, parts, rig } = renderer();
     await request({ r, rig });
     rig.sessionState.set(SESSION, CLICK_MODE_KEY, mode);
-    using setup = setUpRender(parts, checked(), READ, []);
+    using setup = setUpRender(parts, takenRequestOf(checked()), READ, []);
     const { candidate } = drawRender(
       parts,
       setup,
@@ -1869,7 +1877,7 @@ describe("the session's config, ahead of its request", () => {
       ).click;
       const result = await host.answerClick(session, "desktop", () => ({
         kind: "event",
-        event: { kind: "click", placementSeed: "test-click", click, context: heardContextOf(clicked) },
+        event: { kind: "click", placementSeed: placementSeedOf("test-click"), click, context: heardContextOf(clicked) },
       }));
       expect(result).toMatchObject({
         kind: "threw",
@@ -1959,7 +1967,7 @@ describe("an event that waits for its origin's config", () => {
     expect(viewOf(t.rig)).toBeNull();
 
     answered(await configsNamed(t, currentWaiting));
-    expect(viewOf(t.rig)?.facts()).toBe(current);
+    expect(viewOf(t.rig)?.facts()).toEqual(takenRequestOf(current));
   });
 
   test("a parked context its session retired before the config came opens nothing, and the origin is let go", async () => {
@@ -2219,7 +2227,7 @@ test("diagnostics use the requesting client's rows or its own default ceiling", 
     [{ termRows: 4 }, 4],
     [{}, MAX_VIEWER_ROWS],
   ] as const) {
-    using setup = setUpRender(t.parts, current, READ, [], terminal);
+    using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], terminal);
     const { drawn } = drawRender(
       t.parts,
       setup,
@@ -2237,7 +2245,7 @@ describe("a click", () => {
     verb: string,
     live: CheckedRenderRequest | null = null,
   ): Event => ({
-    kind: "click", placementSeed: "test-click",
+    kind: "click", placementSeed: placementSeedOf("test-click"),
     click: { scope: "session", verb, session: SESSION, steps: [] },
     context: live === null ? null : heardContextOf(live),
   });
@@ -2494,7 +2502,7 @@ describe("a click", () => {
 
     home.unreadable = false;
     answered(await handIn(t.r, configEvent));
-    expect(viewOf(t.rig)?.facts()).toBe(context);
+    expect(viewOf(t.rig)?.facts()).toEqual(takenRequestOf(context));
     expect(acted).not.toHaveBeenCalled();
     answered(await handIn(t.r, click("act", context)));
     expect(acted).toHaveBeenCalledTimes(1);

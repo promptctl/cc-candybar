@@ -19,14 +19,14 @@ import {
   type Channel,
   whyFailed,
 } from "../proc/launcher.js";
-import { writeLogLines, type DaemonLogger } from "../utils/logger.js";
-import { isPlainObject } from "../config/loader/validate-core.js";
+import type { DaemonLogger } from "../utils/logger.js";
 import { eventLine, type Field } from "../utils/logfmt.js";
 import { instantAt } from "../utils/instant.js";
 import type { HeldEvent } from "../utils/event-hold.js";
 import {
   isCommand,
   sessionOfEvent,
+  type Diagnostic,
   type EffectId,
   type EventInput,
   type RendererBoot,
@@ -37,19 +37,14 @@ import {
 import type { OwnUsage } from "./foundations/memory-limit.js";
 import {
   lineSplitter,
-  rendererDiagnosticsFrom,
+  rendererLineOf,
   rendererOverLines,
-  rendererWireVersionProblem,
-  RENDERER_WIRE_VERSION,
   type HostLine,
   type RendererLine,
   type RendererOverLines,
 } from "../renderer-interface/wire.js";
-import {
-  DaemonClosing,
-  RendererDown,
-  failureKindOf,
-} from "./foundations/verb-error.js";
+import { WireUnread } from "../renderer-interface/wire-read.js";
+import { DaemonClosing, RendererDown } from "./foundations/verb-error.js";
 import { failureOf } from "./foundations/host-failure.js";
 import type { RendererName } from "./foundations/renderer-name.js";
 
@@ -135,6 +130,9 @@ export interface LinkOwner {
   readonly clock: Timekeeper;
   readonly start: () => Promise<void>;
   readonly ended: (event: HeldEvent) => void;
+  // [LAW:single-enforcer] The host's one writer of what a renderer wrote,
+  // which writes its boot's lines as it writes its turns'.
+  readonly wrote: (diagnostics: readonly Diagnostic[]) => void;
 }
 
 // What a process link is built from besides: the launcher whose lifetime is
@@ -208,9 +206,6 @@ interface Link {
   readonly lines: RendererOverLines;
   readonly kill: AbortController;
   readonly spawnedAt: number;
-  // Admission belongs to the connection and survives close while its
-  // remaining stdout is drained. It makes no lifecycle decision.
-  compatible: boolean;
   // Why the host ended this generation, which its exit reports whatever the
   // phase has become by then. Set once, by the end's one transition.
   endReason: string | null;
@@ -368,7 +363,6 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       channel,
       kill,
       spawnedAt: clock.monotonic(),
-      compatible: false,
       endReason: null,
       served: false,
       receipts: new Map(),
@@ -387,11 +381,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       }),
     };
     phase = { kind: "starting", link, queued: [] };
-    write(channel, {
-      kind: "boot",
-      wireVersion: RENDERER_WIRE_VERSION,
-      boot,
-    });
+    write(channel, { kind: "boot", boot });
     // [LAW:no-ambient-temporal-coupling] The start heads the queue: it heads
     // the host's mailbox (src/daemon/renderer-host.ts), so every input after
     // this is queued behind the state it changes.
@@ -403,114 +393,67 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   const heard = (link: Link, text: string): void => {
     // An ended generation's answers are its interrupted inputs' to report.
     if (link.endReason !== null) return;
-    let raw: unknown;
+    const starting = phase.kind === "starting" && phase.link === link;
+    let line: RendererLine;
     try {
-      raw = JSON.parse(text);
-    } catch {
-      // [LAW:no-silent-failure] A line that is not the wire's is said.
-      log("warn", `renderer ${name}[${link.generation}]: ${text}`);
+      line = rendererLineOf(text);
+    } catch (thrown) {
+      // [LAW:no-silent-failure] A line this build cannot read is said where
+      // it ends the renderer. A refused boot never served. A live renderer's
+      // answers carry what it declared and stored, which nothing here took,
+      // so the two sides no longer agree on its state: the generation ends
+      // and its replacement boots from the host's copy. Only a refusal is the
+      // renderer's line at fault; any other throw is this daemon's own.
+      const why =
+        thrown instanceof WireUnread
+          ? `sent a line this daemon cannot read: ${thrown.message}`
+          : `sent a line this daemon failed to read: ${failureOf(thrown).message}`;
+      link.recording?.fail(`renderer ${why}`);
+      if (starting) refusedBoot(link, why);
+      else {
+        log("error", `renderer ${name}[${link.generation}] ${why}`);
+        endWith(link, why);
+      }
       return;
     }
-    if (!isPlainObject(raw)) {
-      log(
-        "warn",
-        `renderer ${name}[${link.generation}] sent a non-object line`,
-      );
+    if (line.kind === "started" || line.kind === "refused") {
+      if (phase.kind === "starting" && phase.link === link)
+        acceptBoot(phase, line);
+      else link.lines.heard(line);
       return;
     }
-    if (phase.kind === "starting" && phase.link === link) {
-      // The peer may speak an older protocol. Only the boot answer is
-      // considered before the worker attests to this connection's version.
-      if (raw.kind === "started" || raw.kind === "refused")
-        acceptBoot(phase, raw);
+    if (starting) {
+      refusedBoot(link, `answered its boot with ${line.kind}`);
       return;
     }
-    if (link.compatible && raw.kind !== "started" && raw.kind !== "refused")
-      link.lines.heard(raw as RendererLine);
+    link.lines.heard(line);
   };
 
   const acceptBoot = (
     starting: Extract<Phase, { kind: "starting" }>,
-    raw: Readonly<Record<string, unknown>>,
+    line: Extract<RendererLine, { kind: "started" | "refused" }>,
   ): void => {
     const { link, queued } = starting;
-    let refusal: { readonly message: string; readonly detail: string } | null =
-      null;
-    if (raw.kind === "started") {
-      // [LAW:parse-dont-validate] Inspect only the version until this peer
-      // attests to the private protocol. Other versions' fields are opaque.
-      const mismatch = rendererWireVersionProblem("renderer", raw.wireVersion);
-      if (mismatch !== null) {
-        refusedBoot(link, mismatch);
-        return;
-      }
-      if (
-        typeof raw.pid !== "number" ||
-        !Number.isSafeInteger(raw.pid) ||
-        raw.pid <= 0
-      ) {
-        refusedBoot(link, "renderer boot has an invalid pid");
-        return;
-      }
-    } else {
-      const failure = raw.failure;
-      // A refusal can be from a different protocol version. Its reason is
-      // the stable part of the envelope, including across version mismatch.
-      if (
-        !isPlainObject(failure) ||
-        typeof failure.message !== "string" ||
-        typeof failure.detail !== "string"
-      ) {
-        refusedBoot(link, "renderer boot has an invalid refusal");
-        return;
-      }
-      refusal = { message: failure.message, detail: failure.detail };
-    }
-    const diagnostics = rendererDiagnosticsFrom(
-      raw.wireVersion === RENDERER_WIRE_VERSION ? raw.diagnostics : undefined,
-      () => {
-        link.recording?.fail(
-          "renderer construction diagnostics could not be decoded faithfully",
-        );
-        log(
-          "warn",
-          `renderer ${name}[${link.generation}] boot has invalid diagnostics`,
-        );
-      },
-    );
-    if (diagnostics !== undefined) writeLogLines(log, diagnostics);
+    const { diagnostics } = line;
+    if (diagnostics !== undefined) own.wrote(diagnostics);
     if (link.recordingBoot !== undefined) {
       const input = link.recordingBoot;
       delete link.recordingBoot;
-      // The live admission above checks versions and diagnostic shapes.
-      // A refused construction still has a replayable semantic answer.
-      if (raw.wireVersion !== RENDERER_WIRE_VERSION)
-        link.recording?.fail(
-          "renderer wire version differs from the recording format",
-        );
-      else if (raw.kind === "started")
-        link.recording?.constructed(input, {
-          kind: "built",
-          ...(diagnostics && { diagnostics }),
-        });
-      else {
-        const kind = isPlainObject(raw.failure)
-          ? failureKindOf(raw.failure.kind)
-          : undefined;
-        if (kind !== undefined && refusal !== null)
-          link.recording?.constructed(input, {
-            kind: "refused",
-            failure: { kind, ...refusal },
-            ...(diagnostics && { diagnostics }),
-          });
-        else link.recording?.fail("invalid renderer construction failure");
-      }
+      link.recording?.constructed(
+        input,
+        line.kind === "started"
+          ? { kind: "built", ...(diagnostics && { diagnostics }) }
+          : {
+              kind: "refused",
+              failure: line.failure,
+              ...(diagnostics && { diagnostics }),
+            },
+      );
     }
-    if (refusal !== null) {
-      refusedBoot(link, refusal.message, refusal.detail);
+    if (line.kind === "refused") {
+      refusedBoot(link, line.failure.message, line.failure.detail);
       return;
     }
-    link.compatible = true;
     link.served = true;
     phase = { kind: "live", link };
     // [LAW:nothing-unseen] The start, with what was refused while none ran.

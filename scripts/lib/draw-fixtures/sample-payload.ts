@@ -17,6 +17,7 @@ import {
   sampleLanes,
 } from "./sample-session";
 import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
+import { checkedHook } from "../hook-data";
 import {
   composePayload,
   instantFacts,
@@ -54,6 +55,7 @@ export function samplePayload(
     },
     today: ok({ sums: sampleDay(at).sums, own: {} }),
     losses: [],
+    unknown: [],
   };
   const document = assembleFacts(
     undefined,
@@ -65,14 +67,14 @@ export function samplePayload(
   const { term: _term, ...payload } = composePayload(
     document,
     {
-      hookData: {
-        ...sampleHook(at, SAMPLE_SESSION, `${SAMPLE_HOME}/code/cc-candybar`),
-        location: {
-          main: `${SAMPLE_HOME}/code/cc-candybar`,
-          worktree: "",
-          subpath: "/src",
-          noRepo: false,
-        },
+      ...checkedHook(
+        sampleHook(at, SAMPLE_SESSION, `${SAMPLE_HOME}/code/cc-candybar`),
+      ),
+      location: {
+        main: `${SAMPLE_HOME}/code/cc-candybar`,
+        worktree: "",
+        subpath: "/src",
+        noRepo: false,
       },
       hints: SAMPLE_HINTS,
       home: SAMPLE_HOME,

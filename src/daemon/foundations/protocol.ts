@@ -22,6 +22,7 @@ import type { Lane } from "../../config/lanes";
 import type { WireFrame } from "../../render/frame";
 import type { RenderEncoding } from "../../render/encodings";
 import type { Timekeeper } from "../../time";
+import type { JsonValue } from "../../var-system/types";
 
 // [LAW:types-are-the-program] PROTOCOL_VERSION encodes one thing:
 // "old-client × new-daemon (or vice versa) cannot communicate." It moves on
@@ -264,7 +265,7 @@ export type RefusedHint =
   | {
       readonly why: "unaccepted";
       readonly hint: keyof ClientHints;
-      readonly sent: unknown;
+      readonly sent: JsonValue;
     }
   | {
       readonly why: "malformed-tmux";
@@ -279,7 +280,14 @@ export function refusedHints(
   return [
     ...CLIENT_HINT_FIELDS.filter(
       (k) => req[k] !== undefined && hints[k] === undefined,
-    ).map((hint) => ({ why: "unaccepted" as const, hint, sent: req[hint] })),
+    ).map((hint) => ({
+      why: "unaccepted" as const,
+      hint,
+      // [LAW:types-are-the-program] exception: each hint was read off the
+      // request's JSON line or detected from its reported environment, so it
+      // is JSON; the request's type spells what a client should send.
+      sent: req[hint] as JsonValue,
+    })),
     ...(isMalformedTmux(hints.tmux)
       ? [
           {

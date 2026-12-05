@@ -8,7 +8,7 @@ The host admits input, executes effects and owns delivery confirmation. A render
 
 The daemon speaks JSON lines over the renderer child’s standard input and output. The in-process renderer used by tests speaks the same contract. The setup preview uses the ordinary statusline client and daemon.
 
-- The primary renderer runs the host’s executable entry. A worktree renderer runs its bound bundle. Both must speak the host’s private protocol.
+- The primary renderer runs the host’s executable entry. A worktree renderer runs its bound bundle, which can be another build than the host’s.
 - It is launched through the process's launcher, not the daemon's, because the daemon's close aborts its own launches before the renderer's close steps have run.
 - It ends on its stdin's EOF, so it dies with a host killed with no cleanup; the launcher's lifeline is no part of that.
 - While no renderer is live an input fails at once rather than starting one, because a request per tick that spawns would be a fork storm under a crash loop.
@@ -18,6 +18,14 @@ A request is answered by the frame its renderer presents. A request or feed keep
 The native statusline client can recover a cold host. It shows the session’s last good frame or a waiting indicator while the host starts. A timeout includes a command for inspecting the failure.
 
 A one-shot Node subcommand folds its outcome into a plan (what goes to each stream, the exit code) and ends through one delivery that waits for both streams' write callbacks before exiting. A piped stdout flushes asynchronously on macOS, so an exit right after the write drops everything past the first 64 KiB the pipe buffered, and the loss is invisible on Linux, where pipes are synchronous. [LAW:single-enforcer]
+
+## The renderer wire is read from its types, with no version
+
+Each side reads every line it hears through a parse generated from the wire's types, and a drift check fails the publish when the two differ, so a type cannot change while the parse reads the old shape. There is no version to match: a version refuses every pairing of two builds, and a worktree renderer of another build attaching to the one host is why the host and renderer are split. A line one side cannot read is refused naming where in it the read failed, and that reaches the bar.
+
+Records are strict, because a field the reader has no place for is a request it would silently ignore. The wire grows only where the reader can answer what it lacks: a union that grows has a form for a tag this build lacks, which holds the fields every form shares and which only the parse makes, and a record that grows names the fields it carried that this build lacks. Each such item reaches a bar, named by what it is and where it sat. A diagnostic line this build cannot read whole shows as ❓, since nothing says whether it is going wrong or not. Growing the wire anywhere else changes the contract for every build. Claude Code's hook data is open past the fields the bar reads, because Claude Code adds fields on its own schedule. The hook crosses whole, and each side reads the sections it uses where it takes the request: a reading shipped on the wire would make every change to how the bar reads the hook a host change, and a contract change for every pairing of builds.
+
+A recording refuses an entry holding such an item, because the item keeps only its name and a replay would compare against what the renderer never sent. A replay names where a read failed without the data: a recording is shared and its keys can be private, so it spells declared fields and list positions, and a data key only by its position.
 
 ## The wire is spelled in every runtime
 

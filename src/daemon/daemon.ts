@@ -8,6 +8,7 @@ import { locations, type DaemonPaths } from "./paths";
 import type { Host } from "../host";
 import type { DaemonLog } from "./log";
 import type { Inbound } from "./foundations/protocol";
+import type { ByteCount } from "./foundations/memory-limit.js";
 import type { DaemonParts } from "./daemon-parts.js";
 import {
   BadVerbArgs,
@@ -221,7 +222,7 @@ export interface DaemonInputs extends DaemonAdapters {
     DaemonPaths,
     "socket" | "state" | "watchProbe" | "pricingCache"
   >;
-  readonly memoryLimitBytes: number;
+  readonly memoryLimitBytes: ByteCount;
   // [LAW:effects-at-boundaries] The daemon's clock: what it draws and times
   // requests by, and every timer its pieces set. A test holds it by hand.
   // [LAW:one-source-of-truth] `after` runs a request's wait and its backstop on
@@ -241,7 +242,7 @@ interface DaemonResources {
   readonly stats: RuntimeStats;
   readonly launcher: Launcher;
   readonly log: DaemonLogger;
-  readonly memoryLimitBytes: number;
+  readonly memoryLimitBytes: ByteCount;
   readonly clock: Timekeeper;
   readonly exit: DaemonInputs["exit"];
   // [LAW:no-ambient-temporal-coupling] Teardown settles before launch reaping,
@@ -378,6 +379,21 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     ({ text }, more, at) => joinedEvent(null, `${text}${recurrence(more)}`, at),
     restateOnceBuilt,
   );
+  // [LAW:nothing-unseen] What a renderer wrote that this daemon cannot tell
+  // the severity of, one event per subject. A renderer's line can carry what
+  // a launched command printed, and nothing here can tell which do, so each
+  // refuses a recording while it shows.
+  const unclassified = new RecurringEvents<{ about: string; text: string }>(
+    clock,
+    "unclassified",
+    ({ about }) => about,
+    ({ text }, more, at) =>
+      environmentOutput(
+        joinedEvent(null, `${text}${recurrence(more)}`, at),
+        true,
+      ),
+    restateOnceBuilt,
+  );
   // A file nothing is saved to stands for as long as this daemon runs.
   const unsaved = new Map<string, StoreUnsavedWarning>();
   // [LAW:single-enforcer] A file whose last write failed stands until a write
@@ -457,6 +473,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           ...heldBy("act-failed", actFailed),
           ...taskThrows.held(),
           ...storeLoads.held(),
+          ...unclassified.held(),
         ],
       }),
     );
@@ -513,6 +530,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           break;
         case "store-load":
           if (storeLoads.answer(shownEvent.about, shownEvent.event))
+            changed = true;
+          break;
+        case "unclassified":
+          if (unclassified.answer(shownEvent.about, shownEvent.event))
             changed = true;
           break;
         default:
@@ -770,7 +791,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           ),
         ),
       );
-      return sent.find((turn) => turn.kind === "threw") ?? { kind: "answered" };
+      return (
+        sent.find((turn) => turn.kind !== "answered") ?? { kind: "answered" }
+      );
     },
     log,
   });
@@ -1042,6 +1065,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         });
         restateFaults();
       },
+      wrote: (diagnostics) => renderer.wrote(diagnostics),
     });
     const renderer = rendererHost(
       name,
@@ -1098,6 +1122,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           );
           restateFaults();
         },
+        unclassified: (about, text) => unclassified.occur({ about, text }),
       },
     );
     return { reported, entry, stores, link, renderer };
@@ -1483,6 +1508,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             actFailed,
             taskThrows,
             storeLoads,
+            unclassified,
           ])
             slot.dispose();
         },

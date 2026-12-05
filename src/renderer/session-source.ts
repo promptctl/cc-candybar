@@ -101,8 +101,14 @@ export function sessionSource(
       "session.compose",
       "computed",
       (): ComposeInputs => {
-        const { hookData, hints } = requested();
-        return { hookData, hints, home: deps.home };
+        const { hookData, sections, location, hints } = requested();
+        return {
+          hookData,
+          sections,
+          ...(location !== undefined && { location }),
+          hints,
+          home: deps.home,
+        };
       },
     );
     const draw = store.derive(

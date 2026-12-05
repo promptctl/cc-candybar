@@ -302,7 +302,11 @@ describe("DEFAULT_DSL_CONFIG", () => {
         effort: { level: string } | undefined,
         when: Instant = at,
       ): Row => {
-        const { effort: _fixtureEffort, ...payload } = samplePayload(
+        const {
+          effort: _fixtureEffort,
+          ...payload
+        }: ReturnType<typeof samplePayload> & { readonly effort?: unknown } =
+          samplePayload(
           config,
           effective,
           null,

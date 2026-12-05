@@ -6,16 +6,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { render } from "../helpers/daemon-e2e";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import type { TestDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
 import { heldStorage } from "../helpers/held-storage";
 import { sessionStatePath } from "../../src/daemon/paths";
 import { hostOf } from "../../scripts/lib/host";
+import type { SessionPicks } from "../../src/renderer-interface/stored-state";
 
 jest.setTimeout(60_000);
 
@@ -64,7 +62,7 @@ test("a session-state file that does not read is kept beside itself, and the bar
 test("a file that can be neither read nor set aside stands on the bar as saving nothing", async () => {
   daemon = startDaemon(isolated.env, {
     profile: () => ({
-      session: heldStorage<Record<string, string>>(
+      session: heldStorage<SessionPicks>(
         { kind: "failed", reason: "EIO: i/o error, read" },
         {
           file: "/state/session-state.json",

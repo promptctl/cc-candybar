@@ -1,3 +1,4 @@
+import { placementSeedOf } from "../../src/config/layout-ops";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type {
   ConfigSnapshot,
@@ -49,17 +50,19 @@ import {
 } from "../../src/renderer-interface/interface";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
 import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import { instantOf, type Tick } from "../../src/utils/instant";
 import { ABSENT, failed, ok } from "../../src/utils/outcome";
 import { pending, type Current } from "../../src/utils/reading";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { TEST_SIGNER } from "../helpers/link-signer";
-import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
+import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
+import { storedOf } from "../helpers/stored-state";
 
 const SESSION = sessionIdOf("recording-privacy");
 const ROOT = "/nowhere/project";
-const HOOK = viewFacts(ROOT, SESSION).hookData;
+const HOOK = viewHook(ROOT, SESSION);
 const AT = instantOf(new Date(1_700_000_000_000));
 const BOOT: RendererBoot = {
   stored: EMPTY_STORED_STATE,
@@ -70,7 +73,7 @@ const BOOT: RendererBoot = {
     dataDirs: [],
   },
   region: SAMPLE_REGION,
-  memoryLimitBytes: 1024 * 1024 * 1024,
+  memoryLimitBytes: byteCountOf(1024 * 1024 * 1024),
 };
 const SELECTED = "CANDYBAR_CAPTURE_SELECTED";
 const UNREQUESTED = "capture-private-unrequested-value";
@@ -138,6 +141,7 @@ function facts(
       },
       today: ABSENT,
       losses: [],
+      unknown: [],
     },
     daemonFactsOf(),
     AT,
@@ -301,7 +305,11 @@ test("a daemon task's throw refuses the capture while every bar holds it, and al
 });
 
 test("capture refuses a session whose $TMUX named no server: its hint was not parsed", () => {
-  const env = { PATH: "/usr/bin", TMUX: "/tmp/tmux-1/default", TMUX_PANE: "%3" };
+  const env = {
+    PATH: "/usr/bin",
+    TMUX: "/tmp/tmux-1/default",
+    TMUX_PANE: "%3",
+  };
   const { req } = checked({ env, envKey: environmentKey(env) } as never);
   expect(req.hints.tmux).toEqual({ malformed: "/tmp/tmux-1/default" });
   expect(
@@ -336,7 +344,8 @@ test("capture refuses raw hook extensions and the raw hint payload the renderer 
       context: req,
     });
     const asClick = input({
-      kind: "click", placementSeed: "test-click",
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
       click,
       context: heardContextOf(req),
     });
@@ -365,7 +374,8 @@ test("action overlays are refused before raw layer, plugin or retained config by
   for (const event of [
     input({ kind: "config", origin, config: snapshot(ACTION_CONFIG) }),
     input({
-      kind: "click", placementSeed: "test-click",
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
       click: admitClick(
         VERB_SET_STATE,
         encodeSegments([SESSION, "example", "value"]),
@@ -463,10 +473,10 @@ test("recording can start from a profile saved with the former layout and toggle
     if (parsed.kind !== "ok") throw new Error(parsed.reason);
     const boot = {
       ...BOOT,
-      stored: {
+      stored: storedOf({
         sessions: Object.fromEntries(parsed.value.sessions),
         history: {},
-      },
+      }),
     };
     return { boot, dropped: parsed.value.dropped };
   };
@@ -539,7 +549,7 @@ test("recording can start from a profile saved with the former layout and toggle
   expect(
     recordingBootProblem({
       ...boot,
-      stored: {
+      stored: storedOf({
         ...boot.stored,
         history: {
           [SESSION]: {
@@ -549,7 +559,7 @@ test("recording can start from a profile saved with the former layout and toggle
             future: [],
           },
         },
-      },
+      }),
     }),
   ).toMatch(/saved renderer state contains values of unknown origin/);
 });
@@ -557,7 +567,7 @@ test("recording can start from a profile saved with the former layout and toggle
 test("boot admits the click mode and refuses a hovered region's name", () => {
   const withPicks = (picks: Record<string, string>) => ({
     ...BOOT,
-    stored: { sessions: { [SESSION]: picks }, history: {} },
+    stored: storedOf({ sessions: { [SESSION]: picks }, history: {} }),
   });
   expect(
     recordingBootProblem(
@@ -573,7 +583,7 @@ test("boot admits the click mode and refuses a hovered region's name", () => {
 test("boot preserves built-in state and layer history and refuses unsupported historical text", () => {
   const state = {
     ...BOOT,
-    stored: {
+    stored: storedOf({
       sessions: {
         [SESSION]: { [SETTINGS_ANCHOR]: DISCLOSURE_OPEN, padding: "2" },
       },
@@ -602,7 +612,7 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
           ],
         },
       },
-    },
+    }),
   };
   const bytes = JSON.stringify(state);
   expect(recordingBootProblem(state)).toBeNull();
@@ -610,15 +620,15 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
   expect(
     recordingBootProblem({
       ...state,
-      stored: {
+      stored: storedOf({
         ...state.stored,
         sessions: { [SESSION]: { "click.error": SECRET } },
-      },
+      }),
     }),
   ).toMatch(/saved renderer state contains values of unknown origin/);
   const oldLayer = recordingBootProblem({
     ...BOOT,
-    stored: {
+    stored: storedOf({
       sessions: {},
       history: {
         [SESSION]: {
@@ -636,7 +646,7 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
           ],
         },
       },
-    },
+    }),
   });
   expect(oldLayer).toMatch(/run action supplies environment/);
   expect(oldLayer).not.toContain(ACTION_SECRET);

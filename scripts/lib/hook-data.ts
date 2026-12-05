@@ -3,8 +3,21 @@
 // a field the bar starts to read is added once.
 
 import type { ClaudeHookData } from "../../src/utils/claude.js";
+import type { ViewFacts } from "../../src/renderer-interface/request-context.js";
+import { checkedHook as checkpointHook } from "../../src/daemon/render-checkpoint.js";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id.js";
+import { hookSectionsOf } from "../../src/daemon/foundations/hook-sections.js";
 
 export const BAR_SESSION_ID = "bar0a1b2-c3d4-4e5f-8a7b-8c9d0e1f2a3b";
+
+// A hook as a renderer holds it: as the checkpoint passes it on, and the
+// sections the renderer reads of that, as it takes the request.
+export const checkedHook = (
+  hook: ClaudeHookData,
+): Pick<ViewFacts, "hookData" | "sections"> => {
+  const hookData = checkpointHook(hook, sessionIdOf(hook.session_id), hook.cwd);
+  return { hookData, sections: hookSectionsOf(hookData) };
+};
 
 // The fields every Status tick carries, for session `sessionId` in `cwd`. A
 // test adds to it the blocks it reads, so a block it does not state is absent.
@@ -38,14 +51,11 @@ export function barHook(cwd: string, transcriptPath: string): ClaudeHookData {
       total_lines_removed: 88,
     },
     context_window: {
-      total_input_tokens: 48_000,
-      total_output_tokens: 487,
       context_window_size: 200_000,
       used_percentage: 24,
       remaining_percentage: 76,
       current_usage: {
         input_tokens: 2_000,
-        output_tokens: 487,
         cache_creation_input_tokens: 6_000,
         cache_read_input_tokens: 40_000,
       },

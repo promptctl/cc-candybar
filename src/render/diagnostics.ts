@@ -32,6 +32,7 @@ import { sanitizeText } from "./diagnostic-text.js";
 import {
   DIAGNOSTIC_ERROR_COLORS,
   DIAGNOSTIC_INFO_COLORS,
+  DIAGNOSTIC_UNCLASSIFIED_COLORS,
   DIAGNOSTIC_WARNING_COLORS,
   type DiagnosticColors,
 } from "./diagnostic-style.js";
@@ -49,21 +50,29 @@ import {
   type ColorCompatibility,
 } from "./strip.js";
 
-// [LAW:types-are-the-program] The three things a reader is told: something
+// [LAW:types-are-the-program] The four things a reader is told: something
 // is broken (red), something wants attention because it is going wrong
-// (amber), or there is something to know with nothing wrong (blue). Each
-// level is one row: its rank (lower is worse), the glyph the door's indicator
-// wears for it, and the colours of every message at it. The indicator wears
-// the worst level in the list.
+// (amber), something was said at a severity this daemon cannot tell (purple),
+// or there is something to know with nothing wrong (blue). Each level is one
+// row: its rank (lower is worse), the glyph the door's indicator wears for
+// it, and the colours of every message at it. The indicator wears the worst
+// level in the list. A message of no known severity ranks under a warning,
+// since nothing says it is going wrong, and over information, since nothing
+// says it is not.
 // [LAW:dataflow-not-control-flow] A level picks a row; nothing branches on it.
-// [LAW:one-type-per-behavior] A fourth level is one more row.
-// `ℹ` and `⚠` are one width class: East Asian Width N, so a terminal that
-// draws ambiguous characters wide still draws them one cell, as rich-js
-// counts them; both are text by default.
+// [LAW:one-type-per-behavior] A fifth level is one more row.
+// `ℹ` and `⚠` are East Asian Width N, so a terminal that draws ambiguous
+// characters wide still draws them one cell, as rich-js counts them; both
+// are text by default. `❓` is Width W, two cells everywhere.
 export const DIAGNOSTIC_LEVELS = {
   error: { rank: 0, glyph: "⚠", colors: DIAGNOSTIC_ERROR_COLORS },
   warning: { rank: 1, glyph: "⚠", colors: DIAGNOSTIC_WARNING_COLORS },
-  info: { rank: 2, glyph: "ℹ", colors: DIAGNOSTIC_INFO_COLORS },
+  unclassified: {
+    rank: 2,
+    glyph: "❓",
+    colors: DIAGNOSTIC_UNCLASSIFIED_COLORS,
+  },
+  info: { rank: 3, glyph: "ℹ", colors: DIAGNOSTIC_INFO_COLORS },
 } as const satisfies Record<
   string,
   { rank: number; glyph: string; colors: DiagnosticColors }
@@ -79,15 +88,11 @@ export interface DiagnosticSeverity {
   readonly level: DiagnosticLevel;
   readonly glyph: string;
 }
-// A plain error or warning leads with its level's own glyph.
-export const ERROR_SEVERITY: DiagnosticSeverity = {
-  level: "error",
-  glyph: DIAGNOSTIC_LEVELS.error.glyph,
-};
-export const WARNING_SEVERITY: DiagnosticSeverity = {
-  level: "warning",
-  glyph: DIAGNOSTIC_LEVELS.warning.glyph,
-};
+// A plain message leads with its level's own glyph.
+export const plainSeverity = (level: DiagnosticLevel): DiagnosticSeverity => ({
+  level,
+  glyph: DIAGNOSTIC_LEVELS[level].glyph,
+});
 // A repository's config waiting on the user's answer before anything in it
 // runs: the state it reports is the safe one, so it is a question, not a
 // warning, and its glyph is a lock.
@@ -158,9 +163,14 @@ export interface SourcedText {
   readonly copy: string;
 }
 
+// A plain text and the level it is said at.
+export interface LeveledText extends SourcedText {
+  readonly level: DiagnosticLevel;
+}
+
 // [LAW:parse-dont-validate] The one place a draw's diagnostics become a list,
 // worst level first, each level in the order its producers gave it. The
-// errors and warnings are plain texts, the notices and questions already
+// plain texts each carry their level, the notices and questions are already
 // shaped (their lines carry per-word clicks): that split says who builds the
 // lines, not what level they are. A text with nothing visible in it — empty,
 // whitespace, control characters — is no message, decided here.
@@ -169,16 +179,12 @@ export function collectDiagnostics(
   // The renderer drawing the list: a copy click names it, so the daemon
   // reads the list that surface shows.
   by: Drawing["by"],
-  errors: readonly SourcedText[],
-  notices: readonly DiagnosticMessage[],
-  warnings: readonly SourcedText[],
+  plainTexts: readonly LeveledText[],
+  shaped: readonly DiagnosticMessage[],
 ): DiagnosticList {
   const plain = new Set<DiagnosticMessage>();
-  const plainOf = (
-    text: SourcedText,
-    severity: DiagnosticSeverity,
-  ): DiagnosticMessage[] => {
-    const made = plainMessage(text, severity);
+  const plainOf = (text: LeveledText): DiagnosticMessage[] => {
+    const made = plainMessage(text, plainSeverity(text.level));
     for (const m of made) plain.add(m);
     return made;
   };
@@ -186,11 +192,9 @@ export function collectDiagnostics(
   // argument a message came in through, so the indicator's click (the first
   // message) opens a message of the level the indicator wears. The sort is
   // stable, keeping producer order within a level.
-  const list = [
-    ...errors.flatMap((e) => plainOf(e, ERROR_SEVERITY)),
-    ...notices,
-    ...warnings.flatMap((w) => plainOf(w, WARNING_SEVERITY)),
-  ].sort((a, b) => rankOf(a) - rankOf(b));
+  const list = [...plainTexts.flatMap(plainOf), ...shaped].sort(
+    (a, b) => rankOf(a) - rankOf(b),
+  );
   // A message's key depends on the whole list (which occurrence it is), so
   // its first line's click is minted once the list stands.
   const seen = new Map<number, number>();
@@ -352,7 +356,7 @@ export function scrollOf(
 // message, since the count is the viewer's [i/N] — empty when there is nothing
 // to show, that level's colours, and the key of the message its click opens:
 // the first, which is of that level. The count is capped so the indicator
-// never grows past four cells. An empty list draws no label, and its colours
+// never grows past five cells. An empty list draws no label, and its colours
 // are the info row's: nothing is wrong.
 export const INDICATOR_CAP = 9;
 export interface DiagnosticsProjection {

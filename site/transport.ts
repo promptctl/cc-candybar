@@ -262,14 +262,11 @@ function hookData(): ClaudeHookData {
       total_lines_removed: moment.linesRemoved,
     },
     context_window: {
-      total_input_tokens: moment.context,
-      total_output_tokens: 4000,
       context_window_size: CONTEXT_WINDOW,
       used_percentage: used,
       remaining_percentage: 100 - used,
       current_usage: {
         input_tokens: 2000,
-        output_tokens: 400,
         cache_creation_input_tokens: 4000,
         cache_read_input_tokens: moment.context - 6000,
       },

@@ -28,6 +28,7 @@ import type { Awaiting } from "../facts/awaited";
 import type { Readings, Tick } from "../utils/instant";
 import type { Field } from "../utils/logfmt";
 import type { LogLine } from "../utils/logger";
+import type { Grows, Unknown } from "./unknown";
 import type { DaemonEvent } from "../utils/event-hold";
 import type { CheckedRenderRequest, SessionContext } from "./request-context";
 import type { RendererStats } from "./renderer-stats";
@@ -35,7 +36,6 @@ import type {
   DebugSnapshot,
   DebugWhat,
 } from "../daemon/foundations/debug-types";
-import type { Crosses } from "./crosses";
 import type { Trouble } from "./trouble";
 import type { Lane, DeclaredLanes } from "../config/lanes";
 import type { Pointer } from "../click/gesture";
@@ -46,17 +46,22 @@ import type { RepoAnswer } from "../config/loader/repo-gate";
 import type { RenderOrigin } from "../config-hint";
 import type { LayerRole } from "../config/layer-role";
 import type { ConfigSnapshot } from "../config/config-snapshot";
+import type { PlacementSeed } from "../config/layout-ops";
 import type { Locations } from "../config/loader/chain-places";
 import type { StoredState, StoreWrite } from "./stored-state";
 import type { RegionalSettings } from "../utils/region.js";
+import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 
 // [LAW:one-source-of-truth] Every renderer starts from locations the host
 // resolved and the stored values it holds at the moment the renderer starts.
-export interface RendererBoot {
+// [LAW:no-silent-failure] It grows by fields, and so do its locations and its
+// region: a renderer of another build starts from the ones it has and says
+// which it has none of. Its stored state is read strictly.
+export interface RendererBoot extends Grows {
   readonly stored: StoredState;
-  readonly locations: Locations;
-  readonly region: RegionalSettings;
-  readonly memoryLimitBytes: number;
+  readonly locations: Locations & Grows;
+  readonly region: RegionalSettings & Grows;
+  readonly memoryLimitBytes: ByteCount;
 }
 
 export type RendererConstruction = RendererDiagnostics &
@@ -186,10 +191,6 @@ export function isCommand(event: Event): event is Command {
   return Object.hasOwn(COMMAND_KINDS, event.kind);
 }
 
-// [LAW:types-are-the-program] Every input and output of a turn is plain data.
-export const INPUTS_CROSS: Crosses<EventInput> = true;
-export const OUTPUTS_CROSS: Crosses<RendererOutput> = true;
-
 export type Event = Command | Notification;
 
 export type Notification =
@@ -271,7 +272,7 @@ export type Notification =
       readonly kind: "click";
       readonly click: AdmittedClick;
       // The host owns the identity from which this click mints placement IDs.
-      readonly placementSeed: string;
+      readonly placementSeed: PlacementSeed;
       // The host's snapshot when this origin has yet to be delivered.
       readonly coldConfig?: ConfigSnapshot;
       // A scoped click's context, once the host has heard from its session.
@@ -449,7 +450,15 @@ export type Act = { readonly id: EffectId } & (
 export type ActRequest = Unnamed<Act>;
 type Unnamed<A> = A extends unknown ? Omit<A, "id"> : never;
 
-export type Effect = Present | ConfigChange | Act;
+// An effect a renderer of another build asked that this build has no form
+// for. Every effect names its id and the bar its failure shows on, so the
+// host refuses it by name there and the turn's other effects land.
+export type UnknownEffect = Unknown<{
+  readonly id: EffectId;
+  readonly session: SessionId | null;
+}>;
+
+export type Effect = Present | ConfigChange | Act | UnknownEffect;
 
 // [LAW:nothing-unseen] What a turn learned, in the order it learned it, which
 // the host writes beside the input's event.
@@ -458,8 +467,14 @@ export type TurnRecord = readonly Field[];
 export interface RendererDiagnostics {
   // [LAW:nothing-unseen] Boot and completed answers carry diagnostic lines
   // in order, including typed failures. Silence carries no payload.
-  readonly diagnostics?: readonly [LogLine, ...LogLine[]];
+  readonly diagnostics?: readonly [Diagnostic, ...Diagnostic[]];
 }
+
+// A diagnostic line at a level this build has, or at one a renderer of
+// another build wrote. A line grows by fields, so one a renderer of another
+// build wrote with more is still read.
+export type Diagnostic = (LogLine & Grows) | UnknownLevel;
+export type UnknownLevel = Unknown<{ readonly line: string }, "level">;
 
 // [LAW:types-are-the-program] A source the renderer's state needs read for
 // one session: a plugin source, at its storage folder, named by the variable
@@ -474,7 +489,12 @@ export type Subscription =
   | { readonly kind: "run"; readonly run: Run }
   // A variable an `env` source reads, from the session's environment, which
   // the host holds and hands in as that one variable's value.
-  | { readonly kind: "env"; readonly name: string };
+  | { readonly kind: "env"; readonly name: string }
+  | UnknownSubscription;
+
+// A source a renderer of another build asked read that this build has no
+// read for: the host says so on its session's bar.
+export type UnknownSubscription = Unknown<Record<never, never>>;
 
 // [LAW:types-are-the-program] A committed cache entry's selected input. A
 // fallback entry keeps its origin but has no successful authored revision.

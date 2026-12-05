@@ -26,7 +26,8 @@ import { ContextProvider } from "../../src/daemon/cache/context-provider";
 import { MetricsProvider } from "../../src/daemon/cache/metrics-provider";
 import { EMPTY_HISTORY_DEPTH } from "../../src/renderer/settings-history";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import type { CheckedHookData } from "../../src/renderer-interface/request-context";
+import type { ViewFacts } from "../../src/renderer-interface/request-context";
+import { checkedHook } from "../../scripts/lib/hook-data";
 import { instantOf } from "../../src/utils/instant";
 import { ABSENT, pendingOf } from "../../src/utils/outcome";
 import { NO_CONFIG_FILE } from "../helpers/config-file-facts";
@@ -78,8 +79,11 @@ function transcript(path: string): void {
 }
 
 // One session's hook, its instantaneous fields set from `n`.
-function hookAt(path: string, n: number): CheckedHookData {
-  return {
+function hookAt(
+  path: string,
+  n: number,
+): Pick<ViewFacts, "hookData" | "sections"> {
+  return checkedHook({
     hook_event_name: "Status",
     session_id: SID,
     transcript_path: path,
@@ -94,19 +98,16 @@ function hookAt(path: string, n: number): CheckedHookData {
       total_lines_removed: n * 3,
     },
     context_window: {
-      total_input_tokens: n * 1_000,
-      total_output_tokens: 0,
       context_window_size: n * 100_000,
       used_percentage: n,
       remaining_percentage: 100 - n,
       current_usage: {
         input_tokens: n * 500,
-        output_tokens: 0,
         cache_creation_input_tokens: 0,
         cache_read_input_tokens: 0,
       },
     },
-  };
+  });
 }
 
 let dir: string;
@@ -119,9 +120,9 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-// A request under `hookData` over owners of its own, so what one hook's
+// A request under `hook` over owners of its own, so what one hook's
 // refresh stores cannot reach the other's document.
-function inputsOf(hookData: CheckedHookData) {
+function inputsOf(hook: Pick<ViewFacts, "hookData" | "sections">) {
   const owners = absentOwners(TEST_ENVIRONMENT);
   const { ledger } = owners;
   const usageStore = new SessionUsageStore({
@@ -140,7 +141,7 @@ function inputsOf(hookData: CheckedHookData) {
     metricsProvider: new MetricsProvider({ ledger, clock: systemTimekeeper }),
     log: () => {},
   } satisfies FixtureOwners);
-  return { hookData, deps, cwd: "/tmp", hints: {} } satisfies PayloadInputs;
+  return { ...hook, deps, cwd: "/tmp", hints: {} } satisfies PayloadInputs;
 }
 
 test("two hooks that differ only in their instantaneous fields read one document and compose two payloads", async () => {
@@ -166,6 +167,7 @@ test("two hooks that differ only in their instantaneous fields read one document
           plugins: new Map(),
           runs: new Map(),
           env: [],
+          unknown: [],
         }),
       ),
       daemonFactsOf(),
@@ -179,11 +181,12 @@ test("two hooks that differ only in their instantaneous fields read one document
   expect(document.builtins.context).toMatchObject({ kind: "ok" });
   expect(document.builtins.metrics).toMatchObject({ kind: "ok" });
 
-  const payloadOf = (inputs: PayloadInputs) =>
+  const payloadOf = (inputs: ReturnType<typeof inputsOf>) =>
     composePayload(
       document,
       {
         hookData: inputs.hookData,
+        sections: inputs.sections,
         hints: inputs.hints,
         home: inputs.deps.home,
       },
@@ -221,6 +224,9 @@ test("two hooks that differ only in their instantaneous fields read one document
     cost: _cost,
     context_window: _window,
     ...others
-  }: typeof first) => others;
+  }: typeof first & {
+    readonly cost?: unknown;
+    readonly context_window?: unknown;
+  }) => others;
   expect(rest(first)).toEqual(rest(second));
 });

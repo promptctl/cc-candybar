@@ -1,3 +1,4 @@
+import { placementSeedOf } from "../../src/config/layout-ops";
 import { admitClick } from "../../src/click/wire";
 // [LAW:verifiable-goals] A placement that cannot draw shows its ⚠ cell, and
 // its whole message reaches the two places a reader without the cell looks:
@@ -105,7 +106,7 @@ test("a placement's error draws its ⚠ cell, reaches the ⚠ list in full, and 
   const { verb, value } = clickOf(indicator!.url);
   answered(
     await handIn(r, {
-      kind: "click", placementSeed: "test-click",
+      kind: "click", placementSeed: placementSeedOf("test-click"),
       click: admitClick(verb, value, TEST_SIGNER).click,
       context: {
         session,

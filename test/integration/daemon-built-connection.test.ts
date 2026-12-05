@@ -101,7 +101,14 @@ describe("a connection to a daemon built in this worker", () => {
       ...body,
       hookData: {
         ...hookData(sessionId, projectDir),
-        cost: { total_cost_usd: cost },
+        // Claude Code sends the cost section whole; the case varies its total.
+        cost: {
+          total_cost_usd: cost,
+          total_duration_ms: 0,
+          total_api_duration_ms: 0,
+          total_lines_added: 0,
+          total_lines_removed: 0,
+        },
       },
       deadline,
     } as ReaderRenderRequest;

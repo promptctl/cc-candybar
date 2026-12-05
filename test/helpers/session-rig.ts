@@ -48,8 +48,11 @@ import {
   fakeUsage,
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { sumsOf } from "./today";
-import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
+import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
+import { checkedHook } from "../../scripts/lib/hook-data";
+import type { ClaudeHookData } from "../../src/utils/claude";
 import { heardRequest } from "./click";
+import { takenRequestOf } from "../../src/renderer/world-states";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { DiscoveringCache, originOf } from "./config-host";
 import { TEST_ENV, TEST_ENVIRONMENT } from "./session-environment";
@@ -210,19 +213,13 @@ export function sessionRig(
   return { cache, sessionState, providers, served };
 }
 
-// The session works in a directory that is the same on every machine; the
-// temporary one is only where the config is read from.
-export function requestOf(dir: string) {
-  const facts = viewFacts(dir, SESSION, { tmux: PANE });
+// The hook the session's client sends. The session works in a directory that
+// is the same on every machine; the temporary one is only where the config is
+// read from.
+export function rigHook(): ClaudeHookData {
   return {
-    ...facts,
-    cwd: PROJECT,
-    hookData: {
-      ...facts.hookData,
-      cwd: PROJECT,
-      transcript_path: `${PROJECT}/${SESSION}.jsonl`,
-      workspace: { current_dir: PROJECT, project_dir: PROJECT, added_dirs: [] },
-      version: "1.15.0",
+    ...viewHook(PROJECT, SESSION),
+    version: "1.15.0",
       effort: { level: "xhigh" },
       cost: {
         total_cost_usd: 0.39,
@@ -232,14 +229,11 @@ export function requestOf(dir: string) {
         total_lines_removed: 88,
       },
       context_window: {
-        total_input_tokens: 241_400,
-        total_output_tokens: 0,
         context_window_size: 1_000_000,
         used_percentage: 76,
         remaining_percentage: 24,
         current_usage: {
           input_tokens: 48_487,
-          output_tokens: 0,
           cache_creation_input_tokens: 0,
           cache_read_input_tokens: 0,
         },
@@ -248,7 +242,15 @@ export function requestOf(dir: string) {
         five_hour: { used_percentage: 63, resets_at: NOW_SEC + 2 * 3600 },
         seven_day: { used_percentage: 21, resets_at: NOW_SEC + 5 * 86400 },
       },
-    },
+  };
+}
+
+// The session's request as the checkpoint passed it on.
+export function requestOf() {
+  return {
+    cwd: PROJECT,
+    hints: { tmux: PANE },
+    ...checkedHook(rigHook()),
   };
 }
 
@@ -261,14 +263,13 @@ export async function settledRequest(
   configFile: string,
   cleanups: Array<() => void>,
 ): Promise<SessionView<SessionSource>> {
-  const { hookData } = requestOf(dir);
-  const request = heardRequest(SESSION, PROJECT, {
-    hookData,
+  const request = takenRequestOf(heardRequest(SESSION, PROJECT, {
+    hookData: rigHook(),
     tmux: PANE,
     // Fixed, so the payload the golden holds names no worker's directory.
     env: { ...TEST_ENV, CLAUDE_CONFIG_DIR: "/home/tester/.claude" },
     args: ["cc-candybar", "--config", configFile],
-  });
+  }));
   const held = rig.served.config(request, () =>
     rig.cache.referenceSession(originOf(dir, dir, configFile), request),
   );

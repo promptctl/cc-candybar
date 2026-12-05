@@ -3,32 +3,34 @@
 // as the renderer is built, and which changes only by the writes the
 // renderer's turns return.
 
-import { sessionIdOf, type SessionId } from "../daemon/foundations/session-id";
+import type { SessionId } from "../daemon/foundations/session-id";
 import { isPlainObject } from "../config/loader/validate-core";
 import type { Asked } from "../utils/outcome";
-import type { Crosses } from "./crosses";
 import { kept, type Kept } from "../daemon/foundations/stored-file";
 import { isEditModeKey } from "../config/session-key";
 import { menuOfKey } from "../config/menu-keys";
 import { CLICK_ERROR_KEY, isMenuStateKey } from "../config/reserved-names";
 import { isClickErrorRecord } from "../daemon/foundations/click-error";
-import {
-  parseSessionHistory,
-  type HistoryState,
-  type SessionHistory,
-} from "./history-storage";
+import type { HistoryState, SessionHistory } from "./history-storage";
 
 // [LAW:one-source-of-truth] Every store the profile holds, as it stands: each
 // session's picks and its settings history, in recency order, oldest first.
+// [LAW:types-are-the-program] Each part was parsed where it crossed: a file's
+// load, which also drops the picks this build reads nothing of, or the wire,
+// which reads their shape alone, since a pick is the writing renderer's.
 export interface StoredState {
   readonly sessions: Readonly<Record<SessionId, SessionPicks>>;
   readonly history: HistoryState;
 }
 
-export type SessionPicks = Readonly<Record<string, string>>;
-
 // [LAW:types-are-the-program] A session's picks hold at least one: a session
-// holding none is no state, and takes no slot under a bound.
+// holding none is no state, and takes no slot under a bound. Only the parse
+// and the drop of retired keys make one.
+declare const PICKS: unique symbol;
+export type SessionPicks = Readonly<Record<string, string>> & {
+  readonly [PICKS]: true;
+};
+
 export function parseSessionPicks(value: unknown): Asked<SessionPicks> {
   if (!isPlainObject(value))
     return { kind: "failed", reason: "is not an object" };
@@ -70,7 +72,7 @@ function retiredBecause(key: string, value: string): string | undefined {
 // it cannot read, or a retired settings menu selection), each named in what
 // the load dropped. A session left holding nothing takes no slot.
 export function withoutRetiredKeys(
-  picks: SessionPicks,
+  picks: Readonly<Record<string, string>>,
 ): Asked<Kept<SessionPicks>> {
   const judged = Object.entries(picks).map(
     ([key, value]) => [key, value, retiredBecause(key, value)] as const,
@@ -86,44 +88,11 @@ export function withoutRetiredKeys(
         kind: "failed",
         reason: `holds only picks this build reads nothing of: ${dropped.map(({ part, why }) => `${part} (${why})`).join(", ")}`,
       }
-    : kept(Object.fromEntries(held), dropped);
-}
-
-// [LAW:parse-dont-validate] A replacement can run a different build. A boot
-// admits the complete profile or gives the host a reason it could not start.
-export function storedStateOf(raw: unknown): StoredState {
-  if (!isPlainObject(raw))
-    throw new Error("renderer boot has no stored profile");
-  const sessionsOf = <V>(
-    name: keyof StoredState,
-    parse: (value: unknown) => Asked<V>,
-  ): Readonly<Record<SessionId, V>> => {
-    const entries = raw[name];
-    if (!isPlainObject(entries))
-      throw new Error(`renderer boot stored.${name} must be an object`);
-    return Object.fromEntries(
-      Object.entries(entries).map(([key, value]) => {
-        const session = sessionIdOf(key);
-        const result = parse(value);
-        if (result.kind === "failed")
-          throw new Error(
-            `renderer boot stored.${name} entry ${session} ${result.reason}`,
-          );
-        return [session, result.value];
-      }),
-    );
-  };
-  return {
-    sessions: sessionsOf("sessions", parseSessionPicks),
-    history: sessionsOf("history", parseSessionHistory),
-  };
+    : kept(Object.fromEntries(held) as SessionPicks, dropped);
 }
 
 // The profile's stores, empty: a profile nothing was ever stored under.
-export const EMPTY_STORED_STATE: StoredState = {
-  sessions: {},
-  history: {},
-};
+export const EMPTY_STORED_STATE: StoredState = { sessions: {}, history: {} };
 
 // [LAW:types-are-the-program] One entry of one store as a turn left it: a
 // session's picks or history written, which null drops, or the session heard
@@ -148,8 +117,3 @@ export type StoreWrite =
       readonly store: "session-state" | "settings-history";
       readonly key: SessionId;
     };
-
-// [LAW:types-are-the-program] Plain data, so a boot and a turn's output carry
-// them as they are.
-export const STORED_CROSSES: Crosses<StoredState> = true;
-export const WRITES_CROSS: Crosses<StoreWrite> = true;

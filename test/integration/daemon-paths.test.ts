@@ -14,6 +14,7 @@ import {
 } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { picksOf } from "../helpers/stored-state";
 
 // [LAW:effects-at-boundaries] A daemon is aimed by the paths value it is built
 // over (candybar-testing-ihvy.yfv), so one aimed at a temporary directory
@@ -73,7 +74,9 @@ describe("a daemon aimed by its paths value", () => {
     const daemonLog = new DaemonLog(aimed.log, systemTimekeeper);
     const adapters = productionAdapters(aimed, daemonLog, systemTimekeeper);
     const second = adapters.profile(rendererNameOf("second"), () => {});
-    second.session.save(new Map([[sessionIdOf("s1"), { theme: "x" }]]));
+    second.session.save(
+      new Map([[sessionIdOf("s1"), picksOf({ theme: "x" })]]),
+    );
     await second.session.flush();
     second.history.save(new Map());
 
@@ -109,7 +112,9 @@ describe("a daemon aimed by its paths value", () => {
       fs.mkdirSync(aimed.state, { recursive: true });
       fs.writeFileSync(retiredFile, retiredContents);
       const storage = adapters.profile(MAIN_RENDERER, () => {});
-      storage.session.save(new Map([[sessionIdOf("s1"), { theme: "x" }]]));
+      storage.session.save(
+        new Map([[sessionIdOf("s1"), picksOf({ theme: "x" })]]),
+      );
       await storage.session.flush();
       storage.history.save(new Map());
       adapters.linkKey();

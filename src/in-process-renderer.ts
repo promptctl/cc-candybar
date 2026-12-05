@@ -13,14 +13,13 @@ import {
   type TimedRenderer,
 } from "./renderer-interface/interface.js";
 import { readingsAt } from "./utils/instant.js";
-import { writeLogLines } from "./utils/logger.js";
 import { runTeardown, type TeardownStep } from "./utils/teardown.js";
 
 export function inProcessRenderer(
   decorate: (renderer: Renderer) => Renderer = (renderer) => renderer,
 ): RendererPort {
   return ({ name, boot, recording }) => ({
-    start: ({ clock, log, start }) =>
+    start: ({ clock, log, start, wrote }) =>
       localLink(
         name,
         () => {
@@ -34,8 +33,7 @@ export function inProcessRenderer(
               capture.constructed(input, constructed);
             }
           }
-          if (result.diagnostics !== undefined)
-            writeLogLines(log, result.diagnostics);
+          if (result.diagnostics !== undefined) wrote(result.diagnostics);
           if (result.kind === "refused")
             throw new CrossedFailure(result.failure);
           const core = timed(
@@ -65,8 +63,7 @@ export function inProcessRenderer(
                   ...readingsAt(clock),
                   event: { kind },
                 });
-                if (output.diagnostics !== undefined)
-                  writeLogLines(log, output.diagnostics);
+                if (output.diagnostics !== undefined) wrote(output.diagnostics);
                 if (output.kind === "threw")
                   throw new CrossedFailure(output.failure);
               },

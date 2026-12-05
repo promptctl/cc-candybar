@@ -4,12 +4,11 @@ import type {
   RendererOutput,
   Timed,
 } from "../renderer-interface/interface.js";
-import {
-  RECORDING_VERSION,
-  type RecordedConstruction,
-  type RecordingEntry,
+import type {
+  RecordedConstruction,
+  RecordingEntry,
 } from "../renderer-interface/recording.js";
-import { RENDERER_WIRE_VERSION } from "../renderer-interface/wire.js";
+import { noFormAt, unknownsIn } from "../renderer-interface/unknowns-in.js";
 import { KeyedSerialQueue } from "../utils/keyed-serial-queue.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { eventLine } from "../utils/logfmt.js";
@@ -80,8 +79,6 @@ export class RendererRecording {
         this.state = { kind: result.kind };
         return this.append({
           kind: "boot",
-          version: RECORDING_VERSION,
-          wireVersion: RENDERER_WIRE_VERSION,
           input,
           result,
         });
@@ -132,6 +129,19 @@ export class RendererRecording {
   }
 
   private append(entry: RecordingEntry): void {
+    // [LAW:single-enforcer] Every entry is written here, so the one walk
+    // sees each whole: a boot's input and its construction result, a turn's
+    // input and its output.
+    // [LAW:no-silent-failure] An item this daemon has no form for kept only
+    // its name, so an entry holding one cannot replay what crossed: the
+    // capture is refused, naming each.
+    const lacked = unknownsIn(entry);
+    if (lacked.length > 0) {
+      this.fail(
+        `${lacked.map(noFormAt("daemon")).join("; ")}; record with a daemon of the renderer's build`,
+      );
+      return;
+    }
     // Serialize in the accepting turn. Production data can share a held
     // declaration with a later turn, and a queued write must own its bytes.
     let line: string;

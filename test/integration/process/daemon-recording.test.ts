@@ -202,7 +202,7 @@ test("the running host records two independent renderer sessions for offline rep
   expect(decodeFromCompressedBase64(histogram).totalCount).toBeGreaterThan(0);
   // The checked-in core and the shipped bundle must agree on the actual
   // diagnostic bytes, including the closed pane's encoded distribution.
-  await expect(replayRecording(captured.trimEnd().split("\n"))).resolves.toEqual({ turns: records.length - 2 });
+  await expect(replayRecording(captured.trimEnd().split("\n"))).resolves.toEqual({ kind: "verified", turns: records.length - 2 });
   const firstDraw = records.findIndex((entry) => entry.kind === "turn" && entry.output.effects.some(({ kind }) => kind === "present"));
   const entry = records[firstDraw];
   if (entry?.kind !== "turn") throw new Error("the recording contains no statusline presentation");

@@ -1,197 +1,137 @@
-import { VERB_APPLY_LAYOUT_OP } from "../click/wire.js";
-import { decodeLayoutOp } from "../config/layout-ops.js";
 import { isPlainObject } from "../config/loader/validate-core.js";
 import type {
-  Event,
   EventInput,
+  RendererBoot,
   Renderer,
   RendererOutput,
 } from "../renderer-interface/interface.js";
 import {
-  RECORDING_VERSION,
   type RecordedConstruction,
+  type RecordingEntry,
+  type Replayed,
+  type UnreadEntry,
+  type UnreadTurn,
 } from "../renderer-interface/recording.js";
 import {
-  rendererBootFrom,
-  RENDERER_WIRE_VERSION,
-} from "../renderer-interface/wire.js";
-import { regionFor } from "../utils/region.js";
-import { ownValue } from "../utils/plain.js";
+  readEventInput,
+  readRecordingEntry,
+} from "../renderer-interface/wire-parse.generated.js";
+import {
+  jsonOf,
+  tag,
+  wherePath,
+  WireUnread,
+  type Step,
+} from "../renderer-interface/wire-read.js";
+import {
+  noFormAt,
+  stepOf,
+  unknownsIn,
+} from "../renderer-interface/unknowns-in.js";
 import { mainRendererOf } from "./main.js";
 
-// [LAW:parse-dont-validate] Admit known event arms with their required
-// payload fields. The agreed private wire version still owns nested DTOs.
-const EVENT_FIELDS = {
-  start: ["viewers", "sessions", "configs"],
-  context: ["context", "worldState"],
-  config: ["origin", "config"],
-  request: ["id", "context"],
-  "world-state": ["worldState"],
-  retire: ["session"],
-  "effect-done": ["session", "of", "outcome"],
-  click: ["click", "context"],
-  viewers: ["viewers"],
-  due: [],
-  stats: [],
-  debug: ["what"],
-  "close-journal": [],
-  "close-views": [],
-} as const satisfies {
-  readonly [K in Event["kind"]]: ReadonlyArray<
-    keyof Extract<Event, { kind: K }>
-  >;
+// [LAW:parse-dont-validate] Each line is read through the parse its type
+// generates, as a live line is. A line this build cannot read whole, one the
+// parse refuses or one holding an item it has no form for, is unread: a turn
+// is that turn's verdict, and any other line leaves nothing to replay
+// against. A boot field this build lacks is such a line, since a renderer
+// started without it draws as no recorded renderer did. A refusal says only
+// where, as what it found there can be private; an item it has no form for
+// is said by the name it carried, a word of another build's contract.
+function entryOf(text: string, line: number): RecordingEntry | UnreadEntry {
+  let value: unknown;
+  let entry: RecordingEntry;
+  try {
+    value = jsonOf(text);
+    entry = readRecordingEntry(value);
+  } catch (thrown) {
+    if (!(thrown instanceof WireUnread)) throw thrown;
+    return unreadLine(line, value, [`this build cannot read ${thrown.where}`]);
+  }
+  const [first, ...more] = unknownsIn(entry).map(noFormAt("renderer"));
+  if (first === undefined) return entry;
+  return unreadLine(line, value, [first, ...more]);
+}
+
+// [LAW:one-source-of-truth] The turn arm's own tag and input field, checked
+// against the entry union, so a renamed arm fails to compile here.
+type TurnEntry = Extract<RecordingEntry, { kind: "turn" }>;
+const TURN = "turn" satisfies TurnEntry["kind"];
+const INPUT = "input" satisfies keyof TurnEntry;
+
+const unreadLine = (
+  line: number,
+  value: unknown,
+  said: readonly [string, ...string[]],
+): UnreadEntry => {
+  if (line > 1 && tag(value, "kind") === TURN)
+    return { kind: "unread-turn", said, input: takenInputOf(value) };
+  throw new Error(`recording line ${line}: ${said.join("; ")}`);
 };
 
-// [LAW:effects-at-boundaries] Only contract field names, array indices and
-// key positions appear in a divergence. Data keys can themselves be private.
-const REPORTABLE_FIELDS = new Set([
-  "kind",
-  "failure",
-  "message",
-  "detail",
-  "secondary",
-  "stage",
-  "diagnostics",
-  "line",
-  "level",
-  "reply",
-  "stats",
-  "snapshot",
-  "what",
-  "effects",
-  "frames",
-  "frame",
-  "bar",
-  "handoff",
-  "receipt",
-  "record",
-  "stored",
-  "store",
-  "value",
-  "subscriptions",
-  "sources",
-  "lanes",
-  "configs",
-  "managedFolders",
-  "configSelections",
-  "wake",
-  "text",
-  "rows",
-  "runs",
-  "request",
-  "id",
-  "target",
-  "changes",
-  "turnMs",
-]);
-
-const ENTRY_FIELDS = {
-  boot: ["kind", "version", "wireVersion", "input", "result"],
-  turn: ["kind", "input", "output"],
-  end: ["kind", "turns"],
-} as const;
-
-function requireFields(
-  entry: Record<string, unknown>,
-  kind: keyof typeof ENTRY_FIELDS,
-  line: number,
-): void {
-  const fields = ENTRY_FIELDS[kind];
-  if (
-    Object.keys(entry).length !== fields.length ||
-    fields.some((field) => !Object.hasOwn(entry, field))
-  )
-    throw new Error(`recording line ${line} has invalid ${kind} fields`);
-}
-
-function lineEntry(raw: string, line: number): Record<string, unknown> {
-  let value: unknown;
+// [LAW:single-enforcer] Whether an unread turn's input is taken, however the
+// turn went unread: when the input reads whole, the turns after it replay
+// against the renderer it left, and only the rest of the turn goes unchecked.
+const takenInputOf = (turn: unknown): EventInput | null => {
   try {
-    value = JSON.parse(raw);
-  } catch {
-    throw new Error(`recording line ${line} is not JSON`);
+    const input = readEventInput(isPlainObject(turn) ? turn[INPUT] : undefined);
+    return unknownsIn(input).length === 0 ? input : null;
+  } catch (thrown) {
+    if (!(thrown instanceof WireUnread)) throw thrown;
+    return null;
   }
-  if (!isPlainObject(value))
-    throw new Error(`recording line ${line} must be an object`);
-  return value;
-}
+};
 
-function inputOf(
-  value: unknown,
-  line: number,
-  historical: boolean,
-): EventInput {
-  if (
-    !isPlainObject(value) ||
-    value.kind !== "event" ||
-    typeof value.at !== "number" ||
-    !Number.isFinite(value.at) ||
-    typeof value.tick !== "number" ||
-    !Number.isFinite(value.tick) ||
-    !isPlainObject(value.event) ||
-    typeof value.event.kind !== "string" ||
-    Object.keys(value).length !== 4
-  ) {
-    throw new Error(`recording line ${line} has an invalid renderer input`);
+const answerOf = async (
+  renderer: Renderer,
+  input: EventInput,
+  turn: number,
+): Promise<RendererOutput> => {
+  try {
+    return await renderer.answer(input);
+  } catch (cause) {
+    throw new Error(
+      `recording turn ${turn} was not answered: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    );
   }
-  const { event } = value;
-  const fields = ownValue(EVENT_FIELDS, value.event.kind);
-  if (
-    fields === undefined ||
-    fields.some((field) => !Object.hasOwn(event, field))
-  )
-    throw new Error(`recording line ${line} has an invalid renderer event`);
-  if (event.kind === "click") {
-    if (historical && !Object.hasOwn(event, "placementSeed")) {
-      // The historical click may have been refused before it needed an ID.
-      // An empty seed fails only when the renderer actually mints a placement.
-      event.placementSeed = "";
-    } else if (
-      typeof event.placementSeed !== "string" ||
-      !event.placementSeed
-    ) {
-      throw new Error(
-        `recording line ${line} has an invalid click placement seed`,
-      );
-    }
-  }
-  // The checked envelope holds the same payload taken by the private wire.
-  return value as unknown as EventInput;
-}
+};
 
 // [LAW:one-source-of-truth] Compare what JSON actually carries, including
 // omitted undefined properties and wire-frame nulls. Object key order is
 // irrelevant. The order of an array and every recorded field are significant.
+// [LAW:single-enforcer] A difference is named as a refusal names its place.
 function firstDifference(
   expected: unknown,
   actual: unknown,
-  at: string,
-): string | undefined {
+  path: readonly Step[],
+): readonly Step[] | undefined {
   if (expected === actual) return undefined;
   if (Array.isArray(expected) && Array.isArray(actual)) {
     const length = Math.max(expected.length, actual.length);
     for (let i = 0; i < length; i++) {
-      const changed = firstDifference(expected[i], actual[i], `${at}[${i}]`);
+      const changed = firstDifference(expected[i], actual[i], [...path, i]);
       if (changed !== undefined) return changed;
     }
     return undefined;
   }
   if (isPlainObject(expected) && isPlainObject(actual)) {
+    // A key is numbered by its place in the recorded record, as a refusal
+    // numbers it, so its holder finds it; one only the replay made, after.
     const keys = [
-      ...new Set([...Object.keys(expected), ...Object.keys(actual)]),
-    ].sort();
+      ...Object.keys(expected),
+      ...Object.keys(actual).filter((key) => !Object.hasOwn(expected, key)),
+    ];
     for (const [i, key] of keys.entries()) {
-      const path = REPORTABLE_FIELDS.has(key)
-        ? `${at}.${key}`
-        : `${at}[field ${i + 1}]`;
+      const at = [...path, stepOf(key, i)];
       if (!Object.hasOwn(expected, key) || !Object.hasOwn(actual, key))
-        return path;
-      const changed = firstDifference(expected[key], actual[key], path);
+        return at;
+      const changed = firstDifference(expected[key], actual[key], at);
       if (changed !== undefined) return changed;
     }
     return undefined;
   }
-  return at;
+  return path;
 }
 
 function verify<T>(
@@ -207,51 +147,17 @@ function verify<T>(
   } catch {
     throw new Error(`${label} could not be encoded as JSON`);
   }
-  const changed = firstDifference(expected, value, field);
+  const changed = firstDifference(expected, value, [field]);
   if (changed !== undefined)
-    throw new Error(`${label} differs at ${changed}${note}`);
+    throw new Error(`${label} differs at ${wherePath(changed)}${note}`);
   // This detached copy was encoded from the typed production result.
   return value as T;
 }
 
-function constructionOf(entry: Record<string, unknown>): {
+function constructionOf(boot: RendererBoot): {
   readonly result: RecordedConstruction;
   readonly renderer: Renderer | null;
 } {
-  if (entry.version !== RECORDING_VERSION)
-    throw new Error(
-      `recording line 1 needs format version ${RECORDING_VERSION}`,
-    );
-  // Older recordings only carry a locale name. Recover its presentation at
-  // the offline boundary. Whole-output verification still detects any drift.
-  const legacyRegion = entry.wireVersion === 22 || entry.wireVersion === 23;
-  // Versions 28 and 29 have the same recorded inputs used by this renderer.
-  // The obsolete link seed in a version 29 boot is ignored by the boot reader.
-  const previousBoot = entry.wireVersion === 28 || entry.wireVersion === 29;
-  if (
-    !legacyRegion &&
-    !previousBoot &&
-    entry.wireVersion !== RENDERER_WIRE_VERSION
-  )
-    throw new Error(
-      `recording line 1 needs renderer wire version ${RENDERER_WIRE_VERSION}`,
-    );
-  let boot;
-  try {
-    let input = entry.input;
-    if (legacyRegion && isPlainObject(input) && isPlainObject(input.region)) {
-      const { locale, timeZone } = input.region;
-      if (typeof locale === "string" && typeof timeZone === "string")
-        input = { ...input, region: regionFor(locale, timeZone) };
-    }
-    boot = rendererBootFrom({
-      kind: "boot",
-      wireVersion: RENDERER_WIRE_VERSION,
-      boot: input,
-    });
-  } catch {
-    throw new Error("recording line 1 has an invalid renderer boot input");
-  }
   const built = mainRendererOf(boot);
   if (built.kind === "refused") return { result: built, renderer: null };
   const { renderer, ...result } = built;
@@ -265,61 +171,49 @@ function constructionOf(entry: Record<string, unknown>): {
 export async function replayRecording(
   lines: AsyncIterable<string> | Iterable<string>,
   onTurn?: (input: EventInput, output: RendererOutput) => void,
-): Promise<{ turns: number }> {
+): Promise<Replayed> {
   let renderer: Renderer | null = null;
-  let historical = false;
   let ended = false;
   let line = 0;
   let turns = 0;
-  for await (const raw of lines) {
+  const unread: UnreadTurn[] = [];
+  for await (const text of lines) {
     line++;
     if (ended)
       throw new Error(`recording line ${line} follows the terminal entry`);
-    const entry = lineEntry(raw, line);
+    const entry = entryOf(text, line);
     if (line === 1) {
       if (entry.kind !== "boot")
         throw new Error("recording line 1 must be a boot entry");
-      requireFields(entry, "boot", line);
-      const boot = constructionOf(entry);
-      historical = entry.wireVersion === 22;
+      const boot = constructionOf(entry.input);
       verify(entry.result, boot.result, "recording boot", "result");
       renderer = boot.renderer;
-    } else if (entry.kind === "turn") {
-      requireFields(entry, "turn", line);
+    } else if (entry.kind === "turn" || entry.kind === "unread-turn") {
       if (renderer === null)
         throw new Error(
           `recording line ${line} has a turn after refused construction`,
         );
-      const input = inputOf(entry.input, line, historical);
       turns++;
-      let actual: RendererOutput;
-      try {
-        actual = await renderer.answer(input);
-      } catch {
-        throw new Error(`recording turn ${turns} was not answered`);
+      if (entry.kind === "unread-turn") {
+        unread.push({ turn: turns, said: entry.said });
+        if (entry.input !== null) await answerOf(renderer, entry.input, turns);
+        continue;
       }
+      const actual = await answerOf(renderer, entry.input, turns);
+      // A turn this build could not read was not replayed, so what follows
+      // it can differ for that alone: the note names the nearest before.
+      const after = unread.at(-1);
       const output = verify(
         entry.output,
         actual,
         `recording turn ${turns}`,
         "output",
-        input.event.kind === "click" &&
-          input.event.placementSeed === "" &&
-          input.event.click?.scope === "session" &&
-          Array.isArray(input.event.click.steps) &&
-          input.event.click.steps.some(
-            (step) =>
-              step.kind === "session" &&
-              step.verb === VERB_APPLY_LAYOUT_OP &&
-              typeof step.args?.[2] === "string" &&
-              decodeLayoutOp(step.args[2])?.op === "insert",
-          )
-          ? " (this historical insertion had no recorded placement seed)"
-          : "",
+        after === undefined
+          ? ""
+          : ` (after turn ${after.turn}, which this build could not read)`,
       );
-      onTurn?.(input, output);
+      onTurn?.(entry.input, output);
     } else if (entry.kind === "end") {
-      requireFields(entry, "end", line);
       if (entry.turns !== turns)
         throw new Error(
           `recording line ${line} has the wrong terminal turn count (expected ${turns})`,
@@ -333,5 +227,8 @@ export async function replayRecording(
   }
   if (line === 0) throw new Error("recording has no boot entry");
   if (!ended) throw new Error("recording has no terminal entry");
-  return { turns };
+  const [first, ...more] = unread;
+  return first === undefined
+    ? { kind: "verified", turns }
+    : { kind: "unread", turns, unread: [first, ...more] };
 }

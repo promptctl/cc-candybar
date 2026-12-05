@@ -6,47 +6,73 @@
 import type { RenderOrigin, RequestedOrigin } from "../config-hint";
 import type {
   ClientHints,
-  ReaderRenderRequest,
   RefusedArg,
+  RefusedHint,
 } from "../daemon/foundations/protocol";
 import type { RenderEncoding } from "../render/encodings";
 import type { ClientDeadline } from "../daemon/foundations/request-deadline";
-import type { RateLimitsSeen } from "../daemon/foundations/sightings";
 import type { SessionId } from "../daemon/foundations/session-id";
-import type { ClaudeHookData } from "../utils/claude";
+import type { HookSections } from "../daemon/foundations/hook-sections";
+import type { CheckoutLocation } from "../utils/git-root";
+import type { JsonValue } from "../var-system/types";
 import type { Judged } from "../daemon/foundations/judge-run.js";
 
-// A render request that crossed the checkpoint: its hookData carries every
-// required field with its declared type and its cwd and workspace directories
-// are absolute. `hints` contains the parsed client hints. Its args are parsed
-// into `requested` — the config
-// inputs it named, its explicit path the `--config` flag over the client's
-// `CC_CANDYBAR_CONFIG` hint — and `refusedArgs`, `rateLimits` is
-// what its hookData says of the rate-limit windows, and `deadline` is when its
-// client hangs up. Raw `req.*` hint fields and `req.args` are not read past
-// the checkpoint. `encoding` is how its answer is spelled. Only
-// checkRenderRequest makes one.
+// [LAW:types-are-the-program] Claude Code's hook payload past the checkpoint,
+// as templates read it: the fields it checked, with their types, and every
+// other field as Claude Code sent it, so a field Claude Code adds reaches a
+// template with no change to the host. The sections the program itself reads
+// cross in it unread, and each side reads them where it takes the request.
 // [LAW:one-source-of-truth] The hook's session id is the one the checkpoint
 // parsed, so the session a template reads is the session every store keys by.
-export type CheckedHookData = Omit<ClaudeHookData, "session_id"> & {
+export interface CheckedHookData {
   readonly session_id: SessionId;
-};
+  readonly transcript_path: string;
+  readonly cwd: string;
+  readonly model: {
+    readonly id: string;
+    readonly display_name: string;
+    readonly [field: string]: JsonValue;
+  };
+  // Both directories absolute; the current one is the request's cwd when the
+  // hook leaves it out, and no added directories when it leaves those out.
+  readonly workspace: {
+    readonly current_dir: string;
+    readonly project_dir: string;
+    readonly added_dirs: readonly string[];
+    readonly [field: string]: JsonValue;
+  };
+  readonly [field: string]: JsonValue;
+}
 
+// A render request that crossed the checkpoint, holding only what it made of
+// the request: its hook data (above), its absolute cwd, the client hints it
+// took and the ones it refused, its args parsed into `requested` — the config
+// inputs it named, its explicit path the `--config` flag over the client's
+// `CC_CANDYBAR_CONFIG` hint — and `refusedArgs`, when its client hangs up,
+// and how its answer is spelled. `location` is where its directory sits in its repository, which
+// the host reads before a renderer takes the request.
+// [LAW:types-are-the-program] Two make one. The checkpoint's
+// (checkRenderRequest) proves every rule it holds a client's request to. The
+// wire's read of one (./wire-brands.ts) proves what the request itself still
+// shows, that its directories are absolute, and takes what the host made of
+// the client's environment as the host made it.
 declare const CHECKED: unique symbol;
-export type CheckedRenderRequest = Omit<
-  ReaderRenderRequest,
-  "deadline" | "encoding" | "hookData" | "env" | "envKey"
-> & {
+export interface CheckedRenderRequest {
+  readonly cwd: string;
   readonly hookData: CheckedHookData;
+  readonly location?: CheckoutLocation;
   readonly sourceConfigDir?: string;
   readonly deadline: ClientDeadline;
   readonly encoding: RenderEncoding;
   readonly hints: ClientHints;
-  readonly rateLimits: RateLimitsSeen;
+  readonly refusedHints: readonly RefusedHint[];
   readonly requested: RequestedOrigin;
   readonly refusedArgs: readonly RefusedArg[];
   readonly [CHECKED]: true;
-};
+}
+
+// What the checkpoint builds before it stamps it as checked.
+export type CheckedRequestFields = Omit<CheckedRenderRequest, typeof CHECKED>;
 
 // [LAW:types-are-the-program] What a session is, as its newest request named
 // it, apart from what its client reports now: the config inputs it renders
@@ -87,10 +113,13 @@ export function heardContextOf(req: CheckedRenderRequest): SessionContext {
   };
 }
 
-// What a session's declaration reads of its newest request: the keys every
-// keyed lane is read at, the session among them.
+// What a session's view reads of its newest request: the keys its declaration
+// reads every keyed lane at, the session among them, and the hook's sections
+// its payload composes, as the renderer read them where it took the request.
 export interface ViewFacts {
   readonly hookData: CheckedHookData;
+  readonly sections: HookSections;
+  readonly location?: CheckoutLocation;
   readonly cwd: string | undefined;
   // [LAW:locality-or-seam] The parsed client hints, NOT the raw request — this
   // module is downstream of the wire checkpoint and never re-sanitizes.
@@ -109,4 +138,7 @@ export interface Subscribed {
   readonly runs: ReadonlyMap<string, Judged>;
   // The variables its `env` sources name, sorted.
   readonly env: readonly string[];
+  // The kinds of source it asked read that this host has no read for,
+  // sorted.
+  readonly unknown: readonly string[];
 }

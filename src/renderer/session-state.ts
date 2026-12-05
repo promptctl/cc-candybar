@@ -27,7 +27,10 @@ import type {
 } from "../renderer-interface/stored-state";
 import { evictedPast, putNewest, toNewest } from "../utils/recency";
 import { StoredMoves } from "./stored-moves";
-import { withoutRetiredKeys } from "../renderer-interface/stored-state";
+import {
+  withoutRetiredKeys,
+  type SessionPicks,
+} from "../renderer-interface/stored-state";
 
 // [LAW:one-source-of-truth] A view of `store` that reports, once a write has
 // landed, each key it touched that `records` admits — its value before the
@@ -108,14 +111,12 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     private readonly maxSessions: number = DEFAULT_MAX_SESSIONS,
   ) {
     this.sessions = new Map(
-      (
-        Object.entries(loaded) as Array<
-          [SessionId, Readonly<Record<string, string>>]
-        >
-      ).map(([id, kv]): [SessionId, Session] => [
-        id,
-        { values: new Map(Object.entries(kv)), revision: ++this.head },
-      ]),
+      (Object.entries(loaded) as Array<[SessionId, SessionPicks]>).map(
+        ([id, kv]): [SessionId, Session] => [
+          id,
+          { values: new Map(Object.entries(kv)), revision: ++this.head },
+        ],
+      ),
     );
     // A profile over the bound loses its oldest at once, and the host hears
     // it with the first turn's writes.
@@ -235,7 +236,7 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   // [LAW:single-enforcer] What the host keeps of a session is what a load of
   // its file keeps, so the file never holds a pick only this renderer reads
   // (edit mode's own), and a load that drops one is reading an older build's.
-  private valuesOf(sessionId: SessionId): Record<string, string> | null {
+  private valuesOf(sessionId: SessionId): SessionPicks | null {
     const session = this.sessions.get(sessionId);
     if (session === undefined) return null;
     const outlives = withoutRetiredKeys(Object.fromEntries(session.values));

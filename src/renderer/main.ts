@@ -41,9 +41,9 @@ import {
   type MainRendererParts,
 } from "./verbs/port.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
+import { unknownsIn } from "../renderer-interface/unknowns-in.js";
 import { createGates } from "../daemon/foundations/gates.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
-import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import type {
   DebugSnapshot,
   DebugWhat,
@@ -55,7 +55,7 @@ import { SessionState } from "./session-state.js";
 import { SettingsHistory } from "./settings-history.js";
 import { NavigationHistory } from "./navigation-history.js";
 import { ActsOnTheirWay } from "./acts.js";
-import { WorldStates } from "./world-states.js";
+import { WorldStates, type TakenRequest } from "./world-states.js";
 import { sessionSource, type SessionSource } from "./session-source.js";
 import {
   configLoadedLine,
@@ -258,8 +258,6 @@ export function mainRenderer(
         const session = context.hookData.session_id;
         const previous = parts.worldStates.contextOf(session);
         const origin = context.requested;
-        contextFacts(context, record);
-        noteFacts(record, { encoding: context.encoding });
         // [LAW:one-source-of-truth] Recency is the session's last request or
         // write, so the bound drops the one idle longest.
         for (const store of Object.values(stores)) store.heard(session);
@@ -267,6 +265,9 @@ export function mainRenderer(
         // while it is still bound to the previous origin's config.
         runInAction(() => {
           parts.worldStates.open(context, worldState);
+          // Its facts as this renderer took it.
+          contextFacts(parts.worldStates.requestOf(session), record);
+          noteFacts(record, { encoding: context.encoding });
           const editMoved = parts.edits.moved(session, origin);
           if (
             editMoved ||
@@ -711,7 +712,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
   const acts = new ActsOnTheirWay(mint, actFailed);
   const navigationHistory = new NavigationHistory();
   const worldStates = new WorldStates();
-  const renderCache = new RenderCache<SessionSource, CheckedRenderRequest>(
+  const renderCache = new RenderCache<SessionSource, TakenRequest>(
     {
       clock: time.clock,
       locations: inputs.locations,
@@ -803,6 +804,8 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     renderCache,
     worldStates,
     feeds,
+    // Each at its place in the line that carried the boot.
+    unknownBoot: unknownsIn({ boot: inputs }),
   };
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,
@@ -857,7 +860,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
 // stores StripCell arrays (cheap, written by drawDsl), and only the `segments`
 // projection needs strings, so a normal render pays no serializer cost.
 function debugOf(
-  cache: RenderCache<SessionSource, CheckedRenderRequest>,
+  cache: RenderCache<SessionSource, TakenRequest>,
   what: DebugWhat,
 ): DebugSnapshot {
   const view = cache.latestView();

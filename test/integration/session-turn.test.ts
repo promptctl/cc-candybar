@@ -227,7 +227,7 @@ describe("what wakes a view", () => {
   test("a request naming other hints wakes it", async () => {
     const { rig, changed } = await woken();
     const settled = changed.length;
-    const request = requestOf(dir);
+    const request = requestOf();
     rig.cache
       .referenceSession(originOf(dir, dir, path.join(dir, "config.json5")), {
         ...request,
@@ -245,7 +245,7 @@ describe("what wakes a view", () => {
     // The transcript lanes are read again: each owner stores an equal answer
     // in a new object.
     await readTranscriptLanes(rig.providers, {
-      ...requestOf(dir),
+      ...requestOf(),
       cwd: PROJECT,
     });
     await settledWorld(
@@ -290,6 +290,7 @@ describe("the all-pending document", () => {
     },
     today: waiting,
     losses: [],
+    unknown: [],
   };
 
   test.each(presetNames(DEFAULT_DSL_CONFIG.presets))(
@@ -320,8 +321,7 @@ describe("the all-pending document", () => {
           composePayload(
             document,
             {
-              hookData: requestOf(dir).hookData,
-              hints: requestOf(dir).hints,
+              ...requestOf(),
               home: "/home/tester",
             },
             {

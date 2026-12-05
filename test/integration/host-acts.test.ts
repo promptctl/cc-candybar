@@ -5,6 +5,7 @@
 // the turn's caller hears it, and an act's failure no session's bar can hold
 // is the daemon's.
 
+import { placementSeedOf } from "../../src/config/layout-ops";
 import fs from "node:fs";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import os from "node:os";
@@ -12,7 +13,10 @@ import path from "node:path";
 import { rendererHost, type HostWorld } from "../../src/daemon/renderer-host";
 import type { HostAct } from "../../src/daemon/acts";
 import { RendererDown } from "../../src/daemon/foundations/verb-error";
-import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import {
+  sessionIdOf,
+  type SessionId,
+} from "../../src/daemon/foundations/session-id";
 import { diffChanges } from "../../src/config/config-changes";
 import type {
   Act,
@@ -32,6 +36,7 @@ import { TEST_SIGNER } from "../helpers/link-signer";
 import { testActs } from "../helpers/click";
 import { ACTS_ON_DAEMON, type ActsOn } from "../../src/daemon/foundations/protocol";
 import { readTextIfPresent } from "../../src/utils/regular-text";
+import { rendererLineOf } from "../../src/renderer-interface/wire";
 
 const S = sessionIdOf("s");
 // No wake is declared, so no timer is set.
@@ -101,11 +106,13 @@ const change = (before: string, after: string): Effect => ({
 
 // A host over a renderer whose one turn returns `effects`, and which hears
 // each `effect-done` as `done` answers it. Every act is performed by
-// `perform`, and what happened is in `did`, in order.
+// `perform`, and what happened is in `did`, in order. What a turn's fault the
+// host says on every bar goes to `clock`'s report.
 function hostOver(
   effects: readonly Effect[],
   over: Partial<HostWorld> = {},
   done: (input: EventInput) => Promise<RendererOutput> = async () => output([]),
+  clock = CLOCK,
 ) {
   const did: string[] = [];
   const unheard: string[] = [];
@@ -130,11 +137,14 @@ function hostOver(
     acknowledgeDisplayed: () => {},
     reported: () => {},
     unheard: (text) => void unheard.push(text),
+    unclassified: (_about, text) => {
+      throw new Error(`a line no level of this daemon's holds: ${text}`);
+    },
     ...over,
   };
   const host = rendererHost(
     MAIN_RENDERER,
-    CLOCK,
+    clock,
     hostHeld(
       eventRenderer(async (input) => {
         heard.push(input);
@@ -162,7 +172,7 @@ function hostOver(
           kind: "event",
           runEvidence,
           event: {
-            kind: "click", placementSeed: "test-click",
+            kind: "click", placementSeed: placementSeedOf("test-click"),
             click: {
               scope: "session",
               verb: VERB_RUN,
@@ -319,6 +329,52 @@ test("a denied run settles as a refusal before it can outlive the click", async 
   ]);
 });
 
+// An effect a renderer of a later build asks, as the wire reads it.
+const unknownEffect = (session: SessionId | null = S): Effect => {
+  const line = rendererLineOf(
+    JSON.stringify({
+      kind: "output",
+      n: 1,
+      output: {
+        ...output([]),
+        turnMs: 0,
+        effects: [{ kind: "zoom", id: ++ids, session, by: 2 }],
+      },
+    }),
+  );
+  if (line.kind !== "output") throw new Error(`read a ${line.kind} line`);
+  return line.output.effects[0]!;
+};
+
+// No build knows whether a renderer of another build shows the refusal of an
+// effect of its own, so the daemon says it on every bar.
+test("an effect of a kind this daemon has none of is refused by name to the renderer whose bar it names and said on every bar, and the turn's other effects land", async () => {
+  const zoom = unknownEffect();
+  const [before, after] = [copy(), copy()];
+  const { turn, did, unheard } = hostOver([before, zoom, after]);
+  const answered = await turn();
+  expect(answered.settled).toContainEqual({
+    kind: "refused",
+    reason: 'this daemon has no effect "zoom"',
+  });
+  expect(did).toContain(`done ${zoom.id} refused`);
+  expect(did.filter((line) => line.startsWith("perform"))).toEqual([
+    `perform copy ${before.id} (file says dusk)`,
+    `perform copy ${after.id} (file says dusk)`,
+  ]);
+  expect(unheard).toEqual(['this daemon has no effect "zoom"']);
+});
+
+// [LAW:single-enforcer] One rule says where a refusal goes, for an act and
+// an effect of no kind this daemon has alike.
+test("an effect of a kind this daemon has none of, naming no session, is the daemon's to show", async () => {
+  const zoom = unknownEffect(null);
+  const { turn, did, unheard } = hostOver([zoom]);
+  await turn();
+  expect(did).toContain(`done ${zoom.id} refused`);
+  expect(unheard).toEqual(['this daemon has no effect "zoom"']);
+});
+
 test("a capture index has authority only within its click", async () => {
   const requested = run();
   const { turn, did } = hostOver([requested]);
@@ -350,6 +406,22 @@ test("a session's failed act whose renderer has ended is the daemon's to show", 
     },
   );
   await turn();
+  expect(unheard).toEqual(["copy: no"]);
+});
+
+// The renderer's own fault is said, and so is the refusal it never showed.
+test("a session's failed act whose effect-done its renderer did not answer is the daemon's to show", async () => {
+  const faults: string[] = [];
+  const { turn, unheard } = hostOver(
+    [copy()],
+    { perform: async () => ({ kind: "refused", reason: "copy: no" }) },
+    async () => {
+      throw new Error("the renderer broke on its effect-done");
+    },
+    handClock({ now: () => 0, monotonic: () => 0 as Monotonic }, (task) => void faults.push(task)),
+  );
+  await turn();
+  expect(faults).toEqual(["renderer main effect-done"]);
   expect(unheard).toEqual(["copy: no"]);
 });
 

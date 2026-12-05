@@ -16,7 +16,9 @@ export interface ValidationReport {
 }
 
 // Top-level keys Anthropic sends (plus hook_event_name, which cc-candybar adds).
-// Adding a new Anthropic field here suppresses the "unknown field" log for it.
+// Adding a new Anthropic field here suppresses the "unknown field" log for it,
+// and lets a shared recording hold it (src/daemon/recording-privacy.ts), so
+// add only a field known to carry nothing of the user's environment.
 const KNOWN_TOP_LEVEL = new Set([
   "hook_event_name", // cc-candybar internal
   "session_id",

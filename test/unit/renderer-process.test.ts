@@ -5,6 +5,8 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 // silent renderer is ended, and whose ids cross.
 
 import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
+import { UNKNOWN, UNKNOWN_FIELDS } from "../../src/renderer-interface/unknown";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import {
   BACKOFF_FIRST_MS,
@@ -26,7 +28,6 @@ import type {
   LaunchResult,
 } from "../../src/proc/launcher";
 import {
-  RENDERER_WIRE_VERSION,
   type HostLine,
   type RendererLine,
 } from "../../src/renderer-interface/wire";
@@ -35,14 +36,17 @@ import type {
   EffectId,
   RendererOutput,
   Timed,
+  Diagnostic,
 } from "../../src/renderer-interface/interface";
 import type { WireFrame } from "../../src/render/frame";
 import type { HeldEvent } from "../../src/utils/event-hold";
 import type { Instant, Tick } from "../../src/utils/instant";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
-import { DaemonClosing,
-  RendererDown } from "../../src/daemon/foundations/verb-error";
+import {
+  DaemonClosing,
+  RendererDown,
+} from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
 import {
@@ -62,11 +66,7 @@ interface Child {
   exit(result: LaunchResult): void;
 }
 
-const startedLine = (pid: number): RendererLine => ({
-  kind: "started",
-  pid,
-  wireVersion: RENDERER_WIRE_VERSION,
-});
+const STARTED: RendererLine = { kind: "started" };
 
 const EXITED: LaunchResult = { ok: true, stdout: "", stderr: "", exitCode: 0 };
 const CRASHED: Failed = {
@@ -88,7 +88,7 @@ const RENDERER_BOOT = {
     dataDirs: [],
   },
   region: SAMPLE_REGION,
-  memoryLimitBytes: 1,
+  memoryLimitBytes: byteCountOf(1),
   stored: EMPTY_STORED_STATE,
 } satisfies Extract<HostLine, { kind: "boot" }>["boot"];
 
@@ -98,6 +98,10 @@ function rig(start: () => Promise<void> = async () => {}) {
   const logs: string[] = [];
   const levels: string[] = [];
   const ends: HeldEvent[] = [];
+  // What the link handed the host's writer, batch by batch. Each line also
+  // joins the log where it arrived, so a test reads the order a daemon's log
+  // shows.
+  const wrote: Array<readonly Diagnostic[]> = [];
   const launcher = {
     launchChannel: (opts: ChannelOpts): Channel => {
       let finish: (result: LaunchResult) => void = () => {};
@@ -135,6 +139,13 @@ function rig(start: () => Promise<void> = async () => {}) {
     clock,
     start,
     ended: (event) => ends.push(event),
+    wrote: (diagnostics) => {
+      wrote.push(diagnostics);
+      for (const { level, line } of diagnostics) {
+        logs.push(line);
+        levels.push(level);
+      }
+    },
     launcher,
     node: [
       "/bin/node",
@@ -157,6 +168,7 @@ function rig(start: () => Promise<void> = async () => {}) {
     logs,
     levels,
     ends,
+    wrote,
     link,
     inputs,
   };
@@ -186,7 +198,7 @@ async function readRenderer(
 ): Promise<RendererProcess> {
   link.arm();
   const child = children[0]!;
-  child.say(startedLine(9001));
+  child.say(STARTED);
   await settled();
   const ping = child.written.find(
     (l): l is Extract<HostLine, { kind: "ping" }> => l.kind === "ping",
@@ -239,13 +251,10 @@ describe("a renderer process's start", () => {
         kind === "started"
           ? {
               kind,
-              pid: 9001,
-              wireVersion: RENDERER_WIRE_VERSION,
               diagnostics: [diagnostic],
             }
           : {
               kind,
-              wireVersion: RENDERER_WIRE_VERSION,
               failure: failureOf(new Error("refused by fixture")),
               diagnostics: [diagnostic],
             };
@@ -260,7 +269,7 @@ describe("a renderer process's start", () => {
       expect(logs.filter((line) => line === diagnostic.line)).toHaveLength(1);
     },
   );
-  test("it runs the host's node with the renderer's own heap cap and no inspector, in the state directory, and boots with the wire version", () => {
+  test("it runs the host's node with the renderer's own heap cap and no inspector, in the state directory, and boots with its settings", () => {
     const { link, children } = rig();
     link.arm();
     const [child] = children;
@@ -275,60 +284,40 @@ describe("a renderer process's start", () => {
       cwd: "/state",
       category: "renderer",
     });
-    expect(child!.written).toEqual([
-      {
-        kind: "boot",
-        wireVersion: RENDERER_WIRE_VERSION,
-        boot: RENDERER_BOOT,
-      },
-    ]);
+    expect(child!.written).toEqual([{ kind: "boot", boot: RENDERER_BOOT }]);
     expect(rendererNodeArgs(["--max-old-space-size=9"], 7)).toEqual([
       "--max-old-space-size=7",
     ]);
   });
 
-  test.each([
-    ["a legacy acknowledgment", {}, "no version"],
-    [
-      "another version",
-      { wireVersion: RENDERER_WIRE_VERSION + 1 },
-      `version ${RENDERER_WIRE_VERSION + 1}`,
-    ],
-    [
-      "a string version",
-      { wireVersion: String(RENDERER_WIRE_VERSION) },
-      `version "${RENDERER_WIRE_VERSION}"`,
-    ],
-  ])(
-    "%s fails the boot before sending any input or ping",
-    async (_name, fields, sent) => {
-      const { link, children, logs, ends, clock } = rig();
-      link.arm();
-      const child = children[0]!;
-      const refused = expect(link.renderer.answer(pin)).rejects.toThrow(
-        "renderer wire version mismatch",
-      );
-      const diagnostics = [
-        { level: "warn", line: "diagnostics in an unaccepted protocol" },
-      ];
-      child.opts.heard.stdout(
-        `${JSON.stringify({ kind: "started", pid: 9001, diagnostics, ...fields })}\n`,
-      );
-      // A later acknowledgment cannot rescue the rejected process during teardown.
-      child.say(startedLine(9001));
-      await refused;
-      await stopped(clock, child);
-      expect(child.written.map(({ kind }) => kind)).toEqual(["boot"]);
-      const mismatch = `renderer wire version mismatch (renderer sent ${sent}, expected version ${RENDERER_WIRE_VERSION})`;
-      expect(logs).toContainEqual(expect.stringContaining(mismatch));
-      expect(logs).not.toContain(diagnostics[0]?.line);
-      expect(ends[0]?.text).toContain(mismatch);
-      clock.advance(BACKOFF_FIRST_MS - 1);
-      expect(children).toHaveLength(1);
-      clock.advance(1);
-      expect(children).toHaveLength(2);
-    },
-  );
+  // The acknowledgment a renderer built before the wire was parsed sends.
+  test("an acknowledgment this daemon cannot read fails the boot before sending any input or ping, naming what it could not read", async () => {
+    const { link, children, logs, ends, clock } = rig();
+    link.arm();
+    const child = children[0]!;
+    const refused = expect(link.renderer.answer(pin)).rejects.toThrow(
+      "sent a line this daemon cannot read: pid: no such field",
+    );
+    const diagnostics = [
+      { level: "warn", line: "diagnostics in an unread acknowledgment" },
+    ];
+    child.opts.heard.stdout(
+      `${JSON.stringify({ kind: "started", pid: 9001, wireVersion: 29, diagnostics })}\n`,
+    );
+    // A later acknowledgment cannot rescue the rejected process during teardown.
+    child.say(STARTED);
+    await refused;
+    await stopped(clock, child);
+    expect(child.written.map(({ kind }) => kind)).toEqual(["boot"]);
+    const unread = "sent a line this daemon cannot read: pid: no such field";
+    expect(logs).toContainEqual(expect.stringContaining(unread));
+    expect(logs).not.toContain(diagnostics[0]?.line);
+    expect(ends[0]?.text).toContain(unread);
+    clock.advance(BACKOFF_FIRST_MS - 1);
+    expect(children).toHaveLength(1);
+    clock.advance(1);
+    expect(children).toHaveLength(2);
+  });
 
   test("an input during the boot waits, and goes after the complete start's own", async () => {
     const order: string[] = [];
@@ -340,7 +329,7 @@ describe("a renderer process's start", () => {
     const answered = link.renderer.answer(pin);
     await settled();
     expect(inputs(child)).toEqual([]);
-    child.say(startedLine(9001));
+    child.say(STARTED);
     await settled();
     expect(order).toEqual(["start"]);
     const [sent] = inputs(child);
@@ -359,7 +348,7 @@ describe("a renderer process's start", () => {
     });
     r.link.arm();
     void r.link.renderer.answer(unpin);
-    r.children[0]!.say(startedLine(9001));
+    r.children[0]!.say(STARTED);
     await settled();
     expect(r.inputs(r.children[0]!).map((l) => l.input)).toEqual([pin, unpin]);
   });
@@ -369,7 +358,6 @@ describe("a renderer process's start", () => {
     link.arm();
     children[0]!.say({
       kind: "refused",
-      wireVersion: RENDERER_WIRE_VERSION,
       failure: failureOf(new Error("the session state cannot be read")),
     });
     children[0]!.exit({ ...CRASHED, reason: "non-zero", exitCode: 1 });
@@ -386,7 +374,6 @@ describe("a renderer process's start", () => {
     link.arm();
     children[0]!.say({
       kind: "refused",
-      wireVersion: RENDERER_WIRE_VERSION,
       failure: failureOf(new Error("the session state cannot be read")),
     });
     await stopped(clock, children[0]!);
@@ -395,37 +382,94 @@ describe("a renderer process's start", () => {
     ]);
   });
 
+  // A renderer of another build can write at a level this daemon lacks: the
+  // host's one writer says what it is (src/daemon/renderer-host.ts).
+  test("a boot's diagnostics reach the host's writer as the parse read them", () => {
+    const { link, children, wrote } = rig();
+    link.arm();
+    children[0]!.opts.heard.stdout(
+      `${JSON.stringify({
+        ...STARTED,
+        diagnostics: [{ level: "verbose", line: "kept" }],
+      })}\n`,
+    );
+    expect(wrote).toEqual([
+      [
+        {
+          level: "unknown",
+          named: "verbose",
+          line: "kept",
+          [UNKNOWN]: "level",
+        },
+      ],
+    ]);
+  });
+
+  // A renderer of another build can write a line this build cannot read
+  // whole: it reaches the host with what was unread named, and the turn goes
+  // on.
   test.each([
-    ["boot", null],
-    ["output", "not a diagnostic batch"],
-    ["output", [{ level: "verbose", line: "discard this" }]],
-    ["output", [{ level: "info", line: 12 }]],
+    [
+      "at a level this daemon lacks reaches the host by the name it carried",
+      { level: "verbose", line: "kept" },
+      { level: "unknown", named: "verbose", line: "kept", [UNKNOWN]: "level" },
+    ],
+    [
+      "with a field this daemon lacks reaches the host with the field named",
+      { level: "error", line: "kept", tone: "loud" },
+      { level: "error", line: "kept", [UNKNOWN_FIELDS]: ["tone"] },
+    ],
+  ])("an output diagnostic %s", async (_, written, heard) => {
+    const { link, children, inputs } = rig();
+    link.arm();
+    const child = children[0]!;
+    child.say(STARTED);
+    const answered = link.renderer.answer(pin);
+    const [sent] = inputs(child);
+    child.opts.heard.stdout(
+      `${JSON.stringify({
+        kind: "output",
+        n: sent!.n,
+        output: { ...PINNED, diagnostics: [written] },
+      })}\n`,
+    );
+    await expect(answered).resolves.toEqual({
+      ...PINNED,
+      diagnostics: [heard],
+    });
+  });
+
+  test.each([
+    [
+      "not a diagnostic batch",
+      'output.diagnostics: expected a list, found string "not a diagnostic batch"',
+    ],
+    [
+      [{ level: "info", line: 12 }],
+      "output.diagnostics[0].line: expected a string, found number 12",
+    ],
   ])(
-    "a malformed %s diagnostic leaves the valid answer usable",
-    async (at, diagnostics) => {
-      const { link, children, inputs, logs } = rig();
+    "an output whose diagnostics are %j is a line this daemon cannot read, which ends the renderer saying where",
+    async (diagnostics, where) => {
+      const { link, children, inputs, ends, clock } = rig();
       link.arm();
       const child = children[0]!;
-      child.opts.heard.stdout(
-        `${JSON.stringify({
-          ...startedLine(9001),
-          ...(at === "boot" ? { diagnostics } : {}),
-        })}\n`,
-      );
+      child.say(STARTED);
       const answered = link.renderer.answer(pin);
       const [sent] = inputs(child);
       child.opts.heard.stdout(
         `${JSON.stringify({
           kind: "output",
           n: sent!.n,
-          output: { ...PINNED, ...(at === "output" ? { diagnostics } : {}) },
+          output: { ...PINNED, diagnostics },
         })}\n`,
       );
-      await expect(answered).resolves.toEqual(PINNED);
-      expect(
-        logs.filter((line) => line.includes("invalid diagnostics")),
-      ).toHaveLength(1);
-      expect(logs).not.toContain("discard this");
+      const refused = expect(answered).rejects.toThrow(where);
+      await stopped(clock, child);
+      await refused;
+      expect(ends[0]?.text).toContain(
+        `sent a line this daemon cannot read: ${where}`,
+      );
     },
   );
 
@@ -433,10 +477,9 @@ describe("a renderer process's start", () => {
     const { link, children, inputs, logs } = rig();
     link.arm();
     const child = children[0]!;
-    child.say(startedLine(9001));
+    child.say(STARTED);
     child.say({
       kind: "refused",
-      wireVersion: RENDERER_WIRE_VERSION,
       failure: failureOf(new Error("obsolete refusal")),
       diagnostics: [{ level: "warn", line: "obsolete log" }],
     });
@@ -449,12 +492,12 @@ describe("a renderer process's start", () => {
 
   test.each([
     [
-      { kind: "started", pid: null, wireVersion: RENDERER_WIRE_VERSION },
-      "invalid pid",
+      { kind: "started", diagnostics: null },
+      "diagnostics: expected a list, found null",
     ],
     [
-      { kind: "refused", failure: null, wireVersion: RENDERER_WIRE_VERSION },
-      "invalid refusal",
+      { kind: "refused", failure: null },
+      "failure: expected an object, found null",
     ],
   ])(
     "a malformed required boot field refuses the worker immediately",
@@ -470,25 +513,6 @@ describe("a renderer process's start", () => {
     },
   );
 
-  test("an incompatible refusal can explain the version without publishing its diagnostics", async () => {
-    const { link, children, logs } = rig();
-    link.arm();
-    const child = children[0]!;
-    const refused = expect(link.renderer.answer(pin)).rejects.toThrow(
-      "incompatible boot",
-    );
-    child.opts.heard.stdout(
-      `${JSON.stringify({
-        kind: "refused",
-        wireVersion: RENDERER_WIRE_VERSION - 1,
-        failure: failureOf(new Error("incompatible boot")),
-        diagnostics: [{ level: "info", line: "foreign diagnostic" }],
-      })}\n`,
-    );
-    child.exit({ ...CRASHED, reason: "non-zero", exitCode: 1 });
-    await refused;
-    expect(logs.join("\n")).not.toContain("foreign diagnostic");
-  });
   test("a booting renderer is its process from its spawn, unread until a ping answers", () => {
     const { link } = rig();
     link.arm();
@@ -631,26 +655,29 @@ describe("a renderer process's start", () => {
   });
 });
 
-test("the in-process link logs construction diagnostics once before its first answer", async () => {
-  const logs: LogLine[] = [];
+test("the in-process link hands its construction diagnostics to the host's writer once before its first answer", async () => {
+  const wrote: Array<readonly Diagnostic[]> = [];
   const link = inProcessRenderer()({
     name: MAIN_RENDERER,
     boot: () => ({ ...RENDERER_BOOT, stored: oversizedRendererHistory() }),
     entry: "/app/index.mjs",
     node: ["/bin/node"],
   }).start({
-    log: (level, line) => void logs.push({ level, line }),
+    log: () => {},
     clock: heldClock(new Date(0)),
     start: async () => {},
     ended: () => {},
+    wrote: (diagnostics) => void wrote.push(diagnostics),
   });
   link.serve();
   link.serve();
-  expect(logs).toEqual([
-    {
-      level: "info",
-      line: `settings-history: trimmed an old step for session ${oversizedSession}`,
-    },
+  expect(wrote).toEqual([
+    [
+      {
+        level: "info",
+        line: `settings-history: trimmed an old step for session ${oversizedSession}`,
+      },
+    ],
   ]);
   const answered = await link.renderer.answer(pin);
   expect(answered).not.toHaveProperty("diagnostics");
@@ -668,7 +695,7 @@ describe("a renderer process's end", () => {
   test("it is said once, inputs while down fail as down and are counted, and the next start says how many", async () => {
     const { link, children, clock, ends, logs } = rig();
     link.arm();
-    children[0]!.say(startedLine(9001));
+    children[0]!.say(STARTED);
     await settled();
     clock.advance(2_000);
     children[0]!.exit({ ...CRASHED, signal: "SIGKILL" });
@@ -689,7 +716,7 @@ describe("a renderer process's end", () => {
     expect(children).toHaveLength(1);
     clock.advance(1);
     expect(children).toHaveLength(2);
-    children[1]!.say(startedLine(9002));
+    children[1]!.say(STARTED);
     await settled();
     expect(logs).toContain(
       "renderer main[2] started pid=9002 refused-while-down=2",
@@ -705,7 +732,7 @@ describe("a renderer process's end", () => {
   test("a renderer that lived past young restarts at once", async () => {
     const { link, children, clock } = rig();
     link.arm();
-    children[0]!.say(startedLine(9001));
+    children[0]!.say(STARTED);
     clock.advance(YOUNG_MS);
     await settled();
     children[0]!.exit(CRASHED);
@@ -717,7 +744,7 @@ describe("a renderer process's end", () => {
   test("a live renderer whose ping goes unanswered past the allowance is ended", async () => {
     const { link, children, clock, ends } = rig();
     link.arm();
-    children[0]!.say(startedLine(9001));
+    children[0]!.say(STARTED);
     await settled();
     clock.advance(PING_PERIOD_MS);
     const ping = children[0]!.written.find((l) => l.kind === "ping");
@@ -750,14 +777,14 @@ test("a failed restoration ends that generation and starts its successor after b
     if (++attempt === 1) throw new Error("unavailable config snapshot");
   });
   link.arm();
-  children[0]!.say(startedLine(9001));
+  children[0]!.say(STARTED);
   await stopped(clock, children[0]!);
   expect(logs).toContainEqual(expect.stringContaining("start failed:"));
   expect(ends[0]?.text).toContain(
     "failed to start: unavailable config snapshot",
   );
   clock.advance(BACKOFF_FIRST_MS);
-  children[1]!.say(startedLine(9002));
+  children[1]!.say(STARTED);
   await settled();
   expect(attempt).toBe(2);
   expect(link.process()).toMatchObject({
@@ -820,7 +847,7 @@ describe("ids a renderer mints", () => {
     const host = rig();
     host.link.arm();
     const child = host.children[0]!;
-    child.say(startedLine(9001));
+    child.say(STARTED);
     const output = await reply(host, child, due, {
       ...NOTIFIED,
       effects: [effect],
@@ -852,7 +879,7 @@ describe("ids a renderer mints", () => {
     const host = rig();
     host.link.arm();
     const child = host.children[0]!;
-    child.say(startedLine(9001));
+    child.say(STARTED);
     await reply(host, child, pin, {
       ...PINNED,
       effects: [effect],
@@ -871,7 +898,7 @@ describe("ids a renderer mints", () => {
     const host = rig();
     host.link.arm();
     const first = host.children[0]!;
-    first.say(startedLine(9001));
+    first.say(STARTED);
     const draw = (child: Child) =>
       reply(host, child, due, { ...NOTIFIED, frames: [drawn(7)] });
     const previous = (await draw(first)).frames[0]!.frame;
@@ -880,7 +907,7 @@ describe("ids a renderer mints", () => {
     await settled();
     host.clock.advance(BACKOFF_FIRST_MS);
     const second = host.children[1]!;
-    second.say(startedLine(9002));
+    second.say(STARTED);
     const next = (await draw(second)).frames[0]!.frame;
     if (next.kind !== "drawn") throw new Error("the next frame was lost");
     expect(next.receipt).not.toBe(previous.receipt);
@@ -899,15 +926,13 @@ describe("ids a renderer mints", () => {
     const { link, children, inputs } = rig();
     link.arm();
     const child = children[0]!;
-    child.say(startedLine(9001));
+    child.say(STARTED);
     await settled();
     const effect = {
-      kind: "present",
+      kind: "copy",
       id: 7 as EffectId,
       session: SESSION,
-      surface: "statusline",
-      request: 1,
-      frame: {},
+      text: "x",
     } as const;
     const output = link.renderer.answer({
       kind: "event",
@@ -919,7 +944,7 @@ describe("ids a renderer mints", () => {
       kind: "answered",
       stored: [],
       record: [],
-      effects: [effect as never],
+      effects: [effect],
       subscriptions: {
         sources: {},
         lanes: {},
@@ -960,7 +985,7 @@ describe("ids a renderer mints", () => {
     const { link, children, inputs, clock } = rig();
     link.arm();
     const first = children[0]!;
-    first.say(startedLine(9001));
+    first.say(STARTED);
     await settled();
     const output = link.renderer.answer({
       kind: "event",
@@ -997,7 +1022,7 @@ describe("ids a renderer mints", () => {
     await settled();
     clock.advance(BACKOFF_FIRST_MS);
     const second = children[1]!;
-    second.say(startedLine(9002));
+    second.say(STARTED);
     await settled();
     const heard = inputs(second).length;
     await expect(
@@ -1037,7 +1062,7 @@ describe("a renderer process's close", () => {
     const { link, children, clock } = rig();
     link.arm();
     const child = children[0]!;
-    child.say(startedLine(9001));
+    child.say(STARTED);
     await settled();
     const closed = link.close();
     expect(child.stdinEnds).toBe(1);
@@ -1054,7 +1079,7 @@ describe("a renderer process's close", () => {
     const { link, children, clock, logs, ends } = rig();
     link.arm();
     const child = children[0]!;
-    child.say(startedLine(9001));
+    child.say(STARTED);
     clock.advance(YOUNG_MS);
     await settled();
     expect(link.beginClose()).toBe("closing");
@@ -1080,7 +1105,7 @@ describe("a renderer process's close", () => {
   test("an end in the close is a warning unless the close had ended it and it exited", async () => {
     const early = rig();
     early.link.arm();
-    early.children[0]!.say(startedLine(9001));
+    early.children[0]!.say(STARTED);
     await settled();
     early.link.beginClose();
     early.children[0]!.exit(EXITED);
@@ -1093,7 +1118,7 @@ describe("a renderer process's close", () => {
 
     const asked = rig();
     asked.link.arm();
-    asked.children[0]!.say(startedLine(9001));
+    asked.children[0]!.say(STARTED);
     await settled();
     const closed = asked.link.close();
     asked.children[0]!.exit(EXITED);
@@ -1154,7 +1179,7 @@ describe("a renderer process's close", () => {
     const { link, children, clock, logs } = rig();
     link.arm();
     const child = children[0]!;
-    child.say(startedLine(9001));
+    child.say(STARTED);
     await settled();
     // Its boot's ping is answered, so only a ping sent in the close can judge
     // it.

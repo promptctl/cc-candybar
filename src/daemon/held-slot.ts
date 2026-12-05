@@ -112,7 +112,11 @@ export class HeldSlot {
 }
 
 // The kinds of daemon event that recur, each held per subject.
-type RecurringKind = "launch-pipes" | "task-threw" | "store-load";
+type RecurringKind =
+  | "launch-pipes"
+  | "task-threw"
+  | "store-load"
+  | "unclassified";
 
 interface Subject<R> {
   readonly slot: HeldSlot;

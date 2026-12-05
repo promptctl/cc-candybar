@@ -1,3 +1,5 @@
+import { ZonedCalendar } from "./calendar.js";
+import { diagnosticMessage } from "./describe-value.js";
 import {
   INTEGER_WIDTHS,
   isIntegerPresentation,
@@ -6,10 +8,43 @@ import {
 
 // [LAW:effects-at-boundaries] The host resolves these facts at startup and
 // records them with the renderer boot. Peers may have different ICU data.
+// [LAW:types-are-the-program] Settings this build can present with: a locale
+// Intl takes, a time zone the calendar resolves, and a whole integer
+// presentation. Only regionOf makes one.
+declare const REGION: unique symbol;
 export interface RegionalSettings {
   readonly locale: string;
   readonly timeZone: string;
   readonly integers: IntegerPresentation;
+  readonly [REGION]: true;
+}
+
+// [LAW:no-silent-failure] A setting the engine refuses, named, with the
+// engine's own words for why.
+const supported = (what: string, value: string, check: () => unknown): void => {
+  try {
+    check();
+  } catch (cause) {
+    throw new RangeError(
+      `unsupported ${what} ${JSON.stringify(value)}: ${diagnosticMessage(cause)}`,
+      { cause },
+    );
+  }
+};
+
+// [LAW:single-enforcer] The one check that settings are ones this build can
+// present with, whoever captured them: this process, or a host that sent them.
+export function regionOf(settings: {
+  readonly locale: string;
+  readonly timeZone: string;
+  readonly integers: IntegerPresentation;
+}): RegionalSettings {
+  const { locale, timeZone, integers } = settings;
+  supported("locale", locale, () => Intl.getCanonicalLocales(locale));
+  supported("time zone", timeZone, () => new ZonedCalendar(timeZone));
+  if (!isIntegerPresentation(integers))
+    throw new RangeError(`no whole integer presentation for ${locale}`);
+  return settings as RegionalSettings;
 }
 
 export function regionFor(locale: string, timeZone: string): RegionalSettings {
@@ -35,11 +70,7 @@ export function regionFor(locale: string, timeZone: string): RegionalSettings {
     );
   }
   const integers = { digits, positive: patterns(1), negative: patterns(-1) };
-  if (!isIntegerPresentation(integers))
-    throw new Error(
-      `Cannot capture decimal integer presentation for ${locale}`,
-    );
-  return { locale, timeZone, integers };
+  return regionOf({ locale, timeZone, integers });
 }
 
 export function systemRegion(): RegionalSettings {

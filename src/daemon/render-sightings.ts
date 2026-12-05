@@ -7,37 +7,15 @@
 // not report its identity share the statusline's role.
 
 import type { SessionId } from "./foundations/session-id.js";
-import type { ClaudeHookData } from "../utils/claude.js";
 import type { Instant } from "../utils/instant.js";
-import { answeredOf, roleOf } from "./foundations/sighting-roles.js";
+import { roleOf } from "./foundations/sighting-roles.js";
 import { evictedPast, putNewest } from "../utils/recency.js";
 import {
-  type RateLimitsSeen,
-  type TranscriptSaid,
   type RenderSaid,
   type RoledSaid,
   type RenderSighting,
   SIGHTINGS_KEPT,
 } from "./foundations/sightings";
-
-export function rateLimitsSeen(
-  hookData: Pick<ClaudeHookData, "rate_limits" | "context_window">,
-): RateLimitsSeen {
-  const windows = hookData.rate_limits;
-  if (windows?.five_hour != null || windows?.seven_day != null) {
-    return "carried";
-  }
-  return answeredOf(hookData) === "no" ? "unanswered" : "missing";
-}
-
-export function transcriptSaid(
-  hookData: Pick<ClaudeHookData, "transcript_path" | "context_window">,
-): TranscriptSaid {
-  return {
-    path: hookData.transcript_path,
-    answered: answeredOf(hookData) === "yes",
-  };
-}
 
 // [LAW:single-enforcer] The render path records arrivals and settlements in
 // request order. Daemon-stats reads those records.

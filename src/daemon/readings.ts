@@ -61,9 +61,12 @@ import {
   type SessionEnvironment,
 } from "./foundations/session-env.js";
 
+// The keys a session's declaration reads its lanes at.
+export type LaneKeys = Omit<ViewFacts, "sections">;
+
 // What a session's declaration keys on, of the request that named it: its
 // keys, and the environment its runs run in, which stays in the host.
-export type Locator = ViewFacts & { readonly environment: SessionEnvironment };
+export type Locator = LaneKeys & { readonly environment: SessionEnvironment };
 
 // ─── Provider dependencies ────────────────────────────────────────────────────
 
@@ -115,7 +118,7 @@ export interface RenderPayloadDeps {
 
 // What every payload function reads of the render it serves: the request's
 // facts and the owners they are read from.
-export interface PayloadInputs extends ViewFacts {
+export interface PayloadInputs extends LaneKeys {
   readonly deps: RenderPayloadDeps;
 }
 
@@ -176,12 +179,14 @@ export interface RunReading {
 // [LAW:one-source-of-truth] Everything a session's readers read of its owners
 // in one turn: the lanes as the payload folds them (every source the config
 // declares among them, each lane whose refresh threw as that failure),
-// today's day sums, and what the session's transcripts gave its folds less
-// of. The payload and the facts document are both folds of this one record.
+// today's day sums, what the session's transcripts gave its folds less of,
+// and the kinds of source its renderer asked read that no owner reads. The
+// payload and the facts document are both folds of this one record.
 export interface Readings {
   readonly lanes: Lanes;
   readonly today: Current<TodayFacts>;
   readonly losses: readonly TranscriptLoss[];
+  readonly unknown: readonly string[];
 }
 
 // The owners of the keyed lanes, which a declaration takes its references in.
@@ -219,6 +224,8 @@ export interface DeclaredLanes {
   readonly runs: ReadonlyMap<string, SourceLane>;
   // One lane per variable the renderer's `env` sources name.
   readonly env: ReadonlyMap<string, Lane<string>>;
+  // The kinds of source the renderer asked read that no lane reads.
+  readonly unknown: readonly string[];
 }
 
 // A declaration's lanes, and what threw while it took them.
@@ -231,7 +238,7 @@ export interface Declaration {
 // when its declaration threw whole, or a caller's that declares nothing.
 export function settledLanes(
   outcome: Outcome<never>,
-  { plugins, runs, env }: Subscribed,
+  { plugins, runs, env, unknown }: Subscribed,
 ): DeclaredLanes {
   const lane = settledLane(outcome);
   return {
@@ -249,6 +256,7 @@ export function settledLanes(
       ]),
     ),
     env: new Map(env.map((name) => [name, lane])),
+    unknown,
   };
 }
 
@@ -258,7 +266,7 @@ export function settledLanes(
 function gitAt({
   cwd,
   hookData,
-}: ViewFacts): readonly [workingDir: string, projectDir: string | undefined] {
+}: LaneKeys): readonly [workingDir: string, projectDir: string | undefined] {
   return [
     cwd ?? hookData.workspace?.current_dir,
     hookData.workspace?.project_dir,
@@ -359,6 +367,7 @@ export function declareLanes(
         ),
       ]),
     ),
+    unknown: sources.unknown,
   };
   return { lanes, faults };
 }
@@ -446,6 +455,7 @@ export function readingsOf(
     // transcript drop the lines its fold drops, and only the usage store
     // folds the sidechains.
     losses: deps.usageStore.lossesOf(sessionId),
+    unknown: lanes.unknown,
   };
 }
 
