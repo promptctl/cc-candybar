@@ -37,7 +37,6 @@ import { sessionKeyKind } from "../config/session-key.js";
 import { menuOfAction, menuOfKey } from "../config/menu-keys.js";
 import { parseStep } from "../render/option-ring.js";
 import { BadVerbArgs, decodeWire } from "../daemon/foundations/verb-error";
-import type { Asked } from "../utils/outcome.js";
 import {
   parseSessionId,
   type SessionId,
@@ -166,11 +165,11 @@ export const VERB_REWIND = "rewind";
 export const VERB_SLASH = "slash";
 
 // [LAW:effects-at-boundaries] Run a `run` action's program for a session.
-// Args: `[sessionId, action, evaluated]` — `evaluated` is the JSON of the
-// program, arguments and environment the draw evaluated (EvaluatedRun). The
-// action must be a `run` the session's config declares; the directory it
-// runs in and the sources it refreshes come from that declaration, never the
-// URL.
+// Args: `[sessionId, action, declared, launch]` — `declared` names the
+// declaration the draw evaluated (`runDeclared`), and `launch` is the JSON of
+// the program, arguments and environment it evaluated (Launch). The action
+// must still be that `run` in the session's config; the directory it runs in
+// and the sources it refreshes come from that declaration, never the URL.
 export const VERB_RUN = "run";
 
 // [LAW:effects-at-boundaries] Answer the bar's question about a repository's
@@ -187,53 +186,42 @@ export const VERB_REPO_CONFIG = "repo-config";
 export const VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
 export const VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
 
-// [LAW:types-are-the-program] What a `run` link carries of the draw's
-// evaluation: the argv, program first, and the variables laid over the
-// session's process environment.
-export interface EvaluatedRun {
-  readonly run: readonly string[];
-  readonly env: Readonly<Record<string, string>>;
-}
-
 // [LAW:types-are-the-program] A program as a run launches it: its name, its
 // arguments, and the variables laid over the session's process environment.
+// The draw evaluates a run into this, its link carries it, and the host
+// launches it.
 export interface Launch {
   readonly program: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 }
 
-// [LAW:parse-dont-validate] What a run link carries of the draw's evaluation,
-// read back as the program it launches, or why it launches nothing.
-export function parseLaunch(text: string): Asked<Launch> {
+// [LAW:parse-dont-validate] A run link's launch read back, or why `action`
+// launches nothing.
+function parseLaunch(action: string, text: string): Launch {
+  const refused = (reason: string) => new BadVerbArgs(`${action}: ${reason}`);
   let drawn: unknown;
   try {
     drawn = JSON.parse(text);
   } catch {
-    return { kind: "failed", reason: "what the link carries is not JSON" };
+    throw refused("what the link carries is not JSON");
   }
-  const malformed = {
-    kind: "failed",
-    reason: "malformed arguments or environment",
-  } as const;
-  if (typeof drawn !== "object" || drawn === null) return malformed;
-  if (!("run" in drawn) || !("env" in drawn)) return malformed;
-  const { run, env } = drawn;
+  const malformed = refused("malformed program, arguments or environment");
+  if (typeof drawn !== "object" || drawn === null) throw malformed;
+  if (!("program" in drawn) || !("args" in drawn) || !("env" in drawn))
+    throw malformed;
+  const { program, args, env } = drawn;
   const isText = (value: unknown): value is string => typeof value === "string";
-  if (!Array.isArray(run) || !run.every(isText)) return malformed;
+  if (!isText(program) || !Array.isArray(args) || !args.every(isText))
+    throw malformed;
   if (typeof env !== "object" || env === null || Array.isArray(env))
-    return malformed;
+    throw malformed;
   const variables = Object.entries(env);
   const isTextPair = (pair: [string, unknown]): pair is [string, string] =>
     isText(pair[1]);
-  if (!variables.every(isTextPair)) return malformed;
-  const [program, ...args] = run;
-  return program === undefined || program === ""
-    ? { kind: "failed", reason: "the program evaluated to nothing" }
-    : {
-        kind: "ok",
-        value: { program, args, env: Object.fromEntries(variables) },
-      };
+  if (!variables.every(isTextPair)) throw malformed;
+  if (program === "") throw refused("the program evaluated to nothing");
+  return { program, args, env: Object.fromEntries(variables) };
 }
 
 // [LAW:types-are-the-program] An effect to EMIT: a verb plus its raw (unencoded)
@@ -663,6 +651,7 @@ export type ClickStep =
       readonly kind: "run";
       readonly verb: typeof VERB_RUN;
       readonly action: string;
+      readonly declared: string;
       readonly launch: Launch;
     };
 
@@ -760,19 +749,9 @@ export function admitClick(verb: string, value: string): AdmittedClick {
         case VERB_REPO_CONFIG:
           scoped.steps.push(admitRepoAnswer(args));
           break;
-        case VERB_RUN: {
-          const [action = "", evaluated = ""] = args;
-          const launch = parseLaunch(evaluated);
-          if (launch.kind === "failed")
-            throw new BadVerbArgs(`${action}: ${launch.reason}`);
-          scoped.steps.push({
-            kind: "run",
-            verb: name,
-            action,
-            launch: launch.value,
-          });
+        case VERB_RUN:
+          scoped.steps.push(admitRun(args));
           break;
-        }
         case VERB_SET_STATE:
         case VERB_RING_STATE:
           joinStateWrite(scoped.steps, { verb: name, args });
@@ -805,14 +784,40 @@ function joinStateWrite(steps: ClickStep[], write: StateWriteEffect): void {
   else steps.push({ kind: "state-writes", writes: [write] });
 }
 
-// [LAW:parse-dont-validate] A repository answer is one of the answers the
-// question offers.
-function admitRepoAnswer([dir = "", value = ""]: readonly string[]): Extract<
+// [LAW:parse-dont-validate] A repository answer names the repository it
+// answers about and is one of the answers the question offers.
+function admitRepoAnswer([dir, value = ""]: readonly string[]): Extract<
   ClickStep,
   { kind: "repo-answer" }
 > {
+  if (dir === undefined || dir === "")
+    throw new BadVerbArgs("the answer names no repository");
   const answer = REPO_ANSWERS.find((known) => known === value);
   if (answer === undefined)
     throw new BadVerbArgs(`not an answer to a repository's config: ${value}`);
   return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer };
+}
+
+// [LAW:parse-dont-validate] A run link's action, the declaration the draw
+// evaluated, and the launch it evaluated.
+function admitRun(
+  args: readonly string[],
+): Extract<ClickStep, { kind: "run" }> {
+  const [action, declared, launch, ...more] = args;
+  if (
+    action === undefined ||
+    declared === undefined ||
+    launch === undefined ||
+    more.length > 0
+  )
+    throw new BadVerbArgs(
+      `a run link carries its action, its declaration and its launch, not ${args.length} arguments: a build before this one drew it, and the bar's next redraw draws it anew`,
+    );
+  return {
+    kind: "run",
+    verb: VERB_RUN,
+    action,
+    declared,
+    launch: parseLaunch(action, launch),
+  };
 }

@@ -39,7 +39,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 
-import { tailedLink, type LinkTail } from "../../../src/click/link-tail.js";
+import { tailedLink, type RendererTail } from "../../../src/click/link-tail.js";
+import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name.js";
 import { APP_NAME, URL_SCHEME } from "../../../src/click/wire.js";
 import { fetchStats } from "../../../src/daemon/client-stats.js";
 import { describeFailure } from "../../../src/daemon/client-transport.js";
@@ -142,7 +143,7 @@ const BENCH_SESSION = sessionIdOf("cc-candybar-bench");
 // daemon's event for the click names the link without its tail, which is how
 // this finds it.
 export function benchLink(
-  tail: LinkTail,
+  tail: RendererTail,
   verb: string,
 ): { readonly link: string; readonly tailed: string } {
   const link = `${URL_SCHEME}://${verb}/1`;
@@ -151,7 +152,7 @@ export function benchLink(
 
 async function click(
   log: string,
-  tail: LinkTail,
+  tail: RendererTail,
   verb: string,
 ): Promise<Click> {
   const { link, tailed } = benchLink(tail, verb);
@@ -179,11 +180,12 @@ async function click(
   }
 }
 
-// The daemon's link tail, from the key read from this shell's state directory
-// and never made: a key made here would be one no daemon holds.
+// The tail the daemon's main renderer ends its links with, from the key read
+// from this shell's state directory and never made: a key made here would be
+// one no daemon holds.
 // [LAW:one-source-of-truth] The daemon names the key it holds, so the file is
 // its key only when the ids agree.
-function daemonLinks(host: Host, holds: string): Asked<LinkTail> {
+function daemonLinks(host: Host, holds: string): Asked<RendererTail> {
   const file = linkKeyFile(stateDir(host));
   let key: Buffer;
   try {
@@ -200,7 +202,10 @@ function daemonLinks(host: Host, holds: string): Asked<LinkTail> {
       kind: "failed",
       reason: `the link key ${file} is ${id}, and the daemon on the default socket holds ${holds}: this shell does not keep its state where that daemon does`,
     };
-  return { kind: "ok", value: linkTailOf(key) };
+  return {
+    kind: "ok",
+    value: { ...linkTailOf(key), renderer: MAIN_RENDERER },
+  };
 }
 
 // The tail of this machine's clicks, or why they cannot be measured: a daemon
@@ -209,10 +214,10 @@ function daemonLinks(host: Host, holds: string): Asked<LinkTail> {
 // click goes, the default socket, whatever this shell's override says. `open`
 // with no handler says so and exits non-zero; with one, the probe is a click
 // on the live daemon, so it is asked once a process, not once a benchmark.
-let verdict: Promise<Asked<LinkTail>> | null = null;
+let verdict: Promise<Asked<RendererTail>> | null = null;
 
-function measurable({ host, clock }: World): Promise<Asked<LinkTail>> {
-  verdict ??= (async (): Promise<Asked<LinkTail>> => {
+function measurable({ host, clock }: World): Promise<Asked<RendererTail>> {
+  verdict ??= (async (): Promise<Asked<RendererTail>> => {
     if (process.platform !== "darwin")
       return { kind: "failed", reason: "the scheme is macOS-only" };
     const { CC_CANDYBAR_SOCKET: _override, ...env } = host.env;

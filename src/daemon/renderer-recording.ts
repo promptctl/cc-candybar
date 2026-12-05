@@ -38,6 +38,21 @@ type CaptureState =
 // write on its own. Subsequent entries share this per-recording byte budget.
 const MAX_QUEUED_BYTES = 8 * 1024 * 1024;
 
+// What a recording holds where the daemon's link token was: a recording is
+// shared, and the token lets whoever holds it write a link this daemon opens.
+// A replay boots with it, so its links end as the recorded ones do.
+export const RECORDED_LINK_TOKEN = "recorded";
+
+// [LAW:single-enforcer] Each line a recording writes, with the boot's link
+// token taken out of it wherever it appears: the boot itself, and every link
+// an answer ends with.
+const withoutToken =
+  (links: RendererBoot["links"]) =>
+  (line: string): string =>
+    links.kind === "ok"
+      ? line.replaceAll(links.value.token, RECORDED_LINK_TOKEN)
+      : line;
+
 // [LAW:no-ambient-temporal-coupling] A capture belongs to exactly one
 // generation. Its boot and turns are taken before the supervisor renumbers
 // any receipts. Only a complete prefix ending between turns can be published.
@@ -46,6 +61,9 @@ export class RendererRecording {
   private pending: Promise<void> = Promise.resolve();
   private waitingBytes = 0;
   private turns = 0;
+  // The boot names the token every line is written without; a line is
+  // written only once the boot has been.
+  private written: (line: string) => string = (line) => line;
 
   constructor(
     readonly renderer: RendererName,
@@ -72,6 +90,7 @@ export class RendererRecording {
 
   constructed(input: RendererBoot, result: RecordedConstruction): void {
     if (this.state.kind !== "booting") return;
+    this.written = withoutToken(input.links);
     this.admit(
       () => recordingBootProblem(input),
       () => {
@@ -142,7 +161,7 @@ export class RendererRecording {
     // declaration with a later turn, and a queued write must own its bytes.
     let line: string;
     try {
-      line = JSON.stringify(entry) + "\n";
+      line = this.written(JSON.stringify(entry)) + "\n";
     } catch {
       this.fail("renderer data could not be encoded");
       return;

@@ -1,9 +1,11 @@
 // [LAW:one-source-of-truth] The tail every bar link ends with, as it is
-// spelled. Any web page can open a `cc-candybar://` link, so a renderer ends
-// each bar link it draws with the daemon's id, the session it was drawn for
-// and the daemon's link token, which only the daemon's renderers are handed.
-// The daemon derives the tail from its key (src/daemon/link-key.ts) and checks
-// it on each click (src/daemon/click-reading.ts).
+// spelled: the link's URL fragment (RFC 3986 §3.5). Any web page can open a
+// `cc-candybar://` link, so a renderer ends each bar link it draws with the
+// daemon's id, its own name, the session it was drawn for and the daemon's
+// link token, which only the daemon's renderers are handed. The daemon derives
+// its part of the tail from its key (src/daemon/link-key.ts), checks it on each
+// click and hands the click to the renderer the tail names, the one that can
+// read what it drew (src/daemon/click-reading.ts).
 //
 // [LAW:effects-at-boundaries] Portable: the renderer draws through this
 // module wherever it runs, so it holds no key and imports no crypto.
@@ -35,11 +37,17 @@ export const isLinkKeyId = (text: string): boolean =>
   text.length === LINK_KEY_ID_CHARS &&
   [...text].every((c) => LINK_KEY_ID_ALPHABET.includes(c));
 
-// What a renderer ends each bar link with, besides the session: the daemon's
-// id, and the token that says the daemon's renderer drew it.
+// The daemon's part of every bar link's tail: its id, and the token that says
+// one of its renderers drew the link.
 export interface LinkTail {
   readonly id: string;
   readonly token: string;
+}
+
+// What a renderer ends each bar link with, besides the session: the daemon's
+// part, and the renderer's own name, which the link's click is handed back to.
+export interface RendererTail extends LinkTail {
+  readonly renderer: string;
 }
 
 // [LAW:one-source-of-truth] A link spelled as it travels: every character
@@ -59,8 +67,8 @@ export function transitForm(link: string): string {
 }
 
 // [LAW:one-source-of-truth] Where a link's tail begins: the address the bar
-// drew, and the tail after the mark, or null for a link that carries none. A
-// link of another scheme carries no tail, so its own `#fragment` stays.
+// drew, and the fragment after the mark, or null for a link that carries none.
+// A link of another scheme carries no tail, so its own `#fragment` stays.
 function splitTail(link: string): {
   readonly href: string;
   readonly tail: string | null;
@@ -78,21 +86,19 @@ export const untailedLink = (link: string): string => splitTail(link).href;
 // in its transit form, then the tail, every field escaped. The tail is the
 // same for every link of the session, so it is spelled once.
 export function tailedLink(
-  { id, token }: LinkTail,
+  { id, renderer, token }: RendererTail,
   session: SessionId,
 ): (link: string) => string {
-  const tail = `${LINK_TAIL_MARK}${[id, session, token]
+  const tail = `${LINK_TAIL_MARK}${[id, renderer, session, token]
     .map(encodeURIComponent)
     .join(LINK_TAIL_SEPARATOR)}`;
   return (link) => `${transitForm(link)}${tail}`;
 }
 
 // A bar link's address and what its tail says, as `tailedLink` wrote it.
-export interface ReadLinkTail {
+export interface ReadLinkTail extends RendererTail {
   readonly href: string;
-  readonly id: string;
   readonly session: string;
-  readonly token: string;
 }
 
 // [LAW:parse-dont-validate] A bar link read back into its address and its
@@ -105,17 +111,23 @@ export function readLinkTail(link: string): Asked<ReadLinkTail> {
   const { href, tail } = splitTail(link);
   if (tail === null)
     return failed("the link carries no token: the bar did not draw it");
-  const fields = tail.split(LINK_TAIL_SEPARATOR);
-  if (fields.length !== 3)
-    return failed(
-      `the link's tail holds ${fields.length} fields, not a daemon's id, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`,
-    );
-  let decoded: string[];
+  let fields: string[];
   try {
-    decoded = fields.map(decodeURIComponent);
+    fields = tail.split(LINK_TAIL_SEPARATOR).map(decodeURIComponent);
   } catch (error) {
     return failed(`the link's tail is not escaped: ${String(error)}`);
   }
-  const [id, session, token] = decoded as [string, string, string];
-  return { kind: "ok", value: { href, id, session, token } };
+  // [LAW:parse-dont-validate] Each field read is the proof it is there.
+  const [id, renderer, session, token, ...more] = fields;
+  if (
+    id === undefined ||
+    renderer === undefined ||
+    session === undefined ||
+    token === undefined ||
+    more.length > 0
+  )
+    return failed(
+      `the link's tail holds ${fields.length} fields, not a daemon's id, a renderer, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`,
+    );
+  return { kind: "ok", value: { href, id, renderer, session, token } };
 }

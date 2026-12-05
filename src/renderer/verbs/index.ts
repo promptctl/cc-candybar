@@ -171,7 +171,12 @@ import type {
   DeclaredSources,
   SessionContext,
 } from "../../renderer-interface/request-context";
-import { headOf, type ActionDecl, type SlashAction } from "../../config/action";
+import {
+  headOf,
+  runDeclared,
+  type ActionDecl,
+  type SlashAction,
+} from "../../config/action";
 import type { RenderOrigin } from "../../config-hint";
 import { tmuxPaneOf } from "../../tmux-hint";
 import {
@@ -1555,8 +1560,10 @@ const slash: VerbHandler = (args, ctx) => {
 // [LAW:effects-at-boundaries] Supply the program the clicked link carries of
 // the draw's evaluation and the declaration's source context. The host owns
 // the launch.
+// [LAW:one-source-of-truth] The declaration the draw evaluated is the one
+// whose directory and refreshes the run takes, or nothing runs.
 function runOf(
-  { action, launch }: Extract<ClickStep, { kind: "run" }>,
+  { action, declared, launch }: Extract<ClickStep, { kind: "run" }>,
   ctx: ClickContext,
 ): Extract<ActRequest, { kind: "run" }> {
   const sid = ctx.session;
@@ -1568,6 +1575,10 @@ function runOf(
       `"${action}" is not a run action this session's config declares`,
     );
   }
+  if (runDeclared(decl) !== declared)
+    throw new BadVerbArgs(
+      `"${action}" has been edited since this link was drawn, so it runs nothing: its link on the bar as drawn now runs it`,
+    );
   const sources = ctx.sourcesFor(origin);
   return {
     kind: "run",

@@ -816,18 +816,20 @@ test("the named renderer receives its pane control and earlier statusline run", 
   );
   expect(log).toMatch(/click .*sid=named-click.*renderer=worktree/);
 
-  // A new frame can move the session to another renderer. A click follows
-  // the session, and the renderer it now reaches reads the link another
-  // build drew and runs what it carries.
+  // A new frame can move the session to another renderer. The earlier link
+  // still goes to the renderer that drew it, the one build that surely reads
+  // it, and runs what it carries.
   await draw(worktreeSession, "moved value", false);
   fs.rmSync(record);
   await click(daemon.sockPath, oldLink);
   await eventually(
     () =>
       fs.existsSync(record) && fs.readFileSync(record, "utf8") === expected,
-    "the earlier worktree run, read by the renderer the session moved to",
+    "the earlier worktree run, read by the renderer that drew it",
   );
-  expect(
-    fs.readFileSync(path.join(daemon.stateDir, "daemon.log"), "utf8"),
-  ).toMatch(new RegExp(`click .*sid=named-click.*renderer=${MAIN_RENDERER}`));
+  const clicks = fs
+    .readFileSync(path.join(daemon.stateDir, "daemon.log"), "utf8")
+    .split("\n")
+    .filter((line) => /click .*sid=named-click/.test(line));
+  expect(clicks.at(-1)).toMatch(/renderer=worktree/);
 });

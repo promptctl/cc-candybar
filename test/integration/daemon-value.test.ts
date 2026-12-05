@@ -177,7 +177,10 @@ describe("the daemon is a value", () => {
       linkKeyFile(daemonPaths(hostNow()).state),
     )();
     if (key.kind === "failed") throw new Error(key.reason);
-    return tailedLink(linkTailOf(key.value), sessionIdOf(session))(link);
+    return tailedLink(
+      { ...linkTailOf(key.value), renderer: MAIN_RENDERER },
+      sessionIdOf(session),
+    )(link);
   };
 
   const construct = (
@@ -301,12 +304,14 @@ describe("the daemon is a value", () => {
     ]);
     expect(boots).toMatchObject([
       {
-        // The tail its bar links end with: the daemon's own key's.
+        // The tail its bar links end with: the daemon's own key's, and
+        // the renderer's own name.
         links: {
           kind: "ok",
-          value: linkTailOf(
-            readFileSync(linkKeyFile(daemonPaths(host).state)),
-          ),
+          value: {
+            ...linkTailOf(readFileSync(linkKeyFile(daemonPaths(host).state))),
+            renderer: MAIN_RENDERER,
+          },
         },
         locations: {
           home: root,

@@ -574,8 +574,8 @@ describe("a subscriber", () => {
     expect(settled).toEqual([[pushed, true]]);
   });
 
-  test("of a lane the frame was drawn without is sent nothing, and the frame is declined", () => {
-    const { feeds, took, settled } = rig();
+  test("of a lane the frame was drawn without is sent nothing, and the frame is declined, saying so", () => {
+    const { feeds, took, settled, logged } = rig();
     const statusline = subscriber("statusline");
     feeds.subscribe(S, statusline.sub);
     const pushed: PushedFrame = {
@@ -589,6 +589,9 @@ describe("a subscriber", () => {
     took([pushed]);
     expect(statusline.sent).toEqual([]);
     expect(settled).toEqual([[pushed, false]]);
+    expect(logged).toContainEqual(
+      expect.stringMatching(/^info feed sid=.* declined lane=statusline no-answer$/),
+    );
   });
 
   test("a failed draw uses the same refusal bytes in both lanes", () => {

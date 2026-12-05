@@ -16,7 +16,7 @@ import type { Runs } from "./runs.js";
 import type { SourceRuns } from "./source-runs.js";
 import type { RuntimeStats } from "./stats";
 import type { RetiredTmuxStatus } from "./retired-tmux-status.js";
-import type { SessionId } from "./foundations/session-id.js";
+import type { RendererName } from "./foundations/renderer-name.js";
 import type { RequestId } from "../renderer-interface/interface.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
 import type { RendererHost } from "./renderer-host.js";
@@ -69,8 +69,9 @@ export interface DaemonParts {
     readonly renderer: RendererHost;
     readonly process: RendererProcessState;
   }>;
-  // The renderer that takes a click on the session's links (src/daemon/daemon.ts).
-  readonly rendererForClick: (session: SessionId) => RendererHost;
+  // The renderer that drew a clicked link, which takes its click, or why none
+  // can (src/daemon/daemon.ts).
+  readonly rendererForClick: (renderer: RendererName) => Asked<RendererHost>;
   readonly rendererFor?: (
     request: CheckedRenderRequest,
     environment: SessionEnvironment,

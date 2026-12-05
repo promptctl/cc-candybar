@@ -587,12 +587,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   );
   const renderers = new Map<RendererName, RendererRuntime>();
   // [LAW:one-source-of-truth] A session's accepted render request selects
-  // the renderer that receives its subsequent world state, viewer inputs and
-  // clicks. A session no request has bound since the daemon started (it
-  // restarted, or the session retired) is the primary's: its bar was most
-  // likely drawn by it, and a link the primary cannot read lands on that
-  // session's bar as the click's error. Refusing instead would leave every
-  // link of an idle session dead after a restart until its next event.
+  // the renderer that receives its subsequent world state and viewer inputs.
+  // A session no request has bound since the daemon started (it restarted,
+  // or the session retired) is the primary's. A click is not routed here: its
+  // link names the renderer that drew it, the one that can read it.
   const routes = new Map<
     SessionId,
     { readonly name: RendererName; readonly order: RequestId }
@@ -600,8 +598,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const nameOf = (session: SessionId): RendererName =>
     routes.get(session)?.name ?? inputs.rendererName;
   // [LAW:single-enforcer] The renderer serving a session, which hears its
-  // events and its clicks. A route names only a renderer already started, so
-  // one missing is a broken daemon, said where it happens.
+  // events. A route names only a renderer already started, so one missing is
+  // a broken daemon, said where it happens.
   const rendererOf = (session: SessionId): RendererHost => {
     const name = nameOf(session);
     const runtime = renderers.get(name);
@@ -1023,7 +1021,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       locations: locs,
       region: inputs.region,
       memoryLimitBytes,
-      links: linkTail(),
+      links: mapAsked(linkTail(), (tail) => ({ ...tail, renderer: name })),
     });
     const prepared = inputs.renderer({
       name,
@@ -1286,8 +1284,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     collector,
     renderer: primary.renderer,
     renderers: rendererStates,
-    // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: rendererOf,
+    // [LAW:single-enforcer] Only a render request binds or starts a bundle,
+    // so a click whose renderer has not started since the daemon did is
+    // refused, saying what starts it.
+    rendererForClick: (name) => {
+      const runtime = renderers.get(name);
+      return runtime === undefined
+        ? {
+            kind: "failed",
+            reason: `renderer ${name} drew this link and has not started since the daemon did: a statusline request of a session it draws starts it, and the links its bar then draws open`,
+          }
+        : { kind: "ok", value: runtime.renderer };
+    },
     rendererFor,
   };
 

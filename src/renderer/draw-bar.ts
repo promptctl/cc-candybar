@@ -194,20 +194,18 @@ export function renderFrame(
     // write is this draw's failure and owes no receipt. [LAW:one-source-of-truth]
     // Every lane someone subscribes in is sent the draw, drawing or not (a
     // window that only measures still reads its rows); `following` says only
-    // which of them draw the bar. [LAW:carrying-cost] The bar and the handoff
-    // are each placed once, however many lanes are sent them.
+    // which of them draw the bar. [LAW:carrying-cost] Each frame a subscribed
+    // lane reads is placed once, however many lanes read it, and a frame no
+    // lane reads is not placed.
     const tailed = parts.tailed(sessionId);
-    const placedBar = placedFrame(bar, tailed);
-    const placed = {
-      resp: placedBar,
-      statusline:
-        statusline === bar ? placedBar : placedFrame(statusline, tailed),
-    };
+    const placed = new Map<Frame, Frame<string>>();
     const answers = Object.fromEntries(
-      LANE_NAMES.filter((lane) => feeds[lane].subscribers > 0).map((lane) => [
-        lane,
-        encodedAnswer(answerOf(placed, lane), LANES[lane].encoding),
-      ]),
+      LANE_NAMES.filter((lane) => feeds[lane].subscribers > 0).map((lane) => {
+        const frame = answerOf({ resp: bar, statusline }, lane);
+        const ready = placed.get(frame) ?? placedFrame(frame, tailed);
+        placed.set(frame, ready);
+        return [lane, encodedAnswer(ready, LANES[lane].encoding)];
+      }),
     );
     const receipt = prepare({
       candidate,

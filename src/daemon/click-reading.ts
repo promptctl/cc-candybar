@@ -1,7 +1,6 @@
 // [LAW:single-enforcer] The URL handler and CLI enter through the same check
 // of a link's tail before a click reaches a renderer. The host reads nothing
-// of the link's grammar: the renderer of the session it was drawn for decides
-// what it means.
+// of the link's grammar: the renderer that drew it decides what it means.
 
 import { timingSafeEqual } from "node:crypto";
 import {
@@ -12,13 +11,19 @@ import {
 } from "../click/link-tail.js";
 import { isBarLink, URL_SCHEME } from "../click/wire.js";
 import type { Asked } from "../utils/outcome.js";
+import {
+  parsedRendererName,
+  type RendererName,
+} from "./foundations/renderer-name.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 
-// A link whose tail carried this daemon's token: its address, and the session
-// the tail names, which its click acts for. The token says a bar drew some
-// link, not this one, so what the address asks is its renderer's to check.
+// A link whose tail carried this daemon's token: its address, the renderer
+// that drew it, which reads its click, and the session the tail names, which
+// its click acts for. The token says a bar drew some link, not this one, so
+// what the address asks is its renderer's to check.
 export interface OpenedLink {
   readonly href: string;
+  readonly renderer: RendererName;
   readonly session: SessionId;
 }
 
@@ -48,10 +53,10 @@ export function parseClick(url: string, own: Asked<LinkTail>): ReadClick {
     : { kind: "link", ...opened.value };
 }
 
-// [LAW:parse-dont-validate] The address a bar link carries and the session
-// its tail names, or why it is refused: no tail, a tail of another shape,
-// another daemon's id, a token that is not this daemon's, or no session.
-// Never throws, so a refusal is the click's to say.
+// [LAW:parse-dont-validate] The address a bar link carries and the renderer
+// and session its tail names, or why it is refused: no tail, a tail of another
+// shape, another daemon's id, a token that is not this daemon's, no renderer
+// or no session. Never throws, so a refusal is the click's to say.
 export function openLink(link: string, own: LinkTail): Asked<OpenedLink> {
   const failed = (reason: string): Asked<OpenedLink> => ({
     kind: "failed",
@@ -59,7 +64,7 @@ export function openLink(link: string, own: LinkTail): Asked<OpenedLink> {
   });
   const read = readLinkTail(link);
   if (read.kind === "failed") return read;
-  const { href, id, session, token } = read.value;
+  const { href, id, renderer, session, token } = read.value;
   if (!isLinkKeyId(id))
     return failed(
       "the link's tail does not begin with the id of the daemon that drew it: it was changed after the bar drew it",
@@ -76,8 +81,13 @@ export function openLink(link: string, own: LinkTail): Asked<OpenedLink> {
     return failed(
       "the link does not carry this daemon's token: the bar did not draw it",
     );
+  const drawer = parsedRendererName(renderer);
+  if (drawer === null)
+    return failed(
+      `the link's tail names ${JSON.stringify(renderer)}, which is no renderer: it was changed after the bar drew it`,
+    );
   const parsed = parseSessionId(session);
   return parsed.ok
-    ? { kind: "ok", value: { href, session: parsed.id } }
+    ? { kind: "ok", value: { href, renderer: drawer, session: parsed.id } }
     : failed(`the link's session ${parsed.problem}`);
 }

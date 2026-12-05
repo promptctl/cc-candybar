@@ -4,7 +4,7 @@ import {
   VERB_RUN,
   VERB_REPO_CONFIG,
   type Effect,
-  type EvaluatedRun,
+  type Launch,
 } from "../click/wire.js";
 import type { GestureName } from "../click/gesture.js";
 import type { RepoAnswer } from "../config/loader/repo-gate.js";
@@ -13,7 +13,8 @@ export interface DrawnRun {
   readonly kind: "run";
   readonly session: SessionId;
   readonly action: string;
-  readonly evaluated: EvaluatedRun;
+  readonly declared: string;
+  readonly launch: Launch;
 }
 
 export type DrawnEffect =
@@ -96,7 +97,9 @@ export function hrefOfDrawnLink(link: DrawnLink): string {
 
 function emitted(effect: DrawnEffect): Effect {
   if ("verb" in effect) return effect;
-  const { session, action } = effect;
-  const evaluated = JSON.stringify(effect.evaluated);
-  return { verb: VERB_RUN, args: [session, action, evaluated] };
+  const { session, action, declared, launch } = effect;
+  return {
+    verb: VERB_RUN,
+    args: [session, action, declared, JSON.stringify(launch)],
+  };
 }

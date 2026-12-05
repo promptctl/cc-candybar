@@ -168,8 +168,8 @@ export function clickParts(
           : heardContextOf(live),
     },
     linkTail: () => ({ kind: "ok", value: TEST_LINK_TAIL }),
-    // The one renderer serves every session a click names.
-    rendererForClick: () => renderer,
+    // The one renderer drew every link a click opens.
+    rendererForClick: () => ({ kind: "ok", value: renderer }),
     menuIdle,
     park: () => {
       const open = held.hold();

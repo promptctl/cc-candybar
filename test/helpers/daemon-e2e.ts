@@ -19,12 +19,9 @@ import type { ClientHints } from "../../src/daemon/foundations/protocol";
 import type { TmuxHint } from "../../src/tmux-hint";
 import { composeBar, textOf, type Frame } from "../../src/render/frame";
 import type { ClaudeHookData } from "../../src/utils/claude";
-import {
-  linkKeyFile,
-  linkKeyFromFile,
-  linkTailOf,
-} from "../../src/daemon/link-key";
+import { linkKeyFile, linkKeyFromFile } from "../../src/daemon/link-key";
 import { tailedLink, untailedLink } from "../../src/click/link-tail";
+import { rendererTailOf } from "./link-tail";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { landsAt } from "./click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -208,7 +205,7 @@ export function drawnLink(
     linkKeyFile(path.dirname(endpointOf(target).log)),
   )();
   if (key.kind === "failed") throw new Error(key.reason);
-  return tailedLink(linkTailOf(key.value), sessionIdOf(session))(
+  return tailedLink(rendererTailOf(key.value), sessionIdOf(session))(
     untailedLink(link),
   );
 }

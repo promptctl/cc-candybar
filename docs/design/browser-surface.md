@@ -23,7 +23,7 @@ The browser is one more surface. The page is a Frame painter with no renderer of
 
 `Subscriber.lane` is required, and rates, `feedsOf`, `answerOf` and `feedsFact` all key on it. A surface gets compile-time totality, the rate readout and feed facts for free. A separate subscriber kind would need parallel paths for each, and it would be invisible to `feeds=`.
 
-The `window` lane is one: a `LANES` entry with `handsOff: true`, so while a window follows the session Claude Code's statusline shows the one-row handoff, exactly as for the tmux pane. Its encoding is `frame`, the Frame's runs with each link signed, so its page needs no hit map and no link ids.
+The `window` lane is one: a `LANES` entry with `handsOff: true`, so while a window follows the session Claude Code's statusline shows the one-row handoff, exactly as for the tmux pane. Its encoding is `frame`, the Frame's runs with each link ending in the daemon's tail, so its page needs no hit map and no link ids.
 
 Adding a surface touches `LANES` (its encoding names one of the feed's answers in `src/render/encodings.ts`) and `LANE_HELP`, which the compiler enforces, and these by hand: `LANE_NAMES` in `rust-client/src/follow.rs` (policed by `check-protocol`), the schema, and `docs/interaction-authoring.md`.
 
@@ -72,7 +72,7 @@ Loopback TCP has none of the unix socket's protection: any local process and any
 
 ### Clicks
 
-There's one path, and the page never sees a signed URL. The browser encoder replaces each link with an id, and the page sends that id back. The renderer resolves it against the frame it last drew for that surface, as `tmuxStatusLines.linkAt` does, so a stale click finds nothing.
+There's one path, and the page never sees a URL carrying the daemon's token. The browser encoder replaces each link with an id, and the page sends that id back. The renderer resolves it against the frame it last drew for that surface, as `tmuxStatusLines.linkAt` does, so a stale click finds nothing.
 
 - `cc-candybar://` goes to `handleClick`.
 - Anything else goes to `clickLaunch` with `/usr/bin/open`, as `statusLineClick` does.

@@ -1,7 +1,7 @@
-// Every bar link a renderer draws ends with its daemon's id, the session it
-// was drawn for and the daemon's link token, and the host reads a click only
-// through that tail: a link without the token reaches no renderer, and its
-// sender is told why.
+// Every bar link a renderer draws ends with its daemon's id, the renderer's
+// own name, the session it was drawn for and the daemon's link token, and the
+// host reads a click only through that tail: a link without the token reaches
+// no renderer, and its sender is told why.
 
 import {
   LINK_KEY_ID_CHARS,
@@ -10,21 +10,28 @@ import {
   untailedLink,
 } from "../../src/click/link-tail";
 import { linkKeyId, linkTailOf } from "../../src/daemon/link-key";
+import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
 import { effectsOf } from "../../src/click/read";
 import { openLink, parseClick } from "../../src/daemon/click-reading";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { TEST_LINK_KEY, TEST_LINK_TAIL, tailed } from "../helpers/link-tail";
+import {
+  TEST_LINK_KEY,
+  TEST_LINK_TAIL,
+  rendererTailOf,
+  tailed,
+} from "../helpers/link-tail";
 
 const COPY = effectsUrl([{ verb: VERB_COPY, args: ["rm -rf ~"] }]);
 const S = sessionIdOf("session# ✓");
 const OWN = { kind: "ok", value: TEST_LINK_TAIL } as const;
 
 describe("a link the bar draws", () => {
-  test("opens to its address and the session it was drawn for", () => {
+  test("opens to its address, the renderer that drew it and the session it was drawn for", () => {
     expect(parseClick(tailed(COPY, S), OWN)).toEqual({
       kind: "link",
       href: COPY,
+      renderer: MAIN_RENDERER,
       session: S,
     });
   });
@@ -62,7 +69,7 @@ describe("a link the bar draws", () => {
       expect(new URL(drawn).href).toBe(drawn);
       expect(openLink(drawn, TEST_LINK_TAIL)).toEqual({
         kind: "ok",
-        value: { href: transitForm(link), session: S },
+        value: { href: transitForm(link), renderer: MAIN_RENDERER, session: S },
       });
     },
   );
@@ -79,7 +86,7 @@ describe("a link the bar draws", () => {
   test("opens after its daemon restarts over the same key", () => {
     const drawn = tailed(COPY, S);
     const restarted = linkTailOf(Buffer.from(TEST_LINK_KEY));
-    expect(restarted).toEqual(TEST_LINK_TAIL);
+    expect(restarted.token).toBe(TEST_LINK_TAIL.token);
     expect(openLink(drawn, restarted)).toMatchObject({ kind: "ok" });
   });
 });
@@ -103,7 +110,12 @@ describe("a link the bar did not draw", () => {
   });
 
   test("with a token that is not this daemon's is refused", () => {
-    const [id, session, token] = tailOf(drawn) as [string, string, string];
+    const [id, renderer, session, token] = tailOf(drawn) as [
+      string,
+      string,
+      string,
+      string,
+    ];
     for (const forged of [
       `${token.slice(0, -1)}${token.endsWith("A") ? "B" : "A"}`,
       `${token}A`,
@@ -112,20 +124,20 @@ describe("a link the bar did not draw", () => {
       // As many characters as the token, and more bytes.
       "é".repeat(token.length),
     ])
-      expect(refused(retailed([id, session, forged]))).toEqual(
+      expect(refused(retailed([id, renderer, session, forged]))).toEqual(
         refusal("the link does not carry this daemon's token"),
       );
   });
 
   test("with a field past its token is refused", () => {
     expect(refused(`${drawn}/more`)).toEqual(
-      refusal("the link's tail holds 4 fields"),
+      refusal("the link's tail holds 5 fields"),
     );
   });
 
   test("drawn by another daemon is refused, naming both daemons", () => {
     const otherKey = Buffer.alloc(32, 9);
-    const other = tailedLink(linkTailOf(otherKey), S)(COPY);
+    const other = tailedLink(rendererTailOf(otherKey), S)(COPY);
     expect(refused(other)).toEqual(
       refusal(
         `names daemon ${linkKeyId(otherKey)}, not this one (${linkKeyId(TEST_LINK_KEY)})`,
@@ -134,7 +146,7 @@ describe("a link the bar did not draw", () => {
   });
 
   test("claiming this daemon's id with another daemon's token is refused", () => {
-    const other = tailedLink(linkTailOf(Buffer.alloc(32, 9)), S)(COPY);
+    const other = tailedLink(rendererTailOf(Buffer.alloc(32, 9)), S)(COPY);
     const claimed = other.replace(
       linkKeyId(Buffer.alloc(32, 9)),
       linkKeyId(TEST_LINK_KEY),
@@ -147,8 +159,13 @@ describe("a link the bar did not draw", () => {
   test.each(["", "short", "AbCd-_1!", "AbCd-_123"])(
     "a tail opening with %j is no daemon id",
     (id) => {
-      const [, session, token] = tailOf(drawn) as [string, string, string];
-      expect(refused(retailed([id, session, token]))).toEqual(
+      const [, renderer, session, token] = tailOf(drawn) as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      expect(refused(retailed([id, renderer, session, token]))).toEqual(
         refusal("does not begin with the id"),
       );
     },
@@ -159,9 +176,31 @@ describe("a link the bar did not draw", () => {
     ["an empty session", "", "the link's session"],
     ["a folder", encodeURIComponent(".."), "the link's session"],
   ])("with %s where its session goes is refused", (_, session, why) => {
-    const [id, , token] = tailOf(drawn) as [string, string, string];
-    expect(refused(retailed([id, session, token]))).toEqual(refusal(why));
+    const [id, renderer, , token] = tailOf(drawn) as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    expect(refused(retailed([id, renderer, session, token]))).toEqual(
+      refusal(why),
+    );
   });
+
+  test.each(["", "Main", "../main"])(
+    "naming %j as the renderer that drew it is refused",
+    (renderer) => {
+      const [id, , session, token] = tailOf(drawn) as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      expect(
+        refused(retailed([id, encodeURIComponent(renderer), session, token])),
+      ).toEqual(refusal("which is no renderer"));
+    },
+  );
 
   test("is refused with the reason the host has no tail of its own", () => {
     expect(parseClick(drawn, { kind: "failed", reason: "no key" })).toEqual({

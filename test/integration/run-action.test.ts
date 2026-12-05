@@ -50,10 +50,12 @@ import {
 import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
 import { tailedLink, type LinkTail } from "../../src/click/link-tail";
+import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { runDeclared, type RunAction } from "../../src/config/action";
 import { parseClick } from "../../src/daemon/click-reading";
 import { linkKeyFromFile, linkTailOf } from "../../src/daemon/link-key";
 import type { Asked } from "../../src/utils/outcome";
-import { effectsUrl, VERB_RUN, type EvaluatedRun } from "../../src/click/wire";
+import { effectsUrl, VERB_RUN, type Launch } from "../../src/click/wire";
 import type { VerbContext } from "../../src/renderer/verbs";
 import {
   sessionIdOf,
@@ -385,15 +387,16 @@ function runLink(links: readonly string[], action: string) {
     );
   if (found === undefined)
     throw new Error(`no run link for ${action} in ${JSON.stringify(links)}`);
-  const [sid, name, evaluated] = found.effects.find(
+  const [sid, name, declared, launch] = found.effects.find(
     (e) => e.verb === VERB_RUN,
-  )!.args as [string, string, string];
+  )!.args as [string, string, string, string];
   return {
     url: found.url,
     sid,
     name,
-    evaluated,
-    drawn: JSON.parse(evaluated) as EvaluatedRun,
+    declared,
+    launch,
+    drawn: JSON.parse(launch) as Launch,
   };
 }
 
@@ -605,9 +608,13 @@ describe("a run link", () => {
     const link = runLink(links, "plugins.p.go");
     expect(link.sid).toBe(SID);
     expect(link.drawn).toEqual({
-      run: ["./write.sh", SID],
+      program: "./write.sh",
+      args: [SID],
       env: { HOME_VALUE: "/h/other" },
     });
+    expect(link.declared).toBe(
+      runDeclared(view.state.config.actions[link.name] as RunAction),
+    );
   });
 
   test("a run bound by a computed name draws with the value of a source only its env reads", async () => {
@@ -632,8 +639,15 @@ describe("a click on a run link", () => {
   }
 
   // A run link spelled with these fields.
-  const relink = (l: { sid: string; name: string; evaluated: string }) =>
-    effectsUrl([{ verb: VERB_RUN, args: [l.sid, l.name, l.evaluated] }]);
+  const relink = (l: {
+    sid: string;
+    name: string;
+    declared: string;
+    launch: string;
+  }) =>
+    effectsUrl([
+      { verb: VERB_RUN, args: [l.sid, l.name, l.declared, l.launch] },
+    ]);
 
   test("a link naming a session that has never rendered is refused, and nothing runs", async () => {
     const r = rig();
@@ -660,15 +674,39 @@ describe("a click on a run link", () => {
   test("a link whose evaluation names no program is refused, saying why, and nothing runs", async () => {
     const r = rig();
     const { view, link } = await drawnLink(r);
-    for (const [evaluated, why] of [
+    for (const [launch, why] of [
       ["{", "what the link carries is not JSON"],
-      [JSON.stringify({ run: [1], env: {} }), "malformed arguments or environment"],
-      [JSON.stringify({ run: [], env: {} }), "the program evaluated to nothing"],
+      [
+        JSON.stringify({ program: 1, args: [], env: {} }),
+        "malformed program, arguments or environment",
+      ],
+      [
+        JSON.stringify({ program: "", args: [], env: {} }),
+        "the program evaluated to nothing",
+      ],
     ] as const) {
       await expect(
-        clickUrl(relink({ ...link, evaluated }), clickContext(r, view)),
+        clickUrl(relink({ ...link, launch }), clickContext(r, view)),
       ).rejects.toThrow(`run: plugins.p.go: ${why}`);
     }
+    expect(r.runs.stats()).toMatchObject({ started: 0 });
+  });
+
+  test("a link drawn before its action was edited is refused, and nothing runs", async () => {
+    const r = rig();
+    const { view, link } = await drawnLink(r);
+    const { config: drawnUnder } = view.state;
+    const decl = drawnUnder.actions[link.name] as RunAction;
+    const edited = {
+      ...drawnUnder,
+      actions: {
+        ...drawnUnder.actions,
+        [link.name]: { ...decl, run: ["./other.sh", ...decl.run.slice(1)] },
+      },
+    } as typeof drawnUnder;
+    await expect(
+      clickUrl(link.url, clickContext(r, view, { configFor: () => edited })),
+    ).rejects.toThrow(`"${link.name}" has been edited since this link was drawn`);
     expect(r.runs.stats()).toMatchObject({ started: 0 });
   });
 
@@ -1010,6 +1048,9 @@ describe("the link key", () => {
     if (tail.kind === "failed") throw new Error(tail.reason);
     return tail.value;
   };
+  // What the main renderer of a daemon over `key` ends a bar link with.
+  const drawnOver = (key: () => Asked<Buffer>) =>
+    tailedLink({ ...tailOf(key), renderer: MAIN_RENDERER }, SID);
 
   test("is made once, 32 bytes readable by this user alone, and the same key across restarts", () => {
     const file = path.join(dir, "state", "link.key");
@@ -1073,17 +1114,18 @@ describe("the link key", () => {
     const own = tailOver(key);
     const why = `link key ${file} holds 5 bytes, not 32`;
     expect(
-      parseClick("cc-candybar://copy/x#AAAAAAAA/s/AAAAAAAAAAAAAAAA", own()),
+      parseClick("cc-candybar://copy/x#AAAAAAAA/main/s/AAAAAAAAAAAAAAAA", own()),
     ).toEqual({
       kind: "refused",
       problem: expect.stringContaining(why),
       link: "cc-candybar://copy/x",
     });
     fs.rmSync(file);
-    const drawn = tailedLink(tailOf(key), SID)("cc-candybar://copy/x");
+    const drawn = drawnOver(key)("cc-candybar://copy/x");
     expect(parseClick(drawn, own())).toEqual({
       kind: "link",
       href: "cc-candybar://copy/x",
+      renderer: MAIN_RENDERER,
       session: SID,
     });
   });
@@ -1093,12 +1135,13 @@ describe("the link key", () => {
     const file = path.join(dir, "state", "link.key");
     const key = linkKeyFromFile(file);
     const own = tailOver(key);
-    const drawn = tailedLink(tailOf(key), SID)("cc-candybar://copy/x");
+    const drawn = drawnOver(key)("cc-candybar://copy/x");
     fs.rmSync(file);
     fs.writeFileSync(file, Buffer.alloc(32, 3));
     expect(parseClick(drawn, own())).toEqual({
       kind: "link",
       href: "cc-candybar://copy/x",
+      renderer: MAIN_RENDERER,
       session: SID,
     });
   });

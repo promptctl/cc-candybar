@@ -9,15 +9,16 @@ import {
   type Reply,
 } from "../../src/daemon/reply";
 import type { DaemonParts } from "../../src/daemon/daemon-parts";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import {
-  sessionIdOf,
-  type SessionId,
-} from "../../src/daemon/foundations/session-id";
+  MAIN_RENDERER,
+  rendererNameOf,
+  type RendererName,
+} from "../../src/daemon/foundations/renderer-name";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { RuntimeStats } from "../../src/daemon/stats";
 import { rendererHost } from "../../src/daemon/renderer-host";
 import { tailedLink } from "../../src/click/link-tail";
-import { linkKeyId, linkTailOf } from "../../src/daemon/link-key";
+import { linkKeyId } from "../../src/daemon/link-key";
 import type {
   EventInput,
   RendererOutput,
@@ -38,7 +39,12 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { clickParts } from "../helpers/click-parts";
 import type { LaunchResult } from "../../src/proc/launcher";
 import { testVerbContext, actingWorld } from "../helpers/click";
-import { TEST_LINK_KEY, TEST_LINK_TAIL, tailed } from "../helpers/link-tail";
+import {
+  TEST_LINK_KEY,
+  TEST_LINK_TAIL,
+  rendererTailOf,
+  tailed,
+} from "../helpers/link-tail";
 import { responseOf } from "../helpers/reply-json";
 import { eventRenderer, hostHeld, NO_ACTS } from "../helpers/renderers";
 import { lostBecause } from "../../src/daemon/foundations/delivery";
@@ -177,10 +183,10 @@ test("a click bench's link is refused for its verb by the renderer, on an event 
 });
 
 // A renderer that hears every input it is handed and answers each with
-// nothing: what reaches a session's renderer, and what never does.
+// nothing: what reaches the renderer a link names, and what never does.
 function hearingRenderer() {
   const heard: EventInput[] = [];
-  const asked: SessionId[] = [];
+  const asked: RendererName[] = [];
   const quiet: RendererOutput = {
     kind: "answered",
     record: [],
@@ -219,14 +225,15 @@ function hearingRenderer() {
   return {
     heard,
     asked,
-    route: (session: SessionId) => {
-      asked.push(session);
-      return renderer;
+    // Every renderer a click was handed to, by the name its link's tail gives.
+    route: (name: RendererName) => {
+      asked.push(name);
+      return { kind: "ok", value: renderer } as const;
     },
   };
 }
 
-describe("a session's renderer", () => {
+describe("the renderer that drew a link", () => {
   const renderer = hearingRenderer();
   beforeEach(() => {
     renderer.heard.length = 0;
@@ -234,18 +241,46 @@ describe("a session's renderer", () => {
   });
 
   // [LAW:single-enforcer] Link grammar is the renderer's alone: a link no
-  // code in the host has heard of reaches the renderer of the session it was
-  // drawn for, whole.
+  // code in the host has heard of reaches the renderer that drew it, whole.
   test("hears a click on a link whose grammar no code knows, with the session it was drawn for", async () => {
     const h = host(undefined, undefined, renderer.route);
     const href = "cc-candybar://never-heard-of/x%2Fy";
     const answered = await h.frame(tailed(href, S));
     expect(toldAtOnce(answered)).toEqual({ ok: true, output: "" });
     await answered.told.land();
-    expect(renderer.asked).toEqual([S]);
+    expect(renderer.asked).toEqual([MAIN_RENDERER]);
     expect(renderer.heard.map(({ event }) => event)).toEqual([
       expect.objectContaining({ kind: "click", link: href, session: S }),
     ]);
+  });
+
+  test("is the one the link's tail names, whichever renderer serves its session now", async () => {
+    const h = host(undefined, undefined, renderer.route);
+    const worktree = rendererNameOf("worktree");
+    const answered = await h.frame(
+      tailedLink({ ...TEST_LINK_TAIL, renderer: worktree }, S)(
+        "cc-candybar://never-heard-of/x",
+      ),
+    );
+    expect(toldAtOnce(answered)).toEqual({ ok: true, output: "" });
+    await answered.told.land();
+    expect(renderer.asked).toEqual([worktree]);
+  });
+
+  test("not started since the daemon was refuses the link at once, saying why, and no renderer hears it", async () => {
+    const h = host(undefined, undefined, () => ({
+      kind: "failed",
+      reason: "renderer worktree drew this link and has not started",
+    }));
+    const answered = await h.frame(tailed("cc-candybar://never-heard-of/x", S));
+    expect(toldAtOnce(answered)).toMatchObject({
+      ok: false,
+      code: "BAD_REQUEST",
+      error: expect.stringContaining("has not started"),
+    });
+    await answered.told.land();
+    expect(h.events).toEqual([expect.stringContaining("outcome=bad-request")]);
+    expect(renderer.heard).toEqual([]);
   });
 
   test.each([
@@ -260,7 +295,7 @@ describe("a session's renderer", () => {
     [
       "another daemon's id",
       () =>
-        tailedLink(linkTailOf(Buffer.alloc(32, 9)), S)(
+        tailedLink(rendererTailOf(Buffer.alloc(32, 9)), S)(
           "cc-candybar://never-heard-of/x",
         ),
     ],

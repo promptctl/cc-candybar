@@ -31,6 +31,7 @@ import { toString as varToString } from "../var-system/types.js";
 import { buildScope } from "../template-engine/scope.js";
 import {
   bindsTemplateValue,
+  runDeclared,
   type ResolvedActionDecl,
 } from "../config/action.js";
 import {
@@ -288,11 +289,13 @@ type CompiledActionShape =
   // [LAW:one-source-of-truth] A `run`: its program, arguments and environment
   // values pre-parsed, evaluated by the draw into its link, so the click runs
   // what the bar drew. It carries its own name, which the click looks the
-  // declaration up by.
+  // declaration up by, and which declaration it is (`runDeclared`).
   | {
       readonly kind: "run";
       readonly name: string;
-      readonly argv: ReadonlyArray<Template<RichText>>;
+      readonly declared: string;
+      readonly program: Template<RichText>;
+      readonly args: ReadonlyArray<Template<RichText>>;
       readonly env: ReadonlyArray<
         readonly [name: string, value: Template<RichText>]
       >;
@@ -680,10 +683,13 @@ function compileAction(
   }
   if ("slash" in action) return { kind: "slash", line: action.slash };
   if ("run" in action) {
+    const [program, ...args] = action.run;
     return {
       kind: "run",
       name,
-      argv: action.run.map((item) => parseActionTemplate(parse, item, name)),
+      declared: runDeclared(action),
+      program: parseActionTemplate(parse, program, name),
+      args: args.map((item) => parseActionTemplate(parse, item, name)),
       env: Object.entries(action.env).map(
         ([variable, value]) =>
           [variable, parseActionTemplate(parse, value, name)] as const,
@@ -1094,13 +1100,14 @@ export function realize(
         active: false,
       };
     // [LAW:one-source-of-truth] The one evaluation of a run: here, in the
-    // draw, as copy's text is. Its click runs it only while a frame the
-    // renderer delivered drew it (src/render/drawn-link.ts).
+    // draw, as copy's text is. Its click runs it while the action is still
+    // the declaration it was evaluated from.
     // Never "active": a run is a one-shot trigger.
     case "run": {
       const scope = buildScope(store);
-      const evaluated = {
-        run: c.argv.map((item) => evalTemplate(item, scope)),
+      const launch = {
+        program: evalTemplate(c.program, scope),
+        args: c.args.map((item) => evalTemplate(item, scope)),
         env: Object.fromEntries(
           c.env.map(([variable, value]) => [
             variable,
@@ -1114,7 +1121,8 @@ export function realize(
             kind: "run",
             session: sessionId,
             action: c.name,
-            evaluated,
+            declared: c.declared,
+            launch,
           },
         ],
         active: false,

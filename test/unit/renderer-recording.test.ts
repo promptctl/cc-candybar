@@ -2,6 +2,7 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import {
+  RECORDED_LINK_TOKEN,
   RendererRecording,
   RendererRecordings,
 } from "../../src/daemon/renderer-recording";
@@ -29,6 +30,14 @@ const boot: RendererBoot = {
   region: SAMPLE_REGION,
   memoryLimitBytes: byteCountOf(1024),
   links: { kind: "ok", value: TEST_LINK_TAIL },
+};
+// The boot as a recording holds it: its link token is not the daemon's.
+const recordedBoot: RendererBoot = {
+  ...boot,
+  links: {
+    kind: "ok",
+    value: { ...TEST_LINK_TAIL, token: RECORDED_LINK_TOKEN },
+  },
 };
 const input: EventInput = {
   kind: "event",
@@ -98,7 +107,7 @@ test("each generation publishes its construction and completed inputs from send 
   expect(lines.map((line) => JSON.parse(line))).toEqual([
     expect.objectContaining({
       kind: "boot",
-      input: boot,
+      input: recordedBoot,
       result: { kind: "built" },
     }),
     {
@@ -110,6 +119,27 @@ test("each generation publishes its construction and completed inputs from send 
   ]);
   expect(file.publish).toHaveBeenCalledTimes(1);
   expect(queries).toEqual(["due"]);
+});
+
+// A recording is shared, and the daemon's link token in it would let whoever
+// holds it write a link the daemon opens. A replay boots with the stand-in,
+// so the links it draws end as the recorded answers' do.
+test("a recording holds no link token: not in its boot, and not in a link an answer ends with", async () => {
+  const { capture, lines } = recording();
+  capture.constructed(boot, { kind: "built" });
+  const tailed = `cc-candybar://copy/x#${TEST_LINK_TAIL.id}/main/s/${TEST_LINK_TAIL.token}`;
+  await capture.turn(input, async () => ({
+    ...output,
+    record: [["link", tailed]],
+  }));
+  await capture.finish();
+  expect(lines.join("")).not.toContain(TEST_LINK_TAIL.token);
+  expect(JSON.parse(lines[0]!)).toMatchObject({ input: recordedBoot });
+  expect(JSON.parse(lines[1]!)).toMatchObject({
+    output: {
+      record: [["link", tailed.replace(TEST_LINK_TAIL.token, RECORDED_LINK_TOKEN)]],
+    },
+  });
 });
 
 test("a failed write preserves a real renderer answer and stop reports why nothing was published", async () => {

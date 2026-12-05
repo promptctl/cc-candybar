@@ -408,10 +408,10 @@ export function mainRenderer(
         try {
           click = readClick(event, record);
         } catch (thrown) {
-          // [LAW:no-silent-failure] The host told the URL handler the link
-          // opened, so a link this renderer cannot read (one a renderer of
-          // another build drew) is its session's click error, on its bar as
-          // a step's failure is, and the turn's outcome.
+          // [LAW:no-silent-failure] The host admitted the click on its tail
+          // alone, so a link this renderer cannot read (an earlier build of
+          // it drew the link, or it was changed after) is its session's click
+          // error, on its bar as a step's failure is, and the turn's outcome.
           holdClickError(
             parts.sessionState,
             event.session,

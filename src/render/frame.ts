@@ -33,7 +33,8 @@ export type Attribute = Exclude<keyof Attributes, "underline">;
 // each: a hex for a drawn truecolor colour, else `color(n)`, so runs drawn alike
 // are one look and a standard colour stays the terminal's at truecolor too.
 // `attrs` holds only the attributes that are on. At depth `none` a run has no
-// look and keeps its link. The host turns drawn links into published hrefs.
+// look and keeps its link. The renderer places drawn links as the addresses
+// its client is sent (src/render/answer.ts).
 export interface Run<Link = DrawnLink> {
   readonly text: string;
   readonly fg?: string;

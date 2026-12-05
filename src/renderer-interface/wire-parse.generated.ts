@@ -4,7 +4,7 @@
 
 import type { SlashLine } from "../claude-input/slash-line.js";
 import type { Pointer } from "../click/gesture.js";
-import type { LinkTail } from "../click/link-tail.js";
+import type { RendererTail } from "../click/link-tail.js";
 import type { ClientHint } from "../client-hint.js";
 import type {
   ConfigTarget,
@@ -461,6 +461,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "relation",
   "removeSegment",
   "renderCache",
+  "renderer",
   "rendererTurns",
   "reply",
   "repo",
@@ -623,7 +624,7 @@ const C14 = new Set(["kind", "reason"]);
 const C15 = w.literal("failed");
 const C16 = new Set(["kind", "value"]);
 const C17 = w.literal("ok");
-const C18 = new Set(["id", "token"]);
+const C18 = new Set(["renderer", "id", "token"]);
 const C19 = new Set(["kind", "n", "input"]);
 const C20 = w.literal("input");
 const C21 = new Set(["kind", "event", "at", "tick"]);
@@ -1470,26 +1471,27 @@ function read_readonly_kind_failed_readonly_reason_str(v: unknown) {
     reason: w.field(o, "reason", w.string),
   };
 }
-function read_LinkTail(v: unknown): LinkTail {
+function read_RendererTail(v: unknown): RendererTail {
   const o = w.closedFields(v, C18);
   return {
+    renderer: w.field(o, "renderer", w.string),
     id: w.field(o, "id", w.string),
     token: w.field(o, "token", w.string),
   };
 }
-function read_readonly_kind_ok_readonly_value_LinkTail(v: unknown) {
+function read_readonly_kind_ok_readonly_value_Renderer(v: unknown) {
   const o = w.closedFields(v, C16);
   return {
     kind: w.field(o, "kind", C17),
-    value: w.field(o, "value", read_LinkTail),
+    value: w.field(o, "value", read_RendererTail),
   };
 }
-function read_Asked_LinkTail(v: unknown) {
+function read_Asked_RendererTail(v: unknown) {
   switch (w.tag(v, "kind")) {
     case "failed":
       return read_readonly_kind_failed_readonly_reason_str(v);
     case "ok":
-      return read_readonly_kind_ok_readonly_value_LinkTail(v);
+      return read_readonly_kind_ok_readonly_value_Renderer(v);
     default:
       return w.unknownTag(v, "kind");
   }
@@ -1502,7 +1504,7 @@ function read_RendererBoot(v: unknown): RendererBoot {
     locations: w.field(o, "locations", read_Locations_Grows),
     region: w.field(o, "region", read_RegionalSettings_Grows),
     memoryLimitBytes: w.field(o, "memoryLimitBytes", read_ByteCount),
-    links: w.field(o, "links", read_Asked_LinkTail),
+    links: w.field(o, "links", read_Asked_RendererTail),
   };
 }
 function read_readonly_kind_boot_readonly_boot_Rendere(v: unknown) {

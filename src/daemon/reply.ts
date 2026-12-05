@@ -1224,16 +1224,23 @@ function refusedClick(problem: string, url: unknown): RoutedClick {
   };
 }
 
-// [LAW:single-enforcer] Both entrances find the renderer of the session the
-// link names before they promise delivery.
+// [LAW:single-enforcer] Both entrances find the renderer that drew the link
+// before they promise delivery.
 function routeClick(
   parts: DaemonParts,
   read: ReadClick,
   actsOn: ActsOn,
 ): RoutedClick {
-  return read.kind === "refused"
-    ? { kind: "refused", failure: badRequest(read.problem), link: read.link }
-    : { ...read, target: parts.rendererForClick(read.session), actsOn };
+  if (read.kind === "refused")
+    return {
+      kind: "refused",
+      failure: badRequest(read.problem),
+      link: read.link,
+    };
+  const target = parts.rendererForClick(read.renderer);
+  return target.kind === "failed"
+    ? { kind: "refused", failure: badRequest(target.reason), link: read.href }
+    : { ...read, target: target.value, actsOn };
 }
 
 // [LAW:types-are-the-program] A refused click has an outcome already.
@@ -1255,9 +1262,9 @@ async function ranClick(
 }
 
 // [LAW:single-enforcer] A click that runs a verb is one turn of the renderer
-// serving the session its link was drawn for, which decides what it means and
-// acts on it (src/renderer/click.ts); the host holds that session as long as
-// the turn runs, and records the turn on the click's event.
+// that drew its link, which decides what it means and acts on it for the
+// session the link was drawn for (src/renderer/click.ts); the host holds that
+// session as long as the turn runs, and records the turn on the click's event.
 // [LAW:types-are-the-program] A turn that threw is the click's outcome by its
 // failure's kind, never by its message (`failureOf`): a bad argument (an
 // unknown verb, invalid arguments) is a bad request, anything else the

@@ -201,7 +201,7 @@ export const moduleOwnership = {
     named(
       "src/daemon/link-key",
       ["linkKeyFromFile"],
-      "A daemon is handed its link signer (production-adapters.ts).",
+      "A daemon is handed its link key (production-adapters.ts).",
       composition,
     ),
     named(

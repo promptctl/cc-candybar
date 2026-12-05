@@ -39,6 +39,7 @@ import {
   type LayerChoice,
   type LayerRole,
 } from "./layer-role.js";
+import { digestOf } from "../utils/plain.js";
 export type { OptionDomain } from "./option-domain.js";
 
 // [LAW:types-are-the-program] The top-level discriminator of an ActionDecl — the
@@ -339,6 +340,13 @@ export interface RunAction {
   // file and whose runs go in the user's home (the daemon's `locations`).
   readonly cwd: string | null;
 }
+
+// [LAW:one-source-of-truth] Which declaration a run link was drawn from: the
+// digest of every field that decides what the run does. The draw writes it
+// into the link and the click finds it again, so a link drawn before its
+// action was edited runs nothing rather than half of each.
+export const runDeclared = ({ run, env, refreshes, cwd }: RunAction): string =>
+  digestOf({ run, env, refreshes, cwd });
 
 export type SlashAction = Extract<ActionDecl, { readonly slash: string }>;
 

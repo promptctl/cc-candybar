@@ -17,7 +17,7 @@
 
 import type { SessionId } from "../daemon/foundations/session-id";
 import type { Asked } from "../utils/outcome";
-import type { LinkTail } from "../click/link-tail";
+import type { RendererTail } from "../click/link-tail";
 import type { Launch } from "../click/wire";
 import type { DrawnMotion } from "../render/drawn-motion";
 import {
@@ -64,9 +64,9 @@ export interface RendererBoot extends Grows {
   readonly locations: Locations & Grows;
   readonly region: RegionalSettings & Grows;
   readonly memoryLimitBytes: ByteCount;
-  // What every bar link the renderer draws ends with, or why the daemon has
-  // none: a draw with a bar link then fails saying why.
-  readonly links: Asked<LinkTail>;
+  // What every bar link the renderer draws ends with, its own name included,
+  // or why the daemon has none: a draw with a bar link then fails saying why.
+  readonly links: Asked<RendererTail>;
 }
 
 export type RendererConstruction = RendererDiagnostics &
