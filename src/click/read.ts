@@ -18,7 +18,7 @@ import {
   VERB_OPEN_VSCODE,
   SEGMENTED_VERBS,
 } from "./wire";
-import { unprovenLink } from "./link-signer";
+import { untailedLink } from "./link-tail";
 
 /** One link the bar drew: its visible text and its URL. */
 export interface DrawnLink {
@@ -64,12 +64,12 @@ function decodeArgs(verb: string, value: string): string[] {
   return [decodeURIComponent(value)];
 }
 
-// [LAW:no-silent-failure] A link a bar DREW, as the daemon splits it once it
-// has opened its signature. A reader of drawn links holds links the renderer
-// wrote, so one the daemon would refuse is a bug in the draw, thrown here
-// rather than carried as a refusal.
+// [LAW:no-silent-failure] A link a bar DREW, as its renderer splits it once
+// the daemon has checked its tail. A reader of drawn links holds links the
+// renderer wrote, so an address that does not parse is a bug in the draw,
+// thrown here rather than carried as a refusal.
 export function clickOf(url: string): { verb: string; value: string } {
-  const link = parseHandlerUrl(unprovenLink(url));
+  const link = parseHandlerUrl(untailedLink(url));
   if (!link.ok) throw new Error(link.problem);
   return { verb: link.verb, value: link.value };
 }

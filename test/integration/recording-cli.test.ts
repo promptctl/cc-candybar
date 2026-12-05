@@ -9,24 +9,19 @@ import type {
   RequestId,
 } from "../../src/renderer-interface/interface";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import type { WireFrame } from "../../src/render/frame";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import type { Instant, Tick } from "../../src/utils/instant";
 import { hostOf } from "../../scripts/lib/host";
 import { NO_TROUBLE } from "../helpers/renderers";
 
 const session = sessionIdOf("recording-fixture");
-const frame = (text: string): WireFrame => ({
-  depth: "truecolor",
-  motion: "still",
-  nextChange: null,
-  pending: [],
-  rows: [{ kind: "diagnostic", runs: [{ text }] }],
-});
+// An answer a renderer wrote for its client, saying `text`.
+const answerOf = (text: string): string =>
+  JSON.stringify({ ok: true, output: text });
 
-const present = frame("request");
-const bar = frame("bar");
-const handoff = frame("handoff");
+const present = answerOf("request");
+const statusline = answerOf("statusline lane");
+const pane = answerOf("pane lane");
 const input: EventInput = {
   kind: "event",
   event: { kind: "due" },
@@ -52,7 +47,9 @@ const output: RendererOutput = {
       request: 1 as RequestId,
       session,
       surface: "statusline",
-      frame: present,
+      answer: { kind: "ok", value: present },
+      motion: "still",
+      pending: [],
       awaiting: { kind: "settled", seq: 1 },
       trouble: NO_TROUBLE,
     },
@@ -60,7 +57,11 @@ const output: RendererOutput = {
   frames: [
     {
       session,
-      frame: { kind: "drawn", receipt: 2 as EffectId, bar, handoff },
+      frame: {
+        kind: "drawn",
+        receipt: 2 as EffectId,
+        answers: { statusline, pane },
+      },
     },
     { session, frame: { kind: "failed", message: "no draw" } },
   ],
@@ -87,7 +88,7 @@ async function fixture<T>(run: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
-test("replay delivers the verified frames and summary on separate streams", () =>
+test("replay delivers the verified answers, each as its client was sent it, and summary on separate streams", () =>
   fixture(async (dir) => {
     const file = path.join(dir, "finished.jsonl");
     await writeFile(file, "turn\r\nend\n");
@@ -106,9 +107,9 @@ test("replay delivers the verified frames and summary on separate streams", () =
         .split("\n")
         .map((line) => JSON.parse(line)),
     ).toEqual([
-      { session, surface: "statusline", frame: present },
-      { session, surface: "bar", frame: bar },
-      { session, surface: "statusline", frame: handoff },
+      { session, surface: "statusline", answer: present },
+      { session, lane: "statusline", answer: statusline },
+      { session, lane: "pane", answer: pane },
     ]);
   }));
 
@@ -177,8 +178,7 @@ test("frame export caps UTF-8 bytes and discards an accepted prefix", () =>
               frame: {
                 kind: "drawn",
                 receipt: 3 as EffectId,
-                bar: frame("é".repeat(16 * 1024 * 1024)),
-                handoff: null,
+                answers: { pane: answerOf("é".repeat(16 * 1024 * 1024)) },
               },
             },
           ],

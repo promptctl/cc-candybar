@@ -4,7 +4,6 @@ import { heldClock } from "../helpers/held-clock";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { hostHeld, NO_TROUBLE } from "../helpers/renderers";
-import { renderFailedFrame } from "../../src/render/frame";
 import type { RendererPort } from "../../src/daemon/renderer-process";
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
 import {
@@ -58,7 +57,15 @@ test("a renderer restart restores live sessions beyond the feed's request histor
                           session: event.context.hookData.session_id,
                           surface: "statusline",
                           request: event.id,
-                          frame: renderFailedFrame("test frame"),
+                          answer: {
+                            kind: "ok",
+                            value: JSON.stringify({
+                              ok: true,
+                              output: "test frame",
+                            }),
+                          },
+                          motion: "still",
+                          pending: [],
                           awaiting: { kind: "settled", seq: 1 },
                           trouble: NO_TROUBLE,
                         },

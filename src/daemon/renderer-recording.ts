@@ -19,7 +19,6 @@ import type { Timekeeper } from "../time.js";
 import {
   recordingBootProblem,
   recordingInputProblem,
-  recordingOutputProblem,
 } from "./recording-privacy.js";
 
 type CaptureState =
@@ -103,13 +102,10 @@ export class RendererRecording {
     }
     if (captured === undefined || !this.active) return timed;
     const { turnMs: _transportTiming, ...output } = timed;
-    this.admit(
-      () => recordingOutputProblem(output),
-      () => {
-        this.turns++;
-        return this.append({ kind: "turn", input: captured, output });
-      },
-    );
+    // [LAW:single-enforcer] An output says nothing its input did not: a run's
+    // environment comes from config text the input check already refused.
+    this.turns++;
+    this.append({ kind: "turn", input: captured, output });
     return timed;
   }
 

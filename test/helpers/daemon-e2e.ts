@@ -20,11 +20,9 @@ import type { TmuxHint } from "../../src/tmux-hint";
 import { composeBar, textOf, type Frame } from "../../src/render/frame";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { linkKeyFile, linkKeyFromFile } from "../../src/daemon/link-key";
-import {
-  linkSignerOver,
-  unprovenLink,
-  type FrameSource,
-} from "../../src/click/link-signer";
+import { tailedLink, untailedLink } from "../../src/click/link-tail";
+import { rendererTailOf } from "./link-tail";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { landsAt } from "./click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
@@ -193,18 +191,23 @@ export async function landedLog(
   return lines;
 }
 
-// [LAW:single-enforcer] A link as `target`'s bar would draw it: signed with
-// that daemon's key, which lives in the state directory beside its log. For a
-// test that builds the link a draw makes, or edits one a draw made, rather
-// than clicking one read off a frame as it was drawn.
+// [LAW:single-enforcer] A link as `target`'s bar drawn for `session` would
+// draw it: ending with the tail of that daemon's key, which lives in the state
+// directory beside its log. For a test that builds the link a draw makes, or
+// edits one a draw made, rather than clicking one read off a frame as it was
+// drawn.
 export function drawnLink(
   target: DaemonTarget,
   link: string,
-  source?: FrameSource,
+  session: string,
 ): string {
-  return linkSignerOver(
-    linkKeyFromFile(linkKeyFile(path.dirname(endpointOf(target).log))),
-  ).signLink(unprovenLink(link), source);
+  const key = linkKeyFromFile(
+    linkKeyFile(path.dirname(endpointOf(target).log)),
+  )();
+  if (key.kind === "failed") throw new Error(key.reason);
+  return tailedLink(rendererTailOf(key.value), sessionIdOf(session))(
+    untailedLink(link),
+  );
 }
 
 // The url of the link a frame drew over `text`.

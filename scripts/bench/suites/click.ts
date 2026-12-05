@@ -6,16 +6,13 @@
 // whichever app claims the scheme, and that app writes to the default socket.
 // So this suite measures the machine as it stands, the registered handler and
 // the live daemon, and is skipped where either is absent. Each click is a
-// direct link whose verb the daemon does not know (`bench-<run>-<n>`), so
-// admission refuses it before any renderer sees it: no state, setting or bar
-// changes, and its event is written as a bad request, which is the event this
-// reads. The refusal does reach the screen, as the forwarder's "Click refused"
-// notification, which each later refusal replaces. A dispatch link would be
-// admitted instead, and its unknown effect would fail in a renderer, which
-// holds the failure on the bar.
-// [LAW:single-enforcer] The daemon opens every link at its signature check
-// before it reads the verb, so each click is signed with the daemon's link
-// key, as a bar's link is.
+// direct link whose verb no renderer knows (`bench-<run>-<n>`), drawn for a
+// session no client renders, so the renderer it reaches refuses it as it reads
+// the link: no setting or bar a person sees changes (the refusal is held on
+// the bench session's bar, which nothing draws), and its event is written as
+// a bad request, which is the event this reads.
+// [LAW:single-enforcer] The daemon checks every link's tail before any
+// renderer reads it, so each click carries the tail a bar's link does.
 //
 // Two series per click. `open` returning says Launch Services delivered the
 // URL to the app, and the series carries the spawn of `open` itself, so the
@@ -27,8 +24,8 @@
 // measure the same thing, and the `via` fact says which handler answered.
 //
 // The daemon on the default socket was spawned by some shell, and this one may
-// not share its state directory. The daemon's stats name the key it signs
-// with, so a key read from another state directory is refused before the
+// not share its state directory. The daemon's stats name the key it holds,
+// so a key read from another state directory is refused before the
 // first click, and a key that matches places this shell in the daemon's state
 // directory, so the log read is its log. A socket file is not taken as a
 // daemon: one that died without unlinking leaves it, and a click into it is a
@@ -42,15 +39,17 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 
-import {
-  linkKeyId,
-  linkSigner,
-  type LinkSigner,
-} from "../../../src/click/link-signer.js";
+import { tailedLink, type RendererTail } from "../../../src/click/link-tail.js";
+import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name.js";
 import { APP_NAME, URL_SCHEME } from "../../../src/click/wire.js";
 import { fetchStats } from "../../../src/daemon/client-stats.js";
 import { describeFailure } from "../../../src/daemon/client-transport.js";
-import { linkKeyFile } from "../../../src/daemon/link-key.js";
+import { sessionIdOf } from "../../../src/daemon/foundations/session-id.js";
+import {
+  linkKeyFile,
+  linkKeyId,
+  linkTailOf,
+} from "../../../src/daemon/link-key.js";
 import { logPath, stateDir } from "../../../src/daemon/paths.js";
 import { type Host, type World } from "../../../src/host.js";
 import { fieldOf, fieldsOf } from "../../../src/utils/logfmt.js";
@@ -137,25 +136,29 @@ function linesSince(log: string, mark: Mark): string[] {
   return text.split("\n").slice(0, -1);
 }
 
-// A bench click's link, and that link signed as a bar signs one. The daemon's
-// event for the click names the link unsigned, which is how this finds it.
+// The session a bench click's link names, which no client renders for.
+const BENCH_SESSION = sessionIdOf("cc-candybar-bench");
+
+// A bench click's link, and that link with the tail a bar draws on it. The
+// daemon's event for the click names the link without its tail, which is how
+// this finds it.
 export function benchLink(
-  links: Pick<LinkSigner, "signLink">,
+  tail: RendererTail,
   verb: string,
-): { readonly link: string; readonly signed: string } {
+): { readonly link: string; readonly tailed: string } {
   const link = `${URL_SCHEME}://${verb}/1`;
-  return { link, signed: links.signLink(link) };
+  return { link, tailed: tailedLink(tail, BENCH_SESSION)(link) };
 }
 
 async function click(
   log: string,
-  links: LinkSigner,
+  tail: RendererTail,
   verb: string,
 ): Promise<Click> {
-  const { link, signed } = benchLink(links, verb);
+  const { link, tailed } = benchLink(tail, verb);
   const mark = markOf(log);
   const t0 = Date.now();
-  execFileSync("/usr/bin/open", ["-g", signed], { stdio: "pipe" });
+  execFileSync("/usr/bin/open", ["-g", tailed], { stdio: "pipe" });
   const openMs = Date.now() - t0;
   const until = t0 + EVENT_WAIT_MS;
   for (;;) {
@@ -177,11 +180,12 @@ async function click(
   }
 }
 
-// The daemon's link key, read from this shell's state directory and never
-// made: a key made here would be one no daemon signs with.
-// [LAW:one-source-of-truth] The daemon names the key it signs with, so the
-// file is its key only when the ids agree.
-function daemonLinks(host: Host, signsWith: string): Asked<LinkSigner> {
+// The tail the daemon's main renderer ends its links with, from the key read
+// from this shell's state directory and never made: a key made here would be
+// one no daemon holds.
+// [LAW:one-source-of-truth] The daemon names the key it holds, so the file is
+// its key only when the ids agree.
+function daemonLinks(host: Host, holds: string): Asked<RendererTail> {
   const file = linkKeyFile(stateDir(host));
   let key: Buffer;
   try {
@@ -193,24 +197,27 @@ function daemonLinks(host: Host, signsWith: string): Asked<LinkSigner> {
     };
   }
   const id = linkKeyId(key);
-  if (id !== signsWith)
+  if (id !== holds)
     return {
       kind: "failed",
-      reason: `the link key ${file} is ${id}, and the daemon on the default socket signs with ${signsWith}: this shell does not keep its state where that daemon does`,
+      reason: `the link key ${file} is ${id}, and the daemon on the default socket holds ${holds}: this shell does not keep its state where that daemon does`,
     };
-  return { kind: "ok", value: linkSigner(key) };
+  return {
+    kind: "ok",
+    value: { ...linkTailOf(key), renderer: MAIN_RENDERER },
+  };
 }
 
-// The signer of this machine's clicks, or why it cannot be measured: a daemon
-// of this build answers on the default socket, this shell holds the key it
-// signs with, and some app claims the scheme. The round trip goes where a
+// The tail of this machine's clicks, or why they cannot be measured: a daemon
+// of this build answers on the default socket, this shell holds its key, and
+// some app claims the scheme. The round trip goes where a
 // click goes, the default socket, whatever this shell's override says. `open`
 // with no handler says so and exits non-zero; with one, the probe is a click
 // on the live daemon, so it is asked once a process, not once a benchmark.
-let verdict: Promise<Asked<LinkSigner>> | null = null;
+let verdict: Promise<Asked<RendererTail>> | null = null;
 
-function measurable({ host, clock }: World): Promise<Asked<LinkSigner>> {
-  verdict ??= (async (): Promise<Asked<LinkSigner>> => {
+function measurable({ host, clock }: World): Promise<Asked<RendererTail>> {
+  verdict ??= (async (): Promise<Asked<RendererTail>> => {
     if (process.platform !== "darwin")
       return { kind: "failed", reason: "the scheme is macOS-only" };
     const { CC_CANDYBAR_SOCKET: _override, ...env } = host.env;
@@ -222,17 +229,17 @@ function measurable({ host, clock }: World): Promise<Asked<LinkSigner>> {
       };
     if (stats.value.kind !== "ours")
       return { kind: "failed", reason: stats.value.skew };
-    const signsWith = stats.value.snapshot.linkKeyId;
-    if (signsWith.kind === "failed")
+    const holds = stats.value.snapshot.linkKeyId;
+    if (holds.kind === "failed")
       return {
         kind: "failed",
-        reason: `the daemon on the default socket has no link key: ${signsWith.reason}`,
+        reason: `the daemon on the default socket has no link key: ${holds.reason}`,
       };
-    const links = daemonLinks(host, signsWith.value);
+    const links = daemonLinks(host, holds.value);
     if (links.kind === "failed") return links;
     const probe = spawnSync(
       "/usr/bin/open",
-      ["-g", benchLink(links.value, "bench-probe").signed],
+      ["-g", benchLink(links.value, "bench-probe").tailed],
       { encoding: "utf8" },
     );
     if (probe.status !== 0)

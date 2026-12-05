@@ -32,7 +32,7 @@ import type { PrepareDelivery } from "./draw-bar.js";
 import type { Pointer } from "../click/gesture.js";
 import {
   followingOf,
-  type FeedFrame,
+  type FeedAnswers,
   type PushedFrame,
   type SessionViewers,
   type Viewers,
@@ -92,9 +92,28 @@ const TIMER_RESOLUTION_S = 0.002;
 // How often a long-lived feed writes its summary to the log.
 const SUMMARY_EVERY_S = 60;
 
+// [LAW:types-are-the-program] A feed's draw: what each following lane is
+// sent of it, and the bar and what Claude Code's statusline shows (the bar,
+// or the handoff that stands in for it), which the feed schedules and
+// compares by. The renderer keeps the frames; only the answers cross.
+export type FeedFrame =
+  | (Extract<FeedAnswers, { readonly kind: "drawn" }> & {
+      readonly bar: Frame;
+      readonly statusline: Frame;
+    })
+  | Extract<FeedAnswers, { readonly kind: "failed" }>;
+
+// What crosses to the host of a feed's draw: its answers, without the bars
+// they were encoded from.
+function answersOf(frame: FeedFrame): FeedAnswers {
+  if (frame.kind === "failed") return frame;
+  const { bar: _bar, statusline: _statusline, ...answers } = frame;
+  return answers;
+}
+
 // One draw, what it cost in parts, and the render event if it failed.
 export interface FeedDraw {
-  readonly frame: FeedFrame<Frame>;
+  readonly frame: FeedFrame;
   // How many of the view's parts the frame evaluated (src/dsl/parts.ts).
   readonly evaluated: number;
   // How many strip items dividing cells too wide for a line added.
@@ -144,7 +163,7 @@ interface Feed {
   // The tick the last frame was drawn at: what a wake is spaced from.
   last: Tick;
   // The last frame drawn, which a lane's rate counts changes against.
-  frame: FeedFrame<Frame> | null;
+  frame: FeedFrame | null;
   // The ticks at which each followed lane's answer changed, within the
   // window: a subscriber's hand-over on joining is not one.
   readonly rates: Map<Lane, Tick[]>;
@@ -174,15 +193,15 @@ interface Feed {
 // it. Timing, pending sources and row roles do not change the visible runs.
 // The host separately deduplicates the bytes it actually sends.
 function sameDraw(
-  previous: FeedFrame<Frame> | null,
-  next: FeedFrame<Frame>,
+  previous: FeedFrame | null,
+  next: FeedFrame,
   lane: Lane,
 ): boolean {
   if (next.kind === "failed")
     return previous?.kind === "failed" && previous.message === next.message;
   if (previous?.kind !== "drawn") return false;
-  const forLane = ({ bar, handoff }: typeof next) =>
-    answerOf({ resp: bar, statusline: handoff ?? bar }, lane);
+  const forLane = ({ bar, statusline }: typeof next) =>
+    answerOf({ resp: bar, statusline }, lane);
   const before = forLane(previous);
   const after = forLane(next);
   return (
@@ -459,7 +478,7 @@ export class Feeds {
       drawAt,
       tick,
     );
-    return { session: feed.sessionId, frame };
+    return { session: feed.sessionId, frame: answersOf(frame) };
   }
 
   // [LAW:no-ambient-temporal-coupling] The next frame falls due when the bar

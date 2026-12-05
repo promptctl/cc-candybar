@@ -12,7 +12,6 @@ import path from "node:path";
 import { textOf } from "../../../src/render/frame";
 import { effectsOf, linksOf } from "../../../src/click/read";
 import {
-  effectsUrl,
   VERB_OPEN_VSCODE,
   VERB_RUN,
   VERB_SET_STATE,
@@ -48,7 +47,6 @@ import {
   render,
   renderBody,
   renderRequest,
-  refusedClick,
   runRealClient,
   urlsOfAnsi,
 } from "../../helpers/daemon-e2e";
@@ -64,6 +62,7 @@ import {
 import type { Instant, Tick } from "../../../src/utils/instant";
 import { fieldsOf } from "../../../src/utils/logfmt";
 import { heardRequest } from "../../helpers/click";
+import { TEST_LINK_TAIL } from "../../helpers/link-tail";
 
 jest.setTimeout(30_000);
 
@@ -78,6 +77,7 @@ const BOOT_LINE = {
     },
     region: SAMPLE_REGION,
     memoryLimitBytes: byteCountOf(1),
+    links: { kind: "ok", value: TEST_LINK_TAIL },
   },
 } satisfies Omit<Extract<HostLine, { kind: "boot" }>, "kind">;
 
@@ -562,18 +562,13 @@ describe("the daemon's renderer process", () => {
     if (requestLink === undefined)
       throw new Error("request has no disclosure close");
     expect(textOf(request)).toContain("DISCLOSURE-BODY");
-    expect(requestLink).toBe(
-      drawnLink(handle.sockPath, requestLink, {
-        renderer: MAIN_RENDERER,
-        session: sessionIdOf(session),
-      }),
-    );
+    expect(requestLink).toBe(drawnLink(handle.sockPath, requestLink, session));
     const authoredLink = linksOf(request).find(
       ({ text }) => text === "authored",
     )?.url;
     if (authoredLink === undefined)
       throw new Error("request has no authored link");
-    expect(authoredLink).toBe(drawnLink(handle.sockPath, authored));
+    expect(authoredLink).toBe(drawnLink(handle.sockPath, authored, session));
     expect(effectsOf(authoredLink)).toEqual([
       { verb: VERB_OPEN_VSCODE, args: ["fixture"] },
     ]);
@@ -662,15 +657,6 @@ describe("the daemon's renderer process", () => {
       // The request carries the new input while the active pane draws the bar.
       await draw("second value");
       expect(runUrl(await paneShowing("second value"))).not.toBe(paneUrl);
-      const displayed = effectsOf(statuslineUrl).find(
-        ({ verb }) => verb === VERB_RUN,
-      );
-      if (displayed === undefined) throw new Error("missing displayed run");
-      const outerOnly = drawnLink(
-        handle.sockPath,
-        effectsUrl([{ verb: VERB_RUN, args: displayed.args.slice(0, 3) }]),
-      );
-      await refusedClick(handle.sockPath, outerOnly, "bad-request");
       expect(fs.existsSync(record)).toBe(false);
 
       const wanted = JSON.stringify(["first value", "first value"]);

@@ -265,7 +265,7 @@ const application = {
   ],
   actualLinkKey: [
     src("export {linkKeyFromFile} from './link-key.js';"),
-    "A daemon is handed its link signer (production-adapters.ts).",
+    "A daemon is handed its link key (production-adapters.ts).",
   ],
   adapterOwner: [
     src(

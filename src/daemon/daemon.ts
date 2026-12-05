@@ -76,10 +76,9 @@ import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
-import { linkSignerOver } from "../click/link-signer.js";
-import { authorizeRun } from "./foundations/run-authorization.js";
-import { publishingFrames } from "./foundations/frame-publication.js";
-import type { Asked } from "../utils/outcome.js";
+import { linkTailOf } from "./link-key.js";
+import { mapAsked, type Asked } from "../utils/outcome.js";
+import type { LinkTail } from "../click/link-tail.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { rendererHost, type RendererHost } from "./renderer-host.js";
 import { HeldStores, type ProfileStorage } from "./held-stores.js";
@@ -569,8 +568,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       );
     }
   });
-  const linkSigner = linkSignerOver(inputs.linkKey);
-  const publishFrame = publishingFrames(linkSigner);
+  // [LAW:one-source-of-truth] What every bar link ends with, from the one
+  // link key: handed to each renderer as it starts, and checked on each click.
+  const linkTail = (): Asked<LinkTail> =>
+    mapAsked(inputs.linkKey(), linkTailOf);
   const sessionBook = new SessionBook(
     inputs.sessionBook(log),
     clock,
@@ -587,12 +588,27 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const renderers = new Map<RendererName, RendererRuntime>();
   // [LAW:one-source-of-truth] A session's accepted render request selects
   // the renderer that receives its subsequent world state and viewer inputs.
+  // A session no request has bound since the daemon started (it restarted,
+  // or the session retired) is the primary's. A click is not routed here: its
+  // link names the renderer that drew it, the one that can read it.
   const routes = new Map<
     SessionId,
     { readonly name: RendererName; readonly order: RequestId }
   >();
   const nameOf = (session: SessionId): RendererName =>
     routes.get(session)?.name ?? inputs.rendererName;
+  // [LAW:single-enforcer] The renderer serving a session, which hears its
+  // events. A route names only a renderer already started, so one missing is
+  // a broken daemon, said where it happens.
+  const rendererOf = (session: SessionId): RendererHost => {
+    const name = nameOf(session);
+    const runtime = renderers.get(name);
+    if (runtime === undefined)
+      throw new Error(
+        `session ${session} is routed to renderer ${name}, which never started`,
+      );
+    return runtime.renderer;
+  };
   const viewersOf = (name: RendererName, viewers: Viewers): Viewers =>
     Object.fromEntries(
       Object.entries(viewers).filter(
@@ -764,7 +780,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // handed to the renderer, whose feeds draw them, and what each subscriber
   // was sent.
   const frameFeeds: FrameFeeds<CheckedRenderRequest> = new FrameFeeds({
-    publishFrame,
     acknowledgeDisplayed,
     requestChanged: (session) => {
       declaredSurfaces.reported();
@@ -924,8 +939,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const session =
         event.kind === "retire" ? event.session : event.worldState.session;
       const route = routes.get(session);
-      const renderer = (renderers.get(nameOf(session)) ?? primary).renderer;
-      return renderer
+      return rendererOf(session)
         .deliver(() => ({ kind: "event", event }), [])
         .finally(() => {
           if (event.kind === "retire" && routes.get(session) === route)
@@ -1007,6 +1021,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       locations: locs,
       region: inputs.region,
       memoryLimitBytes,
+      links: mapAsked(linkTail(), (tail) => ({ ...tail, renderer: name })),
     });
     const prepared = inputs.renderer({
       name,
@@ -1092,15 +1107,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             settled(frame, false);
             return false;
           });
-          frameFeeds.took(name, routed, settled);
+          frameFeeds.took(routed, settled);
         },
         stored: (writes) => stores.take(writes),
         referenceSession: (session) => collector.referenceSession(session),
         recorded: () => {},
       },
       {
-        authorizeRun: (request, captures) =>
-          authorizeRun(linkSigner, request, captures),
         perform: (act, actsOn) => acts.perform(act, actsOn),
         stateDir: paths.state,
         configs: configDiscovery.forRenderer(name),
@@ -1255,8 +1268,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     sourceDigest: bundle.digest,
     sessionBook,
     stats,
-    linkSigner,
-    publishFrame,
+    linkTail,
     renderSightings,
     statedTroubles,
     watcherRegistry,
@@ -1272,8 +1284,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     collector,
     renderer: primary.renderer,
     renderers: rendererStates,
-    // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: (name) => renderers.get(name)?.renderer,
+    // [LAW:single-enforcer] Only a render request binds or starts a bundle,
+    // so a click whose renderer has not started since the daemon did is
+    // refused, saying what starts it.
+    rendererForClick: (name) => {
+      const runtime = renderers.get(name);
+      return runtime === undefined
+        ? {
+            kind: "failed",
+            reason: `renderer ${name} drew this link and has not started since the daemon did: a statusline request of a session it draws starts it, and the links its bar then draws open`,
+          }
+        : { kind: "ok", value: runtime.renderer };
+    },
     rendererFor,
   };
 

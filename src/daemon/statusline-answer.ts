@@ -14,15 +14,13 @@ import { elapsedMs, type Timekeeper } from "../time.js";
 import { waitWithin } from "../utils/reading.js";
 import type { CheckoutLocation } from "../utils/git-root.js";
 import type { Outcome } from "../utils/outcome.js";
-import { failedWith, RENDER_ANSWERS } from "./foundations/render-answers.js";
+import { failedWith } from "./foundations/render-answers.js";
 import {
   DaemonClosing,
   renderFailure,
   type Failure,
 } from "./foundations/verb-error.js";
 import { failureOf } from "./foundations/host-failure.js";
-import type { Response } from "./foundations/protocol";
-import type { PublishFrame } from "./foundations/frame-publication.js";
 import type { Delivery } from "./foundations/delivery.js";
 import { timeoutResponse } from "./foundations/request-deadline.js";
 import type { FrameSeen } from "./foundations/sightings";
@@ -33,7 +31,8 @@ import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
 import type { Rendered, Stated } from "./stated-troubles.js";
 
 interface Answering {
-  readonly resp: Response;
+  // The response's JSON text.
+  readonly answer: string;
   // What the client's sighting records the frame drew as.
   readonly seen: FrameSeen;
   // [LAW:effects-at-boundaries] Told by the connection, once, what became of
@@ -42,9 +41,9 @@ interface Answering {
 }
 
 // [LAW:types-are-the-program] An answer, as its event is judged
-// (src/daemon/stated-troubles.ts): one is ok once its frame is presented and
-// encoded, and a frame refused after its draw, for the close or its encoding,
-// is a failure that still states what the frame met.
+// (src/daemon/stated-troubles.ts): one is ok once its frame is presented, and
+// a frame refused after its draw, for the close, is a failure that still
+// states what the frame met.
 export type StatuslineAnswer = Answering & Rendered;
 
 // What the sender of a reply that owes no one anything tells it.
@@ -111,7 +110,9 @@ function failed(
     outcome: renderFailure(failure),
     clean: false,
     stated,
-    resp: failedWith(`renderer ${host.name}: ${doing}${failure.message}`),
+    answer: JSON.stringify(
+      failedWith(`renderer ${host.name}: ${doing}${failure.message}`),
+    ),
     seen: "failed",
     settled: NOTHING_TO_SETTLE,
   };
@@ -159,7 +160,6 @@ function recorded(facts: RequestFacts, delivered: TurnOutcome): void {
 
 export async function answerStatusline(
   host: RendererHost,
-  publish: PublishFrame,
   collector: Pick<
     Collector<CheckedRenderRequest>,
     "requested" | "referenceSession" | "moved"
@@ -452,7 +452,7 @@ export async function answerStatusline(
     // [LAW:nothing-unseen] Both turns' times in the renderer, their waits in
     // the mailbox and their hops, beside `took`: what the renderer and reaching
     // it cost this request. `drew=` is what the draw's reserve is held to
-    // (DRAW_RESERVE_MS), with `encoded=` for its bytes.
+    // (DRAW_RESERVE_MS), its answer's encoding included.
     const drawHop = delivered === null ? 0 : delivered.hopMs;
     noteFacts(facts, {
       configured: msOf(configured.turnMs),
@@ -470,7 +470,7 @@ export async function answerStatusline(
         outcome: DRAW_ABANDONED,
         clean: false,
         stated,
-        resp: timeoutResponse(id, DRAW_ABANDONED.message),
+        answer: JSON.stringify(timeoutResponse(id, DRAW_ABANDONED.message)),
         seen: "failed",
         settled: NOTHING_TO_SETTLE,
       };
@@ -493,31 +493,32 @@ export async function answerStatusline(
     const done = (present: Present, reason: string | null): void =>
       settle(ending.turn, present, reason);
     const presented = ending.answer;
-    const encodeFrom = clock.monotonic();
-    let resp: Response;
-    try {
-      // [LAW:one-source-of-truth] The mailbox that presented this frame is
-      // the authority on its publisher, independent of later session moves.
-      resp = RENDER_ANSWERS[req.encoding](
-        publish(presented.frame, { renderer: host.name, session }),
+    const presentedStated = {
+      session,
+      checkoutError,
+      trouble: presented.trouble,
+    };
+    // [LAW:no-silent-failure] A frame no encoder could write fails its
+    // request, which states what the frame met.
+    if (presented.answer.kind === "failed") {
+      done(presented, presented.answer.reason);
+      return failed(
+        host,
+        failureOf(new Error(presented.answer.reason)),
+        presentedStated,
       );
-    } catch (e) {
-      const failure = failureOf(e);
-      done(presented, `encoding its frame threw: ${failure.message}`);
-      return failed(host, failure, stated, "its frame could not be encoded: ");
     }
-    // [LAW:nothing-unseen] The bytes' share of the draw's reserve, beside
-    // `drew=`.
-    noteFacts(facts, { encoded: `${elapsedMs(clock, encodeFrom)}ms` });
     return {
       outcome: { kind: "ok" },
-      resp,
-      seen: presented.frame.motion,
+      // [LAW:single-enforcer] The renderer spelled the answer in the client's
+      // encoding; the host relays it unread.
+      answer: presented.answer.value,
+      seen: presented.motion,
       // [LAW:single-enforcer] Clean is the one ending that owes nothing, with
       // nothing drawn pending: a frame drawn at its deadline, stalled, stale or
       // for a session gone is no plain render.
-      clean: ending.kind === "settled" && presented.frame.pending.length === 0,
-      stated: { session, checkoutError, trouble: presented.trouble },
+      clean: ending.kind === "settled" && presented.pending.length === 0,
+      stated: presentedStated,
       settled: (delivery) =>
         done(
           presented,

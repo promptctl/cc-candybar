@@ -19,8 +19,6 @@ import {
   frameRequest,
   hookData,
   landedLog,
-  refusedClick,
-  drawnLink,
 } from "../helpers/daemon-e2e";
 import { barOf } from "../helpers/drawn-frame";
 import { linkUrls } from "../helpers/frame";
@@ -36,9 +34,7 @@ import { loggedWhen, renderLines } from "../helpers/logged-lines";
 import { logLines, renderEventsOf } from "../../scripts/lib/daemon/log";
 import { fieldsOf, valueOf } from "../../src/utils/logfmt";
 import { effectsOf } from "../helpers/click";
-import { effectsUrl, VERB_RUN } from "../../src/click/wire";
-
-import { viewerLink } from "../helpers/diagnostics-viewer";
+import { VERB_RUN } from "../../src/click/wire";
 
 jest.setTimeout(30_000);
 
@@ -211,91 +207,6 @@ describe("a daemon reads a plugin's session source and runs its program", () => 
         ),
       "the run's event, and the read its resume started of this session's file",
     );
-  });
-
-  // [LAW:single-enforcer] The host refuses a link the bar did not draw before
-  // any renderer sees it: no run is refused, because none was asked for.
-  test("a link changed since the bar drew it reaches no renderer and runs nothing", async () => {
-    const link = runLink(await renderRaw());
-    const run = effectsOf(link).find((e) => e.verb === VERB_RUN)!;
-    const [sid, action, evaluated] = run.args as [
-      string,
-      string,
-      string,
-      string,
-    ];
-    const forged = drawnLink(
-      daemon,
-      effectsUrl([
-        {
-          verb: VERB_RUN,
-          args: [
-            sid,
-            action,
-            evaluated.replace("/h/ran", "/h/forged"),
-            run.args[3]!,
-          ],
-        },
-      ]),
-    );
-    // The run link as the bar drew it, with its arguments changed.
-    const changed = link.replace("%252Fh%252Fran", "%252Fh%252Fforged");
-    expect(changed).not.toBe(link);
-    const before = await statsOf(daemon.daemon);
-
-    await refusedClick(daemon, changed, "bad-request");
-    expect((await statsOf(daemon.daemon)).runs).toMatchObject({
-      started: before.runs.started,
-
-    });
-    expect(await render()).not.toContain("⚠");
-  });
-
-  // A config can draw any link, and the bar signs every one, so the run's own
-  // mac proves what the link alone cannot: that the draw evaluated this run.
-  test("a run the draw did not evaluate is refused by its own mac, runs nothing, and its refusal is drawn", async () => {
-    const link = runLink(await renderRaw());
-    const run = effectsOf(link).find((e) => e.verb === VERB_RUN)!;
-    const [sid, action, evaluated] = run.args as [
-      string,
-      string,
-      string,
-      string,
-    ];
-    const forged = drawnLink(
-      daemon,
-      effectsUrl([
-        {
-          verb: VERB_RUN,
-          args: [
-            sid,
-            action,
-            evaluated.replace("/h/ran", "/h/forged"),
-            run.args[3]!,
-          ],
-        },
-      ]),
-    );
-    const before = await statsOf(daemon.daemon);
-
-    await refusedClick(daemon, forged, "bad-request");
-    expect((await statsOf(daemon.daemon)).runs).toMatchObject({
-      started: before.runs.started,
-
-    });
-    // The refusal is the bar's one message: the indicator counts it, and the
-    // viewer it opens shows it.
-    const bar = await renderUntil(
-      (b) => b.includes("⚠ 1"),
-      "the forged link's refusal",
-    );
-    const open = viewerLink(bar, "open")!;
-    await click(daemon, open.url);
-    const shown = textOf(await renderRaw());
-    expect(shown).toContain("signature does not match");
-    expect(shown).not.toContain("/h/forged");
-    await click(daemon, viewerLink(await renderRaw(), "✕")!.url);
-    expect(await render()).not.toContain("/h/forged");
   });
 
   // [LAW:nothing-unseen] A source's failure is said by the event of the render

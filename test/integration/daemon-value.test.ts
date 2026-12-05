@@ -7,8 +7,8 @@ import {
   reportingClock,
   type ReportingClock,
 } from "../../src/daemon/task-throws";
-import { linkKeyFile, linkKeyFromFile } from "../../src/daemon/link-key";
-import { linkSignerOver } from "../../src/click/link-signer";
+import { linkKeyFile, linkKeyFromFile, linkTailOf } from "../../src/daemon/link-key";
+import { tailedLink } from "../../src/click/link-tail";
 import { createHook } from "node:async_hooks";
 import { hostOf } from "../../scripts/lib/host";
 import type { Host } from "../../src/host";
@@ -85,8 +85,16 @@ import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
 import type { HandledRequest } from "../../src/daemon/reply";
+import { responseOf } from "../helpers/reply-json";
 
 const VALUE_REFUSED = sessionIdOf("value-refused");
+
+// What a handled request's client is sent, for one answered by a reply.
+const repliedWith = (handled: HandledRequest) => {
+  if (handled.kind !== "reply")
+    throw new Error(`answered ${handled.kind}, not a reply`);
+  return responseOf(handled);
+};
 const WORKTREE = rendererNameOf("worktree");
 
 // The daemon and its process supervisor are real. The channel keeps one
@@ -162,12 +170,18 @@ describe("the daemon is a value", () => {
       },
       { home: root },
     );
-  // A link as this test's daemon draws it: signed with the key in its state
-  // directory.
-  const drawnHere = (link: string): string =>
-    linkSignerOver(
-      linkKeyFromFile(linkKeyFile(daemonPaths(hostNow()).state)),
-    ).signLink(link);
+  // A link as this test's daemon draws it for `session`: ending with the
+  // tail of the key in its state directory.
+  const drawnHere = (link: string, session: string): string => {
+    const key = linkKeyFromFile(
+      linkKeyFile(daemonPaths(hostNow()).state),
+    )();
+    if (key.kind === "failed") throw new Error(key.reason);
+    return tailedLink(
+      { ...linkTailOf(key.value), renderer: MAIN_RENDERER },
+      sessionIdOf(session),
+    )(link);
+  };
 
   const construct = (
     inputs: {
@@ -286,10 +300,19 @@ describe("the daemon is a value", () => {
     open = built.daemon;
     openLogs.push(built.daemonLog);
     expect(boots.map((boot) => Object.keys(boot).sort())).toEqual([
-      ["locations", "memoryLimitBytes", "region", "stored"],
+      ["links", "locations", "memoryLimitBytes", "region", "stored"],
     ]);
     expect(boots).toMatchObject([
       {
+        // The tail its bar links end with: the daemon's own key's, and
+        // the renderer's own name.
+        links: {
+          kind: "ok",
+          value: {
+            ...linkTailOf(readFileSync(linkKeyFile(daemonPaths(host).state))),
+            renderer: MAIN_RENDERER,
+          },
+        },
         locations: {
           home: root,
           configHome: path.join(root, "chosen-config"),
@@ -400,12 +423,9 @@ describe("the daemon is a value", () => {
       exitCode: null,
       signal: "SIGTERM",
     });
-    expect(await requested).toMatchObject({
-      kind: "reply",
-      resp: {
-        ok: false,
-        error: expect.stringContaining("renderer worktree is down"),
-      },
+    expect(repliedWith(await requested)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("renderer worktree is down"),
     });
 
     await close(daemon);
@@ -554,7 +574,7 @@ describe("the daemon is a value", () => {
       const handled = await pending;
       if (handled.kind !== "reply") throw new Error("expected a render reply");
       handled.settled(TAKEN);
-      expect(handled.resp).toMatchObject({
+      expect(responseOf(handled)).toMatchObject({
         ok: false,
         error: expect.stringContaining("the daemon closed"),
       });
@@ -593,6 +613,7 @@ describe("the daemon is a value", () => {
         effectsUrl([
           { verb: VERB_SET_STATE, args: ["value-refused", "a.key", "on"] },
         ]),
+        "value-refused",
       ),
     );
     const closing = daemon.close();
@@ -604,12 +625,9 @@ describe("the daemon is a value", () => {
       accepted,
       () => false,
     );
-    expect(render).toMatchObject({
-      kind: "reply",
-      resp: {
-        ok: false,
-        error: "the daemon closed: render refused",
-      },
+    expect(repliedWith(render)).toMatchObject({
+      ok: false,
+      error: "the daemon closed: render refused",
     });
     // Settled as the connection settles every reply: the render's event is
     // judged once its fate is known.
@@ -621,7 +639,7 @@ describe("the daemon is a value", () => {
       clickAccepted,
       () => false,
     );
-    expect(clicked.resp).toMatchObject({
+    expect(responseOf(clicked)).toMatchObject({
       ok: false,
       error: "the daemon closed: click refused",
     });
@@ -736,11 +754,11 @@ describe("the daemon is a value", () => {
   });
 
   // `cc-candybar ssh-config` names the forwarded socket by this id, and the URL
-  // handler reads the same id from the links the daemon signs.
+  // handler reads the same id from the links the daemon's bars draw.
   test("the key id its stats name is the one its links carry", async () => {
     const daemon = construct();
     const { linkKeyId } = await statsOf(daemon);
-    const link = drawnHere("cc-candybar://copy/x");
+    const link = drawnHere("cc-candybar://copy/x", "value-key-id");
     expect(linkKeyId).toEqual({
       kind: "ok",
       value: link.slice(link.lastIndexOf("#") + 1).split("/")[0],
@@ -847,9 +865,9 @@ describe("the daemon is a value", () => {
     expect(await settled).toEqual({ unreaped: [] });
     open = null;
     expect(child?.ended).toEqual({ code: null, signal: "SIGTERM" });
-    expect(await render).toMatchObject({
-      kind: "reply",
-      resp: { ok: false, error: expect.stringContaining("the daemon closed") },
+    expect(repliedWith(await render)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("the daemon closed"),
     });
     // Drain continuations of the source's late result. Even a timer that
     // armed and cleared in this turn would have advanced the activity record.

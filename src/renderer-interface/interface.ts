@@ -16,14 +16,16 @@
 // and something consumes; each later step adds its own.
 
 import type { SessionId } from "../daemon/foundations/session-id";
-import type { AdmittedClick } from "../click/wire";
+import type { Asked } from "../utils/outcome";
+import type { RendererTail } from "../click/link-tail";
+import type { Launch } from "../click/wire";
+import type { DrawnMotion } from "../render/drawn-motion";
 import {
   rendererFailureOf,
   type Failure,
 } from "../daemon/foundations/verb-error";
 import type { Run } from "../facts/source-identity";
 import type { SourceId, WorldState } from "../facts/world-state";
-import type { WireFrame } from "../render/frame";
 import type { Awaiting } from "../facts/awaited";
 import type { Readings, Tick } from "../utils/instant";
 import type { Field } from "../utils/logfmt";
@@ -62,6 +64,9 @@ export interface RendererBoot extends Grows {
   readonly locations: Locations & Grows;
   readonly region: RegionalSettings & Grows;
   readonly memoryLimitBytes: ByteCount;
+  // What every bar link the renderer draws ends with, its own name included,
+  // or why the daemon has none: a draw with a bar link then fails saying why.
+  readonly links: Asked<RendererTail>;
 }
 
 export type RendererConstruction = RendererDiagnostics &
@@ -136,7 +141,6 @@ export function sessionOfEvent(event: Event): SessionId | null {
     case "world-state":
       return event.worldState.session;
     case "click":
-      return event.click.scope === "session" ? event.click.session : null;
     case "retire":
     case "effect-done":
       return event.session;
@@ -268,14 +272,18 @@ export type Notification =
       readonly outcome: EffectOutcome;
     }
   | {
-      // A click admitted by the host, with its decoded arguments.
+      // A click on a bar link whose tail the host checked. The host reads
+      // none of its grammar: the renderer decides what it means.
       readonly kind: "click";
-      readonly click: AdmittedClick;
+      // The link, without its tail.
+      readonly link: string;
+      // The session the link was drawn for, which the click acts for.
+      readonly session: SessionId;
       // The host owns the identity from which this click mints placement IDs.
       readonly placementSeed: PlacementSeed;
       // The host's snapshot when this origin has yet to be delivered.
       readonly coldConfig?: ConfigSnapshot;
-      // A scoped click's context, once the host has heard from its session.
+      // The session's context, once the host has heard from it.
       readonly context: SessionContext | null;
     }
   | {
@@ -352,8 +360,16 @@ export interface Present {
   readonly session: SessionId;
   readonly surface: "statusline";
   readonly request: RequestId;
-  // Read through `parseFrame`: its Infinity crosses as null.
-  readonly frame: WireFrame;
+  // The response's JSON text: the frame encoded as the request asked, which
+  // the host sends its client unread. [LAW:no-silent-failure] A frame no
+  // encoder could write still arrives with what it met, so the request that
+  // fails says the frame's trouble.
+  readonly answer: Asked<string>;
+  // What of the frame the host needs beside its bytes: its motion, which
+  // the host holds once the client takes the frame, and the sources it drew
+  // as not answered yet, which keep its render from being a plain one.
+  readonly motion: DrawnMotion;
+  readonly pending: readonly string[];
   readonly displayedEvents?: readonly DaemonEvent[];
   // [LAW:single-enforcer] What the draw says the frame still owes, about the
   // world state it drew from: the host waits for a later world state to be
@@ -420,24 +436,20 @@ export type Act = { readonly id: EffectId } & (
       readonly pane: TmuxHint;
       readonly line: SlashLine;
     }
-  | {
-      // A program the bar drew, run in its session's environment; each source
-      // it refreshes reads pending from its start until it has exited and the
-      // source is read again.
+  | ({
+      // A program the clicked link carries of the draw's evaluation, run in
+      // its session's environment; each source it refreshes reads pending
+      // from its start until it has exited and the source is read again.
       readonly kind: "run";
       readonly session: SessionId;
       readonly action: string;
-      // [LAW:effects-at-boundaries] The host checks the turn's captured
-      // evidence against this declaration before it decodes the arguments.
-      readonly declaration: string;
-      readonly capture: number;
       readonly cwd: string;
       readonly refreshes: readonly RunRefresh[];
-    }
+    } & Launch)
   | {
       // The answer to a repository's question, which lands with the turn's
-      // changes: the trust book is the host's. `dir` is the one its signed
-      // link asked about, which must still be `origin`'s repository.
+      // changes: the trust book is the host's. `dir` is the one its link
+      // asked about, which must still be `origin`'s repository.
       readonly kind: "approve-repo";
       readonly session: SessionId;
       readonly origin: RenderOrigin;
@@ -535,16 +547,19 @@ interface RendererDeclaration extends RendererDiagnostics {
   readonly stored: readonly StoreWrite[];
 }
 
-// [LAW:types-are-the-program] A feed's draw has one bar. A handoff stands
-// in for it only in Claude Code's statusline. A failed draw carries its
+// A feed's draw as its subscribers are sent it: one answer for each lane
+// someone subscribed in when the renderer drew it, in the lane's encoding,
+// the bar or the handoff as that lane shows it. A failed draw carries its
 // reason to whichever presentation publishes it.
-export type FeedFrame<Body = WireFrame> =
+// [LAW:types-are-the-program] Partial, because a lane that joins after the
+// draw has no answer in it: the host declines that draw for it, and the
+// join's handover asks for a draw that has one.
+export type FeedAnswers =
   | {
       readonly kind: "drawn";
       readonly receipt: EffectId;
-      readonly bar: Body;
-      readonly handoff: Body | null;
-      // The bar and its statusline handoff share the draw's diagnostics.
+      readonly answers: Readonly<Partial<Record<Lane, string>>>;
+      // The lanes' answers share the draw's diagnostics.
       readonly displayedEvents?: readonly DaemonEvent[];
     }
   | { readonly kind: "failed"; readonly message: string };
@@ -554,8 +569,7 @@ export type FeedFrame<Body = WireFrame> =
 // is the host's to judge, per subscriber, against what that one was sent.
 export interface PushedFrame {
   readonly session: SessionId;
-  // Read through `parseFrame`: Infinity crosses as null.
-  readonly frame: FeedFrame;
+  readonly frame: FeedAnswers;
 }
 
 export type TurnFinalizer =

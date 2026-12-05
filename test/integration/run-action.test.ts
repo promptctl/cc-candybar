@@ -49,10 +49,13 @@ import {
 } from "../../src/daemon/foundations/session-env";
 import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
-import { linkSigner, linkSignerOver } from "../../src/click/link-signer";
-import { linkKeyFromFile } from "../../src/daemon/link-key";
-import { runDeclaration, type RunAction } from "../../src/config/action";
-import { effectsUrl, VERB_RUN, type EvaluatedRun } from "../../src/click/wire";
+import { tailedLink, type LinkTail } from "../../src/click/link-tail";
+import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { runDeclared, type RunAction } from "../../src/config/action";
+import { parseClick } from "../../src/daemon/click-reading";
+import { linkKeyFromFile, linkTailOf } from "../../src/daemon/link-key";
+import type { Asked } from "../../src/utils/outcome";
+import { effectsUrl, VERB_RUN, type Launch } from "../../src/click/wire";
 import type { VerbContext } from "../../src/renderer/verbs";
 import {
   sessionIdOf,
@@ -66,14 +69,13 @@ import {
   verbContextWith,
   recordRender,
 } from "../helpers/click";
-import { TEST_LINK_KEY, TEST_SIGNER } from "../helpers/link-signer";
+import { TEST_LINK_KEY } from "../helpers/link-tail";
 import { heardRequest } from "../helpers/click";
 import { takenRequestOf } from "../../src/renderer/world-states";
 import { whenObserved } from "../helpers/observed-value";
 import { eventually, testAnswer } from "../helpers/test-end";
 import { throughout } from "../../scripts/lib/until";
 import { textOf } from "../../src/render/frame";
-import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { stateDir } from "../../src/daemon/paths";
 import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -86,7 +88,6 @@ import {
   originOf,
 } from "../helpers/config-host";
 
-const S2 = sessionIdOf("s2");
 const S9 = sessionIdOf("s9");
 
 const SOURCE = `{ scope: "session", refresh: { watch: true }, read: { file: { json: true } } }`;
@@ -332,7 +333,7 @@ function draw(view: SessionView<SessionSource>): {
   const errors = segmentErrorsOf(warnings);
   return {
     text: textOf(frame),
-    links: linkUrls(publishingFrames(TEST_SIGNER)(frame)),
+    links: linkUrls(frame),
     errors,
   };
 }
@@ -386,28 +387,22 @@ function runLink(links: readonly string[], action: string) {
     );
   if (found === undefined)
     throw new Error(`no run link for ${action} in ${JSON.stringify(links)}`);
-  const [sid, name, evaluated, mac] = found.effects.find(
+  const [sid, name, declared, launch] = found.effects.find(
     (e) => e.verb === VERB_RUN,
   )!.args as [string, string, string, string];
   return {
     url: found.url,
     sid,
     name,
-    evaluated,
-    mac,
-    drawn: JSON.parse(evaluated) as EvaluatedRun,
+    declared,
+    launch,
+    drawn: JSON.parse(launch) as Launch,
   };
 }
 
 // What a click on a session's link is handed: the session's recorded render
 // and client facts, the config and sources its render state holds, and the
 // run owner.
-// The declaration a view's config holds for a run, as its link signs it.
-const declarationOf = (
-  view: SessionView<SessionSource>,
-  name: string,
-): string => runDeclaration(view.state.config.actions[name] as RunAction);
-
 function clickContext(
   r: Rig,
   view: SessionView<SessionSource>,
@@ -599,7 +594,7 @@ describe("a run's declaration", () => {
 describe("a run link", () => {
   // [LAW:single-enforcer] One fold: what the draw evaluates is what the view
   // declared, so a source only a run's environment reads is held and drawn.
-  test("the draw evaluates the run into a signed link; a source only its env reads is held and its value carried", async () => {
+  test("the draw evaluates the run into its link; a source only its env reads is held and its value carried", async () => {
     const r = rig();
     const view = viewOf(r, config(["plugins.p.shown", "plugins.p.go"]));
     await answered(view, DOC);
@@ -613,21 +608,13 @@ describe("a run link", () => {
     const link = runLink(links, "plugins.p.go");
     expect(link.sid).toBe(SID);
     expect(link.drawn).toEqual({
-      run: ["./write.sh", SID],
+      program: "./write.sh",
+      args: [SID],
       env: { HOME_VALUE: "/h/other" },
     });
-    const declaration = declarationOf(view, link.name);
-    expect(
-      TEST_SIGNER.verify(
-        {
-          sessionId: link.sid,
-          action: link.name,
-          declaration,
-          evaluated: link.evaluated,
-        },
-        link.mac,
-      ),
-    ).toBe(true);
+    expect(link.declared).toBe(
+      runDeclared(view.state.config.actions[link.name] as RunAction),
+    );
   });
 
   test("a run bound by a computed name draws with the value of a source only its env reads", async () => {
@@ -651,65 +638,16 @@ describe("a click on a run link", () => {
     return { view, link: runLink(draw(view).links, "plugins.p.go") };
   }
 
-  // A link with one of its fields changed after it was signed.
+  // A run link spelled with these fields.
   const relink = (l: {
     sid: string;
     name: string;
-    evaluated: string;
-    mac: string;
+    declared: string;
+    launch: string;
   }) =>
-    effectsUrl([{ verb: VERB_RUN, args: [l.sid, l.name, l.evaluated, l.mac] }]);
-
-  test.each([
-    ["the session", (l: ReturnType<typeof runLink>) => ({ ...l, sid: "s2" })],
-    [
-      "the action",
-      (l: ReturnType<typeof runLink>) => ({ ...l, name: "plugins.p.go2" }),
-    ],
-    [
-      "what was evaluated",
-      (l: ReturnType<typeof runLink>) => ({
-        ...l,
-        evaluated: l.evaluated.replace("./write.sh", "/bin/rm"),
-      }),
-    ],
-    [
-      "the mac",
-      (l: ReturnType<typeof runLink>) => ({
-        ...l,
-        mac: `${l.mac.slice(0, -1)}${l.mac.endsWith("0") ? "1" : "0"}`,
-      }),
-    ],
-    [
-      "the mac, with text after it",
-      (l: ReturnType<typeof runLink>) => ({ ...l, mac: `${l.mac}00` }),
-    ],
-  ])(
-    "tampering with %s is refused into the session's bar, and nothing runs",
-    async (_what, tamper) => {
-      const r = rig();
-      const { view, link } = await drawnLink(r);
-      const tampered = tamper(link);
-      const ctx = clickContext(r, view);
-      // Another session that has rendered: what its link must prove is the
-      // signature.
-      recordRender(r.sessionState, S2, dir);
-      await expect(
-        clickActing(relink(tampered), ctx, running(r)),
-      ).resolves.toEqual([
-        {
-          kind: "refused",
-          reason: expect.stringContaining("signature does not match"),
-        },
-      ]);
-      expect(r.runs.stats()).toMatchObject({ started: 0 });
-      // The refusal is in the bar of the session the link names.
-      expect(
-        lastClickError(r.sessionState, sessionIdOf(tampered.sid))?.text,
-      ).toContain("signature does not match");
-      expect(fs.existsSync(path.join(storage(), `${SID}.json`))).toBe(false);
-    },
-  );
+    effectsUrl([
+      { verb: VERB_RUN, args: [l.sid, l.name, l.declared, l.launch] },
+    ]);
 
   test("a link naming a session that has never rendered is refused, and nothing runs", async () => {
     const r = rig();
@@ -717,6 +655,40 @@ describe("a click on a run link", () => {
     await expect(
       clickUrl(relink({ ...link, sid: "s3" }), clickContext(r, view)),
     ).rejects.toThrow("session s3 has not rendered yet — no config to act on");
+    expect(r.runs.stats()).toMatchObject({ started: 0 });
+  });
+
+  test("a link naming no run the config declares is refused", async () => {
+    const r = rig();
+    const { view, link } = await drawnLink(r);
+    for (const action of ["plugins.p.nope", "mine"]) {
+      await expect(
+        clickUrl(relink({ ...link, name: action }), clickContext(r, view)),
+      ).rejects.toThrow(
+        `"${action}" is not a run action this session's config declares`,
+      );
+    }
+    expect(r.runs.stats()).toMatchObject({ started: 0 });
+  });
+
+  test("a link whose evaluation names no program is refused, saying why, and nothing runs", async () => {
+    const r = rig();
+    const { view, link } = await drawnLink(r);
+    for (const [launch, why] of [
+      ["{", "what the link carries is not JSON"],
+      [
+        JSON.stringify({ program: 1, args: [], env: {} }),
+        "malformed program, arguments or environment",
+      ],
+      [
+        JSON.stringify({ program: "", args: [], env: {} }),
+        "the program evaluated to nothing",
+      ],
+    ] as const) {
+      await expect(
+        clickUrl(relink({ ...link, launch }), clickContext(r, view)),
+      ).rejects.toThrow(`run: plugins.p.go: ${why}`);
+    }
     expect(r.runs.stats()).toMatchObject({ started: 0 });
   });
 
@@ -732,56 +704,9 @@ describe("a click on a run link", () => {
         [link.name]: { ...decl, run: ["./other.sh", ...decl.run.slice(1)] },
       },
     } as typeof drawnUnder;
-    const ctx = clickContext(r, view, { configFor: () => edited });
-    await expect(clickActing(link.url, ctx, running(r))).resolves.toEqual([
-      {
-        kind: "refused",
-        reason: expect.stringContaining(
-          "its action has been edited since it was drawn",
-        ),
-      },
-    ]);
-    expect(r.runs.stats()).toMatchObject({ started: 0 });
-    // The same link under the declaration it was drawn from runs.
-    await clickActing(link.url, clickContext(r, view), running(r));
-    expect(r.runs.stats()).toMatchObject({ started: 1 });
-  });
-
-  test("a link signed with another key is refused", async () => {
-    const r = rig();
-    const { view, link } = await drawnLink(r);
-    const ctx = clickContext(r, view);
     await expect(
-      clickActing(link.url, ctx, running(r), linkSigner(Buffer.alloc(32, 9))),
-    ).resolves.toEqual([
-      {
-        kind: "refused",
-        reason: expect.stringContaining("signature does not match"),
-      },
-    ]);
-    expect(r.runs.stats()).toMatchObject({ started: 0 });
-  });
-
-  test("a signed link naming no run the config declares is refused", async () => {
-    const r = rig();
-    const { view, link } = await drawnLink(r);
-    for (const action of ["plugins.p.nope", "mine"]) {
-      const forged = {
-        ...link,
-        name: action,
-        mac: TEST_SIGNER.sign({
-          sessionId: SID,
-          action,
-          declaration: "[]",
-          evaluated: link.evaluated,
-        }),
-      };
-      await expect(
-        clickUrl(relink(forged), clickContext(r, view)),
-      ).rejects.toThrow(
-        `"${action}" is not a run action this session's config declares`,
-      );
-    }
+      clickUrl(link.url, clickContext(r, view, { configFor: () => edited })),
+    ).rejects.toThrow(`"${link.name}" has been edited since this link was drawn`);
     expect(r.runs.stats()).toMatchObject({ started: 0 });
   });
 
@@ -1110,34 +1035,37 @@ describe("the session's process environment", () => {
 });
 
 describe("the link key", () => {
+  // The tail a daemon over `key` hands its renderers and checks each click
+  // against, as the daemon reads it (src/daemon/daemon.ts).
+  const tailOver = (key: () => Asked<Buffer>) => (): Asked<LinkTail> => {
+    const read = key();
+    return read.kind === "ok"
+      ? { kind: "ok", value: linkTailOf(read.value) }
+      : read;
+  };
+  const tailOf = (key: () => Asked<Buffer>): LinkTail => {
+    const tail = tailOver(key)();
+    if (tail.kind === "failed") throw new Error(tail.reason);
+    return tail.value;
+  };
+  // What the main renderer of a daemon over `key` ends a bar link with.
+  const drawnOver = (key: () => Asked<Buffer>) =>
+    tailedLink({ ...tailOf(key), renderer: MAIN_RENDERER }, SID);
+
   test("is made once, 32 bytes readable by this user alone, and the same key across restarts", () => {
     const file = path.join(dir, "state", "link.key");
-    const fields = {
-      sessionId: SID,
-      action: "a",
-      declaration: "[]",
-      evaluated: "{}",
-    };
-    const mac = linkSignerOver(linkKeyFromFile(file)).sign(fields);
+    const tail = tailOf(linkKeyFromFile(file));
     expect(fs.statSync(file).mode & 0o777).toBe(0o600);
     expect(fs.readFileSync(file)).toHaveLength(32);
-    // Another process over the same file verifies the first one's links.
-    expect(linkSignerOver(linkKeyFromFile(file)).verify(fields, mac)).toBe(
-      true,
-    );
-    expect(linkSigner(TEST_LINK_KEY).verify(fields, mac)).toBe(false);
+    // Another process over the same file opens the first one's links.
+    expect(tailOf(linkKeyFromFile(file))).toEqual(tail);
+    expect(linkTailOf(TEST_LINK_KEY)).not.toEqual(tail);
     // Each maker's own file is gone once the key landed.
     expect(fs.readdirSync(path.dirname(file))).toEqual(["link.key"]);
   });
 
   test("a maker that dies writing leaves no key, and the next one makes it whole", () => {
     const file = path.join(dir, "state", "link.key");
-    const fields = {
-      sessionId: SID,
-      action: "a",
-      declaration: "[]",
-      evaluated: "{}",
-    };
     const write = fs.writeFileSync;
     jest
       .spyOn(fs, "writeFileSync")
@@ -1149,29 +1077,22 @@ describe("the link key", () => {
         );
         throw new Error("killed mid-write");
       });
-    expect(() => linkSignerOver(linkKeyFromFile(file)).sign(fields)).toThrow(
-      "killed mid-write",
-    );
+    expect(linkKeyFromFile(file)()).toEqual({
+      kind: "failed",
+      reason: expect.stringContaining("killed mid-write"),
+    });
     expect(fs.existsSync(file)).toBe(false);
     jest.restoreAllMocks();
-    linkSignerOver(linkKeyFromFile(file)).sign(fields);
+    tailOf(linkKeyFromFile(file));
     expect(fs.readFileSync(file)).toHaveLength(32);
   });
 
   test("a key already made is served from a state directory that cannot be written", () => {
     const file = path.join(dir, "state", "link.key");
-    const fields = {
-      sessionId: SID,
-      action: "a",
-      declaration: "[]",
-      evaluated: "{}",
-    };
-    const mac = linkSignerOver(linkKeyFromFile(file)).sign(fields);
+    const tail = tailOf(linkKeyFromFile(file));
     fs.chmodSync(path.dirname(file), 0o500);
     try {
-      expect(linkSignerOver(linkKeyFromFile(file)).verify(fields, mac)).toBe(
-        true,
-      );
+      expect(tailOf(linkKeyFromFile(file))).toEqual(tail);
     } finally {
       fs.chmodSync(path.dirname(file), 0o700);
     }
@@ -1179,54 +1100,50 @@ describe("the link key", () => {
 
   test("a key file of the wrong length is refused, naming it", () => {
     const file = write("state/link.key", "short");
-    expect(() =>
-      linkSignerOver(linkKeyFromFile(file)).sign({
-        sessionId: SID,
-        action: "a",
-        declaration: "[]",
-        evaluated: "{}",
-      }),
-    ).toThrow(`link key ${file} holds 5 bytes, not 32`);
+    expect(linkKeyFromFile(file)()).toEqual({
+      kind: "failed",
+      reason: expect.stringContaining(`link key ${file} holds 5 bytes, not 32`),
+    });
   });
 
   // The error's own remedy, removing the file, works with no restart: the
-  // key is read again at the next publication or admission.
-  test("a broken key refuses a click with its reason and removing it recovers publication", () => {
+  // key is read again at the next renderer start or click.
+  test("a broken key refuses a click with its reason and removing it recovers", () => {
     const file = write("state/link.key", "short");
     const key = linkKeyFromFile(file);
-    const host = linkSignerOver(key);
+    const own = tailOver(key);
     const why = `link key ${file} holds 5 bytes, not 32`;
     expect(
-      host.openLink("cc-candybar://copy/x#AAAAAAAAAAAAAAAAAAAAAA"),
-    ).toEqual({ kind: "failed", reason: expect.stringContaining(why) });
-    expect(key()).toEqual({
-      kind: "failed",
-      reason: expect.stringContaining(why),
+      parseClick("cc-candybar://copy/x#AAAAAAAA/main/s/AAAAAAAAAAAAAAAA", own()),
+    ).toEqual({
+      kind: "refused",
+      problem: expect.stringContaining(why),
+      link: "cc-candybar://copy/x",
     });
     fs.rmSync(file);
-    const started = key();
-    if (started.kind !== "ok") throw new Error(started.reason);
-    const drawn = linkSigner(started.value).signLink("cc-candybar://copy/x");
-    expect(host.openLink(drawn)).toEqual({
-      kind: "ok",
-      value: { href: "cc-candybar://copy/x" },
+    const drawn = drawnOver(key)("cc-candybar://copy/x");
+    expect(parseClick(drawn, own())).toEqual({
+      kind: "link",
+      href: "cc-candybar://copy/x",
+      renderer: MAIN_RENDERER,
+      session: SID,
     });
   });
 
-  // The host keeps publishing and admitting with the first key it read.
-  test("publication and admission hold the one key the host read", () => {
+  // The host keeps drawing and admitting with the first key it read.
+  test("renderers and admission hold the one key the host read", () => {
     const file = path.join(dir, "state", "link.key");
     const key = linkKeyFromFile(file);
-    const host = linkSignerOver(key);
-    host.signLink("cc-candybar://copy/x");
+    const own = tailOver(key);
+    const drawn = drawnOver(key)("cc-candybar://copy/x");
     fs.rmSync(file);
     fs.writeFileSync(file, Buffer.alloc(32, 3));
-    const started = key();
-    if (started.kind !== "ok") throw new Error(started.reason);
-    const drawn = linkSigner(started.value).signLink("cc-candybar://copy/x");
-    expect(host.openLink(drawn)).toEqual({
-      kind: "ok",
-      value: { href: "cc-candybar://copy/x" },
+    expect(parseClick(drawn, own())).toEqual({
+      kind: "link",
+      href: "cc-candybar://copy/x",
+      renderer: MAIN_RENDERER,
+      session: SID,
     });
   });
 });
+

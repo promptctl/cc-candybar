@@ -996,8 +996,8 @@ or an alt+click without a second region beside it:
   delivers the plain click.** tmux's own default binding takes `alt+right` for
   its pane menu, so the pane never sees it, and a terminal may keep a modifier
   click (often `shift`) for its own selection. Over SSH too: the pane needs no
-  handler on the remote machine, because each gesture's link is signed like
-  the plain click's and a forged or altered one runs nothing. A press leaves
+  handler on the remote machine, because each gesture's link carries the
+  daemon's token like the plain click's, and a link without it runs nothing. A press leaves
   keyboard focus where it was.
 - **Hover is a value, not an action.** `.hover` is the name of the action under
   the pointer, or empty. Every region bound to that action is hovered
@@ -1195,13 +1195,12 @@ Your own config may declare one too. It names a source by its full name:
   error.
 - **The draw evaluates it, and the click runs what was drawn.** The
   arguments and `env` are evaluated as the bar draws the button, as a
-  `copy`'s text is, and the link carries the result, signed with a key only
-  the daemon holds. A click runs exactly what the button showed, evaluating
-  nothing of its own. A link the bar did not draw — edited or forged — runs
-  nothing, and whoever sent it is told why (on macOS, a notification). A
-  link naming a run the session's config does not declare runs nothing, and
-  the refusal shows in the bar. So does a link drawn before you edited its
-  action: it ran what the old declaration promised.
+  `copy`'s text is, and the link carries the result, ending with a token
+  only your daemon's bar draws. A click runs exactly what the button showed,
+  evaluating nothing of its own. A link without the token, such as one a web
+  page made up, runs nothing, and whoever sent it is told why (on macOS, a
+  notification). A link naming a run the session's config does not declare
+  runs nothing, and the refusal shows in the bar.
 - **The program gets the session's environment.** It is the environment
   Claude Code gave the clicked session's statusline, with every variable
   that states a session fact set from the session: `CLAUDE_CODE_SESSION_ID`

@@ -15,7 +15,7 @@ import {
 import type { Asked } from "./utils/outcome.js";
 
 // What the stanza needs from the machine it runs on: the socket its daemon
-// listens on and the id of the key that daemon signs its links with.
+// listens on and the id of the key every link that daemon draws names.
 export interface SshConfigFacts {
   readonly keyId: string;
   readonly socket: string;
@@ -25,8 +25,8 @@ export interface SshConfigFacts {
 // over the socket the stanza forwards to, so the two cannot disagree: the
 // daemon is detached and keeps the key it loaded, wherever its environment
 // pointed. [LAW:no-silent-failure] No daemon to ask, or one that cannot say, is
-// the command's failure with the reason, never a stanza naming a key nothing
-// signs with.
+// the command's failure with the reason, never a stanza naming a key no daemon
+// holds.
 export async function sshConfigFacts(
   world: ClientWorld,
 ): Promise<Asked<SshConfigFacts>> {
@@ -61,7 +61,7 @@ const USAGE = "Usage: cc-candybar ssh-config ALIAS\n";
 // on, and the daemon that drew it is here. The one thing that crosses is the
 // user's own ssh connection, so the forward is the user's ssh config, spelled
 // here beside the paths it must agree with (the socket a daemon listens on, the
-// name the URL handler opens for a link signed by this machine's key). The
+// name the URL handler opens for a link naming this machine's key). The
 // forward's directory is made by `cc-candybar install` on the Mac, the one
 // creator that checks who owns it. [LAW:single-enforcer]
 export function sshConfigPlan(

@@ -29,7 +29,7 @@ import type { RunAct, RunEnd } from "./runs.js";
 import type { Timekeeper } from "../time.js";
 
 // An act the landing performs with the config files, not here.
-export type HostAct = Exclude<Act, { kind: "approve-repo" | "run" }> | RunAct;
+export type HostAct = Exclude<Act, { kind: "approve-repo" }>;
 type Of<K extends HostAct["kind"]> = Extract<HostAct, { kind: K }>;
 
 // [LAW:types-are-the-program] How an act ended as the host holds it: what its

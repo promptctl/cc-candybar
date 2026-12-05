@@ -5,13 +5,14 @@
 // its host drives it, over in-memory storage.
 
 import { placementSeedOf } from "../../src/config/layout-ops";
-import { clickOf } from "../../src/click/read";
-import { admitClick } from "../../src/click/wire";
 import type { TranscriptLoss } from "../../src/utils/transcript-loss";
 import { textOf } from "../../src/render/frame";
-import type { RequestId } from "../../src/renderer-interface/interface";
+import type {
+  RequestId,
+} from "../../src/renderer-interface/interface";
 import { pageOf, viewerLink } from "../helpers/diagnostics-viewer";
-import { TEST_SIGNER } from "../helpers/link-signer";
+import { untailedLink } from "../../src/click/link-tail";
+import { presentedFrame } from "../helpers/reply-json";
 import {
   answered,
   contextOf,
@@ -69,15 +70,15 @@ test("a transcript's dropped lines and a sidechain whose owner cannot be told ar
       await handIn(r, { kind: "request", id: ++id as RequestId, context }),
     );
 
-  const indicator = indicatorLinkOf(presentOf((await request()).effects).frame);
+  const indicator = indicatorLinkOf(presentedFrame(presentOf((await request()).effects)));
   expect(indicator?.text).toBe("⚠ 2");
 
   const click = async (url: string) => {
-    const { verb, value } = clickOf(url);
     answered(
       await handIn(r, {
         kind: "click", placementSeed: placementSeedOf("test-click"),
-        click: admitClick(verb, value, TEST_SIGNER).click,
+        link: untailedLink(url),
+        session,
         context: {
           session,
           durable: { origin: context.requested },
@@ -85,7 +86,7 @@ test("a transcript's dropped lines and a sidechain whose owner cannot be told ar
         },
       }),
     );
-    return pageOf(presentOf((await request()).effects).frame);
+    return pageOf(presentedFrame(presentOf((await request()).effects)));
   };
   const viewed = await click(indicator!.url);
   expect(viewed.position).toBe("1/2");
@@ -105,7 +106,7 @@ test("a transcript's dropped lines and a sidechain whose owner cannot be told ar
       worldState: { ...clean, seq: 2 },
     }),
   );
-  const after = presentOf((await request()).effects).frame;
+  const after = presentedFrame(presentOf((await request()).effects));
   expect(indicatorLinkOf(after)).toBeUndefined();
   expect(textOf(after)).not.toContain("could not be read");
 });

@@ -15,8 +15,8 @@ export function createHash(_alg: string) {
   };
   return h;
 }
-// node:crypto's createHmac and timingSafeEqual, for the link signer's sha256 macs. The same
-// FNV-1a stand-in over key and text: the page runs no program a link could name.
+// node:crypto's createHmac and timingSafeEqual, for the link key's id and token and a click's
+// token check. The same FNV-1a stand-in over key and text: the page runs no program a link could name.
 export function createHmac(_alg: string, key: Uint8Array) {
   let acc = Buffer.from(key).toString("hex");
   const h = {

@@ -56,7 +56,9 @@ const SUBSCRIBED: HandledRequest = {
 const ANSWER: Response = { ok: true, output: "the answer" };
 
 const replyWith = (
-  over: Partial<Pick<Reply, "resp" | "exitAfterFlush" | "settled">> = {},
+  over: Partial<
+    Pick<Reply, "exitAfterFlush" | "settled"> & { readonly resp: Response }
+  > = {},
 ): HandledRequest => ({
   kind: "reply",
   ...replyOf(

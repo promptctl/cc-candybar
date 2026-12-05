@@ -78,7 +78,7 @@ Every drawn `cc-candybar://` link has one form, and one minter in the renderer b
 cc-candybar://to/<renderer-name>/<verb>/<value>
 ```
 
-The name is stable across that renderer's restarts and never varies per frame, because feeds dedupe on bytes and kept template parts would go stale. It isn't signed: `SignedFields` covers session, action, declaration and evaluation, so a changed name can't alter what runs.
+The name is stable across that renderer's restarts and never varies per frame, because feeds dedupe on bytes and kept template parts would go stale.
 
 ## tmux status ranges
 

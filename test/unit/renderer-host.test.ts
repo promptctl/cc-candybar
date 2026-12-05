@@ -524,14 +524,7 @@ test("a taker that throws fails no turn that answered: it is said on every bar, 
     frame: {
       kind: "drawn",
       receipt: 1 as EffectId,
-      bar: {
-        depth: "none",
-        rows: [{ kind: "diagnostic", runs: [{ text: "the bar" }] }],
-        nextChange: null,
-        motion: "still",
-        pending: [],
-      },
-      handoff: null,
+      answers: { pane: "the bar" },
     },
   };
   const host = rendererHost(
@@ -656,14 +649,7 @@ test("a delayed presentation receipt belongs to the worker that drew the frame",
     frame: {
       kind: "drawn",
       receipt,
-      bar: {
-        depth: "none",
-        rows: [],
-        nextChange: null,
-        motion: "still",
-        pending: [],
-      },
-      handoff: null,
+      answers: { pane: "" },
     },
   };
   const writes: Array<(ok: boolean) => void> = [];
@@ -1246,14 +1232,7 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
                 frame: {
                   kind: "drawn",
                   receipt: 1 as EffectId,
-                  bar: {
-                    depth: "none",
-                    rows: [{ kind: "bar", runs: [{ text: "frame" }] }],
-                    nextChange: null,
-                    motion: "still",
-                    pending: [],
-                  },
-                  handoff: null,
+                  answers: { pane: "frame" },
                 },
               },
             ],

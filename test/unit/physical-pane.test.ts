@@ -56,9 +56,6 @@ function rig(
     watchingChanged: () => {},
     log: () => {},
     requestChanged: () => {},
-    publishFrame: () => {
-      throw Error("no frame expected");
-    },
     acknowledgeDisplayed: () => {},
     deliver: async (make) => {
       viewers.push(make());

@@ -9,7 +9,7 @@
 import { MODE_GESTURE, type ClickMode } from "../config/click-mode.js";
 import type { DrawnAction, DrawnEffect } from "./drawn-link.js";
 import { actionTarget } from "./drawn-link.js";
-import type { Frame, Run } from "./frame.js";
+import { mapRuns, type Frame, type Run } from "./frame.js";
 
 type Region = NonNullable<DrawnAction["region"]>;
 
@@ -58,11 +58,5 @@ function runIn(run: Run, mode: ClickMode): Run {
 }
 
 export function inClickMode(frame: Frame, mode: ClickMode): Frame {
-  return {
-    ...frame,
-    rows: frame.rows.map((row) => ({
-      ...row,
-      runs: row.runs.map((run) => runIn(run, mode)),
-    })),
-  };
+  return mapRuns(frame, (run) => runIn(run, mode));
 }

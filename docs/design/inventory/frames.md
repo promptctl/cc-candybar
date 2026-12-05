@@ -19,13 +19,13 @@ A draw produces a frame: rows of styled runs in the colours drawn at its depth (
 - `src/render/disclosure-close.ts`: `disclosureCloseFragment`.
 - `src/render/picker.ts` and `src/render/carousel.ts`: their options, steps and close controls.
 - `src/render/diagnostics.ts`: `copyLink` and `viewerLink`.
-- `src/config/repo-question.ts`: the repository question, signed.
+- `src/config/repo-question.ts`: the repository question.
 - `src/renderer/lane-handoff.ts`: the handoff line.
 
 **Not built from it:**
-- `scripts/bench/suites/click.ts`: the click bench's link, a direct one whose verb the daemon does not know, signed with the daemon's key.
+- `scripts/bench/suites/click.ts`: the click bench's link, a direct one whose verb no renderer knows, ending with the tail the main renderer draws.
 - Config-authored links through `{{ link url text }}`. Sources: `.git.prUrl` in `src/config/default-dsl-config.ts`, `.git.repoUrl` in `src/config/quick-actions.ts`, and `examples/demo-actions.json5`, which writes literal `cc-candybar://open-vscode/...` links.
 
 **Readers of the scheme:** `parseHandlerUrl` and `isBarLink` in `src/click/read.ts` and `src/click/wire.ts`. The wire still accepts direct `cc-candybar://<verb>/…` URLs, so a reader must take both forms.
 
-**Signing** (`src/click/link-signer.ts`): the host publishes each bar link with a mac over its whole text, and opens each click before any renderer sees it. A `run` link and the repository question's answer carry a mac of their own as well, over what they prove beyond the link: that the action's declaration is unchanged since the draw, and that the question, not a config, drew the answer.
+**Link tails** (`src/click/link-tail.ts`): a renderer ends each bar link it draws with its daemon's id, the session and the daemon's link token, and the host checks that tail on each click before handing the link to the session's renderer, which reads the rest.

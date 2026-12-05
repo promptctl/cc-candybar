@@ -84,7 +84,7 @@ This one primitive pays for itself four times. It is the seam test from §1. It 
 
 ## 9. What stays, what moves, what goes
 
-From the state today's daemon builds, the drafts' table holds and I would not relitigate it: sources, watchers, refresh ledger, plugin storage and the tmux control connection go to Gather; session state, histories, effects, warnings, menu idle, link signer, feeds, surfaces and doctor stores stay in the renderer; the render cache splits, with config, compile and views staying and source registries moving. The honest statement is that today's daemon is already a renderer with a Gather inside it, and the work is mostly drawing a line and moving the reading side across it.
+From the state today's daemon builds, the drafts' table holds and I would not relitigate it: sources, watchers, refresh ledger, plugin storage and the tmux control connection go to Gather; session state, histories, effects, warnings, menu idle, feeds, surfaces and doctor stores stay in the renderer; the render cache splits, with config, compile and views staying and source registries moving. The honest statement is that today's daemon is already a renderer with a Gather inside it, and the work is mostly drawing a line and moving the reading side across it.
 
 Cut, because each is a second path or a dev-mode toggle in disguise: `journaled`'s inference; `load-config`; the `env` source; direct verb URLs and bare `cc-candybar://<value>` links; the install test URL; the attach-id table and its state file; hook forwarding. Keep, because it is the point: every effect a click can perform, in every renderer.
 

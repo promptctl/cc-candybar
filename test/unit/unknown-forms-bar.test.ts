@@ -7,8 +7,8 @@
 // renderer as its host drives it, over in-memory storage.
 
 import { placementSeedOf } from "../../src/config/layout-ops";
-import { clickOf } from "../../src/click/read";
-import { admitClick } from "../../src/click/wire";
+import { untailedLink } from "../../src/click/link-tail";
+import { presentedFrame } from "../helpers/reply-json";
 import { textOf } from "../../src/render/frame";
 import type {
   Renderer,
@@ -18,7 +18,6 @@ import { UNKNOWN_FIELDS } from "../../src/renderer-interface/unknown";
 import { joinedEvent } from "../../src/utils/event-hold";
 import type { WorldState } from "../../src/facts/world-state";
 import { pageOf } from "../helpers/diagnostics-viewer";
-import { TEST_SIGNER } from "../helpers/link-signer";
 import {
   AT,
   answered,
@@ -63,20 +62,22 @@ async function drawing(
   );
   let id = 0;
   const request = async () =>
-    presentOf(
-      answered(
-        await handIn(r, { kind: "request", id: ++id as RequestId, context }),
-      ).effects,
-    ).frame;
+    presentedFrame(
+      presentOf(
+        answered(
+          await handIn(r, { kind: "request", id: ++id as RequestId, context }),
+        ).effects,
+      ),
+    );
   // What the indicator's viewer says, opened from the bar.
   const viewed = async () => {
     const indicator = indicatorLinkOf(await request());
-    const { verb, value } = clickOf(indicator!.url);
     answered(
       await handIn(r, {
         kind: "click",
         placementSeed: placementSeedOf("test-click"),
-        click: admitClick(verb, value, TEST_SIGNER).click,
+        link: untailedLink(indicator!.url),
+        session,
         context: {
           session,
           durable: { origin: context.requested },

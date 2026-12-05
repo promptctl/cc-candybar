@@ -15,7 +15,7 @@ An inventory read from the code, plus the requirements any browser listener has 
 
 ## What a loopback listener has to meet
 
-Loopback TCP has neither the unix socket's directory protection nor its file mode. Any local process and any browser page can reach it, so every data route needs a token. A page that can read frames can fire clicks, because frames carry session ids and signed `run` and `repo-config` links, and any web page can open a `cc-candybar://` link (`src/click/link-signer.ts`). Frame-read auth has to be as strong as click auth.
+Loopback TCP has neither the unix socket's directory protection nor its file mode. Any local process and any browser page can reach it, so every data route needs a token. A page that can read frames can fire clicks, because frames carry session ids and links ending with the daemon's token, and any web page can open a `cc-candybar://` link (`src/click/link-tail.ts`). Frame-read auth has to be as strong as click auth.
 
 - **Bind** `127.0.0.1` only.
 - **Token:** 32 random bytes in a 0600 file.
@@ -25,6 +25,6 @@ Loopback TCP has neither the unix socket's directory protection nor its file mod
 - **WebSocket auth:** the token in the first message, with a short deadline.
 - **Headers:** no CORS headers. A strict CSP (`default-src 'none'`, `connect-src` set to self, `frame-ancestors 'none'`), no CDN, and `no-store`.
 - **Rendering:** page text through `textContent` only, because frames carry branch names and paths. A link never goes into `<a href>`.
-- **Clicks:** the page never opens a link. It sends a link id, and the host resolves it against the frame it last drew for that surface, so a stale click finds nothing and no signed URL reaches the page.
+- **Clicks:** the page never opens a link. It sends a link id, and the host resolves it against the frame it last drew for that surface, so a stale click finds nothing and no URL carrying the daemon's token reaches the page.
 - **Logging:** never log the token.
 - **Tests:** an isolated test daemon must not fight the real one for a port, and a listener's `EADDRINUSE` must never reach the socket's exit path.

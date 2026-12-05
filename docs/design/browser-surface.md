@@ -23,7 +23,7 @@ The browser is one more surface. The page is a Frame painter with no renderer of
 
 `Subscriber.lane` is required, and rates, `feedsOf`, `answerOf` and `feedsFact` all key on it. A surface gets compile-time totality, the rate readout and feed facts for free. A separate subscriber kind would need parallel paths for each, and it would be invisible to `feeds=`.
 
-The `window` lane is one: a `LANES` entry with `handsOff: true`, so while a window follows the session Claude Code's statusline shows the one-row handoff, exactly as for the tmux pane. Its encoding is `frame`, the Frame's runs with each link signed, so its page needs no hit map and no link ids.
+The `window` lane is one: a `LANES` entry with `handsOff: true`, so while a window follows the session Claude Code's statusline shows the one-row handoff, exactly as for the tmux pane. Its encoding is `frame`, the Frame's runs with each link ending in the daemon's tail, so its page needs no hit map and no link ids.
 
 Adding a surface touches `LANES` (its encoding names one of the feed's answers in `src/render/encodings.ts`) and `LANE_HELP`, which the compiler enforces, and these by hand: `LANE_NAMES` in `rust-client/src/follow.rs` (policed by `check-protocol`), the schema, and `docs/interaction-authoring.md`.
 
@@ -72,7 +72,7 @@ Loopback TCP has none of the unix socket's protection: any local process and any
 
 ### Clicks
 
-There's one path, and the page never sees a signed URL. The browser encoder replaces each link with an id, and the page sends that id back. The renderer resolves it against the frame it last drew for that surface, as `tmuxStatusLines.linkAt` does, so a stale click finds nothing.
+There's one path, and the page never sees a URL carrying the daemon's token. The browser encoder replaces each link with an id, and the page sends that id back. The renderer resolves it against the frame it last drew for that surface, as `tmuxStatusLines.linkAt` does, so a stale click finds nothing.
 
 - `cc-candybar://` goes to `handleClick`.
 - Anything else goes to `clickLaunch` with `/usr/bin/open`, as `statusLineClick` does.
@@ -112,7 +112,7 @@ One `browser` check with `takesMark: false`: is the listener wanted, is it bound
 
 The renderer is a page, so any browser can show it. Two ways to put it beside Claude Code came out of this session. Neither is required.
 
-**A floating borderless panel.** This is the `window` surface. A follower subscribes to the session's feed over the daemon's unix socket and drives a Swift WebKit panel over stdio; the page is bundled and loaded from files, so there is no listener, no token and no CDN, and a click sends the run's signed link back over the socket as the tmux pane's does. The panel follows the session's terminal window through the Accessibility API, docked under it or inset over a reserved tmux pane, by a setting. The probe it grew from is [probes/float.swift](probes/float.swift), which covered the input box because nothing tied it to a terminal window.
+**A floating borderless panel.** This is the `window` surface. A follower subscribes to the session's feed over the daemon's unix socket and drives a Swift WebKit panel over stdio; the page is bundled and loaded from files, so there is no listener, no token and no CDN, and a click sends the link back over the socket as the tmux pane's does. The panel follows the session's terminal window through the Accessibility API, docked under it or inset over a reserved tmux pane, by a setting. The probe it grew from is [probes/float.swift](probes/float.swift), which covered the input box because nothing tied it to a terminal window.
 
 The macOS geometry helper takes the attaching tmux client's tty and PID. In a checkout, build it with `just install-bar-window`, get those two fields with `tmux list-clients -F '#{client_tty} #{client_pid}'`, and pass one pair to `bin/cc-candybar-window observe <tty> <pid>`. Its JSON lines report changes in global top-left screen points. A visible window includes its WindowServer ID, outer frame, and either a measured cell grid or the reason inset placement is unavailable. A different tab, minimized window or locked desktop hides the target. An SSH attachment or a missing permission reports a diagnostic. Observation ends when the original client exits.
 

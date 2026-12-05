@@ -26,6 +26,7 @@ import { heardRequest } from "./click";
 import { viewerLink } from "./diagnostics-viewer";
 import { ABSENT } from "../../src/utils/outcome";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
+import { TEST_LINK_TAIL } from "./link-tail";
 
 export { AT };
 export const READ = { at: AT, tick: 0 as Tick };
@@ -42,6 +43,7 @@ export const bootOf = (stored = EMPTY_STORED_STATE): RendererBoot => ({
   },
   region: SAMPLE_REGION,
   memoryLimitBytes: byteCountOf(1024 * 1024 * 1024),
+  links: { kind: "ok", value: TEST_LINK_TAIL },
 });
 
 export function rendererOf(boot = bootOf()): Renderer {

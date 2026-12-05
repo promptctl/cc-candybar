@@ -1,7 +1,8 @@
 import type { TmuxSourceAuthority } from "./tmux-source-authority.js";
 import type { SessionBook } from "./session-book.js";
 import type { Collector } from "./collector.js";
-import type { LinkSigner } from "../click/link-signer.js";
+import type { LinkTail } from "../click/link-tail.js";
+import type { Asked } from "../utils/outcome.js";
 import type { Timekeeper } from "../time.js";
 import type { FileEventDelivery } from "./cache/file-events";
 import type { WatcherRegistry } from "./cache/watchers";
@@ -21,7 +22,6 @@ import type { SessionEnvironment } from "./foundations/session-env.js";
 import type { RendererHost } from "./renderer-host.js";
 import type { RendererProcessState } from "./renderer-process.js";
 import type { RecordingCommand } from "./foundations/recording-command.js";
-import type { PublishFrame } from "./foundations/frame-publication.js";
 import type { RefreshLedger } from "../utils/refresh-ledger";
 import type { DaemonLogger } from "../utils/logger";
 import type { Launcher } from "../proc/launcher";
@@ -44,8 +44,7 @@ export interface DaemonParts {
   readonly sessionBook: SessionBook;
   readonly stats: RuntimeStats;
   // What every click is opened with before any renderer sees it.
-  readonly linkSigner: LinkSigner;
-  readonly publishFrame: PublishFrame;
+  readonly linkTail: () => Asked<LinkTail>;
   readonly renderSightings: RenderSightings;
   // [LAW:single-enforcer] The one judge of whether a render's event is
   // written, by what the session's last event stated.
@@ -70,7 +69,9 @@ export interface DaemonParts {
     readonly renderer: RendererHost;
     readonly process: RendererProcessState;
   }>;
-  readonly rendererForClick: (name: RendererName) => RendererHost | undefined;
+  // The renderer that drew a clicked link, which takes its click, or why none
+  // can (src/daemon/daemon.ts).
+  readonly rendererForClick: (renderer: RendererName) => Asked<RendererHost>;
   readonly rendererFor?: (
     request: CheckedRenderRequest,
     environment: SessionEnvironment,

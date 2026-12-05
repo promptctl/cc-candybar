@@ -10,7 +10,7 @@
 // body does not, so this write is the pair alone.
 //
 // [LAW:effects-at-boundaries] The draw supplies the state write's arguments.
-// The host publishes the address and admits the click.
+// The renderer places the address, and the host admits the click.
 
 import type { RichText } from "@promptctl/rich-js";
 import {
