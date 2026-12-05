@@ -60575,6 +60575,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "relation",
   "removeSegment",
   "renderCache",
+  "renderer",
   "rendererTurns",
   "reply",
   "repo",
@@ -60736,7 +60737,7 @@ var C14 = /* @__PURE__ */ new Set(["kind", "reason"]);
 var C15 = literal("failed");
 var C16 = /* @__PURE__ */ new Set(["kind", "value"]);
 var C17 = literal("ok");
-var C18 = /* @__PURE__ */ new Set(["id", "token"]);
+var C18 = /* @__PURE__ */ new Set(["renderer", "id", "token"]);
 var C19 = /* @__PURE__ */ new Set(["kind", "n", "input"]);
 var C20 = literal("input");
 var C21 = /* @__PURE__ */ new Set(["kind", "event", "at", "tick"]);
@@ -61555,26 +61556,27 @@ function read_readonly_kind_failed_readonly_reason_str(v) {
     reason: field(o, "reason", string)
   };
 }
-function read_LinkTail(v) {
+function read_RendererTail(v) {
   const o = closedFields(v, C18);
   return {
+    renderer: field(o, "renderer", string),
     id: field(o, "id", string),
     token: field(o, "token", string)
   };
 }
-function read_readonly_kind_ok_readonly_value_LinkTail(v) {
+function read_readonly_kind_ok_readonly_value_Renderer(v) {
   const o = closedFields(v, C16);
   return {
     kind: field(o, "kind", C17),
-    value: field(o, "value", read_LinkTail)
+    value: field(o, "value", read_RendererTail)
   };
 }
-function read_Asked_LinkTail(v) {
+function read_Asked_RendererTail(v) {
   switch (tag(v, "kind")) {
     case "failed":
       return read_readonly_kind_failed_readonly_reason_str(v);
     case "ok":
-      return read_readonly_kind_ok_readonly_value_LinkTail(v);
+      return read_readonly_kind_ok_readonly_value_Renderer(v);
     default:
       return unknownTag(v, "kind");
   }
@@ -61587,7 +61589,7 @@ function read_RendererBoot(v) {
     locations: field(o, "locations", read_Locations_Grows),
     region: field(o, "region", read_RegionalSettings_Grows),
     memoryLimitBytes: field(o, "memoryLimitBytes", read_ByteCount),
-    links: field(o, "links", read_Asked_LinkTail)
+    links: field(o, "links", read_Asked_RendererTail)
   };
 }
 function read_readonly_kind_boot_readonly_boot_Rendere(v) {
@@ -65611,32 +65613,29 @@ var VERB_RUN = "run";
 var VERB_REPO_CONFIG = "repo-config";
 var VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
 var VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
-function parseLaunch(text6) {
+function parseLaunch(action2, text6) {
+  const refused2 = (reason) => new BadVerbArgs(`${action2}: ${reason}`);
   let drawn;
   try {
     drawn = JSON.parse(text6);
   } catch {
-    return { kind: "failed", reason: "what the link carries is not JSON" };
+    throw refused2("what the link carries is not JSON");
   }
-  const malformed = {
-    kind: "failed",
-    reason: "malformed arguments or environment"
-  };
-  if (typeof drawn !== "object" || drawn === null) return malformed;
-  if (!("run" in drawn) || !("env" in drawn)) return malformed;
-  const { run: run2, env: env2 } = drawn;
+  const malformed = refused2("malformed program, arguments or environment");
+  if (typeof drawn !== "object" || drawn === null) throw malformed;
+  if (!("program" in drawn) || !("args" in drawn) || !("env" in drawn))
+    throw malformed;
+  const { program: program2, args, env: env2 } = drawn;
   const isText = (value) => typeof value === "string";
-  if (!Array.isArray(run2) || !run2.every(isText)) return malformed;
+  if (!isText(program2) || !Array.isArray(args) || !args.every(isText))
+    throw malformed;
   if (typeof env2 !== "object" || env2 === null || Array.isArray(env2))
-    return malformed;
+    throw malformed;
   const variables = Object.entries(env2);
   const isTextPair = (pair) => isText(pair[1]);
-  if (!variables.every(isTextPair)) return malformed;
-  const [program2, ...args] = run2;
-  return program2 === void 0 || program2 === "" ? { kind: "failed", reason: "the program evaluated to nothing" } : {
-    kind: "ok",
-    value: { program: program2, args, env: Object.fromEntries(variables) }
-  };
+  if (!variables.every(isTextPair)) throw malformed;
+  if (program2 === "") throw refused2("the program evaluated to nothing");
+  return { program: program2, args, env: Object.fromEntries(variables) };
 }
 function configWriteEffect(verb, session, role, ...payload) {
   return { verb, args: [session, role, ...payload] };
@@ -65884,19 +65883,9 @@ function admitClick(verb, value) {
         case VERB_REPO_CONFIG:
           scoped.steps.push(admitRepoAnswer(args));
           break;
-        case VERB_RUN: {
-          const [action2 = "", evaluated2 = ""] = args;
-          const launch = parseLaunch(evaluated2);
-          if (launch.kind === "failed")
-            throw new BadVerbArgs(`${action2}: ${launch.reason}`);
-          scoped.steps.push({
-            kind: "run",
-            verb: name,
-            action: action2,
-            launch: launch.value
-          });
+        case VERB_RUN:
+          scoped.steps.push(admitRun(args));
           break;
-        }
         case VERB_SET_STATE:
         case VERB_RING_STATE:
           joinStateWrite(scoped.steps, { verb: name, args });
@@ -65920,11 +65909,27 @@ function joinStateWrite(steps2, write) {
     };
   else steps2.push({ kind: "state-writes", writes: [write] });
 }
-function admitRepoAnswer([dir = "", value = ""]) {
+function admitRepoAnswer([dir, value = ""]) {
+  if (dir === void 0 || dir === "")
+    throw new BadVerbArgs("the answer names no repository");
   const answer2 = REPO_ANSWERS.find((known) => known === value);
   if (answer2 === void 0)
     throw new BadVerbArgs(`not an answer to a repository's config: ${value}`);
   return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer2 };
+}
+function admitRun(args) {
+  const [action2, declared, launch, ...more] = args;
+  if (action2 === void 0 || declared === void 0 || launch === void 0 || more.length > 0)
+    throw new BadVerbArgs(
+      `a run link carries its action, its declaration and its launch, not ${args.length} arguments: a build before this one drew it, and the bar's next redraw draws it anew`
+    );
+  return {
+    kind: "run",
+    verb: VERB_RUN,
+    action: action2,
+    declared,
+    launch: parseLaunch(action2, launch)
+  };
 }
 
 // src/render/text-panel.ts
@@ -66238,9 +66243,11 @@ function hrefOfDrawnLink(link) {
 }
 function emitted(effect) {
   if ("verb" in effect) return effect;
-  const { session, action: action2 } = effect;
-  const evaluated2 = JSON.stringify(effect.evaluated);
-  return { verb: VERB_RUN, args: [session, action2, evaluated2] };
+  const { session, action: action2, declared, launch } = effect;
+  return {
+    verb: VERB_RUN,
+    args: [session, action2, declared, JSON.stringify(launch)]
+  };
 }
 
 // src/render/link-style.ts
@@ -66250,11 +66257,12 @@ var MARKER = "candybar-span:";
 function capture(effect) {
   if ("verb" in effect)
     return Object.freeze({ ...effect, args: Object.freeze([...effect.args]) });
-  const { run: run2, env: env2 } = effect.evaluated;
+  const { program: program2, args, env: env2 } = effect.launch;
   return Object.freeze({
     ...effect,
-    evaluated: Object.freeze({
-      run: Object.freeze([...run2]),
+    launch: Object.freeze({
+      program: program2,
+      args: Object.freeze([...args]),
       env: Object.freeze({ ...env2 })
     })
   });
@@ -79593,6 +79601,7 @@ function resolveActionLayer(action2) {
     return { ...action2, layer: defaultLayer(action2.layer) };
   return action2;
 }
+var runDeclared = ({ run: run2, env: env2, refreshes, cwd: cwd2 }) => digestOf({ run: run2, env: env2, refreshes, cwd: cwd2 });
 var actionMembers = (a) => [
   ..."do" in a ? a.do : [],
   ...Object.values(a.on ?? {})
@@ -90062,10 +90071,13 @@ function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, s
   }
   if ("slash" in action2) return { kind: "slash", line: action2.slash };
   if ("run" in action2) {
+    const [program2, ...args] = action2.run;
     return {
       kind: "run",
       name,
-      argv: action2.run.map((item2) => parseActionTemplate(parse3, item2, name)),
+      declared: runDeclared(action2),
+      program: parseActionTemplate(parse3, program2, name),
+      args: args.map((item2) => parseActionTemplate(parse3, item2, name)),
       env: Object.entries(action2.env).map(
         ([variable, value]) => [variable, parseActionTemplate(parse3, value, name)]
       )
@@ -90366,13 +90378,14 @@ function realize(c, display, boundValue, binding, sessionId2) {
         active: false
       };
     // [LAW:one-source-of-truth] The one evaluation of a run: here, in the
-    // draw, as copy's text is. Its click runs it only while a frame the
-    // renderer delivered drew it (src/render/drawn-link.ts).
+    // draw, as copy's text is. Its click runs it while the action is still
+    // the declaration it was evaluated from.
     // Never "active": a run is a one-shot trigger.
     case "run": {
       const scope = buildScope(store);
-      const evaluated2 = {
-        run: c.argv.map((item2) => evalTemplate(item2, scope)),
+      const launch = {
+        program: evalTemplate(c.program, scope),
+        args: c.args.map((item2) => evalTemplate(item2, scope)),
         env: Object.fromEntries(
           c.env.map(([variable, value]) => [
             variable,
@@ -90386,7 +90399,8 @@ function realize(c, display, boundValue, binding, sessionId2) {
             kind: "run",
             session: sessionId2,
             action: c.name,
-            evaluated: evaluated2
+            declared: c.declared,
+            launch
           }
         ],
         active: false
@@ -96277,16 +96291,14 @@ function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer
         handedOffTo(lanes, following)
       );
       const tailed = parts.tailed(sessionId2);
-      const placedBar = placedFrame(bar, tailed);
-      const placed3 = {
-        resp: placedBar,
-        statusline: statusline === bar ? placedBar : placedFrame(statusline, tailed)
-      };
+      const placed3 = /* @__PURE__ */ new Map();
       const answers = Object.fromEntries(
-        LANE_NAMES.filter((lane) => feeds[lane].subscribers > 0).map((lane) => [
-          lane,
-          encodedAnswer(answerOf(placed3, lane), LANES[lane].encoding)
-        ])
+        LANE_NAMES.filter((lane) => feeds[lane].subscribers > 0).map((lane) => {
+          const frame2 = answerOf({ resp: bar, statusline }, lane);
+          const ready = placed3.get(frame2) ?? placedFrame(frame2, tailed);
+          placed3.set(frame2, ready);
+          return [lane, encodedAnswer(ready, LANES[lane].encoding)];
+        })
       );
       const receipt = prepare2({
         candidate,
@@ -97426,8 +97438,8 @@ function splitTail(link) {
   return mark2 === -1 ? { href: link, tail: null } : { href: link.slice(0, mark2), tail: link.slice(mark2 + 1) };
 }
 var untailedLink = (link) => splitTail(link).href;
-function tailedLink({ id: id2, token }, session) {
-  const tail = `${LINK_TAIL_MARK}${[id2, session, token].map(encodeURIComponent).join(LINK_TAIL_SEPARATOR)}`;
+function tailedLink({ id: id2, renderer, token }, session) {
+  const tail = `${LINK_TAIL_MARK}${[id2, renderer, session, token].map(encodeURIComponent).join(LINK_TAIL_SEPARATOR)}`;
   return (link) => `${transitForm(link)}${tail}`;
 }
 function readLinkTail(link) {
@@ -97438,19 +97450,18 @@ function readLinkTail(link) {
   const { href, tail } = splitTail(link);
   if (tail === null)
     return failed3("the link carries no token: the bar did not draw it");
-  const fields3 = tail.split(LINK_TAIL_SEPARATOR);
-  if (fields3.length !== 3)
-    return failed3(
-      `the link's tail holds ${fields3.length} fields, not a daemon's id, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`
-    );
-  let decoded;
+  let fields3;
   try {
-    decoded = fields3.map(decodeURIComponent);
+    fields3 = tail.split(LINK_TAIL_SEPARATOR).map(decodeURIComponent);
   } catch (error) {
     return failed3(`the link's tail is not escaped: ${String(error)}`);
   }
-  const [id2, session, token] = decoded;
-  return { kind: "ok", value: { href, id: id2, session, token } };
+  const [id2, renderer, session, token, ...more] = fields3;
+  if (id2 === void 0 || renderer === void 0 || session === void 0 || token === void 0 || more.length > 0)
+    return failed3(
+      `the link's tail holds ${fields3.length} fields, not a daemon's id, a renderer, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`
+    );
+  return { kind: "ok", value: { href, id: id2, renderer, session, token } };
 }
 
 // src/renderer/verbs/port.ts
@@ -100404,7 +100415,7 @@ var slash2 = (args, ctx) => {
     line: action2.slash
   });
 };
-function runOf3({ action: action2, launch }, ctx) {
+function runOf3({ action: action2, declared, launch }, ctx) {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
   const actions = ctx.configFor(origin).actions;
@@ -100414,6 +100425,10 @@ function runOf3({ action: action2, launch }, ctx) {
       `"${action2}" is not a run action this session's config declares`
     );
   }
+  if (runDeclared(decl) !== declared)
+    throw new BadVerbArgs(
+      `"${action2}" has been edited since this link was drawn, so it runs nothing: its link on the bar as drawn now runs it`
+    );
   const sources = ctx.sourcesFor(origin);
   return {
     kind: "run",
@@ -106437,7 +106452,7 @@ function openLink(link, own2) {
   });
   const read3 = readLinkTail(link);
   if (read3.kind === "failed") return read3;
-  const { href, id: id2, session, token } = read3.value;
+  const { href, id: id2, renderer, session, token } = read3.value;
   if (!isLinkKeyId(id2))
     return failed3(
       "the link's tail does not begin with the id of the daemon that drew it: it was changed after the bar drew it"
@@ -106452,8 +106467,13 @@ function openLink(link, own2) {
     return failed3(
       "the link does not carry this daemon's token: the bar did not draw it"
     );
+  const drawer = parsedRendererName(renderer);
+  if (drawer === null)
+    return failed3(
+      `the link's tail names ${JSON.stringify(renderer)}, which is no renderer: it was changed after the bar drew it`
+    );
   const parsed2 = parseSessionId(session);
-  return parsed2.ok ? { kind: "ok", value: { href, session: parsed2.id } } : failed3(`the link's session ${parsed2.problem}`);
+  return parsed2.ok ? { kind: "ok", value: { href, renderer: drawer, session: parsed2.id } } : failed3(`the link's session ${parsed2.problem}`);
 }
 
 // src/daemon/foundations/stages.ts
@@ -107523,7 +107543,14 @@ function refusedClick(problem, url) {
   };
 }
 function routeClick(parts, read3, actsOn) {
-  return read3.kind === "refused" ? { kind: "refused", failure: badRequest(read3.problem), link: read3.link } : { ...read3, target: parts.rendererForClick(read3.session), actsOn };
+  if (read3.kind === "refused")
+    return {
+      kind: "refused",
+      failure: badRequest(read3.problem),
+      link: read3.link
+    };
+  const target = parts.rendererForClick(read3.renderer);
+  return target.kind === "failed" ? { kind: "refused", failure: badRequest(target.reason), link: read3.href } : { ...read3, target: target.value, actsOn };
 }
 async function ranClick(parts, read3, facts, click2) {
   switch (read3.kind) {
@@ -117029,6 +117056,8 @@ function recordingBootProblem({ stored }) {
 
 // src/daemon/renderer-recording.ts
 var MAX_QUEUED_BYTES = 8 * 1024 * 1024;
+var RECORDED_LINK_TOKEN = "recorded";
+var withoutToken = (links) => (line) => links.kind === "ok" ? line.replaceAll(links.value.token, RECORDED_LINK_TOKEN) : line;
 var RendererRecording = class {
   constructor(renderer, file, destination, log) {
     this.renderer = renderer;
@@ -117044,6 +117073,9 @@ var RendererRecording = class {
   pending = Promise.resolve();
   waitingBytes = 0;
   turns = 0;
+  // The boot names the token every line is written without; a line is
+  // written only once the boot has been.
+  written = (line) => line;
   claim() {
     if (this.state.kind !== "armed") return void 0;
     this.state = { kind: "booting" };
@@ -117059,6 +117091,7 @@ var RendererRecording = class {
   }
   constructed(input, result) {
     if (this.state.kind !== "booting") return;
+    this.written = withoutToken(input.links);
     this.admit(
       () => recordingBootProblem(input),
       () => {
@@ -117110,7 +117143,7 @@ var RendererRecording = class {
     }
     let line;
     try {
-      line = JSON.stringify(entry) + "\n";
+      line = this.written(JSON.stringify(entry)) + "\n";
     } catch {
       this.fail("renderer data could not be encoded");
       return;
@@ -118856,7 +118889,7 @@ function createDaemon(inputs) {
       locations: locs,
       region: inputs.region,
       memoryLimitBytes: memoryLimitBytes2,
-      links: linkTail()
+      links: mapAsked(linkTail(), (tail) => ({ ...tail, renderer: name }))
     });
     const prepared = inputs.renderer({
       name,
@@ -119074,8 +119107,16 @@ function createDaemon(inputs) {
     collector,
     renderer: primary.renderer,
     renderers: rendererStates,
-    // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: rendererOf,
+    // [LAW:single-enforcer] Only a render request binds or starts a bundle,
+    // so a click whose renderer has not started since the daemon did is
+    // refused, saying what starts it.
+    rendererForClick: (name) => {
+      const runtime = renderers.get(name);
+      return runtime === void 0 ? {
+        kind: "failed",
+        reason: `renderer ${name} drew this link and has not started since the daemon did: a statusline request of a session it draws starts it, and the links its bar then draws open`
+      } : { kind: "ok", value: runtime.renderer };
+    },
     rendererFor
   };
   fileEvents.subscribe((notice) => {

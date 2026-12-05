@@ -4,15 +4,22 @@
     {
       "version": "pr-1033",
       "ref": "refs/pull/1033/merge",
-      "sha": "e49e9bf5f7c0bf679d2c335f780a9de6cd4c1623",
-      "timestamp": "2026-12-05T15:17:30.768Z",
+      "sha": "4fb7bdf1e1915f40f76fb3ad72d4067f0eecfbcc",
+      "timestamp": "2026-12-05T15:45:17.040Z",
       "commits": [
         {
-          "sha": "e49e9bf5f7c0bf679d2c335f780a9de6cd4c1623",
+          "sha": "4fb7bdf1e1915f40f76fb3ad72d4067f0eecfbcc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T15:16:27Z",
-          "message": "Merge b35d7b4d49e33201ad2e64d89266321ceef68441 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+          "timestamp": "2026-12-05T15:43:58Z",
+          "message": "Merge cb93752c07a004f2046728a6560f281f1970f5b2 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+        },
+        {
+          "sha": "cb93752c07a004f2046728a6560f281f1970f5b2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T08:43:45-07:00",
+          "message": "fix(renderer-wire): a click goes to the renderer that drew its link; an edited run's old link runs nothing\n\nLaw review pass 3. The tail had kept only the daemon's id, the session and\nthe token, dropping two facts the old proof carried.\n\n- A bar link's tail names the renderer that drew it, and the daemon hands\n  the click to that renderer, as main did. Route memory forgets a session\n  when it goes idle or the daemon restarts, and the session's current\n  renderer may be another build that cannot read the link. A drawer that\n  has not started since the daemon did is refused, saying so.\n- A run link names the declaration its draw evaluated (a digest), and a\n  click on a link drawn before its action was edited runs nothing, as on\n  main. The draw evaluates straight into the launch the host runs.\n- A recording holds a stand-in where the daemon's link token was: a\n  recording is shared, and the token in it would let its reader write links.\n- A repository answer naming no repository is refused at the parse.\n- The tmux click binding is built in one module and tested.\n- A feed draw places only the frames a subscribed lane reads.\n- Stale comments, design docs and the lint label no longer say links are\n  signed; the readLinkTail cast is gone.\n"
         },
         {
           "sha": "b35d7b4d49e33201ad2e64d89266321ceef68441",
