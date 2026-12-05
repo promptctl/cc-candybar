@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1034",
+      "ref": "refs/pull/1034/merge",
+      "sha": "12a53e4022f80773a6227b959e9eb8f4de759618",
+      "timestamp": "2026-12-05T21:29:29.739Z",
+      "commits": [
+        {
+          "sha": "12a53e4022f80773a6227b959e9eb8f4de759618",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T14:28:17-07:00",
+          "message": "Merge 3344febaecb49c0042f8a1a92088e0e35be22427 into da2193e459c7087250246ee1ba86fca0bac408a2\n"
+        },
+        {
+          "sha": "3344febaecb49c0042f8a1a92088e0e35be22427",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T14:28:05-07:00",
+          "message": "fix(renderer-wire): revert \"the renderer writes every byte of its answers, and a click is a token check\" (#1033)\n\nThis reverts commit 313a79821e1d6bf6ec66e0dc29a6033f3155e03a.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "da2193e459c7087250246ee1ba86fca0bac408a2",
