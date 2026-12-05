@@ -127,6 +127,7 @@ export function assembleFacts(
   );
 
   const transcriptLosses = readings.losses;
+  const unknownReads = readings.unknown;
   const parts = {
     builtins,
     sources,
@@ -136,14 +137,15 @@ export function assembleFacts(
     ...(windowIssue === undefined ? {} : { windowIssue }),
     stampFailure: null,
     transcriptLosses,
+    unknownReads,
   };
   // [LAW:single-enforcer] `restamp` is the one judge of whether a fact moved,
   // and it returns the prior fact itself when not, so the document is
   // unmoved when every fact is the prior's own. The builtins, sources and runs are
   // compared by that identity, never walked again (a source's value can be
-  // large JSON); the daemon's facts and the transcript losses are small and
-  // not restamped here. A prior drawn from older facts is moved by this stamp
-  // holding.
+  // large JSON); the daemon's facts, the transcript losses and the unknown
+  // reads are small and not restamped here. A prior drawn from older facts
+  // is moved by this stamp holding.
   if (
     prior !== undefined &&
     sameFacts(builtins, prior.builtins) &&
@@ -153,8 +155,12 @@ export function assembleFacts(
     prior.windowIssue === windowIssue &&
     prior.stampFailure === null &&
     compareStructural(
-      { daemon, transcriptLosses },
-      { daemon: prior.daemon, transcriptLosses: prior.transcriptLosses },
+      { daemon, transcriptLosses, unknownReads },
+      {
+        daemon: prior.daemon,
+        transcriptLosses: prior.transcriptLosses,
+        unknownReads: prior.unknownReads,
+      },
     )
   ) {
     return prior;

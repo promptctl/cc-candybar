@@ -26,6 +26,7 @@ import { SessionState } from "../../src/renderer/session-state";
 import { SettingsHistory } from "../../src/renderer/settings-history";
 import { WorldStates } from "../../src/renderer/world-states";
 import { readingsAt } from "../../src/utils/instant";
+import { clockOver } from "../../src/time";
 import { fieldsOf } from "../../src/utils/logfmt";
 import type { DaemonLogger, LogLine } from "../../src/utils/logger";
 import { heldClock } from "../helpers/held-clock";
@@ -48,7 +49,14 @@ function rig(
     readonly rendererClock?: () => number;
   } = {},
 ) {
-  const clock = heldClock(new Date(0));
+  // What the host puts on every bar, the clock collecting it in place of
+  // ending the case: a fault on a delivered input no other turn carries.
+  const onBars: string[] = [];
+  const clock = heldClock(new Date(0), (source) =>
+    clockOver(source, (task, thrown) =>
+      onBars.push(`${task}: ${(thrown as Error).message}`),
+    ),
+  );
   const state = new SessionState();
   const history = new SettingsHistory(state, () => {});
   const cache = new (class extends RenderCache {
@@ -168,6 +176,7 @@ function rig(
     journalTheme,
     lines,
     logged,
+    onBars,
     renderer,
     say,
     setTheme,
@@ -207,6 +216,8 @@ test("a failed body keeps its classification and the writes already drained", as
       fieldsOf(line).get("finalize.settings-history"),
     ),
   ).toEqual([expect.stringContaining("history drain failed")]);
+  // A bad request is the input's fault, not the renderer's.
+  expect(fixture.onBars).toEqual([]);
   historyFailed = false;
   expect(await fixture.due()).toMatchObject({ kind: "answered" });
   expect(fixture.stored).toEqual([
@@ -349,6 +360,9 @@ test("the first failure in collection still lands history, holds subscriptions, 
       },
     ],
   });
+  expect(fixture.onBars).toEqual([
+    "renderer main due: session state drain failed",
+  ]);
   expect(fixture.stored[1]).toEqual([
     {
       kind: "put", store: "settings-history",
@@ -442,6 +456,9 @@ test("a renderer answer preserves explicit crossed failure details", async () =>
     const output = await fixture.due();
     if (output.kind !== "threw") throw new Error("the failed turn succeeded");
     expect(output.failure).toEqual(original);
+    expect(fixture.onBars).toEqual([
+      "renderer main due: authored config failed",
+    ]);
     return output.failure;
   };
   const first = await report(
@@ -470,6 +487,7 @@ test("nested errors have portable details even inside a cyclic cause object", as
     });
     const output = await fixture.due();
     if (output.kind !== "threw") throw new Error("the failed turn succeeded");
+    expect(fixture.onBars).toEqual(["renderer main due: could not build row"]);
     return output.failure.detail;
   };
   const first = await fail("/one/renderer.mjs");

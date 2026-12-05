@@ -110,6 +110,9 @@ export interface WorldState {
   readonly windowIssue?: string;
   readonly stampFailure: string | null;
   readonly transcriptLosses: readonly TranscriptLoss[];
+  // [LAW:no-silent-failure] The kinds of source the session's renderer asked
+  // read that the host has no read for, which no fact here answers.
+  readonly unknownReads: readonly string[];
 }
 
 // [LAW:one-source-of-truth] One observation of the active session's cumulative

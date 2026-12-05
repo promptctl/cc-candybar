@@ -36,13 +36,6 @@ export interface LogLine {
   readonly line: string;
 }
 
-export function writeLogLines(
-  log: DaemonLogger,
-  lines: readonly LogLine[],
-): void {
-  for (const { level, line } of lines) log(level, line);
-}
-
 // [LAW:one-type-per-behavior] A log line that repeats only on change, one
 // per channel — the steady state of a one-minute clock is silence.
 export function changeLogger(

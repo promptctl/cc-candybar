@@ -7,6 +7,7 @@
 // so no caller holds a value that was checked but kept as `unknown`.
 
 import { isPlainObject } from "../config/loader/validate-core.js";
+import { UNKNOWN_FIELDS, type Grows } from "./unknown.js";
 
 // A key that is data rather than a field the type declares: a record's key,
 // or a field the type does not have. Its position names it where the data
@@ -163,6 +164,24 @@ export const field = <T>(
   } catch (thrown) {
     return within(thrown, key);
   }
+};
+
+// [LAW:single-enforcer] The one place an `Unknown` is made: an item whose
+// tag names no form this build has, with the fields every form shares.
+export const unknown = <T>(
+  object: Readonly<Record<string, unknown>>,
+  tag: string,
+  shared: object,
+): T =>
+  ({ ...shared, [tag]: "unknown", named: field(object, tag, string) }) as T;
+
+// The fields of a record that grows that `named` does not hold, by name.
+export const unknownFields = (
+  object: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
+): Grows => {
+  const [first, ...more] = Object.keys(object).filter((key) => !named.has(key));
+  return first === undefined ? {} : { [UNKNOWN_FIELDS]: [first, ...more] };
 };
 
 // A field its type lets be absent: JSON leaves out a field held at

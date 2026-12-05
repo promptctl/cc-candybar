@@ -290,6 +290,7 @@ describe("the all-pending document", () => {
     },
     today: waiting,
     losses: [],
+    unknown: [],
   };
 
   test.each(presetNames(DEFAULT_DSL_CONFIG.presets))(

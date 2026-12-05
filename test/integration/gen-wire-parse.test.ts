@@ -22,13 +22,33 @@ export interface Plain {
 }
 `;
 
+// Where the wire grows: the marks are the real ones, so the fixture names
+// the module they are declared in.
+const GROWTH = `
+import type { Grows, Unknown } from ${JSON.stringify(
+  path.resolve("src/renderer-interface/unknown.js"),
+)};
+export type UnknownItem = Unknown<{ readonly id: number }>;
+export type Item = { readonly kind: "a"; readonly id: number } | UnknownItem;
+export interface Boot extends Grows { readonly a: string }
+export type Twice = { readonly kind: "a" } | Unknown | UnknownItem;
+export interface Inline {
+  readonly item: { readonly kind: "a" } | Unknown<{ readonly id: number }>;
+}
+export type Untagged = { readonly kind: string } | UnknownItem;
+export interface Wide extends Grows { readonly [key: string]: string }
+`;
+
 let dir: string;
 let file: string;
+let growth: string;
 
 beforeAll(async () => {
   dir = await mkdtemp(path.join(os.tmpdir(), "ccb-gen-wire-"));
   file = path.join(dir, "fixture.ts");
+  growth = path.join(dir, "growth.ts");
   await writeFile(file, FIXTURE);
+  await writeFile(growth, GROWTH);
 });
 
 afterAll(() => rm(dir, { recursive: true, force: true }));
@@ -48,4 +68,27 @@ test("generates a reader for a record JSON carries", async () => {
   const source = wireParseText(process.cwd(), [{ file, type: "Plain" }]);
   expect(source).toContain("export const readPlain: Read<Plain>");
   expect(source).toContain('...w.optional(o, "name", w.string)');
+});
+
+test.each([
+  ["Twice", "a union has 2 forms for a tag it lacks"],
+  ["Inline", "is an unknown form with no exported name"],
+  ["Untagged", "has no literal kind to be told apart by"],
+  ["Wide", "grows by fields and also takes any key"],
+])("refuses %s where the wire grows, naming why", async (type, reason) => {
+  expect(() => wireParseText(process.cwd(), [{ file: growth, type }])).toThrow(
+    reason,
+  );
+});
+
+test("reads a tag none of a union's forms has as the union's unknown form, with the fields every form shares", () => {
+  const source = wireParseText(process.cwd(), [{ file: growth, type: "Item" }]);
+  expect(source).toContain("default: return read_UnknownItem(v);");
+  expect(source).toContain('return w.unknown<UnknownItem>(o, "kind", {');
+  expect(source).toContain('id: w.field(o, "id", w.number)');
+});
+
+test("reads a record that grows by the fields it has, and names the rest", () => {
+  const source = wireParseText(process.cwd(), [{ file: growth, type: "Boot" }]);
+  expect(source).toMatch(/\.\.\.w\.unknownFields\(o, C\d+\),\n\s+a: w\.field/);
 });

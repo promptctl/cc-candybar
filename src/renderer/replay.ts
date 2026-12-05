@@ -13,6 +13,7 @@ import type {
 } from "../renderer-interface/recording.js";
 import { readRecordingEntry } from "../renderer-interface/wire-parse.generated.js";
 import { jsonOf, tag, WireUnread } from "../renderer-interface/wire-read.js";
+import { UNKNOWN_FIELDS } from "../renderer-interface/unknown.js";
 import { mainRendererOf } from "./main.js";
 
 // [LAW:effects-at-boundaries] Only contract field names, array indices and
@@ -165,6 +166,14 @@ export async function replayRecording(
     if (line === 1) {
       if (entry.kind !== "boot")
         throw new Error("recording line 1 must be a boot entry");
+      // [LAW:no-silent-failure] A renderer started without what its boot
+      // carried draws as no recorded renderer did, so no turn of it is
+      // replayed. Its fields are another build's contract, never data.
+      const lacked = entry.input[UNKNOWN_FIELDS];
+      if (lacked !== undefined)
+        throw new Error(
+          `recording line 1: this build has no field for ${lacked.map((field) => `boot.${field}`).join(", ")}`,
+        );
       const boot = constructionOf(entry.input);
       verify(entry.result, boot.result, "recording boot", "result");
       renderer = boot.renderer;

@@ -371,37 +371,74 @@ describe("a renderer process's start", () => {
     ]);
   });
 
+  // A renderer of another build can write at a level this daemon lacks.
+  test("a boot diagnostic at a level this daemon lacks is logged as a warning that names its level", () => {
+    const { link, children, logs, levels } = rig();
+    link.arm();
+    children[0]!.opts.heard.stdout(
+      `${JSON.stringify({
+        ...STARTED,
+        diagnostics: [{ level: "verbose", line: "kept" }],
+      })}\n`,
+    );
+    const index = logs.findIndex((line) => line.endsWith(": kept"));
+    expect(logs[index]).toBe(
+      'a renderer wrote at level "verbose", which this daemon has no level for: kept',
+    );
+    expect(levels[index]).toBe("warn");
+  });
+
+  test("an output diagnostic at a level this daemon lacks reaches the host by the name it carried", async () => {
+    const { link, children, inputs } = rig();
+    link.arm();
+    const child = children[0]!;
+    child.say(STARTED);
+    const answered = link.renderer.answer(pin);
+    const [sent] = inputs(child);
+    child.opts.heard.stdout(
+      `${JSON.stringify({
+        kind: "output",
+        n: sent!.n,
+        output: { ...PINNED, diagnostics: [{ level: "verbose", line: "kept" }] },
+      })}\n`,
+    );
+    await expect(answered).resolves.toEqual({
+      ...PINNED,
+      diagnostics: [{ level: "unknown", named: "verbose", line: "kept" }],
+    });
+  });
+
   test.each([
-    ["boot", null],
-    ["output", "not a diagnostic batch"],
-    ["output", [{ level: "verbose", line: "discard this" }]],
-    ["output", [{ level: "info", line: 12 }]],
+    [
+      "not a diagnostic batch",
+      'output.diagnostics: expected a list, found string "not a diagnostic batch"',
+    ],
+    [
+      [{ level: "info", line: 12 }],
+      "output.diagnostics[0].line: expected a string, found number 12",
+    ],
   ])(
-    "a malformed %s diagnostic leaves the valid answer usable",
-    async (at, diagnostics) => {
-      const { link, children, inputs, logs } = rig();
+    "an output whose diagnostics are %j is a line this daemon cannot read, which ends the renderer saying where",
+    async (diagnostics, where) => {
+      const { link, children, inputs, ends, clock } = rig();
       link.arm();
       const child = children[0]!;
-      child.opts.heard.stdout(
-        `${JSON.stringify({
-          ...STARTED,
-          ...(at === "boot" ? { diagnostics } : {}),
-        })}\n`,
-      );
+      child.say(STARTED);
       const answered = link.renderer.answer(pin);
       const [sent] = inputs(child);
       child.opts.heard.stdout(
         `${JSON.stringify({
           kind: "output",
           n: sent!.n,
-          output: { ...PINNED, ...(at === "output" ? { diagnostics } : {}) },
+          output: { ...PINNED, diagnostics },
         })}\n`,
       );
-      await expect(answered).resolves.toEqual(PINNED);
-      expect(
-        logs.filter((line) => line.includes("invalid diagnostics")),
-      ).toHaveLength(1);
-      expect(logs).not.toContain("discard this");
+      const refused = expect(answered).rejects.toThrow(where);
+      await stopped(clock, child);
+      await refused;
+      expect(ends[0]?.text).toContain(
+        `sent a line this daemon cannot read: ${where}`,
+      );
     },
   );
 

@@ -19,13 +19,14 @@ import {
   type Channel,
   whyFailed,
 } from "../proc/launcher.js";
-import { writeLogLines, type DaemonLogger } from "../utils/logger.js";
+import type { DaemonLogger } from "../utils/logger.js";
 import { eventLine, type Field } from "../utils/logfmt.js";
 import { instantAt } from "../utils/instant.js";
 import type { HeldEvent } from "../utils/event-hold.js";
 import {
   isCommand,
   sessionOfEvent,
+  writeDiagnostics,
   type EffectId,
   type EventInput,
   type RendererBoot,
@@ -426,7 +427,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   ): void => {
     const { link, queued } = starting;
     const { diagnostics } = line;
-    if (diagnostics !== undefined) writeLogLines(log, diagnostics);
+    if (diagnostics !== undefined) writeDiagnostics(log, diagnostics);
     if (link.recordingBoot !== undefined) {
       const input = link.recordingBoot;
       delete link.recordingBoot;

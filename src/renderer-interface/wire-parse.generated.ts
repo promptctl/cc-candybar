@@ -147,6 +147,7 @@ import type {
   ChangeTarget,
   ConfigChange,
   ConfigSelection,
+  Diagnostic,
   Effect,
   EffectId,
   EffectOutcome,
@@ -165,6 +166,9 @@ import type {
   Subscriptions,
   TurnFinalizer,
   TurnRecord,
+  UnknownEffect,
+  UnknownLevel,
+  UnknownSubscription,
 } from "./interface.js";
 import type { RecordedConstruction, RecordingEntry } from "./recording.js";
 import type {
@@ -324,6 +328,7 @@ const C59 = new Set([
   "windowIssue",
   "stampFailure",
   "transcriptLosses",
+  "unknownReads",
 ]);
 const C60 = new Set([
   "session",
@@ -1168,8 +1173,9 @@ function read_ByteCount(v: unknown): ByteCount {
   return BRANDS.ByteCount(v);
 }
 function read_RendererBoot(v: unknown): RendererBoot {
-  const o = w.fields(v, C2);
+  const o = w.fields(v, null);
   return {
+    ...w.unknownFields(o, C2),
     stored: w.field(o, "stored", read_StoredState),
     locations: w.field(o, "locations", read_Locations),
     region: w.field(o, "region", read_RegionalSettings),
@@ -2249,6 +2255,7 @@ function read_WorldState(v: unknown): WorldState {
       "transcriptLosses",
       read_readonly_TranscriptLoss,
     ),
+    unknownReads: w.field(o, "unknownReads", read_readonly_string),
   };
 }
 function read_SessionConfig(v: unknown): SessionConfig {
@@ -2946,17 +2953,35 @@ function read_LogLine(v: unknown): LogLine {
     line: w.field(o, "line", w.string),
   };
 }
-function read_readonly_LogLine_LogLine(v: unknown) {
+function read_UnknownLevel(v: unknown): UnknownLevel {
+  const o = w.fields(v, null);
+  return w.unknown<UnknownLevel>(o, "level", {
+    line: w.field(o, "line", w.string),
+  });
+}
+function read_Diagnostic(v: unknown): Diagnostic {
+  switch (w.tag(v, "level")) {
+    case "info":
+      return read_LogLine(v);
+    case "warn":
+      return read_LogLine(v);
+    case "error":
+      return read_LogLine(v);
+    default:
+      return read_UnknownLevel(v);
+  }
+}
+function read_readonly_Diagnostic_Diagnostic(v: unknown) {
   const t = w.items(v, 1, null);
   return w.tupleOf(
-    w.item(t, 0, read_LogLine),
-    ...w.itemsFrom(t, 1, read_LogLine),
+    w.item(t, 0, read_Diagnostic),
+    ...w.itemsFrom(t, 1, read_Diagnostic),
   );
 }
 function read_RendererDiagnostics_readonly_kind_starte(v: unknown) {
   const o = w.fields(v, C185);
   return {
-    ...w.optional(o, "diagnostics", read_readonly_LogLine_LogLine),
+    ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
     kind: w.field(o, "kind", C188),
   };
 }
@@ -2974,7 +2999,7 @@ function read_Failure(v: unknown): Failure {
 function read_RendererDiagnostics_readonly_kind_refuse(v: unknown) {
   const o = w.fields(v, C189);
   return {
-    ...w.optional(o, "diagnostics", read_readonly_LogLine_LogLine),
+    ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
     kind: w.field(o, "kind", C153),
     failure: w.field(o, "failure", read_Failure),
   };
@@ -3417,6 +3442,13 @@ function read_readonly_id_EffectId_readonly_kind_appro(v: unknown) {
     answer: w.field(o, "answer", read_RepoAnswer),
   };
 }
+function read_UnknownEffect(v: unknown): UnknownEffect {
+  const o = w.fields(v, null);
+  return w.unknown<UnknownEffect>(o, "kind", {
+    id: w.field(o, "id", read_EffectId),
+    session: w.field(o, "session", read_SessionId_null),
+  });
+}
 function read_Effect(v: unknown): Effect {
   switch (w.tag(v, "kind")) {
     case "present":
@@ -3434,7 +3466,7 @@ function read_Effect(v: unknown): Effect {
     case "approve-repo":
       return read_readonly_id_EffectId_readonly_kind_appro(v);
     default:
-      return w.unknownTag(v, "kind");
+      return read_UnknownEffect(v);
   }
 }
 function read_readonly_Effect(v: unknown) {
@@ -4765,6 +4797,10 @@ function read_readonly_kind_env_readonly_name_string(v: unknown) {
     name: w.field(o, "name", w.string),
   };
 }
+function read_UnknownSubscription(v: unknown): UnknownSubscription {
+  const o = w.fields(v, null);
+  return w.unknown<UnknownSubscription>(o, "kind", {});
+}
 function read_Subscription(v: unknown): Subscription {
   switch (w.tag(v, "kind")) {
     case "plugin":
@@ -4774,7 +4810,7 @@ function read_Subscription(v: unknown): Subscription {
     case "env":
       return read_readonly_kind_env_readonly_name_string(v);
     default:
-      return w.unknownTag(v, "kind");
+      return read_UnknownSubscription(v);
   }
 }
 function read_readonly_Subscription(v: unknown) {
@@ -4847,7 +4883,7 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v: unknown) {
     ...w.optional(o, "reply", read_CommandReply_undefined),
     wake: w.field(o, "wake", read_Tick_null),
     stored: w.field(o, "stored", read_readonly_StoreWrite),
-    ...w.optional(o, "diagnostics", read_readonly_LogLine_LogLine),
+    ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
     turnMs: w.field(o, "turnMs", read_number_null),
     ...w.optional(o, "subscriptions", read_Subscriptions),
   };
@@ -4878,7 +4914,7 @@ function read_Omit_readonly_record_TurnRecord_readonly_3(v: unknown) {
     effects: w.field(o, "effects", read_readonly_Effect),
     wake: w.field(o, "wake", read_Tick_null),
     stored: w.field(o, "stored", read_readonly_StoreWrite),
-    ...w.optional(o, "diagnostics", read_readonly_LogLine_LogLine),
+    ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
     turnMs: w.field(o, "turnMs", read_number_null),
     failure: w.field(o, "failure", read_Failure),
     ...w.optional(
@@ -4993,7 +5029,7 @@ export const readRendererLine: Read<RendererLine> = read_RendererLine;
 function read_RendererDiagnostics_readonly_kind_refuse_2(v: unknown) {
   const o = w.fields(v, C189);
   return {
-    ...w.optional(o, "diagnostics", read_readonly_LogLine_LogLine),
+    ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
     kind: w.field(o, "kind", C153),
     failure: w.field(o, "failure", read_Failure),
   };
@@ -5002,7 +5038,7 @@ function read_Omit_RendererDiagnostics_readonly_kind_b(v: unknown) {
   const o = w.fields(v, C402);
   return {
     kind: w.field(o, "kind", C403),
-    ...w.optional(o, "diagnostics", read_readonly_LogLine_LogLine),
+    ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
   };
 }
 function read_RecordedConstruction(v: unknown): RecordedConstruction {
@@ -5033,7 +5069,7 @@ function read_readonly_record_TurnRecord_readonly_effe(v: unknown) {
     subscriptions: w.field(o, "subscriptions", read_Subscriptions),
     wake: w.field(o, "wake", read_Tick_null),
     stored: w.field(o, "stored", read_readonly_StoreWrite),
-    ...w.optional(o, "diagnostics", read_readonly_LogLine_LogLine),
+    ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
     frames: w.field(o, "frames", read_readonly_PushedFrame),
   };
 }
@@ -5052,7 +5088,7 @@ function read_readonly_record_TurnRecord_readonly_effe_2(v: unknown) {
     subscriptions: w.field(o, "subscriptions", read_Subscriptions),
     wake: w.field(o, "wake", read_Tick_null),
     stored: w.field(o, "stored", read_readonly_StoreWrite),
-    ...w.optional(o, "diagnostics", read_readonly_LogLine_LogLine),
+    ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
     frames: w.field(o, "frames", read_readonly_PushedFrame),
   };
 }

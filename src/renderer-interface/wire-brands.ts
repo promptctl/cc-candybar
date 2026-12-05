@@ -6,7 +6,7 @@
 // mints it, and the generated parse (./wire-parse.generated.ts) names, in
 // `WireBrands`, every brand the wire reaches: one missing here fails the build.
 
-import { isAbsolute } from "node:path";
+import path from "path-browserify";
 import { parseSessionId } from "../daemon/foundations/session-id.js";
 import { byteCountOf } from "../daemon/foundations/memory-limit.js";
 import { placementSeedOf } from "../config/layout-ops.js";
@@ -75,7 +75,7 @@ export const BRANDS: WireBrands = {
       "hookData.workspace.project_dir": workspace.project_dir,
     };
     for (const [field, dir] of Object.entries(dirs))
-      if (!isAbsolute(dir))
+      if (!path.isAbsolute(dir))
         return unread(
           `${field} is not an absolute path: ${JSON.stringify(dir)}`,
         );

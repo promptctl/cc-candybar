@@ -9,11 +9,11 @@ import type { RendererName } from "./daemon/foundations/renderer-name.js";
 import { mainRendererOf } from "./renderer/main.js";
 import {
   timed,
+  writeDiagnostics,
   type Renderer,
   type TimedRenderer,
 } from "./renderer-interface/interface.js";
 import { readingsAt } from "./utils/instant.js";
-import { writeLogLines } from "./utils/logger.js";
 import { runTeardown, type TeardownStep } from "./utils/teardown.js";
 
 export function inProcessRenderer(
@@ -35,7 +35,7 @@ export function inProcessRenderer(
             }
           }
           if (result.diagnostics !== undefined)
-            writeLogLines(log, result.diagnostics);
+            writeDiagnostics(log, result.diagnostics);
           if (result.kind === "refused")
             throw new CrossedFailure(result.failure);
           const core = timed(
@@ -66,7 +66,7 @@ export function inProcessRenderer(
                   event: { kind },
                 });
                 if (output.diagnostics !== undefined)
-                  writeLogLines(log, output.diagnostics);
+                  writeDiagnostics(log, output.diagnostics);
                 if (output.kind === "threw")
                   throw new CrossedFailure(output.failure);
               },

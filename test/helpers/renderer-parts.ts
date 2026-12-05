@@ -64,6 +64,7 @@ export function rendererParts({
     // No feed follows a session, and nothing is idle.
     menuIdle: renderCache.presentations.menuIdle,
     feeds: noFeeds(),
+    unknownBoot: [],
     sessionState,
     renderCache,
     worldStates,

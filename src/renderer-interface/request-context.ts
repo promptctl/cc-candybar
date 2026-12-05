@@ -135,4 +135,7 @@ export interface Subscribed {
   readonly runs: ReadonlyMap<string, Judged>;
   // The variables its `env` sources name, sorted.
   readonly env: readonly string[];
+  // The kinds of source it asked read that this host has no read for,
+  // sorted.
+  readonly unknown: readonly string[];
 }

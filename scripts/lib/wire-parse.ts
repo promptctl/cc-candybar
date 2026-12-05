@@ -274,6 +274,7 @@ class Emitter {
     if (t.getCallSignatures().length > 0 || t.getConstructSignatures().length > 0)
       return this.fail(`${this.text(t)} is a function`);
     const props = this.checker.getPropertiesOfType(t);
+    if (props.some((p) => this.growth(p) === "form")) return this.unknownForm(t);
     if (props.some((p) => this.brandKeyed(p))) return this.objectBrand(t, name);
     return this.object(t);
   }
@@ -298,10 +299,24 @@ class Emitter {
   private brandKeyed(p: ts.Symbol): boolean {
     return (
       this.symbolKeyed(p) &&
+      this.growth(p) === null &&
       !(p.declarations ?? []).some((d) =>
         this.program.isSourceFileDefaultLibrary(d.getSourceFile()),
       )
     );
+  }
+
+  // The marks src/renderer-interface/unknown.ts puts where the wire grows:
+  // an item's form for a tag this build lacks, or a record's fields it
+  // lacks. Only the parse fills them.
+  private growth(p: ts.Symbol): "form" | "fields" | null {
+    if (!p.escapedName.toString().startsWith("__@")) return null;
+    const file = p.declarations?.[0]?.getSourceFile().fileName;
+    if (file === undefined || !file.endsWith("/src/renderer-interface/unknown.ts"))
+      return null;
+    return p.escapedName.toString().startsWith("__@UNKNOWN_FIELDS@")
+      ? "fields"
+      : "form";
   }
 
   // A type that may be `undefined`, read as the rest of it: JSON leaves the
@@ -317,15 +332,25 @@ class Emitter {
   }
 
   private object(t: ts.Type): string {
-    const props = this.checker
-      .getPropertiesOfType(t)
-      .filter((p) => !this.brandKeyed(p));
+    const all = this.checker.getPropertiesOfType(t);
+    const grows = all.some((p) => this.growth(p) === "fields");
+    const props = all.filter(
+      (p) => !this.brandKeyed(p) && this.growth(p) === null,
+    );
     const names = props.map((p) => p.name);
     const index = this.checker.getIndexInfosOfType(t);
     if (index.length > 1) return this.fail(`${this.text(t)} has two index signatures`);
     const lines: string[] = [];
     const set = this.keys(names);
-    if (index.length === 1) {
+    if (grows) {
+      if (index.length === 1)
+        return this.fail(
+          `${this.text(t)} grows by fields and also takes any key`,
+        );
+      lines.push(`  const o = w.fields(v, null);`);
+      lines.push(`  return {`);
+      lines.push(`    ...w.unknownFields(o, ${set}),`);
+    } else if (index.length === 1) {
       const info = index[0]!;
       // A record's key held at `undefined` says something its absence does
       // not, and JSON drops the key.
@@ -342,29 +367,51 @@ class Emitter {
       lines.push(`  const o = w.fields(v, ${set});`);
       lines.push(`  return {`);
     }
-    for (const p of props) {
+    lines.push(...this.fieldLines(props));
+    lines.push(`  };`);
+    return lines.join("\n");
+  }
+
+  // Each field of `o` a record declares, read by its own reader.
+  private fieldLines(props: readonly ts.Symbol[]): string[] {
+    return props.map((p) => {
       if (this.symbolKeyed(p))
         return this.fail(
           `${this.checker.symbolToString(p)} is keyed by a symbol, which JSON drops`,
         );
       const declared = this.checker.getTypeOfSymbol(p);
-      if (declared.flags & ts.TypeFlags.Undefined) {
-        lines.push(`    ...w.absent(o, ${JSON.stringify(p.name)}),`);
-        continue;
-      }
+      if (declared.flags & ts.TypeFlags.Undefined)
+        return `    ...w.absent(o, ${JSON.stringify(p.name)}),`;
       const type = this.withoutUndefined(declared);
       const optional =
         !!(p.flags & ts.SymbolFlags.Optional) || this.mayBeUndefined(declared);
       const reader = this.step(p.name, type);
       const key = JSON.stringify(p.name);
-      lines.push(
-        optional
-          ? `    ...w.optional(o, ${key}, ${reader}),`
-          : `    ${/^[A-Za-z_$][\w$]*$/.test(p.name) ? p.name : key}: w.field(o, ${key}, ${reader}),`,
+      return optional
+        ? `    ...w.optional(o, ${key}, ${reader}),`
+        : `    ${/^[A-Za-z_$][\w$]*$/.test(p.name) ? p.name : key}: w.field(o, ${key}, ${reader}),`;
+    });
+  }
+
+  // An item whose tag names no form this build has: the fields every form
+  // shares, read as their forms declare them, and the tag it carried. Its
+  // other fields are its form's, which this build cannot read.
+  private unknownForm(t: ts.Type): string {
+    const tag = this.unknownTag(t);
+    const annotation = this.named(t);
+    if (annotation === null)
+      return this.fail(`${this.text(t)} is an unknown form with no exported name`);
+    const shared = this.checker
+      .getPropertiesOfType(t)
+      .filter(
+        (p) => this.growth(p) === null && p.name !== tag && p.name !== "named",
       );
-    }
-    lines.push(`  };`);
-    return lines.join("\n");
+    return [
+      `  const o = w.fields(v, null);`,
+      `  return w.unknown<${annotation}>(o, ${JSON.stringify(tag)}, {`,
+      ...this.fieldLines(shared),
+      `  });`,
+    ].join("\n");
   }
 
   private keyReader(key: ts.Type): string {
@@ -516,24 +563,59 @@ class Emitter {
   // Object members, dispatched on the one field whose literal tells each
   // apart, else tried in turn.
   private records(members: readonly ts.Type[]): string {
-    if (members.length === 1) return `  return ${this.use(members[0]!)}(v);`;
-    const discriminant = this.discriminant(members);
-    if (discriminant === null) return `  return ${this.choice(members)}(v);`;
+    const unknown = members.filter((m) =>
+      this.checker
+        .getPropertiesOfType(m)
+        .some((p) => this.growth(p) === "form"),
+    );
+    const known = members.filter((m) => !unknown.includes(m));
+    if (unknown.length > 1)
+      return this.fail(`a union has ${unknown.length} forms for a tag it lacks`);
+    // [LAW:types-are-the-program] A union the wire grows by is told apart by
+    // the tag its unknown form names, and a tag none of its forms has is that
+    // form's, so the rest of the line is read.
+    const grows = unknown[0];
+    if (grows === undefined && known.length === 1)
+      return `  return ${this.use(known[0]!)}(v);`;
+    const discriminant =
+      grows === undefined ? this.discriminant(known) : this.unknownTag(grows);
+    if (discriminant === null) return `  return ${this.choice(known)}(v);`;
     const groups = new Map<string, ts.Type[]>();
-    for (const m of members)
-      for (const value of this.tagValues(m, discriminant)!) {
+    for (const m of known) {
+      const values = this.tagValues(m, discriminant);
+      if (values === null)
+        return this.fail(
+          `${this.text(m)} has no literal ${discriminant} to be told apart by`,
+        );
+      for (const value of values) {
         const key = JSON.stringify(value);
         groups.set(key, [...(groups.get(key) ?? []), m]);
       }
+    }
     const cases = [...groups].map(
       ([value, group]) => `    case ${value}: return ${this.choice(group)}(v);`,
     );
+    const otherwise =
+      grows === undefined
+        ? `w.unknownTag(v, ${JSON.stringify(discriminant)})`
+        : `${this.step("[unknown]", grows)}(v)`;
     return [
       `  switch (w.tag(v, ${JSON.stringify(discriminant)})) {`,
       ...cases,
-      `    default: return w.unknownTag(v, ${JSON.stringify(discriminant)});`,
+      `    default: return ${otherwise};`,
       `  }`,
     ].join("\n");
+  }
+
+  // The tag an unknown form stands in for.
+  private unknownTag(form: ts.Type): string {
+    const mark = this.checker
+      .getPropertiesOfType(form)
+      .find((p) => this.growth(p) === "form")!;
+    const tag = this.checker.getTypeOfSymbol(mark);
+    return tag.isStringLiteral()
+      ? tag.value
+      : this.fail(`${this.text(form)} names no single tag it stands for`);
   }
 
   private tagValues(m: ts.Type, key: string): (string | number | boolean)[] | null {

@@ -100,7 +100,8 @@ test("a renderer restart restores live sessions beyond the feed's request histor
     );
     expect(restored).toMatchObject({
       context: {
-        hookData: { session_id: first, location: expect.any(Object) },
+        hookData: { session_id: first },
+        location: expect.any(Object),
         requested: { target: { source: "argument", path: selected } },
       },
       worldState: { session: first },

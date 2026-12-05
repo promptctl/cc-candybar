@@ -68,6 +68,8 @@ test.each([
   { lines: linesOf(boot, end, end), problem: "recording line 3 follows the terminal entry" },
   { lines: linesOf({ ...boot, input: { ...settings, memoryLimitBytes: -1 } }, end), problem: "recording line 1: this build cannot read input.memoryLimitBytes" },
   { lines: linesOf({ ...boot, version: 80 }, end), problem: "recording line 1: this build cannot read [key 4]" },
+  // A daemon of a later build recorded what this build's renderer cannot start with.
+  { lines: linesOf({ ...boot, input: { ...settings, digest: "d", shade: 1 } }, end), problem: "recording line 1: this build has no field for boot.digest, boot.shade" },
   { lines: linesOf({ ...boot, result: { kind: "refused", failure: { kind: "threw", message: "PRIVATE", detail: "PRIVATE" } } }, end), problem: "recording boot differs at result.failure" },
   { lines: linesOf(boot, { ...end, private: true }), problem: "recording line 2: this build cannot read [key 3]" },
   { lines: [...linesOf(boot), '{"kind":"end","turns":'], problem: "recording line 2: this build cannot read the line" },

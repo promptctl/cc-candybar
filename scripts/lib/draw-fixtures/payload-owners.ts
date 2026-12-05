@@ -505,6 +505,7 @@ function openHome(
       plugins: new Map(),
       runs: new Map(),
       env: [],
+      unknown: [],
     },
   );
   // [LAW:no-silent-failure] An owner whose declaration throws is a broken

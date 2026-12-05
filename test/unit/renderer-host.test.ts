@@ -7,13 +7,17 @@ import type { ConfigSnapshot } from "../../src/config/config-snapshot";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { FOREGROUND_BURST } from "../../src/utils/keyed-serial-queue";
-import { type Failure } from "../../src/daemon/foundations/verb-error";
+import {
+  CrossedFailure,
+  type Failure,
+} from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
 import {
   type CommandReply,
   type Effect,
   type EffectId,
   type Event,
+  type Notification,
   type PushedFrame,
   type RendererOutput,
   type Subscriptions,
@@ -478,6 +482,86 @@ test("a taker that throws fails no turn that answered: it is said on every bar, 
       /^renderer main's subscriptions could not be taken: .*the collector broke/,
     ),
   ]);
+});
+
+// A renderer of another build can refuse an input the daemon sends it.
+const unreadable: Failure = {
+  kind: "threw",
+  message:
+    "this renderer cannot read what the daemon sent: input.event.worldState.shade: no such field",
+  detail: "no such field",
+};
+
+// A host over a renderer that meets `fault` on each input it names, and what
+// its clock was handed to put on every bar.
+function faultingHost(fault: (event: Event) => Failure | null) {
+  const reported: string[] = [];
+  const host = rendererHost(
+    MAIN_RENDERER,
+    handClock(
+      { now: () => 0, monotonic: () => 0 as Monotonic },
+      (task, thrown) =>
+        void reported.push(`${task}: ${(thrown as Error).message}`),
+    ),
+    held({
+      answer: async ({ event }) => {
+        const failure = fault(event);
+        if (failure !== null) throw new CrossedFailure(failure);
+        return answered();
+      },
+    }),
+    () => {},
+    {
+      subscribed: () => {},
+      frames: () => {},
+      stored: () => {},
+      recorded: () => {},
+      referenceSession: () => () => {},
+    },
+    NO_ACTS,
+  );
+  const start = () =>
+    host.start(
+      () => ({
+        kind: "event",
+        event: { kind: "start", viewers: {}, sessions: [], configs: [] },
+      }),
+      [],
+    );
+  const deliver = (event: Exclude<Notification, { kind: "start" }>) =>
+    host.deliver(() => ({ kind: "event", event }), []);
+  return { start, deliver, reported };
+}
+
+const session = sessionIdOf("s");
+const stateHandedIn: Notification = {
+  kind: "world-state",
+  worldState: worldStateOf(session),
+};
+
+test("a renderer's fault on an input no answer of its own carries goes to the clock's report, which puts it on every bar by its renderer and input; a close is no fault", async () => {
+  const { start, deliver, reported } = faultingHost((event) =>
+    event.kind === "world-state"
+      ? unreadable
+      : event.kind === "retire"
+        ? { ...unreadable, kind: "closing" }
+        : null,
+  );
+  await start();
+  await deliver(stateHandedIn);
+  await deliver(stateHandedIn);
+  await deliver({ kind: "retire", session });
+  expect(reported).toEqual([
+    `renderer main world-state: ${unreadable.message}`,
+    `renderer main world-state: ${unreadable.message}`,
+  ]);
+});
+
+test("a start's fault, and that of each input its failure refused unsent, is said by the renderer's end alone", async () => {
+  const { start, deliver, reported } = faultingHost(() => unreadable);
+  await start();
+  await deliver(stateHandedIn);
+  expect(reported).toEqual([]);
 });
 
 test("a delayed presentation receipt belongs to the worker that drew the frame", async () => {

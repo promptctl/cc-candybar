@@ -26,6 +26,10 @@ import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import { CrossedFailure } from "../../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../../src/daemon/foundations/host-failure";
 import { unexpectedTimingProblem, NO_TROUBLE } from "../../helpers/renderers";
+import { UNKNOWN_FIELDS } from "../../../src/renderer-interface/unknown";
+import { checkRenderRequest } from "../../../src/daemon/render-checkpoint";
+import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
+import { tmuxReport } from "../../helpers/session-environment";
 
 // A renderer that answers with a diagnostic. Its turns
 // take no time, so both ends time them alike.
@@ -328,8 +332,15 @@ describe("a renderer's boot line", () => {
     expect(read(boot)).toEqual(boot);
   });
 
+  // A daemon of a later build starts a renderer with what it has.
+  test("reads a boot field this build has none of as its name, and the rest as ever", () => {
+    expect(read({ ...boot, digest: "a newer build" })).toEqual({
+      ...boot,
+      [UNKNOWN_FIELDS]: ["digest"],
+    });
+  });
+
   test.each([
-    [{ ...boot, digest: "a newer build" }, "boot.digest: no such field"],
     [
       { ...boot, locations: { ...locations, tmp: "/unused" } },
       "boot.locations.tmp: no such field",
@@ -339,9 +350,20 @@ describe("a renderer's boot line", () => {
       "boot.locations.dataDirs[0]: expected a string",
     ],
     [{ ...boot, region: null }, "boot.region"],
-    [{ ...boot, region: { ...SAMPLE_REGION, integers: null } }, "boot.region.integers: expected an object, found null"],
-    [{ ...boot, region: { ...SAMPLE_REGION, integers: { ...SAMPLE_REGION.integers,
-      negative: ["#"] } } }, "boot.region: no whole integer presentation"],
+    [
+      { ...boot, region: { ...SAMPLE_REGION, integers: null } },
+      "boot.region.integers: expected an object, found null",
+    ],
+    [
+      {
+        ...boot,
+        region: {
+          ...SAMPLE_REGION,
+          integers: { ...SAMPLE_REGION.integers, negative: ["#"] },
+        },
+      },
+      "boot.region: no whole integer presentation",
+    ],
     [
       { ...boot, region: { ...SAMPLE_REGION, locale: "not valid" } },
       "boot.region: unsupported locale or time zone",
@@ -399,6 +421,136 @@ test("a click's placement seed is refused when empty, since every such click wou
   });
   expect(() => hostLineOf(click(""))).toThrow(
     "input.event.placementSeed: a placement seed is empty",
+  );
+});
+
+// [LAW:one-source-of-truth] What the checkpoint makes of a request is what
+// the renderer reads: the hook's fields past the ones the bar reads, which
+// Claude Code adds on its own schedule, its pane, and a hint it refused.
+test("a request as the checkpoint made it crosses to the renderer whole", () => {
+  const dir = "/p";
+  // A client's line is as untrusted as any JSON, so it is typed as nothing.
+  const checked = checkRenderRequest(
+    {
+      v: PROTOCOL_VERSION,
+      kind: "render",
+      hookData: {
+        hook_event_name: "Status",
+        session_id: "wire-checkpoint",
+        transcript_path: `${dir}/transcript.jsonl`,
+        cwd: dir,
+        model: { id: "claude-opus-4-7", display_name: "Opus 4.7", tier: "max" },
+        workspace: { current_dir: dir, project_dir: dir, added_dirs: [] },
+        effort: { level: "high", budget: [1, null] },
+      },
+      args: ["cc-candybar"],
+      cwd: dir,
+      ...tmuxReport({
+        socket: "/tmp/tmux-1/default",
+        server: 7,
+        pane: "%3",
+        truecolor: null,
+      }),
+      termCols: "wide",
+    } as never,
+    { firstSightOfUnknownHookField: () => false },
+    () => {},
+    "/nowhere/home",
+  );
+  if (!checked.ok) throw new Error(checked.problems.join("; "));
+  const context = checked.req;
+  expect(context.hints.tmux).toMatchObject({ pane: "%3" });
+  expect(context.refusedHints).toContainEqual(
+    expect.objectContaining({ hint: "termCols" }),
+  );
+  const line = hostLineOf(
+    JSON.stringify({
+      kind: "input",
+      n: 1,
+      input: {
+        kind: "event",
+        at: 1,
+        tick: 0,
+        event: { kind: "request", id: 1, context },
+      },
+    }),
+  );
+  if (line.kind !== "input" || line.input.event.kind !== "request")
+    throw new Error(`read a ${line.kind} line`);
+  expect(line.input.event.context).toEqual(JSON.parse(JSON.stringify(context)));
+});
+
+describe("a renderer's answer from a later build", () => {
+  const session = sessionIdOf("wire-growth");
+  const answer = (over: object) => ({
+    kind: "output",
+    n: 1,
+    output: {
+      kind: "answered",
+      record: [],
+      effects: [],
+      frames: [],
+      stored: [],
+      subscriptions: empty,
+      wake: null,
+      turnMs: 0,
+      ...over,
+    },
+  });
+  const read = (over: object) => {
+    const line = rendererLineOf(JSON.stringify(answer(over)));
+    if (line.kind !== "output") throw new Error(`read a ${line.kind} line`);
+    return line.output;
+  };
+
+  test("reads an effect, a source and a diagnostic of a form this build has none of by the name each carried, and the rest of the answer as ever", () => {
+    const copy = { kind: "copy", id: 1, session: null, text: "x" };
+    expect(
+      read({
+        effects: [{ kind: "zoom", id: 2, session, by: 2 }, copy],
+        subscriptions: {
+          ...empty,
+          sources: {
+            [session]: [
+              { kind: "weather", city: "x" },
+              { kind: "env", name: "HOME" },
+            ],
+          },
+        },
+        diagnostics: [
+          { level: "verbose", line: "kept" },
+          { level: "info", line: "as ever" },
+        ],
+      }),
+    ).toMatchObject({
+      effects: [{ kind: "unknown", named: "zoom", id: 2, session }, copy],
+      subscriptions: {
+        sources: {
+          [session]: [
+            { kind: "unknown", named: "weather" },
+            { kind: "env", name: "HOME" },
+          ],
+        },
+      },
+      diagnostics: [
+        { level: "unknown", named: "verbose", line: "kept" },
+        { level: "info", line: "as ever" },
+      ],
+    });
+  });
+
+  test.each([
+    [{ kind: "zoom", session: null }, "output.effects[0].id: missing"],
+    [{ kind: "zoom", id: 2 }, "output.effects[0].session: missing"],
+    [
+      { kind: 7, id: 2, session: null },
+      "output.effects[0].kind: expected a string, found number 7",
+    ],
+  ])(
+    "refuses an effect it has no form for that does not name its id and its bar, naming where",
+    (effect, reason) => {
+      expect(() => read({ effects: [effect] })).toThrow(reason);
+    },
   );
 });
 

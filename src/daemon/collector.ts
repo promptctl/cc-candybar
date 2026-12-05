@@ -209,6 +209,11 @@ const sourcesOf = (
       subscriptions.flatMap((s) => (s.kind === "env" ? [s.name] : [])),
     ),
   ].sort(),
+  unknown: [
+    ...new Set(
+      subscriptions.flatMap((s) => (s.kind === "unknown" ? [s.named] : [])),
+    ),
+  ].sort(),
 });
 
 // [LAW:one-source-of-truth] A run is its digest, so two sets naming the same
@@ -219,7 +224,9 @@ const sameSources = (a: Subscribed, b: Subscribed): boolean =>
   a.runs.size === b.runs.size &&
   [...a.runs.keys()].every((digest) => b.runs.has(digest)) &&
   a.env.length === b.env.length &&
-  a.env.every((name, i) => b.env[i] === name);
+  a.env.every((name, i) => b.env[i] === name) &&
+  a.unknown.length === b.unknown.length &&
+  a.unknown.every((kind, i) => b.unknown[i] === kind);
 
 // A live session's reads stop and its references close.
 function release({
@@ -352,6 +359,12 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
               "warn",
               `run refused sid=${JSON.stringify(record.session)} digest=${shortDigest(digest)} reason=${valueOf(judged.reason)}`,
             );
+        for (const kind of next.unknown)
+          if (!record.subscriptions.unknown.includes(kind))
+            this.deps.log(
+              "warn",
+              `subscription refused sid=${JSON.stringify(record.session)} kind=${valueOf(kind)} reason=${valueOf("this daemon has no read for it")}`,
+            );
         record.subscriptions = next;
         const { phase } = record;
         if (phase.kind === "live")
@@ -431,6 +444,7 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
       plugins: new Map(),
       runs: new Map(),
       env: [],
+      unknown: [],
     };
     const reader = this.reader({ session, request, subscriptions });
     const first = reader.inputs.get();

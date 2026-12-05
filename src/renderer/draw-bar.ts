@@ -135,6 +135,9 @@ export interface RendererParts {
   // What the feeds know of who watches each session, which a request's
   // answer hands the bar to and shows the rate of.
   readonly feeds: Pick<Feeds, "following" | "feedsOf">;
+  // The fields the daemon started this renderer with that its build has
+  // none of.
+  readonly unknownBoot: readonly string[];
 }
 
 // One frame of a subscribed session, drawn from its latest request at this
@@ -615,6 +618,29 @@ export function drawRender(
         about: aboutSubject("transcript", loss.path),
       }),
     ),
+    // [LAW:no-silent-failure] What the daemon started this renderer with
+    // that it cannot honour, on every bar it draws. Each field is one
+    // message.
+    ...parts.unknownBoot.map(
+      (field): Standing => ({
+        warning: {
+          kind: "unknown-boot",
+          message: `the daemon started this renderer with ${JSON.stringify(field)}, which its build has no field for; run a renderer of the daemon's build`,
+        },
+        about: aboutSubject("unknown-boot", field),
+      }),
+    ),
+    // [LAW:no-silent-failure] A kind of source the daemon has no read for
+    // reads nothing for as long as it is asked. Each kind is one message.
+    ...document.unknownReads.map(
+      (kind): Standing => ({
+        warning: {
+          kind: "unknown-read",
+          message: `the daemon has no read for ${JSON.stringify(kind)} sources, so none is read; run a daemon of this renderer's build`,
+        },
+        about: aboutSubject("unknown-read", kind),
+      }),
+    ),
   ];
   // [LAW:one-source-of-truth] ONE list per draw, built before it: the door's
   // indicator reads it as the `diagnostics` projection and the viewer pages
@@ -948,10 +974,19 @@ const faultAbout = (
 // the warning a load carried, beside what a draw could not honour
 // (`load`); what the config's watch cannot hear, so an edit may not reload
 // (`config-watch`); the facts the bar is drawn from being behind, the latest
-// turn not stamped (`facts`); and what a transcript gave the session's folds
-// less of (`transcript`).
+// turn not stamped (`facts`); what a transcript gave the session's folds
+// less of (`transcript`); a field the daemon started this renderer with that
+// its build lacks (`unknown-boot`); and a kind of source the daemon has no
+// read for (`unknown-read`).
 interface MessageWarning {
-  readonly kind: "load" | "config-watch" | "facts" | "transcript" | "window";
+  readonly kind:
+    | "load"
+    | "config-watch"
+    | "facts"
+    | "transcript"
+    | "window"
+    | "unknown-boot"
+    | "unknown-read";
   readonly message: string;
 }
 

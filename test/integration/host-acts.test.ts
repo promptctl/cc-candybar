@@ -33,6 +33,7 @@ import { TEST_SIGNER } from "../helpers/link-signer";
 import { testActs } from "../helpers/click";
 import { ACTS_ON_DAEMON, type ActsOn } from "../../src/daemon/foundations/protocol";
 import { readTextIfPresent } from "../../src/utils/regular-text";
+import { rendererLineOf } from "../../src/renderer-interface/wire";
 
 const S = sessionIdOf("s");
 // No wake is declared, so no timer is set.
@@ -314,6 +315,39 @@ test("a denied run settles as a refusal before it can outlive the click", async 
     reason: expect.stringContaining("signature does not match"),
   });
   expect(did).toContain(`done ${denied.id} refused`);
+  expect(did.filter((line) => line.startsWith("perform"))).toEqual([
+    `perform copy ${before.id} (file says dusk)`,
+    `perform copy ${after.id} (file says dusk)`,
+  ]);
+});
+
+// An effect a renderer of a later build asks, as the wire reads it.
+const unknownEffect = (): Effect => {
+  const line = rendererLineOf(
+    JSON.stringify({
+      kind: "output",
+      n: 1,
+      output: {
+        ...output([]),
+        turnMs: 0,
+        effects: [{ kind: "zoom", id: ++ids, session: S, by: 2 }],
+      },
+    }),
+  );
+  if (line.kind !== "output") throw new Error(`read a ${line.kind} line`);
+  return line.output.effects[0]!;
+};
+
+test("an effect of a kind this daemon has none of is refused by name on the bar it names, and the turn's other effects land", async () => {
+  const zoom = unknownEffect();
+  const [before, after] = [copy(), copy()];
+  const { turn, did } = hostOver([before, zoom, after]);
+  const answered = await turn();
+  expect(answered.settled).toContainEqual({
+    kind: "refused",
+    reason: 'this daemon has no effect "zoom"',
+  });
+  expect(did).toContain(`done ${zoom.id} refused`);
   expect(did.filter((line) => line.startsWith("perform"))).toEqual([
     `perform copy ${before.id} (file says dusk)`,
     `perform copy ${after.id} (file says dusk)`,

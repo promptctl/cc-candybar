@@ -49,6 +49,7 @@ import {
 } from "../../src/renderer-interface/interface";
 import type { WorldState } from "../../src/facts/world-state";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
+import { clockOver } from "../../src/time";
 import { ABSENT, failed } from "../../src/utils/outcome";
 import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
 
@@ -94,6 +95,17 @@ let CLOCK: HeldClock;
 beforeEach(() => {
   CLOCK = heldClock(new Date(1_700_000_000_000));
 });
+// What the host puts on every bar, the clock collecting it in place of
+// ending the case: a renderer's fault on an input no answer carries.
+function puttingOnBars(): string[] {
+  const onBars: string[] = [];
+  CLOCK = heldClock(new Date(1_700_000_000_000), (source) =>
+    clockOver(source, (task, thrown) =>
+      onBars.push(`${task}: ${(thrown as Error).message}`),
+    ),
+  );
+  return onBars;
+}
 const NOT_CLOSING = new AbortController().signal;
 
 const present = (id: number, request = REQUEST): Present => ({
@@ -406,9 +418,10 @@ test("a render turn that throws a bad argument is still the daemon's failure, as
   });
 });
 
-test("a renderer that rejects is the turn's failure, said on its line, and the subscriptions last taken stand", async () => {
+test("a renderer that rejects is the turn's failure, said on its line and on every bar, and the subscriptions last taken stand", async () => {
   const logged: string[] = [];
   const subscribed: Subscriptions[] = [];
+  const onBars = puttingOnBars();
   const renderer = eventRenderer(async ({ event }) => {
     if (event.kind === "context") return output([]);
     if (event.kind === "request") return output([present(1)]);
@@ -421,6 +434,9 @@ test("a renderer that rejects is the turn's failure, said on its line, and the s
     expect.stringMatching(
       /^turn renderer=main input=effect-done sid=a-session effect=1 error=.*the renderer went away/,
     ),
+  ]);
+  expect(onBars).toEqual([
+    "renderer main effect-done: the renderer went away",
   ]);
   expect(subscribed).toEqual([NO_SUBSCRIPTIONS]);
 });
@@ -508,8 +524,9 @@ test("a new session context retries its failed config with the same declaration,
   expect(unheard).toEqual([expect.stringContaining("discovery unavailable")]);
 });
 
-test("a failed effect-done turn is said on a turn line naming the renderer and the session", async () => {
+test("a failed effect-done turn is said on a turn line naming the renderer and the session, and on every bar", async () => {
   const logged: string[] = [];
+  const onBars = puttingOnBars();
   const renderer = eventRenderer(async ({ event }) => {
     if (event.kind === "context") return output([]);
     if (event.kind === "request") return output([present(1)]);
@@ -523,6 +540,7 @@ test("a failed effect-done turn is said on a turn line naming the renderer and t
       /^turn renderer=main input=effect-done sid=a-session effect=1 took=\d+ms error=.*no such present/,
     ),
   ]);
+  expect(onBars).toEqual(["renderer main effect-done: no such present"]);
 });
 
 test("the session's context reaches the renderer first, with the world state read at the request's keys, and its subscriptions reach the host before the request does", async () => {

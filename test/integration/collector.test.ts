@@ -60,6 +60,7 @@ import {
 import { TRANSCRIPT_PERIOD } from "../../src/daemon/cache/transcript-lanes";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { rendererLineOf } from "../../src/renderer-interface/wire";
 
 const SID = sessionIdOf("s1");
 
@@ -526,6 +527,56 @@ describe("the renderer's subscriptions", () => {
     });
   });
 
+  // A renderer of a later build can ask a kind of source this daemon lacks.
+  test("a kind of source the daemon has no read for is logged once as it joins the set, and stands in its session's world state until it leaves", () => {
+    const { owners } = handLanded();
+    const { collector, handedIn, logged } = collectorOver(owners);
+    const line = rendererLineOf(
+      JSON.stringify({
+        kind: "output",
+        n: 1,
+        output: {
+          kind: "answered",
+          record: [],
+          effects: [],
+          frames: [],
+          stored: [],
+          wake: null,
+          turnMs: 0,
+          subscriptions: {
+            sources: { [SID]: [{ kind: "weather", city: "x" }] },
+            lanes: {},
+            managedFolders: [],
+            configSelections: [],
+            configs: [],
+          },
+        },
+      }),
+    );
+    const asked = line.kind === "output" ? line.output.subscriptions : undefined;
+    if (asked === undefined) throw new Error("read no declaration");
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    collector.subscribed(asked);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    collector.subscribed(asked);
+    expect(
+      logged.filter((logLine) => logLine.includes("subscription refused")),
+    ).toEqual([
+      expect.stringMatching(
+        /^warn subscription refused .* kind=weather reason="this daemon has no read for it"$/,
+      ),
+    ]);
+    expect(handedIn.at(-1)).toMatchObject({
+      kind: "world-state",
+      worldState: { unknownReads: ["weather"] },
+    });
+    collector.subscribed({ sources: {} });
+    expect(handedIn.at(-1)).toMatchObject({
+      kind: "world-state",
+      worldState: { unknownReads: [] },
+    });
+  });
+
   test("a session named like an object's inherited member subscribes to nothing it was not handed", () => {
     const { owners } = handLanded();
     const { collector, logged } = collectorOver(owners);
@@ -818,6 +869,7 @@ test("a lane whose declaration throws is reported, takes no reference, and stops
         plugins: new Map(),
         runs: new Map(),
         env: [],
+        unknown: [],
       },
     ),
   );
@@ -877,6 +929,7 @@ test("a run whose declaration throws answers its failure, and every other run an
           [fine.digest, judgeRun(fine)],
         ]),
         env: [],
+        unknown: [],
       },
     ),
   );

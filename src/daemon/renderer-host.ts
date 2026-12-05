@@ -27,6 +27,7 @@
 
 import {
   isCommand,
+  loggedAs,
   sessionOfEvent,
   type ConfigChange,
   type Command,
@@ -255,7 +256,7 @@ export function rendererHost(
   name: RendererName,
   // The clock every input's readings are made on, a hop is timed on, and the
   // renderer's wake is armed on.
-  clock: Pick<Timekeeper, "now" | "monotonic" | "after" | "detach">,
+  clock: Pick<Timekeeper, "now" | "monotonic" | "after" | "detach" | "failed">,
   renderer: TimedRenderer,
   log: DaemonLogger,
   collector: {
@@ -623,6 +624,18 @@ export function rendererHost(
           );
           owed.push(done.settled);
         }
+      } else if (effect.kind === "unknown") {
+        // [LAW:no-silent-failure] Refused by name on the bar it names, and
+        // the turn's other effects land.
+        const done = await settleInSlot(
+          effect,
+          {
+            kind: "refused",
+            reason: `this daemon has no effect ${JSON.stringify(effect.named)}`,
+          },
+          stages,
+        );
+        owed.push(done.settled);
       } else if (effect.kind === "change" || effect.kind === "approve-repo") {
         const done = await settleInSlot(effect, configOutcome, stages);
         owed.push(done.settled);
@@ -729,7 +742,7 @@ export function rendererHost(
   const recordDiagnostics = (
     diagnostics: RendererOutput["diagnostics"],
   ): void => {
-    for (const { level, line } of diagnostics ?? []) {
+    for (const { level, line } of (diagnostics ?? []).map(loggedAs)) {
       try {
         log(level, line);
       } catch (thrown) {
@@ -1020,6 +1033,7 @@ export function rendererHost(
       slot.under("done"),
     );
     record(input.event, [["effect", String(effect.id)]], turn);
+    uncarried(input.event, turn);
     return { settled: settled.then(() => outcome) };
   };
 
@@ -1059,6 +1073,26 @@ export function rendererHost(
           ]),
         );
     }
+  };
+  // [LAW:no-silent-failure] A fault the renderer met on an input whose
+  // failure no other turn carries is an error on every bar, one per renderer
+  // and input however often it recurs: an input it cannot take keeps what it
+  // would have changed from its bars. A start's fault, and that of every
+  // input its failure refused unsent, is the renderer's end.
+  // [LAW:single-enforcer] A config turn's failure is the turn's that asked
+  // for it, and a run of failed dues is the wake's to say, so neither is
+  // reported here.
+  const uncarried = (event: Event | null, delivered: TakenTurn): void => {
+    if (
+      delivered.kind === "threw" &&
+      delivered.failure.kind === "threw" &&
+      event !== null &&
+      event.kind !== "start"
+    )
+      clock.failed(
+        `renderer ${name} ${event.kind}`,
+        new CrossedFailure(delivered.failure),
+      );
   };
 
   // One input through its slot: made there, and answered, its acts still
@@ -1203,6 +1237,7 @@ export function rendererHost(
     async (make: () => Made, about: TurnRecord): Promise<TurnOutcome> => {
       const { event, turn } = await taken(make, ACTS_ON_DAEMON, at);
       record(event, about, turn);
+      uncarried(event, turn);
       return turn;
     };
   const deliver = recorded("last");

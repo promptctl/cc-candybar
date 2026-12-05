@@ -49,6 +49,7 @@ import {
   type RequestId,
 } from "../../src/renderer-interface/interface";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
+import { rendererLineOf } from "../../src/renderer-interface/wire";
 import { EMPTY_STORED_STATE, storedStateOf } from "../../src/renderer-interface/stored-state";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
@@ -140,6 +141,7 @@ function facts(
       },
       today: ABSENT,
       losses: [],
+      unknown: [],
     },
     daemonFactsOf(),
     AT,
@@ -455,6 +457,55 @@ test("the output check sees the evaluated run environment in ordinary and pane f
     expect(problem).not.toContain(ACTION_SECRET);
   }
 });
+
+// What a renderer of a later build can answer with.
+const NOTHING_SUBSCRIBED = {
+  sources: {},
+  lanes: {},
+  managedFolders: [],
+  configSelections: [],
+  configs: [],
+};
+test.each([
+  ["an effect", { effects: [{ kind: "zoom", id: 1, session: null }] }],
+  [
+    "a source",
+    {
+      subscriptions: {
+        ...NOTHING_SUBSCRIBED,
+        sources: { [SESSION]: [{ kind: "weather" }] },
+      },
+    },
+  ],
+  ["a diagnostic", { diagnostics: [{ level: "verbose", line: "x" }] }],
+])(
+  "an output holding %s this daemon has no form for is refused, since only its name was kept",
+  (_, over) => {
+    const line = rendererLineOf(
+      JSON.stringify({
+        kind: "output",
+        n: 1,
+        output: {
+          kind: "answered",
+          record: [],
+          effects: [],
+          frames: [],
+          stored: [],
+          wake: null,
+          turnMs: 0,
+          subscriptions: NOTHING_SUBSCRIBED,
+          ...over,
+        },
+      }),
+    );
+    if (line.kind !== "output") throw new Error(`read a ${line.kind} line`);
+    const { turnMs: _timing, subscriptions, ...output } = line.output;
+    if (subscriptions === undefined) throw new Error("read no declaration");
+    expect(recordingOutputProblem({ ...output, subscriptions })).toMatch(
+      /answered with an item this daemon has no form for/,
+    );
+  },
+);
 
 test("recording can start from a profile saved with the former layout and toggles menus open", () => {
   // The keys on disk in the release that offered these two menu members.
