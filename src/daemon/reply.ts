@@ -64,8 +64,11 @@ import { failureOf } from "./foundations/host-failure";
 import { elapsedMs, spanMs } from "../time.js";
 import { waitWithin } from "../utils/reading.js";
 import { transcriptReads } from "../utils/transcript-fs.js";
-import { transcriptSaid } from "./render-sightings";
-import { type FrameSeen } from "./foundations/sightings";
+import {
+  rateLimitsSeen,
+  transcriptSaid,
+  type FrameSeen,
+} from "./foundations/sightings";
 import { claudeConfigDir } from "../claude-settings";
 import { DEBUG_WHATS, isDebugWhat } from "./foundations/debug-types";
 import { recordingCommandOf } from "./foundations/recording-command.js";
@@ -666,13 +669,16 @@ export async function replyTo(
         {
           client: req.hints.client ?? null,
           termCols: req.hints.termCols ?? null,
-          rateLimits: req.rateLimits,
+          rateLimits: rateLimitsSeen(req.sections),
           claudeConfigDir: claudeConfigDir(
             req.hints.claudeConfigDir,
             parts.home,
           ),
           projectDir: req.requested.projectDir,
-          transcript: transcriptSaid(req.hookData),
+          transcript: transcriptSaid(
+            req.hookData.transcript_path,
+            req.sections,
+          ),
           frame,
         },
         at,

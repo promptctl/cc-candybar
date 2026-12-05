@@ -25,7 +25,7 @@ export function viewFacts(
   hints: ClientHints = parseClientHints({}),
 ): ViewFacts {
   return {
-    hookData: checkedHook(viewHook(cwd, sessionId)),
+    ...checkedHook(viewHook(cwd, sessionId)),
     cwd,
     hints,
   };

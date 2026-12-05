@@ -5,20 +5,34 @@
 import type { SessionId } from "./session-id.js";
 import { DRAWN_MOTIONS } from "../../render/drawn-motion.js";
 import type { ClientHint } from "../../client-hint.js";
-import type { SightingRole } from "./sighting-roles.js";
+import { answeredOf, type SightingRole } from "./sighting-roles.js";
+import type { HookSections } from "./hook-sections.js";
 
 // The newest sightings kept; a daemon serves a handful of sessions at once.
 export const SIGHTINGS_KEPT = 64;
 
 // [LAW:types-are-the-program] What one hook payload says of the rate-limit
-// windows. `unanswered` is a session with no API response to report on, so
-// its missing windows are no finding. A Claude Code too old to leave the mark
-// sends no windows either: `missing`. Carried means a window the payload
-// reads (`five_hour`, `seven_day` — composePayload), so an empty or null
-// `rate_limits` is `missing`.
-export const RATE_LIMITS_SEEN = ["carried", "missing", "unanswered"] as const;
+// windows. `failed` is a window that is not the shape Claude Code documents,
+// which the bar names. `unanswered` is a session with no API response to
+// report on, so its missing windows are no finding. A Claude Code too old to
+// leave the mark sends no windows either: `missing`. Carried means a window
+// the payload reads (`five_hour`, `seven_day` — composePayload), so an empty
+// or null `rate_limits` is `missing`.
+export const RATE_LIMITS_SEEN = [
+  "carried",
+  "failed",
+  "missing",
+  "unanswered",
+] as const;
 
 export type RateLimitsSeen = (typeof RATE_LIMITS_SEEN)[number];
+
+export function rateLimitsSeen(sections: HookSections): RateLimitsSeen {
+  const windows = [sections.fiveHour, sections.sevenDay];
+  if (windows.some((window) => window.kind === "failed")) return "failed";
+  if (windows.some((window) => window.kind === "ok")) return "carried";
+  return answeredOf(sections.contextWindow) === "no" ? "unanswered" : "missing";
+}
 
 // Where the session's transcript is, and whether Claude Code has shown it
 // answered in it — until it has, a transcript that does not exist yet is no
@@ -27,6 +41,14 @@ export interface TranscriptSaid {
   readonly path: string;
   readonly answered: boolean;
 }
+
+export const transcriptSaid = (
+  path: string,
+  sections: HookSections,
+): TranscriptSaid => ({
+  path,
+  answered: answeredOf(sections.contextWindow) === "yes",
+});
 
 // [LAW:types-are-the-program] What the session's bar drew, read off the frame
 // itself (`Frame`, src/render/frame.ts): whether anything on it changes

@@ -26,7 +26,7 @@ import { parseSessionId, type SessionId } from "./foundations/session-id";
 import type { RuntimeStats } from "./stats";
 import type { DaemonLogger } from "../utils/logger";
 import { validateHookData } from "../utils/schema-validator.js";
-import { rateLimitsSeen } from "./render-sightings";
+import { hookSectionsOf } from "./foundations/hook-sections.js";
 import type {
   CheckedHookData,
   CheckedRenderRequest,
@@ -321,13 +321,18 @@ export function checkRenderRequest(
       );
     }
   }
-  const hookData = checkedHookData(req.hookData, sessionId.id, req.cwd);
+  const { hookData, sections } = checkedHook(
+    req.hookData,
+    sessionId.id,
+    req.cwd,
+  );
   const { workspace } = hookData;
-  // [LAW:types-are-the-program] Every field the record holds, checked by its
-  // type here; the brand alone is cast, and only here.
+  // [LAW:types-are-the-program] Every field the record holds, made by its
+  // type here; the brand is stamped only here.
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
     hookData,
+    sections,
     // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
     // own HOME too. Only a source pane needs a Claude process record.
     ...(paneHint(hints.tmux) && {
@@ -346,7 +351,6 @@ export function checkRenderRequest(
     encoding: encoding.encoding,
     hints,
     refusedHints: refusedHints(rawHints, hints),
-    rateLimits: rateLimitsSeen(hookData),
     requested: {
       projectDir: workspace.project_dir,
       cwd: req.cwd,
@@ -365,11 +369,24 @@ export function checkRenderRequest(
   };
 }
 
-// [LAW:single-enforcer] The hook as the checkpoint passes it on, from one
-// whose core fields it checked: its parsed session id, the request's cwd as
-// the current directory when the hook leaves that out, and no added
-// directories when it leaves those out.
-export function checkedHookData(
+// [LAW:single-enforcer] The hook as the checkpoint passes it on: as templates
+// read it, and the sections the program reads, parsed here and nowhere else.
+export function checkedHook(
+  hook: RenderHookData,
+  sessionId: SessionId,
+  cwd: string,
+): Pick<CheckedRequestFields, "hookData" | "sections"> {
+  return {
+    hookData: hookDataOf(hook, sessionId, cwd),
+    sections: hookSectionsOf(hook),
+  };
+}
+
+// The hook as templates read it, from one whose core fields the checkpoint
+// checked: its parsed session id, the request's cwd as the current directory
+// when the hook leaves that out, and no added directories when it leaves
+// those out.
+function hookDataOf(
   hook: RenderHookData,
   sessionId: SessionId,
   cwd: string,

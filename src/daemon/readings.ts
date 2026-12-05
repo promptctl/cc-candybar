@@ -61,9 +61,12 @@ import {
   type SessionEnvironment,
 } from "./foundations/session-env.js";
 
+// The keys a session's declaration reads its lanes at.
+export type LaneKeys = Omit<ViewFacts, "sections">;
+
 // What a session's declaration keys on, of the request that named it: its
 // keys, and the environment its runs run in, which stays in the host.
-export type Locator = ViewFacts & { readonly environment: SessionEnvironment };
+export type Locator = LaneKeys & { readonly environment: SessionEnvironment };
 
 // ─── Provider dependencies ────────────────────────────────────────────────────
 
@@ -115,7 +118,7 @@ export interface RenderPayloadDeps {
 
 // What every payload function reads of the render it serves: the request's
 // facts and the owners they are read from.
-export interface PayloadInputs extends ViewFacts {
+export interface PayloadInputs extends LaneKeys {
   readonly deps: RenderPayloadDeps;
 }
 
@@ -263,7 +266,7 @@ export function settledLanes(
 function gitAt({
   cwd,
   hookData,
-}: ViewFacts): readonly [workingDir: string, projectDir: string | undefined] {
+}: LaneKeys): readonly [workingDir: string, projectDir: string | undefined] {
   return [
     cwd ?? hookData.workspace?.current_dir,
     hookData.workspace?.project_dir,

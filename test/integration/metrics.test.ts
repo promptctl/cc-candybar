@@ -279,7 +279,7 @@ describe("metricsOver", () => {
     checkedHook({
       ...statusHook("s", "/tmp", "/tmp/s.jsonl"),
       ...(cost !== undefined && { cost }),
-    });
+    }).sections.costMetrics;
   const cost = {
     total_cost_usd: 0.5,
     total_duration_ms: 120000,

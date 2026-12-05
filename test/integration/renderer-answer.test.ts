@@ -63,7 +63,7 @@ import {
   AT,
   PROJECT,
   SESSION,
-  requestOf,
+  rigHook,
   sessionRig,
   type SessionRig,
 } from "../helpers/session-rig";
@@ -233,16 +233,17 @@ function unreadableHome(): {
 
 // A statusline request for the rig's session, through the host's checkpoint.
 // It passes a flag the client does not know, so its bar lists one error.
-// `pane` is the tmux pane its client reports, if any.
+// `pane` is the tmux pane its client reports, if any, and `hookData` the
+// hook it sends.
 function checked(
   pane?: string,
   file = "config.json5",
   terminal: Pick<ReaderRenderRequest, "termCols" | "termRows"> = {},
   project = PROJECT,
+  hookData = rigHook(),
 ): CheckedRenderRequest {
   const configFile = path.join(dir, file);
   fs.writeFileSync(configFile, "{}");
-  const { hookData } = requestOf(dir);
   const clientEnv =
     pane === undefined
       ? TEST_ENV
@@ -838,9 +839,14 @@ describe("a statusline request", () => {
     "a render event reports the transcript counts when the hook carries cost: %s",
     async (withCost) => {
       const t = renderer();
-      const session = checked();
-      const { cost: _cost, ...hookData } = session.hookData;
-      const context = withCost ? session : { ...session, hookData };
+      const { cost: _cost, ...costless } = rigHook();
+      const context = checked(
+        undefined,
+        "config.json5",
+        {},
+        PROJECT,
+        withCost ? rigHook() : costless,
+      );
       const transcript = path.join(dir, "counts.jsonl");
       const line = (extra: object) => JSON.stringify({
         type: "user",

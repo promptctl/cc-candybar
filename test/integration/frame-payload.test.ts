@@ -22,7 +22,7 @@ import { instantOf } from "../../src/utils/instant";
 import { ABSENT, failed, pendingOf, ok } from "../../src/utils/outcome";
 import type { ClientHints } from "../../src/daemon/foundations/protocol";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import type { CheckedHookData } from "../../src/renderer-interface/request-context";
+import { checkedHook } from "../../scripts/lib/hook-data";
 import type { GitRead } from "../../src/segments/git";
 import {
   absentOwners,
@@ -59,9 +59,9 @@ const PANE = {
 const HINTS: ClientHints = { tmux: PANE };
 const AT = instantOf(new Date(1_700_000_000_000));
 
-const HOOK: CheckedHookData = {
+const HOOK = checkedHook({
   hook_event_name: "Status",
-  session_id: sessionIdOf("frame-payload"),
+  session_id: "frame-payload",
   transcript_path: "/no/such/transcript.jsonl",
   cwd: "/tmp",
   model: { id: "claude-opus-4-7", display_name: "Opus" },
@@ -74,7 +74,7 @@ const HOOK: CheckedHookData = {
     total_lines_added: 0,
     total_lines_removed: 0,
   },
-};
+});
 
 const GIT: GitRead = {
   branch: "main",
@@ -133,14 +133,14 @@ function counted(pr: unknown = ABSENT) {
   const lanes = declaredLanes(
     owners,
     {
-      hookData: HOOK,
+      ...HOOK,
       cwd: undefined,
       hints: HINTS,
     },
     cleanups,
   );
   const inputs = (): LanedInputs => ({
-    hookData: HOOK,
+    ...HOOK,
     deps,
     cwd: undefined,
     hints: HINTS,
@@ -251,7 +251,7 @@ describe("a frame's payload", () => {
     await request();
     const before = reads["today"];
     owners.faults.refreshed(
-      sessionIdOf(HOOK.session_id),
+      HOOK.hookData.session_id,
       "session",
       "ingest threw",
     );
@@ -266,7 +266,7 @@ describe("a frame's payload", () => {
     await request();
     const other = {
       ...inputs(),
-      hookData: { ...HOOK, session_id: sessionIdOf("other") },
+      hookData: { ...HOOK.hookData, session_id: sessionIdOf("other") },
     };
     expect(payloadOf(other, DRAW).autocompact).toEqual(pendingOf("unread"));
     expect(payloadOf(inputs(), DRAW).autocompact).not.toEqual(
@@ -320,7 +320,7 @@ describe("a frame's payload", () => {
     owners.contextProvider.refresh = refresh;
     await request();
     expect(
-      owners.faults.of(sessionIdOf(HOOK.session_id), "context"),
+      owners.faults.of(HOOK.hookData.session_id, "context"),
     ).toBeUndefined();
   });
 

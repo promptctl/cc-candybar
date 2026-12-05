@@ -15,37 +15,38 @@ import { ContextProvider } from "../../src/daemon/cache/context-provider";
 import { contextOver } from "../../src/segments/context";
 import { failed, ok, pendingOf } from "../../src/utils/outcome";
 import type { ClaudeHookData } from "../../src/utils/claude";
-import type { CheckedHookData } from "../../src/renderer-interface/request-context";
+import type { HookContextWindow } from "../../src/utils/claude";
+import type { Outcome } from "../../src/utils/outcome";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 
-function baseHook(overrides: Partial<ClaudeHookData> = {}): CheckedHookData {
+// The hook's context window, as the checkpoint parsed it from the hook.
+function hookWindow(
+  overrides: Partial<ClaudeHookData> = {},
+): Outcome<HookContextWindow> {
   return checkedHook({
     ...statusHook("s", "/tmp", "/tmp/none.jsonl"),
     model: { id: "claude-opus-4-8", display_name: "Claude Opus 4.8" },
     ...overrides,
-  });
+  }).sections.contextWindow;
 }
 
 describe("the context window's sourcing", () => {
 
   it("uses context_window_size from the hook data (1M model), not a 200k guess", async () => {
-    const hook = baseHook({
+    const window = hookWindow({
       context_window: {
-        total_input_tokens: 0,
-        total_output_tokens: 0,
         context_window_size: 1_000_000,
         used_percentage: null,
         remaining_percentage: null,
         current_usage: {
           input_tokens: 168_912,
-          output_tokens: 0,
           cache_creation_input_tokens: 0,
           cache_read_input_tokens: 0,
         },
       },
     });
-    const outcome = contextOver(pendingOf("unread"), hook);
+    const outcome = contextOver(pendingOf("unread"), window);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     // 168,912 of a 1M window is ~17% used → ~83% left. A 200k limit would have
@@ -55,10 +56,8 @@ describe("the context window's sourcing", () => {
   });
 
   it("uses native used_percentage and remaining_percentage verbatim, not a local buffer calc", async () => {
-    const hook = baseHook({
+    const window = hookWindow({
       context_window: {
-        total_input_tokens: 0,
-        total_output_tokens: 0,
         context_window_size: 1_000_000,
         // Deliberately NOT 100 - used: proves we pass Claude's numbers through
         // rather than deriving "left" from a (size - 33k) computation, which
@@ -67,13 +66,12 @@ describe("the context window's sourcing", () => {
         remaining_percentage: 58,
         current_usage: {
           input_tokens: 100_000,
-          output_tokens: 0,
           cache_creation_input_tokens: 0,
           cache_read_input_tokens: 0,
         },
       },
     });
-    const outcome = contextOver(pendingOf("unread"), hook);
+    const outcome = contextOver(pendingOf("unread"), window);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     expect(outcome.value.percentage).toBe(42);
@@ -81,22 +79,19 @@ describe("the context window's sourcing", () => {
   });
 
   it("falls back to a plain token-ratio (no auto-compact buffer) when native percentages are null", async () => {
-    const hook = baseHook({
+    const window = hookWindow({
       context_window: {
-        total_input_tokens: 0,
-        total_output_tokens: 0,
         context_window_size: 1_000_000,
         used_percentage: null,
         remaining_percentage: null,
         current_usage: {
           input_tokens: 200_000,
-          output_tokens: 0,
           cache_creation_input_tokens: 0,
           cache_read_input_tokens: 0,
         },
       },
     });
-    const outcome = contextOver(pendingOf("unread"), hook);
+    const outcome = contextOver(pendingOf("unread"), window);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     // 200k / 1M = 20% used → 80% left, with NO 33k buffer skew.
@@ -107,45 +102,40 @@ describe("the context window's sourcing", () => {
   it("falls back to context_window_size even when current_usage is null", () => {
     // current_usage null ⇒ no native answer ⇒ the transcript's tokens, whose
     // window size must still come from the hook data, not the floor.
-    const hook = baseHook({
+    const window = hookWindow({
       context_window: {
-        total_input_tokens: 0,
-        total_output_tokens: 0,
         context_window_size: 1_000_000,
         used_percentage: null,
         remaining_percentage: null,
         current_usage: null,
       },
     });
-    const outcome = contextOver(ok(168_912), hook);
+    const outcome = contextOver(ok(168_912), window);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     expect(outcome.value.maxTokens).toBe(1_000_000);
   });
 
   it("answers the native window whatever the transcript's fold says", () => {
-    const hook = baseHook({
+    const window = hookWindow({
       context_window: {
-        total_input_tokens: 0,
-        total_output_tokens: 0,
         context_window_size: 1_000_000,
         used_percentage: 10,
         remaining_percentage: 90,
         current_usage: {
           input_tokens: 100_000,
-          output_tokens: 0,
           cache_creation_input_tokens: 0,
           cache_read_input_tokens: 0,
         },
       },
     });
-    const native = contextOver(ok(5), hook);
-    expect(contextOver(pendingOf("unread"), hook)).toEqual(native);
-    expect(contextOver(failed("unreadable", "read"), hook)).toEqual(native);
+    const native = contextOver(ok(5), window);
+    expect(contextOver(pendingOf("unread"), window)).toEqual(native);
+    expect(contextOver(failed("unreadable", "read"), window)).toEqual(native);
   });
 
   it("is the fold's own answer while it has no tokens and the hook no window", () => {
-    expect(contextOver(pendingOf("unread"), baseHook())).toEqual(
+    expect(contextOver(pendingOf("unread"), hookWindow())).toEqual(
       pendingOf("unread"),
     );
   });
@@ -178,7 +168,7 @@ describe("ContextProvider transcript fallback", () => {
     const tokens = await new ContextProvider({ ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), t, "change");
     expect(tokens).toEqual(ok(2015));
     // With no window from the hook, the ratio is against the 200k floor.
-    expect(contextOver(tokens, baseHook())).toEqual({
+    expect(contextOver(tokens, hookWindow())).toEqual({
       kind: "ok",
       value: {
         totalTokens: 2015,

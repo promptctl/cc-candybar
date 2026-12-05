@@ -18,7 +18,7 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { oneDay } from "../../src/daemon/foundations/today-facts";
 import { sumsOf } from "../helpers/today";
 import { claudeConfigDir, claudeSettingsPath } from "../../src/claude-settings";
-import type { CheckedHookData } from "../../src/renderer-interface/request-context";
+import { checkedHook } from "../../scripts/lib/hook-data";
 import type { ClientHints } from "../../src/daemon/foundations/protocol";
 import { instantOf, type Instant } from "../../src/utils/instant";
 import {
@@ -54,14 +54,14 @@ const PANE = {
   truecolor: null,
 };
 const HINTS: ClientHints = { tmux: PANE };
-const HOOK: CheckedHookData = {
+const HOOK = checkedHook({
   hook_event_name: "Status",
   session_id: SID,
   transcript_path: "/no/such/transcript.jsonl",
   cwd: "/tmp",
   model: { id: "claude-opus-4-7", display_name: "Opus" },
   workspace: { current_dir: "/tmp", project_dir: "/tmp", added_dirs: [] },
-};
+});
 
 const at = (seconds: number): Instant =>
   instantOf(new Date(1_700_000_000_000 + seconds * 1000));
@@ -124,13 +124,13 @@ function rig(
   const deps = withTranscriptLanes(held);
   cleanups.push(() => deps.transcriptLanes.close());
   const inputs: LanedInputs = {
-    hookData: HOOK,
+    ...HOOK,
     deps,
     cwd: undefined,
     hints: HINTS,
     lanes: declaredLanes(
       held,
-      { hookData: HOOK, cwd: undefined, hints: HINTS },
+      { ...HOOK, cwd: undefined, hints: HINTS },
       cleanups,
     ),
   };

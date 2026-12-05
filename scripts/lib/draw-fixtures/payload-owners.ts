@@ -29,7 +29,8 @@ const NO_STORAGE: Pick<ManagedStorage, "declare"> = {
 };
 import type { ClaudeHookData } from "../../../src/utils/claude";
 import type { ViewFacts } from "../../../src/renderer-interface/request-context";
-import { checkedHookData } from "../../../src/daemon/render-checkpoint";
+import type { HookSections } from "../../../src/daemon/foundations/hook-sections";
+import { checkedHook } from "../hook-data";
 import type { GitInfo } from "../../../src/segments/git";
 import type { TmuxHint } from "../../../src/tmux-hint";
 import type { MetricsFold } from "../../../src/segments/metrics";
@@ -79,7 +80,6 @@ import { UNFOLLOWED_FEEDS } from "../../../src/config/lanes";
 import { CacheExpiryProvider } from "../../../src/segments/cache";
 import { RefreshFaults } from "../../../src/daemon/refresh-faults";
 import { systemTimekeeper } from "../system-clock";
-import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import { unscriptedRuns } from "./fake-launcher";
 import {
   TranscriptLanes,
@@ -163,9 +163,11 @@ export function fakeGit(
 }
 
 // A request's inputs with the lanes a session's declaration took for it, as
-// the collector reads them (src/daemon/collector.ts).
+// the collector reads them (src/daemon/collector.ts), and the hook's sections
+// its payload composes.
 export interface LanedInputs extends PayloadInputs {
   readonly lanes: () => DeclaredLanes;
+  readonly sections: HookSections;
 }
 
 // The world state the collector stamps from what the owners hold over the
@@ -206,6 +208,8 @@ export function payloadOf(
     documentOf(inputs),
     {
       hookData: inputs.hookData,
+      sections: inputs.sections,
+      ...(inputs.location !== undefined && { location: inputs.location }),
       hints: inputs.hints,
       home: inputs.deps.home,
     },
@@ -444,20 +448,16 @@ export async function requestPayload(
   hints: ClientHints,
   configFacts: ConfigFileFacts,
 ): Promise<DrawnPayload> {
-  // [LAW:one-source-of-truth] The hook's session id is parsed by the checkpoint
-  // once here; the inputs read it from the checked hook alone.
-  const hookData = checkedHookData(
-    rawHookData,
-    sessionIdOf(rawHookData.session_id),
-    rawHookData.cwd,
-  );
+  // [LAW:one-source-of-truth] The hook is parsed by the checkpoint once
+  // here; the inputs read it as the checkpoint passed it on.
+  const checked = checkedHook(rawHookData);
   using home = openHome(deps, {
-    hookData,
+    ...checked,
     cwd,
     hints,
   });
   const inputs: LanedInputs = {
-    hookData,
+    ...checked,
     cwd,
     hints,
     deps: home.owners,

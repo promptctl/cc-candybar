@@ -20,7 +20,6 @@ import type { ZonedCalendar } from "../utils/calendar.js";
 import { paneHint } from "../tmux-hint.js";
 import type { HistoryDepth } from "./settings-history";
 import type { CheckoutLocation } from "../utils/git-root.js";
-import { rateLimitsOf } from "../utils/hook-sections.js";
 import type { ClientHints } from "../daemon/foundations/protocol.js";
 import {
   DEFAULT_TERMINAL_WIDTH,
@@ -151,12 +150,7 @@ export function effectiveInputs(effective: EffectiveGlobals): EffectiveInputs {
 // draws pending for a first answer; `RenderPayload` (`P = never`) is the
 // shape that carries none.
 export interface RenderPayloadOf<P>
-  extends
-    Pick<
-      CheckedHookData,
-      "session_id" | "transcript_path" | "cwd" | "model" | "workspace"
-    >,
-    ValuedInputs {
+  extends Pick<CheckedHookData, HookPayloadKey>, ValuedInputs {
   // env-style values surfaced as paths so the DSL can read them via `input`
   // alongside the rest of the payload. (`kind: "env"` is also available for
   // arbitrary env-var lookups in user configs.)
@@ -292,6 +286,71 @@ export interface RenderPayloadOf<P>
   // builder that leaves the sources out does not compile (`projectSources`).
   readonly plugins: SourcesPayload<P>;
   readonly repo: SourcesPayload<P>;
+}
+
+// The hook's fields the payload's type names: those the checkpoint checked.
+type HookPayloadKey =
+  | "session_id"
+  | "transcript_path"
+  | "cwd"
+  | "model"
+  | "workspace";
+
+// [LAW:one-source-of-truth] The payload names the daemon answers, checked
+// against the payload's type. The daemon's answer at one of them is the only
+// answer: where it has none the name is absent, never the hook's field of
+// the same name.
+const DAEMON_KEYS: ReadonlySet<string> = new Set([
+  ...Object.keys({
+    home: true,
+    location: true,
+    git: true,
+    tmux: true,
+    host: true,
+    preset: true,
+    feeds: true,
+    history: true,
+    navigation: true,
+    unsaved: true,
+    resettable: true,
+    themeDefault: true,
+    configPath: true,
+    layers: true,
+    resumeCommand: true,
+    term: true,
+    session: true,
+    today: true,
+    burn: true,
+    speed: true,
+    block: true,
+    weekly: true,
+    cache: true,
+    context: true,
+    metrics: true,
+    activity: true,
+    autocompact: true,
+    plugins: true,
+    repo: true,
+  } satisfies Record<
+    Exclude<keyof RenderPayload, HookPayloadKey | ValuedField>,
+    true
+  >),
+  ...VALUED_FIELDS,
+]);
+
+// The hook as templates read it, less every name the daemon answers.
+function hookFieldsOf(hookData: CheckedHookData): CheckedHookData {
+  const { session_id, transcript_path, cwd, model, workspace } = hookData;
+  return {
+    ...Object.fromEntries(
+      Object.entries(hookData).filter(([key]) => !DAEMON_KEYS.has(key)),
+    ),
+    session_id,
+    transcript_path,
+    cwd,
+    model,
+    workspace,
+  };
 }
 
 // The readings of a view's sources, nested by plugin and source.
@@ -721,10 +780,11 @@ function firstPending(
 }
 
 // What a payload is composed from besides the document: the hook's
-// instantaneous fields, the client's hints and the user's home.
+// instantaneous fields and the sections parsed from it, the client's hints
+// and the user's home.
 export type ComposeInputs = Pick<
   ViewFacts,
-  "hookData" | "location" | "hints"
+  "hookData" | "sections" | "location" | "hints"
 > & {
   readonly home: string | undefined;
 };
@@ -756,7 +816,7 @@ export function composePayload(
   inputs: ComposeInputs,
   draw: DrawInputs,
 ): ViewPayload {
-  const { hookData, hints } = inputs;
+  const { hookData, sections, hints } = inputs;
   const sessionId = hookData.session_id;
   const { effective, configFacts } = draw;
   const { configPath, ...settingCounts } = configFacts;
@@ -765,9 +825,9 @@ export function composePayload(
   // the document's transcript folds here, where the hook is: the document is
   // gathered from the session's locator and carries none of them.
   const lanes = {
-    usage: usageOver(unstamped(built.session), hookData),
-    context: contextOver(unstamped(built.context), hookData),
-    metrics: metricsOver(unstamped(built.metrics), hookData),
+    usage: usageOver(unstamped(built.session), sections.totalCostUsd),
+    context: contextOver(unstamped(built.context), sections.contextWindow),
+    metrics: metricsOver(unstamped(built.metrics), sections.costMetrics),
     activity: unstamped(built.activity),
     cache: unstamped(built.cache),
     speed: unstamped(built.speed),
@@ -830,11 +890,10 @@ export function composePayload(
     firstPending(lanes.context) ??
     projectAutoCompact(lanes.autoCompact, valueOf(lanes.context)?.maxTokens);
   // [LAW:dataflow-not-control-flow] block.* and weekly.* read straight from
-  // hookData's rate-limit windows; what they say relative to now is the
-  // draw's (BlockPayload).
-  const windows = valueOf(rateLimitsOf(hookData));
-  const fiveHour = windows?.five_hour;
-  const sevenDay = windows?.seven_day;
+  // the hook's rate-limit windows; what they say relative to now is the
+  // draw's (BlockPayload). A window that failed is said on the bar.
+  const fiveHour = valueOf(sections.fiveHour);
+  const sevenDay = valueOf(sections.sevenDay);
   // [LAW:dataflow-not-control-flow] Absent cost/duration yields no rate, never
   // a fabricated one, and a rate over a value not answered yet is not answered
   // either. Its two lanes' failures are theirs to report, below.
@@ -874,7 +933,7 @@ export function composePayload(
   const { workspace } = hookData;
 
   const payload: ViewPayload = {
-    ...hookData,
+    ...hookFieldsOf(hookData),
     ...(home !== undefined && { home }),
     ...(git !== undefined && { git }),
     ...(location !== undefined && { location }),

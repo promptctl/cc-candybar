@@ -61,20 +61,18 @@ import { TRANSCRIPT_PERIOD } from "../../src/daemon/cache/transcript-lanes";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { rendererLineOf } from "../../src/renderer-interface/wire";
+import { checkedHook } from "../../scripts/lib/hook-data";
+import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
 
 const SID = sessionIdOf("s1");
 
 // A request of `session` from `cwd`.
 function requestAt(cwd: string, session = SID): ViewFacts {
   return {
-    hookData: {
-      hook_event_name: "Status",
-      session_id: session,
+    ...checkedHook({
+      ...viewHook(cwd, session),
       transcript_path: `${cwd}/t.jsonl`,
-      cwd,
-      model: { id: "m", display_name: "M" },
-      workspace: { current_dir: cwd, project_dir: cwd, added_dirs: [] },
-    },
+    }),
     cwd,
     hints: parseClientHints({}),
   };

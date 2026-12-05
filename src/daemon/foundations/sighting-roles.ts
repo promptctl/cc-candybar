@@ -1,6 +1,6 @@
 import type { ClientHint } from "../../client-hint";
-import type { CheckedHookData } from "../../renderer-interface/request-context";
-import { contextWindowOf } from "../../utils/hook-sections";
+import type { HookContextWindow } from "../../utils/claude";
+import type { Outcome } from "../../utils/outcome";
 
 // [LAW:one-source-of-truth] What the one mark Claude Code leaves says of
 // whether it has answered: `current_usage` is null before the first response
@@ -9,8 +9,7 @@ import { contextWindowOf } from "../../utils/hook-sections";
 // neither does a window that is not the shape Claude Code documents.
 export type Answered = "yes" | "no" | "unknown";
 
-export function answeredOf(hookData: CheckedHookData): Answered {
-  const window = contextWindowOf(hookData);
+export function answeredOf(window: Outcome<HookContextWindow>): Answered {
   if (window.kind !== "ok") return "unknown";
   const usage = window.value.current_usage;
   return usage === null ? "no" : usage === undefined ? "unknown" : "yes";

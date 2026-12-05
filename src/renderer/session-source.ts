@@ -101,9 +101,10 @@ export function sessionSource(
       "session.compose",
       "computed",
       (): ComposeInputs => {
-        const { hookData, location, hints } = requested();
+        const { hookData, sections, location, hints } = requested();
         return {
           hookData,
+          sections,
           ...(location !== undefined && { location }),
           hints,
           home: deps.home,

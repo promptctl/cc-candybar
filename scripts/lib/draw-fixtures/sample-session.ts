@@ -5,7 +5,7 @@ import type { SessionId } from "../../../src/daemon/foundations/session-id.js";
 import type { Lanes } from "../../../src/daemon/readings.js";
 import type { DaySums } from "../../../src/daemon/cache/session-usage-store.js";
 import { oneDay } from "../../../src/daemon/foundations/today-facts.js";
-import type { CheckedHookData } from "../../../src/renderer-interface/request-context.js";
+import type { ClaudeHookData } from "../../../src/utils/claude.js";
 import type { GitInfo } from "../../../src/segments/git.js";
 import type { TranscriptUsage } from "../../../src/segments/session.js";
 import type { MetricsFold } from "../../../src/segments/metrics.js";
@@ -35,7 +35,7 @@ export function sampleHook(
   at: Instant,
   session: SessionId,
   projectDir: string,
-): CheckedHookData {
+): ClaudeHookData {
   const nowSec = Math.floor(at);
   return {
     hook_event_name: "Status",
@@ -66,14 +66,11 @@ export function sampleHook(
       total_lines_removed: 88,
     },
     context_window: {
-      total_input_tokens: 241_400,
-      total_output_tokens: 0,
       context_window_size: 1_000_000,
       used_percentage: 76,
       remaining_percentage: 24,
       current_usage: {
         input_tokens: 48_487,
-        output_tokens: 0,
         cache_creation_input_tokens: 0,
         cache_read_input_tokens: 0,
       },

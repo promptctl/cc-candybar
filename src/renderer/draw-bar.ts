@@ -16,7 +16,8 @@ import {
   refusedHintsError,
   type ClientHints,
 } from "../daemon/foundations/protocol";
-import { hookSectionsError } from "../utils/hook-sections.js";
+import { hookSectionsError } from "../daemon/foundations/hook-sections.js";
+import { rateLimitsSeen } from "../daemon/foundations/sightings.js";
 import { type SessionId } from "../daemon/foundations/session-id";
 import type { EffectId } from "../renderer-interface/interface";
 import { repoQuestions } from "../config/repo-question";
@@ -274,7 +275,7 @@ export function contextFacts(
     client: hints.client?.kind ?? "unreported",
     // What the sighting recorded of the rate-limit windows — the fact the
     // statusline diagnostics retain (RenderSightings).
-    rateLimits: req.rateLimits,
+    rateLimits: rateLimitsSeen(req.sections),
   });
 }
 
@@ -522,7 +523,7 @@ export function drawRender(
   const errors: readonly DrawError[] = [
     ...said("refused-args", refusedArgsError(req.refusedArgs)),
     ...said("hints", hintsError),
-    ...said("hook", hookSectionsError(req.hookData)),
+    ...said("hook", hookSectionsError(req.sections)),
     // A load's error is about the session's config, and a drop about the file
     // that wrote it, so their text may change under an open viewer (an issue
     // fixed) without becoming another message. A drop copies the prompt that

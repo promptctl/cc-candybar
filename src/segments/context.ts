@@ -1,9 +1,5 @@
-import type { CheckedHookData } from "../renderer-interface/request-context.js";
-import {
-  contextWindowOf,
-  type HookContextWindow,
-} from "../utils/hook-sections.js";
-import { ok, type Reading } from "../utils/outcome.js";
+import type { HookContextWindow } from "../utils/claude.js";
+import { ok, type Outcome, type Reading } from "../utils/outcome.js";
 
 export interface ContextInfo {
   totalTokens: number;
@@ -79,9 +75,8 @@ function contextFromWindow(cw: HookContextWindow): ContextInfo | null {
 // the fold says, pending or failed, since the fold is only its fallback.
 export function contextOver(
   tokens: Reading<number>,
-  hookData: CheckedHookData,
+  window: Outcome<HookContextWindow>,
 ): Reading<ContextInfo> {
-  const window = contextWindowOf(hookData);
   if (window.kind === "failed") return window;
   const native = window.kind === "ok" ? contextFromWindow(window.value) : null;
   if (native !== null) return ok(native);

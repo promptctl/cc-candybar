@@ -42,28 +42,10 @@ export interface ClaudeHookData {
   output_style?: {
     name: string;
   };
-  cost?: {
-    total_cost_usd: number;
-    total_duration_ms: number;
-    total_api_duration_ms: number;
-    total_lines_added: number;
-    total_lines_removed: number;
-  };
-  context_window?: {
-    total_input_tokens: number;
-    total_output_tokens: number;
-    context_window_size: number;
-    // Always present within context_window, but value may be null (schema: "Fields that may be null")
-    used_percentage: number | null;
-    remaining_percentage: number | null;
-    // Null before first API call and after /compact — present, not absent
-    current_usage: {
-      input_tokens: number;
-      output_tokens: number;
-      cache_creation_input_tokens: number;
-      cache_read_input_tokens: number;
-    } | null;
-  };
+  // [LAW:one-source-of-truth] Each section the program reads is declared
+  // once, below; the render checkpoint parses it (hook-sections.ts).
+  cost?: HookCost | null;
+  context_window?: HookContextWindow | null;
   exceeds_200k_tokens?: boolean;
   effort?: {
     level: string;
@@ -71,16 +53,7 @@ export interface ClaudeHookData {
   thinking?: {
     enabled: boolean;
   };
-  rate_limits?: {
-    five_hour?: {
-      used_percentage: number;
-      resets_at: number;
-    };
-    seven_day?: {
-      used_percentage: number;
-      resets_at: number;
-    };
-  };
+  rate_limits?: HookRateLimits | null;
   vim?: {
     mode: string;
   };
@@ -94,6 +67,50 @@ export interface ClaudeHookData {
     original_cwd: string;
     original_branch?: string;
   };
+}
+
+// `cost`: what the session has cost, how long it has run and waited on the
+// API, and the lines it changed.
+export interface HookCost {
+  readonly total_cost_usd: number;
+  readonly total_duration_ms: number;
+  readonly total_api_duration_ms: number;
+  readonly total_lines_added: number;
+  readonly total_lines_removed: number;
+}
+
+// `cost` without its dollars: what the session's metrics read of it.
+export type HookCostMetrics = Omit<HookCost, "total_cost_usd">;
+
+// The tokens of the window's last call.
+export interface HookUsage {
+  readonly input_tokens: number;
+  readonly cache_creation_input_tokens: number;
+  readonly cache_read_input_tokens: number;
+}
+
+// `context_window`. Its percentages are null until Claude Code has measured
+// the window. `current_usage` is null before the session's first response and
+// right after a /compact, and absent from a Claude Code before 2.0.70: two
+// different answers to whether the session has answered.
+export interface HookContextWindow {
+  readonly context_window_size: number;
+  readonly used_percentage: number | null;
+  readonly remaining_percentage: number | null;
+  readonly current_usage?: HookUsage | null;
+}
+
+// One rate-limit window: how much of it is used, and when it resets.
+export interface HookRateWindow {
+  readonly used_percentage: number;
+  readonly resets_at: number;
+}
+
+// `rate_limits`. Not every API response carries them, so Claude Code sends
+// the section, or either window, as null or leaves it out.
+export interface HookRateLimits {
+  readonly five_hour?: HookRateWindow | null;
+  readonly seven_day?: HookRateWindow | null;
 }
 
 // [LAW:types-are-the-program] A render can omit the current directory. The
