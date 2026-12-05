@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1033",
+      "ref": "refs/pull/1033/merge",
+      "sha": "17cbdf48c17905b8c870fe4b79ab80d34220c7f1",
+      "timestamp": "2026-12-05T13:57:16.091Z",
+      "commits": [
+        {
+          "sha": "17cbdf48c17905b8c870fe4b79ab80d34220c7f1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T06:55:45-07:00",
+          "message": "Merge 261efeb0d35b59b188c3ff38a6f58b1a1811e2dc into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+        },
+        {
+          "sha": "261efeb0d35b59b188c3ff38a6f58b1a1811e2dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T06:55:14-07:00",
+          "message": "feat(renderer-wire): the renderer writes every byte of its answers, and a click is a token check\n\nA renderer now encodes each answer for its client itself, links included,\nand the daemon relays the JSON text unread: a statusline reply is the\npresent's `answer`, and a pushed frame carries one answer for each lane\nsomeone subscribes in. How a frame is styled, laid out or linked no longer\ncrosses as anything the host reads.\n\nEvery bar link ends with `#<daemon id>/<session>/<token>`. The token is\nfixed by the daemon's link key and handed to each renderer at boot, so a\nweb page, which cannot know it, cannot forge a link, and a link in\nscrollback still opens after a restart. The daemon checks the tail and\nhands the link, untouched, to the renderer of the session it names, which\nreads its grammar; a link it cannot read is held on that session's bar,\nsince the URL handler was already told the link opened.\n\nThe link's spelling stays portable (src/click/link-tail.ts); the key's id\nand token come from src/daemon/link-key.ts and the tail check lives in\nsrc/daemon/click-reading.ts, so the renderer bundle imports no crypto.\n\nRemoved: HMAC signing of links, run and repository-answer proofs, run\nevidence, host-side run authorization, host-side frame encoding and\npublishing, and the recording output check (the config input check already\nrefuses any action environment). The tmux click binding forwards every bar\nlink, not only dispatch links.\n\nTicket: brandon-window-apps-tz22.3aw.ptw\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1",
