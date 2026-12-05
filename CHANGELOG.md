@@ -1,3 +1,9 @@
+## [1.254.0](https://github.com/promptctl/cc-candybar/compare/v1.253.0...v1.254.0) (2026-12-05)
+
+### Features
+
+* **renderer-wire:** a renderer from any worktree attaches with no wire version ([#1032](https://github.com/promptctl/cc-candybar/issues/1032)) ([ed56a4e](https://github.com/promptctl/cc-candybar/commit/ed56a4e11a12ebd05fbfdeafbf2fadadad010bbe))
+
 ## [1.253.0](https://github.com/promptctl/cc-candybar/compare/v1.252.0...v1.253.0) (2026-12-04)
 
 ### Features
