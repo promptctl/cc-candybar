@@ -4,15 +4,22 @@
     {
       "version": "pr-1033",
       "ref": "refs/pull/1033/merge",
-      "sha": "17cbdf48c17905b8c870fe4b79ab80d34220c7f1",
-      "timestamp": "2026-12-05T13:57:16.091Z",
+      "sha": "d1e30b18ac3c75085cb143c742c644b2b394a612",
+      "timestamp": "2026-12-05T14:03:52.345Z",
       "commits": [
         {
-          "sha": "17cbdf48c17905b8c870fe4b79ab80d34220c7f1",
+          "sha": "d1e30b18ac3c75085cb143c742c644b2b394a612",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T06:55:45-07:00",
-          "message": "Merge 261efeb0d35b59b188c3ff38a6f58b1a1811e2dc into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+          "timestamp": "2026-12-05T14:02:38Z",
+          "message": "Merge da2ac6a440aaf1121d3a8f87f835ef998848c166 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+        },
+        {
+          "sha": "da2ac6a440aaf1121d3a8f87f835ef998848c166",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T07:02:27-07:00",
+          "message": "test(recording): read each replayed answer as its client was sent it\n\nreplay --frames exports each answer as the JSON text its client was sent,\nkeyed by surface or lane, so the recording process test reads a reply's\nframe rows and the pane lane's ANSI instead of a parsed frame.\n"
         },
         {
           "sha": "261efeb0d35b59b188c3ff38a6f58b1a1811e2dc",
