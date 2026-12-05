@@ -561,7 +561,7 @@ describe("the renderer's subscriptions", () => {
       logged.filter((logLine) => logLine.includes("subscription refused")),
     ).toEqual([
       expect.stringMatching(
-        /^warn subscription refused .* kind=weather reason="this daemon has no read for it"$/,
+        /^warn subscription refused .* kind=weather reason="this daemon has no subscription \\"weather\\""$/,
       ),
     ]);
     expect(handedIn.at(-1)).toMatchObject({

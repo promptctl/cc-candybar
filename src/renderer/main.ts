@@ -41,7 +41,7 @@ import {
   type MainRendererParts,
 } from "./verbs/port.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
-import { UNKNOWN_FIELDS } from "../renderer-interface/unknown.js";
+import { unknownsIn } from "../renderer-interface/unknowns-in.js";
 import { createGates } from "../daemon/foundations/gates.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
@@ -804,7 +804,8 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     renderCache,
     worldStates,
     feeds,
-    unknownBoot: inputs[UNKNOWN_FIELDS] ?? [],
+    // Each at its place in the line that carried the boot.
+    unknownBoot: unknownsIn({ boot: inputs }),
   };
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,

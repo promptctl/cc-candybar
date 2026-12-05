@@ -10,7 +10,7 @@
 
 import {
   field,
-  fields,
+  openFields,
   number,
   optional,
   WireUnread,
@@ -47,17 +47,17 @@ const orNull =
 const within =
   <T>(key: string, read: Read<T>): Read<T | null> =>
   (value) => {
-    const section = fields(value, null);
+    const section = openFields(value);
     return section[key] === undefined || section[key] === null
       ? null
       : field(section, key, read);
   };
 
 const readTotalCost: Read<number> = (value) =>
-  field(fields(value, null), "total_cost_usd", number);
+  field(openFields(value), "total_cost_usd", number);
 
 const readCostMetrics: Read<HookCostMetrics> = (value) => {
-  const cost = fields(value, null);
+  const cost = openFields(value);
   return {
     total_duration_ms: field(cost, "total_duration_ms", number),
     total_api_duration_ms: field(cost, "total_api_duration_ms", number),
@@ -67,7 +67,7 @@ const readCostMetrics: Read<HookCostMetrics> = (value) => {
 };
 
 const readUsage: Read<HookUsage> = (value) => {
-  const usage = fields(value, null);
+  const usage = openFields(value);
   return {
     input_tokens: field(usage, "input_tokens", number),
     cache_creation_input_tokens: field(
@@ -80,7 +80,7 @@ const readUsage: Read<HookUsage> = (value) => {
 };
 
 const readContextWindow: Read<HookContextWindow> = (value) => {
-  const window = fields(value, null);
+  const window = openFields(value);
   return {
     context_window_size: field(window, "context_window_size", number),
     used_percentage: field(window, "used_percentage", orNull(number)),
@@ -90,7 +90,7 @@ const readContextWindow: Read<HookContextWindow> = (value) => {
 };
 
 const readRateWindow: Read<HookRateWindow> = (value) => {
-  const window = fields(value, null);
+  const window = openFields(value);
   return {
     used_percentage: field(window, "used_percentage", number),
     resets_at: field(window, "resets_at", number),

@@ -446,6 +446,9 @@ export function actingWorld(
     acknowledgeDisplayed: () => {},
     reported: () => {},
     unheard,
+    unclassified: (_about, text) => {
+      throw new Error(`a line no level of this daemon's holds: ${text}`);
+    },
   };
 }
 

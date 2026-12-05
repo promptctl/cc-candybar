@@ -4,10 +4,12 @@ import { disposeSymbol } from "../utils/dispose-symbol.js";
 import type { FileEventsWarning } from "../daemon/foundations/file-events-warnings";
 import type { LifelineWarning } from "../proc/launcher";
 import type { StoreUnsavedWarning } from "../daemon/foundations/stored-file";
+import { noFormAt, type UnknownAt } from "../renderer-interface/unknowns-in.js";
 import {
   DAEMON_EVENT_HOLD_S,
   eventHoldAt,
   type DaemonEvent,
+  type DaemonEventKind,
   type EventHold,
 } from "../utils/event-hold.js";
 import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
@@ -97,6 +99,7 @@ import { loadAbout } from "../config/loader/diagnostics.js";
 import {
   collectDiagnostics,
   diagnosticCopies,
+  type LeveledText,
   type SourcedText,
   diagnosticsProjection,
   handoffRows,
@@ -136,9 +139,9 @@ export interface RendererParts {
   // What the feeds know of who watches each session, which a request's
   // answer hands the bar to and shows the rate of.
   readonly feeds: Pick<Feeds, "following" | "feedsOf">;
-  // The fields the daemon started this renderer with that its build has
-  // none of.
-  readonly unknownBoot: readonly string[];
+  // What the daemon started this renderer with that its build has no form
+  // for, at any depth of the boot.
+  readonly unknownBoot: readonly UnknownAt[];
 }
 
 // One frame of a subscribed session, drawn from its latest request at this
@@ -519,7 +522,7 @@ export function drawRender(
   // [LAW:no-ambient-temporal-coupling] The daemon's events at this draw's
   // instant and for whom it draws, by the same event hold as the click error.
   const daemonEvents = daemonEventsAt(daemon.held, at, drawing.by);
-  const threw = daemonEvents.filter(isThrew);
+  const threw = daemonEvents.filter(atLevel("error"));
   const errors: readonly DrawError[] = [
     ...said("refused-args", refusedArgsError(req.refusedArgs)),
     ...said("hints", hintsError),
@@ -556,6 +559,15 @@ export function drawRender(
       }),
     ),
   ];
+  // [LAW:no-silent-failure] What a renderer wrote that this daemon cannot
+  // tell the severity of, on every bar. Each subject is one message.
+  const unclassified = daemonEvents
+    .filter(atLevel("unclassified"))
+    .map(({ shown }) => ({
+      about: aboutSubject(shown.kind, shown.about),
+      text: shown.event.text,
+      copy: shown.event.text,
+    }));
   // Show whether config edits reach the daemon and whether launched processes
   // exit with it, alongside watch faults and warnings from loading this config.
   // [LAW:no-silent-failure] A config whose link chain the host's watch cannot
@@ -568,7 +580,7 @@ export function drawRender(
   const eventsShown: readonly DaemonEvent[] = daemonEvents
     .map(({ shown }) => shown)
     .filter(({ event }) => !event.answered);
-  const daemonWarnings = daemonEvents.filter(isWarned).map(
+  const daemonWarnings = daemonEvents.filter(atLevel("warning")).map(
     ({ shown, hold }): Standing<DaemonEventWarning> => ({
       warning: { kind: shown.kind, message: shown.event.text, hold },
       about: aboutSubject(shown.kind, shown.about),
@@ -620,15 +632,18 @@ export function drawRender(
       }),
     ),
     // [LAW:no-silent-failure] What the daemon started this renderer with
-    // that it cannot honour, on every bar it draws. Each field is one
+    // that it cannot honour, on every bar it draws. Each item is one
     // message.
     ...parts.unknownBoot.map(
-      (field): Standing => ({
+      (unknown): Standing => ({
         warning: {
           kind: "unknown-boot",
-          message: `the daemon started this renderer with ${JSON.stringify(field)}, which its build has no field for; run a renderer of the daemon's build`,
+          message: `${noFormAt("renderer")(unknown)}; run a renderer of the daemon's build`,
         },
-        about: aboutSubject("unknown-boot", field),
+        about: aboutSubject(
+          "unknown-boot",
+          `${unknown.where}:${unknown.named}`,
+        ),
       }),
     ),
     // [LAW:no-silent-failure] A kind of source the daemon has no read for
@@ -650,26 +665,33 @@ export function drawRender(
   // surface's accepted frame on the same config.
   const config = presentations.configOf(state.config);
   const target = view.presentationTargets[drawing.by];
-  const diagnostics = collectDiagnostics(
-    sessionId,
-    drawing.by,
-    errors,
-    questions,
-    [
-      ...standing.map(({ about, warning }) => ({
-        about,
+  const plainTexts: readonly LeveledText[] = [
+    ...errors.map((error) => ({ ...error, level: "error" as const })),
+    ...unclassified.map((said) => ({
+      ...said,
+      level: "unclassified" as const,
+    })),
+    ...standing.map(({ about, warning }) => ({
+      level: "warning" as const,
+      about,
+      text: warning.message,
+      copy: warning.message,
+    })),
+    // A render warning is about its whole description.
+    ...presentations
+      .warnings(sessionId, drawing.by, config)
+      .map(({ key, warning }) => ({
+        level: "warning" as const,
+        about: aboutText(warning.kind, key),
         text: warning.message,
         copy: warning.message,
       })),
-      // A render warning is about its whole description.
-      ...presentations
-        .warnings(sessionId, drawing.by, config)
-        .map(({ key, warning }) => ({
-          about: aboutText(warning.kind, key),
-          text: warning.message,
-          copy: warning.message,
-        })),
-    ],
+  ];
+  const diagnostics = collectDiagnostics(
+    sessionId,
+    drawing.by,
+    plainTexts,
+    questions,
   );
   // [LAW:one-source-of-truth] The mode this draw is in, once: the session's,
   // unless the surface of the follower that owns the pointer (a link's, with none)
@@ -827,6 +849,9 @@ export function drawRender(
   // an unchanged bar costs no message per tick.
   const faults: ReadonlyArray<Fault<FaultKind>> = [
     ...errors.map(({ about, text }) => faultAbout("error", about, text)),
+    ...unclassified.map(({ about, text }) =>
+      faultAbout("unclassified", about, text),
+    ),
     ...standing.map(({ about, warning }) =>
       faultAbout("warning", about, warning.message),
     ),
@@ -947,6 +972,7 @@ interface DrawError extends SourcedText {
 // with no list here to extend.
 type FaultKind =
   | DrawErrorKind
+  | KindAt<"unclassified">
   | StandingWarning["kind"]
   | RenderWarning["kind"];
 
@@ -991,23 +1017,35 @@ interface MessageWarning {
   readonly message: string;
 }
 
-type ThrewEvent = Extract<DaemonEvent, { kind: "task-threw" }>;
-
 // A daemon event a draw shows, and why: inside the hold, or owed past it.
 interface ShownDaemonEvent<Event extends DaemonEvent = DaemonEvent> {
   readonly shown: Event;
   readonly hold: Exclude<EventHold, "over">;
 }
 
-// [LAW:single-enforcer] Which of the daemon's events is an error: a task that
-// threw is a fault in the daemon, where each other event is a warning.
-const isThrew = (
-  event: ShownDaemonEvent,
-): event is ShownDaemonEvent<ThrewEvent> => event.shown.kind === "task-threw";
-const isWarned = (
-  event: ShownDaemonEvent,
-): event is ShownDaemonEvent<Exclude<DaemonEvent, ThrewEvent>> =>
-  !isThrew(event);
+// [LAW:single-enforcer] The level each of the daemon's events is shown at: a
+// task that threw is a fault in the daemon, a line a renderer wrote at a
+// severity the daemon cannot tell is that, and each other event is a warning.
+// [LAW:dataflow-not-control-flow] A kind picks a row; nothing branches on it.
+const DAEMON_EVENT_LEVELS = {
+  "task-threw": "error",
+  unclassified: "unclassified",
+  "renderer-ended": "warning",
+  "act-failed": "warning",
+  "launch-pipes": "warning",
+  "store-load": "warning",
+} as const satisfies Record<DaemonEventKind, Fault["level"]>;
+type KindAt<Level extends Fault["level"]> = {
+  [Kind in DaemonEventKind]: (typeof DAEMON_EVENT_LEVELS)[Kind] extends Level
+    ? Kind
+    : never;
+}[DaemonEventKind];
+const atLevel =
+  <Level extends Fault["level"]>(level: Level) =>
+  (
+    event: ShownDaemonEvent,
+  ): event is ShownDaemonEvent<DaemonEvent<KindAt<Level>>> =>
+    DAEMON_EVENT_LEVELS[event.shown.kind] === level;
 
 // [LAW:single-enforcer] Which of the daemon's events a render shows: by the
 // one hold every event of the daemon's own is held by.
@@ -1028,7 +1066,7 @@ function daemonEventsAt(
 // with it, so the bar the next one draws
 // says so; and an act that failed where no session's bar could hold it.
 interface DaemonEventWarning {
-  readonly kind: Exclude<DaemonEvent, ThrewEvent>["kind"];
+  readonly kind: KindAt<"warning">;
   readonly message: string;
   readonly hold: ShownDaemonEvent["hold"];
 }

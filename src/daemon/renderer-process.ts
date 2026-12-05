@@ -26,7 +26,7 @@ import type { HeldEvent } from "../utils/event-hold.js";
 import {
   isCommand,
   sessionOfEvent,
-  writeDiagnostics,
+  type Diagnostic,
   type EffectId,
   type EventInput,
   type RendererBoot,
@@ -129,6 +129,9 @@ export interface LinkOwner {
   readonly clock: Timekeeper;
   readonly start: () => Promise<void>;
   readonly ended: (event: HeldEvent) => void;
+  // [LAW:single-enforcer] The host's one writer of what a renderer wrote,
+  // which writes its boot's lines as it writes its turns'.
+  readonly wrote: (diagnostics: readonly Diagnostic[]) => void;
 }
 
 // What a process link is built from besides: the launcher whose lifetime is
@@ -427,7 +430,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   ): void => {
     const { link, queued } = starting;
     const { diagnostics } = line;
-    if (diagnostics !== undefined) writeDiagnostics(log, diagnostics);
+    if (diagnostics !== undefined) own.wrote(diagnostics);
     if (link.recordingBoot !== undefined) {
       const input = link.recordingBoot;
       delete link.recordingBoot;

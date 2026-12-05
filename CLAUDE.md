@@ -21,7 +21,7 @@ cc-candybar renders Claude Code's statusline. A small client runs on every statu
 
 - Fix or delete a test that fails on a run before merging. A passing retry leaves the original failure unresolved.
 - pnpm is the package manager. Don't add an npm or yarn lockfile.
-- Publishing runs lint, typecheck, the TS↔Rust protocol check, the schema drift check, the wire parse drift check and the build, in that order. Any failure blocks the publish. Fix the cause and never bypass a step.
+- Publishing runs lint, typecheck, the schema drift, wire parse drift, workflow trust and TS↔Rust protocol checks, the tests and the build. Any failure blocks the publish. Fix the cause and never bypass a step.
 - **The project publishes 1.x only.** Never bump to 2.0. A commit marked breaking (`!` or a `BREAKING CHANGE` footer) releases a major, so don't write one.
 - The load requirement is negligible load on a modest machine, and a stress test can't measure it. A run that loads this machine until something strains reports on conditions far past what the requirement allows, on hardware well above the minimum we support. Those numbers are worse than having none: without data you know you have none and keep looking, but a stress number looks like an answer, so you aim at it and stop looking for the real one. Judge cost by engineering instead. Read what the code does on each tick, each render and each event, ask why each operation is needed, and remove the ones that aren't. Don't write, run or tune a gate that puts the machine under load.
 - Run the checks a task names against the code under review, and record what they print. Don't build or run another commit to second-guess a threshold or a baseline you were handed: a capture or test tier on an old commit costs many minutes of a machine that other checks need alone, and it answers a question nobody asked. If a number looks wrong, report it with the one comparison you would want and let Brandon say whether it is worth the run.
@@ -38,7 +38,7 @@ How they show up here:
 - **One render path.** The ordinary statusline, tmux pane and setup preview draw through the shared daemon. Renderer tests exercise the same drawing functions.
 - **One store.** The variable store (MobX) is the single source of truth for derived values. Don't add a cache beside it.
 - **Variability lives in data.** The payload carries every value a template reads. Segments show and hide by `when` over values, not by branches in code.
-- **Errors are loud.** Every error and warning shows as a `⚠ N` indicator beside the settings door, red or amber, whose click opens a viewer with the message in full. A list with nothing wrong in it (a repository question) shows as `ℹ N` in blue. Nothing a config authors can make a render throw. Don't add a silent default that hides a broken state.
+- **Errors are loud.** Every error and warning shows as a `⚠ N` indicator beside the settings door, red or amber, whose click opens a viewer with the message in full. A list with nothing wrong in it (a repository question) shows as `ℹ N` in blue. A line a renderer of another build wrote whose severity the daemon can't tell shows as `❓ N` in purple. Nothing a config authors can make a render throw. Don't add a silent default that hides a broken state.
 
 ## Memory
 

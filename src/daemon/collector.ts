@@ -60,6 +60,7 @@ import type { SessionId } from "./foundations/session-id.js";
 import { judgeRun } from "./foundations/judge-run.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
 import { valueOf } from "../utils/logfmt.js";
+import { noFormFor, UNKNOWN_TAG } from "../renderer-interface/unknown.js";
 import type { CollectorStats } from "./foundations/stats-snapshot";
 
 // [LAW:no-ambient-temporal-coupling] The collector's one timer, armed by the
@@ -204,17 +205,19 @@ const sourcesOf = (
         : [],
     ),
   ),
-  env: [
-    ...new Set(
-      subscriptions.flatMap((s) => (s.kind === "env" ? [s.name] : [])),
-    ),
-  ].sort(),
-  unknown: [
-    ...new Set(
-      subscriptions.flatMap((s) => (s.kind === "unknown" ? [s.named] : [])),
-    ),
-  ].sort(),
+  env: namesOf(
+    subscriptions.flatMap((s) => (s.kind === "env" ? [s.name] : [])),
+  ),
+  unknown: namesOf(
+    subscriptions.flatMap((s) => (s.kind === UNKNOWN_TAG ? [s.named] : [])),
+  ),
 });
+
+// Each name once, in one order, so two sets of names compare by position.
+const namesOf = (names: readonly string[]): readonly string[] =>
+  [...new Set(names)].sort();
+const sameNames = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((name, i) => b[i] === name);
 
 // [LAW:one-source-of-truth] A run is its digest, so two sets naming the same
 // digests are the same set.
@@ -223,10 +226,8 @@ const sameSources = (a: Subscribed, b: Subscribed): boolean =>
   [...a.plugins].every(([name, folder]) => b.plugins.get(name) === folder) &&
   a.runs.size === b.runs.size &&
   [...a.runs.keys()].every((digest) => b.runs.has(digest)) &&
-  a.env.length === b.env.length &&
-  a.env.every((name, i) => b.env[i] === name) &&
-  a.unknown.length === b.unknown.length &&
-  a.unknown.every((kind, i) => b.unknown[i] === kind);
+  sameNames(a.env, b.env) &&
+  sameNames(a.unknown, b.unknown);
 
 // A live session's reads stop and its references close.
 function release({
@@ -363,7 +364,7 @@ export class Collector<Context extends ViewFacts = ViewFacts> {
           if (!record.subscriptions.unknown.includes(kind))
             this.deps.log(
               "warn",
-              `subscription refused sid=${JSON.stringify(record.session)} kind=${valueOf(kind)} reason=${valueOf("this daemon has no read for it")}`,
+              `subscription refused sid=${JSON.stringify(record.session)} kind=${valueOf(kind)} reason=${valueOf(noFormFor("daemon", "subscription", kind))}`,
             );
         record.subscriptions = next;
         const { phase } = record;

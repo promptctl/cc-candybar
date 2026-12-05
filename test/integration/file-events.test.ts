@@ -17,11 +17,14 @@ import {
   systemWatchDirectory,
   WatcherRegistry,
 } from "../../src/daemon/cache/watchers";
-import { statIdentity, type IdentityRead } from "../../src/utils/folder-identity";
+import {
+  statIdentity,
+  type IdentityRead,
+} from "../../src/utils/folder-identity";
 import { aboutKind } from "../../src/config/about";
 import {
-  WARNING_SEVERITY,
   collectDiagnostics,
+  plainSeverity,
 } from "../../src/render/diagnostics";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { eventually, testChanges } from "../helpers/test-end";
@@ -54,7 +57,9 @@ afterEach(() => {
   }
 });
 
-function rig(opts: { nativeWatch?: boolean; identityOf?: IdentityRead } = {}): Rig {
+function rig(
+  opts: { nativeWatch?: boolean; identityOf?: IdentityRead } = {},
+): Rig {
   const watches = manualDirectoryWatches();
   const root = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "file-events-")),
@@ -518,17 +523,17 @@ describe("the bar's row and daemon-stats' line", () => {
     const diagnostics = collectDiagnostics(
       "sid",
       "request",
-      [],
-      [],
       warned.map((w) => ({
+        level: "warning",
         about: aboutKind(w.kind),
         text: w.message,
         copy: w.message,
       })),
+      [],
     );
     expect(diagnostics).toEqual([
       expect.objectContaining({
-        severity: WARNING_SEVERITY,
+        severity: plainSeverity("warning"),
         message: warned[0]!.message,
       }),
     ]);

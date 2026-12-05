@@ -4,20 +4,30 @@
 // defaults: a value either is what its type says or the line is not read.
 //
 // [LAW:parse-dont-validate] Every read returns the typed value it checked,
-// so no caller holds a value that was checked but kept as `unknown`.
+// so no caller holds a value that was checked but kept as `unknown`. The
+// steps a read is made of (a record's fields, a tuple's items) return what a
+// read then checks.
 
 import { isPlainObject } from "../config/loader/validate-core.js";
-import { UNKNOWN_FIELDS, type Grows } from "./unknown.js";
+import {
+  UNKNOWN,
+  UNKNOWN_FIELDS,
+  type Grows,
+  type UnknownOwn,
+} from "./unknown.js";
 
-// A key that is data rather than a field the type declares: a record's key,
-// or a field the type does not have. Its position names it where the data
-// is withheld.
+export { UNKNOWN_TAG } from "./unknown.js";
+
+// A key that is data rather than a field the type declares: a record's key.
+// Its position names it where the data is withheld.
 interface DataKey {
   readonly key: string;
   readonly position: number;
 }
 
-type Step = string | number | DataKey;
+// A step of a path from a line's root: a field the type declares, an index,
+// or a data key.
+export type Step = string | number | DataKey;
 
 // [LAW:no-silent-failure] Where in a line a read failed, from the line's
 // root, and what it found there: the whole of what a refusal says.
@@ -26,16 +36,18 @@ export class WireUnread extends Error {
     readonly path: readonly Step[],
     readonly reason: string,
   ) {
-    super(`${spelledPath(path, (step, i) => named(step.key, i))}: ${reason}`);
+    super(
+      `${spelledPath(path, (step, i) => named(step.key, i)) || "the line"}: ${reason}`,
+    );
     this.name = "WireUnread";
   }
 
-  // [LAW:effects-at-boundaries] Where the read failed in the type's own
-  // words: its declared fields, list indices, and a data key by position.
-  // A recording is shared to be replayed, and its keys and values can be
-  // private, so a replay says this and leaves the reason to the line.
+  // Where the read failed in the type's own words: its declared fields, list
+  // indices, and a data key by position. A recording is shared to be
+  // replayed, and its keys can be private, so a replay says this and leaves
+  // the reason, which quotes what it found, to the line.
   get where(): string {
-    return spelledPath(this.path, (step) => `[key ${step.position + 1}]`);
+    return wherePath(this.path) || "the line";
   }
 }
 
@@ -48,27 +60,38 @@ const spelledPath = (
   path: readonly Step[],
   dataKey: (step: DataKey, i: number) => string,
 ): string =>
-  path.length === 0
-    ? "the line"
-    : path
-        .map((step, i) =>
-          typeof step === "number"
-            ? `[${step}]`
-            : typeof step === "string"
-              ? named(step, i)
-              : dataKey(step, i),
-        )
-        .join("");
+  path
+    .map((step, i) =>
+      typeof step === "number"
+        ? `[${step}]`
+        : typeof step === "string"
+          ? named(step, i)
+          : dataKey(step, i),
+    )
+    .join("");
+
+// [LAW:single-enforcer] A path as anything shared may name it: declared
+// fields and indices by name, a data key by its position. Empty at the root.
+export const wherePath = (path: readonly Step[]): string =>
+  spelledPath(path, (step) => `[key ${step.position + 1}]`);
+
+// A data key of a record, at its position among the record's keys.
+export const dataKey = (key: string, position: number): Step => ({
+  key,
+  position,
+});
 
 // What a value is, said the way a refusal names it.
 const found = (value: unknown): string =>
-  value === null
-    ? "null"
-    : Array.isArray(value)
-      ? "a list"
-      : typeof value === "object"
-        ? "an object"
-        : `${typeof value} ${JSON.stringify(value)}`.slice(0, 80);
+  value === undefined
+    ? "nothing"
+    : value === null
+      ? "null"
+      : Array.isArray(value)
+        ? "a list"
+        : typeof value === "object"
+          ? "an object"
+          : `${typeof value} ${JSON.stringify(value)}`.slice(0, 80);
 
 export const unread = (reason: string): never => {
   throw new WireUnread([], reason);
@@ -126,7 +149,7 @@ export const literal =
       : unread(`expected ${JSON.stringify(expected)}, found ${found(value)}`);
 
 export const oneOf =
-  <const T extends ReadonlyArray<string | number>>(
+  <const T extends ReadonlyArray<string | number | boolean>>(
     ...expected: T
   ): Read<T[number]> =>
   (value) =>
@@ -136,21 +159,29 @@ export const oneOf =
           `expected one of ${expected.map((e) => JSON.stringify(e)).join(", ")}, found ${found(value)}`,
         );
 
-// A JSON object's fields, refusing any it does not name: a field this build
-// cannot honor would otherwise be dropped unsaid. An object whose type also
-// takes any other key (`named` null) reads those keys through `rest`.
-export const fields = (
+const objectOf = (value: unknown): Readonly<Record<string, unknown>> =>
+  isPlainObject(value)
+    ? value
+    : unread(`expected an object, found ${found(value)}`);
+
+// A record's fields when its type names every one: a field this build
+// cannot honor would otherwise be dropped unsaid, so one it does not name is
+// refused. That field is a word of another build's contract, not data, so
+// the refusal names it.
+export const closedFields = (
   value: unknown,
-  named: ReadonlySet<string> | null,
+  declared: ReadonlySet<string>,
 ): Readonly<Record<string, unknown>> => {
-  if (!isPlainObject(value))
-    return unread(`expected an object, found ${found(value)}`);
-  if (named !== null)
-    for (const [position, key] of Object.keys(value).entries())
-      if (!named.has(key))
-        within(new WireUnread([], "no such field"), { key, position });
-  return value;
+  const object = objectOf(value);
+  for (const key of Object.keys(object))
+    if (!declared.has(key)) within(new WireUnread([], "no such field"), key);
+  return object;
 };
+
+// A record's fields when its type also takes keys it does not name: those
+// are read by `rest`, or named by `unknownFields`.
+export const openFields = (value: unknown): Readonly<Record<string, unknown>> =>
+  objectOf(value);
 
 export const field = <T>(
   object: Readonly<Record<string, unknown>>,
@@ -166,21 +197,25 @@ export const field = <T>(
   }
 };
 
-// [LAW:single-enforcer] The one place an `Unknown` is made: an item whose
-// tag names no form this build has, with the fields every form shares.
-export const unknown = <T>(
+// [LAW:single-enforcer] The one place an unknown form's own fields are made:
+// the tag it carried, and the mark naming the tag it stands in for. The
+// generated reader writes the shared fields and the tag's value beside it.
+export const unknownOf = <const Tag extends string>(
   object: Readonly<Record<string, unknown>>,
-  tag: string,
-  shared: object,
-): T =>
-  ({ ...shared, [tag]: "unknown", named: field(object, tag, string) }) as T;
+  tag: Tag,
+): UnknownOwn & { readonly [UNKNOWN]: Tag } => ({
+  named: field(object, tag, string),
+  [UNKNOWN]: tag,
+});
 
-// The fields of a record that grows that `named` does not hold, by name.
+// The fields of a record that grows that `declared` does not hold, by name.
 export const unknownFields = (
   object: Readonly<Record<string, unknown>>,
-  named: ReadonlySet<string>,
+  declared: ReadonlySet<string>,
 ): Grows => {
-  const [first, ...more] = Object.keys(object).filter((key) => !named.has(key));
+  const [first, ...more] = Object.keys(object).filter(
+    (key) => !declared.has(key),
+  );
   return first === undefined ? {} : { [UNKNOWN_FIELDS]: [first, ...more] };
 };
 
@@ -207,25 +242,26 @@ export const absent = (
         key,
       );
 
-// Every key of a record `named` does not hold, each read by `key` and its
-// value by `read`.
+// Every key of a record `declared` does not hold, each read by `key` and its
+// value by `read`. [LAW:types-are-the-program] Built from its entries, so
+// every key is the record's own, `__proto__` included: assigning one into an
+// object literal would set the record's prototype instead.
 export const rest = <K extends string, T>(
   object: Readonly<Record<string, unknown>>,
-  named: ReadonlySet<string>,
+  declared: ReadonlySet<string>,
   key: (raw: string) => K,
   read: Read<T>,
-): Readonly<Record<K, T>> => {
-  const out: Partial<Record<K, T>> = {};
-  for (const [position, [raw, value]] of Object.entries(object).entries()) {
-    if (named.has(raw)) continue;
-    try {
-      out[key(raw)] = read(value);
-    } catch (thrown) {
-      within(thrown, { key: raw, position });
-    }
-  }
-  return out as Readonly<Record<K, T>>;
-};
+): Readonly<Record<K, T>> =>
+  Object.fromEntries(
+    Object.entries(object).flatMap(([raw, value], position) => {
+      if (declared.has(raw)) return [];
+      try {
+        return [[key(raw), read(value)] as const];
+      } catch (thrown) {
+        return within(thrown, dataKey(raw, position));
+      }
+    }),
+  ) as Readonly<Record<K, T>>;
 
 export const list = <T>(value: unknown, read: Read<T>): T[] => {
   if (!Array.isArray(value))
@@ -234,7 +270,8 @@ export const list = <T>(value: unknown, read: Read<T>): T[] => {
   return all.map((_, i) => item(all, i, read));
 };
 
-// A tuple's items, between `least` and `most` of them (`null`: no bound).
+// A step of a tuple's read: its items, between `least` and `most` of them
+// (`null`: no bound), each then read by `item` or `itemsFrom`.
 export const items = (
   value: unknown,
   least: number,
@@ -278,19 +315,28 @@ export const tag = (value: unknown, key: string): unknown =>
 
 // A tag that names none of its union's forms, refused at the tag.
 export const unknownTag = (value: unknown, key: string): never => {
-  if (!isPlainObject(value))
-    return unread(`expected an object, found ${found(value)}`);
-  const at = value[key];
-  return within(
-    new WireUnread(
-      [],
-      at === undefined
-        ? "missing"
-        : `unknown ${key} ${JSON.stringify(at).slice(0, 80)}`,
-    ),
-    key,
-  );
+  const at = objectOf(value)[key];
+  return within(new WireUnread([], unknownAt(key, at)), key);
 };
+
+// The first item a union of tuples is told apart by, read before the member
+// is.
+export const head = (value: unknown): unknown => {
+  if (!Array.isArray(value)) return undefined;
+  const all: unknown[] = value;
+  return all[0];
+};
+
+// A first item that names none of its union's tuples, refused at it.
+export const unknownHead = (value: unknown): never => {
+  const at = items(value, 1, null)[0];
+  return within(new WireUnread([], unknownAt("first item", at)), 0);
+};
+
+const unknownAt = (what: string, at: unknown): string =>
+  at === undefined
+    ? "missing"
+    : `unknown ${what} ${JSON.stringify(at).slice(0, 80)}`;
 
 // A union no tag tells apart: the first member that reads it. Its failure
 // names each member's reason.

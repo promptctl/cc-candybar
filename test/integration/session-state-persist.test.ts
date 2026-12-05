@@ -27,6 +27,7 @@ import { eventually } from "../helpers/test-end";
 import { throughout } from "../../scripts/lib/until";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { picksOf } from "../helpers/stored-state";
 
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
@@ -109,7 +110,7 @@ describe("the session state's file", () => {
   it("each flush logs the bytes and sessions it wrote and how long it took", async () => {
     const logged: string[] = [];
     const session = storage((_level, line) => logged.push(line));
-    session.save(new Map([[S1, { theme: "dracula" }]]));
+    session.save(new Map([[S1, picksOf({ theme: "dracula" })]]));
     await session.flush();
     const bytes = Buffer.byteLength(readFileSync(file, "utf8"));
     expect(logged.at(-1)).toMatch(
@@ -147,7 +148,7 @@ describe("the session state's file", () => {
   it("a debounced save lands on disk by itself and says so", async () => {
     const logged: string[] = [];
     storage((_level, line) => logged.push(line)).save(
-      new Map([[S1, { theme: "nord" }]]),
+      new Map([[S1, picksOf({ theme: "nord" })]]),
     );
     await settled(() =>
       logged.some((l) => l.startsWith("session-state saved")),
@@ -169,7 +170,7 @@ describe("the session state's file", () => {
         Object.assign(new Error("ENOSPC: no space"), { code: "ENOSPC" }),
       );
     try {
-      session.save(new Map([[S1, { theme: "nord" }]]));
+      session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
       await expect(session.flush()).rejects.toThrow(
         expect.objectContaining({ code: "ENOSPC" }),
       );
@@ -202,7 +203,7 @@ describe("the session state's file", () => {
       0,
       (_level, line) => logged.push(line),
     );
-    session.save(new Map([[S1, { theme: "nord" }]]));
+    session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
     await expect(session.flush()).rejects.toThrow("not encodable");
     encodable = true;
     await session.flush();
@@ -223,7 +224,7 @@ describe("the session state's file", () => {
       systemTimekeeper,
       0,
       (_level, line) => logged.push(line),
-    ).save(new Map([[S1, { theme: "nord" }]]));
+    ).save(new Map([[S1, picksOf({ theme: "nord" })]]));
     await settled(() => logged.some((l) => l.includes("save failed")));
     await throughout(
       () => logged.filter((l) => l.includes("save failed")).length === 1,
@@ -280,8 +281,8 @@ describe("the session state's file", () => {
         systemTimekeeper,
         500,
       );
-      session.save(new Map([[S1, { theme: "nord" }]]));
-      session.save(new Map([[S1, { theme: "nord", style: "muted" }]]));
+      session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
+      session.save(new Map([[S1, picksOf({ theme: "nord", style: "muted" })]]));
       jest.advanceTimersByTime(499);
       expect(existsSync(file)).toBe(false);
 
@@ -419,7 +420,7 @@ describe("the session state's file", () => {
       systemTimekeeper,
       0,
     );
-    session.save(new Map([[S1, { theme: "nord" }]]));
+    session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
     // The write fails; the snapshot must NOT be dropped.
     await expect(session.flush()).rejects.toThrow(/EEXIST/);
     expect(existsSync(badPath)).toBe(false);
@@ -432,7 +433,7 @@ describe("the session state's file", () => {
 
   it("writes the state file with owner-only (no group/other) permissions", async () => {
     const session = storage();
-    session.save(new Map([[S1, { theme: "nord" }]]));
+    session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
     await session.flush();
     expect(statSync(file).mode & 0o077).toBe(0);
   });
@@ -528,38 +529,32 @@ describe("the session state's file", () => {
     expect(said).toContain(`it is kept as ${join(dir, "dotfiles", aside!)}`);
   });
 
-  it(
-    "a file the daemon may not read is kept beside itself, and the store saves on",
-    async () => {
-      writeFileSync(file, JSON.stringify({ s1: { theme: "nord" } }));
-      using _denied = refuseFile(file, "openSync");
-      const { turn, said, stores } = daemonOver(storage());
-      turn((s) => s.set(S2, "theme", "dracula"));
-      await stores.close();
-      const [aside] = fs.readdirSync(dir).filter((f) => f.includes(".unread-"));
-      expect(JSON.parse(readFileSync(join(dir, aside!), "utf8"))).toEqual({
-        s1: { theme: "nord" },
-      });
-      expect(onDisk()).toEqual({ s2: { theme: "dracula" } });
-      expect(said).toMatch(/EACCES/);
-    },
-  );
+  it("a file the daemon may not read is kept beside itself, and the store saves on", async () => {
+    writeFileSync(file, JSON.stringify({ s1: { theme: "nord" } }));
+    using _denied = refuseFile(file, "openSync");
+    const { turn, said, stores } = daemonOver(storage());
+    turn((s) => s.set(S2, "theme", "dracula"));
+    await stores.close();
+    const [aside] = fs.readdirSync(dir).filter((f) => f.includes(".unread-"));
+    expect(JSON.parse(readFileSync(join(dir, aside!), "utf8"))).toEqual({
+      s1: { theme: "nord" },
+    });
+    expect(onDisk()).toEqual({ s2: { theme: "dracula" } });
+    expect(said).toMatch(/EACCES/);
+  });
 
   // [LAW:no-silent-failure] A file that can be neither read nor set aside is
   // never saved to, and the bar says so for as long as the daemon runs.
-  it(
-    "a file that can be neither read nor set aside is left as it was",
-    async () => {
-      writeFileSync(file, "{ not json");
-      using _denied = refuseFile(file, "renameSync");
-      const { turn, said, stores } = daemonOver(storage());
-      turn((s) => s.set(S2, "theme", "dracula"));
-      await stores.close();
-      expect(readFileSync(file, "utf8")).toBe("{ not json");
-      expect(fs.readdirSync(dir)).toEqual(["session-state.json"]);
-      expect(said).toMatch(/setting it aside failed \(EACCES/);
-    },
-  );
+  it("a file that can be neither read nor set aside is left as it was", async () => {
+    writeFileSync(file, "{ not json");
+    using _denied = refuseFile(file, "renameSync");
+    const { turn, said, stores } = daemonOver(storage());
+    turn((s) => s.set(S2, "theme", "dracula"));
+    await stores.close();
+    expect(readFileSync(file, "utf8")).toBe("{ not json");
+    expect(fs.readdirSync(dir)).toEqual(["session-state.json"]);
+    expect(said).toMatch(/setting it aside failed \(EACCES/);
+  });
 
   // [LAW:no-silent-failure] A write behind has no caller to throw into, so
   // each write's outcome is told to whoever holds the file.
@@ -578,7 +573,7 @@ describe("the session state's file", () => {
       },
     );
     refusing.landed((landed) => told.push(landed.ok ? null : landed.error));
-    refusing.save(new Map([[S1, { theme: "nord" }]]));
+    refusing.save(new Map([[S1, picksOf({ theme: "nord" })]]));
     await expect(refusing.flush()).rejects.toThrow("ENOSPC");
     expect(told).toEqual([failure]);
     refused.value = false;

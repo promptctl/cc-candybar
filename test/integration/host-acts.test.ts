@@ -13,7 +13,10 @@ import path from "node:path";
 import { rendererHost, type HostWorld } from "../../src/daemon/renderer-host";
 import type { HostAct } from "../../src/daemon/acts";
 import { RendererDown } from "../../src/daemon/foundations/verb-error";
-import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import {
+  sessionIdOf,
+  type SessionId,
+} from "../../src/daemon/foundations/session-id";
 import { diffChanges } from "../../src/config/config-changes";
 import type {
   Act,
@@ -132,6 +135,9 @@ function hostOver(
     acknowledgeDisplayed: () => {},
     reported: () => {},
     unheard: (text) => void unheard.push(text),
+    unclassified: (_about, text) => {
+      throw new Error(`a line no level of this daemon's holds: ${text}`);
+    },
     ...over,
   };
   const host = rendererHost(
@@ -322,7 +328,7 @@ test("a denied run settles as a refusal before it can outlive the click", async 
 });
 
 // An effect a renderer of a later build asks, as the wire reads it.
-const unknownEffect = (): Effect => {
+const unknownEffect = (session: SessionId | null = S): Effect => {
   const line = rendererLineOf(
     JSON.stringify({
       kind: "output",
@@ -330,7 +336,7 @@ const unknownEffect = (): Effect => {
       output: {
         ...output([]),
         turnMs: 0,
-        effects: [{ kind: "zoom", id: ++ids, session: S, by: 2 }],
+        effects: [{ kind: "zoom", id: ++ids, session, by: 2 }],
       },
     }),
   );
@@ -338,10 +344,10 @@ const unknownEffect = (): Effect => {
   return line.output.effects[0]!;
 };
 
-test("an effect of a kind this daemon has none of is refused by name on the bar it names, and the turn's other effects land", async () => {
+test("an effect of a kind this daemon has none of is refused by name to the renderer whose bar it names, and the turn's other effects land", async () => {
   const zoom = unknownEffect();
   const [before, after] = [copy(), copy()];
-  const { turn, did } = hostOver([before, zoom, after]);
+  const { turn, did, unheard } = hostOver([before, zoom, after]);
   const answered = await turn();
   expect(answered.settled).toContainEqual({
     kind: "refused",
@@ -352,6 +358,17 @@ test("an effect of a kind this daemon has none of is refused by name on the bar 
     `perform copy ${before.id} (file says dusk)`,
     `perform copy ${after.id} (file says dusk)`,
   ]);
+  expect(unheard).toEqual([]);
+});
+
+// [LAW:single-enforcer] One rule says where a refusal goes, for an act and
+// an effect of no kind this daemon has alike.
+test("an effect of a kind this daemon has none of, naming no session, is the daemon's to show", async () => {
+  const zoom = unknownEffect(null);
+  const { turn, did, unheard } = hostOver([zoom]);
+  await turn();
+  expect(did).toContain(`done ${zoom.id} refused`);
+  expect(unheard).toEqual(['this daemon has no effect "zoom"']);
 });
 
 test("a capture index has authority only within its click", async () => {

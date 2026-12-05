@@ -98,6 +98,9 @@ export const NO_ACTS: HostWorld = {
   unheard: (text) => {
     throw new Error(`an act's failure no bar holds: ${text}`);
   },
+  unclassified: (_about, text) => {
+    throw new Error(`a line no level of this daemon's holds: ${text}`);
+  },
 };
 
 // `renderer`, with `heard` told each event before it answers.

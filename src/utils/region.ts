@@ -29,9 +29,11 @@ export function regionOf(settings: {
   try {
     Intl.getCanonicalLocales(locale);
     new ZonedCalendar(timeZone);
-  } catch {
+  } catch (cause) {
+    // [LAW:no-silent-failure] The engine's own words say which it refused.
     throw new RangeError(
       `unsupported locale or time zone: ${JSON.stringify(locale)}, ${JSON.stringify(timeZone)}`,
+      { cause },
     );
   }
   if (!isIntegerPresentation(integers))

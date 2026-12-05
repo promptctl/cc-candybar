@@ -27,8 +27,8 @@
 
 import {
   isCommand,
-  loggedAs,
   sessionOfEvent,
+  type Diagnostic,
   type ConfigChange,
   type Command,
   type CommandReply,
@@ -61,7 +61,12 @@ import {
   type StagePrefix,
   type Stages,
 } from "./foundations/stages.js";
-import type { DaemonLogger } from "../utils/logger";
+import type { DaemonLogger, LogLevel } from "../utils/logger";
+import {
+  noFormFor,
+  UNKNOWN_FIELDS,
+  UNKNOWN_TAG,
+} from "../renderer-interface/unknown";
 import { KeyedSerialQueue, type Place } from "../utils/keyed-serial-queue.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { LEVEL } from "./foundations/request-event.js";
@@ -159,6 +164,9 @@ export interface HostWorld {
   // What a store found of its file, said as every store's is.
   readonly reported: (reports: readonly StoreReport[]) => void;
   readonly unheard: (text: string, fromEnvironment?: true) => void;
+  // A line this daemon cannot tell the severity of, shown ❓ on every bar,
+  // one message per subject.
+  readonly unclassified: (about: string, text: string) => void;
 }
 
 export interface RendererHost {
@@ -178,9 +186,10 @@ export interface RendererHost {
     actsOn: ActsOn,
     make: () => MadeClick,
   ): Promise<ClickTurn>;
-  // One turn, recorded on its own line. `about` is what the host knows of the
-  // input beyond its session, for that line.
-  deliver(make: () => Made, about: TurnRecord): Promise<TurnOutcome>;
+  // One turn no one waits on the answer of, recorded on its own line, its
+  // fault said on every bar. `about` is what the host knows of the input
+  // beyond its session, for that line.
+  deliver(make: () => Made, about: TurnRecord): Promise<Delivered>;
   // A fresh renderer's start, recorded on its own line: it heads the
   // mailbox, behind only the slot in progress, since every input after it is
   // about the sessions it hands in.
@@ -204,7 +213,31 @@ export interface RendererHost {
   // [LAW:nothing-unseen] The input in the renderer's turn now, and how many
   // wait behind it.
   stats(): MailboxStats;
+  // What the renderer's boot wrote, written as its turns' lines are.
+  wrote(diagnostics: readonly Diagnostic[]): void;
 }
+
+// What this daemon reads of a line a renderer wrote: the level it logs it
+// at, and what it has no form for in the line, or null when it read it whole.
+const heardLine = (
+  diagnostic: Diagnostic,
+): { readonly level: LogLevel; readonly unread: string | null } => {
+  if (diagnostic.level === UNKNOWN_TAG)
+    return {
+      level: "warn",
+      unread: noFormFor("daemon", "level", diagnostic.named),
+    };
+  const fields = diagnostic[UNKNOWN_FIELDS];
+  return {
+    level: diagnostic.level,
+    unread:
+      fields === undefined
+        ? null
+        : fields
+            .map((field) => noFormFor("daemon", "diagnostic field", field))
+            .join(", "),
+  };
+};
 
 // [LAW:types-are-the-program] A turn's failure as the outcome of what waited
 // on it: a bad request is refused, a close is a close, anything else failed.
@@ -221,6 +254,20 @@ const THREW_AS = {
 
 // A turn as its slot leaves it: what the renderer answered, and its effects'
 // outcomes, which settle once its acts have, after the slot.
+// What became of an input whose fault the host said itself: answered,
+// unheard because its renderer was down, or unanswered.
+export interface Delivered {
+  readonly kind: "answered" | "down" | "unanswered";
+}
+const deliveredOf = (turn: TurnOutcome): Delivered => ({
+  kind:
+    turn.kind === "answered"
+      ? "answered"
+      : turn.failure.kind === "down"
+        ? "down"
+        : "unanswered",
+});
+
 interface Slotted {
   readonly received: boolean;
   readonly turn: TakenTurn;
@@ -624,14 +671,14 @@ export function rendererHost(
           );
           owed.push(done.settled);
         }
-      } else if (effect.kind === "unknown") {
-        // [LAW:no-silent-failure] Refused by name on the bar it names, and
-        // the turn's other effects land.
+      } else if (effect.kind === UNKNOWN_TAG) {
+        // [LAW:no-silent-failure] Refused by name, and the turn's other
+        // effects land.
         const done = await settleInSlot(
           effect,
           {
             kind: "refused",
-            reason: `this daemon has no effect ${JSON.stringify(effect.named)}`,
+            reason: noFormFor("daemon", "effect", effect.named),
           },
           stages,
         );
@@ -737,12 +784,19 @@ export function rendererHost(
     }
   };
 
-  // [LAW:single-enforcer] The accepting slot writes each line once, at its
-  // original level, before the turn's effects can produce further input.
+  // [LAW:single-enforcer] The one writer of what this renderer wrote, at its
+  // boot and in its turns: each line once, at its own level, before the
+  // turn's effects can produce further input. What this daemon cannot read of
+  // a line, a level it has none of or fields it has no form for, leads the
+  // line it logs, and the line shows ❓ on every bar: its severity is not
+  // this daemon's to tell. A line at a level it has none of is logged at warn.
   const recordDiagnostics = (
-    diagnostics: RendererOutput["diagnostics"],
+    diagnostics: readonly Diagnostic[] | undefined,
   ): void => {
-    for (const { level, line } of (diagnostics ?? []).map(loggedAs)) {
+    for (const diagnostic of diagnostics ?? []) {
+      const { level, unread } = heardLine(diagnostic);
+      const line =
+        unread === null ? diagnostic.line : `${unread}: ${diagnostic.line}`;
       try {
         log(level, line);
       } catch (thrown) {
@@ -752,6 +806,8 @@ export function rendererHost(
           `renderer ${name} could not log ${line}: ${failureOf(thrown).detail}`,
         );
       }
+      if (unread !== null)
+        world.unclassified(`${name}: ${unread}`, `renderer ${name}: ${line}`);
     }
   };
 
@@ -987,6 +1043,20 @@ export function rendererHost(
         ),
       );
     };
+  // [LAW:single-enforcer] Where an effect's refusal or failure is said, for
+  // every kind of effect: the renderer's `effect-done` puts it on the bar of
+  // the session it names, so one that names no session, or whose renderer
+  // was down to hear it, is said on every bar instead.
+  const sayUnsettled = (
+    effect: { readonly session: SessionId | null },
+    outcome: EffectOutcome,
+    heard: Delivered,
+  ): void => {
+    if (outcome.kind !== "failed" && outcome.kind !== "refused") return;
+    if (effect.session !== null && heard.kind !== "down") return;
+    if (isEnvironmentOutput(outcome)) world.unheard(outcome.reason, true);
+    else world.unheard(outcome.reason);
+  };
   // An act's, once it ended: its `effect-done` joins the mailbox.
   const settle = async (
     effect: HostAct,
@@ -996,26 +1066,11 @@ export function rendererHost(
     // part of it is done. What the desktop then does is its own to tell.
     const outcome: EffectOutcome =
       ended.kind === "desktop" ? { kind: "ok" } : ended;
-    const failed =
-      outcome.kind === "failed" || outcome.kind === "refused"
-        ? outcome.reason
-        : null;
-    const unheard = (reason: string): void => {
-      if (isEnvironmentOutput(outcome)) world.unheard(reason, true);
-      else world.unheard(reason);
-    };
-    if (failed !== null && effect.session === null) unheard(failed);
     const delivered = await deliver(
       () => doneOf(effect, outcome),
       [["effect", String(effect.id)]],
     );
-    if (
-      failed !== null &&
-      effect.session !== null &&
-      delivered.kind === "threw" &&
-      delivered.failure.kind === "down"
-    )
-      unheard(failed);
+    sayUnsettled(effect, outcome, delivered);
     return ended;
   };
   // A change's or a refused present's, in the slot of the turn that
@@ -1033,7 +1088,8 @@ export function rendererHost(
       slot.under("done"),
     );
     record(input.event, [["effect", String(effect.id)]], turn);
-    uncarried(input.event, turn);
+    faultOnBars(input.event, turn);
+    sayUnsettled(effect, outcome, deliveredOf(turn));
     return { settled: settled.then(() => outcome) };
   };
 
@@ -1074,20 +1130,17 @@ export function rendererHost(
         );
     }
   };
-  // [LAW:no-silent-failure] A fault the renderer met on an input whose
-  // failure no other turn carries is an error on every bar, one per renderer
-  // and input however often it recurs: an input it cannot take keeps what it
-  // would have changed from its bars. A start's fault, and that of every
-  // input its failure refused unsent, is the renderer's end.
-  // [LAW:single-enforcer] A config turn's failure is the turn's that asked
-  // for it, and a run of failed dues is the wake's to say, so neither is
-  // reported here.
-  const uncarried = (event: Event | null, delivered: TakenTurn): void => {
+  // [LAW:no-silent-failure] A turn's fault is whoever holds its outcome to
+  // say. One the host holds for no one, a delivery's or an effect-done's, is
+  // an error on every bar when the renderer met it, one per renderer and
+  // input however often it recurs: an input it cannot take keeps what it
+  // would have changed from its bars. One the renderer never saw, `event`
+  // null, is no fault of the renderer's.
+  const faultOnBars = (event: Event | null, delivered: TakenTurn): void => {
     if (
       delivered.kind === "threw" &&
       delivered.failure.kind === "threw" &&
-      event !== null &&
-      event.kind !== "start"
+      event !== null
     )
       clock.failed(
         `renderer ${name} ${event.kind}`,
@@ -1232,15 +1285,23 @@ export function rendererHost(
   };
   // [LAW:nothing-unseen] An input no event of its own records is recorded
   // here, as it was made in its slot.
-  const recorded =
-    (at: Place) =>
-    async (make: () => Made, about: TurnRecord): Promise<TurnOutcome> => {
-      const { event, turn } = await taken(make, ACTS_ON_DAEMON, at);
-      record(event, about, turn);
-      uncarried(event, turn);
-      return turn;
-    };
-  const deliver = recorded("last");
+  const recorded = async (
+    at: Place,
+    make: () => Made,
+    about: TurnRecord,
+  ): Promise<{ readonly event: Event | null; readonly turn: HostTurn }> => {
+    const taking = await taken(make, ACTS_ON_DAEMON, at);
+    record(taking.event, about, taking.turn);
+    return taking;
+  };
+  const deliver = async (
+    make: () => Made,
+    about: TurnRecord,
+  ): Promise<Delivered> => {
+    const { event, turn } = await recorded("last", make, about);
+    faultOnBars(event, turn);
+    return deliveredOf(turn);
+  };
   // [LAW:no-silent-failure] A turn's settling nothing awaits is the clock's,
   // whose report puts what it threw on every bar: one made by `settling`, or
   // one already running that it hands over.
@@ -1341,11 +1402,13 @@ export function rendererHost(
     answer,
     answerClick,
     deliver,
-    start: recorded("first"),
+    // Its caller holds its outcome, and ends the renderer on its fault.
+    start: async (make, about) => (await recorded("first", make, about)).turn,
     command,
     moved,
     stats,
     closeWake: () => wake.close(),
+    wrote: recordDiagnostics,
   };
 }
 

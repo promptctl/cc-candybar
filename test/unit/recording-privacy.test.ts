@@ -49,8 +49,7 @@ import {
   type RequestId,
 } from "../../src/renderer-interface/interface";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
-import { rendererLineOf } from "../../src/renderer-interface/wire";
-import { EMPTY_STORED_STATE, storedStateOf } from "../../src/renderer-interface/stored-state";
+import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import { instantOf, type Tick } from "../../src/utils/instant";
@@ -59,6 +58,7 @@ import { pending, type Current } from "../../src/utils/reading";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
+import { storedOf } from "../helpers/stored-state";
 
 const SESSION = sessionIdOf("recording-privacy");
 const ROOT = "/nowhere/project";
@@ -305,7 +305,11 @@ test("a daemon task's throw refuses the capture while every bar holds it, and al
 });
 
 test("capture refuses a session whose $TMUX named no server: its hint was not parsed", () => {
-  const env = { PATH: "/usr/bin", TMUX: "/tmp/tmux-1/default", TMUX_PANE: "%3" };
+  const env = {
+    PATH: "/usr/bin",
+    TMUX: "/tmp/tmux-1/default",
+    TMUX_PANE: "%3",
+  };
   const { req } = checked({ env, envKey: environmentKey(env) } as never);
   expect(req.hints.tmux).toEqual({ malformed: "/tmp/tmux-1/default" });
   expect(
@@ -340,7 +344,8 @@ test("capture refuses raw hook extensions and the raw hint payload the renderer 
       context: req,
     });
     const asClick = input({
-      kind: "click", placementSeed: placementSeedOf("test-click"),
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
       click,
       context: heardContextOf(req),
     });
@@ -369,7 +374,8 @@ test("action overlays are refused before raw layer, plugin or retained config by
   for (const event of [
     input({ kind: "config", origin, config: snapshot(ACTION_CONFIG) }),
     input({
-      kind: "click", placementSeed: placementSeedOf("test-click"),
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
       click: admitClick(
         VERB_SET_STATE,
         encodeSegments([SESSION, "example", "value"]),
@@ -458,55 +464,6 @@ test("the output check sees the evaluated run environment in ordinary and pane f
   }
 });
 
-// What a renderer of a later build can answer with.
-const NOTHING_SUBSCRIBED = {
-  sources: {},
-  lanes: {},
-  managedFolders: [],
-  configSelections: [],
-  configs: [],
-};
-test.each([
-  ["an effect", { effects: [{ kind: "zoom", id: 1, session: null }] }],
-  [
-    "a source",
-    {
-      subscriptions: {
-        ...NOTHING_SUBSCRIBED,
-        sources: { [SESSION]: [{ kind: "weather" }] },
-      },
-    },
-  ],
-  ["a diagnostic", { diagnostics: [{ level: "verbose", line: "x" }] }],
-])(
-  "an output holding %s this daemon has no form for is refused, since only its name was kept",
-  (_, over) => {
-    const line = rendererLineOf(
-      JSON.stringify({
-        kind: "output",
-        n: 1,
-        output: {
-          kind: "answered",
-          record: [],
-          effects: [],
-          frames: [],
-          stored: [],
-          wake: null,
-          turnMs: 0,
-          subscriptions: NOTHING_SUBSCRIBED,
-          ...over,
-        },
-      }),
-    );
-    if (line.kind !== "output") throw new Error(`read a ${line.kind} line`);
-    const { turnMs: _timing, subscriptions, ...output } = line.output;
-    if (subscriptions === undefined) throw new Error("read no declaration");
-    expect(recordingOutputProblem({ ...output, subscriptions })).toMatch(
-      /answered with an item this daemon has no form for/,
-    );
-  },
-);
-
 test("recording can start from a profile saved with the former layout and toggles menus open", () => {
   // The keys on disk in the release that offered these two menu members.
   const tab = "candybar.tab";
@@ -516,7 +473,7 @@ test("recording can start from a profile saved with the former layout and toggle
     if (parsed.kind !== "ok") throw new Error(parsed.reason);
     const boot = {
       ...BOOT,
-      stored: storedStateOf({
+      stored: storedOf({
         sessions: Object.fromEntries(parsed.value.sessions),
         history: {},
       }),
@@ -592,7 +549,7 @@ test("recording can start from a profile saved with the former layout and toggle
   expect(
     recordingBootProblem({
       ...boot,
-      stored: storedStateOf({
+      stored: storedOf({
         ...boot.stored,
         history: {
           [SESSION]: {
@@ -610,7 +567,7 @@ test("recording can start from a profile saved with the former layout and toggle
 test("boot admits the click mode and refuses a hovered region's name", () => {
   const withPicks = (picks: Record<string, string>) => ({
     ...BOOT,
-    stored: storedStateOf({ sessions: { [SESSION]: picks }, history: {} }),
+    stored: storedOf({ sessions: { [SESSION]: picks }, history: {} }),
   });
   expect(
     recordingBootProblem(
@@ -626,7 +583,7 @@ test("boot admits the click mode and refuses a hovered region's name", () => {
 test("boot preserves built-in state and layer history and refuses unsupported historical text", () => {
   const state = {
     ...BOOT,
-    stored: storedStateOf({
+    stored: storedOf({
       sessions: {
         [SESSION]: { [SETTINGS_ANCHOR]: DISCLOSURE_OPEN, padding: "2" },
       },
@@ -663,7 +620,7 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
   expect(
     recordingBootProblem({
       ...state,
-      stored: storedStateOf({
+      stored: storedOf({
         ...state.stored,
         sessions: { [SESSION]: { "click.error": SECRET } },
       }),
@@ -671,7 +628,7 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
   ).toMatch(/saved renderer state contains values of unknown origin/);
   const oldLayer = recordingBootProblem({
     ...BOOT,
-    stored: storedStateOf({
+    stored: storedOf({
       sessions: {},
       history: {
         [SESSION]: {

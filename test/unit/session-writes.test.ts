@@ -8,6 +8,7 @@ import {
   type RenameFiles,
 } from "../../src/utils/atomic-write";
 import { heldClock } from "../helpers/held-clock";
+import { picksOf } from "../helpers/stored-state";
 
 const S1 = sessionIdOf("s1"),
   S2 = sessionIdOf("s2");
@@ -65,13 +66,13 @@ test.each([false, true])(
   "flush behind a held rename preserves newer session values (refused=%s)",
   async (refused) => {
     const { clock, store, disk, files, reached, release } = setup();
-    const sessions = new Map([[S1, { theme: "old" }]]);
+    const sessions = new Map([[S1, picksOf({ theme: "old" })]]);
     store.save(sessions);
     clock.advance(10);
     await reached.promise;
     expect([...files.keys()]).toEqual([expect.stringMatching(/\.tmp$/)]);
-    sessions.set(S1, { theme: "new" });
-    sessions.set(S2, { theme: "other" });
+    sessions.set(S1, picksOf({ theme: "new" }));
+    sessions.set(S2, picksOf({ theme: "other" }));
     store.save(sessions);
     const landing = store.flush();
     if (refused)

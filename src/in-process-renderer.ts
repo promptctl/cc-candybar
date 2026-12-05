@@ -9,7 +9,6 @@ import type { RendererName } from "./daemon/foundations/renderer-name.js";
 import { mainRendererOf } from "./renderer/main.js";
 import {
   timed,
-  writeDiagnostics,
   type Renderer,
   type TimedRenderer,
 } from "./renderer-interface/interface.js";
@@ -20,7 +19,7 @@ export function inProcessRenderer(
   decorate: (renderer: Renderer) => Renderer = (renderer) => renderer,
 ): RendererPort {
   return ({ name, boot, recording }) => ({
-    start: ({ clock, log, start }) =>
+    start: ({ clock, log, start, wrote }) =>
       localLink(
         name,
         () => {
@@ -34,8 +33,7 @@ export function inProcessRenderer(
               capture.constructed(input, constructed);
             }
           }
-          if (result.diagnostics !== undefined)
-            writeDiagnostics(log, result.diagnostics);
+          if (result.diagnostics !== undefined) wrote(result.diagnostics);
           if (result.kind === "refused")
             throw new CrossedFailure(result.failure);
           const core = timed(
@@ -65,8 +63,7 @@ export function inProcessRenderer(
                   ...readingsAt(clock),
                   event: { kind },
                 });
-                if (output.diagnostics !== undefined)
-                  writeDiagnostics(log, output.diagnostics);
+                if (output.diagnostics !== undefined) wrote(output.diagnostics);
                 if (output.kind === "threw")
                   throw new CrossedFailure(output.failure);
               },

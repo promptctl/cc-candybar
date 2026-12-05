@@ -51,8 +51,12 @@ export interface CheckedHookData {
 // inputs it named, its explicit path the `--config` flag over the client's
 // `CC_CANDYBAR_CONFIG` hint — and `refusedArgs`, when its client hangs up,
 // and how its answer is spelled. `location` is where its directory sits in its repository, which
-// the host reads before a renderer takes the request. Only
-// checkRenderRequest makes one.
+// the host reads before a renderer takes the request.
+// [LAW:types-are-the-program] Two make one. The checkpoint's
+// (checkRenderRequest) proves every rule it holds a client's request to. The
+// wire's read of one (./wire-brands.ts) proves what the request itself still
+// shows, that its directories are absolute, and takes what the host made of
+// the client's environment as the host made it.
 declare const CHECKED: unique symbol;
 export interface CheckedRenderRequest {
   readonly cwd: string;

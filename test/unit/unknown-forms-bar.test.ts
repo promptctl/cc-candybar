@@ -1,9 +1,10 @@
 // [LAW:verifiable-goals] What a peer of another build asked or sent that
 // this build has no form for is said on the bar: a kind of source the daemon
 // has no read for, on its session's bar for as long as the world state
-// carries it, and a field the daemon started the renderer with that its
-// build lacks, on every bar it draws. Driven through the main renderer as
-// its host drives it, over in-memory storage.
+// carries it, a field the daemon started the renderer with that its build
+// lacks, on every bar it draws, and a line a renderer wrote whose severity
+// the daemon cannot tell, as ❓ on every bar. Driven through the main
+// renderer as its host drives it, over in-memory storage.
 
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { clickOf } from "../../src/click/read";
@@ -14,10 +15,12 @@ import type {
   RequestId,
 } from "../../src/renderer-interface/interface";
 import { UNKNOWN_FIELDS } from "../../src/renderer-interface/unknown";
+import { joinedEvent } from "../../src/utils/event-hold";
 import type { WorldState } from "../../src/facts/world-state";
 import { pageOf } from "../helpers/diagnostics-viewer";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import {
+  AT,
   answered,
   bootOf,
   contextOf,
@@ -115,6 +118,41 @@ test("a field the daemon started the renderer with that its build lacks is a ⚠
   expect(textOf(frame)).toContain("said");
   expect(indicatorLinkOf(frame)?.text).toBe("⚠ 1");
   expect((await viewed()).text).toBe(
-    `⚠ the daemon started this renderer with "digest", which its build has no field for; run a renderer of the daemon's build`,
+    `⚠ this renderer has no field "digest" at boot; run a renderer of the daemon's build`,
   );
+});
+
+test("a field the daemon started the renderer with in a record of its boot is named with the record it is in", async () => {
+  const boot = bootOf();
+  const r = rendererOf({
+    ...boot,
+    locations: { ...boot.locations, [UNKNOWN_FIELDS]: ["cacheHome"] },
+  });
+  const { request, viewed } = await drawing(r);
+  expect(indicatorLinkOf(await request())?.text).toBe("⚠ 1");
+  expect((await viewed()).text).toBe(
+    `⚠ this renderer has no field "cacheHome" at boot.locations; run a renderer of the daemon's build`,
+  );
+});
+
+test("a line a renderer wrote whose severity the daemon cannot tell is ❓ on the bar, and its viewer says it whole", async () => {
+  const r = rendererOf();
+  const text = 'renderer main: this daemon has no level "verbose": kept';
+  const { request, viewed } = await drawing(r, (clean) => ({
+    ...clean,
+    daemon: {
+      ...clean.daemon,
+      held: [
+        {
+          kind: "unclassified",
+          about: 'main: this daemon has no level "verbose"',
+          event: joinedEvent(null, text, AT),
+        },
+      ],
+    },
+  }));
+  const frame = await request();
+  expect(textOf(frame)).toContain("said");
+  expect(indicatorLinkOf(frame)?.text).toBe("❓ 1");
+  expect((await viewed()).text).toBe(`❓ ${text}`);
 });

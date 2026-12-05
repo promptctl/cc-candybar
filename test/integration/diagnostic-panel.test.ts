@@ -38,8 +38,14 @@ function reader(count: number, maxLines = 4, width = 88) {
   const list = collectDiagnostics(
     sid,
     "request",
-    [{ about: aboutKind("load"), text: message, copy: message }],
-    [],
+    [
+      {
+        level: "error",
+        about: aboutKind("load"),
+        text: message,
+        copy: message,
+      },
+    ],
     [],
   );
   const state = new SessionState();

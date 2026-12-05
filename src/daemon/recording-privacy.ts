@@ -33,8 +33,6 @@ const ENVIRONMENT_OUTPUT =
   "a command returned data after receiving a session environment; record without that command output";
 const ACTION_ENVIRONMENT =
   "a run action supplies environment values; record without its environment overlay";
-const UNKNOWN_FORM =
-  "the renderer answered with an item this daemon has no form for; record with a daemon of the renderer's build";
 const UNKNOWN_CONFIG =
   "config or plugin text could not be inspected for action environments; fix its syntax before recording";
 const UNKNOWN_PROFILE =
@@ -194,16 +192,6 @@ function frameHasActionEnvironment({ rows }: WireFrame): boolean {
 // The run's environment stays in the link at draw time. On click it is kept
 // as host-only run evidence and is absent from the renderer's run request.
 export function recordingOutputProblem(output: RendererOutput): string | null {
-  // [LAW:effects-at-boundaries] An item this build has no form for keeps
-  // only its name, so its original bytes are gone.
-  if (
-    output.effects.some(({ kind }) => kind === "unknown") ||
-    Object.values(output.subscriptions.sources).some((sources) =>
-      sources.some(({ kind }) => kind === "unknown"),
-    ) ||
-    (output.diagnostics ?? []).some(({ level }) => level === "unknown")
-  )
-    return UNKNOWN_FORM;
   return output.effects.some(
     (effect) =>
       effect.kind === "present" && frameHasActionEnvironment(effect.frame),

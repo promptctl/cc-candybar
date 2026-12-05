@@ -13,6 +13,8 @@ import { heldClock } from "../helpers/held-clock";
 import { heldStorage } from "../helpers/held-storage";
 import type { StoreStanding } from "../../src/daemon/foundations/stored-file";
 import type { SessionHistory } from "../../src/renderer-interface/history-storage";
+import { picksOf } from "../helpers/stored-state";
+import type { SessionPicks } from "../../src/renderer-interface/stored-state";
 
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
@@ -65,7 +67,12 @@ test("a history its file refuses is told, and the step is still held", () => {
   );
   stores.take([
     { kind: "put", store: "settings-history", key: S1, value: STEP },
-    { kind: "put", store: "session-state", key: S1, value: { pick: "a" } },
+    {
+      kind: "put",
+      store: "session-state",
+      key: S1,
+      value: picksOf({ pick: "a" }),
+    },
   ]);
   expect(told).toEqual([
     {
@@ -82,7 +89,7 @@ test("a history its file refuses is told, and the step is still held", () => {
 // throws costs the other none of its share, and the turn still says it threw.
 test("a store whose taking throws leaves the other store its share", () => {
   const stores = held({
-    session: heldStorage<Record<string, string>>(undefined, {
+    session: heldStorage<SessionPicks>(undefined, {
       save: () => {
         throw new Error("a save that throws");
       },
@@ -91,7 +98,12 @@ test("a store whose taking throws leaves the other store its share", () => {
   expect(() =>
     stores.take([
       { kind: "put", store: "settings-history", key: S1, value: STEP },
-      { kind: "put", store: "session-state", key: S1, value: { pick: "a" } },
+      {
+        kind: "put",
+        store: "session-state",
+        key: S1,
+        value: picksOf({ pick: "a" }),
+      },
     ]),
   ).toThrow("a save that throws");
   expect(stores.current().history[S1]).toEqual(STEP);
@@ -104,7 +116,7 @@ test("a close whose flush the file refuses rejects with the file's error", async
     code: "ENOSPC",
   });
   const stores = held({
-    session: heldStorage<Record<string, string>>(undefined, {
+    session: heldStorage<SessionPicks>(undefined, {
       flush: () => Promise.reject(refused),
     }).storage,
   });
@@ -123,11 +135,11 @@ test("writes taken after the close are held, and none is written", async () => {
 });
 
 test("each store hears only its own writes, in the order the turn made them", () => {
-  const session = heldStorage<Record<string, string>>({
+  const session = heldStorage<SessionPicks>({
     kind: "ok",
     sessions: new Map([
-      [S1, { pick: "a" }],
-      [S2, { pick: "b" }],
+      [S1, picksOf({ pick: "a" })],
+      [S2, picksOf({ pick: "b" })],
     ]),
   });
   const history = heldStorage<SessionHistory>();
@@ -135,11 +147,16 @@ test("each store hears only its own writes, in the order the turn made them", ()
   stores.take([
     { kind: "heard", store: "session-state", key: S1 },
     { kind: "put", store: "settings-history", key: S2, value: STEP },
-    { kind: "put", store: "session-state", key: S2, value: { pick: "c" } },
+    {
+      kind: "put",
+      store: "session-state",
+      key: S2,
+      value: picksOf({ pick: "c" }),
+    },
   ]);
   expect([...session.saves.at(-1)!]).toEqual([
-    [S1, { pick: "a" }],
-    [S2, { pick: "c" }],
+    [S1, picksOf({ pick: "a" })],
+    [S2, picksOf({ pick: "c" })],
   ]);
   expect([...history.saves.at(-1)!]).toEqual([[S2, STEP]]);
 });

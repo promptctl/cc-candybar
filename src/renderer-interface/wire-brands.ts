@@ -16,9 +16,9 @@ import type { Instant, Tick } from "../utils/instant.js";
 import { regionOf } from "../utils/region.js";
 import type { CheckedRenderRequest } from "./request-context.js";
 import type { EffectId, RequestId } from "./interface.js";
-import { storedStateOf } from "./stored-state.js";
+import { parseSessionPicks } from "./stored-state.js";
 import type { WireBrands } from "./wire-parse.generated.js";
-import { number, string, unread, WireUnread } from "./wire-read.js";
+import { number, string, unread } from "./wire-read.js";
 
 // A count the host or a renderer minted: a positive safe integer.
 const counted = (value: unknown): number => {
@@ -29,12 +29,15 @@ const counted = (value: unknown): number => {
 };
 
 // What a type's own parser makes of a value, its refusal said as the wire's.
+// [LAW:no-silent-failure] Each parser here refuses a value with a
+// RangeError, so only that is the peer's; anything else it throws is this
+// build's own fault and is thrown as one.
 const minted = <T>(mint: () => T): T => {
   try {
     return mint();
   } catch (thrown) {
-    if (thrown instanceof WireUnread) throw thrown;
-    return unread(thrown instanceof Error ? thrown.message : String(thrown));
+    if (thrown instanceof RangeError) return unread(thrown.message);
+    throw thrown;
   }
 };
 
@@ -63,7 +66,12 @@ export const BRANDS: WireBrands = {
   RegionalSettings: (value) => minted(() => regionOf(value)),
   ByteCount: (value) => minted(() => byteCountOf(number(value))),
   PlacementSeed: (value) => minted(() => placementSeedOf(string(value))),
-  StoredState: (value) => minted(() => storedStateOf(value)),
+  SessionPicks: (value) => {
+    const parsed = parseSessionPicks(value);
+    return parsed.kind === "ok"
+      ? parsed.value
+      : unread(`a session's picks ${parsed.reason}`);
+  },
   // The checkpoint's rules a request carries out of it, as far as the
   // request itself shows them: its directories are absolute. What the host
   // made of the client's environment is not here to check again.

@@ -30,15 +30,13 @@ import {
   diagnosticCopies,
   diagnosticSpan,
   diagnosticsProjection,
-  ERROR_SEVERITY,
   HANDOFF_SEVERITY,
   handoffRows,
   viewerKey,
   viewedIndex,
   diagnosticPanel,
   viewerRowCap,
-
-  WARNING_SEVERITY,
+  plainSeverity,
   worstLevel,
   type DiagnosticMessage,
   type DiagnosticGeometry,
@@ -69,8 +67,17 @@ const collectDiagnostics = (
   errors: readonly string[],
   notices: readonly DiagnosticMessage[],
   warnings: readonly string[],
-) => collectSourced(SID, "request", errors.map(sourced), notices, warnings.map(sourced));
-const at = (index: number, line = 0) => ({ index, scroll: { ...MANUAL_SCROLL, anchor: { line, offset: 0 } } });
+) =>
+  collectSourced(
+    SID,
+    "request",
+    [...errors.map(sourced("error")), ...warnings.map(sourced("warning"))],
+    notices,
+  );
+const at = (index: number, line = 0) => ({
+  index,
+  scroll: { ...MANUAL_SCROLL, anchor: { line, offset: 0 } },
+});
 const time = { at: 100, tick: 10 } as Readings;
 const geometry = (width: number): DiagnosticGeometry => ({
   width,
@@ -97,11 +104,18 @@ const encoded = (rows: readonly Row[], depth: ColorCompatibility): string =>
     rows.map((row) => row.runs),
     depth,
   );
-function viewerRows(list: Parameters<typeof diagnosticPanel>[0], position: Parameters<typeof diagnosticPanel>[1], sid: string,
-  by: "request" | "feed", bounds: DiagnosticGeometry): readonly Row[] {
+function viewerRows(
+  list: Parameters<typeof diagnosticPanel>[0],
+  position: Parameters<typeof diagnosticPanel>[1],
+  sid: string,
+  by: "request" | "feed",
+  bounds: DiagnosticGeometry,
+): readonly Row[] {
   return diagnosticPanel(list, position, sid, by, bounds, time).rows;
 }
-const viewer = (...args: Parameters<typeof viewerRows>): Pick<Frame, "rows"> => ({ rows: viewerRows(...args) });
+const viewer = (
+  ...args: Parameters<typeof viewerRows>
+): Pick<Frame, "rows"> => ({ rows: viewerRows(...args) });
 
 const rowsOf = ({ rows }: Pick<Frame, "rows">): string[] =>
   rows.map(({ runs }) => plainOf(runs));
@@ -122,10 +136,10 @@ describe("the diagnostic list", () => {
       ["a warning", "another"],
     );
     expect(list.map((m) => [m.severity, m.message])).toEqual([
-      [ERROR_SEVERITY, "first error"],
-      [ERROR_SEVERITY, "second error"],
-      [WARNING_SEVERITY, "a warning"],
-      [WARNING_SEVERITY, "another"],
+      [plainSeverity("error"), "first error"],
+      [plainSeverity("error"), "second error"],
+      [plainSeverity("warning"), "a warning"],
+      [plainSeverity("warning"), "another"],
       [HANDOFF_SEVERITY, "pushed surface"],
       [APPROVAL_SEVERITY, "run it?"],
     ]);
@@ -150,7 +164,9 @@ describe("the diagnostic list", () => {
 
 describe("the indicator the door reads", () => {
   test("nothing to show is an empty label", () => {
-    expect(diagnosticsProjection(collectDiagnostics([], [], [])).label).toBe("");
+    expect(diagnosticsProjection(collectDiagnostics([], [], [])).label).toBe(
+      "",
+    );
   });
 
   test("red with the count when any member is an error", () => {
@@ -203,9 +219,19 @@ describe("the viewer", () => {
         collectSourced(
           SID,
           "request",
-          errors.map((e) => ({ ...e, copy: e.text })),
+          [
+            ...errors.map((e) => ({
+              ...e,
+              level: "error" as const,
+              copy: e.text,
+            })),
+            ...warnings.map((w) => ({
+              ...w,
+              level: "warning" as const,
+              copy: w.text,
+            })),
+          ],
           [],
-          warnings.map((w) => ({ ...w, copy: w.text })),
         ),
         0,
       );
@@ -227,8 +253,7 @@ describe("the viewer", () => {
         collectSourced(
           SID,
           "request",
-          [{ about, text: "same", copy: "same" }],
-          [],
+          [{ level: "error", about, text: "same", copy: "same" }],
           [],
         ),
         0,
@@ -250,13 +275,13 @@ describe("the viewer", () => {
       collectSourced(
         SID,
         "request",
-        [],
-        [],
         found.map(([subject, text]) => ({
+          level: "warning",
           about: aboutSubject("load", subject),
           text,
           copy: text,
         })),
+        [],
       );
     const both = warned(
       ["f#variables.a", "f:3: a is ignored"],
@@ -276,9 +301,14 @@ describe("the viewer", () => {
     const said = linksOf(viewer(list, at(2), SID, "request", geometry(80))).map(
       (l) => /does=([^&]*)/.exec(l.url)![1],
     );
-    expect(said).toEqual(expect.arrayContaining([
-      "close+diagnostics", "show+diagnostic+1+of+4", "show+diagnostic+3+of+4", "copy+diagnostic+2",
-    ]));
+    expect(said).toEqual(
+      expect.arrayContaining([
+        "close+diagnostics",
+        "show+diagnostic+1+of+4",
+        "show+diagnostic+3+of+4",
+        "copy+diagnostic+2",
+      ]),
+    );
     const next = linksOf(viewer(list, at(2), SID, "request", geometry(80)))
       .filter((l) => l.text === "›")
       .flatMap((l) => effectsOf(l.url));
@@ -301,13 +331,17 @@ describe("the viewer", () => {
     expect(rowsOf(last).at(-1)).toContain("issue 29");
     expect(linksOf(last).some((link) => link.text === "▼")).toBe(false);
     for (const width of [8, 14, 20])
-      expect(viewer(list, at(1, 3), SID, "request", { ...bounds, width }).rows).toHaveLength(5);
+      expect(
+        viewer(list, at(1, 3), SID, "request", { ...bounds, width }).rows,
+      ).toHaveLength(5);
   });
 
   test("the final line is readable past the former packed page limit", () => {
     const long = Array.from({ length: 8202 }, (_, i) => `r${i}`).join("\n");
     const list = collectDiagnostics([long, "next"], [], []);
-    const rows = rowsOf(viewer(list, at(1, 8201), SID, "request", { ...geometry(80), rows: 2 }));
+    const rows = rowsOf(
+      viewer(list, at(1, 8201), SID, "request", { ...geometry(80), rows: 2 }),
+    );
     expect(rows).toHaveLength(2);
     expect(rows[1]).toContain("r8201");
   });
@@ -327,9 +361,7 @@ describe("the viewer", () => {
     expect(header(2)).toContain("‹ [2/3] › ⧉ copy");
     expect(header(3)).toContain("‹ [3/3] ⧉ copy");
     const writes = linksOf(viewer(list, at(2), SID, "request", geometry(80)))
-      .filter((l) =>
-        effectsOf(l.url).some((e) => e.verb === "set-state"),
-      )
+      .filter((l) => effectsOf(l.url).some((e) => e.verb === "set-state"))
       .map((l) => [l.text, effectsOf(l.url)]);
     const [a, , c] = list.map((_, i) => viewerKey(list, i));
     expect(writes).toEqual([
@@ -371,7 +403,11 @@ describe("the viewer", () => {
     expect(copies.length).toBeGreaterThan(1);
     for (const c of copies) expect(c).toEqual(own);
     // Only the first line's words click; the issue lines below carry none.
-    const bodyLinks = linksOf(out).filter((link) => effectsOf(link.url)[0]?.verb === "copy-diagnostic" && !link.text.includes("⧉"));
+    const bodyLinks = linksOf(out).filter(
+      (link) =>
+        effectsOf(link.url)[0]?.verb === "copy-diagnostic" &&
+        !link.text.includes("⧉"),
+    );
     const firstLine = ERROR.split("\n")[0]!;
     for (const l of bodyLinks) {
       expect(firstLine).toContain(l.text.split(" ")[0]);
@@ -388,12 +424,12 @@ describe("the viewer", () => {
       "request",
       [
         {
+          level: "error",
           about: aboutSubject("dropped", "/x.json5"),
           text: 'root entry "x" is broken\nmore',
           copy: prompt,
         },
       ],
-      [],
       [],
     );
     expect(list[0]!.copy).toBe(prompt);
@@ -401,7 +437,9 @@ describe("the viewer", () => {
     if (copy === null) throw new Error("missing copy link");
     expect(hrefOfDrawnLink(copy).length).toBeLessThan(200);
     expect(list[0]!.lines[1]![0].link).toBeNull();
-    for (const url of linkUrls(viewer(list, at(1), SID, "request", geometry(80))))
+    for (const url of linkUrls(
+      viewer(list, at(1), SID, "request", geometry(80)),
+    ))
       expect(url).not.toContain("FIX");
   });
 
@@ -449,7 +487,9 @@ describe("the viewer and the handoff line at every colour depth", () => {
         ),
       )
       .join("\n");
-  const at40 = (colorCompatibility: ColorCompatibility): DiagnosticGeometry => ({
+  const at40 = (
+    colorCompatibility: ColorCompatibility,
+  ): DiagnosticGeometry => ({
     width: 40,
     rows: 40,
     colorCompatibility,

@@ -28,10 +28,16 @@ export type RecordingEntry =
     }
   | { readonly kind: "end"; readonly turns: number };
 
-// A recorded turn this build cannot read, and where in it.
-export interface UnreadTurn {
-  readonly turn: number;
+// A turn line as a replay reads it when this build cannot read it whole:
+// where it was refused, or where the first item it has no form for is.
+export interface UnreadEntry {
+  readonly kind: "unread-turn";
   readonly where: string;
+}
+
+// A recorded turn this build cannot read, and where in it.
+export interface UnreadTurn extends Pick<UnreadEntry, "where"> {
+  readonly turn: number;
 }
 
 // [LAW:no-silent-failure] A recording another build made can hold a turn

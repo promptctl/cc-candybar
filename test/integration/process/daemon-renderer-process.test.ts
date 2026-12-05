@@ -117,9 +117,7 @@ describe("the renderer wire handshake", () => {
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line)),
-    ).toContainEqual(
-      expect.objectContaining({ kind: "started" }),
-    );
+    ).toContainEqual(expect.objectContaining({ kind: "started" }));
   });
 
   test("the packaged renderer boots without discovering the process's home or temp directory", () => {
@@ -375,6 +373,8 @@ test("the supervisor names the unanswered input when its built worker is killed"
     node: [process.execPath],
     boot: () => BOOT_LINE.boot,
     log: (_level, line) => void logged.push(line),
+    wrote: (diagnostics) =>
+      void logged.push(...diagnostics.map(({ line }) => line)),
     ended: (event) => ready.reject(new Error(event.text)),
     start: async () => {
       const answer = await link.renderer.answer({

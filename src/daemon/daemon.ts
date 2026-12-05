@@ -379,6 +379,21 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     ({ text }, more, at) => joinedEvent(null, `${text}${recurrence(more)}`, at),
     restateOnceBuilt,
   );
+  // [LAW:nothing-unseen] What a renderer wrote that this daemon cannot tell
+  // the severity of, one event per subject. A renderer's line can carry what
+  // a launched command printed, and nothing here can tell which do, so each
+  // refuses a recording while it shows.
+  const unclassified = new RecurringEvents<{ about: string; text: string }>(
+    clock,
+    "unclassified",
+    ({ about }) => about,
+    ({ text }, more, at) =>
+      environmentOutput(
+        joinedEvent(null, `${text}${recurrence(more)}`, at),
+        true,
+      ),
+    restateOnceBuilt,
+  );
   // A file nothing is saved to stands for as long as this daemon runs.
   const unsaved = new Map<string, StoreUnsavedWarning>();
   // [LAW:single-enforcer] A file whose last write failed stands until a write
@@ -458,6 +473,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           ...heldBy("act-failed", actFailed),
           ...taskThrows.held(),
           ...storeLoads.held(),
+          ...unclassified.held(),
         ],
       }),
     );
@@ -514,6 +530,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           break;
         case "store-load":
           if (storeLoads.answer(shownEvent.about, shownEvent.event))
+            changed = true;
+          break;
+        case "unclassified":
+          if (unclassified.answer(shownEvent.about, shownEvent.event))
             changed = true;
           break;
         default:
@@ -771,7 +791,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           ),
         ),
       );
-      return sent.find((turn) => turn.kind === "threw") ?? { kind: "answered" };
+      return (
+        sent.find((turn) => turn.kind !== "answered") ?? { kind: "answered" }
+      );
     },
     log,
   });
@@ -1043,6 +1065,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         });
         restateFaults();
       },
+      wrote: (diagnostics) => renderer.wrote(diagnostics),
     });
     const renderer = rendererHost(
       name,
@@ -1099,6 +1122,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           );
           restateFaults();
         },
+        unclassified: (about, text) => unclassified.occur({ about, text }),
       },
     );
     return { reported, entry, stores, link, renderer };
@@ -1484,6 +1508,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             actFailed,
             taskThrows,
             storeLoads,
+            unclassified,
           ])
             slot.dispose();
         },

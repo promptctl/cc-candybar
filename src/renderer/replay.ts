@@ -5,94 +5,83 @@ import type {
   Renderer,
   RendererOutput,
 } from "../renderer-interface/interface.js";
-import type {
-  RecordedConstruction,
-  RecordingEntry,
-  Replayed,
-  UnreadTurn,
+import {
+  type RecordedConstruction,
+  type RecordingEntry,
+  type Replayed,
+  type UnreadEntry,
+  type UnreadTurn,
 } from "../renderer-interface/recording.js";
 import { readRecordingEntry } from "../renderer-interface/wire-parse.generated.js";
-import { jsonOf, tag, WireUnread } from "../renderer-interface/wire-read.js";
-import { UNKNOWN_FIELDS } from "../renderer-interface/unknown.js";
+import {
+  jsonOf,
+  tag,
+  wherePath,
+  WireUnread,
+  type Step,
+} from "../renderer-interface/wire-read.js";
+import {
+  noFormAt,
+  stepOf,
+  unknownsIn,
+} from "../renderer-interface/unknowns-in.js";
 import { mainRendererOf } from "./main.js";
 
-// [LAW:effects-at-boundaries] Only contract field names, array indices and
-// key positions appear in a divergence. Data keys can themselves be private.
-const REPORTABLE_FIELDS = new Set([
-  "kind",
-  "failure",
-  "message",
-  "detail",
-  "secondary",
-  "stage",
-  "diagnostics",
-  "line",
-  "level",
-  "reply",
-  "stats",
-  "snapshot",
-  "what",
-  "effects",
-  "frames",
-  "frame",
-  "bar",
-  "handoff",
-  "receipt",
-  "record",
-  "stored",
-  "store",
-  "value",
-  "subscriptions",
-  "sources",
-  "lanes",
-  "configs",
-  "managedFolders",
-  "configSelections",
-  "wake",
-  "text",
-  "rows",
-  "runs",
-  "request",
-  "id",
-  "target",
-  "changes",
-  "turnMs",
-]);
-
 // [LAW:parse-dont-validate] Each line is read through the parse its type
-// generates, as a live line is. A turn this build cannot read is that turn's
-// verdict; any other line it cannot read leaves nothing to replay against.
-function entryOf(
-  text: string,
-  line: number,
-): RecordingEntry | { readonly kind: "unread-turn"; readonly where: string } {
+// generates, as a live line is. A line this build cannot read whole, one the
+// parse refuses or one holding an item it has no form for, is unread: a turn
+// is that turn's verdict, and any other line leaves nothing to replay
+// against. A boot field this build lacks is such a line, since a renderer
+// started without it draws as no recorded renderer did.
+function entryOf(text: string, line: number): RecordingEntry | UnreadEntry {
   let value: unknown;
+  let entry: RecordingEntry;
   try {
     value = jsonOf(text);
-    return readRecordingEntry(value);
+    entry = readRecordingEntry(value);
   } catch (thrown) {
     if (!(thrown instanceof WireUnread)) throw thrown;
-    if (line > 1 && tag(value, "kind") === "turn")
-      return { kind: "unread-turn", where: thrown.where };
-    throw new Error(
-      `recording line ${line}: this build cannot read ${thrown.where}`,
-    );
+    return unreadLine(line, value, thrown.where, [
+      `this build cannot read ${thrown.where}`,
+    ]);
   }
+  const lacked = unknownsIn(entry);
+  const [first] = lacked;
+  return first === undefined
+    ? entry
+    : unreadLine(line, value, first.where, lacked.map(noFormAt("renderer")));
 }
+
+const unreadLine = (
+  line: number,
+  value: unknown,
+  where: string,
+  said: readonly string[],
+): UnreadEntry => {
+  // [LAW:one-source-of-truth] The turn arm's own tag, checked against the
+  // entry union, so a renamed arm fails to compile here.
+  if (
+    line > 1 &&
+    tag(value, "kind") === ("turn" satisfies RecordingEntry["kind"])
+  )
+    return { kind: "unread-turn", where };
+  throw new Error(`recording line ${line}: ${said.join("; ")}`);
+};
 
 // [LAW:one-source-of-truth] Compare what JSON actually carries, including
 // omitted undefined properties and wire-frame nulls. Object key order is
 // irrelevant. The order of an array and every recorded field are significant.
+// [LAW:single-enforcer] A difference is named as a refusal names its place.
 function firstDifference(
   expected: unknown,
   actual: unknown,
-  at: string,
-): string | undefined {
+  path: readonly Step[],
+): readonly Step[] | undefined {
   if (expected === actual) return undefined;
   if (Array.isArray(expected) && Array.isArray(actual)) {
     const length = Math.max(expected.length, actual.length);
     for (let i = 0; i < length; i++) {
-      const changed = firstDifference(expected[i], actual[i], `${at}[${i}]`);
+      const changed = firstDifference(expected[i], actual[i], [...path, i]);
       if (changed !== undefined) return changed;
     }
     return undefined;
@@ -102,17 +91,15 @@ function firstDifference(
       ...new Set([...Object.keys(expected), ...Object.keys(actual)]),
     ].sort();
     for (const [i, key] of keys.entries()) {
-      const path = REPORTABLE_FIELDS.has(key)
-        ? `${at}.${key}`
-        : `${at}[field ${i + 1}]`;
+      const at = [...path, stepOf(key, i)];
       if (!Object.hasOwn(expected, key) || !Object.hasOwn(actual, key))
-        return path;
-      const changed = firstDifference(expected[key], actual[key], path);
+        return at;
+      const changed = firstDifference(expected[key], actual[key], at);
       if (changed !== undefined) return changed;
     }
     return undefined;
   }
-  return at;
+  return path;
 }
 
 function verify<T>(
@@ -128,9 +115,9 @@ function verify<T>(
   } catch {
     throw new Error(`${label} could not be encoded as JSON`);
   }
-  const changed = firstDifference(expected, value, field);
+  const changed = firstDifference(expected, value, [field]);
   if (changed !== undefined)
-    throw new Error(`${label} differs at ${changed}${note}`);
+    throw new Error(`${label} differs at ${wherePath(changed)}${note}`);
   // This detached copy was encoded from the typed production result.
   return value as T;
 }
@@ -166,14 +153,6 @@ export async function replayRecording(
     if (line === 1) {
       if (entry.kind !== "boot")
         throw new Error("recording line 1 must be a boot entry");
-      // [LAW:no-silent-failure] A renderer started without what its boot
-      // carried draws as no recorded renderer did, so no turn of it is
-      // replayed. Its fields are another build's contract, never data.
-      const lacked = entry.input[UNKNOWN_FIELDS];
-      if (lacked !== undefined)
-        throw new Error(
-          `recording line 1: this build has no field for ${lacked.map((field) => `boot.${field}`).join(", ")}`,
-        );
       const boot = constructionOf(entry.input);
       verify(entry.result, boot.result, "recording boot", "result");
       renderer = boot.renderer;
@@ -193,16 +172,17 @@ export async function replayRecording(
       } catch {
         throw new Error(`recording turn ${turns} was not answered`);
       }
+      // A turn this build could not read was not replayed, so what follows
+      // it can differ for that alone: the note names the nearest before.
+      const after = unread.at(-1);
       const output = verify(
         entry.output,
         actual,
         `recording turn ${turns}`,
         "output",
-        // A turn this build could not read was not replayed, so what
-        // follows it can differ for that alone.
-        unread[0] === undefined
+        after === undefined
           ? ""
-          : ` (after turn ${unread[0].turn}, which this build could not read)`,
+          : ` (after turn ${after.turn}, which this build could not read)`,
       );
       onTurn?.(entry.input, output);
     } else if (entry.kind === "end") {

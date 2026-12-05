@@ -6,10 +6,9 @@
 import type { SessionFileStorage, SessionPicks } from "./session-state-file.js";
 import type { SessionHistory } from "../renderer-interface/history-storage.js";
 import { runEach, throwAll } from "../utils/run-each.js";
-import {
-  storedStateOf,
-  type StoredState,
-  type StoreWrite,
+import type {
+  StoredState,
+  StoreWrite,
 } from "../renderer-interface/stored-state.js";
 import type { Timekeeper } from "../time.js";
 import { HeldFile, type HeldChange } from "./held-file.js";
@@ -49,7 +48,8 @@ export class HeldStores {
     return [this.sessions.load().report, this.history.load().report];
   }
 
-  // What a renderer built now is built from.
+  // What a renderer built now is built from: what each file's load and each
+  // renderer's write already parsed, assembled.
   // [LAW:locality-or-seam] The boot crosses to the renderer as JSON, so each
   // store goes as a record, and the renderer reads recency off its key order.
   // That order holds only because the session-id parse refuses an id that a
@@ -58,10 +58,10 @@ export class HeldStores {
   // viewers (frame-feed.ts) are filled by assignment would take as their
   // prototype.
   current(): StoredState {
-    return storedStateOf({
+    return {
       sessions: Object.fromEntries(this.sessions.entries()),
       history: Object.fromEntries(this.history.entries()),
-    });
+    };
   }
 
   // A turn's stored writes, in the order it made them, each store's saved

@@ -27,7 +27,7 @@ import type { WireFrame } from "../render/frame";
 import type { Awaiting } from "../facts/awaited";
 import type { Readings, Tick } from "../utils/instant";
 import type { Field } from "../utils/logfmt";
-import type { DaemonLogger, LogLine } from "../utils/logger";
+import type { LogLine } from "../utils/logger";
 import type { Grows, Unknown } from "./unknown";
 import type { DaemonEvent } from "../utils/event-hold";
 import type { CheckedRenderRequest, SessionContext } from "./request-context";
@@ -54,12 +54,13 @@ import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 
 // [LAW:one-source-of-truth] Every renderer starts from locations the host
 // resolved and the stored values it holds at the moment the renderer starts.
-// [LAW:no-silent-failure] It grows by fields: a renderer of another build
-// starts from the ones it has and says which it has none of.
+// [LAW:no-silent-failure] It grows by fields, and so does each record in it:
+// a renderer of another build starts from the ones it has and says which it
+// has none of.
 export interface RendererBoot extends Grows {
   readonly stored: StoredState;
-  readonly locations: Locations;
-  readonly region: RegionalSettings;
+  readonly locations: Locations & Grows;
+  readonly region: RegionalSettings & Grows;
   readonly memoryLimitBytes: ByteCount;
 }
 
@@ -470,26 +471,10 @@ export interface RendererDiagnostics {
 }
 
 // A diagnostic line at a level this build has, or at one a renderer of
-// another build wrote.
-export type Diagnostic = LogLine | UnknownLevel;
+// another build wrote. A line grows by fields, so one a renderer of another
+// build wrote with more is still read.
+export type Diagnostic = (LogLine & Grows) | UnknownLevel;
 export type UnknownLevel = Unknown<{ readonly line: string }, "level">;
-
-// [LAW:single-enforcer] The line a diagnostic is logged as: one at a level
-// this build lacks is a warning that names its level.
-export const loggedAs = (diagnostic: Diagnostic): LogLine =>
-  diagnostic.level === "unknown"
-    ? {
-        level: "warn",
-        line: `a renderer wrote at level ${JSON.stringify(diagnostic.named)}, which this daemon has no level for: ${diagnostic.line}`,
-      }
-    : diagnostic;
-
-export function writeDiagnostics(
-  log: DaemonLogger,
-  diagnostics: readonly Diagnostic[],
-): void {
-  for (const { level, line } of diagnostics.map(loggedAs)) log(level, line);
-}
 
 // [LAW:types-are-the-program] A source the renderer's state needs read for
 // one session: a plugin source, at its storage folder, named by the variable
