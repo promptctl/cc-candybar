@@ -4,15 +4,22 @@
     {
       "version": "pr-1032",
       "ref": "refs/pull/1032/merge",
-      "sha": "96d8420e9e2ef66cd6eef2dcfaeb84256e89df7b",
-      "timestamp": "2026-12-05T11:00:27.806Z",
+      "sha": "4fc2ddf58bfc89b06e804a41d093460b9d3e1158",
+      "timestamp": "2026-12-05T11:31:57.462Z",
       "commits": [
         {
-          "sha": "96d8420e9e2ef66cd6eef2dcfaeb84256e89df7b",
+          "sha": "4fc2ddf58bfc89b06e804a41d093460b9d3e1158",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T10:59:22Z",
-          "message": "Merge 4f73c170771c71c2e4fd01b8cdf72056013fd32f into fdae18c9c67a221649b13ad7926154698c06b8db\n"
+          "timestamp": "2026-12-05T11:30:44Z",
+          "message": "Merge dc40453978a0d19f59deb81b1e23263e1a515742 into fdae18c9c67a221649b13ad7926154698c06b8db\n"
+        },
+        {
+          "sha": "dc40453978a0d19f59deb81b1e23263e1a515742",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T04:30:32-07:00",
+          "message": "fix(renderer-wire): each side reads the hook's sections where it takes the request\n\nThe checkpoint parsed Claude Code's cost, context_window and rate_limits and\nshipped the readings to the renderer as `sections`, a closed field of the\nrequest. How the bar reads the hook is the renderer's, so every change to\nthat reading was a host change and a contract change for every pairing of\nbuilds, and each section crossed twice: raw in the hook and read in\n`sections`.\n\n- The request carries the hook whole and no readings of it.\n- The host reads the sections once per request, for its sightings.\n- A renderer reads them once as it takes a request, by its own build's\n  reader, and holds the request it took; what it echoes of a session's\n  context stays the host's own object.\n- The hook's context percentages are optional in its declaration, as a\n  Claude Code before 2.1.6 sends none, and the reader mirrors it.\n- The daemon says a throw reading a renderer's line is its own when it is\n  no refusal of the line.\n- The boot's comment says which of its records grow.\n"
         },
         {
           "sha": "4f73c170771c71c2e4fd01b8cdf72056013fd32f",
