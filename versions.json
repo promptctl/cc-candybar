@@ -4,15 +4,22 @@
     {
       "version": "pr-1032",
       "ref": "refs/pull/1032/merge",
-      "sha": "4fc2ddf58bfc89b06e804a41d093460b9d3e1158",
-      "timestamp": "2026-12-05T11:31:57.462Z",
+      "sha": "444849ec197f2c8413782e1ac8253f90a55f90f0",
+      "timestamp": "2026-12-05T12:13:07.969Z",
       "commits": [
         {
-          "sha": "4fc2ddf58bfc89b06e804a41d093460b9d3e1158",
+          "sha": "444849ec197f2c8413782e1ac8253f90a55f90f0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T11:30:44Z",
-          "message": "Merge dc40453978a0d19f59deb81b1e23263e1a515742 into fdae18c9c67a221649b13ad7926154698c06b8db\n"
+          "timestamp": "2026-12-05T12:11:52Z",
+          "message": "Merge d3695e54d692e515e7177479ee6f045743f1452b into fdae18c9c67a221649b13ad7926154698c06b8db\n"
+        },
+        {
+          "sha": "d3695e54d692e515e7177479ee6f045743f1452b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T05:11:39-07:00",
+          "message": "fix(renderer-wire): take an unread turn's input however the turn went unread\n\nReplay took a turn's readable input only when its output held an item of\nan unknown form. A turn whose output the generated read refused passed no\ninput, so the turns after it replayed against a renderer that never took\nit and diverged. One function now decides for both, reading the input by\nits own exported reader.\n\nAlso drops a false claim that the checkpoint is the request brand's only\nmaker.\n"
         },
         {
           "sha": "dc40453978a0d19f59deb81b1e23263e1a515742",
