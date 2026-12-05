@@ -69,6 +69,7 @@ import {
   transcriptSaid,
   type FrameSeen,
 } from "./foundations/sightings";
+import { hookSectionsOf, type HookSections } from "./foundations/hook-sections";
 import { claudeConfigDir } from "../claude-settings";
 import { DEBUG_WHATS, isDebugWhat } from "./foundations/debug-types";
 import { recordingCommandOf } from "./foundations/recording-command.js";
@@ -663,22 +664,23 @@ export async function replyTo(
     // write, here rather than in drawRender. It is written as the request
     // arrives, `drawing`, and again once its render settles, carrying what the
     // frame drew — both stamped with the instant and order it arrived in.
-    const sighted = (req: CheckedRenderRequest, frame: FrameSeen): void =>
+    const sighted = (
+      req: CheckedRenderRequest,
+      sections: HookSections,
+      frame: FrameSeen,
+    ): void =>
       renderSightings.see(
         req.hookData.session_id,
         {
           client: req.hints.client ?? null,
           termCols: req.hints.termCols ?? null,
-          rateLimits: rateLimitsSeen(req.sections),
+          rateLimits: rateLimitsSeen(sections),
           claudeConfigDir: claudeConfigDir(
             req.hints.claudeConfigDir,
             parts.home,
           ),
           projectDir: req.requested.projectDir,
-          transcript: transcriptSaid(
-            req.hookData.transcript_path,
-            req.sections,
-          ),
+          transcript: transcriptSaid(req.hookData.transcript_path, sections),
           frame,
         },
         at,
@@ -735,7 +737,11 @@ export async function replyTo(
         const renderer =
           parts.rendererFor?.(checked.req, checked.environment, order) ??
           parts.renderer;
-        sighted(checked.req, "drawing");
+        // [LAW:parse-dont-validate] What the host reads of the hook's
+        // sections, its sightings' marks, read once where it takes the
+        // request. The renderer reads its own where it takes it.
+        const sections = hookSectionsOf(checked.req.hookData);
+        sighted(checked.req, sections, "drawing");
         // [LAW:one-source-of-truth] A request past the checkpoint is the
         // session's data from now on; a followed session's next frame is drawn
         // from it, brought forward as its view takes it up. Its answer is its
@@ -788,6 +794,7 @@ export async function replyTo(
         const rendered = renderRecord(answered);
         sighted(
           checked.req,
+          sections,
           rendered.reply.unsent === null ? answered.seen : "failed",
         );
         return rendered;

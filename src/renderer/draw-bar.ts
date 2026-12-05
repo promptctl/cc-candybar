@@ -13,7 +13,7 @@ import {
   type DaemonEventKind,
   type EventHold,
 } from "../utils/event-hold.js";
-import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
+import type { TakenRequest } from "./world-states.js";
 import {
   refusedArgsError,
   refusedHintsError,
@@ -135,7 +135,7 @@ export interface RendererParts {
   // The turn's time, handed in by the host: no draw reads a clock.
   readonly time: TurnTime;
   readonly sessionState: SessionStateRW;
-  readonly renderCache: RenderCache<SessionSource, CheckedRenderRequest>;
+  readonly renderCache: RenderCache<SessionSource, TakenRequest>;
   readonly worldStates: WorldStates;
   // What the feeds know of who watches each session, which a request's
   // answer hands the bar to and shows the rate of.
@@ -250,7 +250,7 @@ type TerminalSize = Pick<ClientHints, "termCols" | "termRows">;
 // the reference. `facts` is the render event's record, filled as each stage learns
 // its part.
 interface RenderSetup extends Disposable {
-  readonly req: CheckedRenderRequest;
+  readonly req: TakenRequest;
   // The instant the render is drawn for, and the tick of the turn drawing it.
   readonly readings: Readings;
   readonly facts: RequestFacts;
@@ -263,10 +263,7 @@ interface RenderSetup extends Disposable {
 }
 
 // What a render notes of the context it draws by.
-export function contextFacts(
-  req: CheckedRenderRequest,
-  facts: RequestFacts,
-): void {
+export function contextFacts(req: TakenRequest, facts: RequestFacts): void {
   noteFacts(facts, { sid: req.hookData.session_id });
   const { hints } = req;
   noteFacts(facts, {
@@ -287,7 +284,7 @@ export function contextFacts(
 //
 // The host combined the live terminal observations with facts from the
 // session's environment. The renderer sees the resulting hints.
-const hintsErrorOf = (req: CheckedRenderRequest): string | null =>
+const hintsErrorOf = (req: TakenRequest): string | null =>
   refusedHintsError(req.refusedHints);
 
 // The session's view opened at the context, and let go: what a `context`
@@ -321,8 +318,8 @@ export function retireSession(
 // view before the request draws, the request can open it again at the live context.
 function referenceSessionAt(
   parts: RendererParts,
-  req: CheckedRenderRequest,
-): SessionReference<SessionSource, CheckedRenderRequest> {
+  req: TakenRequest,
+): SessionReference<SessionSource, TakenRequest> {
   // [LAW:one-source-of-truth] The explicit config path has two spellings and
   // ONE precedence: the `--config` flag over the client's `CC_CANDYBAR_CONFIG`
   // hint (checkRenderRequest). Both are client facts; the daemon's own env is
@@ -332,7 +329,7 @@ function referenceSessionAt(
 
 export function setUpRender(
   parts: RendererParts,
-  req: CheckedRenderRequest,
+  req: TakenRequest,
   readings: Readings,
   facts: RequestFacts,
   terminal?: TerminalSize,
@@ -378,7 +375,7 @@ function setUpFrame(
   }
   // [LAW:no-ambient-temporal-coupling] Every read after the reference is taken
   // releases it on a throw, the view's request included.
-  let req: CheckedRenderRequest;
+  let req: TakenRequest;
   let hintsError: string | null;
   try {
     req = reference.view.facts();
@@ -395,8 +392,8 @@ function setUpFrame(
 // it is returned releases it.
 function setUpDraw(
   parts: RendererParts,
-  reference: SessionReference<SessionSource, CheckedRenderRequest>,
-  req: CheckedRenderRequest,
+  reference: SessionReference<SessionSource, TakenRequest>,
+  req: TakenRequest,
   hintsError: string | null,
   readings: Readings,
   facts: RequestFacts,
@@ -1122,7 +1119,7 @@ export interface RequestAnswer {
 
 export function answerRequest(
   parts: RendererParts,
-  req: CheckedRenderRequest,
+  req: TakenRequest,
   presentation: TerminalSize & Pick<ClientHints, "client">,
   facts: RequestFacts,
 ): RequestAnswer {

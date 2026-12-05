@@ -48,14 +48,12 @@ import {
   readingsOf,
   settledLanes,
   type DeclaredLanes,
+  type LaneKeys,
   type Locator,
   type Readings,
   type RenderPayloadDeps,
 } from "./readings.js";
-import {
-  type Subscribed,
-  type ViewFacts,
-} from "../renderer-interface/request-context.js";
+import { type Subscribed } from "../renderer-interface/request-context.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { judgeRun } from "./foundations/judge-run.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
@@ -92,22 +90,20 @@ export interface CollectorDeps {
   readonly log: DaemonLogger;
 }
 
-interface CollectedRequest<Context extends ViewFacts> {
+interface CollectedRequest<Context extends LaneKeys> {
   readonly context: Context;
   readonly environment: SessionEnvironment;
 }
 
 // [LAW:one-source-of-truth] A declaration keeps its request beside the lanes
 // read at its keys. The same request can configure a replacement renderer.
-interface Declared<
-  Context extends ViewFacts,
-> extends CollectedRequest<Context> {
+interface Declared<Context extends LaneKeys> extends CollectedRequest<Context> {
   readonly lanes: DeclaredLanes;
 }
 
 // What a declaration takes the session's references for: its keys and its
 // subscriptions.
-interface DeclaredFor<Context extends ViewFacts> {
+interface DeclaredFor<Context extends LaneKeys> {
   readonly session: SessionId;
   readonly request: CollectedRequest<Context>;
   readonly subscriptions: Subscribed;
@@ -129,7 +125,7 @@ interface Stamped {
 
 // What a session reads: the references its declaration took, and what the owners
 // hold at them.
-interface Reader<Context extends ViewFacts> {
+interface Reader<Context extends LaneKeys> {
   readonly references: References;
   readonly declared: IObservableValue<Declared<Context>>;
   // [LAW:one-source-of-truth] The one read of the owners a request's stamp
@@ -140,15 +136,15 @@ interface Reader<Context extends ViewFacts> {
 
 // [LAW:types-are-the-program] A session the collector reads, or one whose
 // retire is on its way to the renderer, which references nothing and reads nothing.
-interface Live<Context extends ViewFacts> extends Reader<Context> {
+interface Live<Context extends LaneKeys> extends Reader<Context> {
   readonly kind: "live";
   readonly stop: () => void;
 }
-type Phase<Context extends ViewFacts> =
+type Phase<Context extends LaneKeys> =
   | Live<Context>
   | { readonly kind: "retiring" };
 
-interface SessionRecord<Context extends ViewFacts> {
+interface SessionRecord<Context extends LaneKeys> {
   readonly session: SessionId;
   readonly stamped: Stamped;
   subscriptions: Subscribed;
@@ -174,7 +170,7 @@ interface StampInputs {
 const locatorOf = ({
   context: { hookData, cwd, hints },
   environment,
-}: CollectedRequest<ViewFacts>): Locator => ({
+}: CollectedRequest<LaneKeys>): Locator => ({
   hookData,
   cwd,
   hints,
@@ -233,12 +229,12 @@ const sameSources = (a: Subscribed, b: Subscribed): boolean =>
 function release({
   stop,
   references,
-}: Pick<Live<ViewFacts>, "stop" | "references">): void {
+}: Pick<Live<LaneKeys>, "stop" | "references">): void {
   stop();
   references.close();
 }
 
-export class Collector<Context extends ViewFacts = ViewFacts> {
+export class Collector<Context extends LaneKeys = LaneKeys> {
   // [LAW:one-source-of-truth] Observable as far as a request's wait reads
   // them (`moved`): which sessions are read, each one's phase and its latest
   // stamp.

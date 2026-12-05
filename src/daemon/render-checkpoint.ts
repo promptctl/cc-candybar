@@ -26,7 +26,6 @@ import { parseSessionId, type SessionId } from "./foundations/session-id";
 import type { RuntimeStats } from "./stats";
 import type { DaemonLogger } from "../utils/logger";
 import { validateHookData } from "../utils/schema-validator.js";
-import { hookSectionsOf } from "./foundations/hook-sections.js";
 import type {
   CheckedHookData,
   CheckedRenderRequest,
@@ -321,18 +320,13 @@ export function checkRenderRequest(
       );
     }
   }
-  const { hookData, sections } = checkedHook(
-    req.hookData,
-    sessionId.id,
-    req.cwd,
-  );
+  const hookData = checkedHook(req.hookData, sessionId.id, req.cwd);
   const { workspace } = hookData;
   // [LAW:types-are-the-program] Every field the record holds, made by its
   // type here; the brand is stamped only here.
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
     hookData,
-    sections,
     // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
     // own HOME too. Only a source pane needs a Claude process record.
     ...(paneHint(hints.tmux) && {
@@ -369,24 +363,15 @@ export function checkRenderRequest(
   };
 }
 
-// [LAW:single-enforcer] The hook as the checkpoint passes it on: as templates
-// read it, and the sections the program reads, parsed here and nowhere else.
+// The hook as the checkpoint passes it on, as templates read it, from one
+// whose core fields the checkpoint checked: its parsed session id, the
+// request's cwd as the current directory when the hook leaves that out, and
+// no added directories when it leaves those out.
+// [LAW:locality-or-seam] The sections the program reads cross inside it as
+// Claude Code sent them, and each side reads what it reads of them where it
+// takes the request (./foundations/hook-sections.ts), so how the bar reads
+// Claude Code's hook is no part of the wire.
 export function checkedHook(
-  hook: RenderHookData,
-  sessionId: SessionId,
-  cwd: string,
-): Pick<CheckedRequestFields, "hookData" | "sections"> {
-  return {
-    hookData: hookDataOf(hook, sessionId, cwd),
-    sections: hookSectionsOf(hook),
-  };
-}
-
-// The hook as templates read it, from one whose core fields the checkpoint
-// checked: its parsed session id, the request's cwd as the current directory
-// when the hook leaves that out, and no added directories when it leaves
-// those out.
-function hookDataOf(
   hook: RenderHookData,
   sessionId: SessionId,
   cwd: string,

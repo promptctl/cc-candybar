@@ -71,10 +71,10 @@ describe("the hook's sections", () => {
   });
 
   // Claude Code sent the window and its usage before it sent percentages.
-  it("reads the percentages a Claude Code before 2.1.6 leaves out as null", () => {
+  it("reads the window of a Claude Code before 2.1.6, which leaves out its percentages", () => {
     const { used_percentage, remaining_percentage, ...older } = CONTEXT;
     expect(hookSectionsOf({ context_window: older }).contextWindow).toEqual(
-      ok({ ...older, used_percentage: null, remaining_percentage: null }),
+      ok(older),
     );
   });
 

@@ -30,6 +30,9 @@ import { UNKNOWN_FIELDS } from "../../../src/renderer-interface/unknown";
 import { checkRenderRequest } from "../../../src/daemon/render-checkpoint";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { tmuxReport } from "../../helpers/session-environment";
+import { heardRequest } from "../../helpers/click";
+import { takenRequestOf } from "../../../src/renderer/world-states";
+import { ok } from "../../../src/utils/outcome";
 
 // A renderer that answers with a diagnostic. Its turns
 // take no time, so both ends time them alike.
@@ -494,6 +497,51 @@ test("a request as the checkpoint made it crosses to the renderer whole", () => 
   if (line.kind !== "input" || line.input.event.kind !== "request")
     throw new Error(`read a ${line.kind} line`);
   expect(line.input.event.context).toEqual(JSON.parse(JSON.stringify(context)));
+});
+
+// [LAW:locality-or-seam] How the bar reads Claude Code's hook is the
+// renderer's own: the sections cross inside the hook as Claude Code sent
+// them, and the renderer that takes the request reads them by its build's
+// reader, so changing that reading changes no host and no wire.
+test("the hook's sections cross as Claude Code sent them, and the renderer that takes the request reads them", () => {
+  const dir = "/p";
+  // A Claude Code before 2.1.6 sends its window with no percentages.
+  const window = {
+    context_window_size: 200_000,
+    current_usage: {
+      input_tokens: 9,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+    },
+  };
+  const context = heardRequest("wire-sections", dir, {
+    hookData: {
+      hook_event_name: "Status",
+      session_id: "wire-sections",
+      transcript_path: `${dir}/transcript.jsonl`,
+      cwd: dir,
+      model: { id: "claude-opus-4-7", display_name: "Opus 4.7" },
+      workspace: { current_dir: dir, project_dir: dir, added_dirs: [] },
+      context_window: window,
+    },
+  });
+  expect(context).not.toHaveProperty("sections");
+  expect(context.hookData.context_window).toEqual(window);
+  expect(() =>
+    hostLineOf(
+      JSON.stringify({
+        kind: "input",
+        n: 1,
+        input: {
+          kind: "event",
+          at: 1,
+          tick: 0,
+          event: { kind: "request", id: 1, context: { ...context, sections: {} } },
+        },
+      }),
+    ),
+  ).toThrow("input.event.context.sections: no such field");
+  expect(takenRequestOf(context).sections.contextWindow).toEqual(ok(window));
 });
 
 describe("a renderer's answer from a later build", () => {

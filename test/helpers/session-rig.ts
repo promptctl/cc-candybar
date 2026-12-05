@@ -52,6 +52,7 @@ import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
 import { checkedHook } from "../../scripts/lib/hook-data";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { heardRequest } from "./click";
+import { takenRequestOf } from "../../src/renderer/world-states";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { DiscoveringCache, originOf } from "./config-host";
 import { TEST_ENV, TEST_ENVIRONMENT } from "./session-environment";
@@ -262,13 +263,13 @@ export async function settledRequest(
   configFile: string,
   cleanups: Array<() => void>,
 ): Promise<SessionView<SessionSource>> {
-  const request = heardRequest(SESSION, PROJECT, {
+  const request = takenRequestOf(heardRequest(SESSION, PROJECT, {
     hookData: rigHook(),
     tmux: PANE,
     // Fixed, so the payload the golden holds names no worker's directory.
     env: { ...TEST_ENV, CLAUDE_CONFIG_DIR: "/home/tester/.claude" },
     args: ["cc-candybar", "--config", configFile],
-  });
+  }));
   const held = rig.served.config(request, () =>
     rig.cache.referenceSession(originOf(dir, dir, configFile), request),
   );

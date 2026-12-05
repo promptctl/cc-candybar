@@ -21,7 +21,7 @@ import type { Judged } from "../daemon/foundations/judge-run.js";
 // as templates read it: the fields it checked, with their types, and every
 // other field as Claude Code sent it, so a field Claude Code adds reaches a
 // template with no change to the host. The sections the program itself reads
-// it parsed apart (`sections`), and nothing reads them here.
+// cross in it unread, and each side reads them where it takes the request.
 // [LAW:one-source-of-truth] The hook's session id is the one the checkpoint
 // parsed, so the session a template reads is the session every store keys by.
 export interface CheckedHookData {
@@ -45,8 +45,7 @@ export interface CheckedHookData {
 }
 
 // A render request that crossed the checkpoint, holding only what it made of
-// the request: its hook data (above) and the sections of it the program reads,
-// its absolute cwd, the client hints it
+// the request: its hook data (above), its absolute cwd, the client hints it
 // took and the ones it refused, its args parsed into `requested` — the config
 // inputs it named, its explicit path the `--config` flag over the client's
 // `CC_CANDYBAR_CONFIG` hint — and `refusedArgs`, when its client hangs up,
@@ -61,7 +60,6 @@ declare const CHECKED: unique symbol;
 export interface CheckedRenderRequest {
   readonly cwd: string;
   readonly hookData: CheckedHookData;
-  readonly sections: HookSections;
   readonly location?: CheckoutLocation;
   readonly sourceConfigDir?: string;
   readonly deadline: ClientDeadline;
@@ -117,7 +115,7 @@ export function heardContextOf(req: CheckedRenderRequest): SessionContext {
 
 // What a session's view reads of its newest request: the keys its declaration
 // reads every keyed lane at, the session among them, and the hook's sections
-// its payload composes.
+// its payload composes, as the renderer read them where it took the request.
 export interface ViewFacts {
   readonly hookData: CheckedHookData;
   readonly sections: HookSections;

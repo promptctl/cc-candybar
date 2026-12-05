@@ -38,6 +38,7 @@ import type {
   Subscriptions,
 } from "../../src/renderer-interface/interface";
 import { mainRenderer } from "../../src/renderer/main";
+import { takenRequestOf } from "../../src/renderer/world-states";
 import {
   drawRender,
   renderFrame,
@@ -934,7 +935,7 @@ describe("a statusline request", () => {
       }),
     );
     expect(presentOf(effects)).toMatchObject({ request: REQUEST });
-    expect(viewOf(t.rig)?.facts()).toBe(context);
+    expect(viewOf(t.rig)?.facts()).toEqual(takenRequestOf(context));
   });
 
   test("owes a request each pipe event past its hold until an answer has carried it, as its own warning", async () => {
@@ -1105,7 +1106,7 @@ describe("a draw", () => {
       "request",
     );
     const draw = () => {
-      using setup = setUpRender(parts, checked(), READ, []);
+      using setup = setUpRender(parts, takenRequestOf(checked()), READ, []);
       const { drawn, candidate } = drawRender(
         parts,
         setup,
@@ -1140,7 +1141,7 @@ describe("a draw", () => {
     const { r, parts, rig } = renderer();
     await request({ r, rig });
     rig.sessionState.set(SESSION, CLICK_MODE_KEY, mode);
-    using setup = setUpRender(parts, checked(), READ, []);
+    using setup = setUpRender(parts, takenRequestOf(checked()), READ, []);
     const { candidate } = drawRender(
       parts,
       setup,
@@ -1966,7 +1967,7 @@ describe("an event that waits for its origin's config", () => {
     expect(viewOf(t.rig)).toBeNull();
 
     answered(await configsNamed(t, currentWaiting));
-    expect(viewOf(t.rig)?.facts()).toBe(current);
+    expect(viewOf(t.rig)?.facts()).toEqual(takenRequestOf(current));
   });
 
   test("a parked context its session retired before the config came opens nothing, and the origin is let go", async () => {
@@ -2226,7 +2227,7 @@ test("diagnostics use the requesting client's rows or its own default ceiling", 
     [{ termRows: 4 }, 4],
     [{}, MAX_VIEWER_ROWS],
   ] as const) {
-    using setup = setUpRender(t.parts, current, READ, [], terminal);
+    using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], terminal);
     const { drawn } = drawRender(
       t.parts,
       setup,
@@ -2501,7 +2502,7 @@ describe("a click", () => {
 
     home.unreadable = false;
     answered(await handIn(t.r, configEvent));
-    expect(viewOf(t.rig)?.facts()).toBe(context);
+    expect(viewOf(t.rig)?.facts()).toEqual(takenRequestOf(context));
     expect(acted).not.toHaveBeenCalled();
     answered(await handIn(t.r, click("act", context)));
     expect(acted).toHaveBeenCalledTimes(1);

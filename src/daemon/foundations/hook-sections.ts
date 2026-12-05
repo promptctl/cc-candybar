@@ -1,12 +1,14 @@
 // The sections of Claude Code's hook payload the program reads, whose shapes
-// its declaration states (src/utils/claude.ts), and their one parse, at the
-// render checkpoint. Past it every reader holds them typed; a template still
-// reads the hook as Claude Code sent it (CheckedHookData), so a field Claude
-// Code adds reaches it unparsed.
+// its declaration states (src/utils/claude.ts), and their one reader. A
+// template still reads the hook as Claude Code sent it (CheckedHookData), so
+// a field Claude Code adds reaches it unparsed.
 //
-// [LAW:parse-dont-validate] Each is parsed once, where the request enters,
-// into an outcome: what Claude Code sent, `absent` where it sent none, or the
-// `parse` failure that names the field. Nothing inland parses a section again.
+// [LAW:parse-dont-validate] Each process reads them once, where it takes a
+// request, into an outcome: what Claude Code sent, `absent` where it sent
+// none, or the `parse` failure that names the field. The host reads them for
+// its sightings and a renderer for what it draws, each by its own build's
+// reader, so how the bar reads Claude Code's hook never crosses the wire.
+// Nothing inland reads a section again.
 
 import {
   field,
@@ -41,10 +43,9 @@ const orNull =
   (value) =>
     value === null ? null : read(value);
 
-// [LAW:types-are-the-program] What sits at `key` of a value where Claude Code
-// may leave it out or send it as null: null for either, as JSON writers spell
-// an absent section both ways, and a Claude Code older than a field sends
-// none of it.
+// [LAW:types-are-the-program] What sits at `key` of a section Claude Code
+// may leave out or send as null: null for either, as JSON writers spell an
+// absent section both ways.
 const within =
   <T>(key: string, read: Read<T>): Read<T | null> =>
   (value) => {
@@ -84,8 +85,8 @@ const readContextWindow: Read<HookContextWindow> = (value) => {
   const window = openFields(value);
   return {
     context_window_size: field(window, "context_window_size", number),
-    used_percentage: within("used_percentage", number)(value),
-    remaining_percentage: within("remaining_percentage", number)(value),
+    ...optional(window, "used_percentage", orNull(number)),
+    ...optional(window, "remaining_percentage", orNull(number)),
     ...optional(window, "current_usage", orNull(readUsage)),
   };
 };

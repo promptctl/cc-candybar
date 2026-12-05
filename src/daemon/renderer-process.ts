@@ -43,6 +43,7 @@ import {
   type RendererLine,
   type RendererOverLines,
 } from "../renderer-interface/wire.js";
+import { WireUnread } from "../renderer-interface/wire-read.js";
 import { DaemonClosing, RendererDown } from "./foundations/verb-error.js";
 import { failureOf } from "./foundations/host-failure.js";
 import type { RendererName } from "./foundations/renderer-name.js";
@@ -401,8 +402,12 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       // it ends the renderer. A refused boot never served. A live renderer's
       // answers carry what it declared and stored, which nothing here took,
       // so the two sides no longer agree on its state: the generation ends
-      // and its replacement boots from the host's copy.
-      const why = `sent a line this daemon cannot read: ${thrown instanceof Error ? thrown.message : String(thrown)}`;
+      // and its replacement boots from the host's copy. Only a refusal is the
+      // renderer's line at fault; any other throw is this daemon's own.
+      const why =
+        thrown instanceof WireUnread
+          ? `sent a line this daemon cannot read: ${thrown.message}`
+          : `sent a line this daemon failed to read: ${failureOf(thrown).message}`;
       link.recording?.fail(`renderer ${why}`);
       if (starting) refusedBoot(link, why);
       else {

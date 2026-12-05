@@ -54,9 +54,9 @@ import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 
 // [LAW:one-source-of-truth] Every renderer starts from locations the host
 // resolved and the stored values it holds at the moment the renderer starts.
-// [LAW:no-silent-failure] It grows by fields, and so does each record in it:
-// a renderer of another build starts from the ones it has and says which it
-// has none of.
+// [LAW:no-silent-failure] It grows by fields, and so do its locations and its
+// region: a renderer of another build starts from the ones it has and says
+// which it has none of. Its stored state is read strictly.
 export interface RendererBoot extends Grows {
   readonly stored: StoredState;
   readonly locations: Locations & Grows;

@@ -43,7 +43,8 @@ export interface ClaudeHookData {
     name: string;
   };
   // [LAW:one-source-of-truth] Each section the program reads is declared
-  // once, below; the render checkpoint parses it (hook-sections.ts).
+  // once, below; each process reads it where it takes a request
+  // (hook-sections.ts).
   cost?: HookCost | null;
   context_window?: HookContextWindow | null;
   exceeds_200k_tokens?: boolean;
@@ -90,13 +91,14 @@ export interface HookUsage {
 }
 
 // `context_window`. Its percentages are null until Claude Code has measured
-// the window, and from a Claude Code before 2.1.6, which sends none. `current_usage` is null before the session's first response and
-// right after a /compact, and absent from a Claude Code before 2.0.70: two
-// different answers to whether the session has answered.
+// the window, and absent from a Claude Code before 2.1.6. `current_usage` is
+// null before the session's first response and right after a /compact, and
+// absent from a Claude Code before 2.0.70: two different answers to whether
+// the session has answered.
 export interface HookContextWindow {
   readonly context_window_size: number;
-  readonly used_percentage: number | null;
-  readonly remaining_percentage: number | null;
+  readonly used_percentage?: number | null;
+  readonly remaining_percentage?: number | null;
   readonly current_usage?: HookUsage | null;
 }
 

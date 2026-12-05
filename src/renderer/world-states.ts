@@ -6,13 +6,29 @@ import {
   heardContextOf,
   type CheckedRenderRequest,
   type SessionContext,
+  type ViewFacts,
 } from "../renderer-interface/request-context.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { WorldState } from "../facts/world-state.js";
+import { hookSectionsOf } from "../daemon/foundations/hook-sections.js";
 
-// [LAW:one-source-of-truth] A session's context and document have one lifetime.
+// [LAW:parse-dont-validate] A request as this renderer took it: as the host
+// passed it on, and the hook's sections, read here once by this build's own
+// reader, so how the bar reads Claude Code's hook is the renderer's alone.
+export type TakenRequest = CheckedRenderRequest & Pick<ViewFacts, "sections">;
+export const takenRequestOf = (
+  context: CheckedRenderRequest,
+): TakenRequest => ({
+  ...context,
+  sections: hookSectionsOf(context.hookData),
+});
+
+// [LAW:one-source-of-truth] A session's context and document have one
+// lifetime. The context is kept as the host handed it in, which is what a
+// repeat of it is told by and what a session's context names.
 interface LiveSession {
   readonly context: CheckedRenderRequest;
+  readonly request: TakenRequest;
   readonly document: WorldState;
 }
 
@@ -30,7 +46,11 @@ export class WorldStates {
     const held = this.live.get(session);
     const next = nextDocument(document, held?.document);
     if (held?.context === context && held.document === next) return;
-    runInAction(() => this.live.set(session, { context, document: next }));
+    const request =
+      held?.context === context ? held.request : takenRequestOf(context);
+    runInAction(() =>
+      this.live.set(session, { context, request, document: next }),
+    );
   }
 
   // [LAW:no-ambient-temporal-coupling] Only context can admit a session.
@@ -41,10 +61,7 @@ export class WorldStates {
     const next = nextDocument(document, held.document);
     if (next !== held.document)
       runInAction(() =>
-        this.live.set(document.session, {
-          context: held.context,
-          document: next,
-        }),
+        this.live.set(document.session, { ...held, document: next }),
       );
     return true;
   }
@@ -53,8 +70,8 @@ export class WorldStates {
     return this.require(session).document;
   }
 
-  requestOf(session: SessionId): CheckedRenderRequest {
-    return this.require(session).context;
+  requestOf(session: SessionId): TakenRequest {
+    return this.require(session).request;
   }
 
   sessions(): readonly SessionId[] {
