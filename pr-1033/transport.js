@@ -65318,6 +65318,8 @@ init_globals();
 
 // src/utils/outcome.ts
 init_globals();
+var mapAsked = (asked, f) => asked.kind === "ok" ? { kind: "ok", value: f(asked.value) } : asked;
+var thenAsked = (asked, f) => asked.kind === "ok" ? f(asked.value) : asked;
 function ok(value) {
   return { kind: "ok", value };
 }
@@ -65588,6 +65590,29 @@ var VERB_RUN = "run";
 var VERB_REPO_CONFIG = "repo-config";
 var VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
 var VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
+function parseEvaluatedRun(text6) {
+  let drawn;
+  try {
+    drawn = JSON.parse(text6);
+  } catch {
+    return { kind: "failed", reason: "what the link carries is not JSON" };
+  }
+  const malformed = {
+    kind: "failed",
+    reason: "malformed arguments or environment"
+  };
+  if (typeof drawn !== "object" || drawn === null) return malformed;
+  if (!("run" in drawn) || !("env" in drawn)) return malformed;
+  const { run: run2, env: env2 } = drawn;
+  const isText = (value) => typeof value === "string";
+  if (!Array.isArray(run2) || !run2.every(isText)) return malformed;
+  if (typeof env2 !== "object" || env2 === null || Array.isArray(env2))
+    return malformed;
+  const variables = Object.entries(env2);
+  const isTextPair = (pair) => isText(pair[1]);
+  if (!variables.every(isTextPair)) return malformed;
+  return { kind: "ok", value: { run: run2, env: Object.fromEntries(variables) } };
+}
 function configWriteEffect(verb, session, role, ...payload) {
   return { verb, args: [session, role, ...payload] };
 }
@@ -70916,6 +70941,12 @@ init_globals();
 var OPEN = `${DIAGNOSTIC_ERROR_BG}${DIAGNOSTIC_ERROR_FG}`;
 
 // src/render/frame.ts
+function mapRuns(frame2, f) {
+  return {
+    ...frame2,
+    rows: frame2.rows.map((row) => ({ ...row, runs: row.runs.map(f) }))
+  };
+}
 function parseFrame(wire) {
   return { ...wire, nextChange: wire.nextChange ?? Infinity };
 }
@@ -88000,6 +88031,10 @@ function evictedPast(map, max2) {
 // src/renderer/presented-frames.ts
 var SURFACES = ["request", "feed"];
 var MAX_SESSIONS = 256;
+var MAX_DELIVERED_RUNS = 64;
+var deliveredRuns = (prior, drawn) => new Set(
+  [...prior ?? []].filter((key) => !drawn.has(key)).concat([...drawn]).slice(-MAX_DELIVERED_RUNS)
+);
 var latestOf = ({ request: request2, feed: feed2 }) => request2 !== void 0 && (feed2 === void 0 || request2.id > feed2.id) ? request2 : feed2;
 var PresentedFrames = class {
   constructor(evicted2 = () => {
@@ -88052,7 +88087,11 @@ var PresentedFrames = class {
     if (previous2 !== void 0 && id2 <= previous2.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion, menu, ...surface } = frame2;
-    const next3 = { ...surface, id: id2, target };
+    const runs = deliveredRuns(
+      previous2?.target === target ? previous2.runs : null,
+      surface.runs
+    );
+    const next3 = { ...surface, id: id2, target, runs };
     const newer = latest === void 0 || id2 > latest.id;
     const faults = faultsNote(
       surface.diagnostics.faults,
@@ -88099,8 +88138,8 @@ var PresentedFrames = class {
   copy(session, by, key) {
     return this.on(session, by)?.copies?.get(key);
   }
-  // Whether a frame either surface last delivered for the session drew the
-  // run under `key`.
+  // Whether either surface's view delivered the run under `key` for the
+  // session, in its frames still kept.
   drewRun(session, key) {
     return SURFACES.some((by) => this.on(session, by)?.runs?.has(key) === true);
   }
@@ -88116,7 +88155,9 @@ var PresentedFrames = class {
         ...held,
         layout: null,
         copies: successor ? held.copies : null,
-        runs: successor ? held.runs : null
+        // A retired view's runs launch nothing, a successor's included: its
+        // config may declare them otherwise.
+        runs: null
       };
     }
     this.sessions.set(session, { ...prior, surfaces });
@@ -95137,8 +95178,8 @@ var RenderCache = class {
   drawnCopy(sessionId2, by, key) {
     return this.presentations.copy(sessionId2, by, key);
   }
-  // Whether a frame the session's surfaces last delivered drew the run under
-  // `key` (src/render/drawn-link.ts). Reads, never opens, like drawnCopy.
+  // Whether the session's views delivered the run under `key`
+  // (src/render/drawn-link.ts). Reads, never opens, like drawnCopy.
   drewRun(sessionId2, key) {
     return this.presentations.drewRun(sessionId2, key);
   }
@@ -96109,39 +96150,31 @@ var FEED_ANSWERS = {
     hits: hitMapOf(frame2)
   })
 };
-function drawnAnswer(frame2, encoding, tailed) {
+function placedFrame(frame2, tailed) {
   const place = (link) => {
     const href = hrefOfDrawnLink(link);
     return isBarLink(href) ? tailed(href) : href;
   };
-  return JSON.stringify(FEED_ANSWERS[encoding](placedFrame(frame2, place)));
+  return mapRuns(frame2, (run2) => placedRun(run2, place));
 }
-function placedFrame(frame2, place) {
+function placedRun({ link, ...run2 }, place) {
+  if (link === void 0) return run2;
+  const region = typeof link === "string" || link.kind !== "action" ? void 0 : link.region;
+  if (region === void 0) return { ...run2, link: place(link) };
+  const gestures2 = Object.fromEntries(
+    Object.entries(region.gestures).map(([gesture, effects]) => [
+      gesture,
+      place(actionTarget(effects))
+    ])
+  );
   return {
-    ...frame2,
-    rows: frame2.rows.map((row) => ({
-      ...row,
-      runs: row.runs.map(
-        ({ link, ...run2 }) => link === void 0 ? run2 : {
-          ...run2,
-          link: place(link),
-          ...typeof link !== "string" && link.kind === "action" && link.region !== void 0 && {
-            region: {
-              name: link.region.name,
-              gestures: Object.fromEntries(
-                Object.entries(link.region.gestures).map(
-                  ([gesture, effects]) => [
-                    gesture,
-                    place(actionTarget(effects))
-                  ]
-                )
-              )
-            }
-          }
-        }
-      )
-    }))
+    ...run2,
+    link: place(link),
+    region: { name: region.name, gestures: gestures2 }
   };
+}
+function encodedAnswer(frame2, encoding) {
+  return JSON.stringify(FEED_ANSWERS[encoding](frame2));
 }
 
 // src/render/pointer-facts.ts
@@ -96182,13 +96215,7 @@ function runIn2(run2, mode) {
   };
 }
 function inClickMode(frame2, mode) {
-  return {
-    ...frame2,
-    rows: frame2.rows.map((row) => ({
-      ...row,
-      runs: row.runs.map((run2) => runIn2(run2, mode))
-    }))
-  };
+  return mapRuns(frame2, (run2) => runIn2(run2, mode));
 }
 
 // src/daemon/foundations/request-event.ts
@@ -96253,15 +96280,16 @@ function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer
         drawn,
         handedOffTo(lanes, following)
       );
-      const handoff = statusline === bar ? null : statusline;
+      const tailed = parts.tailed(sessionId2);
+      const placedBar = placedFrame(bar, tailed);
+      const placed3 = {
+        resp: placedBar,
+        statusline: statusline === bar ? placedBar : placedFrame(statusline, tailed)
+      };
       const answers = Object.fromEntries(
         LANE_NAMES.filter((lane) => feeds[lane].subscribers > 0).map((lane) => [
           lane,
-          drawnAnswer(
-            answerOf({ resp: bar, statusline }, lane),
-            LANES[lane].encoding,
-            parts.tailed(sessionId2)
-          )
+          encodedAnswer(answerOf(placed3, lane), LANES[lane].encoding)
         ])
       );
       const receipt = prepare2({
@@ -96273,7 +96301,7 @@ function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer
           kind: "drawn",
           receipt,
           bar,
-          handoff,
+          statusline,
           answers,
           displayedEvents: eventsShown
         },
@@ -97087,14 +97115,14 @@ var TIMER_RESOLUTION_S = 2e-3;
 var SUMMARY_EVERY_S = 60;
 function answersOf(frame2) {
   if (frame2.kind === "failed") return frame2;
-  const { bar: _bar, handoff: _handoff, ...answers } = frame2;
+  const { bar: _bar, statusline: _statusline, ...answers } = frame2;
   return answers;
 }
 function sameDraw(previous2, next3, lane) {
   if (next3.kind === "failed")
     return previous2?.kind === "failed" && previous2.message === next3.message;
   if (previous2?.kind !== "drawn") return false;
-  const forLane = ({ bar, handoff }) => answerOf({ resp: bar, statusline: handoff ?? bar }, lane);
+  const forLane = ({ bar, statusline }) => answerOf({ resp: bar, statusline }, lane);
   const before = forLane(previous2);
   const after = forLane(next3);
   return before.depth === after.depth && before.rows.length === after.rows.length && before.rows.every(
@@ -100371,7 +100399,7 @@ function runOf3({ action: action2, evaluated: evaluated2 }, ctx) {
   }
   if (!ctx.drewRun(sid, drawnRunKey(action2, evaluated2)))
     throw new BadVerbArgs(
-      `run ${action2}: the bar does not draw this run as the link names it (the link is from an older frame, or the bar never drew it), so nothing runs: click it on the bar as it is drawn now`
+      `run ${action2}: the bar has not drawn this run as the link names it since its config last loaded, or never did, so nothing runs: click it on the bar as it is drawn now`
     );
   const sources = ctx.sourcesFor(origin);
   return {
@@ -101145,10 +101173,9 @@ function mainRenderer(parts, stores) {
           );
         const { frame: frame2, delivery, displayedEvents, awaiting, trouble } = answerRequest(parts, current, event.context.hints, record3);
         opening2.delete(current.hookData.session_id);
-        const answer2 = drawnAnswer(
-          frame2,
-          event.context.encoding,
-          parts.tailed(event.context.hookData.session_id)
+        const answer2 = encodedAnswer(
+          placedFrame(frame2, parts.tailed(event.context.hookData.session_id)),
+          event.context.encoding
         );
         effects.push({
           kind: "present",
@@ -104194,12 +104221,10 @@ init_globals();
 function framed(value, encode, failure2) {
   try {
     const json2 = encode(value);
-    return { sent: value, json: json2, frame: encodeJsonFrame(json2), unsent: null };
+    return { json: json2, frame: encodeJsonFrame(json2), unsent: null };
   } catch (e) {
-    const sent = failure2(renderFailed(e));
-    const json2 = encode(sent);
+    const json2 = encode(failure2(renderFailed(e)));
     return {
-      sent,
       json: json2,
       frame: encodeJsonFrame(json2),
       unsent: e instanceof Error ? e : new Error(String(e))
@@ -106367,7 +106392,7 @@ function parseClick(url, own2) {
   const opened2 = !isBarLink(url) ? {
     kind: "failed",
     reason: `expected a ${URL_SCHEME}:// link, got: ${url}`
-  } : own2.kind === "ok" ? openLink(url, own2.value) : own2;
+  } : thenAsked(own2, (tail) => openLink(url, tail));
   return opened2.kind === "failed" ? { kind: "refused", problem: opened2.reason, link: untailedLink(url) } : { kind: "link", ...opened2.value };
 }
 function openLink(link, own2) {
@@ -106811,7 +106836,7 @@ function replyOf(resp, exitAfterFlush = null, settled2 = NOTHING_TO_SETTLE) {
   );
 }
 var stay = (resp) => replyOf(resp);
-var linkIdOf = (tail) => tail.kind === "ok" ? { kind: "ok", value: tail.value.id } : tail;
+var linkIdOf = (tail) => mapAsked(tail, ({ id: id2 }) => id2);
 function renderRecord(rendered) {
   const reply = replyFrom(
     framed(rendered.answer, (json2) => json2, JSON.stringify),
@@ -113190,7 +113215,7 @@ function ownerOf(watched) {
 }
 var failedFeed = (refusal2) => {
   const encoded2 = { json: JSON.stringify(refusal2) };
-  return { answer: () => encoded2, failure: encoded2.json };
+  return { answer: () => encoded2 };
 };
 function covers(prior, offered) {
   if (prior.json !== offered.json) return false;
@@ -113210,8 +113235,7 @@ function feedOf(frame2) {
     answer(lane) {
       const json2 = answers[lane];
       return json2 === void 0 ? null : { json: json2, displayedEvents };
-    },
-    failure: null
+    }
   };
 }
 var FrameFeeds = class {
@@ -115510,13 +115534,11 @@ function linkTailOf(key) {
 }
 function linkTailFrom(key) {
   let derived3;
-  return () => {
-    const read3 = key();
-    if (read3.kind === "failed") return read3;
-    if (derived3?.key !== read3.value)
-      derived3 = { key: read3.value, tail: linkTailOf(read3.value) };
-    return { kind: "ok", value: derived3.tail };
+  const tailOf = (read3) => {
+    if (derived3?.key !== read3) derived3 = { key: read3, tail: linkTailOf(read3) };
+    return derived3.tail;
   };
+  return () => mapAsked(key(), tailOf);
 }
 function linkKeyFile(dir) {
   return import_node_path21.default.join(dir, "link.key");
@@ -115854,44 +115876,22 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
   });
 }
 
-// src/daemon/foundations/run-authorization.ts
+// src/daemon/foundations/run-act.ts
 init_globals();
 function decodeRun(pending2) {
   const { evaluated: evaluated2, ...request2 } = pending2;
   const { action: action2 } = request2;
-  let drawn;
-  try {
-    drawn = JSON.parse(evaluated2);
-  } catch {
-    return {
-      kind: "failed",
-      reason: `run ${action2}: what the link carries is not JSON`
-    };
-  }
-  if (drawn === null || typeof drawn !== "object" || !("run" in drawn) || !("env" in drawn) || !Array.isArray(drawn.run) || drawn.env === null || typeof drawn.env !== "object" || Array.isArray(drawn.env)) {
-    return {
-      kind: "failed",
-      reason: `run ${action2}: malformed arguments or environment`
-    };
-  }
-  const argv2 = drawn.run;
-  const env2 = Object.entries(drawn.env);
-  const stringPair = (item2) => typeof item2[1] === "string";
-  if (!argv2.every((arg) => typeof arg === "string") || !env2.every(stringPair))
-    return {
-      kind: "failed",
-      reason: `run ${action2}: malformed arguments or environment`
-    };
-  const [program2, ...args] = argv2;
-  if (program2 === void 0 || program2 === "")
-    return {
-      kind: "failed",
-      reason: `run ${action2}: the program evaluated to nothing`
-    };
-  return {
-    kind: "ok",
-    value: { ...request2, program: program2, args, env: Object.fromEntries(env2) }
-  };
+  const read3 = parseEvaluatedRun(evaluated2);
+  if (read3.kind === "failed")
+    return { kind: "failed", reason: `run ${action2}: ${read3.reason}` };
+  const {
+    run: [program2, ...args],
+    env: env2
+  } = read3.value;
+  return program2 === void 0 || program2 === "" ? {
+    kind: "failed",
+    reason: `run ${action2}: the program evaluated to nothing`
+  } : { kind: "ok", value: { ...request2, program: program2, args, env: env2 } };
 }
 
 // src/daemon/renderer-wake.ts

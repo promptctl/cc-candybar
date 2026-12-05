@@ -4,15 +4,22 @@
     {
       "version": "pr-1033",
       "ref": "refs/pull/1033/merge",
-      "sha": "14e175fe61a3750366eb12539580e4830a6e288c",
-      "timestamp": "2026-12-05T14:32:56.877Z",
+      "sha": "1a2ef19819d74f1ee95af65124ac417ac0fe08bf",
+      "timestamp": "2026-12-05T14:43:15.935Z",
       "commits": [
         {
-          "sha": "14e175fe61a3750366eb12539580e4830a6e288c",
+          "sha": "1a2ef19819d74f1ee95af65124ac417ac0fe08bf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T14:31:49Z",
-          "message": "Merge 0ed161ffdbb3995476a7a9cffb8fa6419ac37eb1 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+          "timestamp": "2026-12-05T14:42:10Z",
+          "message": "Merge 640f0ac681262269328d77000b54698891664935 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+        },
+        {
+          "sha": "640f0ac681262269328d77000b54698891664935",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T07:41:59-07:00",
+          "message": "fix(renderer-wire): a run click runs any run its view delivered; answers are placed once\n\nA run click on a frame the bar's next draw replaced still runs what that\nframe drew: each surface keeps the recent runs its view delivered, and a\nconfig reload, which replaces the view, retires them, so an edited run's\nold links run nothing. A click on a session another renderer now serves\nreaches that renderer, which drew no such run, and is refused.\n\nThe renderer places a frame's links once and encodes the placed frame for\neach lane that is sent it, through one walk over a frame's runs that the\nclick mode shares. A feed draw keeps the statusline frame it compares by\ninstead of a nullable handoff.\n\nThe run act's evaluation is parsed beside the type the draw writes it\nfrom, in a module named for what it does. Asked answers project through\none pair of combinators. Dead fields go: a framed reply's sent value and\nan encoded feed's failure. Tests decode a client's text through one helper.\n"
         },
         {
           "sha": "0ed161ffdbb3995476a7a9cffb8fa6419ac37eb1",
