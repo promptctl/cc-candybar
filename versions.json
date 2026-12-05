@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1034",
-      "ref": "refs/pull/1034/merge",
-      "sha": "12a53e4022f80773a6227b959e9eb8f4de759618",
-      "timestamp": "2026-12-05T21:29:29.739Z",
-      "commits": [
-        {
-          "sha": "12a53e4022f80773a6227b959e9eb8f4de759618",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T14:28:17-07:00",
-          "message": "Merge 3344febaecb49c0042f8a1a92088e0e35be22427 into da2193e459c7087250246ee1ba86fca0bac408a2\n"
-        },
-        {
-          "sha": "3344febaecb49c0042f8a1a92088e0e35be22427",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T14:28:05-07:00",
-          "message": "fix(renderer-wire): revert \"the renderer writes every byte of its answers, and a click is a token check\" (#1033)\n\nThis reverts commit 313a79821e1d6bf6ec66e0dc29a6033f3155e03a.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "da2193e459c7087250246ee1ba86fca0bac408a2",
-      "timestamp": "2026-12-05T16:15:01.812Z",
+      "sha": "85ab7c8d5856007b7e03fb89e99da13d7c9cfbfc",
+      "timestamp": "2026-12-05T21:32:57.638Z",
       "commits": [
         {
-          "sha": "da2193e459c7087250246ee1ba86fca0bac408a2",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-05T16:13:50Z",
-          "message": "chore(release): set `package.json` to 1.255.0\n\n## [1.255.0](https://github.com/promptctl/cc-candybar/compare/v1.254.0...v1.255.0) (2026-12-05)\n\n### Features\n\n* **renderer-wire:** the renderer writes every byte of its answers, and a click is a token check ([#1033](https://github.com/promptctl/cc-candybar/issues/1033)) ([313a798](https://github.com/promptctl/cc-candybar/commit/313a79821e1d6bf6ec66e0dc29a6033f3155e03a))\n"
+          "sha": "85ab7c8d5856007b7e03fb89e99da13d7c9cfbfc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T14:31:43-07:00",
+          "message": "fix(renderer-wire): revert #1033, the renderer writes every byte and a click is a token check (#1034)\n\nfix(renderer-wire): revert \"the renderer writes every byte of its answers, and a click is a token check\" (#1033)\n\nThis reverts commit 313a79821e1d6bf6ec66e0dc29a6033f3155e03a.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
         }
       ]
     },
