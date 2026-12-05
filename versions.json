@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "85ab7c8d5856007b7e03fb89e99da13d7c9cfbfc",
-      "timestamp": "2026-12-05T21:32:57.638Z",
+      "sha": "d80a494987e7fce85ebe1544d79c29912e374e6e",
+      "timestamp": "2026-12-05T21:37:50.204Z",
       "commits": [
         {
-          "sha": "85ab7c8d5856007b7e03fb89e99da13d7c9cfbfc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T14:31:43-07:00",
-          "message": "fix(renderer-wire): revert #1033, the renderer writes every byte and a click is a token check (#1034)\n\nfix(renderer-wire): revert \"the renderer writes every byte of its answers, and a click is a token check\" (#1033)\n\nThis reverts commit 313a79821e1d6bf6ec66e0dc29a6033f3155e03a.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
+          "sha": "d80a494987e7fce85ebe1544d79c29912e374e6e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-05T21:36:35Z",
+          "message": "chore(release): set `package.json` to 1.255.1\n\n## [1.255.1](https://github.com/promptctl/cc-candybar/compare/v1.255.0...v1.255.1) (2026-12-05)\n\n### Bug Fixes\n\n* **renderer-wire:** revert [#1033](https://github.com/promptctl/cc-candybar/issues/1033), the renderer writes every byte and a click is a token check ([#1034](https://github.com/promptctl/cc-candybar/issues/1034)) ([85ab7c8](https://github.com/promptctl/cc-candybar/commit/85ab7c8d5856007b7e03fb89e99da13d7c9cfbfc))\n"
         }
       ]
     },
