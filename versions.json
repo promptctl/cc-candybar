@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1032",
+      "ref": "refs/pull/1032/merge",
+      "sha": "a0195bbbb01cfef94735d7762d5c94152b98c5e5",
+      "timestamp": "2026-12-05T08:35:14.528Z",
+      "commits": [
+        {
+          "sha": "a0195bbbb01cfef94735d7762d5c94152b98c5e5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T01:34:05-07:00",
+          "message": "Merge 657e6ac259f1bdc43fdc10ef50e2bd2adca0d603 into fdae18c9c67a221649b13ad7926154698c06b8db\n"
+        },
+        {
+          "sha": "657e6ac259f1bdc43fdc10ef50e2bd2adca0d603",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T01:33:44-07:00",
+          "message": "feat(renderer-wire): name each item a build has no form for, and go on\n\nA renderer from another worktree attaches to the one daemon with no\nversion to match, so either side can meet an item the other's build\nadded. The parse now reads it as an unknown form that carries its name,\nand each consumer refuses that item by name and lets the rest of its\nmessage through:\n\n- an effect of an unknown kind is settled refused, naming the kind;\n- a source of an unknown kind is read for nothing and shows as a\n  warning on its session's bar, naming the kind;\n- a boot field the renderer has no field for shows as a warning on\n  every bar it draws, and replay refuses such a recording;\n- a diagnostic at an unknown level is logged at warn, naming the level;\n- a recording refuses an answer holding any unknown item.\n\nThe generator enforces the rule: a union holds at most one unknown form,\nevery known member has a literal tag, and a growing record has no index\nsignature.\n\nA renderer's fault on an input whose failure no other turn carries (a\nworld state, a retire, the viewers, an effect's settlement, a config\nre-read after a move) now reaches every bar as an error, where before it\nreached only the log. A config turn's failure stays the asking turn's,\nand a run of failed dues stays the wake's to say.\n"
+        },
+        {
+          "sha": "d9e21c6fcaeb319ae354fa2c6dd9284c09fca38a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T01:32:08-07:00",
+          "message": "test(daemon-memory): grow a class of the test's own between heap snapshots\n\nThe heap-analysis scripts' tests looked for the object Node allocates for a pending fs/promises read, a class Node 26 no longer makes (it holds a ReadFileJob), and needed the reads still in flight two event-loop turns later. What grows between the snapshots is now a class the test defines, held from a global, so the scripts are checked the same way on every supported Node.\n"
+        },
+        {
+          "sha": "fb6507bf7b1c089ee238a5128228572f4656d561",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T00:40:48-07:00",
+          "message": "feat(renderer-wire): parse every line from the wire types, with no version to match\n\nA renderer from any worktree attaches to the shared daemon: each side reads what the other sends through a parse generated from the wire types, and refuses what it cannot read by path. The wire version, the recording version and replay's per-version patches are gone. Replay reports a turn this build cannot read and goes on, naming where without the recording's data. Claude Code's hook data crosses as open JSON past its checked core, and the renderer reads the sections it draws.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "fdae18c9c67a221649b13ad7926154698c06b8db",
