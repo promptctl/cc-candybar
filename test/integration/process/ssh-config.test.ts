@@ -6,8 +6,9 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
+import { linkKeyId } from "../../../src/click/link-signer";
 import { daemonArgs } from "../../../src/daemon/acquire";
-import { linkKeyFile, linkKeyFromFile, linkKeyId } from "../../../src/daemon/link-key";
+import { linkKeyFile, linkKeyFromFile } from "../../../src/daemon/link-key";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,

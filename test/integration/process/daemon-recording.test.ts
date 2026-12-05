@@ -8,13 +8,10 @@ import { decodeFromCompressedBase64 } from "hdr-histogram-js";
 import { linksOf } from "../../../src/click/read";
 import { parseJson5Syntax } from "../../../src/config/loader/diagnostics";
 import { daemonArgs } from "../../../src/daemon/acquire";
-import { decodeAnsi } from "@promptctl/rich-js";
-import type { Lane } from "../../../src/config/lanes";
-import { textOf } from "../../../src/render/frame";
+import { textOf, type WireFrame } from "../../../src/render/frame";
 import type { RecordingEntry } from "../../../src/renderer-interface/recording";
 import { replayRecording } from "../../../src/renderer/replay";
 import { click, frameRequest, observePane, renderBody } from "../../helpers/daemon-e2e";
-import { responseOf } from "../../helpers/reply-json";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
@@ -28,24 +25,12 @@ const ENV_NAME = "CCB_RECORDING_TEST_VALUE";
 const ENV_VALUE = "only-the-live-bar-may-see-this";
 const LOCALIZED = "50.000 03:30 -0400 03:00 -0500";
 
-// Each answer `replay --frames` exports, as its client was sent it: a reply by
-// the surface it was presented to, a pushed frame by its lane.
-type Replayed = { readonly session: string; readonly answer: string } & (
-  | { readonly surface: "statusline" }
-  | { readonly lane: Lane }
-);
-
-function replayedFrames(stdout: string): readonly Replayed[] {
+function replayedFrames(stdout: string): readonly {
+  readonly session: string;
+  readonly surface: "statusline" | "bar";
+  readonly frame: WireFrame;
+}[] {
   return stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
-}
-
-// The text an answer shows its client: the rows of a frame this suite's
-// requests ask for, or the ANSI a lane is pushed.
-function shownBy({ answer }: Replayed): string {
-  const resp = responseOf({ answer });
-  if (resp.ok && "frame" in resp) return textOf(resp.frame);
-  if (resp.ok && "output" in resp) return decodeAnsi(resp.output).plain;
-  throw new Error(`the replay exported an answer that draws nothing: ${answer}`);
 }
 
 test("the running host records two independent renderer sessions for offline replay", async () => {
@@ -140,7 +125,7 @@ test("the running host records two independent renderer sessions for offline rep
   try {
     const phase = (name: string) => pane.waitFor(
       (line) => line.includes("padding=2") && line.includes(name) && line.includes("saved-by-click"),
-      `the pane phase ${name} showing the clicks' config and state changes`,
+      `the pane phase ${name} showing the signed clicks' config and state changes`,
     );
     await phase("phase-a");
     await phase("phase-b");
@@ -192,19 +177,18 @@ test("the running host records two independent renderer sessions for offline rep
   });
   const primaryReplay = await replay(mainCapture, alternate);
   const shutdownReplay = await replay(shutdownCapture, alternate);
-  expect(replayedFrames(shutdownReplay.stdout).map(shownBy).some((text) => text.includes("reloaded-source"))).toBe(true);
+  expect(replayedFrames(shutdownReplay.stdout).some(({ frame }) => textOf(frame).includes("reloaded-source"))).toBe(true);
   const primaryFrames = replayedFrames(primaryReplay.stdout);
   expect(new Set(primaryFrames.map(({ session }) => session))).toEqual(new Set([primarySession]));
-  expect(primaryFrames.map(shownBy).some((text) => text.includes("recorded-source padding=1"))).toBe(true);
-  expect(primaryFrames.map(shownBy).some((text) => text.includes(LOCALIZED))).toBe(true);
+  expect(primaryFrames.some(({ frame }) => textOf(frame).includes("recorded-source padding=1"))).toBe(true);
+  expect(primaryFrames.some(({ frame }) => textOf(frame).includes(LOCALIZED))).toBe(true);
   const namedReplay = await replay(namedCapture, BUNDLE);
   const frames = replayedFrames(namedReplay.stdout);
   expect(new Set(frames.map(({ session }) => session))).toEqual(new Set([namedSession]));
-  const replies = frames.filter((replayed) => "surface" in replayed).map(shownBy);
-  expect(replies.some((text) => text.includes("recorded-source padding=1"))).toBe(true);
-  expect(replies.some((text) => text.includes(LOCALIZED))).toBe(true);
-  const panes = frames.filter((replayed) => "lane" in replayed && replayed.lane === "pane").map(shownBy);
-  expect(panes).toEqual(expect.arrayContaining([
+  expect(frames.some(({ surface, frame }) => surface === "statusline" && textOf(frame).includes("recorded-source padding=1"))).toBe(true);
+  expect(frames.some(({ surface, frame }) => surface === "statusline" && textOf(frame).includes(LOCALIZED))).toBe(true);
+  const bars = frames.filter(({ surface }) => surface === "bar").map(({ frame }) => textOf(frame));
+  expect(bars).toEqual(expect.arrayContaining([
     expect.stringContaining("recorded-source padding=2 WIDER phase-a saved-by-click"),
     expect.stringContaining("recorded-source padding=2 WIDER phase-b saved-by-click"),
     expect.stringContaining("reloaded-source"),

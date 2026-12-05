@@ -23,7 +23,7 @@ import { loggedWhen } from "../helpers/logged-lines";
 import { effectsOf } from "../helpers/click";
 import { eventually } from "../helpers/test-end";
 import { untilWritten } from "../helpers/reload-signal";
-import { VERB_RUN, type Launch } from "../../src/click/wire";
+import { VERB_RUN, type EvaluatedRun } from "../../src/click/wire";
 
 jest.setTimeout(30_000);
 
@@ -196,10 +196,10 @@ describe("another program's plugin, as such a program ships it, on a daemon", ()
       : [];
 
   // The link the bar drew for a move, read off its frame.
-  const moveLink = (rendered: Frame, action: string): { url: string; drawn: Launch } => {
+  const moveLink = (rendered: Frame, action: string): { url: string; drawn: EvaluatedRun } => {
     for (const url of linkUrls(rendered)) {
       const run = effectsOf(url).find((e) => e.verb === VERB_RUN && e.args[1] === action);
-      if (run !== undefined) return { url, drawn: JSON.parse(run.args[3]!) as Launch };
+      if (run !== undefined) return { url, drawn: JSON.parse(run.args[2]!) as EvaluatedRun };
     }
     throw new Error(`no ${action} link in ${JSON.stringify(rendered)}`);
   };
@@ -239,8 +239,7 @@ describe("another program's plugin, as such a program ships it, on a daemon", ()
       const before = calls().length;
       const { url, drawn } = moveLink(await renderRaw(), `plugins.gauge.${action}`);
       expect(drawn).toEqual({
-        program,
-        args,
+        run: [program, ...args],
         env: { GAUGE_HOME: gaugeHome },
       });
 

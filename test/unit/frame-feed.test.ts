@@ -16,16 +16,10 @@ import {
   type Subscriber,
 } from "../../src/daemon/frame-feed";
 import type { Refusal } from "../../src/daemon/foundations/protocol";
-import { tailed } from "../helpers/link-tail";
-import {
-  answerOf,
-  LANE_NAMES,
-  LANES,
-  type Lane,
-  type LaneSwitches,
-} from "../../src/config/lanes";
-import type { Frame, WireFrame } from "../../src/render/frame";
-import { encodedAnswer, placedFrame } from "../../src/render/answer";
+import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
+import { TEST_SIGNER } from "../helpers/link-signer";
+import type { Lane, LaneSwitches } from "../../src/config/lanes";
+import type { WireFrame } from "../../src/render/frame";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
 import { actionTarget } from "../../src/render/drawn-link";
 import { Feeds } from "../../src/renderer/feeds";
@@ -35,11 +29,12 @@ import type {
   PushedFrame,
   Viewers,
 } from "../../src/renderer-interface/interface";
-import { followingOf } from "../../src/renderer-interface/interface";
 import {
-  sessionIdOf,
-  type SessionId,
-} from "../../src/daemon/foundations/session-id";
+  MAIN_RENDERER,
+  rendererNameOf,
+} from "../../src/daemon/foundations/renderer-name";
+import { followingOf } from "../../src/renderer-interface/interface";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { newestWins } from "../../src/utils/newest-wins";
 import type { DaemonEvent } from "../../src/utils/event-hold";
 
@@ -54,7 +49,9 @@ interface Req {
 
 // Feeds over a renderer the case answers: every delivery waits in `owed`
 // until the case lets its slot come (`slot`), and reads the viewers then.
-function rig() {
+function rig(
+  publishFrame: FeedDeps<Req>["publishFrame"] = publishingFrames(TEST_SIGNER),
+) {
   const hidden = new Set<string>();
   const handed: Viewers[] = [];
   const owed: Array<{
@@ -66,6 +63,7 @@ function rig() {
   const acknowledged: DaemonEvent[] = [];
   const watching: [string, boolean][] = [];
   const deps: FeedDeps<Req> = {
+    publishFrame,
     acknowledgeDisplayed: (events) => void acknowledged.push(...events),
     requestChanged: () => {},
     shown: (req) => !hidden.has(req.pane),
@@ -78,8 +76,8 @@ function rig() {
   };
   const feeds = new FrameFeeds<Req>(deps);
   const settled: [PushedFrame, boolean][] = [];
-  const took = (frames: readonly PushedFrame[]) =>
-    feeds.took(frames, (pushed, delivered) =>
+  const took = (frames: readonly PushedFrame[], renderer = MAIN_RENDERER) =>
+    feeds.took(renderer, frames, (pushed, delivered) =>
       settled.push([pushed, delivered]),
     );
   // The next delivery's slot comes: it reads the viewers and the turn ends
@@ -151,33 +149,13 @@ function deferredSubscriber(lane: Lane) {
   };
 }
 
-const body = (text: string, nextChange = Infinity): Frame => ({
+const body = (text: string): WireFrame => ({
   depth: "none",
   rows: [{ kind: "diagnostic", runs: [{ text }] }],
-  nextChange,
+  nextChange: null,
   motion: "still",
   pending: [],
 });
-
-// Each lane's answer to a draw, as the renderer encodes it for `session`: the
-// lane's encoding of the bar, or of what the statusline shows instead.
-const answersOf = (
-  session: SessionId,
-  bar: Frame,
-  statusline: Frame,
-  lanes: Iterable<Lane> = LANE_NAMES,
-): Partial<Record<Lane, string>> =>
-  Object.fromEntries(
-    [...lanes].map((lane) => [
-      lane,
-      encodedAnswer(
-        placedFrame(answerOf({ resp: bar, statusline }, lane), (href) =>
-          tailed(href, session),
-        ),
-        LANES[lane].encoding,
-      ),
-    ]),
-  );
 
 // What a lane is sent of a one-row frame: the pane lane's answer also holds
 // where a pointer can act on it, and the statusline lane's never does.
@@ -205,7 +183,8 @@ const frame = (
   frame: {
     kind: "drawn",
     receipt: receipt as EffectId,
-    answers: answersOf(session, body(bar), body(handoff ?? bar)),
+    bar: body(bar),
+    handoff: handoff === null ? null : body(handoff),
     displayedEvents,
   },
 });
@@ -214,27 +193,25 @@ const frame = (
 // slot and each render tick released by the case.
 function linkedFeeds() {
   const r = rig();
+  const renderer = rendererNameOf("worktree");
   const effect = { verb: VERB_COPY, args: ["captured value"] } as const;
-  const bar: Frame = {
-    ...body("copy"),
-    rows: [
-      {
-        kind: "diagnostic",
-        runs: [{ text: "copy", link: actionTarget([effect]) }],
-      },
-    ],
-  };
   let receipt = 0;
   const draws = new Feeds({
-    // [LAW:one-source-of-truth] The renderer answers the lanes that follow
-    // the session as it draws, and no other.
-    draw: (_session, _fps, _readings, following) => ({
+    draw: () => ({
       frame: {
         kind: "drawn",
         receipt: ++receipt as EffectId,
-        answers: answersOf(S, bar, bar, following),
-        bar,
-        statusline: bar,
+        bar: {
+          ...body("copy"),
+          nextChange: Infinity,
+          rows: [
+            {
+              kind: "diagnostic",
+              runs: [{ text: "copy", link: actionTarget([effect]) }],
+            },
+          ],
+        },
+        handoff: null,
       },
       evaluated: 1,
       cellBreaks: 0,
@@ -246,7 +223,10 @@ function linkedFeeds() {
   });
   return {
     ...r,
-    link: tailed(effectsUrl([effect]), S),
+    signed: TEST_SIGNER.signLink(effectsUrl([effect]), {
+      renderer,
+      session: S,
+    }),
     async deliver(tick: number) {
       await r.slot();
       draws.view(r.handed.at(-1)!, tick as Tick);
@@ -260,7 +240,7 @@ function linkedFeeds() {
           throw new Error("the feed fixture builds its own receipt");
         },
       );
-      r.took(frames);
+      r.took(frames, renderer);
       return frames;
     },
   };
@@ -533,14 +513,11 @@ describe("a subscriber", () => {
     const statusline = subscriber("statusline");
     feeds.subscribe(S, pane.sub);
     feeds.subscribe(S, statusline.sub);
+    const bar = body("answer");
     took([
       {
         session: S,
-        frame: {
-          kind: "drawn",
-          receipt: 1 as EffectId,
-          answers: answersOf(S, body("answer"), body("answer")),
-        },
+        frame: { kind: "drawn", receipt: 1 as EffectId, bar, handoff: null },
       },
     ]);
     took([
@@ -549,49 +526,13 @@ describe("a subscriber", () => {
         frame: {
           kind: "drawn",
           receipt: 2 as EffectId,
-          answers: answersOf(S, body("answer", 45), body("answer", 45)),
+          bar: { ...bar, nextChange: 45 },
+          handoff: null,
         },
       },
     ]);
     expect(pane.sent).toEqual([ansiAnswer("answer")]);
     expect(statusline.sent).toEqual([ansiAnswer("answer", "statusline")]);
-  });
-
-  // [LAW:single-enforcer] The renderer spells each lane's answer, and the
-  // host relays it unread: a shape no build of the host knows reaches the
-  // subscriber as the renderer wrote it.
-  test("is sent the renderer's answer for its lane byte for byte, whatever it holds", () => {
-    const { feeds, took, settled } = rig();
-    const pane = subscriber("pane");
-    feeds.subscribe(S, pane.sub);
-    const novel = JSON.stringify({ ok: true, novel: "shape", bytes: [1, 2, 3] });
-    const pushed: PushedFrame = {
-      session: S,
-      frame: { kind: "drawn", receipt: 1 as EffectId, answers: { pane: novel } },
-    };
-    took([pushed]);
-    expect(pane.sent).toEqual([novel]);
-    expect(settled).toEqual([[pushed, true]]);
-  });
-
-  test("of a lane the frame was drawn without is sent nothing, and the frame is declined, saying so", () => {
-    const { feeds, took, settled, logged } = rig();
-    const statusline = subscriber("statusline");
-    feeds.subscribe(S, statusline.sub);
-    const pushed: PushedFrame = {
-      session: S,
-      frame: {
-        kind: "drawn",
-        receipt: 1 as EffectId,
-        answers: { pane: ansiAnswer("r") },
-      },
-    };
-    took([pushed]);
-    expect(statusline.sent).toEqual([]);
-    expect(settled).toEqual([[pushed, false]]);
-    expect(logged).toContainEqual(
-      expect.stringMatching(/^info feed sid=.* declined lane=statusline no-answer$/),
-    );
   });
 
   test("a failed draw uses the same refusal bytes in both lanes", () => {
@@ -662,7 +603,7 @@ describe("a subscriber", () => {
 });
 
 describe("feed delivery", () => {
-  test("a hot viewer replacement receives the same bytes without another draw", async () => {
+  test("a hot viewer replacement receives the same signed bytes without another draw", async () => {
     const r = linkedFeeds();
     const old = subscriber("pane");
     const leave = r.feeds.subscribe(S, old.sub);
@@ -671,7 +612,7 @@ describe("feed delivery", () => {
     await r.deliver(0);
     const [first] = r.due(0);
     expect(old.sent).toHaveLength(1);
-    expect(old.sent[0]).toContain(r.link);
+    expect(old.sent[0]).toContain(r.signed);
     expect(r.settled).toEqual([[first, true]]);
 
     leave();
@@ -771,6 +712,24 @@ describe("feed delivery", () => {
     r.feeds.subscribe(S, subscriber("pane").sub);
     await r.deliver(0.2);
     expect(r.due(0.2)).toHaveLength(1);
+  });
+
+  test("the confirmed bytes are published for the renderer and session that drew them", () => {
+    const publish = publishingFrames(TEST_SIGNER);
+    const routes: Parameters<FeedDeps<Req>["publishFrame"]>[1][] = [];
+    const { feeds, took, settled } = rig((bar, source) => {
+      routes.push(source);
+      return publish(bar, source);
+    });
+    const worktree = rendererNameOf("worktree");
+    const pane = deferredSubscriber("pane");
+    feeds.subscribe(S, pane.sub);
+    const pushed = frame(S, "alternate", null);
+    took([pushed], worktree);
+    expect(routes).toEqual([{ renderer: worktree, session: S }]);
+    expect(settled).toEqual([]);
+    pane.finish(true);
+    expect(settled).toEqual([[pushed, true]]);
   });
 
   test("one fast subscriber settles the candidate without waiting for a slower one", () => {
@@ -926,6 +885,74 @@ describe("feed delivery", () => {
     expect(logged).toContainEqual(
       expect.stringContaining("send failed: Error: broken subscriber"),
     );
+  });
+
+  test("encoding failure sends refusal bytes and declines the draw while the next session still presents", () => {
+    const publish = publishingFrames(TEST_SIGNER);
+    let encodingFirst = true;
+    const { feeds, took, settled, logged } = rig((body) => {
+      if (encodingFirst) {
+        encodingFirst = false;
+        throw new Error("encoding broke");
+      }
+      return publish(body);
+    });
+    const first = subscriber("pane");
+    const second = subscriber("pane");
+    feeds.subscribe(S, first.sub);
+    feeds.subscribe(T, second.sub);
+    const failed = frame(S, "bad", null);
+    const drawn = frame(T, "good", null);
+
+    took([failed, drawn]);
+    expect(JSON.parse(first.sent[0]!)).toMatchObject({
+      ok: false,
+      code: "RENDER_FAILED",
+    });
+    expect(second.sent).toEqual([ansiAnswer("good")]);
+    expect(settled).toEqual([
+      [failed, false],
+      [drawn, true],
+    ]);
+    expect(logged).toContainEqual(expect.stringContaining("encoding broke"));
+  });
+
+  // The pane's answer is built when a pane is first offered it, which is in
+  // the turn that drew the frame: a failure there is that frame's, and the
+  // next session still presents.
+  test("a failure building the pane's answer is the frame's, and the next session still presents", () => {
+    const publish = publishingFrames(TEST_SIGNER);
+    let first = true;
+    // The first body published is the bar of the first frame: the statusline's
+    // answer is of its handoff and never reads it.
+    const { feeds, took, settled } = rig((body, source) => {
+      const published = publish(body, source);
+      if (!first) return published;
+      first = false;
+      return {
+        ...published,
+        get rows(): never {
+          throw new Error("the bar would not encode");
+        },
+      };
+    });
+    const bad = subscriber("pane");
+    const good = subscriber("pane");
+    feeds.subscribe(S, bad.sub);
+    feeds.subscribe(T, good.sub);
+    const failed = frame(S, "bad");
+    const drawn = frame(T, "good");
+
+    took([failed, drawn]);
+    expect(JSON.parse(bad.sent[0]!)).toMatchObject({
+      ok: false,
+      code: "RENDER_FAILED",
+    });
+    expect(good.sent).toHaveLength(1);
+    expect(settled).toEqual([
+      [failed, false],
+      [drawn, true],
+    ]);
   });
 });
 
@@ -1179,9 +1206,9 @@ test("a pane write confirmed while its lane's refusal is flushing still answers 
 
 describe("each lane's answer", () => {
   // [LAW:behavior-not-structure] What each kind of reader is sent of one draw:
-  // a page the Frame's runs, each carrying its link; a hit-testing
+  // a page the Frame's runs, each carrying its signed link; a hit-testing
   // terminal the ANSI with where a pointer acts; a terminal the ANSI alone.
-  test("is the frame its lane's encoding names, and every lane shows the same link", async () => {
+  test("is the frame its lane's encoding names, and every lane shows the same signed link", async () => {
     const r = linkedFeeds();
     const window = subscriber("window");
     const pane = subscriber("pane");
@@ -1203,12 +1230,12 @@ describe("each lane's answer", () => {
     expect(sent).not.toHaveProperty("output");
     expect(sent!.frame!.rows[0]!.runs[0]).toMatchObject({
       text: "copy",
-      link: r.link,
+      link: r.signed,
     });
     expect(JSON.parse(pane.sent[0]!)).toMatchObject({
       ok: true,
-      output: expect.stringContaining(r.link),
-      hits: [[expect.objectContaining({ links: { left: r.link } })]],
+      output: expect.stringContaining(r.signed),
+      hits: [[expect.objectContaining({ links: { left: r.signed } })]],
     });
     expect(statusline.sent).toEqual(pane.sent.map(withoutHits));
   });

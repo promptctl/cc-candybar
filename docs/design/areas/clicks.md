@@ -53,7 +53,7 @@ The `{{ link }}` refusal makes `examples/demo-actions.json5` migrate, along with
 
 ### One grammar
 
-Removal candidates, since each leaves one URL form: direct verb URLs and bare `cc-candybar://<value>` copy, which `wire.ts` keeps because a `{{ link }}` can write them and the renderer ends what it writes with the daemon's tail. Removing them waits on the `{{ link }}` refusal above, and takes the click bench's link, a direct one so that the renderer it reaches refuses its unknown verb as it reads the link.
+Removal candidates, since each leaves one URL form: direct verb URLs and bare `cc-candybar://<value>` copy, which `wire.ts` keeps because a `{{ link }}` can write them and the publisher signs what it writes. Removing them waits on the `{{ link }}` refusal above, and takes the click bench's link, a direct one so that its unknown verb is refused before any renderer.
 
 ### tmux
 
@@ -61,9 +61,9 @@ The tmux status row carries no ranges, and nothing writes a click binding for it
 
 A tmux status row cannot draw a link with `#[link=…]`: tmux 3.8 drops a link of 256 bytes or more silently while its text still draws, `,` and `]` break the style, and `%` must be doubled. Raw OSC 8 in a status format does not work either: tmux 3.7b dropped the ESC bytes. Whether a plain click opens such a link with tmux `mouse on` was never tested.
 
-### Link tails
+### Signing
 
-A renderer ends each bar link with its daemon's token, and the host checks it on each click before a renderer sees the link (`src/click/link-tail.ts`).
+The host signs each bar link over its whole text and opens each click before a renderer sees it (`src/click/link-signer.ts`).
 
 The full survey is in [../inventory/frames.md](../inventory/frames.md).
 

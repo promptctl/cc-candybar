@@ -1,6 +1,6 @@
 // A render request answered through its renderer (src/daemon/statusline-
-// answer.ts): the host answers the client with the one answer presented for
-// the request, relayed unread, a turn that presents none or throws is a failure naming the
+// answer.ts): the host answers the client with the one frame presented for the
+// request, a turn that presents none or throws is a failure naming the
 // renderer, and every effect the turn returned is owed one `effect-done`. The
 // session's config reaches the renderer ahead of the request, with the world
 // state its collector read at the request's keys, and every output's
@@ -20,7 +20,7 @@ import {
   NO_TROUBLE,
 } from "../helpers/renderers";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
-import { renderFailedFrame } from "../../src/render/frame";
+import { renderFailedFrame, standIn } from "../../src/render/frame";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { rendererHost } from "../../src/daemon/renderer-host";
 import {
@@ -29,6 +29,11 @@ import {
 } from "../../src/daemon/statusline-answer";
 import type { Moved } from "../../src/daemon/collector";
 import type { Awaiting } from "../../src/facts/awaited";
+import {
+  publishingFrames,
+  type PublishFrame,
+} from "../../src/daemon/foundations/frame-publication";
+import { TEST_SIGNER } from "../helpers/link-signer";
 import type { RequestFacts } from "../../src/daemon/foundations/request-event";
 import { BadVerbArgs } from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
@@ -51,11 +56,6 @@ import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
 const SESSION = sessionIdOf("a-session");
 const REQUEST = 3 as RequestId;
 const FRAME = renderFailedFrame("the bar");
-// The renderer's answer for FRAME, in the request's encoding.
-const ANSWER = JSON.stringify({ ok: true, frame: FRAME });
-// What an answer's client reads of it.
-const said = ({ answer }: { readonly answer: string }): unknown =>
-  JSON.parse(answer);
 const CHECKED = checkRenderRequest(
   {
     v: PROTOCOL_VERSION,
@@ -114,9 +114,7 @@ const present = (id: number, request = REQUEST): Present => ({
   session: SESSION,
   surface: "statusline",
   request,
-  answer: { kind: "ok", value: ANSWER },
-  motion: FRAME.motion,
-  pending: FRAME.pending,
+  frame: FRAME,
   awaiting: { kind: "settled", seq: 1 },
   trouble: NO_TROUBLE,
 });
@@ -208,6 +206,8 @@ interface Meets {
   readonly gone?: () => boolean;
   // Where the request's directory sits in its repository.
   readonly locate?: Locate;
+  // What publishes the frame that answers it.
+  readonly publish?: PublishFrame;
   // Where a refusal no renderer shows is said, on every bar.
   readonly unheard?: (text: string) => void;
 }
@@ -243,6 +243,7 @@ async function answer(
       },
       { ...NO_ACTS, unheard: meets.unheard ?? NO_ACTS.unheard },
     ),
+    meets.publish ?? publishingFrames(TEST_SIGNER),
     {
       requested: (req) => {
         named.add(req.hookData.session_id);
@@ -273,13 +274,14 @@ const drained = async (): Promise<void> => {
 test("the request's present answers it, in the request's encoding, with each turn's time, and its settle is its effect-done", async () => {
   const { renderer, heard } = scripted(output([present(1)]));
   const { answered, facts } = await answer(renderer);
-  expect(answered.answer).toBe(ANSWER);
+  expect(answered.resp).toEqual({ ok: true, frame: FRAME });
   expect(facts.get("renderer")).toBe("main");
   // How long the renderer's own config and draw turns took, timed where
   // they ran.
   expect(facts.get("configured")).toMatch(/^\d+ms$/);
   expect(facts.get("drew")).toMatch(/^\d+ms$/);
   expect(facts.get("effects")).toBe("present:statusline");
+  expect(facts.has("encoded")).toBe(true);
   answered.settled(TAKEN);
   await drained();
   expect(heard).toEqual([
@@ -287,24 +289,13 @@ test("the request's present answers it, in the request's encoding, with each tur
   ]);
 });
 
-test("the client's sighting is the motion the present says its answer draws", async () => {
+test("the client's sighting is the presented frame's motion: a handoff line's, not the hidden bar's", async () => {
+  const handoff = standIn({ ...FRAME, motion: "moves" }, FRAME.rows);
   const { renderer } = scripted(
-    output([{ ...present(1), motion: "can-move" }], []),
+    output([{ ...present(1), frame: handoff }], []),
   );
   const { answered } = await answer(renderer);
   expect(answered.seen).toBe("can-move");
-});
-
-// [LAW:single-enforcer] The renderer spells its answer; the host has no type
-// for it and relays it as the renderer wrote it.
-test("a present's answer reaches its client byte for byte, whatever shape the renderer wrote", async () => {
-  const novel = JSON.stringify({ ok: true, novel: "shape", rows: [[1, 2]] });
-  const { renderer } = scripted(
-    output([{ ...present(1), answer: { kind: "ok", value: novel } }]),
-  );
-  const { answered } = await answer(renderer);
-  expect(answered.outcome).toEqual({ kind: "ok" });
-  expect(answered.answer).toBe(novel);
 });
 
 test("a present its client never took settles failed", async () => {
@@ -327,7 +318,7 @@ test("a turn that presents no frame for the request is a failure naming the rend
     output([present(1, 9 as RequestId)], []),
   );
   const { answered } = await answer(renderer);
-  expect(said(answered)).toMatchObject({
+  expect(answered.resp).toMatchObject({
     ok: false,
     code: "RENDER_FAILED",
     error: `renderer main: presented no statusline frame for request ${REQUEST}`,
@@ -347,7 +338,7 @@ test("a turn that presents no frame for the request is a failure naming the rend
 test("a second frame for the request is refused, and the first answers it", async () => {
   const { renderer, heard } = scripted(output([present(1), present(2)], []));
   const { answered } = await answer(renderer);
-  expect(answered.answer).toBe(ANSWER);
+  expect(answered.resp).toEqual({ ok: true, frame: FRAME });
   await drained();
   expect(heard).toMatchObject([
     {
@@ -367,7 +358,7 @@ test("a present for another session cannot publish its frame", async () => {
   const { renderer, heard } = scripted(output([other]));
   const { answered } = await answer(renderer);
 
-  expect(said(answered)).toMatchObject({ ok: false, code: "RENDER_FAILED" });
+  expect(answered.resp).toMatchObject({ ok: false, code: "RENDER_FAILED" });
   await drained();
   expect(heard).toContainEqual({
     kind: "effect-done",
@@ -391,7 +382,7 @@ test("a context turn's effects are refused, each owed its effect-done and said o
   const { answered, facts } = await answer(renderer, [], [], undefined, {
     unheard: (text) => void unheard.push(text),
   });
-  expect(answered.answer).toBe(ANSWER);
+  expect(answered.resp).toEqual({ ok: true, frame: FRAME });
   expect(facts.get("effects")).toBe("present:statusline");
   await drained();
   expect(heard).toMatchObject([
@@ -407,7 +398,7 @@ test("a context turn's effects are refused, each owed its effect-done and said o
 test("a turn that throws is a failure naming the renderer, with what it learned on the request's event", async () => {
   const { renderer } = scripted(threwWith([["lanes", "-"]], "the draw broke"));
   const { answered, facts } = await answer(renderer);
-  expect(said(answered)).toMatchObject({
+  expect(answered.resp).toMatchObject({
     ok: false,
     code: "RENDER_FAILED",
     error: "renderer main: the draw broke",
@@ -428,7 +419,7 @@ test("a render turn that throws a bad argument is still the daemon's failure, as
     record: [],
   });
   const { answered } = await answer(renderer);
-  expect(said(answered)).toMatchObject({ code: "RENDER_FAILED" });
+  expect(answered.resp).toMatchObject({ code: "RENDER_FAILED" });
   expect(answered.outcome).toMatchObject({
     kind: "threw",
     message: "no such row",
@@ -638,7 +629,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
     const { answered, facts } = await answer(renderer, [], [], undefined, {
       waitEndsAt: 5000,
     });
-    expect(answered.answer).toBe(ANSWER);
+    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
     expect(requests).toHaveLength(1);
     expect(facts.get("ended")).toBe("settled");
     expect(facts.get("draws")).toBe("1");
@@ -658,7 +649,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       },
       waitEndsAt: 5000,
     });
-    expect(answered.answer).toBe(ANSWER);
+    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
     expect(requests).toHaveLength(2);
     // It waited past the world state the draw read.
     expect(waits).toEqual([1]);
@@ -680,7 +671,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
     while (CLOCK.pending() === 0) await drained();
     CLOCK.advance(5000);
     const { answered, facts } = await answering;
-    expect(answered.answer).toBe(ANSWER);
+    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
     expect(requests).toHaveLength(1);
     expect(facts.get("ended")).toBe("deadline");
   });
@@ -693,7 +684,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       },
       waitEndsAt: 0,
     });
-    expect(answered.answer).toBe(ANSWER);
+    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
     expect(requests).toHaveLength(1);
     expect(facts.get("ended")).toBe("deadline");
   });
@@ -715,7 +706,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       },
       waitEndsAt: 5000,
     });
-    expect(answered.answer).toBe(ANSWER);
+    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
     expect(requests).toHaveLength(1);
     expect(facts.get("ended")).toBe("stalled");
     expect(facts.get("cause")).toBe("the owners could not be read");
@@ -730,7 +721,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       moved: async () => ({ kind: "moved" }),
       waitEndsAt: 5000,
     });
-    expect(answered.answer).toBe(ANSWER);
+    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
     expect(requests).toHaveLength(2);
     expect(facts.get("ended")).toBe("stale");
     expect(facts.get("cause")).toMatch(/world state 1 again/);
@@ -796,7 +787,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       moved: async () => ({ kind: "gone" }),
       waitEndsAt: 5000,
     });
-    expect(answered.answer).toBe(ANSWER);
+    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
     expect(facts.get("ended")).toBe("gone");
   });
 
@@ -808,7 +799,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       },
       waitEndsAt: 5000,
     });
-    expect(said(answered)).toMatchObject({ ok: false });
+    expect(answered.resp).toMatchObject({ ok: false });
     expect(requests).toHaveLength(1);
     expect(facts.get("ended")).toBe("threw");
   });
@@ -825,7 +816,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       waitEndsAt: 5000,
     });
     expect(facts.get("ended")).toBe("threw");
-    expect(said(answered)).toMatchObject({
+    expect(answered.resp).toMatchObject({
       ok: false,
       error: expect.stringContaining("template exploded"),
     });
@@ -849,7 +840,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
     expect(answered.outcome.kind).toBe("closing");
     expect(contexts).toHaveLength(1);
     expect(requests).toHaveLength(1);
-    expect(said(answered)).toMatchObject({
+    expect(answered.resp).toMatchObject({
       ok: false,
       error: expect.stringContaining("the daemon closed"),
     });
@@ -869,7 +860,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
     });
     expect(contexts).toHaveLength(0);
     expect(requests).toHaveLength(0);
-    expect(said(answered)).toMatchObject({
+    expect(answered.resp).toMatchObject({
       ok: false,
       error: expect.stringContaining("the daemon closed"),
     });
@@ -907,6 +898,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
     );
     const answering = answerStatusline(
       host,
+      publishingFrames(TEST_SIGNER),
       {
         requested: () => WORLD,
         referenceSession: () => () => {},
@@ -963,7 +955,7 @@ describe("what an answer says its event is judged by", () => {
 
   test("a settled draw that drew a value pending is not clean", async () => {
     const { renderer } = scripted(
-      output([{ ...present(1), pending: ["git.branch"] }]),
+      output([{ ...present(1), frame: { ...FRAME, pending: ["git.branch"] } }]),
     );
     const { answered } = await answer(renderer);
     expect(answered.clean).toBe(false);
@@ -1019,35 +1011,6 @@ describe("what an answer says its event is judged by", () => {
     ]);
   });
 
-  test("a frame that could not be encoded fails its request, states what it met, and is refused", async () => {
-    const why = "no bar link can be drawn: the link key is unreadable";
-    const { renderer, heard } = scripted(
-      output([
-        {
-          ...present(1),
-          answer: { kind: "failed", reason: why },
-          trouble: TROUBLE,
-        },
-      ]),
-    );
-    const { answered } = await answer(renderer);
-    expect(answered.outcome).toMatchObject({ kind: "threw" });
-    expect(said(answered)).toMatchObject({
-      ok: false,
-      code: "RENDER_FAILED",
-      error: `renderer main: ${why}`,
-    });
-    expect(answered.stated).toEqual({
-      session: SESSION,
-      checkoutError: null,
-      trouble: TROUBLE,
-    });
-    await drained();
-    expect(heard).toMatchObject([
-      { kind: "effect-done", of: 1, outcome: { kind: "failed" } },
-    ]);
-  });
-
   test("a client that leaves while its draw waited states what the frame it drew met", async () => {
     let left = false;
     const { renderer } = scripted(
@@ -1082,6 +1045,17 @@ describe("what an answer says its event is judged by", () => {
       closing: closing.signal,
     });
     expect(answered.outcome.kind).toBe("closing");
+    expect(answered.stated).toMatchObject({ trouble: TROUBLE });
+  });
+
+  test("a frame that could not be encoded states what it met", async () => {
+    const { renderer } = scripted(output([{ ...present(1), trouble: TROUBLE }]));
+    const { answered } = await answer(renderer, [], [], undefined, {
+      publish: () => {
+        throw new Error("the frame would not publish");
+      },
+    });
+    expect(answered.outcome).toMatchObject({ kind: "threw" });
     expect(answered.stated).toMatchObject({ trouble: TROUBLE });
   });
 

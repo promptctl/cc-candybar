@@ -34,11 +34,7 @@ import {
   noteFacts,
   type RequestFacts,
 } from "../daemon/foundations/request-event.js";
-import { clickTurn, readClick } from "./click.js";
-import type { AdmittedClick } from "../click/wire.js";
-import { encodedAnswer, placedFrame } from "../render/answer.js";
-import { tailedLink } from "../click/link-tail.js";
-import type { Asked } from "../utils/outcome.js";
+import { clickTurn } from "./click.js";
 import {
   verbsOver,
   type DaemonVerbContext,
@@ -324,33 +320,13 @@ export function mainRenderer(
           answerRequest(parts, current, event.context.hints, record);
         // Its answer opened the session's view, so it waits for none.
         opening.delete(current.hookData.session_id);
-        // [LAW:no-silent-failure] A frame no encoder can write is presented
-        // all the same, saying why, so the request fails stating what the
-        // frame met, and its delivery is settled by its refusal.
-        let answer: Asked<string>;
-        try {
-          answer = {
-            kind: "ok",
-            value: encodedAnswer(
-              placedFrame(
-                frame,
-                parts.tailed(event.context.hookData.session_id),
-              ),
-              event.context.encoding,
-            ),
-          };
-        } catch (e) {
-          answer = { kind: "failed", reason: rendererFailureOf(e).message };
-        }
         effects.push({
           kind: "present",
           id: prepare(delivery),
           session: event.context.hookData.session_id,
           surface: "statusline",
           request: event.id,
-          answer,
-          motion: frame.motion,
-          pending: frame.pending,
+          frame,
           displayedEvents,
           awaiting,
           trouble,
@@ -404,23 +380,7 @@ export function mainRenderer(
         return;
       }
       case "click": {
-        let click: AdmittedClick;
-        try {
-          click = readClick(event, record);
-        } catch (thrown) {
-          // [LAW:no-silent-failure] The host admitted the click on its tail
-          // alone, so a link this renderer cannot read (an earlier build of
-          // it drew the link, or it was changed after) is its session's click
-          // error, on its bar as a step's failure is, and the turn's outcome.
-          holdClickError(
-            parts.sessionState,
-            event.session,
-            rendererFailureOf(thrown).message,
-            time.at,
-          );
-          feeds.wake(event.session, "interaction", time.tick);
-          throw thrown;
-        }
+        const { click } = event;
         const live =
           click.scope === "session"
             ? parts.worldStates.contextOf(click.session)
@@ -448,7 +408,7 @@ export function mainRenderer(
           click.scope === "session"
             ? parts.edits.view.revision(click.session)
             : undefined;
-        clickTurn(parts, click, { ...event, context }, effects, record);
+        clickTurn(parts, { ...event, context }, effects, record);
         if (
           click.scope === "session" &&
           prior !== parts.edits.view.revision(click.session)
@@ -712,19 +672,6 @@ function closeIdleMenus(
   }
 }
 
-// [LAW:no-silent-failure] How this renderer ends each bar link, decided once
-// from its boot: a daemon with no link key has no tail to give, so a draw
-// with a bar link fails saying why, until this renderer next starts with a key.
-function tailerOf(
-  links: RendererBoot["links"],
-): (session: SessionId) => (href: string) => string {
-  if (links.kind === "ok") return (session) => tailedLink(links.value, session);
-  const why = `no bar link can be drawn: ${links.reason}; this renderer took the daemon's link key as it started, so its links return the next time it starts`;
-  return () => () => {
-    throw new Error(why);
-  };
-}
-
 // [LAW:single-enforcer] The main renderer is built from its supplied state.
 export function mainRendererOf(inputs: RendererBoot): RendererConstruction {
   const turnLog = new TurnLog();
@@ -859,7 +806,6 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     feeds,
     // Each at its place in the line that carried the boot.
     unknownBoot: unknownsIn({ boot: inputs }),
-    tailed: tailerOf(inputs.links),
   };
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,

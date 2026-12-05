@@ -101,16 +101,8 @@ function rig() {
             ? {
                 kind: "drawn",
                 receipt: ++receipts as EffectId,
-                // Each following lane's answer: the statusline's is the
-                // handoff, as the renderer's own lanes answer.
-                answers: Object.fromEntries(
-                  [...following].map((lane) => [
-                    lane,
-                    lane === "statusline" ? script.handoff : script.bar,
-                  ]),
-                ),
                 bar: draw(script.bar, at + script.changeIn),
-                statusline: draw(script.handoff),
+                handoff: draw(script.handoff),
               }
             : { kind: "failed", message: script.failure.line },
         evaluated: 3,
@@ -243,10 +235,7 @@ describe("a feed's life", () => {
     expect(wakeAndDraw(recovery)).toContainEqual(
       expect.objectContaining({
         session: S,
-        frame: expect.objectContaining({
-          kind: "drawn",
-          answers: expect.objectContaining({ pane: "recovered" }),
-        }),
+        frame: expect.objectContaining({ kind: "drawn", bar: draw("recovered") }),
       }),
     );
     r.script.bar = "still responsive";
@@ -255,13 +244,13 @@ describe("a feed's life", () => {
         session: S,
         frame: expect.objectContaining({
           kind: "drawn",
-          answers: expect.objectContaining({ pane: "still responsive" }),
+          bar: draw("still responsive"),
         }),
       }),
     );
   });
 
-  test("a frame is drawn with the lanes that follow the session and handed on as each lane's answer alone", () => {
+  test("a frame is drawn with the lanes that follow the session and handed on with its structured presentations", () => {
     const r = rig();
     view({ [S]: watched(true, ["pane", "statusline"]) })(r.feeds);
     const frames = r.turn(0);
@@ -271,7 +260,8 @@ describe("a feed's life", () => {
         frame: {
           kind: "drawn",
           receipt: 1,
-          answers: { pane: "r", statusline: "s" },
+          bar: draw("r"),
+          handoff: draw("s"),
         },
       },
     ]);
@@ -481,7 +471,8 @@ describe("a frame that failed", () => {
         frame: {
           kind: "drawn",
           receipt: 1,
-          answers: { pane: "corrected" },
+          bar: draw("corrected"),
+          handoff: draw("s"),
         },
       },
     ]);

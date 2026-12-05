@@ -30,6 +30,9 @@ import type { Monotonic } from "../../src/time";
 import { handClock } from "../helpers/hand-clock";
 import { eventRenderer, hostHeld } from "../helpers/renderers";
 import { NO_CONFIGS } from "../helpers/renderers";
+import { authorizeRun } from "../../src/daemon/foundations/run-authorization";
+import { VERB_RUN, type RunEvidence } from "../../src/click/wire";
+import { TEST_SIGNER } from "../helpers/link-signer";
 import { testActs } from "../helpers/click";
 import { ACTS_ON_DAEMON, type ActsOn } from "../../src/daemon/foundations/protocol";
 import { readTextIfPresent } from "../../src/utils/regular-text";
@@ -39,6 +42,8 @@ const S = sessionIdOf("s");
 // No wake is declared, so no timer is set.
 const CLOCK = handClock({ now: () => 0, monotonic: () => 0 as Monotonic });
 const FILE = `{ globals: { theme: "dusk" } }\n`;
+const RUN_INPUT = JSON.stringify({ run: ["/bin/true"], env: {} });
+const RUN_DECLARATION = "the run's declaration";
 
 let dir: string;
 let file: string;
@@ -71,11 +76,21 @@ const run = (): Extract<Act, { kind: "run" }> => ({
   id: ++ids as EffectId,
   session: S,
   action: "a",
-  program: "/bin/true",
-  args: [],
-  env: {},
+  declaration: RUN_DECLARATION,
+  capture: 0,
   cwd: "/",
   refreshes: [],
+});
+const evidence = (): RunEvidence => ({
+  session: S,
+  action: "a",
+  evaluated: RUN_INPUT,
+  mac: TEST_SIGNER.sign({
+    sessionId: S,
+    action: "a",
+    declaration: RUN_DECLARATION,
+    evaluated: RUN_INPUT,
+  }),
 });
 const change = (before: string, after: string): Effect => ({
   kind: "change",
@@ -103,6 +118,7 @@ function hostOver(
   const unheard: string[] = [];
   const heard: EventInput[] = [];
   const world: HostWorld = {
+    authorizeRun: (request, captures) => authorizeRun(TEST_SIGNER, request, captures),
     perform: async (act: HostAct): Promise<EffectOutcome> => {
       did.push(
         `perform ${act.kind} ${act.id} (file says ${fs.readFileSync(file, "utf8").includes("dawn") ? "dawn" : "dusk"})`,
@@ -149,22 +165,29 @@ function hostOver(
     },
     world,
   );
-  const turn = () =>
-    host.answer(() => ({ kind: "event", event: { kind: "due" } }));
-  // A click's turn: its renderer reads the link, so what it says is the
-  // renderer double's to ignore.
-  const click = (actsOn: ActsOn = ACTS_ON_DAEMON) =>
-    host.answerClick(S, actsOn, () => ({
-      kind: "event",
-      event: {
-        kind: "click",
-        link: "cc-candybar://test-click",
-        session: S,
-        placementSeed: placementSeedOf("test-click"),
-        context: null,
-      },
-    }));
-  return { turn, click, did, unheard, heard };
+  const turn = (runEvidence?: readonly RunEvidence[], actsOn: ActsOn = ACTS_ON_DAEMON) =>
+    runEvidence === undefined
+      ? host.answer(() => ({ kind: "event", event: { kind: "due" } }))
+      : host.answerClick(S, actsOn, () => ({
+          kind: "event",
+          runEvidence,
+          event: {
+            kind: "click", placementSeed: placementSeedOf("test-click"),
+            click: {
+              scope: "session",
+              verb: VERB_RUN,
+              session: S,
+              steps: runEvidence.map(({ action }, capture) => ({
+                kind: "run",
+                verb: VERB_RUN,
+                action,
+                capture,
+              })),
+            },
+            context: null,
+          },
+        }));
+  return { turn, did, unheard, heard };
 }
 
 test("an act is performed once the turn's changes have landed and had their effect-done, wherever the turn returned it, and both are settled before the turn's caller hears it", async () => {
@@ -271,15 +294,39 @@ test("the acts of one turn are performed in the order the turn returned them", a
 test("an act that outlives its turn is not waited for: it is settled when it ends", async () => {
   let end!: (outcome: EffectOutcome) => void;
   const lasting = run();
-  const { click, did } = hostOver([lasting], {
+  const { turn, did, heard } = hostOver([lasting], {
     perform: () => new Promise((r) => (end = r)),
   });
-  const answered = await click();
+  const captured = evidence();
+  const answered = await turn([captured]);
+  expect(heard[0]?.event).toMatchObject({
+    kind: "click",
+    click: { steps: [{ kind: "run", action: "a", capture: 0 }] },
+  });
+  const sent = JSON.stringify(heard[0]);
+  expect(sent).not.toContain("evaluated");
+  expect(sent).not.toContain(captured.mac);
   expect(answered.settled).toEqual([]);
   expect(did).toEqual([]);
   end({ kind: "failed", reason: "run a: exited with code 1" });
   await new Promise((r) => setImmediate(r));
   expect(did).toEqual([`done ${lasting.id} failed`]);
+});
+
+test("a denied run settles as a refusal before it can outlive the click", async () => {
+  const denied = run();
+  const [before, after] = [copy(), copy()];
+  const { turn, did } = hostOver([before, denied, after]);
+  const answered = await turn([{ ...evidence(), mac: "" }]);
+  expect(answered.settled).toContainEqual({
+    kind: "refused",
+    reason: expect.stringContaining("signature does not match"),
+  });
+  expect(did).toContain(`done ${denied.id} refused`);
+  expect(did.filter((line) => line.startsWith("perform"))).toEqual([
+    `perform copy ${before.id} (file says dusk)`,
+    `perform copy ${after.id} (file says dusk)`,
+  ]);
 });
 
 // An effect a renderer of a later build asks, as the wire reads it.
@@ -326,6 +373,20 @@ test("an effect of a kind this daemon has none of, naming no session, is the dae
   await turn();
   expect(did).toContain(`done ${zoom.id} refused`);
   expect(unheard).toEqual(['this daemon has no effect "zoom"']);
+});
+
+test("a capture index has authority only within its click", async () => {
+  const requested = run();
+  const { turn, did } = hostOver([requested]);
+  expect((await turn([evidence()])).settled).toEqual([]);
+  const attempted = await turn();
+  expect(attempted.settled).toEqual([
+    { kind: "refused", reason: "run: the click did not capture this run" },
+  ]);
+  expect(did.filter((line) => line.startsWith("perform"))).toEqual([
+    `perform run ${requested.id} (file says dusk)`,
+  ]);
+  expect(did).toContain(`done ${requested.id} refused`);
 });
 
 test("an act with no session that failed is the daemon's to show", async () => {
@@ -378,7 +439,7 @@ describe("a click forwarded from the desktop", () => {
     const copied = copy();
     const opened: Act = { kind: "open", id: ++ids as EffectId, session: S, target: file };
     const destinations: string[] = [];
-    const { click, did } = hostOver([copied, opened], {
+    const { turn, did } = hostOver([copied, opened], {
       perform: async (act, actsOn) => {
         destinations.push(`${act.kind} ${actsOn}`);
         return act.kind === "copy"
@@ -386,7 +447,7 @@ describe("a click forwarded from the desktop", () => {
           : { kind: "desktop", act: { kind: "open", target: file, file: true } };
       },
     });
-    const answered = await click("desktop");
+    const answered = await turn([], "desktop");
     expect(destinations).toEqual(["copy desktop", "open desktop"]);
     expect(did).toEqual([`done ${copied.id} ok`, `done ${opened.id} ok`]);
     expect(answered.settled).toEqual([
@@ -396,19 +457,19 @@ describe("a click forwarded from the desktop", () => {
   });
 
   test("closes without handing over an act after shutdown begins", async () => {
-    const { click } = hostOver([copy()], { closing: () => true });
-    expect((await click("desktop")).settled.map((o) => o.kind)).toEqual(["closing"]);
+    const { turn } = hostOver([copy()], { closing: () => true });
+    expect((await turn([], "desktop")).settled.map((o) => o.kind)).toEqual(["closing"]);
   });
 
   test("a click that is not forwarded performs its acts on the daemon's own machine", async () => {
     const destinations: string[] = [];
-    const { click } = hostOver([copy()], {
+    const { turn } = hostOver([copy()], {
       perform: async (act, actsOn) => {
         destinations.push(`${act.kind} ${actsOn}`);
         return { kind: "ok" };
       },
     });
-    await click("daemon");
+    await turn([], "daemon");
     expect(destinations).toEqual(["copy daemon"]);
   });
 });

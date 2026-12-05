@@ -33,8 +33,7 @@ export type Attribute = Exclude<keyof Attributes, "underline">;
 // each: a hex for a drawn truecolor colour, else `color(n)`, so runs drawn alike
 // are one look and a standard colour stays the terminal's at truecolor too.
 // `attrs` holds only the attributes that are on. At depth `none` a run has no
-// look and keeps its link. The renderer places drawn links as the addresses
-// its client is sent (src/render/answer.ts).
+// look and keeps its link. The host turns drawn links into published hrefs.
 export interface Run<Link = DrawnLink> {
   readonly text: string;
   readonly fg?: string;
@@ -43,14 +42,14 @@ export interface Run<Link = DrawnLink> {
   readonly underline?: UnderlineKind;
   readonly underlineColor?: string;
   readonly link?: Link;
-  // What a run's other gestures open, as links, once the renderer has placed
-  // them in its answer (src/render/answer.ts). A drawn run carries them in
-  // its link's target.
-  readonly region?: PlacedRegion;
+  // What a run's other gestures open, as links, once the host has published
+  // them (src/daemon/foundations/frame-publication.ts). A drawn run carries
+  // them in its link's target.
+  readonly region?: PublishedRegion;
 }
 
 // The action a run is bound to, and the link each other gesture opens.
-export interface PlacedRegion {
+export interface PublishedRegion {
   readonly name: string;
   readonly gestures: Readonly<Record<GestureName, string>>;
 }
@@ -80,19 +79,6 @@ export interface Frame<Link = DrawnLink> {
   readonly motion: DrawnMotion;
   // The sources whose values this frame drew as not answered yet, by name.
   readonly pending: readonly string[];
-}
-
-// [LAW:one-source-of-truth] Every run of a frame through `f`, its rows and the
-// rest of the frame as they are: the one walk a step that rewrites runs (the
-// click mode, link placement) takes.
-export function mapRuns<A, B>(
-  frame: Frame<A>,
-  f: (run: Run<A>) => Run<B>,
-): Frame<B> {
-  return {
-    ...frame,
-    rows: frame.rows.map((row) => ({ ...row, runs: row.runs.map(f) })),
-  };
 }
 
 // A Frame as it crosses the wire: JSON writes Infinity as null.

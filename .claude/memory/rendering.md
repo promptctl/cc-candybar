@@ -2,7 +2,7 @@
 
 ## One path
 
-The daemon delivers statusline requests to the renderer and relays the answers it returns unread: the renderer encodes each one for its client, so how a frame is styled, laid out or linked never changes the host. The setup wizard sends a sample session through this same route. A feed turn records its frame's full list of faults when that list changes from the feed's last accepted frame.
+The daemon delivers statusline requests to the renderer and publishes the frames it returns. The setup wizard sends a sample session through this same route. A feed turn records its frame's full list of faults when that list changes from the feed's last accepted frame.
 
 ## One instant per render
 

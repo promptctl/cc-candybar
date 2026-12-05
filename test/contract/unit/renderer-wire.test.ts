@@ -33,7 +33,6 @@ import { tmuxReport } from "../../helpers/session-environment";
 import { heardRequest } from "../../helpers/click";
 import { takenRequestOf } from "../../../src/renderer/world-states";
 import { ok } from "../../../src/utils/outcome";
-import { TEST_LINK_TAIL } from "../../helpers/link-tail";
 
 // A renderer that answers with a diagnostic. Its turns
 // take no time, so both ends time them alike.
@@ -121,7 +120,13 @@ const opened: Subscriptions = {
 
 test("both presentation paths carry the displayed event in their turn's answer", async () => {
   const session = sessionIdOf("wire-events");
-  const spelled = JSON.stringify({ ok: true, frame: { rows: [] } });
+  const frame = {
+    depth: "none",
+    rows: [],
+    nextChange: null,
+    motion: "still",
+    pending: [],
+  } as const;
   const displayedEvents: readonly DaemonEvent[] = [
     {
       kind: "act-failed",
@@ -139,9 +144,7 @@ test("both presentation paths carry the displayed event in their turn's answer",
         session,
         request: 1 as RequestId,
         surface: "statusline",
-        answer: { kind: "ok", value: spelled },
-        motion: "still",
-        pending: [],
+        frame,
         displayedEvents,
         awaiting: { kind: "settled", seq: 1 },
         trouble: NO_TROUBLE,
@@ -153,7 +156,8 @@ test("both presentation paths carry the displayed event in their turn's answer",
         frame: {
           kind: "drawn",
           receipt: 2 as EffectId,
-          answers: { pane: spelled },
+          bar: frame,
+          handoff: null,
           displayedEvents,
         },
       },
@@ -319,7 +323,6 @@ describe("a renderer's boot line", () => {
     stored,
     region: SAMPLE_REGION,
     memoryLimitBytes: Number.MAX_SAFE_INTEGER * 1024 * 1024,
-    links: { kind: "ok", value: TEST_LINK_TAIL },
   };
   const read = (value: unknown) => {
     const line = hostLineOf(JSON.stringify({ kind: "boot", boot: value }));
@@ -426,8 +429,7 @@ test("a click's placement seed is refused when empty, since every such click wou
         tick: 0,
         event: {
           kind: "click",
-          link: "cc-candybar://noop/1",
-          session: "a-session",
+          click: { scope: "global", verb: "noop", steps: [] },
           placementSeed,
           context: null,
         },

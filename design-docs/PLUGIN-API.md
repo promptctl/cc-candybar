@@ -110,7 +110,7 @@ actions: {
 
 - **The draw evaluates it.** The argument list and `env` are templates the draw evaluates, as it evaluates `copy`'s text. A click runs exactly what the glyph promised, and nothing is evaluated at click time.
 - **No shell.** The list is the program and its arguments. It runs in the directory of the file that declares it, so a config with no file, such as the bundled default, declares none.
-- **The link carries the daemon's token.** A `cc-candybar://` link can be opened by any web page, so every bar link ends with a token only the daemon's renderers are handed, and a `run` link carries its session, its action name, its evaluated program and arguments, and which declaration the draw evaluated. A link without the token, one that names an action the session's config doesn't declare, or one drawn before that action was edited, is refused. The token says a bar drew a link, not what it says: whoever holds one bar link can write another.
+- **The link is signed.** A `cc-candybar://` link can be opened by any web page, so a `run` link carries its session, its action name and its evaluated arguments signed with a key only the daemon holds, together with the action's declaration as the draw saw it. A link that fails the signature, names an action the session's config doesn't declare, or was drawn before that action was edited, is refused.
 - **It runs off the click.** The click returns at once and the program runs asynchronously, bounded by one timeout. A non-zero exit, a timeout or a failed launch shows its stderr, or the reason when it printed none, in the session's click-error slot.
 - **`refreshes` names what it makes stale.** Each named source is superseded: its value reads pending, any read in flight is abandoned, and a fresh read starts once the program exits. No draw after the click shows the value from before it.
 
@@ -138,7 +138,7 @@ The first slice is what an outside program needs to show a per-session value and
 
 - `sources` at `session` scope, read by `file` (JSON) on `watch`, with managed storage and its cleanup;
 - the open set of sources a view declares;
-- the `run` action with `refreshes` and token-carrying links;
+- the `run` action with `refreshes` and signed links;
 - plugin `variables`.
 
 The `module` reader, the other scopes' storage, keys over other sources and wanted fields, and bundled plugins are designed here and built when the first of the bar's own sources moves. Until then the type admits only what is built, and a source declaring anything else fails to load with a message naming it.

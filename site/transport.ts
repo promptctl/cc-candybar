@@ -25,7 +25,6 @@ import { productionAdapters } from "../src/daemon/production-adapters";
 import { ephemeralSessionFile } from "../src/daemon/session-state-file";
 import { MAIN_RENDERER } from "../src/daemon/foundations/renderer-name";
 import {
-  parseResponse,
   PROTOCOL_VERSION,
   type ClickRequest,
   type ReaderRenderRequest,
@@ -290,14 +289,13 @@ async function daemon(
 ): Promise<Extract<Response, { ok: true }>> {
   // In the page there is no socket, so no reply timer to have fired, and the
   // answer in hand is the one the page draws.
-  const { json, settled } = await pageDaemon.reply(
+  const { resp, settled } = await pageDaemon.reply(
     request,
     () => false,
     pageDaemon.stats.accept(),
     () => false,
   );
   settled(TAKEN);
-  const resp = parseResponse(JSON.parse(json));
   if (!resp.ok) throw new Error(`${resp.error} (${resp.code})`);
   return resp;
 }

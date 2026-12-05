@@ -19,7 +19,7 @@ export interface Hit {
   // The action a template bound the region to, which hover names, or null for a
   // region drawn from a link alone.
   readonly action: string | null;
-  // The link each gesture opens: the run's own link is the plain click.
+  // The signed link each gesture opens: the run's own link is the plain click.
   readonly links: Readonly<Record<GestureName, string>>;
 }
 
@@ -27,7 +27,7 @@ export interface Hit {
 export type HitMap = ReadonlyArray<readonly Hit[]>;
 
 // [LAW:single-enforcer] Only a bar link goes to the daemon: a link of another
-// scheme belongs to the terminal as drawn (src/render/answer.ts), and the
+// scheme belongs to the terminal as drawn (frame-publication.ts), and the
 // daemon refuses it.
 const linksOf = (run: Run<string>): Hit["links"] | null =>
   run.link !== undefined && isBarLink(run.link)

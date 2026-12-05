@@ -40,6 +40,7 @@ import type {
 } from "../../src/renderer-interface/interface";
 import { type Monotonic, type Timekeeper } from "../../src/time";
 import { ACTS_ON_DAEMON } from "../../src/daemon/foundations/protocol";
+import { VERB_RUN } from "../../src/click/wire";
 import { handClock } from "../helpers/hand-clock";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { readTextIfPresent } from "../../src/utils/regular-text";
@@ -241,11 +242,11 @@ test("a turn's slot says where its time went, the turns its landing waited on un
   );
   const answered = await host.answerClick(S, ACTS_ON_DAEMON, () => ({
     kind: "event",
+    runEvidence: [],
     event: {
       kind: "click",
-      link: "cc-candybar://test-click",
-      session: S,
       placementSeed: placementSeedOf("test-click"),
+      click: { scope: "session", verb: VERB_RUN, session: S, steps: [] },
       context: null,
     },
   }));

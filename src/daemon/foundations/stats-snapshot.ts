@@ -192,9 +192,9 @@ export interface StatsSnapshot {
   // runs.
   clients: readonly RenderSighting[];
   bundle: string;
-  // [LAW:one-source-of-truth] The id of this daemon's link key, which every
-  // link its renderers draw names (src/click/link-tail.ts), or why the key
-  // cannot be had. `cc-candybar ssh-config` names the forwarded socket
+  // [LAW:one-source-of-truth] The id of the key this daemon signs its links
+  // with, which every link it draws names (src/click/link-signer.ts), or why
+  // the key cannot be had. `cc-candybar ssh-config` names the forwarded socket
   // by it, so the stanza and the daemon cannot disagree.
   linkKeyId: Asked<string>;
   // The host process's memory against the limit (src/daemon/limits.ts).

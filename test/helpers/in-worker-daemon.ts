@@ -51,7 +51,6 @@ import { atTestEnd } from "./test-end";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
-import { responseOf } from "./reply-json";
 
 // [LAW:effects-at-boundaries] No daemon a case builds reaches the network: its
 // price fetch answers the repository's pricing.json, the file the remote one
@@ -206,9 +205,8 @@ export async function replyOf(
   );
   if (handled.kind !== "reply") throw new Error("expected a reply");
   handled.settled(TAKEN);
-  const resp = responseOf(handled);
-  if (!resp.ok) throw new Error(resp.error);
-  return resp;
+  if (!handled.resp.ok) throw new Error(handled.resp.error);
+  return handled.resp;
 }
 
 // A render's frame.
@@ -225,13 +223,11 @@ export async function frameOf(
 // The daemon's counts from its request handling, past the connection: the 200 ms
 // guard is the connection's, and a busy machine is no fact about them.
 export async function statsOf(daemon: ServedDaemon): Promise<StatsSnapshot> {
-  const resp = responseOf(
-    await daemon.reply(
-      { v: PROTOCOL_VERSION, kind: "stats" },
-      () => false,
-      daemon.stats.accept(),
-      () => false,
-    ),
+  const { resp } = await daemon.reply(
+    { v: PROTOCOL_VERSION, kind: "stats" },
+    () => false,
+    daemon.stats.accept(),
+    () => false,
   );
   if (!resp.ok || !("stats" in resp))
     throw new Error(`stats failed: ${JSON.stringify(resp)}`);

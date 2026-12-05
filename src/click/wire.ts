@@ -10,8 +10,9 @@
 // plain-vs-compound mode: every URL effectsUrl emits is `dispatch/does=…&e=…`, and the
 // effect COUNT is data the dispatcher folds over, never a branch that selects a
 // wire. (The wire still ACCEPTS direct `cc-candybar://<verb>/…` URLs, which a
-// hand-authored `link` template writes, so a direct verb is the degenerate
-// one-effect case on the parse side; only emission is unified here.)
+// hand-authored `link` template writes and the publisher signs, so a direct
+// verb is the degenerate one-effect case on the parse side; only emission is
+// unified here.)
 //
 // Why query params (not slashes, not base64): the value handed to the daemon is
 // passed RAW (parseHandlerUrl decodes only the verb), so each `e` param survives
@@ -27,7 +28,7 @@
 // effects: `dispatch/does=set+theme+to+dracula&e=…`. It leads because a terminal
 // that cuts a long URL on hover keeps its start, and it is a param rather than
 // a `#fragment` because URLSearchParams reads a fragment into the last effect.
-// parseEffects never reads it, so it is advisory.
+// parseEffects never reads it, so it is advisory: only a mac proves a link.
 
 import { DISCLOSURE_CLOSED, DISCLOSURE_OPEN } from "../config/disclosure.js";
 import { DIAGNOSTICS_CLOSED } from "../config/door.js";
@@ -41,6 +42,7 @@ import {
   parseSessionId,
   type SessionId,
 } from "../daemon/foundations/session-id";
+import type { LinkSigner, SignedFields } from "./link-signer.js";
 
 // [LAW:one-source-of-truth] The scheme string lives here, with the codec that
 // emits it; install/ (Launch Services registration) imports it.
@@ -165,17 +167,33 @@ export const VERB_REWIND = "rewind";
 export const VERB_SLASH = "slash";
 
 // [LAW:effects-at-boundaries] Run a `run` action's program for a session.
-// Args: `[sessionId, action, declared, launch]` — `declared` names the
-// declaration the draw evaluated (`runDeclared`), and `launch` is the JSON of
-// the program, arguments and environment it evaluated (Launch). The action
-// must still be that `run` in the session's config; the directory it runs in
-// and the sources it refreshes come from that declaration, never the URL.
+// Args: `[sessionId, action, evaluated, mac]` — `evaluated` is the JSON of the
+// program, arguments and environment the draw evaluated (EvaluatedRun), and
+// `mac` signs the first three (src/click/link-signer.ts). The action must be
+// a `run` the session's config declares; the directory it runs in and the
+// sources it refreshes come from that declaration, never the URL.
 export const VERB_RUN = "run";
 
 // [LAW:effects-at-boundaries] Answer the bar's question about a repository's
-// cc-candybar config. Args: `[sessionId, dir, answer]` — `answer` is
-// approved or declined.
+// cc-candybar config. Args: `[sessionId, dir, answer, mac]` — `answer` is
+// approved or declined, and `mac` signs the session, directory and answer
+// so only an answer the bar drew is recorded.
 export const VERB_REPO_CONFIG = "repo-config";
+
+// [LAW:single-enforcer] The same fields sign a drawn decision and verify an
+// answer from a terminal. Their spelling preserves already-issued links.
+export function repoAnswerFields(
+  sessionId: SessionId,
+  dir: string,
+  answer: RepoAnswer,
+): SignedFields {
+  return {
+    sessionId,
+    action: VERB_REPO_CONFIG,
+    declaration: dir,
+    evaluated: answer,
+  };
+}
 
 // Copy what a diagnostic message copies (src/render/diagnostics.ts): its text,
 // or the prompt that fixes what it reports. Args: `[sessionId, by, key]` — the
@@ -186,42 +204,38 @@ export const VERB_REPO_CONFIG = "repo-config";
 export const VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
 export const VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
 
-// [LAW:types-are-the-program] A program as a run launches it: its name, its
-// arguments, and the variables laid over the session's process environment.
-// The draw evaluates a run into this, its link carries it, and the host
-// launches it.
-export interface Launch {
-  readonly program: string;
-  readonly args: readonly string[];
+// [LAW:types-are-the-program] What a `run` link carries of the draw's
+// evaluation: the argv, program first, and the variables laid over the
+// session's process environment.
+export interface EvaluatedRun {
+  readonly run: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 }
 
-// [LAW:parse-dont-validate] A run link's launch read back, or why `action`
-// launches nothing.
-function parseLaunch(action: string, text: string): Launch {
-  const refused = (reason: string) => new BadVerbArgs(`${action}: ${reason}`);
-  let drawn: unknown;
-  try {
-    drawn = JSON.parse(text);
-  } catch {
-    throw refused("what the link carries is not JSON");
-  }
-  const malformed = refused("malformed program, arguments or environment");
-  if (typeof drawn !== "object" || drawn === null) throw malformed;
-  if (!("program" in drawn) || !("args" in drawn) || !("env" in drawn))
-    throw malformed;
-  const { program, args, env } = drawn;
-  const isText = (value: unknown): value is string => typeof value === "string";
-  if (!isText(program) || !Array.isArray(args) || !args.every(isText))
-    throw malformed;
-  if (typeof env !== "object" || env === null || Array.isArray(env))
-    throw malformed;
-  const variables = Object.entries(env);
-  const isTextPair = (pair: [string, unknown]): pair is [string, string] =>
-    isText(pair[1]);
-  if (!variables.every(isTextPair)) throw malformed;
-  if (program === "") throw refused("the program evaluated to nothing");
-  return { program, args, env: Object.fromEntries(variables) };
+// [LAW:types-are-the-program] Keep the precise legacy bytes the host verifies.
+// The declaration to check is supplied by the renderer's current config.
+export interface RunEvidence {
+  readonly session: SessionId;
+  readonly action: string;
+  readonly evaluated: string;
+  readonly mac: string;
+}
+
+// [LAW:single-enforcer] Publication and authorization use the same field
+// projection, preserving the legacy signatures.
+export function runLinkFields(
+  {
+    session,
+    action,
+    declaration,
+  }: {
+    readonly session: SessionId;
+    readonly action: string;
+    readonly declaration: string;
+  },
+  evaluated: string,
+): SignedFields {
+  return { sessionId: session, action, declaration, evaluated };
 }
 
 // [LAW:types-are-the-program] An effect to EMIT: a verb plus its raw (unencoded)
@@ -525,8 +539,8 @@ export function splitVerb(s: string): ParsedEffect {
 }
 
 // [LAW:parse-dont-validate] A whole `cc-candybar://` link as a click, or why
-// it is not one: a renderer reads every link it is handed this way, once the
-// daemon has checked the link's tail.
+// it is not one: the daemon reads every link this way, whether the URL
+// handler app forwarded it raw.
 export type HandlerUrl =
   | { readonly ok: true; readonly verb: string; readonly value: string }
   | { readonly ok: false; readonly problem: string };
@@ -651,8 +665,7 @@ export type ClickStep =
       readonly kind: "run";
       readonly verb: typeof VERB_RUN;
       readonly action: string;
-      readonly declared: string;
-      readonly launch: Launch;
+      readonly capture: number;
     };
 
 export type AdmittedClick =
@@ -670,6 +683,13 @@ export type AdmittedClick =
       readonly steps: readonly ClickStep[];
     };
 
+// [LAW:effects-at-boundaries] Only the click crosses into the renderer.
+// Its capture index refers to evidence the host holds in this turn.
+export interface ClickAdmission {
+  readonly click: AdmittedClick;
+  readonly runEvidence: readonly RunEvidence[];
+}
+
 export const VERB_NAMES: readonly string[] = Object.freeze([
   ...Object.keys(SAYS),
   VERB_DISPATCH,
@@ -684,12 +704,17 @@ export function isEffectVerb(verb: string): verb is EffectVerb {
 // An invalid session cannot reach a renderer. An invalid argument after a
 // valid session is that step's failure, so the bar can report it and the
 // other steps still run in order.
-export function admitClick(verb: string, value: string): AdmittedClick {
+export function admitClick(
+  verb: string,
+  value: string,
+  signer: Pick<LinkSigner, "verify">,
+): ClickAdmission {
   if (verb !== VERB_DISPATCH && !isEffectVerb(verb))
     throw new BadVerbArgs(`unknown click verb: ${verb}`);
 
   const raw = verb === VERB_DISPATCH ? parseEffects(value) : [{ verb, value }];
   const global: GlobalStep[] = [];
+  const runEvidence: RunEvidence[] = [];
   let scoped: { id: SessionId; steps: ClickStep[] } | undefined;
 
   for (const step of batchAdjacentWrites(raw)) {
@@ -747,11 +772,20 @@ export function admitClick(verb: string, value: string): AdmittedClick {
             );
       switch (name) {
         case VERB_REPO_CONFIG:
-          scoped.steps.push(admitRepoAnswer(args));
+          scoped.steps.push(admitRepoAnswer(scoped.id, args, signer));
           break;
-        case VERB_RUN:
-          scoped.steps.push(admitRun(args));
+        case VERB_RUN: {
+          const [action = "", evaluated = "", mac = ""] = args;
+          const capture = runEvidence.length;
+          runEvidence.push({ session: scoped.id, action, evaluated, mac });
+          scoped.steps.push({
+            kind: "run",
+            verb: name,
+            action,
+            capture,
+          });
           break;
+        }
         case VERB_SET_STATE:
         case VERB_RING_STATE:
           joinStateWrite(scoped.steps, { verb: name, args });
@@ -764,9 +798,11 @@ export function admitClick(verb: string, value: string): AdmittedClick {
       scoped.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
     }
   }
-  return scoped === undefined
-    ? { scope: "global", verb, steps: global }
-    : { scope: "session", verb, session: scoped.id, steps: scoped.steps };
+  const click: AdmittedClick =
+    scoped === undefined
+      ? { scope: "global", verb, steps: global }
+      : { scope: "session", verb, session: scoped.id, steps: scoped.steps };
+  return { click, runEvidence };
 }
 
 // [LAW:single-enforcer] A click's adjacent state writes are one step: the
@@ -784,40 +820,21 @@ function joinStateWrite(steps: ClickStep[], write: StateWriteEffect): void {
   else steps.push({ kind: "state-writes", writes: [write] });
 }
 
-// [LAW:parse-dont-validate] A repository answer names the repository it
-// answers about and is one of the answers the question offers.
-function admitRepoAnswer([dir, value = ""]: readonly string[]): Extract<
-  ClickStep,
-  { kind: "repo-answer" }
-> {
-  if (dir === undefined || dir === "")
-    throw new BadVerbArgs("the answer names no repository");
+// [LAW:parse-dont-validate] An outer signature is also given to authored URLs.
+// Only a valid inner proof projects a repository answer into the typed event.
+function admitRepoAnswer(
+  session: SessionId,
+  [dir = "", value = "", mac = ""]: readonly string[],
+  signer: Pick<LinkSigner, "verify">,
+): Extract<ClickStep, { kind: "repo-answer" }> {
   const answer = REPO_ANSWERS.find((known) => known === value);
-  if (answer === undefined)
-    throw new BadVerbArgs(`not an answer to a repository's config: ${value}`);
-  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer };
-}
-
-// [LAW:parse-dont-validate] A run link's action, the declaration the draw
-// evaluated, and the launch it evaluated.
-function admitRun(
-  args: readonly string[],
-): Extract<ClickStep, { kind: "run" }> {
-  const [action, declared, launch, ...more] = args;
   if (
-    action === undefined ||
-    declared === undefined ||
-    launch === undefined ||
-    more.length > 0
-  )
+    answer === undefined ||
+    !signer.verify(repoAnswerFields(session, dir, answer), mac)
+  ) {
     throw new BadVerbArgs(
-      `a run link carries its action, its declaration and its launch, not ${args.length} arguments: a build before this one drew it, and the bar's next redraw draws it anew`,
+      "the answer's signature does not match what it carries: it was not drawn by this daemon",
     );
-  return {
-    kind: "run",
-    verb: VERB_RUN,
-    action,
-    declared,
-    launch: parseLaunch(action, launch),
-  };
+  }
+  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer };
 }

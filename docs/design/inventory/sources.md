@@ -20,7 +20,7 @@ An inventory read from the code. Verify a claim against the code before building
 **Checks that assume the host loaded the config:**
 - `ApprovedRepo` is a compile-time stamp and does not survive a wire.
 - `validateRenderable` is the loader's check on a parsed config; wire data is not one. The instant and cycle checks live in the loader, and the regex capture and absolute path checks are the host's run judge (`src/daemon/foundations/judge-run.ts`).
-- A click's handler finds the run's declaration in the session's config and refuses a link drawn from an earlier one (`src/renderer/verbs/index.ts`).
+- A click's handler rebuilds a run's signed declaration from the session's config (`src/renderer/verbs/index.ts`).
 - A storage folder is the host's: the host creates, watches and numbers each folder's generations.
 
 **A shell declaration from a renderer:** provenance is lost at merge, because a variable carries no source file. The host does not re-run the repo gate over a declaration. It judges each run where its set arrives (`judge-run.ts`), which checks that the run is well formed to run, not where it came from. The gate's protection is that an unapproved layer never reaches the renderer's load.

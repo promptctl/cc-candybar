@@ -173,7 +173,7 @@ import type {
 } from "../../renderer-interface/request-context";
 import {
   headOf,
-  runDeclared,
+  runDeclaration,
   type ActionDecl,
   type SlashAction,
 } from "../../config/action";
@@ -1557,13 +1557,10 @@ const slash: VerbHandler = (args, ctx) => {
 
 // ─── Run (a `run` action) ───────────────────────────────────────────────────
 
-// [LAW:effects-at-boundaries] Supply the program the clicked link carries of
-// the draw's evaluation and the declaration's source context. The host owns
-// the launch.
-// [LAW:one-source-of-truth] The declaration the draw evaluated is the one
-// whose directory and refreshes the run takes, or nothing runs.
+// [LAW:effects-at-boundaries] Supply the session's current declaration and
+// source context. The host verifies the evidence and owns the launch.
 function runOf(
-  { action, declared, launch }: Extract<ClickStep, { kind: "run" }>,
+  { action, capture }: Extract<ClickStep, { kind: "run" }>,
   ctx: ClickContext,
 ): Extract<ActRequest, { kind: "run" }> {
   const sid = ctx.session;
@@ -1575,16 +1572,13 @@ function runOf(
       `"${action}" is not a run action this session's config declares`,
     );
   }
-  if (runDeclared(decl) !== declared)
-    throw new BadVerbArgs(
-      `"${action}" has been edited since this link was drawn, so it runs nothing: its link on the bar as drawn now runs it`,
-    );
   const sources = ctx.sourcesFor(origin);
   return {
     kind: "run",
     session: sid,
     action,
-    ...launch,
+    declaration: runDeclaration(decl),
+    capture,
     // The bundled config's runs go in the user's home.
     cwd: decl.cwd ?? ctx.locations.home,
     // The loader proved every name a declared source of this config, whose

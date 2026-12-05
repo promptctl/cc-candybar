@@ -18,9 +18,9 @@ function hitAt(hits: HitMap, paneRows: number, at: Cell): Hit | undefined {
     : hits[line]?.find((hit) => hit.from <= column && column < hit.to);
 }
 
-// The link a press opens: the link the frame holds for this gesture on the
-// cell pressed, or none, and a press on a cell with none runs nothing.
-// [LAW:single-enforcer] The pane runs only what the frame drew: it cannot
+// The link a press opens: the signed link the frame holds for this gesture on
+// the cell pressed, or none, and a press on a cell with none runs nothing.
+// [LAW:single-enforcer] The pane runs only what the frame signed: it cannot
 // make a link, only find one.
 export function linkPressed(
   hits: HitMap,
