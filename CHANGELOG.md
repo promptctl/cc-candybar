@@ -1,3 +1,9 @@
+## [1.255.1](https://github.com/promptctl/cc-candybar/compare/v1.255.0...v1.255.1) (2026-12-05)
+
+### Bug Fixes
+
+* **renderer-wire:** revert [#1033](https://github.com/promptctl/cc-candybar/issues/1033), the renderer writes every byte and a click is a token check ([#1034](https://github.com/promptctl/cc-candybar/issues/1034)) ([85ab7c8](https://github.com/promptctl/cc-candybar/commit/85ab7c8d5856007b7e03fb89e99da13d7c9cfbfc))
+
 ## [1.255.0](https://github.com/promptctl/cc-candybar/compare/v1.254.0...v1.255.0) (2026-12-05)
 
 ### Features
