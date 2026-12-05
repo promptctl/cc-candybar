@@ -4,15 +4,22 @@
     {
       "version": "pr-1033",
       "ref": "refs/pull/1033/merge",
-      "sha": "87b6f51a36e7d51364558731432ea76ae261aae7",
-      "timestamp": "2026-12-05T15:15:54.547Z",
+      "sha": "e49e9bf5f7c0bf679d2c335f780a9de6cd4c1623",
+      "timestamp": "2026-12-05T15:17:30.768Z",
       "commits": [
         {
-          "sha": "87b6f51a36e7d51364558731432ea76ae261aae7",
+          "sha": "e49e9bf5f7c0bf679d2c335f780a9de6cd4c1623",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T15:14:41Z",
-          "message": "Merge e383dd3694811434b9e5d13f23e9b5aa7e1e6fae into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+          "timestamp": "2026-12-05T15:16:27Z",
+          "message": "Merge b35d7b4d49e33201ad2e64d89266321ceef68441 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+        },
+        {
+          "sha": "b35d7b4d49e33201ad2e64d89266321ceef68441",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T08:16:16-07:00",
+          "message": "test(renderer-wire): a renderer started without the link key says why it draws no bar link\n"
         },
         {
           "sha": "e383dd3694811434b9e5d13f23e9b5aa7e1e6fae",
