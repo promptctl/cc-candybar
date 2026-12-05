@@ -42,10 +42,7 @@ import {
 } from "../helpers/daemon-e2e";
 import { renderLines } from "../helpers/logged-lines";
 import { logLines } from "../../scripts/lib/daemon/log";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { writeAtomic } from "../../src/utils/atomic-write";
 import { valueOf } from "../../src/utils/logfmt";
@@ -259,6 +256,53 @@ describe("tmux panes follow effective display settings", () => {
         ),
       ),
     );
+  test("a plain SSH picker changes only its session and refuses unavailable choices", async () => {
+    const sid = "picker-ssh";
+    const other = "picker-other";
+    const ask = (sessionId: string, choice?: string) =>
+      daemon.send(
+        { v: PROTOCOL_VERSION, kind: "renderer-choice", sessionId, choice },
+        5000,
+      );
+    const options = async (sessionId: string) => {
+      const response = await ask(sessionId);
+      if (!response.ok || !("output" in response))
+        throw new Error(JSON.stringify(response));
+      return JSON.parse(response.output) as Array<{
+        choice: string;
+        selected: boolean;
+        unavailable?: string;
+      }>;
+    };
+    expect(await ask(sid, "native")).toMatchObject({ ok: false });
+    for (const id of [sid, other])
+      await render(daemon, id, projectDir, { ssh: true, tmux: null }, args());
+    const start = await options(sid);
+    expect(start.map((o) => o.choice)).toEqual([
+      "native",
+      "statusline",
+      "pane",
+      "window",
+    ]);
+    expect(start.filter((o) => o.unavailable).map((o) => o.choice)).toEqual([
+      "pane",
+      "window",
+    ]);
+    expect(await ask(sid, "statusline")).toMatchObject({ ok: true });
+    expect(await ask(sid, "pane")).toMatchObject({ ok: false });
+    expect(await ask(sid, "surprise")).toMatchObject({ ok: false });
+    expect(
+      (await options(sid)).filter((o) => o.selected).map((o) => o.choice),
+    ).toEqual(["statusline"]);
+    expect(
+      (await options(other)).filter((o) => o.selected).map((o) => o.choice),
+    ).toEqual(["native"]);
+    expect(await ask(sid, "native")).toMatchObject({ ok: true });
+    expect(
+      (await options(sid)).filter((o) => o.selected).map((o) => o.choice),
+    ).toEqual(["native"]);
+  });
+
   test("renderer switches saved through the menu reach a fresh session on its first render", async () => {
     const sid = "lane-pane-config";
     const file = path.join(projectDir, "pane.json5");
