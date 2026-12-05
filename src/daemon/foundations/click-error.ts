@@ -112,9 +112,11 @@ export function isClickErrorRecord(raw: string): boolean {
   }
 }
 
-// [LAW:no-silent-failure] Only this module writes the key, and no authored
-// key reaches the namespace it sits in, and the profile load drops a value
-// that does not parse, so one that reaches here is this module's bug, said.
+// [LAW:no-silent-failure] Only a click-error module writes the key, and no
+// authored key reaches the namespace it sits in, and the profile load drops a
+// value that does not parse, so one that reaches here is this module's bug or
+// a renderer of another build's record, which the host holds as written:
+// said either way.
 // Text is as the writer bounded it and revision is always there, since the
 // answer's identity is the revision.
 function recordOf(raw: string): ClickErrorRecord {

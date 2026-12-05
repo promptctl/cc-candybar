@@ -140,14 +140,22 @@ test("a replay with a turn this build could not read is not verified", () =>
       return {
         kind: "unread",
         turns: 3,
-        unread: [{ turn: 2, where: "input.event.kind" }],
+        unread: [
+          {
+            turn: 2,
+            said: [
+              'this renderer has no kind "glow" at output.effects[0]',
+              'this renderer has no field "tone" at output.diagnostics[0]',
+            ],
+          },
+        ],
       };
     };
     expect(await replayPlan([file, "--frames"], partial)).toEqual({
       stdout: "",
       stderr:
-        "cc-candybar replay: Replayed 2 of 3 renderer turns. This build could not read:\n" +
-        "  turn 2: input.event.kind\n",
+        "cc-candybar replay: Verified 2 of 3 renderer turns. This build could not read:\n" +
+        '  turn 2: this renderer has no kind "glow" at output.effects[0]; this renderer has no field "tone" at output.diagnostics[0]\n',
       code: 1,
     });
   }));

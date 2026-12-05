@@ -174,9 +174,9 @@ export async function replayPlan(
       return failed(
         "replay",
         [
-          `Replayed ${turns - replayed.unread.length} of ${turns} renderer turns. This build could not read:`,
+          `Verified ${turns - replayed.unread.length} of ${turns} renderer turns. This build could not read:`,
           ...replayed.unread.map(
-            ({ turn, where }) => `  turn ${turn}: ${where}`,
+            ({ turn, said }) => `  turn ${turn}: ${said.join("; ")}`,
           ),
         ].join("\n"),
         1,

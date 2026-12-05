@@ -208,6 +208,8 @@ interface Meets {
   readonly locate?: Locate;
   // What publishes the frame that answers it.
   readonly publish?: PublishFrame;
+  // Where a refusal no renderer shows is said, on every bar.
+  readonly unheard?: (text: string) => void;
 }
 
 async function answer(
@@ -239,7 +241,7 @@ async function answer(
         recorded: () => {},
         referenceSession,
       },
-      NO_ACTS,
+      { ...NO_ACTS, unheard: meets.unheard ?? NO_ACTS.unheard },
     ),
     meets.publish ?? publishingFrames(TEST_SIGNER),
     {
@@ -369,12 +371,17 @@ test("a present for another session cannot publish its frame", async () => {
   });
 });
 
-test("a context turn's effects are refused, each owed its effect-done, and the request's present still answers it", async () => {
+// A renderer only settles a present's refusal, so the host says it on every
+// bar: a present a context turn returned is the renderer's fault, and seen.
+test("a context turn's effects are refused, each owed its effect-done and said on every bar, and the request's present still answers it", async () => {
   const { renderer, heard } = scripted(
     output([present(1)]),
     output([present(2)]),
   );
-  const { answered, facts } = await answer(renderer);
+  const unheard: string[] = [];
+  const { answered, facts } = await answer(renderer, [], [], undefined, {
+    unheard: (text) => void unheard.push(text),
+  });
   expect(answered.resp).toEqual({ ok: true, frame: FRAME });
   expect(facts.get("effects")).toBe("present:statusline");
   await drained();
@@ -385,6 +392,7 @@ test("a context turn's effects are refused, each owed its effect-done, and the r
       outcome: { kind: "failed", reason: "a context turn answers no request" },
     },
   ]);
+  expect(unheard).toEqual(["a context turn answers no request"]);
 });
 
 test("a turn that throws is a failure naming the renderer, with what it learned on the request's event", async () => {

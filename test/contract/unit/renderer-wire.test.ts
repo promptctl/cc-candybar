@@ -378,11 +378,11 @@ describe("a renderer's boot line", () => {
     ],
     [
       { ...boot, region: { ...SAMPLE_REGION, locale: "not valid" } },
-      "boot.region: unsupported locale or time zone",
+      'boot.region: unsupported locale "not valid": ',
     ],
     [
       { ...boot, region: { ...SAMPLE_REGION, timeZone: "invented" } },
-      "boot.region: unsupported locale or time zone",
+      'boot.region: unsupported time zone "invented": ',
     ],
     [{ ...boot, memoryLimitBytes: -1 }, "boot.memoryLimitBytes: "],
     [{ ...boot, stored: {} }, "boot.stored.sessions: missing"],
@@ -519,8 +519,16 @@ describe("a renderer's answer from a later build", () => {
     return line.output;
   };
 
+  // [LAW:single-enforcer] A command's reply is read whole where it crosses,
+  // so one cut short never reaches the slot its turn's stores land in.
+  test("refuses a command reply whose snapshot is cut short, naming where", () => {
+    expect(() =>
+      read({ reply: { kind: "debug", snapshot: { what: "vars" } } }),
+    ).toThrow("output.reply.snapshot.vars: missing");
+  });
+
   // [LAW:parse-dont-validate] A write is parsed where it crosses, so what
-  // the host holds is what any renderer it builds can read.
+  // the host holds has the shape of a session's picks.
   test("refuses a write of a session's picks that holds none, where it crosses", () => {
     expect(() =>
       read({
@@ -626,6 +634,32 @@ describe("the renderer over lines", () => {
     expect(faults).toEqual([
       "renderer said ping after its end (renderer main exited)",
     ]);
+  });
+
+  // A daemon whose ping grew a field an older renderer has none of.
+  test("a ping the renderer rejects fails with the renderer's reason, naming where", async () => {
+    const sent: HostLine[] = [];
+    const lines = rendererOverLines({
+      send: (line) => sent.push(line),
+      fault: (message) => {
+        throw new Error(message);
+      },
+    });
+    const pinged = lines.ping();
+    const [ping] = sent;
+    if (ping?.kind !== "ping") throw new Error(`sent ${ping?.kind}`);
+    lines.heard({
+      kind: "rejected",
+      n: ping.n,
+      failure: failureOf(
+        new Error(
+          "this renderer cannot read what the daemon sent: shade: no such field",
+        ),
+      ),
+    });
+    await expect(pinged).rejects.toThrow(
+      "renderer answered a ping with rejected: this renderer cannot read what the daemon sent: shade: no such field",
+    );
   });
 
   test("an input this renderer cannot read rejects just its turn, naming where, and the worker answers the next ping", () => {

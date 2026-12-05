@@ -1,4 +1,5 @@
 import { ZonedCalendar } from "./calendar.js";
+import { diagnosticMessage } from "./describe-value.js";
 import {
   INTEGER_WIDTHS,
   isIntegerPresentation,
@@ -18,6 +19,19 @@ export interface RegionalSettings {
   readonly [REGION]: true;
 }
 
+// [LAW:no-silent-failure] A setting the engine refuses, named, with the
+// engine's own words for why.
+const supported = (what: string, value: string, check: () => unknown): void => {
+  try {
+    check();
+  } catch (cause) {
+    throw new RangeError(
+      `unsupported ${what} ${JSON.stringify(value)}: ${diagnosticMessage(cause)}`,
+      { cause },
+    );
+  }
+};
+
 // [LAW:single-enforcer] The one check that settings are ones this build can
 // present with, whoever captured them: this process, or a host that sent them.
 export function regionOf(settings: {
@@ -26,16 +40,8 @@ export function regionOf(settings: {
   readonly integers: IntegerPresentation;
 }): RegionalSettings {
   const { locale, timeZone, integers } = settings;
-  try {
-    Intl.getCanonicalLocales(locale);
-    new ZonedCalendar(timeZone);
-  } catch (cause) {
-    // [LAW:no-silent-failure] The engine's own words say which it refused.
-    throw new RangeError(
-      `unsupported locale or time zone: ${JSON.stringify(locale)}, ${JSON.stringify(timeZone)}`,
-      { cause },
-    );
-  }
+  supported("locale", locale, () => Intl.getCanonicalLocales(locale));
+  supported("time zone", timeZone, () => new ZonedCalendar(timeZone));
   if (!isIntegerPresentation(integers))
     throw new RangeError(`no whole integer presentation for ${locale}`);
   return settings as RegionalSettings;

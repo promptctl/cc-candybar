@@ -6,6 +6,8 @@ import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import { replayRecording } from "../../src/renderer/replay";
 import type { Instant, Tick } from "../../src/utils/instant";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { picksOf } from "../helpers/stored-state";
 
 const settings: RendererBoot = {
   stored: EMPTY_STORED_STATE,
@@ -56,7 +58,7 @@ test("replay refuses changed input or output and keeps private values and keys o
   const extra = { ...stats.output, subscriptions: { ...subscriptions, sources: { ...subscriptions.sources, PRIVATE_KEY: "PRIVATE_VALUE" } } };
   // A data key whose entry this build cannot read is unread, named by its position.
   expect(await replayRecording(linesOf(boot, { ...stats, output: extra }, tail), inspected)).toEqual({
-    kind: "unread", turns: 1, unread: [{ turn: 1, where: expect.stringMatching(/^output\.subscriptions\.sources\[key \d+\]$/) }],
+    kind: "unread", turns: 1, unread: [{ turn: 1, said: [expect.stringMatching(/^this build cannot read output\.subscriptions\.sources\[key \d+\]$/)] }],
   });
   expect(inspected).not.toHaveBeenCalled();
 });
@@ -71,7 +73,7 @@ test.each([
   { lines: linesOf({ ...boot, version: 80 }, end), problem: "recording line 1: this build cannot read version" },
   // A daemon of a later build recorded what this build's renderer cannot start with.
   { lines: linesOf({ ...boot, input: { ...settings, digest: "d", shade: 1 } }, end), problem: 'recording line 1: this renderer has no field "digest" at input; this renderer has no field "shade" at input' },
-  { lines: linesOf({ ...boot, result: { kind: "refused", failure: { kind: "threw", message: "PRIVATE", detail: "PRIVATE" } } }, end), problem: "recording boot differs at result.failure" },
+  { lines: linesOf({ ...boot, result: { kind: "refused", failure: { kind: "threw", message: "PRIVATE", detail: "PRIVATE" } } }, end), problem: "recording boot differs at result.kind" },
   { lines: linesOf(boot, { ...end, private: true }), problem: "recording line 2: this build cannot read private" },
   { lines: [...linesOf(boot), '{"kind":"end","turns":'], problem: "recording line 2: this build cannot read the line" },
 ])("rejects $problem", async ({ lines, problem }) => {
@@ -94,7 +96,7 @@ test.each([
   const unreadable = { kind: "turn", input: { ...stats.input, event }, output: {} };
   const inspected = jest.fn();
   expect(await replayRecording(linesOf(boot, unreadable, stats, { ...end, turns: 2 }), inspected)).toEqual({
-    kind: "unread", turns: 2, unread: [{ turn: 1, where }],
+    kind: "unread", turns: 2, unread: [{ turn: 1, said: [`this build cannot read ${where}`] }],
   });
   expect(inspected).toHaveBeenCalledTimes(1);
 });
@@ -116,16 +118,45 @@ test("a difference after two turns this build could not read names the nearer on
 });
 
 // [LAW:no-silent-failure] A turn holding what this build has no form for
-// was not read whole: it is never compared, and so never called verified.
+// was not read whole: it is never compared, and so never called verified,
+// and what it lacks is said by the name it carried.
 test.each([
-  ["an effect of a form it lacks", { effects: [{ kind: "glow", id: 1, session: null }] }, "output.effects[0]"],
-  ["a diagnostic with a field it lacks", { diagnostics: [{ level: "info", line: "x", tone: "loud" }] }, "output.diagnostics[0]"],
-])("a turn whose output holds %s is unread there", async (_, over, where) => {
+  ["an effect of a form it lacks", { effects: [{ kind: "glow", id: 1, session: null }] }, 'this renderer has no kind "glow" at output.effects[0]'],
+  ["a diagnostic with a field it lacks", { diagnostics: [{ level: "info", line: "x", tone: "loud" }] }, 'this renderer has no field "tone" at output.diagnostics[0]'],
+])("a turn whose output holds %s is unread there, by name", async (_, over, lacked) => {
   const stats = await recordedStats();
   const grown = { ...stats, output: { ...stats.output, ...over } };
   const inspected = jest.fn();
   expect(await replayRecording(linesOf(boot, grown, stats, { ...end, turns: 2 }), inspected)).toEqual({
-    kind: "unread", turns: 2, unread: [{ turn: 1, where }],
+    kind: "unread", turns: 2, unread: [{ turn: 1, said: [lacked] }],
   });
   expect(inspected).toHaveBeenCalledTimes(1);
+});
+
+// A turn whose input reads whole is taken though its output is not compared,
+// so the turns after it replay against the renderer it left. A profile over
+// the session bound loses its oldest at once, and the host hears that with
+// the first turn's writes alone: a second turn replayed without the first
+// would carry them, and differ.
+test("a turn whose output holds a form this build lacks still has its input taken", async () => {
+  const sessions = Object.fromEntries(
+    Array.from({ length: 257 }, (_, i) => [sessionIdOf(`session-${i}`), picksOf({ pick: "kept" })]),
+  );
+  const crowded: RendererBoot = { ...settings, stored: { ...EMPTY_STORED_STATE, sessions } };
+  const built = mainRendererOf(crowded);
+  if (built.kind === "refused") throw new Error("fixture renderer refused construction");
+  const { renderer, ...result } = built;
+  const input: EventInput = {
+    kind: "event", event: { kind: "stats" }, at: 1 as Instant, tick: 0 as Tick,
+  };
+  const first = await renderer.answer(input);
+  const second = await renderer.answer(input);
+  expect(first.stored).toHaveLength(1);
+  expect(second.stored).toEqual([]);
+  const grown = { kind: "turn", input, output: { ...first, effects: [{ kind: "glow", id: 1, session: null }] } };
+  expect(await replayRecording(linesOf(
+    { kind: "boot", input: crowded, result }, grown, { kind: "turn", input, output: second }, { ...end, turns: 2 },
+  ))).toEqual({
+    kind: "unread", turns: 2, unread: [{ turn: 1, said: ['this renderer has no kind "glow" at output.effects[0]'] }],
+  });
 });

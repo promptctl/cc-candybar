@@ -97,7 +97,7 @@ test("a kind of source the daemon has no read for is a ⚠ on its session's bar,
   }));
   expect(indicatorLinkOf(await request())?.text).toBe("⚠ 1");
   expect((await viewed()).text).toBe(
-    `⚠ the daemon has no read for "weather" sources, so none is read; run a daemon of this renderer's build`,
+    `⚠ this daemon has no subscription "weather", so none is read; run a daemon of this renderer's build`,
   );
 
   answered(

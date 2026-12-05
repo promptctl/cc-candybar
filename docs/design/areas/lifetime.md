@@ -20,7 +20,7 @@ Today there's one daemon per socket, and the socket is its identity. Two process
 
 **Gather's attach counter survives its restarts,** in a small state file, because reused attach ids could let a status line left by an old process match new links.
 
-**The connection is versioned.** A renderer and Gather can come from different commits. A renderer speaking another protocol version than Gather is refused loudly on its bar. A worktree that changes a contract needs a matching Gather, and that includes any new built-in source.
+**The connection carries no version.** A renderer and Gather can come from different commits. Each reads every line from the wire's types, and a line or an item the reader cannot read is refused by name on the bar, so a worktree that changes a contract needs no matching Gather. A new built-in source that Gather has no read for is named on the bar of each session that asks for it.
 
 **Which build Gather runs** is whichever renderer started it. That can be a worktree's bundle. Today's rule that a daemon ends when its bundle changes applies to Gather, so a worktree deleted under it ends it, and the next renderer starts it again.
 
@@ -44,4 +44,4 @@ There are now always at least two processes, so the memory backstop divides. `.c
 
 ## Done when
 
-Killing Gather, a renderer, or both, in any order, returns to a working bar with no manual step, and a version mismatch shows on the bar.
+Killing Gather, a renderer, or both, in any order, returns to a working bar with no manual step, and whatever either side cannot read shows on the bar.

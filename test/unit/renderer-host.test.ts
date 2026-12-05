@@ -259,30 +259,6 @@ test("a matching inspection cannot publish a frame or perform an effect", async 
   });
 });
 
-test("truncated inspection results are refused before their stores or subscriptions land", async () => {
-  const vars = hostOver({
-    kind: "answered",
-    // @ts-expect-error A same-version renderer sent a truncated JSON result.
-    reply: { kind: "debug", snapshot: { what: "vars" } },
-    stored: [offeredWrite],
-  });
-  await expect(
-    vars.host.command({ kind: "debug", what: "vars" }),
-  ).rejects.toThrow("returned invalid vars snapshot");
-  expect([vars.stored, vars.taken]).toEqual([[], []]);
-
-  const stats = hostOver({
-    kind: "answered",
-    // @ts-expect-error A same-version renderer omitted the snapshot fields.
-    reply: { kind: "stats", stats: {} },
-    stored: [offeredWrite],
-  });
-  await expect(stats.host.command({ kind: "stats" })).rejects.toThrow(
-    "returned invalid stats snapshot",
-  );
-  expect([stats.stored, stats.taken]).toEqual([[], []]);
-});
-
 test("an answered command with no reply rejects", async () => {
   const { host } = hostOver({ kind: "answered" });
   await expect(host.command({ kind: "close-journal" })).rejects.toThrow(

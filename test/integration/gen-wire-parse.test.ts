@@ -280,7 +280,7 @@ test.each([
   },
   {
     value: { ...VALID, count: "2" },
-    message: 'count: expected a number, found string "2"',
+    message: 'count: expected a finite number, found string "2"',
     where: "count",
   },
   {
@@ -330,13 +330,23 @@ test.each([
   },
   {
     value: { ...VALID, byName: { PRIVATE: "x" } },
-    message: 'byName.PRIVATE: expected a number, found string "x"',
+    message: 'byName.PRIVATE: expected a finite number, found string "x"',
     where: "byName[key 1]",
   },
 ])("refuses $message, naming where", ({ value, message, where }) => {
   const thrown = refusal(value);
   expect(thrown.message).toContain(message);
   expect(thrown.where).toBe(where);
+});
+
+// JSON spells no Infinity, but its parse makes one of a literal too large for
+// a double, which a peer's line can carry.
+test("refuses a number too large for a double, naming where", () => {
+  const text = JSON.stringify(VALID).replace('"count":2', '"count":1e400');
+  expect(text).toContain('"count":1e400');
+  expect(() => readEverything(JSON.parse(text))).toThrow(
+    "count: expected a finite number, found number Infinity",
+  );
 });
 
 test("says a value that is not there is nothing", () => {

@@ -71,7 +71,6 @@ import { KeyedSerialQueue, type Place } from "../utils/keyed-serial-queue.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { LEVEL } from "./foundations/request-event.js";
 import type { MailboxStats } from "./foundations/stats-snapshot.js";
-import { inspectionPayloadProblem } from "./foundations/inspection-reply.js";
 import { CrossedFailure, type Failure } from "./foundations/verb-error.js";
 import { failureOf } from "./foundations/host-failure.js";
 import {
@@ -252,8 +251,22 @@ const THREW_AS = {
   Exclude<EffectOutcome["kind"], "ok" | "skipped">
 >;
 
-// A turn as its slot leaves it: what the renderer answered, and its effects'
-// outcomes, which settle once its acts have, after the slot.
+// [LAW:types-are-the-program] Whether a renderer of this build shows a
+// refusal or failure of an effect of each kind on the bar of the session it
+// names: an act's and a change's it does; a present's it only settles; and an
+// effect this build has no form for is one whose showing it cannot know. A
+// new kind fails to compile here until it says which.
+const SHOWN_BY_ITS_RENDERER = {
+  present: false,
+  change: true,
+  "approve-repo": true,
+  copy: true,
+  open: true,
+  run: true,
+  "type-slash": true,
+  [UNKNOWN_TAG]: false,
+} as const satisfies Record<Effect["kind"], boolean>;
+
 // What became of an input whose fault the host said itself: answered,
 // unheard because its renderer was down, or unanswered.
 export interface Delivered {
@@ -268,6 +281,8 @@ const deliveredOf = (turn: TurnOutcome): Delivered => ({
         : "unanswered",
 });
 
+// A turn as its slot leaves it: what the renderer answered, and its effects'
+// outcomes, which settle once its acts have, after the slot.
 interface Slotted {
   readonly received: boolean;
   readonly turn: TakenTurn;
@@ -456,7 +471,9 @@ export function rendererHost(
     `renderer ${name} command ${event.kind}`;
 
   // [LAW:parse-dont-validate] Check correlation before the host can accept
-  // a successful command's stores or declarations.
+  // a successful command's stores or declarations. [LAW:single-enforcer] The
+  // reply's shape is the wire's parse's: this checks only that it answers
+  // the command asked.
   const requireReply = (
     event: Command,
     reply: CommandReply | undefined,
@@ -468,13 +485,9 @@ export function rendererHost(
     if (
       event.kind === "debug" &&
       reply.kind === "debug" &&
-      reply.snapshot?.what !== event.what
+      reply.snapshot.what !== event.what
     )
       throw new Error(`${label} returned no ${event.what} snapshot`);
-    if (reply.kind === "stats" && reply.stats == null)
-      throw new Error(`${label} returned no stats snapshot`);
-    const problem = inspectionPayloadProblem(reply);
-    if (problem !== null) throw new Error(`${label} returned ${problem}`);
   };
 
   // [LAW:single-enforcer] The transport owns whether the renderer
@@ -1044,16 +1057,21 @@ export function rendererHost(
       );
     };
   // [LAW:single-enforcer] Where an effect's refusal or failure is said, for
-  // every kind of effect: the renderer's `effect-done` puts it on the bar of
-  // the session it names, so one that names no session, or whose renderer
-  // was down to hear it, is said on every bar instead.
+  // every kind of effect: a renderer that answered its `effect-done` puts one
+  // it shows on the bar of the session it names, so any other is said on
+  // every bar instead.
   const sayUnsettled = (
-    effect: { readonly session: SessionId | null },
+    effect: Pick<Effect, "kind" | "session">,
     outcome: EffectOutcome,
     heard: Delivered,
   ): void => {
     if (outcome.kind !== "failed" && outcome.kind !== "refused") return;
-    if (effect.session !== null && heard.kind !== "down") return;
+    if (
+      SHOWN_BY_ITS_RENDERER[effect.kind] &&
+      effect.session !== null &&
+      heard.kind === "answered"
+    )
+      return;
     if (isEnvironmentOutput(outcome)) world.unheard(outcome.reason, true);
     else world.unheard(outcome.reason);
   };

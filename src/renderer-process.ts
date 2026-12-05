@@ -99,7 +99,8 @@ export function runRenderer(monotonic: () => Monotonic): void {
         }
       },
       // [LAW:no-silent-failure] One with no number to answer by ends this
-      // process, which the host says on the bar.
+      // process: the host says its end on the bar, and logs why from stderr.
+      // No build sends a line past the boot without its number.
       unreadable: (failure) => {
         process.stderr.write(`${failure.message}\n`);
         leave(1);

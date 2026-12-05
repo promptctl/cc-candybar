@@ -28,13 +28,13 @@ const counted = (value: unknown): number => {
     : unread(`expected a positive whole number, found ${n}`);
 };
 
-// What a type's own parser makes of a value, its refusal said as the wire's.
-// [LAW:no-silent-failure] Each parser here refuses a value with a
-// RangeError, so only that is the peer's; anything else it throws is this
-// build's own fault and is thrown as one.
-const minted = <T>(mint: () => T): T => {
+// What a type's own parser makes of a value the wire read, its refusal said
+// as the wire's. [LAW:no-silent-failure] Each parser here refuses a value
+// with a RangeError, so only that is the peer's; anything else it throws is
+// this build's own fault and is thrown as one.
+const minted = <A, T>(value: A, mint: (value: A) => T): T => {
   try {
-    return mint();
+    return mint(value);
   } catch (thrown) {
     if (thrown instanceof RangeError) return unread(thrown.message);
     throw thrown;
@@ -63,9 +63,9 @@ export const BRANDS: WireBrands = {
       ? run
       : unread(`a run's digest ${value.digest} is not its identity's`);
   },
-  RegionalSettings: (value) => minted(() => regionOf(value)),
-  ByteCount: (value) => minted(() => byteCountOf(number(value))),
-  PlacementSeed: (value) => minted(() => placementSeedOf(string(value))),
+  RegionalSettings: (value) => minted(value, regionOf),
+  ByteCount: (value) => minted(number(value), byteCountOf),
+  PlacementSeed: (value) => minted(string(value), placementSeedOf),
   SessionPicks: (value) => {
     const parsed = parseSessionPicks(value);
     return parsed.kind === "ok"

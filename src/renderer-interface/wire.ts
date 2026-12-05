@@ -284,10 +284,13 @@ export function rendererOverLines(deps: {
         }
         owed.delete(line.n);
         // [LAW:no-silent-failure] An answer of another kind than was asked
-        // settles nothing: the ask fails, saying so.
+        // settles nothing: the ask fails, saying so, and a rejection with the
+        // renderer's own reason, which names where it could not read the ask.
         if (!waiting.settle(line))
           waiting.fail(
-            new Error(`renderer answered ${waiting.what} with ${line.kind}`),
+            new Error(
+              `renderer answered ${waiting.what} with ${line.kind}${line.kind === "rejected" ? `: ${line.failure.message}` : ""}`,
+            ),
           );
         return;
       }

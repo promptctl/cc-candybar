@@ -90,7 +90,7 @@ export interface HookUsage {
 }
 
 // `context_window`. Its percentages are null until Claude Code has measured
-// the window. `current_usage` is null before the session's first response and
+// the window, and from a Claude Code before 2.1.6, which sends none. `current_usage` is null before the session's first response and
 // right after a /compact, and absent from a Claude Code before 2.0.70: two
 // different answers to whether the session has answered.
 export interface HookContextWindow {

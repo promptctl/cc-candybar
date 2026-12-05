@@ -91,7 +91,9 @@ const found = (value: unknown): string =>
         ? "a list"
         : typeof value === "object"
           ? "an object"
-          : `${typeof value} ${JSON.stringify(value)}`.slice(0, 80);
+          : typeof value === "string"
+            ? `string ${JSON.stringify(value)}`.slice(0, 80)
+            : `${typeof value} ${String(value)}`;
 
 export const unread = (reason: string): never => {
   throw new WireUnread([], reason);
@@ -127,11 +129,13 @@ export const string: Read<string> = (value) =>
     ? value
     : unread(`expected a string, found ${found(value)}`);
 
-// JSON carries no NaN and no Infinity, so a number it delivers is finite.
+// [LAW:types-are-the-program] A finite number: JSON spells no Infinity, but
+// its parse makes one of a literal too large for a double (`1e400`), and an
+// instant or a count at Infinity is never reached.
 export const number: Read<number> = (value) =>
-  typeof value === "number"
+  typeof value === "number" && Number.isFinite(value)
     ? value
-    : unread(`expected a number, found ${found(value)}`);
+    : unread(`expected a finite number, found ${found(value)}`);
 
 export const boolean: Read<boolean> = (value) =>
   typeof value === "boolean"

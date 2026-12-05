@@ -41,9 +41,10 @@ const orNull =
   (value) =>
     value === null ? null : read(value);
 
-// [LAW:types-are-the-program] What sits at `key` of a section Claude Code
-// may leave out or send as null: null for either, as JSON writers spell an
-// absent section both ways.
+// [LAW:types-are-the-program] What sits at `key` of a value where Claude Code
+// may leave it out or send it as null: null for either, as JSON writers spell
+// an absent section both ways, and a Claude Code older than a field sends
+// none of it.
 const within =
   <T>(key: string, read: Read<T>): Read<T | null> =>
   (value) => {
@@ -83,8 +84,8 @@ const readContextWindow: Read<HookContextWindow> = (value) => {
   const window = openFields(value);
   return {
     context_window_size: field(window, "context_window_size", number),
-    used_percentage: field(window, "used_percentage", orNull(number)),
-    remaining_percentage: field(window, "remaining_percentage", orNull(number)),
+    used_percentage: within("used_percentage", number)(value),
+    remaining_percentage: within("remaining_percentage", number)(value),
     ...optional(window, "current_usage", orNull(readUsage)),
   };
 };

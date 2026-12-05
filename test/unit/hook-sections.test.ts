@@ -70,6 +70,14 @@ describe("the hook's sections", () => {
     );
   });
 
+  // Claude Code sent the window and its usage before it sent percentages.
+  it("reads the percentages a Claude Code before 2.1.6 leaves out as null", () => {
+    const { used_percentage, remaining_percentage, ...older } = CONTEXT;
+    expect(hookSectionsOf({ context_window: older }).contextWindow).toEqual(
+      ok({ ...older, used_percentage: null, remaining_percentage: null }),
+    );
+  });
+
   // Each reader is handed what it reads, so a field one does not read never
   // fails another.
   it("fails one rate-limit window alone, naming its field", () => {
@@ -80,7 +88,7 @@ describe("the hook's sections", () => {
       },
     });
     const reason =
-      'Claude Code\'s hook data: rate_limits.five_hour.resets_at: expected a number, found string "soon"';
+      'Claude Code\'s hook data: rate_limits.five_hour.resets_at: expected a finite number, found string "soon"';
     expect(sections.fiveHour).toEqual(failed(reason, "parse"));
     expect(sections.sevenDay).toEqual(ok(WINDOW));
     expect(hookSectionsError(sections)).toBe(reason);

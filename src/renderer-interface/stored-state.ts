@@ -15,8 +15,9 @@ import type { HistoryState, SessionHistory } from "./history-storage";
 
 // [LAW:one-source-of-truth] Every store the profile holds, as it stands: each
 // session's picks and its settings history, in recency order, oldest first.
-// [LAW:types-are-the-program] Every entry one a render can read, since each
-// part was parsed where it crossed: a file's load, or the wire.
+// [LAW:types-are-the-program] Each part was parsed where it crossed: a file's
+// load, which also drops the picks this build reads nothing of, or the wire,
+// which reads their shape alone, since a pick is the writing renderer's.
 export interface StoredState {
   readonly sessions: Readonly<Record<SessionId, SessionPicks>>;
   readonly history: HistoryState;

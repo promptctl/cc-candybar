@@ -5,6 +5,7 @@ import type { FileEventsWarning } from "../daemon/foundations/file-events-warnin
 import type { LifelineWarning } from "../proc/launcher";
 import type { StoreUnsavedWarning } from "../daemon/foundations/stored-file";
 import { noFormAt, type UnknownAt } from "../renderer-interface/unknowns-in.js";
+import { noFormFor } from "../renderer-interface/unknown.js";
 import {
   DAEMON_EVENT_HOLD_S,
   eventHoldAt,
@@ -652,7 +653,7 @@ export function drawRender(
       (kind): Standing => ({
         warning: {
           kind: "unknown-read",
-          message: `the daemon has no read for ${JSON.stringify(kind)} sources, so none is read; run a daemon of this renderer's build`,
+          message: `${noFormFor("daemon", "subscription", kind)}, so none is read; run a daemon of this renderer's build`,
         },
         about: aboutSubject("unknown-read", kind),
       }),

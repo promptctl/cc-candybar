@@ -29,20 +29,23 @@ export type RecordingEntry =
   | { readonly kind: "end"; readonly turns: number };
 
 // A turn line as a replay reads it when this build cannot read it whole:
-// where it was refused, or where the first item it has no form for is.
+// what it cannot read, each said in full, and the turn's input when that
+// reads whole, since only then can the renderer take the turn.
 export interface UnreadEntry {
   readonly kind: "unread-turn";
-  readonly where: string;
+  readonly said: readonly [string, ...string[]];
+  readonly input: EventInput | null;
 }
 
-// A recorded turn this build cannot read, and where in it.
-export interface UnreadTurn extends Pick<UnreadEntry, "where"> {
+// A recorded turn this build cannot read, and what of it.
+export interface UnreadTurn extends Pick<UnreadEntry, "said"> {
   readonly turn: number;
 }
 
 // [LAW:no-silent-failure] A recording another build made can hold a turn
-// this build cannot read. That turn is not replayed and the rest are, and a
-// replay with such a turn is never called verified.
+// this build cannot read. Its output is not checked, its input is taken when
+// it reads whole, the rest replay, and a replay with such a turn is never
+// called verified.
 export type Replayed =
   | { readonly kind: "verified"; readonly turns: number }
   | {

@@ -48,7 +48,7 @@ describe("usageOver", () => {
     const sent = hookSectionsOf({ cost: { total_cost_usd: "0.99" } });
     expect(usageOver(ok(FOLD), sent.totalCostUsd)).toEqual(
       failed(
-        'Claude Code\'s hook data: cost.total_cost_usd: expected a number, found string "0.99"',
+        'Claude Code\'s hook data: cost.total_cost_usd: expected a finite number, found string "0.99"',
         "parse",
       ),
     );

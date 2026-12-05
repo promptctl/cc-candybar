@@ -32,7 +32,9 @@ import { mainRendererOf } from "./main.js";
 // parse refuses or one holding an item it has no form for, is unread: a turn
 // is that turn's verdict, and any other line leaves nothing to replay
 // against. A boot field this build lacks is such a line, since a renderer
-// started without it draws as no recorded renderer did.
+// started without it draws as no recorded renderer did. A refusal says only
+// where, as what it found there can be private; an item it has no form for
+// is said by the name it carried, a word of another build's contract.
 function entryOf(text: string, line: number): RecordingEntry | UnreadEntry {
   let value: unknown;
   let entry: RecordingEntry;
@@ -41,31 +43,48 @@ function entryOf(text: string, line: number): RecordingEntry | UnreadEntry {
     entry = readRecordingEntry(value);
   } catch (thrown) {
     if (!(thrown instanceof WireUnread)) throw thrown;
-    return unreadLine(line, value, thrown.where, [
+    // [LAW:one-source-of-truth] The turn arm's own tag, checked against the
+    // entry union, so a renamed arm fails to compile here.
+    const turn =
+      tag(value, "kind") === ("turn" satisfies RecordingEntry["kind"]);
+    return unreadLine(line, turn, null, [
       `this build cannot read ${thrown.where}`,
     ]);
   }
-  const lacked = unknownsIn(entry);
-  const [first] = lacked;
-  return first === undefined
-    ? entry
-    : unreadLine(line, value, first.where, lacked.map(noFormAt("renderer")));
+  const [first, ...more] = unknownsIn(entry).map(noFormAt("renderer"));
+  if (first === undefined) return entry;
+  // A turn whose input reads whole is taken, so the turns after it replay
+  // against the renderer it left; only its output goes unchecked.
+  const input =
+    entry.kind === "turn" && unknownsIn(entry.input).length === 0
+      ? entry.input
+      : null;
+  return unreadLine(line, entry.kind === "turn", input, [first, ...more]);
 }
 
 const unreadLine = (
   line: number,
-  value: unknown,
-  where: string,
-  said: readonly string[],
+  turn: boolean,
+  input: EventInput | null,
+  said: readonly [string, ...string[]],
 ): UnreadEntry => {
-  // [LAW:one-source-of-truth] The turn arm's own tag, checked against the
-  // entry union, so a renamed arm fails to compile here.
-  if (
-    line > 1 &&
-    tag(value, "kind") === ("turn" satisfies RecordingEntry["kind"])
-  )
-    return { kind: "unread-turn", where };
+  if (line > 1 && turn) return { kind: "unread-turn", said, input };
   throw new Error(`recording line ${line}: ${said.join("; ")}`);
+};
+
+const answerOf = async (
+  renderer: Renderer,
+  input: EventInput,
+  turn: number,
+): Promise<RendererOutput> => {
+  try {
+    return await renderer.answer(input);
+  } catch (cause) {
+    throw new Error(
+      `recording turn ${turn} was not answered: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    );
+  }
 };
 
 // [LAW:one-source-of-truth] Compare what JSON actually carries, including
@@ -87,9 +106,12 @@ function firstDifference(
     return undefined;
   }
   if (isPlainObject(expected) && isPlainObject(actual)) {
+    // A key is numbered by its place in the recorded record, as a refusal
+    // numbers it, so its holder finds it; one only the replay made, after.
     const keys = [
-      ...new Set([...Object.keys(expected), ...Object.keys(actual)]),
-    ].sort();
+      ...Object.keys(expected),
+      ...Object.keys(actual).filter((key) => !Object.hasOwn(expected, key)),
+    ];
     for (const [i, key] of keys.entries()) {
       const at = [...path, stepOf(key, i)];
       if (!Object.hasOwn(expected, key) || !Object.hasOwn(actual, key))
@@ -163,15 +185,11 @@ export async function replayRecording(
         );
       turns++;
       if (entry.kind === "unread-turn") {
-        unread.push({ turn: turns, where: entry.where });
+        unread.push({ turn: turns, said: entry.said });
+        if (entry.input !== null) await answerOf(renderer, entry.input, turns);
         continue;
       }
-      let actual: RendererOutput;
-      try {
-        actual = await renderer.answer(entry.input);
-      } catch {
-        throw new Error(`recording turn ${turns} was not answered`);
-      }
+      const actual = await answerOf(renderer, entry.input, turns);
       // A turn this build could not read was not replayed, so what follows
       // it can differ for that alone: the note names the nearest before.
       const after = unread.at(-1);
