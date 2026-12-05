@@ -4,15 +4,22 @@
     {
       "version": "pr-1032",
       "ref": "refs/pull/1032/merge",
-      "sha": "ef6c561eeed1ed027a0eb1ee4ef799c1df494e7e",
-      "timestamp": "2026-12-05T10:17:33.607Z",
+      "sha": "96d8420e9e2ef66cd6eef2dcfaeb84256e89df7b",
+      "timestamp": "2026-12-05T11:00:27.806Z",
       "commits": [
         {
-          "sha": "ef6c561eeed1ed027a0eb1ee4ef799c1df494e7e",
+          "sha": "96d8420e9e2ef66cd6eef2dcfaeb84256e89df7b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T10:16:15Z",
-          "message": "Merge 05e78662cc6469fef5a8ee72f34edd6fd23261f2 into fdae18c9c67a221649b13ad7926154698c06b8db\n"
+          "timestamp": "2026-12-05T10:59:22Z",
+          "message": "Merge 4f73c170771c71c2e4fd01b8cdf72056013fd32f into fdae18c9c67a221649b13ad7926154698c06b8db\n"
+        },
+        {
+          "sha": "4f73c170771c71c2e4fd01b8cdf72056013fd32f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T03:58:38-07:00",
+          "message": "fix(renderer-wire): read finite numbers, say what no renderer shows, and replay what a turn can give\n\n- The number leaf refuses a non-finite number: JSON's parse makes Infinity\n  of a literal too large for a double, and an instant at Infinity never\n  comes due. A refusal now says what it found (number Infinity, not null).\n- The hook's context percentages read as null when left out, as a Claude\n  Code before 2.1.6 sends none, so its window draws from the token ratio\n  again instead of failing every render.\n- The command reply's hand check is gone: the wire's parse reads the stats\n  and debug replies whole, and the host checks only that a reply answers\n  the command asked.\n- A refusal a renderer never shows is said on every bar: one whose\n  effect-done went unanswered, a present's, and an unknown effect's. Which\n  effect kinds a renderer shows is a table every new kind must fill.\n- A replay names what a turn lacks by the name it carried, takes the\n  turn's input when that reads whole, numbers a key by its place in the\n  recorded record, and keeps the renderer's error when a turn is not\n  answered.\n- A ping the renderer rejects fails with the renderer's reason.\n- A locale or time zone is refused by name, in the engine's words.\n- An unknown subscription on the bar uses the shared sentence.\n- Comments that claimed more than the code does are made true: stored\n  picks, click-error records, the renderer's exit on an unnumbered line,\n  minted brands, the Slotted turn. The lifetime design no longer describes\n  a versioned connection.\n"
         },
         {
           "sha": "05e78662cc6469fef5a8ee72f34edd6fd23261f2",
