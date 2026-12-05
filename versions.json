@@ -4,15 +4,29 @@
     {
       "version": "pr-1032",
       "ref": "refs/pull/1032/merge",
-      "sha": "a0195bbbb01cfef94735d7762d5c94152b98c5e5",
-      "timestamp": "2026-12-05T08:35:14.528Z",
+      "sha": "ef6c561eeed1ed027a0eb1ee4ef799c1df494e7e",
+      "timestamp": "2026-12-05T10:17:33.607Z",
       "commits": [
         {
-          "sha": "a0195bbbb01cfef94735d7762d5c94152b98c5e5",
+          "sha": "ef6c561eeed1ed027a0eb1ee4ef799c1df494e7e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T01:34:05-07:00",
-          "message": "Merge 657e6ac259f1bdc43fdc10ef50e2bd2adca0d603 into fdae18c9c67a221649b13ad7926154698c06b8db\n"
+          "timestamp": "2026-12-05T10:16:15Z",
+          "message": "Merge 05e78662cc6469fef5a8ee72f34edd6fd23261f2 into fdae18c9c67a221649b13ad7926154698c06b8db\n"
+        },
+        {
+          "sha": "05e78662cc6469fef5a8ee72f34edd6fd23261f2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T03:10:42-07:00",
+          "message": "fix(renderer-wire): answer what another build sends wherever the wire grows, and say each fault once\n\nA diagnostic line the daemon cannot read whole, at a level it has none of\nor with fields it has no form for, is logged naming what it lacks and shows\nas ❓ N on every bar, since its severity is not the daemon's to tell. A\nrenderer's boot lines and turn lines go through one writer.\n\nThe boot's locations and region grow by fields as the boot does, and the\nrenderer names each unknown boot item at its place. An unknown form carries\nthe tag it stood in for, so each sentence names what it lacked. The recorder\nwalks every entry it writes with the one walker, and a replay reads a line\nholding such an item as unread, naming the nearest unread turn before a\ndivergence.\n\nA session's picks are parsed where they cross, the wire included, so a\nwrite holding none is refused as it arrives, and the host's held state only\nassembles what was parsed. A minted value's refusal is the peer's only when\nits own parser refused it.\n\nA turn's fault is said by whoever holds its outcome: a delivery's on every\nbar, a start's by its caller, which ends the renderer. A refused effect that\nnames no session, or whose renderer was down, is said on every bar, for\nacts and unknown effects alike.\n\nThe generator refuses a required field that may hold undefined, and reads a\ntagged record that grows.\n"
+        },
+        {
+          "sha": "8e9d4574ba6f034c16b44f103a5af06ea9f57bcb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T02:29:36-07:00",
+          "message": "refactor(renderer-wire): parse the hook's sections once, at the render checkpoint\n\nThe checkpoint parses the cost, the context window and each rate-limit\nwindow into typed outcomes on the checked request. Segments, the payload,\nthe sightings and the bar read those outcomes and parse nothing. A section\nClaude Code leaves out or sends as null is absent, so a response without\nrate limits is no failure, and one window that fails leaves the other read.\nThe cost in dollars is read apart from its durations and line counts.\n\nThe payload's daemon keys always override the hook's: a hook field by a\ndaemon key's name no longer stands in where the daemon has no value. A\nrender's rate-limit sighting derives from the sections and can say\n`failed`. Fixtures build their hooks through the checkpoint's parse.\n"
         },
         {
           "sha": "657e6ac259f1bdc43fdc10ef50e2bd2adca0d603",
