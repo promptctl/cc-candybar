@@ -4,15 +4,22 @@
     {
       "version": "pr-1033",
       "ref": "refs/pull/1033/merge",
-      "sha": "4fb7bdf1e1915f40f76fb3ad72d4067f0eecfbcc",
-      "timestamp": "2026-12-05T15:45:17.040Z",
+      "sha": "43175d797fd97774cb032cff4bb94c2162013c6b",
+      "timestamp": "2026-12-05T15:52:10.466Z",
       "commits": [
         {
-          "sha": "4fb7bdf1e1915f40f76fb3ad72d4067f0eecfbcc",
+          "sha": "43175d797fd97774cb032cff4bb94c2162013c6b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-05T15:43:58Z",
-          "message": "Merge cb93752c07a004f2046728a6560f281f1970f5b2 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+          "timestamp": "2026-12-05T15:51:00Z",
+          "message": "Merge 1e83e192defbc738f7c0f5a20382f26fbe16b585 into a9ef0bbb509349b0e9c100533c6fb9a3795fb0e1\n"
+        },
+        {
+          "sha": "1e83e192defbc738f7c0f5a20382f26fbe16b585",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-05T08:50:49-07:00",
+          "message": "fix(recording): a recording keeps the link token, since replay must match its hashed link ids\n\nThe terminal encoder writes each link's OSC 8 id as an FNV-1a hash of the\nwhole link, token included, so swapping the token for a stand-in in a\nrecorded line leaves ids hashed over the real token, and replay no longer\nmatches (daemon-recording process test). The residual, that a shared\nrecording carries the token, goes to Brandon for a ruling.\n"
         },
         {
           "sha": "cb93752c07a004f2046728a6560f281f1970f5b2",

@@ -117056,8 +117056,6 @@ function recordingBootProblem({ stored }) {
 
 // src/daemon/renderer-recording.ts
 var MAX_QUEUED_BYTES = 8 * 1024 * 1024;
-var RECORDED_LINK_TOKEN = "recorded";
-var withoutToken = (links) => (line) => links.kind === "ok" ? line.replaceAll(links.value.token, RECORDED_LINK_TOKEN) : line;
 var RendererRecording = class {
   constructor(renderer, file, destination, log) {
     this.renderer = renderer;
@@ -117073,9 +117071,6 @@ var RendererRecording = class {
   pending = Promise.resolve();
   waitingBytes = 0;
   turns = 0;
-  // The boot names the token every line is written without; a line is
-  // written only once the boot has been.
-  written = (line) => line;
   claim() {
     if (this.state.kind !== "armed") return void 0;
     this.state = { kind: "booting" };
@@ -117091,7 +117086,6 @@ var RendererRecording = class {
   }
   constructed(input, result) {
     if (this.state.kind !== "booting") return;
-    this.written = withoutToken(input.links);
     this.admit(
       () => recordingBootProblem(input),
       () => {
@@ -117143,7 +117137,7 @@ var RendererRecording = class {
     }
     let line;
     try {
-      line = this.written(JSON.stringify(entry)) + "\n";
+      line = JSON.stringify(entry) + "\n";
     } catch {
       this.fail("renderer data could not be encoded");
       return;
