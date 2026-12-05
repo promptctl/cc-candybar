@@ -81,6 +81,9 @@ import {
 } from "./effect-interpreter.js";
 import type { WriteConfigFile } from "./file-rewrites.js";
 import { outlives, type HostAct, type HostOutcome } from "./acts.js";
+import type { RequestedRun, RunAct } from "./foundations/run-authorization.js";
+import type { RunEvidence } from "../click/wire.js";
+import type { Asked } from "../utils/outcome.js";
 import { RendererWake } from "./renderer-wake.js";
 import { isEnvironmentOutput } from "./environment-output.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
@@ -136,6 +139,8 @@ type BeforeDiscovery = Exclude<Notification, StartEvent> | StartRequest;
 interface MadeEvent<E = Event> {
   readonly kind: "event";
   readonly event: E;
+  // [LAW:locality-or-seam] Host-only data. Stamping sends the event alone.
+  readonly runEvidence?: readonly RunEvidence[];
 }
 export type Made<E = BeforeDiscovery> = MadeEvent<E> | Failure;
 type MadeClick = Made<Extract<Notification, { kind: "click" }>>;
@@ -145,6 +150,10 @@ type MadeClick = Made<Extract<Notification, { kind: "click" }>>;
 // the daemon's close has begun, and where an act's failure goes that no
 // session's bar can hold.
 export interface HostWorld {
+  readonly authorizeRun: (
+    request: RequestedRun,
+    captures: readonly RunEvidence[],
+  ) => Asked<RunAct>;
   readonly perform: (act: HostAct, actsOn: ActsOn) => Promise<HostOutcome>;
   readonly stateDir: string;
   readonly configs: RendererConfigs;
@@ -172,7 +181,7 @@ export interface RendererHost {
   // A click keeps its session busy until its mailbox slot lands. `actsOn` is
   // where its acts go: asked of every click, never assumed.
   answerClick(
-    session: SessionId,
+    session: SessionId | null,
     actsOn: ActsOn,
     make: () => MadeClick,
   ): Promise<ClickTurn>;
@@ -488,6 +497,7 @@ export function rendererHost(
     queuedMs: number,
     actsOn: ActsOn,
     stages: Stager,
+    captures: readonly RunEvidence[] = [],
   ): Promise<Slotted> => {
     if (input.event.kind === "start") generation++;
     const receipt = receiptFor(generation);
@@ -567,6 +577,7 @@ export function rendererHost(
     const { settled, configFailure } = await landInSlot(
       input.event,
       output,
+      captures,
       receipt,
       actsOn,
       stages,
@@ -589,6 +600,7 @@ export function rendererHost(
   const landInSlot = async (
     event: Event,
     output: RendererOutput,
+    captures: readonly RunEvidence[],
     receipt: SettlePresentation,
     actsOn: ActsOn,
     stages: Stager,
@@ -687,6 +699,17 @@ export function rendererHost(
       } else if (effect.kind === "change" || effect.kind === "approve-repo") {
         const done = await settleInSlot(effect, configOutcome, stages);
         owed.push(done.settled);
+      } else if (effect.kind === "run") {
+        const checked = world.authorizeRun(effect, captures);
+        if (checked.kind === "ok") acts.push(checked.value);
+        else {
+          const done = await settleInSlot(
+            effect,
+            { kind: "refused", reason: `run: ${checked.reason}` },
+            stages,
+          );
+          owed.push(done.settled);
+        }
       } else acts.push(effect);
     }
 
@@ -1218,7 +1241,13 @@ export function rendererHost(
         )
           return { event: null, slotted: unanswered(startFailure, queuedMs) };
         holds(made.event.kind);
-        const slotted = await inSlot(stamped(made), queuedMs, actsOn, stages);
+        const slotted = await inSlot(
+          stamped(made),
+          queuedMs,
+          actsOn,
+          stages,
+          made.event.kind === "click" ? made.runEvidence : undefined,
+        );
         if (starting && slotted.turn.kind === "answered") restore = undefined;
         if (made.event.kind === "click" && restore !== undefined)
           restore = origins ?? restore;
@@ -1261,7 +1290,7 @@ export function rendererHost(
   const answer = async (make: () => Made): Promise<HostTurn> =>
     (await taken(make, ACTS_ON_DAEMON)).turn;
   const answerClick = async (
-    session: SessionId,
+    session: SessionId | null,
     actsOn: ActsOn,
     make: () => MadeClick,
   ): Promise<ClickTurn> => {

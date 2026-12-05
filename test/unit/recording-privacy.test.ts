@@ -12,8 +12,8 @@ import {
 import { DISCLOSURE_OPEN } from "../../src/config/disclosure";
 import { SETTINGS_ANCHOR } from "../../src/config/door";
 import {
+  admitClick,
   encodeSegments,
-  URL_SCHEME,
   VERB_SET_STATE,
 } from "../../src/click/wire";
 import { assembleFacts } from "../../src/daemon/facts-assembly";
@@ -37,9 +37,12 @@ import type { RunReading } from "../../src/daemon/readings";
 import {
   recordingBootProblem,
   recordingInputProblem,
+  recordingOutputProblem,
 } from "../../src/daemon/recording-privacy";
 import type { WorldState } from "../../src/facts/world-state";
+import { parseFrame, textOf } from "../../src/render/frame";
 import {
+  type EffectId,
   type Event,
   type EventInput,
   type RendererBoot,
@@ -53,7 +56,7 @@ import { instantOf, type Tick } from "../../src/utils/instant";
 import { ABSENT, failed, ok } from "../../src/utils/outcome";
 import { pending, type Current } from "../../src/utils/reading";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
-import { TEST_LINK_TAIL } from "../helpers/link-tail";
+import { TEST_SIGNER } from "../helpers/link-signer";
 import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
 import { storedOf } from "../helpers/stored-state";
 
@@ -71,10 +74,7 @@ const BOOT: RendererBoot = {
   },
   region: SAMPLE_REGION,
   memoryLimitBytes: byteCountOf(1024 * 1024 * 1024),
-  links: { kind: "ok", value: TEST_LINK_TAIL },
 };
-// A click's link, as the host hands it to the renderer.
-const SET_EXAMPLE = `${URL_SCHEME}://${VERB_SET_STATE}/${encodeSegments([SESSION, "example", "value"])}`;
 const SELECTED = "CANDYBAR_CAPTURE_SELECTED";
 const UNREQUESTED = "capture-private-unrequested-value";
 const SECRET = "capture-private-selected-value";
@@ -199,13 +199,11 @@ test("the ordinary capture retains parsed client facts and drops all unrequested
   const { start, request, output, present } = await draw(
     '{ segments: { sent: { template: "ordinary capture" } }, root: { h: ["sent"] } }',
   );
-  expect(present.answer).toEqual({
-    kind: "ok",
-    value: expect.stringContaining("ordinary capture"),
-  });
+  expect(textOf(parseFrame(present.frame))).toContain("ordinary capture");
   expect(recordingBootProblem(BOOT)).toBeNull();
   expect(recordingInputProblem(start)).toBeNull();
   expect(recordingInputProblem(request)).toBeNull();
+  expect(recordingOutputProblem(output)).toBeNull();
   const bytes = JSON.stringify({ boot: BOOT, start, request, output });
   expect(bytes).toContain("xterm");
   expect(bytes).not.toContain(UNREQUESTED);
@@ -219,10 +217,7 @@ test("a selected environment value that the real renderer echoes disqualifies it
   const value = variableOf(environment.value, SELECTED);
   const worldState = facts(new Map([[SELECTED, value]]));
   const { start, output, present } = await draw(ENV_CONFIG, worldState);
-  expect(present.answer).toEqual({
-    kind: "ok",
-    value: expect.stringContaining(SECRET),
-  });
+  expect(textOf(parseFrame(present.frame))).toContain(SECRET);
   expect(JSON.stringify(output)).toContain(SECRET);
   for (const event of [
     start,
@@ -333,6 +328,11 @@ test("capture refuses raw hook extensions and the raw hint payload the renderer 
   const malformed = JSON.parse(
     JSON.stringify({ TERM: 13, EXAMPLE: UNREQUESTED }),
   );
+  const click = admitClick(
+    VERB_SET_STATE,
+    encodeSegments([SESSION, "example", "value"]),
+    TEST_SIGNER,
+  ).click;
   for (const { req } of [
     checked({ hookData: top }),
     checked({ hookData: nested }),
@@ -346,8 +346,7 @@ test("capture refuses raw hook extensions and the raw hint payload the renderer 
     const asClick = input({
       kind: "click",
       placementSeed: placementSeedOf("test-click"),
-      link: SET_EXAMPLE,
-      session: SESSION,
+      click,
       context: heardContextOf(req),
     });
     expect(JSON.stringify(asRequest)).toContain(UNREQUESTED);
@@ -377,8 +376,11 @@ test("action overlays are refused before raw layer, plugin or retained config by
     input({
       kind: "click",
       placementSeed: placementSeedOf("test-click"),
-      link: SET_EXAMPLE,
-      session: SESSION,
+      click: admitClick(
+        VERB_SET_STATE,
+        encodeSegments([SESSION, "example", "value"]),
+        TEST_SIGNER,
+      ).click,
       context: heardContextOf(checked().req),
       coldConfig: snapshot(ACTION_CONFIG),
     }),
@@ -427,6 +429,37 @@ test("raw malformed and duplicate-key config bytes have unknown eligibility", ()
     const event = input({ kind: "config", origin, config: snapshot(text) });
     const problem = recordingInputProblem(event);
     expect(problem).toMatch(/could not be inspected/);
+    expect(problem).not.toContain(ACTION_SECRET);
+  }
+});
+
+test("the output check sees the evaluated run environment in ordinary and pane frame data", async () => {
+  const { output, present } = await draw(ACTION_CONFIG);
+  expect(textOf(parseFrame(present.frame))).toContain("run");
+  expect(JSON.stringify(output)).toContain(ACTION_SECRET);
+  expect(recordingOutputProblem(output)).toMatch(
+    /run action supplies environment/,
+  );
+  const pane = {
+    session: SESSION,
+    frame: {
+      kind: "drawn" as const,
+      receipt: 1 as EffectId,
+      bar: present.frame,
+      handoff: null,
+    },
+  };
+  const plain = { ...present.frame, rows: [] };
+  for (const pushed of [
+    pane,
+    { ...pane, frame: { ...pane.frame, bar: plain, handoff: present.frame } },
+  ]) {
+    const problem = recordingOutputProblem({
+      ...output,
+      effects: [],
+      frames: [pushed],
+    });
+    expect(problem).toMatch(/run action supplies environment/);
     expect(problem).not.toContain(ACTION_SECRET);
   }
 });

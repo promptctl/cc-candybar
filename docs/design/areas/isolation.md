@@ -22,7 +22,7 @@ Today `settings-history.json` holds absolute paths, so undo in an isolated rende
 
 **A renderer's config home is its own.** It can start from a copy of the user's config, because a config file holds no state location.
 
-**The link key lives in the state root**, so each renderer's links carry its own key's token.
+**The link key lives in the state root**, so each renderer signs with its own.
 
 ## To survey
 

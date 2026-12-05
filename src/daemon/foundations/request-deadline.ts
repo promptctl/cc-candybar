@@ -67,7 +67,7 @@ export const timeoutResponse = (
 
 // What a request's wait leaves for its draw: the synchronous turn that reads
 // the view and turns it into the answer's bytes, which the render event logs
-// as `drew=`. It is wall time, so it covers the draw
+// as `drew=` and `encoded=`. It is wall time, so it covers the draw
 // descheduled as well as its own work. It and the sources' wait split the
 // statusline client's budget (protocol.ts), and the split is a judgement that
 // favours the draw: a reserve too small answers after its client has hung up,

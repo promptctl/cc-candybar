@@ -1,57 +1,22 @@
-// [LAW:effects-at-boundaries] The daemon's link key, and the tail it gives
-// every bar link (src/click/link-tail.ts). The key is stable across
-// restarts, and the id and the token are fixed by it, so a link still in
-// scrollback opens after the daemon that drew it is gone.
+// [LAW:effects-at-boundaries] The host uses this key for clickable frame
+// publication and admission. The key is stable across restarts, so a link
+// still in scrollback verifies after the daemon that drew it is gone.
 
 import fs from "node:fs";
 import path from "node:path";
-import { createHmac, randomBytes } from "node:crypto";
-import { LINK_KEY_ID_CHARS, type LinkTail } from "../click/link-tail.js";
+import { randomBytes } from "node:crypto";
+import { LINK_KEY_BYTES } from "../click/link-signer.js";
 import type { Asked } from "../utils/outcome.js";
 import { publishByLink } from "../utils/atomic-write.js";
 import { quietLogger, type DaemonLogger } from "../utils/logger.js";
-
-// The key file holds this many random bytes.
-export const LINK_KEY_BYTES = 32;
-
-const LINK_KEY_ID_DOMAIN = "cc-candybar link key id";
-// The token is 96 bits, so no page can find it by opening links in turn.
-const LINK_TOKEN_BYTES = 12;
-const LINK_TOKEN_DOMAIN = "cc-candybar link token";
-
-// Spelled from base64 by hand, because the page's Buffer has no base64url.
-function base64url(bytes: Uint8Array): string {
-  return Buffer.from(bytes)
-    .toString("base64")
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-}
-
-export function linkKeyId(key: Buffer): string {
-  const digest = createHmac("sha256", key).update(LINK_KEY_ID_DOMAIN).digest();
-  return base64url(digest.subarray(0, (LINK_KEY_ID_CHARS * 3) / 4));
-}
-
-// The tail the key gives every bar link: the key's id, and its token, a
-// one-way function of the key that no page can know.
-export function linkTailOf(key: Buffer): LinkTail {
-  const token = createHmac("sha256", key).update(LINK_TOKEN_DOMAIN).digest();
-  return {
-    id: linkKeyId(key),
-    token: base64url(token.subarray(0, LINK_TOKEN_BYTES)),
-  };
-}
 
 export function linkKeyFile(dir: string): string {
   return path.join(dir, "link.key");
 }
 
 // [LAW:one-source-of-truth] First use reads the file and retains its key
-// for every renderer's boot and every click. An unsuccessful read is retried
-// at the next use, so removing a broken file recovers clicks without
-// restarting the daemon. A renderer takes the tail as it starts, so one that
-// started without it draws links again the next time it starts.
+// for both host paths. An unsuccessful read is retried at the next use, so
+// removing a broken file recovers without restarting the daemon.
 export function linkKeyFromFile(
   file: string,
   log: DaemonLogger = quietLogger,

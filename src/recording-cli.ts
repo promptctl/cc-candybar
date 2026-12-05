@@ -13,7 +13,7 @@ import {
   rendererNameOf,
 } from "./daemon/foundations/renderer-name.js";
 import type { RecordingCommand } from "./daemon/foundations/recording-command.js";
-import { LANE_NAMES, type Lane } from "./config/lanes.js";
+import type { WireFrame } from "./render/frame.js";
 import type {
   EventInput,
   RendererOutput,
@@ -123,15 +123,12 @@ function replayArgs(args: readonly string[]): {
 
 function collectFrames(lines: string[]): ReplayTurn {
   let bytes = 0;
-  // Each answer as its client was sent it: a reply by the surface it was
-  // presented to, a pushed frame by its lane. A frame no encoder could write
-  // says why in its answer's place.
   const emit = (
     session: string,
-    to: { readonly surface: "statusline" } | { readonly lane: Lane },
-    said: { readonly answer: string } | { readonly failed: string },
+    surface: "statusline" | "bar",
+    frame: WireFrame,
   ): void => {
-    const line = JSON.stringify({ session, ...to, ...said }) + "\n";
+    const line = JSON.stringify({ session, surface, frame }) + "\n";
     bytes += Buffer.byteLength(line);
     // [LAW:carrying-cost] Frame export holds output until verification.
     // Keep the optional buffer bounded. Summary mode allocates no buffer.
@@ -144,20 +141,12 @@ function collectFrames(lines: string[]): ReplayTurn {
   return (_input, output) => {
     for (const effect of output.effects) {
       if (effect.kind === "present")
-        emit(
-          effect.session,
-          { surface: effect.surface },
-          effect.answer.kind === "ok"
-            ? { answer: effect.answer.value }
-            : { failed: effect.answer.reason },
-        );
+        emit(effect.session, effect.surface, effect.frame);
     }
     for (const { session, frame } of output.frames) {
       if (frame.kind !== "drawn") continue;
-      for (const lane of LANE_NAMES) {
-        const answer = frame.answers[lane];
-        if (answer !== undefined) emit(session, { lane }, { answer });
-      }
+      emit(session, "bar", frame.bar);
+      if (frame.handoff !== null) emit(session, "statusline", frame.handoff);
     }
   };
 }

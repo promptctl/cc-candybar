@@ -6,8 +6,7 @@
 import { RuntimeStats } from "../../src/daemon/stats";
 import type { DaemonParts } from "../../src/daemon/daemon-parts";
 import { clickParts } from "../helpers/click-parts";
-import { tailedClick } from "../helpers/link-tail";
-import { responseOf } from "../helpers/reply-json";
+import { signedClick } from "../helpers/link-signer";
 import { replyTo } from "../../src/daemon/reply";
 import { SessionState } from "../../src/renderer/session-state";
 import {
@@ -76,7 +75,7 @@ function setup(
   const send = (verb: string, value: string, gone = () => false) =>
     replyTo(
       parts,
-      tailedClick(verb, value, A) as Parameters<typeof replyTo>[1],
+      signedClick(verb, value) as Parameters<typeof replyTo>[1],
       () => false,
       stats.accept(),
       gone,
@@ -309,7 +308,7 @@ describe("close", () => {
     await drain();
     const closed = closeJournal();
     parked.open();
-    expect(responseOf(await queued)).toMatchObject({ ok: true });
+    expect((await queued).resp).toMatchObject({ ok: true });
     await closed;
     expect(theme()).toBe("dracula");
     expect(undoDepth()).toBe(1);
@@ -323,7 +322,7 @@ describe("close", () => {
     await drain();
     parked.open();
     await closed;
-    const resp = responseOf(await queued);
+    const { resp } = await queued;
     expect(resp).toMatchObject({
       ok: false,
       error: expect.stringContaining("the daemon closed"),
@@ -349,7 +348,7 @@ describe("the mailbox's stats", () => {
 describe("the click path", () => {
   test("a BadVerbArgs thrown in the handler reaches the client", async () => {
     const { send, events } = setup();
-    const resp = responseOf(await send(VERB_UNDO, encodeSegments([A])));
+    const { resp } = await send(VERB_UNDO, encodeSegments([A]));
     expect(resp).toMatchObject({
       ok: false,
       code: "BAD_REQUEST",
@@ -390,30 +389,33 @@ describe("the click path", () => {
     expect(taken).toBe(1);
   });
 
-  // [LAW:single-enforcer] The renderer reads what a link says: a batch naming
-  // two sessions is its to refuse, before any of the batch lands.
-  test("a batch naming two sessions is refused by its renderer, and writes nothing", async () => {
-    const { send, theme } = setup();
+  test("a signed batch naming two sessions reaches no renderer turn", async () => {
+    const clicked = jest.fn();
+    const { send, theme, events } = setup({
+      collector: { referenceSession: () => () => {}, clicked },
+    });
     const { verb, value } = linkClick(effectsUrl([
       { verb: VERB_SET_STATE, args: [A, "theme", "nord"] },
       { verb: VERB_SET_STATE, args: [S, "theme", "dracula"] },
     ]));
 
-    const resp = responseOf(await send(verb, value));
+    const { resp } = await send(verb, value);
 
     expect(resp).toMatchObject({
       ok: false,
       code: "BAD_REQUEST",
       error: expect.stringContaining("more than one session"),
     });
+    expect(clicked).not.toHaveBeenCalled();
     expect(theme()).toBeNull();
+    expect(events[0]).not.toContain(" mailbox=");
   });
 
   test("a click whose session will not decode is a bad request whose event still names its verb", async () => {
     const { send, events } = setup();
-    // An escape that is no UTF-8: the one malformed segment a drawn link,
+    // An escape that is no UTF-8: the one malformed segment a signed link,
     // whose bare `%` is escaped, can still carry.
-    const resp = responseOf(await send(VERB_UNDO, "%C0"));
+    const { resp } = await send(VERB_UNDO, "%C0");
     expect(resp).toMatchObject({ ok: false, code: "BAD_REQUEST" });
     expect(events).toEqual([
       expect.stringMatching(new RegExp(` verb=${VERB_UNDO} `)),

@@ -8,12 +8,11 @@ const MARKER = "candybar-span:";
 function capture(effect: DrawnEffect): DrawnEffect {
   if ("verb" in effect)
     return Object.freeze({ ...effect, args: Object.freeze([...effect.args]) });
-  const { program, args, env } = effect.launch;
+  const { run, env } = effect.evaluated;
   return Object.freeze({
     ...effect,
-    launch: Object.freeze({
-      program,
-      args: Object.freeze([...args]),
+    evaluated: Object.freeze({
+      run: Object.freeze([...run]),
       env: Object.freeze({ ...env }),
     }),
   });

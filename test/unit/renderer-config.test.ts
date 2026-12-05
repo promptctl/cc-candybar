@@ -4,7 +4,6 @@
 // a config, plugin or `.git` file would fail at that call. Built as the
 // renderer's process builds it, from boot data.
 
-import { stripVTControlCharacters } from "node:util";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import {
   AT,
@@ -23,19 +22,18 @@ import { applyChanges } from "../../src/config/config-changes";
 import type { RenderOrigin } from "../../src/config-hint";
 import { effectsOf, linksOf } from "../../src/click/read";
 import {
-  effectsUrl,
+  admitClick,
   encodeSegments,
-  URL_SCHEME,
-  VERB_APPLY_LAYOUT_OP,
   VERB_SET_CONFIG,
 } from "../../src/click/wire";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { parseJson5Syntax } from "../../src/config/loader/diagnostics";
 import { parseClick } from "../../src/daemon/click-reading";
+import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { inProcessRenderer } from "../../src/in-process-renderer";
-import { textOf } from "../../src/render/frame";
+import { parseFrame, textOf } from "../../src/render/frame";
 import { timed } from "../../src/renderer-interface/interface";
 import type {
   EffectId,
@@ -62,10 +60,9 @@ import {
 } from "../../src/renderer-interface/wire";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { readingsAt, type Tick } from "../../src/utils/instant";
-import { TEST_LINK_TAIL } from "../helpers/link-tail";
+import { TEST_SIGNER } from "../helpers/link-signer";
 import { heldClock } from "../helpers/held-clock";
 import { unexpectedTimingProblem } from "../helpers/renderers";
-import { presentedFrame } from "../helpers/reply-json";
 import {
   oversizedRendererHistory,
   oversizedSession,
@@ -219,8 +216,13 @@ async function drawn(text: string) {
       context,
     }),
   );
-  const frame = presentedFrame(presentOf(request.effects));
-  return { opened, named, config, bar: textOf(frame), frame };
+  return {
+    opened,
+    named,
+    config,
+    bar: textOf(presentOf(request.effects).frame),
+    frame: presentOf(request.effects).frame,
+  };
 }
 
 test("a session's bar draws from the layer text its origin's snapshot carries", async () => {
@@ -285,7 +287,7 @@ test("rotating an in-process renderer disposes its previous view before serving 
         context,
       }),
     );
-    expect(textOf(presentedFrame(presentOf(output.effects)))).toContain(SAID);
+    expect(textOf(presentOf(output.effects).frame)).toContain(SAID);
   };
   const viewsOf = async (core: Renderer) => {
     const { reply } = answered(await handIn(core, { kind: "stats" }));
@@ -398,13 +400,15 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
     answered(await turn({ kind: "request", id: 1 as RequestId, context }, 10))
       .effects,
   );
-  const drawnFirst = presentedFrame(first);
-  expect(textOf(drawnFirst)).toContain(`${SAID} ${profile}`);
-  // A link as the host reads it off the bar the renderer drew.
+  const published = publishingFrames(TEST_SIGNER)(first.frame, {
+    renderer: MAIN_RENDERER,
+    session,
+  });
+  expect(textOf(published)).toContain(`${SAID} ${profile}`);
   const click = (label: string) => {
-    const link = linksOf(drawnFirst).find(({ text }) => text === label);
+    const link = linksOf(published).find(({ text }) => text === label);
     if (link === undefined) throw new Error(`frame drew no ${label} link`);
-    const admitted = parseClick(link.url, { kind: "ok", value: TEST_LINK_TAIL });
+    const admitted = parseClick(link.url, TEST_SIGNER);
     if (admitted.kind === "refused") throw new Error(admitted.problem);
     return { link, admitted };
   };
@@ -416,8 +420,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
       {
         kind: "click",
         placementSeed: placementSeedOf("test-click"),
-        link: admitted.href,
-        session: admitted.session,
+        click: admitted.click,
         context: { session, durable: { origin }, live: null },
       },
       10,
@@ -479,17 +482,14 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
     )?.frame;
     if (pushed?.kind !== "drawn")
       throw new Error("scheduled pane drew no frame");
-    const answer = pushed.answers.pane;
-    if (answer === undefined) throw new Error("the pane lane got no answer");
     const ack = answered(await acknowledge(pushed.receipt));
-    // The pane lane's answer is ANSI with its hit map; its text is what shows.
-    const { output } = JSON.parse(answer) as { output: string };
-    return { text: stripVTControlCharacters(output), wake: ack.wake };
+    return { frame: parseFrame(pushed.bar), wake: ack.wake };
   };
   const initialPane = await due(watching.wake);
-  expect(initialPane.text).toContain("remembered by click phase-a");
+  expect(initialPane.frame.motion).toBe("moves");
+  expect(textOf(initialPane.frame)).toContain("remembered by click phase-a");
   const animatedPane = await due(initialPane.wake);
-  expect(animatedPane.text).toContain("remembered by click phase-b");
+  expect(textOf(animatedPane.frame)).toContain("remembered by click phase-b");
   answered(await turn({ kind: "viewers", viewers: {} }, 0));
 
   const missingContext = contextOf("missing-from-capture");
@@ -518,7 +518,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
   const last = answered(
     await turn({ kind: "request", id: 3 as RequestId, context }, 100),
   );
-  expect(textOf(presentedFrame(presentOf(last.effects)))).toContain(
+  expect(textOf(presentOf(last.effects).frame)).toContain(
     "after replayed reload",
   );
 
@@ -544,7 +544,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
     kind: "threw",
     failure: { message: expect.stringContaining("missing-from-capture") },
   });
-  expect(textOf(presentedFrame(presentOf(answered(replayed.at(-1)!).effects)))).toContain(
+  expect(textOf(presentOf(answered(replayed.at(-1)!).effects).frame)).toContain(
     "after replayed reload",
   );
 
@@ -605,8 +605,11 @@ test("a click on a session with no live context uses its cold config in the clic
     await handIn(r, {
       kind: "click",
       placementSeed: placementSeedOf("test-click"),
-      link: `${URL_SCHEME}://${VERB_SET_CONFIG}/${encodeSegments([session, "user", "palette", palette])}`,
-      session,
+      click: admitClick(
+        VERB_SET_CONFIG,
+        encodeSegments([session, "user", "palette", palette]),
+        TEST_SIGNER,
+      ).click,
       coldConfig: snapshotOf(CONFIG),
       // Read back from the book after a restart: no live part.
       context: { session, durable: { origin }, live: null },
@@ -652,15 +655,15 @@ test("a recorded click reproduces the complete change for two layout insertions"
       },
     ],
   };
-  const insert = {
-    verb: VERB_APPLY_LAYOUT_OP,
-    args: [session, "user", "presets.default.root", "insert:added:anchor:after"],
+  const step = {
+    kind: "session",
+    verb: "apply-layout-op",
+    args: ["user", "presets.default.root", "insert:added:anchor:after"],
   } as const;
   const click: Event = {
     kind: "click",
     placementSeed: placementSeedOf("recorded-click"),
-    link: effectsUrl([insert, insert]),
-    session,
+    click: { scope: "session", session, verb: step.verb, steps: [step, step] },
     context: { session, durable: { origin }, live: null },
   };
   const record = async (event: Event) => {

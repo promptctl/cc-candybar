@@ -18,6 +18,7 @@ import { daemonClock } from "../../src/host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import {
   PROTOCOL_VERSION,
+  parseResponse,
   type ReaderRenderRequest,
   type Request,
   type Response,
@@ -61,7 +62,6 @@ import { eventually, testChanges } from "../helpers/test-end";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { rendererPanelOf } from "../../src/daemon/foundations/stats-snapshot";
 import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
-import { responseOf } from "../helpers/reply-json";
 
 jest.setTimeout(30_000);
 
@@ -294,7 +294,7 @@ describe("a connection to a daemon built in this worker", () => {
         running.daemon.stats.accept(),
         () => false,
       );
-      expect(drawn(responseOf(result))).not.toBe("");
+      expect(drawn(result.resp)).not.toBe("");
       return result;
     };
     const held = async () => {
@@ -316,7 +316,7 @@ describe("a connection to a daemon built in this worker", () => {
     const { running, reply, held, report, replace } = daemonWithWarning();
     report();
     const first = await reply();
-    expect(drawn(responseOf(first))).toMatch(/⚠\s+1/);
+    expect(drawn(first.resp)).toMatch(/⚠\s+1/);
     await replace();
     expect(await held()).toMatchObject({ revision: 1, answered: false });
     first.settled(TAKEN);
@@ -375,7 +375,7 @@ describe("a connection to a daemon built in this worker", () => {
           subscribe: (session, subscriber) => running.daemon.subscribe(session, {
             ...subscriber,
             frame(json, done) {
-              const frame = warningIn(drawn(responseOf({ json }))) ? "warning" : "clean";
+              const frame = warningIn(drawn(parseResponse(JSON.parse(json)))) ? "warning" : "clean";
               subscriber.frame(json, (delivered) => {
                 if (delivered && frame === "clean" && !flushed.has(frame) &&
                     order === "after a clean offer") {
@@ -431,7 +431,7 @@ describe("a connection to a daemon built in this worker", () => {
     report();
     const first = await reply();
     const concurrent = await reply();
-    expect(drawn(responseOf(first))).toMatch(/⚠\s+1/);
+    expect(drawn(first.resp)).toMatch(/⚠\s+1/);
     const before = standingReads();
     first.settled(TAKEN);
     expect(standingReads()).toBe(before + 1);
@@ -439,7 +439,7 @@ describe("a connection to a daemon built in this worker", () => {
     expect(standingReads()).toBe(before + 1);
 
     const insideHold = await reply();
-    expect(drawn(responseOf(insideHold))).toMatch(/⚠\s+1/);
+    expect(drawn(insideHold.resp)).toMatch(/⚠\s+1/);
     insideHold.settled(TAKEN);
     expect(standingReads()).toBe(before + 1);
   });
@@ -458,7 +458,7 @@ describe("a connection to a daemon built in this worker", () => {
         () => false,
       );
       result.settled(TAKEN);
-      return drawn(responseOf(result));
+      return drawn(result.resp);
     };
     const sweepLines = (count: number) =>
       loggedLines(
@@ -603,14 +603,14 @@ describe("a connection to a daemon built in this worker", () => {
     sessionId: string,
     clientLeft = false,
   ): Promise<Response> => {
-    const reply = await running.daemon.reply(
+    const { resp, settled } = await running.daemon.reply(
       renderRequest(sessionId, clock.now() + 2_000),
       () => false,
       running.daemon.stats.accept(),
       () => clientLeft,
     );
-    reply.settled(clientLeft ? lostBecause("the client left") : TAKEN);
-    return responseOf(reply);
+    settled(clientLeft ? lostBecause("the client left") : TAKEN);
+    return resp;
   };
 
   // [LAW:verifiable-goals] With nothing wrong, a session's renders after its
@@ -745,10 +745,10 @@ describe("a connection to a daemon built in this worker", () => {
       await clock.settle(REQUEST_TIMEOUT_MS + 1);
       release();
       await clock.settle(0);
-      const reply = await answer;
-      reply.settled(TAKEN);
+      const { resp, settled } = await answer;
+      settled(TAKEN);
       expect(draws).toBe(1);
-      expect(drawn(responseOf(reply)).length).toBeGreaterThan(0);
+      expect(drawn(resp).length).toBeGreaterThan(0);
     } finally {
       release();
     }

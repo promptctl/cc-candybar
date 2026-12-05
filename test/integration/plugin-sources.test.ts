@@ -13,6 +13,7 @@ import {
 } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import {
+  eventRenderer,
   hostHeld,
   NO_ACTS,
   NOTHING_STORED,
@@ -26,6 +27,7 @@ import { valueOf } from "../../src/utils/logfmt";
 import { HOST, hostOf } from "../../scripts/lib/host";
 import { WORLD, worldOf, processLauncher } from "../helpers/host";
 import type { Host, World } from "../../src/host";
+import { TEST_SIGNER } from "../helpers/link-signer";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -93,9 +95,10 @@ import { mainRenderer } from "../../src/renderer/main";
 import { rendererParts } from "../helpers/renderer-parts";
 import { rendererHost, type RendererHost } from "../../src/daemon/renderer-host";
 import { answerStatusline } from "../../src/daemon/statusline-answer";
+import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
-import type { WireFrame } from "../../src/render/frame";
+import type { Frame } from "../../src/render/frame";
 import type { RequestId } from "../../src/renderer-interface/interface";
 import type { RequestFacts } from "../../src/daemon/foundations/request-event";
 
@@ -833,8 +836,9 @@ describe("a source's document", () => {
 // Session s1's statusline requests over `configFile`, answered as the daemon
 // answers one (src/daemon/statusline-answer.ts): the session's config, then
 // the request, through the main renderer over the rig's cache. Each answer is
-// the frame its client was sent, with the request's render event.
+// the frame its request's present carried, with the request's render event.
 function statusline(r: Rig, configFile: string) {
+  const presented: Frame[] = [];
   const renderer = mainRenderer(
     rendererParts({
       cache: r.cache,
@@ -846,7 +850,16 @@ function statusline(r: Rig, configFile: string) {
   const host = rendererHost(
     MAIN_RENDERER,
     systemTimekeeper,
-    hostHeld(renderer),
+    hostHeld(
+      eventRenderer(async (input) => {
+        const output = await renderer.answer(input);
+        if (output.kind === "answered")
+          for (const effect of output.effects)
+            if (effect.kind === "present")
+              presented.push(parseFrame(effect.frame));
+        return output;
+      }),
+    ),
     () => {},
     unfollowedCollector(r.collector),
     { ...NO_ACTS, configs: r.configs.discovery },
@@ -875,6 +888,7 @@ function statusline(r: Rig, configFile: string) {
     const facts: RequestFacts = [];
     const answered = await answerStatusline(
       host,
+      publishingFrames(TEST_SIGNER),
       r.collector,
       systemTimekeeper,
       new AbortController().signal,
@@ -887,8 +901,7 @@ function statusline(r: Rig, configFile: string) {
     );
     answered.settled(TAKEN);
     expect(answered.outcome).toEqual({ kind: "ok" });
-    const { frame } = JSON.parse(answered.answer) as { frame: WireFrame };
-    return { text: textOf(parseFrame(frame)), facts };
+    return { text: textOf(presented.at(-1)!), facts };
   };
 }
 

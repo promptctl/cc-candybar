@@ -134,7 +134,7 @@ describe("daemon shutdown contract", () => {
       sockPath,
       drawnLink(sockPath, effectsUrl([
         { verb: VERB_SET_STATE, args: [sessionId, "padding", "4"] },
-      ]), sessionId),
+      ])),
     );
     const file = sessionStatePath(hostOf(env));
     expect(readFileSync(file + ".pending", "utf8")).toBe("session-state write");

@@ -15,7 +15,7 @@ The code declares 23 leaf verbs and `dispatch` (`src/click/wire.ts`). A verb's h
 | `copy`, `copy-diagnostic` | The clipboard, by `pbcopy`, as an act the host performs. |
 | `open-vscode` | `open -a "Visual Studio Code"` on the path the link carries. The path is not gated. |
 | `slash` | The Claude Code prompt in the session's own tmux pane, as an act the host performs. A session that reported no pane is refused. |
-| `run` | The program the link's evaluation names, under the session's environment, while the action is still the declaration the link was drawn from. The host launches it and its source resumes when it ends. |
+| `run` | The program the link's signed declaration names, under the session's environment. The host launches it and its source resumes when it ends. |
 | `dispatch` | The union of the effects it carries. It reaches only the leaf verbs, so it does not nest. |
 
 ## Effects outside a verb's handler

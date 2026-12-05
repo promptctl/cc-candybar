@@ -283,7 +283,6 @@ describe("a config that cannot be drawn as written", () => {
         drawnLink(
           daemon,
           copyUrls[0]!.replace(String(copies[0]!.args[2]), "1"),
-          sid,
         ),
       ),
     ).rejects.toThrow(/no longer listed/);

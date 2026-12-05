@@ -27,8 +27,10 @@ import { linksOf } from "../../src/click/read";
 import { LANE_NAMES, LANES, type Lane } from "../../src/config/lanes";
 import { GLOBAL_FIELDS } from "../../src/config/globals-fields";
 import { sendDaemonRequest } from "../helpers/daemon-request";
-import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
-import { responseOf } from "../helpers/reply-json";
+import {
+  PROTOCOL_VERSION,
+  parseResponse,
+} from "../../src/daemon/foundations/protocol";
 import {
   click,
   render,
@@ -123,7 +125,7 @@ describe("tmux panes follow effective display settings", () => {
         update: (placement, frame, done) => {
           s.placement = placement.shown;
           if (frame) {
-            const message = responseOf({ json: frame });
+            const message = parseResponse(JSON.parse(frame));
             if (message.ok && "output" in message)
               s.text = decodeAnsi(message.output).plain;
           }
@@ -255,7 +257,6 @@ describe("tmux panes follow effective display settings", () => {
             };
           }),
         ),
-        sid,
       ),
     );
   test("renderer switches saved through the menu reach a fresh session on its first render", async () => {

@@ -32,12 +32,12 @@ do {
   expect(frameLength(own.prefix(FRAME_HEADER_BYTES)), own.count - FRAME_HEADER_BYTES, "the header states the body's length")
 }
 
-// A link names its daemon in the first field of its tail, and no other spelling.
-expect(keyId(of: "cc-candybar://copy?t=x#\(id)/abc"), id, "a link's daemon")
+// A link names its signer in the first field of its proof, and no other spelling.
+expect(keyId(of: "cc-candybar://copy?t=x#\(id)/abc"), id, "a link's signer")
 expect(keyId(of: "cc-candybar://copy?t=x#abc/abc"), nil, "an id too short")
 expect(keyId(of: "cc-candybar://copy?t=x#../../etc/x/abc"), nil, "an id that is a path")
-expect(keyId(of: "cc-candybar://copy?t=x#\(id)"), nil, "a tail with no separator")
-expect(keyId(of: "cc-candybar://copy?t=x"), nil, "a link with no tail")
+expect(keyId(of: "cc-candybar://copy?t=x#\(id)"), nil, "a proof with no separator")
+expect(keyId(of: "cc-candybar://copy?t=x"), nil, "a link with no proof")
 
 // A host alias is what ssh's config names, in a spelling a file name carries.
 expect(HostAlias("web.eu-1") != nil, true, "an alias with dots and dashes")
@@ -71,12 +71,12 @@ do {
   expect(newestForward(naming: id, among: []), nil, "no forwards")
 }
 
-// Where a link goes: the forward its daemon's key id names, else this Mac's daemon.
+// Where a link goes: the forward its signer's key names, else this Mac's daemon.
 do {
   let own = "/tmp/own"
   let dir = "/home/.fwd"
   let link = "cc-candybar://copy?t=x#\(id)/abc"
-  let none: () -> Directory = { fatalError("a link that names no daemon lists no directory") }
+  let none: () -> Directory = { fatalError("a link that names no signer lists no directory") }
   let route = { (listing: Directory, inspect: @escaping (String) -> Inspection) in
     routeOf(link, own: own, directory: dir, listing: { listing }, inspect: inspect)
   }
@@ -84,7 +84,7 @@ do {
 
   expect(
     routeOf("cc-candybar://copy?t=x", own: own, directory: dir, listing: none, inspect: { _ in .vanished }),
-    .success(.own(socket: own)), "a link that names no daemon goes to this Mac's daemon")
+    .success(.own(socket: own)), "a link that names no signer goes to this Mac's daemon")
   expect(route(.absent, { _ in .vanished }), .success(.own(socket: own)), "a Mac with no forwards directory")
   expect(route(.files([]), { _ in .vanished }), .success(.own(socket: own)), "a directory with no forwards")
   expect(

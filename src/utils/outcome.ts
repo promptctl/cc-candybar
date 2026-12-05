@@ -34,14 +34,6 @@ export type Asked<T> =
   | { readonly kind: "ok"; readonly value: T }
   | { readonly kind: "failed"; readonly reason: string };
 
-// [LAW:one-source-of-truth] An answer's value through `f`, or its failure as
-// it is.
-export const mapAsked = <A, B>(
-  asked: Asked<A>,
-  f: (value: A) => B,
-): Asked<B> =>
-  asked.kind === "ok" ? { kind: "ok", value: f(asked.value) } : asked;
-
 export function ok<T>(value: T): Ok<T> {
   return { kind: "ok", value };
 }

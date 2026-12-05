@@ -30,8 +30,8 @@ export class DaemonClosing extends Error {
 
 // The client left before this click's turn came, so it never ran.
 export class ClickAbandoned extends Error {
-  constructor(link: string) {
-    super(`the client left: ${link} not run`);
+  constructor(verb: string) {
+    super(`the client left: ${verb} not run`);
     this.name = "ClickAbandoned";
   }
 }

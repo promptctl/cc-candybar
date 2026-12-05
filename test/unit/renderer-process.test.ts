@@ -38,6 +38,7 @@ import type {
   Timed,
   Diagnostic,
 } from "../../src/renderer-interface/interface";
+import type { WireFrame } from "../../src/render/frame";
 import type { HeldEvent } from "../../src/utils/event-hold";
 import type { Instant, Tick } from "../../src/utils/instant";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
@@ -48,7 +49,6 @@ import {
 } from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
-import { TEST_LINK_TAIL } from "../helpers/link-tail";
 import {
   oversizedRendererHistory,
   oversizedSession,
@@ -90,7 +90,6 @@ const RENDERER_BOOT = {
   region: SAMPLE_REGION,
   memoryLimitBytes: byteCountOf(1),
   stored: EMPTY_STORED_STATE,
-  links: { kind: "ok", value: TEST_LINK_TAIL },
 } satisfies Extract<HostLine, { kind: "boot" }>["boot"];
 
 function rig(start: () => Promise<void> = async () => {}) {
@@ -797,12 +796,20 @@ test("a failed restoration ends that generation and starts its successor after b
 describe("ids a renderer mints", () => {
   const due: EventInput = { ...pin, event: { kind: "due" } };
   const { reply: _reply, ...NOTIFIED } = PINNED;
+  const bar: WireFrame = {
+    depth: "truecolor",
+    rows: [],
+    motion: "still",
+    nextChange: null,
+    pending: [],
+  };
   const drawn = (receipt: number) => ({
     session: SESSION,
     frame: {
       kind: "drawn" as const,
       receipt: receipt as EffectId,
-      answers: { pane: '{"ok":true}' },
+      bar,
+      handoff: null,
     },
   });
   const dropped = {

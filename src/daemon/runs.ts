@@ -17,11 +17,10 @@ import type { Resume } from "../utils/keyed-source.js";
 import { elapsedMs, type Timekeeper } from "../time.js";
 import { valueOf } from "../utils/logfmt.js";
 import type { RunStats } from "./foundations/stats-snapshot";
-import type { Act, EffectOutcome } from "../renderer-interface/interface.js";
+import type { EffectOutcome } from "../renderer-interface/interface.js";
+import type { RunAct } from "./foundations/run-authorization.js";
 import { environmentOutput } from "./environment-output.js";
-
-// [LAW:parse-dont-validate] The wire's parse read the run as a launch.
-export type RunAct = Extract<Act, { kind: "run" }>;
+export type { RunAct } from "./foundations/run-authorization.js";
 
 // How a run ended: its outcome, and its facts for its act's line.
 export interface RunEnd {

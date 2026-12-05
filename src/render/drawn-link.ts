@@ -1,11 +1,14 @@
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import {
   effectsUrl,
+  repoAnswerFields,
+  runLinkFields,
   VERB_RUN,
   VERB_REPO_CONFIG,
   type Effect,
-  type Launch,
+  type EvaluatedRun,
 } from "../click/wire.js";
+import type { LinkSigner } from "../click/link-signer.js";
 import type { GestureName } from "../click/gesture.js";
 import type { RepoAnswer } from "../config/loader/repo-gate.js";
 
@@ -13,8 +16,8 @@ export interface DrawnRun {
   readonly kind: "run";
   readonly session: SessionId;
   readonly action: string;
-  readonly declared: string;
-  readonly launch: Launch;
+  readonly declaration: string;
+  readonly evaluated: EvaluatedRun;
 }
 
 export type DrawnEffect =
@@ -74,12 +77,25 @@ export type LinkTarget =
   | DrawnRepoAnswer
   | { readonly kind: "href"; readonly url: string };
 
-// Strings carry ordinary hrefs and the remaining generated URLs.
+// Strings carry ordinary hrefs and the remaining generated URLs. Only the
+// host presentation boundary signs a click address.
 export type DrawnLink = string | LinkTarget;
 
-// [LAW:one-source-of-truth] A drawn link's address. A run carries what the
-// draw evaluated, which its click runs. An authored href supplies its own.
+// The textual destination for preview and inspection, before publication.
 export function hrefOfDrawnLink(link: DrawnLink): string {
+  return drawnHref(link, () => "");
+}
+
+// [LAW:single-enforcer] Sensitive effects get their proof only when the host
+// publishes typed frame data. An authored href supplies its own destination.
+export function publishedHref(
+  link: DrawnLink,
+  proof: LinkSigner["sign"],
+): string {
+  return drawnHref(link, proof);
+}
+
+function drawnHref(link: DrawnLink, proof: LinkSigner["sign"]): string {
   if (typeof link === "string") return link;
   switch (link.kind) {
     case "href":
@@ -87,19 +103,29 @@ export function hrefOfDrawnLink(link: DrawnLink): string {
     case "repo-answer": {
       const { session, dir, answer } = link;
       return effectsUrl([
-        { verb: VERB_REPO_CONFIG, args: [session, dir, answer] },
+        {
+          verb: VERB_REPO_CONFIG,
+          args: [
+            session,
+            dir,
+            answer,
+            proof(repoAnswerFields(session, dir, answer)),
+          ],
+        },
       ]);
     }
     case "action":
-      return effectsUrl(link.effects.map(emitted), link.description);
+      return effectsUrl(
+        link.effects.map((effect) => emitted(effect, proof)),
+        link.description,
+      );
   }
 }
 
-function emitted(effect: DrawnEffect): Effect {
+function emitted(effect: DrawnEffect, proof: LinkSigner["sign"]): Effect {
   if ("verb" in effect) return effect;
-  const { session, action, declared, launch } = effect;
-  return {
-    verb: VERB_RUN,
-    args: [session, action, declared, JSON.stringify(launch)],
-  };
+  const { session, action } = effect;
+  const evaluated = JSON.stringify(effect.evaluated);
+  const mac = proof(runLinkFields(effect, evaluated));
+  return { verb: VERB_RUN, args: [session, action, evaluated, mac] };
 }
