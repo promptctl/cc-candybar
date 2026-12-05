@@ -208,10 +208,8 @@ export function drawnLink(
     linkKeyFile(path.dirname(endpointOf(target).log)),
   )();
   if (key.kind === "failed") throw new Error(key.reason);
-  return tailedLink(
+  return tailedLink(linkTailOf(key.value), sessionIdOf(session))(
     untailedLink(link),
-    sessionIdOf(session),
-    linkTailOf(key.value),
   );
 }
 

@@ -12,7 +12,6 @@ import type { TmuxHint } from "../../src/tmux-hint";
 import { bareGates } from "./gates";
 import { HOST } from "../../scripts/lib/host";
 import type { Host } from "../../src/host";
-import { decodeRun } from "../../src/daemon/foundations/run-act";
 import { NavigationHistory } from "../../src/renderer/navigation-history";
 import { menuOfKey, menuPageKey } from "../../src/config/menu-keys";
 import { clickOf } from "../../src/click/read";
@@ -331,8 +330,6 @@ export function testVerbContext(
     },
     // No draw here lists a diagnostic, so a copy-diagnostic click is refused.
     diagnosticCopy: () => undefined,
-    // No draw here delivered a run, so a run click is refused.
-    drewRun: () => false,
   });
 }
 
@@ -468,23 +465,14 @@ export async function performActs(
   const outcomes: EffectOutcome[] = [];
   for (const act of asked) {
     if (act.kind === "approve-repo") continue;
-    const read = act.kind === "run"
-      ? decodeRun(act)
-      : { kind: "ok", value: act } as const;
-    if (read.kind === "failed") {
-      const outcome = { kind: "refused", reason: `run: ${read.reason}` } as const;
-      (ctx.acts as ActsOnTheirWay).done(act.id, act.session, outcome);
-      outcomes.push(outcome);
-      continue;
-    }
-    const settled = acts.perform(read.value, ACTS_ON_DAEMON).then((outcome) => {
+    const settled = acts.perform(act, ACTS_ON_DAEMON).then((outcome) => {
       // An act performed on the daemon is never handed to the desktop.
       if (outcome.kind === "desktop")
         throw new Error(`${act.kind} was handed to the desktop`);
       (ctx.acts as ActsOnTheirWay).done(act.id, act.session, outcome);
       return outcome;
     });
-    if (!outlives(read.value)) outcomes.push(await settled);
+    if (!outlives(act)) outcomes.push(await settled);
   }
   return outcomes;
 }

@@ -65,9 +65,9 @@ function decodeArgs(verb: string, value: string): string[] {
 }
 
 // [LAW:no-silent-failure] A link a bar DREW, as its renderer splits it once
-// the daemon has checked its tail. A reader of drawn links holds links the renderer
-// wrote, so one the daemon would refuse is a bug in the draw, thrown here
-// rather than carried as a refusal.
+// the daemon has checked its tail. A reader of drawn links holds links the
+// renderer wrote, so an address that does not parse is a bug in the draw,
+// thrown here rather than carried as a refusal.
 export function clickOf(url: string): { verb: string; value: string } {
   const link = parseHandlerUrl(untailedLink(url));
   if (!link.ok) throw new Error(link.problem);

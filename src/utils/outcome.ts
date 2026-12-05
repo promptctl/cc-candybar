@@ -42,12 +42,6 @@ export const mapAsked = <A, B>(
 ): Asked<B> =>
   asked.kind === "ok" ? { kind: "ok", value: f(asked.value) } : asked;
 
-// An answer's value into the next question, or its failure as it is.
-export const thenAsked = <A, B>(
-  asked: Asked<A>,
-  f: (value: A) => Asked<B>,
-): Asked<B> => (asked.kind === "ok" ? f(asked.value) : asked);
-
 export function ok<T>(value: T): Ok<T> {
   return { kind: "ok", value };
 }

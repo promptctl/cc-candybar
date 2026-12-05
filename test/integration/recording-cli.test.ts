@@ -47,7 +47,7 @@ const output: RendererOutput = {
       request: 1 as RequestId,
       session,
       surface: "statusline",
-      answer: present,
+      answer: { kind: "ok", value: present },
       motion: "still",
       pending: [],
       awaiting: { kind: "settled", seq: 1 },

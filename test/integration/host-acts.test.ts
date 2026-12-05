@@ -39,7 +39,6 @@ const S = sessionIdOf("s");
 // No wake is declared, so no timer is set.
 const CLOCK = handClock({ now: () => 0, monotonic: () => 0 as Monotonic });
 const FILE = `{ globals: { theme: "dusk" } }\n`;
-const RUN_INPUT = JSON.stringify({ run: ["/bin/true"], env: {} });
 
 let dir: string;
 let file: string;
@@ -67,12 +66,14 @@ const copy = (session = S as typeof S | null): Act => ({
   session,
   text: "x",
 });
-const run = (evaluated = RUN_INPUT): Extract<Act, { kind: "run" }> => ({
+const run = (): Extract<Act, { kind: "run" }> => ({
   kind: "run",
   id: ++ids as EffectId,
   session: S,
   action: "a",
-  evaluated,
+  program: "/bin/true",
+  args: [],
+  env: {},
   cwd: "/",
   refreshes: [],
 });
@@ -279,22 +280,6 @@ test("an act that outlives its turn is not waited for: it is settled when it end
   end({ kind: "failed", reason: "run a: exited with code 1" });
   await new Promise((r) => setImmediate(r));
   expect(did).toEqual([`done ${lasting.id} failed`]);
-});
-
-test("a run whose link carries no invocation settles as a refusal before it can outlive the click", async () => {
-  const denied = run("not an invocation");
-  const [before, after] = [copy(), copy()];
-  const { click, did } = hostOver([before, denied, after]);
-  const answered = await click();
-  expect(answered.settled).toContainEqual({
-    kind: "refused",
-    reason: "run: run a: what the link carries is not JSON",
-  });
-  expect(did).toContain(`done ${denied.id} refused`);
-  expect(did.filter((line) => line.startsWith("perform"))).toEqual([
-    `perform copy ${before.id} (file says dusk)`,
-    `perform copy ${after.id} (file says dusk)`,
-  ]);
 });
 
 // An effect a renderer of a later build asks, as the wire reads it.

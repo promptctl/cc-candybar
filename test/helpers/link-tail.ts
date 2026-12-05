@@ -9,7 +9,7 @@ export const TEST_LINK_TAIL = linkTailOf(TEST_LINK_KEY);
 
 // `link` as a bar drawn for `session` by the test daemon's renderer draws it.
 export const tailed = (link: string, session: SessionId): string =>
-  tailedLink(link, session, TEST_LINK_TAIL);
+  tailedLink(TEST_LINK_TAIL, session)(link);
 
 // A click request for `verb` and its still-encoded `value`, over the link a
 // bar drawn for `session` would carry.

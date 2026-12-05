@@ -153,3 +153,14 @@ test("the renderer tails the generated control and an authored link alike, and r
     steps: [{ kind: "global", verb: VERB_COPY, value: "literal text" }],
   });
 });
+
+// The tail names the one session a click acts for, and an effect's own
+// argument cannot switch it.
+test("a link whose action names another session than its tail is refused", () => {
+  const link = effectsUrl([
+    { verb: VERB_SET_STATE, args: ["another-session", KEY, DISCLOSURE_CLOSED] },
+  ]);
+  expect(() => readClick({ link, session: SESSION }, [])).toThrow(
+    "the link's action and its frame name different sessions",
+  );
+});

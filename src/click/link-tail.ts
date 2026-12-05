@@ -10,13 +10,14 @@
 
 import { isBarLink } from "./wire.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
+import type { Asked } from "../utils/outcome.js";
 
 // [LAW:one-source-of-truth] The two characters of a link's tail the URL
 // handler reads without opening the link: the mark before it, and the
 // separator after the daemon's id. Pinned against the handler by
 // scripts/check-protocol.mjs.
-export const LINK_TAIL_MARK = "#";
-export const LINK_TAIL_SEPARATOR = "/";
+const LINK_TAIL_MARK = "#";
+const LINK_TAIL_SEPARATOR = "/";
 
 // [LAW:one-source-of-truth] Which daemon a link was drawn for, spelled in the
 // link itself: the first field of its tail, `#<id>/…`. A bar drawn over ssh
@@ -60,7 +61,7 @@ export function transitForm(link: string): string {
 // [LAW:one-source-of-truth] Where a link's tail begins: the address the bar
 // drew, and the tail after the mark, or null for a link that carries none. A
 // link of another scheme carries no tail, so its own `#fragment` stays.
-export function splitTail(link: string): {
+function splitTail(link: string): {
   readonly href: string;
   readonly tail: string | null;
 } {
@@ -73,14 +74,48 @@ export function splitTail(link: string): {
 // A bar link with its tail removed, for a log or debug dump.
 export const untailedLink = (link: string): string => splitTail(link).href;
 
-// A bar link as a renderer draws it for `session`: in its transit form, then
-// its tail, each field escaped as a link's arguments are.
+// [LAW:carrying-cost] How a renderer draws its bar links for `session`: each
+// in its transit form, then the tail, every field escaped. The tail is the
+// same for every link of the session, so it is spelled once.
 export function tailedLink(
-  link: string,
-  session: SessionId,
   { id, token }: LinkTail,
-): string {
-  return `${transitForm(link)}${LINK_TAIL_MARK}${[id, session, token]
+  session: SessionId,
+): (link: string) => string {
+  const tail = `${LINK_TAIL_MARK}${[id, session, token]
     .map(encodeURIComponent)
     .join(LINK_TAIL_SEPARATOR)}`;
+  return (link) => `${transitForm(link)}${tail}`;
+}
+
+// A bar link's address and what its tail says, as `tailedLink` wrote it.
+export interface ReadLinkTail {
+  readonly href: string;
+  readonly id: string;
+  readonly session: string;
+  readonly token: string;
+}
+
+// [LAW:parse-dont-validate] A bar link read back into its address and its
+// tail's fields, or why it carries no tail `tailedLink` could have written.
+export function readLinkTail(link: string): Asked<ReadLinkTail> {
+  const failed = (reason: string): Asked<ReadLinkTail> => ({
+    kind: "failed",
+    reason,
+  });
+  const { href, tail } = splitTail(link);
+  if (tail === null)
+    return failed("the link carries no token: the bar did not draw it");
+  const fields = tail.split(LINK_TAIL_SEPARATOR);
+  if (fields.length !== 3)
+    return failed(
+      `the link's tail holds ${fields.length} fields, not a daemon's id, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`,
+    );
+  let decoded: string[];
+  try {
+    decoded = fields.map(decodeURIComponent);
+  } catch (error) {
+    return failed(`the link's tail is not escaped: ${String(error)}`);
+  }
+  const [id, session, token] = decoded as [string, string, string];
+  return { kind: "ok", value: { href, id, session, token } };
 }

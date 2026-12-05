@@ -81,7 +81,6 @@ import {
 } from "./effect-interpreter.js";
 import type { WriteConfigFile } from "./file-rewrites.js";
 import { outlives, type HostAct, type HostOutcome } from "./acts.js";
-import { decodeRun } from "./foundations/run-act.js";
 import { RendererWake } from "./renderer-wake.js";
 import { isEnvironmentOutput } from "./environment-output.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
@@ -688,17 +687,6 @@ export function rendererHost(
       } else if (effect.kind === "change" || effect.kind === "approve-repo") {
         const done = await settleInSlot(effect, configOutcome, stages);
         owed.push(done.settled);
-      } else if (effect.kind === "run") {
-        const checked = decodeRun(effect);
-        if (checked.kind === "ok") acts.push(checked.value);
-        else {
-          const done = await settleInSlot(
-            effect,
-            { kind: "refused", reason: `run: ${checked.reason}` },
-            stages,
-          );
-          owed.push(done.settled);
-        }
       } else acts.push(effect);
     }
 

@@ -38,6 +38,7 @@ import { clickTurn, readClick } from "./click.js";
 import type { AdmittedClick } from "../click/wire.js";
 import { encodedAnswer, placedFrame } from "../render/answer.js";
 import { tailedLink } from "../click/link-tail.js";
+import type { Asked } from "../utils/outcome.js";
 import {
   verbsOver,
   type DaemonVerbContext,
@@ -323,13 +324,24 @@ export function mainRenderer(
           answerRequest(parts, current, event.context.hints, record);
         // Its answer opened the session's view, so it waits for none.
         opening.delete(current.hookData.session_id);
-        // [LAW:no-ambient-temporal-coupling] Encoded before its delivery is
-        // prepared, so an answer that cannot be encoded leaves no delivery
-        // that no `effect-done` settles.
-        const answer = encodedAnswer(
-          placedFrame(frame, parts.tailed(event.context.hookData.session_id)),
-          event.context.encoding,
-        );
+        // [LAW:no-silent-failure] A frame no encoder can write is presented
+        // all the same, saying why, so the request fails stating what the
+        // frame met, and its delivery is settled by its refusal.
+        let answer: Asked<string>;
+        try {
+          answer = {
+            kind: "ok",
+            value: encodedAnswer(
+              placedFrame(
+                frame,
+                parts.tailed(event.context.hookData.session_id),
+              ),
+              event.context.encoding,
+            ),
+          };
+        } catch (e) {
+          answer = { kind: "failed", reason: rendererFailureOf(e).message };
+        }
         effects.push({
           kind: "present",
           id: prepare(delivery),
@@ -706,8 +718,7 @@ function closeIdleMenus(
 function tailerOf(
   links: RendererBoot["links"],
 ): (session: SessionId) => (href: string) => string {
-  if (links.kind === "ok")
-    return (session) => (href) => tailedLink(href, session, links.value);
+  if (links.kind === "ok") return (session) => tailedLink(links.value, session);
   const why = `no bar link can be drawn: ${links.reason}; this renderer took the daemon's link key as it started, so its links return once the daemon restarts`;
   return () => () => {
     throw new Error(why);
@@ -874,7 +885,6 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
     diagnosticCopy: (sessionId, by, key) =>
       renderCache.drawnCopy(sessionId, by, key),
-    drewRun: (sessionId, key) => renderCache.drewRun(sessionId, key),
   };
   return mainRenderer(
     {

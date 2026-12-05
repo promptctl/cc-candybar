@@ -14,8 +14,11 @@ export const responseOf = (
 // The frame a present answers its request with, for a request that asked
 // for the `frame` encoding.
 export function presentedFrame(present: Pick<Present, "answer">): Frame<string> {
-  const resp = responseOf(present);
+  if (present.answer.kind === "failed")
+    throw new Error(`the present's frame was not encoded: ${present.answer.reason}`);
+  const answer = present.answer.value;
+  const resp = responseOf({ answer });
   if (!resp.ok || !("frame" in resp))
-    throw new Error(`the present answered no frame: ${present.answer}`);
+    throw new Error(`the present answered no frame: ${answer}`);
   return parseFrame(resp.frame);
 }

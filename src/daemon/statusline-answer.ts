@@ -493,17 +493,32 @@ export async function answerStatusline(
     const done = (present: Present, reason: string | null): void =>
       settle(ending.turn, present, reason);
     const presented = ending.answer;
+    const presentedStated = {
+      session,
+      checkoutError,
+      trouble: presented.trouble,
+    };
+    // [LAW:no-silent-failure] A frame no encoder could write fails its
+    // request, which states what the frame met.
+    if (presented.answer.kind === "failed") {
+      done(presented, presented.answer.reason);
+      return failed(
+        host,
+        failureOf(new Error(presented.answer.reason)),
+        presentedStated,
+      );
+    }
     return {
       outcome: { kind: "ok" },
       // [LAW:single-enforcer] The renderer spelled the answer in the client's
       // encoding; the host relays it unread.
-      answer: presented.answer,
+      answer: presented.answer.value,
       seen: presented.motion,
       // [LAW:single-enforcer] Clean is the one ending that owes nothing, with
       // nothing drawn pending: a frame drawn at its deadline, stalled, stale or
       // for a session gone is no plain render.
       clean: ending.kind === "settled" && presented.pending.length === 0,
-      stated: { session, checkoutError, trouble: presented.trouble },
+      stated: presentedStated,
       settled: (delivery) =>
         done(
           presented,

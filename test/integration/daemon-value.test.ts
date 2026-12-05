@@ -177,7 +177,7 @@ describe("the daemon is a value", () => {
       linkKeyFile(daemonPaths(hostNow()).state),
     )();
     if (key.kind === "failed") throw new Error(key.reason);
-    return tailedLink(link, sessionIdOf(session), linkTailOf(key.value));
+    return tailedLink(linkTailOf(key.value), sessionIdOf(session))(link);
   };
 
   const construct = (

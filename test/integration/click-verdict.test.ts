@@ -260,10 +260,8 @@ describe("a session's renderer", () => {
     [
       "another daemon's id",
       () =>
-        tailedLink(
+        tailedLink(linkTailOf(Buffer.alloc(32, 9)), S)(
           "cc-candybar://never-heard-of/x",
-          S,
-          linkTailOf(Buffer.alloc(32, 9)),
         ),
     ],
   ])("hears nothing of a link with %s, which is refused as a bad request", async (_, url) => {

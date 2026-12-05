@@ -1,5 +1,4 @@
 import { scrollKey, scrollOf } from "../../render/diagnostics.js";
-import { drawnRunKey } from "../../render/drawn-link.js";
 import { DIAGNOSTICS_VIEWING } from "../../config/door.js";
 import {
   heldAside,
@@ -236,9 +235,6 @@ export interface DaemonContext {
     by: Drawing["by"],
     key: string,
   ) => string | undefined;
-  // Whether the session's views delivered the run under `key`
-  // (src/render/drawn-link.ts).
-  readonly drewRun: (sessionId: SessionId, key: string) => boolean;
 }
 
 export interface VerbContext extends DaemonContext {
@@ -1556,10 +1552,11 @@ const slash: VerbHandler = (args, ctx) => {
 
 // ─── Run (a `run` action) ───────────────────────────────────────────────────
 
-// [LAW:effects-at-boundaries] Supply the draw's evaluation the clicked link
-// names and the declaration's source context. The host owns the launch.
+// [LAW:effects-at-boundaries] Supply the program the clicked link carries of
+// the draw's evaluation and the declaration's source context. The host owns
+// the launch.
 function runOf(
-  { action, evaluated }: Extract<ClickStep, { kind: "run" }>,
+  { action, launch }: Extract<ClickStep, { kind: "run" }>,
   ctx: ClickContext,
 ): Extract<ActRequest, { kind: "run" }> {
   const sid = ctx.session;
@@ -1571,19 +1568,12 @@ function runOf(
       `"${action}" is not a run action this session's config declares`,
     );
   }
-  // [LAW:single-enforcer] Whoever holds one bar link can write any other, so
-  // a run launches only an evaluation this renderer's view of the session
-  // delivered: a link that names another program runs nothing.
-  if (!ctx.drewRun(sid, drawnRunKey(action, evaluated)))
-    throw new BadVerbArgs(
-      `run ${action}: the bar has not drawn this run as the link names it since its config last loaded, or never did, so nothing runs: click it on the bar as it is drawn now`,
-    );
   const sources = ctx.sourcesFor(origin);
   return {
     kind: "run",
     session: sid,
     action,
-    evaluated,
+    ...launch,
     // The bundled config's runs go in the user's home.
     cwd: decl.cwd ?? ctx.locations.home,
     // The loader proved every name a declared source of this config, whose

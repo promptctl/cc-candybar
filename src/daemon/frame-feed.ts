@@ -612,10 +612,20 @@ export class FrameFeeds<Req> {
     done?: Delivered,
   ): void {
     const follower = watched.followers.get(sub);
-    // A lane the draw has no answer for joined after the renderer drew it,
-    // and declines this frame: its handover asks for a draw that has one.
+    if (follower === undefined) {
+      done?.(false);
+      return;
+    }
+    // [LAW:nothing-unseen] A lane the draw has no answer for joined after the
+    // renderer drew it, and declines this frame: its handover asks for a draw
+    // that has one. A lane that keeps declining is a renderer that never
+    // answers it, so each decline is told.
     const answer = encoded.answer(sub.lane);
-    if (follower === undefined || answer === null) {
+    if (answer === null) {
+      this.deps.log(
+        "info",
+        `feed sid=${JSON.stringify(session)} declined lane=${sub.lane} no-answer`,
+      );
       done?.(false);
       return;
     }

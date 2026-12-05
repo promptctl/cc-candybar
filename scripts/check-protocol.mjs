@@ -318,7 +318,7 @@ const CHECKS = [
     ),
   },
   // Where an ssh forward lands a remote daemon's socket on the machine the user
-  // sits at, and how a link names the daemon that signed it: the handler opens
+  // sits at, and how a link names the daemon that drew it: the handler opens
   // `<key id>.sock` in the directory, which `cc-candybar ssh-config` and install
   // name too.
   {
@@ -332,15 +332,15 @@ const CHECKS = [
     swift: lit(SWIFT_WIRE, /^let REMOTE_SOCKET_SUFFIX = "([^"]+)"$/m),
   },
   {
-    label: "the length of the key id a link names its signer by, as the URL handler reads it",
+    label: "the length of the key id a link names its daemon by, as the URL handler reads it",
     ts: num(TS_LINK_TAIL, /export const LINK_KEY_ID_CHARS = ([\d\s*]+);/),
     swift: num(SWIFT_WIRE, /^let LINK_KEY_ID_CHARS = ([\d\s*]+)$/m),
   },
-  // Where a link's proof starts and where its signer's id ends: the one place
-  // the handler looks, so a signer that moved the id would route every ssh click
+  // Where a link's tail starts and where its daemon's id ends: the one place
+  // the handler looks, so a daemon that moved the id would route every ssh click
   // to the wrong daemon with publish still passing.
   {
-    label: "the mark a link's proof follows, as the URL handler finds it",
+    label: "the mark a link's tail follows, as the URL handler finds it",
     ts: lit(TS_LINK_TAIL, /LINK_TAIL_MARK = "([^"]+)"/),
     swift: lit(SWIFT_WIRE, /^let LINK_TAIL_MARK: Character = "([^"]+)"$/m),
   },

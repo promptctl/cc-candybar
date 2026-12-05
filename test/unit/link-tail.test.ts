@@ -125,7 +125,7 @@ describe("a link the bar did not draw", () => {
 
   test("drawn by another daemon is refused, naming both daemons", () => {
     const otherKey = Buffer.alloc(32, 9);
-    const other = tailedLink(COPY, S, linkTailOf(otherKey));
+    const other = tailedLink(linkTailOf(otherKey), S)(COPY);
     expect(refused(other)).toEqual(
       refusal(
         `names daemon ${linkKeyId(otherKey)}, not this one (${linkKeyId(TEST_LINK_KEY)})`,
@@ -134,7 +134,7 @@ describe("a link the bar did not draw", () => {
   });
 
   test("claiming this daemon's id with another daemon's token is refused", () => {
-    const other = tailedLink(COPY, S, linkTailOf(Buffer.alloc(32, 9)));
+    const other = tailedLink(linkTailOf(Buffer.alloc(32, 9)), S)(COPY);
     const claimed = other.replace(
       linkKeyId(Buffer.alloc(32, 9)),
       linkKeyId(TEST_LINK_KEY),
@@ -155,14 +155,12 @@ describe("a link the bar did not draw", () => {
   );
 
   test.each([
-    ["a broken escape", "%E0%A4%A"],
-    ["an empty session", ""],
-    ["a folder", encodeURIComponent("..")],
-  ])("with %s where its session goes is refused", (_, session) => {
+    ["a broken escape", "%E0%A4%A", "the link's tail is not escaped"],
+    ["an empty session", "", "the link's session"],
+    ["a folder", encodeURIComponent(".."), "the link's session"],
+  ])("with %s where its session goes is refused", (_, session, why) => {
     const [id, , token] = tailOf(drawn) as [string, string, string];
-    expect(refused(retailed([id, session, token]))).toEqual(
-      refusal("the link's session"),
-    );
+    expect(refused(retailed([id, session, token]))).toEqual(refusal(why));
   });
 
   test("is refused with the reason the host has no tail of its own", () => {

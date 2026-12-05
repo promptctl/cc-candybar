@@ -18,24 +18,6 @@ import { evictedPast } from "../utils/recency.js";
 export type DrawSurface = Drawing["by"];
 const SURFACES: readonly DrawSurface[] = ["request", "feed"];
 const MAX_SESSIONS = 256;
-// How many of the runs a surface's view delivered it keeps, newest first: a
-// bar draws a few run actions, and a click on a frame its next draw replaced
-// still names one of the latest.
-const MAX_DELIVERED_RUNS = 64;
-
-// [LAW:one-source-of-truth] The runs a surface's view has delivered: the
-// frame's own, after those its earlier frames drew, the newest kept. A click
-// on an earlier frame's run still runs what that frame drew.
-const deliveredRuns = (
-  prior: ReadonlySet<string> | null,
-  drawn: ReadonlySet<string>,
-): ReadonlySet<string> =>
-  new Set(
-    [...(prior ?? [])]
-      .filter((key) => !drawn.has(key))
-      .concat([...drawn])
-      .slice(-MAX_DELIVERED_RUNS),
-  );
 
 export interface FrameLayout {
   readonly record: DrawnFrame["memory"]["record"];
@@ -49,8 +31,6 @@ export interface FrameObservation {
   readonly motion: DrawnFrame["memory"]["motion"];
   readonly diagnostics: FrameWarnings;
   readonly copies: ReadonlyMap<string, string>;
-  // The runs its links can launch, by their key (src/render/drawn-link.ts).
-  readonly runs: ReadonlySet<string>;
   readonly menu: DrawnMenu;
   readonly config: symbol;
 }
@@ -64,14 +44,13 @@ export interface FrameCandidate {
 
 interface AcceptedFrame extends Omit<
   FrameObservation,
-  "layout" | "copies" | "runs" | "motion" | "menu"
+  "layout" | "copies" | "motion" | "menu"
 > {
   readonly id: EffectId;
   readonly target: symbol;
   // Once its view retires, keep presentation facts that do not hold a layout.
   readonly layout: FrameLayout | null;
   readonly copies: FrameObservation["copies"] | null;
-  readonly runs: FrameObservation["runs"] | null;
 }
 
 interface SessionFrames {
@@ -152,13 +131,7 @@ export class PresentedFrames {
     if (previous !== undefined && id <= previous.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion, menu, ...surface } = frame;
-    // A view that replaced the one its surface last delivered (a config
-    // reload) starts its runs afresh, so an edited run's old links run nothing.
-    const runs = deliveredRuns(
-      previous?.target === target ? previous.runs : null,
-      surface.runs,
-    );
-    const next: AcceptedFrame = { ...surface, id, target, runs };
+    const next: AcceptedFrame = { ...surface, id, target };
     const newer = latest === undefined || id > latest.id;
     // A surface with no accepted frame has no fault list, so its first
     // frame's faults are spelled whole, an empty list included.
@@ -229,12 +202,6 @@ export class PresentedFrames {
     return this.on(session, by)?.copies?.get(key);
   }
 
-  // Whether either surface's view delivered the run under `key` for the
-  // session, in its frames still kept.
-  drewRun(session: SessionId, key: string): boolean {
-    return SURFACES.some((by) => this.on(session, by)?.runs?.has(key) === true);
-  }
-
   retireView(
     session: SessionId,
     targets: Readonly<Record<DrawSurface, symbol>>,
@@ -251,9 +218,6 @@ export class PresentedFrames {
         ...held,
         layout: null,
         copies: successor ? held.copies : null,
-        // A retired view's runs launch nothing, a successor's included: its
-        // config may declare them otherwise.
-        runs: null,
       };
     }
     this.sessions.set(session, { ...prior, surfaces });
@@ -267,7 +231,7 @@ export class PresentedFrames {
       ...prior,
       surfaces: {
         ...prior.surfaces,
-        [by]: { ...held, layout: null, copies: null, runs: null },
+        [by]: { ...held, layout: null, copies: null },
       },
     });
   }

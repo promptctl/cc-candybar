@@ -10,9 +10,8 @@
 // plain-vs-compound mode: every URL effectsUrl emits is `dispatch/does=…&e=…`, and the
 // effect COUNT is data the dispatcher folds over, never a branch that selects a
 // wire. (The wire still ACCEPTS direct `cc-candybar://<verb>/…` URLs, which a
-// hand-authored `link` template writes and the publisher signs, so a direct
-// verb is the degenerate one-effect case on the parse side; only emission is
-// unified here.)
+// hand-authored `link` template writes, so a direct verb is the degenerate
+// one-effect case on the parse side; only emission is unified here.)
 //
 // Why query params (not slashes, not base64): the value handed to the daemon is
 // passed RAW (parseHandlerUrl decodes only the verb), so each `e` param survives
@@ -28,7 +27,7 @@
 // effects: `dispatch/does=set+theme+to+dracula&e=…`. It leads because a terminal
 // that cuts a long URL on hover keeps its start, and it is a param rather than
 // a `#fragment` because URLSearchParams reads a fragment into the last effect.
-// parseEffects never reads it, so it is advisory: only a mac proves a link.
+// parseEffects never reads it, so it is advisory.
 
 import { DISCLOSURE_CLOSED, DISCLOSURE_OPEN } from "../config/disclosure.js";
 import { DIAGNOSTICS_CLOSED } from "../config/door.js";
@@ -196,9 +195,17 @@ export interface EvaluatedRun {
   readonly env: Readonly<Record<string, string>>;
 }
 
-// [LAW:parse-dont-validate] A run link's evaluation read back into the type
-// the draw wrote it from, or why it is not one.
-export function parseEvaluatedRun(text: string): Asked<EvaluatedRun> {
+// [LAW:types-are-the-program] A program as a run launches it: its name, its
+// arguments, and the variables laid over the session's process environment.
+export interface Launch {
+  readonly program: string;
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+}
+
+// [LAW:parse-dont-validate] What a run link carries of the draw's evaluation,
+// read back as the program it launches, or why it launches nothing.
+export function parseLaunch(text: string): Asked<Launch> {
   let drawn: unknown;
   try {
     drawn = JSON.parse(text);
@@ -220,7 +227,13 @@ export function parseEvaluatedRun(text: string): Asked<EvaluatedRun> {
   const isTextPair = (pair: [string, unknown]): pair is [string, string] =>
     isText(pair[1]);
   if (!variables.every(isTextPair)) return malformed;
-  return { kind: "ok", value: { run, env: Object.fromEntries(variables) } };
+  const [program, ...args] = run;
+  return program === undefined || program === ""
+    ? { kind: "failed", reason: "the program evaluated to nothing" }
+    : {
+        kind: "ok",
+        value: { program, args, env: Object.fromEntries(variables) },
+      };
 }
 
 // [LAW:types-are-the-program] An effect to EMIT: a verb plus its raw (unencoded)
@@ -650,8 +663,7 @@ export type ClickStep =
       readonly kind: "run";
       readonly verb: typeof VERB_RUN;
       readonly action: string;
-      // The JSON of what the draw evaluated (EvaluatedRun).
-      readonly evaluated: string;
+      readonly launch: Launch;
     };
 
 export type AdmittedClick =
@@ -750,7 +762,15 @@ export function admitClick(verb: string, value: string): AdmittedClick {
           break;
         case VERB_RUN: {
           const [action = "", evaluated = ""] = args;
-          scoped.steps.push({ kind: "run", verb: name, action, evaluated });
+          const launch = parseLaunch(evaluated);
+          if (launch.kind === "failed")
+            throw new BadVerbArgs(`${action}: ${launch.reason}`);
+          scoped.steps.push({
+            kind: "run",
+            verb: name,
+            action,
+            launch: launch.value,
+          });
           break;
         }
         case VERB_SET_STATE:

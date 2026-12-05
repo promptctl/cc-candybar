@@ -76,8 +76,9 @@ import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
-import { linkTailFrom } from "./link-key.js";
-import type { Asked } from "../utils/outcome.js";
+import { linkTailOf } from "./link-key.js";
+import { mapAsked, type Asked } from "../utils/outcome.js";
+import type { LinkTail } from "../click/link-tail.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { rendererHost, type RendererHost } from "./renderer-host.js";
 import { HeldStores, type ProfileStorage } from "./held-stores.js";
@@ -569,7 +570,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
   // [LAW:one-source-of-truth] What every bar link ends with, from the one
   // link key: handed to each renderer as it starts, and checked on each click.
-  const linkTail = linkTailFrom(inputs.linkKey);
+  const linkTail = (): Asked<LinkTail> =>
+    mapAsked(inputs.linkKey(), linkTailOf);
   const sessionBook = new SessionBook(
     inputs.sessionBook(log),
     clock,
@@ -597,6 +599,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   >();
   const nameOf = (session: SessionId): RendererName =>
     routes.get(session)?.name ?? inputs.rendererName;
+  // [LAW:single-enforcer] The renderer serving a session, which hears its
+  // events and its clicks. A route names only a renderer already started, so
+  // one missing is a broken daemon, said where it happens.
+  const rendererOf = (session: SessionId): RendererHost => {
+    const name = nameOf(session);
+    const runtime = renderers.get(name);
+    if (runtime === undefined)
+      throw new Error(
+        `session ${session} is routed to renderer ${name}, which never started`,
+      );
+    return runtime.renderer;
+  };
   const viewersOf = (name: RendererName, viewers: Viewers): Viewers =>
     Object.fromEntries(
       Object.entries(viewers).filter(
@@ -927,8 +941,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const session =
         event.kind === "retire" ? event.session : event.worldState.session;
       const route = routes.get(session);
-      const renderer = (renderers.get(nameOf(session)) ?? primary).renderer;
-      return renderer
+      return rendererOf(session)
         .deliver(() => ({ kind: "event", event }), [])
         .finally(() => {
           if (event.kind === "retire" && routes.get(session) === route)
@@ -1274,8 +1287,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     renderer: primary.renderer,
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: (session) =>
-      (renderers.get(nameOf(session)) ?? primary).renderer,
+    rendererForClick: rendererOf,
     rendererFor,
   };
 

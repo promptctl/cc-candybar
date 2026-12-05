@@ -8,7 +8,6 @@ import {
 } from "../click/wire.js";
 import type { GestureName } from "../click/gesture.js";
 import type { RepoAnswer } from "../config/loader/repo-gate.js";
-import type { Frame } from "./frame.js";
 
 export interface DrawnRun {
   readonly kind: "run";
@@ -77,9 +76,8 @@ export type LinkTarget =
 // Strings carry ordinary hrefs and the remaining generated URLs.
 export type DrawnLink = string | LinkTarget;
 
-// [LAW:one-source-of-truth] A drawn link's address. A run names what the
-// draw evaluated, which its click runs only if the renderer's view of the
-// session delivered it (`drawnRuns`). An authored href supplies its own.
+// [LAW:one-source-of-truth] A drawn link's address. A run carries what the
+// draw evaluated, which its click runs. An authored href supplies its own.
 export function hrefOfDrawnLink(link: DrawnLink): string {
   if (typeof link === "string") return link;
   switch (link.kind) {
@@ -99,39 +97,6 @@ export function hrefOfDrawnLink(link: DrawnLink): string {
 function emitted(effect: DrawnEffect): Effect {
   if ("verb" in effect) return effect;
   const { session, action } = effect;
-  return { verb: VERB_RUN, args: [session, action, evaluatedArg(effect)] };
-}
-
-// The argument a run's link carries of what the draw evaluated.
-const evaluatedArg = (run: DrawnRun): string => JSON.stringify(run.evaluated);
-
-// [LAW:one-source-of-truth] A run as its link names it: its action and the
-// evaluation it carries. The draw lists the runs it delivers by this, and a
-// run click is looked up by it.
-export const drawnRunKey = (action: string, evaluated: string): string =>
-  JSON.stringify([action, evaluated]);
-
-// [LAW:single-enforcer] The runs a frame's links can launch, a link's own and
-// its region's other gestures alike. Anyone who holds one bar link can write
-// another, so a run click launches only what the renderer itself drew
-// (src/renderer/verbs/index.ts), never a program a link names.
-export function drawnRuns({ rows }: Pick<Frame, "rows">): ReadonlySet<string> {
-  return new Set(
-    rows
-      .flatMap(({ runs }) => runs.flatMap(({ link }) => effectsOfLink(link)))
-      .flatMap((effect) =>
-        "verb" in effect
-          ? []
-          : [drawnRunKey(effect.action, evaluatedArg(effect))],
-      ),
-  );
-}
-
-function effectsOfLink(link: DrawnLink | undefined): readonly DrawnEffect[] {
-  if (link === undefined || typeof link === "string" || link.kind !== "action")
-    return [];
-  return [
-    ...link.effects,
-    ...Object.values(link.region?.gestures ?? {}).flat(),
-  ];
+  const evaluated = JSON.stringify(effect.evaluated);
+  return { verb: VERB_RUN, args: [session, action, evaluated] };
 }

@@ -38,8 +38,7 @@ export function clickTurn(
 // [LAW:parse-dont-validate] A link whose tail carried this daemon's token,
 // read as the click it names. The tail names `session`, the one session the
 // click acts for: an effect's own argument cannot switch that identity. The
-// token says only that a bar drew some link, so what the link asks is the
-// verbs' to check against what this renderer drew.
+// token says only that a bar drew some link, not this one.
 export function readClick(
   { link, session }: Pick<ClickEvent, "link" | "session">,
   record: RequestFacts,

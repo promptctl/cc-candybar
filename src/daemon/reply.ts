@@ -1255,9 +1255,9 @@ async function ranClick(
 }
 
 // [LAW:single-enforcer] A click that runs a verb is one turn of the renderer
-// that drew its link, which decides what it means and acts on it
-// (src/renderer/click.ts); the host holds the session the link was drawn for
-// as long as the turn runs, and records the turn on the click's event.
+// serving the session its link was drawn for, which decides what it means and
+// acts on it (src/renderer/click.ts); the host holds that session as long as
+// the turn runs, and records the turn on the click's event.
 // [LAW:types-are-the-program] A turn that threw is the click's outcome by its
 // failure's kind, never by its message (`failureOf`): a bad argument (an
 // unknown verb, invalid arguments) is a bad request, anything else the

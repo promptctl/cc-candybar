@@ -124,13 +124,14 @@ function replayArgs(args: readonly string[]): {
 function collectFrames(lines: string[]): ReplayTurn {
   let bytes = 0;
   // Each answer as its client was sent it: a reply by the surface it was
-  // presented to, a pushed frame by its lane.
+  // presented to, a pushed frame by its lane. A frame no encoder could write
+  // says why in its answer's place.
   const emit = (
     session: string,
     to: { readonly surface: "statusline" } | { readonly lane: Lane },
-    answer: string,
+    said: { readonly answer: string } | { readonly failed: string },
   ): void => {
-    const line = JSON.stringify({ session, ...to, answer }) + "\n";
+    const line = JSON.stringify({ session, ...to, ...said }) + "\n";
     bytes += Buffer.byteLength(line);
     // [LAW:carrying-cost] Frame export holds output until verification.
     // Keep the optional buffer bounded. Summary mode allocates no buffer.
@@ -143,13 +144,19 @@ function collectFrames(lines: string[]): ReplayTurn {
   return (_input, output) => {
     for (const effect of output.effects) {
       if (effect.kind === "present")
-        emit(effect.session, { surface: effect.surface }, effect.answer);
+        emit(
+          effect.session,
+          { surface: effect.surface },
+          effect.answer.kind === "ok"
+            ? { answer: effect.answer.value }
+            : { failed: effect.answer.reason },
+        );
     }
     for (const { session, frame } of output.frames) {
       if (frame.kind !== "drawn") continue;
       for (const lane of LANE_NAMES) {
         const answer = frame.answers[lane];
-        if (answer !== undefined) emit(session, { lane }, answer);
+        if (answer !== undefined) emit(session, { lane }, { answer });
       }
     }
   };

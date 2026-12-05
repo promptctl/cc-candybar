@@ -114,7 +114,7 @@ const present = (id: number, request = REQUEST): Present => ({
   session: SESSION,
   surface: "statusline",
   request,
-  answer: ANSWER,
+  answer: { kind: "ok", value: ANSWER },
   motion: FRAME.motion,
   pending: FRAME.pending,
   awaiting: { kind: "settled", seq: 1 },
@@ -300,7 +300,7 @@ test("the client's sighting is the motion the present says its answer draws", as
 test("a present's answer reaches its client byte for byte, whatever shape the renderer wrote", async () => {
   const novel = JSON.stringify({ ok: true, novel: "shape", rows: [[1, 2]] });
   const { renderer } = scripted(
-    output([{ ...present(1), answer: novel }]),
+    output([{ ...present(1), answer: { kind: "ok", value: novel } }]),
   );
   const { answered } = await answer(renderer);
   expect(answered.outcome).toEqual({ kind: "ok" });
@@ -1013,6 +1013,35 @@ describe("what an answer says its event is judged by", () => {
     const { answered } = await answer(renderer);
     expect(answered.outcome).toMatchObject({ kind: "threw" });
     expect(answered.stated).toMatchObject({ trouble: TROUBLE });
+    await drained();
+    expect(heard).toMatchObject([
+      { kind: "effect-done", of: 1, outcome: { kind: "failed" } },
+    ]);
+  });
+
+  test("a frame that could not be encoded fails its request, states what it met, and is refused", async () => {
+    const why = "no bar link can be drawn: the link key is unreadable";
+    const { renderer, heard } = scripted(
+      output([
+        {
+          ...present(1),
+          answer: { kind: "failed", reason: why },
+          trouble: TROUBLE,
+        },
+      ]),
+    );
+    const { answered } = await answer(renderer);
+    expect(answered.outcome).toMatchObject({ kind: "threw" });
+    expect(said(answered)).toMatchObject({
+      ok: false,
+      code: "RENDER_FAILED",
+      error: `renderer main: ${why}`,
+    });
+    expect(answered.stated).toEqual({
+      session: SESSION,
+      checkoutError: null,
+      trouble: TROUBLE,
+    });
     await drained();
     expect(heard).toMatchObject([
       { kind: "effect-done", of: 1, outcome: { kind: "failed" } },

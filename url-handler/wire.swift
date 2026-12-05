@@ -75,7 +75,7 @@ func frame(_ url: String, actsOn: String) -> Data {
 // The length a frame header states.
 func frameLength(_ header: Data) -> Int { header.reduce(0) { ($0 << 8) | Int($1) } }
 
-// [LAW:one-source-of-truth] The one spelling of a key id: the signer's, which a
+// [LAW:one-source-of-truth] The one spelling of a key id: the daemon's, which a
 // link names it by and a forward's file name carries.
 func isKeyId(_ word: some StringProtocol) -> Bool {
   word.count == LINK_KEY_ID_CHARS && word.allSatisfy { LINK_KEY_ID_ALPHABET.contains($0) }
@@ -211,7 +211,7 @@ enum Inspection {
 // because that would hand the link to a daemon that is not the one that drew
 // it. A file that vanished between the listing and the look is an ssh
 // connection that ended, and is no forward. The directory is listed only for a
-// link that names a signer.
+// link that names a daemon.
 func routeOf(
   _ link: String, own: String, directory dir: String,
   listing: () -> Directory, inspect: (String) -> Inspection

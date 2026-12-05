@@ -6,18 +6,13 @@
 import { timingSafeEqual } from "node:crypto";
 import {
   isLinkKeyId,
-  LINK_TAIL_SEPARATOR,
-  splitTail,
+  readLinkTail,
   untailedLink,
   type LinkTail,
 } from "../click/link-tail.js";
 import { isBarLink, URL_SCHEME } from "../click/wire.js";
-import { thenAsked, type Asked } from "../utils/outcome.js";
-import {
-  parseSessionId,
-  type ParsedSessionId,
-  type SessionId,
-} from "./foundations/session-id.js";
+import type { Asked } from "../utils/outcome.js";
+import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 
 // A link whose tail carried this daemon's token: its address, and the session
 // the tail names, which its click acts for. The token says a bar drew some
@@ -45,7 +40,9 @@ export function parseClick(url: string, own: Asked<LinkTail>): ReadClick {
         kind: "failed",
         reason: `expected a ${URL_SCHEME}:// link, got: ${url}`,
       }
-    : thenAsked(own, (tail) => openLink(url, tail));
+    : own.kind === "ok"
+      ? openLink(url, own.value)
+      : own;
   return opened.kind === "failed"
     ? { kind: "refused", problem: opened.reason, link: untailedLink(url) }
     : { kind: "link", ...opened.value };
@@ -60,15 +57,9 @@ export function openLink(link: string, own: LinkTail): Asked<OpenedLink> {
     kind: "failed",
     reason,
   });
-  const { href, tail } = splitTail(link);
-  if (tail === null)
-    return failed("the link carries no token: the bar did not draw it");
-  const fields = tail.split(LINK_TAIL_SEPARATOR);
-  if (fields.length !== 3)
-    return failed(
-      `the link's tail holds ${fields.length} fields, not a daemon's id, a session and a token: a build before this one drew it, and the bar's next redraw draws it anew, or it was changed after the bar drew it`,
-    );
-  const [id, encoded, token] = fields as [string, string, string];
+  const read = readLinkTail(link);
+  if (read.kind === "failed") return read;
+  const { href, id, session, token } = read.value;
   if (!isLinkKeyId(id))
     return failed(
       "the link's tail does not begin with the id of the daemon that drew it: it was changed after the bar drew it",
@@ -85,19 +76,8 @@ export function openLink(link: string, own: LinkTail): Asked<OpenedLink> {
     return failed(
       "the link does not carry this daemon's token: the bar did not draw it",
     );
-  const session = sessionOfTail(encoded);
-  return session.ok
-    ? { kind: "ok", value: { href, session: session.id } }
-    : failed(`the link's session ${session.problem}`);
-}
-
-// The session a tail names, escaped as a link's arguments are.
-function sessionOfTail(encoded: string): ParsedSessionId {
-  let text: string;
-  try {
-    text = decodeURIComponent(encoded);
-  } catch (error) {
-    return { ok: false, problem: `is not escaped: ${String(error)}` };
-  }
-  return parseSessionId(text);
+  const parsed = parseSessionId(session);
+  return parsed.ok
+    ? { kind: "ok", value: { href, session: parsed.id } }
+    : failed(`the link's session ${parsed.problem}`);
 }

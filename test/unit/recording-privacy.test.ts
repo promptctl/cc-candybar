@@ -199,7 +199,10 @@ test("the ordinary capture retains parsed client facts and drops all unrequested
   const { start, request, output, present } = await draw(
     '{ segments: { sent: { template: "ordinary capture" } }, root: { h: ["sent"] } }',
   );
-  expect(present.answer).toContain("ordinary capture");
+  expect(present.answer).toEqual({
+    kind: "ok",
+    value: expect.stringContaining("ordinary capture"),
+  });
   expect(recordingBootProblem(BOOT)).toBeNull();
   expect(recordingInputProblem(start)).toBeNull();
   expect(recordingInputProblem(request)).toBeNull();
@@ -216,7 +219,10 @@ test("a selected environment value that the real renderer echoes disqualifies it
   const value = variableOf(environment.value, SELECTED);
   const worldState = facts(new Map([[SELECTED, value]]));
   const { start, output, present } = await draw(ENV_CONFIG, worldState);
-  expect(present.answer).toContain(SECRET);
+  expect(present.answer).toEqual({
+    kind: "ok",
+    value: expect.stringContaining(SECRET),
+  });
   expect(JSON.stringify(output)).toContain(SECRET);
   for (const event of [
     start,

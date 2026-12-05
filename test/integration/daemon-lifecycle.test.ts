@@ -57,10 +57,13 @@ test("a renderer restart restores live sessions beyond the feed's request histor
                           session: event.context.hookData.session_id,
                           surface: "statusline",
                           request: event.id,
-                          answer: JSON.stringify({
-                            ok: true,
-                            output: "test frame",
-                          }),
+                          answer: {
+                            kind: "ok",
+                            value: JSON.stringify({
+                              ok: true,
+                              output: "test frame",
+                            }),
+                          },
                           motion: "still",
                           pending: [],
                           awaiting: { kind: "settled", seq: 1 },

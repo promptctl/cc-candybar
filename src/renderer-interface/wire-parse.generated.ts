@@ -218,6 +218,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "answered",
   "answers",
   "arg",
+  "args",
   "armed",
   "at",
   "atLeast",
@@ -305,7 +306,6 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "entry",
   "env",
   "error",
-  "evaluated",
   "event",
   "experimentalPane",
   "experimentalStatusline",
@@ -439,6 +439,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "presents",
   "preset",
   "presets",
+  "program",
   "projectDir",
   "project_dir",
   "read",
@@ -939,9 +940,11 @@ const C210 = new Set([
   "kind",
   "session",
   "action",
-  "evaluated",
   "cwd",
   "refreshes",
+  "program",
+  "args",
+  "env",
 ]);
 const C211 = w.literal("run");
 const C212 = new Set(["name", "folder"]);
@@ -3225,6 +3228,23 @@ function read_UnknownEffect(v: unknown): UnknownEffect {
     ...w.unknownOf(o, "kind"),
   };
 }
+function read_readonly_kind_ok_readonly_value_string_2(v: unknown) {
+  const o = w.closedFields(v, C16);
+  return {
+    kind: w.field(o, "kind", C17),
+    value: w.field(o, "value", w.string),
+  };
+}
+function read_Asked_string(v: unknown) {
+  switch (w.tag(v, "kind")) {
+    case "failed":
+      return read_readonly_kind_failed_readonly_reason_str(v);
+    case "ok":
+      return read_readonly_kind_ok_readonly_value_string_2(v);
+    default:
+      return w.unknownTag(v, "kind");
+  }
+}
 function read_readonly_kind_settled_readonly_seq_numbe(v: unknown) {
   const o = w.closedFields(v, C186);
   return {
@@ -3287,7 +3307,7 @@ function read_Present(v: unknown): Present {
     session: w.field(o, "session", read_SessionId),
     surface: w.field(o, "surface", C184),
     request: w.field(o, "request", read_RequestId),
-    answer: w.field(o, "answer", w.string),
+    answer: w.field(o, "answer", read_Asked_string),
     motion: w.field(o, "motion", C185),
     pending: w.field(o, "pending", read_readonly_string),
     ...w.optional(o, "displayedEvents", read_readonly_DaemonEvent),
@@ -3430,6 +3450,12 @@ function read_RunRefresh(v: unknown): RunRefresh {
 function read_readonly_RunRefresh(v: unknown) {
   return w.list(v, read_RunRefresh);
 }
+function read_Readonly_Record_string_string(v: unknown) {
+  const o = w.openFields(v);
+  return {
+    ...w.rest(o, C4, (k: string) => k, w.string),
+  };
+}
 function read_readonly_id_EffectId_readonly_kind_run_r(v: unknown) {
   const o = w.closedFields(v, C210);
   return {
@@ -3437,9 +3463,11 @@ function read_readonly_id_EffectId_readonly_kind_run_r(v: unknown) {
     kind: w.field(o, "kind", C211),
     session: w.field(o, "session", read_SessionId),
     action: w.field(o, "action", w.string),
-    evaluated: w.field(o, "evaluated", w.string),
     cwd: w.field(o, "cwd", w.string),
     refreshes: w.field(o, "refreshes", read_readonly_RunRefresh),
+    program: w.field(o, "program", w.string),
+    args: w.field(o, "args", read_readonly_string),
+    env: w.field(o, "env", read_Readonly_Record_string_string),
   };
 }
 function read_readonly_id_EffectId_readonly_kind_appro(v: unknown) {
@@ -3963,12 +3991,6 @@ function read_Readonly_Record_string_SettingDecl(v: unknown) {
   const o = w.openFields(v);
   return {
     ...w.rest(o, C4, (k: string) => k, read_SettingDecl),
-  };
-}
-function read_Readonly_Record_string_string(v: unknown) {
-  const o = w.openFields(v);
-  return {
-    ...w.rest(o, C4, (k: string) => k, w.string),
   };
 }
 function read_SegmentDecl(v: unknown): SegmentDecl {

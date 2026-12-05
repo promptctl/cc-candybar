@@ -18,6 +18,7 @@
 import type { SessionId } from "../daemon/foundations/session-id";
 import type { Asked } from "../utils/outcome";
 import type { LinkTail } from "../click/link-tail";
+import type { Launch } from "../click/wire";
 import type { DrawnMotion } from "../render/drawn-motion";
 import {
   rendererFailureOf,
@@ -360,8 +361,10 @@ export interface Present {
   readonly surface: "statusline";
   readonly request: RequestId;
   // The response's JSON text: the frame encoded as the request asked, which
-  // the host sends its client unread.
-  readonly answer: string;
+  // the host sends its client unread. [LAW:no-silent-failure] A frame no
+  // encoder could write still arrives with what it met, so the request that
+  // fails says the frame's trouble.
+  readonly answer: Asked<string>;
   // What of the frame the host needs beside its bytes: its motion, which
   // the host holds once the client takes the frame, and the sources it drew
   // as not answered yet, which keep its render from being a plain one.
@@ -433,23 +436,20 @@ export type Act = { readonly id: EffectId } & (
       readonly pane: TmuxHint;
       readonly line: SlashLine;
     }
-  | {
-      // A program the bar drew, run in its session's environment; each source
-      // it refreshes reads pending from its start until it has exited and the
-      // source is read again.
+  | ({
+      // A program the clicked link carries of the draw's evaluation, run in
+      // its session's environment; each source it refreshes reads pending
+      // from its start until it has exited and the source is read again.
       readonly kind: "run";
       readonly session: SessionId;
       readonly action: string;
-      // The JSON of the program, arguments and environment the clicked link
-      // carries of the draw's evaluation, which the host decodes and launches.
-      readonly evaluated: string;
       readonly cwd: string;
       readonly refreshes: readonly RunRefresh[];
-    }
+    } & Launch)
   | {
       // The answer to a repository's question, which lands with the turn's
-      // changes: the trust book is the host's. `dir` is the one its signed
-      // link asked about, which must still be `origin`'s repository.
+      // changes: the trust book is the host's. `dir` is the one its link
+      // asked about, which must still be `origin`'s repository.
       readonly kind: "approve-repo";
       readonly session: SessionId;
       readonly origin: RenderOrigin;

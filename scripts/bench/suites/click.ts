@@ -146,7 +146,7 @@ export function benchLink(
   verb: string,
 ): { readonly link: string; readonly tailed: string } {
   const link = `${URL_SCHEME}://${verb}/1`;
-  return { link, tailed: tailedLink(link, BENCH_SESSION, tail) };
+  return { link, tailed: tailedLink(tail, BENCH_SESSION)(link) };
 }
 
 async function click(

@@ -16,7 +16,7 @@ import {
 
 // [LAW:dataflow-not-control-flow] One channel while the origin's repository
 // awaits an answer. The viewer's ⧉ copies its plain text. Every answer has
-// its own target to publish as a signed click.
+// its own target, which the bar draws as a link.
 export function repoQuestions(
   question: RepoQuestion | null,
   sessionId: SessionId,

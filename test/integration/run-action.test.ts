@@ -54,7 +54,6 @@ import { parseClick } from "../../src/daemon/click-reading";
 import { linkKeyFromFile, linkTailOf } from "../../src/daemon/link-key";
 import type { Asked } from "../../src/utils/outcome";
 import { effectsUrl, VERB_RUN, type EvaluatedRun } from "../../src/click/wire";
-import { drawnRuns } from "../../src/render/drawn-link";
 import type { VerbContext } from "../../src/renderer/verbs";
 import {
   sessionIdOf,
@@ -316,7 +315,6 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
 function draw(view: SessionView<SessionSource>): {
   readonly text: string;
   readonly links: readonly string[];
-  readonly runs: ReadonlySet<string>;
   readonly errors: readonly string[];
 } {
   const effective = view.source.effective();
@@ -334,7 +332,6 @@ function draw(view: SessionView<SessionSource>): {
   return {
     text: textOf(frame),
     links: linkUrls(frame),
-    runs: drawnRuns(frame),
     errors,
   };
 }
@@ -401,8 +398,8 @@ function runLink(links: readonly string[], action: string) {
 }
 
 // What a click on a session's link is handed: the session's recorded render
-// and client facts, the config and sources its render state holds, the runs
-// its bar draws as it stands, and the run owner.
+// and client facts, the config and sources its render state holds, and the
+// run owner.
 function clickContext(
   r: Rig,
   view: SessionView<SessionSource>,
@@ -415,8 +412,6 @@ function clickContext(
     testVerbContext(r.sessionState, undefined, view.state.config),
     {
       sourcesFor: () => view.state.sources,
-      drewRun: (session, key) =>
-        session === view.sessionId && draw(view).runs.has(key),
       ...over,
     },
   );
@@ -662,18 +657,18 @@ describe("a click on a run link", () => {
     expect(r.runs.stats()).toMatchObject({ started: 0 });
   });
 
-  test("a link naming a declared run with a program the bar did not draw is refused, and nothing runs", async () => {
+  test("a link whose evaluation names no program is refused, saying why, and nothing runs", async () => {
     const r = rig();
     const { view, link } = await drawnLink(r);
-    const forged: EvaluatedRun = { run: ["/bin/sh", "-c", "true"], env: {} };
-    await expect(
-      clickUrl(
-        relink({ ...link, evaluated: JSON.stringify(forged) }),
-        clickContext(r, view),
-      ),
-    ).rejects.toThrow(
-      "run plugins.p.go: the bar has not drawn this run as the link names it",
-    );
+    for (const [evaluated, why] of [
+      ["{", "what the link carries is not JSON"],
+      [JSON.stringify({ run: [1], env: {} }), "malformed arguments or environment"],
+      [JSON.stringify({ run: [], env: {} }), "the program evaluated to nothing"],
+    ] as const) {
+      await expect(
+        clickUrl(relink({ ...link, evaluated }), clickContext(r, view)),
+      ).rejects.toThrow(`run: plugins.p.go: ${why}`);
+    }
     expect(r.runs.stats()).toMatchObject({ started: 0 });
   });
 
@@ -1085,7 +1080,7 @@ describe("the link key", () => {
       link: "cc-candybar://copy/x",
     });
     fs.rmSync(file);
-    const drawn = tailedLink("cc-candybar://copy/x", SID, tailOf(key));
+    const drawn = tailedLink(tailOf(key), SID)("cc-candybar://copy/x");
     expect(parseClick(drawn, own())).toEqual({
       kind: "link",
       href: "cc-candybar://copy/x",
@@ -1098,7 +1093,7 @@ describe("the link key", () => {
     const file = path.join(dir, "state", "link.key");
     const key = linkKeyFromFile(file);
     const own = tailOver(key);
-    const drawn = tailedLink("cc-candybar://copy/x", SID, tailOf(key));
+    const drawn = tailedLink(tailOf(key), SID)("cc-candybar://copy/x");
     fs.rmSync(file);
     fs.writeFileSync(file, Buffer.alloc(32, 3));
     expect(parseClick(drawn, own())).toEqual({
