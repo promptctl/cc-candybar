@@ -12,7 +12,10 @@ import {
   type UnreadEntry,
   type UnreadTurn,
 } from "../renderer-interface/recording.js";
-import { readRecordingEntry } from "../renderer-interface/wire-parse.generated.js";
+import {
+  readEventInput,
+  readRecordingEntry,
+} from "../renderer-interface/wire-parse.generated.js";
 import {
   jsonOf,
   tag,
@@ -43,33 +46,40 @@ function entryOf(text: string, line: number): RecordingEntry | UnreadEntry {
     entry = readRecordingEntry(value);
   } catch (thrown) {
     if (!(thrown instanceof WireUnread)) throw thrown;
-    // [LAW:one-source-of-truth] The turn arm's own tag, checked against the
-    // entry union, so a renamed arm fails to compile here.
-    const turn =
-      tag(value, "kind") === ("turn" satisfies RecordingEntry["kind"]);
-    return unreadLine(line, turn, null, [
-      `this build cannot read ${thrown.where}`,
-    ]);
+    return unreadLine(line, value, [`this build cannot read ${thrown.where}`]);
   }
   const [first, ...more] = unknownsIn(entry).map(noFormAt("renderer"));
   if (first === undefined) return entry;
-  // A turn whose input reads whole is taken, so the turns after it replay
-  // against the renderer it left; only its output goes unchecked.
-  const input =
-    entry.kind === "turn" && unknownsIn(entry.input).length === 0
-      ? entry.input
-      : null;
-  return unreadLine(line, entry.kind === "turn", input, [first, ...more]);
+  return unreadLine(line, value, [first, ...more]);
 }
+
+// [LAW:one-source-of-truth] The turn arm's own tag and input field, checked
+// against the entry union, so a renamed arm fails to compile here.
+type TurnEntry = Extract<RecordingEntry, { kind: "turn" }>;
+const TURN = "turn" satisfies TurnEntry["kind"];
+const INPUT = "input" satisfies keyof TurnEntry;
 
 const unreadLine = (
   line: number,
-  turn: boolean,
-  input: EventInput | null,
+  value: unknown,
   said: readonly [string, ...string[]],
 ): UnreadEntry => {
-  if (line > 1 && turn) return { kind: "unread-turn", said, input };
+  if (line > 1 && tag(value, "kind") === TURN)
+    return { kind: "unread-turn", said, input: takenInputOf(value) };
   throw new Error(`recording line ${line}: ${said.join("; ")}`);
+};
+
+// [LAW:single-enforcer] Whether an unread turn's input is taken, however the
+// turn went unread: when the input reads whole, the turns after it replay
+// against the renderer it left, and only the rest of the turn goes unchecked.
+const takenInputOf = (turn: unknown): EventInput | null => {
+  try {
+    const input = readEventInput(isPlainObject(turn) ? turn[INPUT] : undefined);
+    return unknownsIn(input).length === 0 ? input : null;
+  } catch (thrown) {
+    if (!(thrown instanceof WireUnread)) throw thrown;
+    return null;
+  }
 };
 
 const answerOf = async (

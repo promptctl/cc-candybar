@@ -323,7 +323,7 @@ export function checkRenderRequest(
   const hookData = checkedHook(req.hookData, sessionId.id, req.cwd);
   const { workspace } = hookData;
   // [LAW:types-are-the-program] Every field the record holds, made by its
-  // type here; the brand is stamped only here.
+  // type here.
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
     hookData,

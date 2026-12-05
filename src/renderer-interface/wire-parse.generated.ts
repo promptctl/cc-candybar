@@ -5379,3 +5379,4 @@ function read_RecordingEntry(v: unknown): RecordingEntry {
   }
 }
 export const readRecordingEntry: Read<RecordingEntry> = read_RecordingEntry;
+export const readEventInput: Read<EventInput> = read_EventInput;

@@ -134,11 +134,14 @@ test.each([
 });
 
 // A turn whose input reads whole is taken though its output is not compared,
-// so the turns after it replay against the renderer it left. A profile over
-// the session bound loses its oldest at once, and the host hears that with
-// the first turn's writes alone: a second turn replayed without the first
-// would carry them, and differ.
-test("a turn whose output holds a form this build lacks still has its input taken", async () => {
+// however its output went unread, so the turns after it replay against the
+// renderer it left. A profile over the session bound loses its oldest at
+// once, and the host hears that with the first turn's writes alone: a second
+// turn replayed without the first would carry them, and differ.
+test.each([
+  ["holds a form this build lacks", { effects: [{ kind: "glow", id: 1, session: null }] }, 'this renderer has no kind "glow" at output.effects[0]'],
+  ["is not the shape this build reads", { record: "unread" }, "this build cannot read output.record"],
+])("a turn whose output %s still has its input taken", async (_, over, said) => {
   const sessions = Object.fromEntries(
     Array.from({ length: 257 }, (_, i) => [sessionIdOf(`session-${i}`), picksOf({ pick: "kept" })]),
   );
@@ -153,10 +156,8 @@ test("a turn whose output holds a form this build lacks still has its input take
   const second = await renderer.answer(input);
   expect(first.stored).toHaveLength(1);
   expect(second.stored).toEqual([]);
-  const grown = { kind: "turn", input, output: { ...first, effects: [{ kind: "glow", id: 1, session: null }] } };
+  const grown = { kind: "turn", input, output: { ...first, ...over } };
   expect(await replayRecording(linesOf(
     { kind: "boot", input: crowded, result }, grown, { kind: "turn", input, output: second }, { ...end, turns: 2 },
-  ))).toEqual({
-    kind: "unread", turns: 2, unread: [{ turn: 1, said: ['this renderer has no kind "glow" at output.effects[0]'] }],
-  });
+  ))).toEqual({ kind: "unread", turns: 2, unread: [{ turn: 1, said: [said] }] });
 });
