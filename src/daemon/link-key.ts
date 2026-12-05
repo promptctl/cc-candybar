@@ -51,7 +51,7 @@ export function linkKeyFile(dir: string): string {
 // for every renderer's boot and every click. An unsuccessful read is retried
 // at the next use, so removing a broken file recovers clicks without
 // restarting the daemon. A renderer takes the tail as it starts, so one that
-// started without it draws links again only once the daemon restarts.
+// started without it draws links again the next time it starts.
 export function linkKeyFromFile(
   file: string,
   log: DaemonLogger = quietLogger,

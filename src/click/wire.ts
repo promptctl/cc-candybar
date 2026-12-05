@@ -525,8 +525,8 @@ export function splitVerb(s: string): ParsedEffect {
 }
 
 // [LAW:parse-dont-validate] A whole `cc-candybar://` link as a click, or why
-// it is not one: the daemon reads every link this way, whether the URL
-// handler app forwarded it raw.
+// it is not one: a renderer reads every link it is handed this way, once the
+// daemon has checked the link's tail.
 export type HandlerUrl =
   | { readonly ok: true; readonly verb: string; readonly value: string }
   | { readonly ok: false; readonly problem: string };

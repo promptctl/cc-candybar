@@ -53,7 +53,7 @@ The `{{ link }}` refusal makes `examples/demo-actions.json5` migrate, along with
 
 ### One grammar
 
-Removal candidates, since each leaves one URL form: direct verb URLs and bare `cc-candybar://<value>` copy, which `wire.ts` keeps because a `{{ link }}` can write them and the renderer ends what it writes with the daemon's tail. Removing them waits on the `{{ link }}` refusal above, and takes the click bench's link, a direct one so that its unknown verb is refused before any renderer.
+Removal candidates, since each leaves one URL form: direct verb URLs and bare `cc-candybar://<value>` copy, which `wire.ts` keeps because a `{{ link }}` can write them and the renderer ends what it writes with the daemon's tail. Removing them waits on the `{{ link }}` refusal above, and takes the click bench's link, a direct one so that the renderer it reaches refuses its unknown verb as it reads the link.
 
 ### tmux
 

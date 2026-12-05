@@ -714,12 +714,12 @@ function closeIdleMenus(
 
 // [LAW:no-silent-failure] How this renderer ends each bar link, decided once
 // from its boot: a daemon with no link key has no tail to give, so a draw
-// with a bar link fails saying why, until the daemon restarts with a key.
+// with a bar link fails saying why, until this renderer next starts with a key.
 function tailerOf(
   links: RendererBoot["links"],
 ): (session: SessionId) => (href: string) => string {
   if (links.kind === "ok") return (session) => tailedLink(links.value, session);
-  const why = `no bar link can be drawn: ${links.reason}; this renderer took the daemon's link key as it started, so its links return once the daemon restarts`;
+  const why = `no bar link can be drawn: ${links.reason}; this renderer took the daemon's link key as it started, so its links return the next time it starts`;
   return () => () => {
     throw new Error(why);
   };
