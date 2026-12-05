@@ -7,7 +7,8 @@
 // not report its identity share the statusline's role.
 
 import type { SessionId } from "./foundations/session-id.js";
-import type { ClaudeHookData } from "../utils/claude.js";
+import type { CheckedHookData } from "../renderer-interface/request-context.js";
+import { rateLimitsOf } from "../utils/hook-sections.js";
 import type { Instant } from "../utils/instant.js";
 import { answeredOf, roleOf } from "./foundations/sighting-roles.js";
 import { evictedPast, putNewest } from "../utils/recency.js";
@@ -20,19 +21,19 @@ import {
   SIGHTINGS_KEPT,
 } from "./foundations/sightings";
 
-export function rateLimitsSeen(
-  hookData: Pick<ClaudeHookData, "rate_limits" | "context_window">,
-): RateLimitsSeen {
-  const windows = hookData.rate_limits;
-  if (windows?.five_hour != null || windows?.seven_day != null) {
+export function rateLimitsSeen(hookData: CheckedHookData): RateLimitsSeen {
+  const windows = rateLimitsOf(hookData);
+  if (
+    windows.kind === "ok" &&
+    (windows.value.five_hour !== undefined ||
+      windows.value.seven_day !== undefined)
+  ) {
     return "carried";
   }
   return answeredOf(hookData) === "no" ? "unanswered" : "missing";
 }
 
-export function transcriptSaid(
-  hookData: Pick<ClaudeHookData, "transcript_path" | "context_window">,
-): TranscriptSaid {
+export function transcriptSaid(hookData: CheckedHookData): TranscriptSaid {
   return {
     path: hookData.transcript_path,
     answered: answeredOf(hookData) === "yes",

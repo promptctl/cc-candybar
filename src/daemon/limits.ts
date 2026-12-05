@@ -10,12 +10,14 @@ import {
 } from "./memory-report";
 import {
   type BreachedProcess,
+  type ByteCount,
   type JudgedCharge,
   type MemoryCharge,
   type OwnUsage,
   type PostMortem,
   BYTES_PER_MB,
   breachWords,
+  byteCountOf,
   judgedBytes,
   mb,
   nearAtOf,
@@ -125,8 +127,8 @@ export function heapCapMb(env: NodeJS.ProcessEnv): number {
 }
 
 // The budget in bytes, the unit every MemoryCharge is read in.
-export function memoryLimitBytes(env: NodeJS.ProcessEnv): number {
-  return memoryLimitMb(env) * BYTES_PER_MB;
+export function memoryLimitBytes(env: NodeJS.ProcessEnv): ByteCount {
+  return byteCountOf(memoryLimitMb(env) * BYTES_PER_MB);
 }
 
 const DEFAULT_CHECK_INTERVAL = 60 * 1000;

@@ -5,7 +5,6 @@
 
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
-import { FACTS_VERSION } from "../../src/daemon/facts-assembly";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import type { WorldState } from "../../src/facts/world-state";
 import type { Frame } from "../../src/render/frame";
@@ -19,6 +18,7 @@ import type {
 } from "../../src/renderer-interface/interface";
 import type { CheckedRenderRequest } from "../../src/renderer-interface/request-context";
 import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import type { Tick } from "../../src/utils/instant";
 import { AT } from "./session-rig";
@@ -41,7 +41,7 @@ export const bootOf = (stored = EMPTY_STORED_STATE): RendererBoot => ({
     dataDirs: [],
   },
   region: SAMPLE_REGION,
-  memoryLimitBytes: 1024 * 1024 * 1024,
+  memoryLimitBytes: byteCountOf(1024 * 1024 * 1024),
 });
 
 export function rendererOf(boot = bootOf()): Renderer {
@@ -59,7 +59,6 @@ export const contextOf = (session: string): CheckedRenderRequest =>
 export function worldStateOf(session: SessionId): WorldState {
   const absent = { ...ABSENT, at: AT };
   return {
-    v: FACTS_VERSION,
     session,
     seq: 1,
     builtins: {

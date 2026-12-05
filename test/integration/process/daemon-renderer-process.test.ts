@@ -18,7 +18,6 @@ import {
   VERB_SET_STATE,
 } from "../../../src/click/wire";
 import {
-  RENDERER_WIRE_VERSION,
   type HostLine,
   type RendererLine,
 } from "../../../src/renderer-interface/wire";
@@ -27,6 +26,7 @@ import type {
   RequestId,
 } from "../../../src/renderer-interface/interface";
 import { EMPTY_STORED_STATE } from "../../../src/renderer-interface/stored-state";
+import { byteCountOf } from "../../../src/daemon/foundations/memory-limit";
 import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
 import {
   processRenderer,
@@ -67,8 +67,7 @@ import { heardRequest } from "../../helpers/click";
 
 jest.setTimeout(30_000);
 
-const COMPATIBLE_BOOT = {
-  wireVersion: RENDERER_WIRE_VERSION,
+const BOOT_LINE = {
   boot: {
     stored: EMPTY_STORED_STATE,
     locations: {
@@ -78,7 +77,7 @@ const COMPATIBLE_BOOT = {
       dataDirs: [],
     },
     region: SAMPLE_REGION,
-    memoryLimitBytes: 1,
+    memoryLimitBytes: byteCountOf(1),
   },
 } satisfies Omit<Extract<HostLine, { kind: "boot" }>, "kind">;
 
@@ -97,38 +96,21 @@ function bootChild(...lines: readonly object[]) {
 }
 
 describe("the renderer wire handshake", () => {
-  test.each([
-    ["no version", {}, "no version"],
-    [
-      "a previous worktree build",
-      { wireVersion: RENDERER_WIRE_VERSION - 1 },
-      `version ${RENDERER_WIRE_VERSION - 1}`,
-    ],
-    [
-      "a different version",
-      { wireVersion: RENDERER_WIRE_VERSION + 1 },
-      `version ${RENDERER_WIRE_VERSION + 1}`,
-    ],
-  ])(
-    "the built child refuses %s before reading its boot payload",
-    (_name, version, sent) => {
-      // Only an old digest is present. It cannot be accepted as a boot.
-      const child = bootChild(
-        { ...version, boot: { digest: "old-build" } },
-        COMPATIBLE_BOOT,
-      );
-      expect(child.status).toBe(1);
-      expect(JSON.parse(child.stdout)).toMatchObject({
-        kind: "refused",
-        failure: {
-          message: `renderer wire version mismatch (host sent ${sent}, expected version ${RENDERER_WIRE_VERSION})`,
-        },
-      });
-    },
-  );
+  // The boot line a daemon built before the wire was parsed sends.
+  test("the built child refuses a boot line it cannot read, naming what, before reading another", () => {
+    const child = bootChild(
+      { wireVersion: 29, boot: { digest: "old-build" } },
+      BOOT_LINE,
+    );
+    expect(child.status).toBe(1);
+    expect(JSON.parse(child.stdout)).toMatchObject({
+      kind: "refused",
+      failure: { message: "wireVersion: no such field" },
+    });
+  });
 
-  test("the built child starts with a matching version and resolved inputs", () => {
-    const child = bootChild(COMPATIBLE_BOOT);
+  test("the built child starts from a boot it can read", () => {
+    const child = bootChild(BOOT_LINE);
     expect(child.status).toBe(0);
     expect(
       child.stdout
@@ -136,10 +118,7 @@ describe("the renderer wire handshake", () => {
         .split("\n")
         .map((line) => JSON.parse(line)),
     ).toContainEqual(
-      expect.objectContaining({
-        kind: "started",
-        wireVersion: RENDERER_WIRE_VERSION,
-      }),
+      expect.objectContaining({ kind: "started" }),
     );
   });
 
@@ -163,32 +142,28 @@ require("node:module").syncBuiltinESMExports();`,
         {
           encoding: "utf8",
           timeout: 10_000,
-          input: `${JSON.stringify({ kind: "boot", ...COMPATIBLE_BOOT })}\n`,
+          input: `${JSON.stringify({ kind: "boot", ...BOOT_LINE })}\n`,
         },
       );
       expect(child.stderr).toBe("");
       expect(child.status).toBe(0);
-      expect(JSON.parse(child.stdout)).toMatchObject({
-        kind: "started",
-        wireVersion: RENDERER_WIRE_VERSION,
-      });
+      expect(JSON.parse(child.stdout)).toMatchObject({ kind: "started" });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  test("a matching version with no resolved locations refuses before readiness", () => {
+  test("a boot with no resolved locations refuses before readiness, naming where", () => {
     const child = bootChild({
-      ...COMPATIBLE_BOOT,
-      boot: { ...COMPATIBLE_BOOT.boot, locations: undefined },
+      ...BOOT_LINE,
+      boot: { ...BOOT_LINE.boot, locations: undefined },
     });
     expect(child.status).toBe(1);
     expect(JSON.parse(child.stdout)).toMatchObject({
       kind: "refused",
       failure: {
         kind: "threw",
-        message: "renderer boot has no resolved locations",
-        detail: "Error: renderer boot has no resolved locations",
+        message: "boot.locations: missing",
       },
     });
   });
@@ -196,8 +171,8 @@ require("node:module").syncBuiltinESMExports();`,
   test("a built child reports history trimmed at boot on readiness alone", () => {
     const child = bootChild(
       {
-        ...COMPATIBLE_BOOT,
-        boot: { ...COMPATIBLE_BOOT.boot, stored: oversizedRendererHistory() },
+        ...BOOT_LINE,
+        boot: { ...BOOT_LINE.boot, stored: oversizedRendererHistory() },
       },
       {
         kind: "input",
@@ -259,7 +234,7 @@ test("a built renderer answers command and draw events on the same numbered stre
     n: index + 1,
     input: { kind: "event", at: 0 as Instant, tick: 0 as Tick, event },
   }));
-  const child = bootChild(COMPATIBLE_BOOT, ...lines);
+  const child = bootChild(BOOT_LINE, ...lines);
   expect(child.status).toBe(0);
   const output = child.stdout
     .trim()
@@ -309,7 +284,7 @@ test("the same failed turn returns identical data from different worker paths", 
     relocateRenderer(built, second);
     const answer = (bundle: string, session: string) => {
       const lines: readonly HostLine[] = [
-        { kind: "boot", ...COMPATIBLE_BOOT },
+        { kind: "boot", ...BOOT_LINE },
         {
           kind: "input",
           n: 1,
@@ -398,7 +373,7 @@ test("the supervisor names the unanswered input when its built worker is killed"
     cwd: process.cwd(),
     heapCapMb: 256,
     node: [process.execPath],
-    boot: () => COMPATIBLE_BOOT.boot,
+    boot: () => BOOT_LINE.boot,
     log: (_level, line) => void logged.push(line),
     ended: (event) => ready.reject(new Error(event.text)),
     start: async () => {

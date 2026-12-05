@@ -73,7 +73,7 @@ import { installFromRepo } from "../../src/plugin-install";
 import { REPO_PLUGIN_DIR } from "../../src/daemon/config-discovery/plugin-folders";
 import { textOf, ansiOf, parseFrame } from "../../src/render/frame";
 import { heardRequest } from "../helpers/click";
-import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
+import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
 import { ReloadSignal } from "../helpers/reload-signal";
 import { whenObserved } from "../helpers/observed-value";
 import { eventually } from "../helpers/test-end";
@@ -867,7 +867,7 @@ function statusline(r: Rig, configFile: string) {
   cleanups.push(host.closeWake);
   let id = 0;
   return async (): Promise<{ text: string; facts: RequestFacts }> => {
-    const { hookData } = viewFacts(dir, "s1");
+    const hookData = viewHook(dir, "s1");
     const checked = checkRenderRequest(
       {
         v: PROTOCOL_VERSION,

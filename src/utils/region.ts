@@ -1,3 +1,4 @@
+import { ZonedCalendar } from "./calendar.js";
 import {
   INTEGER_WIDTHS,
   isIntegerPresentation,
@@ -6,10 +7,36 @@ import {
 
 // [LAW:effects-at-boundaries] The host resolves these facts at startup and
 // records them with the renderer boot. Peers may have different ICU data.
+// [LAW:types-are-the-program] Settings this build can present with: a locale
+// Intl takes, a time zone the calendar resolves, and a whole integer
+// presentation. Only regionOf makes one.
+declare const REGION: unique symbol;
 export interface RegionalSettings {
   readonly locale: string;
   readonly timeZone: string;
   readonly integers: IntegerPresentation;
+  readonly [REGION]: true;
+}
+
+// [LAW:single-enforcer] The one check that settings are ones this build can
+// present with, whoever captured them: this process, or a host that sent them.
+export function regionOf(settings: {
+  readonly locale: string;
+  readonly timeZone: string;
+  readonly integers: IntegerPresentation;
+}): RegionalSettings {
+  const { locale, timeZone, integers } = settings;
+  try {
+    Intl.getCanonicalLocales(locale);
+    new ZonedCalendar(timeZone);
+  } catch {
+    throw new RangeError(
+      `unsupported locale or time zone: ${JSON.stringify(locale)}, ${JSON.stringify(timeZone)}`,
+    );
+  }
+  if (!isIntegerPresentation(integers))
+    throw new RangeError(`no whole integer presentation for ${locale}`);
+  return settings as RegionalSettings;
 }
 
 export function regionFor(locale: string, timeZone: string): RegionalSettings {
@@ -35,11 +62,7 @@ export function regionFor(locale: string, timeZone: string): RegionalSettings {
     );
   }
   const integers = { digits, positive: patterns(1), negative: patterns(-1) };
-  if (!isIntegerPresentation(integers))
-    throw new Error(
-      `Cannot capture decimal integer presentation for ${locale}`,
-    );
-  return { locale, timeZone, integers };
+  return regionOf({ locale, timeZone, integers });
 }
 
 export function systemRegion(): RegionalSettings {

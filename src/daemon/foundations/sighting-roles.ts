@@ -1,16 +1,18 @@
 import type { ClientHint } from "../../client-hint";
-import type { ClaudeHookData } from "../../utils/claude";
+import type { CheckedHookData } from "../../renderer-interface/request-context";
+import { contextWindowOf } from "../../utils/hook-sections";
 
 // [LAW:one-source-of-truth] What the one mark Claude Code leaves says of
 // whether it has answered: `current_usage` is null before the first response
 // and right after a /compact. A payload without the field — a Claude Code
-// before 2.0.70, or before `context_window` — says nothing either way.
+// before 2.0.70, or before `context_window` — says nothing either way, and
+// neither does a window that is not the shape Claude Code documents.
 export type Answered = "yes" | "no" | "unknown";
 
-export function answeredOf(
-  hookData: Pick<ClaudeHookData, "context_window">,
-): Answered {
-  const usage = hookData.context_window?.current_usage;
+export function answeredOf(hookData: CheckedHookData): Answered {
+  const window = contextWindowOf(hookData);
+  if (window.kind !== "ok") return "unknown";
+  const usage = window.value.current_usage;
   return usage === null ? "no" : usage === undefined ? "unknown" : "yes";
 }
 

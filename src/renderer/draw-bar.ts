@@ -12,11 +12,11 @@ import {
 } from "../utils/event-hold.js";
 import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import {
-  refusedHints,
   refusedArgsError,
   refusedHintsError,
   type ClientHints,
 } from "../daemon/foundations/protocol";
+import { hookSectionsError } from "../utils/hook-sections.js";
 import { type SessionId } from "../daemon/foundations/session-id";
 import type { EffectId } from "../renderer-interface/interface";
 import { repoQuestions } from "../config/repo-question";
@@ -264,10 +264,7 @@ export function contextFacts(
   noteFacts(facts, {
     termCols: String(hints.termCols ?? "?"),
     termRows: String(hints.termRows ?? "?"),
-    refused:
-      refusedHints(req, hints)
-        .map((r) => r.hint)
-        .join(",") || "-",
+    refused: req.refusedHints.map((r) => r.hint).join(",") || "-",
     badArgs: req.refusedArgs.map((r) => `${r.arg}:${r.why}`).join(",") || "-",
     // Which program drew this bar (src/client-hint.ts); `unreported` for a
     // client too old to say.
@@ -278,16 +275,12 @@ export function contextFacts(
   });
 }
 
-// The error message for the hints the context refused.
-//
-// [LAW:parse-dont-validate] The ONE checkpoint for everything the client
-// observed and the daemon cannot. Raw `req.*` hint fields are not read past
-// this line; `hints` is the stamped type the render path consumes.
+// The error message for the hints the host's checkpoint refused.
 //
 // The host combined the live terminal observations with facts from the
 // session's environment. The renderer sees the resulting hints.
 const hintsErrorOf = (req: CheckedRenderRequest): string | null =>
-  refusedHintsError(refusedHints(req, req.hints));
+  refusedHintsError(req.refusedHints);
 
 // The session's view opened at the context, and let go: what a `context`
 // waits for its origin's config to do.
@@ -526,6 +519,7 @@ export function drawRender(
   const errors: readonly DrawError[] = [
     ...said("refused-args", refusedArgsError(req.refusedArgs)),
     ...said("hints", hintsError),
+    ...said("hook", hookSectionsError(req.hookData)),
     // A load's error is about the session's config, and a drop about the file
     // that wrote it, so their text may change under an open viewer (an issue
     // fixed) without becoming another message. A drop copies the prompt that
@@ -912,6 +906,7 @@ export function drawRender(
 type DrawErrorKind =
   | "refused-args"
   | "hints"
+  | "hook"
   | "load"
   | "dropped"
   | "click"

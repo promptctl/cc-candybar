@@ -15,6 +15,7 @@ import {
 } from "../../src/renderer-interface/interface";
 import type { StoreWrite } from "../../src/renderer-interface/stored-state";
 import {
+  rendererLineOf,
   rendererOverLines,
   serveRenderer,
   type RendererLine,
@@ -107,7 +108,7 @@ function rig(
   // Events and commands go through the actual negotiated JSON
   // transport before the same mailbox that lands production output.
   const pipe = rendererOverLines({
-    send: (input) => receive(JSON.parse(JSON.stringify(input))),
+    send: (input) => receive(JSON.stringify(input)),
     fault: (message) => {
       throw new Error(message);
     },
@@ -119,7 +120,7 @@ function rig(
       logged.push({ level: "warn", line });
     }),
     send: (line) => {
-      const crossed = JSON.parse(JSON.stringify(line)) as RendererLine;
+      const crossed = rendererLineOf(JSON.stringify(line));
       lines.push(crossed);
       pipe.heard(crossed);
     },
@@ -128,6 +129,9 @@ function rig(
     },
     heapSnapshot: () => {
       throw new Error("unexpected heap snapshot");
+    },
+    unreadable: (failure) => {
+      throw new Error(failure.message);
     },
   });
   const stored: Array<readonly StoreWrite[]> = [];

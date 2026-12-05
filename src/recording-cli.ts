@@ -18,6 +18,7 @@ import type {
   EventInput,
   RendererOutput,
 } from "./renderer-interface/interface.js";
+import type { Replayed } from "./renderer-interface/recording.js";
 import { readRegularTextLines } from "./utils/regular-text.js";
 
 const RECORD_USAGE =
@@ -103,7 +104,7 @@ type ReplayTurn = (input: EventInput, output: RendererOutput) => void;
 type Replay = (
   lines: AsyncIterable<string>,
   onTurn?: ReplayTurn,
-) => Promise<{ turns: number }>;
+) => Promise<Replayed>;
 
 function replayArgs(args: readonly string[]): {
   file: string;
@@ -164,10 +165,22 @@ export async function replayPlan(
   // frame mode nothing goes to stdout until the terminal entry is verified.
   const frames: string[] | null = chosen.frames ? [] : null;
   try {
-    const { turns } = await replay(
+    const replayed = await replay(
       readRegularTextLines(chosen.file),
       frames === null ? undefined : collectFrames(frames),
     );
+    const { turns } = replayed;
+    if (replayed.kind === "unread")
+      return failed(
+        "replay",
+        [
+          `Replayed ${turns - replayed.unread.length} of ${turns} renderer turns. This build could not read:`,
+          ...replayed.unread.map(
+            ({ turn, where }) => `  turn ${turn}: ${where}`,
+          ),
+        ].join("\n"),
+        1,
+      );
     const summary = `Verified ${turns} renderer ${turns === 1 ? "turn" : "turns"}.\n`;
     return frames === null
       ? { stdout: summary, stderr: "", code: 0 }

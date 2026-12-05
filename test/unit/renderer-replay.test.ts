@@ -1,8 +1,8 @@
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type { EventInput, RendererBoot } from "../../src/renderer-interface/interface";
-import { RECORDING_VERSION, type RecordingEntry } from "../../src/renderer-interface/recording";
+import type { RecordingEntry } from "../../src/renderer-interface/recording";
 import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
-import { RENDERER_WIRE_VERSION } from "../../src/renderer-interface/wire";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import { replayRecording } from "../../src/renderer/replay";
 import type { Instant, Tick } from "../../src/utils/instant";
@@ -11,11 +11,10 @@ const settings: RendererBoot = {
   stored: EMPTY_STORED_STATE,
   locations: { home: "/offline", configHome: "/offline/config", dataHome: "/offline/data", dataDirs: [] },
   region: SAMPLE_REGION,
-  memoryLimitBytes: 1024 * 1024 * 1024,
+  memoryLimitBytes: byteCountOf(1024 * 1024 * 1024),
 };
 const boot = {
-  kind: "boot", version: RECORDING_VERSION, wireVersion: RENDERER_WIRE_VERSION,
-  input: settings, result: { kind: "built" },
+  kind: "boot", input: settings, result: { kind: "built" },
 } as const satisfies RecordingEntry;
 const end = { kind: "end", turns: 0 } as const satisfies RecordingEntry;
 const linesOf = (...entries: unknown[]) => entries.map((entry) => JSON.stringify(entry));
@@ -31,14 +30,14 @@ async function recordedStats() {
 }
 
 test("replay accepts key order variations and complete empty or asynchronous recordings", async () => {
-  expect(await replayRecording(linesOf(boot, end))).toEqual({ turns: 0 });
+  expect(await replayRecording(linesOf(boot, end))).toEqual({ kind: "verified", turns: 0 });
   const stats = await recordedStats();
   const reordered = Object.fromEntries(Object.entries(stats.output).reverse());
   async function* recording() {
     yield* linesOf(boot, { output: reordered, input: stats.input, kind: "turn" }, { ...end, turns: 1 });
   }
   const inspected = jest.fn();
-  expect(await replayRecording(recording(), inspected)).toEqual({ turns: 1 });
+  expect(await replayRecording(recording(), inspected)).toEqual({ kind: "verified", turns: 1 });
   expect(inspected).toHaveBeenCalledTimes(1);
   expect(inspected).toHaveBeenCalledWith(stats.input, stats.output);
 });
@@ -54,8 +53,10 @@ test("replay refuses changed input or output and keeps private values and keys o
   await expect(replayRecording(linesOf(boot, { ...stats, output: changedOutput }, tail), inspected))
     .rejects.toThrow(/^recording turn 1 differs at output\.record\[0\]$/);
   const extra = { ...stats.output, subscriptions: { ...stats.output.subscriptions, PRIVATE_KEY: "PRIVATE_VALUE" } };
-  await expect(replayRecording(linesOf(boot, { ...stats, output: extra }, tail), inspected))
-    .rejects.toThrow(/^recording turn 1 differs at output\.subscriptions\[field \d+\]$/);
+  // A field this build does not declare is unread, named by its position.
+  expect(await replayRecording(linesOf(boot, { ...stats, output: extra }, tail), inspected)).toEqual({
+    kind: "unread", turns: 1, unread: [{ turn: 1, where: expect.stringMatching(/^output\.subscriptions\[key \d+\]$/) }],
+  });
   expect(inspected).not.toHaveBeenCalled();
 });
 
@@ -65,49 +66,40 @@ test.each([
   { lines: linesOf(boot), problem: "recording has no terminal entry" },
   { lines: linesOf(boot, { ...end, turns: 1 }), problem: "recording line 2 has the wrong terminal turn count" },
   { lines: linesOf(boot, end, end), problem: "recording line 3 follows the terminal entry" },
-  { lines: linesOf({ ...boot, version: 80 }, end), problem: "recording line 1 needs format version" },
-  { lines: linesOf({ ...boot, wireVersion: -1 }, end), problem: "recording line 1 needs renderer wire version" },
-  { lines: linesOf({ ...boot, input: { ...settings, memoryLimitBytes: -1 } }, end), problem: "invalid renderer boot input" },
+  { lines: linesOf({ ...boot, input: { ...settings, memoryLimitBytes: -1 } }, end), problem: "recording line 1: this build cannot read input.memoryLimitBytes" },
+  { lines: linesOf({ ...boot, version: 80 }, end), problem: "recording line 1: this build cannot read [key 4]" },
   { lines: linesOf({ ...boot, result: { kind: "refused", failure: { kind: "threw", message: "PRIVATE", detail: "PRIVATE" } } }, end), problem: "recording boot differs at result.failure" },
-  { lines: linesOf(boot, { kind: "turn", input: { kind: "event", at: 1, tick: 0, event: { kind: "not-a-turn" } }, output: {} }, end), problem: "invalid renderer event" },
-  { lines: linesOf(boot, { kind: "turn", input: { kind: "event", at: 1, tick: 0, event: { kind: "click" } }, output: {} }, end), problem: "invalid renderer event" },
-  { lines: linesOf(boot, { ...end, private: true }), problem: "recording line 2 has invalid end fields" },
-  { lines: [...linesOf(boot), '{"kind":"end","turns":'], problem: "recording line 2 is not JSON" },
+  { lines: linesOf(boot, { ...end, private: true }), problem: "recording line 2: this build cannot read [key 3]" },
+  { lines: [...linesOf(boot), '{"kind":"end","turns":'], problem: "recording line 2: this build cannot read the line" },
 ])("rejects $problem", async ({ lines, problem }) => {
   await expect(replayRecording(lines)).rejects.toThrow(problem);
 });
 
-test("historical wire 22 recordings replay until an insertion needs its missing seed", async () => {
-  const historical = { ...boot, wireVersion: 22, input: { ...settings, region: { locale: "en-US", timeZone: "UTC" } } };
-  const stats = await recordedStats();
-  await expect(replayRecording(linesOf(historical, stats, { ...end, turns: 1 }))).resolves.toEqual({ turns: 1 });
-  const input = { ...stats.input, event: { kind: "click", context: null, click: {
-    scope: "session", session: "session", verb: "apply-layout-op", steps: [
-      { kind: "session", verb: "apply-layout-op", args: ["user", "presets.default.root", "insert:added:anchor:after"] },
-    ],
-  } } };
-  // This insertion fails at the session/config gate, before an ID is minted.
-  const live = mainRendererOf(settings);
-  if (live.kind !== "built") throw new Error("renderer refused construction");
-  const actual = await live.renderer.answer({ ...input, event: { ...input.event, placementSeed: "new" } } as EventInput);
-  expect(actual.kind).toBe("threw");
-  await expect(replayRecording(linesOf(historical, { ...stats, input, output: actual }, { ...end, turns: 1 }))).resolves.toEqual({ turns: 1 });
-  for (const placementSeed of [undefined, "", 42])
-    await expect(replayRecording(linesOf(boot, { ...stats, input: { ...input, event: { ...input.event, placementSeed } } }, { ...end, turns: 1 }))).rejects.toThrow("invalid click placement seed");
-  await expect(replayRecording(linesOf(historical, {...stats, input}, { ...end, turns: 1 })))
-    .rejects.toThrow("this historical insertion had no recorded placement seed");
-});
+const step = { kind: "session", verb: "apply-layout-op", args: ["user", "presets.default.root", "insert:added:anchor:after"] };
+const click = { kind: "click", context: null, click: { scope: "session", session: "session", verb: "apply-layout-op", steps: [step] } };
 
+// [LAW:no-silent-failure] A turn this build cannot read was not replayed, so
+// the recording is not verified, and the rest of it still replays.
 test.each([
-  [28, settings], [29, { ...settings, templateLinkSeed: "01".repeat(32) }],
-])("replays a wire %i recording from before native rich captures", async (wireVersion, input) => {
-  expect(await replayRecording(linesOf({ ...boot, wireVersion, input }, end))).toEqual({ turns: 0 });
+  { event: { kind: "not-a-turn" }, where: "input.event.kind" },
+  { event: { kind: "click" }, where: "input.event.click" },
+  { event: click, where: "input.event.placementSeed" },
+  { event: { ...click, placementSeed: "" }, where: "input.event.placementSeed" },
+  { event: { ...click, placementSeed: 42 }, where: "input.event.placementSeed" },
+])("a turn this build cannot read is its verdict, and replay goes on: $where", async ({ event, where }) => {
+  const stats = await recordedStats();
+  const unreadable = { kind: "turn", input: { ...stats.input, event }, output: {} };
+  const inspected = jest.fn();
+  expect(await replayRecording(linesOf(boot, unreadable, stats, { ...end, turns: 2 }), inspected)).toEqual({
+    kind: "unread", turns: 2, unread: [{ turn: 1, where }],
+  });
+  expect(inspected).toHaveBeenCalledTimes(1);
 });
 
-test.each([22, 23])("wire %d requires reconstructible number data", async wireVersion => {
-  const recording = (locale: string) => linesOf({ ...boot, wireVersion, input: {
-    ...settings, region: { locale, timeZone: "UTC" },
-  } }, end);
-  await expect(replayRecording(recording("en-US"))).resolves.toEqual({ turns: 0 });
-  await expect(replayRecording(recording("zz-ZZ"))).rejects.toThrow("invalid renderer boot input");
+test("a difference after a turn this build could not read names that turn", async () => {
+  const stats = await recordedStats();
+  const unreadable = { kind: "turn", input: { ...stats.input, event: { kind: "zoom" } }, output: {} };
+  const changed = { ...stats, output: { ...stats.output, record: [["key", "value"]] } };
+  await expect(replayRecording(linesOf(boot, unreadable, changed, { ...end, turns: 2 })))
+    .rejects.toThrow("recording turn 2 differs at output.record[0] (after turn 1, which this build could not read)");
 });

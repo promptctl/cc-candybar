@@ -25,7 +25,6 @@ import type {
 } from "../renderer-interface/interface.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { validateHookData } from "../utils/schema-validator.js";
-import { refusedHints } from "./foundations/protocol.js";
 import { isEnvironmentOutput } from "./environment-output.js";
 
 const SESSION_ENVIRONMENT =
@@ -70,17 +69,15 @@ function hookCarriesEnvironment(hook: unknown): boolean {
 }
 
 function contextProblem(request: CheckedRenderRequest): string | null {
-  // The host adds location after the live hook checkpoint.
-  const { location: _location, ...hook } = request.hookData;
+  const hook = request.hookData;
   if (
     validateHookData(hook).report.unknownTopLevelFields.length > 0 ||
     hookCarriesEnvironment(hook)
   )
     return "the client hook contains unrecognized data; record with a supported hook payload";
-  // [LAW:one-source-of-truth] Only the existing hint checkpoint knows which
-  // values were refused. The checked request preserves their raw bytes for
-  // interactive diagnostics, unlike the parsed hints of an ordinary client.
-  const refused = refusedHints(request, request.hints);
+  // [LAW:one-source-of-truth] Only the hint checkpoint knows which values
+  // were refused, and the checked request carries what it refused.
+  const refused = request.refusedHints;
   const malformed = refused.find((r) => r.why === "malformed-tmux");
   if (malformed)
     return `${malformedTmuxError(malformed.sent)}; record from a session whose $TMUX names its server`;

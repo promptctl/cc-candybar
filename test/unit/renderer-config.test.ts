@@ -4,6 +4,7 @@
 // a config, plugin or `.git` file would fail at that call. Built as the
 // renderer's process builds it, from boot data.
 
+import { placementSeedOf } from "../../src/config/layout-ops";
 import {
   AT,
   answered,
@@ -40,17 +41,14 @@ import type {
   RendererOutput,
   RequestId,
 } from "../../src/renderer-interface/interface";
-import {
-  RECORDING_VERSION,
-  type RecordingEntry,
-} from "../../src/renderer-interface/recording";
+import type { RecordingEntry } from "../../src/renderer-interface/recording";
 import { mainRendererOf } from "../../src/renderer/main";
 import { replayRecording } from "../../src/renderer/replay";
 import {
   lineSplitter,
-  rendererBootFrom,
+  hostLineOf,
+  rendererLineOf,
   rendererOverLines,
-  RENDERER_WIRE_VERSION,
   serveRenderer,
   type HostLine,
   type RendererLine,
@@ -90,7 +88,9 @@ function rendererLines(send: (bytes: string) => void) {
   const construction = Promise.withResolvers<CoreConstruction>();
   let heard = (raw: string): void => {
     try {
-      const built = mainRendererOf(rendererBootFrom(JSON.parse(raw)));
+      const line = hostLineOf(raw);
+      if (line.kind !== "boot") throw new Error(`the first line is a ${line.kind}, not a boot`);
+      const built = mainRendererOf(line.boot);
       if (built.kind === "refused") {
         construction.resolve(built);
         return;
@@ -105,8 +105,11 @@ function rendererLines(send: (bytes: string) => void) {
         heapSnapshot: async () => {
           throw new Error("replay unexpectedly inspected the heap");
         },
+        unreadable: (failure) => {
+          throw new Error(failure.message);
+        },
       });
-      heard = (line) => receive(JSON.parse(line) as HostLine);
+      heard = receive;
       construction.resolve(outcome);
     } catch (error) {
       construction.reject(error);
@@ -143,9 +146,9 @@ async function recordedRenderer(boot: RendererBoot) {
     },
   });
   const receive = lineSplitter((line) =>
-    host.heard(JSON.parse(line) as RendererLine),
+    host.heard(rendererLineOf(line)),
   );
-  send({ kind: "boot", wireVersion: RENDERER_WIRE_VERSION, boot });
+  send({ kind: "boot", boot });
   return {
     construction: await child.construction,
     inputs,
@@ -289,8 +292,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
   });
   const live = await recordedRenderer(boot);
   const recording: RecordingEntry[] = [{
-    kind: "boot", version: RECORDING_VERSION, wireVersion: RENDERER_WIRE_VERSION,
-    input: boot, result: live.construction,
+    kind: "boot", input: boot, result: live.construction,
   }];
   const bootDiagnostic = {
     level: "info",
@@ -367,7 +369,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
   const sendClick = ({ admitted }: ReturnType<typeof click>) =>
     turn(
       {
-        kind: "click", placementSeed: "test-click",
+        kind: "click", placementSeed: placementSeedOf("test-click"),
         click: admitted.click,
         context: { session, durable: { origin }, live: null },
       },
@@ -454,7 +456,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
   const recordedTurns = recording.length - 1;
   const replayed: RendererOutput[] = [];
   const lines = [...recording, { kind: "end", turns: recordedTurns }].map((entry) => JSON.stringify(entry));
-  expect(await replayRecording(lines, (_input, output) => replayed.push(output))).toEqual({ turns: recordedTurns });
+  expect(await replayRecording(lines, (_input, output) => replayed.push(output))).toEqual({ kind: "verified", turns: recordedTurns });
   expect(replayed.flatMap((answer) => answer.frames).filter(({ frame }) => frame.kind === "drawn")).toHaveLength(2);
   expect(replayed.flatMap((answer) => answer.effects).some((effect) => effect.kind === "change")).toBe(true);
   expect(replayed[failedEntryIndex - 1]).toMatchObject({
@@ -510,7 +512,7 @@ test("a click on a session with no live context uses its cold config in the clic
   const palette = [...listResolvablePaletteNames()][0]!;
   const landed = answered(
     await handIn(r, {
-      kind: "click", placementSeed: "test-click",
+      kind: "click", placementSeed: placementSeedOf("test-click"),
       click: admitClick(VERB_SET_CONFIG, encodeSegments([session, "user", "palette", palette]), TEST_SIGNER).click,
       coldConfig: snapshotOf(CONFIG),
       // Read back from the book after a restart: no live part.
@@ -540,7 +542,7 @@ test("a recorded click reproduces the complete change for two layout insertions"
   };
   const step = { kind: "session", verb: "apply-layout-op", args: ["user", "presets.default.root", "insert:added:anchor:after"] } as const;
   const click: Event = {
-    kind: "click", placementSeed: "recorded-click", click: { scope: "session", session, verb: step.verb, steps: [step, step] },
+    kind: "click", placementSeed: placementSeedOf("recorded-click"), click: { scope: "session", session, verb: step.verb, steps: [step, step] },
     context: { session, durable: { origin }, live: null },
   };
   const record = async (event: Event) => {
@@ -554,8 +556,5 @@ test("a recorded click reproduces the complete change for two layout insertions"
   const ids = (value: unknown) => new Set(JSON.stringify(value).match(/added-[a-f0-9]{6}/g));
   expect(ids(changes).size).toBe(2);
   expect(await record(JSON.parse(JSON.stringify(click)))).toEqual(output);
-  expect(ids(answered(await record({ ...click, placementSeed: "another-click" })).effects)).not.toEqual(ids(changes));
-  expect(await record({ ...click, placementSeed: "" })).toMatchObject({
-    kind: "threw", failure: { message: expect.stringContaining("placement seed") },
-  });
+  expect(ids(answered(await record({ ...click, placementSeed: placementSeedOf("another-click") })).effects)).not.toEqual(ids(changes));
 });

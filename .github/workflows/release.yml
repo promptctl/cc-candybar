@@ -66,6 +66,11 @@ jobs:
       - name: Schema drift guard
         run: pnpm run check:schema
 
+      # The parse each end of the renderer wire reads a line with is generated
+      # from the wire's types; a type changed without `gen:wire` fails here.
+      - name: Wire parse drift guard
+        run: pnpm run check:wire
+
       - name: No job that holds a credential reads the cache
         run: pnpm run check:workflows
 

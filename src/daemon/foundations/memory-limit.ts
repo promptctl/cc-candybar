@@ -6,6 +6,19 @@ import type { RendererName } from "./renderer-name";
 
 export const BYTES_PER_MB = 1024 * 1024;
 
+// [LAW:types-are-the-program] A size in bytes: finite and not negative. Only
+// byteCountOf makes one.
+declare const BYTE_COUNT: unique symbol;
+export type ByteCount = number & { readonly [BYTE_COUNT]: true };
+
+export function byteCountOf(bytes: number): ByteCount {
+  if (!Number.isFinite(bytes) || bytes < 0)
+    throw new RangeError(
+      `a byte count is finite and not negative, not ${bytes}`,
+    );
+  return bytes as ByteCount;
+}
+
 // [LAW:one-source-of-truth] Bytes in the unit the budget is set in, as every
 // sentence about the daemon's memory says them.
 export const mb = (bytes: number): number => Math.round(bytes / BYTES_PER_MB);

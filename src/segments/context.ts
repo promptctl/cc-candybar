@@ -1,4 +1,8 @@
-import type { ClaudeHookData } from "../utils/claude.js";
+import type { CheckedHookData } from "../renderer-interface/request-context.js";
+import {
+  contextWindowOf,
+  type HookContextWindow,
+} from "../utils/hook-sections.js";
 import { ok, type Reading } from "../utils/outcome.js";
 
 export interface ContextInfo {
@@ -37,19 +41,18 @@ function ratioPercentages(
 
 // Context info from native Claude Code context_window data (preferred), which
 // Claude Code 2.0.70+ sends with its current_usage field.
-function contextFromHook(hookData: ClaudeHookData): ContextInfo | null {
-  const cw = hookData.context_window;
-  if (!cw?.current_usage) return null;
-
+function contextFromWindow(cw: HookContextWindow): ContextInfo | null {
   const currentUsage = cw.current_usage;
+  if (!currentUsage) return null;
+
   // [LAW:no-defensive-null-guards] context_window_size is a required `number`
-  // within context_window; reaching here proves cw is present, so the size
-  // is too. No `|| default` — that would mask a malformed payload as 200k.
+  // of the parsed window. No `|| default` — that would mask a malformed
+  // payload as 200k.
   const contextLimit = cw.context_window_size;
   const totalTokens =
-    (currentUsage.input_tokens || 0) +
-    (currentUsage.cache_creation_input_tokens || 0) +
-    (currentUsage.cache_read_input_tokens || 0);
+    currentUsage.input_tokens +
+    currentUsage.cache_creation_input_tokens +
+    currentUsage.cache_read_input_tokens;
 
   // [LAW:one-source-of-truth] Claude's reported used/remaining percentages
   // are authoritative; the token-ratio is only a floor for the window whose
@@ -76,23 +79,24 @@ function contextFromHook(hookData: ClaudeHookData): ContextInfo | null {
 // the fold says, pending or failed, since the fold is only its fallback.
 export function contextOver(
   tokens: Reading<number>,
-  hookData: ClaudeHookData,
+  hookData: CheckedHookData,
 ): Reading<ContextInfo> {
-  const native = contextFromHook(hookData);
+  const window = contextWindowOf(hookData);
+  if (window.kind === "failed") return window;
+  const native = window.kind === "ok" ? contextFromWindow(window.value) : null;
   if (native !== null) return ok(native);
   if (tokens.kind !== "ok") return tokens;
-  const contextLimit = contextLimitOf(hookData);
+  // [LAW:one-source-of-truth] current_usage can be null (pre-first-call or
+  // post-/compact) while context_window_size is still present and
+  // authoritative — prefer it here too, and only fall to the floor when the
+  // client omits context_window entirely.
+  const contextLimit =
+    window.kind === "ok"
+      ? window.value.context_window_size
+      : DEFAULT_CONTEXT_WINDOW;
   return ok({
     totalTokens: tokens.value,
     maxTokens: contextLimit,
     ...ratioPercentages(tokens.value, contextLimit),
   });
-}
-
-// [LAW:one-source-of-truth] current_usage can be null (pre-first-call or
-// post-/compact) while context_window_size is still present and
-// authoritative — prefer it here too, and only fall to the floor when the
-// client omits context_window entirely.
-function contextLimitOf(hookData: ClaudeHookData): number {
-  return hookData.context_window?.context_window_size ?? DEFAULT_CONTEXT_WINDOW;
 }

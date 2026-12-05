@@ -8,6 +8,7 @@ import { locations, type DaemonPaths } from "./paths";
 import type { Host } from "../host";
 import type { DaemonLog } from "./log";
 import type { Inbound } from "./foundations/protocol";
+import type { ByteCount } from "./foundations/memory-limit.js";
 import type { DaemonParts } from "./daemon-parts.js";
 import {
   BadVerbArgs,
@@ -221,7 +222,7 @@ export interface DaemonInputs extends DaemonAdapters {
     DaemonPaths,
     "socket" | "state" | "watchProbe" | "pricingCache"
   >;
-  readonly memoryLimitBytes: number;
+  readonly memoryLimitBytes: ByteCount;
   // [LAW:effects-at-boundaries] The daemon's clock: what it draws and times
   // requests by, and every timer its pieces set. A test holds it by hand.
   // [LAW:one-source-of-truth] `after` runs a request's wait and its backstop on
@@ -241,7 +242,7 @@ interface DaemonResources {
   readonly stats: RuntimeStats;
   readonly launcher: Launcher;
   readonly log: DaemonLogger;
-  readonly memoryLimitBytes: number;
+  readonly memoryLimitBytes: ByteCount;
   readonly clock: Timekeeper;
   readonly exit: DaemonInputs["exit"];
   // [LAW:no-ambient-temporal-coupling] Teardown settles before launch reaping,

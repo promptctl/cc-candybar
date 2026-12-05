@@ -136,20 +136,15 @@ function located(
   locate: Locate,
 ): { readonly req: CheckedRenderRequest; readonly error: string | null } {
   const found = locate(req.hookData.workspace.current_dir);
+  const location =
+    found.kind === "ok"
+      ? found.value
+      : found.kind === "absent"
+        ? NO_REPOSITORY
+        : undefined;
   return {
     error: found.kind === "failed" ? found.reason : null,
-    req: {
-      ...req,
-      hookData: {
-        ...req.hookData,
-        location:
-          found.kind === "ok"
-            ? found.value
-            : found.kind === "absent"
-              ? NO_REPOSITORY
-              : undefined,
-      },
-    },
+    req: location === undefined ? req : { ...req, location },
   };
 }
 

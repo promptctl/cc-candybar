@@ -80,7 +80,7 @@ if (!CHECKED.ok) throw new Error(CHECKED.problems.join("; "));
 const REQ = CHECKED.req;
 const LOCATION = { main: "", worktree: "", subpath: "", noRepo: true };
 const locate = () => ABSENT;
-const CONTEXT = { ...REQ, hookData: { ...REQ.hookData, location: LOCATION } };
+const CONTEXT = { ...REQ, location: LOCATION };
 // The world state the collector reads at the request's keys.
 const WORLD = { session: SESSION, seq: 4 } as unknown as WorldState;
 const NO_SUBSCRIPTIONS: Subscriptions = {

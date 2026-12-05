@@ -3,7 +3,8 @@
 // that produces them is incremental and lives in the store (its single owner);
 // this module is the type seam both sides agree on.
 
-import type { ClaudeHookData } from "../utils/claude";
+import type { CheckedHookData } from "../renderer-interface/request-context";
+import { costOf } from "../utils/hook-sections";
 import { ok, type Reading } from "../utils/outcome";
 
 export interface TokenBreakdown {
@@ -41,11 +42,16 @@ export interface SessionUsage {
 // carries the cost alone, and its tokens would read as none.
 export function usageOver(
   fold: Reading<TranscriptUsage>,
-  hookData: ClaudeHookData,
+  hookData: CheckedHookData,
 ): Reading<SessionUsage> {
+  const cost = costOf(hookData);
+  if (cost.kind === "failed") return cost;
   if (fold.kind !== "ok") return fold;
   return ok({
-    cost: hookData.cost?.total_cost_usd ?? fold.value.calculatedCost,
+    cost:
+      cost.kind === "ok"
+        ? cost.value.total_cost_usd
+        : fold.value.calculatedCost,
     tokens: fold.value.tokens,
   });
 }

@@ -10,6 +10,7 @@
 // view composition (test/helpers/session-rig.ts) and narrow fakes for the host
 // parts its side still reaches; no daemon is built.
 
+import { placementSeedOf } from "../../src/config/layout-ops";
 import { fakeMetrics } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { MetricsProvider } from "../../src/daemon/cache/metrics-provider";
 import { requestEvent } from "../../src/daemon/foundations/request-event";
@@ -1869,7 +1870,7 @@ describe("the session's config, ahead of its request", () => {
       ).click;
       const result = await host.answerClick(session, "desktop", () => ({
         kind: "event",
-        event: { kind: "click", placementSeed: "test-click", click, context: heardContextOf(clicked) },
+        event: { kind: "click", placementSeed: placementSeedOf("test-click"), click, context: heardContextOf(clicked) },
       }));
       expect(result).toMatchObject({
         kind: "threw",
@@ -2237,7 +2238,7 @@ describe("a click", () => {
     verb: string,
     live: CheckedRenderRequest | null = null,
   ): Event => ({
-    kind: "click", placementSeed: "test-click",
+    kind: "click", placementSeed: placementSeedOf("test-click"),
     click: { scope: "session", verb, session: SESSION, steps: [] },
     context: live === null ? null : heardContextOf(live),
   });

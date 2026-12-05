@@ -6,9 +6,10 @@
 import type { SessionFileStorage, SessionPicks } from "./session-state-file.js";
 import type { SessionHistory } from "../renderer-interface/history-storage.js";
 import { runEach, throwAll } from "../utils/run-each.js";
-import type {
-  StoredState,
-  StoreWrite,
+import {
+  storedStateOf,
+  type StoredState,
+  type StoreWrite,
 } from "../renderer-interface/stored-state.js";
 import type { Timekeeper } from "../time.js";
 import { HeldFile, type HeldChange } from "./held-file.js";
@@ -57,10 +58,10 @@ export class HeldStores {
   // viewers (frame-feed.ts) are filled by assignment would take as their
   // prototype.
   current(): StoredState {
-    return {
+    return storedStateOf({
       sessions: Object.fromEntries(this.sessions.entries()),
       history: Object.fromEntries(this.history.entries()),
-    };
+    });
   }
 
   // A turn's stored writes, in the order it made them, each store's saved

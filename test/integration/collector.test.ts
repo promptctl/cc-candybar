@@ -72,7 +72,7 @@ function requestAt(cwd: string, session = SID): ViewFacts {
       transcript_path: `${cwd}/t.jsonl`,
       cwd,
       model: { id: "m", display_name: "M" },
-      workspace: { current_dir: cwd, project_dir: cwd },
+      workspace: { current_dir: cwd, project_dir: cwd, added_dirs: [] },
     },
     cwd,
     hints: parseClientHints({}),

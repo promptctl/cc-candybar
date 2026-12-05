@@ -221,6 +221,9 @@ test("two hooks that differ only in their instantaneous fields read one document
     cost: _cost,
     context_window: _window,
     ...others
-  }: typeof first) => others;
+  }: typeof first & {
+    readonly cost?: unknown;
+    readonly context_window?: unknown;
+  }) => others;
   expect(rest(first)).toEqual(rest(second));
 });

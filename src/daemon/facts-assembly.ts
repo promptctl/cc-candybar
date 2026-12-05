@@ -18,10 +18,6 @@ import {
   isEnvironmentOutput,
 } from "./environment-output.js";
 
-// The shape of a facts document on the wire; a document of another version is
-// not this one.
-export const FACTS_VERSION = 6;
-
 // A reading's value carried through `project`; every other arm as it stands.
 const over = <T, U>(
   reading: Reading<T>,
@@ -164,7 +160,6 @@ export function assembleFacts(
     return prior;
   }
   return {
-    v: FACTS_VERSION,
     session,
     seq: prior === undefined ? 1 : prior.seq + 1,
     ...parts,

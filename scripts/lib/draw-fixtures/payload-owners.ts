@@ -28,10 +28,8 @@ const NO_STORAGE: Pick<ManagedStorage, "declare"> = {
   },
 };
 import type { ClaudeHookData } from "../../../src/utils/claude";
-import type {
-  CheckedHookData,
-  ViewFacts,
-} from "../../../src/renderer-interface/request-context";
+import type { ViewFacts } from "../../../src/renderer-interface/request-context";
+import { checkedHookData } from "../../../src/daemon/render-checkpoint";
 import type { GitInfo } from "../../../src/segments/git";
 import type { TmuxHint } from "../../../src/tmux-hint";
 import type { MetricsFold } from "../../../src/segments/metrics";
@@ -448,10 +446,11 @@ export async function requestPayload(
 ): Promise<DrawnPayload> {
   // [LAW:one-source-of-truth] The hook's session id is parsed by the checkpoint
   // once here; the inputs read it from the checked hook alone.
-  const hookData: CheckedHookData = {
-    ...rawHookData,
-    session_id: sessionIdOf(rawHookData.session_id),
-  };
+  const hookData = checkedHookData(
+    rawHookData,
+    sessionIdOf(rawHookData.session_id),
+    rawHookData.cwd,
+  );
   using home = openHome(deps, {
     hookData,
     cwd,

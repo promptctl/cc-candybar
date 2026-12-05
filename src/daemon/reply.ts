@@ -5,6 +5,7 @@ import type { PaneEnrollment } from "./foundations/protocol.js";
 
 import { inspect } from "node:util";
 import { randomUUID } from "node:crypto";
+import { placementSeedOf } from "../config/layout-ops.js";
 import type { DaemonParts } from "./daemon-parts.js";
 import { cacheTallyFacts } from "./readings.js";
 import { failedWith, framedResponse } from "./foundations/render-answers.js";
@@ -1256,7 +1257,7 @@ async function handleClick(
           event: {
             kind: "click",
             click: admitted,
-            placementSeed: randomUUID(),
+            placementSeed: placementSeedOf(randomUUID()),
             context:
               admitted.scope === "global"
                 ? null

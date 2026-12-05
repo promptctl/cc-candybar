@@ -4,12 +4,10 @@ import type {
   RendererOutput,
   Timed,
 } from "../renderer-interface/interface.js";
-import {
-  RECORDING_VERSION,
-  type RecordedConstruction,
-  type RecordingEntry,
+import type {
+  RecordedConstruction,
+  RecordingEntry,
 } from "../renderer-interface/recording.js";
-import { RENDERER_WIRE_VERSION } from "../renderer-interface/wire.js";
 import { KeyedSerialQueue } from "../utils/keyed-serial-queue.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { eventLine } from "../utils/logfmt.js";
@@ -80,8 +78,6 @@ export class RendererRecording {
         this.state = { kind: result.kind };
         return this.append({
           kind: "boot",
-          version: RECORDING_VERSION,
-          wireVersion: RENDERER_WIRE_VERSION,
           input,
           result,
         });

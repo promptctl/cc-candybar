@@ -13,6 +13,7 @@ import type {
   Timed,
 } from "../../src/renderer-interface/interface";
 import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import type { Instant, Tick } from "../../src/utils/instant";
 
 const boot: RendererBoot = {
@@ -24,7 +25,7 @@ const boot: RendererBoot = {
     dataDirs: [],
   },
   region: SAMPLE_REGION,
-  memoryLimitBytes: 1024,
+  memoryLimitBytes: byteCountOf(1024),
 };
 const input: EventInput = {
   kind: "event",

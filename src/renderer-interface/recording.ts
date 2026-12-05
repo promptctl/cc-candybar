@@ -1,17 +1,16 @@
-import type { Crosses } from "./crosses.js";
 import type {
   EventInput,
   RendererBoot,
   RendererConstruction,
   RendererOutput,
 } from "./interface.js";
-import type { RENDERER_WIRE_VERSION } from "./wire.js";
-
-export const RECORDING_VERSION = 1;
 
 // [LAW:effects-at-boundaries] A recording keeps the core's construction
 // result and completed turns. PIDs, transport timing and host receipt names
 // belong to the process that observed the turns.
+// [LAW:one-source-of-truth] An entry is read back through the parse its type
+// generates (./wire-parse.generated.ts), as a live line is: a recording made
+// by another build replays for what it holds, and carries no version.
 export type RecordedConstruction =
   | Omit<Extract<RendererConstruction, { kind: "built" }>, "renderer">
   | Extract<RendererConstruction, { kind: "refused" }>;
@@ -19,8 +18,6 @@ export type RecordedConstruction =
 export type RecordingEntry =
   | {
       readonly kind: "boot";
-      readonly version: typeof RECORDING_VERSION;
-      readonly wireVersion: typeof RENDERER_WIRE_VERSION;
       readonly input: RendererBoot;
       readonly result: RecordedConstruction;
     }
@@ -31,4 +28,19 @@ export type RecordingEntry =
     }
   | { readonly kind: "end"; readonly turns: number };
 
-export const RECORDING_CROSSES: Crosses<RecordingEntry> = true;
+// A recorded turn this build cannot read, and where in it.
+export interface UnreadTurn {
+  readonly turn: number;
+  readonly where: string;
+}
+
+// [LAW:no-silent-failure] A recording another build made can hold a turn
+// this build cannot read. That turn is not replayed and the rest are, and a
+// replay with such a turn is never called verified.
+export type Replayed =
+  | { readonly kind: "verified"; readonly turns: number }
+  | {
+      readonly kind: "unread";
+      readonly turns: number;
+      readonly unread: readonly [UnreadTurn, ...UnreadTurn[]];
+    };

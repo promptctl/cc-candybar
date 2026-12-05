@@ -4,6 +4,7 @@
 // the loss, and gone once it does not. Driven through the main renderer as
 // its host drives it, over in-memory storage.
 
+import { placementSeedOf } from "../../src/config/layout-ops";
 import { clickOf } from "../../src/click/read";
 import { admitClick } from "../../src/click/wire";
 import type { TranscriptLoss } from "../../src/utils/transcript-loss";
@@ -75,7 +76,7 @@ test("a transcript's dropped lines and a sidechain whose owner cannot be told ar
     const { verb, value } = clickOf(url);
     answered(
       await handIn(r, {
-        kind: "click", placementSeed: "test-click",
+        kind: "click", placementSeed: placementSeedOf("test-click"),
         click: admitClick(verb, value, TEST_SIGNER).click,
         context: {
           session,

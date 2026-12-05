@@ -12,7 +12,6 @@ import type { GitRead } from "../../src/segments/git";
 import {
   assembleFacts,
   failedStamp,
-  FACTS_VERSION,
 } from "../../src/daemon/facts-assembly";
 import { readingsOf } from "../../src/daemon/readings";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -196,7 +195,6 @@ describe("a session's facts document", () => {
     };
     expect(Object.keys(doc.builtins).sort()).toEqual([...BUILTIN_KEYS]);
     expect(doc.builtins).toEqual(expected);
-    expect(doc.v).toBe(FACTS_VERSION);
     expect(doc.session).toBe(SID);
     expect(doc.seq).toBe(1);
   });

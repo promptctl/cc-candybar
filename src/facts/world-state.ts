@@ -95,7 +95,6 @@ export interface BuiltinFacts {
 }
 
 export interface WorldState {
-  readonly v: number;
   readonly session: SessionId;
   readonly seq: number;
   readonly builtins: BuiltinFacts;

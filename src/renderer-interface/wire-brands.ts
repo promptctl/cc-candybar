@@ -1,0 +1,84 @@
+// The parser each tagged type is read by where it crosses the renderer wire.
+// [LAW:single-enforcer] A tagged type's brand is the proof its own parser
+// ran, and a peer of another build is held to this build's rules: a session
+// id names a safe file, a slash line types nothing but its text, a run's
+// digest is its identity's. So the wire reads each through the parser that
+// mints it, and the generated parse (./wire-parse.generated.ts) names, in
+// `WireBrands`, every brand the wire reaches: one missing here fails the build.
+
+import { isAbsolute } from "node:path";
+import { parseSessionId } from "../daemon/foundations/session-id.js";
+import { byteCountOf } from "../daemon/foundations/memory-limit.js";
+import { placementSeedOf } from "../config/layout-ops.js";
+import { parseSlashLine } from "../claude-input/slash-line.js";
+import { runOf } from "../facts/source-identity.js";
+import type { Instant, Tick } from "../utils/instant.js";
+import { regionOf } from "../utils/region.js";
+import type { CheckedRenderRequest } from "./request-context.js";
+import type { EffectId, RequestId } from "./interface.js";
+import { storedStateOf } from "./stored-state.js";
+import type { WireBrands } from "./wire-parse.generated.js";
+import { number, string, unread, WireUnread } from "./wire-read.js";
+
+// A count the host or a renderer minted: a positive safe integer.
+const counted = (value: unknown): number => {
+  const n = number(value);
+  return Number.isSafeInteger(n) && n > 0
+    ? n
+    : unread(`expected a positive whole number, found ${n}`);
+};
+
+// What a type's own parser makes of a value, its refusal said as the wire's.
+const minted = <T>(mint: () => T): T => {
+  try {
+    return mint();
+  } catch (thrown) {
+    if (thrown instanceof WireUnread) throw thrown;
+    return unread(thrown instanceof Error ? thrown.message : String(thrown));
+  }
+};
+
+export const BRANDS: WireBrands = {
+  SessionId: (value) => {
+    const parsed = parseSessionId(value);
+    return parsed.ok ? parsed.id : unread(`a session id ${parsed.problem}`);
+  },
+  SlashLine: (value) => {
+    const parsed = parseSlashLine(value);
+    return parsed.kind === "line" ? parsed.line : unread(parsed.reason);
+  },
+  // [LAW:types-are-the-program] A reading of the host's clock: what makes it
+  // an instant or a tick is whose clock read it, which the type says, and
+  // JSON carries only the number.
+  Instant: (value) => number(value) as Instant,
+  Tick: (value) => number(value) as Tick,
+  RequestId: (value) => counted(value) as RequestId,
+  EffectId: (value) => counted(value) as EffectId,
+  Run: (value) => {
+    const run = runOf(value.identity);
+    return run.digest === value.digest
+      ? run
+      : unread(`a run's digest ${value.digest} is not its identity's`);
+  },
+  RegionalSettings: (value) => minted(() => regionOf(value)),
+  ByteCount: (value) => minted(() => byteCountOf(number(value))),
+  PlacementSeed: (value) => minted(() => placementSeedOf(string(value))),
+  StoredState: (value) => minted(() => storedStateOf(value)),
+  // The checkpoint's rules a request carries out of it, as far as the
+  // request itself shows them: its directories are absolute. What the host
+  // made of the client's environment is not here to check again.
+  CheckedRenderRequest: (value) => {
+    const { workspace } = value.hookData;
+    const dirs = {
+      cwd: value.cwd,
+      "hookData.workspace.current_dir": workspace.current_dir,
+      "hookData.workspace.project_dir": workspace.project_dir,
+    };
+    for (const [field, dir] of Object.entries(dirs))
+      if (!isAbsolute(dir))
+        return unread(
+          `${field} is not an absolute path: ${JSON.stringify(dir)}`,
+        );
+    return value as CheckedRenderRequest;
+  },
+};

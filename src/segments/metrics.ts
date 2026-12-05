@@ -1,5 +1,6 @@
-import type { ClaudeHookData } from "../utils/claude.js";
-import { ABSENT, ok, type Reading } from "../utils/outcome.js";
+import type { CheckedHookData } from "../renderer-interface/request-context.js";
+import { costOf } from "../utils/hook-sections.js";
+import { ok, type Reading } from "../utils/outcome.js";
 
 // [LAW:types-are-the-program] What the transcript says of the session's
 // turns, and nothing of the hook: the session's facts carry this, so it can be
@@ -31,10 +32,11 @@ export interface MetricsInfo extends MetricsFold {
 // clients), whatever the fold says.
 export function metricsOver(
   fold: Reading<MetricsFold>,
-  hookData: ClaudeHookData,
+  hookData: CheckedHookData,
 ): Reading<MetricsInfo> {
-  const cost = hookData.cost;
-  if (!cost) return ABSENT;
+  const section = costOf(hookData);
+  if (section.kind !== "ok") return section;
+  const cost = section.value;
   if (fold.kind !== "ok") return fold;
   return ok({
     ...fold.value,

@@ -75,7 +75,7 @@ const replay: Parameters<typeof replayPlan>[1] = async (lines, onTurn) => {
     else if (line === "end") complete = true;
   }
   if (!complete) throw new Error("recording has no terminal entry");
-  return { turns: 1 };
+  return { kind: "verified", turns: 1 };
 };
 
 async function fixture<T>(run: (dir: string) => Promise<T>): Promise<T> {
@@ -129,6 +129,29 @@ test("an incomplete or unreadable recording sends no frames", () =>
     });
   }));
 
+// A recording another build made can hold turns this build cannot read: the
+// replay is never called verified, and each unread turn is named with why.
+test("a replay with a turn this build could not read is not verified", () =>
+  fixture(async (dir) => {
+    const file = path.join(dir, "another-build.jsonl");
+    await writeFile(file, "turn\nturn\nturn\nend\n");
+    const partial: typeof replay = async (lines, onTurn) => {
+      for await (const line of lines) if (line === "turn") onTurn?.(input, output);
+      return {
+        kind: "unread",
+        turns: 3,
+        unread: [{ turn: 2, where: "input.event.kind" }],
+      };
+    };
+    expect(await replayPlan([file, "--frames"], partial)).toEqual({
+      stdout: "",
+      stderr:
+        "cc-candybar replay: Replayed 2 of 3 renderer turns. This build could not read:\n" +
+        "  turn 2: input.event.kind\n",
+      code: 1,
+    });
+  }));
+
 test("frame export caps UTF-8 bytes and discards an accepted prefix", () =>
   fixture(async (dir) => {
     const file = path.join(dir, "many-frame-bytes.jsonl");
@@ -153,7 +176,7 @@ test("frame export caps UTF-8 bytes and discards an accepted prefix", () =>
           ],
         });
       }
-      return { turns: 2 };
+      return { kind: "verified", turns: 2 };
     };
     expect(await replayPlan([file, "--frames"], manyBytes)).toMatchObject({
       stdout: "",

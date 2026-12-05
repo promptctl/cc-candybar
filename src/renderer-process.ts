@@ -19,11 +19,9 @@ import {
   type RendererConstruction,
 } from "./renderer-interface/interface.js";
 import {
+  hostLineOf,
   lineSplitter,
-  rendererBootFrom,
-  RENDERER_WIRE_VERSION,
   serveRenderer,
-  type HostLine,
   type RendererLine,
 } from "./renderer-interface/wire.js";
 
@@ -59,22 +57,24 @@ export function runRenderer(monotonic: () => Monotonic): void {
   for (const sig of ["SIGINT", "SIGHUP"] as const) process.on(sig, () => {});
   process.on("SIGTERM", () => leave(0));
 
-  let served: ((line: HostLine) => void) | null = null;
+  let served: ((text: string) => void) | null = null;
   const heard = (text: string): void => {
     if (leaving) return;
     if (served !== null) {
-      served(JSON.parse(text) as HostLine);
+      served(text);
       return;
     }
     let result: RendererConstruction;
     try {
-      const boot = rendererBootFrom(JSON.parse(text));
-      result = mainRendererOf(boot);
+      const line = hostLineOf(text);
+      if (line.kind !== "boot")
+        throw new Error(`expected the boot line first, heard ${line.kind}`);
+      result = mainRendererOf(line.boot);
     } catch (thrown) {
       result = { kind: "refused", failure: rendererFailureOf(thrown) };
     }
     if (result.kind === "refused") {
-      send({ ...result, wireVersion: RENDERER_WIRE_VERSION });
+      send(result);
       leave(1);
       return;
     }
@@ -98,11 +98,15 @@ export function runRenderer(monotonic: () => Monotonic): void {
             await once(process.stdout, "drain");
         }
       },
+      // [LAW:no-silent-failure] One with no number to answer by ends this
+      // process, which the host says on the bar.
+      unreadable: (failure) => {
+        process.stderr.write(`${failure.message}\n`);
+        leave(1);
+      },
     });
     send({
       kind: "started",
-      pid: process.pid,
-      wireVersion: RENDERER_WIRE_VERSION,
       ...(diagnostics === undefined ? {} : { diagnostics }),
     });
   };

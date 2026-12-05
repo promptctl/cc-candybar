@@ -15,18 +15,16 @@ import { ContextProvider } from "../../src/daemon/cache/context-provider";
 import { contextOver } from "../../src/segments/context";
 import { failed, ok, pendingOf } from "../../src/utils/outcome";
 import type { ClaudeHookData } from "../../src/utils/claude";
+import type { CheckedHookData } from "../../src/renderer-interface/request-context";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 
-function baseHook(overrides: Partial<ClaudeHookData> = {}): ClaudeHookData {
-  return {
-    hook_event_name: "Status",
-    session_id: "s",
-    transcript_path: "/tmp/none.jsonl",
-    cwd: "/tmp",
+function baseHook(overrides: Partial<ClaudeHookData> = {}): CheckedHookData {
+  return checkedHook({
+    ...statusHook("s", "/tmp", "/tmp/none.jsonl"),
     model: { id: "claude-opus-4-8", display_name: "Claude Opus 4.8" },
-    workspace: { current_dir: "/tmp", project_dir: "/tmp", added_dirs: [] },
     ...overrides,
-  } as ClaudeHookData;
+  });
 }
 
 describe("the context window's sourcing", () => {

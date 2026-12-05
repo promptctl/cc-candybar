@@ -5,6 +5,7 @@
 // the turn's caller hears it, and an act's failure no session's bar can hold
 // is the daemon's.
 
+import { placementSeedOf } from "../../src/config/layout-ops";
 import fs from "node:fs";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import os from "node:os";
@@ -162,7 +163,7 @@ function hostOver(
           kind: "event",
           runEvidence,
           event: {
-            kind: "click", placementSeed: "test-click",
+            kind: "click", placementSeed: placementSeedOf("test-click"),
             click: {
               scope: "session",
               verb: VERB_RUN,

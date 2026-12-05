@@ -9,6 +9,7 @@ import {
   decodeLayoutOp,
   encodeLayoutOp,
   mintPlacementId,
+  placementSeedOf,
   placementSuffixes,
   type LayoutOp,
 } from "../../src/config/layout-ops";
@@ -60,9 +61,9 @@ describe("mintPlacementId", () => {
 });
 
 test("a replayed insertion consumes the same sequence when its first ID is taken", () => {
-  const expected = placementSuffixes("click A");
+  const expected = placementSuffixes(placementSeedOf("click A"));
   const taken = new Set(["clock-" + expected()]);
-  const mint = (seed: string) => mintPlacementId("clock", taken, placementSuffixes(seed));
+  const mint = (seed: string) => mintPlacementId("clock", taken, placementSuffixes(placementSeedOf(seed)));
   expect(mint("click A")).toBe("clock-" + expected());
   expect(mint("click B")).not.toEqual(mint("click A"));
 });

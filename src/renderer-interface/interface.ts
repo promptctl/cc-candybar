@@ -35,7 +35,6 @@ import type {
   DebugSnapshot,
   DebugWhat,
 } from "../daemon/foundations/debug-types";
-import type { Crosses } from "./crosses";
 import type { Trouble } from "./trouble";
 import type { Lane, DeclaredLanes } from "../config/lanes";
 import type { Pointer } from "../click/gesture";
@@ -46,9 +45,11 @@ import type { RepoAnswer } from "../config/loader/repo-gate";
 import type { RenderOrigin } from "../config-hint";
 import type { LayerRole } from "../config/layer-role";
 import type { ConfigSnapshot } from "../config/config-snapshot";
+import type { PlacementSeed } from "../config/layout-ops";
 import type { Locations } from "../config/loader/chain-places";
 import type { StoredState, StoreWrite } from "./stored-state";
 import type { RegionalSettings } from "../utils/region.js";
+import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 
 // [LAW:one-source-of-truth] Every renderer starts from locations the host
 // resolved and the stored values it holds at the moment the renderer starts.
@@ -56,7 +57,7 @@ export interface RendererBoot {
   readonly stored: StoredState;
   readonly locations: Locations;
   readonly region: RegionalSettings;
-  readonly memoryLimitBytes: number;
+  readonly memoryLimitBytes: ByteCount;
 }
 
 export type RendererConstruction = RendererDiagnostics &
@@ -186,10 +187,6 @@ export function isCommand(event: Event): event is Command {
   return Object.hasOwn(COMMAND_KINDS, event.kind);
 }
 
-// [LAW:types-are-the-program] Every input and output of a turn is plain data.
-export const INPUTS_CROSS: Crosses<EventInput> = true;
-export const OUTPUTS_CROSS: Crosses<RendererOutput> = true;
-
 export type Event = Command | Notification;
 
 export type Notification =
@@ -271,7 +268,7 @@ export type Notification =
       readonly kind: "click";
       readonly click: AdmittedClick;
       // The host owns the identity from which this click mints placement IDs.
-      readonly placementSeed: string;
+      readonly placementSeed: PlacementSeed;
       // The host's snapshot when this origin has yet to be delivered.
       readonly coldConfig?: ConfigSnapshot;
       // A scoped click's context, once the host has heard from its session.

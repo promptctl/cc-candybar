@@ -4,11 +4,15 @@
 import { usageOver } from "../../src/segments/session";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { failed, ok, pendingOf } from "../../src/utils/outcome";
+import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 
 const FOLD = { calculatedCost: 0.03, tokens: 30, tokenBreakdown: null };
 
 const hook = (cost?: ClaudeHookData["cost"]) =>
-  ({ session_id: "s", cost }) as ClaudeHookData;
+  checkedHook({
+    ...statusHook("s", "/tmp", "/tmp/s.jsonl"),
+    ...(cost !== undefined && { cost }),
+  });
 
 describe("usageOver", () => {
   it("answers the hook's total_cost_usd over the priced transcript total", () => {
@@ -32,6 +36,19 @@ describe("usageOver", () => {
     const empty = { calculatedCost: null, tokens: null, tokenBreakdown: null };
     expect(usageOver(ok(empty), hook())).toEqual(
       ok({ cost: null, tokens: null }),
+    );
+  });
+
+  // Claude Code's cost is read where it is used: one that is not the shape
+  // this build reads is the reading's failure, never the priced total in its
+  // place, and the failure names the field.
+  it("fails on a cost it cannot read, naming the field", () => {
+    const sent = { ...hook(), cost: { total_cost_usd: "0.99" } };
+    expect(usageOver(ok(FOLD), sent)).toEqual(
+      failed(
+        'Claude Code\'s hook data: cost.total_cost_usd: expected a number, found string "0.99"',
+        "parse",
+      ),
     );
   });
 

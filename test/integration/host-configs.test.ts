@@ -1,3 +1,4 @@
+import { placementSeedOf } from "../../src/config/layout-ops";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:verifiable-goals] An origin's config as the host routes it
 // (src/daemon/renderer-host.ts): an origin a turn newly names gets its
@@ -244,7 +245,7 @@ test("a turn's slot says where its time went, the turns its landing waited on un
     runEvidence: [],
     event: {
       kind: "click",
-      placementSeed: "test-click",
+      placementSeed: placementSeedOf("test-click"),
       click: { scope: "session", verb: VERB_RUN, session: S, steps: [] },
       context: null,
     },

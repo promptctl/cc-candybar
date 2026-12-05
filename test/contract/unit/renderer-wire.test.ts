@@ -4,9 +4,9 @@ import { SAMPLE_REGION } from "../../../scripts/lib/draw-fixtures/sample-region.
 
 import {
   lineSplitter,
-  rendererBootFrom,
+  hostLineOf,
+  rendererLineOf,
   rendererOverLines,
-  RENDERER_WIRE_VERSION,
   serveRenderer,
   type HostLine,
   type RendererLine,
@@ -59,7 +59,8 @@ function talkingRenderer(closeMessage = "close refused"): TimedRenderer {
   );
 }
 
-// Each line crosses as JSON does, and on a later turn, as a pipe carries it.
+// Each line crosses as text and is read where it lands, on a later turn, as
+// a pipe carries it.
 // The renderer's heap is `heap`, its text in pieces.
 function linesOver(
   heap: Parameters<typeof serveRenderer>[0]["heapSnapshot"] = async () => {},
@@ -68,10 +69,9 @@ function linesOver(
     readonly heard?: RendererLine[];
   } = {},
 ) {
-  const crossed = <T>(line: T): T => JSON.parse(JSON.stringify(line)) as T;
-  let toRenderer: (line: HostLine) => void = () => {};
+  let toRenderer: (text: string) => void = () => {};
   const lines = rendererOverLines({
-    send: (line) => queueMicrotask(() => toRenderer(crossed(line))),
+    send: (line) => queueMicrotask(() => toRenderer(JSON.stringify(line))),
     fault: (message) => {
       throw new Error(message);
     },
@@ -79,12 +79,15 @@ function linesOver(
   toRenderer = serveRenderer({
     renderer: options.renderer ?? talkingRenderer(),
     send: (line) => {
-      const received = crossed(line);
+      const received = rendererLineOf(JSON.stringify(line));
       options.heard?.push(received);
       queueMicrotask(() => lines.heard(received));
     },
     memory: () => ({ rss: 1, heapTotal: 1 }),
     heapSnapshot: heap,
+    unreadable: (failure) => {
+      throw new Error(failure.message);
+    },
   });
   return lines;
 }
@@ -315,48 +318,46 @@ describe("a renderer's boot line", () => {
     region: SAMPLE_REGION,
     memoryLimitBytes: Number.MAX_SAFE_INTEGER * 1024 * 1024,
   };
-  const read = (value: unknown) =>
-    rendererBootFrom({
-      kind: "boot",
-      wireVersion: RENDERER_WIRE_VERSION,
-      boot: value,
-    });
+  const read = (value: unknown) => {
+    const line = hostLineOf(JSON.stringify({ kind: "boot", boot: value }));
+    if (line.kind !== "boot") throw new Error(`read a ${line.kind} line`);
+    return line.boot;
+  };
 
-  test("selects the resolved fields and the committed profile", () => {
-    expect(
-      read({
-        ...boot,
-        digest: "a compatible build",
-        locations: { ...locations, tmp: "/unused" },
-      }),
-    ).toEqual(boot);
+  test("reads the resolved fields and the committed profile", () => {
+    expect(read(boot)).toEqual(boot);
   });
 
   test.each([
+    [{ ...boot, digest: "a newer build" }, "boot.digest: no such field"],
+    [
+      { ...boot, locations: { ...locations, tmp: "/unused" } },
+      "boot.locations.tmp: no such field",
+    ],
     [
       { ...boot, locations: { ...locations, dataDirs: [1] } },
-      "invalid resolved locations",
+      "boot.locations.dataDirs[0]: expected a string",
     ],
-    [{ ...boot, region: null }, "locale and time zone"],
-    [{ ...boot, region: { ...SAMPLE_REGION, integers: null } }, "integer presentation"],
+    [{ ...boot, region: null }, "boot.region"],
+    [{ ...boot, region: { ...SAMPLE_REGION, integers: null } }, "boot.region.integers: expected an object, found null"],
     [{ ...boot, region: { ...SAMPLE_REGION, integers: { ...SAMPLE_REGION.integers,
-      negative: ["#"] } } }, "integer presentation"],
+      negative: ["#"] } } }, "boot.region: no whole integer presentation"],
     [
-      { ...boot, region: { locale: "not valid", timeZone: "UTC" } },
-      "unsupported locale or time zone",
+      { ...boot, region: { ...SAMPLE_REGION, locale: "not valid" } },
+      "boot.region: unsupported locale or time zone",
     ],
     [
-      { ...boot, region: { locale: "en-US", timeZone: "invented" } },
-      "unsupported locale or time zone",
+      { ...boot, region: { ...SAMPLE_REGION, timeZone: "invented" } },
+      "boot.region: unsupported locale or time zone",
     ],
-    [{ ...boot, memoryLimitBytes: -1 }, "memoryLimitBytes"],
-    [{ ...boot, stored: {} }, "stored.sessions"],
+    [{ ...boot, memoryLimitBytes: -1 }, "boot.memoryLimitBytes: "],
+    [{ ...boot, stored: {} }, "boot.stored.sessions: missing"],
     [
       {
         ...boot,
         stored: { ...stored, sessions: { "session-a": { pick: 1 } } },
       },
-      "not a string",
+      'boot.stored.sessions["session-a"].pick: expected a string, found number 1',
     ],
     [
       {
@@ -366,13 +367,38 @@ describe("a renderer's boot line", () => {
           history: { "session-a": { past: "one", future: [] } },
         },
       },
-      "not a list of steps",
+      'boot.stored.history["session-a"].past: expected a list, found string "one"',
     ],
   ] as const)(
-    "refuses a malformed boot before the first turn",
+    "refuses a malformed boot before the first turn, naming where",
     (value, reason) => {
       expect(() => read(value)).toThrow(reason);
     },
+  );
+});
+
+test("a click's placement seed is refused when empty, since every such click would mint the same IDs", () => {
+  const click = (placementSeed: string) =>
+    JSON.stringify({
+      kind: "input",
+      n: 1,
+      input: {
+        kind: "event",
+        at: 1,
+        tick: 0,
+        event: {
+          kind: "click",
+          click: { scope: "global", verb: "noop", steps: [] },
+          placementSeed,
+          context: null,
+        },
+      },
+    });
+  expect(hostLineOf(click("a-click"))).toMatchObject({
+    input: { event: { placementSeed: "a-click" } },
+  });
+  expect(() => hostLineOf(click(""))).toThrow(
+    "input.event.placementSeed: a placement seed is empty",
   );
 });
 
@@ -420,15 +446,31 @@ describe("the renderer over lines", () => {
     ]);
   });
 
-  test("a malformed input rejects just its turn and the worker answers the next ping", async () => {
+  test("an input this renderer cannot read rejects just its turn, naming where, and the worker answers the next ping", () => {
     const output: RendererLine[] = [];
+    const unreadable = jest.fn();
     const receive = serveRenderer({ renderer: talkingRenderer(), send: line => output.push(line),
-      memory: () => ({ rss: 1, heapTotal: 1 }), heapSnapshot: async () => {} });
-    receive({ kind: "input", n: 15, input: { kind: "event" } } as HostLine);
-    await Promise.resolve();
-    expect(output).toEqual([expect.objectContaining({ kind: "rejected", n: 15 })]);
-    receive({ kind: "ping", n: 16 });
+      memory: () => ({ rss: 1, heapTotal: 1 }), heapSnapshot: async () => {}, unreadable });
+    receive(JSON.stringify({ kind: "input", n: 15, input: { kind: "event" } }));
+    expect(output).toEqual([expect.objectContaining({
+      kind: "rejected", n: 15,
+      failure: expect.objectContaining({ message: "this renderer cannot read what the daemon sent: input.event: missing" }),
+    })]);
+    receive(JSON.stringify({ kind: "ping", n: 16 }));
     expect(output.at(-1)).toEqual({ kind: "ping", n: 16, usage: { rss: 1, heapTotal: 1 } });
+    expect(unreadable).not.toHaveBeenCalled();
+  });
+
+  test("a line this renderer cannot read that names no number ends the serving, saying why", () => {
+    const output: RendererLine[] = [];
+    const unreadable = jest.fn();
+    const receive = serveRenderer({ renderer: talkingRenderer(), send: line => output.push(line),
+      memory: () => ({ rss: 1, heapTotal: 1 }), heapSnapshot: async () => {}, unreadable });
+    receive("{\"kind\":\"zoom\"}");
+    expect(output).toEqual([]);
+    expect(unreadable).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'this renderer cannot read what the daemon sent: kind: unknown kind "zoom"',
+    }));
   });
 
   test.each([

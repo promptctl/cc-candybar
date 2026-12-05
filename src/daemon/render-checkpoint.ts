@@ -27,7 +27,13 @@ import type { RuntimeStats } from "./stats";
 import type { DaemonLogger } from "../utils/logger";
 import { validateHookData } from "../utils/schema-validator.js";
 import { rateLimitsSeen } from "./render-sightings";
-import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
+import type {
+  CheckedHookData,
+  CheckedRenderRequest,
+  CheckedRequestFields,
+} from "../renderer-interface/request-context.js";
+import type { JsonValue } from "../var-system/types";
+import type { RenderHookData } from "../utils/claude";
 import { parseClientDeadline } from "./foundations/request-deadline.js";
 import {
   sessionEnvironment,
@@ -315,61 +321,84 @@ export function checkRenderRequest(
       );
     }
   }
+  const hookData = checkedHookData(req.hookData, sessionId.id, req.cwd);
+  const { workspace } = hookData;
+  // [LAW:types-are-the-program] Every field the record holds, checked by its
+  // type here; the brand alone is cast, and only here.
+  const checked: CheckedRequestFields = {
+    cwd: req.cwd,
+    hookData,
+    // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
+    // own HOME too. Only a source pane needs a Claude process record.
+    ...(paneHint(hints.tmux) && {
+      sourceConfigDir:
+        hints.claudeConfigDir ??
+        claudeConfigDir(
+          env.kind === "reported"
+            ? detectClaudeConfigDir(env.env, req.cwd)
+            : undefined,
+          env.kind === "reported" && env.env.HOME
+            ? resolve(req.cwd, env.env.HOME)
+            : (lookup?.accountHome() ?? home),
+        ),
+    }),
+    deadline,
+    encoding: encoding.encoding,
+    hints,
+    refusedHints: refusedHints(rawHints, hints),
+    rateLimits: rateLimitsSeen(hookData),
+    requested: {
+      projectDir: workspace.project_dir,
+      cwd: req.cwd,
+      target,
+    },
+    refusedArgs,
+  };
   return {
     ok: true,
     ...environmentForSession(env, {
       sessionId: sessionId.id,
-      projectDir: req.hookData.workspace.project_dir,
+      projectDir: workspace.project_dir,
       claudeConfigDir: hints.claudeConfigDir,
     }),
-    req: {
-      v: req.v,
-      kind: "render",
-      cwd: req.cwd,
-      args: req.args,
-      ...hints,
-      // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
-      // own HOME too. Only a source pane needs a Claude process record.
-      ...(paneHint(hints.tmux) && {
-        sourceConfigDir:
-          hints.claudeConfigDir ??
-          claudeConfigDir(
-            env.kind === "reported"
-              ? detectClaudeConfigDir(env.env, req.cwd)
-              : undefined,
-            env.kind === "reported" && env.env.HOME
-              ? resolve(req.cwd, env.env.HOME)
-              : (lookup?.accountHome() ?? home),
-          ),
-      }),
-      // Existing workers show a diagnostic for an explicitly refused hint.
-      // Forward only the declared fields they need for that diagnostic.
-      ...Object.fromEntries(
-        refusedHints(rawHints, hints).flatMap((r) =>
-          r.why === "unaccepted" ? [[r.hint, r.sent]] : [],
-        ),
-      ),
-      hookData: {
-        ...req.hookData,
-        session_id: sessionId.id,
-        workspace: {
-          ...req.hookData.workspace,
-          current_dir: currentDir ?? req.cwd,
-        },
-      },
-      deadline,
-      encoding: encoding.encoding,
-      hints,
-      rateLimits: rateLimitsSeen(req.hookData),
-      requested: {
-        projectDir: req.hookData.workspace.project_dir,
-        cwd: req.cwd,
-        target,
-      },
-      refusedArgs,
-    } as CheckedRenderRequest,
+    req: checked as CheckedRenderRequest,
   };
 }
+
+// [LAW:single-enforcer] The hook as the checkpoint passes it on, from one
+// whose core fields it checked: its parsed session id, the request's cwd as
+// the current directory when the hook leaves that out, and no added
+// directories when it leaves those out.
+export function checkedHookData(
+  hook: RenderHookData,
+  sessionId: SessionId,
+  cwd: string,
+): CheckedHookData {
+  const { model, workspace } = hook;
+  return {
+    ...asJson(hook),
+    session_id: sessionId,
+    transcript_path: hook.transcript_path,
+    cwd: hook.cwd,
+    model: {
+      ...asJson(model),
+      id: model.id,
+      display_name: model.display_name,
+    },
+    workspace: {
+      ...asJson(workspace),
+      current_dir: workspace.current_dir ?? cwd,
+      project_dir: workspace.project_dir,
+      added_dirs: workspace.added_dirs ?? [],
+    },
+  };
+}
+
+// [LAW:types-are-the-program] exception: a request is read off its JSON
+// line, so what of its hook the checkpoint did not check is JSON, whatever
+// documented shape its type spells.
+const asJson = (value: object): { readonly [field: string]: JsonValue } =>
+  value as { readonly [field: string]: JsonValue };
 
 // A client older than the host sends no environment, and the host runs no
 // program for its session in one of its own.
