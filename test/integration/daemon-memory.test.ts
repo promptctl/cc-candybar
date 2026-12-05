@@ -168,13 +168,9 @@ describe("daemon transcript-fs concurrency", () => {
 });
 
 // Exercises the committed triage tools end-to-end as shipped CLIs (not their
-// internals — [LAW:behavior-not-structure]), against a snapshot taken WHILE an
-// fs burst is in flight. Guards the scripts from bitrot and demonstrates the
-// heap-snapshot delta gate (diff) + retainer trace the 5qh evidence was built
-// from. Always-green: the snapshots are constructed to contain the signal.
-// The burst is plain reads, not the daemon's transcript reader: the scripts
-// read pending fs ops of any origin, and the daemon's reader is the bound the
-// concurrency gate above holds, not these.
+// internals — [LAW:behavior-not-structure]): the delta between two snapshots,
+// and the chain that holds what grew. Guards the scripts from bitrot.
+// Always-green: the snapshots are constructed to contain the signal.
 describe("heap-analysis scripts", () => {
   const scriptsDir = join(process.cwd(), "scripts");
   let before: string;
@@ -186,52 +182,45 @@ describe("heap-analysis scripts", () => {
     // The snapshots come from a bare node process, not this Jest worker: a
     // heap snapshot's cost is the heap's size, and the worker's holds every
     // transpiled module of the suite, which makes two of them the slowest
-    // thing in this file by far and a minute on a shared CI core. The child
-    // holds only the burst, so the scripts read the same FSReqPromise signal
-    // from a heap a fraction of the size. Snapshot, launch the burst, let the
-    // fan-out dispatch for a couple of event-loop turns, then snapshot WHILE
-    // ops are pending (the FSReqPromise are gone once it drains).
+    // thing in this file by far and a minute on a shared CI core. What grows
+    // between them is a class of the test's own, held from a global: what
+    // Node allocates for its own work (a pending read, say) is its internals,
+    // named differently by different versions, and drains on its own time.
     execFileSync(
       process.execPath,
       [
-        "--input-type=module",
         "-e",
         `
-        import { writeHeapSnapshot } from "node:v8";
-        import { readFile } from "node:fs/promises";
-        const [before, after, ...files] = process.argv.slice(1);
-        writeHeapSnapshot(before);
-        const inFlight = Promise.all(files.map((f) => readFile(f)));
-        await new Promise((r) => setImmediate(r));
-        await new Promise((r) => setImmediate(r));
-        writeHeapSnapshot(after);
-        await inFlight;
+        const { writeHeapSnapshot } = require("node:v8");
+        class Leaked {}
+        writeHeapSnapshot(process.argv[1]);
+        globalThis.leaked = Array.from({ length: 64 }, () => new Leaked());
+        writeHeapSnapshot(process.argv[2]);
         `,
         before,
         after,
-        ...allFiles(),
       ],
       { stdio: "inherit" },
     );
   });
 
-  test("heap-analyze diff reports FSReqPromise growth between snapshots", () => {
+  test("heap-analyze diff reports a class's growth between snapshots", () => {
     const out = execFileSync(
       process.execPath,
-      [join(scriptsDir, "heap-analyze.mjs"), before, after, "--match", "FSReqPromise", "--json"],
+      [join(scriptsDir, "heap-analyze.mjs"), before, after, "--match", "Leaked", "--json"],
       { encoding: "utf8" },
     );
     const { diff } = JSON.parse(out) as {
       diff: Array<{ label: string; deltaCount: number }>;
     };
-    const grew = diff.find((r) => /FSReqPromise/.test(r.label) && r.deltaCount > 0);
+    const grew = diff.find((r) => /Leaked/.test(r.label) && r.deltaCount > 0);
     expect(grew).toBeDefined();
   });
 
-  test("heap-retainers traces FSReqPromise to a GC root", () => {
+  test("heap-retainers traces what grew to a GC root", () => {
     const out = execFileSync(
       process.execPath,
-      [join(scriptsDir, "heap-retainers.mjs"), after, "FSReqPromise", "--limit", "3", "--json"],
+      [join(scriptsDir, "heap-retainers.mjs"), after, "^object / Leaked$", "--limit", "3", "--json"],
       { encoding: "utf8" },
     );
     const { paths, totalTargets } = JSON.parse(out) as {
@@ -243,7 +232,7 @@ describe("heap-analysis scripts", () => {
     // Root-first: the path must originate at V8's synthetic GC root and end at
     // the matched class — i.e. an actual retaining chain, not a fragment.
     expect(paths[0]![0]).toMatch(/synthetic/);
-    expect(paths[0]![paths[0]!.length - 1]).toMatch(/FSReqPromise/);
+    expect(paths[0]![paths[0]!.length - 1]).toMatch(/Leaked/);
   });
 
   test("heap-retainers --strong names the holder, not a WeakRef that observes the object", () => {
