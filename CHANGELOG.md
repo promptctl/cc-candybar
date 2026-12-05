@@ -1,3 +1,9 @@
+## [1.255.0](https://github.com/promptctl/cc-candybar/compare/v1.254.0...v1.255.0) (2026-12-05)
+
+### Features
+
+* **renderer-wire:** the renderer writes every byte of its answers, and a click is a token check ([#1033](https://github.com/promptctl/cc-candybar/issues/1033)) ([313a798](https://github.com/promptctl/cc-candybar/commit/313a79821e1d6bf6ec66e0dc29a6033f3155e03a))
+
 ## [1.254.0](https://github.com/promptctl/cc-candybar/compare/v1.253.0...v1.254.0) (2026-12-05)
 
 ### Features
