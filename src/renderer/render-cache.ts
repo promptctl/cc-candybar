@@ -2157,8 +2157,8 @@ export class RenderCache<
     return this.presentations.copy(sessionId, by, key);
   }
 
-  // Whether a frame the session's surfaces last delivered drew the run under
-  // `key` (src/render/drawn-link.ts). Reads, never opens, like drawnCopy.
+  // Whether the session's views delivered the run under `key`
+  // (src/render/drawn-link.ts). Reads, never opens, like drawnCopy.
   drewRun(sessionId: SessionId, key: string): boolean {
     return this.presentations.drewRun(sessionId, key);
   }

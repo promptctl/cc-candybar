@@ -42,7 +42,7 @@ import {
 } from "./foundations/protocol";
 import { parseDelivered } from "../click/gesture.js";
 import type { PointerOwner } from "./frame-feed.js";
-import type { Asked } from "../utils/outcome.js";
+import { mapAsked, type Asked } from "../utils/outcome.js";
 import { untailedLink, type LinkTail } from "../click/link-tail.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id";
 import type {
@@ -173,7 +173,7 @@ const toldAtOnce = (
 // [LAW:single-enforcer] The one way a reply is made, from a response the
 // host built or the JSON text a renderer encoded.
 function replyFrom(
-  { json, frame, unsent }: Framed<unknown>,
+  { json, frame, unsent }: Framed,
   exitAfterFlush: number | null,
   settled: (delivery: Delivery) => void,
 ): Reply {
@@ -197,7 +197,7 @@ const stay = (resp: Response): Reply => replyOf(resp);
 // The daemon's link id, which every bar link names and an ssh forward is
 // named by, or why the link key cannot be had.
 const linkIdOf = (tail: Asked<LinkTail>): Asked<string> =>
-  tail.kind === "ok" ? { kind: "ok", value: tail.value.id } : tail;
+  mapAsked(tail, ({ id }) => id);
 
 export type RenderRecord = { readonly reply: Reply } & Rendered;
 

@@ -36,7 +36,7 @@ import {
 } from "../daemon/foundations/request-event.js";
 import { clickTurn, readClick } from "./click.js";
 import type { AdmittedClick } from "../click/wire.js";
-import { drawnAnswer } from "../render/answer.js";
+import { encodedAnswer, placedFrame } from "../render/answer.js";
 import { tailedLink } from "../click/link-tail.js";
 import {
   verbsOver,
@@ -326,10 +326,9 @@ export function mainRenderer(
         // [LAW:no-ambient-temporal-coupling] Encoded before its delivery is
         // prepared, so an answer that cannot be encoded leaves no delivery
         // that no `effect-done` settles.
-        const answer = drawnAnswer(
-          frame,
+        const answer = encodedAnswer(
+          placedFrame(frame, parts.tailed(event.context.hookData.session_id)),
           event.context.encoding,
-          parts.tailed(event.context.hookData.session_id),
         );
         effects.push({
           kind: "present",

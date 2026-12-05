@@ -12,7 +12,7 @@ import type { TmuxHint } from "../../src/tmux-hint";
 import { bareGates } from "./gates";
 import { HOST } from "../../scripts/lib/host";
 import type { Host } from "../../src/host";
-import { decodeRun } from "../../src/daemon/foundations/run-authorization";
+import { decodeRun } from "../../src/daemon/foundations/run-act";
 import { NavigationHistory } from "../../src/renderer/navigation-history";
 import { menuOfKey, menuPageKey } from "../../src/config/menu-keys";
 import { clickOf } from "../../src/click/read";

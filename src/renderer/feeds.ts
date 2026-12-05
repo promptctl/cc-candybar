@@ -93,12 +93,13 @@ const TIMER_RESOLUTION_S = 0.002;
 const SUMMARY_EVERY_S = 60;
 
 // [LAW:types-are-the-program] A feed's draw: what each following lane is
-// sent of it, and the bar and the handoff that stands in for it in Claude
-// Code's statusline, which the feed schedules and compares by.
+// sent of it, and the bar and what Claude Code's statusline shows (the bar,
+// or the handoff that stands in for it), which the feed schedules and
+// compares by. The renderer keeps the frames; only the answers cross.
 export type FeedFrame =
   | (Extract<FeedAnswers, { readonly kind: "drawn" }> & {
       readonly bar: Frame;
-      readonly handoff: Frame | null;
+      readonly statusline: Frame;
     })
   | Extract<FeedAnswers, { readonly kind: "failed" }>;
 
@@ -106,7 +107,7 @@ export type FeedFrame =
 // they were encoded from.
 function answersOf(frame: FeedFrame): FeedAnswers {
   if (frame.kind === "failed") return frame;
-  const { bar: _bar, handoff: _handoff, ...answers } = frame;
+  const { bar: _bar, statusline: _statusline, ...answers } = frame;
   return answers;
 }
 
@@ -199,8 +200,8 @@ function sameDraw(
   if (next.kind === "failed")
     return previous?.kind === "failed" && previous.message === next.message;
   if (previous?.kind !== "drawn") return false;
-  const forLane = ({ bar, handoff }: typeof next) =>
-    answerOf({ resp: bar, statusline: handoff ?? bar }, lane);
+  const forLane = ({ bar, statusline }: typeof next) =>
+    answerOf({ resp: bar, statusline }, lane);
   const before = forLane(previous);
   const after = forLane(next);
   return (

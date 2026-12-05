@@ -18,7 +18,6 @@ import { daemonClock } from "../../src/host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import {
   PROTOCOL_VERSION,
-  parseResponse,
   type ReaderRenderRequest,
   type Request,
   type Response,
@@ -376,7 +375,7 @@ describe("a connection to a daemon built in this worker", () => {
           subscribe: (session, subscriber) => running.daemon.subscribe(session, {
             ...subscriber,
             frame(json, done) {
-              const frame = warningIn(drawn(parseResponse(JSON.parse(json)))) ? "warning" : "clean";
+              const frame = warningIn(drawn(responseOf({ json }))) ? "warning" : "clean";
               subscriber.frame(json, (delivered) => {
                 if (delivered && frame === "clean" && !flushed.has(frame) &&
                     order === "after a clean offer") {

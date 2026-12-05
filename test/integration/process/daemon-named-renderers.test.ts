@@ -12,7 +12,7 @@ import { openFrameStream } from "../../../src/daemon/client-frames";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { rendererStatsOf } from "../../../src/daemon/foundations/stats-snapshot";
 import { WORKTREE_MODEL } from "../../fixtures/named-renderer-payload";
-import { click, findUrl, frameRequest, hookData, observePane, renderBody, renderRequest, urlWriting, urlsOfAnsi } from "../../helpers/daemon-e2e";
+import { click, findUrl, frameRequest, hookData, observePane, refusedClick, renderBody, renderRequest, urlWriting, urlsOfAnsi } from "../../helpers/daemon-e2e";
 import { saidOf, sendClick } from "../../../scripts/lib/daemon/requests";
 import {
   VERB_APPLY_LAYOUT_OP,
@@ -801,9 +801,8 @@ test("the named renderer receives its pane control and earlier statusline run", 
     pane.close();
   }
 
-  // A new frame can move the session to another renderer. The original
-  // address still goes to its issuing renderer and keeps its captured data.
-  await draw(worktreeSession, "moved value", false);
+  // An earlier frame's run goes to the renderer that drew it and keeps its
+  // captured data.
   await click(daemon.sockPath, oldLink);
   const expected = JSON.stringify(["first value", "first value"]);
   await eventually(
@@ -816,4 +815,10 @@ test("the named renderer receives its pane control and earlier statusline run", 
     "utf8",
   );
   expect(log).toMatch(/click .*sid=named-click.*renderer=worktree/);
+
+  // A new frame can move the session to another renderer. A click follows
+  // the session, and the renderer it now reaches drew no such run, so the
+  // link runs nothing.
+  await draw(worktreeSession, "moved value", false);
+  await refusedClick(daemon.sockPath, oldLink, "bad-request");
 });

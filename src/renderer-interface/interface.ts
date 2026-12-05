@@ -548,9 +548,12 @@ interface RendererDeclaration extends RendererDiagnostics {
 }
 
 // A feed's draw as its subscribers are sent it: one answer for each lane
-// that follows the session, in the lane's encoding, the bar or the handoff
-// as that lane shows it. A failed draw carries its reason to whichever
-// presentation publishes it.
+// someone subscribed in when the renderer drew it, in the lane's encoding,
+// the bar or the handoff as that lane shows it. A failed draw carries its
+// reason to whichever presentation publishes it.
+// [LAW:types-are-the-program] Partial, because a lane that joins after the
+// draw has no answer in it: the host declines that draw for it, and the
+// join's handover asks for a draw that has one.
 export type FeedAnswers =
   | {
       readonly kind: "drawn";

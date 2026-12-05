@@ -7,7 +7,7 @@ import { actionAt, linkPressed, touchOf } from "../../src/bar-pane/hit-test";
 import { lineAtRow, paintedLines } from "../../src/bar-pane/paint";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
 import type { Frame, Run } from "../../src/render/frame";
-import { drawnAnswer } from "../../src/render/answer";
+import { encodedAnswer, placedFrame } from "../../src/render/answer";
 import { actionTarget } from "../../src/render/drawn-link";
 import { hitMapOf } from "../../src/render/hit-map";
 import { transitForm } from "../../src/click/link-tail";
@@ -30,7 +30,10 @@ const frameOf = (...rows: Run[][]): Frame => ({
 // The frame as the renderer answers it, each link in place.
 const drawnFrame = (...rows: Run[][]): Frame<string> =>
   JSON.parse(
-    drawnAnswer(frameOf(...rows), "frame", (href) => tailed(href, SESSION)),
+    encodedAnswer(
+      placedFrame(frameOf(...rows), (href) => tailed(href, SESSION)),
+      "frame",
+    ),
   ).frame;
 
 // What a drawn link opens, once the daemon has checked its tail.

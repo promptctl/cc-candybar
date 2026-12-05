@@ -18,6 +18,24 @@ import { evictedPast } from "../utils/recency.js";
 export type DrawSurface = Drawing["by"];
 const SURFACES: readonly DrawSurface[] = ["request", "feed"];
 const MAX_SESSIONS = 256;
+// How many of the runs a surface's view delivered it keeps, newest first: a
+// bar draws a few run actions, and a click on a frame its next draw replaced
+// still names one of the latest.
+const MAX_DELIVERED_RUNS = 64;
+
+// [LAW:one-source-of-truth] The runs a surface's view has delivered: the
+// frame's own, after those its earlier frames drew, the newest kept. A click
+// on an earlier frame's run still runs what that frame drew.
+const deliveredRuns = (
+  prior: ReadonlySet<string> | null,
+  drawn: ReadonlySet<string>,
+): ReadonlySet<string> =>
+  new Set(
+    [...(prior ?? [])]
+      .filter((key) => !drawn.has(key))
+      .concat([...drawn])
+      .slice(-MAX_DELIVERED_RUNS),
+  );
 
 export interface FrameLayout {
   readonly record: DrawnFrame["memory"]["record"];
@@ -134,7 +152,13 @@ export class PresentedFrames {
     if (previous !== undefined && id <= previous.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion, menu, ...surface } = frame;
-    const next: AcceptedFrame = { ...surface, id, target };
+    // A view that replaced the one its surface last delivered (a config
+    // reload) starts its runs afresh, so an edited run's old links run nothing.
+    const runs = deliveredRuns(
+      previous?.target === target ? previous.runs : null,
+      surface.runs,
+    );
+    const next: AcceptedFrame = { ...surface, id, target, runs };
     const newer = latest === undefined || id > latest.id;
     // A surface with no accepted frame has no fault list, so its first
     // frame's faults are spelled whole, an empty list included.
@@ -205,8 +229,8 @@ export class PresentedFrames {
     return this.on(session, by)?.copies?.get(key);
   }
 
-  // Whether a frame either surface last delivered for the session drew the
-  // run under `key`.
+  // Whether either surface's view delivered the run under `key` for the
+  // session, in its frames still kept.
   drewRun(session: SessionId, key: string): boolean {
     return SURFACES.some((by) => this.on(session, by)?.runs?.has(key) === true);
   }
@@ -227,7 +251,9 @@ export class PresentedFrames {
         ...held,
         layout: null,
         copies: successor ? held.copies : null,
-        runs: successor ? held.runs : null,
+        // A retired view's runs launch nothing, a successor's included: its
+        // config may declare them otherwise.
+        runs: null,
       };
     }
     this.sessions.set(session, { ...prior, surfaces });

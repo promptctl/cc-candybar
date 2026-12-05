@@ -6,7 +6,7 @@ import {
 } from "../../src/config/disclosure";
 import { parseClick } from "../../src/daemon/click-reading";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { drawnAnswer } from "../../src/render/answer";
+import { encodedAnswer, placedFrame } from "../../src/render/answer";
 import { disclosureCloseFragment } from "../../src/render/disclosure-close";
 import { readClick } from "../../src/renderer/click";
 import { runLines } from "../../src/render/frame";
@@ -110,16 +110,18 @@ test("the renderer tails the generated control and an authored link alike, and r
   const control = disclosureCloseFragment(SESSION, KEY);
   const copy = "cc-candybar://copy/literal%20text";
   const authored = template('{{ link .copy "literal" }}', { copy });
-  const answer = drawnAnswer(
-    {
-      depth: "none",
-      rows: [{ kind: "bar", runs: runs([control, ...authored]) }],
-      nextChange: Infinity,
-      motion: "still",
-      pending: [],
-    },
+  const answer = encodedAnswer(
+    placedFrame(
+      {
+        depth: "none",
+        rows: [{ kind: "bar", runs: runs([control, ...authored]) }],
+        nextChange: Infinity,
+        motion: "still",
+        pending: [],
+      },
+      (href) => tailed(href, SESSION),
+    ),
     "frame",
-    (href) => tailed(href, SESSION),
   );
   const drawn = tailed(raw, SESSION);
   const authoredLink = tailed(copy, SESSION);

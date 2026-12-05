@@ -81,6 +81,19 @@ export interface Frame<Link = DrawnLink> {
   readonly pending: readonly string[];
 }
 
+// [LAW:one-source-of-truth] Every run of a frame through `f`, its rows and the
+// rest of the frame as they are: the one walk a step that rewrites runs (the
+// click mode, link placement) takes.
+export function mapRuns<A, B>(
+  frame: Frame<A>,
+  f: (run: Run<A>) => Run<B>,
+): Frame<B> {
+  return {
+    ...frame,
+    rows: frame.rows.map((row) => ({ ...row, runs: row.runs.map(f) })),
+  };
+}
+
 // A Frame as it crosses the wire: JSON writes Infinity as null.
 export type WireFrame<Link = DrawnLink> = Omit<Frame<Link>, "nextChange"> & {
   readonly nextChange: number | null;

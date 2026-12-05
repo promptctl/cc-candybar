@@ -25,7 +25,7 @@ import {
   type LaneSwitches,
 } from "../../src/config/lanes";
 import type { Frame, WireFrame } from "../../src/render/frame";
-import { drawnAnswer } from "../../src/render/answer";
+import { encodedAnswer, placedFrame } from "../../src/render/answer";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
 import { actionTarget } from "../../src/render/drawn-link";
 import { Feeds } from "../../src/renderer/feeds";
@@ -160,20 +160,21 @@ const body = (text: string, nextChange = Infinity): Frame => ({
 });
 
 // Each lane's answer to a draw, as the renderer encodes it for `session`: the
-// lane's encoding of the bar, or of the handoff the statusline shows instead.
+// lane's encoding of the bar, or of what the statusline shows instead.
 const answersOf = (
   session: SessionId,
   bar: Frame,
-  handoff: Frame | null,
+  statusline: Frame,
   lanes: Iterable<Lane> = LANE_NAMES,
 ): Partial<Record<Lane, string>> =>
   Object.fromEntries(
     [...lanes].map((lane) => [
       lane,
-      drawnAnswer(
-        answerOf({ resp: bar, statusline: handoff ?? bar }, lane),
+      encodedAnswer(
+        placedFrame(answerOf({ resp: bar, statusline }, lane), (href) =>
+          tailed(href, session),
+        ),
         LANES[lane].encoding,
-        (href) => tailed(href, session),
       ),
     ]),
   );
@@ -204,11 +205,7 @@ const frame = (
   frame: {
     kind: "drawn",
     receipt: receipt as EffectId,
-    answers: answersOf(
-      session,
-      body(bar),
-      handoff === null ? null : body(handoff),
-    ),
+    answers: answersOf(session, body(bar), body(handoff ?? bar)),
     displayedEvents,
   },
 });
@@ -235,9 +232,9 @@ function linkedFeeds() {
       frame: {
         kind: "drawn",
         receipt: ++receipt as EffectId,
-        answers: answersOf(S, bar, null, following),
+        answers: answersOf(S, bar, bar, following),
         bar,
-        handoff: null,
+        statusline: bar,
       },
       evaluated: 1,
       cellBreaks: 0,
@@ -542,7 +539,7 @@ describe("a subscriber", () => {
         frame: {
           kind: "drawn",
           receipt: 1 as EffectId,
-          answers: answersOf(S, body("answer"), null),
+          answers: answersOf(S, body("answer"), body("answer")),
         },
       },
     ]);
@@ -552,7 +549,7 @@ describe("a subscriber", () => {
         frame: {
           kind: "drawn",
           receipt: 2 as EffectId,
-          answers: answersOf(S, body("answer", 45), null),
+          answers: answersOf(S, body("answer", 45), body("answer", 45)),
         },
       },
     ]);

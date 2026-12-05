@@ -5,7 +5,7 @@ import type { Response } from "../daemon/foundations/protocol.js";
 import { isBarLink } from "../click/wire.js";
 import { actionTarget, hrefOfDrawnLink, type DrawnLink } from "./drawn-link.js";
 import type { FeedEncoding, RenderEncoding } from "./encodings.js";
-import { composeBar, type Frame } from "./frame.js";
+import { composeBar, mapRuns, type Frame, type Run } from "./frame.js";
 import { hitMapOf } from "./hit-map.js";
 
 // [LAW:dataflow-not-control-flow] A render's answer in each encoding, looked up
@@ -32,55 +32,52 @@ const FEED_ANSWERS: Readonly<
   }),
 };
 
-// [LAW:single-enforcer] The one path from a draw to the bytes its client is
-// sent. Each bar link ends with the tail `tailed` gives it (its daemon, its
-// session and the daemon's token); a link of another scheme belongs to the
-// terminal as drawn.
-export function drawnAnswer(
+// [LAW:single-enforcer] The one path from a draw's links to the addresses its
+// client is sent. Each bar link ends with the tail `tailed` gives it (its
+// daemon, its session and the daemon's token); a link of another scheme
+// belongs to the terminal as drawn.
+export function placedFrame(
   frame: Frame,
-  encoding: FeedEncoding,
   tailed: (href: string) => string,
-): string {
+): Frame<string> {
   const place = (link: DrawnLink): string => {
     const href = hrefOfDrawnLink(link);
     return isBarLink(href) ? tailed(href) : href;
   };
-  return JSON.stringify(FEED_ANSWERS[encoding](placedFrame(frame, place)));
+  return mapRuns(frame, (run) => placedRun(run, place));
 }
 
-// A frame with each link at the address `place` gives it, and each region's
+// A run with its link at the address `place` gives it, and a bound region's
 // other gestures as the links they open.
-function placedFrame(
-  frame: Frame,
+function placedRun(
+  { link, ...run }: Run,
   place: (link: DrawnLink) => string,
-): Frame<string> {
+): Run<string> {
+  if (link === undefined) return run;
+  const region =
+    typeof link === "string" || link.kind !== "action"
+      ? undefined
+      : link.region;
+  if (region === undefined) return { ...run, link: place(link) };
+  const gestures = Object.fromEntries(
+    Object.entries(region.gestures).map(([gesture, effects]) => [
+      gesture,
+      place(actionTarget(effects)),
+    ]),
+  );
   return {
-    ...frame,
-    rows: frame.rows.map((row) => ({
-      ...row,
-      runs: row.runs.map(({ link, ...run }) =>
-        link === undefined
-          ? run
-          : {
-              ...run,
-              link: place(link),
-              ...(typeof link !== "string" &&
-                link.kind === "action" &&
-                link.region !== undefined && {
-                  region: {
-                    name: link.region.name,
-                    gestures: Object.fromEntries(
-                      Object.entries(link.region.gestures).map(
-                        ([gesture, effects]) => [
-                          gesture,
-                          place(actionTarget(effects)),
-                        ],
-                      ),
-                    ),
-                  },
-                }),
-            },
-      ),
-    })),
+    ...run,
+    link: place(link),
+    region: { name: region.name, gestures },
   };
+}
+
+// [LAW:carrying-cost] A placed frame in an encoding. Placement depends on the
+// frame alone, so a frame several lanes are sent is placed once and encoded
+// for each.
+export function encodedAnswer(
+  frame: Frame<string>,
+  encoding: FeedEncoding,
+): string {
+  return JSON.stringify(FEED_ANSWERS[encoding](frame));
 }

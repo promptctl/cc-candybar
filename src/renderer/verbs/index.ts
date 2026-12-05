@@ -236,8 +236,8 @@ export interface DaemonContext {
     by: Drawing["by"],
     key: string,
   ) => string | undefined;
-  // Whether a frame the session's surfaces last delivered drew the run under
-  // `key` (src/render/drawn-link.ts).
+  // Whether the session's views delivered the run under `key`
+  // (src/render/drawn-link.ts).
   readonly drewRun: (sessionId: SessionId, key: string) => boolean;
 }
 
@@ -1572,11 +1572,11 @@ function runOf(
     );
   }
   // [LAW:single-enforcer] Whoever holds one bar link can write any other, so
-  // a run launches only an evaluation a frame this renderer delivered for the
-  // session drew: a link that names another program runs nothing.
+  // a run launches only an evaluation this renderer's view of the session
+  // delivered: a link that names another program runs nothing.
   if (!ctx.drewRun(sid, drawnRunKey(action, evaluated)))
     throw new BadVerbArgs(
-      `run ${action}: the bar does not draw this run as the link names it (the link is from an older frame, or the bar never drew it), so nothing runs: click it on the bar as it is drawn now`,
+      `run ${action}: the bar has not drawn this run as the link names it since its config last loaded, or never did, so nothing runs: click it on the bar as it is drawn now`,
     );
   const sources = ctx.sourcesFor(origin);
   return {

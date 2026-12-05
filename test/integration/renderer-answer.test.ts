@@ -25,7 +25,6 @@ import os from "node:os";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
-  parseResponse,
   PROTOCOL_VERSION,
   type ReaderRenderRequest,
   type Response,
@@ -456,7 +455,7 @@ function feedText(
 ): string {
   const answer = drawn.answers[lane];
   if (answer === undefined) throw new Error(`the frame has no ${lane} answer`);
-  const resp = parseResponse(JSON.parse(answer));
+  const resp = responseOf({ answer });
   if (!resp.ok || !("output" in resp))
     throw new Error(`the ${lane} answer is no ANSI: ${answer}`);
   return stripVTControlCharacters(resp.output);

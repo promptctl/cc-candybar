@@ -4,10 +4,9 @@
 import { PROTOCOL_VERSION, encodeJsonFrame, type Refusal } from "./protocol";
 import { failureOf } from "./host-failure.js";
 
-// A value as it crosses the wire: the value its frame carries, its JSON text,
-// the frame, and why the value meant could not be sent, when it could not.
-export interface Framed<T> {
-  readonly sent: T;
+// A value as it crosses the wire: its JSON text, the frame, and why the value
+// meant could not be sent, when it could not.
+export interface Framed {
   readonly json: string;
   readonly frame: Buffer;
   readonly unsent: Error | null;
@@ -22,15 +21,13 @@ export function framed<T>(
   value: T,
   encode: (value: T) => string,
   failure: (failed: Refusal) => T,
-): Framed<T> {
+): Framed {
   try {
     const json = encode(value);
-    return { sent: value, json, frame: encodeJsonFrame(json), unsent: null };
+    return { json, frame: encodeJsonFrame(json), unsent: null };
   } catch (e) {
-    const sent = failure(renderFailed(e));
-    const json = encode(sent);
+    const json = encode(failure(renderFailed(e)));
     return {
-      sent,
       json,
       frame: encodeJsonFrame(json),
       unsent: e instanceof Error ? e : new Error(String(e)),

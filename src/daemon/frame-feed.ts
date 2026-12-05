@@ -140,16 +140,15 @@ interface EncodedAnswer {
 }
 
 // A frame as its subscribers are sent it: each lane's answer, none for a lane
-// that did not follow the session when the renderer drew it, and the failure
-// it is when it is one, which every lane is sent alike.
+// that did not follow the session when the renderer drew it. A failure is
+// the one answer every lane is sent alike.
 interface EncodedFeed {
   answer(lane: Lane): EncodedAnswer | null;
-  readonly failure: string | null;
 }
 
 const failedFeed = (refusal: Refusal): EncodedFeed => {
   const encoded = { json: JSON.stringify(refusal) };
-  return { answer: () => encoded, failure: encoded.json };
+  return { answer: () => encoded };
 };
 
 function covers(prior: EncodedAnswer, offered: EncodedAnswer): boolean {
@@ -185,7 +184,6 @@ function feedOf(frame: FeedAnswers): EncodedFeed {
       const json = answers[lane];
       return json === undefined ? null : { json, displayedEvents };
     },
-    failure: null,
   };
 }
 

@@ -38,6 +38,7 @@ import { sessionKeyKind } from "../config/session-key.js";
 import { menuOfAction, menuOfKey } from "../config/menu-keys.js";
 import { parseStep } from "../render/option-ring.js";
 import { BadVerbArgs, decodeWire } from "../daemon/foundations/verb-error";
+import type { Asked } from "../utils/outcome.js";
 import {
   parseSessionId,
   type SessionId,
@@ -193,6 +194,33 @@ export const VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
 export interface EvaluatedRun {
   readonly run: readonly string[];
   readonly env: Readonly<Record<string, string>>;
+}
+
+// [LAW:parse-dont-validate] A run link's evaluation read back into the type
+// the draw wrote it from, or why it is not one.
+export function parseEvaluatedRun(text: string): Asked<EvaluatedRun> {
+  let drawn: unknown;
+  try {
+    drawn = JSON.parse(text);
+  } catch {
+    return { kind: "failed", reason: "what the link carries is not JSON" };
+  }
+  const malformed = {
+    kind: "failed",
+    reason: "malformed arguments or environment",
+  } as const;
+  if (typeof drawn !== "object" || drawn === null) return malformed;
+  if (!("run" in drawn) || !("env" in drawn)) return malformed;
+  const { run, env } = drawn;
+  const isText = (value: unknown): value is string => typeof value === "string";
+  if (!Array.isArray(run) || !run.every(isText)) return malformed;
+  if (typeof env !== "object" || env === null || Array.isArray(env))
+    return malformed;
+  const variables = Object.entries(env);
+  const isTextPair = (pair: [string, unknown]): pair is [string, string] =>
+    isText(pair[1]);
+  if (!variables.every(isTextPair)) return malformed;
+  return { kind: "ok", value: { run, env: Object.fromEntries(variables) } };
 }
 
 // [LAW:types-are-the-program] An effect to EMIT: a verb plus its raw (unencoded)

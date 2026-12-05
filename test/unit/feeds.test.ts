@@ -110,7 +110,7 @@ function rig() {
                   ]),
                 ),
                 bar: draw(script.bar, at + script.changeIn),
-                handoff: draw(script.handoff),
+                statusline: draw(script.handoff),
               }
             : { kind: "failed", message: script.failure.line },
         evaluated: 3,

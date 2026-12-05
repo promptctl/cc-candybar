@@ -12,7 +12,7 @@ import {
   type LinkTail,
 } from "../click/link-tail.js";
 import { isBarLink, URL_SCHEME } from "../click/wire.js";
-import type { Asked } from "../utils/outcome.js";
+import { thenAsked, type Asked } from "../utils/outcome.js";
 import {
   parseSessionId,
   type ParsedSessionId,
@@ -45,9 +45,7 @@ export function parseClick(url: string, own: Asked<LinkTail>): ReadClick {
         kind: "failed",
         reason: `expected a ${URL_SCHEME}:// link, got: ${url}`,
       }
-    : own.kind === "ok"
-      ? openLink(url, own.value)
-      : own;
+    : thenAsked(own, (tail) => openLink(url, tail));
   return opened.kind === "failed"
     ? { kind: "refused", problem: opened.reason, link: untailedLink(url) }
     : { kind: "link", ...opened.value };

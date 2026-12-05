@@ -78,8 +78,8 @@ export type LinkTarget =
 export type DrawnLink = string | LinkTarget;
 
 // [LAW:one-source-of-truth] A drawn link's address. A run names what the
-// draw evaluated, which its click runs only while a frame its renderer
-// delivered drew it (`drawnRuns`). An authored href supplies its own.
+// draw evaluated, which its click runs only if the renderer's view of the
+// session delivered it (`drawnRuns`). An authored href supplies its own.
 export function hrefOfDrawnLink(link: DrawnLink): string {
   if (typeof link === "string") return link;
   switch (link.kind) {

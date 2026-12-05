@@ -73,7 +73,7 @@ import {
   type DeclaredLanes,
 } from "../config/lanes.js";
 import type { Fault } from "../renderer-interface/noted-faults.js";
-import { drawnAnswer } from "../render/answer.js";
+import { encodedAnswer, placedFrame } from "../render/answer.js";
 import type { Trouble } from "../renderer-interface/trouble.js";
 import type { Pointer } from "../click/gesture.js";
 import { pointerFacts, surfaceOf } from "../render/pointer-facts.js";
@@ -191,20 +191,23 @@ export function renderFrame(
       drawn,
       handedOffTo(lanes, following),
     );
-    const handoff = statusline === bar ? null : statusline;
     // Encoded before the delivery is prepared, so a frame no encoder can
     // write is this draw's failure and owes no receipt. [LAW:one-source-of-truth]
     // Every lane someone subscribes in is sent the draw, drawing or not (a
     // window that only measures still reads its rows); `following` says only
-    // which of them draw the bar.
+    // which of them draw the bar. [LAW:carrying-cost] The bar and the handoff
+    // are each placed once, however many lanes are sent them.
+    const tailed = parts.tailed(sessionId);
+    const placedBar = placedFrame(bar, tailed);
+    const placed = {
+      resp: placedBar,
+      statusline:
+        statusline === bar ? placedBar : placedFrame(statusline, tailed),
+    };
     const answers = Object.fromEntries(
       LANE_NAMES.filter((lane) => feeds[lane].subscribers > 0).map((lane) => [
         lane,
-        drawnAnswer(
-          answerOf({ resp: bar, statusline }, lane),
-          LANES[lane].encoding,
-          parts.tailed(sessionId),
-        ),
+        encodedAnswer(answerOf(placed, lane), LANES[lane].encoding),
       ]),
     );
     const receipt = prepare({
@@ -216,7 +219,7 @@ export function renderFrame(
         kind: "drawn",
         receipt,
         bar,
-        handoff,
+        statusline,
         answers,
         displayedEvents: eventsShown,
       },

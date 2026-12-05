@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHmac, randomBytes } from "node:crypto";
 import { LINK_KEY_ID_CHARS, type LinkTail } from "../click/link-tail.js";
-import type { Asked } from "../utils/outcome.js";
+import { mapAsked, type Asked } from "../utils/outcome.js";
 import { publishByLink } from "../utils/atomic-write.js";
 import { quietLogger, type DaemonLogger } from "../utils/logger.js";
 
@@ -47,13 +47,11 @@ export function linkTailOf(key: Buffer): LinkTail {
 // for each key it serves rather than at every click and renderer boot.
 export function linkTailFrom(key: () => Asked<Buffer>): () => Asked<LinkTail> {
   let derived: { readonly key: Buffer; readonly tail: LinkTail } | undefined;
-  return () => {
-    const read = key();
-    if (read.kind === "failed") return read;
-    if (derived?.key !== read.value)
-      derived = { key: read.value, tail: linkTailOf(read.value) };
-    return { kind: "ok", value: derived.tail };
+  const tailOf = (read: Buffer): LinkTail => {
+    if (derived?.key !== read) derived = { key: read, tail: linkTailOf(read) };
+    return derived.tail;
   };
+  return () => mapAsked(key(), tailOf);
 }
 
 export function linkKeyFile(dir: string): string {

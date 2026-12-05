@@ -81,7 +81,7 @@ import {
 } from "./effect-interpreter.js";
 import type { WriteConfigFile } from "./file-rewrites.js";
 import { outlives, type HostAct, type HostOutcome } from "./acts.js";
-import { decodeRun } from "./foundations/run-authorization.js";
+import { decodeRun } from "./foundations/run-act.js";
 import { RendererWake } from "./renderer-wake.js";
 import { isEnvironmentOutput } from "./environment-output.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";

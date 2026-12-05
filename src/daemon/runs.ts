@@ -18,9 +18,9 @@ import { elapsedMs, type Timekeeper } from "../time.js";
 import { valueOf } from "../utils/logfmt.js";
 import type { RunStats } from "./foundations/stats-snapshot";
 import type { EffectOutcome } from "../renderer-interface/interface.js";
-import type { RunAct } from "./foundations/run-authorization.js";
+import type { RunAct } from "./foundations/run-act.js";
 import { environmentOutput } from "./environment-output.js";
-export type { RunAct } from "./foundations/run-authorization.js";
+export type { RunAct } from "./foundations/run-act.js";
 
 // How a run ended: its outcome, and its facts for its act's line.
 export interface RunEnd {

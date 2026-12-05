@@ -672,7 +672,7 @@ describe("a click on a run link", () => {
         clickContext(r, view),
       ),
     ).rejects.toThrow(
-      "run plugins.p.go: the bar does not draw this run as the link names it",
+      "run plugins.p.go: the bar has not drawn this run as the link names it",
     );
     expect(r.runs.stats()).toMatchObject({ started: 0 });
   });
