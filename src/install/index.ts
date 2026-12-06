@@ -52,6 +52,7 @@ import {
 } from "./currency";
 import { platformPackageFile, machinePlatform } from "./platforms";
 import { recordingFails, recordingStep, type Recording } from "./record";
+import { installRendererSkill } from "./renderer-skill.js";
 import { readTextIfPresent } from "../utils/regular-text";
 import {
   changeInstallation,
@@ -658,6 +659,7 @@ function formatPermanent(outcome: PermanentOutcome): string {
 // statusline did not say is not called complete.
 function installMessage(recording: Recording): string {
   const tip =
+    `  Type /candybar renderer in Claude Code to choose a display for this session, including over SSH.\n` +
     `  Tip: every bar carries a settings menu — click it (${DOOR_GLYPH} by\n` +
     `  default) for quick actions, preset switching, edit mode, and clickable\n` +
     `  theme/style/variation/shade/endcaps/wrap/padding controls.\n`;
@@ -726,6 +728,7 @@ export async function install(
       changes,
     );
 
+    installRendererSkill(changes, settingsPath, stagedBinPath(dir));
     const { change } = settings;
     if (change.kind === "set") {
       changes.writeText(settingsPath, settings.was, change.text);

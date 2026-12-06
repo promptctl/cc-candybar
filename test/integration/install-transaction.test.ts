@@ -162,6 +162,24 @@ const statusLineCommand = (): unknown =>
   JSON.parse(fs.readFileSync(settingsFile(), "utf8")).statusLine.command;
 
 describe("an install that lands", () => {
+  test("the same install stages the personal renderer skill beside Claude settings", async () => {
+    const w = world().world;
+    await install([], checkout("v1"), w, "linux");
+    const skill = path.join(
+      path.dirname(w.claudeSettings.userFile),
+      "skills/candybar/SKILL.md",
+    );
+    const text = fs.readFileSync(skill, "utf8");
+    expect(text).toContain("${CLAUDE_SESSION_ID}");
+    expect(text).toContain(
+      shellWord(linuxStaged("bin/cc-candybar")) + " renderer-choice",
+    );
+    fs.writeFileSync(skill, "an unrelated personal skill");
+    await expect(install([], checkout("v2"), w, "linux")).rejects.toThrow(
+      "different skill",
+    );
+    expect(fs.readFileSync(skill, "utf8")).toBe("an unrelated personal skill");
+  });
   test("stages the runtime and the app, sets the staged entry alone as the statusLine command, and records the bundle", async () => {
     const { ran, world: w } = world({
       killall: { ok: false, reason: "non-zero", exitCode: 1 },

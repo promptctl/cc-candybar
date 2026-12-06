@@ -41,6 +41,7 @@ export const BACKSTOP_BOUNDS_READ: Readonly<Record<Request["kind"], boolean>> =
     shutdown: true,
     stats: true,
     click: false,
+    "renderer-choice": false,
     recording: true,
     debug: true,
   };
