@@ -22807,7 +22807,7 @@ var require_cp = __commonJS({
     var copyFileCore = (core, src, dest, flags) => {
       let srcFd = -1;
       let destFd = -1;
-      let copied = false;
+      let copied2 = false;
       try {
         srcFd = core.open(src, O_RDONLY, 0);
         const srcNode = core.getFileByFdOrThrow(srcFd, "copyfile").node;
@@ -22817,7 +22817,7 @@ var require_cp = __commonJS({
         const destNode = core.getFileByFdOrThrow(destFd, "copyfile").node;
         if (!excl) {
           if (destNode === srcNode) {
-            copied = true;
+            copied2 = true;
             return;
           }
           core.ftruncate(destFd, 0);
@@ -22830,7 +22830,7 @@ var require_cp = __commonJS({
         const size = srcNode.getSize();
         if (size > 0)
           core.write(destFd, srcNode.getBuffer(), 0, size, 0);
-        copied = true;
+        copied2 = true;
       } catch (error) {
         throw asCopyfileError(error, src, dest);
       } finally {
@@ -22838,7 +22838,7 @@ var require_cp = __commonJS({
           core.close(srcFd);
         if (destFd >= 0) {
           core.close(destFd);
-          if (!copied)
+          if (!copied2)
             try {
               core.unlink(dest);
             } catch {
@@ -40269,34 +40269,25 @@ function memberDomain(options) {
   );
   const known = new Set(members);
   const isMember = (name) => known.has(name);
-  function decode(raw) {
-    if (raw === empty2) return [];
-    if (isMember(raw)) return [raw];
-    if (!compound.test(raw)) return null;
-    const names = raw.split("+");
-    return members.filter((m) => names.includes(m));
-  }
-  function encode(names) {
-    return names.length > 1 ? names.join("+") : names[0] ?? empty2;
-  }
-  const choices = `${JSON.stringify(empty2)} or distinct ${noun} joined by "+" (${members.join(", ")})`;
+  const membersOf2 = (selection2) => selection2 === empty2 ? [] : selection2.split("+");
+  const parseSelection = (raw) => raw === empty2 || isMember(raw) || compound.test(raw) ? raw : null;
+  const choices = `${JSON.stringify(empty2)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
   return {
     members,
     empty: empty2,
     inherit,
     description: inherit ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}` : choices,
     schema: [{ enum: singletons }, { pattern: compound.source }],
-    parse(raw) {
-      if (inherit && raw === inherit.value) return inherit.value;
-      const names = decode(raw);
-      return names === null ? null : encode(names);
-    },
-    // [LAW:parse-dont-validate] The parser has already proved and ordered
-    // this selection. Draws can read the members without validating again.
-    membersOf: (selection2) => selection2 === empty2 || selection2 === inherit?.value ? [] : selection2.split("+"),
-    toggle(raw, member) {
-      const names = decode(raw);
-      return names === null || !isMember(member) ? null : encode(members.filter((m) => names.includes(m) !== (m === member)));
+    parse: (raw) => inherit && raw === inherit.value ? inherit.value : parseSelection(raw),
+    parseSelection,
+    isMember,
+    // [LAW:parse-dont-validate] The parser has already proved this selection.
+    // Draws can read the members without validating again.
+    membersOf: membersOf2,
+    toggle(selection2, member) {
+      const names = membersOf2(selection2);
+      const next3 = names.includes(member) ? names.filter((name) => name !== member) : [...names, member];
+      return next3.length > 1 ? next3.join("+") : next3[0] ?? empty2;
     }
   };
 }
@@ -57528,11 +57519,9 @@ var SLOT_FLOORS = {
 function ruleFloorMessage(where, slot, why) {
   return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
 }
-var catalogueLoops = Object.keys(EFFECT_CATALOGUE.loops);
-var LOOP_NAMES = Object.freeze([
-  ...catalogueLoops.filter((name) => name === "wheel"),
-  ...catalogueLoops.filter((name) => name !== "wheel")
-]);
+var LOOP_NAMES = Object.freeze(
+  Object.keys(EFFECT_CATALOGUE.loops)
+);
 var effectMembers = {
   members: LOOP_NAMES,
   empty: EFFECT_FLOOR,
@@ -66214,8 +66203,8 @@ var SAYS = {
     )
   ],
   [VERB_COPY]: ([text6]) => {
-    const copied = saidCopy(text6);
-    return [said(`copy ${copied}`, copied)];
+    const copied2 = saidCopy(text6);
+    return [said(`copy ${copied2}`, copied2)];
   },
   [VERB_OPEN_VSCODE]: ([target]) => [said(`open ${target} in vs code`, target)],
   // A config write says the layer of the session's chain it writes.
@@ -67031,7 +67020,7 @@ var SessionEffects = class {
    * The motion of each row of a render drawn at `clock` whose bar wears `name`,
    * given the row's strip items. Each loop newly selected by the bar or a
    * placement starts calm at its own t = 0: pulse at rest, shimmer entering
-   * from off the row, wheel at the theme's own hues. Records every placement
+   * from off the row, wheel not yet turned. Records every placement
    * the render draws, fades in each one the last frame did not, and dissolves
    * out each one the last frame drew and this one does not. All of it comes
    * back as the frame's `memory`, which the turn that drew it keeps.
@@ -90861,7 +90850,7 @@ function realizeEffects(c, display, boundValue, binding, sessionId2) {
     }
     case "toggle-member": {
       const member = boundValue ?? display;
-      if (!c.domain.members.includes(member))
+      if (!c.domain.isMember(member))
         throw new Error(
           `toggleMember for "${c.key}": unknown member "${member}" (have: ${c.domain.members.join(", ")})`
         );
@@ -91825,20 +91814,27 @@ function pickerFuncs(runtime, activeSegment) {
         );
         const following = domain2.inherit?.value === held;
         const worn = following ? parent : held;
-        const selection2 = domain2.parse(worn);
-        if (selection2 === null || selection2 === domain2.inherit?.value)
+        const selection2 = domain2.parseSelection(worn);
+        if (selection2 === null)
           throw new Error(
             `memberChecks "${name}": invalid selection "${worn}"`
           );
         const members = domain2.membersOf(selection2);
-        const label2 = (value, selected2) => `${selected2 ? "\u2611" : "\u2610"} ${value}`;
+        const label2 = (value, mark2) => `${mark2} ${value}`;
+        const box = (checked) => checked ? "\u2611" : "\u2610";
         return {
-          empty: label2(domain2.empty, held === domain2.empty),
-          follow: domain2.inherit && label2(domain2.inherit.value, following),
-          members: domain2.members.map((name2) => ({
-            name: name2,
-            label: label2(name2, members.includes(name2))
-          }))
+          empty: label2(domain2.empty, box(held === domain2.empty)),
+          follow: domain2.inherit && label2(domain2.inherit.value, box(following)),
+          members: domain2.members.map((name2) => {
+            const place = members.indexOf(name2);
+            return {
+              name: name2,
+              label: label2(
+                name2,
+                place < 0 ? box(false) : `${box(true)} ${place + 1}`
+              )
+            };
+          })
         };
       },
       argTypes: ["string", "string", "string"],
@@ -97778,7 +97774,7 @@ function holdingMoveOf(event) {
     // hand-off reads the file as it then stands. Handing the session for it
     // would apply the heard text over that read.
     case "session-config":
-      return { kind: "names", session: null };
+      return { kind: "heard" };
     case "context":
     case "request":
     case "world-state":
@@ -99223,13 +99219,9 @@ var SettingsHistory = class {
   // held to the bounds every step is, which replaces whatever was held of
   // it. What the bounds change is told to the host.
   take(sessionId2, history) {
-    const kept3 = history === null ? EMPTY2 : bounded(history);
+    const kept3 = this.hold(sessionId2, history ?? EMPTY2);
     if (history !== null && (kept3 !== history || holdsNothing2(kept3)))
       this.moved.put(sessionId2);
-    runInAction(() => {
-      if (holdsNothing2(kept3)) this.held.delete(sessionId2);
-      else this.held.set(sessionId2, kept3);
-    });
   }
   // What the host has not yet been told: each session whose history moved, as
   // it now stands (null for one gone), in the order they last moved.
@@ -99408,12 +99400,18 @@ var SettingsHistory = class {
     runInAction(() => this.held.delete(sessionId2));
   }
   put(sessionId2, history) {
-    const kept3 = bounded(history);
+    this.hold(sessionId2, history);
     this.moved.put(sessionId2);
+  }
+  // [LAW:single-enforcer] The one setter of what is held of a session: its
+  // history within its bound, and a history holding nothing not held at all.
+  hold(sessionId2, history) {
+    const kept3 = bounded(history);
     runInAction(() => {
       if (holdsNothing2(kept3)) this.held.delete(sessionId2);
       else this.held.set(sessionId2, kept3);
     });
+    return kept3;
   }
 };
 function bounded(history) {
@@ -100463,7 +100461,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
   const name = freePresetName(doc, under2, into);
   const own2 = ["presets", name];
   const staged = writtenOnly(into, () => presetLayer(doc, under2, from));
-  const copied = [
+  const copied2 = [
     ...staged === null ? [] : [
       [
         [...own2, "root"],
@@ -100479,7 +100477,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
       persistValueText(key, raw)
     ];
   });
-  const after = [...copied, ...pinned].reduce(
+  const after = [...copied2, ...pinned].reduce(
     (text7, [at, value]) => setValue(text7, at, value, JSON5_DIALECT),
     setValue(text6, own2, "{}", JSON5_DIALECT)
   );
@@ -100731,11 +100729,12 @@ var toggleMember = (args, ctx) => {
   const shown = stateKeyShown(config, pick2, key);
   const inherited = domain2.inherit;
   const current = (inherited && shown === inherited.value ? stateKeyShown(config, pick2, inherited.key, visibleSettingValue) : shown) ?? ruleSeed;
-  const next3 = domain2.toggle(current, member);
-  if (next3 === null)
+  const selection2 = domain2.parseSelection(current);
+  if (selection2 === null || !domain2.isMember(member))
     throw new BadVerbArgs(
       `toggle-member: cannot toggle "${member}" in "${current}" for "${key}" (have: ${domain2.members.join(", ")})`
     );
+  const next3 = domain2.toggle(selection2, member);
   setState([key, next3], ctx);
   ctx.log(
     "info",
@@ -112663,7 +112662,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.260.0";
+var PACKAGE_VERSION = "1.261.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -118031,6 +118030,351 @@ init_globals();
 
 // src/daemon/session-configs.ts
 init_globals();
+
+// src/daemon/session-dirs.ts
+init_globals();
+var import_node_path24 = __toESM(require_path_browserify(), 1);
+var MAX_SESSION_DIRS = 256;
+var codeOf2 = (e) => e.code;
+var isAbsent = (e) => codeOf2(e) === "ENOENT";
+var standingOf = (read3) => read3.value !== null ? "present" : read3.dropped.some(({ part }) => part === null) ? "unreadable" : "absent";
+var SessionDirs = class {
+  constructor(root, clock, logger = quietLogger, bound = MAX_SESSION_DIRS) {
+    this.root = root;
+    this.clock = clock;
+    this.logger = logger;
+    this.bound = bound;
+  }
+  root;
+  clock;
+  logger;
+  bound;
+  // [LAW:one-source-of-truth] When each directory was made: its own birth
+  // time for one found at a load, the clock's for one made since. It never
+  // moves, so nothing has to keep it up to date.
+  made = /* @__PURE__ */ new Map();
+  // The latest time any was made, so those made in one tick of the clock
+  // keep the order they were made in.
+  last = 0;
+  // What the bound could not remove and has said so, until it can.
+  stuck = /* @__PURE__ */ new Set();
+  // [LAW:no-ambient-temporal-coupling] Whether the directories on the disk
+  // are counted: the first holding counts them if no listing has, so the
+  // bound counts every session whichever store holds first.
+  counted = false;
+  listeners = [];
+  dirOf(session) {
+    return import_node_path24.default.join(this.root, session);
+  }
+  fileOf(session, name) {
+    return import_node_path24.default.join(this.root, session, name);
+  }
+  // [LAW:single-enforcer] The one way a session comes to be held, and the one
+  // place the bound is kept: as a write of these sessions is decided, each
+  // new one is counted from now and the bound is held, synchronously, so the
+  // write that crosses it is the one that removes, before any other is
+  // decided. Answers each session's holding, and none for one the bound took.
+  hold(sessions) {
+    if (!this.counted) {
+      const listed = this.list();
+      if ("error" in listed)
+        this.logger(
+          "warn",
+          `${listed.error}, so its bound counts only the sessions held since`
+        );
+    }
+    const asked = [...sessions];
+    for (const session of asked) {
+      if (this.made.has(session)) continue;
+      this.last = Math.max(this.clock.now(), this.last + 1e-3);
+      this.made.set(session, this.last);
+    }
+    this.enforce();
+    const held = /* @__PURE__ */ new Map();
+    for (const session of asked) {
+      const holding = this.made.get(session);
+      if (holding !== void 0) held.set(session, holding);
+    }
+    return held;
+  }
+  // Whether the session is still held as it was when a write was decided.
+  current(session, holding) {
+    return this.made.get(session) === holding;
+  }
+  // [LAW:single-enforcer] The one way a session's directory comes to be on
+  // the disk: for a write decided for the holding that stands. False for a
+  // session removed since, whose directory is not made again.
+  make(session, holding) {
+    if (!this.current(session, holding)) return false;
+    fs_default.mkdirSync(this.dirOf(session), { recursive: true, mode: 448 });
+    return true;
+  }
+  evicted(listener) {
+    this.listeners.push(listener);
+  }
+  // The session directories under the root, each name parsed, and the
+  // listing's error for a root that is there and could not be listed.
+  list() {
+    let entries2;
+    try {
+      entries2 = fs_default.readdirSync(this.root, { withFileTypes: true });
+    } catch (e) {
+      this.counted = true;
+      if (isAbsent(e)) return { sessions: [], dropped: [] };
+      return {
+        error: `${this.root} could not be listed: ${asError(e).message}`
+      };
+    }
+    this.counted = true;
+    const sessions = [];
+    const dropped2 = [];
+    for (const entry of entries2.sort((a, b) => a.name < b.name ? -1 : 1)) {
+      if (!entry.isDirectory()) continue;
+      const id2 = parseSessionId(entry.name);
+      if (id2.ok) {
+        sessions.push(id2.id);
+        this.found(id2.id);
+      } else
+        dropped2.push({
+          session: entry.name,
+          part: null,
+          why: `session id ${id2.problem}`
+        });
+    }
+    return { sessions, dropped: dropped2 };
+  }
+  // A directory the listing found: counted from when it was made.
+  // [LAW:no-silent-failure] The order is the directory's own birth time. One
+  // that cannot be read, or a filesystem that keeps none, is said: such a
+  // directory is counted as made now, so nothing is removed for a time
+  // nobody could read.
+  found(session) {
+    if (this.made.has(session)) return;
+    let at = 0;
+    let why = "its filesystem keeps no time a directory was made";
+    try {
+      at = fs_default.statSync(this.dirOf(session)).birthtimeMs;
+    } catch (e) {
+      why = asError(e).message;
+    }
+    if (!(at > 0)) {
+      this.logger(
+        "warn",
+        `session directory counted as made now, since when it was made could not be read: ${this.dirOf(session)}: ${why}`
+      );
+      at = Math.max(this.clock.now(), this.last + 1e-3);
+    }
+    this.made.set(session, at);
+    this.last = Math.max(this.last, at);
+  }
+  // [LAW:single-enforcer] The bound, and the one way a session's directory
+  // goes: while the root holds more directories than it may, the one made
+  // longest ago goes whole, and every store hears it. A store that removes
+  // its own file leaves the directory, which is the session's until this
+  // takes it: a second remover could not be told from this one by a write
+  // that found its directory gone.
+  // [LAW:no-ambient-temporal-coupling] Synchronous, so no write of another
+  // store begins between the choice and the removal.
+  enforce() {
+    const over2 = this.made.size - this.bound;
+    if (over2 <= 0) return;
+    const past = [...this.made].sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1)).slice(0, over2);
+    for (const [session] of past) this.remove(session);
+  }
+  remove(session) {
+    try {
+      fs_default.rmSync(this.dirOf(session), { recursive: true, force: true });
+    } catch (e) {
+      if (this.stuck.has(session)) return;
+      this.stuck.add(session);
+      this.logger(
+        "warn",
+        `session directory could not be removed, so ${this.root} holds more than its bound of ${this.bound}: ${this.dirOf(session)}: ${asError(e).message}`
+      );
+      return;
+    }
+    this.stuck.delete(session);
+    this.made.delete(session);
+    this.logger(
+      "info",
+      `session directory removed past the bound of ${this.bound}: ${this.dirOf(session)}`
+    );
+    for (const listener of this.listeners) listener(session);
+  }
+  // [LAW:one-type-per-behavior] One store's file in every session directory.
+  file(kind, publish = PUBLISH) {
+    return new DirFile(this, kind, publish);
+  }
+};
+var PUBLISH = {
+  behind: (file, body) => publishByRenameAsync(resolvedTarget(file), body, 384),
+  now: (file, body) => publishByRename(resolvedTarget(file), body, 384)
+};
+var behind = (publish) => ({
+  rm: (file) => fs_default.promises.rm(file, { force: true }),
+  publish: publish.behind
+});
+var atOnce = (publish) => ({
+  rm: (file) => fs_default.rmSync(file, { force: true }),
+  publish: publish.now
+});
+var DirFile = class {
+  constructor(dirs, kind, publish) {
+    this.dirs = dirs;
+    this.kind = kind;
+    this.publish = publish;
+    this.file = import_node_path24.default.join(dirs.root, "*", kind.file);
+    dirs.evicted((session) => {
+      this.unread.delete(session);
+      for (const listener of this.listeners) listener(session);
+    });
+  }
+  dirs;
+  kind;
+  publish;
+  file;
+  // [LAW:locality-or-seam] Each session's file that did not read, set aside
+  // before the next write. The debt is its session's alone: one that will
+  // not move refuses that session's write and holds up no other's.
+  unread = /* @__PURE__ */ new Map();
+  listeners = [];
+  evicted(listener) {
+    this.listeners.push(listener);
+  }
+  // [LAW:single-enforcer] The read of every session's file of this store:
+  // each directory name crosses the session-id checkpoint and each value the
+  // store's parse, and one either refuses is named and dropped alone.
+  // [LAW:types-are-the-program] A root that could not be listed is every
+  // session's files, not a file of this store that did not read: the load is
+  // refused, and the store saves nothing over what it could not see.
+  observe() {
+    const listed = this.dirs.list();
+    if ("error" in listed)
+      return {
+        sessions: /* @__PURE__ */ new Map(),
+        found: { kind: "refused", reason: listed.error }
+      };
+    const dropped2 = [...listed.dropped];
+    const sessions = /* @__PURE__ */ new Map();
+    this.unread.clear();
+    for (const id2 of listed.sessions) {
+      const { value, dropped: gave } = this.read(id2);
+      dropped2.push(...gave);
+      if (value !== null) sessions.set(id2, value);
+    }
+    const empty2 = listed.sessions.length + listed.dropped.length === 0;
+    return {
+      sessions,
+      found: empty2 ? { kind: "absent" } : { kind: "read", dropped: dropped2 }
+    };
+  }
+  // [LAW:single-enforcer] The read of one session's file of this store: its
+  // value crosses the store's parse, and a file either refuses is named,
+  // read as none, and set aside before the session's next write.
+  read(session) {
+    const file = this.dirs.fileOf(session, this.kind.file);
+    const refused2 = (why) => {
+      this.unread.set(session, file);
+      return { value: null, dropped: [{ session, part: null, why }] };
+    };
+    let text6;
+    try {
+      text6 = readTextIfPresent(file);
+    } catch (e) {
+      return refused2(
+        `${this.kind.file} could not be read: ${asError(e).message}`
+      );
+    }
+    if (text6 === null) return { value: null, dropped: [] };
+    const entry = documentOf(text6, this.kind.parse);
+    if (entry.kind === "failed")
+      return refused2(`${this.kind.file} ${entry.reason}`);
+    return {
+      value: entry.value.value,
+      dropped: entry.value.dropped.map((part) => ({ session, ...part }))
+    };
+  }
+  // [LAW:single-enforcer] Before anything is written: each file that did not
+  // read goes to an unsearched name beside itself, so no write lands over
+  // bytes nobody could read. A file that could not be moved stays owed, so
+  // its session's write is refused again until it can be. The first failure.
+  aside() {
+    let first2 = null;
+    for (const [session, file] of [...this.unread]) {
+      try {
+        const { to: to2 } = setAside(file);
+        this.dirs.logger("warn", `${file} did not read; kept as ${to2}`);
+      } catch (e) {
+        if (!isAbsent(e)) {
+          first2 ??= asError(e);
+          continue;
+        }
+      }
+      this.unread.delete(session);
+    }
+    return first2;
+  }
+  // [LAW:one-type-per-behavior] One run of a write's steps, whichever disk
+  // carries them. Each effect is yielded for its driver to wait on, and what
+  // it fails with is thrown back in here, so every session is tried and the
+  // first error is thrown once they all were.
+  *land(planned, disk) {
+    const wrote = { written: 0, removed: 0, bytes: 0 };
+    let first2 = this.aside();
+    for (const [session, step4] of planned) {
+      if (this.unread.has(session)) continue;
+      const file = this.dirs.fileOf(session, this.kind.file);
+      try {
+        if (step4.kind === "remove") {
+          yield disk.rm(file);
+          wrote.removed++;
+          continue;
+        }
+        if (!this.dirs.make(session, step4.into)) continue;
+        const body = JSON.stringify(this.kind.record(step4.value));
+        yield disk.publish(file, body);
+        if (!this.dirs.current(session, step4.into)) {
+          yield disk.rm(file);
+          continue;
+        }
+        wrote.written++;
+        wrote.bytes += import_buffer.Buffer.byteLength(body);
+      } catch (e) {
+        const removed = isAbsent(e) && step4.kind === "write" && !this.dirs.current(session, step4.into);
+        if (!removed) first2 ??= asError(e);
+      }
+    }
+    if (first2 !== null) throw first2;
+    return wrote;
+  }
+  plan(session, value) {
+    if (value === null) return { kind: "remove" };
+    const into = this.dirs.hold([session]).get(session);
+    return into === void 0 ? null : { kind: "write", value, into };
+  }
+  async write(planned) {
+    const run2 = this.land(planned, behind(this.publish));
+    let next3 = run2.next();
+    while (!next3.done) {
+      let failure2 = null;
+      try {
+        await next3.value;
+      } catch (error) {
+        failure2 = { error };
+      }
+      next3 = failure2 === null ? run2.next() : run2.throw(failure2.error);
+    }
+    return next3.value;
+  }
+  writeNow(planned) {
+    const run2 = this.land(planned, atOnce(this.publish));
+    let next3 = run2.next();
+    while (!next3.done) next3 = run2.next();
+    return next3.value;
+  }
+};
+
+// src/daemon/session-configs.ts
 var STORE = "Session config";
 function ephemeralSessionConfigs() {
   const texts = /* @__PURE__ */ new Map();
@@ -118102,13 +118446,7 @@ var SessionConfigs = class {
   // within the poll's period. A file that cannot be read stands on every bar
   // and is handed as none.
   handed(session) {
-    let text6 = null;
-    try {
-      text6 = this.storage.read(session);
-      this.reached(session);
-    } catch (e) {
-      this.failed(session, asError(e));
-    }
+    const text6 = this.read(session).value;
     this.held.set(session, digestOf2(text6));
     const spec = this.storage.watchOf(session);
     if (spec !== null && !this.watches.has(session))
@@ -118132,45 +118470,32 @@ var SessionConfigs = class {
   // is not the text it wrote, and a put the file refused with the text it
   // wrote from: its bar then shows what the file holds and never a setting
   // no file does.
-  put({ key, value, was }) {
+  take({ key, value, was }) {
     const text6 = this.landed(key, was, value);
     this.held.set(key, digestOf2(text6));
     if (text6 !== value) this.changed(key, text6);
   }
-  // [LAW:one-source-of-truth] A session that continues another starts from a
-  // copy of its layer's file, read from the profile that served the source.
-  // [LAW:no-silent-failure] A file that refuses stands on every bar by its
-  // own name: the source's read, or the target's write.
-  copied(source, from, to2) {
-    let text6;
+  // [LAW:one-type-per-behavior] The session's layer as its file stands, read
+  // as every session store's is: a file that cannot be read is held as none,
+  // and stands on every bar by its own name until it answers.
+  read(session) {
     try {
-      text6 = source.storage.read(from);
-      source.reached(from);
+      const value = this.storage.read(session);
+      this.reached(session);
+      return { value, dropped: [] };
     } catch (e) {
-      source.failed(from, asError(e));
-      return "failed";
-    }
-    if (text6 === null) return "absent";
-    try {
-      this.storage.write(to2, text6);
-      this.reached(to2);
-      return "copied";
-    } catch (e) {
-      this.failed(to2, asError(e));
-      return "failed";
+      const error = asError(e);
+      this.failed(session, error);
+      return {
+        value: null,
+        dropped: [{ session, part: null, why: error.message }]
+      };
     }
   }
-  // [LAW:parse-dont-validate] The session's layer as its file stands, and a
-  // file that cannot be read stands on every bar.
-  standing(session) {
-    try {
-      const text6 = this.storage.read(session);
-      this.reached(session);
-      return text6 === null ? "absent" : "present";
-    } catch (e) {
-      this.failed(session, asError(e));
-      return "unreadable";
-    }
+  // The session's layer written whole, as a continued session's copy is. A
+  // file that refuses stands on every bar by its own name.
+  put(session, text6) {
+    this.wrote(session, text6);
   }
   // [LAW:dataflow-not-control-flow] The daemon's close: what is heard stops,
   // and a session handed after it is heard by nothing. Whether a write is
@@ -118183,30 +118508,29 @@ var SessionConfigs = class {
   // The layer's text once the write is landed on its file, or the text the
   // renderer wrote from for a file that refused the read or the write.
   landed(key, was, value) {
+    const disk = this.read(key);
+    if (standingOf(disk) === "unreadable") return was;
+    const text6 = sessionConfigLanded(disk.value, was, value);
+    return text6 === disk.value || this.wrote(key, text6) ? text6 : was;
+  }
+  // Whether the file took the text.
+  wrote(session, text6) {
     try {
-      const disk = this.storage.read(key);
-      const text6 = sessionConfigLanded(disk, was, value);
-      if (text6 !== disk) this.storage.write(key, text6);
-      this.reached(key);
-      return text6;
+      this.storage.write(session, text6);
+      this.reached(session);
+      return true;
     } catch (e) {
-      this.failed(key, asError(e));
-      return was;
+      this.failed(session, asError(e));
+      return false;
     }
   }
   reread(session) {
-    let text6;
-    try {
-      text6 = this.storage.read(session);
-    } catch (e) {
-      this.failed(session, asError(e));
+    const read3 = this.read(session);
+    const digest2 = digestOf2(read3.value);
+    if (standingOf(read3) === "unreadable" || !this.held.has(session) || this.held.get(session) === digest2)
       return;
-    }
-    this.reached(session);
-    const digest2 = digestOf2(text6);
-    if (!this.held.has(session) || this.held.get(session) === digest2) return;
     this.held.set(session, digest2);
-    this.changed(session, text6);
+    this.changed(session, read3.value);
   }
   // The session's file answered: its standing failure is over.
   reached(session) {
@@ -118249,9 +118573,10 @@ var ephemeralProfile = () => ({
 });
 var ProfileStores = class {
   constructor(storage, hearing) {
+    this.storage = storage;
     this.hearing = hearing;
-    this.picks = storage.session;
-    this.history = storage.history;
+    this.picks = this.saying("Session picks", storage.session);
+    this.history = this.saying("Settings history", storage.history);
     this.configs = new SessionConfigs(
       storage.config,
       hearing.watchers,
@@ -118267,6 +118592,7 @@ var ProfileStores = class {
       this.inputs.removed(session);
     });
   }
+  storage;
   hearing;
   picks;
   history;
@@ -118306,6 +118632,8 @@ var ProfileStores = class {
           released: [],
           handed: move.session === null || this.holding.has(move.session) ? [] : [this.hand(move.session)]
         };
+      case "heard":
+        return { released: [], handed: [] };
     }
   }
   // The ledger lets go of a session: by an input that ends it, or because
@@ -118346,16 +118674,16 @@ var ProfileStores = class {
     const target = [
       standingOf(this.picks.read(to2)),
       standingOf(this.history.read(to2)),
-      this.configs.standing(to2)
+      standingOf(this.configs.read(to2))
     ];
     if (this.holding.has(to2) || target.some((s) => s !== "absent"))
       return "not-new";
-    const copies = [
-      this.copied("Session picks", source.picks, this.picks, from, to2),
-      this.copied("Settings history", source.history, this.history, from, to2),
-      this.configs.copied(source.configs, from, to2)
+    const sources = [
+      copied(source.picks, this.picks, from, to2),
+      copied(source.history, this.history, from, to2),
+      copied(source.configs, this.configs, from, to2)
     ];
-    return copies.includes("copied") ? "copied" : copies.includes("failed") ? "source-unreadable" : "source-not-held";
+    return sources.includes("present") ? "copied" : sources.includes("unreadable") ? "source-unreadable" : "source-not-held";
   }
   // [LAW:no-ambient-temporal-coupling] The daemon's close: what is pending
   // lands, and what is written after it reaches no file, so it never lands
@@ -118364,8 +118692,8 @@ var ProfileStores = class {
     this.closed = true;
     this.configs.close();
     const closed2 = await Promise.allSettled([
-      this.picks.flush(),
-      this.history.flush()
+      this.storage.session.flush(),
+      this.storage.history.flush()
     ]);
     throwAll(
       closed2.flatMap((c) => c.status === "rejected" ? [c.reason] : [])
@@ -118373,43 +118701,37 @@ var ProfileStores = class {
   }
   hand(session) {
     this.holding.set(session, "held");
-    const picks = this.picks.read(session);
-    const history = this.history.read(session);
-    const config = this.configs.handed(session);
-    this.said("Session picks", this.picks, picks);
-    this.said("Settings history", this.history, history);
-    this.hearing.handed(session);
-    return {
-      session,
-      stored: { picks: picks.value, config, history: history.value }
+    const stored = {
+      picks: this.picks.read(session).value,
+      config: this.configs.handed(session),
+      history: this.history.read(session).value
     };
+    this.hearing.handed(session);
+    return { session, stored };
   }
-  // One store's file of the source, copied to the target's: what it came to.
-  // What the source's read could not use is said by the source's file.
-  copied(store, source, target, from, to2) {
-    const read3 = source.read(from);
-    this.said(store, source, read3);
-    if (read3.value === null)
-      return standingOf(read3) === "absent" ? "absent" : "failed";
-    target.put(to2, read3.value);
-    return "copied";
-  }
-  // [LAW:no-silent-failure] What a read could not use reaches the bar, as a
-  // load's did.
-  said(store, storage, read3) {
-    this.hearing.reported(
-      read3.dropped.length === 0 ? [] : [
-        {
-          store,
-          file: storage.file,
-          found: {
-            kind: "read",
-            sessions: read3.value === null ? 0 : 1,
-            dropped: read3.dropped
-          }
-        }
-      ]
-    );
+  // [LAW:no-silent-failure] A file store whose every read says what it could
+  // not use to the bar, as a load's did.
+  saying(store, storage) {
+    return {
+      read: (session) => {
+        const read3 = storage.read(session);
+        this.hearing.reported(
+          read3.dropped.length === 0 ? [] : [
+            {
+              store,
+              file: storage.file,
+              found: {
+                kind: "read",
+                sessions: read3.value === null ? 0 : 1,
+                dropped: read3.dropped
+              }
+            }
+          ]
+        );
+        return read3;
+      },
+      put: (session, value) => storage.put(session, value)
+    };
   }
   // Why a write of the session is not taken, or null for one that is.
   // [LAW:no-silent-failure] A write of a session the renderer was never
@@ -118436,7 +118758,7 @@ var ProfileStores = class {
   put(write) {
     switch (write.store) {
       case "session-config":
-        this.configs.put(write);
+        this.configs.take(write);
         return;
       case "session-state":
         this.picks.put(write.key, write.value);
@@ -118447,7 +118769,11 @@ var ProfileStores = class {
     }
   }
 };
-var standingOf = (read3) => read3.value !== null ? "present" : read3.dropped.some(({ part }) => part === null) ? "unreadable" : "absent";
+function copied(source, target, from, to2) {
+  const read3 = source.read(from);
+  if (read3.value !== null) target.put(to2, read3.value);
+  return standingOf(read3);
+}
 
 // src/daemon/renderer-recording.ts
 init_globals();
@@ -118683,17 +119009,8 @@ var RendererRecording = class {
   }
   constructed(input, result) {
     if (this.state.kind !== "booting") return;
-    this.admit(
-      () => null,
-      () => {
-        this.state = { kind: result.kind };
-        return this.append({
-          kind: "boot",
-          input,
-          result
-        });
-      }
-    );
+    this.state = { kind: result.kind };
+    this.append({ kind: "boot", input, result });
   }
   async turn(input, answer2) {
     const captured2 = this.admit(
@@ -119055,27 +119372,27 @@ init_globals();
 
 // src/daemon/config-discovery/discover.ts
 init_globals();
-var import_node_path27 = __toESM(require_path_browserify(), 1);
+var import_node_path28 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/config-discovery/config-search.ts
 init_globals();
-var import_node_path26 = __toESM(require_path_browserify(), 1);
+var import_node_path27 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/config-discovery/plugin-folders.ts
 init_globals();
-var import_node_path24 = __toESM(require_path_browserify(), 1);
+var import_node_path25 = __toESM(require_path_browserify(), 1);
 function installedPluginDirs(locs) {
   const installed = [
-    ...[...locs.dataDirs].reverse().map((d) => import_node_path24.default.join(d, "cc-candybar", "plugins")),
+    ...[...locs.dataDirs].reverse().map((d) => import_node_path25.default.join(d, "cc-candybar", "plugins")),
     userPluginRoot(locs)
   ];
   return installed.filter((r, i) => installed.lastIndexOf(r) === i);
 }
 function userPluginRoot(locs) {
-  return import_node_path24.default.join(locs.dataHome, "cc-candybar", "plugins");
+  return import_node_path25.default.join(locs.dataHome, "cc-candybar", "plugins");
 }
-var REPO_PLUGIN_DIR = import_node_path24.default.join(".cc-candybar", "plugins");
-var repoPluginDir = (project) => import_node_path24.default.join(project, REPO_PLUGIN_DIR);
+var REPO_PLUGIN_DIR = import_node_path25.default.join(".cc-candybar", "plugins");
+var repoPluginDir = (project) => import_node_path25.default.join(project, REPO_PLUGIN_DIR);
 function listedRepoRoot(approved, entries2) {
   if (entries2 === null) return null;
   if ("error" in entries2)
@@ -119099,7 +119416,7 @@ function listFolders(root) {
 function isDirectoryLink(root, e) {
   if (!e.isSymbolicLink()) return false;
   try {
-    return fs_default.statSync(import_node_path24.default.join(root, e.name)).isDirectory();
+    return fs_default.statSync(import_node_path25.default.join(root, e.name)).isDirectory();
   } catch {
     return true;
   }
@@ -119107,7 +119424,7 @@ function isDirectoryLink(root, e) {
 
 // src/daemon/config-discovery/discovery-files.ts
 init_globals();
-var import_node_path25 = __toESM(require_path_browserify(), 1);
+var import_node_path26 = __toESM(require_path_browserify(), 1);
 function textFrom(read3) {
   return (file) => {
     try {
@@ -119136,7 +119453,7 @@ var diskFiles = {
   checkout: checkoutOf
 };
 function readNamedText(files, directory, name) {
-  const entry = import_node_path25.default.join(directory, import_node_path25.default.basename(name));
+  const entry = import_node_path26.default.join(directory, import_node_path26.default.basename(name));
   const resolved = files.realpath(entry);
   const physical = typeof resolved === "string" ? resolved : entry;
   const read3 = files.text(physical);
@@ -119170,7 +119487,7 @@ function observeConfigLocations(locations2, files, selectedBase = null) {
         unchecked.push(observed2);
         continue;
       }
-      const dir = files.realpath(import_node_path26.default.dirname(candidate.file));
+      const dir = files.realpath(import_node_path27.default.dirname(candidate.file));
       if (typeof dir !== "string") {
         unchecked.push({ path: candidate.file, error: dir.error });
         continue;
@@ -119305,7 +119622,7 @@ function readDefinition(file, scope, files = diskFiles) {
       path: file,
       definition: { kind: "unreadable", error: badPath }
     };
-  const dir = files.realpath(import_node_path27.default.dirname(file));
+  const dir = files.realpath(import_node_path28.default.dirname(file));
   if (typeof dir !== "string")
     return {
       scope,
@@ -119316,7 +119633,7 @@ function readDefinition(file, scope, files = diskFiles) {
   return {
     scope,
     path: file,
-    definition: read3.kind === "text" ? { ...read3, dir, storage: import_node_path27.default.join(dir, STORAGE_FOLDER) } : read3
+    definition: read3.kind === "text" ? { ...read3, dir, storage: import_node_path28.default.join(dir, STORAGE_FOLDER) } : read3
   };
 }
 function sessionPlugins(roots, checkout, files = discoveryFiles()) {
@@ -119336,10 +119653,10 @@ function sessionPlugins(roots, checkout, files = discoveryFiles()) {
     for (const name of listed.folders) {
       const key = `${scope}\0${name}`;
       byNs.delete(key);
-      byNs.set(key, { scope, path: import_node_path27.default.join(root, name, DEFINITION_FILE) });
+      byNs.set(key, { scope, path: import_node_path28.default.join(root, name, DEFINITION_FILE) });
     }
     for (const name of listed.files)
-      strays.push({ path: import_node_path27.default.join(root, name), scope });
+      strays.push({ path: import_node_path28.default.join(root, name), scope });
   }
   if (checkout.kind === "failed")
     notices.push(
@@ -120974,7 +121291,7 @@ function createDaemon(inputs) {
 
 // src/daemon/log.ts
 init_globals();
-var import_node_path28 = __toESM(require_path_browserify(), 1);
+var import_node_path29 = __toESM(require_path_browserify(), 1);
 var MAX_BYTES2 = 5 * 1024 * 1024;
 var KEEP_GENERATIONS = 3;
 var MAX_WAITING_BYTES = 4 * 1024 * 1024;
@@ -121144,7 +121461,7 @@ var DaemonLog = class {
       return { held: this.sink, size: st.size };
     }
     this.closeSink();
-    await fs_default.promises.mkdir(import_node_path28.default.dirname(this.filePath), { recursive: true });
+    await fs_default.promises.mkdir(import_node_path29.default.dirname(this.filePath), { recursive: true });
     const fd = await new Promise(
       (resolve2, reject2) => fs_default.open(
         this.filePath,
@@ -121263,7 +121580,7 @@ var DaemonLog = class {
     if (first2.length === 0 && this.waiting.length === 0) return;
     const lines2 = import_buffer.Buffer.concat([first2, import_buffer.Buffer.from(this.take())]);
     try {
-      fs_default.mkdirSync(import_node_path28.default.dirname(this.filePath), { recursive: true });
+      fs_default.mkdirSync(import_node_path29.default.dirname(this.filePath), { recursive: true });
       fs_default.appendFileSync(this.filePath, lines2);
       if (stillOut !== null && out !== null && idOf3(fs_default.fstatSync(stillOut.fd)) === idOf3(fs_default.statSync(this.filePath))) {
         out.state = {
@@ -121283,7 +121600,7 @@ init_globals();
 
 // src/daemon/cache/watchers.ts
 init_globals();
-var import_node_path29 = __toESM(require_path_browserify(), 1);
+var import_node_path30 = __toESM(require_path_browserify(), 1);
 var defaultLogger = (_level, message) => debug(message);
 var DEBOUNCE_MS = 50;
 var POLL_MS = 1e3;
@@ -121300,7 +121617,7 @@ function folded(window2, next3) {
   return window2;
 }
 var heardOf = (window2) => window2.kind === "changed" ? { kind: "changed", paths: [...window2.paths].sort() } : window2;
-var namedOf = (dir, filename) => filename === null ? { kind: "unknown" } : { kind: "changed", paths: /* @__PURE__ */ new Set([import_node_path29.default.join(dir, filename)]) };
+var namedOf = (dir, filename) => filename === null ? { kind: "unknown" } : { kind: "changed", paths: /* @__PURE__ */ new Set([import_node_path30.default.join(dir, filename)]) };
 var failedOf = (d) => ({
   kind: "failed",
   reason: `${d.path}: ${d.reason}`
@@ -121309,7 +121626,7 @@ var watchedBy = (state, handle) => state.kind === "listening" && state.handle ==
 var UNSEEN = /* @__PURE__ */ Symbol("unseen");
 var NO_OBSERVATIONS = /* @__PURE__ */ new Map();
 var dirId = (target) => `${target.recursive === true ? "tree" : "dir"}:${target.path}`;
-var isBelow = (at, root) => at.startsWith(root + import_node_path29.default.sep);
+var isBelow = (at, root) => at.startsWith(root + import_node_path30.default.sep);
 function dirsBelow(at, watchedPaths, trusted, unlisted) {
   const watchedIn = (dir) => [...watchedPaths].filter((p2) => p2 === dir || isBelow(p2, dir));
   let entries2;
@@ -121322,7 +121639,7 @@ function dirsBelow(at, watchedPaths, trusted, unlisted) {
     return [...watchedPaths].filter((p2) => isBelow(p2, at));
   }
   return entries2.filter((e) => e.isDirectory()).flatMap((e) => {
-    const below2 = import_node_path29.default.join(at, e.name);
+    const below2 = import_node_path30.default.join(at, e.name);
     return trusted && watchedPaths.has(below2) ? watchedIn(below2) : [below2, ...dirsBelow(below2, watchedPaths, false, unlisted)];
   });
 }
@@ -121647,7 +121964,7 @@ var WatcherRegistry = class {
     const { state } = dir;
     if (!watchedBy(state, handle)) return;
     this.tell(dir, namedOf(dir.path, changed));
-    if (changed === import_node_path29.default.basename(dir.path) && boundKey(boundOf(dir.path)) !== state.bound)
+    if (changed === import_node_path30.default.basename(dir.path) && boundKey(boundOf(dir.path)) !== state.bound)
       this.judged(dir, "moved");
     for (const slot of [...dir.listeners].map((l) => l.slot))
       this.reconciled(slot, "heard", dir.path);
@@ -121865,348 +122182,6 @@ async function openRecordingFile(file) {
     }
   };
 }
-
-// src/daemon/session-dirs.ts
-init_globals();
-var import_node_path30 = __toESM(require_path_browserify(), 1);
-var MAX_SESSION_DIRS = 256;
-var codeOf2 = (e) => e.code;
-var isAbsent = (e) => codeOf2(e) === "ENOENT";
-var SessionDirs = class {
-  constructor(root, clock, logger = quietLogger, bound = MAX_SESSION_DIRS) {
-    this.root = root;
-    this.clock = clock;
-    this.logger = logger;
-    this.bound = bound;
-  }
-  root;
-  clock;
-  logger;
-  bound;
-  // [LAW:one-source-of-truth] When each directory was made: its own birth
-  // time for one found at a load, the clock's for one made since. It never
-  // moves, so nothing has to keep it up to date.
-  made = /* @__PURE__ */ new Map();
-  // The latest time any was made, so those made in one tick of the clock
-  // keep the order they were made in.
-  last = 0;
-  // What the bound could not remove and has said so, until it can.
-  stuck = /* @__PURE__ */ new Set();
-  // [LAW:no-ambient-temporal-coupling] Whether the directories on the disk
-  // are counted: the first holding counts them if no listing has, so the
-  // bound counts every session whichever store holds first.
-  counted = false;
-  listeners = [];
-  dirOf(session) {
-    return import_node_path30.default.join(this.root, session);
-  }
-  fileOf(session, name) {
-    return import_node_path30.default.join(this.root, session, name);
-  }
-  // [LAW:single-enforcer] The one way a session comes to be held, and the one
-  // place the bound is kept: as a write of these sessions is decided, each
-  // new one is counted from now and the bound is held, synchronously, so the
-  // write that crosses it is the one that removes, before any other is
-  // decided. Answers each session's holding, and none for one the bound took.
-  hold(sessions) {
-    if (!this.counted) {
-      const listed = this.list();
-      if ("error" in listed)
-        this.logger(
-          "warn",
-          `${listed.error}, so its bound counts only the sessions held since`
-        );
-    }
-    const asked = [...sessions];
-    for (const session of asked) {
-      if (this.made.has(session)) continue;
-      this.last = Math.max(this.clock.now(), this.last + 1e-3);
-      this.made.set(session, this.last);
-    }
-    this.enforce();
-    const held = /* @__PURE__ */ new Map();
-    for (const session of asked) {
-      const holding = this.made.get(session);
-      if (holding !== void 0) held.set(session, holding);
-    }
-    return held;
-  }
-  // Whether the session is still held as it was when a write was decided.
-  current(session, holding) {
-    return this.made.get(session) === holding;
-  }
-  // [LAW:single-enforcer] The one way a session's directory comes to be on
-  // the disk: for a write decided for the holding that stands. False for a
-  // session removed since, whose directory is not made again.
-  make(session, holding) {
-    if (!this.current(session, holding)) return false;
-    fs_default.mkdirSync(this.dirOf(session), { recursive: true, mode: 448 });
-    return true;
-  }
-  evicted(listener) {
-    this.listeners.push(listener);
-  }
-  // The session directories under the root, each name parsed, and the
-  // listing's error for a root that is there and could not be listed.
-  list() {
-    let entries2;
-    try {
-      entries2 = fs_default.readdirSync(this.root, { withFileTypes: true });
-    } catch (e) {
-      this.counted = true;
-      if (isAbsent(e)) return { sessions: [], dropped: [] };
-      return {
-        error: `${this.root} could not be listed: ${asError(e).message}`
-      };
-    }
-    this.counted = true;
-    const sessions = [];
-    const dropped2 = [];
-    for (const entry of entries2.sort((a, b) => a.name < b.name ? -1 : 1)) {
-      if (!entry.isDirectory()) continue;
-      const id2 = parseSessionId(entry.name);
-      if (id2.ok) {
-        sessions.push(id2.id);
-        this.found(id2.id);
-      } else
-        dropped2.push({
-          session: entry.name,
-          part: null,
-          why: `session id ${id2.problem}`
-        });
-    }
-    return { sessions, dropped: dropped2 };
-  }
-  // A directory the listing found: counted from when it was made.
-  // [LAW:no-silent-failure] The order is the directory's own birth time. One
-  // that cannot be read, or a filesystem that keeps none, is said: such a
-  // directory is counted as made now, so nothing is removed for a time
-  // nobody could read.
-  found(session) {
-    if (this.made.has(session)) return;
-    let at = 0;
-    let why = "its filesystem keeps no time a directory was made";
-    try {
-      at = fs_default.statSync(this.dirOf(session)).birthtimeMs;
-    } catch (e) {
-      why = asError(e).message;
-    }
-    if (!(at > 0)) {
-      this.logger(
-        "warn",
-        `session directory counted as made now, since when it was made could not be read: ${this.dirOf(session)}: ${why}`
-      );
-      at = Math.max(this.clock.now(), this.last + 1e-3);
-    }
-    this.made.set(session, at);
-    this.last = Math.max(this.last, at);
-  }
-  // [LAW:single-enforcer] The bound, and the one way a session's directory
-  // goes: while the root holds more directories than it may, the one made
-  // longest ago goes whole, and every store hears it. A store that removes
-  // its own file leaves the directory, which is the session's until this
-  // takes it: a second remover could not be told from this one by a write
-  // that found its directory gone.
-  // [LAW:no-ambient-temporal-coupling] Synchronous, so no write of another
-  // store begins between the choice and the removal.
-  enforce() {
-    const over2 = this.made.size - this.bound;
-    if (over2 <= 0) return;
-    const past = [...this.made].sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1)).slice(0, over2);
-    for (const [session] of past) this.remove(session);
-  }
-  remove(session) {
-    try {
-      fs_default.rmSync(this.dirOf(session), { recursive: true, force: true });
-    } catch (e) {
-      if (this.stuck.has(session)) return;
-      this.stuck.add(session);
-      this.logger(
-        "warn",
-        `session directory could not be removed, so ${this.root} holds more than its bound of ${this.bound}: ${this.dirOf(session)}: ${asError(e).message}`
-      );
-      return;
-    }
-    this.stuck.delete(session);
-    this.made.delete(session);
-    this.logger(
-      "info",
-      `session directory removed past the bound of ${this.bound}: ${this.dirOf(session)}`
-    );
-    for (const listener of this.listeners) listener(session);
-  }
-  // [LAW:one-type-per-behavior] One store's file in every session directory.
-  file(kind, publish = PUBLISH) {
-    return new DirFile(this, kind, publish);
-  }
-};
-var PUBLISH = {
-  behind: (file, body) => publishByRenameAsync(resolvedTarget(file), body, 384),
-  now: (file, body) => publishByRename(resolvedTarget(file), body, 384)
-};
-var behind = (publish) => ({
-  rm: (file) => fs_default.promises.rm(file, { force: true }),
-  publish: publish.behind
-});
-var atOnce = (publish) => ({
-  rm: (file) => fs_default.rmSync(file, { force: true }),
-  publish: publish.now
-});
-var DirFile = class {
-  constructor(dirs, kind, publish) {
-    this.dirs = dirs;
-    this.kind = kind;
-    this.publish = publish;
-    this.file = import_node_path30.default.join(dirs.root, "*", kind.file);
-    dirs.evicted((session) => {
-      this.unread.delete(session);
-      for (const listener of this.listeners) listener(session);
-    });
-  }
-  dirs;
-  kind;
-  publish;
-  file;
-  // [LAW:locality-or-seam] Each session's file that did not read, set aside
-  // before the next write. The debt is its session's alone: one that will
-  // not move refuses that session's write and holds up no other's.
-  unread = /* @__PURE__ */ new Map();
-  listeners = [];
-  evicted(listener) {
-    this.listeners.push(listener);
-  }
-  // [LAW:single-enforcer] The read of every session's file of this store:
-  // each directory name crosses the session-id checkpoint and each value the
-  // store's parse, and one either refuses is named and dropped alone.
-  // [LAW:types-are-the-program] A root that could not be listed is every
-  // session's files, not a file of this store that did not read: the load is
-  // refused, and the store saves nothing over what it could not see.
-  observe() {
-    const listed = this.dirs.list();
-    if ("error" in listed)
-      return {
-        sessions: /* @__PURE__ */ new Map(),
-        found: { kind: "refused", reason: listed.error }
-      };
-    const dropped2 = [...listed.dropped];
-    const sessions = /* @__PURE__ */ new Map();
-    this.unread.clear();
-    for (const id2 of listed.sessions) {
-      const { value, dropped: gave } = this.read(id2);
-      dropped2.push(...gave);
-      if (value !== null) sessions.set(id2, value);
-    }
-    const empty2 = listed.sessions.length + listed.dropped.length === 0;
-    return {
-      sessions,
-      found: empty2 ? { kind: "absent" } : { kind: "read", dropped: dropped2 }
-    };
-  }
-  // [LAW:single-enforcer] The read of one session's file of this store: its
-  // value crosses the store's parse, and a file either refuses is named,
-  // read as none, and set aside before the session's next write.
-  read(session) {
-    const file = this.dirs.fileOf(session, this.kind.file);
-    const refused2 = (why) => {
-      this.unread.set(session, file);
-      return { value: null, dropped: [{ session, part: null, why }] };
-    };
-    let text6;
-    try {
-      text6 = readTextIfPresent(file);
-    } catch (e) {
-      return refused2(
-        `${this.kind.file} could not be read: ${asError(e).message}`
-      );
-    }
-    if (text6 === null) return { value: null, dropped: [] };
-    const entry = documentOf(text6, this.kind.parse);
-    if (entry.kind === "failed")
-      return refused2(`${this.kind.file} ${entry.reason}`);
-    return {
-      value: entry.value.value,
-      dropped: entry.value.dropped.map((part) => ({ session, ...part }))
-    };
-  }
-  // [LAW:single-enforcer] Before anything is written: each file that did not
-  // read goes to an unsearched name beside itself, so no write lands over
-  // bytes nobody could read. A file that could not be moved stays owed, so
-  // its session's write is refused again until it can be. The first failure.
-  aside() {
-    let first2 = null;
-    for (const [session, file] of [...this.unread]) {
-      try {
-        const { to: to2 } = setAside(file);
-        this.dirs.logger("warn", `${file} did not read; kept as ${to2}`);
-      } catch (e) {
-        if (!isAbsent(e)) {
-          first2 ??= asError(e);
-          continue;
-        }
-      }
-      this.unread.delete(session);
-    }
-    return first2;
-  }
-  // [LAW:one-type-per-behavior] One run of a write's steps, whichever disk
-  // carries them. Each effect is yielded for its driver to wait on, and what
-  // it fails with is thrown back in here, so every session is tried and the
-  // first error is thrown once they all were.
-  *land(planned, disk) {
-    const wrote = { written: 0, removed: 0, bytes: 0 };
-    let first2 = this.aside();
-    for (const [session, step4] of planned) {
-      if (this.unread.has(session)) continue;
-      const file = this.dirs.fileOf(session, this.kind.file);
-      try {
-        if (step4.kind === "remove") {
-          yield disk.rm(file);
-          wrote.removed++;
-          continue;
-        }
-        if (!this.dirs.make(session, step4.into)) continue;
-        const body = JSON.stringify(this.kind.record(step4.value));
-        yield disk.publish(file, body);
-        if (!this.dirs.current(session, step4.into)) {
-          yield disk.rm(file);
-          continue;
-        }
-        wrote.written++;
-        wrote.bytes += import_buffer.Buffer.byteLength(body);
-      } catch (e) {
-        const removed = isAbsent(e) && step4.kind === "write" && !this.dirs.current(session, step4.into);
-        if (!removed) first2 ??= asError(e);
-      }
-    }
-    if (first2 !== null) throw first2;
-    return wrote;
-  }
-  plan(session, value) {
-    if (value === null) return { kind: "remove" };
-    const into = this.dirs.hold([session]).get(session);
-    return into === void 0 ? null : { kind: "write", value, into };
-  }
-  async write(planned) {
-    const run2 = this.land(planned, behind(this.publish));
-    let next3 = run2.next();
-    while (!next3.done) {
-      let failure2 = null;
-      try {
-        await next3.value;
-      } catch (error) {
-        failure2 = { error };
-      }
-      next3 = failure2 === null ? run2.next() : run2.throw(failure2.error);
-    }
-    return next3.value;
-  }
-  writeNow(planned) {
-    const run2 = this.land(planned, atOnce(this.publish));
-    let next3 = run2.next();
-    while (!next3.done) next3 = run2.next();
-    return next3.value;
-  }
-};
 
 // src/claude-input/edge.ts
 init_globals();
