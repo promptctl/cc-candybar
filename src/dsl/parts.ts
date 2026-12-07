@@ -673,13 +673,11 @@ function settleRule<T>(
   worn: Settled<T>,
 ): Settled<T> {
   switch (outcome.kind) {
-    case "named": {
-      let warning: string | null = null;
-      const decided = decideRuleResult(domain, outcome.name, where, (m) => {
-        warning = m;
-      });
-      return { decided, warning, waited: null };
-    }
+    case "named":
+      return {
+        ...decideRuleResult(domain, outcome.name, where),
+        waited: null,
+      };
     case "pending":
       // Only what the read found: the variable and what it is pending for.
       return {

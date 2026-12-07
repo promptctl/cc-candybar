@@ -473,31 +473,26 @@ describe("resolveSelection over the theme slot", () => {
 
 describe("decideRuleResult over the theme slot", () => {
   test("an installed name decides and reports nothing", () => {
-    const said: string[] = [];
     expect(
-      decideRuleResult(themeSlotDomain(), "nord", "globals.palette", (m) => said.push(m)),
+      decideRuleResult(themeSlotDomain(), "nord", "globals.palette"),
     ).toMatchObject({
-      kind: "decided",
-      name: "nord",
+      decided: { kind: "decided", name: "nord" },
+      warning: null,
     });
-    expect(said).toEqual([]);
   });
 
-  test("an unresolvable name yields the floor and reports once, naming the slot, the value and the consequence", () => {
-    const said: string[] = [];
-    const decided = decideRuleResult(themeSlotDomain(), "nope", "globals.palette", (m) =>
-      said.push(m));
+  test("an unresolvable name yields the floor and a report naming the slot, the value and the consequence", () => {
+    const { decided, warning } = decideRuleResult(themeSlotDomain(), "nope", "globals.palette");
     expect(decided).toMatchObject({ kind: "decided", name: THEME_FLOOR });
-    expect(said).toHaveLength(1);
-    expect(said[0]).toContain("globals.palette");
-    expect(said[0]).toContain("nope");
-    expect(said[0]).toContain(THEME_FLOOR);
+    expect(warning).toContain("globals.palette");
+    expect(warning).toContain("nope");
+    expect(warning).toContain(THEME_FLOOR);
   });
 
   test("a rule rendering a retired name is told the theme that replaced it", () => {
-    const said: string[] = [];
-    decideRuleResult(themeSlotDomain(), "light", "globals.palette", (m) => said.push(m));
-    expect(said[0]).toMatch(/"light" was retired; write "textual-light"/);
+    expect(decideRuleResult(themeSlotDomain(), "light", "globals.palette").warning).toMatch(
+      /"light" was retired; write "textual-light"/,
+    );
   });
 });
 

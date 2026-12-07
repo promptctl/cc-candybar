@@ -398,21 +398,30 @@ export type SlotDomains = {
 // when a threshold moves, and a throw would take the whole statusline away
 // (the error alone, no bar) at exactly that moment.
 //
-// [LAW:effects-at-boundaries] `onUnresolvable` is a capability the caller hands
-// in — the message belongs to this domain, the channel does not. `where` names
-// the path(s) the rule was written at, since a rule may live in the config's own
-// globals or in a preset's — the report must send the reader to the fragment
-// that holds it.
+// [LAW:effects-at-boundaries] The report is returned as data beside the
+// member — the message belongs to this domain, the channel does not. `where`
+// names the path(s) the rule was written at, since a rule may live in the
+// config's own globals or in a preset's — the report must send the reader to
+// the fragment that holds it.
 export function decideRuleResult<T>(
   domain: SlotDomain<T>,
   name: string,
   where: string,
-  onUnresolvable: (message: string) => void,
-): Decided<T> {
+): RuleResult<T> {
   const named = domain.named(name);
-  if (named !== null) return named;
-  onUnresolvable(ruleFloorMessage(where, domain, domain.miss(name)));
-  return domain.floor;
+  return named !== null
+    ? { decided: named, warning: null }
+    : {
+        decided: domain.floor,
+        warning: ruleFloorMessage(where, domain, domain.miss(name)),
+      };
+}
+
+// What a rule's result decided in its slot: the member, and the report of a
+// miss, or null for a member.
+export interface RuleResult<T> {
+  readonly decided: Decided<T>;
+  readonly warning: string | null;
 }
 
 // [LAW:one-source-of-truth] The one spelling of "this slot's rule could not be
