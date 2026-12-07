@@ -10,6 +10,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { daemonArgs, daemonCommand } from "../../../src/daemon/acquire";
+import { SHUTDOWN_BOUND_MS } from "../../../src/daemon/exit-backstop";
 import { systemSpawner } from "../../../src/proc/spawner";
 import { REPO } from "../repo.cjs";
 import type { ExitResult } from "./wire";
@@ -24,9 +25,12 @@ export type AcquireSlot = () => Promise<DaemonSlot>;
 
 // Enough of the end of a child's stderr to hold why it died.
 const STDERR_TAIL_BYTES = 4096;
-// Far past a daemon's graceful shutdown, which has its own backstop well under
-// a second, and short enough that a wedged one fails before a test's timeout.
-const STOP_BOUND_MS = 5_000;
+// Past the bound a daemon's own backstop holds its shutdown to, by the time a
+// signal takes to arrive and an exit to be reported, so the kill here never
+// races the daemon's, and short enough that a wedged one fails before a
+// test's timeout.
+const SIGNAL_AND_REPORT_MS = 1_000;
+const STOP_BOUND_MS = SHUTDOWN_BOUND_MS + SIGNAL_AND_REPORT_MS;
 
 // What process runs the daemon, given the env it runs with: the binary and its
 // whole argument vector.

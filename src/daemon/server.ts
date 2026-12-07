@@ -28,6 +28,7 @@ import { bakedDigest } from "./build-currency";
 import { DaemonLog } from "./log";
 import type { LogLevel } from "../utils/logger";
 import { runTeardown } from "../utils/teardown.js";
+import { endProcess } from "./exit-backstop.js";
 import type { Host, World } from "../host";
 import { thrownText, type ReportingClock } from "./task-throws.js";
 import {
@@ -470,33 +471,13 @@ function writeLeaseFile(sockPath: string): string | null {
 
 let shuttingDown = false;
 function shutdown(code: number): void {
-  if (shuttingDown) return;
+  // [LAW:no-silent-failure] The first shutdown goes on; a later one is said,
+  // so a signal sent to a close still running shows in the log as declined.
+  if (shuttingDown) {
+    serverLog("info", `shutdown(${code}) asked while a shutdown is under way`);
+    return;
+  }
   shuttingDown = true;
-  // [LAW:single-enforcer] Arm the SIGKILL backstop FIRST, before any cleanup.
-  // The 452-daemon incident: shut-down daemons logged "shutting down" but
-  // held the bound socket FD 42 minutes later — process.exit() reached the
-  // call site but never completed because some active handle kept libuv's
-  // event loop alive past exit's teardown. The prior shape had `.unref()`
-  // on the SIGKILL timer, so the timer itself did NOT keep the loop alive
-  // — leaving the loop's only remaining live handles to win the race.
-  //
-  // What this timer guarantees: as long as the event loop can still run
-  // (handles that won't drop, async cleanup that schedules but never
-  // completes — the realistic failure modes for the incident class), the
-  // setTimeout callback fires within 500ms and SIGKILL terminates the
-  // process from outside the loop's bookkeeping. Critically the timer is
-  // NOT unref'd, so it is itself an active handle that keeps the loop
-  // alive long enough for itself to fire.
-  //
-  // What this timer cannot do: rescue a truly synchronous thread block
-  // (a C++ binding that never returns to JS, an infinite sync loop). No
-  // JS timer can fire while the main thread is blocked; only an external
-  // signal recovers that case. The realistic 452-corpse mode was async-
-  // handle retention, not a synchronous block, so the backstop is
-  // load-bearing for the observed failure pattern.
-  daemonProcess().world.clock.after("exit backstop", 500, () =>
-    process.kill(process.pid, "SIGKILL"),
-  );
   // [LAW:no-silent-failure] Every exit comes through here, so what the
   // clock's tasks threw before a daemon could take it is said here, whichever
   // refusal it may have caused, and what they throw on the way out is logged
@@ -517,19 +498,32 @@ function shutdown(code: number): void {
   // process.exit; the stale path that remains is recovered by the
   // existing handleAddressInUse logic on the next daemon's startup
   // (probe → dead → unlink + rebind, ~50ms one-shot cost).
-  daemonProcess().world.clock.detach("daemon close", () => closeThenExit(code));
+  // [LAW:single-enforcer] The backstop is armed as the close starts, in the
+  // one way a daemon ends (exit-backstop.ts).
+  const { world, log } = daemonProcess();
+  world.clock.detach("daemon close", () =>
+    endProcess(
+      closeDaemon,
+      // The log writes every line still waiting as the process exits (log.ts),
+      // so the close's last lines land without a flush here.
+      () => process.exit(code),
+      {
+        clock: world.clock,
+        log,
+        kill: () => process.kill(process.pid, "SIGKILL"),
+      },
+    ),
+  );
 }
 
 // [LAW:no-ambient-temporal-coupling] The daemon's close awaits the renderer's
 // steps of its teardown, so every click ahead of the close lands before the
-// abort and the session state flushes last, whichever process the renderer runs in; the
-// exit follows the close, still inside the backstop armed above.
-async function closeThenExit(code: number): Promise<void> {
+// abort and the session state flushes last, whichever process the renderer
+// runs in.
+async function closeDaemon(): Promise<void> {
   // [LAW:no-silent-failure][LAW:dataflow-not-control-flow] Every step runs,
   // in order, and one that throws is said by name without skipping the rest:
-  // a close that failed still gives up the registry slot. A throw past the
-  // daemon's close is the clock's to report, which says it in daemon.log, and
-  // the backstop's SIGKILL ends a close that never settles.
+  // a close that failed still gives up the registry slot.
   await runTeardown(
     [
       ["finish admission", () => startup ?? undefined],
@@ -545,7 +539,4 @@ async function closeThenExit(code: number): Promise<void> {
     ],
     (_level, message) => serverLog("error", `shutdown ${message}`),
   );
-  // The log writes every line still waiting as the process exits (log.ts), so
-  // the death line lands without a flush here.
-  process.exit(code);
 }

@@ -301,8 +301,8 @@ type DaemonPhase =
 // How long the close waits for the renders still owed their judgment. A
 // client that reads its answer has it flushed at once, so a flush still going
 // is a client that stopped reading a frame its socket could not hold. The
-// wait gives that one up well inside the exit backstop (server.ts), whose
-// kill would cut the log's waiting lines with it.
+// wait gives that one up well inside the close's allowance (exit-backstop.ts),
+// whose kill would cut the log's waiting lines with it.
 export const RENDERS_JUDGED_WITHIN_MS = 100;
 
 export function createDaemon(inputs: DaemonInputs): PreparedDaemon {

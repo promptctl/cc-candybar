@@ -73,7 +73,13 @@ export function armParentWatchdog(deps: ParentWatchdogDeps): {
     `parent watchdog ${pid}`,
     deps.intervalMs ?? DEFAULT_POLL_INTERVAL_MS,
     () => {
-      if (!deps.probe.alive(pid)) deps.onOrphaned(`spawner pid ${pid} gone`);
+      // [LAW:single-enforcer] One request: once it has asked for the
+      // shutdown, the watch stops, as the ownership watch does, so a slow
+      // close is not asked again on every poll.
+      if (!deps.probe.alive(pid)) {
+        disarm();
+        deps.onOrphaned(`spawner pid ${pid} gone`);
+      }
     },
     { unref: true },
   );

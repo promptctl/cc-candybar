@@ -75,6 +75,18 @@ describe("armParentWatchdog", () => {
     expect(onOrphaned).toHaveBeenCalledWith(expect.stringContaining("4242"));
   });
 
+  test("a spawner gone is reported once, however long the shutdown takes", () => {
+    const onOrphaned = jest.fn();
+    armParentWatchdog({ clock: systemTimekeeper,
+      anchor: { kind: "anchored", pid: 4242 },
+      probe: { alive: () => false },
+      onOrphaned,
+      intervalMs: 100,
+    });
+    jest.advanceTimersByTime(10_000);
+    expect(onOrphaned).toHaveBeenCalledTimes(1);
+  });
+
   test("disarm stops further polling", () => {
     const onOrphaned = jest.fn();
     const handle = armParentWatchdog({ clock: systemTimekeeper,
