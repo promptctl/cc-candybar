@@ -39,12 +39,15 @@ describe("SessionState", () => {
 
   test("set/get round-trips a value", () => {
     const state = new SessionState();
+    state.take(ABC_123, null, null);
     state.set(ABC_123, "theme", "ocean");
     expect(state.get(ABC_123, "theme")).toBe("ocean");
   });
 
   test("different sessions are independent", () => {
     const state = new SessionState();
+    state.take(SESSION_A, null, null);
+    state.take(SESSION_B, null, null);
     state.set(SESSION_A, "theme", "ocean");
     state.set(SESSION_B, "theme", "ember");
     expect(state.get(SESSION_A, "theme")).toBe("ocean");
@@ -53,6 +56,7 @@ describe("SessionState", () => {
 
   test("clear removes a key", () => {
     const state = new SessionState();
+    state.take(ABC_123, null, null);
     state.set(ABC_123, "theme", "ocean");
     state.clear(ABC_123, "theme");
     expect(state.get(ABC_123, "theme")).toBeNull();
@@ -60,6 +64,7 @@ describe("SessionState", () => {
 
   test("multiple keys per session are independent", () => {
     const state = new SessionState();
+    state.take(ABC_123, null, null);
     state.set(ABC_123, "theme", "ocean");
     state.set(ABC_123, "style", "surface");
     expect(state.get(ABC_123, "theme")).toBe("ocean");
@@ -70,6 +75,9 @@ describe("SessionState", () => {
   // order they last moved, and hears it once.
   test("drain tells each session that moved, in the order it last moved", () => {
     const state = new SessionState();
+    state.take(A_2, null, null);
+    state.take(B, null, null);
+    state.take(C, null, null);
     state.set(A_2, "pick", "ocean");
     state.set(B, "pick", "ember");
     state.set(C, "pick", "forest");

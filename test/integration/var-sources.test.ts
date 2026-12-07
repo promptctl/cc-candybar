@@ -3157,6 +3157,7 @@ describe("SourceRegistry — state: read-through to SessionState", () => {
 
   function makeWithState() {
     const sessionState = new SessionState();
+    sessionState.take(S1, null, null);
     const store = new VariableStore(systemTimekeeper);
     const registry = registryOver(store, "", sessionState);
     // session.id is the conventional source for "which session am I in" —
@@ -3214,6 +3215,8 @@ describe("SourceRegistry — state: read-through to SessionState", () => {
 
   test("different sessionIds yield different state (no cross-session leakage)", () => {
     const { store, registry, sessionState } = makeWithState();
+    sessionState.take(A_ID, null, null);
+    sessionState.take(B_ID, null, null);
     sessionState.set(A_ID, "theme", "ocean");
     sessionState.set(B_ID, "theme", "ember");
     registry.declareState("theme", { key: "theme", read: (raw) => raw });

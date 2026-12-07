@@ -65,6 +65,7 @@ function renderPair(
     DEFAULT_DSL_CONFIG,
   );
   const sessionState = new SessionState();
+  sessionState.take(SESSION, null, null);
   sessionState.set(SESSION, "git-detail", detail);
   for (const [key, value] of Object.entries(session)) {
     sessionState.set(SESSION, key, value);

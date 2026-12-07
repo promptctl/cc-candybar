@@ -348,6 +348,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
       kind: "event" as const,
       ...readingsAt(clock),
       event,
+      released: [],
       handed,
     };
     const answer = await live.renderer.answer(input);

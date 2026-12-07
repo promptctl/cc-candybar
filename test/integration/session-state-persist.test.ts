@@ -14,6 +14,7 @@ import {
   SESSION_STATE_FILE,
   SessionFile,
   type SessionFileKind,
+  type ListedSessionFileStorage,
   type SessionFileStorage,
   type SessionPicks,
 } from "../../src/daemon/session-state-file";
@@ -86,7 +87,7 @@ describe("the session state's file", () => {
     );
     const state = new SessionState();
     for (const served of serves) {
-      const { stored } = stores.handOff(served)!;
+      const { stored } = stores.moved({ kind: "names", session: served }).handed[0]!;
       state.take(served, stored.picks, stored.config);
     }
     const turn = (write: (state: SessionState) => void): void => {
@@ -97,7 +98,7 @@ describe("the session state's file", () => {
     return { state, turn, stores, said };
   };
   // What the file reads as, as a load finds it.
-  const readOf = (session: SessionFileStorage<SessionPicks>) => {
+  const readOf = (session: ListedSessionFileStorage<SessionPicks>) => {
     const { sessions, found } = session.observe();
     if (found.kind === "refused") throw new Error(found.reason);
     return { sessions, dropped: found.kind === "read" ? found.dropped : [] };
@@ -373,7 +374,10 @@ describe("the session state's file", () => {
   it("the store drops no session for being many", async () => {
     const ss = new SessionState();
     const ids = Array.from({ length: 300 }, (_, n) => sessionIdOf(`s-${n}`));
-    for (const id of ids) ss.set(id, PICK, "x");
+    for (const id of ids) {
+      ss.take(id, null, null);
+      ss.set(id, PICK, "x");
+    }
     expect(ss.size()).toBe(300);
     expect(ss.get(ids[0]!, PICK)).toBe("x");
   });

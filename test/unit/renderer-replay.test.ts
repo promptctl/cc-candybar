@@ -23,7 +23,7 @@ async function recordedStats() {
   const built = mainRendererOf(settings);
   if (built.kind === "refused") throw new Error("fixture renderer refused construction");
   const input: EventInput = {
-    kind: "event", event: { kind: "stats" }, handed: [], at: 1 as Instant, tick: 0 as Tick,
+    kind: "event", event: { kind: "stats" }, released: [], handed: [], at: 1 as Instant, tick: 0 as Tick,
   };
   const output = await built.renderer.answer(input);
   return { kind: "turn", input, output } as const satisfies RecordingEntry;
@@ -145,7 +145,7 @@ test.each([
   if (built.kind === "refused") throw new Error("fixture renderer refused construction");
   const { renderer, ...result } = built;
   const stats = (handed: EventInput["handed"]): EventInput => ({
-    kind: "event", event: { kind: "stats" }, handed, at: 1 as Instant, tick: 0 as Tick,
+    kind: "event", event: { kind: "stats" }, released: [], handed, at: 1 as Instant, tick: 0 as Tick,
   });
   const handing = stats([handedOf(sessionIdOf("session-0"), { picks: { theme: "nord" } })]);
   const after = stats([]);

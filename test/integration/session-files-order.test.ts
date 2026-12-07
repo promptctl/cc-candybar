@@ -120,7 +120,7 @@ const handedOver = (
     { ...ephemeralProfile(), ...storage },
     { ...NOT_HEARD, reported: (reports) => loads.push(...reports) },
   );
-  const handed = serves.map((session) => stores.handOff(session)!);
+  const handed = serves.map((session) => stores.moved({ kind: "names", session }).handed[0]!);
   return { stores, handed, loads };
 };
 
@@ -258,9 +258,12 @@ describe("the settings history's file", () => {
       },
       serves,
     );
-    const history = new SettingsHistory(new SessionState());
-    for (const { session, stored } of handed)
+    const state = new SessionState();
+    const history = new SettingsHistory(state);
+    for (const { session, stored } of handed) {
+      state.take(session, stored.picks, stored.config);
       history.take(session, stored.history);
+    }
     const pick = (id: SessionId, theme: string): void => {
       const journal = history.begin(NO_LAYERS);
       journal.sessionState.set(id, "theme", theme);

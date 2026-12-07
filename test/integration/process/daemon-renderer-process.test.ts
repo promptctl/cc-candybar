@@ -173,7 +173,7 @@ test("a built renderer answers command and draw events on the same numbered stre
   const lines: HostLine[] = events.map((event, index) => ({
     kind: "input",
     n: index + 1,
-    input: { kind: "event", handed: [], at: 0 as Instant, tick: 0 as Tick, event },
+    input: { kind: "event", released: [], handed: [], at: 0 as Instant, tick: 0 as Tick, event },
   }));
   const child = bootChild(BOOT_LINE, ...lines);
   expect(child.status).toBe(0);
@@ -231,6 +231,7 @@ test("the same failed turn returns identical data from different worker paths", 
           n: 1,
           input: {
             kind: "event",
+            released: [],
             handed: [],
             at: 0 as Instant,
             tick: 0 as Tick,
@@ -323,6 +324,7 @@ test("the supervisor names the unanswered input when its built worker is killed"
     start: async () => {
       const answer = await link.renderer.answer({
         kind: "event",
+        released: [],
         handed: [],
         ...readings,
         event: { kind: "start", sessions: [], viewers: {}, configs: [] },
@@ -342,6 +344,7 @@ test("the supervisor names the unanswered input when its built worker is killed"
     const unanswered = expect(
       link.renderer.answer({
         kind: "event",
+        released: [],
         handed: [],
         ...readings,
         event: { kind: "retire", session },

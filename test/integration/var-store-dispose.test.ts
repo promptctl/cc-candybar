@@ -156,6 +156,7 @@ describe("VariableStore.dispose releases every computed's subscriptions", () => 
 
   it("keeps the pull-only cache while live: two reads with no change evaluate once", () => {
     const sessionState = new SessionState();
+    sessionState.take(SID, null, null);
     const store = new VariableStore(systemTimekeeper);
     let evaluations = 0;
     store.defineComputed("theme", "string", () => {

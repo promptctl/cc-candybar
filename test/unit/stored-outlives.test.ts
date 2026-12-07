@@ -71,6 +71,8 @@ test("a session holding only what this build reads nothing of takes no slot", ()
 // so an edit opened and closed leaves no key for the next load to drop.
 test("a session's picks reach the host without edit mode's own, and one holding only those is gone", () => {
   const state = new SessionState();
+  state.take(S1, null, null);
+  state.take(S2, null, null);
   state.set(S1, "theme", "nord");
   state.set(S1, EDIT_MODE_KEY, "closed");
   state.set(S1, "candybar.menu", "open");
@@ -97,7 +99,10 @@ test("a session's picks reach the host without edit mode's own, and one holding 
 });
 
 test("a history reaches the host without a placement draft's steps", () => {
-  const history = new SettingsHistory(new SessionState());
+  const store = new SessionState();
+  store.take(S1, null, null);
+  store.take(S2, null, null);
+  const history = new SettingsHistory(store);
   const draft = `${PLACEMENT_DRAFT_NS}default.clock.format`;
   const both = history.begin(NO_LAYERS);
   both.sessionState.set(S1, "theme", "nord");

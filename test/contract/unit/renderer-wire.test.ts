@@ -101,6 +101,7 @@ function linesOver(
 const command = (kind: "close-journal" | "close-views"): EventInput => ({
   kind: "event",
   event: { kind },
+  released: [],
   handed: [],
   at: 0 as Instant,
   tick: 0 as Tick,
@@ -177,6 +178,7 @@ test("both presentation paths carry the displayed event in their turn's answer",
   const answer = await transport.renderer.answer({
     kind: "event",
     event: { kind: "due" },
+    released: [],
     handed: [],
     at: 7 as Instant,
     tick: 0 as Tick,
@@ -407,6 +409,7 @@ describe("a session handed with an input", () => {
       n: 1,
       input: {
         kind: "event",
+        released: [],
         handed,
         at: 1,
         tick: 0,
@@ -457,6 +460,7 @@ test("a click's placement seed is refused when empty, since every such click wou
       n: 1,
       input: {
         kind: "event",
+        released: [],
         handed: [],
         at: 1,
         tick: 0,
@@ -521,6 +525,7 @@ test("a request as the checkpoint made it crosses to the renderer whole", () => 
       n: 1,
       input: {
         kind: "event",
+        released: [],
         handed: [],
         at: 1,
         tick: 0,
@@ -568,6 +573,7 @@ test("the hook's sections cross as Claude Code sent them, and the renderer that 
         n: 1,
         input: {
           kind: "event",
+          released: [],
           handed: [],
           at: 1,
           tick: 0,

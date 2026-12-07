@@ -14,6 +14,7 @@ import { linkUrls } from "../helpers/frame";
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 
 import { SessionState } from "../../src/renderer/session-state";
+import { handedIn } from "../helpers/stored-state";
 import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { registerDslConfig } from "../../src/dsl/render";
@@ -74,6 +75,7 @@ interface Frame {
 // A renderer over one load of `cfg`, as a render cache entry's frames are
 // drawn until it reloads.
 function renderer(cfg: ValidatedConfig, session = new SessionState()) {
+  handedIn(session, S_ID);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
   const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp" });

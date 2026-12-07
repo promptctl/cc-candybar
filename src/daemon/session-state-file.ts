@@ -27,8 +27,6 @@ export type { SessionPicks } from "../renderer-interface/stored-state";
 export interface SessionFileStorage<V> {
   // Where it is kept, as the bar names it.
   readonly file: string;
-  // Every session's file, read.
-  observe(): Loaded<V>;
   // [LAW:one-source-of-truth] One session as it stands: a write still on its
   // way is what it holds, ahead of its file.
   read(session: SessionId): SessionRead<V>;
@@ -46,12 +44,20 @@ export interface SessionFileStorage<V> {
   flush(): Promise<void>;
 }
 
+// [LAW:locality-or-seam] A store whose holder reads every session at once
+// (the session book). A store read one session at a time, as a hand-off
+// reads, has no such read to call.
+export interface ListedSessionFileStorage<V> extends SessionFileStorage<V> {
+  // Every session's file, read.
+  observe(): Loaded<V>;
+}
+
 const NOTHING_READ = { value: null, dropped: [] } as const;
 
 // [LAW:dataflow-not-control-flow] Kept nowhere: what is put is held while the
 // daemon runs and nothing outlives it, so a daemon that keeps no files (the
 // page) runs the same path.
-export const ephemeralSessionFile = <V>(): SessionFileStorage<V> => {
+export const ephemeralSessionFile = <V>(): ListedSessionFileStorage<V> => {
   const held = new Map<SessionId, V>();
   return {
     file: "(kept nowhere)",
@@ -97,7 +103,7 @@ export const SESSION_STATE_FILE: SessionFileKind<SessionPicks> = {
 // [LAW:single-enforcer] The debounce and the ordering of every per-session
 // file written behind. Its owner puts every change; this coalesces the
 // bursty 22-session × 1 Hz write load into at most one write per window.
-export class SessionFile<V> implements SessionFileStorage<V> {
+export class SessionFile<V> implements ListedSessionFileStorage<V> {
   readonly file: string;
   // What clears the debounce timer while one is armed.
   private clearTimer: (() => void) | null = null;
@@ -290,7 +296,7 @@ export function sessionFileAtOnce<V>(
   name: string,
   disk: SessionDisk<V>,
   logger: DaemonLogger,
-): SessionFileStorage<V> {
+): ListedSessionFileStorage<V> {
   const landings = new Landings();
   const pending = new Map<SessionId, Planned<V>>();
   disk.evicted((session) => pending.delete(session));
@@ -299,8 +305,13 @@ export function sessionFileAtOnce<V>(
     const planned = new Map(pending);
     let landed: Landed = LANDED;
     try {
-      disk.writeNow(planned);
+      const wrote = disk.writeNow(planned);
       landedFrom(pending, planned);
+      // [LAW:nothing-unseen] Said as every store's write that writes is.
+      logger(
+        "info",
+        `${name} saved ${savedText(wrote)} sessions=${planned.size}`,
+      );
     } catch (e) {
       const error = asError(e);
       logger("warn", `${name} save failed: ${error.message}`);

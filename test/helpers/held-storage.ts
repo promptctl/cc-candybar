@@ -1,6 +1,6 @@
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import type { StoreHearing } from "../../src/daemon/profile-stores";
-import type { SessionFileStorage } from "../../src/daemon/session-state-file";
+import type { ListedSessionFileStorage } from "../../src/daemon/session-state-file";
 import {
   Landings,
   type Dropped,
@@ -42,7 +42,7 @@ export function heldStorage<V>(
   let flushes = 0;
   const landings = new Landings();
   const evictions: Array<(session: SessionId) => void> = [];
-  const storage: SessionFileStorage<V> = {
+  const storage: ListedSessionFileStorage<V> = {
     file,
     observe: () =>
       read.kind === "ok"

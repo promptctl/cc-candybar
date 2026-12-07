@@ -65,8 +65,7 @@ export const NOTHING_STORED = {
 // (the rig's renderer reads none), and its writes go nowhere.
 export const NO_STORES: SlotStores = {
   take: () => {},
-  handOff: () => null,
-  started: () => [],
+  moved: () => ({ released: [], handed: [] }),
   released: () => {},
 };
 

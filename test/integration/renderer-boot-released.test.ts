@@ -39,6 +39,7 @@ async function built() {
     kind: "event",
     ...READ,
     event: { kind: "due" },
+    released: [],
     handed: [
       handedOf(SESSION, {
         picks: { "menus.example": "open" },

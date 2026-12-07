@@ -20,6 +20,7 @@ const turn = (state: SessionState) => [
 
 test("a setting picked is written to the session's config layer, and what else it holds beside it", () => {
   const state = new SessionState();
+  state.take(S1, null, null);
   state.setBatch(S1, [
     { key: "theme", value: "nord" },
     { key: MENU, value: "open" },
@@ -57,6 +58,7 @@ test("a setting picked is written to the session's config layer, and what else i
 
 test("what the layer's file says replaces the session's settings, and nothing else it holds", () => {
   const state = new SessionState();
+  state.take(S1, null, null);
   state.setBatch(S1, [
     { key: "theme", value: "nord" },
     { key: "padding", value: "2" },
@@ -87,6 +89,7 @@ test("what the layer's file says replaces the session's settings, and nothing el
 
 test("a layer that cannot be read picks nothing, says so, and refuses a setting aloud", () => {
   const state = new SessionState();
+  state.take(S1, null, null);
   state.setBatch(S1, [
     { key: "theme", value: "nord" },
     { key: MENU, value: "open" },
@@ -123,6 +126,7 @@ test("a layer that cannot be read picks nothing, says so, and refuses a setting 
 
 test("a pick that is no value of its setting is refused aloud, and nothing holds it", () => {
   const state = new SessionState();
+  state.take(S1, null, null);
   expect(() => state.set(S1, "padding", "wide")).toThrow(
     /"wide" is no value a session's config holds for padding/,
   );
@@ -190,6 +194,7 @@ test("settings kept among a session's picks, with no layer yet, are written to o
 
 test("a session the host lets go of is held no longer, and nothing is written back of it", () => {
   const state = new SessionState();
+  state.take(S1, null, null);
   state.setBatch(S1, [
     { key: "theme", value: "nord" },
     { key: MENU, value: "open" },
@@ -203,6 +208,7 @@ test("a session the host lets go of is held no longer, and nothing is written ba
   expect(state.size()).toBe(0);
   expect(turn(state)).toEqual([]);
   // A write it owed the host when the release came is owed no longer.
+  state.take(S1, null, null);
   state.set(S1, "theme", "dracula");
   state.release(S1);
   expect(turn(state)).toEqual([]);
@@ -215,6 +221,7 @@ test("a session the host lets go of is held no longer, and nothing is written ba
 // handed in again is what its files hold, whatever was held of it.
 test("a session handed in again holds what its files hold", () => {
   const state = new SessionState();
+  state.take(S1, null, null);
   state.set(S1, MENU, "open");
   turn(state);
   state.take(S1, picksOf({ [MENU]: "shut" }), null);
@@ -228,7 +235,10 @@ test("a session handed in again holds what its files hold", () => {
 test("the store drops no session for being many, so no layer is removed for one", () => {
   const state = new SessionState();
   const ids = Array.from({ length: 300 }, (_, n) => sessionIdOf(`many-${n}`));
-  for (const id of ids) state.set(id, "theme", "nord");
+  for (const id of ids) {
+    state.take(id, null, null);
+    state.set(id, "theme", "nord");
+  }
   expect(state.size()).toBe(300);
   expect(state.get(ids[0]!, "theme")).toBe("nord");
   expect(
@@ -240,6 +250,7 @@ test("the store drops no session for being many, so no layer is removed for one"
 
 test("the last setting cleared leaves its session holding nothing, its layer's file gone, and its readers told", () => {
   const state = new SessionState();
+  state.take(S1, null, null);
   state.set(S1, "theme", "nord");
   turn(state);
   const before = state.revision(S1);
@@ -258,4 +269,18 @@ test("the last setting cleared leaves its session holding nothing, its layer's f
       was: layer(`    palette: "nord",\n`),
     },
   ]);
+});
+
+// [LAW:types-are-the-program] A session is held only as the host hands it
+// in, so a write to one it never handed has nothing to write into: the click
+// that made it fails aloud, and no bar draws a pick no file holds.
+test("a write to a session the host never handed throws, and nothing holds it", () => {
+  const state = new SessionState();
+  expect(() => state.set(S1, MENU, "open")).toThrow(
+    'session "s1" was not handed to this renderer, so nothing of it is written',
+  );
+  expect(() => state.clear(S1, MENU)).toThrow(/was not handed/);
+  expect(state.get(S1, MENU)).toBeNull();
+  expect(state.size()).toBe(0);
+  expect(turn(state)).toEqual([]);
 });

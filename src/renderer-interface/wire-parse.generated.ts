@@ -483,6 +483,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "regex",
   "region",
   "relation",
+  "released",
   "removeSegment",
   "renderCache",
   "renderer",
@@ -637,7 +638,7 @@ const C4 = new Set(["locale", "timeZone", "integers"]);
 const C5 = new Set(["digits", "positive", "negative"]);
 const C6 = new Set(["kind", "n", "input"]);
 const C7 = w.literal("input");
-const C8 = new Set(["kind", "event", "handed", "at", "tick"]);
+const C8 = new Set(["kind", "event", "released", "handed", "at", "tick"]);
 const C9 = w.literal("event");
 const C10 = new Set(["kind"]);
 const C11 = w.literal("stats");
@@ -3352,6 +3353,7 @@ function read_EventInput(v: unknown): EventInput {
   return {
     kind: w.field(o, "kind", C9),
     event: w.field(o, "event", read_Event),
+    released: w.field(o, "released", read_readonly_SessionId),
     handed: w.field(o, "handed", read_readonly_HandedSession),
     at: w.field(o, "at", read_Instant),
     tick: w.field(o, "tick", read_Tick),

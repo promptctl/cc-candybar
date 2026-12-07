@@ -207,6 +207,7 @@ async function readRenderer(
 const pin: EventInput = {
   kind: "event",
   event: { kind: "close-journal" },
+  released: [],
   handed: [],
   at: 0 as Instant,
   tick: 0 as Tick,

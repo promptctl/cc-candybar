@@ -108,7 +108,6 @@ test("a drop of a session never held makes no directory", () => {
   const state = dirs.file(SESSION_STATE_FILE);
   now(state, new Map([[S("s1"), null]]));
   expect(fs.existsSync(sessions)).toBe(false);
-  expect(dirs.holds(S("s1"))).toBe(false);
 });
 
 test("a store that leaves a session removes its own file and nothing else", () => {
@@ -303,7 +302,6 @@ test("a directory the bound could not remove is still the session's, and the log
   now(state, held);
   expect(gone).toEqual([]);
   expect(listed()).toEqual(["new", "old"]);
-  expect(dirs.holds(S("old"))).toBe(true);
   const said = [
     expect.stringMatching(
       /could not be removed, so .*sessions holds more than its bound of 1: .*old: EACCES: rm/,
@@ -397,7 +395,6 @@ test("a directory removed while a write to it waited is not made again, and the 
   const state = dirs.file(SESSION_STATE_FILE, publish);
   await behind(state, new Map([[S("s1"), pick("a")]]));
   expect(listed()).toEqual(["other"]);
-  expect(dirs.holds(S("s1"))).toBe(false);
   expect(logged).toEqual([expect.stringMatching(/removed past the bound/)]);
 });
 
@@ -441,7 +438,6 @@ test("a session removed while its write waited out the debounce is not written a
   arrive(dirs, S("other"));
   await file.flush();
   expect(listed()).toEqual(["other"]);
-  expect(dirs.holds(S("s1"))).toBe(false);
 });
 
 // [LAW:single-enforcer] A write decided while a session was held writes into
@@ -470,7 +466,6 @@ test("a session removed between two steps of a running write is not written", as
     ]),
   );
   expect(listed()).toEqual(["first", "third"]);
-  expect(dirs.holds(S("second"))).toBe(false);
 });
 
 // A session held again by a later request is another holding: a write decided
@@ -511,7 +506,6 @@ test("a refused write retried after its session was removed does not make the di
   refuse = false;
   await history.flush();
   expect(listed()).toEqual(["other"]);
-  expect(dirs.holds(S("s1"))).toBe(false);
 });
 
 // The bytes of a write land after the bound took its session and a later

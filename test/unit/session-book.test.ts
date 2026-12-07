@@ -15,7 +15,7 @@ import { tmuxEnvOf } from "../../src/tmux-hint";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { SESSION_BOOK_FILE, SessionBook } from "../../src/daemon/session-book";
-import type { SessionFileStorage } from "../../src/daemon/session-state-file";
+import type { ListedSessionFileStorage } from "../../src/daemon/session-state-file";
 import { heldStorage } from "../helpers/held-storage";
 import type {
   CheckedRenderRequest,
@@ -64,11 +64,11 @@ const durable = (dir: string): DurableContext => ({
 const storage = (held: ReadonlyMap<SessionId, DurableContext> = new Map()) =>
   heldStorage<DurableContext>({ kind: "ok", sessions: held });
 
-const bookOver = (kept: SessionFileStorage<DurableContext>): SessionBook =>
+const bookOver = (kept: ListedSessionFileStorage<DurableContext>): SessionBook =>
   new SessionBook(kept, () => {});
 
 // A book over `kept`, loaded as the daemon serves.
-function loaded(kept: SessionFileStorage<DurableContext>): SessionBook {
+function loaded(kept: ListedSessionFileStorage<DurableContext>): SessionBook {
   const book = bookOver(kept);
   book.load();
   return book;

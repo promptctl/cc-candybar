@@ -84,6 +84,7 @@ describe("a placement whose segment changes under a kept id", () => {
 
   test("reads none of the old segment's draft of a setting the new one names alike", () => {
     const state = new SessionState();
+    state.take(S1, null, null);
     const identity = (segment: string) => ({
       preset: "default",
       id: "x",

@@ -22,7 +22,7 @@ import {
   type SessionEnvironment,
 } from "./foundations/session-env.js";
 import { originOfRecord, originRecord } from "./foundations/render-origin.js";
-import type { SessionFileStorage } from "./session-state-file.js";
+import type { ListedSessionFileStorage } from "./session-state-file.js";
 import {
   kept,
   type SessionFileKind,
@@ -92,7 +92,7 @@ export class SessionBook {
   >();
 
   constructor(
-    storage: SessionFileStorage<DurableContext>,
+    storage: ListedSessionFileStorage<DurableContext>,
     told: (standing: StoreStanding) => void,
   ) {
     this.book = new HeldFile("Session book", storage, told, sameDurable);

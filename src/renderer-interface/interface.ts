@@ -54,7 +54,7 @@ import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 
 // [LAW:one-source-of-truth] Every renderer starts from locations the host
 // resolved. It holds no session's stored state until an input hands it one
-// (`EventInput.handed`).
+// (`EventInput`).
 // [LAW:no-silent-failure] It grows by fields, and so do its locations and its
 // region: a renderer of another build starts from the ones it has and says
 // which it has none of.
@@ -121,14 +121,61 @@ export function timed(
 // [LAW:effects-at-boundaries] Every input carries the host's two readings,
 // made as its slot in the mailbox comes (`Readings`): the renderer reads no
 // clock.
-// [LAW:one-source-of-truth] It carries the stored state of each session it
-// hands the renderer, read as its slot came up: the session its event names
-// when the renderer does not hold it, and every session a `start` opens. The
-// renderer takes them before its turn does anything else.
+// [LAW:one-source-of-truth] It says how it moves the sessions the renderer
+// holds (`holdingMoveOf`): each it lets go of, and the stored state of each
+// it hands in, read as its slot came up. The host's ledger moves by the same
+// two lists as it stamps them, and the renderer moves by them before its turn
+// does anything else, so the two hold one set of sessions.
 export interface EventInput extends Readings {
   readonly kind: "event";
   readonly event: Event;
+  readonly released: readonly SessionId[];
   readonly handed: readonly HandedSession[];
+}
+
+// [LAW:types-are-the-program] How an input moves the sessions a renderer
+// holds: a start opens a new holding of exactly its sessions; an input that
+// ends a session lets go of it; any other hands in the session it names when
+// the renderer does not hold it, and names none when its session must not be
+// handed for it.
+export type HoldingMove =
+  | { readonly kind: "restart"; readonly sessions: readonly SessionId[] }
+  | { readonly kind: "ends"; readonly session: SessionId }
+  | { readonly kind: "names"; readonly session: SessionId | null };
+
+// [LAW:dataflow-not-control-flow] The one projection of an input's kind onto
+// its move, exhaustive, so a new kind fails to compile until it says which.
+export function holdingMoveOf(event: Event): HoldingMove {
+  switch (event.kind) {
+    case "start":
+      return {
+        kind: "restart",
+        sessions: event.sessions.map(
+          ({ context }) => context.hookData.session_id,
+        ),
+      };
+    case "retire":
+    case "session-removed":
+      return { kind: "ends", session: event.session };
+    // A layer heard for a session the renderer let go of is moot: the next
+    // hand-off reads the file as it then stands. Handing the session for it
+    // would apply the heard text over that read.
+    case "session-config":
+      return { kind: "names", session: null };
+    case "context":
+    case "request":
+    case "world-state":
+    case "click":
+    case "effect-done":
+    case "stats":
+    case "debug":
+    case "close-journal":
+    case "close-views":
+    case "config":
+    case "viewers":
+    case "due":
+      return { kind: "names", session: sessionOfEvent(event) };
+  }
 }
 
 // [LAW:one-source-of-truth] The same event session is held while the turn

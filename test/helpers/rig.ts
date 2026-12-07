@@ -24,6 +24,7 @@ import {
   resolveOptionDomain,
 } from "../../src/config/option-domain";
 import { SessionState } from "../../src/renderer/session-state";
+import { handedIn } from "./stored-state";
 import {
   compileDslConfig,
   registerCompiled,
@@ -218,6 +219,8 @@ export function buildRig(init: RigInit = {}): Rig {
   );
   const drawn = (init.narrow ?? ((whole) => whole))(config);
   const sessionState = init.sessionState ?? new SessionState();
+  // The session the rig draws is served, so its renderer was handed it.
+  handedIn(sessionState, sessionId);
   const store = new VariableStore(systemTimekeeper);
   const ctx = testVerbContext(sessionState, init.history, config, init.host);
   // A fixture can set up a disclosure directly. Use the production view

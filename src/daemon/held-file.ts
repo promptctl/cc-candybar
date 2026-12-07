@@ -5,7 +5,10 @@
 // (src/daemon/profile-stores.ts).
 
 import type { SessionId } from "./foundations/session-id.js";
-import { toldStanding, type SessionFileStorage } from "./session-state-file.js";
+import {
+  toldStanding,
+  type ListedSessionFileStorage,
+} from "./session-state-file.js";
 import type {
   Found,
   StoreReport,
@@ -38,7 +41,7 @@ export class HeldFile<V> {
   constructor(
     // The store, as the bar names it.
     private readonly store: string,
-    private readonly storage: SessionFileStorage<V>,
+    private readonly storage: ListedSessionFileStorage<V>,
     // [LAW:no-silent-failure] Told after every write the storage makes: why
     // the file is behind what is held, or that it is not. The one way a
     // failed write behind reaches the bar.

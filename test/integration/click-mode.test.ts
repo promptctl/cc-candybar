@@ -71,6 +71,7 @@ interface Held {
 function draw(held: Held, surface = "left"): readonly Run[] {
   const cfg = parseAndValidate("<user>", CONFIG, ALLOWED, DEFAULT_DSL_CONFIG);
   const sessionState = new SessionState();
+  sessionState.take(S1, null, null);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp/proj" });

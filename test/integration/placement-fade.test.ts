@@ -17,6 +17,7 @@ import {
 } from "@promptctl/rich-js";
 
 import { SessionState } from "../../src/renderer/session-state";
+import { handedIn } from "../helpers/stored-state";
 import { SettingsHistory } from "../../src/renderer/settings-history";
 import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
@@ -88,6 +89,7 @@ function renderer(
   session = new SessionState(),
   compiled: CompiledConfig = compileDslConfig(compileInputOf(cfg, SAMPLE_REGION)),
 ) {
+  handedIn(session, SID_S);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
   declareDslVariables(cfg, registry, "/tmp", EVERY_SCOPE);
@@ -460,10 +462,11 @@ describe("a render that throws leaves the last drawn frame to compare against", 
 describe("a session's state revision moves with every change to it, whoever writes it", () => {
   test("a write of a value it did not hold moves it; one it held does not", () => {
     const state = new SessionState();
-    expect(state.revision(SID_S)).toBe(0);
+    state.take(SID_S, null, null);
+    const taken = state.revision(SID_S);
     state.set(SID_S, "theme", "nord");
     const set = state.revision(SID_S);
-    expect(set).toBeGreaterThan(0);
+    expect(set).toBeGreaterThan(taken);
     state.set(SID_S, "theme", "nord");
     state.setBatch(SID_S, [{ key: "theme", value: "nord" }]);
     expect(state.revision(SID_S)).toBe(set);
@@ -476,6 +479,7 @@ describe("a session's state revision moves with every change to it, whoever writ
 
   test("a clear of a key it held moves it; of one it did not, does not", () => {
     const state = new SessionState();
+    state.take(SID_S, null, null);
     state.set(SID_S, "theme", "nord");
     state.set(SID_S, "style", "dim");
     const before = state.revision(SID_S);
@@ -487,6 +491,8 @@ describe("a session's state revision moves with every change to it, whoever writ
 
   test("another session's write leaves it alone, and an emptied session never repeats a revision", () => {
     const state = new SessionState();
+    state.take(SID_S, null, null);
+    state.take(T, null, null);
     state.set(SID_S, "theme", "nord");
     const mine = state.revision(SID_S);
     state.set(T, "theme", "nord");
@@ -500,6 +506,7 @@ describe("a session's state revision moves with every change to it, whoever writ
 
   test("the settings history's undo moves it, though it writes past the click's journal", () => {
     const state = new SessionState();
+    state.take(SID_S, null, null);
     const history = new SettingsHistory(state);
     const journal = history.begin(NO_LAYERS);
     journal.sessionState.set(SID_S, "theme", "nord");

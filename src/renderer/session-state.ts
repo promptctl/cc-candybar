@@ -100,14 +100,6 @@ interface Session {
   readonly lost: readonly string[];
 }
 
-// A session nothing is held of yet.
-const fresh = (): Session => ({
-  values: new Map<string, string>(),
-  revision: 0,
-  config: NO_SESSION_CONFIG,
-  lost: [],
-});
-
 const isSetting = (key: string): boolean => settingFieldOf(key) !== undefined;
 
 const pickOf = (session: Session | undefined, key: string): string | null =>
@@ -238,9 +230,8 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     sessionId: SessionId,
     pairs: ReadonlyArray<{ key: string; value: string }>,
   ): void {
-    const held = this.sessions.get(sessionId);
-    if (!pairs.some(({ key, value }) => pickOf(held, key) !== value)) return;
-    const session = held ?? fresh();
+    const session = this.handed(sessionId);
+    if (!pairs.some(({ key, value }) => pickOf(session, key) !== value)) return;
     const layer = this.layerWith(
       session,
       pairs.filter(({ key }) => isSetting(key)),
@@ -255,8 +246,8 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   }
 
   clear(sessionId: SessionId, key: string): void {
-    const session = this.sessions.get(sessionId);
-    if (session === undefined || pickOf(session, key) === null) return;
+    const session = this.handed(sessionId);
+    if (pickOf(session, key) === null) return;
     runInAction(() => {
       session.values.delete(key);
       const settings = new Map(picksOf(session.config));
@@ -303,6 +294,19 @@ export class SessionState implements SessionStateReader, SessionStateRW {
       this.sessions.delete(sessionId);
       this.atom.reportChanged();
     });
+  }
+
+  // [LAW:types-are-the-program] A session is held here only as the host
+  // handed it in, from its files: a write to one it never handed has nothing
+  // to write into, and throws, so its click says so and no bar draws a pick
+  // no file holds.
+  private handed(sessionId: SessionId): Session {
+    const session = this.sessions.get(sessionId);
+    if (session === undefined)
+      throw new Error(
+        `session ${JSON.stringify(sessionId)} was not handed to this renderer, so nothing of it is written`,
+      );
+    return session;
   }
 
   // [LAW:no-silent-failure] What of a session's config layer this build does

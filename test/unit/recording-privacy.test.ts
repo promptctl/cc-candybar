@@ -167,6 +167,7 @@ function snapshot(text: string): ConfigSnapshot {
 const input = (event: Event): EventInput => ({
   kind: "event",
   event,
+  released: [],
   handed: [],
   at: AT,
   tick: 0 as Tick,
@@ -179,6 +180,7 @@ const handedProblem = (
 ): string | null =>
   recordingInputProblem({
     ...input({ kind: "due" }),
+    released: [],
     handed: Object.entries(sessions).map(([session, stated]) =>
       handedOf(sessionIdOf(session), stated),
     ),

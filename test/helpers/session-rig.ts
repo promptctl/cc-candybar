@@ -174,6 +174,8 @@ export function sessionRig(
 ) {
   const providers = withTranscriptLanes({ ...fixedOwners(log, owners.ledger), ...owners });
   const sessionState = new SessionState();
+  // The rig serves its one session, as a hand-off would.
+  sessionState.take(SESSION, null, null);
   const served = collected(
     { owners: providers as never, daemon, log },
     cleanups,

@@ -1,7 +1,7 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
 import { SessionBook } from "./session-book.js";
-import type { SessionFileStorage } from "./session-state-file.js";
+import type { ListedSessionFileStorage } from "./session-state-file.js";
 import type { DurableContext } from "../renderer-interface/request-context.js";
 import { Runs } from "./runs.js";
 import { locations, type DaemonPaths } from "./paths";
@@ -177,7 +177,7 @@ export interface DaemonAdapters {
   // host's own, whichever renderer it runs.
   readonly sessionBook: (
     log: DaemonLogger,
-  ) => SessionFileStorage<DurableContext>;
+  ) => ListedSessionFileStorage<DurableContext>;
   readonly claudeInput: (launcher: ContextualLauncher) => ClaudeInputEdge;
   readonly nativeWindowSupported: boolean;
   readonly barPaneEdge: (launcher: Launcher) => BarPaneEdge;
@@ -1298,8 +1298,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     sourceDigest: bundle.digest,
     sessionBook,
     continuity: new SessionContinuity(inputs.claudeProcessStart),
+    // [LAW:locality-or-seam] The source's files are in the profile of the
+    // renderer that served it, whichever the new session is routed to.
     continueSession: (name, from, to) =>
-      (renderers.get(name) ?? primary).stores.continued(from, to),
+      (renderers.get(name) ?? primary).stores.continued(
+        (renderers.get(nameOf(from)) ?? primary).stores,
+        from,
+        to,
+      ),
     stats,
     linkSigner,
     publishFrame,

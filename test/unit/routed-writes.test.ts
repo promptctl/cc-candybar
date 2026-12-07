@@ -39,6 +39,7 @@ function draftOver(store: SessionState): {
 describe("with an edit open", () => {
   test("every write goes into the edit, and the store is untouched", () => {
     const store = new SessionState();
+    store.take(S1, null, null);
     const { draft, held } = draftOver(store);
     const routed = routedWrites(store, () => draft, heldAside());
     routed.setBatch(S1, [
@@ -59,6 +60,7 @@ describe("with an edit open", () => {
 
   test("the bar's record of a failed click is the store's, so cancelling the edit does not erase it", () => {
     const store = new SessionState();
+    store.take(S1, null, null);
     const { draft, held } = draftOver(store);
     const routed = routedWrites(store, () => draft, heldAside());
     routed.set(S1, CLICK_ERROR_KEY, "{}");
@@ -71,6 +73,7 @@ describe("with an edit open", () => {
 describe("with none open", () => {
   test("edit mode's keys are held aside and read back from there, and the rest reach the store", () => {
     const store = new SessionState();
+    store.take(S1, null, null);
     const aside = heldAside();
     const routed = routedWrites(store, () => null, aside);
     routed.setBatch(S1, [
@@ -87,6 +90,7 @@ describe("with none open", () => {
 
   test("a batch lands as written: the last write to a key wins", () => {
     const store = new SessionState();
+    store.take(S1, null, null);
     const routed = routedWrites(store, () => null, heldAside());
     routed.write(S1, [
       { key: SETTING, value: "x" },
@@ -102,6 +106,7 @@ describe("with none open", () => {
 
   test("a clear reaches the store", () => {
     const store = new SessionState();
+    store.take(S1, null, null);
     store.set(S1, SETTING, "x");
     routedWrites(store, () => null, heldAside()).clear(S1, SETTING);
     expect(store.get(S1, SETTING)).toBeNull();

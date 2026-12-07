@@ -64,6 +64,8 @@ import type { VerbContext } from "../../src/renderer/verbs";
 import type { SessionStateRW } from "../../src/renderer-interface/session-state";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import { SettingsHistory } from "../../src/renderer/settings-history";
+import { SessionState } from "../../src/renderer/session-state";
+import { handedIn } from "./stored-state";
 import type { DslConfig } from "../../src/config/dsl-types";
 import type { ActionDecl } from "../../src/config/action";
 import { instantOf } from "../../src/utils/instant";
@@ -75,6 +77,9 @@ import { NO_CONFIGS } from "./renderers";
 // beside the rig's session state, which a click reads its own session's from
 // as the host's does (src/daemon/session-book.ts).
 const BOOKS = new WeakMap<SessionStateRW, Map<SessionId, SessionContext>>();
+// The store under each verb context's view, so a click hands its session in
+// as the host's slot does with the click's input.
+const STORES = new WeakMap<SessionStateRW, SessionState>();
 
 const bookOf = (
   sessionState: SessionStateRW,
@@ -100,6 +105,8 @@ export function recordRender(
     readonly claudeConfigDir?: string;
   } = {},
 ): void {
+  // The render handed the session to its renderer, as its context does.
+  if (sessionState instanceof SessionState) handedIn(sessionState, sessionId);
   bookOf(sessionState).set(sessionId, {
     session: sessionId,
     durable: {
@@ -115,6 +122,8 @@ export function hearRender(
   sessionState: SessionStateRW,
   req: CheckedRenderRequest,
 ): void {
+  if (sessionState instanceof SessionState)
+    handedIn(sessionState, req.hookData.session_id);
   bookOf(sessionState).set(req.hookData.session_id, heardContextOf(req));
 }
 
@@ -290,6 +299,7 @@ export function testVerbContext(
   const sessionState = edits.view;
   // One host book, whichever face of the store a caller holds.
   BOOKS.set(sessionState, bookOf(store));
+  if (store instanceof SessionState) STORES.set(sessionState, store);
   const history = historyOver(store);
   let minted = 0;
   const mint = (): EffectId => ++minted as EffectId;
@@ -396,6 +406,9 @@ export const CLICK_VERBS: ReadonlyMap<string, (value: string, ctx: VerbContext) 
 export function clickVerb(verb: string, value: string, ctx: VerbContext): ClickAdmission {
   const admission = admitClick(verb, value, TEST_SIGNER);
   const { click } = admission;
+  const store = STORES.get(ctx.sessionState);
+  if (click.scope === "session" && store !== undefined)
+    handedIn(store, click.session);
   runClick(click, {
     ...ctx,
     context: click.scope === "session" ? bookedContext(ctx.sessionState, click.session) : null,

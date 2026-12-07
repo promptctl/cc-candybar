@@ -66,6 +66,7 @@ function rig(
     }),
   );
   const state = new SessionState();
+  state.take(SESSION, null, null);
   const history = new SettingsHistory(state);
   const cache = new (class extends RenderCache {
     override subscriptions() {
@@ -301,6 +302,7 @@ test("a nested input refusal preserves the active turn's clock and diagnostics",
       fixture.renderer.answer({
         ...readings,
         kind: "event",
+        released: [],
         handed: [],
         event: { kind: "due" },
       }),

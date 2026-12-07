@@ -28,8 +28,13 @@ export type Continuity =
     };
 
 // [LAW:types-are-the-program] What became of a new session continuing
-// another: the source's files copied, or why nothing was.
-export type Continued = "copied" | "source-not-held" | "not-new";
+// another: the source's files copied, or why nothing was. A source file that
+// could not be read stands on every bar by its name.
+export type Continued =
+  | "copied"
+  | "source-not-held"
+  | "source-unreadable"
+  | "not-new";
 
 // [LAW:nothing-unseen] What the log says of a new session: what tied it, or
 // which fact was missing.

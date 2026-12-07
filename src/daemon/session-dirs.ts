@@ -163,11 +163,6 @@ export class SessionDirs {
     return true;
   }
 
-  // Whether the bound counts a directory for the session.
-  holds(session: SessionId): boolean {
-    return this.made.has(session);
-  }
-
   evicted(listener: (session: SessionId) => void): void {
     this.listeners.push(listener);
   }

@@ -25,6 +25,7 @@ import {
   type PathsWatch,
 } from "./foundations/watch-targets.js";
 import type { SessionDirs } from "./session-dirs.js";
+import type { Standing } from "./profile-stores.js";
 
 const STORE = "Session config";
 
@@ -89,6 +90,9 @@ export function sessionConfigFiles(dirs: SessionDirs): SessionConfigStorage {
 
 type ConfigPut = Extract<StoreWrite, { readonly store: "session-config" }>;
 
+// What a copy of one store's file came to.
+export type Copied = "copied" | "absent" | "failed";
+
 // [LAW:one-source-of-truth] A layer's text as a digest, so the host tells the
 // renderer's text from the file's without keeping a second copy of it.
 const digestOf = (text: string | null): string | null =>
@@ -105,19 +109,22 @@ export class SessionConfigs {
   // write. Each stands by its own file until that file answers: another
   // session's write landing says nothing of this one's.
   private readonly behind = new Set<SessionId>();
-  // [LAW:one-type-per-behavior] Closed as every store is: what a turn writes
-  // after the close reaches no file, since a next daemon may have taken the
-  // files up. It is lost with this daemon, and the log says which.
-  private closed = false;
+  // How a layer's file is heard, until the daemon's close: what it returns
+  // stops hearing it.
+  private hear: (watch: PathsWatch, heard: () => void) => () => void;
 
   constructor(
     private readonly storage: SessionConfigStorage,
-    private readonly watchers: Pick<WatcherRegistry, "acquire">,
+    watchers: Pick<WatcherRegistry, "acquire">,
     // The renderer is handed a layer's text it does not hold.
     private readonly changed: (session: SessionId, text: string | null) => void,
     private readonly log: DaemonLogger,
     private readonly told: (standing: StoreStanding) => void,
   ) {
+    this.hear = ({ key, targets }, heard) => {
+      const handle = watchers.acquire(key, targets, heard);
+      return () => handle.release();
+    };
     storage.evicted((session) => {
       this.released(session);
       this.reached(session);
@@ -138,13 +145,12 @@ export class SessionConfigs {
       this.failed(session, asError(e));
     }
     this.held.set(session, digestOf(text));
-    const spec = this.closed ? null : this.storage.watchOf(session);
-    if (spec !== null && !this.watches.has(session)) {
-      const handle = this.watchers.acquire(spec.key, spec.targets, () =>
-        this.reread(session),
+    const spec = this.storage.watchOf(session);
+    if (spec !== null && !this.watches.has(session))
+      this.watches.set(
+        session,
+        this.hear(spec, () => this.reread(session)),
       );
-      this.watches.set(session, () => handle.release());
-    }
     return text;
   }
 
@@ -164,45 +170,53 @@ export class SessionConfigs {
   // wrote from: its bar then shows what the file holds and never a setting
   // no file does.
   put({ key, value, was }: ConfigPut): void {
-    if (this.closed) {
-      this.log(
-        "warn",
-        `${STORE} of ${JSON.stringify(key)}: written after the daemon's close, so it reached no file`,
-      );
-      return;
-    }
     const text = this.landed(key, was, value);
     this.held.set(key, digestOf(text));
     if (text !== value) this.changed(key, text);
   }
 
   // [LAW:one-source-of-truth] A session that continues another starts from a
-  // copy of its layer's file. Whether there was one to copy.
-  copy(from: SessionId, to: SessionId): boolean {
+  // copy of its layer's file, read from the profile that served the source.
+  // [LAW:no-silent-failure] A file that refuses stands on every bar by its
+  // own name: the source's read, or the target's write.
+  copied(source: SessionConfigs, from: SessionId, to: SessionId): Copied {
+    let text: string | null;
     try {
-      const text = this.storage.read(from);
-      if (text === null) return false;
+      text = source.storage.read(from);
+      source.reached(from);
+    } catch (e) {
+      source.failed(from, asError(e));
+      return "failed";
+    }
+    if (text === null) return "absent";
+    try {
       this.storage.write(to, text);
       this.reached(to);
-      return true;
+      return "copied";
     } catch (e) {
       this.failed(to, asError(e));
-      return false;
+      return "failed";
     }
   }
 
-  // Whether the session's layer has a file.
-  holds(session: SessionId): boolean {
+  // [LAW:parse-dont-validate] The session's layer as its file stands, and a
+  // file that cannot be read stands on every bar.
+  standing(session: SessionId): Standing {
     try {
-      return this.storage.read(session) !== null;
+      const text = this.storage.read(session);
+      this.reached(session);
+      return text === null ? "absent" : "present";
     } catch (e) {
       this.failed(session, asError(e));
-      return true;
+      return "unreadable";
     }
   }
 
+  // [LAW:dataflow-not-control-flow] The daemon's close: what is heard stops,
+  // and a session handed after it is heard by nothing. Whether a write is
+  // taken after the close is the ledger's to say (profile-stores.ts).
   close(): void {
-    this.closed = true;
+    this.hear = () => () => {};
     for (const session of [...this.watches.keys()]) this.released(session);
   }
 

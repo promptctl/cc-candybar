@@ -2,6 +2,7 @@
 // parse, as a file's read and the wire make them.
 
 import type { SessionId } from "../../src/daemon/foundations/session-id";
+import type { SessionState } from "../../src/renderer/session-state";
 import type { SessionHistory } from "../../src/renderer-interface/history-storage";
 import {
   parseSessionPicks,
@@ -37,3 +38,11 @@ export const handedOf = (
   session: SessionId,
   stated: StatedSession = {},
 ): HandedSession => ({ session, stored: storedOf(stated) });
+
+// A session handed to `store` as the host's slot hands one with the first
+// input naming it, from files that hold nothing: once, since a hand-off
+// replaces what the store holds. A store holds a session from its hand-off
+// on, and only a held session has a revision.
+export function handedIn(store: SessionState, session: SessionId): void {
+  if (store.revision(session) === 0) store.take(session, null, null);
+}

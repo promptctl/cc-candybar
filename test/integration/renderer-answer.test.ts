@@ -318,6 +318,7 @@ const contextTurn = (
 ) =>
   r.answer({
     kind: "event",
+    released: [],
     handed: [],
     ...READ,
     event: {
@@ -340,6 +341,7 @@ const configsNamed = async (
     rig.cache.configs.follow(origin);
     last = await r.answer({
       kind: "event",
+      released: [],
       handed: [],
       ...READ,
       event: {
@@ -368,6 +370,7 @@ const request = async (
   await configure(t, context);
   return t.r.answer({
     kind: "event",
+    released: [],
     handed: [],
     ...readings,
     event: {
@@ -400,6 +403,7 @@ const done = (
 ) =>
   r.answer({
     kind: "event",
+    released: [],
     handed: [],
     ...READ,
     event: {
@@ -434,6 +438,7 @@ async function dueTurn(r: Renderer, elapsed = 0) {
   return answered(
     await r.answer({
       kind: "event",
+      released: [],
       handed: [],
       at: (READ.at + elapsed) as Instant,
       tick: (READ.tick + elapsed) as Tick,
@@ -893,6 +898,7 @@ describe("a statusline request", () => {
     if (config === null) throw new Error("missing shared start config");
     const output = await r.answer({
       kind: "event",
+      released: [],
       handed: [],
       ...READ,
       event: {
@@ -929,6 +935,7 @@ describe("a statusline request", () => {
     const { effects } = answered(
       await t.r.answer({
         kind: "event",
+        released: [],
         handed: [],
         ...READ,
         event: {
@@ -1905,6 +1912,7 @@ describe("the session's config, ahead of its request", () => {
     const t = renderer();
     const answering = await t.r.answer({
       kind: "event",
+      released: [],
       handed: [],
       ...READ,
       event: {
@@ -2608,6 +2616,7 @@ describe("the idle close", () => {
     const due = (tick: number) =>
       t.r.answer({
         kind: "event",
+        released: [],
         handed: [],
         at: AT,
         tick: tick as Tick,

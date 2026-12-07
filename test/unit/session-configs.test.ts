@@ -209,10 +209,29 @@ test("a session whose file cannot be read is handed none, and the file stands on
 
 test("a continued session starts from a copy of its source's file", () => {
   const r = rig({ s1: NORD });
-  expect(r.configs.copy(S1, S2)).toBe(true);
+  expect(r.configs.copied(r.configs, S1, S2)).toBe("copied");
   expect(r.disk.get(S2)).toBe(NORD);
-  expect(r.configs.copy(sessionIdOf("none"), sessionIdOf("s3"))).toBe(false);
+  expect(
+    r.configs.copied(r.configs, sessionIdOf("none"), sessionIdOf("s3")),
+  ).toBe("absent");
   expect(r.disk.has(sessionIdOf("s3"))).toBe(false);
+});
+
+// [LAW:no-silent-failure] A source that cannot be read stands on the bar by
+// its own file, not the new session's.
+test("a continued session whose source cannot be read copies nothing, and the source's file stands on the bar", () => {
+  const r = rig({ s1: NORD });
+  const refused = new Error("EACCES: permission denied");
+  r.fault.read = refused;
+  expect(r.configs.copied(r.configs, S1, S2)).toBe("failed");
+  expect(r.disk.has(S2)).toBe(false);
+  expect(r.told).toEqual([
+    {
+      store: "Session config",
+      file: "/state/sessions/s1/config.json5",
+      behind: refused,
+    },
+  ]);
 });
 
 // [LAW:no-silent-failure] A session's file that refused stands by its own
@@ -271,19 +290,13 @@ test("a write the file refuses hands the renderer back what the file holds, and 
   expect(r.disk.get(S1)).toBe(NORD_PADDED);
 });
 
-test("after the close a write reaches no file, and nothing is polled", () => {
+// Whether a write is taken after the close is the ledger's to say
+// (profile-stores.test.ts); what the close ends here is the hearing.
+test("after the close nothing is polled, and a session handed after it is heard by nothing", () => {
   const r = rig({ s1: NORD });
   r.configs.handed(S1);
   r.configs.close();
   expect(r.watched()).toBe(0);
-  r.configs.put({
-    kind: "put",
-    store: "session-config",
-    key: S1,
-    value: NORD_PADDED,
-    was: NORD,
-  });
-  expect(r.disk.get(S1)).toBe(NORD);
   r.configs.handed(S2);
   expect(r.watched()).toBe(0);
 });

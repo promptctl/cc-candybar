@@ -250,6 +250,7 @@ function rig(): Rig {
     }),
   });
   const sessionState = new SessionState();
+  sessionState.take(S1, null, null);
   const warnings = observable.box<DaemonFacts["fileEvents"]>([], {
     deep: false,
   });

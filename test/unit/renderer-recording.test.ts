@@ -28,6 +28,7 @@ const boot: RendererBoot = {
 };
 const input: EventInput = {
   kind: "event",
+  released: [],
   handed: [],
   at: 0 as Instant,
   tick: 0 as Tick,

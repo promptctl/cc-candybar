@@ -16,6 +16,10 @@ import type {
   HandedSession,
   StoreWrite,
 } from "../renderer-interface/stored-state.js";
+import type {
+  EventInput,
+  HoldingMove,
+} from "../renderer-interface/interface.js";
 import type { StoreReport, StoreStanding } from "./foundations/stored-file.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { WatcherRegistry } from "./cache/watchers.js";
@@ -27,6 +31,7 @@ import {
 } from "./session-configs.js";
 import type { SessionRead } from "./session-dirs.js";
 import type { Continued } from "./session-continuity.js";
+import type { Copied } from "./session-configs.js";
 
 // Where a profile's stores are kept: its files, or nowhere.
 export interface ProfileStorage {
@@ -127,23 +132,38 @@ export class ProfileStores {
     return this.holding.has(session);
   }
 
-  // [LAW:single-enforcer] The session an input names, handed with it when
-  // the renderer does not hold it: read from its files (a write still on its
-  // way first) as the input's slot comes up. Null for a session it holds.
-  handOff(session: SessionId): HandedSession | null {
-    return this.holding.has(session) ? null : this.hand(session);
+  // [LAW:single-enforcer] An input's move, made in the ledger as the input
+  // is stamped in its slot, right before it is sent: what it lets go of, and
+  // each session it hands in, read from its files (a write still on its way
+  // first). The renderer makes the same move from the same two lists.
+  moved(move: HoldingMove): Moved {
+    switch (move.kind) {
+      case "restart": {
+        const released = [...this.holding.keys()];
+        for (const session of released) this.released(session);
+        return {
+          released,
+          handed: move.sessions.map((session) => this.hand(session)),
+        };
+      }
+      case "ends":
+        this.released(move.session);
+        return { released: [move.session], handed: [] };
+      case "names":
+        return {
+          released: [],
+          handed:
+            move.session === null || this.holding.has(move.session)
+              ? []
+              : [this.hand(move.session)],
+        };
+    }
   }
 
-  // [LAW:no-ambient-temporal-coupling] A renderer's start: it holds nothing
-  // yet, so every session it is started with is handed whole, and none it
-  // held before is held any longer.
-  started(sessions: readonly SessionId[]): readonly HandedSession[] {
-    for (const session of [...this.holding.keys()]) this.released(session);
-    return sessions.map((session) => this.hand(session));
-  }
-
-  // The renderer let go of the session in the slot of its `retire` or
-  // `session-removed`.
+  // The ledger lets go of a session: by an input that ends it, or because
+  // the input that handed it was never answered. A renderer that took it
+  // anyway is handed it again by the next input naming it, which replaces
+  // what it holds with the same files, so a hand-off undone is never lost.
   released(session: SessionId): void {
     this.holding.delete(session);
     this.configs.released(session);
@@ -152,48 +172,48 @@ export class ProfileStores {
   // [LAW:single-enforcer] A turn's stored writes, in the order it made them,
   // each to its session's file. [LAW:no-silent-failure] A write a file
   // refuses is told by its storage where it lands, and the file stands
-  // behind on every bar until a write lands. A write of a session the
-  // renderer does not hold is not taken, and the log says whose. A write
-  // whose taking throws anyway throws once every write has been taken.
+  // behind on every bar until a write lands. A write this does not take is
+  // said as it is refused, whatever its value and whatever a later write
+  // throws. A write whose taking throws anyway throws once every write has
+  // been taken.
   take(writes: readonly StoreWrite[]): void {
-    const untaken = new Map<SessionId, Refusal>();
     runEach(
       writes.map((write) => () => {
         const refusal = this.refusal(write.key);
         if (refusal === null) this.put(write);
-        else if (write.value !== null) untaken.set(write.key, refusal);
+        else
+          this.hearing.log(
+            refusal.level,
+            `a ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal.why}`,
+          );
       }),
     );
-    for (const [session, { level, why }] of untaken)
-      this.hearing.log(
-        level,
-        `a write of session ${JSON.stringify(session)} was not taken: ${why}`,
-      );
   }
 
   // [LAW:single-enforcer] A session new to the host that continues another
   // starts from a copy of its source's files, made before it is handed, so
-  // its renderer is handed the copy as any session's files. Whether it is new
-  // is one decision over every store: one that holds anything of it is not,
-  // and keeps its own.
-  continued(from: SessionId, to: SessionId): Continued {
-    const target = this.read(to);
-    if (
-      target.picks.value !== null ||
-      target.history.value !== null ||
-      this.configs.holds(to)
-    )
+  // its renderer is handed the copy as any session's files. The source's
+  // files are in the profile of the renderer that served it. Whether the
+  // target is new is one decision over every store: one a renderer holds, or
+  // whose files hold anything or cannot be read, is not, and keeps its own.
+  continued(source: ProfileStores, from: SessionId, to: SessionId): Continued {
+    const target = [
+      standingOf(this.picks.read(to)),
+      standingOf(this.history.read(to)),
+      this.configs.standing(to),
+    ];
+    if (this.holding.has(to) || target.some((s) => s !== "absent"))
       return "not-new";
-    const source = this.read(from);
-    const config = this.configs.copy(from, to);
-    if (source.picks.value !== null) this.picks.put(to, source.picks.value);
-    if (source.history.value !== null)
-      this.history.put(to, source.history.value);
-    return source.picks.value !== null ||
-      source.history.value !== null ||
-      config
+    const copies = [
+      this.copied("Session picks", source.picks, this.picks, from, to),
+      this.copied("Settings history", source.history, this.history, from, to),
+      this.configs.copied(source.configs, from, to),
+    ];
+    return copies.includes("copied")
       ? "copied"
-      : "source-not-held";
+      : copies.includes("failed")
+        ? "source-unreadable"
+        : "source-not-held";
   }
 
   // [LAW:no-ambient-temporal-coupling] The daemon's close: what is pending
@@ -213,30 +233,11 @@ export class ProfileStores {
 
   private hand(session: SessionId): HandedSession {
     this.holding.set(session, "held");
-    const { picks, history } = this.read(session);
+    const picks = this.picks.read(session);
+    const history = this.history.read(session);
     const config = this.configs.handed(session);
-    // [LAW:no-silent-failure] What a read could not use reaches the bar, as
-    // a load's did.
-    this.hearing.reported(
-      [
-        { store: "Session picks", file: this.picks.file, read: picks },
-        { store: "Settings history", file: this.history.file, read: history },
-      ].flatMap(({ store, file, read }): StoreReport[] =>
-        read.dropped.length === 0
-          ? []
-          : [
-              {
-                store,
-                file,
-                found: {
-                  kind: "read",
-                  sessions: read.value === null ? 0 : 1,
-                  dropped: read.dropped,
-                },
-              },
-            ],
-      ),
-    );
+    this.said("Session picks", this.picks, picks);
+    this.said("Settings history", this.history, history);
     this.hearing.handed(session);
     return {
       session,
@@ -244,14 +245,45 @@ export class ProfileStores {
     };
   }
 
-  private read(session: SessionId): {
-    readonly picks: SessionRead<SessionPicks>;
-    readonly history: SessionRead<SessionHistory>;
-  } {
-    return {
-      picks: this.picks.read(session),
-      history: this.history.read(session),
-    };
+  // One store's file of the source, copied to the target's: what it came to.
+  // What the source's read could not use is said by the source's file.
+  private copied<V>(
+    store: string,
+    source: SessionFileStorage<V>,
+    target: SessionFileStorage<V>,
+    from: SessionId,
+    to: SessionId,
+  ): Copied {
+    const read = source.read(from);
+    this.said(store, source, read);
+    if (read.value === null)
+      return standingOf(read) === "absent" ? "absent" : "failed";
+    target.put(to, read.value);
+    return "copied";
+  }
+
+  // [LAW:no-silent-failure] What a read could not use reaches the bar, as a
+  // load's did.
+  private said<V>(
+    store: string,
+    storage: SessionFileStorage<V>,
+    read: SessionRead<V>,
+  ): void {
+    this.hearing.reported(
+      read.dropped.length === 0
+        ? []
+        : [
+            {
+              store,
+              file: storage.file,
+              found: {
+                kind: "read",
+                sessions: read.value === null ? 0 : 1,
+                dropped: read.dropped,
+              },
+            },
+          ],
+    );
   }
 
   // Why a write of the session is not taken, or null for one that is.
@@ -296,3 +328,18 @@ interface Refusal {
   readonly level: "info" | "warn" | "error";
   readonly why: string;
 }
+
+// What an input's move hands the renderer and lets it go of.
+type Moved = Pick<EventInput, "released" | "handed">;
+
+// [LAW:types-are-the-program] A session's file as a read found it: holding
+// something, holding nothing, or there and unreadable as a whole (set aside
+// before the session's next write).
+export type Standing = "present" | "absent" | "unreadable";
+
+const standingOf = <V>(read: SessionRead<V>): Standing =>
+  read.value !== null
+    ? "present"
+    : read.dropped.some(({ part }) => part === null)
+      ? "unreadable"
+      : "absent";

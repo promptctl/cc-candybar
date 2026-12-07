@@ -760,8 +760,10 @@ export async function replyTo(
           !parts.sessionBook.holds(checked.req.hookData.session_id),
         );
         // [LAW:one-source-of-truth] A session that continues another starts
-        // from a copy of its files, made on disk before its context is
-        // queued, so its renderer is handed the copy as any session's files.
+        // from a copy of its files, made before its context is queued: its
+        // config layer on disk, its picks and history pending in their stores,
+        // which a hand-off reads ahead of the file. So its renderer is handed
+        // the copy as any session's files.
         const continued =
           continuity?.kind === "continues"
             ? parts.continueSession(

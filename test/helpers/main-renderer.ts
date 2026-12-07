@@ -10,7 +10,8 @@ import type { SessionId } from "../../src/daemon/foundations/session-id";
 import type { WorldState } from "../../src/facts/world-state";
 import type { Frame } from "../../src/render/frame";
 import {
-  sessionOfEvent,
+  holdingMoveOf,
+  type EventInput,
   type Effect,
   type Event,
   type Present,
@@ -79,29 +80,34 @@ export function rendererOf(
 // slot decides it (src/daemon/renderer-host.ts): a start every session it
 // opens, an input that ends a session nothing, and any other the session it
 // names when the renderer does not hold it.
-function handedWith(r: Renderer, event: Event): readonly HandedSession[] {
+function movedWith(
+  r: Renderer,
+  event: Event,
+): Pick<EventInput, "released" | "handed"> {
   const ledger = ledgers.get(r) ?? { files: {}, held: new Set<SessionId>() };
   ledgers.set(r, ledger);
   const hand = (session: SessionId): HandedSession => {
     ledger.held.add(session);
     return handedOf(session, ledger.files[session]);
   };
-  switch (event.kind) {
-    case "start":
+  const move = holdingMoveOf(event);
+  switch (move.kind) {
+    case "restart": {
+      const released = [...ledger.held];
       ledger.held.clear();
-      return event.sessions.map(({ context }) =>
-        hand(context.hookData.session_id),
-      );
-    case "retire":
-    case "session-removed":
-      ledger.held.delete(event.session);
-      return [];
-    default: {
-      const session = sessionOfEvent(event);
-      return session === null || ledger.held.has(session)
-        ? []
-        : [hand(session)];
+      return { released, handed: move.sessions.map(hand) };
     }
+    case "ends":
+      ledger.held.delete(move.session);
+      return { released: [move.session], handed: [] };
+    case "names":
+      return {
+        released: [],
+        handed:
+          move.session === null || ledger.held.has(move.session)
+            ? []
+            : [hand(move.session)],
+      };
   }
 }
 
@@ -160,7 +166,7 @@ export const snapshotOf = (text: string): ConfigSnapshot => ({
 });
 
 export const handIn = (r: Renderer, event: Event): Promise<RendererOutput> =>
-  r.answer({ kind: "event", ...READ, event, handed: handedWith(r, event) });
+  r.answer({ kind: "event", ...READ, event, ...movedWith(r, event) });
 
 // A started renderer handed a session's context and its origin's config
 // holding `text`, in the turns the host hands them in before the session's

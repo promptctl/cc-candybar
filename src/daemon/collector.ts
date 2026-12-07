@@ -151,8 +151,6 @@ interface SessionRecord<Context extends LaneKeys> {
   readonly session: SessionId;
   readonly stamped: Stamped;
   subscriptions: Subscribed;
-  // Whether a request named the session since the last sweep.
-  active: boolean;
   // The renderer's turns on the session still under way: each references the
   // session as an open feed does.
   turns: number;
@@ -246,12 +244,13 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     { deep: false },
   );
   private stopSweep: (() => void) | null = null;
-  // [LAW:single-enforcer] Each session a renderer was handed that no request
-  // reads (a click on a retired session, a late act's outcome), and whether
-  // anything named it since the last sweep. The sweep retires one idle across
-  // a whole sweep as it does a record, so every session a renderer holds is
-  // let go of by one rule on one timer.
-  private readonly unread = new Map<SessionId, { active: boolean }>();
+  // [LAW:single-enforcer] Each session's lifetime: every session a request
+  // reads or a renderer was handed, read or not (a click on a retired
+  // session, a late act's outcome), and whether a request, a click or a
+  // hand-off named it since the last sweep. The sweep retires each one idle
+  // across a whole sweep, so every session a renderer holds is let go of by
+  // one rule on one timer.
+  private readonly lifetimes = new Map<SessionId, { active: boolean }>();
 
   constructor(private readonly deps: CollectorDeps) {}
 
@@ -269,8 +268,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   requested(context: Context, environment: SessionEnvironment): WorldState {
     const request = { context, environment };
     const sessionId = context.hookData.session_id;
-    // Its record holds the session's lifetime from here.
-    this.unread.delete(sessionId);
+    this.named(sessionId);
     const document = runInAction(() => {
       const held = this.records.get(sessionId);
       if (held === undefined) {
@@ -278,7 +276,6 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
         this.records.set(sessionId, opened);
         return opened.stamped.document;
       }
-      held.active = true;
       const { phase } = held;
       if (phase.kind === "live")
         phase.declared.set(
@@ -323,18 +320,14 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   // next sweep keeps it whatever the click's turn draws in the meantime. A
   // retiring session stays retiring: only a request reopens its reads.
   clicked(session: SessionId): void {
-    const record = this.records.get(session);
-    if (record?.phase.kind === "live") record.active = true;
-    const unread = this.unread.get(session);
-    if (unread !== undefined) unread.active = true;
+    const lifetime = this.lifetimes.get(session);
+    if (lifetime !== undefined) lifetime.active = true;
   }
 
-  // A session handed to a renderer, whatever handed it. One the collector
-  // reads is retired with its record; any other is retired by the sweep once
-  // nothing named it across a whole sweep.
+  // A session handed to a renderer, whatever handed it: it lives until a
+  // sweep finds it idle, read or not.
   handed(session: SessionId): void {
-    if (this.records.get(session)?.phase.kind === "live") return;
-    this.unread.set(session, { active: true });
+    this.named(session);
     this.armSweep();
   }
 
@@ -430,18 +423,15 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   }
 
   // One sweep. Public so a test can run it at an instant it chose.
+  // A read session also waits out every turn still drawing it; one nothing
+  // reads is retired as it is.
   sweep(): void {
-    for (const record of this.records.values()) {
-      if (record.phase.kind !== "live") continue;
-      if (record.active) record.active = false;
-      else if (record.turns === 0 && !this.deps.watched(record.session))
-        this.retire(record, record.phase);
-    }
-    for (const [session, unread] of [...this.unread]) {
-      if (unread.active) unread.active = false;
+    for (const [session, lifetime] of [...this.lifetimes]) {
+      if (lifetime.active) lifetime.active = false;
       else if (!this.deps.watched(session)) {
-        this.unread.delete(session);
-        this.retired(session, () => {});
+        const record = this.records.get(session);
+        if (record?.phase.kind !== "live") this.retired(session, () => {});
+        else if (record.turns === 0) this.retire(record, record.phase);
       }
     }
   }
@@ -460,7 +450,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     for (const { phase } of this.records.values())
       if (phase.kind === "live") release(phase);
     runInAction(() => this.records.clear());
-    this.unread.clear();
+    this.lifetimes.clear();
   }
 
   private open(
@@ -501,7 +491,6 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
         session,
         stamped,
         subscriptions,
-        active: true,
         turns: 0,
         phase: this.watch(session, stamped, reader),
       },
@@ -509,7 +498,6 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
         session: false,
         stamped: false,
         subscriptions: observableRef,
-        active: false,
         turns: false,
         phase: observableRef,
       },
@@ -730,16 +718,21 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   // [LAW:single-enforcer] Every retire the sweep makes: said, handed to every
   // renderer that holds the session, and `ended` however that went.
   private retired(session: SessionId, ended: () => void): void {
+    this.lifetimes.delete(session);
     this.deps.log("info", `session retired sid=${JSON.stringify(session)}`);
     this.deps.clock.detach(`session retire ${session}`, async () => {
       try {
         await this.deps.deliver({ kind: "retire", session });
       } finally {
         ended();
-        if (this.records.size === 0 && this.unread.size === 0)
-          this.disarmSweep();
+        if (this.lifetimes.size === 0) this.disarmSweep();
       }
     });
+  }
+
+  // A request, a click or a hand-off named the session.
+  private named(session: SessionId): void {
+    this.lifetimes.set(session, { active: true });
   }
 
   private armSweep(): void {

@@ -350,7 +350,6 @@ export function mainRenderer(
         // a click (its menus' idle close) ends with it, so nothing writes a
         // session this renderer no longer holds.
         parts.menuIdle.retire(event.session);
-        parts.stored.released(event.session);
         feeds.wake(event.session, "interaction", time.tick);
         return;
       case "retire":
@@ -358,7 +357,6 @@ export function mainRenderer(
         parts.edits.retire(event.session);
         parts.menuIdle.retire(event.session);
         retireSession(parts, event.session);
-        parts.stored.released(event.session);
         return;
       case "effect-done": {
         if (parts.verbs.changeDone(event.of, event.outcome, effects)) {
@@ -638,9 +636,12 @@ export function mainRenderer(
           const frames: PushedFrame[] = [];
           const { event } = input;
           const { outcome, ...declaration } = ending(event, () => {
-            // [LAW:one-source-of-truth] The sessions this input hands in
-            // are taken before anything the turn does can throw, so the
-            // renderer holds what the host now counts it as holding.
+            // [LAW:one-source-of-truth] The input's move is made before
+            // anything the turn does can throw, by the two lists the host's
+            // ledger moved by, so the renderer holds what the host counts
+            // it as holding.
+            for (const session of input.released)
+              parts.stored.released(session);
             for (const { session, stored } of input.handed)
               parts.stored.handed(session, stored);
             return isCommand(event)
