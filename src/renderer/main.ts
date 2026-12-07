@@ -260,8 +260,14 @@ export function mainRenderer(
         const origin = context.requested;
         // Before the session is heard or its view opens, so both find what
         // it starts from.
+        // [LAW:nothing-unseen] The turn says which session it was told this
+        // one continues and what came of it, so a `/clear` that kept nothing
+        // reads apart from one the host never tied.
         if (event.continues !== undefined)
-          parts.stored.continued(event.continues, session);
+          record.push(
+            ["continues", event.continues],
+            ["continued", parts.stored.continued(event.continues, session)],
+          );
         // [LAW:one-source-of-truth] Recency is the session's last request or
         // write, so the bound drops the one idle longest.
         for (const store of Object.values(stores)) store.heard(session);
@@ -345,6 +351,10 @@ export function mainRenderer(
         // [LAW:dataflow-not-control-flow] The settings are session state, so
         // every view that reads one redraws as it does for a click's write.
         parts.stored.configured(event.session, event.text);
+        feeds.wake(event.session, "interaction", time.tick);
+        return;
+      case "session-removed":
+        parts.stored.removed(event.session);
         feeds.wake(event.session, "interaction", time.tick);
         return;
       case "retire":
@@ -861,10 +871,14 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
       sessionStats: () => store.stats(),
       stored: {
         continued: (from, to) => {
-          store.continued(from, to);
           settingsHistory.continued(from, to);
+          return store.continued(from, to);
         },
         configured: (session, text) => store.configured(session, text),
+        removed: (session) => {
+          store.removed(session);
+          settingsHistory.removed(session);
+        },
       },
     },
     {

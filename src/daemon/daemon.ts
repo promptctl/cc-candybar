@@ -1023,6 +1023,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             }),
             [["why", "session-config"]],
           ),
+        removed: (session) =>
+          void renderers.get(name)?.renderer.deliver(
+            () => ({
+              kind: "event",
+              event: { kind: "session-removed", session },
+            }),
+            [["why", "session-removed"]],
+          ),
         log,
       },
     );

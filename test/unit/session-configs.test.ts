@@ -124,25 +124,49 @@ test("a write lands on the file as it stands, so a hand edit to another setting 
   expect(r.configs.current()).toEqual({ [S1]: merged });
 });
 
-test("a change to a setting the file has since moved is refused, and the renderer is handed the file", () => {
+test("a setting the bar moved after the file did is the bar's: the later act is the one kept", () => {
   const r = rig({ s1: NORD });
-  const dracula = NORD.replace("nord", "dracula");
-  r.disk.set(S1, dracula);
+  r.disk.set(S1, NORD.replace("nord", "dracula"));
+  const gruvbox = NORD.replace("nord", "gruvbox");
   r.configs.put({
     kind: "put",
     store: "session-config",
     key: S1,
-    value: NORD.replace("nord", "gruvbox"),
+    value: gruvbox,
     was: NORD,
   });
-  expect(r.disk.get(S1)).toBe(dracula);
+  expect(r.disk.get(S1)).toBe(gruvbox);
+  // The file is the text the renderer wrote, so it is handed nothing.
+  expect(r.handed).toEqual([]);
+  expect(r.logged).toEqual([]);
+});
+
+test("a file no setting can be written into is left as it is, and the renderer is handed it to say so", () => {
+  const r = rig({ s1: NORD });
+  r.disk.set(S1, "{ globals: ");
+  r.configs.put({
+    kind: "put",
+    store: "session-config",
+    key: S1,
+    value: NORD_PADDED,
+    was: NORD,
+  });
+  expect(r.disk.get(S1)).toBe("{ globals: ");
   expect(r.writes).toEqual([]);
-  expect(r.handed).toEqual([[S1, dracula]]);
-  expect(r.logged).toEqual([
-    expect.stringContaining(
-      "globals.palette changed in the file since the bar read it",
-    ),
-  ]);
+  expect(r.handed).toEqual([[S1, "{ globals: "]]);
+});
+
+test("a layer the renderer dropped, its file already gone, writes nothing", () => {
+  const r = rig();
+  r.configs.put({
+    kind: "put",
+    store: "session-config",
+    key: S1,
+    value: null,
+    was: NORD,
+  });
+  expect(r.writes).toEqual([]);
+  expect(r.handed).toEqual([]);
 });
 
 test("a followed session's file is polled: a hand edit reaches its renderer once, and no other's", () => {

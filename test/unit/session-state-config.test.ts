@@ -36,7 +36,6 @@ test("a setting picked is written to the session's config layer, and what else i
   ]);
   // The next change is written from the text the last one left.
   state.set(S1, "padding", "2");
-  expect(state.drainConfigs()).toEqual([]);
   expect(turn(state)).toEqual([
     { kind: "put", store: "session-state", key: S1, value: { [MENU]: "open" } },
     {
@@ -96,15 +95,11 @@ test("a layer that cannot be read decides nothing, says so, and is not written o
     expect.stringContaining("JSON5 syntax error"),
   ]);
   state.set(S1, "theme", "dracula");
-  // The pick is kept with the session's other state while the layer has no
-  // place for it.
+  // The bar holds the pick while the layer has no place for it. A setting
+  // has one home, so nothing else is written it.
+  expect(state.get(S1, "theme")).toBe("dracula");
   expect(turn(state)).toEqual([
-    {
-      kind: "put",
-      store: "session-state",
-      key: S1,
-      value: { theme: "dracula" },
-    },
+    { kind: "put", store: "session-state", key: S1, value: null },
   ]);
   // The file mended: it is the store of the settings again.
   state.configured(S1, `{ globals: { palette: "nord" } }`);
@@ -134,7 +129,10 @@ test("a profile's layers are read as it starts, and decide over the picks kept b
   expect(state.get(S1, "theme")).toBeNull();
   expect(state.get(S1, MENU)).toBe("open");
   expect(state.get(S2, "theme")).toBe("nord");
-  expect(turn(state)).toEqual([]);
+  // The picks' file held a setting, so it is written again without it.
+  expect(turn(state)).toEqual([
+    { kind: "put", store: "session-state", key: S1, value: { [MENU]: "open" } },
+  ]);
 });
 
 test("settings kept among a profile's picks, with no layer yet, are written to one at the first drain", () => {
@@ -161,7 +159,7 @@ test("a session that continues another starts from a copy, and the two part from
     { key: MENU, value: "open" },
   ]);
   turn(state);
-  state.continued(S1, S2);
+  expect(state.continued(S1, S2)).toBe("copied");
   expect(state.get(S2, "theme")).toBe("nord");
   expect(state.get(S2, MENU)).toBe("open");
   expect(turn(state)).toEqual([
@@ -177,6 +175,76 @@ test("a session that continues another starts from a copy, and the two part from
   state.set(S2, "theme", "dracula");
   expect(state.get(S1, "theme")).toBe("nord");
   // One that already holds something is not new: it keeps its own.
-  state.continued(S1, S2);
+  expect(state.continued(S1, S2)).toBe("not-new");
   expect(state.get(S2, "theme")).toBe("dracula");
+  // And a session nothing is held of hands on nothing, and says so.
+  expect(state.continued(sessionIdOf("gone"), sessionIdOf("s3"))).toBe(
+    "source-not-held",
+  );
+});
+
+test("a session the host removed is held no longer, and its files are told so", () => {
+  const state = new SessionState();
+  state.setBatch(S1, [
+    { key: "theme", value: "nord" },
+    { key: MENU, value: "open" },
+  ]);
+  turn(state);
+  const before = state.revision(S1);
+  state.removed(S1);
+  expect(state.get(S1, "theme")).toBeNull();
+  expect(state.get(S1, MENU)).toBeNull();
+  expect(state.revision(S1)).not.toBe(before);
+  expect(state.size()).toBe(0);
+  // A write of it on its way to the host is taken back by these.
+  expect(turn(state)).toEqual([
+    { kind: "put", store: "session-state", key: S1, value: null },
+    {
+      kind: "put",
+      store: "session-config",
+      key: S1,
+      value: null,
+      was: layer(`    palette: "nord",\n`),
+    },
+  ]);
+  // One it holds nothing of is no change.
+  state.removed(S2);
+  expect(turn(state)).toEqual([]);
+});
+
+test("a session the bound drops takes its config layer with it", () => {
+  const state = new SessionState({}, 1);
+  state.set(S1, "theme", "nord");
+  turn(state);
+  state.set(S2, "theme", "dracula");
+  expect(state.get(S1, "theme")).toBeNull();
+  expect(turn(state)).toEqual([
+    { kind: "put", store: "session-state", key: S2, value: null },
+    { kind: "put", store: "session-state", key: S1, value: null },
+    {
+      kind: "put",
+      store: "session-config",
+      key: S2,
+      value: layer(`    palette: "dracula",\n`),
+      was: null,
+    },
+    {
+      kind: "put",
+      store: "session-config",
+      key: S1,
+      value: null,
+      was: layer(`    palette: "nord",\n`),
+    },
+  ]);
+});
+
+test("the last setting cleared leaves no session, and its readers are told", () => {
+  const state = new SessionState();
+  state.set(S1, "theme", "nord");
+  turn(state);
+  const before = state.latestRevision();
+  state.clear(S1, "theme");
+  expect(state.size()).toBe(0);
+  expect(state.revision(S1)).toBe(0);
+  expect(state.latestRevision()).toBeGreaterThan(before);
 });

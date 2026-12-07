@@ -179,7 +179,7 @@ export function prepareDaemon(
       paths,
       daemonLog,
       profile: (name, log) => ({
-        ...fileStorage(profilePaths(paths, name), log, clock),
+        ...adapters.profile(name, log),
         ...overrides.profile?.(log),
       }),
     });

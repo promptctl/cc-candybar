@@ -394,7 +394,16 @@ test("the first failure in collection still lands history, holds subscriptions, 
   expect(
     fieldsOf(turnLineOf(fixture.logged).line).get("finalize.subscriptions"),
   ).toContain("subscription read failed");
+  // Each store is collected by itself: the setting's layer and its undo step
+  // land though the picks' drain threw.
   expect(fixture.stored[1]).toEqual([
+    {
+      kind: "put",
+      store: "session-config",
+      key: SESSION,
+      value: configOf("nord"),
+      was: null,
+    },
     {
       kind: "put",
       store: "settings-history",
@@ -416,9 +425,10 @@ test("the first failure in collection still lands history, holds subscriptions, 
   fixture.clock.advance(2_000);
   await woke;
   // A command settles after the scheduled turn. It sees nothing left to write
-  // from the successful part of the failed turn.
+  // from the successful part of the failed turn: the picks' drain that threw
+  // is all the scheduled turn had left.
   await fixture.host.command({ kind: "close-journal" });
-  expect(fixture.stored.slice(2)).toEqual([[...pickedTheme("nord", null)], []]);
+  expect(fixture.stored.slice(2)).toEqual([[pickedTheme("nord", null)[0]], []]);
   fixture.host.closeWake();
 });
 

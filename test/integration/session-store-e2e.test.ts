@@ -10,10 +10,16 @@ import os from "node:os";
 import path from "node:path";
 import { textOf, type Frame } from "../../src/render/frame";
 import { effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
-import { sessionsDir } from "../../src/daemon/paths";
+import { daemonPaths, profilePaths, sessionsDir } from "../../src/daemon/paths";
+import { fileStorage } from "../../src/daemon/file-storage";
+import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { SESSION_BOOK_FILE } from "../../src/daemon/session-book";
+import { SessionDirs } from "../../src/daemon/session-dirs";
+import { SessionFile } from "../../src/daemon/session-state-file";
+import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
 import { hostOf } from "../../scripts/lib/host";
-import { click, drawnLink, render } from "../helpers/daemon-e2e";
+import { click, drawnLink, landedLog, render } from "../helpers/daemon-e2e";
 import { readDiagnostics, indicatorOf } from "../helpers/diagnostics-viewer";
 import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
@@ -37,6 +43,31 @@ const start = (): InWorkerDaemon =>
     watchClock: poll,
     claudeProcessStart: (_dir, pid) => started.get(pid) ?? null,
   });
+
+// A daemon whose one root of session directories holds at most `bound`, the
+// profile's stores and the session book sharing it as a process's do.
+const startBounded = (bound: number): InWorkerDaemon => {
+  const paths = daemonPaths(hostOf(env));
+  const dirs = new SessionDirs(sessions, systemTimekeeper, undefined, bound);
+  return startDaemon(env, {
+    watchClock: poll,
+    profile: (log) =>
+      fileStorage(
+        profilePaths(paths, MAIN_RENDERER),
+        log,
+        systemTimekeeper,
+        dirs,
+      ),
+    sessionBook: (log) =>
+      new SessionFile(
+        SESSION_BOOK_FILE.name,
+        dirs.file(SESSION_BOOK_FILE),
+        systemTimekeeper,
+        0,
+        log,
+      ),
+  });
+};
 
 beforeEach(() => {
   env = prepareIsolatedDaemonEnv("ccb-session-store").env;
@@ -161,6 +192,13 @@ test("the session a Claude Code process shows next starts from a copy, and the t
 
   // `/clear`: the same process, a session the host holds nothing of.
   expect(await bar("after-clear", 7)).toBe(padded);
+  // [LAW:nothing-unseen] The turn says which session it continued, and that
+  // it copied it.
+  expect(
+    (await landedLog(daemon!, project)).filter((line) =>
+      line.includes("continues="),
+    ),
+  ).toEqual([expect.stringMatching(/continues=before-clear continued=copied/)]);
   await eventually(
     () => fs.existsSync(layerOf("after-clear")),
     "the new session's own config layer",
@@ -195,4 +233,37 @@ test("a session that only draws keeps no settings and no state", async () => {
     ? fs.readdirSync(path.join(sessions, "drawn-only"))
     : [];
   expect(kept.filter((file) => file !== SESSION_FILES.context)).toEqual([]);
+});
+
+test("past the bound the session idle longest is removed whole, from the disk and from the bar that held it", async () => {
+  await daemon!.stop();
+  daemon = startBounded(2);
+  const plain = await bar("first");
+  for (const sid of ["first", "second"]) {
+    await bar(sid);
+    await pick(sid, "padding", "4");
+    expect(await bar(sid)).not.toBe(plain);
+    await eventually(
+      () => fs.existsSync(layerOf(sid)),
+      `the config layer of ${sid}`,
+    );
+  }
+  // A request of the first moves nothing in its files, and still makes it
+  // the newest: the third session's directory takes the second's place.
+  await bar("first");
+  await bar("third");
+  await eventually(
+    () => !fs.existsSync(layerOf("second")),
+    "the second session's settings gone with its directory",
+  );
+  expect(fs.existsSync(layerOf("first"))).toBe(true);
+  // The renderer held its settings too: its bar draws what a restart would.
+  expect(
+    await barUntil(
+      "second",
+      (text) => text === plain,
+      "the bar with no setting",
+    ),
+  ).toBe(plain);
+  expect(fs.existsSync(layerOf("second"))).toBe(false);
 });

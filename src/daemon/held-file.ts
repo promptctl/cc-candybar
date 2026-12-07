@@ -156,6 +156,9 @@ export class HeldFile<V> {
     let content = false;
     for (const change of changes)
       if (change.kind === "heard" || this.holds(change.key, change.value)) {
+        // The storage hears it now; the file takes its place within the
+        // order period.
+        this.storage.heard(change.key);
         if (toNewest(this.held, change.key)) this.owed = true;
       } else if (putNewest(this.held, change.key, change.value)) {
         content = true;

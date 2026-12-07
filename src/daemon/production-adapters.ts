@@ -59,7 +59,8 @@ export function productionAdapters(
       const profile = profilePaths(paths, name);
       return fileStorage(profile, log, machine, dirsAt(profile.sessions, log));
     },
-    claudeProcessStart,
+    claudeProcessStart: (configDir, pid) =>
+      claudeProcessStart(configDir, pid, daemonLog.log),
     sessionBook: (log) =>
       new SessionFile(
         SESSION_BOOK_FILE.name,

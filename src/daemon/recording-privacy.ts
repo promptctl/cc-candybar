@@ -170,6 +170,7 @@ export function recordingInputProblem({ event }: EventInput): string | null {
     case "due":
     case "viewers":
     case "retire":
+    case "session-removed":
       return null;
     case "session-config":
       return event.text === null ? null : configTextProblem(event.text);

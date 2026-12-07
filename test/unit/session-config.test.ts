@@ -59,6 +59,9 @@ test.each([
   ["{ globals: ", /^JSON5 syntax error: .* \(line 1, column \d+\)$/],
   ["[]", /^is not an object$/],
   ["{ globals: [] }", /^`globals` is not an object$/],
+  ["{ globals: null }", /^`globals` is not an object$/],
+  ["{ globals: null, globals: {} }", /^duplicate key "globals"/],
+  ["{ globals: { padding: 1, padding: 2 } }", /^duplicate key "padding"/],
   ["// nothing yet\n", /./],
 ])(
   "a text with no place for a setting (%j) picks nothing and takes none",

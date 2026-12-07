@@ -6,11 +6,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import {
-  addressText,
-  applyChanges,
-  diffChanges,
-} from "../config/config-changes.js";
+import { sessionConfigLanded } from "../config/session-config.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
 import {
   asError,
@@ -113,8 +109,7 @@ export function sessionConfigFiles(
       fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
       // A file someone made keeps the mode they gave it.
       writeAtomic(file, text, filePermissions(file) ?? 0o600);
-      dirs.noted(session, dirs.stamp());
-      dirs.enforce();
+      dirs.wrote(session);
     },
     evicted: (listener) => dirs.evicted(listener),
   };
@@ -156,11 +151,11 @@ export class SessionConfigs {
     return Object.fromEntries(this.held);
   }
 
-  // [LAW:single-enforcer] A renderer's write of a layer. What it changed is
-  // landed on the file as it stands, setting by setting, so a hand edit to
-  // another setting stays, and a change to a setting someone else has moved
-  // since is refused. Either way the renderer is handed the file's text when
-  // it is not the text it wrote.
+  // [LAW:single-enforcer] A renderer's write of a layer. The settings it
+  // moved are landed on the file as it stands, so a hand edit to another
+  // setting stays. The renderer is handed the file's text when it is not the
+  // text it wrote: its bar then shows what the file holds, and what of the
+  // file cannot be read.
   put({ key, value, was }: ConfigPut): void {
     if (this.closed) {
       this.hold(key, value);
@@ -173,26 +168,17 @@ export class SessionConfigs {
       this.failed(asError(e));
       return;
     }
-    const applied = applyChanges(disk, diffChanges(was, value));
-    if (applied.kind !== "applied") {
-      this.log(
-        "warn",
-        `${STORE} of ${JSON.stringify(key)}: ${addressText(applied.at)} changed in the file since the bar read it, so the bar's change to it was not written`,
-      );
-      this.hold(key, disk);
-      this.changed(key, disk);
-      return;
-    }
-    if (applied.text !== disk)
+    const text = sessionConfigLanded(disk, was, value);
+    if (text !== disk)
       try {
-        this.storage.write(key, applied.text);
+        this.storage.write(key, text);
       } catch (e) {
         this.failed(asError(e));
         return;
       }
     this.reached();
-    this.hold(key, applied.text);
-    if (applied.text !== value) this.changed(key, applied.text);
+    this.hold(key, text);
+    if (text !== value) this.changed(key, text);
   }
 
   // [LAW:one-source-of-truth] A session with requests has its layer's file

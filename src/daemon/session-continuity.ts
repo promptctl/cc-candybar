@@ -5,7 +5,7 @@
 // for that one.
 
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
-import { putNewest } from "../utils/recency.js";
+import { evictedPast, putNewest } from "../utils/recency.js";
 import type { SessionId } from "./foundations/session-id.js";
 
 // As many processes as the host holds sessions of.
@@ -42,10 +42,7 @@ export class SessionContinuity {
     if (before?.session === session) return undefined;
     const start = this.startOf(configDir, pid);
     putNewest(this.shown, pid, { session, start });
-    for (const oldest of this.shown.keys()) {
-      if (this.shown.size <= MAX_PROCESSES) break;
-      this.shown.delete(oldest);
-    }
+    evictedPast(this.shown, MAX_PROCESSES);
     return fresh &&
       before !== undefined &&
       start !== null &&

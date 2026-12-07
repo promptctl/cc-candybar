@@ -382,6 +382,15 @@ export class SettingsHistory {
     if (source !== undefined && !this.state.has(to)) this.put(to, source);
   }
 
+  // The host removed everything it kept of the session (see
+  // `SessionState.removed`).
+  removed(sessionId: SessionId): void {
+    const next = new Map(this.state);
+    if (!next.delete(sessionId)) return;
+    this.moved.put(sessionId);
+    this.adopt(next);
+  }
+
   // Move-to-end keeps insertion order as recency, so the bounds drop the
   // session that changed least recently.
   private put(sessionId: SessionId, history: SessionHistory): void {

@@ -366,3 +366,24 @@ describe("a write its storage tells", () => {
     expect(told).toEqual([]);
   });
 });
+
+// [LAW:no-ambient-temporal-coupling] The file takes a hearing's place within
+// the order period; what bounds the storage must not wait that long to know
+// the session is in use.
+test("a hearing, and a put of what is held, tell the storage at once, before any save", () => {
+  const { held, heard, saves } = holder(
+    { kind: "ok", sessions: sessions(S1, S2) },
+    {},
+    undefined,
+    (a, b) => a === b,
+  );
+  held.load();
+  held.take([{ kind: "heard", key: S1 }]);
+  held.take([{ kind: "put", key: S2, value: `${S2} value` }]);
+  expect(heard).toEqual([S1, S2]);
+  expect(saves).toHaveLength(0);
+  // A put that moves the value is a write, which the storage sees as one.
+  held.take([{ kind: "put", key: S3, value: "new" }]);
+  expect(heard).toEqual([S1, S2]);
+  expect(saves).toHaveLength(1);
+});

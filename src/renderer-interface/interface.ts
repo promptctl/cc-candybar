@@ -140,6 +140,7 @@ export function sessionOfEvent(event: Event): SessionId | null {
     case "retire":
     case "effect-done":
     case "session-config":
+    case "session-removed":
       return event.session;
     case "stats":
     case "debug":
@@ -266,6 +267,14 @@ export type Notification =
       readonly kind: "session-config";
       readonly session: SessionId;
       readonly text: string | null;
+    }
+  | {
+      // [LAW:one-source-of-truth] The host removed everything it kept of
+      // the session: its directory was the one idle longest past the bound
+      // on how many are kept. The renderer holds nothing of it from here,
+      // so what it draws is what a restart would.
+      readonly kind: "session-removed";
+      readonly session: SessionId;
     }
   | {
       // The host ended the session: the renderer lets go of what it holds

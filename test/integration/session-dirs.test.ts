@@ -145,10 +145,108 @@ test("the single file that held every session is read once, and set aside when i
     fs.readdirSync(root).filter((f) => f.startsWith("session-state.json.")),
   ).toEqual([expect.stringMatching(/^session-state\.json\.migrated-/)]);
 
-  // A file of that name appearing later is not read over the directories.
-  fs.writeFileSync(former, JSON.stringify({ s9: { t: "z" } }));
+  // A file of that name written later (a build before the directories, run
+  // over them) adds the sessions no directory holds, beneath the ones that do.
+  fs.writeFileSync(
+    former,
+    JSON.stringify({ s9: { t: "z" }, s1: { t: "stale" } }),
+  );
   const again = read(dirsOf().dirs.file(SESSION_STATE_FILE, former));
-  expect([...again.sessions.keys()]).toEqual(["s1", "s2"]);
+  expect(Object.fromEntries(again.sessions)).toEqual({
+    s9: { t: "z" },
+    s1: { t: "a" },
+    s2: { t: "b" },
+  });
+  expect([...again.sessions.keys()][0]).toBe("s9");
+});
+
+test("a first write that lands only some of the single file's sessions leaves the rest to the next boot, and the log says each step", () => {
+  const former = path.join(root, "session-state.json");
+  fs.writeFileSync(former, JSON.stringify({ s1: { t: "a" }, s2: { t: "b" } }));
+  const publish = {
+    behind: async () => {},
+    now: (file: string, body: string) => {
+      if (file.includes(`${path.sep}s2${path.sep}`))
+        throw Object.assign(new Error("ENOSPC: write"), { code: "ENOSPC" });
+      fs.writeFileSync(file, body);
+    },
+  };
+  const first = dirsOf();
+  const state = first.dirs.file(SESSION_STATE_FILE, former, publish);
+  expect(() => state.writeNow(read(state).sessions)).toThrow("ENOSPC: write");
+  expect(listed()).toEqual(["s1"]);
+  // The write failed, so the single file is still there to be read.
+  expect(fs.existsSync(former)).toBe(true);
+  expect(first.logged).toEqual([
+    expect.stringMatching(/session-state\.json holds 2 sessions with no file/),
+  ]);
+
+  const next = dirsOf();
+  const again = next.dirs.file(SESSION_STATE_FILE, former);
+  const loaded = read(again);
+  expect(Object.fromEntries(loaded.sessions)).toEqual({
+    s2: { t: "b" },
+    s1: { t: "a" },
+  });
+  again.writeNow(loaded.sessions);
+  expect(listed()).toEqual(["s1", "s2"]);
+  expect(fs.existsSync(former)).toBe(false);
+  expect(next.logged).toEqual([
+    expect.stringMatching(/session-state\.json holds 1 sessions with no file/),
+    expect.stringMatching(
+      /every session of .*session-state\.json has its own file/,
+    ),
+  ]);
+});
+
+test("a directory left holding a file set aside as unread stays, with the bytes the log said were kept", () => {
+  const dir = path.join(sessions, "s1");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, SESSION_FILES.state), "{ not json");
+  const { dirs, logged } = dirsOf();
+  const state = dirs.file(SESSION_STATE_FILE);
+  read(state);
+  state.writeNow(new Map([[S("s1"), pick("a")]]));
+  expect(logged).toEqual([expect.stringMatching(/did not read; kept as/)]);
+  // The session's own file leaves: what was set aside is all that is left.
+  state.writeNow(new Map());
+  expect(fs.readdirSync(dir)).toEqual([
+    expect.stringMatching(/^state\.json\.unread-/),
+  ]);
+  expect(fs.readFileSync(path.join(dir, fs.readdirSync(dir)[0]!), "utf8")).toBe(
+    "{ not json",
+  );
+});
+
+test("a session heard is the newest at once, so the bound takes another", () => {
+  const { dirs, clock } = dirsOf(2);
+  const state = dirs.file(SESSION_STATE_FILE);
+  const held = new Map([[S("old"), pick("a")]]);
+  state.writeNow(held);
+  clock.tick();
+  held.set(S("mid"), pick("b"));
+  state.writeNow(held);
+  // A request of the oldest, which no store's order has written yet.
+  state.heard(S("old"));
+  clock.tick();
+  dirs.wrote(S("new"));
+  expect(fs.existsSync(path.join(sessions, "old"))).toBe(true);
+  expect(fs.existsSync(path.join(sessions, "mid"))).toBe(false);
+});
+
+test("a session's file someone linked elsewhere is written where it points, and stays a link", () => {
+  const dir = path.join(sessions, "s1");
+  const target = path.join(root, "elsewhere.json");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.symlinkSync(target, path.join(dir, SESSION_FILES.state));
+  const state = dirsOf().dirs.file(SESSION_STATE_FILE);
+  read(state);
+  state.writeNow(new Map([[S("s1"), pick("a")]]));
+  expect(
+    fs.lstatSync(path.join(dir, SESSION_FILES.state)).isSymbolicLink(),
+  ).toBe(true);
+  expect(JSON.parse(fs.readFileSync(target, "utf8"))).toEqual({ t: "a" });
+  expect(fs.statSync(target).mode & 0o777).toBe(0o600);
 });
 
 test("a file that did not read and could not be set aside is still owed, so no later write lands over it", () => {

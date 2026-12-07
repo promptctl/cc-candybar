@@ -5,7 +5,7 @@ import {
   sessionFileAtOnce,
 } from "./session-state-file";
 import { HISTORY_FILE } from "./history-file";
-import { SessionDirs } from "./session-dirs";
+import type { SessionDirs } from "./session-dirs";
 import { sessionConfigFiles } from "./session-configs";
 import type { DaemonLogger } from "../utils/logger";
 import type { Timekeeper } from "../time";
@@ -15,13 +15,16 @@ import type { ProfileStorage } from "./held-stores";
 // session's in its own directory under the profile's root. A process and a
 // test's daemon build this one thing, so a click in a test waits in the
 // debounce a real one does, and a close has the same write to land.
+// [LAW:single-enforcer] `dirs` is the one holder of that root, which whoever
+// else keeps files there shares, so the root has one bound.
 export function fileStorage(
-  paths: ProfilePaths,
+  paths: Pick<ProfilePaths, "formerSessionState" | "formerSettingsHistory">,
   log: DaemonLogger,
-  clock: Pick<Timekeeper, "after" | "monotonic" | "now">,
-  dirs: SessionDirs = new SessionDirs(paths.sessions, clock, log),
+  clock: Pick<Timekeeper, "after" | "monotonic">,
+  dirs: SessionDirs,
 ): ProfileStorage {
   return {
+    removed: (listener) => dirs.evicted(listener),
     session: new SessionFile(
       SESSION_STATE_FILE.name,
       dirs.file(SESSION_STATE_FILE, paths.formerSessionState),

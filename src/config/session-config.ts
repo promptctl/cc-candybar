@@ -23,7 +23,6 @@ import {
   parseDocument,
   textOf,
   Json5EditError,
-  type Node,
 } from "./json5-edit.js";
 import { parseJson5Syntax } from "./loader/diagnostics.js";
 import { isPlainObject } from "./loader/validate-core.js";
@@ -46,7 +45,8 @@ export const settingFieldOf = (key: string): ControlledField | undefined =>
   FIELD_OF_KEY.get(key);
 
 // The value a pick is in a config file, or undefined for a pick no file can
-// hold as its field's kind. Such a pick stays with the session's other state.
+// hold as its field's kind. Such a pick is held by the bar that made it and
+// kept nowhere: a setting has one home, and this is not a value of it.
 function fileValueOf(key: string, pick: string): FileValue | undefined {
   const field = FIELD_OF_KEY.get(key);
   if (field === undefined) return undefined;
@@ -79,7 +79,8 @@ function pickOf(
 // [LAW:types-are-the-program] A session's config layer as read: its text, the
 // picks its settings are, by session key, what of it this build does not
 // read, and whether a setting can be written into it. A text that does not
-// parse, or whose `globals` is no object, has no place to write one.
+// parse, whose `globals` is no object, or that an edit cannot address has no
+// place to write one.
 export interface SessionConfig {
   readonly text: string | null;
   readonly picks: ReadonlyMap<string, string>;
@@ -101,6 +102,9 @@ const unreadable = (text: string, problem: string): SessionConfig => ({
   editable: false,
 });
 
+// [LAW:parse-dont-validate] The one read of a layer's text. What it calls
+// editable, `sessionConfigWith` can write every setting into: the checks an
+// edit would fail are made here, so no edit of a layer that read can.
 export function readSessionConfig(text: string | null): SessionConfig {
   if (text === null) return NO_SESSION_CONFIG;
   const syntax = parseJson5Syntax(text);
@@ -113,9 +117,17 @@ export function readSessionConfig(text: string | null): SessionConfig {
   }
   const doc = syntax.value;
   if (!isPlainObject(doc)) return unreadable(text, "is not an object");
-  const globals = doc.globals ?? {};
+  const globals = "globals" in doc ? doc.globals : {};
   if (!isPlainObject(globals))
     return unreadable(text, "`globals` is not an object");
+  // What an edit refuses (a member held twice has no one place) is refused
+  // here, by the edit's own parse.
+  try {
+    parseDocument(text);
+  } catch (e) {
+    if (!(e instanceof Json5EditError)) throw e;
+    return unreadable(text, e.message);
+  }
   const picks = new Map<string, string>();
   const problems = Object.keys(doc)
     .filter((key) => key !== "globals" && key !== "$schema")
@@ -149,15 +161,6 @@ export function settingPicksOf(
 const sameValue = (key: string, a: string, b: string): boolean =>
   fileValueOf(key, a) === fileValueOf(key, b);
 
-function globalsNode(text: string): Node | undefined {
-  try {
-    return nodeAt(parseDocument(text), ["globals"]);
-  } catch (e) {
-    if (e instanceof Json5EditError) return undefined;
-    throw e;
-  }
-}
-
 // [LAW:one-source-of-truth] The config layer's text once it holds exactly
 // `settings`: each one that moved spliced in place, so every other byte,
 // comments included, stays as written, and a value the bar writes looks the
@@ -186,7 +189,7 @@ export function sessionConfigWith(
     );
   if (config.text === null)
     return settings.size === 0 ? null : `${json5Text({ globals: whole() })}\n`;
-  const globals = globalsNode(config.text);
+  const globals = nodeAt(parseDocument(config.text), ["globals"]);
   // What the document holds at a setting, whether or not it read as a pick:
   // a member the layer could not read is replaced by the pick written over it.
   const read = (key: string) => {
@@ -222,7 +225,8 @@ export function sessionConfigWith(
           }),
         ];
   const applied = applyChanges(config.text, changes, JSON5_DIALECT);
-  // The reads are the text's own, so nothing has moved under them.
+  // The reads are the text's own and the layer read as editable, so nothing
+  // has moved under them and every address has one place.
   if (applied.kind !== "applied")
     throw new Error(
       `a session's config could not take its settings: ${applied.kind} at ${applied.at.join(".")}`,
@@ -230,6 +234,27 @@ export function sessionConfigWith(
   return applied.text !== null && holdsNothing(applied.text)
     ? null
     : applied.text;
+}
+
+// [LAW:single-enforcer] A bar's write of a layer, landed on the layer's file
+// as it stands: the settings the write moved, from the text it was written
+// from to the text it wrote, are put into the file's own, so a setting
+// someone else wrote there stays. The bar's is the later act, so its value
+// for a setting it moved is the one kept. A file no setting can be written
+// into is left as it is.
+export function sessionConfigLanded(
+  file: string | null,
+  was: string | null,
+  wrote: string | null,
+): string | null {
+  const before = readSessionConfig(was).picks;
+  const after = readSessionConfig(wrote).picks;
+  const on = readSessionConfig(file);
+  const settings = new Map(on.picks);
+  for (const key of before.keys()) if (!after.has(key)) settings.delete(key);
+  for (const [key, pick] of after)
+    if (before.get(key) !== pick) settings.set(key, pick);
+  return sessionConfigWith(on, settings);
 }
 
 // A layer whose document holds no setting and nothing else is no layer.

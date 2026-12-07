@@ -60,6 +60,9 @@ export interface SessionFileStorage<V> {
   // Hears each session the storage's own bound removed, so its holder stops
   // holding what the disk no longer does.
   evicted(listener: (session: SessionId) => void): void;
+  // The session had a request: what is kept of it is not idle, whenever its
+  // place next reaches the file.
+  heard(session: SessionId): void;
   // The sessions as they stand, oldest first. The storage keeps its own copy
   // until the write behind lands, so the owner may go on changing its map;
   // the file keeps their order. A write that fails does not throw: it is told
@@ -83,6 +86,7 @@ export const ephemeralSessionFile = <V>(): SessionFileStorage<V> => ({
     throw new Error("a file kept nowhere always reads");
   },
   evicted: () => {},
+  heard: () => {},
   save: () => {},
   landed: () => {},
   flush: async () => {},
@@ -188,6 +192,10 @@ export class SessionFile<V> implements SessionFileStorage<V> {
 
   evicted(listener: (session: SessionId) => void): void {
     this.disk.evicted(listener);
+  }
+
+  heard(session: SessionId): void {
+    this.disk.heard(session);
   }
 
   landed(listener: (landed: Landed) => void): void {
@@ -323,6 +331,7 @@ export function sessionFileAtOnce<V>(
     observe: () => disk.observe(),
     setAside: (file) => disk.setAside(file),
     evicted: (listener) => disk.evicted(listener),
+    heard: (session) => disk.heard(session),
     save: (state) => {
       pending = new Map(state);
       write();

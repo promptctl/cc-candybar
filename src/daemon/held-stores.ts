@@ -28,23 +28,32 @@ import {
 
 // Where a profile's stores are kept: its files, or nowhere.
 export interface ProfileStorage {
+  // Hears each session the storage's bound removed whole, so the renderer
+  // that holds it is told.
+  readonly removed: (listener: (session: SessionId) => void) => void;
   readonly session: SessionFileStorage<SessionPicks>;
   // Each session's config layer: the settings it picks.
   readonly config: SessionConfigStorage;
   readonly history: SessionFileStorage<SessionHistory>;
 }
 
-// What hears a config layer's file, and what hands its renderer a text the
-// renderer does not hold.
+// [LAW:one-source-of-truth] What the renderer holds of the profile moves
+// only by what it is told. These are the two things that move it from
+// outside its own turns, each handed to it as an input in its mailbox: a
+// config layer's text it does not hold, and a session the storage removed.
 export interface ConfigHearing {
   readonly watchers: Pick<WatcherRegistry, "acquire">;
   readonly configured: (session: SessionId, text: string | null) => void;
+  readonly removed: (session: SessionId) => void;
   readonly log: DaemonLogger;
 }
 
 // [LAW:dataflow-not-control-flow] A profile kept nowhere, for a daemon that
-// keeps no files (the page): every store reads as absent and writes nothing.
+// keeps no files (the page): nothing is read at its start and nothing
+// outlives it. A config layer is held while it runs, since the renderer's
+// write of one is answered with the layer as it stands.
 export const ephemeralProfile = (): ProfileStorage => ({
+  removed: () => {},
   session: ephemeralSessionFile(),
   config: ephemeralSessionConfigs(),
   history: ephemeralSessionFile(),
@@ -71,6 +80,7 @@ export class HeldStores {
       hearing.log,
       told,
     );
+    storage.removed(hearing.removed);
     this.sessions = new HeldFile("Session picks", storage.session, clock, told);
     this.history = new HeldFile(
       "Settings history",

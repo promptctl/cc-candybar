@@ -6,6 +6,7 @@
 import type { AdmittedClick } from "../../click/wire.js";
 import type { RendererParts } from "../draw-bar.js";
 import type { SessionId } from "../../daemon/foundations/session-id.js";
+import type { Continued } from "../session-state.js";
 import type {
   Effect,
   EffectId,
@@ -64,10 +65,12 @@ export type MainRendererParts = RendererParts & {
   readonly configWrites: Pick<ConfigWrites, "close">;
   readonly sessionStats: () => RendererStats["sessionState"];
   // What the host's store says of a session outside this renderer's own
-  // turns: the session it continues, and its config layer as the file stands.
+  // turns: the session it continues, its config layer as the file stands,
+  // and that nothing is kept of it any longer.
   readonly stored: {
-    continued(from: SessionId, to: SessionId): void;
+    continued(from: SessionId, to: SessionId): Continued;
     configured(session: SessionId, text: string | null): void;
+    removed(session: SessionId): void;
   };
   // The owners of a tick a `due` runs: the draw reads only part of each.
   readonly menuIdle: MenuIdle;

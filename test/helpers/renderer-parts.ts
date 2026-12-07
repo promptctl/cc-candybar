@@ -63,6 +63,7 @@ export function rendererParts({
     stored: {
       continued: (from, to) => sessionState.continued(from, to),
       configured: (session, text) => sessionState.configured(session, text),
+      removed: (session) => sessionState.removed(session),
     },
     sessionStats: () => sessionState.stats(),
     // No feed follows a session, and nothing is idle.
