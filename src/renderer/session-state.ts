@@ -25,7 +25,6 @@ import type {
   StoredState,
   StoreWrite,
 } from "../renderer-interface/stored-state";
-import { putNewest } from "../utils/recency";
 import { StoredMoves } from "./stored-moves";
 import {
   withoutRetiredKeys,
@@ -161,8 +160,6 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   // the host says it removed it. Nothing here drops a session for being
   // many, since that would be a second answer to whether a session exists,
   // and would take its settings' file with it.
-  // Insertion order is the order each session was last written in, which
-  // the host's copy keeps.
   private readonly sessions: Map<SessionId, Session>;
   private readonly moved = new StoredMoves();
   // [LAW:one-source-of-truth] The config layers rewritten since the host was
@@ -176,8 +173,7 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   // session-state's load — mutations are rare and computeds are cheap.
   private readonly atom: IAtom = createAtom("SessionState");
 
-  // `loaded` is what the profile holds, oldest first, as the host handed it
-  // in, and `configs` each session's config layer.
+  // `loaded` is what the profile holds, as the host handed it in, and `configs` each session's config layer.
   constructor(
     loaded: StoredState["sessions"] = {},
     configs: StoredState["configs"] = {},
@@ -372,8 +368,7 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   }
 
   // What the host has not yet been told: each session that moved, as it now
-  // stands (null for one dropped) or only its place, in the order they last
-  // moved. A session's settings are its config layer's, told beside these.
+  // stands (null for one dropped), in the order they last moved. A session's settings are its config layer's, told beside these.
   drain(): StoreWrite[] {
     return this.moved.drain(
       (key): StoreWrite => ({
@@ -465,11 +460,9 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     return outlives.kind === "ok" ? outlives.value.value : null;
   }
 
-  // Move-to-end: re-inserting at the tail makes this the most recently
-  // written, here and in what the host is told.
   private changed(sessionId: SessionId, session: Session): void {
     session.revision = ++this.head;
-    putNewest(this.sessions, sessionId, session);
+    this.sessions.set(sessionId, session);
     this.told(sessionId);
   }
 
@@ -477,7 +470,7 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   // told so.
   private dropped(sessionId: SessionId): void {
     this.head++;
-    putNewest(this.sessions, sessionId, null);
+    this.sessions.delete(sessionId);
     this.told(sessionId);
   }
 

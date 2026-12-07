@@ -70,8 +70,14 @@ export interface SessionDisk<V> {
 // waited and whoever held it.
 export interface Planned<V> {
   readonly sessions: ReadonlyMap<SessionId, V>;
-  readonly into: ReadonlyMap<SessionId, number>;
+  readonly into: ReadonlyMap<SessionId, Holding>;
 }
+
+// [LAW:types-are-the-program] One holding of a session: when its directory
+// was made. A session removed and held again is another holding, so a value
+// of this names the directory a write was decided for and no later one.
+declare const HOLDING: unique symbol;
+export type Holding = number & { readonly [HOLDING]: true };
 
 // One step of bringing a store's files to the sessions as they stand.
 type Step =
@@ -88,11 +94,11 @@ export class SessionDirs {
   // [LAW:one-source-of-truth] When each directory was made: its own birth
   // time for one found at a load, the clock's for one made since. It never
   // moves, so nothing has to keep it up to date.
-  private readonly made = new Map<SessionId, number>();
+  private readonly made = new Map<SessionId, Holding>();
   // The latest time any was made, so those made in one tick of the clock
   // keep the order they were made in.
   private last = 0;
-  // What the bound could not remove, and has said so.
+  // What the bound could not remove and has said so, until it can.
   private readonly stuck = new Set<SessionId>();
   private readonly listeners: Array<(session: SessionId) => void> = [];
 
@@ -111,23 +117,37 @@ export class SessionDirs {
     return path.join(this.root, session, name);
   }
 
-  // [LAW:single-enforcer] The one way a session comes to be held: as a write
-  // of it is decided, it is counted, from now if it is new. Answers when its
-  // directory was made, which names this holding of it: a session removed
-  // and held again is made at a later time.
-  admit(session: SessionId): number {
-    const held = this.made.get(session);
-    if (held !== undefined) return held;
-    this.last = Math.max(this.clock.now(), this.last + 0.001);
-    this.made.set(session, this.last);
-    return this.last;
+  // [LAW:single-enforcer] The one way a session comes to be held, and the one
+  // place the bound is kept: as a write of these sessions is decided, each
+  // new one is counted from now and the bound is held, synchronously, so the
+  // write that crosses it is the one that removes, before any other is
+  // decided. Answers each session's holding, and none for one the bound took.
+  hold(sessions: Iterable<SessionId>): ReadonlyMap<SessionId, Holding> {
+    const asked = [...sessions];
+    for (const session of asked) {
+      if (this.made.has(session)) continue;
+      this.last = Math.max(this.clock.now(), this.last + 0.001);
+      this.made.set(session, this.last as Holding);
+    }
+    this.enforce();
+    const held = new Map<SessionId, Holding>();
+    for (const session of asked) {
+      const holding = this.made.get(session);
+      if (holding !== undefined) held.set(session, holding);
+    }
+    return held;
+  }
+
+  // Whether the session is still held as it was when a write was decided.
+  current(session: SessionId, holding: Holding): boolean {
+    return this.made.get(session) === holding;
   }
 
   // [LAW:single-enforcer] The one way a session's directory comes to be on
-  // the disk: for a write decided while the session was held as it is now.
-  // False for a session removed since, whose directory is not made again.
-  make(session: SessionId, madeAt: number | undefined): boolean {
-    if (madeAt === undefined || this.made.get(session) !== madeAt) return false;
+  // the disk: for a write decided for the holding that stands. False for a
+  // session removed since, whose directory is not made again.
+  make(session: SessionId, holding: Holding): boolean {
+    if (!this.current(session, holding)) return false;
     fs.mkdirSync(this.dirOf(session), { recursive: true, mode: 0o700 });
     return true;
   }
@@ -178,17 +198,28 @@ export class SessionDirs {
     return { sessions, dropped };
   }
 
-  // A directory the listing found: counted from when it was made. One whose
-  // time cannot be read is counted as made now, so it is the last to go.
+  // A directory the listing found: counted from when it was made.
+  // [LAW:no-silent-failure] The order is the directory's own birth time. One
+  // that cannot be read, or a filesystem that keeps none, is said: such a
+  // directory is counted as made now, so nothing is removed for a time
+  // nobody could read.
   private found(session: SessionId): void {
     if (this.made.has(session)) return;
-    let at: number;
+    let at = 0;
+    let why = "its filesystem keeps no time a directory was made";
     try {
       at = fs.statSync(this.dirOf(session)).birthtimeMs;
-    } catch {
-      at = this.clock.now();
+    } catch (e) {
+      why = asError(e).message;
     }
-    this.made.set(session, at);
+    if (!(at > 0)) {
+      this.logger(
+        "warn",
+        `session directory counted as made now, since when it was made could not be read: ${this.dirOf(session)}: ${why}`,
+      );
+      at = Math.max(this.clock.now(), this.last + 0.001);
+    }
+    this.made.set(session, at as Holding);
     this.last = Math.max(this.last, at);
   }
 
@@ -201,46 +232,37 @@ export class SessionDirs {
   // [LAW:no-ambient-temporal-coupling] Synchronous, so no write of another
   // store begins between the choice and the removal.
   enforce(): void {
-    // One that would not go is not counted against the rest: no other
-    // session is removed for the room it still takes.
-    while (this.made.size - this.stuck.size > this.bound) {
-      const oldest = this.oldest();
-      if (oldest === undefined) return;
-      try {
-        fs.rmSync(this.dirOf(oldest), { recursive: true, force: true });
-      } catch (e) {
-        // [LAW:no-silent-failure] A directory that would not go is still
-        // the session's, held and counted as it was: nobody is told it went.
-        // It is not tried again, and the root stays over its bound by it.
-        this.stuck.add(oldest);
-        this.logger(
-          "warn",
-          `session directory could not be removed, so ${this.root} holds more than its bound of ${this.bound}: ${this.dirOf(oldest)}: ${asError(e).message}`,
-        );
-        continue;
-      }
-      this.made.delete(oldest);
-      this.logger(
-        "info",
-        `session directory removed past the bound of ${this.bound}: ${this.dirOf(oldest)}`,
-      );
-      for (const listener of this.listeners) listener(oldest);
-    }
+    const over = this.made.size - this.bound;
+    if (over <= 0) return;
+    // [LAW:no-silent-failure] The directories past the bound are the ones
+    // that go. One that would not go is still the session's, held and
+    // counted: nobody is told it went, no other session is removed for the
+    // room it takes, and it is tried again whenever the bound is next held.
+    const past = [...this.made]
+      .sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1))
+      .slice(0, over);
+    for (const [session] of past) this.remove(session);
   }
 
-  // The directory made longest ago that the bound can still try, by name
-  // among those made together.
-  private oldest(): SessionId | undefined {
-    let oldest: SessionId | undefined;
-    let least = Infinity;
-    for (const [session, at] of this.made) {
-      if (this.stuck.has(session)) continue;
-      if (at < least || (at === least && session < oldest!)) {
-        oldest = session;
-        least = at;
-      }
+  private remove(session: SessionId): void {
+    try {
+      fs.rmSync(this.dirOf(session), { recursive: true, force: true });
+    } catch (e) {
+      if (this.stuck.has(session)) return;
+      this.stuck.add(session);
+      this.logger(
+        "warn",
+        `session directory could not be removed, so ${this.root} holds more than its bound of ${this.bound}: ${this.dirOf(session)}: ${asError(e).message}`,
+      );
+      return;
     }
-    return oldest;
+    this.stuck.delete(session);
+    this.made.delete(session);
+    this.logger(
+      "info",
+      `session directory removed past the bound of ${this.bound}: ${this.dirOf(session)}`,
+    );
+    for (const listener of this.listeners) listener(session);
   }
 
   // [LAW:one-type-per-behavior] One store's file in every session directory.
@@ -327,8 +349,7 @@ class DirFile<V> implements SessionDisk<V> {
 
   // [LAW:single-enforcer] The read of every session's file of this store:
   // each directory name crosses the session-id checkpoint and each value the
-  // store's parse, and one either refuses is named and dropped alone. The
-  // sessions come in the order their files were last written, oldest first.
+  // store's parse, and one either refuses is named and dropped alone.
   observe(): StateObservation<Loaded<V>> {
     const { root } = this.dirs;
     const listed = this.dirs.list();
@@ -339,12 +360,7 @@ class DirFile<V> implements SessionDisk<V> {
         source: root,
       };
     const dropped: Dropped[] = [...listed.dropped];
-    const read: Array<{
-      id: SessionId;
-      value: V;
-      body: string;
-      at: number;
-    }> = [];
+    const sessions = new Map<SessionId, V>();
     this.known.clear();
     this.unread.clear();
     this.carried = null;
@@ -355,10 +371,8 @@ class DirFile<V> implements SessionDisk<V> {
         this.unread.set(id, file);
       };
       let text: string | null;
-      let at: number;
       try {
         text = readTextIfPresent(file);
-        at = text === null ? 0 : fs.statSync(file).mtimeMs;
       } catch (e) {
         refuse(`${this.kind.file} could not be read: ${asError(e).message}`);
         continue;
@@ -378,11 +392,9 @@ class DirFile<V> implements SessionDisk<V> {
       }
       for (const part of entry.value.dropped)
         dropped.push({ session: id, ...part });
-      read.push({ id, value: entry.value.value, body: text, at });
+      this.known.set(id, text);
+      sessions.set(id, entry.value.value);
     }
-    read.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
-    for (const { id, body } of read) this.known.set(id, body);
-    const sessions = new Map(read.map(({ id, value }) => [id, value]));
     const former = this.former();
     if (former === null)
       return {
@@ -540,16 +552,20 @@ class DirFile<V> implements SessionDisk<V> {
       if (this.unread.has(step.session)) continue;
       const file = this.dirs.fileOf(step.session, this.kind.file);
       const into = planned.into.get(step.session);
+      // Removed since the write was decided: nothing of it is written.
+      if (step.kind === "write" && into === undefined) continue;
       try {
         if (step.kind === "remove") yield disk.rm(file);
-        // Removed since the write was decided: nothing of it is written.
-        else if (!this.dirs.make(step.session, into)) continue;
+        else if (!this.dirs.make(step.session, into!)) continue;
         else yield disk.publish(file, step.body);
         this.done(step, wrote);
       } catch (e) {
         // A directory the bound removed while this step waited on the disk
         // is gone on purpose: what was on its way to it went with it.
-        const removed = isAbsent(e) && !this.dirs.make(step.session, into);
+        const removed =
+          isAbsent(e) &&
+          into !== undefined &&
+          !this.dirs.current(step.session, into);
         if (!removed) first ??= asError(e);
       }
     }
@@ -558,16 +574,8 @@ class DirFile<V> implements SessionDisk<V> {
     return wrote;
   }
 
-  // [LAW:no-ambient-temporal-coupling] Each session is counted as its write
-  // is decided, and the bound held then, synchronously: the write that
-  // crosses it is the one that removes, before any other is decided.
   plan(snapshot: ReadonlyMap<SessionId, V>): Planned<V> {
-    for (const session of snapshot.keys()) this.dirs.admit(session);
-    this.dirs.enforce();
-    const into = new Map<SessionId, number>();
-    for (const session of snapshot.keys())
-      if (this.dirs.holds(session)) into.set(session, this.dirs.admit(session));
-    return { sessions: snapshot, into };
+    return { sessions: snapshot, into: this.dirs.hold(snapshot.keys()) };
   }
 
   async write(planned: Planned<V>): Promise<Wrote> {

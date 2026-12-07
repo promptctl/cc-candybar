@@ -1,15 +1,6 @@
-// A map whose insertion order is recency, oldest first: each store that is
-// bounded by idleness keeps its sessions so, and its file keeps their order.
-// [LAW:one-source-of-truth] These are the two moves to the newest end, and
-// the bound by count, so a renderer's store and the host's copy of it agree
-// on what moved.
-
-// The newest entry.
-export function newestOf<K>(map: ReadonlyMap<K, unknown>): K | undefined {
-  let newest: K | undefined;
-  for (const key of map.keys()) newest = key;
-  return newest;
-}
+// A map whose insertion order is recency, oldest first.
+// [LAW:one-source-of-truth] The move to the newest end and the bound by
+// count, for each cache that drops what was used longest ago.
 
 // A write: the key's value goes to the newest end, or a null value drops it.
 // False when nothing changed: a drop of a key it does not hold.

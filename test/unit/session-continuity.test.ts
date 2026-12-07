@@ -61,6 +61,20 @@ test("a session the host already holds something of continues nothing, and is wh
   expect(continuity.heard(at("c", 7), true)).toEqual(continues(B));
 });
 
+// The record is bounded by count, and a process still heard keeps its place:
+// the ones that go are those heard longest ago, which have ended.
+test("a process heard all along is still known after many others came and went", () => {
+  const starts: Record<number, string> = { 7: "Mon" };
+  for (let pid = 1000; pid < 1300; pid += 1) starts[pid] = "Tue";
+  const { continuity } = processes(starts);
+  continuity.heard(at("a", 7), true);
+  for (let pid = 1000; pid < 1300; pid += 1) {
+    continuity.heard(at(`other-${pid}`, pid), true);
+    continuity.heard(at("a", 7), false);
+  }
+  expect(continuity.heard(at("b", 7), true)).toEqual(continues(A));
+});
+
 test("another process's session is never continued", () => {
   const { continuity } = processes({ 7: "Mon", 8: "Mon" });
   continuity.heard(at("a", 7), true);

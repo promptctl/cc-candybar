@@ -8,7 +8,10 @@ import type { CheckedRenderRequest } from "../renderer-interface/request-context
 import { evictedPast, putNewest } from "../utils/recency.js";
 import type { SessionId } from "./foundations/session-id.js";
 
-// As many processes as the host holds sessions of.
+// [LAW:carrying-cost] Nothing says when a process ends, so the record is
+// bounded by count: past it the process heard longest ago goes, which is one
+// that has ended. A process still drawing is heard every tick, so it is never
+// the one.
 const MAX_PROCESSES = 256;
 
 // [LAW:types-are-the-program] Where a session new to the host came from: the
@@ -66,8 +69,12 @@ export class SessionContinuity {
       return fresh ? { kind: "none", why: "process-not-reported" } : undefined;
     const session = req.hookData.session_id;
     const before = this.shown.get(pid);
-    // The steady state: one lookup, and no file read.
-    if (before?.session === session) return undefined;
+    // The steady state: no file read. The process keeps its place as one
+    // still heard.
+    if (before?.session === session) {
+      putNewest(this.shown, pid, before);
+      return undefined;
+    }
     const start = this.startOf(configDir, pid);
     putNewest(this.shown, pid, { session, start });
     evictedPast(this.shown, MAX_PROCESSES);

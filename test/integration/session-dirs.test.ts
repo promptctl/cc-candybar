@@ -53,8 +53,8 @@ const pick = (value: string) => picksOf({ t: value });
 const S = (name: string) => sessionIdOf(name);
 // Another session comes to be held, with its directory on the disk.
 const arrive = (dirs: SessionDirs, session: SessionId): void => {
-  dirs.make(session, dirs.admit(session));
-  dirs.enforce();
+  const holding = dirs.hold([session]).get(session);
+  if (holding !== undefined) dirs.make(session, holding);
 };
 // A write of the sessions as they stand, decided and carried out at once, or
 // on the thread pool.
@@ -146,11 +146,10 @@ test("a later boot counts the directories it finds, by when each was made", () =
   }
   const { dirs } = dirsOf(2);
   const state = dirs.file(SESSION_STATE_FILE);
-  // A store reads its sessions in the order their files were last written.
-  expect([...read(state).sessions.keys()]).toEqual([
-    "third",
-    "second",
+  expect([...read(state).sessions.keys()].sort()).toEqual([
     "first",
+    "second",
+    "third",
   ]);
   dirs.enforce();
   expect(listed()).toEqual(["second", "third"]);
@@ -312,30 +311,42 @@ test("a directory the bound could not remove is still the session's, and the log
   now(state, held);
   clock.tick();
 
-  const stuck = jest.spyOn(fs, "rmSync").mockImplementationOnce(() => {
-    throw Object.assign(new Error("EACCES: rm"), { code: "EACCES" });
-  });
+  const rm = fs.rmSync;
+  const stuck = jest
+    .spyOn(fs, "rmSync")
+    .mockImplementation((target, options) => {
+      if (String(target).endsWith(`${path.sep}old`))
+        throw Object.assign(new Error("EACCES: rm"), { code: "EACCES" });
+      rm(target, options);
+    });
   held.set(S("new"), pick("b"));
   now(state, held);
-  stuck.mockRestore();
   expect(gone).toEqual([]);
   expect(listed()).toEqual(["new", "old"]);
   expect(dirs.holds(S("old"))).toBe(true);
-  expect(logged).toEqual([
+  const said = [
     expect.stringMatching(
       /could not be removed, so .*sessions holds more than its bound of 1: .*old: EACCES: rm/,
     ),
-  ]);
+  ];
+  expect(logged).toEqual(said);
 
-  // It is not counted against the rest: no other session goes for the room
-  // it takes, and the bound holds among them.
+  // No other session goes for the room it takes: the bound holds among the
+  // rest, and what was said once is not said again.
   dirs.enforce();
   expect(gone).toEqual([]);
+  expect(logged).toEqual(said);
   clock.tick();
   held.set(S("newer"), pick("c"));
   now(state, held);
   expect(gone).toEqual(["new"]);
   expect(listed()).toEqual(["newer", "old"]);
+
+  // It is tried again whenever the bound is held, and goes once it can.
+  stuck.mockRestore();
+  dirs.enforce();
+  expect(gone).toEqual(["new", "old"]);
+  expect(listed()).toEqual(["newer"]);
 });
 
 // [LAW:types-are-the-program] The root is every session's files. A listing
@@ -436,7 +447,7 @@ test("a session removed between two steps of a running write is not written", as
   };
   const state = dirs.file(SESSION_STATE_FILE, undefined, publish);
   // `second` is made first, so it is the one the bound takes.
-  dirs.admit(S("second"));
+  dirs.hold([S("second")]);
   clock.tick();
   await behind(
     state,

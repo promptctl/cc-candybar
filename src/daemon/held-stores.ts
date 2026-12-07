@@ -72,8 +72,8 @@ export const ephemeralProfile = (): ProfileStorage => ({
 });
 
 export class HeldStores {
-  // [LAW:one-source-of-truth] Each store's order is its renderer's: the
-  // renderer's writes move these. A session leaves one when its renderer
+  // [LAW:one-source-of-truth] Each store is its renderer's: the renderer's
+  // writes change these. A session leaves one when its renderer
   // drops it, or when the storage's bound removes its directory.
   private readonly sessions: HeldFile<SessionPicks>;
   private readonly history: HeldFile<SessionHistory>;
@@ -122,9 +122,8 @@ export class HeldStores {
   // What a renderer built now is built from: what each file's load and each
   // renderer's write already parsed, assembled.
   // [LAW:locality-or-seam] The boot crosses to the renderer as JSON, so each
-  // store goes as a record, and the renderer reads recency off its key order.
-  // That order holds only because the session-id parse refuses an id that a
-  // record would reorder (an array index), and `__proto__`, which the
+  // store goes as a record. A record holds every session only because the
+  // session-id parse refuses `__proto__`, which the
   // records the renderer's lanes (renderer/main.ts) and the frame feed's
   // viewers (frame-feed.ts) are filled by assignment would take as their
   // prototype.

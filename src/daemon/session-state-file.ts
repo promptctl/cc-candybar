@@ -34,7 +34,7 @@ export interface SessionFileKind<V> {
   readonly parse: (value: unknown) => Asked<Kept<V>>;
 }
 
-// What a per-session file's load holds: its sessions, oldest first, and what
+// What a per-session file's load holds: its sessions, and what
 // it dropped of what the file held.
 export interface Loaded<V> {
   readonly sessions: ReadonlyMap<SessionId, V>;
@@ -60,9 +60,9 @@ export interface SessionFileStorage<V> {
   // Hears each session the storage's own bound removed, so its holder stops
   // holding what the disk no longer does.
   evicted(listener: (session: SessionId) => void): void;
-  // The sessions as they stand, oldest first. The storage keeps its own copy
-  // until the write behind lands, so the owner may go on changing its map;
-  // the file keeps their order. A write that fails does not throw: it is told
+  // The sessions as they stand. The storage keeps its own copy until the
+  // write behind lands, so the owner may go on changing its map. A write
+  // that fails does not throw: it is told
   // through `landed`, and the snapshot stays pending for the next save or
   // flush.
   save(snapshot: ReadonlyMap<SessionId, V>): void;

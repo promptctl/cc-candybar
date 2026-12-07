@@ -103,10 +103,11 @@ export function sessionConfigFiles(
         fs.rmSync(file, { force: true });
         return;
       }
-      dirs.make(session, dirs.admit(session));
+      const holding = dirs.hold([session]).get(session);
+      if (holding === undefined || !dirs.make(session, holding))
+        throw new Error(`the session is past the bound on how many are kept`);
       // A file someone made keeps the mode they gave it.
       writeAtomic(file, text, filePermissions(file) ?? 0o600);
-      dirs.enforce();
     },
     evicted: (listener) => dirs.evicted(listener),
   };

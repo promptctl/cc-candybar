@@ -1,7 +1,7 @@
 // [LAW:one-type-per-behavior] The one holder of a per-session file: the
 // session book and a renderer profile's picks and history are each a map
-// in the order its sessions last changed, read once from its file, moved by
-// what its owner takes, and saved whole. Only the value each session holds
+// of sessions, read once from its file, changed by what its owner takes, and
+// saved whole. Only the value each session holds
 // and the storage differ, so each is an instance of this.
 
 import type { SessionId } from "./foundations/session-id.js";
@@ -11,7 +11,6 @@ import {
   type SessionFileStorage,
 } from "./session-state-file.js";
 import { asError } from "../utils/atomic-write.js";
-import { putNewest } from "../utils/recency.js";
 import type {
   Found,
   StoreReport,
@@ -136,8 +135,7 @@ export class HeldFile<V> {
       return;
     }
     for (const { key, value } of changes)
-      if (!this.holds(key, value) && putNewest(this.held, key, value))
-        this.owed = true;
+      if (!this.holds(key, value) && this.put(key, value)) this.owed = true;
     if (this.owed) this.save();
   }
 
@@ -151,7 +149,7 @@ export class HeldFile<V> {
     return this.entries().get(key);
   }
 
-  // The sessions as they stand, oldest first.
+  // The sessions as they stand.
   entries(): ReadonlyMap<SessionId, V> {
     if (this.phase === "unread")
       throw new Error(`${this.store} is read before its load`);
@@ -169,6 +167,13 @@ export class HeldFile<V> {
       this.phase = "closed";
     }
     await this.storage.flush();
+  }
+
+  // False when nothing changed: a drop of a session it does not hold.
+  private put(key: SessionId, value: V | null): boolean {
+    if (value === null) return this.held.delete(key);
+    this.held.set(key, value);
+    return true;
   }
 
   private holds(key: SessionId, value: V | null): boolean {

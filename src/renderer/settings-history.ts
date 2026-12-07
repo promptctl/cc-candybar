@@ -55,7 +55,6 @@ import type {
   StoreWrite,
 } from "../renderer-interface/stored-state.js";
 import { digestOf } from "../utils/plain.js";
-import { putNewest } from "../utils/recency.js";
 import { StoredMoves } from "./stored-moves.js";
 
 // What the settings menu shows: how many steps undo and redo can take.
@@ -393,7 +392,8 @@ export class SettingsHistory {
   private put(sessionId: SessionId, history: SessionHistory): void {
     const next = new Map(this.state);
     const kept = this.bounded(sessionId, history);
-    putNewest(next, sessionId, holdsNothing(kept) ? null : kept);
+    if (holdsNothing(kept)) next.delete(sessionId);
+    else next.set(sessionId, kept);
     this.moved.put(sessionId);
     this.state = next;
   }

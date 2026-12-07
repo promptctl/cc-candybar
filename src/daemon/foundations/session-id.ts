@@ -9,8 +9,7 @@ declare const SESSION_ID: unique symbol;
 // index and never `__proto__`. `<id>.json` is a legal name in any folder, so a
 // path built from one needs no check of its own. A record lists its
 // array-index keys first, and every other key in the order it was set, so a
-// record keyed by session ids keeps the order the bounded stores evict by
-// through every save and load. An assignment of `__proto__` into a record
+// record keyed by session ids lists them as they were set. An assignment of `__proto__` into a record
 // sets its prototype and adds no entry; every other name an object inherits
 // (`constructor`, `toString`) is an ordinary own key once set.
 // Claude Code's session ids are UUIDs, so no real id is refused.
