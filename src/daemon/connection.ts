@@ -420,8 +420,8 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   // wish can never be stranded on a dead socket, and a live peer always has
   // the frame in the kernel buffer before process.exit (unix-socket data
   // survives writer exit). No fixed sleep stands between the write and the
-  // exit; the SIGKILL backstop inside server.ts's shutdown() is the unrelated
-  // last-resort safety.
+  // exit; the shutdown's SIGKILL backstops (exit-backstop.ts) are the
+  // unrelated last-resort safety.
   //
   // A reply comes framed (reply.ts `replyOf`): one too big to send is already
   // its RENDER_FAILED, so a client is never left on a stream nothing answers.

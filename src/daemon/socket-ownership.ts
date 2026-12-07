@@ -204,7 +204,7 @@ export function makeOwnershipWatch(
         // [LAW:no-ambient-temporal-coupling] Self-disarm once displaced: the watch
         // has funneled its single shutdown, so stop polling — no zombie statSync
         // fires during the shutdown window (a hung shutdown reaches its SIGKILL
-        // backstop at 500ms). The timer's whole lifecycle lives here in arm(),
+        // backstop, exit-backstop.ts). The timer's whole lifecycle lives here in arm(),
         // mirroring armBinaryWatch which clears its interval before shutting down.
         if (check().kind === "displaced") disarm();
       },

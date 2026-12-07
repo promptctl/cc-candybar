@@ -13,19 +13,18 @@ import { click, render, drawnLink } from "../../helpers/daemon-e2e";
 import { type IsolatedDaemonHandle } from "../../../scripts/lib/daemon/isolated";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv, spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { waitForExit } from "../../../scripts/lib/daemon/wire";
+import { SHUTDOWN_BOUND_MS } from "../../../src/daemon/exit-backstop";
 import { sendDaemonRequest } from "../../helpers/daemon-request";
 
 // [LAW:verifiable-goals] Contract: a daemon that receives a `shutdown` request
-// MUST exit within a bounded wall-clock budget. The bound has to be tight
-// enough that the singleton-mutex invariant (the bound socket FD is released)
-// is observable mechanically, not just "eventually". 1500ms is a generous
-// ceiling that swallows Node startup latency on slow CI; the actual guarantee
-// inside `shutdown()` is the 500ms SIGKILL backstop. This invariant is what
-// the 452-corpse incident violated — daemons logged "shutting down" but held
-// the socket FD 42 minutes later, so the invariant cannot be "process.exit
-// was reached" — it has to be "process is gone".
+// MUST exit within a bounded wall-clock budget, and the bound is the daemon's
+// own (exit-backstop.ts), so the singleton-mutex invariant (the bound socket
+// FD is released) is observable mechanically, not just "eventually". This
+// invariant is what the 452-corpse incident violated — daemons logged
+// "shutting down" but held the socket FD 42 minutes later, so the invariant
+// cannot be "process.exit was reached" — it has to be "process is gone".
 
-const SHUTDOWN_BUDGET_MS = 1500;
+const SHUTDOWN_BUDGET_MS = SHUTDOWN_BOUND_MS;
 
 async function spawnDaemon(): Promise<IsolatedDaemonHandle> {
   return spawnIsolatedDaemon("cc-candybar-shutdown");
@@ -65,12 +64,9 @@ async function expectExitWithinBudget(child: ChildProcess): Promise<void> {
       },
     ),
   ]);
-  // Either a clean exit (code 0) or the SIGKILL backstop fired
-  // (signal SIGKILL). Either way the process is gone, which is the
-  // load-bearing invariant. Anything else (code !== 0 from a clean
-  // exit, or a non-SIGKILL signal) is a regression worth surfacing.
-  const ok = code === 0 || signal === "SIGKILL";
-  expect(ok).toBe(true);
+  // A quiet daemon's close settles well inside its allowance, so a backstop's
+  // SIGKILL here is a close or an exit that stalled.
+  expect({ code, signal }).toEqual({ code: 0, signal: null });
 }
 
 describe("daemon shutdown contract", () => {
@@ -124,8 +120,10 @@ describe("daemon shutdown contract", () => {
   // [LAW:verifiable-goals] A signal, the memory backstop and the watchdog all
   // end a daemon through one funnel, and a click's session write waits out the
   // file's debounce. So the close in that funnel is what keeps a click a recycled
-  // daemon had not written yet, and only a real process has that funnel.
-  test("SIGTERM flushes a pending session write before the daemon exits", async () => {
+  // daemon had not written yet, and only a real process has that funnel. The
+  // fixture's flush holds the loop past the exit's allowance, as a loaded
+  // machine does, and the close still finishes it.
+  test("SIGTERM flushes a slow pending session write before the daemon exits", async () => {
     const { env, sockPath, stateDir } = prepareIsolatedDaemonEnv(
       "cc-candybar-shutdown",
     );
