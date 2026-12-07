@@ -114538,7 +114538,8 @@ var FrameFeeds = class {
       finished(false);
     }
   }
-  // A subscription its lane's toggle refuses, told why.
+  // A subscription to a lane that is not its session's renderer, refused and
+  // told why.
   refuse(sessionId2, sub2) {
     this.refused++;
     const declared = this.lanes[sessionId2];
@@ -115959,7 +115960,7 @@ var WindowFollowers = class {
         return;
       }
       if (status.kind === "following") follower.found = true;
-      else heard(status.reason);
+      heard(status.kind === "following" ? "" : status.reason);
     });
     const stderr2 = lineSplitter((line) => {
       if (line.trim() !== "") heard(line);

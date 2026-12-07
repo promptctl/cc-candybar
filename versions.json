@@ -4,15 +4,22 @@
     {
       "version": "pr-1039",
       "ref": "refs/pull/1039/merge",
-      "sha": "4df9b98bfc0e9da4dc321c9e42bf07bfd0c3ace7",
-      "timestamp": "2026-12-07T17:47:22.458Z",
+      "sha": "5ed955a71ecbf9fd3475a045acd1ffe9fe476c3c",
+      "timestamp": "2026-12-07T17:59:07.735Z",
       "commits": [
         {
-          "sha": "4df9b98bfc0e9da4dc321c9e42bf07bfd0c3ace7",
+          "sha": "5ed955a71ecbf9fd3475a045acd1ffe9fe476c3c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:45:54Z",
-          "message": "Merge 338ef243bfeeecc05d9ce3915367d2ae4d186e2b into 8167035a9d09dbf322031a56d71900c05aca9eae\n"
+          "timestamp": "2026-12-07T17:54:51Z",
+          "message": "Merge 3ec40e389bc081feb9f99a054ae6c5edc03eb8cb into 8167035a9d09dbf322031a56d71900c05aca9eae\n"
+        },
+        {
+          "sha": "3ec40e389bc081feb9f99a054ae6c5edc03eb8cb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T10:54:36-07:00",
+          "message": "fix: a recovered window has no issue, and a render its caller ended says what the daemon logged\n\nA window follower that reports following again clears the reason it gave\nbefore, so the renderer row stops showing a reason that no longer holds.\nA render the caller's end stopped fails with the daemon's log across its\nasks, as every other render failure does. check-protocol carries only its\nlogical change over main, without the reflow, and the feed's refusal\ncomment names the renderer, not a toggle.\n"
         },
         {
           "sha": "338ef243bfeeecc05d9ce3915367d2ae4d186e2b",
