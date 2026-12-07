@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1037",
+      "ref": "refs/pull/1037/merge",
+      "sha": "4fbb99ff86ce94a95dc07f823991171b76413e5b",
+      "timestamp": "2026-12-07T14:11:59.583Z",
+      "commits": [
+        {
+          "sha": "4fbb99ff86ce94a95dc07f823991171b76413e5b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:10:48Z",
+          "message": "Merge 8d130e829324c9c8f2b1dd36d1b0fdf153838ac0 into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
+        },
+        {
+          "sha": "8d130e829324c9c8f2b1dd36d1b0fdf153838ac0",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T07:10:33-07:00",
+          "message": "fix: one holder decides which session directories exist, and every holder of a session is told\n\nReview pass 1 of the session store.\n\n- The renderer is told when the host removes a session's directory, as an\n  input in its mailbox, and holds nothing of it from there. Before, it kept\n  the session and wrote it back.\n- A session the renderer's own bound drops takes its config layer with it.\n- A request makes its session's directory the newest at once. Before, the\n  bound read the files' times, which trail a request by the order period, so\n  it could remove a session someone had just returned to.\n- A directory a store leaves is removed only when empty, so a file set aside\n  as unread and another store's staged write are kept.\n- The former single file's sessions are read beneath the directories' on\n  every boot until each has its own file, so a first write that lands only\n  some of them loses none. The log says what is carried and when it is done.\n- A setting is kept in the config layer and nowhere else: the picks' file\n  never holds one. The layer is brought to the picks at each change.\n- A bar's write of a layer lands the settings it moved on the file as it\n  stands. A setting the file moved since is the bar's, the later act; there\n  is no refused click.\n- `globals: null` and a member held twice read as a layer no setting can be\n  written into, so no click can make the drain throw.\n- A per-session file someone linked elsewhere is written where it points.\n- One run of a write's steps serves the write behind and the write at once.\n- A Claude Code process record that does not read is logged.\n- The turn records which session a new one continues and what came of it.\n"
+        },
+        {
+          "sha": "88847aee2228aba0b1c7e4e3ed62484a859c5161",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:36:10-07:00",
+          "message": "feat: keep each session's state in its own directory, its settings as a config file\n\nEverything the host keeps of a session is now a file in\nsessions/<session id>/ under the state directory: its context, its picks,\nits settings history, and config.json5, the settings that session picks.\n\nThe settings file is the session's config layer. It holds `globals` only,\nis polled like every config file, and is the one store of a session's\nsettings: a setting written there by hand reaches that session's bar within\nthe poll's period, a setting picked on the bar is spliced into the file as\nit stands, and what the file holds that is not read is a warning on that\nsession's bar naming the file.\n\nA session new to the host starts from a copy of the session its Claude Code\nprocess was showing, tied by the process's own record of its start, so\nsettings cross `/clear` and a reused process id hands on nothing.\n\nAt most 256 session directories are kept; the one idle longest is removed\nwhole. The former single files are read once and set aside when their\nsessions have files of their own.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1036",
       "ref": "refs/pull/1036/merge",
       "sha": "ea86fdb2fbf8c6002844bae61ad746fa703a96cc",
@@ -48,28 +77,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T05:57:43-07:00",
           "message": "fix: keep transcript reader faults off the bar, and stop counting API request copies as lost lines\n\nClaude Code now writes `api-request-blob` records into subagent\ntranscripts. Each is a copy of an API request, with a `message` and no\n`timestamp`. The line reader dropped every message without a timestamp\nand reported it as a loss, so every recent subagent file put a ⚠ on the\nbar claiming the session's figures left lines out. They never did: the\nblobs carry no usage and no turn. Now only a user or assistant message\nwithout a timestamp counts as a loss. Any other record without one is\nno entry, like titles and snapshots.\n\nTranscript losses also stop being bar warnings. The bar's ⚠ is for what\nthe user can act on, and a transcript the reader can't read is a defect\nin the reader. Each loss is still logged once to the daemon log. The\nfacts document, the readings and the usage store's read path no longer\ncarry losses.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1037",
-      "ref": "refs/pull/1037/merge",
-      "sha": "0d6130c4bcbcbe2d4c4b7ba82a7b14bae4856381",
-      "timestamp": "2026-12-07T13:38:38.602Z",
-      "commits": [
-        {
-          "sha": "0d6130c4bcbcbe2d4c4b7ba82a7b14bae4856381",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:37:36-07:00",
-          "message": "Merge 88847aee2228aba0b1c7e4e3ed62484a859c5161 into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
-        },
-        {
-          "sha": "88847aee2228aba0b1c7e4e3ed62484a859c5161",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:36:10-07:00",
-          "message": "feat: keep each session's state in its own directory, its settings as a config file\n\nEverything the host keeps of a session is now a file in\nsessions/<session id>/ under the state directory: its context, its picks,\nits settings history, and config.json5, the settings that session picks.\n\nThe settings file is the session's config layer. It holds `globals` only,\nis polled like every config file, and is the one store of a session's\nsettings: a setting written there by hand reaches that session's bar within\nthe poll's period, a setting picked on the bar is spliced into the file as\nit stands, and what the file holds that is not read is a warning on that\nsession's bar naming the file.\n\nA session new to the host starts from a copy of the session its Claude Code\nprocess was showing, tied by the process's own record of its start, so\nsettings cross `/clear` and a reused process id hands on nothing.\n\nAt most 256 session directories are kept; the one idle longest is removed\nwhole. The former single files are read once and set aside when their\nsessions have files of their own.\n"
         }
       ]
     },
