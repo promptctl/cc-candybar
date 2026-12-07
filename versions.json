@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "07ceeef6168c24d4c76cc03f3d8b353568b3a32f",
+      "timestamp": "2026-12-07T14:20:19.990Z",
+      "commits": [
+        {
+          "sha": "07ceeef6168c24d4c76cc03f3d8b353568b3a32f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T07:19:13-07:00",
+          "message": "fix: keep transcript reader faults off the bar, and stop counting API request copies as lost lines (#1036)\n\n* fix: keep transcript reader faults off the bar, and stop counting API request copies as lost lines\n\nClaude Code now writes `api-request-blob` records into subagent\ntranscripts. Each is a copy of an API request, with a `message` and no\n`timestamp`. The line reader dropped every message without a timestamp\nand reported it as a loss, so every recent subagent file put a ⚠ on the\nbar claiming the session's figures left lines out. They never did: the\nblobs carry no usage and no turn. Now only a user or assistant message\nwithout a timestamp counts as a loss. Any other record without one is\nno entry, like titles and snapshots.\n\nTranscript losses also stop being bar warnings. The bar's ⚠ is for what\nthe user can act on, and a transcript the reader can't read is a defect\nin the reader. Each loss is still logged once to the daemon log. The\nfacts document, the readings and the usage store's read path no longer\ncarry losses.\n\n* fix: parse a transcript record's type first, and write test transcripts through one builder\n\nA record's type is read once, before anything else, and it decides what the\nline is. Only user and assistant messages become entries, and only they face\nthe usage and timestamp checks. Every other record is Claude Code's own and is\nneither an entry nor a loss, whatever fields it carries. A record with no type\nis a loss. The parsed type is the closed \"user\" | \"assistant\", so the folds no\nlonger fall back to message.role.\n\nThe usage store logs a file's dropped lines by comparing them with that file's\nprior fold, and keeps only the unowned sidechains on its record. The second\nlist of losses and its identity key are gone.\n\nCLAUDE.md scopes the bar's ⚠ to what the person at the bar can act on, and\nsends the daemon's reading defects to its log.\n\nTests write transcript records through test/helpers/transcript-records.ts. Its\ntypes admit only the shapes Claude Code writes: a record is a user or an\nassistant message, an assistant message states why it stopped, and a file's\nchain is bound once per file. The hand-written copies of the format had\ndrifted (untyped records, sidechain files led by a bare sessionId, unstated\nstop reasons). Raw JSON remains only in the tests that feed the parse a line\nit must refuse.\n\n* fix: classify every transcript message once, and log a loss where its record lands\n\nEvery parsed entry carries one total classification. An assistant message is\na response, and a user message is a prompt, another turn, an interrupt, a\ntool result, or Claude Code's own. The turn, the message count, the response\nclock and the activity fold all read it as data. A message must carry a\nmessage object; one that doesn't is dropped, not read as a prompt or as a\nresponse still streaming.\n\nThe usage store logs a session's losses where its record is written, by\ncomparing the record that lands with the one it replaces. Folds that race\nfrom one record log a loss once. The loss vocabulary is two total text\nfunctions, with no union for one switch to branch on.\n\n* fix: log a transcript loss again when it grows, and price a response from its message\n\nThe daemon log is now the one place a transcript loss shows, so a file is\nlogged again when the lines it drops change, with the count it drops now,\ninstead of only when the loss begins.\n\nA parsed entry no longer keeps a second, pruned copy of its message. Pricing\nreads the message the entry carries, and the entry carries the request id\nthat, with the message's id, names a response. No record Claude Code writes\nhas a top-level model, so pricing no longer reads one.\n\n* docs: say what a landing record logs\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1037",
       "ref": "refs/pull/1037/merge",
       "sha": "4fbb99ff86ce94a95dc07f823991171b76413e5b",
@@ -27,78 +42,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T06:36:10-07:00",
           "message": "feat: keep each session's state in its own directory, its settings as a config file\n\nEverything the host keeps of a session is now a file in\nsessions/<session id>/ under the state directory: its context, its picks,\nits settings history, and config.json5, the settings that session picks.\n\nThe settings file is the session's config layer. It holds `globals` only,\nis polled like every config file, and is the one store of a session's\nsettings: a setting written there by hand reaches that session's bar within\nthe poll's period, a setting picked on the bar is spliced into the file as\nit stands, and what the file holds that is not read is a warning on that\nsession's bar naming the file.\n\nA session new to the host starts from a copy of the session its Claude Code\nprocess was showing, tied by the process's own record of its start, so\nsettings cross `/clear` and a reused process id hands on nothing.\n\nAt most 256 session directories are kept; the one idle longest is removed\nwhole. The former single files are read once and set aside when their\nsessions have files of their own.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1036",
-      "ref": "refs/pull/1036/merge",
-      "sha": "ea86fdb2fbf8c6002844bae61ad746fa703a96cc",
-      "timestamp": "2026-12-07T14:09:24.041Z",
-      "commits": [
-        {
-          "sha": "ea86fdb2fbf8c6002844bae61ad746fa703a96cc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:08:14Z",
-          "message": "Merge 3fb6f9533088ce575c43405f2234ae7f2d5c1846 into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
-        },
-        {
-          "sha": "3fb6f9533088ce575c43405f2234ae7f2d5c1846",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T07:03:24-07:00",
-          "message": "docs: say what a landing record logs\n"
-        },
-        {
-          "sha": "a3fc2dbe4865ad24b5fb2f4e1200069e4bc0ab19",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T07:02:16-07:00",
-          "message": "fix: log a transcript loss again when it grows, and price a response from its message\n\nThe daemon log is now the one place a transcript loss shows, so a file is\nlogged again when the lines it drops change, with the count it drops now,\ninstead of only when the loss begins.\n\nA parsed entry no longer keeps a second, pruned copy of its message. Pricing\nreads the message the entry carries, and the entry carries the request id\nthat, with the message's id, names a response. No record Claude Code writes\nhas a top-level model, so pricing no longer reads one.\n"
-        },
-        {
-          "sha": "411fa25a36b6a0a6a25256dd8c44db7367474761",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:52:55-07:00",
-          "message": "fix: classify every transcript message once, and log a loss where its record lands\n\nEvery parsed entry carries one total classification. An assistant message is\na response, and a user message is a prompt, another turn, an interrupt, a\ntool result, or Claude Code's own. The turn, the message count, the response\nclock and the activity fold all read it as data. A message must carry a\nmessage object; one that doesn't is dropped, not read as a prompt or as a\nresponse still streaming.\n\nThe usage store logs a session's losses where its record is written, by\ncomparing the record that lands with the one it replaces. Folds that race\nfrom one record log a loss once. The loss vocabulary is two total text\nfunctions, with no union for one switch to branch on.\n"
-        },
-        {
-          "sha": "710494f737593ebe0b7bb5a188225f84df0bb18f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:39:01-07:00",
-          "message": "fix: parse a transcript record's type first, and write test transcripts through one builder\n\nA record's type is read once, before anything else, and it decides what the\nline is. Only user and assistant messages become entries, and only they face\nthe usage and timestamp checks. Every other record is Claude Code's own and is\nneither an entry nor a loss, whatever fields it carries. A record with no type\nis a loss. The parsed type is the closed \"user\" | \"assistant\", so the folds no\nlonger fall back to message.role.\n\nThe usage store logs a file's dropped lines by comparing them with that file's\nprior fold, and keeps only the unowned sidechains on its record. The second\nlist of losses and its identity key are gone.\n\nCLAUDE.md scopes the bar's ⚠ to what the person at the bar can act on, and\nsends the daemon's reading defects to its log.\n\nTests write transcript records through test/helpers/transcript-records.ts. Its\ntypes admit only the shapes Claude Code writes: a record is a user or an\nassistant message, an assistant message states why it stopped, and a file's\nchain is bound once per file. The hand-written copies of the format had\ndrifted (untyped records, sidechain files led by a bare sessionId, unstated\nstop reasons). Raw JSON remains only in the tests that feed the parse a line\nit must refuse.\n"
-        },
-        {
-          "sha": "1a9857aacd750963df4e1a5a302d5ece0ac42e72",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T05:57:43-07:00",
-          "message": "fix: keep transcript reader faults off the bar, and stop counting API request copies as lost lines\n\nClaude Code now writes `api-request-blob` records into subagent\ntranscripts. Each is a copy of an API request, with a `message` and no\n`timestamp`. The line reader dropped every message without a timestamp\nand reported it as a loss, so every recent subagent file put a ⚠ on the\nbar claiming the session's figures left lines out. They never did: the\nblobs carry no usage and no turn. Now only a user or assistant message\nwithout a timestamp counts as a loss. Any other record without one is\nno entry, like titles and snapshots.\n\nTranscript losses also stop being bar warnings. The bar's ⚠ is for what\nthe user can act on, and a transcript the reader can't read is a defect\nin the reader. Each loss is still logged once to the daemon log. The\nfacts document, the readings and the usage store's read path no longer\ncarry losses.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ce049f44ca2e9dba9fff178e968a54058b1a45a9",
-      "timestamp": "2026-12-07T13:20:39.951Z",
-      "commits": [
-        {
-          "sha": "ce049f44ca2e9dba9fff178e968a54058b1a45a9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:19:14-07:00",
-          "message": "fix(bar-window): an app switch keeps the window bar's tab, so the screen holds still (#1035)\n\n* fix(bar-window): an app switch keeps the window bar's tab, so the screen holds still\n\nA session event re-asks which tab holds the tty but keeps the last answer\nuntil a newer one lands. Forgetting it on every app activation and focus\nevent reported locating, which hid the panel, handed the bar back to Claude\nCode's statusline and laid the screen out again, several times per switch.\n\n* fix(bar-window): every tab answer lands, so events cannot starve it\n\nThe tab question is a value type: an event moves it, one lookup runs at a\ntime, and the answer to the question in flight always lands, asked again if\nit ran behind. Dropping overtaken answers let events faster than a lookup keep\nthe bar on an old answer. Polls recheck only when nothing is in flight.\n\n* refactor(bar-window): the tab question owns its whole lifecycle\n\nAttach, detach, events, polls and landings each return the lookup to start,\nso the observer only runs effects. A question names the process it was asked\nof, an answer that lands behind is asked again by the landing itself, and\nthe sampling enum no longer carries whether the tab may have moved.\n\n* refactor(bar-window): the tab question decides every lookup from the moment\n\nEach input that may start a lookup carries the time and the screen lock, so\nnothing is asked while locked on any path, polls rest after a failed lookup\ninside the type, and the observer's process is the tab's. Events still retry\na failure at once, because an event can be the fix itself.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        },
-        {
-          "sha": "fb8f2dadf195576e92a78dadae5d98d7c50ac323",
-          "author_name": "GitHub Action",
-          "author_email": "action@github.com",
-          "timestamp": "2026-12-06T09:57:06Z",
-          "message": "chore: update pricing data 2026-12-06 [skip ci]\n"
         }
       ]
     },
