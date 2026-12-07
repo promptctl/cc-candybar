@@ -40269,34 +40269,25 @@ function memberDomain(options) {
   );
   const known = new Set(members);
   const isMember = (name) => known.has(name);
-  function decode(raw) {
-    if (raw === empty2) return [];
-    if (isMember(raw)) return [raw];
-    return compound.test(raw) ? raw.split("+") : null;
-  }
-  function encode(names) {
-    return names.length > 1 ? names.join("+") : names[0] ?? empty2;
-  }
-  const choices = `${JSON.stringify(empty2)} or distinct ${noun} joined by "+", in the order they apply (${members.join(", ")})`;
+  const membersOf2 = (selection2) => selection2 === empty2 || selection2 === inherit?.value ? [] : selection2.split("+");
+  const choices = `${JSON.stringify(empty2)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
   return {
     members,
     empty: empty2,
     inherit,
     description: inherit ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}` : choices,
     schema: [{ enum: singletons }, { pattern: compound.source }],
-    parse(raw) {
-      if (inherit && raw === inherit.value) return inherit.value;
-      const names = decode(raw);
-      return names === null ? null : encode(names);
-    },
+    // [LAW:parse-dont-validate] A selection is spelled as written, so proving
+    // it is the whole parse: the brand records the proof.
+    parse: (raw) => inherit && raw === inherit.value || raw === empty2 || isMember(raw) || compound.test(raw) ? raw : null,
+    isMember,
     // [LAW:parse-dont-validate] The parser has already proved this selection.
     // Draws can read the members without validating again.
-    membersOf: (selection2) => selection2 === empty2 || selection2 === inherit?.value ? [] : selection2.split("+"),
-    toggle(raw, member) {
-      const names = decode(raw);
-      return names === null || !isMember(member) ? null : encode(
-        names.includes(member) ? names.filter((name) => name !== member) : [...names, member]
-      );
+    membersOf: membersOf2,
+    toggle(selection2, member) {
+      const names = membersOf2(selection2);
+      const next3 = names.includes(member) ? names.filter((name) => name !== member) : [...names, member];
+      return next3.length > 1 ? next3.join("+") : next3[0] ?? empty2;
     }
   };
 }
@@ -67042,7 +67033,7 @@ var SessionEffects = class {
    * The motion of each row of a render drawn at `clock` whose bar wears `name`,
    * given the row's strip items. Each loop newly selected by the bar or a
    * placement starts calm at its own t = 0: pulse at rest, shimmer entering
-   * from off the row, wheel at the theme's own hues. Records every placement
+   * from off the row, wheel not yet turned. Records every placement
    * the render draws, fades in each one the last frame did not, and dissolves
    * out each one the last frame drew and this one does not. All of it comes
    * back as the frame's `memory`, which the turn that drew it keeps.
@@ -91846,10 +91837,13 @@ function pickerFuncs(runtime, activeSegment) {
         return {
           empty: label2(domain2.empty, held === domain2.empty),
           follow: domain2.inherit && label2(domain2.inherit.value, following),
-          members: domain2.members.map((name2) => ({
-            name: name2,
-            label: label2(name2, members.includes(name2))
-          }))
+          members: domain2.members.map((name2) => {
+            const place = members.indexOf(name2);
+            return {
+              name: name2,
+              label: place < 0 ? label2(name2, false) : `\u2611 ${place + 1} ${name2}`
+            };
+          })
         };
       },
       argTypes: ["string", "string", "string"],
@@ -100757,11 +100751,12 @@ var toggleMember = (args, ctx) => {
   const shown = stateKeyShown(config, pick2, key);
   const inherited = domain2.inherit;
   const current = (inherited && shown === inherited.value ? stateKeyShown(config, pick2, inherited.key, visibleSettingValue) : shown) ?? ruleSeed;
-  const next3 = domain2.toggle(current, member);
-  if (next3 === null)
+  const selection2 = domain2.parse(current);
+  if (selection2 === null || selection2 === inherited?.value || !domain2.isMember(member))
     throw new BadVerbArgs(
       `toggle-member: cannot toggle "${member}" in "${current}" for "${key}" (have: ${domain2.members.join(", ")})`
     );
+  const next3 = domain2.toggle(selection2, member);
   setState([key, next3], ctx);
   ctx.log(
     "info",

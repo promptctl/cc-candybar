@@ -4,15 +4,22 @@
     {
       "version": "pr-1045",
       "ref": "refs/pull/1045/merge",
-      "sha": "68908a2e4e07851964eca7abb2ad328258a69b1a",
-      "timestamp": "2026-12-07T21:22:22.076Z",
+      "sha": "15cd7c77fd2ec549bd44029f32c1218de8f6d25a",
+      "timestamp": "2026-12-07T21:39:07.249Z",
       "commits": [
         {
-          "sha": "68908a2e4e07851964eca7abb2ad328258a69b1a",
+          "sha": "15cd7c77fd2ec549bd44029f32c1218de8f6d25a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:21:11-07:00",
-          "message": "Merge 118424b229eefeae80067123e4882106e3ce5224 into 9e2baaea9d46590314bc133410a1928d4ca0aebd\n"
+          "timestamp": "2026-12-07T21:37:56Z",
+          "message": "Merge 8e538d63b881013770c403e2f632893d3af17ed6 into 9e2baaea9d46590314bc133410a1928d4ca0aebd\n"
+        },
+        {
+          "sha": "8e538d63b881013770c403e2f632893d3af17ed6",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:37:42-07:00",
+          "message": "fix: the effect menu numbers each picked loop by the order it paints in\n\nA selection now paints in its written order, so the menu shows each checked\nloop's place in that order (☑ 1 shimmer … ☑ 2 wheel). The member domain's\ndescription says the order written applies and lists the loops apart from it.\nA selection parses to itself once proved, and the toggle takes a parsed\nselection and member: the click handler proves the raw click values once.\nEvery pair of catalogue loops is shown to paint differently in the other order.\n"
         },
         {
           "sha": "118424b229eefeae80067123e4882106e3ce5224",
