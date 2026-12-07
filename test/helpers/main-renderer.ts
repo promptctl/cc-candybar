@@ -81,7 +81,6 @@ export function worldStateOf(session: SessionId): WorldState {
     env: {},
     daemon: daemonFactsOf(),
     stampFailure: null,
-    transcriptLosses: [],
     unknownReads: [],
   };
 }

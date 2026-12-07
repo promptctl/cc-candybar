@@ -13,7 +13,7 @@
 // its list (bounded by the list), and a slash command keeps its name. The
 // content arrays stay unreachable from here on, as before.
 
-import type { UserEntry } from "./claude";
+import type { MessageKind } from "./claude";
 
 // One tool call, as the transcript names it. The id is retained for exactly one
 // reason: it is the only thing that pairs a `tool_result` back to the call it
@@ -82,7 +82,7 @@ function todoItems(input: unknown): readonly TodoItem[] | undefined {
 
 // [LAW:one-source-of-truth] The entry's own prose, whichever shape it arrived
 // in — a bare string or the first text block — read the one way by the
-// command projection here and by `userEntryOf`, so the two shapes cannot end up
+// command projection here and by the message's classification, so the two shapes cannot end up
 // under two different rules.
 export function turnText(content: unknown): string {
   if (typeof content === "string") return content;
@@ -98,18 +98,17 @@ export function turnText(content: unknown): string {
 }
 
 /**
- * Project one parsed transcript line's activity, or undefined when it has none.
+ * Project one message's activity, or undefined when it has none.
  *
  * [LAW:parse-dont-validate] ONE total switch over the content-block
  * kind, accumulating DATA — the discrimination happens once, here, at the parse
  * site, and no consumer downstream re-asks what kind of block something was.
  */
 export function entryActivity(
-  parsed: Record<string, unknown>,
-  userEntry: UserEntry | undefined,
+  msg: Record<string, unknown>,
+  kind: MessageKind,
 ): EntryActivity | undefined {
-  const msg = parsed.message as Record<string, unknown> | undefined;
-  const content = msg?.content;
+  const content = msg.content;
 
   const started: ToolCall[] = [];
   const finished: string[] = [];
@@ -143,7 +142,7 @@ export function entryActivity(
   // A `<command-name>` tag is the command only in a prompt a person wrote; an
   // assistant echoing the tag back is discussing a command, not running one.
   const command =
-    userEntry === "prompt" ? slashCommand(turnText(content)) : undefined;
+    kind === "prompt" ? slashCommand(turnText(content)) : undefined;
 
   // [LAW:polishing-by-subtraction] Undefined when there is nothing to say, so
   // the whole-tree cost scan retains not one extra byte for the entries it folds

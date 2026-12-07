@@ -26,15 +26,15 @@ import { TranscriptFold } from "../../src/utils/transcript-fold";
 import type { ParsedEntry } from "../../src/utils/claude";
 import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { mainChain } from "../helpers/transcript-records";
 
 let dir: string;
 let tick = 0;
 
 const line = (text: string): string =>
-  JSON.stringify({
-    timestamp: new Date(1_700_000_000_000 + tick++ * 1000).toISOString(),
-    type: "user",
-    message: { role: "user", content: text },
+  mainChain.user({
+    at: new Date(1_700_000_000_000 + tick++ * 1000),
+    content: text,
   });
 
 const REFRESHES = new RefreshLedger().declare({
@@ -64,7 +64,7 @@ function moveMtime(path: string): void {
 }
 
 function write(path: string, ...lines: string[]): void {
-  writeFileSync(path, lines.join("\n") + "\n");
+  writeFileSync(path, lines.join(""));
   moveMtime(path);
 }
 
@@ -89,7 +89,7 @@ test("only the appended bytes are folded onto the prior value", async () => {
   const fold = counting();
   expect(await valueOf(fold, "s", path)).toBe(2);
 
-  appendFileSync(path, line("three") + "\n");
+  appendFileSync(path, line("three"));
   moveMtime(path);
   expect(await valueOf(fold, "s", path)).toBe(3);
 });
@@ -116,7 +116,7 @@ test("an append inside the mtime tick of the last read is still read", async () 
   // A coarse-timestamp filesystem leaves the mtime where the last read saw it;
   // the size still moves, and the stamp carries it.
   const before = statSync(path).mtime;
-  appendFileSync(path, line("two") + "\n");
+  appendFileSync(path, line("two"));
   utimesSync(path, before, before);
   expect(await valueOf(fold, "s", path)).toBe(2);
 });

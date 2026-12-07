@@ -44,8 +44,8 @@ import { instantOf } from "../../src/utils/instant";
 import { todayInfo } from "../helpers/today";
 import { testChanges } from "../helpers/test-end";
 import { usageFold } from "../helpers/usage-fold";
-import { transcriptLossText } from "../../src/utils/transcript-loss";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 
 const INC_2 = sessionIdOf("INC");
 const FULL_2 = sessionIdOf("FULL");
@@ -56,22 +56,35 @@ const C_2 = sessionIdOf("C");
 const N_2 = sessionIdOf("N");
 
 let seq = 0;
-// One newline-terminated usage line. Unique tags keep every entry distinct.
-function line(day: Date, cost: number, inTok = 10, outTok = 5): string {
+// The line of one finished response on `chain`, priced as written. Unique tags
+// keep every response distinct.
+function responseOn(
+  chain: ReturnType<typeof transcriptRecords>,
+  day: Date,
+  cost: number,
+  inTok = 10,
+  outTok = 5,
+): string {
   const tag = `e${seq++}`;
-  return (
-    JSON.stringify({
-      timestamp: day.toISOString(),
-      requestId: `req-${tag}`,
-      costUSD: cost,
-      message: {
-        id: `msg-${tag}`,
-        model: "claude-opus-4-8",
-        usage: { input_tokens: inTok, output_tokens: outTok },
-      },
-    }) + "\n"
-  );
+  return chain.assistant({
+    at: day,
+    id: `msg-${tag}`,
+    requestId: `req-${tag}`,
+    model: "claude-opus-4-8",
+    usage: { input_tokens: inTok, output_tokens: outTok },
+    stopReason: "end_turn",
+    content: [],
+    costUSD: cost,
+  });
 }
+
+// One finished response on the main chain.
+const line = (day: Date, cost: number, inTok?: number, outTok?: number) =>
+  responseOn(mainChain, day, cost, inTok, outTok);
+
+// A subagent's sidechain of `sessionId`, whose responses say whose they are.
+const sidechainOf = (sessionId: string) =>
+  transcriptRecords({ isSidechain: true, sessionId });
 
 function hook(sessionId: string, transcriptPath: string): ClaudeHookData {
   return {
@@ -206,7 +219,10 @@ describe("foldAppended — the windowed fold", () => {
   test("a partial trailing line (no newline yet) waits for its newline, and the fold returns", async () => {
     const t = join(dir, "A.jsonl");
     const complete = line(new Date(), 0.01);
-    const partial = '{"timestamp":"2024-01-01T00:00:00.000Z","costUSD":0.02';
+    // A response's line cut short of its newline, as a writer mid-append
+    // leaves it.
+    const whole = line(new Date("2024-01-01T00:00:00.000Z"), 0.02);
+    const partial = whole.slice(0, whole.length / 2);
     writeFileSync(t, complete + partial);
     const before = transcriptReads();
 
@@ -216,10 +232,7 @@ describe("foldAppended — the windowed fold", () => {
     // One read: the window that reached the end leaves nothing to re-read.
     expect(transcriptReads().reads - before.reads).toBe(1);
 
-    appendFileSync(
-      t,
-      ',"message":{"usage":{"input_tokens":1,"output_tokens":1}}}\n',
-    );
+    appendFileSync(t, whole.slice(partial.length));
     const second = await foldOf(t, first.folded, (_s, entries) => entries);
     expect(costs(second.folded.value)).toEqual([0.02]);
   });
@@ -421,9 +434,27 @@ describe("foldAppended — the windowed fold", () => {
 
   test.each([
     [
+      "usage but no record type",
+      {
+        timestamp: new Date().toISOString(),
+        message: { id: "m", role: "assistant", usage: { input_tokens: 1200 } },
+      },
+      "names no record type",
+    ],
+    [
       "usage but no timestamp",
-      { message: { id: "m", usage: { input_tokens: 1200 } } },
+      { type: "assistant", message: { id: "m", usage: { input_tokens: 1200 } } },
       "is a message with no timestamp",
+    ],
+    [
+      "a user record with no message",
+      { type: "user", timestamp: new Date().toISOString() },
+      "has no message",
+    ],
+    [
+      "an assistant record whose message is not an object",
+      { type: "assistant", timestamp: new Date().toISOString(), message: "hi" },
+      "has no message",
     ],
     [
       "a prompt but no timestamp",
@@ -432,17 +463,26 @@ describe("foldAppended — the windowed fold", () => {
     ],
     [
       "a null timestamp on a message",
-      { timestamp: null, message: { id: "m", usage: { input_tokens: 1 } } },
+      {
+        type: "assistant",
+        timestamp: null,
+        message: { id: "m", usage: { input_tokens: 1 } },
+      },
       "is a message with no timestamp",
     ],
     [
       "a timestamp that is not a date",
-      { timestamp: "yesterday", message: { id: "m", usage: { input_tokens: 1 } } },
+      {
+        type: "assistant",
+        timestamp: "yesterday",
+        message: { id: "m", usage: { input_tokens: 1 } },
+      },
       "has a timestamp that is not a date",
     ],
     [
       "usage counts that are not numbers",
       {
+        type: "assistant",
         timestamp: new Date().toISOString(),
         message: { id: "m", usage: { input_tokens: "1200" } },
       },
@@ -456,13 +496,42 @@ describe("foldAppended — the windowed fold", () => {
     expect(folded.dropped).toEqual({ lines: 1, firstLine: 2, reason });
   });
 
-  test("a record of Claude Code's own, with no message and no timestamp or a null one, is no entry and no loss", async () => {
+  test("a record of Claude Code's own is no entry and no loss, whatever its timestamp, message or usage", async () => {
     const t = join(dir, "A.jsonl");
     writeFileSync(
       t,
       JSON.stringify({ type: "summary", summary: "s" }) +
         "\n" +
         JSON.stringify({ type: "ai-title", title: "t", timestamp: null }) +
+        "\n" +
+        // A copy of a request sent to the API: a message, but not one of the
+        // conversation's.
+        JSON.stringify({
+          type: "api-request-blob",
+          hash: "h",
+          message: {
+            role: "user",
+            content: [{ type: "tool_result", tool_use_id: "x" }],
+          },
+        }) +
+        "\n" +
+        // The same copy stamped, carrying usage: still not counted.
+        JSON.stringify({
+          type: "api-request-blob",
+          timestamp: new Date().toISOString(),
+          message: {
+            id: "copy",
+            role: "assistant",
+            usage: { input_tokens: 1200 },
+            content: [{ type: "tool_use", id: "y", name: "Bash" }],
+          },
+        }) +
+        "\n" +
+        // Usage it could not count, on a record no fold reads: no loss.
+        JSON.stringify({
+          type: "api-request-blob",
+          message: { usage: { input_tokens: "1200" } },
+        }) +
         "\n" +
         line(new Date(), 0.01),
     );
@@ -721,6 +790,63 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     }
   });
 
+  // [LAW:no-ambient-temporal-coupling] Two folds racing from one record both
+  // meet the same loss; only the record that lands says it.
+  test("a loss two racing folds both meet is logged once", async () => {
+    const t = join(dir, "D.jsonl");
+    const logged: string[] = [];
+    const logger: DaemonLogger = (level, message) => {
+      if (level === "warn") logged.push(message);
+    };
+    const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+      sweepIntervalMs: 0,
+      logger,
+    });
+    // Hold both folds until released, so each reads before either lands.
+    const internals = store as unknown as {
+      refold: (...args: unknown[]) => Promise<unknown>;
+    };
+    const refold = internals.refold.bind(store);
+    const folds = testChanges();
+    const held: Array<() => void> = [];
+    internals.refold = async (...args) => {
+      const out = await refold(...args);
+      if (held.length < 2) {
+        await new Promise<void>((release) => {
+          held.push(release);
+          folds.notify();
+        });
+      }
+      return out;
+    };
+    const referencedCount = (n: number) =>
+      folds.waitFor(() => held.length >= n, `${n} held folds`);
+    const sid = sessionIdOf("D");
+    try {
+      writeFileSync(t, "{not json\n" + line(new Date(), 0.01));
+      touch(t);
+      const first = usageFold(store, sid, t);
+      await referencedCount(1);
+      appendFileSync(t, line(new Date(), 0.02));
+      touch(t);
+      const second = usageFold(store, sid, t);
+      await referencedCount(2);
+      held[0]!();
+      await first;
+      held[1]!();
+      await second;
+
+      expect(logged).toEqual([expect.stringContaining(`${t}: line 1 is not JSON`)]);
+    } finally {
+      store.close();
+    }
+  });
+
   test("combines main + agent transcripts and a warm re-read does not double-count", async () => {
     const sid = sessionIdOf("S");
     const mainPath = join(dir, `${sid}.jsonl`);
@@ -731,17 +857,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     mkdirSync(subagents, { recursive: true });
     writeFileSync(
       join(subagents, "agent-1.jsonl"),
-      JSON.stringify({
-        timestamp: new Date().toISOString(),
-        sessionId: sid,
-        requestId: "req-agent",
-        costUSD: 0.02,
-        message: {
-          id: "msg-agent",
-          model: "claude-opus-4-8",
-          usage: { input_tokens: 1, output_tokens: 1 },
-        },
-      }) + "\n",
+      responseOn(sidechainOf(sid), new Date(), 0.02, 1, 1),
     );
 
     const store = new SessionUsageStore({
@@ -767,7 +883,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     }
   });
 
-  test("what the session's transcripts gave its folds less of is its losses: the main file's dropped lines, and each sidechain whose first line cannot say whose it is", async () => {
+  test("what the session's transcripts gave its folds less of is logged once per change: the main file's dropped lines, and each sidechain whose first line cannot say whose it is", async () => {
     const sid = sessionIdOf("L");
     const mainPath = join(dir, `${sid}.jsonl`);
     writeFileSync(mainPath, line(new Date(), 0.01) + "{not json\n");
@@ -790,47 +906,33 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       logger,
     });
     try {
-      expect(store.lossesOf(sid)).toEqual([]);
       const read = await usageFold(store, sid, mainPath);
       if (read.kind !== "ok") throw new Error("expected ok");
       expect(read.value.calculatedCost).toBeCloseTo(0.01, 5);
-      const losses = [
-        {
-          kind: "dropped-lines",
-          path: mainPath,
-          lines: 1,
-          firstLine: 2,
-          reason: expect.stringMatching(/^is not JSON/),
-        },
-        {
-          kind: "unowned-sidechain",
-          path: garbled,
-          reason: expect.stringMatching(/^is not JSON/),
-        },
-      ];
-      expect(store.lossesOf(sid)).toEqual(losses);
-      // Each logged once, in the words the bar shows it in.
-      const said = store.lossesOf(sid).map(transcriptLossText);
-      expect(logged).toEqual(said);
+      expect(logged).toHaveLength(2);
+      expect(logged[0]).toContain(`${mainPath}: line 2 is not JSON`);
+      expect(logged[1]).toContain(`${garbled}: its first line is not JSON`);
+      const said = [...logged];
 
       // A warm refresh that reads only good lines leaves the totals short by
-      // the same line, so the loss stands, and is not logged again.
+      // the same line: the same loss, not logged again.
       appendFileSync(mainPath, line(new Date(), 0.02));
       touch(mainPath);
       const warm = await usageFold(store, sid, mainPath);
       if (warm.kind !== "ok") throw new Error("expected ok");
       expect(warm.value.calculatedCost).toBeCloseTo(0.03, 5);
-      expect(store.lossesOf(sid)).toEqual(losses);
       expect(logged).toEqual(said);
 
-      // A second bad line is more of the same loss: the bar counts it, and
-      // the log, which said the loss when it began, says nothing new.
+      // A second bad line grows the file's loss, so the log says it again,
+      // with the count it has now.
       appendFileSync(mainPath, "{again\n");
       touch(mainPath);
       const more = await usageFold(store, sid, mainPath);
       if (more.kind !== "ok") throw new Error("expected ok");
-      expect(store.lossesOf(sid)[0]).toEqual({ ...losses[0], lines: 2 });
-      expect(logged).toEqual(said);
+      expect(logged).toEqual([
+        ...said,
+        expect.stringContaining(`${mainPath}: 2 lines could not be read`),
+      ]);
     } finally {
       store.close();
     }
@@ -844,7 +946,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     mkdirSync(subagents, { recursive: true });
     writeFileSync(
       join(subagents, "agent-1.jsonl"),
-      JSON.stringify({ sessionId: sid }) + "\n" + line(new Date(), 0.1),
+      responseOn(sidechainOf(sid), new Date(), 0.1),
     );
     const store = new SessionUsageStore({
       ledger: new RefreshLedger(),
@@ -874,7 +976,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
 
       // Readable now, with the main transcript unchanged: the retry counts it.
       rmSync(second, { recursive: true });
-      writeFileSync(second, JSON.stringify({ sessionId: sid }) + "\n" + line(new Date(), 1));
+      writeFileSync(second, responseOn(sidechainOf(sid), new Date(), 1));
       expect(await cost()).toBe(1.12);
 
       // The directory of them unlistable: failed, never a session without them.
@@ -883,7 +985,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       appendFileSync(mainPath, line(new Date(), 0.01));
       touch(mainPath);
       expect(await cost()).toBe("failed");
-      expect(store.lossesOf(sid)).toEqual([]);
     } finally {
       store.close();
     }
@@ -902,16 +1003,15 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       // $15/M): 1M input + 1M output ⇒ $3 + $15 = $18.
       writeFileSync(
         t,
-        JSON.stringify({
-          timestamp: new Date().toISOString(),
+        mainChain.assistant({
+          at: new Date(),
+          id: "msg-p",
           requestId: "req-p",
           model: "claude-test-model",
-          message: {
-            id: "msg-p",
-            model: "claude-test-model",
-            usage: { input_tokens: 1_000_000, output_tokens: 1_000_000 },
-          },
-        }) + "\n",
+          usage: { input_tokens: 1_000_000, output_tokens: 1_000_000 },
+          stopReason: "end_turn",
+          content: [],
+        }),
       );
       const store = new SessionUsageStore({
         ledger: new RefreshLedger(),

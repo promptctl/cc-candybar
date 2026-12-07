@@ -16,6 +16,7 @@ import type { ClaudeHookData } from "../../src/utils/claude";
 import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
+import { mainChain } from "../helpers/transcript-records";
 
 describe("Metrics Provider", () => {
   let tempDir: string;
@@ -37,12 +38,30 @@ describe("Metrics Provider", () => {
   it("calculates metrics from valid transcript", async () => {
     const now = new Date();
     const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+    const after = (ms: number) => new Date(oneHourAgo.getTime() + ms);
+    const reply = (
+      ms: number,
+      tag: string,
+      text: string,
+      usage: { input_tokens: number; output_tokens: number },
+      costUSD: number,
+    ) =>
+      mainChain.assistant({
+        at: after(ms),
+        id: `msg-${tag}`,
+        requestId: `req-${tag}`,
+        model: "claude-opus-4-8",
+        usage,
+        stopReason: "end_turn",
+        content: [{ type: "text", text }],
+        costUSD,
+      });
     const transcriptContent = [
-      `{"timestamp": "${new Date(oneHourAgo.getTime()).toISOString()}", "type": "user", "message": {"content": "Hello"}}`,
-      `{"timestamp": "${new Date(oneHourAgo.getTime() + 5000).toISOString()}", "type": "assistant", "message": {"content": "Hi!", "usage": {"input_tokens": 10, "output_tokens": 20}}, "costUSD": 0.50}`,
-      `{"timestamp": "${new Date(oneHourAgo.getTime() + 60000).toISOString()}", "type": "user", "message": {"content": "How are you?"}}`,
-      `{"timestamp": "${new Date(oneHourAgo.getTime() + 63000).toISOString()}", "type": "assistant", "message": {"content": "Good!", "usage": {"input_tokens": 15, "output_tokens": 25}}, "costUSD": 0.75}`,
-    ].join("\n");
+      mainChain.user({ at: after(0), content: "Hello" }),
+      reply(5000, "a", "Hi!", { input_tokens: 10, output_tokens: 20 }, 0.5),
+      mainChain.user({ at: after(60000), content: "How are you?" }),
+      reply(63000, "b", "Good!", { input_tokens: 15, output_tokens: 25 }, 0.75),
+    ].join("");
 
     const transcriptPath = join(tempDir, "test.jsonl");
     writeFileSync(transcriptPath, transcriptContent);
@@ -158,7 +177,7 @@ describe("Metrics Provider", () => {
   // zeros where the transcript-derived fields should be.
   it("maps an unreadable transcript to a failed outcome", async () => {
     const transcriptPath = join(tempDir, "test.jsonl");
-    writeFileSync(transcriptPath, `{"type":"user"}`);
+    writeFileSync(transcriptPath, mainChain.user({ at: new Date(), content: "go" }));
     chmodSync(transcriptPath, 0o000);
 
     const outcome = await metricsProvider.refresh(
@@ -211,11 +230,7 @@ describe("Metrics Provider", () => {
     const transcriptPath = join(tempDir, "inc.jsonl");
     let t = 1_700_000_000_000;
     const userLine = () =>
-      JSON.stringify({
-        timestamp: new Date((t += 1000)).toISOString(),
-        type: "user",
-        message: { role: "user", content: "hi" },
-      }) + "\n";
+      mainChain.user({ at: new Date((t += 1000)), content: "hi" });
     // Two real user turns to start.
     writeFileSync(transcriptPath, userLine() + userLine());
     let mtime = 1_700_000_000;
@@ -240,11 +255,15 @@ describe("Metrics Provider", () => {
     // incrementally (right entries, right order), not just the count.
     appendFileSync(
       transcriptPath,
-      JSON.stringify({
-        timestamp: new Date((t += 1000)).toISOString(),
-        type: "assistant",
-        message: { role: "assistant", content: "hello" },
-      }) + "\n",
+      mainChain.assistant({
+        at: new Date((t += 1000)),
+        id: "msg-hello",
+        requestId: "req-hello",
+        model: "claude-opus-4-8",
+        usage: { input_tokens: 1, output_tokens: 1 },
+        stopReason: "end_turn",
+        content: [{ type: "text", text: "hello" }],
+      }),
     );
     utimesSync(transcriptPath, ++mtime, mtime);
     const third = await metricsProvider.refresh(sessionIdOf("inc-session"), transcriptPath, "change");

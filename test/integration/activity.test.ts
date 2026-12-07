@@ -26,8 +26,8 @@ import { ActivityProvider, type ActivityInfo } from "../../src/segments/activity
 import { type EffectiveGlobals } from "../../src/config/effective-globals";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { ABSENT, ok } from "../../src/utils/outcome";
-import { entryActivity } from "../../src/utils/transcript-activity";
-import { userEntryOf, type ClaudeHookData } from "../../src/utils/claude";
+import { lineOf, type ClaudeHookData } from "../../src/utils/claude";
+import type { EntryActivity } from "../../src/utils/transcript-activity";
 import {
   RAW_DEFAULT_DSL_CONFIG,
   DEFAULT_DSL_CONFIG,
@@ -53,43 +53,30 @@ import {
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 
 // ─── fixtures ────────────────────────────────────────────────────────────────
 
 let clock = 0;
-const stamp = (): string =>
-  new Date(1_700_000_000_000 + clock++ * 1000).toISOString();
+const at = (): Date => new Date(1_700_000_000_000 + clock++ * 1000);
 
 const userText = (text: string): string =>
-  JSON.stringify({
-    timestamp: stamp(),
-    type: "user",
-    message: { role: "user", content: text },
-  });
+  mainChain.user({ at: at(), content: text });
 
 // A "user" entry Claude Code writes itself (`isMeta: true`), never typed by a
 // person — here the nudge it sends after an empty response, seen mid-turn in
 // a real transcript (brandon-effects-2gka.2rm).
 const metaUser = (text: string): string =>
-  JSON.stringify({
-    timestamp: stamp(),
-    type: "user",
-    isMeta: true,
-    message: { role: "user", content: [{ type: "text", text }] },
-  });
+  mainChain.user({ at: at(), isMeta: true, content: [{ type: "text", text }] });
 
 // A task notification: Claude Code wakes Claude for another turn of the same
 // prompt when a background task finishes. Not isMeta — its `origin` says who.
 const taskNotification = (): string =>
-  JSON.stringify({
-    timestamp: stamp(),
-    type: "user",
+  mainChain.user({
+    at: at(),
     origin: { kind: "task-notification", producer: "session-task" },
     promptSource: "system",
-    message: {
-      role: "user",
-      content: "<task-notification>done</task-notification>",
-    },
+    content: "<task-notification>done</task-notification>",
   });
 
 // A slash command Claude answers (a skill), as Claude Code writes it — leading
@@ -99,35 +86,34 @@ const skill = (name: string): string =>
     `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>`,
   );
 
+let response = 0;
+// A response that calls tools, which stops for their answers.
 const toolUse = (
   ...calls: Array<{ id: string; name: string; input?: unknown }>
 ): string =>
-  JSON.stringify({
-    timestamp: stamp(),
-    type: "assistant",
-    message: {
-      role: "assistant",
-      content: calls.map((c) => ({
-        type: "tool_use",
-        id: c.id,
-        name: c.name,
-        input: c.input ?? {},
-      })),
-    },
+  mainChain.assistant({
+    at: at(),
+    id: `msg-${response}`,
+    requestId: `req-${response++}`,
+    model: "claude-opus-4-8",
+    usage: { input_tokens: 1, output_tokens: 1 },
+    stopReason: "tool_use",
+    content: calls.map((c) => ({
+      type: "tool_use",
+      id: c.id,
+      name: c.name,
+      input: c.input ?? {},
+    })),
   });
 
 const toolResult = (...ids: string[]): string =>
-  JSON.stringify({
-    timestamp: stamp(),
-    type: "user",
-    message: {
-      role: "user",
-      content: ids.map((id) => ({
-        type: "tool_result",
-        tool_use_id: id,
-        content: "ok",
-      })),
-    },
+  mainChain.user({
+    at: at(),
+    content: ids.map((id) => ({
+      type: "tool_result",
+      tool_use_id: id,
+      content: "ok",
+    })),
   });
 
 const todoWrite = (
@@ -145,7 +131,7 @@ let seq = 0;
 function transcript(...lines: string[]): { path: string; session: SessionId } {
   const session = sessionIdOf(`s${seq++}`);
   const path = join(dir, `${session}.jsonl`);
-  writeFileSync(path, lines.join("\n") + "\n");
+  writeFileSync(path, lines.join(""));
   return { path, session };
 }
 
@@ -183,11 +169,12 @@ beforeEach(() => {
 
 // ─── the per-entry projection ────────────────────────────────────────────────
 
-// The projection as the parse site runs it: classified first, then projected.
-const project = (
-  parsed: Record<string, unknown>,
-): ReturnType<typeof entryActivity> =>
-  entryActivity(parsed, userEntryOf(parsed));
+// The projection as the parse gives it to a fold.
+const project = (parsed: Record<string, unknown>): EntryActivity | undefined => {
+  const read = lineOf(JSON.stringify(parsed));
+  if (read.kind !== "entry") throw new Error(`expected an entry: ${read.kind}`);
+  return read.entry.activity;
+};
 
 describe("the entry projection carries the scalars and never the content array", () => {
   test("a tool call keeps its id and name; the input is not retained", () => {
@@ -260,18 +247,14 @@ describe("the entry projection carries the scalars and never the content array",
     expect(
       project(
         JSON.parse(
-          JSON.stringify({
-            timestamp: stamp(),
-            type: "user",
-            message: {
-              role: "user",
-              content: [
-                {
-                  type: "text",
-                  text: "<command-message>loop</command-message>\n<command-name>/loop</command-name>",
-                },
-              ],
-            },
+          mainChain.user({
+            at: at(),
+            content: [
+              {
+                type: "text",
+                text: "<command-message>loop</command-message>\n<command-name>/loop</command-name>",
+              },
+            ],
           }),
         ),
       ),
@@ -289,14 +272,22 @@ describe("the entry projection carries the scalars and never the content array",
     (shape) => {
       const text = "you ran <command-name>/next</command-name>";
       const echoed = JSON.parse(
-        JSON.stringify({
-          timestamp: stamp(),
-          type: "assistant",
-          message: {
-            role: "assistant",
-            content: shape === "string" ? text : [{ type: "text", text }],
-          },
-        }),
+        shape === "block"
+          ? mainChain.assistant({
+              at: at(),
+              id: "msg-echo",
+              requestId: "req-echo",
+              model: "claude-opus-4-8",
+              usage: { input_tokens: 1, output_tokens: 1 },
+              stopReason: "end_turn",
+              content: [{ type: "text", text }],
+            })
+          : // String content: the shape Claude Code does not write, held raw.
+            JSON.stringify({
+              timestamp: at().toISOString(),
+              type: "assistant",
+              message: { role: "assistant", content: text },
+            }),
       );
       expect(project(echoed)).toBeUndefined();
     },
@@ -464,14 +455,17 @@ describe("the fold reports what is happening now", () => {
   });
 
   test("a subagent's tool calls are not the main session's activity", async () => {
-    const side = JSON.stringify({
-      timestamp: stamp(),
-      type: "assistant",
+    const side = transcriptRecords({
       isSidechain: true,
-      message: {
-        role: "assistant",
-        content: [{ type: "tool_use", id: "sx", name: "Grep", input: {} }],
-      },
+      sessionId: "subagent",
+    }).assistant({
+      at: at(),
+      id: "msg-side",
+      requestId: "req-side",
+      model: "claude-opus-4-8",
+      usage: { input_tokens: 1, output_tokens: 1 },
+      stopReason: "tool_use",
+      content: [{ type: "tool_use", id: "sx", name: "Grep", input: {} }],
     });
     expect((await activityOf(userText("go"), side)).running).toEqual([]);
   });
@@ -490,7 +484,7 @@ describe("the fold reports what is happening now", () => {
 
     appendFileSync(
       path,
-      toolResult("a") + "\n" + toolUse({ id: "b", name: "Read" }) + "\n",
+      toolResult("a") + toolUse({ id: "b", name: "Read" }),
     );
     // Force a distinct mtime so the fast path does not answer with the prior fold.
     const future = new Date(Date.now() + 2000);

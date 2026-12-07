@@ -289,7 +289,6 @@ describe("the all-pending document", () => {
       env: new Map(),
     },
     today: waiting,
-    losses: [],
     unknown: [],
   };
 

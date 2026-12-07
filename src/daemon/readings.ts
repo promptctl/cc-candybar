@@ -30,7 +30,6 @@ import {
   type RefreshLane,
   shortDigest,
 } from "../facts/world-state.js";
-import type { TranscriptLoss } from "../utils/transcript-loss.js";
 import type { ContextProvider } from "./cache/context-provider.js";
 import type { MetricsFold } from "../segments/metrics.js";
 import type { MetricsProvider } from "./cache/metrics-provider.js";
@@ -85,7 +84,7 @@ export interface RenderPayloadDeps {
   // independent providers that could disagree.
   readonly usageStore: Pick<
     SessionUsageStore,
-    "usageOf" | "speedOf" | "declareToday" | "daysOutside" | "lossesOf"
+    "usageOf" | "speedOf" | "declareToday" | "daysOutside"
   >;
   readonly contextProvider: Pick<ContextProvider, "tokensOf">;
   readonly metricsProvider: Pick<MetricsProvider, "foldOf">;
@@ -179,13 +178,12 @@ export interface RunReading {
 // [LAW:one-source-of-truth] Everything a session's readers read of its owners
 // in one turn: the lanes as the payload folds them (every source the config
 // declares among them, each lane whose refresh threw as that failure),
-// today's day sums, what the session's transcripts gave its folds less of,
-// and the kinds of source its renderer asked read that no owner reads. The
-// payload and the facts document are both folds of this one record.
+// today's day sums, and the kinds of source its renderer asked read that no
+// owner reads. The payload and the facts document are both folds of this one
+// record.
 export interface Readings {
   readonly lanes: Lanes;
   readonly today: Current<TodayFacts>;
-  readonly losses: readonly TranscriptLoss[];
   readonly unknown: readonly string[];
 }
 
@@ -449,12 +447,6 @@ export function readingsOf(
       () => todayReading(lanes.today, deps.usageStore, sessionId),
       "today",
     ),
-    // [LAW:single-enforcer] The usage store's folds alone report what a
-    // transcript could not give: every fold reads a line through the one line
-    // reading, so the context, metrics and activity folds of the main
-    // transcript drop the lines its fold drops, and only the usage store
-    // folds the sidechains.
-    losses: deps.usageStore.lossesOf(sessionId),
     unknown: lanes.unknown,
   };
 }

@@ -86,6 +86,7 @@ import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
 import type { HandledRequest } from "../../src/daemon/reply";
+import { mainChain } from "../helpers/transcript-records";
 
 const VALUE_REFUSED = sessionIdOf("value-refused");
 const WORKTREE = rendererNameOf("worktree");
@@ -874,15 +875,15 @@ describe("the daemon is a value", () => {
     // A usage entry with no cost, which the session's fold prices.
     writeFileSync(
       path.join(projectDir, "transcript.jsonl"),
-      JSON.stringify({
-        timestamp: new Date().toISOString(),
+      mainChain.assistant({
+        at: new Date(),
+        id: "msg-priced",
         requestId: "req-priced",
-        message: {
-          id: "msg-priced",
-          model: "claude-opus-4-8",
-          usage: { input_tokens: 10, output_tokens: 5 },
-        },
-      }) + "\n",
+        model: "claude-opus-4-8",
+        usage: { input_tokens: 10, output_tokens: 5 },
+        stopReason: "end_turn",
+        content: [],
+      }),
     );
     const clock = heldClock(new Date(), reportingClock);
     const fetchAsked = Promise.withResolvers<void>();
