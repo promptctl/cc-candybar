@@ -25,11 +25,7 @@ afterEach(() => {
 const historyStorage = (publish?: Publish) =>
   sessionFileAtOnce(
     HISTORY_FILE.name,
-    new SessionDirs(dir, { now: Date.now }).file(
-      HISTORY_FILE,
-      undefined,
-      publish,
-    ),
+    new SessionDirs(dir, { now: Date.now }).file(HISTORY_FILE, publish),
     () => {},
   );
 // A session's history file, in its own directory.

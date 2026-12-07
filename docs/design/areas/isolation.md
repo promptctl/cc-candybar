@@ -16,7 +16,7 @@ Today `CC_CANDYBAR_SOCKET` isolates only the socket and lease. `XDG_STATE_HOME` 
 
 **No absolute path is stored.** Undo history holds paths relative to the state root, full stop. So does `render-origin`. Whole-file snapshots are fine, unless they contain an absolute path, which gets fixed the same way.
 
-Today `settings-history.json` holds absolute paths, so undo in an isolated renderer given a copy could write the real config. With relative paths, that can't be expressed.
+Today a session's `history.json` holds absolute paths, so undo in an isolated renderer given a copy could write the real config. With relative paths, that can't be expressed.
 
 **A renderer's state starts from values, never from a copied history.** A new state root holds what its own events produced.
 

@@ -32,7 +32,7 @@ export function fileStorage(
     removed: (listener) => dirs.evicted(listener),
     session: new SessionFile(
       SESSION_STATE_FILE.name,
-      dirs.file(own(SESSION_STATE_FILE), paths.formerSessionState),
+      dirs.file(own(SESSION_STATE_FILE)),
       clock,
       500,
       log,
@@ -40,7 +40,7 @@ export function fileStorage(
     config: sessionConfigFiles(dirs, log),
     history: sessionFileAtOnce(
       HISTORY_FILE.name,
-      dirs.file(own(HISTORY_FILE), paths.formerSettingsHistory),
+      dirs.file(own(HISTORY_FILE)),
       log,
     ),
   };

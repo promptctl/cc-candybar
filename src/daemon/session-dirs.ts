@@ -5,7 +5,6 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
 import { quietLogger, type DaemonLogger } from "../utils/logger.js";
 import {
   asError,
@@ -20,11 +19,7 @@ import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 import type { Dropped } from "./foundations/stored-file.js";
 import { setAside, type FileRetirement } from "./file-rewrites.js";
 import type { StateObservation } from "./state-file.js";
-import {
-  sessionFileOnDisk,
-  type Loaded,
-  type SessionFileKind,
-} from "./session-state-file.js";
+import type { Loaded, SessionFileKind } from "./session-state-file.js";
 
 // [LAW:carrying-cost] The most session directories a root holds. A session's
 // files are small and nobody returns to one after this many others, so the
@@ -266,15 +261,11 @@ export class SessionDirs {
   }
 
   // [LAW:one-type-per-behavior] One store's file in every session directory.
-  // `legacy` is the single file that held every session before the
-  // directories did: its sessions are read beneath the directories' until
-  // each is written to its own, and then it is set aside.
   file<V>(
     kind: SessionFileKind<V>,
-    legacy?: string,
     publish: Publish = PUBLISH,
   ): SessionDisk<V> {
-    return new DirFile(this, kind, legacy, publish);
+    return new DirFile(this, kind, publish);
   }
 }
 
@@ -317,14 +308,11 @@ class DirFile<V> implements SessionDisk<V> {
   // before the next write. The debt is its session's alone: one that will
   // not move refuses that session's write and holds up no other's.
   private readonly unread = new Map<SessionId, string>();
-  // The former single file, while its sessions are yet to be written out.
-  private carried: string | null = null;
   private readonly listeners: Array<(session: SessionId) => void> = [];
 
   constructor(
     private readonly dirs: SessionDirs,
     private readonly kind: SessionFileKind<V>,
-    private readonly legacy: string | undefined,
     private readonly publish: Publish,
   ) {
     this.file = path.join(dirs.root, "*", kind.file);
@@ -363,7 +351,6 @@ class DirFile<V> implements SessionDisk<V> {
     const sessions = new Map<SessionId, V>();
     this.known.clear();
     this.unread.clear();
-    this.carried = null;
     for (const id of listed.sessions) {
       const file = this.dirs.fileOf(id, this.kind.file);
       const refuse = (why: string): void => {
@@ -395,58 +382,11 @@ class DirFile<V> implements SessionDisk<V> {
       this.known.set(id, text);
       sessions.set(id, entry.value.value);
     }
-    const former = this.former();
-    if (former === null)
-      return {
-        result: ok({ sessions, dropped }),
-        paths: [root],
-        source: listed.sessions.length > 0 ? root : null,
-      };
-    // With no directory read, the former file is the store, and one that did
-    // not read is the store's own failure.
-    if (former.kind === "failed" && listed.sessions.length === 0)
-      return former.observed;
-    if (former.kind === "failed") {
-      this.unreadFormer(former.file, former.observed);
-      return { result: ok({ sessions, dropped }), paths: [root], source: root };
-    }
-    // [LAW:no-silent-failure] Each session the former file holds and no
-    // directory does is still owed its own file, whichever boot this is: a
-    // first write that landed only some of them leaves the rest here.
-    const owed = [...former.loaded.sessions].filter(
-      ([id]) => !sessions.has(id),
-    );
-    this.carried = former.file;
-    this.dirs.logger(
-      "info",
-      `${this.kind.name}: ${former.file} holds ${owed.length} sessions with no file of their own in ${root}, carried into it with the next write`,
-    );
     return {
-      result: ok({
-        // Older than any session written since the directories were.
-        sessions: new Map([...owed, ...sessions]),
-        dropped: [...dropped, ...former.loaded.dropped],
-      }),
+      result: ok({ sessions, dropped }),
       paths: [root],
-      source: root,
+      source: listed.sessions.length > 0 ? root : null,
     };
-  }
-
-  // The former single file's read, when there is one to carry forward.
-  private former():
-    | { readonly kind: "ok"; readonly file: string; readonly loaded: Loaded<V> }
-    | {
-        readonly kind: "failed";
-        readonly file: string;
-        readonly observed: StateObservation<Loaded<V>>;
-      }
-    | null {
-    if (this.legacy === undefined) return null;
-    const observed = sessionFileOnDisk(this.kind, this.legacy).observe();
-    if (observed.source === null) return null;
-    return observed.result.kind === "ok"
-      ? { kind: "ok", file: this.legacy, loaded: observed.result.value }
-      : { kind: "failed", file: this.legacy, observed };
   }
 
   // [LAW:dataflow-not-control-flow] What brings the files to the sessions as
@@ -475,27 +415,6 @@ class DirFile<V> implements SessionDisk<V> {
     wrote.bytes += Buffer.byteLength(step.body);
   }
 
-  // [LAW:no-silent-failure] A former single file that did not read, beside
-  // directories that did: nothing is ever written over it, so it is set
-  // aside now, and the load's log says the sessions it held are not carried.
-  private unreadFormer(
-    file: string,
-    observed: StateObservation<Loaded<V>>,
-  ): void {
-    const why =
-      observed.result.kind === "failed" ? observed.result.reason : "unread";
-    let kept: string;
-    try {
-      kept = `kept as ${setAside(file).to}`;
-    } catch (e) {
-      kept = `left where it is (${asError(e).message})`;
-    }
-    this.dirs.logger(
-      "warn",
-      `${this.kind.name}: ${file} did not read (${why}), so the sessions it holds with no file of their own in ${this.dirs.root} are not carried; ${kept}`,
-    );
-  }
-
   // [LAW:single-enforcer] Before anything is written: each file that did not
   // read goes to an unsearched name beside itself, so no write lands over
   // bytes nobody could read. A file that could not be moved stays owed, so
@@ -515,26 +434,6 @@ class DirFile<V> implements SessionDisk<V> {
       this.unread.delete(session);
     }
     return first;
-  }
-
-  // Once every session of the former single file has a file of its own, the
-  // single file is no longer the store. A write that failed leaves it, so
-  // the next load still reads the sessions that did not land.
-  private after(failed: boolean): void {
-    if (failed || this.carried === null) return;
-    // The file its bytes sit in, as a set-aside moves it: a link stays one.
-    const from = resolvedTarget(this.carried);
-    const to = `${from}.migrated-${randomUUID()}`;
-    this.carried = null;
-    try {
-      fs.renameSync(from, to);
-      this.dirs.logger(
-        "info",
-        `${this.kind.name}: every session of ${from} has its own file in ${this.dirs.root}; kept as ${to}`,
-      );
-    } catch (e) {
-      if (!isAbsent(e)) throw e;
-    }
   }
 
   // [LAW:one-type-per-behavior] One run of a write's steps, whichever disk
@@ -577,7 +476,6 @@ class DirFile<V> implements SessionDisk<V> {
         if (!removed) first ??= asError(e);
       }
     }
-    this.after(first !== null);
     if (first !== null) throw first;
     return wrote;
   }

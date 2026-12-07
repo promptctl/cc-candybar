@@ -92,7 +92,7 @@ try {
 
   await new Promise((r) => setTimeout(r, 1500));
   const stateOf = (env: any) => {
-    const p = path.join(env.XDG_STATE_HOME, "cc-candybar", "session-state.json");
+    const p = path.join(env.XDG_STATE_HOME, "cc-candybar", "sessions", sid, "state.json");
     return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
   };
   out.persisted = {

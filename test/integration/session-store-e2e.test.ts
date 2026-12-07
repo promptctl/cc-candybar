@@ -53,7 +53,7 @@ const startBounded = (bound: number): InWorkerDaemon => {
     watchClock: poll,
     profile: (log) =>
       fileStorage(
-        profilePaths(paths, MAIN_RENDERER),
+        profilePaths(MAIN_RENDERER),
         log,
         systemTimekeeper,
         dirs,
