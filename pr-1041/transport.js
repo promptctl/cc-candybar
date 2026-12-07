@@ -39806,15 +39806,6 @@ function isArrayIndex(raw) {
   const n = Number(raw);
   return Number.isInteger(n) && n >= 0 && n < 2 ** 32 - 1 && String(n) === raw;
 }
-function sessionKeyed(record3, refused2) {
-  const keyed = /* @__PURE__ */ new Map();
-  for (const [key, value] of Object.entries(record3)) {
-    const id2 = parseSessionId(key);
-    if (id2.ok) keyed.set(id2.id, value);
-    else refused2(key, id2.problem);
-  }
-  return keyed;
-}
 
 // src/daemon/foundations/memory-limit.ts
 init_globals();
@@ -59022,6 +59013,18 @@ init_globals();
 var unreadText = (reason, where) => `could not be read: ${reason} \u2014 ${where}`;
 var readOrEmpty = (result, empty2) => result.kind === "ok" ? result.value : empty2;
 var kept = (value, dropped2 = []) => ({ kind: "ok", value: { value, dropped: dropped2 } });
+function documentOf(text6, parse3) {
+  let doc;
+  try {
+    doc = JSON.parse(text6);
+  } catch (e) {
+    return {
+      kind: "failed",
+      reason: `is not JSON: ${e.message}`
+    };
+  }
+  return parse3(doc);
+}
 var LANDED = { ok: true };
 var Landings = class {
   listeners = [];
@@ -59042,7 +59045,7 @@ function reportText({ store, file, found: found3 }) {
     case "refused":
       return unreadReport(store, found3);
     case "read":
-      return found3.dropped.length === 0 ? null : `${store} (${file}): the load dropped what this build does not read: ${droppedText(found3.dropped, SHOWN_SESSIONS)}`;
+      return found3.dropped.length === 0 ? null : `${store} (${file}): the load dropped what it could not read: ${droppedText(found3.dropped, SHOWN_SESSIONS)}`;
   }
 }
 function reportLine(report2) {
@@ -59058,7 +59061,7 @@ function reportLine(report2) {
   }
 }
 function unreadReport(store, found3) {
-  const where = found3.kind === "set-aside" ? `it is kept as ${found3.to}, and the store started again from empty` : `it stays where it is, since setting it aside failed (${found3.error}), and nothing is saved to it until the daemon starts again`;
+  const where = found3.kind === "set-aside" ? `it is kept as ${found3.to}, and the store started again from empty` : "nothing is saved to it until the daemon starts again";
   return `${store} ${unreadText(found3.reason, where)}`;
 }
 var SHOWN_SESSIONS = 3;
@@ -104099,7 +104102,7 @@ init_globals();
 
 // src/daemon/session-book.ts
 init_globals();
-var import_node_path3 = __toESM(require_path_browserify(), 1);
+var import_node_path2 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/foundations/render-origin.ts
 init_globals();
@@ -104125,445 +104128,6 @@ function originOfRecord(value) {
 
 // src/daemon/held-file.ts
 init_globals();
-
-// src/daemon/state-file.ts
-init_globals();
-var import_node_path2 = __toESM(require_path_browserify(), 1);
-
-// src/utils/regular-text.ts
-init_globals();
-
-// site/shims/fs-promises.ts
-init_globals();
-var p = fs.promises;
-var fs_promises_default = p;
-var { readFile, writeFile, stat, lstat, readdir, mkdir, rm, unlink, rename, open, access, appendFile, realpath, mkdtemp, copyFile } = p;
-
-// src/utils/regular-text.ts
-var READ_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK;
-function regular(stats) {
-  if (!stats.isFile()) throw new Error("not a file");
-  return stats;
-}
-function withRegularTextFile(path35, use) {
-  const fd = openSync(path35, READ_FLAGS);
-  try {
-    const stat3 = () => fstatSync(fd, { bigint: true });
-    const observed2 = regular(stat3());
-    return use({ observed: observed2, stat: stat3, text: () => readFileSync(fd, "utf8") });
-  } finally {
-    try {
-      closeSync(fd);
-    } catch (error) {
-      debug(`close ${path35}: ${String(error)}`);
-    }
-  }
-}
-function readRegularTextSync(path35) {
-  return withRegularTextFile(path35, (file) => file.text());
-}
-function readTextIfPresent(path35, read3 = readRegularTextSync) {
-  try {
-    return read3(path35);
-  } catch (error) {
-    const native2 = types.isNativeError(error);
-    if (native2 && "code" in error && error.code === "ENOENT") return null;
-    const detail = native2 ? error.message : String(error);
-    throw new Error(`${path35}: ${detail}`, { cause: error });
-  }
-}
-
-// src/daemon/state-file.ts
-function writeBase(observed2, empty2) {
-  const { result } = observed2;
-  return {
-    current: readOrEmpty(result, empty2),
-    setAside: result.kind === "ok" ? null : result
-  };
-}
-var textOf2 = (value) => `${JSON.stringify(value, null, 2)}
-`;
-function stateFile(locations2, empty2, parse3, readText = readTextIfPresent) {
-  const [file, previous2] = locations2;
-  const candidates = previous2 === void 0 ? [file] : [file, previous2];
-  const observe2 = () => {
-    const paths2 = [];
-    for (const candidate of candidates) {
-      paths2.push(candidate);
-      let text6;
-      try {
-        text6 = readText(candidate);
-      } catch (e) {
-        const result = {
-          kind: "failed",
-          reason: asError(e).message,
-          file: candidate
-        };
-        return { result, paths: paths2, source: candidate, text: null };
-      }
-      if (text6 === null) continue;
-      return {
-        result: documentAt(candidate, text6, parse3),
-        paths: paths2,
-        source: candidate,
-        text: text6
-      };
-    }
-    return { result: ok(empty2), paths: paths2, source: null, text: null };
-  };
-  const plan = (next3) => {
-    const observed2 = observe2();
-    const { current, setAside: setAside2 } = writeBase(observed2, empty2);
-    const { source } = observed2;
-    const text6 = observed2.result.kind === "ok" ? observed2.text : null;
-    const value = next3(current);
-    const promote = source !== null && source !== file;
-    const rewrite = promote || setAside2 !== null || value !== current ? { file, was: source === file ? text6 : null, will: textOf2(value) } : null;
-    try {
-      const old = previousName(file, previous2, source);
-      const retire = old === null || old === setAside2?.file ? null : { from: old, to: `${old}.migrated-${randomUUID()}` };
-      return ok({ setAside: setAside2, rewrite, retire, value });
-    } catch (e) {
-      return {
-        kind: "failed",
-        reason: `cannot inspect the former state file ${previous2}: ${asError(e).message}`
-      };
-    }
-  };
-  return {
-    observe: () => {
-      const { text: _bytes, ...observed2 } = observe2();
-      return observed2;
-    },
-    read: () => observe2().result,
-    plan
-  };
-}
-function previousName(file, previous2, source) {
-  if (previous2 === void 0) return null;
-  if (source === previous2) return previous2;
-  const old = fs_default.lstatSync(previous2, { throwIfNoEntry: false });
-  if (!old?.isFile() && !old?.isSymbolicLink()) return null;
-  const entry = (at) => {
-    try {
-      return import_node_path2.default.join(
-        fs_default.realpathSync.native(import_node_path2.default.dirname(at)),
-        import_node_path2.default.basename(at)
-      );
-    } catch (cause) {
-      if (cause.code === "ENOENT") return null;
-      throw cause;
-    }
-  };
-  const oldEntry = entry(previous2);
-  return linkChain(file).some((hop) => entry(hop) === oldEntry) ? null : previous2;
-}
-function documentAt(file, text6, parse3) {
-  let doc;
-  try {
-    doc = JSON.parse(text6);
-  } catch (e) {
-    return {
-      kind: "failed",
-      reason: `${file} is not JSON: ${e.message}`,
-      file
-    };
-  }
-  const parsed2 = parse3(doc);
-  return parsed2.kind === "ok" ? parsed2 : { kind: "failed", reason: `${file} ${parsed2.reason}`, file };
-}
-
-// src/daemon/session-state-file.ts
-init_globals();
-
-// src/daemon/file-rewrites.ts
-init_globals();
-
-// src/utils/undo-log.ts
-init_globals();
-var UndoLog = class {
-  undos = [];
-  // A change to `file` landed; `undo` puts back what it replaced.
-  landed(file, undo2) {
-    this.undos.push({ file, undo: undo2 });
-  }
-  // [LAW:no-silent-failure] Every change put back, newest first: the undos that failed, in the order
-  // they ran.
-  undo() {
-    const failed3 = [];
-    for (const { file, undo: undo2 } of this.undos.splice(0).reverse()) {
-      try {
-        undo2();
-      } catch (e) {
-        failed3.push({ file, error: asError(e) });
-      }
-    }
-    return failed3;
-  }
-};
-
-// src/daemon/file-rewrites.ts
-var writeConfigFile = (file, text6, mode) => text6 === null ? fs_default.rmSync(resolvedTarget(file), { force: true }) : writeAtomic(file, text6, mode);
-function setAside(file) {
-  const from = resolvedTarget(file);
-  const to2 = `${from}.unread-${randomUUID()}`;
-  fs_default.renameSync(from, to2);
-  return { from, to: to2 };
-}
-function writeRevisions({ setAside: unread3, rewrites, retire }, write = writeConfigFile) {
-  const log = new UndoLog();
-  const files = [];
-  let aside = null;
-  try {
-    if (unread3 !== null) {
-      const kept3 = {
-        file: unread3.file,
-        reason: unread3.reason,
-        ...setAside(unread3.file)
-      };
-      aside = kept3;
-      files.push(kept3.to);
-      log.landed(kept3.from, () => {
-        try {
-          fs_default.renameSync(kept3.to, kept3.from);
-        } catch (rollback) {
-          const { message } = asError(rollback);
-          throw new Error(`${message} \u2014 its bytes are kept at ${kept3.to}`);
-        }
-      });
-    }
-    for (const { file, was, will } of rewrites) {
-      const removedMode = will === null && was !== null ? filePermissions(file) : void 0;
-      write(file, will);
-      files.push(file);
-      if (will !== null || removedMode !== void 0)
-        log.landed(file, () => write(file, was, removedMode));
-    }
-    if (retire !== null) {
-      fs_default.renameSync(retire.from, retire.to);
-      files.push(retire.from, retire.to);
-    }
-    return { kind: "ok", files, setAside: aside };
-  } catch (cause) {
-    const error = asError(cause);
-    const [first2, ...remaining] = log.undo();
-    return first2 === void 0 ? { kind: "failed", error } : { kind: "incomplete", error, unrestored: [first2, ...remaining] };
-  }
-}
-
-// src/daemon/session-state-file.ts
-var nothingLoaded = () => ({
-  sessions: /* @__PURE__ */ new Map(),
-  dropped: []
-});
-var ephemeralSessionFile = () => ({
-  file: "(kept nowhere)",
-  observe: () => ({ result: ok(nothingLoaded()), paths: [], source: null }),
-  setAside: () => {
-    throw new Error("a file kept nowhere always reads");
-  },
-  evicted: () => {
-  },
-  save: () => {
-  },
-  landed: () => {
-  },
-  flush: async () => {
-  }
-});
-var SESSION_STATE_FILE = {
-  name: "session-state",
-  file: SESSION_FILES.state,
-  record: (kv) => kv,
-  parse: (value) => {
-    const picks = parseSessionPicks(value);
-    return picks.kind === "ok" ? withoutRetiredKeys(picks.value) : picks;
-  }
-};
-var sessionsOf = (kind) => (doc) => {
-  if (!isPlainObject(doc))
-    return { kind: "failed", reason: "is not an object keyed by session" };
-  const sessions = /* @__PURE__ */ new Map();
-  const dropped2 = [];
-  const keyed = sessionKeyed(
-    doc,
-    (key, problem) => dropped2.push({ session: key, part: null, why: `session id ${problem}` })
-  );
-  for (const [id2, value] of keyed) {
-    const entry = kind.parse(value);
-    if (entry.kind === "failed")
-      dropped2.push({
-        session: id2,
-        part: null,
-        why: `its value ${entry.reason}`
-      });
-    else {
-      sessions.set(id2, entry.value.value);
-      for (const part of entry.value.dropped)
-        dropped2.push({ session: id2, ...part });
-    }
-  }
-  return ok({ sessions, dropped: dropped2 });
-};
-function sessionFileOnDisk(kind, filePath2) {
-  const file = stateFile([filePath2], nothingLoaded(), sessionsOf(kind));
-  return {
-    file: filePath2,
-    observe: file.observe,
-    setAside
-  };
-}
-var SessionFile = class {
-  constructor(name, disk, clock, debounceMs = 500, logger = quietLogger) {
-    this.name = name;
-    this.disk = disk;
-    this.clock = clock;
-    this.debounceMs = debounceMs;
-    this.logger = logger;
-    this.file = disk.file;
-  }
-  name;
-  disk;
-  clock;
-  debounceMs;
-  logger;
-  file;
-  // What clears the debounce timer while one is armed.
-  clearTimer = null;
-  // [LAW:one-source-of-truth] State not yet written: cleared only once its
-  // write lands, so a disk that refuses leaves it for the next write.
-  pending = null;
-  // [LAW:no-ambient-temporal-coupling] Every write joins the end of this
-  // chain, so writes land in the order they began and none overtakes
-  // another: older state still on its way never lands over newer.
-  written = Promise.resolve();
-  // The write queued behind the one in flight and not yet begun.
-  waiting = null;
-  landings = new Landings();
-  observe() {
-    return this.disk.observe();
-  }
-  setAside(file) {
-    return this.disk.setAside(file);
-  }
-  evicted(listener) {
-    this.disk.evicted(listener);
-  }
-  landed(listener) {
-    this.landings.listen(listener);
-  }
-  save(snapshot) {
-    this.pending = this.disk.plan(new Map(snapshot));
-    this.schedule();
-  }
-  // One debounce window at a time: the saves inside it coalesce into the
-  // write it ends with.
-  schedule() {
-    if (this.clearTimer !== null) return;
-    this.clearTimer = this.clock.after(
-      `${this.name} write`,
-      this.debounceMs,
-      async () => {
-        this.clearTimer = null;
-        await this.write();
-      },
-      { unref: true }
-    );
-  }
-  // Joins a write of what is pending to the chain. At most one write waits
-  // behind the one in flight, since it writes whatever is pending when it
-  // begins: a stalled disk queues one write, not one per window.
-  write() {
-    if (this.waiting === null) {
-      const waiting = this.written.then(() => {
-        this.waiting = null;
-        return this.land();
-      });
-      this.waiting = waiting;
-      this.written = waiting.then(
-        () => {
-        },
-        () => {
-        }
-      );
-    }
-    return this.waiting;
-  }
-  // [LAW:effects-at-boundaries] The debounced write takes its disk writes off
-  // the daemon's one thread: the bytes are written through the thread pool,
-  // and so is the rename that publishes them. A rename is a journaled
-  // metadata op, and on a busy disk it waits on the journal like any write:
-  // run synchronously here it held every bar and click for 180 ms on a CI
-  // runner, past every client's reply budget.
-  // [LAW:no-silent-failure] A write that fails says so and is a value; the
-  // next write still runs.
-  async land() {
-    const planned = this.pending;
-    if (planned === null) return LANDED;
-    const started2 = this.clock.monotonic();
-    let wrote;
-    let heldMs;
-    try {
-      const writing = this.disk.write(planned);
-      heldMs = elapsedMs(this.clock, started2);
-      wrote = await writing;
-    } catch (e) {
-      const error = asError(e);
-      this.logger("warn", `${this.name} save failed: ${error.message}`);
-      return this.landings.tell({ ok: false, error });
-    }
-    if (this.pending === planned) this.pending = null;
-    this.logger(
-      "info",
-      `${this.name} saved ${savedText(wrote)} sessions=${planned.sessions.size} took=${elapsedMs(this.clock, started2)}ms held=${heldMs}ms`
-    );
-    return this.landings.tell(LANDED);
-  }
-  // For shutdown and for callers that read the file back: what is pending
-  // lands now, behind any write already on its way. [LAW:no-silent-failure]
-  // A write that fails rejects, so a shutdown that lost state says so.
-  async flush() {
-    this.clearTimer?.();
-    this.clearTimer = null;
-    const landed = await this.write();
-    if (!landed.ok) throw landed.error;
-  }
-};
-var savedText = (wrote) => `written=${wrote.written} removed=${wrote.removed} bytes=${wrote.bytes}`;
-function sessionFileAtOnce(name, disk, logger) {
-  const landings = new Landings();
-  let pending2 = null;
-  const write = () => {
-    if (pending2 === null) return LANDED;
-    let landed = LANDED;
-    try {
-      disk.writeNow(pending2);
-      pending2 = null;
-    } catch (e) {
-      const error = asError(e);
-      logger("warn", `${name} save failed: ${error.message}`);
-      landed = { ok: false, error };
-    }
-    return landings.tell(landed);
-  };
-  return {
-    file: disk.file,
-    observe: () => disk.observe(),
-    setAside: (file) => disk.setAside(file),
-    evicted: (listener) => disk.evicted(listener),
-    save: (state) => {
-      pending2 = disk.plan(new Map(state));
-      write();
-    },
-    landed: (listener) => landings.listen(listener),
-    flush: async () => {
-      const landed = write();
-      if (!landed.ok) throw landed.error;
-    }
-  };
-}
-
-// src/daemon/held-file.ts
 var causeOf = (error) => error.code ?? error.message;
 var HeldFile = class {
   constructor(store, storage, told, same2 = Object.is) {
@@ -104598,43 +104162,23 @@ var HeldFile = class {
   // refuses is not owed again until the next change or the close, since a
   // timer retrying a disk that keeps refusing is load for nothing.
   owed = false;
-  // [LAW:single-enforcer] Read once. A file that did not read is set aside by
-  // the rule every state file keeps, before anything is written. What was
-  // taken before the load is newer than anything the file holds, so it is
-  // taken over the file's sessions, and saved, so a save made before the load
-  // never lands without them. Returns what the store found.
+  // [LAW:single-enforcer] Read once. What was taken before the load is newer
+  // than anything the file holds, so it is taken over the file's sessions,
+  // and saved, so a save made before the load never lands without them.
+  // Returns what the store found.
   load() {
     if (this.phase !== "unread")
       throw new Error(`${this.store} is loaded twice`);
-    const observed2 = this.storage.observe();
-    const { current, setAside: setAside2 } = writeBase(observed2, nothingLoaded());
-    let found3;
-    if (setAside2 !== null)
-      try {
-        found3 = {
-          kind: "set-aside",
-          reason: setAside2.reason,
-          to: this.storage.setAside(setAside2.file).to
-        };
-      } catch (e) {
-        found3 = {
-          kind: "refused",
-          reason: setAside2.reason,
-          error: asError(e).message
-        };
-      }
-    else
-      found3 = observed2.source === null ? { kind: "absent" } : {
-        kind: "read",
-        sessions: current.sessions.size,
-        dropped: current.dropped
-      };
-    this.held = new Map(current.sessions);
+    const { sessions, found: found3 } = this.storage.observe();
+    this.held = new Map(sessions);
     this.phase = found3.kind === "refused" ? "refused" : "open";
     const early = this.early;
     this.early = [];
     this.take(early);
-    return { report: { store: this.store, file: this.storage.file, found: found3 } };
+    const counted3 = found3.kind === "read" ? { ...found3, sessions: sessions.size } : found3;
+    return {
+      report: { store: this.store, file: this.storage.file, found: counted3 }
+    };
   }
   // A turn's changes, in the order it made them, then one save: one write
   // per store per turn, and none for a turn that changed nothing held.
@@ -104709,7 +104253,7 @@ function durableOfRecord(value) {
   if (origin === null)
     return { kind: "failed", reason: "is not the origin of a render" };
   const { claudeConfigDir: claudeConfigDir2 } = value;
-  if (!(0, import_node_path3.isAbsolute)(origin.projectDir) || !(0, import_node_path3.isAbsolute)(origin.cwd) || origin.target.path !== void 0 && !(0, import_node_path3.isAbsolute)(origin.target.path) || claudeConfigDir2 !== void 0 && (typeof claudeConfigDir2 !== "string" || !(0, import_node_path3.isAbsolute)(claudeConfigDir2)))
+  if (!(0, import_node_path2.isAbsolute)(origin.projectDir) || !(0, import_node_path2.isAbsolute)(origin.cwd) || origin.target.path !== void 0 && !(0, import_node_path2.isAbsolute)(origin.target.path) || claudeConfigDir2 !== void 0 && (typeof claudeConfigDir2 !== "string" || !(0, import_node_path2.isAbsolute)(claudeConfigDir2)))
     return { kind: "failed", reason: "holds a path that is not absolute" };
   return {
     kind: "ok",
@@ -104779,7 +104323,7 @@ var SessionBook = class {
 
 // src/daemon/runs.ts
 init_globals();
-var import_node_path4 = __toESM(require_path_browserify(), 1);
+var import_node_path3 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/environment-output.ts
 init_globals();
@@ -104858,7 +104402,7 @@ var Runs = class {
       // [LAW:types-are-the-program] A relative program path is the
       // declaring file's, as the directory it runs in is; a bare name is
       // looked up on PATH.
-      bin: program2.includes("/") ? import_node_path4.default.resolve(run2.cwd, program2) : program2,
+      bin: program2.includes("/") ? import_node_path3.default.resolve(run2.cwd, program2) : program2,
       args: [...args],
       // [LAW:single-enforcer] The program's own variables over its
       // session's environment, laid here for every click's run.
@@ -104922,52 +104466,46 @@ var Runs = class {
 // src/daemon/paths.ts
 init_globals();
 init_os();
-var import_node_path5 = __toESM(require_path_browserify(), 1);
+var import_node_path4 = __toESM(require_path_browserify(), 1);
 function xdgEnv(env2, name) {
   const v = env2[name];
   return v && v.length > 0 ? v : void 0;
 }
 function stateDir(host) {
-  const base = xdgEnv(host.env, "XDG_STATE_HOME") ?? import_node_path5.default.join(host.home, ".local", "state");
-  return import_node_path5.default.join(base, "cc-candybar");
+  const base = xdgEnv(host.env, "XDG_STATE_HOME") ?? import_node_path4.default.join(host.home, ".local", "state");
+  return import_node_path4.default.join(base, "cc-candybar");
 }
 function cacheDir(host) {
-  const base = xdgEnv(host.env, "XDG_CACHE_HOME") ?? import_node_path5.default.join(host.home, ".cache");
-  return import_node_path5.default.join(base, "cc-candybar");
+  const base = xdgEnv(host.env, "XDG_CACHE_HOME") ?? import_node_path4.default.join(host.home, ".cache");
+  return import_node_path4.default.join(base, "cc-candybar");
 }
 function socketPath(host) {
   return host.env.CC_CANDYBAR_SOCKET || defaultSocketPath();
 }
 function defaultSocketPath() {
   const uid = os_default.userInfo().uid;
-  return import_node_path5.default.join("/tmp", `cc-candybar-${uid}`, "socket");
+  return import_node_path4.default.join("/tmp", `cc-candybar-${uid}`, "socket");
 }
 var HOST_ALIAS_FIRST = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
 var HOST_ALIAS_REST = `${HOST_ALIAS_FIRST}.-`;
 function sessionsDir(host) {
-  return import_node_path5.default.join(stateDir(host), "sessions");
-}
-function sessionStatePath(host) {
-  return import_node_path5.default.join(stateDir(host), "session-state.json");
-}
-function settingsHistoryPath(host) {
-  return import_node_path5.default.join(stateDir(host), "settings-history.json");
+  return import_node_path4.default.join(stateDir(host), "sessions");
 }
 function daemonRegistryDir(host) {
   const override = host.env.CC_CANDYBAR_DAEMON_REGISTRY_DIR;
   if (override) return override;
   const uid = os_default.userInfo().uid;
-  return import_node_path5.default.join("/tmp", `cc-candybar-${uid}`, "daemons");
+  return import_node_path4.default.join("/tmp", `cc-candybar-${uid}`, "daemons");
 }
 var SPAWN_BACKOFF_FILE = "spawn.backoff";
 function spawnBackoffPath(host) {
-  return import_node_path5.default.join(stateDir(host), SPAWN_BACKOFF_FILE);
+  return import_node_path4.default.join(stateDir(host), SPAWN_BACKOFF_FILE);
 }
 function watchProbeDir(host) {
-  return import_node_path5.default.join(stateDir(host), "watch-probe");
+  return import_node_path4.default.join(stateDir(host), "watch-probe");
 }
 function logPath(host) {
-  return import_node_path5.default.join(stateDir(host), "daemon.log");
+  return import_node_path4.default.join(stateDir(host), "daemon.log");
 }
 function daemonPaths(host) {
   return {
@@ -104976,40 +104514,19 @@ function daemonPaths(host) {
     registry: daemonRegistryDir(host),
     log: logPath(host),
     sessions: sessionsDir(host),
-    sessionState: sessionStatePath(host),
-    settingsHistory: settingsHistoryPath(host),
-    sessionBook: import_node_path5.default.join(stateDir(host), "session-book.json"),
     watchProbe: watchProbeDir(host),
     spawnBackoff: spawnBackoffPath(host),
-    pricingCache: import_node_path5.default.join(cacheDir(host), "usage", "pricing.json")
-  };
-}
-function profilePaths(paths2, name) {
-  if (name === MAIN_RENDERER)
-    return {
-      filePrefix: "",
-      formerSessionState: paths2.sessionState,
-      formerSettingsHistory: paths2.settingsHistory
-    };
-  const state = import_node_path5.default.join(paths2.state, "renderers", name, "state");
-  return {
-    // A renderer's name holds no dot, so no name's files are another's.
-    filePrefix: `${name}.`,
-    formerSessionState: import_node_path5.default.join(state, import_node_path5.default.basename(paths2.sessionState)),
-    formerSettingsHistory: import_node_path5.default.join(
-      state,
-      import_node_path5.default.basename(paths2.settingsHistory)
-    )
+    pricingCache: import_node_path4.default.join(cacheDir(host), "usage", "pricing.json")
   };
 }
 function locations(host) {
   const { env: env2 } = host;
   const xdgDefault = "/usr/local/share:/usr/share";
-  const defaultDataDirs = process_default.platform === "darwin" ? `${import_node_path5.default.join(xdgEnv(env2, "HOMEBREW_PREFIX") ?? "/opt/homebrew", "share")}:${xdgDefault}` : xdgDefault;
+  const defaultDataDirs = process_default.platform === "darwin" ? `${import_node_path4.default.join(xdgEnv(env2, "HOMEBREW_PREFIX") ?? "/opt/homebrew", "share")}:${xdgDefault}` : xdgDefault;
   return {
     home: host.home,
-    configHome: xdgEnv(env2, "XDG_CONFIG_HOME") ?? import_node_path5.default.join(host.home, ".config"),
-    dataHome: xdgEnv(env2, "XDG_DATA_HOME") ?? import_node_path5.default.join(host.home, ".local", "share"),
+    configHome: xdgEnv(env2, "XDG_CONFIG_HOME") ?? import_node_path4.default.join(host.home, ".config"),
+    dataHome: xdgEnv(env2, "XDG_DATA_HOME") ?? import_node_path4.default.join(host.home, ".local", "share"),
     dataDirs: (xdgEnv(env2, "XDG_DATA_DIRS") ?? defaultDataDirs).split(":").filter((d) => d !== "")
   };
 }
@@ -105167,6 +104684,14 @@ init_globals();
 
 // src/daemon/source-files.ts
 init_globals();
+
+// site/shims/fs-promises.ts
+init_globals();
+var p = fs.promises;
+var fs_promises_default = p;
+var { readFile, writeFile, stat, lstat, readdir, mkdir, rm, unlink, rename, open, access, appendFile, realpath, mkdtemp, copyFile } = p;
+
+// src/daemon/source-files.ts
 var SourceFiles = class {
   constructor(readUtf8 = (file, signal) => readFile(file, { encoding: "utf8", signal })) {
     this.readUtf8 = readUtf8;
@@ -105307,7 +104832,7 @@ function followWatch(reference, spec, acquire) {
 
 // src/daemon/cache/file-events.ts
 init_globals();
-var import_node_path6 = __toESM(require_path_browserify(), 1);
+var import_node_path5 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/foundations/file-events-warnings.ts
 init_globals();
@@ -105507,7 +105032,7 @@ var FileEventDelivery = class {
     }
     try {
       await fs_default.promises.writeFile(
-        import_node_path6.default.join(inst.folder, PROBE_FILE),
+        import_node_path5.default.join(inst.folder, PROBE_FILE),
         String(at)
       );
     } catch (e) {
@@ -106845,7 +106370,7 @@ var lostBecause = (why) => ({
 
 // src/daemon/render-checkpoint.ts
 init_globals();
-var import_node_path8 = __toESM(require_path_browserify(), 1);
+var import_node_path7 = __toESM(require_path_browserify(), 1);
 
 // src/client-hints.ts
 init_globals();
@@ -106855,7 +106380,7 @@ init_globals();
 
 // src/attach-launcher.ts
 init_globals();
-var import_node_path7 = __toESM(require_path_browserify(), 1);
+var import_node_path6 = __toESM(require_path_browserify(), 1);
 var ATTACHED_PID_VARIABLE = "CC_EXTRA_ATTACHED_PID";
 
 // src/utils/positive-u32.ts
@@ -107069,19 +106594,19 @@ function checkRenderRequest(req, stats, log, home, lookup) {
   if (!sessionId2.ok) {
     wireProblems.push(`field 'session_id' ${sessionId2.problem}`);
   }
-  if (typeof req.cwd !== "string" || !(0, import_node_path8.isAbsolute)(req.cwd)) {
+  if (typeof req.cwd !== "string" || !(0, import_node_path7.isAbsolute)(req.cwd)) {
     wireProblems.push(
       `request 'cwd' is not an absolute path: ${JSON.stringify(req.cwd)}`
     );
   }
   const projectDir = req.hookData?.workspace?.project_dir;
-  if (typeof projectDir === "string" && !(0, import_node_path8.isAbsolute)(projectDir)) {
+  if (typeof projectDir === "string" && !(0, import_node_path7.isAbsolute)(projectDir)) {
     wireProblems.push(
       `field 'workspace.project_dir' is not an absolute path: ${JSON.stringify(projectDir)}`
     );
   }
   const currentDir = req.hookData?.workspace?.current_dir;
-  if (typeof currentDir === "string" && !(0, import_node_path8.isAbsolute)(currentDir)) {
+  if (typeof currentDir === "string" && !(0, import_node_path7.isAbsolute)(currentDir)) {
     wireProblems.push(
       `field 'workspace.current_dir' is not an absolute path: ${JSON.stringify(currentDir)}`
     );
@@ -107116,7 +106641,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
     env2 = presented;
   }
   const keyed = env2.kind === "reported" && env2.key !== void 0 ? env2.env : void 0;
-  const clientHome = keyed ? keyed.HOME ? (0, import_node_path8.resolve)(req.cwd, keyed.HOME) : lookup?.accountHome ?? home : home;
+  const clientHome = keyed ? keyed.HOME ? (0, import_node_path7.resolve)(req.cwd, keyed.HOME) : lookup?.accountHome ?? home : home;
   const rawHints = keyed ? {
     ...detectClientHints({ env: keyed, home: clientHome }, req.cwd, {}),
     ...req.termCols !== void 0 && { termCols: req.termCols },
@@ -107158,7 +106683,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
     ...(paneHint(hints.tmux) || hints.parentPid !== void 0) && {
       sourceConfigDir: hints.claudeConfigDir ?? claudeConfigDir(
         env2.kind === "reported" ? detectClaudeConfigDir(env2.env, req.cwd) : void 0,
-        env2.kind === "reported" && env2.env.HOME ? (0, import_node_path8.resolve)(req.cwd, env2.env.HOME) : lookup?.accountHome() ?? home
+        env2.kind === "reported" && env2.env.HOME ? (0, import_node_path7.resolve)(req.cwd, env2.env.HOME) : lookup?.accountHome() ?? home
       )
     },
     deadline,
@@ -107663,7 +107188,7 @@ function isDebugWhat(v) {
 
 // src/daemon/foundations/recording-command.ts
 init_globals();
-var import_node_path9 = __toESM(require_path_browserify(), 1);
+var import_node_path8 = __toESM(require_path_browserify(), 1);
 function recordingCommandOf(value) {
   if (!isPlainObject(value) || typeof value.renderer !== "string")
     throw new BadVerbArgs("recording needs a renderer name");
@@ -107674,7 +107199,7 @@ function recordingCommandOf(value) {
     throw new BadVerbArgs(String(error));
   }
   if (value.action === "stop") return { action: "stop", renderer: name };
-  if (value.action === "start" && typeof value.file === "string" && (0, import_node_path9.isAbsolute)(value.file) && !value.file.includes("\0"))
+  if (value.action === "start" && typeof value.file === "string" && (0, import_node_path8.isAbsolute)(value.file) && !value.file.includes("\0"))
     return { action: "start", renderer: name, file: value.file };
   throw new BadVerbArgs(
     "recording needs stop, or start with an absolute output file"
@@ -108572,7 +108097,7 @@ init_globals();
 
 // src/daemon/cache/git.ts
 init_globals();
-var import_node_path10 = __toESM(require_path_browserify(), 1);
+var import_node_path9 = __toESM(require_path_browserify(), 1);
 
 // src/utils/trailing-edge.ts
 init_globals();
@@ -108667,8 +108192,8 @@ function referenceKey(root) {
 }
 function watchSpec(gitDir, commonDir) {
   return specOf({
-    dirs: [{ path: import_node_path10.default.join(commonDir, "refs", "heads"), recursive: true }],
-    polled: [import_node_path10.default.join(gitDir, "HEAD"), import_node_path10.default.join(gitDir, "index")]
+    dirs: [{ path: import_node_path9.default.join(commonDir, "refs", "heads"), recursive: true }],
+    polled: [import_node_path9.default.join(gitDir, "HEAD"), import_node_path9.default.join(gitDir, "index")]
   });
 }
 function branchOf(outcome) {
@@ -109112,11 +108637,11 @@ var GitDataProvider = class {
 
 // src/daemon/cache/session-usage-store.ts
 init_globals();
-var import_node_path13 = __toESM(require_path_browserify(), 1);
+var import_node_path12 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/cache/pricing.ts
 init_globals();
-var import_node_path11 = __toESM(require_path_browserify(), 1);
+var import_node_path10 = __toESM(require_path_browserify(), 1);
 
 // src/utils/wire-shape.ts
 init_globals();
@@ -109446,7 +108971,7 @@ var Pricing = class {
     const file = this.opts.cache;
     try {
       if (signal.aborted) return;
-      await fs_default.promises.mkdir(import_node_path11.default.dirname(file), { recursive: true });
+      await fs_default.promises.mkdir(import_node_path10.default.dirname(file), { recursive: true });
       if (signal.aborted) return;
       const written2 = {
         data: Object.fromEntries(table.models),
@@ -109472,7 +108997,7 @@ var Pricing = class {
 
 // src/utils/claude.ts
 init_globals();
-var import_node_path12 = __toESM(require_path_browserify(), 1);
+var import_node_path11 = __toESM(require_path_browserify(), 1);
 
 // src/utils/transcript-activity.ts
 init_globals();
@@ -109545,19 +109070,19 @@ function entryActivity(msg, kind) {
 // src/utils/claude.ts
 function getClaudePaths(detected, homeDir) {
   if (detected !== void 0) return [detected];
-  return [(0, import_node_path12.join)(homeDir, ".config", "claude"), (0, import_node_path12.join)(homeDir, ".claude")].filter(
+  return [(0, import_node_path11.join)(homeDir, ".config", "claude"), (0, import_node_path11.join)(homeDir, ".claude")].filter(
     (dir) => existsSync(dir)
   );
 }
 async function findProjectPaths(claudePaths) {
   const projectPaths = [];
   for (const claudePath of claudePaths) {
-    const projectsDir = (0, import_node_path12.join)(claudePath, "projects");
+    const projectsDir = (0, import_node_path11.join)(claudePath, "projects");
     const entries2 = await unlessGone(
       readdir2(projectsDir, { withFileTypes: true })
     );
     for (const entry of entries2 ?? []) {
-      if (entry.isDirectory()) projectPaths.push((0, import_node_path12.join)(projectsDir, entry.name));
+      if (entry.isDirectory()) projectPaths.push((0, import_node_path11.join)(projectsDir, entry.name));
     }
   }
   return projectPaths;
@@ -109574,7 +109099,7 @@ async function findAgentTranscripts(sessionId2, projectPath, verified) {
   const paths2 = [];
   const unowned = [];
   let longLines = [];
-  const subagentsDir = (0, import_node_path12.join)(projectPath, sessionId2, "subagents");
+  const subagentsDir = (0, import_node_path11.join)(projectPath, sessionId2, "subagents");
   let files;
   try {
     files = await unlessGone(readdir2(subagentsDir));
@@ -109588,7 +109113,7 @@ async function findAgentTranscripts(sessionId2, projectPath, verified) {
     (f) => f.startsWith("agent-") && f.endsWith(".jsonl")
   );
   for (const fileName2 of agentFileNames) {
-    const filePath2 = (0, import_node_path12.join)(subagentsDir, fileName2);
+    const filePath2 = (0, import_node_path11.join)(subagentsDir, fileName2);
     if (verified?.has(filePath2)) {
       paths2.push(filePath2);
       continue;
@@ -110353,7 +109878,7 @@ var SessionUsageStore = class {
     const key = claudePaths.join("\0");
     const known = this.daySets.get(key);
     if (known !== void 0) return known;
-    const roots = claudePaths.map((dir) => (0, import_node_path13.join)(dir, "projects") + import_node_path13.sep);
+    const roots = claudePaths.map((dir) => (0, import_node_path12.join)(dir, "projects") + import_node_path12.sep);
     const set2 = {
       roots,
       sums: new Kept(
@@ -110375,7 +109900,7 @@ var SessionUsageStore = class {
   async refold(sessionId2, transcriptPath, prior) {
     const found3 = await findAgentTranscripts(
       sessionId2,
-      (0, import_node_path13.dirname)(transcriptPath),
+      (0, import_node_path12.dirname)(transcriptPath),
       prior === void 0 ? void 0 : new Set(prior.files.keys())
     );
     if (found3.kind === "failed") return found3;
@@ -110435,7 +109960,7 @@ var SessionUsageStore = class {
         const files = await unlessGone(readdir2(dir));
         for (const file of files ?? []) {
           if (!file.endsWith(".jsonl")) continue;
-          const filePath2 = (0, import_node_path13.join)(dir, file);
+          const filePath2 = (0, import_node_path12.join)(dir, file);
           const st = await unlessGone(stat2(filePath2, { bigint: true }));
           if (st === void 0 || Number(st.mtimeMs) < cutoff) continue;
           const id2 = parseSessionId(file.slice(0, -".jsonl".length));
@@ -110529,24 +110054,61 @@ var SessionUsageStore = class {
 
 // src/daemon/cache/git-service.ts
 init_globals();
-var import_node_path15 = __toESM(require_path_browserify(), 1);
+var import_node_path14 = __toESM(require_path_browserify(), 1);
 
 // src/utils/git-root.ts
 init_globals();
-var import_node_path14 = __toESM(require_path_browserify(), 1);
+var import_node_path13 = __toESM(require_path_browserify(), 1);
+
+// src/utils/regular-text.ts
+init_globals();
+var READ_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK;
+function regular(stats) {
+  if (!stats.isFile()) throw new Error("not a file");
+  return stats;
+}
+function withRegularTextFile(path35, use) {
+  const fd = openSync(path35, READ_FLAGS);
+  try {
+    const stat3 = () => fstatSync(fd, { bigint: true });
+    const observed2 = regular(stat3());
+    return use({ observed: observed2, stat: stat3, text: () => readFileSync(fd, "utf8") });
+  } finally {
+    try {
+      closeSync(fd);
+    } catch (error) {
+      debug(`close ${path35}: ${String(error)}`);
+    }
+  }
+}
+function readRegularTextSync(path35) {
+  return withRegularTextFile(path35, (file) => file.text());
+}
+function readTextIfPresent(path35, read3 = readRegularTextSync) {
+  try {
+    return read3(path35);
+  } catch (error) {
+    const native2 = types.isNativeError(error);
+    if (native2 && "code" in error && error.code === "ENOENT") return null;
+    const detail = native2 ? error.message : String(error);
+    throw new Error(`${path35}: ${detail}`, { cause: error });
+  }
+}
+
+// src/utils/git-root.ts
 function checkoutAt(start, files) {
-  let dir = import_node_path14.default.resolve(start);
+  let dir = import_node_path13.default.resolve(start);
   for (; ; ) {
     const found3 = gitEntryAt(dir, files);
     if (found3.kind === "ok") return ok({ root: dir, entry: found3.value });
     if (found3.kind === "failed") return found3;
-    const parent = import_node_path14.default.dirname(dir);
+    const parent = import_node_path13.default.dirname(dir);
     if (parent === dir) return ABSENT2;
     dir = parent;
   }
 }
 function gitEntryAt(dir, files = checkoutFiles) {
-  return files.stat(import_node_path14.default.join(dir, ".git"));
+  return files.stat(import_node_path13.default.join(dir, ".git"));
 }
 function gitRootOf(start, files = checkoutFiles) {
   const found3 = checkoutAt(start, files);
@@ -110558,7 +110120,7 @@ function checkoutOf(cwd2, files = checkoutFiles) {
     case "ok":
       return ok({ root: root.value, git: true });
     case "absent":
-      return ok({ root: import_node_path14.default.resolve(cwd2), git: false });
+      return ok({ root: import_node_path13.default.resolve(cwd2), git: false });
     case "failed":
       return root;
   }
@@ -110582,29 +110144,29 @@ var checkoutFiles = {
   text: (file) => probe(file, () => readRegularTextSync(file))
 };
 function gitDirNamed(root, files = checkoutFiles) {
-  const text6 = files.text(import_node_path14.default.join(root, ".git"));
+  const text6 = files.text(import_node_path13.default.join(root, ".git"));
   if (text6.kind !== "ok") return text6;
   const named3 = text6.value.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
-  return named3 === void 0 ? failed(`${import_node_path14.default.join(root, ".git")} names no gitdir`, "parse") : ok(import_node_path14.default.resolve(root, named3));
+  return named3 === void 0 ? failed(`${import_node_path13.default.join(root, ".git")} names no gitdir`, "parse") : ok(import_node_path13.default.resolve(root, named3));
 }
 function sharedExcludeOf(root) {
-  const dotGit = import_node_path14.default.join(root, ".git");
+  const dotGit = import_node_path13.default.join(root, ".git");
   const entry = gitEntryAt(root);
   if (entry.kind !== "ok") return entry;
   if (entry.value.isDirectory())
-    return ok(import_node_path14.default.join(dotGit, "info", "exclude"));
+    return ok(import_node_path13.default.join(dotGit, "info", "exclude"));
   const gitDir = gitDirNamed(root);
   if (gitDir.kind !== "ok") return gitDir;
   const common = commonDirOf(gitDir.value);
   if (common.kind === "failed") return common;
   const shared = common.kind === "ok" ? common.value : gitDir.value;
-  return ok(import_node_path14.default.join(shared, "info", "exclude"));
+  return ok(import_node_path13.default.join(shared, "info", "exclude"));
 }
 function commonDirOf(gitDir, files = checkoutFiles) {
-  const text6 = files.text(import_node_path14.default.join(gitDir, "commondir"));
+  const text6 = files.text(import_node_path13.default.join(gitDir, "commondir"));
   if (text6.kind !== "ok") return text6;
   const common = text6.value.trim();
-  return common === "" ? failed(`${import_node_path14.default.join(gitDir, "commondir")} is empty`, "parse") : ok(import_node_path14.default.resolve(gitDir, common));
+  return common === "" ? failed(`${import_node_path13.default.join(gitDir, "commondir")} is empty`, "parse") : ok(import_node_path13.default.resolve(gitDir, common));
 }
 var UNLINKED = { kind: "unlinked" };
 var unproven = (reason) => ({
@@ -110626,11 +110188,11 @@ function worktreeLink(dir, files = checkoutFiles) {
   const link = worktreeLinkAt(found3.value, files);
   return link.kind === "linked" ? {
     kind: "linked",
-    main: import_node_path14.default.join(link.main, import_node_path14.default.relative(found3.value.root, dir))
+    main: import_node_path13.default.join(link.main, import_node_path13.default.relative(found3.value.root, dir))
   } : link;
 }
 function worktreeLinkAt({ root, entry }, files) {
-  const dotGit = import_node_path14.default.join(root, ".git");
+  const dotGit = import_node_path13.default.join(root, ".git");
   if (entry.isDirectory()) return UNLINKED;
   const direct = files.lstat(dotGit);
   if (direct.kind !== "ok") return unverified(dotGit, direct);
@@ -110642,22 +110204,22 @@ function worktreeLinkAt({ root, entry }, files) {
   const common = commonDirOf(gitDir.value, files);
   if (common.kind === "absent") return UNLINKED;
   if (common.kind === "failed")
-    return unverified(import_node_path14.default.join(gitDir.value, "commondir"), common);
+    return unverified(import_node_path13.default.join(gitDir.value, "commondir"), common);
   const realCommon = files.realpath(common.value);
   if (realCommon.kind !== "ok") return unverified(common.value, realCommon);
-  if (import_node_path14.default.dirname(gitDir.value) !== import_node_path14.default.join(realCommon.value, "worktrees")) {
+  if (import_node_path13.default.dirname(gitDir.value) !== import_node_path13.default.join(realCommon.value, "worktrees")) {
     return unproven(`${gitDir.value} is not a worktree of ${realCommon.value}`);
   }
-  const backFile = import_node_path14.default.join(gitDir.value, "gitdir");
+  const backFile = import_node_path13.default.join(gitDir.value, "gitdir");
   const back3 = files.text(backFile);
   if (back3.kind !== "ok") return unverified(backFile, back3);
-  const pointer = import_node_path14.default.resolve(gitDir.value, back3.value.trim());
-  if (import_node_path14.default.basename(pointer) !== ".git") {
+  const pointer = import_node_path13.default.resolve(gitDir.value, back3.value.trim());
+  if (import_node_path13.default.basename(pointer) !== ".git") {
     return unproven(
       `${gitDir.value} is the worktree at ${pointer}, not ${root}`
     );
   }
-  const parent = import_node_path14.default.dirname(pointer);
+  const parent = import_node_path13.default.dirname(pointer);
   const pointerDir = files.realpath(parent);
   if (pointerDir.kind !== "ok") return unverified(parent, pointerDir);
   if (pointerDir.value !== root) {
@@ -110665,23 +110227,23 @@ function worktreeLinkAt({ root, entry }, files) {
       `${gitDir.value} is the worktree at ${pointer}, not ${root}`
     );
   }
-  const main = import_node_path14.default.basename(realCommon.value) === ".git" ? import_node_path14.default.dirname(realCommon.value) : realCommon.value;
+  const main = import_node_path13.default.basename(realCommon.value) === ".git" ? import_node_path13.default.dirname(realCommon.value) : realCommon.value;
   return { kind: "linked", main };
 }
 function checkoutLocation(dir, files = checkoutFiles) {
   const real = files.realpath(dir);
   if (real.kind === "failed") return real;
-  const at = real.kind === "ok" ? real.value : import_node_path14.default.resolve(dir);
+  const at = real.kind === "ok" ? real.value : import_node_path13.default.resolve(dir);
   const found3 = checkoutAt(at, files);
   if (found3.kind !== "ok") return found3;
   const { root } = found3.value;
-  const sub2 = import_node_path14.default.relative(root, at);
-  const subpath = sub2 === "" ? "" : `/${sub2.split(import_node_path14.default.sep).join("/")}`;
+  const sub2 = import_node_path13.default.relative(root, at);
+  const subpath = sub2 === "" ? "" : `/${sub2.split(import_node_path13.default.sep).join("/")}`;
   const link = worktreeLinkAt(found3.value, files);
   if (link.kind === "unreadable") return failed(link.reason, "read");
   return link.kind === "linked" ? ok({
     main: link.main,
-    worktree: import_node_path14.default.basename(root),
+    worktree: import_node_path13.default.basename(root),
     subpath,
     noRepo: false
   }) : ok({ main: root, worktree: "", subpath, noRepo: false });
@@ -110857,17 +110419,17 @@ var GitService = class {
   // A `.git` that names nothing readable (a directory, an unreadable or
   // malformed file) watches the dotGit path, so callers always get a string.
   resolveGitDir(workingDir) {
-    return orElse(gitDirNamed(workingDir), import_node_path15.default.join(workingDir, ".git"));
+    return orElse(gitDirNamed(workingDir), import_node_path14.default.join(workingDir, ".git"));
   }
   getOngoingOperation(workingDir) {
     try {
       const gitDir = this.resolveGitDir(workingDir);
-      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "MERGE_HEAD"))) return ok("MERGE");
-      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "CHERRY_PICK_HEAD")))
+      if (fs_default.existsSync(import_node_path14.default.join(gitDir, "MERGE_HEAD"))) return ok("MERGE");
+      if (fs_default.existsSync(import_node_path14.default.join(gitDir, "CHERRY_PICK_HEAD")))
         return ok("CHERRY-PICK");
-      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "REVERT_HEAD"))) return ok("REVERT");
-      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "BISECT_LOG"))) return ok("BISECT");
-      if (fs_default.existsSync(import_node_path15.default.join(gitDir, "rebase-merge")) || fs_default.existsSync(import_node_path15.default.join(gitDir, "rebase-apply")))
+      if (fs_default.existsSync(import_node_path14.default.join(gitDir, "REVERT_HEAD"))) return ok("REVERT");
+      if (fs_default.existsSync(import_node_path14.default.join(gitDir, "BISECT_LOG"))) return ok("BISECT");
+      if (fs_default.existsSync(import_node_path14.default.join(gitDir, "rebase-merge")) || fs_default.existsSync(import_node_path14.default.join(gitDir, "rebase-apply")))
         return ok("REBASE");
       return ABSENT2;
     } catch (e) {
@@ -110994,7 +110556,7 @@ var GitService = class {
   // unrepresentable. Sync, because reading one small file is not worth a
   // microtask: its former `Promise.all` partner is the only spawn left.
   getStashCount(workingDir) {
-    const reflog = import_node_path15.default.join(
+    const reflog = import_node_path14.default.join(
       this.resolveCommonGitDir(this.resolveGitDir(workingDir)),
       "logs",
       "refs",
@@ -111061,7 +110623,7 @@ var GitService = class {
   // yields no stamp and therefore no memo, so an unreadable config re-reads rather
   // than freezing an answer.
   async getRemotesAsync(workingDir) {
-    const configPath = import_node_path15.default.join(
+    const configPath = import_node_path14.default.join(
       this.resolveCommonGitDir(this.resolveGitDir(workingDir)),
       "config"
     );
@@ -111110,7 +110672,7 @@ var GitService = class {
   // remotes read stays failed at the call site instead of borrowing this rule.
   repoNameFrom(remotes, workingDir) {
     const url = repoRemoteUrl(remotes);
-    return (url === null ? null : repoNameFromUrl(url)) ?? import_node_path15.default.basename(workingDir);
+    return (url === null ? null : repoNameFromUrl(url)) ?? import_node_path14.default.basename(workingDir);
   }
   // [LAW:locality-or-seam] Public so the daemon's GitDataProvider can read the
   // remote to fold into its PR cache key (the PR value depends on the remote; a
@@ -111749,7 +111311,7 @@ init_globals();
 
 // src/claude-settings-read.ts
 init_globals();
-var import_node_path16 = __toESM(require_path_browserify(), 1);
+var import_node_path15 = __toESM(require_path_browserify(), 1);
 var cannotRead = (settingsPath, e) => new Error(`cannot read ${settingsPath}: ${messageOf(e)}`, { cause: e });
 function readClaudeSettingsText(settingsPath) {
   try {
@@ -111965,7 +111527,7 @@ var RefreshFaults = class {
 
 // src/daemon/cache/managed-storage.ts
 init_globals();
-var import_node_path17 = __toESM(require_path_browserify(), 1);
+var import_node_path16 = __toESM(require_path_browserify(), 1);
 
 // src/var-system/parse.ts
 init_globals();
@@ -111993,7 +111555,7 @@ var STORAGE_FILE_MAX_AGE_MS = 30 * DAY_MS3;
 var STORAGE_SWEEP_EVERY_MS = DAY_MS3;
 var MAX_ENTRIES3 = 256;
 var fileName = (sessionId2) => sessionFileName(sessionId2);
-var fileOf = (f) => import_node_path17.default.join(f.folder, fileName(f.sessionId));
+var fileOf = (f) => import_node_path16.default.join(f.folder, fileName(f.sessionId));
 var keyString = (key) => JSON.stringify([key.folder, key.generation]);
 function madeOnce(folder) {
   try {
@@ -112322,7 +111884,7 @@ var ManagedStorage = class {
     const { folder } = watching.key;
     if (this.folders.get(folder) !== watching) return;
     const inFolder = (f) => f.folder === folder;
-    if (invalidation.kind === "changed" && !invalidation.paths.includes(import_node_path17.default.join(folder, import_node_path17.default.basename(folder)))) {
+    if (invalidation.kind === "changed" && !invalidation.paths.includes(import_node_path16.default.join(folder, import_node_path16.default.basename(folder)))) {
       const paths2 = new Set(invalidation.paths);
       this.sessions.changed((f) => inFolder(f) && paths2.has(fileOf(f)));
       return;
@@ -112415,7 +111977,7 @@ var ManagedStorage = class {
       for (const entry of entries2) {
         if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
         scanned++;
-        const file = import_node_path17.default.join(key.folder, entry.name);
+        const file = import_node_path16.default.join(key.folder, entry.name);
         try {
           const { mtimeMs } = await fs_default.promises.stat(file);
           const referenced = this.sessions.isReferenced(
@@ -112855,7 +112417,7 @@ var RuntimeStats = class {
 
 // src/daemon/limits.ts
 init_globals();
-var import_node_path18 = __toESM(require_path_browserify(), 1);
+var import_node_path17 = __toESM(require_path_browserify(), 1);
 
 // site/shims/unavailable.ts
 init_globals();
@@ -113035,7 +112597,7 @@ function gapOf(reading, before) {
 }
 function artifactFile(dir, kind, identity4) {
   const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
-  return import_node_path18.default.join(dir, `${prefix2}${identity4}${suffix}`);
+  return import_node_path17.default.join(dir, `${prefix2}${identity4}${suffix}`);
 }
 function breachArtifactOf(base) {
   for (const kind of Object.keys(BREACH_ARTIFACTS)) {
@@ -113287,12 +112849,12 @@ function breachArtifacts(dir) {
     if (e.code === "ENOENT") return [];
     throw e;
   }
-  return names.filter((f) => breachArtifactOf(f) !== null).map((f) => import_node_path18.default.join(dir, f));
+  return names.filter((f) => breachArtifactOf(f) !== null).map((f) => import_node_path17.default.join(dir, f));
 }
 function postMortemsOf(files) {
   const byIdentity = /* @__PURE__ */ new Map();
   for (const file of files) {
-    const base = import_node_path18.default.basename(file);
+    const base = import_node_path17.default.basename(file);
     const kind = breachArtifactOf(base);
     if (kind === null) continue;
     const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
@@ -113607,7 +113169,7 @@ function failedStamp(prior, reason, daemon2, displays) {
 
 // src/daemon/foundations/judge-run.ts
 init_globals();
-var import_node_path19 = __toESM(require_path_browserify(), 1);
+var import_node_path18 = __toESM(require_path_browserify(), 1);
 var MIN_SHELL_TTL_MS = 500;
 function judgeRun(run2) {
   const parser = parserOf(run2.identity.parse);
@@ -113632,7 +113194,7 @@ function refusalOf4({ identity: { read: read3, refresh: refresh2 } }) {
   return (read3.kind === "file" ? absolute("file.path", read3.path) : null) ?? (refresh2.kind === "watch_file" ? absolute("cache.watch_file", refresh2.path) : null) ?? (read3.kind === "shell" && refresh2.kind === "ttl" && refresh2.durationMs < MIN_SHELL_TTL_MS ? `a shell source's cache.ttl must be at least ${MIN_SHELL_TTL_MS}ms, got ${refresh2.durationMs}ms` : null);
 }
 function absolute(where, path35) {
-  return (0, import_node_path19.isAbsolute)(path35) ? null : `${where} must be an absolute path (\`~\` and relative paths are not expanded), got ${JSON.stringify(path35)}`;
+  return (0, import_node_path18.isAbsolute)(path35) ? null : `${where} must be an absolute path (\`~\` and relative paths are not expanded), got ${JSON.stringify(path35)}`;
 }
 function capturing(pattern2) {
   let regex;
@@ -114780,7 +114342,7 @@ init_globals();
 
 // src/daemon/tmux-source-edge.ts
 init_globals();
-var import_node_path20 = __toESM(require_path_browserify(), 1);
+var import_node_path19 = __toESM(require_path_browserify(), 1);
 var MAX_TTY_PROCESSES = 128;
 var MAX_RECORD_BYTES = 64 * 1024;
 var unknown = (reason) => ({ kind: "unknown", reason });
@@ -114841,7 +114403,7 @@ function identity3(member) {
   }
 }
 function claudeProcessStart(configDir, pid2, log) {
-  const file = import_node_path20.default.join(configDir, "sessions", `${pid2}.json`);
+  const file = import_node_path19.default.join(configDir, "sessions", `${pid2}.json`);
   let fact;
   try {
     fact = record2(file);
@@ -114933,7 +114495,7 @@ function createTmuxSourceEdges(launcher, watchers) {
           if (claim.parentPid !== void 0 && !rooted(claim.parentPid, member.pid, table))
             continue;
           candidates.set(
-            import_node_path20.default.join(claim.configDir, "sessions", `${member.pid}.json`),
+            import_node_path19.default.join(claim.configDir, "sessions", `${member.pid}.json`),
             member
           );
           if (candidates.size > MAX_TTY_PROCESSES)
@@ -114978,7 +114540,7 @@ function createTmuxSourceEdges(launcher, watchers) {
         };
       const [pid2, owner2] = outer[0];
       const matching = claims.some(
-        (c) => c.sid === owner2.sid && (c.parentPid === void 0 || c.parentPid === pid2) && owner2.files.has(import_node_path20.default.join(c.configDir, "sessions", `${pid2}.json`))
+        (c) => c.sid === owner2.sid && (c.parentPid === void 0 || c.parentPid === pid2) && owner2.files.has(import_node_path19.default.join(c.configDir, "sessions", `${pid2}.json`))
       );
       return matching ? { kind: "confirmed", sid: owner2.sid, outside } : {
         ...unknown(
@@ -114990,7 +114552,7 @@ function createTmuxSourceEdges(launcher, watchers) {
     watch(file, changed) {
       const spec = watchTargetsOf({
         named: [file],
-        whole: [import_node_path20.default.dirname(file)]
+        whole: [import_node_path19.default.dirname(file)]
       });
       let previous2;
       const handle = watchers.acquire(spec.key, spec.targets, () => {
@@ -116563,6 +116125,81 @@ init_globals();
 // src/daemon/effect-interpreter.ts
 init_globals();
 
+// src/daemon/file-rewrites.ts
+init_globals();
+
+// src/utils/undo-log.ts
+init_globals();
+var UndoLog = class {
+  undos = [];
+  // A change to `file` landed; `undo` puts back what it replaced.
+  landed(file, undo2) {
+    this.undos.push({ file, undo: undo2 });
+  }
+  // [LAW:no-silent-failure] Every change put back, newest first: the undos that failed, in the order
+  // they ran.
+  undo() {
+    const failed3 = [];
+    for (const { file, undo: undo2 } of this.undos.splice(0).reverse()) {
+      try {
+        undo2();
+      } catch (e) {
+        failed3.push({ file, error: asError(e) });
+      }
+    }
+    return failed3;
+  }
+};
+
+// src/daemon/file-rewrites.ts
+var writeConfigFile = (file, text6, mode) => text6 === null ? fs_default.rmSync(resolvedTarget(file), { force: true }) : writeAtomic(file, text6, mode);
+function setAside(file) {
+  const from = resolvedTarget(file);
+  const to2 = `${from}.unread-${randomUUID()}`;
+  fs_default.renameSync(from, to2);
+  return { from, to: to2 };
+}
+function writeRevisions({ setAside: unread3, rewrites, retire }, write = writeConfigFile) {
+  const log = new UndoLog();
+  const files = [];
+  let aside = null;
+  try {
+    if (unread3 !== null) {
+      const kept3 = {
+        file: unread3.file,
+        reason: unread3.reason,
+        ...setAside(unread3.file)
+      };
+      aside = kept3;
+      files.push(kept3.to);
+      log.landed(kept3.from, () => {
+        try {
+          fs_default.renameSync(kept3.to, kept3.from);
+        } catch (rollback) {
+          const { message } = asError(rollback);
+          throw new Error(`${message} \u2014 its bytes are kept at ${kept3.to}`);
+        }
+      });
+    }
+    for (const { file, was, will } of rewrites) {
+      const removedMode = will === null && was !== null ? filePermissions(file) : void 0;
+      write(file, will);
+      files.push(file);
+      if (will !== null || removedMode !== void 0)
+        log.landed(file, () => write(file, was, removedMode));
+    }
+    if (retire !== null) {
+      fs_default.renameSync(retire.from, retire.to);
+      files.push(retire.from, retire.to);
+    }
+    return { kind: "ok", files, setAside: aside };
+  } catch (cause) {
+    const error = asError(cause);
+    const [first2, ...remaining] = log.undo();
+    return first2 === void 0 ? { kind: "failed", error } : { kind: "incomplete", error, unrestored: [first2, ...remaining] };
+  }
+}
+
 // src/daemon/config-discovery/repo-configs.ts
 init_globals();
 var import_node_path21 = __toESM(require_path_browserify(), 1);
@@ -116575,6 +116212,98 @@ function presence(path35) {
   } catch (e) {
     return { path: path35, error: e.message };
   }
+}
+
+// src/daemon/state-file.ts
+init_globals();
+var import_node_path20 = __toESM(require_path_browserify(), 1);
+function writeBase(observed2, empty2) {
+  const { result } = observed2;
+  return {
+    current: readOrEmpty(result, empty2),
+    setAside: result.kind === "ok" ? null : result
+  };
+}
+var textOf2 = (value) => `${JSON.stringify(value, null, 2)}
+`;
+function stateFile(locations2, empty2, parse3, readText = readTextIfPresent) {
+  const [file, previous2] = locations2;
+  const candidates = previous2 === void 0 ? [file] : [file, previous2];
+  const observe2 = () => {
+    const paths2 = [];
+    for (const candidate of candidates) {
+      paths2.push(candidate);
+      let text6;
+      try {
+        text6 = readText(candidate);
+      } catch (e) {
+        const result = {
+          kind: "failed",
+          reason: asError(e).message,
+          file: candidate
+        };
+        return { result, paths: paths2, source: candidate, text: null };
+      }
+      if (text6 === null) continue;
+      return {
+        result: documentAt(candidate, text6, parse3),
+        paths: paths2,
+        source: candidate,
+        text: text6
+      };
+    }
+    return { result: ok(empty2), paths: paths2, source: null, text: null };
+  };
+  const plan = (next3) => {
+    const observed2 = observe2();
+    const { current, setAside: setAside2 } = writeBase(observed2, empty2);
+    const { source } = observed2;
+    const text6 = observed2.result.kind === "ok" ? observed2.text : null;
+    const value = next3(current);
+    const promote = source !== null && source !== file;
+    const rewrite = promote || setAside2 !== null || value !== current ? { file, was: source === file ? text6 : null, will: textOf2(value) } : null;
+    try {
+      const old = previousName(file, previous2, source);
+      const retire = old === null || old === setAside2?.file ? null : { from: old, to: `${old}.migrated-${randomUUID()}` };
+      return ok({ setAside: setAside2, rewrite, retire, value });
+    } catch (e) {
+      return {
+        kind: "failed",
+        reason: `cannot inspect the former state file ${previous2}: ${asError(e).message}`
+      };
+    }
+  };
+  return {
+    observe: () => {
+      const { text: _bytes, ...observed2 } = observe2();
+      return observed2;
+    },
+    read: () => observe2().result,
+    plan
+  };
+}
+function previousName(file, previous2, source) {
+  if (previous2 === void 0) return null;
+  if (source === previous2) return previous2;
+  const old = fs_default.lstatSync(previous2, { throwIfNoEntry: false });
+  if (!old?.isFile() && !old?.isSymbolicLink()) return null;
+  const entry = (at) => {
+    try {
+      return import_node_path20.default.join(
+        fs_default.realpathSync.native(import_node_path20.default.dirname(at)),
+        import_node_path20.default.basename(at)
+      );
+    } catch (cause) {
+      if (cause.code === "ENOENT") return null;
+      throw cause;
+    }
+  };
+  const oldEntry = entry(previous2);
+  return linkChain(file).some((hop) => entry(hop) === oldEntry) ? null : previous2;
+}
+function documentAt(file, text6, parse3) {
+  const parsed2 = documentOf(text6, parse3);
+  return parsed2.kind === "ok" ? parsed2 : { kind: "failed", reason: `${file} ${parsed2.reason}`, file };
 }
 
 // src/daemon/config-discovery/repo-configs.ts
@@ -117768,6 +117497,175 @@ var stampedOf = (clock) => (made) => ({
 
 // src/daemon/held-stores.ts
 init_globals();
+
+// src/daemon/session-state-file.ts
+init_globals();
+var ephemeralSessionFile = () => ({
+  file: "(kept nowhere)",
+  observe: () => ({ sessions: /* @__PURE__ */ new Map(), found: { kind: "absent" } }),
+  evicted: () => {
+  },
+  save: () => {
+  },
+  landed: () => {
+  },
+  flush: async () => {
+  }
+});
+var SESSION_STATE_FILE = {
+  name: "session-state",
+  file: SESSION_FILES.state,
+  record: (kv) => kv,
+  parse: (value) => {
+    const picks = parseSessionPicks(value);
+    return picks.kind === "ok" ? withoutRetiredKeys(picks.value) : picks;
+  }
+};
+var SessionFile = class {
+  constructor(name, disk, clock, debounceMs = 500, logger = quietLogger) {
+    this.name = name;
+    this.disk = disk;
+    this.clock = clock;
+    this.debounceMs = debounceMs;
+    this.logger = logger;
+    this.file = disk.file;
+  }
+  name;
+  disk;
+  clock;
+  debounceMs;
+  logger;
+  file;
+  // What clears the debounce timer while one is armed.
+  clearTimer = null;
+  // [LAW:one-source-of-truth] State not yet written: cleared only once its
+  // write lands, so a disk that refuses leaves it for the next write.
+  pending = null;
+  // [LAW:no-ambient-temporal-coupling] Every write joins the end of this
+  // chain, so writes land in the order they began and none overtakes
+  // another: older state still on its way never lands over newer.
+  written = Promise.resolve();
+  // The write queued behind the one in flight and not yet begun.
+  waiting = null;
+  landings = new Landings();
+  observe() {
+    return this.disk.observe();
+  }
+  evicted(listener) {
+    this.disk.evicted(listener);
+  }
+  landed(listener) {
+    this.landings.listen(listener);
+  }
+  save(snapshot) {
+    this.pending = this.disk.plan(new Map(snapshot));
+    this.schedule();
+  }
+  // One debounce window at a time: the saves inside it coalesce into the
+  // write it ends with.
+  schedule() {
+    if (this.clearTimer !== null) return;
+    this.clearTimer = this.clock.after(
+      `${this.name} write`,
+      this.debounceMs,
+      async () => {
+        this.clearTimer = null;
+        await this.write();
+      },
+      { unref: true }
+    );
+  }
+  // Joins a write of what is pending to the chain. At most one write waits
+  // behind the one in flight, since it writes whatever is pending when it
+  // begins: a stalled disk queues one write, not one per window.
+  write() {
+    if (this.waiting === null) {
+      const waiting = this.written.then(() => {
+        this.waiting = null;
+        return this.land();
+      });
+      this.waiting = waiting;
+      this.written = waiting.then(
+        () => {
+        },
+        () => {
+        }
+      );
+    }
+    return this.waiting;
+  }
+  // [LAW:effects-at-boundaries] The debounced write takes its disk writes off
+  // the daemon's one thread: the bytes are written through the thread pool,
+  // and so is the rename that publishes them. A rename is a journaled
+  // metadata op, and on a busy disk it waits on the journal like any write:
+  // run synchronously here it held every bar and click for 180 ms on a CI
+  // runner, past every client's reply budget.
+  // [LAW:no-silent-failure] A write that fails says so and is a value; the
+  // next write still runs.
+  async land() {
+    const planned = this.pending;
+    if (planned === null) return LANDED;
+    const started2 = this.clock.monotonic();
+    let wrote;
+    let heldMs;
+    try {
+      const writing = this.disk.write(planned);
+      heldMs = elapsedMs(this.clock, started2);
+      wrote = await writing;
+    } catch (e) {
+      const error = asError(e);
+      this.logger("warn", `${this.name} save failed: ${error.message}`);
+      return this.landings.tell({ ok: false, error });
+    }
+    if (this.pending === planned) this.pending = null;
+    this.logger(
+      "info",
+      `${this.name} saved ${savedText(wrote)} sessions=${planned.sessions.size} took=${elapsedMs(this.clock, started2)}ms held=${heldMs}ms`
+    );
+    return this.landings.tell(LANDED);
+  }
+  // For shutdown and for callers that read the file back: what is pending
+  // lands now, behind any write already on its way. [LAW:no-silent-failure]
+  // A write that fails rejects, so a shutdown that lost state says so.
+  async flush() {
+    this.clearTimer?.();
+    this.clearTimer = null;
+    const landed = await this.write();
+    if (!landed.ok) throw landed.error;
+  }
+};
+var savedText = (wrote) => `written=${wrote.written} removed=${wrote.removed} bytes=${wrote.bytes}`;
+function sessionFileAtOnce(name, disk, logger) {
+  const landings = new Landings();
+  let pending2 = null;
+  const write = () => {
+    if (pending2 === null) return LANDED;
+    let landed = LANDED;
+    try {
+      disk.writeNow(pending2);
+      pending2 = null;
+    } catch (e) {
+      const error = asError(e);
+      logger("warn", `${name} save failed: ${error.message}`);
+      landed = { ok: false, error };
+    }
+    return landings.tell(landed);
+  };
+  return {
+    file: disk.file,
+    observe: () => disk.observe(),
+    evicted: (listener) => disk.evicted(listener),
+    save: (state) => {
+      pending2 = disk.plan(new Map(state));
+      write();
+    },
+    landed: (listener) => landings.listen(listener),
+    flush: async () => {
+      const landed = write();
+      if (!landed.ok) throw landed.error;
+    }
+  };
+}
 
 // src/daemon/session-configs.ts
 init_globals();
@@ -121636,11 +121534,8 @@ var SessionDirs = class {
     for (const listener of this.listeners) listener(session);
   }
   // [LAW:one-type-per-behavior] One store's file in every session directory.
-  // `legacy` is the single file that held every session before the
-  // directories did: its sessions are read beneath the directories' until
-  // each is written to its own, and then it is set aside.
-  file(kind, legacy, publish = PUBLISH) {
-    return new DirFile(this, kind, legacy, publish);
+  file(kind, publish = PUBLISH) {
+    return new DirFile(this, kind, publish);
   }
 };
 var PUBLISH = {
@@ -121656,10 +121551,9 @@ var atOnce = (publish) => ({
   publish: publish.now
 });
 var DirFile = class {
-  constructor(dirs, kind, legacy, publish) {
+  constructor(dirs, kind, publish) {
     this.dirs = dirs;
     this.kind = kind;
-    this.legacy = legacy;
     this.publish = publish;
     this.file = import_node_path30.default.join(dirs.root, "*", kind.file);
     dirs.evicted((session) => {
@@ -121669,7 +121563,6 @@ var DirFile = class {
   }
   dirs;
   kind;
-  legacy;
   publish;
   file;
   // What this store's file is known to hold for each session.
@@ -121678,37 +121571,27 @@ var DirFile = class {
   // before the next write. The debt is its session's alone: one that will
   // not move refuses that session's write and holds up no other's.
   unread = /* @__PURE__ */ new Map();
-  // The former single file, while its sessions are yet to be written out.
-  carried = null;
   listeners = [];
   evicted(listener) {
     this.listeners.push(listener);
   }
-  // [LAW:types-are-the-program] A root that could not be listed is every
-  // session's files, not a file of this store that did not read: it is left
-  // where it is, and the store saves nothing over what it could not see.
-  setAside(file) {
-    if (file === this.dirs.root)
-      throw new Error("it holds every session's files, so it is left as it is");
-    return setAside(file);
-  }
   // [LAW:single-enforcer] The read of every session's file of this store:
   // each directory name crosses the session-id checkpoint and each value the
   // store's parse, and one either refuses is named and dropped alone.
+  // [LAW:types-are-the-program] A root that could not be listed is every
+  // session's files, not a file of this store that did not read: the load is
+  // refused, and the store saves nothing over what it could not see.
   observe() {
-    const { root } = this.dirs;
     const listed = this.dirs.list();
     if ("error" in listed)
       return {
-        result: { kind: "failed", reason: listed.error, file: root },
-        paths: [root],
-        source: root
+        sessions: /* @__PURE__ */ new Map(),
+        found: { kind: "refused", reason: listed.error }
       };
     const dropped2 = [...listed.dropped];
     const sessions = /* @__PURE__ */ new Map();
     this.known.clear();
     this.unread.clear();
-    this.carried = null;
     for (const id2 of listed.sessions) {
       const file = this.dirs.fileOf(id2, this.kind.file);
       const refuse4 = (why) => {
@@ -121723,16 +121606,9 @@ var DirFile = class {
         continue;
       }
       if (text6 === null) continue;
-      let doc;
-      try {
-        doc = JSON.parse(text6);
-      } catch (e) {
-        refuse4(`${this.kind.file} is not JSON: ${asError(e).message}`);
-        continue;
-      }
-      const entry = this.kind.parse(doc);
+      const entry = documentOf(text6, this.kind.parse);
       if (entry.kind === "failed") {
-        refuse4(`its value ${entry.reason}`);
+        refuse4(`${this.kind.file} ${entry.reason}`);
         continue;
       }
       for (const part of entry.value.dropped)
@@ -121740,43 +121616,11 @@ var DirFile = class {
       this.known.set(id2, text6);
       sessions.set(id2, entry.value.value);
     }
-    const former = this.former();
-    if (former === null)
-      return {
-        result: ok({ sessions, dropped: dropped2 }),
-        paths: [root],
-        source: listed.sessions.length > 0 ? root : null
-      };
-    if (former.kind === "failed" && listed.sessions.length === 0)
-      return former.observed;
-    if (former.kind === "failed") {
-      this.unreadFormer(former.file, former.observed);
-      return { result: ok({ sessions, dropped: dropped2 }), paths: [root], source: root };
-    }
-    const owed = [...former.loaded.sessions].filter(
-      ([id2]) => !sessions.has(id2)
-    );
-    this.carried = former.file;
-    this.dirs.logger(
-      "info",
-      `${this.kind.name}: ${former.file} holds ${owed.length} sessions with no file of their own in ${root}, carried into it with the next write`
-    );
+    const empty2 = listed.sessions.length + listed.dropped.length === 0;
     return {
-      result: ok({
-        // Older than any session written since the directories were.
-        sessions: new Map([...owed, ...sessions]),
-        dropped: [...dropped2, ...former.loaded.dropped]
-      }),
-      paths: [root],
-      source: root
+      sessions,
+      found: empty2 ? { kind: "absent" } : { kind: "read", dropped: dropped2 }
     };
-  }
-  // The former single file's read, when there is one to carry forward.
-  former() {
-    if (this.legacy === void 0) return null;
-    const observed2 = sessionFileOnDisk(this.kind, this.legacy).observe();
-    if (observed2.source === null) return null;
-    return observed2.result.kind === "ok" ? { kind: "ok", file: this.legacy, loaded: observed2.result.value } : { kind: "failed", file: this.legacy, observed: observed2 };
   }
   // [LAW:dataflow-not-control-flow] What brings the files to the sessions as
   // they stand: a file for each session whose value moved, and none for a
@@ -121802,22 +121646,6 @@ var DirFile = class {
     wrote.written++;
     wrote.bytes += import_buffer.Buffer.byteLength(step4.body);
   }
-  // [LAW:no-silent-failure] A former single file that did not read, beside
-  // directories that did: nothing is ever written over it, so it is set
-  // aside now, and the load's log says the sessions it held are not carried.
-  unreadFormer(file, observed2) {
-    const why = observed2.result.kind === "failed" ? observed2.result.reason : "unread";
-    let kept3;
-    try {
-      kept3 = `kept as ${setAside(file).to}`;
-    } catch (e) {
-      kept3 = `left where it is (${asError(e).message})`;
-    }
-    this.dirs.logger(
-      "warn",
-      `${this.kind.name}: ${file} did not read (${why}), so the sessions it holds with no file of their own in ${this.dirs.root} are not carried; ${kept3}`
-    );
-  }
   // [LAW:single-enforcer] Before anything is written: each file that did not
   // read goes to an unsearched name beside itself, so no write lands over
   // bytes nobody could read. A file that could not be moved stays owed, so
@@ -121837,24 +121665,6 @@ var DirFile = class {
       this.unread.delete(session);
     }
     return first2;
-  }
-  // Once every session of the former single file has a file of its own, the
-  // single file is no longer the store. A write that failed leaves it, so
-  // the next load still reads the sessions that did not land.
-  after(failed3) {
-    if (failed3 || this.carried === null) return;
-    const from = resolvedTarget(this.carried);
-    const to2 = `${from}.migrated-${randomUUID()}`;
-    this.carried = null;
-    try {
-      fs_default.renameSync(from, to2);
-      this.dirs.logger(
-        "info",
-        `${this.kind.name}: every session of ${from} has its own file in ${this.dirs.root}; kept as ${to2}`
-      );
-    } catch (e) {
-      if (!isAbsent(e)) throw e;
-    }
   }
   // [LAW:one-type-per-behavior] One run of a write's steps, whichever disk
   // carries them. Each effect is yielded for its driver to wait on, and what
@@ -121884,7 +121694,6 @@ var DirFile = class {
         if (!removed) first2 ??= asError(e);
       }
     }
-    this.after(first2 !== null);
     if (first2 !== null) throw first2;
     return wrote;
   }
@@ -121972,16 +121781,17 @@ var HISTORY_FILE = {
 };
 
 // src/daemon/file-storage.ts
-function fileStorage(paths2, log, clock, dirs) {
+function fileStorage(name, log, clock, dirs) {
+  const prefix2 = name === MAIN_RENDERER ? "" : `${name}.`;
   const own2 = (kind) => ({
     ...kind,
-    file: `${paths2.filePrefix}${kind.file}`
+    file: `${prefix2}${kind.file}`
   });
   return {
     removed: (listener) => dirs.evicted(listener),
     session: new SessionFile(
       SESSION_STATE_FILE.name,
-      dirs.file(own2(SESSION_STATE_FILE), paths2.formerSessionState),
+      dirs.file(own2(SESSION_STATE_FILE)),
       clock,
       500,
       log
@@ -121989,7 +121799,7 @@ function fileStorage(paths2, log, clock, dirs) {
     config: sessionConfigFiles(dirs, log),
     history: sessionFileAtOnce(
       HISTORY_FILE.name,
-      dirs.file(own2(HISTORY_FILE), paths2.formerSettingsHistory),
+      dirs.file(own2(HISTORY_FILE)),
       log
     )
   };
@@ -122790,11 +122600,11 @@ function productionAdapters(paths2, daemonLog, machine) {
     accountHome: () => accountHome ??= userInfo().homedir,
     daemonLog,
     launcher: (own2) => systemLauncher(own2, machine),
-    profile: (name, log) => fileStorage(profilePaths(paths2, name), log, machine, dirs(log)),
+    profile: (name, log) => fileStorage(name, log, machine, dirs(log)),
     claudeProcessStart: (configDir, pid2) => claudeProcessStart(configDir, pid2, daemonLog.log),
     sessionBook: (log) => new SessionFile(
       SESSION_BOOK_FILE.name,
-      dirs(log).file(SESSION_BOOK_FILE, paths2.sessionBook),
+      dirs(log).file(SESSION_BOOK_FILE),
       machine,
       500,
       log
