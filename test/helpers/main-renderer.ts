@@ -23,6 +23,7 @@ import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import type { Tick } from "../../src/utils/instant";
 import { AT } from "./session-rig";
+import { atTestEnd } from "./test-end";
 import { heardRequest } from "./click";
 import { viewerLink } from "./diagnostics-viewer";
 import { ABSENT } from "../../src/utils/outcome";
@@ -45,10 +46,18 @@ export const bootOf = (stored = EMPTY_STORED_STATE): RendererBoot => ({
   memoryLimitBytes: byteCountOf(1024 * 1024 * 1024),
 });
 
+// A renderer built from `boot`, closed at the end of what built it as the
+// host closes one: its journal, then its views, so its cache's watchers and
+// compiles do not outlive the test.
 export function rendererOf(boot = bootOf()): Renderer {
   const built = mainRendererOf(boot);
   if (built.kind === "refused") throw new Error(built.failure.detail);
-  return built.renderer;
+  const { renderer } = built;
+  atTestEnd("the renderer's journal and views", async () => {
+    await handIn(renderer, { kind: "close-journal" });
+    await handIn(renderer, { kind: "close-views" });
+  });
+  return renderer;
 }
 
 // A statusline request of `session` in the project, across the host's
@@ -107,6 +116,41 @@ export const snapshotOf = (text: string): ConfigSnapshot => ({
 
 export const handIn = (r: Renderer, event: Event): Promise<RendererOutput> =>
   r.answer({ kind: "event", ...READ, event });
+
+// A started renderer handed a session's context and its origin's config
+// holding `text`, in the turns the host hands them in before the session's
+// first request: what each turn answered, and the context a request names.
+export async function openedSession(
+  r: Renderer,
+  text: string,
+  {
+    session = "s1",
+    worldState = (clean) => clean,
+  }: {
+    readonly session?: string;
+    readonly worldState?: (clean: WorldState) => WorldState;
+  } = {},
+) {
+  const context = contextOf(session);
+  answered(
+    await handIn(r, { kind: "start", viewers: {}, sessions: [], configs: [] }),
+  );
+  const named = answered(
+    await handIn(r, {
+      kind: "context",
+      context,
+      worldState: worldState(worldStateOf(context.hookData.session_id)),
+    }),
+  );
+  const opened = answered(
+    await handIn(r, {
+      kind: "config",
+      origin: context.requested,
+      config: snapshotOf(text),
+    }),
+  );
+  return { context, named, opened };
+}
 
 export const answered = (output: RendererOutput) => {
   if (output.kind !== "answered")

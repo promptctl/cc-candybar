@@ -41,7 +41,10 @@ import {
   type MainRendererParts,
 } from "./verbs/port.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
-import { unknownsIn } from "../renderer-interface/unknowns-in.js";
+import {
+  unknownsIn,
+  type UnknownAt,
+} from "../renderer-interface/unknowns-in.js";
 import { createGates } from "../daemon/foundations/gates.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import type {
@@ -86,6 +89,7 @@ import {
   type Subscriptions,
 } from "../renderer-interface/interface.js";
 import { ConfigWrites } from "./config-writes.js";
+import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 import { Kept } from "../var-system/store.js";
 import { compareStructural, computed, reaction, runInAction } from "mobx";
 import type { SessionId } from "../daemon/foundations/session-id.js";
@@ -688,18 +692,51 @@ function closeIdleMenus(
 }
 
 // [LAW:single-enforcer] The main renderer is built from its supplied state.
-export function mainRendererOf(inputs: RendererBoot): RendererConstruction {
+export function mainRendererOf(boot: RendererBoot): RendererConstruction {
   const turnLog = new TurnLog();
   return turnLog.during<RendererConstruction>(() => {
     try {
-      return { kind: "built", renderer: build(inputs, turnLog) };
+      return {
+        kind: "built",
+        renderer: build(bootedOf(boot, turnLog.add), turnLog),
+      };
     } catch (thrown) {
       return { kind: "refused", failure: rendererFailureOf(thrown) };
     }
   });
 }
 
-function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
+// What a renderer keeps of its boot: the stores built from the profile it
+// carried, the boot's places, region and render budget, and what in it this
+// build has no form for.
+interface Booted {
+  readonly store: SessionState;
+  readonly settingsHistory: SettingsHistory;
+  readonly locations: RendererBoot["locations"];
+  readonly region: RendererBoot["region"];
+  readonly budgetBytes: ByteCount;
+  readonly unknownBoot: readonly UnknownAt[];
+}
+
+// [LAW:one-source-of-truth] The boot's stored state lives on only in the
+// stores built from it: the renderer is built from what this keeps, so no
+// closure it makes can name the boot and hold a second copy of every
+// session's stored state for the renderer's life.
+function bootedOf(boot: RendererBoot, log: TurnLog["add"]): Booted {
+  const store = new SessionState(boot.stored.sessions, boot.stored.configs);
+  return {
+    store,
+    settingsHistory: new SettingsHistory(store, log, boot.stored.history),
+    locations: boot.locations,
+    region: boot.region,
+    budgetBytes: renderCacheBudget(boot.memoryLimitBytes),
+    // Each at its place in the line that carried the boot.
+    unknownBoot: unknownsIn({ boot }),
+  };
+}
+
+function build(booted: Booted, turnLog: TurnLog): Renderer {
+  const { store, settingsHistory } = booted;
   // Configs compiled by this renderer determine which action values it accepts.
   const gates = createGates();
   // [LAW:effects-at-boundaries] The renderer's one face of time: the readings
@@ -707,16 +744,10 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
   const time = new TurnTime();
   const now = () => time.at;
   const log = turnLog.add;
-  const store = new SessionState(inputs.stored.sessions, inputs.stored.configs);
   const edits = new EditTransactions(store, log);
   // [LAW:one-source-of-truth] Every reader takes the session as its open
   // edit shows it.
   const sessionState = edits.view;
-  const settingsHistory = new SettingsHistory(
-    store,
-    log,
-    inputs.stored.history,
-  );
   let minted = 0;
   const mint = (): EffectId => ++minted as EffectId;
   const configWrites = new ConfigWrites(mint);
@@ -730,8 +761,8 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
   const renderCache = new RenderCache<SessionSource, TakenRequest>(
     {
       clock: time.clock,
-      locations: inputs.locations,
-      region: inputs.region,
+      locations: booted.locations,
+      region: booted.region,
       sessionState: edits.view,
       editRevision: (origin, sid) => edits.revision(origin, sid),
       currentRequest: (session) => worldStates.requestOf(session),
@@ -743,7 +774,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
       source: sessionSource({
         sessionState: edits.view,
         worldStates,
-        home: inputs.locations.home,
+        home: booted.locations.home,
         history: (sessionId) => edits.depth(sessionId, settingsHistory),
         // Measured against the gate of the config the view draws with.
         navigation: (sessionId, config) =>
@@ -757,7 +788,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
       }),
     },
     {
-      budgetBytes: () => renderCacheBudget(inputs.memoryLimitBytes),
+      budgetBytes: booted.budgetBytes,
       observers: {
         // [LAW:no-silent-failure] Every config (re)load's outcome lands in
         // daemon.log with its cause — the operator's only record of why a load
@@ -819,8 +850,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     renderCache,
     worldStates,
     feeds,
-    // Each at its place in the line that carried the boot.
-    unknownBoot: unknownsIn({ boot: inputs }),
+    unknownBoot: booted.unknownBoot,
     sessionConfigProblems: (session) => store.configProblems(session),
   };
   const verbCtx: DaemonVerbContext = {
@@ -828,7 +858,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     gates,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
-    locations: inputs.locations,
+    locations: booted.locations,
     configWrites,
     clickLanded: (sessionId) => menuIdle.clicked(sessionId, time.tick),
     log,

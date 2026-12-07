@@ -1,3 +1,4 @@
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { unscriptedLauncher } from "../helpers/scripted-launcher";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -96,7 +97,7 @@ function setUp() {
       source: runs.source,
     },
     {
-      budgetBytes: () => Number.MAX_SAFE_INTEGER,
+      budgetBytes: byteCountOf(Number.MAX_SAFE_INTEGER),
       observers: {
         onViewChanged: (sid) => changed.push(sid),
         onReload: (_entry, sessions) => reloads.push(sessions),

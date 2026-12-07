@@ -1,3 +1,4 @@
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
@@ -11,8 +12,7 @@ import { retainerPathsFrom } from "../helpers/retainer-path";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import v8 from "node:v8";
-import vm from "node:vm";
+import { heapUsed } from "../helpers/gc";
 import {
   COMPILE_BYTES,
   SOURCES_NOTHING,
@@ -95,7 +95,7 @@ function makeCache(budgetBytes: number, maxEntries?: number) {
       source: SOURCES_NOTHING,
       log: (_level, line) => lines.push(line),
     },
-    { budgetBytes: () => budgetBytes, maxEntries },
+    { budgetBytes: byteCountOf(budgetBytes), maxEntries },
   );
   // Run first (cleanups run in reverse): every state the cache serves is torn
   // down before the watchers and git close under it.
@@ -189,11 +189,6 @@ const drawAlone = (config: ValidatedConfig, compiled: CompiledConfig): ProbeStor
   );
   registry.dispose();
   return store;
-};
-
-const exposeGc = (): (() => void) => {
-  v8.setFlagsFromString("--expose_gc");
-  return vm.runInNewContext("gc") as () => void;
 };
 
 // Where `state`'s carousel's ▶ lands, clicked as the daemon lands it for a
@@ -312,7 +307,7 @@ test("a load that fails after compiling leaves no compile behind", () => {
 });
 
 test("a load reports an action that claims a daemon-held key before its first click", () => {
-  const { cache, gates, originAt } = makeCache(Number.POSITIVE_INFINITY);
+  const { cache, gates, originAt } = makeCache(Number.MAX_SAFE_INTEGER);
   const release = gates.state.register("daemon.example", []);
   try {
     const config = file(
@@ -473,12 +468,6 @@ test("a compile keeps nothing of a render once it returns", () => {
 // than quietly over-filling the budget. The bundled default, as `test/setup.ts`
 // leaves the XDG config empty.
 test("an entry, a compile and a view hold no more than the cache charges for them", async () => {
-  const gc = exposeGc();
-  const heapUsed = (): number => {
-    gc();
-    gc();
-    return process.memoryUsage().heapUsed;
-  };
   // A compile outlives the entry that built it whenever another entry shares
   // it, so it is charged for everything it holds then: its own heap, and
   // whatever of its builder's config it still reaches — measured after it has

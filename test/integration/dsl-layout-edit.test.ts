@@ -1027,7 +1027,7 @@ function makeCache(reloads?: ReloadSignal): {
       source: SOURCES_NOTHING,
     },
     {
-      budgetBytes: () => renderCacheBudget(memoryLimitBytes({})),
+      budgetBytes: renderCacheBudget(memoryLimitBytes({})),
       ...(reloads === undefined ? {} : { observers: reloads.observers }),
     },
   );
@@ -1229,7 +1229,7 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
         log: (_level, line) => lines.push(line),
       },
       {
-        budgetBytes: () => renderCacheBudget(memoryLimitBytes({})),
+        budgetBytes: renderCacheBudget(memoryLimitBytes({})),
         observers: {
           onReload: (_entry, _sessions, cause, settled) =>
             loads.push(`${cause.kind}:${settled}`),

@@ -1,3 +1,4 @@
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { observable, runInAction } from "mobx";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
@@ -90,7 +91,7 @@ function rig(
       gates: createGates(),
       source: SOURCES_NOTHING,
     },
-    { budgetBytes: () => 1024 * 1024 * 1024 },
+    { budgetBytes: byteCountOf(1024 * 1024 * 1024) },
   );
   const parts = rendererParts({
     cache,

@@ -964,7 +964,7 @@ describe("an installed plugin", () => {
         watchers,
         source: SOURCES_NOTHING,
       },
-      { budgetBytes: () => renderCacheBudget(memoryLimitBytes({})) },
+      { budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
     );
     // The runs each view's sources name, held as the host holds a session's.
     const ledger = new RefreshLedger();
@@ -1619,7 +1619,7 @@ describe("an installed plugin", () => {
         source: SOURCES_NOTHING,
       },
       {
-        budgetBytes: () => renderCacheBudget(memoryLimitBytes({})),
+        budgetBytes: renderCacheBudget(memoryLimitBytes({})),
         observers: reloads.observers,
       },
     );

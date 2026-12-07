@@ -26,6 +26,7 @@ import {
   contextOf,
   handIn,
   indicatorLinkOf,
+  openedSession,
   presentOf,
   rendererOf,
   snapshotOf,
@@ -42,25 +43,8 @@ async function drawing(
   r: Renderer,
   worldState: (clean: WorldState) => WorldState = (clean) => clean,
 ) {
-  const context = contextOf("s1");
+  const { context } = await openedSession(r, CONFIG, { worldState });
   const session = context.hookData.session_id;
-  answered(
-    await handIn(r, { kind: "start", viewers: {}, sessions: [], configs: [] }),
-  );
-  answered(
-    await handIn(r, {
-      kind: "context",
-      context,
-      worldState: worldState(worldStateOf(session)),
-    }),
-  );
-  answered(
-    await handIn(r, {
-      kind: "config",
-      origin: context.requested,
-      config: snapshotOf(CONFIG),
-    }),
-  );
   let id = 0;
   const request = async () =>
     presentOf(

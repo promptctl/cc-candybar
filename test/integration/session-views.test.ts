@@ -1,3 +1,4 @@
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -120,7 +121,7 @@ function makeCache(
         lines.push(line);
       },
     },
-    { budgetBytes: () => opts.budgetBytes ?? 1024 * 1024 * 1024 },
+    { budgetBytes: byteCountOf(opts.budgetBytes ?? 1024 * 1024 * 1024) },
   );
   cleanups.push(() => cache.close());
   const ledger = new RefreshLedger();

@@ -1,3 +1,4 @@
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import fs from "node:fs";
 import { HOST, hostOf } from "../../scripts/lib/host";
@@ -82,7 +83,7 @@ function rig(
       log: (_level, line) => lines.push(line),
     },
     {
-      budgetBytes: () => Number.MAX_SAFE_INTEGER,
+      budgetBytes: byteCountOf(Number.MAX_SAFE_INTEGER),
       maxEntries: opts.maxEntries,
       observers: {
         onReload: (entry, _s, cause, settled) => {

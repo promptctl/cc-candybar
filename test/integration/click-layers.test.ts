@@ -93,7 +93,7 @@ function session(): {
       watchers,
       source: SOURCES_NOTHING,
     },
-    { budgetBytes: () => renderCacheBudget(memoryLimitBytes({})) },
+    { budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
   );
   cleanups.push(() => cache.close());
   expect(cache.getOrCreate(origin).lastError).toBeNull();
