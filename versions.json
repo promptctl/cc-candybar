@@ -4,39 +4,39 @@
     {
       "version": "pr-1044",
       "ref": "refs/pull/1044/merge",
-      "sha": "1971a9c8e78a67b4e82aa95d0812f90bc5c57f22",
-      "timestamp": "2026-12-07T22:12:19.341Z",
+      "sha": "06920757abf2579e96e6b523a9de28fffac58557",
+      "timestamp": "2026-12-07T22:16:35.900Z",
       "commits": [
         {
-          "sha": "1971a9c8e78a67b4e82aa95d0812f90bc5c57f22",
+          "sha": "06920757abf2579e96e6b523a9de28fffac58557",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:10:14Z",
-          "message": "Merge d57c9cb65f3c0154c6b75c48029da421d30e2cc0 into 434935951a4e2318a1c3f866831d295801782462\n"
+          "timestamp": "2026-12-07T22:15:22Z",
+          "message": "Merge 51811bdafc3370d7a86e2ff76077d6da73d42d8b into 434935951a4e2318a1c3f866831d295801782462\n"
         },
         {
-          "sha": "d57c9cb65f3c0154c6b75c48029da421d30e2cc0",
+          "sha": "51811bdafc3370d7a86e2ff76077d6da73d42d8b",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T15:10:01-07:00",
           "message": "fix(daemon): a write the bound took its session from is logged, and the design doc says where stored state crosses\n"
         },
         {
-          "sha": "6cd781f6ffc769db1af181488844b95c7983a500",
+          "sha": "dc1ac322e79aab4cdd4f8c13059475c04f44173c",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T15:00:16-07:00",
           "message": "refactor(daemon): every session store reads and copies through one shape\n\nA session's config layer now reads as picks and history do, so one copy and\none standing cover all three stores, and a target file that refuses a copy\nstands on the bar by its own name instead of reading as an unreadable source.\nA layer heard moves nothing in the renderer's holding by its own arm, the\nboot's recording drops a gate that always passed, and the settings history\nholds a session through one setter.\n"
         },
         {
-          "sha": "6d84cb287499341520346a0700be8166dca8e52e",
+          "sha": "d4837fe859dc0adcc469e14a1e9c072aa04c23f5",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T14:44:46-07:00",
           "message": "fix(daemon): the host and a renderer hold one set of sessions, moved by what each input carries\n\nReview pass 1 of #1044.\n\n- Every input carries `released` beside `handed`, from one exhaustive\n  projection of its kind (`holdingMoveOf`). The host's ledger moves by the\n  two lists as the input is stamped, past every refusal, and undoes the\n  hand-offs of an input no renderer answered; the renderer moves by them\n  before its turn can throw. A start releases every session held before it.\n  A heard config layer hands nothing.\n- The renderer's store holds no session it was not handed: a write to one\n  throws (no invented empty session).\n- Every refused write is logged as it is refused, removals included.\n- Continuation: a session a renderer holds is not new; newness is one\n  typed decision (present, absent, unreadable) over every store; the copy\n  reads the profile that served the source, reports what a source read\n  dropped against the source's file, and says `source-unreadable`.\n- One session lifetime in the collector: requests, clicks and hand-offs\n  name a session, and one sweep retires it.\n- The ledger alone refuses writes after the close; the config store's close\n  stops its hearing by data.\n- A hand-off's turn line says `handed=`/`released=`; the history store says\n  each save.\n- `SessionDirs.holds` deleted; the whole-root read belongs to the session\n  book's storage type alone.\n"
         },
         {
-          "sha": "7d51801a585a5470e0343468228e93c8ce3f9ebf",
+          "sha": "3e2bd47617c1088d5f7c569b0e89c44cf44feb7a",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T13:44:33-07:00",
