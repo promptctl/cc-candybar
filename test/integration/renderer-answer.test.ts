@@ -118,6 +118,7 @@ import {
   unfollowedCollector,
 } from "../helpers/renderers";
 import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
+import { mainChain } from "../helpers/transcript-records";
 
 let dir: string;
 let cleanups: Array<() => void>;
@@ -849,17 +850,12 @@ describe("a statusline request", () => {
         withCost ? rigHook() : costless,
       );
       const transcript = path.join(dir, "counts.jsonl");
-      const line = (extra: object) => JSON.stringify({
-        type: "user",
-        message: { role: "user", content: "go" },
-        timestamp: "2025-01-01T00:00:00Z",
-        ...extra,
-      });
+      const at = new Date("2025-01-01T00:00:00Z");
       fs.writeFileSync(transcript, [
-        line({ origin: { kind: "human" } }),
-        line({ isMeta: true }),
-        line({ origin: { kind: "task-notification" } }),
-      ].join("\n") + "\n");
+        mainChain.user({ at, content: "go", origin: { kind: "human" } }),
+        mainChain.user({ at, content: "go", isMeta: true }),
+        mainChain.user({ at, content: "go", origin: { kind: "task-notification" } }),
+      ].join(""));
       const provider = new MetricsProvider({ ledger: t.rig.providers.ledger, clock: systemTimekeeper });
       const fold = await provider.refresh(SESSION, transcript, "change");
       t.rig.providers.metricsProvider = fakeMetrics(() => fold);

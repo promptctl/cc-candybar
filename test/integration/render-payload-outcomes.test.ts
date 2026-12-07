@@ -43,6 +43,7 @@ import {
   type FixtureOwners,
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { mainChain } from "../helpers/transcript-records";
 
 type LogEntry = { level: string; msg: string };
 
@@ -266,10 +267,15 @@ describe("payloadOf — cache outcome lane", () => {
     const ts = "2026-05-30T12:00:00.000Z";
     writeFileSync(
       transcript,
-      JSON.stringify({
-        timestamp: ts,
-        message: { usage: { cache_read_input_tokens: 100 } },
-      }) + "\n",
+      mainChain.assistant({
+        at: new Date(ts),
+        id: "msg-cache",
+        requestId: "req-cache",
+        model: "claude-opus-4-8",
+        usage: { cache_read_input_tokens: 100 },
+        stopReason: "end_turn",
+        content: [],
+      }),
     );
 
     const logs: LogEntry[] = [];

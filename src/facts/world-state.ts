@@ -5,7 +5,6 @@ import type { GitRead, PullRequest } from "../segments/git";
 import type { MetricsFold } from "../segments/metrics";
 import type { TranscriptUsage } from "../segments/session";
 import type { JsonValue } from "../var-system/types";
-import type { TranscriptLoss } from "../utils/transcript-loss";
 import type { Fact } from "./fact";
 import { pendingOf } from "../utils/outcome";
 import type { FileEventsWarning } from "../daemon/foundations/file-events-warnings";
@@ -109,7 +108,6 @@ export interface WorldState {
   // null while the stamp holds.
   readonly windowIssue?: string;
   readonly stampFailure: string | null;
-  readonly transcriptLosses: readonly TranscriptLoss[];
   // [LAW:no-silent-failure] The kinds of source the session's renderer asked
   // read that the host has no read for, which no fact here answers.
   readonly unknownReads: readonly string[];

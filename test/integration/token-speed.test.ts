@@ -28,7 +28,12 @@ import {
 } from "../../src/renderer/render-payload";
 import { SessionUsageStore } from "../../src/daemon/cache/session-usage-store";
 import { settledPrices } from "../helpers/prices";
-import { turnOpenAfter, type ParsedEntry } from "../../src/utils/claude";
+import {
+  lineOf,
+  turnOpenAfter,
+  type ParsedEntry,
+} from "../../src/utils/claude";
+import { mainChain } from "../helpers/transcript-records";
 import type { SpeedSample } from "../../src/facts/world-state";
 import { validateConfig } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { mergeWithDefault, parseDslConfig } from "../../src/config/dsl-loader";
@@ -75,48 +80,38 @@ describe("projectTokensPerSecond (pure)", () => {
 
 // ─── SessionUsageStore speed (the sample ring's owner) ────────────────────────
 
+// One response's line: its tokens, and why it stopped, which says whether its
+// turn goes on.
 function usageLine(
   tag: string,
   input: number,
   output: number,
-  stopReason?: string,
+  stopReason: string | null,
 ): string {
-  return (
-    JSON.stringify({
-      timestamp: new Date().toISOString(),
-      requestId: `req-${tag}`,
-      costUSD: 0.01,
-      ...(stopReason !== undefined && { type: "assistant" }),
-      message: {
-        id: `msg-${tag}`,
-        model: "claude-opus-4-8",
-        usage: { input_tokens: input, output_tokens: output },
-        ...(stopReason !== undefined && { stop_reason: stopReason }),
-      },
-    }) + "\n"
-  );
+  return mainChain.assistant({
+    at: new Date(),
+    id: `msg-${tag}`,
+    requestId: `req-${tag}`,
+    model: "claude-opus-4-8",
+    usage: { input_tokens: input, output_tokens: output },
+    stopReason,
+    content: [],
+    costUSD: 0.01,
+  });
 }
 
-function promptLine(): string {
-  return (
-    JSON.stringify({
-      timestamp: new Date().toISOString(),
-      type: "user",
-      message: { role: "user", content: "go" },
-    }) + "\n"
-  );
-}
+const promptLine = (): string =>
+  mainChain.user({ at: new Date(), content: "go" });
 
 describe("turnOpenAfter — an assistant message's stop", () => {
-  const assistant = (stopReason?: string): ParsedEntry => ({
-    timestamp: new Date(0),
-    type: "assistant",
-    message: { stopReason },
-    raw: {},
-  });
+  const assistant = (stopReason: string | null): ParsedEntry => {
+    const read = lineOf(usageLine("a", 1, 1, stopReason));
+    if (read.kind !== "entry") throw new Error(`expected an entry: ${read.kind}`);
+    return read.entry;
+  };
 
   test("a tool call, a paused turn and a block still streaming keep the turn open", () => {
-    for (const reason of [undefined, "tool_use", "pause_turn"]) {
+    for (const reason of [null, "tool_use", "pause_turn"]) {
       expect(turnOpenAfter(true, assistant(reason))).toBe(true);
     }
   });
@@ -144,7 +139,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
 
   test("a first observation is the ring's one sample; the next write appends to it", async () => {
     const t = join(dir, "S.jsonl");
-    writeFileSync(t, usageLine("a", 10, 5));
+    writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
     utimesSync(t, new Date(1000), new Date(1000));
     const store = new SessionUsageStore({
       ledger: new RefreshLedger(),
@@ -163,7 +158,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
       ]);
 
       // Transcript grows by one more turn; bump mtime so the store re-parses.
-      writeFileSync(t, usageLine("a", 10, 5) + usageLine("b", 10, 5));
+      writeFileSync(t, usageLine("a", 10, 5, "end_turn") + usageLine("b", 10, 5, "end_turn"));
       utimesSync(t, new Date(2000), new Date(2000));
       const second = await store.refresh(S_2, t, "change").speed(2_000);
       if (second.kind !== "ok") throw new Error("no observation");
@@ -214,7 +209,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
   // work out of the burn-rate history.
   test("a read over an unchanged transcript takes no sample: it answers the standing observation", async () => {
     const t = join(dir, "U.jsonl");
-    writeFileSync(t, usageLine("a", 10, 5));
+    writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
     utimesSync(t, new Date(1000), new Date(1000));
     const store = new SessionUsageStore({
       ledger: new RefreshLedger(),
@@ -237,7 +232,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
 
   test("concurrent same-state observations coalesce to ONE sample", async () => {
     const t = join(dir, "C.jsonl");
-    writeFileSync(t, usageLine("a", 10, 5));
+    writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
     utimesSync(t, new Date(1000), new Date(1000));
     const store = new SessionUsageStore({
       ledger: new RefreshLedger(),
@@ -252,7 +247,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
       await store.refresh(C_2, t, "change").speed(1_000);
 
       // Output grows to 25; bump mtime to the new state.
-      writeFileSync(t, usageLine("a", 10, 5) + usageLine("b", 10, 20));
+      writeFileSync(t, usageLine("a", 10, 5, "end_turn") + usageLine("b", 10, 20, "end_turn"));
       utimesSync(t, new Date(2000), new Date(2000));
 
       // Two refreshes observe the SAME new state concurrently. Without the
@@ -287,7 +282,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
       const outputs = [5, 12, 30];
       const results = [];
       for (let i = 0; i < outputs.length; i++) {
-        lines += usageLine(`t${i}`, 10, outputs[i]! - (outputs[i - 1] ?? 0));
+        lines += usageLine(`t${i}`, 10, outputs[i]! - (outputs[i - 1] ?? 0), "end_turn");
         const ms = (i + 1) * 1000;
         writeFileSync(t, lines);
         utimesSync(t, new Date(ms), new Date(ms));
@@ -322,12 +317,12 @@ describe("SessionUsageStore speed — the sample ring", () => {
       sweepIntervalMs: 0,
     });
     try {
-      writeFileSync(t, usageLine("a", 10, 5));
+      writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
       utimesSync(t, new Date(1000), new Date(1000));
       const first = await store.refresh(O_2, t, "change").speed(3_000); // inserted first, atMs 3000
       expect(first.kind).toBe("ok");
 
-      writeFileSync(t, usageLine("a", 10, 5) + usageLine("b", 10, 5));
+      writeFileSync(t, usageLine("a", 10, 5, "end_turn") + usageLine("b", 10, 5, "end_turn"));
       utimesSync(t, new Date(2000), new Date(2000));
       const second = await store.refresh(O_2, t, "change").speed(1_000); // inserted second, atMs 1000
       expect(second.kind).toBe("ok");

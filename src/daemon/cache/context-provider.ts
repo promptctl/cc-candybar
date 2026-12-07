@@ -25,7 +25,7 @@ type ContextState = number | undefined;
 
 // The newest usage-bearing, non-sidechain entry replaces what came before.
 function step(state: ContextState, entry: ParsedEntry): ContextState {
-  const usage = entry.message?.usage;
+  const usage = entry.message.usage;
   if (!usage?.input_tokens || entry.isSidechain === true) return state;
   return (
     usage.input_tokens +

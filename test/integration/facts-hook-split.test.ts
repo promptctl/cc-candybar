@@ -40,6 +40,7 @@ import {
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { mainChain } from "../helpers/transcript-records";
 
 const SID = sessionIdOf("hook-split");
 const AT = instantOf(new Date(1_700_000_000_000));
@@ -55,26 +56,16 @@ const DRAW = {
 function transcript(path: string): void {
   writeFileSync(
     path,
-    [
-      {
-        type: "user",
-        timestamp: "2026-05-31T00:00:00.000Z",
-        message: { role: "user", content: "hello" },
-      },
-      {
-        type: "assistant",
-        timestamp: "2026-05-31T00:00:04.000Z",
+    mainChain.user({ at: new Date("2026-05-31T00:00:00.000Z"), content: "hello" }) +
+      mainChain.assistant({
+        at: new Date("2026-05-31T00:00:04.000Z"),
+        id: "msg-1",
         requestId: "req-1",
-        message: {
-          id: "msg-1",
-          role: "assistant",
-          model: "claude-opus-4-8",
-          usage: { input_tokens: 1_200, output_tokens: 300 },
-        },
-      },
-    ]
-      .map((entry) => JSON.stringify(entry) + "\n")
-      .join(""),
+        model: "claude-opus-4-8",
+        usage: { input_tokens: 1_200, output_tokens: 300 },
+        stopReason: "end_turn",
+        content: [],
+      }),
   );
 }
 

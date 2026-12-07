@@ -7,7 +7,6 @@ import { SAMPLE_CALENDAR } from "../../scripts/lib/draw-fixtures/sample-region.j
 import { daemonFactsOf, FILE_EVENTS_STALLED } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { restamp, type Fact } from "../../src/facts/fact";
 import type { BuiltinFacts } from "../../src/facts/world-state";
-import type { TranscriptLoss } from "../../src/utils/transcript-loss";
 import type { GitRead } from "../../src/segments/git";
 import {
   assembleFacts,
@@ -91,7 +90,6 @@ const PR = {
 // Every lane over the value it is given; the git lane answers `git`.
 function owners(
   git: Outcome<unknown> = ok({ ...GIT, pullRequest: ok(PR) }),
-  losses: () => readonly TranscriptLoss[] = () => [],
 ) {
   return {
     ...absentOwners(TEST_ENVIRONMENT),
@@ -101,7 +99,6 @@ function owners(
       usage: () => ok({ calculatedCost: 2, tokens: 10, tokenBreakdown: null }),
       today: () => ok(sumsOf(T0, 5, 50)),
       speed: () => ABSENT,
-      losses,
     }),
     contextProvider: fakeContext(() => ok(1_200)),
     metricsProvider: fakeMetrics(() => ABSENT),
@@ -116,11 +113,8 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-function rig(
-  git?: Outcome<unknown>,
-  losses?: () => readonly TranscriptLoss[],
-) {
-  const held = owners(git, losses);
+function rig(git?: Outcome<unknown>) {
+  const held = owners(git);
   const deps = withTranscriptLanes(held);
   cleanups.push(() => deps.transcriptLanes.close());
   const inputs: LanedInputs = {
@@ -340,50 +334,6 @@ describe("a session's facts document", () => {
         value: 1_700_003_600,
         at: at(120),
       });
-    });
-
-    test("what the session's transcripts gave its folds less of is on its document for as long as the usage store holds it", async () => {
-      let losses: readonly TranscriptLoss[] = [];
-      const r = await sampled(rig(undefined, () => losses));
-      const first = assembleFacts(
-        undefined,
-        SID,
-        readingsOf(r.inputs, r.inputs.lanes()),
-        daemonFactsOf(),
-        T0,
-      );
-      expect(first.transcriptLosses).toEqual([]);
-
-      const loss: TranscriptLoss = {
-        kind: "dropped-lines",
-        path: "/t/s.jsonl",
-        lines: 2,
-        firstLine: 4,
-        reason: "is not JSON (Unexpected token)",
-      };
-      losses = [loss];
-      const second = assembleFacts(
-        first,
-        SID,
-        readingsOf(r.inputs, r.inputs.lanes()),
-        daemonFactsOf(),
-        at(60),
-      );
-      expect(second.seq).toBe(2);
-      expect(second.transcriptLosses).toEqual([loss]);
-      for (const key of BUILTIN_KEYS) {
-        expect(second.builtins[key]).toBe(first.builtins[key]);
-      }
-
-      // Still held: the same document.
-      const again = assembleFacts(
-        second,
-        SID,
-        readingsOf(r.inputs, r.inputs.lanes()),
-        daemonFactsOf(),
-        at(120),
-      );
-      expect(again).toBe(second);
     });
 
     test("daemon warnings land without restamping the built-ins", async () => {

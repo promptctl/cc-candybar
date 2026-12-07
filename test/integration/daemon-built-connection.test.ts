@@ -62,6 +62,7 @@ import { eventually, testChanges } from "../helpers/test-end";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { rendererPanelOf } from "../../src/daemon/foundations/stats-snapshot";
 import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
+import { mainChain } from "../helpers/transcript-records";
 
 jest.setTimeout(30_000);
 
@@ -198,24 +199,20 @@ describe("a connection to a daemon built in this worker", () => {
     writeFileSync(
       transcript,
       [
-        { origin: { kind: "human" }, message: { role: "user", content: "go" } },
-        { isMeta: true, message: { role: "user", content: "Please continue" } },
+        { origin: { kind: "human" }, content: "go" },
+        { isMeta: true as const, content: "Please continue" },
         {
           origin: { kind: "task-notification" },
-          message: {
-            role: "user",
-            content: "<task-notification>done</task-notification>",
-          },
+          content: "<task-notification>done</task-notification>",
         },
       ]
-        .map((entry, i) =>
-          JSON.stringify({
-            type: "user",
-            timestamp: new Date(clock.now() - 3000 + i * 1000).toISOString(),
-            ...entry,
+        .map((record, i) =>
+          mainChain.user({
+            at: new Date(clock.now() - 3000 + i * 1000),
+            ...record,
           }),
         )
-        .join("\n") + "\n",
+        .join(""),
     );
     const conn = openedOn(start(clock).connect());
     const req = renderRequest(session, clock.now() + 2_000);

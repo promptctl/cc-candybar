@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { PrunedRaw } from "../../utils/claude.js";
+import type { ParsedEntry } from "../../utils/claude.js";
 import { publishByRenameAsync } from "../../utils/atomic-write";
 import type { DaemonLogger } from "../../utils/logger";
 import { valueOf } from "../../utils/logfmt";
@@ -162,11 +162,14 @@ export function bundledTable(): PriceTable {
   return new PriceTable(new Map(Object.entries(BUNDLED)));
 }
 
-// What an entry is priced at by a table.
-export function costOf(table: PriceTable, raw: PrunedRaw): number {
-  const usage = raw.message?.usage;
+// What a message is priced at by a table.
+export function costOf(
+  table: PriceTable,
+  message: ParsedEntry["message"],
+): number {
+  const usage = message.usage;
   if (usage === undefined) return 0;
-  const rates = table.ratesOf(raw.model ?? raw.message?.model ?? DEFAULT_MODEL);
+  const rates = table.ratesOf(message.model ?? DEFAULT_MODEL);
   return (
     ((usage.input_tokens ?? 0) * rates.input +
       (usage.output_tokens ?? 0) * rates.output +

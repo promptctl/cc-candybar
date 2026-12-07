@@ -19,6 +19,7 @@ import type { HookContextWindow } from "../../src/utils/claude";
 import type { Outcome } from "../../src/utils/outcome";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
+import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 
 // The hook's context window, as the checkpoint parsed it from the hook.
 function hookWindow(
@@ -144,18 +145,25 @@ describe("the context window's sourcing", () => {
 // The transcript fallback is a fold (brandon-unfiled-3248.bfnj): the newest
 // main-chain usage entry, kept per session and extended by what is appended.
 describe("ContextProvider transcript fallback", () => {
-  const entry = (tokens: number, extra: Record<string, unknown> = {}) =>
-    JSON.stringify({
-      timestamp: "2026-05-31T00:00:00.000Z",
-      message: {
-        usage: {
-          input_tokens: tokens,
-          cache_read_input_tokens: 10,
-          cache_creation_input_tokens: 5,
-        },
+  // One finished response on `chain`, holding `tokens` of fresh input.
+  const entryOn = (
+    chain: ReturnType<typeof transcriptRecords>,
+    tokens: number,
+  ) =>
+    chain.assistant({
+      at: new Date("2026-05-31T00:00:00.000Z"),
+      id: `msg-${tokens}`,
+      requestId: `req-${tokens}`,
+      model: "claude-opus-4-8",
+      usage: {
+        input_tokens: tokens,
+        cache_read_input_tokens: 10,
+        cache_creation_input_tokens: 5,
       },
-      ...extra,
-    }) + "\n";
+      stopReason: "end_turn",
+      content: [],
+    });
+  const entry = (tokens: number) => entryOn(mainChain, tokens);
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "cc-ctx-fb-"));
@@ -164,7 +172,7 @@ describe("ContextProvider transcript fallback", () => {
 
   it("reads the newest main-chain usage entry, skipping sidechains", async () => {
     const t = join(dir, "t.jsonl");
-    writeFileSync(t, entry(1000) + entry(2000) + entry(9999, { isSidechain: true }));
+    writeFileSync(t, entry(1000) + entry(2000) + entryOn(transcriptRecords({ isSidechain: true, sessionId: "fb" }), 9999));
     const tokens = await new ContextProvider({ ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), t, "change");
     expect(tokens).toEqual(ok(2015));
     // With no window from the hook, the ratio is against the 200k floor.
@@ -181,7 +189,7 @@ describe("ContextProvider transcript fallback", () => {
 
   it("is absent for a transcript with no usage-bearing entry", async () => {
     const t = join(dir, "t.jsonl");
-    writeFileSync(t, JSON.stringify({ timestamp: "2026-05-31T00:00:00.000Z", type: "user" }) + "\n");
+    writeFileSync(t, mainChain.user({ at: new Date("2026-05-31T00:00:00.000Z"), content: "go" }));
     const outcome = await new ContextProvider({ ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), t, "change");
     expect(outcome.kind).toBe("absent");
   });
