@@ -26,7 +26,7 @@ A background daemon caches git state, usage data, and per-session values across 
 pnpm dlx @promptctl/cc-candybar@latest install
 ```
 
-`cndy` is the same package under a short name, published with every release: `npx cndy install` does the same thing, and so does every other command, `npx cndy <command>` for `cc-candybar <command>`. A global install of either package puts the command on your PATH as `cndy`, and the scoped package also as `cc-candybar`.
+To type commands yourself, install the package globally: `npm install -g @promptctl/cc-candybar` puts it on your PATH as `cc-candybar` and under the short name `cndy`. `cndy <command>` is `cc-candybar <command>`.
 
 npm is the only install channel: the GitHub releases are tags plus a changelog with no downloadable assets, and installing from a GitHub tag does not work (the built `dist/` is not committed).
 
