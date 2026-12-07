@@ -12,6 +12,7 @@
 import JSON5 from "json5";
 import {
   deleteValue,
+  followingKey,
   holdsNoValue,
   HOLDS_NO_VALUE,
   insertValue,
@@ -43,16 +44,21 @@ export type Read =
   | { readonly kind: "file"; readonly text: string }
   | { readonly kind: "absent" };
 
+// What a replace or a remove read: something there.
+export type Held = Exclude<Read, { kind: "absent" }>;
+
 // [LAW:types-are-the-program] A value is JSON5 text, not a decoded value, so
 // a copied row keeps its comments and an inline placement stays inline. An
-// insert reads nothing there, and goes back where the written text holds it:
-// before the member it `precedes`, or last.
+// insert reads nothing there, and goes where the written text holds it:
+// before the member it `precedes`, or last. A remove names the member it
+// stood before the same way, so every change has an inverse
+// (`invertChanges`).
 export type Change =
   | {
       readonly op: "replace";
       readonly at: Address;
       readonly text: string;
-      readonly read: Read;
+      readonly read: Held;
     }
   | {
       readonly op: "insert";
@@ -60,7 +66,75 @@ export type Change =
       readonly text: string;
       readonly precedes: string | null;
     }
-  | { readonly op: "remove"; readonly at: Address; readonly read: Read };
+  | {
+      readonly op: "remove";
+      readonly at: Address;
+      readonly read: Held;
+      readonly precedes: string | null;
+    };
+
+// What a change read at its address, as `read` was there to be read: the
+// whole file's bytes at the document, a setting's text below it.
+const heldAt = (at: Address, text: string): Held =>
+  at.length === 0 ? { kind: "file", text } : { kind: "value", text };
+
+// [LAW:one-source-of-truth] The changes that take a file back from where
+// `changes` took it: each change's inverse, last first. Its own inverse, so a
+// step keeps one list and reads both directions from it.
+export function invertChanges(changes: readonly Change[]): readonly Change[] {
+  return changes.toReversed().map((change): Change => {
+    switch (change.op) {
+      case "replace":
+        return {
+          op: "replace",
+          at: change.at,
+          text: change.read.text,
+          read: heldAt(change.at, change.text),
+        };
+      case "insert":
+        return {
+          op: "remove",
+          at: change.at,
+          read: heldAt(change.at, change.text),
+          precedes: change.precedes,
+        };
+      case "remove":
+        return {
+          op: "insert",
+          at: change.at,
+          text: change.read.text,
+          precedes: change.precedes,
+        };
+    }
+  });
+}
+
+// The setting texts a change carries that do not decode as JSON5, which a
+// guard compares as values. The whole file's text need not parse.
+export const undecodedTexts = (change: Change): readonly string[] =>
+  change.at.length === 0 ? [] : textsOf(change).filter((t) => !decodes(t));
+
+const decodes = (text: string): boolean => {
+  try {
+    JSON5.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// [LAW:dataflow-not-control-flow] Every setting text a change carries: what
+// it writes and what it read.
+export function textsOf(change: Change): readonly string[] {
+  switch (change.op) {
+    case "replace":
+      return [change.text, change.read.text];
+    case "insert":
+      return [change.text];
+    case "remove":
+      return [change.read.text];
+  }
+}
 
 export type Applied =
   | {
@@ -110,10 +184,13 @@ function readAt(text: string | null, parsed: Parsed, at: Address): Read {
 }
 
 function readOf(text: string, node: Node | undefined): Read {
-  return node === undefined
-    ? ABSENT
-    : { kind: "value", text: movableTextOf(text, node) };
+  return node === undefined ? ABSENT : heldOf(text, node);
 }
+
+const heldOf = (text: string, node: Node): Held => ({
+  kind: "value",
+  text: movableTextOf(text, node),
+});
 
 function sameRead(a: Read, b: Read): boolean {
   if (a.kind === "value" && b.kind === "value")
@@ -157,6 +234,9 @@ function sameValue(a: unknown, b: unknown): boolean {
  * rebuild `after` byte for byte (a comment outside the root edited), the
  * change is the whole document, read whole. So is a change to or from a file
  * that does not parse, or one holding nothing.
+ * [LAW:single-enforcer] Reversible: their inverse takes `after` back to
+ * `before` byte for byte. That is checked here, wherever the forward rebuild
+ * is, and the diff widens where it would not hold.
  */
 export function diffChanges(
   before: string | null,
@@ -165,8 +245,8 @@ export function diffChanges(
   if (before === after) return [];
   if (before === null)
     return [{ op: "insert", at: [], text: after!, precedes: null }];
-  const read: Read = { kind: "file", text: before };
-  if (after === null) return [{ op: "remove", at: [], read }];
+  const read: Held = { kind: "file", text: before };
+  if (after === null) return [{ op: "remove", at: [], read, precedes: null }];
   const whole: readonly Change[] = [
     { op: "replace", at: [], text: after, read },
   ];
@@ -174,8 +254,16 @@ export function diffChanges(
   const will = parse(after);
   if (was.kind !== "document" || will.kind !== "document") return whole;
   const members = diffNode([], before, was.root, after, will.root);
-  const rebuilt = applyChanges(before, members);
-  return rebuilt.kind === "applied" && rebuilt.text === after ? members : whole;
+  return reversibly(before, members) === after ? members : whole;
+}
+
+// The text `changes` take `text` to, when their inverse takes that back to
+// `text` byte for byte; null when either way does not apply.
+function reversibly(text: string, changes: readonly Change[]): string | null {
+  const forward = applyChanges(text, changes);
+  if (forward.kind !== "applied" || forward.text === null) return null;
+  const back = applyChanges(forward.text, invertChanges(changes));
+  return back.kind === "applied" && back.text === text ? forward.text : null;
 }
 
 // [LAW:single-enforcer] Each object's members are its change only when they
@@ -207,7 +295,7 @@ function diffNode(
             op: "replace",
             at,
             text: movableTextOf(afterText, will),
-            read: readOf(beforeText, was),
+            read: heldOf(beforeText, was),
           },
         ];
   if (was.kind !== "object" || will.kind !== "object") return whole;
@@ -215,19 +303,20 @@ function diffNode(
   return rebuilds(beforeText, members, at, written) ? members : whole;
 }
 
-// Whether `changes` leave the setting at `at` written as `written`.
+// Whether `changes` leave the setting at `at` written as `written`, and
+// their inverse leaves `text` as it was.
 function rebuilds(
   text: string,
   changes: readonly Change[],
   at: Address,
   written: string,
 ): boolean {
-  const result = applyChanges(text, changes);
-  if (result.kind !== "applied") return false;
-  const parsed = parse(result.text);
+  const result = reversibly(text, changes);
+  if (result === null) return false;
+  const parsed = parse(result);
   if (parsed.kind !== "document") return false;
   const node = nodeAt(parsed.root, at);
-  return node !== undefined && textOf(result.text!, node) === written;
+  return node !== undefined && textOf(result, node) === written;
 }
 
 function diffMembers(
@@ -239,15 +328,20 @@ function diffMembers(
 ): Change[] {
   const prior = new Map(was.entries.map((e) => [e.key, e.value] as const));
   const kept = new Set(will.entries.map((e) => e.key));
-  const gone = was.entries
-    .filter((e) => !kept.has(e.key))
-    .map(
-      (e): Change => ({
-        op: "remove",
-        at: [...at, e.key],
-        read: readOf(beforeText, e.value),
-      }),
-    );
+  // A removed member names the member it stood before, removed or not:
+  // undone last first, each goes back in front of the one after it.
+  const gone = was.entries.flatMap((e): Change[] =>
+    kept.has(e.key)
+      ? []
+      : [
+          {
+            op: "remove",
+            at: [...at, e.key],
+            read: heldOf(beforeText, e.value),
+            precedes: followingKey(was, e.key),
+          },
+        ],
+  );
   // An inserted member goes before the next member the written text holds
   // that was already there, so a removed key restored goes back in place.
   const anchors = will.entries.map((e, i) => {

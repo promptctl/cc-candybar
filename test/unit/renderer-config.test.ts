@@ -20,6 +20,7 @@ import {
   worldStateOf,
 } from "../helpers/main-renderer";
 import { applyChanges } from "../../src/config/config-changes";
+import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
 import type { RenderOrigin } from "../../src/config-hint";
 import { effectsOf, linksOf } from "../../src/click/read";
 import {
@@ -64,10 +65,6 @@ import { readingsAt, type Tick } from "../../src/utils/instant";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import { heldClock } from "../helpers/held-clock";
 import { unexpectedTimingProblem } from "../helpers/renderers";
-import {
-  oversizedRendererHistory,
-  oversizedSession,
-} from "../helpers/oversized-renderer-history";
 import { picksOf } from "../helpers/stored-state";
 
 const SAID = "said-by-the-snapshot";
@@ -315,7 +312,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
   const palette = [...listResolvablePaletteNames()][0]!;
   const profile = "captured at construction";
   const boot = bootOf({
-    ...oversizedRendererHistory(),
+    ...EMPTY_STORED_STATE,
     sessions: { [session]: picksOf({ remembered: profile }) },
   });
   const live = await recordedRenderer(boot);
@@ -326,14 +323,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
       result: live.construction,
     },
   ];
-  const bootDiagnostic = {
-    level: "info",
-    line: `settings-history: trimmed an old step for session ${oversizedSession}`,
-  };
-  expect(live.construction).toEqual({
-    kind: "built",
-    diagnostics: [bootDiagnostic],
-  });
+  expect(live.construction).toEqual({ kind: "built" });
   const config = JSON.stringify({
     globals: { renderer: "tmux" },
     actions: {
@@ -379,13 +369,6 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
   ]);
   expect(started.subscriptions.configs).toEqual([origin]);
   expect(started.subscriptions.lanes[session]).toEqual({ lane: "pane" });
-  expect(started.stored).toContainEqual({
-    kind: "put",
-    store: "settings-history",
-    key: oversizedSession,
-    value: null,
-  });
-  expect(started.diagnostics).not.toContainEqual(bootDiagnostic);
   const first = presentOf(
     answered(await turn({ kind: "request", id: 1 as RequestId, context }, 10))
       .effects,

@@ -15,8 +15,8 @@ export class TurnLog {
     else this.lines.push(diagnostic);
   };
 
-  // [LAW:no-ambient-temporal-coupling] Construction and each turn own their
-  // lines through their finalizers. None can enter a successor.
+  // [LAW:no-ambient-temporal-coupling] Each turn owns its lines through its
+  // finalizer. None can enter a successor.
   during<Answer extends object>(
     answer: () => Answer,
   ): Answer & RendererDiagnostics {

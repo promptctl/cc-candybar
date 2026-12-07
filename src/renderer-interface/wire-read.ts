@@ -109,6 +109,22 @@ const within = (thrown: unknown, step: Step): never => {
 
 export type Read<T> = (value: unknown) => T;
 
+// [LAW:single-enforcer] A read whose refusal is a value: what `read` makes of
+// `value`, or what `refused` makes of why it could not. Only a refusal is
+// caught; any other throw is a defect and goes on.
+export const readOr = <T, F>(
+  read: Read<T>,
+  value: unknown,
+  refused: (unread: WireUnread) => F,
+): T | F => {
+  try {
+    return read(value);
+  } catch (thrown) {
+    if (!(thrown instanceof WireUnread)) throw thrown;
+    return refused(thrown);
+  }
+};
+
 // A line's JSON, as a refusal at the line's root when it is not JSON.
 export const jsonOf = (text: string): unknown => {
   try {

@@ -280,7 +280,7 @@ export function testVerbContext(
   store: SessionStateRW,
   // Built over the store, as the renderer builds it.
   historyOver: (store: SessionStateRW) => SettingsHistory = (store) =>
-    new SettingsHistory(store, () => {}),
+    new SettingsHistory(store),
   config?: DslConfig,
   host: Host = HOST,
 ): VerbContext {

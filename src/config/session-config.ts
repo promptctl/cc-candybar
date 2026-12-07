@@ -17,6 +17,7 @@ import {
   type ControlledField,
 } from "./globals-fields.js";
 import {
+  followingKey,
   JSON5_DIALECT,
   json5Text,
   nodeAt,
@@ -248,6 +249,7 @@ export function sessionConfigWith(
               op: "remove",
               at: ["globals", fieldOf(key)],
               read: read(key)!,
+              precedes: followingKey(globals, fieldOf(key)),
             }),
           ),
           ...set.map((key): Change => {

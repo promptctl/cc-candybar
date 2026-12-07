@@ -12,6 +12,7 @@
 // developer's own CC_CANDYBAR_CONFIG cannot leak in: the daemon reads none —
 // it is a client hint, composed into the render origin, brandon-config-5g8.)
 
+import { diffChanges } from "../../src/config/config-changes";
 import { requestedConfigTarget } from "../../src/config-hint";
 import { HOST, hostOf } from "../../scripts/lib/host";
 import type { Host } from "../../src/host";
@@ -136,15 +137,13 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
         kind: "layer",
         role: "user",
         digest: digestOf(configPath),
-        before,
-        after,
+        changes: diffChanges(before, after),
       },
     ],
     historyFor: (sessionState) => {
       if (made !== null) profile().take(made.drain());
       return (made = new SettingsHistory(
         sessionState,
-        () => {},
         profile().current().history,
       ));
     },

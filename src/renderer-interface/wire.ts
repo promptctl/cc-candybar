@@ -18,7 +18,6 @@ import {
 import { failureOf } from "../daemon/foundations/host-failure.js";
 import {
   type RendererBoot,
-  type RendererDiagnostics,
   type RendererOutput,
   type Subscriptions,
   type EventInput,
@@ -67,11 +66,8 @@ export type HostLine =
 
 export type RendererLine =
   // The boot answered: the renderer is built, or why it is not.
-  | (RendererDiagnostics & { readonly kind: "started" })
-  | (RendererDiagnostics & {
-      readonly kind: "refused";
-      readonly failure: Failure;
-    })
+  | { readonly kind: "started" }
+  | { readonly kind: "refused"; readonly failure: Failure }
   | {
       readonly kind: "output";
       readonly n: number;

@@ -64,11 +64,11 @@ export interface RendererBoot extends Grows {
   readonly memoryLimitBytes: ByteCount;
 }
 
-export type RendererConstruction = RendererDiagnostics &
-  (
-    | { readonly kind: "built"; readonly renderer: Renderer }
-    | { readonly kind: "refused"; readonly failure: Failure }
-  );
+// [LAW:types-are-the-program] Construction logs nothing: what it can say is
+// whether the renderer was built, and why not.
+export type RendererConstruction =
+  | { readonly kind: "built"; readonly renderer: Renderer }
+  | { readonly kind: "refused"; readonly failure: Failure };
 
 // Which request a statusline frame answers: the host's count of the requests
 // of every kind it accepted, in arrival order, so renders' ids have gaps.
@@ -490,8 +490,8 @@ export type Effect = Present | ConfigChange | Act | UnknownEffect;
 export type TurnRecord = readonly Field[];
 
 export interface RendererDiagnostics {
-  // [LAW:nothing-unseen] Boot and completed answers carry diagnostic lines
-  // in order, including typed failures. Silence carries no payload.
+  // [LAW:nothing-unseen] Completed answers carry diagnostic lines in order,
+  // including typed failures. Silence carries no payload.
   readonly diagnostics?: readonly [Diagnostic, ...Diagnostic[]];
 }
 

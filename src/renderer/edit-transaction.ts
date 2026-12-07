@@ -170,7 +170,6 @@ class EditDraft implements DraftWrites {
     private readonly base: ConfigSnapshot,
     private readonly committed: SessionStateRW,
     sessions: SessionStateRW,
-    log: DaemonLogger,
     first: SessionWrites,
   ) {
     this.writes = new Map(first);
@@ -180,7 +179,7 @@ class EditDraft implements DraftWrites {
     // draft, over the sessions as the router writes them, which hands this
     // session's writes to this draft. A menu's state is no setting, so
     // opening one never adds an edit step.
-    this.history = new SettingsHistory(sessions, log, {});
+    this.history = new SettingsHistory(sessions);
   }
 
   // [LAW:effects-at-boundaries] A transaction pins the content it edits.
@@ -430,15 +429,7 @@ export class EditTransactions {
   ): void {
     this.update(
       sid,
-      new EditDraft(
-        sid,
-        origin,
-        snapshot,
-        this.committed,
-        this.view,
-        this.log,
-        first,
-      ),
+      new EditDraft(sid, origin, snapshot, this.committed, this.view, first),
     );
   }
 

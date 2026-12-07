@@ -58,6 +58,7 @@ import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
 import { storedOf } from "../helpers/stored-state";
+import { diffChanges } from "../../src/config/config-changes";
 
 const SESSION = sessionIdOf("recording-privacy");
 const ROOT = "/nowhere/project";
@@ -372,6 +373,12 @@ test("action overlays are refused before raw layer, plugin or retained config by
   };
   for (const event of [
     input({ kind: "config", origin, config: snapshot(ACTION_CONFIG) }),
+    // An environment is in the source whether or not its action runs.
+    input({
+      kind: "config",
+      origin,
+      config: snapshot(ACTION_CONFIG.replace(`run: ["echo"], `, "")),
+    }),
     input({
       kind: "click",
       placementSeed: placementSeedOf("test-click"),
@@ -403,7 +410,7 @@ test("action overlays are refused before raw layer, plugin or retained config by
     }),
   ]) {
     const problem = recordingInputProblem(event);
-    expect(problem).toMatch(/run action supplies environment/);
+    expect(problem).toMatch(/an action supplies environment/);
     expect(problem).not.toContain(ACTION_SECRET);
   }
   expect(
@@ -437,7 +444,7 @@ test("the output check sees the evaluated run environment in ordinary and pane f
   expect(textOf(parseFrame(present.frame))).toContain("run");
   expect(JSON.stringify(output)).toContain(ACTION_SECRET);
   expect(recordingOutputProblem(output)).toMatch(
-    /run action supplies environment/,
+    /an action supplies environment/,
   );
   const pane = {
     session: SESSION,
@@ -458,7 +465,7 @@ test("the output check sees the evaluated run environment in ordinary and pane f
       effects: [],
       frames: [pushed],
     });
-    expect(problem).toMatch(/run action supplies environment/);
+    expect(problem).toMatch(/an action supplies environment/);
     expect(problem).not.toContain(ACTION_SECRET);
   }
 });
@@ -627,17 +634,7 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
               },
             ],
           ],
-          future: [
-            [
-              {
-                kind: "layer" as const,
-                role: "user" as const,
-                digest: "same-layer",
-                before: "{}",
-                after: "{ globals: { padding: 2 } }",
-              },
-            ],
-          ],
+          future: [[layerChange("{}", "{ globals: { padding: 2 } }")]],
         },
       },
     }),
@@ -661,21 +658,39 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
       history: {
         [SESSION]: {
           past: [],
-          future: [
-            [
-              {
-                kind: "layer",
-                role: "user",
-                digest: "same-layer",
-                before: ACTION_CONFIG,
-                after: "{}",
-              },
-            ],
-          ],
+          future: [[layerChange(ACTION_CONFIG, "{}")]],
         },
       },
     }),
   });
-  expect(oldLayer).toMatch(/run action supplies environment/);
+  expect(oldLayer).toMatch(/an action supplies environment/);
   expect(oldLayer).not.toContain(ACTION_SECRET);
+  // A step that changed only the environment holds no word of the action's
+  // run, and is refused: an action's environment is refused whether or not
+  // it runs.
+  const envOnly = layerChange(
+    ACTION_CONFIG,
+    ACTION_CONFIG.replace(ACTION_SECRET, "another-private-value"),
+  );
+  expect(envOnly.changes.map(({ at }) => at)).toEqual([
+    ["actions", "task", "env", "EXAMPLE"],
+  ]);
+  const changedEnv = recordingBootProblem({
+    ...BOOT,
+    stored: storedOf({
+      history: { [SESSION]: { past: [[envOnly]], future: [] } },
+    }),
+  });
+  expect(changedEnv).toMatch(/an action supplies environment/);
+  expect(changedEnv).not.toContain(ACTION_SECRET);
 });
+
+// A step's change to the user's file, as the history records it.
+function layerChange(before: string, after: string) {
+  return {
+    kind: "layer" as const,
+    role: "user" as const,
+    digest: "same-layer",
+    changes: diffChanges(before, after),
+  };
+}

@@ -9,6 +9,11 @@ import {
   PAGE_HOLDING_CURRENT,
 } from "../config/menu-keys.js";
 import { entryOf, parseDocument } from "../config/json5-edit.js";
+import {
+  textsOf,
+  type Address,
+  type Change as ConfigChange,
+} from "../config/config-changes.js";
 import { isPlainObject } from "../config/loader/validate-core.js";
 import { synthesizeSettingsMenu } from "../config/settings-menu.js";
 import { sessionKeyKind } from "../config/session-key.js";
@@ -32,7 +37,7 @@ const SESSION_ENVIRONMENT =
 const ENVIRONMENT_OUTPUT =
   "a command returned data after receiving a session environment; record without that command output";
 const ACTION_ENVIRONMENT =
-  "a run action supplies environment values; record without its environment overlay";
+  "an action supplies environment values; record without its environment overlay";
 const UNKNOWN_CONFIG =
   "config or plugin text could not be inspected for action environments; fix its syntax before recording";
 const UNKNOWN_PROFILE =
@@ -87,14 +92,14 @@ function contextProblem(request: CheckedRenderRequest): string | null {
 }
 
 // [LAW:parse-dont-validate] Check the source being saved, even if an action
-// never draws or a later file replaces it. The document parser also refuses
+// never draws or a later file replaces it: an action's environment is in the
+// source whether or not the action runs. The document parser also refuses
 // duplicate keys, whose overwritten values still occur in that source text.
 function configTextProblem(text: string): string | null {
   try {
     const actions = entryOf(parseDocument(text), "actions")?.value;
     if (actions?.kind !== "object") return null;
     for (const { value } of actions.entries) {
-      if (entryOf(value, "run") === undefined) continue;
       const env = entryOf(value, "env")?.value;
       if (
         env !== undefined &&
@@ -110,6 +115,22 @@ function configTextProblem(text: string): string | null {
     return UNKNOWN_CONFIG;
   }
 }
+
+// [LAW:parse-dont-validate] An undo step holds a setting's text, not its
+// file's, so each text it carries is checked as the document it was part of:
+// set at its address.
+function configChangeProblem(change: ConfigChange): string | null {
+  for (const text of textsOf(change)) {
+    const problem = configTextProblem(placedAt(change.at, text));
+    if (problem !== null) return problem;
+  }
+  return null;
+}
+
+// `text` as the document holding it at `at`. Each value ends its line, so a
+// comment closing it cannot swallow the brace after it.
+const placedAt = (at: Address, text: string): string =>
+  at.reduceRight((inner, key) => `{${JSON.stringify(key)}: ${inner}\n}`, text);
 
 function configProblem({ chain, plugins }: ConfigSnapshot): string | null {
   for (const { content, listed } of chain) {
@@ -258,13 +279,16 @@ export function recordingBootProblem({ stored }: RendererBoot): string | null {
     for (const steps of [past, future]) {
       for (const step of steps) {
         for (const change of step) {
-          for (const value of [change.before, change.after]) {
-            if (value === null) continue;
-            if (change.kind === "session") {
-              if (!knownPick(gate, unrestricted, change.key, value))
+          if (change.kind === "session") {
+            for (const value of [change.before, change.after])
+              if (
+                value !== null &&
+                !knownPick(gate, unrestricted, change.key, value)
+              )
                 return UNKNOWN_PROFILE;
-            } else {
-              const problem = configTextProblem(value);
+          } else {
+            for (const configChange of change.changes) {
+              const problem = configChangeProblem(configChange);
               if (problem !== null)
                 return `${problem} or use a fresh renderer profile`;
             }

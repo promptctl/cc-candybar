@@ -252,7 +252,6 @@ describe("the settings history's file", () => {
     });
     const history = new SettingsHistory(
       new SessionState(),
-      log,
       stores.current().history,
     );
     const pick = (id: SessionId, theme: string): void => {

@@ -7,7 +7,7 @@ import { HISTORY_FILE } from "../../src/daemon/history-file";
 import { sessionFileAtOnce } from "../../src/daemon/session-state-file";
 import { SessionDirs, type Publish } from "../../src/daemon/session-dirs";
 import { publishByRename } from "../../src/utils/atomic-write";
-import { NO_LAYERS } from "../helpers/history-step";
+import { diffChanges } from "../../src/config/config-changes";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 const SID = sessionIdOf("s1");
@@ -36,17 +36,7 @@ const writtenByHand = (session: string, history: unknown): void => {
   fs.writeFileSync(historyFileOf(session), JSON.stringify(history));
 };
 
-test("a lone step over the byte bound leaves no history behind, and the host is told it is gone", () => {
-  const history = new SettingsHistory(new SessionState(), () => {});
-  const big = history.begin(NO_LAYERS);
-  big.sessionState.set(SID, "theme", "x".repeat(9 * 1024 * 1024));
-  big.commit();
-  expect(history.drain()).toEqual([
-    { kind: "put", store: "settings-history", key: SID, value: null },
-  ]);
-});
-
-test("retired setting keys and the obsolete savepoint leave committed history", () => {
+test("retired setting keys leave committed history, and every other change stays", () => {
   // brandon-rename-sweep-x4yf: steps recorded under `look` before it was
   // renamed `style`. Undoing one would restore a key nothing reads; every
   // other change, and every other session, stays undoable.
@@ -60,17 +50,11 @@ test("retired setting keys and the obsolete savepoint leave committed history", 
     kind: "layer",
     role: "user",
     digest: "c",
-    before: "a",
-    after: "b",
+    changes: diffChanges("{ a: 1 }", "{ a: 2 }"),
   };
   writtenByHand(SID, {
     past: [[change("look")], [change("style"), change("progression")], [file]],
     future: [[change("look")]],
-    savepoint: {
-      at: 2,
-      net: [change("look"), file],
-      below: [[change("look")]],
-    },
   });
   writtenByHand("other", { past: [[file]], future: [] });
   const { sessions, found } = historyStorage().observe();
@@ -89,6 +73,93 @@ test("retired setting keys and the obsolete savepoint leave committed history", 
       { session: SID, part: "progression", why },
     ],
   });
+});
+
+// Undo compares a step's setting texts as values, so one that does not
+// decode is refused where the file is read, never thrown out of a click.
+test("a history file holding a setting that is not JSON5 is refused, and says where", () => {
+  const [change] = diffChanges("{ a: 1 }", "{ a: 2 }");
+  writtenByHand(SID, {
+    past: [
+      [
+        {
+          kind: "layer",
+          role: "user",
+          digest: "c",
+          changes: [{ ...change, read: { kind: "value", text: '"nord' } }],
+        },
+      ],
+    ],
+    future: [],
+  });
+  const { sessions, found } = historyStorage().observe();
+  expect(sessions.size).toBe(0);
+  expect(found).toEqual({
+    kind: "read",
+    dropped: [
+      {
+        session: SID,
+        part: null,
+        why: `history.json past[0][0].changes[0] holds a setting that is not JSON5: "\\"nord"`,
+      },
+    ],
+  });
+});
+
+// [LAW:single-enforcer] A history handed in is held to the bound every step
+// is, and what the bound dropped is told to the host to write.
+test("a history handed in over the step bound keeps its newest steps, and the host is told", () => {
+  const step = (n: number) => [
+    { kind: "session" as const, key: "padding", before: null, after: `${n}` },
+  ];
+  const past = Array.from({ length: 60 }, (_, n) => step(n));
+  const history = new SettingsHistory(new SessionState(), {
+    [SID]: { past, future: [] },
+    [sessionIdOf("empty")]: { past: [], future: [] },
+  });
+  expect(history.history(SID)).toEqual({ past: past.slice(-50), future: [] });
+  expect(history.drain()).toEqual([
+    {
+      kind: "put",
+      store: "settings-history",
+      key: SID,
+      value: { past: past.slice(-50), future: [] },
+    },
+    { kind: "put", store: "settings-history", key: "empty", value: null },
+  ]);
+});
+
+// One build runs: a history this build has no shape for (a step that held
+// the file's two texts, or a savepoint) is refused whole and named, never
+// read in part.
+test("a history file in a shape this build does not write is refused, and says where", () => {
+  const texts = {
+    kind: "layer",
+    role: "user",
+    digest: "c",
+    before: "{ a: 1 }",
+    after: "{ a: 2 }",
+  };
+  writtenByHand(SID, { past: [[texts]], future: [] });
+  writtenByHand("other", { past: [], future: [], savepoint: { at: 0 } });
+  const { sessions, found } = historyStorage().observe();
+  expect(sessions.size).toBe(0);
+  if (found.kind !== "read") throw new Error(`found ${found.kind}`);
+  // In the order the directories list, which is the filesystem's.
+  expect(
+    [...found.dropped].sort((a, b) => a.session.localeCompare(b.session)),
+  ).toEqual([
+    {
+      session: "other",
+      part: null,
+      why: "history.json savepoint: no such field",
+    },
+    {
+      session: SID,
+      part: null,
+      why: "history.json past[0][0].before: no such field",
+    },
+  ]);
 });
 
 // [LAW:no-silent-failure] A write the disk refuses is told as every

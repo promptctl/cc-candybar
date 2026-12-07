@@ -131,7 +131,8 @@ export interface LinkOwner {
   readonly start: () => Promise<void>;
   readonly ended: (event: HeldEvent) => void;
   // [LAW:single-enforcer] The host's one writer of what a renderer wrote,
-  // which writes its boot's lines as it writes its turns'.
+  // which writes the lines of an answer taken outside its mailbox (an
+  // in-process renderer's teardown) as it writes its turns'.
   readonly wrote: (diagnostics: readonly Diagnostic[]) => void;
 }
 
@@ -434,20 +435,14 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     line: Extract<RendererLine, { kind: "started" | "refused" }>,
   ): void => {
     const { link, queued } = starting;
-    const { diagnostics } = line;
-    if (diagnostics !== undefined) own.wrote(diagnostics);
     if (link.recordingBoot !== undefined) {
       const input = link.recordingBoot;
       delete link.recordingBoot;
       link.recording?.constructed(
         input,
         line.kind === "started"
-          ? { kind: "built", ...(diagnostics && { diagnostics }) }
-          : {
-              kind: "refused",
-              failure: line.failure,
-              ...(diagnostics && { diagnostics }),
-            },
+          ? { kind: "built" }
+          : { kind: "refused", failure: line.failure },
       );
     }
     if (line.kind === "refused") {

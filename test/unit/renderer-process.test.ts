@@ -7,7 +7,6 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
 import { UNKNOWN, UNKNOWN_FIELDS } from "../../src/renderer-interface/unknown";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
-import { inProcessRenderer } from "../../src/in-process-renderer";
 import {
   BACKOFF_FIRST_MS,
   BACKOFF_MAX_MS,
@@ -49,11 +48,6 @@ import {
 } from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
-import {
-  oversizedRendererHistory,
-  oversizedSession,
-} from "../helpers/oversized-renderer-history";
-import type { LogLine } from "../../src/utils/logger";
 
 // One renderer process as the test plays it: what the host wrote to it, and
 // what it says back.
@@ -237,38 +231,6 @@ const PINNED: Timed<RendererOutput> = {
 };
 
 describe("a renderer process's start", () => {
-  test.each(["started", "refused"] as const)(
-    "takes %s boot diagnostics before the boot record, once",
-    (kind) => {
-      const { link, children, logs, levels } = rig();
-      const diagnostic: LogLine = {
-        level: "warn",
-        line: "construction warning",
-      };
-      link.arm();
-      const child = children[0]!;
-      const boot: RendererLine =
-        kind === "started"
-          ? {
-              kind,
-              diagnostics: [diagnostic],
-            }
-          : {
-              kind,
-              failure: failureOf(new Error("refused by fixture")),
-              diagnostics: [diagnostic],
-            };
-      child.say(boot);
-      child.say(boot);
-      const index = logs.indexOf(diagnostic.line);
-      expect(index).toBeGreaterThanOrEqual(0);
-      expect(levels[index]).toBe(diagnostic.level);
-      expect(logs[index + 1]).toContain(
-        kind === "started" ? "started pid=" : "refused its boot:",
-      );
-      expect(logs.filter((line) => line === diagnostic.line)).toHaveLength(1);
-    },
-  );
   test("it runs the host's node with the renderer's own heap cap and no inspector, in the state directory, and boots with its settings", () => {
     const { link, children } = rig();
     link.arm();
@@ -382,29 +344,6 @@ describe("a renderer process's start", () => {
     ]);
   });
 
-  // A renderer of another build can write at a level this daemon lacks: the
-  // host's one writer says what it is (src/daemon/renderer-host.ts).
-  test("a boot's diagnostics reach the host's writer as the parse read them", () => {
-    const { link, children, wrote } = rig();
-    link.arm();
-    children[0]!.opts.heard.stdout(
-      `${JSON.stringify({
-        ...STARTED,
-        diagnostics: [{ level: "verbose", line: "kept" }],
-      })}\n`,
-    );
-    expect(wrote).toEqual([
-      [
-        {
-          level: "unknown",
-          named: "verbose",
-          line: "kept",
-          [UNKNOWN]: "level",
-        },
-      ],
-    ]);
-  });
-
   // A renderer of another build can write a line this build cannot read
   // whole: it reaches the host with what was unread named, and the turn goes
   // on.
@@ -473,7 +412,7 @@ describe("a renderer process's start", () => {
     },
   );
 
-  test("a refused boot after readiness cannot change this link or write its diagnostics", async () => {
+  test("a refused boot after readiness cannot change this link or log its refusal", async () => {
     const { link, children, inputs, logs } = rig();
     link.arm();
     const child = children[0]!;
@@ -481,7 +420,6 @@ describe("a renderer process's start", () => {
     child.say({
       kind: "refused",
       failure: failureOf(new Error("obsolete refusal")),
-      diagnostics: [{ level: "warn", line: "obsolete log" }],
     });
     const answered = link.renderer.answer(pin);
     child.say({ kind: "output", n: inputs(child)[0]!.n, output: PINNED });
@@ -490,28 +428,20 @@ describe("a renderer process's start", () => {
     expect(logs.join("\n")).not.toContain("obsolete");
   });
 
-  test.each([
-    [
-      { kind: "started", diagnostics: null },
-      "diagnostics: expected a list, found null",
-    ],
-    [
-      { kind: "refused", failure: null },
+  test("a malformed required boot field refuses the worker immediately", async () => {
+    const { link, children, clock } = rig();
+    link.arm();
+    const child = children[0]!;
+    const refused = expect(link.renderer.answer(pin)).rejects.toThrow(
       "failure: expected an object, found null",
-    ],
-  ])(
-    "a malformed required boot field refuses the worker immediately",
-    async (raw, why) => {
-      const { link, children, clock } = rig();
-      link.arm();
-      const child = children[0]!;
-      const refused = expect(link.renderer.answer(pin)).rejects.toThrow(why);
-      child.opts.heard.stdout(`${JSON.stringify(raw)}\n`);
-      await refused;
-      await stopped(clock, child);
-      expect(child.written.map(({ kind }) => kind)).toEqual(["boot"]);
-    },
-  );
+    );
+    child.opts.heard.stdout(
+      `${JSON.stringify({ kind: "refused", failure: null })}\n`,
+    );
+    await refused;
+    await stopped(clock, child);
+    expect(child.written.map(({ kind }) => kind)).toEqual(["boot"]);
+  });
 
   test("a booting renderer is its process from its spawn, unread until a ping answers", () => {
     const { link } = rig();
@@ -653,42 +583,6 @@ describe("a renderer process's start", () => {
       `renderer main[1] stopped answering for ${HUNG_AFTER_MS / 1000} s. Retrying with committed settings. Unsaved edits and menu Back history last only for the renderer’s lifetime.`,
     ]);
   });
-});
-
-test("the in-process link hands its construction diagnostics to the host's writer once before its first answer", async () => {
-  const wrote: Array<readonly Diagnostic[]> = [];
-  const link = inProcessRenderer()({
-    name: MAIN_RENDERER,
-    boot: () => ({ ...RENDERER_BOOT, stored: oversizedRendererHistory() }),
-    entry: "/app/index.mjs",
-    node: ["/bin/node"],
-  }).start({
-    log: () => {},
-    clock: heldClock(new Date(0)),
-    start: async () => {},
-    ended: () => {},
-    wrote: (diagnostics) => void wrote.push(diagnostics),
-  });
-  link.serve();
-  link.serve();
-  expect(wrote).toEqual([
-    [
-      {
-        level: "info",
-        line: `settings-history: trimmed an old step for session ${oversizedSession}`,
-      },
-    ],
-  ]);
-  const answered = await link.renderer.answer(pin);
-  expect(answered).not.toHaveProperty("diagnostics");
-  expect(answered.stored).toEqual([
-    {
-      kind: "put",
-      store: "settings-history",
-      key: oversizedSession,
-      value: null,
-    },
-  ]);
 });
 
 describe("a renderer process's end", () => {

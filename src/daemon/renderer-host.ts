@@ -212,7 +212,8 @@ export interface RendererHost {
   // [LAW:nothing-unseen] The input in the renderer's turn now, and how many
   // wait behind it.
   stats(): MailboxStats;
-  // What the renderer's boot wrote, written as its turns' lines are.
+  // What an answer taken outside the mailbox wrote (an in-process
+  // renderer's teardown), written as its turns' lines are.
   wrote(diagnostics: readonly Diagnostic[]): void;
 }
 
@@ -797,8 +798,8 @@ export function rendererHost(
     }
   };
 
-  // [LAW:single-enforcer] The one writer of what this renderer wrote, at its
-  // boot and in its turns: each line once, at its own level, before the
+  // [LAW:single-enforcer] The one writer of what this renderer wrote, in its
+  // turns and its teardown answers: each line once, at its own level, before the
   // turn's effects can produce further input. What this daemon cannot read of
   // a line, a level it has none of or fields it has no form for, leads the
   // line it logs, and the line shows ❓ on every bar: its severity is not

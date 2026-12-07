@@ -18,6 +18,7 @@ import {
 } from "../renderer-interface/wire-parse.generated.js";
 import {
   jsonOf,
+  readOr,
   tag,
   wherePath,
   WireUnread,
@@ -73,13 +74,12 @@ const unreadLine = (
 // turn went unread: when the input reads whole, the turns after it replay
 // against the renderer it left, and only the rest of the turn goes unchecked.
 const takenInputOf = (turn: unknown): EventInput | null => {
-  try {
-    const input = readEventInput(isPlainObject(turn) ? turn[INPUT] : undefined);
-    return unknownsIn(input).length === 0 ? input : null;
-  } catch (thrown) {
-    if (!(thrown instanceof WireUnread)) throw thrown;
-    return null;
-  }
+  const input = readOr(
+    readEventInput,
+    isPlainObject(turn) ? turn[INPUT] : undefined,
+    () => null,
+  );
+  return input !== null && unknownsIn(input).length === 0 ? input : null;
 };
 
 const answerOf = async (

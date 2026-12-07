@@ -57,10 +57,6 @@ import { heldGrandchild } from "../../helpers/held-grandchild";
 import { SOURCE_ENTRY } from "../../../scripts/lib/daemon/process";
 import { type IsolatedDaemonHandle } from "../../../scripts/lib/daemon/isolated";
 import { eventually, testDir } from "../../helpers/test-end";
-import {
-  oversizedRendererHistory,
-  oversizedSession,
-} from "../../helpers/oversized-renderer-history";
 import type { Instant, Tick } from "../../../src/utils/instant";
 import { fieldsOf } from "../../../src/utils/logfmt";
 import { heardRequest } from "../../helpers/click";
@@ -164,57 +160,6 @@ require("node:module").syncBuiltinESMExports();`,
         message: "boot.locations: missing",
       },
     });
-  });
-
-  test("a built child reports history trimmed at boot on readiness alone", () => {
-    const child = bootChild(
-      {
-        ...BOOT_LINE,
-        boot: { ...BOOT_LINE.boot, stored: oversizedRendererHistory() },
-      },
-      {
-        kind: "input",
-        n: 1,
-        input: {
-          kind: "event",
-          at: 0 as Instant,
-          tick: 0 as Tick,
-          event: { kind: "start", viewers: {}, sessions: [], configs: [] },
-        },
-      } satisfies HostLine,
-    );
-    expect(child.status).toBe(0);
-    const lines = child.stdout
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line));
-    expect(lines).toEqual([
-      expect.objectContaining({
-        kind: "started",
-        diagnostics: [
-          {
-            level: "info",
-            line: `settings-history: trimmed an old step for session ${oversizedSession}`,
-          },
-        ],
-      }),
-      expect.objectContaining({
-        kind: "output",
-        n: 1,
-        output: expect.objectContaining({
-          kind: "answered",
-          stored: [
-            {
-              kind: "put",
-              store: "settings-history",
-              key: oversizedSession,
-              value: null,
-            },
-          ],
-        }),
-      }),
-    ]);
-    expect(lines[1]?.output).not.toHaveProperty("diagnostics");
   });
 });
 

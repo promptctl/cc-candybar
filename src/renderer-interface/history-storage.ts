@@ -1,22 +1,28 @@
-// The settings history's shapes and the storage port it saves through: the
-// renderer's history writes them, and the host's file stores them
-// (src/daemon/history-file.ts).
+// The settings history's shapes: the renderer's history writes them, and the
+// host's file stores them (src/daemon/history-file.ts), read by the parse the
+// wire reads them with.
 
 import { type SessionId } from "../daemon/foundations/session-id";
-import { layerRoleOf, type LayerRole } from "../config/layer-role";
-import { isPlainObject } from "../config/loader/validate-core";
+import type { LayerRole } from "../config/layer-role";
+import {
+  undecodedTexts,
+  type Change as ConfigChange,
+} from "../config/config-changes";
 import type { Asked } from "../utils/outcome";
 import { isSettingKey } from "../config/session-key";
 import { kept, type Kept } from "../daemon/foundations/stored-file";
 
-// [LAW:types-are-the-program] What a change touched and the two states it
-// stepped between. `null` is absence on both kinds: an unset session key, a
-// config file that does not exist (a first-ever write created it). Undo writes
-// `before`, redo writes `after` — the same write either way.
-// [LAW:single-enforcer] A config layer is named by its role in the session's
-// chain and a digest of the file that role resolved to, never by its path
-// (spec I-10): a step reaches only a file the chain still names, and only the
-// one it was made on.
+// [LAW:types-are-the-program] What a change touched and how to step it each
+// way. A session pick holds its two values, `null` for an unset key: undo
+// writes `before`, redo writes `after`. A config layer holds the changes the
+// click made to the file, each at a setting's address with its text and what
+// was read there (src/config/config-changes.ts): redo applies them, undo
+// their inverse. [LAW:one-source-of-truth] One list, the diff of the click's
+// two texts taken as the click records the step, in the one patch type every
+// config write already lands as, so undo is an ordinary guarded write. A
+// change is as narrow as the diff can make it, so a step holds a whole file
+// only where the diff is the whole document: a file created or deleted, one
+// that does not parse, or one whose members do not rebuild it.
 export type Change =
   | {
       readonly kind: "session";
@@ -24,57 +30,27 @@ export type Change =
       readonly before: string | null;
       readonly after: string | null;
     }
-  | {
-      readonly kind: "layer";
-      readonly role: LayerRole;
-      readonly digest: string;
-      readonly before: string | null;
-      readonly after: string | null;
-    };
+  | (LayerTarget & { readonly changes: readonly ConfigChange[] });
+
+// [LAW:single-enforcer] A config layer is named by its role in the session's
+// chain and a digest of the file that role resolved to, never by its path
+// (spec I-10): a step reaches only a file the chain still names, and only the
+// one it was made on.
+export interface LayerTarget {
+  readonly kind: "layer";
+  readonly role: LayerRole;
+  readonly digest: string;
+}
+
+// The config changes a step's change makes: a layer's, or none.
+export const configChangesOf = (change: Change): readonly ConfigChange[] =>
+  change.kind === "layer" ? change.changes : [];
 
 export type Step = readonly Change[];
 
 export interface SessionHistory {
   readonly past: readonly Step[];
   readonly future: readonly Step[];
-}
-
-function isChange(v: unknown): v is Change {
-  if (v === null || typeof v !== "object") return false;
-  const o = v as Record<string, unknown>;
-  const state = (x: unknown) => x === null || typeof x === "string";
-  return (
-    ((o.kind === "session" && typeof o.key === "string") ||
-      (o.kind === "layer" &&
-        layerRoleOf(o.role) !== null &&
-        typeof o.digest === "string")) &&
-    state(o.before) &&
-    state(o.after)
-  );
-}
-
-function isSteps(v: unknown): v is Step[] {
-  return (
-    Array.isArray(v) &&
-    v.every((step) => Array.isArray(step) && step.every(isChange))
-  );
-}
-
-// [LAW:parse-dont-validate] Only committed steps cross a restart. A stored
-// savepoint from an older file cannot become a new live edit transaction.
-export function parseSessionHistory(v: unknown): Asked<SessionHistory> {
-  if (!isPlainObject(v)) return { kind: "failed", reason: "is not an object" };
-  if (!isSteps(v.past))
-    return {
-      kind: "failed",
-      reason: "has a 'past' that is not a list of steps",
-    };
-  if (!isSteps(v.future))
-    return {
-      kind: "failed",
-      reason: "has a 'future' that is not a list of steps",
-    };
-  return { kind: "ok", value: { past: v.past, future: v.future } };
 }
 
 export const holdsNothing = ({ past, future }: SessionHistory): boolean =>
@@ -118,6 +94,27 @@ export function withoutRetiredChanges(
     stripped,
     [...retired].map((key) => ({ part: key, why })),
   );
+}
+
+// [LAW:parse-dont-validate] A history as a load keeps it from its file: every
+// setting text its layer steps carry decodes, since undo compares each as a
+// value, and a file holding one that does not is refused, naming where. Then
+// what outlives the renderer (`withoutRetiredChanges`).
+export function storedHistory(
+  history: SessionHistory,
+): Asked<Kept<SessionHistory>> {
+  for (const list of ["past", "future"] as const)
+    for (const [i, step] of history[list].entries())
+      for (const [j, change] of step.entries())
+        for (const [k, configChange] of configChangesOf(change).entries()) {
+          const [text] = undecodedTexts(configChange);
+          if (text !== undefined)
+            return {
+              kind: "failed",
+              reason: `${list}[${i}][${j}].changes[${k}] holds a setting that is not JSON5: ${JSON.stringify(text).slice(0, 80)}`,
+            };
+        }
+  return withoutRetiredChanges(history);
 }
 
 const quoted = (keys: Iterable<string>): string =>

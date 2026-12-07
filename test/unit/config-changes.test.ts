@@ -1,8 +1,14 @@
 // [LAW:verifiable-goals] A config write as data: the changes a diff makes
-// rebuild what was written byte for byte, a setting that moved refuses the
-// whole list naming where, and a write elsewhere in the file refuses nothing.
+// rebuild what was written byte for byte and their inverse rebuilds what was
+// read, a setting that moved refuses the whole list naming where, and a write
+// elsewhere in the file refuses nothing.
 
-import { applyChanges, diffChanges } from "../../src/config/config-changes";
+import {
+  applyChanges,
+  diffChanges,
+  invertChanges,
+  undecodedTexts,
+} from "../../src/config/config-changes";
 
 const BEFORE = `{
   // the user's own
@@ -43,12 +49,67 @@ const WRITES: ReadonlyArray<readonly [string, string | null, string | null]> = [
     BEFORE,
     BEFORE.replace("presets: {", "presets: { mine: { padding: 3 },"),
   ],
+  [
+    "two neighbouring keys removed",
+    BEFORE,
+    BEFORE.replace(`    theme: "dusk",\n    separator: " ",\n`, ""),
+  ],
+  [
+    "two neighbouring keys restored",
+    BEFORE.replace(`    theme: "dusk",\n    separator: " ",\n`, ""),
+    BEFORE,
+  ],
+  [
+    "a key removed from an inline object",
+    "{ a: 1, b: 2, c: 3 }\n",
+    "{ a: 1, c: 3 }\n",
+  ],
+  ["keys reordered", "{\n  a: 1,\n  b: 2,\n}\n", "{\n  b: 2,\n  a: 1,\n}\n"],
+  [
+    "a comment outside the root edited",
+    `// one\n${BEFORE}`,
+    `// two\n${BEFORE}`,
+  ],
   ["a file created", null, BEFORE],
   ["a file deleted", BEFORE, null],
   ["a file that does not parse, fixed", "{ globals: ", BEFORE],
 ];
 
+// What each write's diff changes, by address: as narrow as rebuilds. The
+// rebuild tests alone pass when a diff widens, since a wider change rebuilds
+// too; this pins how narrow each one is. A first member restored with a
+// comment on its line does not rebuild member by member, so `globals` is
+// changed whole.
+const ADDRESSES: Readonly<Record<string, readonly string[]>> = {
+  "a value set in place": ["replace globals.padding"],
+  "a key added last": ["insert globals.shade"],
+  "a key removed from the middle": ["remove globals.theme"],
+  "a key restored to the middle": ["insert globals.theme"],
+  "a key restored first": ["replace globals"],
+  "a preset copied": ["insert presets.mine"],
+  "two neighbouring keys removed": [
+    "remove globals.theme",
+    "remove globals.separator",
+  ],
+  "two neighbouring keys restored": [
+    "insert globals.theme",
+    "insert globals.separator",
+  ],
+  "a key removed from an inline object": ["remove b"],
+  "keys reordered": ["replace "],
+  "a comment outside the root edited": ["replace "],
+  "a file created": ["insert "],
+  "a file deleted": ["remove "],
+  "a file that does not parse, fixed": ["replace "],
+};
+
 describe("diffChanges", () => {
+  test.each(WRITES)("%s changes only what it must", (name, before, after) => {
+    expect(
+      diffChanges(before, after).map(({ op, at }) => `${op} ${at.join(".")}`),
+    ).toEqual(ADDRESSES[name]);
+  });
+
   test.each(["", "  \n", "// editor is writing"])(
     "refuses a historical whole-file change to or from an incomplete document",
     (incomplete) => {
@@ -68,6 +129,49 @@ describe("diffChanges", () => {
       kind: "applied",
       text: after,
     });
+  });
+
+  // Undo writes the inverse of what a click changed, so it must give back
+  // the file the click read, comments and commas included.
+  test.each(WRITES)(
+    "%s: the inverse rebuilds what was read",
+    (_, before, after) => {
+      expect(
+        applyChanges(after, invertChanges(diffChanges(before, after))),
+      ).toEqual({ kind: "applied", text: before });
+    },
+  );
+
+  test.each(WRITES)(
+    "%s: inverted twice is the change itself",
+    (_, before, after) => {
+      const changes = diffChanges(before, after);
+      expect(invertChanges(invertChanges(changes))).toEqual(changes);
+    },
+  );
+
+  // Each names the member it stood before, so undone last first, each goes
+  // back in front of the one after it, and neither widens to `globals`.
+  test("neighbouring keys removed are each a change at its own setting", () => {
+    expect(
+      diffChanges(
+        BEFORE,
+        BEFORE.replace(`    theme: "dusk",\n    separator: " ",\n`, ""),
+      ),
+    ).toEqual([
+      {
+        op: "remove",
+        at: ["globals", "theme"],
+        read: { kind: "value", text: `"dusk"` },
+        precedes: "separator",
+      },
+      {
+        op: "remove",
+        at: ["globals", "separator"],
+        read: { kind: "value", text: `" "` },
+        precedes: null,
+      },
+    ]);
   });
 
   test("a restored key is a change at its own setting, not the whole file", () => {
@@ -108,6 +212,27 @@ describe("diffChanges", () => {
 
   test("no write is no change", () => {
     expect(diffChanges(BEFORE, BEFORE)).toEqual([]);
+  });
+});
+
+describe("undecodedTexts", () => {
+  test("names a setting's text that is not JSON5, and never the whole file's", () => {
+    expect(
+      undecodedTexts({
+        op: "replace",
+        at: ["globals", "theme"],
+        text: '"dusk"',
+        read: { kind: "value", text: '"nord' },
+      }),
+    ).toEqual(['"nord']);
+    expect(
+      undecodedTexts({
+        op: "replace",
+        at: [],
+        text: BEFORE,
+        read: { kind: "file", text: "{ globals: " },
+      }),
+    ).toEqual([]);
   });
 });
 

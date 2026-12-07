@@ -199,7 +199,7 @@ describe("what a renderer wrote", () => {
 
   test.each([
     ["a turn", "output"],
-    ["a boot", "boot"],
+    ["a teardown answer", "teardown"],
   ] as const)(
     "%s's line at a level this daemon has none of is logged at warn naming the level, and shown ❓",
     async (_, when) => {
@@ -208,7 +208,7 @@ describe("what a renderer wrote", () => {
         reply: { kind: "close-journal" },
         ...(when === "output" && { diagnostics: [verbose] }),
       });
-      if (when === "boot") host.wrote([verbose]);
+      if (when === "teardown") host.wrote([verbose]);
       else await host.command({ kind: "close-journal" });
       const line = 'this daemon has no level "verbose": kept';
       expect([logged.at(-1), levels.at(-1)]).toEqual([line, "warn"]);
