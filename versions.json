@@ -4,15 +4,22 @@
     {
       "version": "pr-1039",
       "ref": "refs/pull/1039/merge",
-      "sha": "6d7e1e02fa57731973cda878e8bcce3ac04fc5fa",
-      "timestamp": "2026-12-07T17:27:56.331Z",
+      "sha": "4df9b98bfc0e9da4dc321c9e42bf07bfd0c3ace7",
+      "timestamp": "2026-12-07T17:47:22.458Z",
       "commits": [
         {
-          "sha": "6d7e1e02fa57731973cda878e8bcce3ac04fc5fa",
+          "sha": "4df9b98bfc0e9da4dc321c9e42bf07bfd0c3ace7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:26:42Z",
-          "message": "Merge f59c4c02205ce167ab208cc12eba7d71e8adcd54 into 8167035a9d09dbf322031a56d71900c05aca9eae\n"
+          "timestamp": "2026-12-07T17:45:54Z",
+          "message": "Merge 338ef243bfeeecc05d9ce3915367d2ae4d186e2b into 8167035a9d09dbf322031a56d71900c05aca9eae\n"
+        },
+        {
+          "sha": "338ef243bfeeecc05d9ce3915367d2ae4d186e2b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T10:45:31-07:00",
+          "message": "test: ask a busy daemon again until the caller's end, not a budget of the asks' own\n\nThe render and click helpers asked again on TIMEOUT only while a budget\ncounted from the first ask had time left. The daemon holds a render to\nits client's deadline, so on a loaded runner one ask behind a renderer\nthat took four seconds to boot spent the whole budget, and the ask that\nwould have been answered was never sent: the process tier's first renders\nfailed TIMEOUT. The asks are now bounded by the caller's end, the test's\nend in a test, or the hand-run tools' own twelve-second bound.\n\nA fake endpoint forces the interleaving: a first ask that spends its whole\nbudget busy, then an answer. The old rule fails it.\n"
         },
         {
           "sha": "f59c4c02205ce167ab208cc12eba7d71e8adcd54",
