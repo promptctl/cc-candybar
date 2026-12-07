@@ -4,15 +4,22 @@
     {
       "version": "pr-1041",
       "ref": "refs/pull/1041/merge",
-      "sha": "e16d0d5d7ec40ae6e7bb20ef03c19cf70b1a4b01",
-      "timestamp": "2026-12-07T18:29:24.082Z",
+      "sha": "f787df9b865623a52c168db67d3b0f624f343d18",
+      "timestamp": "2026-12-07T18:40:05.080Z",
       "commits": [
         {
-          "sha": "e16d0d5d7ec40ae6e7bb20ef03c19cf70b1a4b01",
+          "sha": "f787df9b865623a52c168db67d3b0f624f343d18",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:27:46-07:00",
-          "message": "Merge 07fdb15071f4d6c745177d9016bf0223da47d321 into 3aeb5613034927618b133682da71d32998eb2366\n"
+          "timestamp": "2026-12-07T18:37:11Z",
+          "message": "Merge 477c09905df73b464cb013165209aff8f6816b09 into 3aeb5613034927618b133682da71d32998eb2366\n"
+        },
+        {
+          "sha": "477c09905df73b464cb013165209aff8f6816b09",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:36:59-07:00",
+          "message": "fix(renderer): build takes what it keeps of the boot, never the boot\n\nThe render cache's budget is a number, so no closure reads it off the boot.\nmainRendererOf turns the boot into what the renderer keeps (its stores,\nplaces, region, budget and unknowns report) and build is handed only that,\nso no closure it makes can name the boot. The retention test watches the\nboot's stored state, keeps a control the renderer must hold, and draws\nafter the collection; one test helper forces collections.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
         },
         {
           "sha": "07fdb15071f4d6c745177d9016bf0223da47d321",
