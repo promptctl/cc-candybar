@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1047",
+      "ref": "refs/pull/1047/merge",
+      "sha": "b2921558f70ea00e17cb47616c0d047120287cca",
+      "timestamp": "2026-12-07T23:26:15.142Z",
+      "commits": [
+        {
+          "sha": "b2921558f70ea00e17cb47616c0d047120287cca",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:24:56-07:00",
+          "message": "Merge 32ee81808f3a8606f2e3ce1b8cb7e9d73d9b7af3 into e4c9182e1898896e14fa76848b0245b5a6d32fd4\n"
+        },
+        {
+          "sha": "32ee81808f3a8606f2e3ce1b8cb7e9d73d9b7af3",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:24:10-07:00",
+          "message": "fix: a slow but progressing shutdown finishes its close instead of being killed at 500 ms\n\nThe exit backstop armed a SIGKILL 500 ms after shutdown began, before the\nclose ran, so on a loaded machine a SIGTERM ended in SIGKILL and lost what\nthe close had not yet written. The close now runs under a 5 s allowance and\nthe exit, once the close has settled, under its own 500 ms. A backstop that\nfires says which phase ran out in daemon.log before the kill.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e4c9182e1898896e14fa76848b0245b5a6d32fd4",
