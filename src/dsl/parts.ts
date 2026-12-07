@@ -135,11 +135,11 @@ export type SlotState<T> =
   | { readonly kind: "per-draw"; readonly rule: CompiledRule };
 
 // A slot's parts in a view: its state, the settling of its per-draw rule at
-// the draw in progress, and what it last wore.
+// the draw in progress, and what a rule last settled on.
 interface SlotPart<T> {
   readonly state: Derived<SlotState<T>>;
   readonly draw: (rule: CompiledRule) => Settled<T>;
-  readonly worn: () => Settled<T>;
+  readonly worn: (rule: CompiledRule) => Settled<T>;
 }
 
 // [LAW:types-are-the-program] The selection each slot reads, keyed by slot, so
@@ -416,17 +416,34 @@ export class ViewParts {
   // no instant is kept: settled in the turn what it reads changes, so a cache
   // policy over the slot's `.effective` re-runs then, never at a draw. A rule
   // that reads the instant is settled by each draw. Both settle against what
-  // the slot last wore, which is what a pending answer keeps.
+  // that rule last settled on, which is what its pending answer keeps.
   private slotPart<S extends ExpressionSlot>(slot: S): SlotPart<SlotValues[S]> {
     type State = SlotState<SlotValues[S]>;
     const domain = this.source.domains[slot];
-    let worn: Settled<SlotValues[S]> = {
+    const unsettled: Settled<SlotValues[S]> = {
       decided: domain.floor,
       warning: null,
       waited: null,
     };
-    const draw = (rule: CompiledRule): Settled<SlotValues[S]> =>
-      (worn = settleRule(domain, rule.where, this.rule(rule.template), worn));
+    // [LAW:one-source-of-truth] What each rule last settled on, kept or
+    // per-draw alike: the one memory a pending answer reads. Keyed by the
+    // rule, so a rule that waits wears only its own last answer and warning,
+    // never another's — a preset's rule after another preset's, or a rule
+    // after a pick. It lives as long as the view, across state writes, as
+    // the rule it remembers does.
+    const settledBy = new Map<CompiledRule, Settled<SlotValues[S]>>();
+    const worn = (rule: CompiledRule): Settled<SlotValues[S]> =>
+      settledBy.get(rule) ?? unsettled;
+    const draw = (rule: CompiledRule): Settled<SlotValues[S]> => {
+      const settled = settleRule(
+        domain,
+        rule.where,
+        this.rule(rule.template),
+        worn(rule),
+      );
+      settledBy.set(rule, settled);
+      return settled;
+    };
     const settle = (): State => {
       const selection = slotSelections(this.selections())[slot];
       if (selection.kind === "decided")
@@ -448,7 +465,7 @@ export class ViewParts {
       if (held === undefined || !sameSlot(held, next)) held = next;
       return held;
     });
-    return { state, draw, worn: () => worn };
+    return { state, draw, worn };
   }
 
   // The name a slot's `.effective` reads: what it settled on, or what its
@@ -456,7 +473,7 @@ export class ViewParts {
   slotName(slot: ExpressionSlot): string {
     const state = this.slot(slot);
     return state.kind === "per-draw"
-      ? this.slots[slot].worn().decided.name
+      ? this.slots[slot].worn(state.rule).decided.name
       : state.settled.decided.name;
   }
 

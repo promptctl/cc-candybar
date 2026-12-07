@@ -43,7 +43,7 @@ import { frameWarnings } from "../../src/renderer/render-warnings";
 import type { Instant, Tick } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { lastBinding } from "../helpers/render-binding";
-import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
+import { picked, selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { textOf, ansiOf, type Frame } from "../../src/render/frame";
 import { exits, hangs, runsFor, shell } from "../../src/proc/spawner-fake";
 import { SourceRuns } from "../../src/daemon/source-runs";
@@ -114,7 +114,11 @@ function renderer(cfg: ValidatedConfig) {
     palette: () => drawn().look!.basePalette,
     answer: (value: JsonValue) => store.setDocument("doc", ok(value)),
     unanswer: () => store.setDocument("doc", pendingOf("unread")),
-    draw: (width = 160, record?: DrawnFrame["memory"]["record"]): Drawn => {
+    draw: (
+      width = 160,
+      record?: DrawnFrame["memory"]["record"],
+      picks: Readonly<Record<string, string>> = {},
+    ): Drawn => {
       const candidate = drawPayload(
         cfg,
         compiled,
@@ -129,7 +133,7 @@ function renderer(cfg: ValidatedConfig) {
           padding: 1,
           width,
         },
-        { ...selectionFor(cfg), record },
+        { ...selectionFor(cfg, {}, picked(picks)), record },
         runs.readings,
       );
       const { frame, warnings } = candidate;
@@ -569,6 +573,38 @@ describe.each([
       expect(waiting.frame.pending).toEqual(["doc"]);
       on.answer({ prod: false });
       expect(on.draw().warnings).toEqual([]);
+    } finally {
+      on.dispose();
+    }
+  });
+
+  test("a preset's rule that waits wears none of another preset's miss", () => {
+    const on = renderer(
+      config(`
+        presets: {
+          A: { globals: { style: '${instant}{{ if .doc.prod }}vapor{{ else }}none{{ end }}' } },
+          B: { globals: { style: '${instant}{{ if .doc.prod }}none{{ else }}none{{ end }}' } },
+        },
+        segments: { left: { template: "S={{ .style.effective }}" } },
+        root: { h: ["left"] },
+      `),
+    );
+    try {
+      on.answer({ prod: true });
+      const missed = on.draw(160, undefined, { preset: "A" });
+      expect(missed.candidate.rules.get("style")).toBe(how);
+      expect(missed.warnings).toEqual([
+        {
+          kind: "rule",
+          slot: "style",
+          message: 'presets.A.globals.style rendered "none": "vapor" names no declared style',
+        },
+      ]);
+      on.unanswer();
+      const waiting = on.draw(160, undefined, { preset: "B" });
+      expect(waiting.text).toContain("S=none");
+      expect(waiting.warnings).toEqual([]);
+      expect(waiting.frame.pending).toEqual(["doc"]);
     } finally {
       on.dispose();
     }

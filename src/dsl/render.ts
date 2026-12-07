@@ -1330,8 +1330,8 @@ export function drawDsl(
   const previous = selection.record;
   const last = recordFrom(previous ?? null, source);
   const wrapped = new Map<LaidCell, readonly number[]>();
-  // Only fitted geometry can survive a state write. Rules, hidden placements
-  // and transitions still follow the revision that produced them.
+  // Only fitted geometry can survive a state write. Hidden placements and
+  // transitions still follow the revision that produced them.
   const priorLayout =
     previous &&
     sameLayoutSource(previous.source, source) &&
