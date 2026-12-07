@@ -1,3 +1,9 @@
+## [1.260.0](https://github.com/promptctl/cc-candybar/compare/v1.259.0...v1.260.0) (2026-12-07)
+
+### Features
+
+* cndy is a second name for the cc-candybar command ([#1038](https://github.com/promptctl/cc-candybar/issues/1038)) ([9d945a3](https://github.com/promptctl/cc-candybar/commit/9d945a3779712cf68ad6568da84ba93292ca26b2))
+
 ## [1.259.0](https://github.com/promptctl/cc-candybar/compare/v1.258.0...v1.259.0) (2026-12-07)
 
 ### Features
