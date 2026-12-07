@@ -4,15 +4,22 @@
     {
       "version": "pr-1046",
       "ref": "refs/pull/1046/merge",
-      "sha": "d43ddfff67a0dcc3b794bebe7bd1f50b9426abda",
-      "timestamp": "2026-12-07T22:38:59.160Z",
+      "sha": "7453d64692b5f354216e55c874b64ad970ddec59",
+      "timestamp": "2026-12-07T22:55:50.065Z",
       "commits": [
         {
-          "sha": "d43ddfff67a0dcc3b794bebe7bd1f50b9426abda",
+          "sha": "7453d64692b5f354216e55c874b64ad970ddec59",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:37:50Z",
-          "message": "Merge 0c31d476335091669f6a010a0c9faad77ce78d03 into 67c206b78e5667721cbc35181fb5091c21fb7750\n"
+          "timestamp": "2026-12-07T22:54:37Z",
+          "message": "Merge d74d3ae4354cd7115518814bf08a5f53def1d5ae into 67c206b78e5667721cbc35181fb5091c21fb7750\n"
+        },
+        {
+          "sha": "d74d3ae4354cd7115518814bf08a5f53def1d5ae",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T15:54:16-07:00",
+          "message": "refactor: a rule slot settles one way, kept or per-draw\n\nA rule's outcome becomes a slot member in one function, against one memory\nper slot in the view: what the slot last wore, its warning included. A\npending answer after a miss keeps the floor and the miss's warning on both\npaths, where the kept path dropped the warning and the per-draw path raised\nit again from a raw name the frame record kept. The frame record no longer\nkeeps rule names. A slot's state says when a higher rung decided it, so the\ndraw reads every slot through its state. Every slot domain is built by one\nfunction per config, and the theme floor is built when a config asks, not\nat import.\n"
         },
         {
           "sha": "0c31d476335091669f6a010a0c9faad77ce78d03",
