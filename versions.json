@@ -2,52 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1038",
-      "ref": "refs/pull/1038/merge",
-      "sha": "4306ef21a628726f7a79d252316a633684a5b2fa",
-      "timestamp": "2026-12-07T21:02:50.346Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "9d945a3779712cf68ad6568da84ba93292ca26b2",
+      "timestamp": "2026-12-07T21:08:12.076Z",
       "commits": [
         {
-          "sha": "4306ef21a628726f7a79d252316a633684a5b2fa",
+          "sha": "9d945a3779712cf68ad6568da84ba93292ca26b2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:01:37Z",
-          "message": "Merge 5650a25d2daa64004bf367146db6438cd6894925 into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
-        },
-        {
-          "sha": "5650a25d2daa64004bf367146db6438cd6894925",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:56:13-07:00",
-          "message": "test: keep cli-dispatch in its own formatting\n"
-        },
-        {
-          "sha": "9af00d829482e70e3c8e5c45d270c1ef662c982e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:53:31-07:00",
-          "message": "refactor: schema reads the one file at the package root\n\nThe schema sits at the package root in the published package and in a\nsource checkout alike, so there is nothing to search for. The command reads\nthat one path, derived the way the installer already finds a checkout, and\na missing or unreadable schema reports the path and the reason. The global\ninstall test joins the other dispatch tests on their one runner.\n"
-        },
-        {
-          "sha": "fa954fea543a6583999090dc4ccd4e29dda6e9fe",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:47:17-07:00",
-          "message": "fix: cndy schema finds the schema from a global install\n\nA global install links cc-candybar and cndy into a bin directory far from\nthe package, and the schema lookup walked up from that link's own path, so\nschema reported the bundled schema missing. It now walks up from the bundle\nNode loaded, links resolved, which the CLI already names once.\n\nThe package-commands test holds the contract (cndy runs the cc-candybar\nentry) rather than a copy of the bin map.\n"
-        },
-        {
-          "sha": "52eb5276e70e100df0cb5c657a966a2a216d0c6a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T09:02:40-07:00",
-          "message": "fix: cndy is a command of the cc-candybar package, not a second package\n\nnpm refuses the package name cndy (too similar to existing packages), so\nthe release publishes nothing new. A global install of @promptctl/cc-candybar\nlinks cndy beside cc-candybar, and a unit test holds the manifest to both\ncommands running the one entry.\n"
-        },
-        {
-          "sha": "1495bb2a408e3b3578919b8b31c2ac2bc62d18d1",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T08:53:07-07:00",
-          "message": "feat: cndy is a second name for the cc-candybar command and package\n\nThe package installs a cndy command beside cc-candybar, and every release\npublishes the same build a second time as the unscoped package cndy, so\nnpx cndy and npm install -g cndy reach the release without the scope.\n\npublish.mjs runs the checks once before anything goes out and publishes\neach package with --ignore-scripts, so the short name adds no third run of\nthe checks to the release.\n"
+          "timestamp": "2026-12-07T14:06:43-07:00",
+          "message": "feat: cndy is a second name for the cc-candybar command (#1038)\n\n* feat: cndy is a second name for the cc-candybar command and package\n\nThe package installs a cndy command beside cc-candybar, and every release\npublishes the same build a second time as the unscoped package cndy, so\nnpx cndy and npm install -g cndy reach the release without the scope.\n\npublish.mjs runs the checks once before anything goes out and publishes\neach package with --ignore-scripts, so the short name adds no third run of\nthe checks to the release.\n\n* fix: cndy is a command of the cc-candybar package, not a second package\n\nnpm refuses the package name cndy (too similar to existing packages), so\nthe release publishes nothing new. A global install of @promptctl/cc-candybar\nlinks cndy beside cc-candybar, and a unit test holds the manifest to both\ncommands running the one entry.\n\n* fix: cndy schema finds the schema from a global install\n\nA global install links cc-candybar and cndy into a bin directory far from\nthe package, and the schema lookup walked up from that link's own path, so\nschema reported the bundled schema missing. It now walks up from the bundle\nNode loaded, links resolved, which the CLI already names once.\n\nThe package-commands test holds the contract (cndy runs the cc-candybar\nentry) rather than a copy of the bin map.\n\n* refactor: schema reads the one file at the package root\n\nThe schema sits at the package root in the published package and in a\nsource checkout alike, so there is nothing to search for. The command reads\nthat one path, derived the way the installer already finds a checkout, and\na missing or unreadable schema reports the path and the reason. The global\ninstall test joins the other dispatch tests on their one runner.\n\n* test: keep cli-dispatch in its own formatting\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -70,21 +35,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T13:44:33-07:00",
           "message": "feat(daemon): a session's stored state lives in its files, and a renderer holds only the sessions it serves\n\nThe host no longer loads every session's picks, config layer and history\ninto a per-renderer map at start, and the boot no longer hands that map\nto every renderer. A session's files are the one authority:\n\n- An input naming a session its renderer does not hold carries the\n  session's stored state (`EventInput.handed`), read in the input's\n  mailbox slot, pending writes first. A start hands every session it\n  opens; a retire or session-removed lets go of it in its slot.\n- The host keeps only which sessions each renderer holds (ProfileStores)\n  and the writes that have not landed. Storages put per session; the\n  whole-map save, DirFile's copy of every file's text and the config\n  layers' text map are gone.\n- A session handed with no request reading it (a click on a retired\n  session, a late act's outcome) is retired by the collector's one sweep.\n  A retire reaches every renderer that holds the session.\n- A /clear continuation copies the source's files on disk before the new\n  session is handed; its result is on the host's `session new` line.\n- The renderer's stores take and release sessions; their constructors no\n  longer default stored state to `{}`. Menu-idle is released with them.\n- The recording's privacy check reads each input's hand-off, the config\n  layer's text included.\n- The bound counts the directories already on disk before its first\n  holding, since no store lists the root as it loads.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "39c7771adc2281ce124791e1e710b9b373a970b8",
-      "timestamp": "2026-12-07T20:47:23.175Z",
-      "commits": [
-        {
-          "sha": "39c7771adc2281ce124791e1e710b9b373a970b8",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-07T20:45:00Z",
-          "message": "chore(release): set `package.json` to 1.259.0\n\n## [1.259.0](https://github.com/promptctl/cc-candybar/compare/v1.258.0...v1.259.0) (2026-12-07)\n\n### Features\n\n* a menu entry that cannot act stays drawn and says what it needs ([#1043](https://github.com/promptctl/cc-candybar/issues/1043)) ([62c447f](https://github.com/promptctl/cc-candybar/commit/62c447f2c670b7dd2660ad58fe354a054cf5337d))\n"
         }
       ]
     }
