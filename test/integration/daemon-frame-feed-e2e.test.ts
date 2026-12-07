@@ -458,9 +458,9 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   });
 
   // candybar-animation-wbxz.014: a bar is drawn when it next changes, so one
-  // whose only motion turns once a second is drawn about once a second, each
-  // frame a new one, not thirty times a second with twenty-nine dropped.
-  test("a bar that turns once a second is drawn about once a second, every frame new", async () => {
+  // whose only motion turns once a second is drawn once per turn, each frame a
+  // new one, not thirty times a second with twenty-nine dropped.
+  test("a bar that turns once a second is drawn once per turn, every frame new", async () => {
     await render(sockPath, "feed-beat", projectDir, {}, args("beat"));
     let drawn = 0;
     let pushed = 0;
@@ -501,9 +501,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         );
       },
     );
-    // A draw for each turn, and each pushed as a new frame. A draw a moment
-    // before its turn would show the last glyph again; the moving rate would
-    // draw thirty a second and push only the one that changed.
+    // A draw for each turn, and each pushed as a new frame: every draw is a
+    // turn. A draw a moment before its turn would show the last glyph again;
+    // the moving rate would draw thirty a second and push only the one that
+    // changed.
     expect(drawn).toBeGreaterThanOrEqual(2);
     expect(pushed).toBe(drawn);
     const glyphs = bars(frames).map((o) => /(tick|tock)/u.exec(textOf(o))![1]);

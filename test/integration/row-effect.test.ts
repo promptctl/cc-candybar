@@ -26,7 +26,7 @@ import {
 import { SessionState } from "../../src/renderer/session-state";
 import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
-import { registerDslConfig, type DrawnFrame } from "../../src/dsl/render";
+import { registerDslConfig } from "../../src/dsl/render";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { SessionEffects } from "../../src/render/effect";
@@ -80,12 +80,6 @@ function renderer(
   config: ValidatedConfig,
   colorCompatibility: ColorCompatibility = "truecolor",
 ): {
-  readonly draw: (
-    effect: EffectName | undefined,
-    when: Instant,
-    effects?: SessionEffects<RenderedLine>,
-    payload?: object,
-  ) => DrawnFrame;
   readonly render: (
     effect: EffectName | undefined,
     when: Instant,
@@ -104,21 +98,13 @@ function renderer(
     padding: 1,
     width: 160,
   };
-  const draw = (
-    effect: EffectName | undefined,
-    when: Instant,
-    effects?: SessionEffects<RenderedLine>,
-    payload: object = {},
-  ): DrawnFrame =>
-    drawPayload(config, compiled, store, registry, payload, when, opts, selectionFor(config, {
-        ...(effect === undefined ? {} : { effect: decidedEffect(effect) }),
-        ...(effects === undefined ? {} : { effects }),
-      }),
-    );
   return {
-    draw,
-    render: (effect, when, effects, payload) =>
-      draw(effect, when, effects, payload).frame,
+    render: (effect, when, effects, payload = {}) =>
+      drawPayload(config, compiled, store, registry, payload, when, opts, selectionFor(config, {
+          ...(effect === undefined ? {} : { effect: decidedEffect(effect) }),
+          ...(effects === undefined ? {} : { effects }),
+        }),
+      ).frame,
     dispose: () => registry.dispose(),
   };
 }
@@ -243,24 +229,26 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
   // `none` would, and the strip points at the rule and the name it wrote; a
   // rule naming a member says nothing.
   test("a rule whose result names no effect draws still and warns, naming the rule and the name", () => {
-    const MISNAMED = parseAndValidate(
-      "<test>",
-      `{
+    const rig = buildRig({
+      source: `{
         segments: { fx: { template: 'fx={{ .effect.effective }}' } },
         root: { rows: { fx: { h: ["fx"] } } },
         globals: {
           effect: '{{ if .activity.tool.running }}shimmmer{{ else }}none{{ end }}',
         },
       }`,
-      undefined,
-      DEFAULT_DSL_CONFIG,
-    );
-    const { draw, render, dispose } = renderer(MISNAMED);
+      base: DEFAULT_DSL_CONFIG,
+    });
     try {
-      expect(draw(undefined, at(0)).warnings).toEqual([]);
-      const missed = draw(undefined, at(10), undefined, RUNNING);
+      expect(rig.draw({ at: at(0) }).warnings).toEqual([]);
+      const missed = rig.draw({ payload: RUNNING, at: at(10) });
+      const still = rig.draw({
+        payload: RUNNING,
+        at: at(10),
+        selection: selectionFor(rig.config, { effect: decidedEffect("none") }),
+      });
       expect(textOf(missed.frame)).toContain("fx=none");
-      expect(missed.frame.rows).toEqual(render("none", at(10), undefined, RUNNING).rows);
+      expect(missed.frame.rows).toEqual(still.frame.rows);
       expect(missed.warnings).toEqual([
         {
           kind: "rule",
@@ -269,7 +257,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
         },
       ]);
     } finally {
-      dispose();
+      rig.dispose();
     }
   });
 

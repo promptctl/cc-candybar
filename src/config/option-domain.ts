@@ -26,11 +26,11 @@
 // the rendered options and the derived gate cannot diverge because there is
 // no second resolver.
 
-import type { Palette, ColorAdjustment } from "@promptctl/rich-js";
+import type { Palette } from "@promptctl/rich-js";
 import {
   listResolvablePaletteNames,
   placementThemeNames,
-  styleDomain,
+  type StyleSet,
 } from "../themes/policy.js";
 import { NAMED_DOMAINS } from "./globals-fields.js";
 import {
@@ -220,7 +220,7 @@ export function registerOptionDomain(
 // option-domain.ts (type-only, but still a cycle this module stays clear of,
 // per [LAW:one-way-deps]).
 export function perConfigDomainsFor(config: {
-  readonly styles: Readonly<Record<string, ColorAdjustment>>;
+  readonly styles: StyleSet;
   readonly presets: Readonly<Record<string, unknown>>;
   readonly actions: Readonly<Record<string, unknown>>;
 }): ReadonlyMap<string, ResolvedDomain> {
@@ -228,19 +228,16 @@ export function perConfigDomainsFor(config: {
     [
       "styles",
       {
-        members: Object.keys(styleDomain(config.styles)),
+        members: Object.keys(config.styles),
         // [LAW:one-source-of-truth] A style IS a ColorAdjustment, and the one
         // construction of an adapted palette is transposedPalette — the same
         // call drawDsl makes for the style actually in force. One
         // transposition of the BASE, never a second over an already-styled
         // palette (see OptionPalette).
-        // [LAW:no-defensive-null-guards] The members above ARE the domain's
-        // keys, so a member always names a style in it.
+        // [LAW:no-defensive-null-guards] The members above ARE this map's keys,
+        // so a member always names a declared style.
         paletteOf: (option: string, render: RenderPalettes) =>
-          transposedPalette(
-            render.basePalette,
-            styleDomain(config.styles)[option]!,
-          ),
+          transposedPalette(render.basePalette, config.styles[option]!),
       },
     ],
     // [LAW:one-source-of-truth] Not `Object.keys` — the floor is selectable

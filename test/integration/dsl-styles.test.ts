@@ -28,7 +28,7 @@ import {
 } from "../../src/config/dsl-loader";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { deriveActionValidators } from "../../src/daemon/foundations/state-validators";
-import { resolveStyleSelection } from "../../src/themes";
+import { resolveSelection, styleSlotDomain } from "../../src/themes";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 const SID = sessionIdOf("s-looks");
@@ -204,7 +204,7 @@ describe("the renamed keys refuse their old spellings", () => {
   test("a session pick of an endcaps shape under `style` names no style and falls through to the config", () => {
     const { styles } = DEFAULT_DSL_CONFIG;
     expect(
-      resolveStyleSelection(undefined, "capsule", "dim", styles).value,
+      resolveSelection(undefined, "capsule", "dim", styleSlotDomain(styles)).value,
     ).toMatchObject({
       kind: "decided",
       name: "dim",
@@ -453,12 +453,7 @@ describe("globals.style as an expression — a style chosen by data", () => {
         selection: selectionFor(
           config,
           {
-            style: resolveStyleSelection(
-              staged,
-              sessionState.get(SID, "style"),
-              config.globals.style,
-              config.styles,
-            ).value,
+            style: resolveSelection(staged, sessionState.get(SID, "style"), config.globals.style, styleSlotDomain(config.styles)).value,
           },
           (key) => sessionState.get(SID, key),
         ),
@@ -693,7 +688,7 @@ describe("resolveStyleSelection", () => {
 
   test("a plain name decides, carrying both the name and its key", () => {
     expect(
-      resolveStyleSelection(undefined, null, "vivid", STYLES).value,
+      resolveSelection(undefined, null, "vivid", styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "vivid",
@@ -702,28 +697,28 @@ describe("resolveStyleSelection", () => {
   });
 
   test("an expression is undecided only when no higher rung decided", () => {
-    expect(resolveStyleSelection(undefined, null, EXPR, STYLES).value).toEqual({
+    expect(resolveSelection(undefined, null, EXPR, styleSlotDomain(STYLES)).value).toEqual({
       kind: "expression",
       source: EXPR,
     });
     // A session pick decides, so the expression is never reached — including a
     // pick of the floor name itself.
     expect(
-      resolveStyleSelection(undefined, "vivid", EXPR, STYLES).value,
+      resolveSelection(undefined, "vivid", EXPR, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "vivid",
       value: STYLES.vivid,
     });
     expect(
-      resolveStyleSelection(undefined, "none", EXPR, STYLES).value,
+      resolveSelection(undefined, "none", EXPR, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "none",
       value: STYLES.none,
     });
     // A staged fragment is the rightmost rung and decides over both.
-    expect(resolveStyleSelection("vivid", null, EXPR, STYLES).value).toEqual({
+    expect(resolveSelection("vivid", null, EXPR, styleSlotDomain(STYLES)).value).toEqual({
       kind: "decided",
       name: "vivid",
       value: STYLES.vivid,
@@ -733,14 +728,14 @@ describe("resolveStyleSelection", () => {
   test("a stale name at any rung falls through to the next, never to an expression it outranks", () => {
     // A stale session pick is no pick, so the expression below it is reached.
     expect(
-      resolveStyleSelection(undefined, "vapor", EXPR, STYLES).value,
+      resolveSelection(undefined, "vapor", EXPR, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "expression",
       source: EXPR,
     });
     // With no expression, a stale name collapses to the floor as it always did.
     expect(
-      resolveStyleSelection(undefined, "vapor", undefined, STYLES).value,
+      resolveSelection(undefined, "vapor", undefined, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "none",

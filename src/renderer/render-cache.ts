@@ -805,7 +805,8 @@ function buildRenderState(load: ResolvedLoad, deps: StateDeps): Attempt {
   // serves many sessions, but the effective theme is per-session SessionState;
   // freezing the palette per entry would let the rendered colors diverge from
   // the session's chosen theme. The server resolves basePalette per render
-  // from the effective theme (resolveThemeSelection, settled by the view).
+  // from the effective theme (resolveSelection over the theme slot's domain,
+  // settled by the view).
   return {
     kind: "built",
     state: {

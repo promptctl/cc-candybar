@@ -21,7 +21,7 @@ import {
 import type { LaidCell } from "../template-engine/layout.js";
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
-import type { ColorDepth, RichText, ColorAdjustment } from "@promptctl/rich-js";
+import type { ColorDepth, RichText } from "@promptctl/rich-js";
 import { type Template } from "@promptctl/go-template-js";
 import type { Instant } from "../utils/instant.js";
 import {
@@ -77,15 +77,17 @@ import {
   type FrameRecord,
 } from "../render/frame-memory.js";
 import {
-  decideEffectName,
-  decideStyleName,
-  decideThemeName,
+  decideRuleResult,
   ruleFloorMessage,
   EXPRESSION_SLOTS,
+  type Decided,
   type ExpressionSlot,
-  SLOT_FLOORS,
+  type SlotDomains,
+  type SlotValues,
   EFFECT_FLOOR,
-  styleDomain,
+  EFFECT_SLOT_DOMAIN,
+  styleSlotDomain,
+  THEME_SLOT_DOMAIN,
   transposedPalette,
 } from "../themes/index.js";
 import { ANIMATION_SPEEDS, FOLLOW_BAR } from "../themes/policy.js";
@@ -134,13 +136,10 @@ import {
 import { segmentColorFuncs } from "../render/segment-color.js";
 import { variableScopes, type VarScope } from "./variable-scope.js";
 import {
-  decideSlot,
   decoratedStyles,
   evaluateOnce,
   partsOf,
   type CompiledRule,
-  type RuleOutcome,
-  type SlotState,
   type ViewParts,
 } from "./parts.js";
 import { declaredVariables } from "../config/loader/refs.js";
@@ -251,10 +250,10 @@ export interface CompiledConfig {
   // the layout `{{ layoutPreview }}` lays out reads it, through its gates.
   readonly instant: ReadonlySet<Template<RichText>>;
   readonly layoutReadsInstant: boolean;
-  // The styles a style rule's answer is decided against, and the runtime the
+  // The domain each slot's rule answer is decided in, and the runtime the
   // compile's template functions read the render through — what a view's
   // slots settle outside a draw by.
-  readonly styles: Readonly<Record<string, ColorAdjustment>>;
+  readonly domains: SlotDomains;
   readonly runtime: ActionRuntime;
   // [LAW:single-enforcer] Each store this compile draws from, with the parts it
   // keeps there. A store is drawn by one compile, and releases its parts with
@@ -702,7 +701,7 @@ export function compileDslConfig({
   // rendered options, a hand-authored `range styles`, and the derived click
   // gate (which reads the same config in deriveActionValidators) trace to
   // one source.
-  const styleNames = Object.keys(styleDomain(config.styles));
+  const styleNames = Object.keys(config.styles);
   const presetOptions = presetNames(config.presets);
   const perConfigDomains = configOptionDomains(config);
   const engine = createCcCandybarEngine({
@@ -1032,7 +1031,11 @@ export function compileDslConfig({
     globalExpressions,
     instant,
     layoutReadsInstant,
-    styles: config.styles,
+    domains: {
+      palette: THEME_SLOT_DOMAIN,
+      style: styleSlotDomain(config.styles),
+      effect: EFFECT_SLOT_DOMAIN,
+    },
     runtime: actionRuntime,
     views: new WeakMap(),
   };
@@ -1088,12 +1091,6 @@ function parseExpressionSlot(
   }
 }
 
-// [LAW:no-silent-failure] A slot's settled name is a member of its domain by
-// construction (decideSlot): one that is not is drift, named.
-const unreachable = (message: string): never => {
-  throw new Error(`a slot settled on a name its domain refuses: ${message}`);
-};
-
 // What a draw keeps of its globals rules: the name each slot settled on in
 // the view's last frame, and where this frame's go.
 interface RuleFrame {
@@ -1110,9 +1107,8 @@ interface RuleFrame {
 // [LAW:no-silent-failure]. A rule reading a value not answered yet decides
 // nothing and is no fault: the slot keeps the name this view last settled on,
 // or its floor in a view that has settled none, and nothing is reported. The
-// floor is a NAME, so each slot's `decide` turns it into that slot's floor
-// value exactly as it would a rule naming it. The rule itself is a part of the
-// view (`ViewParts.rule`).
+// floor is a NAME, so the slot's domain decides it as it would a rule naming
+// it. The rule itself is a part of the view (`ViewParts.rule`).
 function evalRule(
   slot: ExpressionSlot,
   rule: CompiledRule,
@@ -1120,7 +1116,7 @@ function evalRule(
   warn: (warning: RenderWarning) => void,
   frame: RuleFrame,
 ): string {
-  const name = ruleName(slot, rule, parts.rule(rule.template), warn, frame);
+  const name = ruleName(slot, rule, parts, warn, frame);
   frame.settled(slot, name);
   return name;
 }
@@ -1128,27 +1124,29 @@ function evalRule(
 function ruleName(
   slot: ExpressionSlot,
   rule: CompiledRule,
-  outcome: RuleOutcome,
+  parts: ViewParts,
   warn: (warning: RenderWarning) => void,
   frame: RuleFrame,
 ): string {
+  const outcome = parts.rule(rule.template);
+  const domain = parts.source.domains[slot];
   switch (outcome.kind) {
     case "named":
       return outcome.name;
     case "pending":
       frame.waited(outcome);
-      return frame.held(slot) ?? SLOT_FLOORS[slot];
+      return frame.held(slot) ?? domain.floor.name;
     case "failed":
       warn({
         kind: "rule",
         slot,
         message: ruleFloorMessage(
           rule.where,
-          slot,
+          domain,
           `the rule failed — ${outcome.error}`,
         ),
       });
-      return SLOT_FLOORS[slot];
+      return domain.floor.name;
   }
 }
 
@@ -1247,9 +1245,9 @@ export interface DrawnFrame {
 // prose.
 export type RenderWarning =
   // A globals RULE the render could not honour, so `slot` wears its floor: its
-  // template threw (brandon-unfiled-3248.2gq), or a palette rule's result named
-  // no installed theme (brandon-themes-dzl). A globals slot has no cell of its
-  // own to show a ⚠ in the way a failing segment does.
+  // template threw, or its result named nothing in the slot's domain. A
+  // globals slot has no cell of its own to show a ⚠ in the way a failing
+  // segment does.
   | {
       readonly kind: "rule";
       readonly slot: ExpressionSlot;
@@ -1416,52 +1414,47 @@ export function drawDsl(
     waited: ({ variable, why }) => waited.set(variable, why),
     settled: record.rule,
   };
-  // [LAW:one-source-of-truth] Each slot's name is its view node's: settled
+  // [LAW:one-source-of-truth] Each slot's member is its view node's: settled
   // there, or — for a rule reading the instant — evaluated here, at this
-  // draw's instant, and published for the projections reading it. Its value
-  // is its slot's domain's reading of that name.
+  // draw's instant, decided in the slot's domain, and published for the
+  // projections reading it.
   const rules = new Map<ExpressionSlot, "kept" | "per-draw">();
-  const slotted = (slot: ExpressionSlot): string => {
-    const state: SlotState = parts.slot(slot);
+  const slotted = <S extends ExpressionSlot>(
+    slot: S,
+  ): Decided<SlotValues[S]> => {
+    const state = parts.slot(slot);
     rules.set(slot, state.kind === "settled" ? "kept" : "per-draw");
     if (state.kind === "settled") {
       if (state.warning !== null)
         warn({ kind: "rule", slot, message: state.warning });
       if (state.waited !== null)
         waited.set(state.waited.variable, state.waited.why);
-      return state.name;
+      return state.decided;
     }
-    const name = decideSlot(
-      compiled,
-      slot,
+    const decided = decideRuleResult(
+      compiled.domains[slot],
       evalRule(slot, state.rule, parts, warn, ruleFrame),
       state.rule.where,
       (message) => warn({ kind: "rule", slot, message }),
     );
-    parts.drawnSlot(slot, name);
-    return name;
+    parts.drawnSlot(slot, decided.name);
+    return decided;
   };
   // [LAW:one-source-of-truth] A decided selection carries its value — the
   // name a higher rung settled AND what it names — so it is drawn as decided,
   // a value no declaration names (a staged look) included. Only a rule's
-  // answer is a bare name, read through its slot's domain.
+  // answer is decided here, in its slot's domain.
   const {
     theme: decidedTheme,
     style: decidedStyle,
     effect: decidedEffect,
   } = parts.selections();
   const theme =
-    decidedTheme.kind === "decided"
-      ? decidedTheme
-      : decideThemeName(slotted("palette"), "", unreachable);
+    decidedTheme.kind === "decided" ? decidedTheme : slotted("palette");
   const style =
-    decidedStyle.kind === "decided"
-      ? decidedStyle
-      : decideStyleName(slotted("style"), config.styles, "", unreachable);
+    decidedStyle.kind === "decided" ? decidedStyle : slotted("style");
   const effect =
-    decidedEffect.kind === "decided"
-      ? decidedEffect
-      : decideEffectName(slotted("effect"), "", unreachable);
+    decidedEffect.kind === "decided" ? decidedEffect : slotted("effect");
   // [LAW:one-source-of-truth] The render's BASE palette: a picker over a
   // colour-valued domain paints each option in the palette picking it would put
   // in force, and a style's answer is this base transposed by that style's key —

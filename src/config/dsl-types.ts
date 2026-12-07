@@ -36,6 +36,7 @@ import {
   parseSessionBoolean,
   parseSessionInt,
   EFFECT_DOMAIN,
+  type StyleSet,
 } from "../themes/policy.js";
 
 // [LAW:types-are-the-program] Three stages, three names.
@@ -499,11 +500,11 @@ export interface DslConfig {
   readonly actions: Readonly<Record<string, ActionDecl>>;
   // [LAW:one-source-of-truth] The effective style set: name → full ColorAdjustment.
   // Merges by name with the bundled default (user wins per name), like
-  // segments/actions/variables — so the default's `none` (the identity style and
-  // the resolution floor of effectiveStyleName) is present in EVERY merged
-  // config by construction. An action `{ set: …, from: "styles" }` ranges these
-  // names; the derived click gate and the rendered options read this one map.
-  readonly styles: Readonly<Record<string, ColorAdjustment>>;
+  // segments/actions/variables, so the bundled default's floor survives every
+  // merge and its type says so. An action `{ set: …, from: "styles" }` ranges
+  // these names; the derived click gate, the rendered options and a style
+  // rule's result read this one map.
+  readonly styles: StyleSet;
   // [LAW:one-source-of-truth] The effective preset set: name → config fragment.
   // Merges by name with the bundled default (user wins per name) like every
   // other section — so the default's `default` preset (the empty fragment, and

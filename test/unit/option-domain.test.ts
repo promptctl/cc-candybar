@@ -7,7 +7,7 @@
 // incidentally through the config pipeline (test/integration/dsl-actions.test.ts covers
 // that end-to-end acceptance).
 
-import { resolveColorSystem } from "@promptctl/rich-js";
+import { IDENTITY, resolveColorSystem } from "@promptctl/rich-js";
 
 import {
   knownOptionDomainNames,
@@ -23,6 +23,7 @@ import {
   COLOR_COMPATIBILITIES,
   listResolvablePaletteNames,
   ENDCAPS_SHAPES,
+  STYLE_FLOOR,
 } from "../../src/themes/policy";
 
 describe("option-domain registry", () => {
@@ -224,7 +225,7 @@ describe("a colour-valued domain resolves its own painter", () => {
 
   test("every domain whose members are not colours has no painter", () => {
     const domains = perConfigDomainsFor({
-      styles: {},
+      styles: { [STYLE_FLOOR]: IDENTITY },
       presets: { compact: {} },
       actions: {},
     });

@@ -16,6 +16,8 @@ import {
   type Renderable,
 } from "../../../src/config/dsl-loader";
 import type { DslConfig, ValidatedConfig } from "../../../src/config/dsl-types";
+import { IDENTITY } from "@promptctl/rich-js";
+import { STYLE_FLOOR } from "../../../src/themes/policy";
 
 // A test's own slice alone.
 export const EMPTY_DEFAULT: DslConfig = {
@@ -24,7 +26,7 @@ export const EMPTY_DEFAULT: DslConfig = {
   segments: {},
   root: { rows: {} },
   actions: {},
-  styles: {},
+  styles: { [STYLE_FLOOR]: IDENTITY },
   presets: {},
   helpers: {},
   editGlobals: {},

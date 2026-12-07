@@ -367,7 +367,8 @@ const colorCompatibilitySpec: FieldSpec<ColorCompatibility> = {
 // one per render — so there is nothing for the name check to check; its own
 // well-formedness is checked where every other template's is (parsed eagerly by
 // registerDslConfig, so a malformed one is still a LOAD error), and its result
-// gets the forgiveness `decideThemeName` owns.
+// is decided per render, where a name outside the theme slot's domain is the
+// floor, reported (`decideRuleResult`).
 //
 // [LAW:one-type-per-behavior] A spec of its own rather than a flag on the shared
 // `paletteSpec`, because the two slots genuinely differ in behaviour: a

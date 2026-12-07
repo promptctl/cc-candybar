@@ -73,10 +73,7 @@ export const PRESET_FLOOR = "default";
 // alternative root, no globals delta — which is exactly what "no preset chosen"
 // already means. It is a value the lookup below starts from rather than a case
 // the lookup handles, so the floor resolves whether or not any config declares
-// it. The bundled default declares `default: {}` for a different job: to put the
-// floor in the DOMAIN, so a `{{ menu }}` lists it and the derived click gate
-// admits a click that returns to it. Domain membership and resolvability are two
-// guarantees, and this one does not lean on the other.
+// it, as `presetNames` puts it in the domain whether or not any config does.
 const FLOOR_FRAGMENT: PresetDecl = {};
 
 // [LAW:one-source-of-truth] THE preset domain: every arrangement selectable in
@@ -90,8 +87,7 @@ const FLOOR_FRAGMENT: PresetDecl = {};
 // gate that forgot the floor was selectable.
 //
 // The floor's membership is a fact about the resolution, not about any config,
-// so it is stated here once rather than depending on a merge going right, as
-// the style domain states its floor.
+// so it is stated here once rather than depending on a merge going right.
 export function presetNames(
   presets: Readonly<Record<string, unknown>>,
 ): readonly string[] {

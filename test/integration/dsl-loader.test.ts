@@ -131,14 +131,15 @@ describe("loadDslConfig — JSON5 syntax", () => {
 });
 
 // The canonical shape of a config that declares nothing: every authored field
-// empty, and nothing but the chrome every bar carries — the settings menu, edit
-// mode, and the inputs they ensure — beside it. The synthesis gives the floor
+// empty but for the floors every resolved config carries, and nothing but the
+// chrome every bar carries — the settings menu, edit mode, and the inputs they
+// ensure — beside it. The synthesis gives the floor
 // preset its spliced root; `root` itself stays as authored.
 function expectCanonicalEmpty(cfg: DslConfig): void {
   expect(cfg.globals).toEqual({});
   expect(cfg.editGlobals).toEqual({});
   expect(cfg.root).toEqual({ rows: {} });
-  expect(cfg.styles).toEqual({});
+  expect(Object.keys(cfg.styles)).toEqual(["none"]);
   expect(cfg.helpers).toEqual({});
   expect(Object.keys(cfg.presets)).toEqual(["default"]);
   for (const field of ["variables", "segments", "actions"] as const) {
