@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "146f28177f98f60ca304b68cc7376e733f07b52e",
-      "timestamp": "2026-12-07T19:00:58.392Z",
+      "sha": "e07d34d562978221361952f23e16969981a7751b",
+      "timestamp": "2026-12-07T19:04:49.824Z",
       "commits": [
         {
-          "sha": "146f28177f98f60ca304b68cc7376e733f07b52e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:59:45-07:00",
-          "message": "fix(renderer): a built renderer lets go of its boot (#1041)\n\n* fix(renderer): a built renderer lets go of its boot\n\nThe render cache's budget closure read memoryLimitBytes off the whole boot,\nso every session's stored state as the host handed it in stayed reachable\nfor the renderer's life, beside the stores built from it. The closure now\nnames only the number it reads, and a test proves the boot is collectable\nonce the renderer is built.\n\nTicket: brandon-stored-state-qm7o.dhc\n\n* fix(renderer): build takes what it keeps of the boot, never the boot\n\nThe render cache's budget is a number, so no closure reads it off the boot.\nmainRendererOf turns the boot into what the renderer keeps (its stores,\nplaces, region, budget and unknowns report) and build is handed only that,\nso no closure it makes can name the boot. The retention test watches the\nboot's stored state, keeps a control the renderer must hold, and draws\nafter the collection; one test helper forces collections.\n\nTicket: brandon-stored-state-qm7o.dhc\n\n* test(renderer): the budget follows the boot's limit, and renderers close at test end\n\nThe render cache's budget is a ByteCount end to end. A test proves the\nbudget a renderer reports is the share of the limit it was booted with.\nThe retention test watches every container the stores copy from, and draws\nthrough the shared opened-session helper the other renderer tests now use.\nRenderers the helper builds close at the end of the test that built them,\nand the gc helper owns the heap reading.\n\nTicket: brandon-stored-state-qm7o.dhc\n\n* test(renderer): the boot retention check runs in the integration tier\n\nIt forces a collection and waits for the next task to end the job that\nholds a WeakRef's target, which the unit tier refuses as a clock.\n\nTicket: brandon-stored-state-qm7o.dhc\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "e07d34d562978221361952f23e16969981a7751b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-07T19:03:34Z",
+          "message": "chore(release): set `package.json` to 1.257.1\n\n## [1.257.1](https://github.com/promptctl/cc-candybar/compare/v1.257.0...v1.257.1) (2026-12-07)\n\n### Bug Fixes\n\n* **renderer:** a built renderer lets go of its boot ([#1041](https://github.com/promptctl/cc-candybar/issues/1041)) ([146f281](https://github.com/promptctl/cc-candybar/commit/146f28177f98f60ca304b68cc7376e733f07b52e))\n"
         }
       ]
     },
