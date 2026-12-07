@@ -612,7 +612,7 @@ const CHECKS = [
   // Spelled differently in the launcher or the native client, a session
   // started with the attach command would read as a stock one.
   {
-    label: "attached pid env var, as the native client reads it",
+    label: "attached pid env var",
     ts: memberSet(
       TS_ATTACH_LAUNCHER,
       /export const ATTACHED_PID_VARIABLE = "[A-Z_]+";/,
@@ -621,14 +621,6 @@ const CHECKS = [
     rust: memberSet(
       RS_MAIN,
       /const ATTACHED_PID_VARIABLE: &str = "[A-Z_]+";/,
-      /"([A-Z_]+)"/g,
-    ),
-  },
-  {
-    label: "attached pid env var, as the attach launcher sets it",
-    ts: memberSet(
-      TS_ATTACH_LAUNCHER,
-      /export const ATTACHED_PID_VARIABLE = "[A-Z_]+";/,
       /"([A-Z_]+)"/g,
     ),
     launcher: memberSet(
@@ -885,31 +877,33 @@ const MIRRORS = {
 };
 const failures = [];
 for (const row of CHECKS) {
-  const key = Object.keys(MIRRORS).find((k) => k in row);
+  // [LAW:dataflow-not-control-flow] Every mirror a row names is compared with
+  // its TS value, so a constant spelled in three runtimes is one row.
+  const keys = Object.keys(MIRRORS).filter((k) => k in row);
   // [LAW:no-silent-failure] A row naming no mirror is a mistake in this file,
-  // said by its label, not a TypeError from calling what it lacks.
-  if (key === undefined) {
+  // said by its label, not a row that checks nothing.
+  if (keys.length === 0) {
     throw new Error(
       `check-protocol: row "${row.label}" names no mirror (one of ${Object.keys(MIRRORS).join(", ")})`,
     );
   }
-  const [mirrorName, mirror] = [MIRRORS[key], row[key]];
   const tsValue = row.ts();
-  const mirrorValue = mirror();
-  if (tsValue === null || mirrorValue === null) {
-    const missing = [
-      tsValue === null && "TS",
-      mirrorValue === null && mirrorName,
-    ]
-      .filter(Boolean)
-      .join(" and ");
-    failures.push(`${row.label}: anchor not found in ${missing} source`);
-    continue;
-  }
-  if (tsValue !== mirrorValue) {
-    failures.push(
-      `${row.label}: TS=${tsValue} vs ${mirrorName}=${mirrorValue}`,
-    );
+  for (const key of keys) {
+    const mirrorName = MIRRORS[key];
+    const mirrorValue = row[key]();
+    if (tsValue === null || mirrorValue === null) {
+      const missing = [
+        tsValue === null && "TS",
+        mirrorValue === null && mirrorName,
+      ]
+        .filter(Boolean)
+        .join(" and ");
+      failures.push(`${row.label}: anchor not found in ${missing} source`);
+    } else if (tsValue !== mirrorValue) {
+      failures.push(
+        `${row.label}: TS=${tsValue} vs ${mirrorName}=${mirrorValue}`,
+      );
+    }
   }
 }
 

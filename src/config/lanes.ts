@@ -123,20 +123,27 @@ export const RENDERER_SETTING = "renderer";
 export const RENDERER_GLYPH = "📺";
 
 // [LAW:types-are-the-program] The renderer whose frames each lane carries. For
-// each lane the type admits only a renderer the table above draws through it,
-// and it requires every lane, so a lane no renderer draws through fails to
-// compile, as does one handed another lane's renderer.
+// each lane the type admits only the one renderer the table above draws
+// through it, and it requires every lane, so a lane that no renderer, or two,
+// draws through fails to compile, as does one handed another lane's renderer.
 type DrawsThrough<L extends Lane | null> = {
   [R in Renderer]: (typeof RENDERERS)[R]["lane"] extends L ? R : never;
 }[Renderer];
-const LANE_RENDERERS: { readonly [L in Lane]: DrawsThrough<L> } = {
+type IsUnion<T, All = T> = T extends unknown
+  ? [All] extends [T]
+    ? false
+    : true
+  : never;
+type OnlyDrawsThrough<L extends Lane | null> =
+  true extends IsUnion<DrawsThrough<L>> ? never : DrawsThrough<L>;
+const LANE_RENDERERS: { readonly [L in Lane]: OnlyDrawsThrough<L> } = {
   statusline: "juiced",
   pane: "tmux",
   window: "web",
 };
 export const rendererOf = (lane: Lane): Renderer => LANE_RENDERERS[lane];
 // The renderer that draws through no lane: Claude Code polling its statusline.
-const LANELESS: DrawsThrough<null> = "native";
+const LANELESS: OnlyDrawsThrough<null> = "native";
 
 // The renderer a session's declared lane is: the one that names it.
 export const declaredRenderer = ({ lane }: DeclaredLane): Renderer =>

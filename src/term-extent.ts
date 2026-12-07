@@ -12,8 +12,7 @@
 import { positiveU32 } from "./utils/positive-u32";
 
 // [LAW:one-source-of-truth] The env value is read as the Rust client reads it
-// (positiveU32). Both suites pin the same table
-// (test/contract/unit/term-extent.test.ts, rust-client/src/main.rs).
+// (positiveU32).
 export function detectTermExtent(
   envValue: string | undefined,
   ttyExtent: number | undefined,

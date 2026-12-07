@@ -1221,6 +1221,9 @@ function statuslineOf(
 
   const effective = view.source.effective();
   const defaultAfterReset = state.rendererAfterReset.get(effective.preset);
+  // [LAW:no-silent-failure] The reset defaults hold one entry for each preset
+  // the config resolves, so a missing one is a broken load, said as one
+  // rather than drawn as some renderer.
   if (defaultAfterReset === undefined)
     throw new Error(
       `No renderer reset default for resolved preset '${effective.preset}'`,
