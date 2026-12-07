@@ -4,15 +4,22 @@
     {
       "version": "pr-1046",
       "ref": "refs/pull/1046/merge",
-      "sha": "809a7cf76dbfe6a3a2705d9fe276d4a4c67c253e",
-      "timestamp": "2026-12-07T23:04:17.268Z",
+      "sha": "fd0d591be29d28aceb783fd19d6871fe64a1be1e",
+      "timestamp": "2026-12-07T23:09:46.092Z",
       "commits": [
         {
-          "sha": "809a7cf76dbfe6a3a2705d9fe276d4a4c67c253e",
+          "sha": "fd0d591be29d28aceb783fd19d6871fe64a1be1e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:03:04Z",
-          "message": "Merge 78b08d65dae85a6218acf177e33a309e3a5d8561 into 67c206b78e5667721cbc35181fb5091c21fb7750\n"
+          "timestamp": "2026-12-07T23:08:30Z",
+          "message": "Merge 53d4a36b7500484d85fccbda6fbeb914cadaf9eb into 67c206b78e5667721cbc35181fb5091c21fb7750\n"
+        },
+        {
+          "sha": "53d4a36b7500484d85fccbda6fbeb914cadaf9eb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:08:14-07:00",
+          "message": "refactor: a rule's result returns its miss report as data\n\nThe decider returns the member with its warning, so the settle reads the report from the value instead of a callback writing a local the type narrows to null.\n"
         },
         {
           "sha": "78b08d65dae85a6218acf177e33a309e3a5d8561",

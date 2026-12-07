@@ -57489,11 +57489,12 @@ function resolveSelection(stagedName2, sessionPick, globalsValue, { floor: floor
     named3
   );
 }
-function decideRuleResult(domain2, name, where, onUnresolvable) {
+function decideRuleResult(domain2, name, where) {
   const named3 = domain2.named(name);
-  if (named3 !== null) return named3;
-  onUnresolvable(ruleFloorMessage(where, domain2, domain2.miss(name)));
-  return domain2.floor;
+  return named3 !== null ? { decided: named3, warning: null } : {
+    decided: domain2.floor,
+    warning: ruleFloorMessage(where, domain2, domain2.miss(name))
+  };
 }
 function ruleFloorMessage(where, domain2, why) {
   return `${where} rendered "${domain2.floor.name}": ${why}`;
@@ -93371,13 +93372,11 @@ var sameSlot = (a, b) => a.kind === "per-draw" ? b.kind === "per-draw" && a.rule
 var sameSettled = (a, b) => a.decided.name === b.decided.name && a.decided.value === b.decided.value && a.warning === b.warning && a.waited?.variable === b.waited?.variable && a.waited?.why === b.waited?.why;
 function settleRule(domain2, where, outcome, worn) {
   switch (outcome.kind) {
-    case "named": {
-      let warning = null;
-      const decided = decideRuleResult(domain2, outcome.name, where, (m) => {
-        warning = m;
-      });
-      return { decided, warning, waited: null };
-    }
+    case "named":
+      return {
+        ...decideRuleResult(domain2, outcome.name, where),
+        waited: null
+      };
     case "pending":
       return {
         ...worn,
