@@ -59223,27 +59223,31 @@ var LANE_NAMES = Object.keys(LANES);
 var ATTACHED = "Claude Code started with the attach command printed by cc-candybar --help";
 var IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
 var NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ end }}`;
+var SLASH_UNAVAILABLE = "slash.unavailable";
 var RENDERERS = {
   native: {
     lane: null,
     label: "native statusline",
     about: "Claude Code polls the bar and draws it in its statusline",
     needs: "",
-    unavailable: ""
+    unavailable: { kind: "template", template: "" }
   },
   juiced: {
     lane: "statusline",
     label: "juiced statusline",
     about: "animates the statusline itself, through the attach launcher shipped with cc-candybar",
     needs: ATTACHED,
-    unavailable: `{{ if not .displays.attached }}needs ${ATTACHED}{{ end }}`
+    unavailable: {
+      kind: "template",
+      template: `{{ if not .displays.attached }}needs ${ATTACHED}{{ end }}`
+    }
   },
   tmux: {
     lane: "pane",
     label: "tmux pane",
     about: "animates the bar in a tmux pane split under this session's pane",
     needs: IN_A_TMUX_PANE,
-    unavailable: NEEDS_TMUX
+    unavailable: { kind: "template", template: NEEDS_TMUX }
   },
   web: {
     lane: "window",
@@ -59251,7 +59255,10 @@ var RENDERERS = {
     about: "animates the bar in a window over this session's statusline, which Claude Code still draws beneath it",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
-    unavailable: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`
+    unavailable: {
+      kind: "template",
+      template: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`
+    }
   }
 };
 var RENDERER_NAMES = Object.keys(RENDERERS);
@@ -59316,8 +59323,14 @@ var verbatimSelection = (spec) => ({
 var control = (label2, place, {
   line = 0,
   previews = [],
-  shown = "true"
-} = {}) => ({ label: label2, place, line, previews, shown });
+  unavailable: unavailable2
+} = {}) => ({
+  label: label2,
+  place,
+  line,
+  previews,
+  ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+});
 var enumValues = (members, optionDomain, { labelOf, library } = {}) => {
   const parse3 = (raw) => members.find((member2) => member2 === raw) ?? null;
   const member = (raw) => {
@@ -59618,14 +59631,17 @@ var GLOBAL_FIELDS = {
       }
     }
   ),
-  // Where the WebKit window sits over the session's terminal: offered only
+  // Where the WebKit window sits over the session's terminal: it acts only
   // while the session's renderer is that window.
   windowPlacement: enumSetting(
     WINDOW_PLACEMENTS,
     DEFAULT_WINDOW_PLACEMENT,
     control("window placement", "look", {
       line: 3,
-      shown: `eq .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))}`
+      unavailable: {
+        kind: "template",
+        template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`
+      }
     })
   ),
   // The color depth rich-js downsamples output to (the legacy
@@ -59792,7 +59808,7 @@ function confirms(key, disarm, fires) {
   const link = (i, held) => i === gates.length ? `"${nameOf4(held)}"` : `(ternary ${link(i + 1, held | 1 << i)} ${link(i + 1, held)} (${gates[i]}))`;
   return { link: link(0, 0), actions };
 }
-function confirmStep(key, labels, fires) {
+function confirmStep(key, labels, fires, unavailable2) {
   const stateKey = `${key}${CONFIRM_KEY_SUFFIX}`;
   const arm3 = `${key}.arm`;
   const disarm = `${key}.disarm`;
@@ -59803,7 +59819,11 @@ function confirmStep(key, labels, fires) {
     // value, read back here.
     template: `{{ if ${armed} }}{{ action ${confirm.link} "${labels.confirm}" }} {{ action "${disarm}" "\u2715" }}{{ else }}{{ action "${arm3}" "${labels.arm}" }}{{ end }}`,
     actions: {
-      [arm3]: { set: stateKey, to: ARMED },
+      [arm3]: {
+        set: stateKey,
+        to: ARMED,
+        ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+      },
       [disarm]: { set: stateKey, to: DISARMED },
       ...confirm.actions
     },
@@ -60845,6 +60865,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "turnOpen",
   "turns",
   "type",
+  "unavailable",
   "underline",
   "underlineColor",
   "undo",
@@ -61564,24 +61585,39 @@ var C325 = /* @__PURE__ */ new Set([
   "beneath"
 ]);
 var C326 = /* @__PURE__ */ new Set(["file", "entry"]);
-var C327 = /* @__PURE__ */ new Set(["set", "to", "on"]);
-var C328 = /* @__PURE__ */ new Set(["set", "from", "on"]);
-var C329 = /* @__PURE__ */ new Set(["set", "min", "max", "by", "on"]);
-var C330 = /* @__PURE__ */ new Set(["set", "int", "on"]);
-var C331 = /* @__PURE__ */ new Set(["set", "toggleMember", "on"]);
-var C332 = /* @__PURE__ */ new Set(["set", "cycle", "on"]);
-var C333 = /* @__PURE__ */ new Set(["persist", "to", "layer", "on"]);
-var C334 = /* @__PURE__ */ new Set(["persist", "from", "layer", "on"]);
-var C335 = /* @__PURE__ */ new Set(["persist", "min", "max", "by", "layer", "on"]);
-var C336 = /* @__PURE__ */ new Set(["persist", "cycle", "layer", "on"]);
-var C337 = /* @__PURE__ */ new Set(["persist", "removeSegment", "layer", "on"]);
+var C327 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable"]);
+var C328 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable"]);
+var C329 = /* @__PURE__ */ new Set(["set", "min", "max", "by", "on", "unavailable"]);
+var C330 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable"]);
+var C331 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable"]);
+var C332 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable"]);
+var C333 = /* @__PURE__ */ new Set(["persist", "to", "layer", "on", "unavailable"]);
+var C334 = /* @__PURE__ */ new Set(["persist", "from", "layer", "on", "unavailable"]);
+var C335 = /* @__PURE__ */ new Set([
+  "persist",
+  "min",
+  "max",
+  "by",
+  "layer",
+  "on",
+  "unavailable"
+]);
+var C336 = /* @__PURE__ */ new Set(["persist", "cycle", "layer", "on", "unavailable"]);
+var C337 = /* @__PURE__ */ new Set([
+  "persist",
+  "removeSegment",
+  "layer",
+  "on",
+  "unavailable"
+]);
 var C338 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegment",
   "anchor",
   "relation",
   "layer",
-  "on"
+  "on",
+  "unavailable"
 ]);
 var C339 = /* @__PURE__ */ new Set([
   "persist",
@@ -61589,25 +61625,26 @@ var C339 = /* @__PURE__ */ new Set([
   "anchor",
   "relation",
   "layer",
-  "on"
+  "on",
+  "unavailable"
 ]);
-var C340 = /* @__PURE__ */ new Set(["copy", "on"]);
-var C341 = /* @__PURE__ */ new Set(["open", "on"]);
-var C342 = /* @__PURE__ */ new Set(["reset", "layer", "on"]);
-var C343 = /* @__PURE__ */ new Set(["undo", "on"]);
-var C344 = /* @__PURE__ */ new Set(["redo", "on"]);
-var C345 = /* @__PURE__ */ new Set(["back", "on"]);
-var C346 = /* @__PURE__ */ new Set(["rewind", "on"]);
-var C347 = /* @__PURE__ */ new Set(["save", "layer", "on"]);
+var C340 = /* @__PURE__ */ new Set(["copy", "on", "unavailable"]);
+var C341 = /* @__PURE__ */ new Set(["open", "on", "unavailable"]);
+var C342 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable"]);
+var C343 = /* @__PURE__ */ new Set(["undo", "on", "unavailable"]);
+var C344 = /* @__PURE__ */ new Set(["redo", "on", "unavailable"]);
+var C345 = /* @__PURE__ */ new Set(["back", "on", "unavailable"]);
+var C346 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable"]);
+var C347 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable"]);
 var C348 = oneOf2("user", "project", "local", "ask");
-var C349 = /* @__PURE__ */ new Set(["preset", "layer", "on"]);
+var C349 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable"]);
 var C350 = literal("save");
-var C351 = /* @__PURE__ */ new Set(["preset", "name", "layer", "on"]);
+var C351 = /* @__PURE__ */ new Set(["preset", "name", "layer", "on", "unavailable"]);
 var C352 = literal("delete");
-var C353 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on"]);
-var C354 = /* @__PURE__ */ new Set(["slash", "on"]);
-var C355 = /* @__PURE__ */ new Set(["run", "env", "refreshes", "cwd", "on"]);
-var C356 = /* @__PURE__ */ new Set(["do", "on"]);
+var C353 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable"]);
+var C354 = /* @__PURE__ */ new Set(["slash", "on", "unavailable"]);
+var C355 = /* @__PURE__ */ new Set(["run", "env", "refreshes", "cwd", "on", "unavailable"]);
+var C356 = /* @__PURE__ */ new Set(["do", "on", "unavailable"]);
 var C357 = /* @__PURE__ */ new Set([
   "hueShift",
   "chromaScale",
@@ -64614,7 +64651,8 @@ function read_readonly_set_string_readonly_to_string_G(v) {
   return {
     set: field(o, "set", string),
     to: field(o, "to", string),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_OptionDomain(v) {
@@ -64629,7 +64667,8 @@ function read_readonly_set_string_readonly_from_Option(v) {
   return {
     set: field(o, "set", string),
     from: field(o, "from", read_OptionDomain),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_set_string_readonly_min_number_(v) {
@@ -64639,7 +64678,8 @@ function read_readonly_set_string_readonly_min_number_(v) {
     min: field(o, "min", number),
     max: field(o, "max", number),
     by: field(o, "by", number),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v) {
@@ -64647,7 +64687,8 @@ function read_readonly_set_string_readonly_int_true_Ge(v) {
   return {
     set: field(o, "set", string),
     int: field(o, "int", C283),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v) {
@@ -64655,7 +64696,8 @@ function read_readonly_set_string_readonly_toggleMembe(v) {
   return {
     set: field(o, "set", string),
     toggleMember: field(o, "toggleMember", C283),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v) {
@@ -64663,7 +64705,8 @@ function read_readonly_set_string_readonly_cycle_reado(v) {
   return {
     set: field(o, "set", string),
     cycle: field(o, "cycle", read_readonly_string),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v) {
@@ -64672,7 +64715,8 @@ function read_readonly_persist_string_readonly_to_stri(v) {
     persist: field(o, "persist", string),
     to: field(o, "to", string),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v) {
@@ -64681,7 +64725,8 @@ function read_readonly_persist_string_readonly_from_Op(v) {
     persist: field(o, "persist", string),
     from: field(o, "from", read_OptionDomain),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_min_num(v) {
@@ -64692,7 +64737,8 @@ function read_readonly_persist_string_readonly_min_num(v) {
     max: field(o, "max", number),
     by: field(o, "by", number),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v) {
@@ -64701,7 +64747,8 @@ function read_readonly_persist_string_readonly_cycle_r(v) {
     persist: field(o, "persist", string),
     cycle: field(o, "cycle", read_readonly_string),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_removeS(v) {
@@ -64710,7 +64757,8 @@ function read_readonly_persist_string_readonly_removeS(v) {
     persist: field(o, "persist", string),
     removeSegment: field(o, "removeSegment", string),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_insertS(v) {
@@ -64721,7 +64769,8 @@ function read_readonly_persist_string_readonly_insertS(v) {
     anchor: field(o, "anchor", string),
     relation: field(o, "relation", C143),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v) {
@@ -64732,57 +64781,65 @@ function read_readonly_persist_string_readonly_insertS_2(v) {
     anchor: field(o, "anchor", string),
     relation: field(o, "relation", C143),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
-function read_readonly_copy_string_Gestures(v) {
+function read_readonly_copy_string_Gestures_Availabili(v) {
   const o = closedFields(v, C340);
   return {
     copy: field(o, "copy", string),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
-function read_readonly_open_string_Gestures(v) {
+function read_readonly_open_string_Gestures_Availabili(v) {
   const o = closedFields(v, C341);
   return {
     open: field(o, "open", string),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
-function read_readonly_reset_string_Writes_Gestures(v) {
+function read_readonly_reset_string_Writes_Gestures_Av(v) {
   const o = closedFields(v, C342);
   return {
     reset: field(o, "reset", string),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
-function read_readonly_undo_true_Gestures(v) {
+function read_readonly_undo_true_Gestures_Availability(v) {
   const o = closedFields(v, C343);
   return {
     undo: field(o, "undo", C283),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
-function read_readonly_redo_true_Gestures(v) {
+function read_readonly_redo_true_Gestures_Availability(v) {
   const o = closedFields(v, C344);
   return {
     redo: field(o, "redo", C283),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
-function read_readonly_back_true_Gestures(v) {
+function read_readonly_back_true_Gestures_Availability(v) {
   const o = closedFields(v, C345);
   return {
     back: field(o, "back", C283),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
-function read_readonly_rewind_true_Gestures(v) {
+function read_readonly_rewind_true_Gestures_Availabili(v) {
   const o = closedFields(v, C346);
   return {
     rewind: field(o, "rewind", C283),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v) {
@@ -64790,15 +64847,17 @@ function read_readonly_save_true_readonly_layer_LayerC(v) {
   return {
     save: field(o, "save", C283),
     ...optional(o, "layer", C348),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
-function read_readonly_preset_save_Writes_Gestures(v) {
+function read_readonly_preset_save_Writes_Gestures_Ava(v) {
   const o = closedFields(v, C349);
   return {
     preset: field(o, "preset", C350),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v) {
@@ -64807,7 +64866,8 @@ function read_readonly_preset_delete_readonly_name_str(v) {
     preset: field(o, "preset", C352),
     name: field(o, "name", string),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v) {
@@ -64815,35 +64875,39 @@ function read_readonly_themeDefault_save_Writes_Gestur(v) {
   return {
     themeDefault: field(o, "themeDefault", C350),
     ...optional(o, "layer", C10),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
-function read_readonly_slash_SlashLine_Gestures(v) {
+function read_readonly_slash_SlashLine_Gestures_Availa(v) {
   const o = closedFields(v, C354);
   return {
     slash: field(o, "slash", read_SlashLine),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_string_string(v) {
   const t2 = items(v, 1, null);
   return tupleOf(item(t2, 0, string), ...itemsFrom(t2, 1, string));
 }
-function read_RunAction_Gestures(v) {
+function read_RunAction_Gestures_Availability(v) {
   const o = closedFields(v, C355);
   return {
     run: field(o, "run", read_readonly_string_string),
     env: field(o, "env", read_Readonly_Record_string_string),
     refreshes: field(o, "refreshes", read_readonly_string),
     cwd: field(o, "cwd", read_string_null),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v) {
   const o = closedFields(v, C356);
   return {
     do: field(o, "do", read_readonly_string_string),
-    ...optional(o, "on", read_Readonly_Record_string_string)
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
   };
 }
 function read_ActionDecl(v) {
@@ -64861,19 +64925,19 @@ function read_ActionDecl(v) {
     read_readonly_persist_string_readonly_removeS,
     read_readonly_persist_string_readonly_insertS,
     read_readonly_persist_string_readonly_insertS_2,
-    read_readonly_copy_string_Gestures,
-    read_readonly_open_string_Gestures,
-    read_readonly_reset_string_Writes_Gestures,
-    read_readonly_undo_true_Gestures,
-    read_readonly_redo_true_Gestures,
-    read_readonly_back_true_Gestures,
-    read_readonly_rewind_true_Gestures,
+    read_readonly_copy_string_Gestures_Availabili,
+    read_readonly_open_string_Gestures_Availabili,
+    read_readonly_reset_string_Writes_Gestures_Av,
+    read_readonly_undo_true_Gestures_Availability,
+    read_readonly_redo_true_Gestures_Availability,
+    read_readonly_back_true_Gestures_Availability,
+    read_readonly_rewind_true_Gestures_Availabili,
     read_readonly_save_true_readonly_layer_LayerC,
-    read_readonly_preset_save_Writes_Gestures,
+    read_readonly_preset_save_Writes_Gestures_Ava,
     read_readonly_preset_delete_readonly_name_str,
     read_readonly_themeDefault_save_Writes_Gestur,
-    read_readonly_slash_SlashLine_Gestures,
-    read_RunAction_Gestures,
+    read_readonly_slash_SlashLine_Gestures_Availa,
+    read_RunAction_Gestures_Availability,
     read_readonly_do_readonly_string_string_Gestu
   )(v);
 }
@@ -66027,6 +66091,25 @@ function parseStep(raw) {
     problem: `a step is a whole number of options or "${RANDOM}", got ${JSON.stringify(raw)}`
   };
 }
+var spellUnavailable = (members) => JSON.stringify(members);
+function parseUnavailable(raw, options) {
+  const problem = (why) => ({
+    ok: false,
+    problem: `the unavailable members are ${why}, got ${JSON.stringify(raw)}`
+  });
+  let parsed2;
+  try {
+    parsed2 = JSON.parse(raw);
+  } catch {
+    return problem("a JSON list of names");
+  }
+  if (!Array.isArray(parsed2) || !parsed2.every((m) => typeof m === "string"))
+    return problem("a JSON list of names");
+  return parsed2.every((m) => options.includes(m)) ? { ok: true, members: parsed2 } : problem(`members of the ring (${options.join(", ")})`);
+}
+var availableRing = (options, unavailable2, centre) => options.filter(
+  (option) => option === centre || !unavailable2.includes(option)
+);
 var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
 function ringAround(options, current) {
   const count = options.length;
@@ -72423,11 +72506,12 @@ function controlDomainOf(domain2) {
 function settingControl(decl, key, readVar2, name, listKey, projections) {
   const label2 = escapeTemplateLiteral(decl.label);
   const { domain: domain2 } = decl;
+  const writes2 = (action2) => decl.unavailable === void 0 ? action2 : { ...action2, unavailable: decl.unavailable };
   if (domain2 === "bool") {
     return {
       kind: "inline",
       template: `{{ action "${name}" "\u2611 ${label2}" "\u2610 ${label2}" }}`,
-      actions: { [name]: { set: key, cycle: [...BOOLEAN_MEMBERS] } },
+      actions: { [name]: writes2({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
       variables: {}
     };
   }
@@ -72441,11 +72525,11 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
     const open2 = menuActionName(listKey, name);
     const actions = {
       [open2]: disclosureCycleAction(listKey, name),
-      [name]: { set: key, toggleMember: true }
+      [name]: writes2({ set: key, toggleMember: true })
     };
     const box = (value, label3) => {
       const pick2 = `${name}.${value}`;
-      actions[pick2] = { set: key, to: value };
+      actions[pick2] = writes2({ set: key, to: value });
       return `{{ action "${pick2}" $checks.${label3} }}`;
     };
     const fixed2 = [
@@ -72467,26 +72551,31 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
     };
   }
   if ("from" in domain2) {
-    return optionPicker(key, name, listKey, domain2.from, (n) => ({
-      template: `{{ carousel "${n.apply}" "${n.open}" "${label2}" }}`,
-      rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`]
-    }));
+    return optionPicker(
+      writes2({ set: key, from: domain2.from }),
+      name,
+      listKey,
+      (n) => ({
+        template: `{{ carousel "${n.apply}" "${n.open}" "${label2}" }}`,
+        rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`]
+      })
+    );
   }
   if ("themes" in domain2) {
-    return optionPicker(key, name, listKey, domain2.themes, (n) => ({
-      template: `{{ action "${n.open}" "${label2}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
-      rows: [
-        `{{ swatches "${n.apply}" "${n.page}" }}`,
-        `{{ themePreview "${n.apply}" }}`
-      ]
-    }));
+    return optionPicker(
+      writes2({ set: key, from: domain2.themes }),
+      name,
+      listKey,
+      (n) => ({
+        template: `{{ action "${n.open}" "${label2}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
+        rows: [
+          `{{ swatches "${n.apply}" "${n.page}" }}`,
+          `{{ themePreview "${n.apply}" }}`
+        ]
+      })
+    );
   }
-  const step4 = (by) => ({
-    set: key,
-    min: domain2.min,
-    max: domain2.max,
-    by
-  });
+  const step4 = (by) => writes2({ set: key, min: domain2.min, max: domain2.max, by });
   return {
     kind: "inline",
     template: `{{ action "${name}.down" "\u25C0" }} {{ "${label2}" }} {{ .${readVar2} }} {{ action "${name}.up" "\u25B6" }}`,
@@ -72497,7 +72586,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
     variables: {}
   };
 }
-function optionPicker(key, name, listKey, from, face) {
+function optionPicker(apply5, name, listKey, face) {
   const ref = { variable: listKey, key: listKey, member: name };
   const toggle = menuActionName(listKey, name);
   const open2 = `${name}.open`;
@@ -72508,7 +72597,7 @@ function optionPicker(key, name, listKey, from, face) {
     kind: "picker",
     template,
     actions: {
-      [name]: { set: key, from },
+      [name]: apply5,
       [toggle]: disclosureCycleAction(listKey, name),
       [page2]: { set: page2, int: true },
       [currentPage]: { set: page2, to: PAGE_HOLDING_CURRENT },
@@ -74090,8 +74179,16 @@ var PAYLOAD_INPUTS = {
   },
   // The tmux pane this session's Claude Code runs in, as its client reported
   // it; "" outside tmux (and for a client too old to say). It is the pane a
-  // `slash` click types into, so IN_TMUX below is the gate for one.
+  // `slash` click types into.
   "tmux.pane": { kind: "input", path: "tmux.pane", default: "" },
+  // Why a slash click cannot type here, derived from the pane above. Declared
+  // beside the inputs because every config's slash actions read it, and the
+  // merge's last word means no layer can make a slash button look clickable
+  // where its verb would refuse it.
+  [SLASH_UNAVAILABLE]: {
+    kind: "template",
+    template: NEEDS_TMUX
+  },
   // What can draw this session's bar: whether the attach launcher follows its
   // statusline, by the session's hints, and why its window cannot draw it, ""
   // while it can or none is asked for (WorldState.displays).
@@ -80490,9 +80587,10 @@ function templateReads(template, helpers) {
   }
   return reads;
 }
-var BINDING_KEYWORD_RE = /(?<![.$])\b(action|picker|menu|carousel|swatches|swatch|themePreview|memberChecks)\s+$/;
+var BINDING_KEYWORD_RE = /(?<![.$])\b(action|unavailable|picker|menu|carousel|swatches|swatch|themePreview|memberChecks)\s+$/;
 var NAME_ARGS = {
   action: 1,
+  unavailable: 1,
   picker: 2,
   menu: 1,
   carousel: 2,
@@ -80510,7 +80608,7 @@ function* actionBindings(code) {
     const kw = BINDING_KEYWORD_RE.exec(between);
     if (kw !== null) {
       pending2 = NAME_ARGS[kw[1]];
-      site = kw[1] === "action" || kw[1] === "memberChecks" ? "action" : "options";
+      site = kw[1] === "action" || kw[1] === "unavailable" || kw[1] === "memberChecks" ? "action" : "options";
     } else if (between.trim() !== "") {
       pending2 = 0;
     }
@@ -80715,13 +80813,15 @@ function commandTray(prefix2) {
   const clear = confirmStep(
     `${prefix2}clear`,
     { arm: CLEAR, confirm: `${CLEAR} \u2713 confirm` },
-    [{ action: typeClear, when: "true" }]
+    [{ action: typeClear, when: "true" }],
+    SLASH_UNAVAILABLE
   );
   return {
     template: COMMANDS.map(
       (line) => `{{ action "${commandAction(line)}" "${line}" }} `
-    ).join("") + clear.template,
-    when: `{{ ${IN_TMUX} }}`,
+    ).join("") + clear.template + // Every button types through the one verb, so the verb's need is the
+    // tray's.
+    `{{ with .${SLASH_UNAVAILABLE} }} {{ . }}{{ end }}`,
     actions: {
       ...Object.fromEntries(
         COMMANDS.map((line) => [
@@ -80761,8 +80861,9 @@ function autoCompactControls(window2, contextWindow) {
 
 // src/config/autocompact-control.ts
 function autocompactControl(prefix2, formatCount) {
+  const controls = `{{ if gt .autocompact.lower 0 }} {{ action (printf "${prefix2}%d" .autocompact.lower) "\u2212" }}{{ end }}{{ if gt .autocompact.higher 0 }} {{ action (printf "${prefix2}%d" .autocompact.higher) "+" }}{{ end }}{{ if gt .autocompact.window 0 }} {{ action "${prefix2}auto" "\u21BA" }}{{ end }}`;
   return {
-    template: `{{ if ne .autocompact.error "" }}\u21F2 \u26A0 {{ .autocompact.error }}{{ else }}\u21F2 {{ if eq .autocompact.window 0 }}auto{{ else }}${formatCount(".autocompact.applied")}{{ end }}{{ if ${IN_TMUX} }}{{ if gt .autocompact.lower 0 }} {{ action (printf "${prefix2}%d" .autocompact.lower) "\u2212" }}{{ end }}{{ if gt .autocompact.higher 0 }} {{ action (printf "${prefix2}%d" .autocompact.higher) "+" }}{{ end }}{{ if gt .autocompact.window 0 }} {{ action "${prefix2}auto" "\u21BA" }}{{ end }}{{ end }}{{ end }}`,
+    template: (after) => `{{ if ne .autocompact.error "" }}\u21F2 \u26A0 {{ .autocompact.error }}{{ else }}\u21F2 {{ if eq .autocompact.window 0 }}auto{{ else }}${formatCount(".autocompact.applied")}{{ end }}` + after(controls, `.${SLASH_UNAVAILABLE}`) + "{{ end }}",
     // [LAW:no-silent-failure] An unreadable settings file paints `error`.
     bg: '{{ if ne .autocompact.error "" }}{{ color "error" }}{{ else }}{{ tint }}{{ end }}',
     when: '{{ or (ge .autocompact.window 0) (ne .autocompact.error "") }}',
@@ -81101,7 +81202,9 @@ var PREVIEWS = {
 var controlRow = (name, row) => `${SETTINGS_NS}list.${name}.${row}`;
 var controlResettable = (name) => `${SETTINGS_NS}resettable.${name}`;
 var DRIFT_MARK = " \u2022";
-var anyResettable = (controls) => controls.length === 0 ? "false" : `(or ${controls.map((c) => `(and (${c.shown}) .${controlResettable(c.name)})`).join(" ")})`;
+var controlUnavailable = (name) => `${SETTINGS_NS}unavailable.control.${name}`;
+var availableWhen = (c) => c.unavailable === void 0 ? "true" : `(eq .${controlUnavailable(c.name)} "")`;
+var anyResettable = (controls) => controls.length === 0 ? "false" : `(or ${controls.map((c) => `(and ${availableWhen(c)} .${controlResettable(c.name)})`).join(" ")})`;
 var HELP_ARTIFACTS = {
   variables: {},
   actions: {},
@@ -81167,7 +81270,8 @@ var menuControl = (name) => {
     control: settingControl(
       {
         label: row.label,
-        domain: settingControlDomain(row.configKey)
+        domain: settingControlDomain(row.configKey),
+        ...row.unavailable === void 0 ? {} : { unavailable: controlUnavailable(name) }
       },
       row.sessionKey,
       row.effectiveVar,
@@ -81193,7 +81297,7 @@ var nodesForControl = (name) => {
     ...c.submenus.map(
       (s) => disclosureNode(submenuSeg(s), submenuRef(s), placeBody(s), "drop")
     )
-  ].map((node) => ({ ...node, when: `{{ ${c.shown} }}` }));
+  ];
 };
 var SETTINGS_WRITTEN_KEYS = new Set(
   CONTROLS.flatMap((c) => [c.sessionKey, c.configKey])
@@ -81201,7 +81305,10 @@ var SETTINGS_WRITTEN_KEYS = new Set(
 var RESET_ALL = confirmStep(
   RESET_ALL_SEG,
   { arm: "\u27F2", confirm: "\u27F2 reset all?" },
-  CONTROLS.map((c) => ({ action: controlReset(c.name), when: c.shown }))
+  CONTROLS.map((c) => ({
+    action: controlReset(c.name),
+    when: availableWhen(c)
+  }))
 );
 var SAVE_COUNTS = ["unsaved", "history.undo", "history.redo"];
 var saveCountVar = (count) => `${SETTINGS_NS}${count}`;
@@ -81487,9 +81594,13 @@ function settingsArtifacts(doorGlyph) {
         when: CLICK_MODE_WHEN
       },
       [TOOLBAR_SEG]: { template: TOOLBAR.template },
-      [COMMANDS_SEG]: { template: COMMANDS2.template, when: COMMANDS2.when },
+      [COMMANDS_SEG]: { template: COMMANDS2.template },
       [AUTOCOMPACT_SEG]: {
-        template: AUTOCOMPACT.template,
+        // A menu's entries never vanish: where the controls cannot type they
+        // are drawn without links, and the cell says why.
+        template: AUTOCOMPACT.template(
+          (controls, why) => `${controls}{{ with ${why} }} {{ . }}{{ end }}`
+        ),
         bg: AUTOCOMPACT.bg,
         when: AUTOCOMPACT.when
       },
@@ -81513,10 +81624,7 @@ function settingsArtifacts(doorGlyph) {
     }
   };
   for (const name of RENDERER_NAMES)
-    artifacts.variables[rendererUnavailableVar(name)] = {
-      kind: "template",
-      template: RENDERERS[name].unavailable
-    };
+    artifacts.variables[rendererUnavailableVar(name)] = RENDERERS[name].unavailable;
   artifacts.variables[THEME_DEFAULT_DIFFERS] = {
     kind: "input",
     path: "themeDefault.differs",
@@ -81576,9 +81684,12 @@ function settingsArtifacts(doorGlyph) {
 }
 function declareSettingControls(artifacts) {
   for (const c of CONTROLS) {
+    const why = c.unavailable === void 0 ? {} : { unavailable: controlUnavailable(c.name) };
+    if (c.unavailable !== void 0)
+      artifacts.variables[controlUnavailable(c.name)] = c.unavailable;
     Object.assign(artifacts.actions, c.control.actions);
     const reset = controlReset(c.name);
-    artifacts.actions[reset] = { reset: c.configKey };
+    artifacts.actions[reset] = { reset: c.configKey, ...why };
     artifacts.variables[controlResettable(c.name)] = {
       kind: "input",
       path: `resettable.${c.name}`,
@@ -81587,9 +81698,10 @@ function declareSettingControls(artifacts) {
     };
     const resetCell = `{{ if and ${USER_LAYER_WRITABLE} .${controlResettable(c.name)} }} {{ action "${reset}" "\u21BA" }}{{ end }}`;
     Object.assign(artifacts.variables, c.control.variables);
+    const whyCell = c.unavailable === void 0 ? "" : `{{ with .${controlUnavailable(c.name)} }} {{ . }}{{ end }}`;
     artifacts.segments[controlSeg(c.name)] = {
       ...MENU_CONTROL_STYLE,
-      template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}`
+      template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}${whyCell}`
     };
     if (c.control.kind === "picker") {
       [
@@ -82364,6 +82476,20 @@ var gestures = {
   json: { $ref: "#/definitions/GestureBindings" },
   parse: (ctx, path35, name, raw) => validateGestures(ctx, path35, raw[name]) ?? void 0
 };
+var availability = {
+  required: false,
+  json: { type: "string", minLength: 1 },
+  parse(ctx, path35, name, raw) {
+    const v = raw[name];
+    if (typeof v === "string" && v !== "") return v;
+    issue(
+      ctx,
+      `${path35}.${name}`,
+      `${path35}.${name} must name a declared variable, got ${describeValue2(v)}`
+    );
+    return void 0;
+  }
+};
 var program = required(
   {
     type: "array",
@@ -82440,11 +82566,12 @@ function sharedFields(key) {
   const layers = LAYER_CHOICES[key];
   return layers ? {
     on: gestures,
+    unavailable: availability,
     layer: defaulted(
       choice(layers, "must be one of " + layers.join(", ")),
       () => DEFAULT_WRITE_LAYER
     )
-  } : { on: gestures };
+  } : { on: gestures, unavailable: availability };
 }
 function unknownKeys(ctx, path35, raw, key, keys3) {
   for (const name of Object.keys(raw)) {
@@ -82479,12 +82606,13 @@ function arm2(key, members, project, description, refine) {
         (available) => refine?.(available, ctx, path35)
       );
       if (body === null || !extras || ctx.issues.length !== before) return null;
-      const { on: on2, ...layer } = extras;
+      const { on: on2, unavailable: unavailable2, ...layer } = extras;
       return Object.assign(
         {},
         project(body),
         layer,
-        on2 && Object.keys(on2).length ? { on: on2 } : {}
+        on2 && Object.keys(on2).length ? { on: on2 } : {},
+        unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
       );
     }
   };
@@ -84746,6 +84874,8 @@ function mapActionNames(a, f) {
         f(target, "on")
       ])
     );
+  if (out.unavailable !== void 0)
+    out.unavailable = f(out.unavailable, "unavailable");
   if ("removeSegment" in out)
     out.removeSegment = f(out.removeSegment, "removeSegment");
   if ("insertSegment" in out)
@@ -85544,10 +85674,10 @@ function checkPersistedValues(ctx, name, a, optionDomains) {
   }
   const steps2 = persistPath(target);
   const at = steps2.slice(0, -1);
-  const reasonOf2 = (raw) => persistedValueIssue(ctx, target, raw) ?? undeclaredMemberMessage(optionDomains, at, steps2[steps2.length - 1], raw);
+  const reasonOf3 = (raw) => persistedValueIssue(ctx, target, raw) ?? undeclaredMemberMessage(optionDomains, at, steps2[steps2.length - 1], raw);
   for (const field2 of new Set(writes2.map((w) => w.field))) {
     const refused2 = writes2.filter((w) => w.field === field2).flatMap((w) => {
-      const reason = reasonOf2(w.value);
+      const reason = reasonOf3(w.value);
       return reason === null ? [] : [{ value: w.value, reason }];
     });
     if (refused2.length === 0) continue;
@@ -85711,6 +85841,15 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
         });
       }
     }
+  }
+  for (const [name, a] of subjects(cfg.actions, subject)) {
+    if (a.unavailable === void 0 || Object.hasOwn(cfg.variables, a.unavailable))
+      continue;
+    ctx.issues.push({
+      path: `actions.${name}.unavailable`,
+      message: `actions.${name} unavailable names "${a.unavailable}", which is not a declared variable: it names the variable whose value says why the action cannot act, "" where it can`,
+      line: findKeyLine(ctx.source, ["actions", name, "unavailable"])
+    });
   }
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("run" in a)) continue;
@@ -87220,9 +87359,8 @@ var RAW_DEFAULT_DSL_CONFIG = {
     // OPT-IN, like `toolbar`: the settings menu carries its own instance.
     commands: {
       group: "session-tools",
-      description: "Type /compact, /model or /clear into this session; /clear asks for a second click. Hidden when not inside tmux.",
-      template: COMMAND_TRAY.template,
-      when: COMMAND_TRAY.when
+      description: "Type /compact, /model or /clear into this session; /clear asks for a second click. Outside tmux the buttons take no click and say what they need.",
+      template: COMMAND_TRAY.template
     },
     session: {
       group: "cost-limits",
@@ -87352,8 +87490,14 @@ var RAW_DEFAULT_DSL_CONFIG = {
     // Beside `context`: where Claude Code itself will summarize the context.
     autocompact: {
       group: "model-context",
-      description: "Claude Code's auto-compact window: \u2212 and + move it by 100K, \u21BA returns it to auto. Clicks type /autocompact into this session, so the controls show only inside tmux.",
-      template: AUTOCOMPACT2.template,
+      description: "Claude Code's auto-compact window: \u2212 and + move it by 100K, \u21BA returns it to auto. Clicks type /autocompact into this session, so outside tmux the bar shows only the window.",
+      // [LAW:dataflow-not-control-flow] exception: in every preset's bar,
+      // where the controls cannot type, an unlinked − + and a sentence would
+      // cost every session outside tmux the width, so the bar shows the
+      // window alone. The menu's instance draws them and says why.
+      template: AUTOCOMPACT2.template(
+        (controls, why) => `{{ if eq ${why} "" }}${controls}{{ end }}`
+      ),
       bg: AUTOCOMPACT2.bg,
       when: AUTOCOMPACT2.when
     },
@@ -90387,11 +90531,43 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settin
     out.set(name, {
       ...compiled,
       on: action2.on ?? {},
-      bindsTemplateValue: bindsTemplateValue(actions, action2)
+      bindsTemplateValue: bindsTemplateValue(actions, action2),
+      unavailable: [
+        ...action2.unavailable === void 0 ? [] : [action2.unavailable],
+        ...VERB_NEEDS[compiled.kind]
+      ]
     });
   }
   return out;
 }
+var VERB_NEEDS = {
+  back: [],
+  copy: [],
+  do: [],
+  "layout-op-option": [],
+  "layout-op": [],
+  open: [],
+  "persist-bounded": [],
+  "persist-cycle": [],
+  "persist-literal": [],
+  "persist-option": [],
+  "preset-delete": [],
+  "preset-save": [],
+  redo: [],
+  reset: [],
+  rewind: [],
+  run: [],
+  save: [],
+  "set-bounded": [],
+  "set-cycle": [],
+  "set-int": [],
+  "set-literal": [],
+  "set-option": [],
+  slash: [SLASH_UNAVAILABLE],
+  "theme-default-save": [],
+  "toggle-member": [],
+  undo: []
+};
 function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, settings, compiled) {
   if ("set" in action2) {
     const stateVar = stateKeyToVar.get(action2.set) ?? action2.set;
@@ -90598,28 +90774,69 @@ function parseActionTemplate(parse3, src, name) {
 function readVar(store, name) {
   return store.has(name) ? toString2(store.read(name)) : "";
 }
+function unavailable(c, member, store) {
+  return member === void 0 ? ownReason(c, store) : memberReasons(c, [member], store)[0];
+}
+function memberReasons(c, members, store) {
+  const own2 = ownReason(c, store);
+  const catalogue = catalogueOf(c);
+  return members.map(
+    (m) => own2 !== "" || catalogue === void 0 ? own2 : memberReason(catalogue, m, store)
+  );
+}
+function unavailableMembers(c, members, store) {
+  const reasons = memberReasons(c, members, store);
+  return members.filter((_, i) => reasons[i] !== "");
+}
+function ringOffer(declared, apply5, store) {
+  const { options } = apply5;
+  const unavailable2 = unavailableMembers(declared, options, store);
+  const centre = options[centreOf(options, readVar(store, apply5.stateVar))];
+  return {
+    centre,
+    unavailable: unavailable2,
+    moves: centre !== void 0 && availableRing(options, unavailable2, centre).length > 1
+  };
+}
+function ownReason(c, store) {
+  const realized = c.kind === "do" ? [c, c.head, ...c.rest] : [c];
+  for (const name of realized.flatMap((a) => a.unavailable)) {
+    const why = reasonOf2(store, name);
+    if (why !== "") return why;
+  }
+  return "";
+}
+function catalogueOf(c) {
+  const head2 = presentedAction(c);
+  return "library" in head2 && head2.library !== void 0 ? { options: head2.options, library: head2.library } : void 0;
+}
+function memberReason({ options, library }, member, store) {
+  const need = options.includes(member) ? library.entry(member).unavailable : void 0;
+  return need === void 0 ? "" : reasonOf2(store, need);
+}
+function reasonOf2(store, name) {
+  return toString2(store.read(name));
+}
 function clickSession(runtime, reader) {
   return renderBinding(runtime, reader).registry.session();
 }
 function evalTemplate(tpl, scope) {
   return tpl.evaluate(scope).map((f) => f.plain).join("");
 }
+function markStyle(bold, link) {
+  const mark2 = new Style({ bold });
+  return link === void 0 ? mark2 : styleWithLink(mark2, link);
+}
 function linkFragment(text6, link, active2, base) {
   const rt = new RichText(text6, {
-    style: Style.combine([
-      base,
-      styleWithLink(new Style({ bold: active2 }), link)
-    ])
+    style: Style.combine([base, markStyle(active2, link)])
   });
   rt.overflow = "ignore";
   rt.end = "";
   return rt;
 }
 function linkOver(cell3, target, current = false) {
-  const link = styleWithLink(
-    new Style({ bold: current ? true : void 0 }),
-    target
-  );
+  const link = markStyle(current ? true : void 0, target);
   const linked = new RichText(cell3.plain, {
     style: Style.combine([resolvedStyle(cell3.style), link])
   });
@@ -90637,7 +90854,7 @@ function linkOver(cell3, target, current = false) {
 function cycleIndex(c, store) {
   return centreOf(c.members, readVar(store, c.stateVar));
 }
-function realize(c, display, boundValue, binding, sessionId2) {
+function realizeEffects(c, display, boundValue, binding, sessionId2) {
   const { store } = binding;
   switch (c.kind) {
     case "set-literal": {
@@ -90692,6 +90909,7 @@ function realize(c, display, boundValue, binding, sessionId2) {
           c,
           c.name,
           stepOffset(1),
+          unavailableMembers(c, c.members, binding.store),
           [],
           binding,
           sessionId2
@@ -90898,12 +91116,18 @@ function realize(c, display, boundValue, binding, sessionId2) {
         active: false
       };
     case "do": {
-      const head2 = realize(c.head, display, boundValue, binding, sessionId2);
+      const head2 = realizeEffects(
+        c.head,
+        display,
+        boundValue,
+        binding,
+        sessionId2
+      );
       return {
         effects: [
           ...head2.effects,
           ...c.rest.flatMap(
-            (m) => realize(m, display, void 0, binding, sessionId2).effects
+            (m) => realizeEffects(m, display, void 0, binding, sessionId2).effects
           )
         ],
         active: head2.active
@@ -90942,8 +91166,26 @@ function ruledName(binding, head2) {
   const slot = EXPRESSION_SLOT_OF_KEY.get(head2.key);
   return slot !== void 0 && binding.ruled(slot) ? readVar(binding.store, head2.stateVar) : "";
 }
-function realizeRing(declared, head2, name, step4, turn, binding, sessionId2) {
-  const ring = [spellStep(step4), ruledName(binding, head2), ...turn];
+function realize(c, display, boundValue, binding, sessionId2) {
+  const { effects, active: active2 } = realizeEffects(
+    c,
+    display,
+    boundValue,
+    binding,
+    sessionId2
+  );
+  const why = unavailable(c, boundValue ?? display, binding.store);
+  return why === "" ? { offered: true, effects, active: active2 } : { offered: false, why, active: active2 };
+}
+var linkWhereOffered = (r, link) => r.offered ? link(r.effects) : void 0;
+var whyNotOffered = (r) => r.offered ? "" : r.why;
+function realizeRing(declared, head2, name, step4, unavailable2, turn, binding, sessionId2) {
+  const ring = [
+    spellStep(step4),
+    ruledName(binding, head2),
+    spellUnavailable(unavailable2),
+    ...turn
+  ];
   const stepped2 = head2.kind === "set-option" || head2.kind === "set-cycle" ? { verb: VERB_RING_STATE, args: [sessionId2, name, ...ring] } : configWriteEffect(
     VERB_RING_CONFIG,
     sessionId2,
@@ -90955,7 +91197,7 @@ function realizeRing(declared, head2, name, step4, turn, binding, sessionId2) {
   return [
     stepped2,
     ...followers.flatMap(
-      (member) => realize(member, "", void 0, binding, sessionId2).effects
+      (member) => realizeEffects(member, "", void 0, binding, sessionId2).effects
     )
   ];
 }
@@ -90979,11 +91221,15 @@ function selectDisplay(name, action2, displays, store) {
   }
   return { display: displays[0], boundValue: displays[1]?.plain };
 }
-function renderAction(name, displays, runtime) {
+function declaredAction(runtime, name) {
   const declared = runtime.compiled.get(name);
   if (!declared) {
     throw new Error(`action "${name}" is not declared in this config`);
   }
+  return declared;
+}
+function renderAction(name, displays, runtime) {
+  const declared = declaredAction(runtime, name);
   const binding = renderBinding(runtime, `action "${name}"`);
   const { store } = binding;
   const { display, boundValue } = selectDisplay(
@@ -90993,7 +91239,7 @@ function renderAction(name, displays, runtime) {
     store
   );
   const sessionId2 = clickSession(runtime, `action "${name}"`);
-  const { effects, active: active2 } = realize(
+  const clicked = realize(
     declared,
     display.plain,
     boundValue,
@@ -91001,24 +91247,33 @@ function renderAction(name, displays, runtime) {
     sessionId2
   );
   const realized = Object.fromEntries(
-    Object.entries(declared.on).map(([gesture, target]) => [
-      gesture,
-      realize(
-        runtime.compiled.get(target),
-        display.plain,
-        boundValue,
-        binding,
-        sessionId2
-      ).effects
-    ])
+    Object.entries(declared.on).flatMap(([gesture, target]) => {
+      const effects = linkWhereOffered(
+        realize(
+          runtime.compiled.get(target),
+          display.plain,
+          boundValue,
+          binding,
+          sessionId2
+        ),
+        (e) => e
+      );
+      return effects === void 0 ? [] : [[gesture, effects]];
+    })
   );
   const { [HOVER]: hoverBinding, ...gestures2 } = realized;
-  const hover = hoverBinding ?? realize(runtime.compiled.get(HOVER_REGION), name, name, binding, sessionId2).effects;
-  return linkOver(
-    display,
-    actionTarget(effects, void 0, { name, gestures: gestures2, hover }),
-    active2
+  const hover = hoverBinding ?? realizeEffects(
+    runtime.compiled.get(HOVER_REGION),
+    name,
+    name,
+    binding,
+    sessionId2
+  ).effects;
+  const link = linkWhereOffered(
+    clicked,
+    (effects) => actionTarget(effects, void 0, { name, gestures: gestures2, hover })
   );
+  return linkOver(display, link, clicked.active);
 }
 function actionFuncs(runtime) {
   return {
@@ -91027,6 +91282,25 @@ function actionFuncs(runtime) {
       argTypes: ["string", "liftable"],
       arity: { kind: "variadic" },
       returnType: "T"
+    },
+    // Why a click on the named action (bound to a member, for a catalogue)
+    // cannot act in this session, "" when it can: the same answer that leaves
+    // its region unlinked, for the template to say beside it. Without a member
+    // it is why the action cannot act whatever it binds. Go templates have no
+    // optional parameter, so the member is the variadic tail.
+    unavailable: {
+      fn: (name, ...tail) => {
+        const [member, ...surplus] = tail;
+        refuseSurplus(`unavailable "${name}"`, ["member"], surplus);
+        return unavailable(
+          declaredAction(runtime, name),
+          member,
+          renderBinding(runtime, `unavailable "${name}"`).store
+        );
+      },
+      argTypes: ["string", "string"],
+      arity: { kind: "variadic" },
+      returnType: "string"
     }
   };
 }
@@ -91477,11 +91751,22 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
     }
   ];
   const closeEffects = close.kind === "own" && close.onPick ? closeWrite : [];
-  const optionTarget = (option) => actionTarget([
-    ...realize(declared, option, option, binding, sessionId2).effects,
-    ...closeEffects
-  ]);
-  const optionCell = (face, i) => linkOver(face, optionTarget(apply5.options[i]));
+  const picks = [];
+  const pickOf3 = (i) => picks[i] ??= realize(
+    declared,
+    apply5.options[i],
+    apply5.options[i],
+    binding,
+    sessionId2
+  );
+  const whyNot = (i) => whyNotOffered(pickOf3(i));
+  const optionCell = (face, i) => linkOver(
+    face,
+    linkWhereOffered(
+      pickOf3(i),
+      (effects) => actionTarget([...effects, ...closeEffects])
+    )
+  );
   const nav = close.kind === "led" ? [] : [
     linkFragment(
       DISCLOSURE_GLYPH_CLOSE,
@@ -91494,7 +91779,7 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
     ...steps2.map(
       ({ glyph, effects }) => linkFragment(
         glyph,
-        actionTarget(effects([page2.key, spelledPageMap])),
+        effects && actionTarget(effects([page2.key, spelledPageMap])),
         false
       )
     )
@@ -91527,13 +91812,13 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
     for (const i of section.indices) {
       const name = labelOf(apply5.options[i]);
       const entry = catalogue.entries[i];
-      const unavailable = entry.unavailable === void 0 ? "" : readVar(store, entry.unavailable);
-      const authored = unavailable === "" ? entry.description : unavailable;
+      const why = whyNot(i);
+      const authored = why === "" ? entry.description : why;
       const description = authored === void 0 ? void 0 : sanitizeText(authored);
       const gap = " ".repeat(nameWidth - cellWidth2(name) + 2);
       const row = description === void 0 ? name : `${name}${gap}${description}`;
       const face = optionFace(i, fitCells(row, available));
-      lines2.push(assemble3([unavailable === "" ? optionCell(face, i) : face]));
+      lines2.push(assemble3([optionCell(face, i)]));
     }
   }
   return lines2;
@@ -91655,23 +91940,30 @@ function renderCarousel(applyName, apply5, openName, label2, runtime) {
   }
   const declared = runtime.compiled.get(applyName);
   const sessionId2 = clickSession(runtime, "carousel");
-  const { options } = apply5;
-  if (options.length === 0) return assemble3([]);
-  const shown = options[centreOf(options, readVar(store, apply5.stateVar))];
-  const step4 = (by) => actionTarget(
-    realizeRing(
-      declared,
-      apply5,
-      applyName,
-      stepOffset(by),
-      [],
-      binding,
-      sessionId2
-    )
+  const {
+    centre: shown,
+    unavailable: unavailable2,
+    moves
+  } = ringOffer(declared, apply5, store);
+  if (shown === void 0) return assemble3([]);
+  const arrow2 = (glyph, by) => linkFragment(
+    glyph,
+    moves ? actionTarget(
+      realizeRing(
+        declared,
+        apply5,
+        applyName,
+        stepOffset(by),
+        unavailable2,
+        [],
+        binding,
+        sessionId2
+      )
+    ) : void 0,
+    false
   );
-  const arrows = apply5.library === void 0;
   return assemble3([
-    ...arrows ? [linkFragment(CAROUSEL_PREV, step4(-1), false)] : [],
+    arrow2(CAROUSEL_PREV, -1),
     linkOver(
       // Drawn as the arrows are, in the segment's own colours (Brandon: "The
       // name loses its styling"), beside the swatch of the value in force
@@ -91682,17 +91974,18 @@ function renderCarousel(applyName, apply5, openName, label2, runtime) {
         shown,
         label2
       ),
-      actionTarget(
+      linkWhereOffered(
         realize(
           runtime.compiled.get(openName),
           shown,
           void 0,
           binding,
           sessionId2
-        ).effects
+        ),
+        actionTarget
       )
     ),
-    ...arrows ? [linkFragment(CAROUSEL_NEXT, step4(1), false)] : []
+    arrow2(CAROUSEL_NEXT, 1)
   ]);
 }
 function carouselFuncs(runtime) {
@@ -91801,17 +92094,23 @@ function swatchesFuncs(runtime, activeSegment) {
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
+        const { unavailable: unavailable2, moves } = ringOffer(
+          declared,
+          apply5,
+          binding.store
+        );
         const ring = (glyph, step4) => ({
           glyph,
-          effects: (turn) => realizeRing(
+          effects: moves ? (turn) => realizeRing(
             declared,
             apply5,
             applyName,
             step4,
+            unavailable2,
             turn,
             binding,
             sessionId2
-          )
+          ) : void 0
         });
         const steps2 = [
           ring(CAROUSEL_PREV, stepOffset(-1)),
@@ -92018,13 +92317,16 @@ function renderMenu(applyName, displays, options, runtime) {
     void 0,
     binding,
     sessionId2
-  ).effects;
+  );
   const glyph = linkFragment(
     pickCycleDisplay(`{{ menu "${applyName}" }}`, displays, 2, open2 ? 1 : 0),
-    actionTarget([
-      ...toggle,
-      { verb: VERB_SET_STATE, args: [sessionId2, pageKey, FIRST_PAGE] }
-    ]),
+    linkWhereOffered(
+      toggle,
+      (effects) => actionTarget([
+        ...effects,
+        { verb: VERB_SET_STATE, args: [sessionId2, pageKey, FIRST_PAGE] }
+      ])
+    ),
     false
   );
   const body = () => {
@@ -100697,6 +100999,11 @@ function stepOf3(verb, raw) {
   if (!parsed2.ok) throw new BadVerbArgs(`${verb}: ${parsed2.problem}`);
   return parsed2.step;
 }
+function unavailableOf(verb, raw, options) {
+  const parsed2 = parseUnavailable(raw, options);
+  if (!parsed2.ok) throw new BadVerbArgs(`${verb}: ${parsed2.problem}`);
+  return parsed2.members;
+}
 function pageMapOfLink(verb, raw, options) {
   const parsed2 = parsePageMap(raw, options.length);
   if (!parsed2.ok) throw new BadVerbArgs(`${verb}: ${parsed2.problem}`);
@@ -100712,19 +101019,26 @@ function turnOf2(verb, raw, options) {
   return { key, map: pageMapOfLink(verb, layout, options) };
 }
 var turnWrites = (turn, options, landed) => turn === void 0 ? [] : [turn.key, String(pageHolding(turn.map, options.indexOf(landed)))];
-function landRing(verb, ctx, name, twin, [stepRaw, centre, ...turnRaw], held) {
-  if (stepRaw === void 0 || centre === void 0)
+function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...turnRaw], held) {
+  if (stepRaw === void 0 || ruled === void 0 || unavailableRaw === void 0)
     throw new BadVerbArgs(
-      `${verb}: a ring step is <step>/<centre>[/<pageKey>/<pageLayout>]`
+      `${verb}: a ring step is <step>/<ruled>/<unavailable>[/<pageKey>/<pageLayout>]`
     );
   const ring = ringOf(verb, ctx, name, twin);
   const turn = turnOf2(verb, turnRaw, ring.options);
-  const from = held(ring) ?? centre;
+  const from = held(ring) ?? ruled;
   const step4 = stepOf3(verb, stepRaw);
-  const next3 = landing(ring.options, from, step4, ctx.now());
+  const unavailable2 = unavailableOf(verb, unavailableRaw, ring.options);
+  const centre = ring.options[centreOf(ring.options, from)];
+  const next3 = landing(
+    availableRing(ring.options, unavailable2, centre),
+    centre,
+    step4,
+    ctx.now()
+  );
   ctx.log(
     "info",
-    `${verb}: ${ring.key} ${JSON.stringify(from)}\u2192${JSON.stringify(next3)} (step ${stepRaw}, session=${ctx.session})`
+    `${verb}: ${ring.key} ${JSON.stringify(from)}\u2192${JSON.stringify(next3)} (step ${stepRaw}, unavailable ${spellUnavailable(unavailable2)}, session=${ctx.session})`
   );
   return { ring, next: next3, turn: turnWrites(turn, ring.options, next3) };
 }
@@ -114619,10 +114933,10 @@ var TmuxSourceAuthority = class {
   // candidate awaits its process record. The host keeps observing that pane
   // until it positively holds no Claude, being gone or running no process,
   // or no interested session claims it.
-  candidates(source, unavailable = false) {
+  candidates(source, unavailable2 = false) {
     const held = this.held.get(paneKey(source));
     const view = this.views.get(source.socket);
-    if (!held || view && !paneIn(view, source)?.process || unavailable && !held.located)
+    if (!held || view && !paneIn(view, source)?.process || unavailable2 && !held.located)
       return /* @__PURE__ */ new Set();
     const sessions = new Set([...held.claims.values()].map((c) => c.sid));
     if (held.owner) sessions.add(held.owner.sid);

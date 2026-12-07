@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1043",
-      "ref": "refs/pull/1043/merge",
-      "sha": "b6d2658d2f43c21e345d1f1f5ea1b2bf35bdec71",
-      "timestamp": "2026-12-07T20:38:19.137Z",
-      "commits": [
-        {
-          "sha": "b6d2658d2f43c21e345d1f1f5ea1b2bf35bdec71",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:36:17Z",
-          "message": "Merge 75afc70d861dbcd96397721327222bff5dfab801 into daa01bdd16c68e1179c8109d559593a5ed0167b7\n"
-        },
-        {
-          "sha": "75afc70d861dbcd96397721327222bff5dfab801",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:36:02-07:00",
-          "message": "docs: say where a control's picks and its reset name their reason, and cite the bar's width exception\n"
-        },
-        {
-          "sha": "230e401c29485c2eec37fdd4d072d3984a40c4c6",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:30:49-07:00",
-          "message": "refactor: realize says whether a click can act, so no site links one that cannot\n"
-        },
-        {
-          "sha": "06f7b82c9d85ff5945633ee6b8ec82b5a1744d39",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:14:09-07:00",
-          "message": "refactor: a control's reason is a typed declaration its own writes name, and one rule reads every member's\n"
-        },
-        {
-          "sha": "a4de91b1f7c8c4cb71bbfe5d521efbe4ade3a516",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:00:05-07:00",
-          "message": "fix: an action names why it cannot act, and every click a draw offers asks it\n"
-        },
-        {
-          "sha": "5b9773e021effe093777b59fe2b4ae80501bf04b",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T12:22:02-07:00",
-          "message": "feat: a menu entry that cannot act stays drawn and says what it needs\n\nA menu no longer removes an entry because the session can't use it. The\nentry stays, takes no click, and says what it needs:\n\n- Outside tmux, ⚡ session's /compact /model /clear and the auto-compact\n  − + ↺ say \"needs Claude Code running in a tmux pane\". The opt-in bar\n  `commands` tray does the same. The bar's `autocompact` keeps showing just\n  the window there.\n- 🎨 look's window placement is always drawn. While the renderer isn't the\n  WebKit window, it says that is what it needs.\n- The renderer carousel has its ◀ ▶ again. They step over the renderers\n  the session can't use, and with nowhere else to go they take no click.\n\nOne function in the draw decides what is offered, asked of the action a\nclick realizes: picker rows, carousel and swatches steps, every\n`{{ action }}` region, and the new `{{ unavailable \"name\" [\"member\"] }}`,\nwhich a template uses to say why. A slash click's need belongs to its verb,\nso a user's own slash button is withheld outside tmux with no `when`. A\nring step's link carries the members the draw withheld, because the\nreasons (the window helper's included) reach the draw and never the click.\n\nReset all and the • drift mark count a control only where it can act, as\nbefore. Drawing a control is now a separate fact from that count.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "daa01bdd16c68e1179c8109d559593a5ed0167b7",
-      "timestamp": "2026-12-07T20:07:02.966Z",
+      "sha": "62c447f2c670b7dd2660ad58fe354a054cf5337d",
+      "timestamp": "2026-12-07T20:41:39.763Z",
       "commits": [
         {
-          "sha": "daa01bdd16c68e1179c8109d559593a5ed0167b7",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-07T20:04:36Z",
-          "message": "chore(release): set `package.json` to 1.258.0\n\n## [1.258.0](https://github.com/promptctl/cc-candybar/compare/v1.257.1...v1.258.0) (2026-12-07)\n\n### Features\n\n* **undo:** an undo step holds the change a click made, not the file ([#1042](https://github.com/promptctl/cc-candybar/issues/1042)) ([caf46bf](https://github.com/promptctl/cc-candybar/commit/caf46bf57e856f89cf7841fd5a602a022382c945))\n"
+          "sha": "62c447f2c670b7dd2660ad58fe354a054cf5337d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:39:57-07:00",
+          "message": "feat: a menu entry that cannot act stays drawn and says what it needs (#1043)\n\n* feat: a menu entry that cannot act stays drawn and says what it needs\n\nA menu no longer removes an entry because the session can't use it. The\nentry stays, takes no click, and says what it needs:\n\n- Outside tmux, ⚡ session's /compact /model /clear and the auto-compact\n  − + ↺ say \"needs Claude Code running in a tmux pane\". The opt-in bar\n  `commands` tray does the same. The bar's `autocompact` keeps showing just\n  the window there.\n- 🎨 look's window placement is always drawn. While the renderer isn't the\n  WebKit window, it says that is what it needs.\n- The renderer carousel has its ◀ ▶ again. They step over the renderers\n  the session can't use, and with nowhere else to go they take no click.\n\nOne function in the draw decides what is offered, asked of the action a\nclick realizes: picker rows, carousel and swatches steps, every\n`{{ action }}` region, and the new `{{ unavailable \"name\" [\"member\"] }}`,\nwhich a template uses to say why. A slash click's need belongs to its verb,\nso a user's own slash button is withheld outside tmux with no `when`. A\nring step's link carries the members the draw withheld, because the\nreasons (the window helper's included) reach the draw and never the click.\n\nReset all and the • drift mark count a control only where it can act, as\nbefore. Drawing a control is now a separate fact from that count.\n\n* fix: an action names why it cannot act, and every click a draw offers asks it\n\n* refactor: a control's reason is a typed declaration its own writes name, and one rule reads every member's\n\n* refactor: realize says whether a click can act, so no site links one that cannot\n\n* docs: say where a control's picks and its reset name their reason, and cite the bar's width exception\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
