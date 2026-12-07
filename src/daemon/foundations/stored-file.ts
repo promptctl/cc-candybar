@@ -1,7 +1,6 @@
 // What a stored file's load says of what it could not use, shared by the
 // host's stores, their parsers and the repository gate.
 import type { Asked } from "../../utils/outcome.js";
-import { asError } from "../../utils/atomic-write.js";
 import type { SessionId } from "./session-id.js";
 
 // [LAW:one-source-of-truth] How every stored file that did not read is said:
@@ -85,7 +84,13 @@ export function documentOf<T>(
   try {
     doc = JSON.parse(text);
   } catch (e) {
-    return { kind: "failed", reason: `is not JSON: ${asError(e).message}` };
+    // [LAW:one-way-deps] JSON.parse with no reviver throws only a SyntaxError,
+    // so its message is read without the node-only error helper: the
+    // portable renderer imports this module.
+    return {
+      kind: "failed",
+      reason: `is not JSON: ${(e as SyntaxError).message}`,
+    };
   }
   return parse(doc);
 }
