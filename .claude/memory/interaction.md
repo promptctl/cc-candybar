@@ -22,7 +22,7 @@ An option from a colour-valued domain shows its name plus a swatch of what picki
 
 The add-segment library shows each segment's description rather than a rendered sample. Rendering a segment needs a placement's scope (settings, drafts, gates), and the library doesn't have one.
 
-An entry that cannot act in the session is drawn without a click and says why; nothing vanishes for it. One decision covers an option, a button and a ring step alike, asked of the action the click realizes, so a `do` that would type a slash line is withheld where the slash is. A ring step's link carries the members the draw withheld, because the facts behind a reason (the window helper's) reach the draw and never the click. What a settings control's reset-all and drift mark count is whether it can act, not whether it is drawn, since the sessions share the setting.
+A click that cannot act is drawn without a link rather than hidden, and the draw decides it, because the facts behind a reason (the window helper's) reach the draw and never the click. So a ring step's link carries the members the draw withheld. Reset-all skips a setting the session cannot act on, since the sessions share the setting.
 
 A carousel names what it sets, never the value, because the value belongs to the list its label opens. It keeps no position of its own, and if no variable reads its key back that's a render error, since the ring could never be centred.
 

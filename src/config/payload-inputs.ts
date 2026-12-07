@@ -14,8 +14,8 @@ import {
   drawingVar,
   LANE_NAMES,
   laneFeedVar,
+  NEEDS_TMUX,
   SLASH_UNAVAILABLE,
-  SLASH_UNAVAILABLE_TEMPLATE,
   UNFOLLOWED,
   type LaneFeed,
 } from "./lanes.js";
@@ -189,7 +189,7 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // where its verb would refuse it.
   [SLASH_UNAVAILABLE]: {
     kind: "template",
-    template: SLASH_UNAVAILABLE_TEMPLATE,
+    template: NEEDS_TMUX,
   },
 
   // What can draw this session's bar: whether the attach launcher follows its

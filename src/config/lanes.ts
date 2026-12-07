@@ -56,14 +56,13 @@ const ATTACHED =
 const IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
 // Why a session outside tmux cannot have a display that lives in its pane, or
 // type a slash line into it.
-const NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ end }}`;
+export const NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ end }}`;
 
-// [LAW:single-enforcer] Why a slash click cannot type in the session a draw is
-// for, "" when it can: the need is the verb's, so every slash action, the
-// user's own included, is withheld by this one variable (`withheld`,
-// src/render/action.ts), and no button gates itself on tmux.
+// [LAW:single-enforcer] The variable saying why a slash click cannot type in
+// the session a draw is for, "" when it can (NEEDS_TMUX): the need is the
+// verb's, so every slash action, the user's own included, names it
+// (`unavailable`, src/render/action.ts), and no button gates itself on tmux.
 export const SLASH_UNAVAILABLE = "slash.unavailable";
-export const SLASH_UNAVAILABLE_TEMPLATE = NEEDS_TMUX;
 
 // [LAW:one-source-of-truth] The ways a session's bar is drawn, in the order
 // 🎨 look lists them: the members of the one renderer setting

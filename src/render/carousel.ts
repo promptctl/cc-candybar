@@ -22,9 +22,9 @@
 // [LAW:one-way-deps] Lives in render/ beside the picker, injected into the
 // engine by registerDslConfig as data; the generic engine never imports it.
 
-import { RichText } from "@promptctl/rich-js";
+import type { RichText } from "@promptctl/rich-js";
 import type { FuncMap } from "@promptctl/go-template-js";
-import { actionTarget, type DrawnAction } from "./drawn-link.js";
+import { actionTarget } from "./drawn-link.js";
 import {
   linkFragment,
   linkOver,
@@ -34,11 +34,11 @@ import {
   realizeRing,
   renderBinding,
   renderLook,
-  withheldMembers,
+  ringOffer,
   type ActionRuntime,
 } from "./action.js";
 import { labelPaint } from "./option-paint.js";
-import { centreOf, offeredRing, stepOffset } from "./option-ring.js";
+import { centreOf, stepOffset } from "./option-ring.js";
 import { assemble, requireOptionKind, type OptionAction } from "./picker.js";
 
 export const CAROUSEL_PREV = "◀";
@@ -75,27 +75,30 @@ export function renderCarousel(
   // or show, so the ring is empty, as a grid over it has no cells.
   if (options.length === 0) return assemble([]);
   const shown = options[centreOf(options, readVar(store, apply.stateVar))]!;
-  const step = (by: number): DrawnAction =>
-    actionTarget(
-      realizeRing(
-        declared,
-        apply,
-        applyName,
-        stepOffset(by),
-        [],
-        binding,
-        sessionId,
-      ),
-    );
-
   // [LAW:single-enforcer] The arrows step over what the draw offers (the
-  // ring step carries the withheld members), and an arrow with nowhere to go
-  // but the member in force is drawn without a click, as every withheld
+  // ring step carries the members it withholds), and an arrow with nowhere to
+  // go but the member in force is drawn without a link, as every withheld
   // click is: a link there would write the value over itself and say nothing.
-  const moves =
-    offeredRing(options, withheldMembers(declared, store), shown).length > 1;
+  const { unavailable, moves } = ringOffer(declared, apply, store);
   const arrow = (glyph: string, by: number): RichText =>
-    moves ? linkFragment(glyph, step(by), false) : still(glyph);
+    linkFragment(
+      glyph,
+      moves
+        ? actionTarget(
+            realizeRing(
+              declared,
+              apply,
+              applyName,
+              stepOffset(by),
+              unavailable,
+              [],
+              binding,
+              sessionId,
+            ),
+          )
+        : undefined,
+      false,
+    );
   return assemble([
     arrow(CAROUSEL_PREV, -1),
     linkOver(
@@ -120,14 +123,6 @@ export function renderCarousel(
     ),
     arrow(CAROUSEL_NEXT, 1),
   ]);
-}
-
-// An arrow's glyph laid as a link fragment is, without the link.
-function still(glyph: string): RichText {
-  const rt = new RichText(glyph);
-  rt.overflow = "ignore";
-  rt.end = "";
-  return rt;
 }
 
 export function carouselFuncs(runtime: ActionRuntime): FuncMap {

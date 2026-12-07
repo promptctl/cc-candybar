@@ -31,6 +31,7 @@ import {
   readVar,
   realizeRing,
   renderBinding,
+  ringOffer,
   type RingAction,
   renderLook,
   type ActionRuntime,
@@ -156,18 +157,29 @@ export function swatchesFuncs(
         const binding = renderBinding(runtime, "swatches");
         const sessionId = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName)!;
+        // [LAW:single-enforcer] The carousel's rule: the steps walk what the
+        // draw offers, and a ring offering nowhere but the member in force
+        // draws its steps without a link.
+        const { unavailable, moves } = ringOffer(
+          declared,
+          apply,
+          binding.store,
+        );
         const ring = (glyph: string, step: OptionStep): PickerStep => ({
           glyph,
-          effects: (turn) =>
-            realizeRing(
-              declared,
-              apply,
-              applyName,
-              step,
-              turn,
-              binding,
-              sessionId,
-            ),
+          effects: moves
+            ? (turn) =>
+                realizeRing(
+                  declared,
+                  apply,
+                  applyName,
+                  step,
+                  unavailable,
+                  turn,
+                  binding,
+                  sessionId,
+                )
+            : undefined,
         });
         const steps: readonly PickerStep[] = [
           ring(CAROUSEL_PREV, stepOffset(-1)),

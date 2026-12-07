@@ -54,41 +54,50 @@ export function parseStep(
   };
 }
 
-// The members a draw withheld (`withheldMembers`, render/action.ts), as a
+// The members a draw withheld (`unavailableMembers`, render/action.ts), as a
 // link carries them: a JSON list, since a member's name may hold any text.
-export const spellWithheld = (members: readonly string[]): string =>
+export const spellUnavailable = (members: readonly string[]): string =>
   JSON.stringify(members);
 
-// [LAW:parse-dont-validate] The withheld members a link carried, or why they
-// are none.
-export function parseWithheld(
+// [LAW:parse-dont-validate] The withheld members a link carried, each a member
+// of the ring it steps, or why they are not.
+export function parseUnavailable(
   raw: string,
+  options: readonly string[],
 ): { ok: true; members: readonly string[] } | { ok: false; problem: string } {
-  const problem = {
+  const problem = (why: string) => ({
     ok: false as const,
-    problem: `the withheld members are a JSON list of names, got ${JSON.stringify(raw)}`,
-  };
+    problem: `the unavailable members are ${why}, got ${JSON.stringify(raw)}`,
+  });
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) &&
-      parsed.every((m): m is string => typeof m === "string")
-      ? { ok: true, members: parsed }
-      : problem;
+    parsed = JSON.parse(raw);
   } catch {
-    return problem;
+    return problem("a JSON list of names");
   }
+  if (
+    !Array.isArray(parsed) ||
+    !parsed.every((m): m is string => typeof m === "string")
+  )
+    return problem("a JSON list of names");
+  return parsed.every((m) => options.includes(m))
+    ? { ok: true, members: parsed }
+    : problem(`members of the ring (${options.join(", ")})`);
 }
 
 // [LAW:one-source-of-truth] The ring a step walks, for the draw that decides
 // whether an arrow can go anywhere and the click that lands it alike: the
-// options less those the draw withheld, keeping the one the step starts from,
-// so the step is taken from where the key stands.
-export const offeredRing = (
+// options less those the draw withheld, keeping the member in force (`centre`,
+// one of `options`, as centreOf names it) so the step is taken from where the
+// key stands. Never empty, since the centre is a member.
+export const availableRing = (
   options: readonly string[],
-  withheld: readonly string[],
-  from: string,
+  unavailable: readonly string[],
+  centre: string,
 ): readonly string[] =>
-  options.filter((option) => option === from || !withheld.includes(option));
+  options.filter(
+    (option) => option === centre || !unavailable.includes(option),
+  );
 
 // [LAW:one-source-of-truth] THE rule every enumerated control folds over: the
 // value in force is the option it names, and an unknown current counts as the

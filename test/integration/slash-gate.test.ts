@@ -69,7 +69,7 @@ const BUNDLED_SLASH = `{ globals: {}, root: { h: ['commands', 'autocompact'] } }
 async function bar(
   hints: ClientHints,
   { menu, user = BUNDLED_SLASH }: { readonly menu: boolean; readonly user?: string },
-): Promise<{ text: string; lines: string[] }> {
+): Promise<{ text: string; lines: string[]; arms: string[] }> {
   const config = parseAndValidate(
     "<user>",
     user,
@@ -135,11 +135,15 @@ async function bar(
   }
   const raw = render();
   registry.dispose();
+  const effects = linkUrls(raw).flatMap((u) => effectsOf(u));
   return {
     text: textOf(raw),
-    lines: linkUrls(raw)
-      .flatMap((u) => effectsOf(u))
+    lines: effects
       .filter((e) => e.verb === VERB_SLASH)
+      .map((e) => e.args[1]!),
+    // The confirm keys a link arms: /clear's, where its arm can act.
+    arms: effects
+      .filter((e) => e.args[2] === "armed")
       .map((e) => e.args[1]!),
   };
 }
@@ -158,8 +162,10 @@ describe("slash controls and the session's tmux pane", () => {
   ])(
     "%s: the bar's tray stays, takes no click and says what it needs; the window reads alone",
     async (_name, hints) => {
-      const { text, lines } = await bar(hints, { menu: false });
+      const { text, lines, arms } = await bar(hints, { menu: false });
       expect(lines).toEqual([]);
+      // /clear's arm cannot arm a confirm that could never fire.
+      expect(arms).toEqual([]);
       expect(text).toContain(`/compact /model /clear ${NEEDS}`);
       expect(text).toContain("⇲ 400.0K");
       expect(text).not.toMatch(/⇲ 400\.0K\s*[−+↺]/);
@@ -204,8 +210,9 @@ describe("slash controls and the session's tmux pane", () => {
   });
 
   test("in a tmux pane every slash control clicks, and none says it needs one", async () => {
-    const { text, lines } = await bar(IN_TMUX, { menu: true });
+    const { text, lines, arms } = await bar(IN_TMUX, { menu: true });
     expect(lines).toEqual(expect.arrayContaining(["/compact", "/model"]));
+    expect(arms.some((key) => key.endsWith("clear.armed"))).toBe(true);
     expect(lines.some((line) => line.startsWith("/autocompact"))).toBe(true);
     expect(text).not.toContain(NEEDS);
     expect(text).toMatch(/⇲ 400\.0K( [−+↺])+/);

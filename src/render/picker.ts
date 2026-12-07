@@ -42,7 +42,7 @@ import {
   ruledName,
   renderBinding,
   renderLook,
-  withheld,
+  unavailable,
   type ActionRuntime,
   type CompiledActionDecl,
 } from "./action.js";
@@ -214,7 +214,12 @@ export interface PickerStep {
   readonly glyph: string;
   // The step's effects, given the page cursor and layout it turns with
   // (`pageKey, pageLayout`): the caller holds the ring action it steps.
-  readonly effects: (turn: readonly string[]) => readonly DrawnEffect[];
+  // `undefined` when the ring offers nowhere to go but the member in force:
+  // the glyph is drawn without a link, since one would write the value over
+  // itself and say nothing.
+  readonly effects:
+    | ((turn: readonly string[]) => readonly DrawnEffect[])
+    | undefined;
 }
 
 // [LAW:no-defensive-null-guards] The loader proves both picker arg names resolve
@@ -466,9 +471,9 @@ export function renderPicker(
   // can, asked of the action the click realizes: a member withheld is still
   // drawn, without a click.
   const whyNot = (i: number): string =>
-    withheld(declared, apply.options[i]!, store);
+    unavailable(declared, apply.options[i]!, store);
   const optionCell = (face: RichText, i: number, why: string): RichText =>
-    why === "" ? linkOver(face, optionTarget(apply.options[i]!)) : face;
+    linkOver(face, why === "" ? optionTarget(apply.options[i]!) : undefined);
   // [LAW:dataflow-not-control-flow] A led picker is closed by the body's ✕.
   const nav: RichText[] =
     close.kind === "led"
@@ -487,7 +492,7 @@ export function renderPicker(
     ...steps.map(({ glyph, effects }) =>
       linkFragment(
         glyph,
-        actionTarget(effects([page.key, spelledPageMap])),
+        effects && actionTarget(effects([page.key, spelledPageMap])),
         false,
       ),
     ),
@@ -532,8 +537,8 @@ export function renderPicker(
     for (const i of section.indices) {
       const name = labelOf(apply.options[i]!);
       const entry = catalogue.entries[i]!;
-      // A member the session cannot pick says what it needs where its
-      // description goes.
+      // [LAW:dataflow-not-control-flow] A member the session cannot pick says
+      // what it needs where its description goes.
       const why = whyNot(i);
       // An authored description is free text and a row is one cell: control
       // characters and line breaks fold to single spaces, as a diagnostic's do.

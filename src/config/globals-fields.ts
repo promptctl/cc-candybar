@@ -92,11 +92,11 @@ export interface Control {
   readonly line: number;
   readonly previews: readonly PreviewName[];
   // A template saying why the session the menu draws for cannot act on the
-  // control, rendering "" where it can; "" for a control every session may
-  // turn. A control is drawn either way: one that cannot act shows its label
-  // and this reason in place of its click, so a reader learns what it needs
-  // instead of finding it gone.
-  readonly unavailable: string;
+  // control, rendering "" where it can; absent for a control every session
+  // may turn. [LAW:dataflow-not-control-flow] A control is drawn either way:
+  // one that cannot act draws its clicks without links and says why, so a
+  // reader learns what it needs instead of finding it gone.
+  readonly unavailable?: string;
 }
 
 // The values a session-resolved field ranges, one arm per primitive: a flag, a
@@ -187,9 +187,15 @@ const control = (
   {
     line = 0,
     previews = [],
-    unavailable = "",
+    unavailable,
   }: Partial<Pick<Control, "line" | "previews" | "unavailable">> = {},
-): Control => ({ label, place, line, previews, unavailable });
+): Control => ({
+  label,
+  place,
+  line,
+  previews,
+  ...(unavailable === undefined ? {} : { unavailable }),
+});
 
 // What a domain's lists ask of each member, asked with the member itself.
 interface MemberFacets<T extends string> {

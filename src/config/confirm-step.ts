@@ -70,10 +70,14 @@ function confirms(
   return { link: link(0, 0), actions };
 }
 
+// `unavailable` names the variable that says why the step's fires cannot act,
+// for a step whose every fire shares one need: its arm cannot act there
+// either, since arming a confirm that could never fire leaves only ✕.
 export function confirmStep(
   key: string,
   labels: { readonly arm: string; readonly confirm: string },
   fires: readonly ConfirmFire[],
+  unavailable?: string,
 ): ConfirmStep {
   const stateKey = `${key}${CONFIRM_KEY_SUFFIX}`;
   const arm = `${key}.arm`;
@@ -88,7 +92,11 @@ export function confirmStep(
       `{{ action ${confirm.link} "${labels.confirm}" }} {{ action "${disarm}" "✕" }}` +
       `{{ else }}{{ action "${arm}" "${labels.arm}" }}{{ end }}`,
     actions: {
-      [arm]: { set: stateKey, to: ARMED },
+      [arm]: {
+        set: stateKey,
+        to: ARMED,
+        ...(unavailable === undefined ? {} : { unavailable }),
+      },
       [disarm]: { set: stateKey, to: DISARMED },
       ...confirm.actions,
     },

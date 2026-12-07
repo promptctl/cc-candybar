@@ -8,6 +8,7 @@
 import type { ActionDecl } from "./action.js";
 import type { VariableDecl } from "./dsl-types.js";
 import { confirmStep } from "./confirm-step.js";
+import { SLASH_UNAVAILABLE } from "./lanes.js";
 import { slashLine } from "../claude-input/slash-line.js";
 
 const COMMANDS = ["/compact", "/model"] as const;
@@ -24,24 +25,25 @@ export function commandTray(prefix: string): {
 } {
   const commandAction = (line: string) => `${prefix}${line.slice(1)}`;
   const typeClear = `${prefix}clear.slash`;
-  // /clear throws the conversation away, so it takes two clicks.
+  // /clear throws the conversation away, so it takes two clicks, and its arm
+  // cannot act where the line it fires cannot type.
   const clear = confirmStep(
     `${prefix}clear`,
     { arm: CLEAR, confirm: `${CLEAR} ✓ confirm` },
     [{ action: typeClear, when: "true" }],
+    SLASH_UNAVAILABLE,
   );
   // [LAW:dataflow-not-control-flow] The tray is drawn wherever it is laid.
-  // Where a slash click cannot type, each button is drawn without a click
-  // (`withheld`, src/render/action.ts), /clear as its bare line rather than a
-  // confirm that could never fire, and the tray says once what it needs.
-  const why = `(unavailable "${typeClear}")`;
+  // Where a slash click cannot type, every button is drawn without a link
+  // (`unavailable`, src/render/action.ts), and the tray says once what it
+  // needs.
   return {
     template:
       COMMANDS.map(
         (line) => `{{ action "${commandAction(line)}" "${line}" }} `,
       ).join("") +
-      `{{ if eq ${why} "" }}${clear.template}` +
-      `{{ else }}{{ action "${typeClear}" "${CLEAR}" }} {{ ${why} }}{{ end }}`,
+      clear.template +
+      `{{ with unavailable "${typeClear}" }} {{ . }}{{ end }}`,
     actions: {
       ...Object.fromEntries(
         COMMANDS.map((line) => [

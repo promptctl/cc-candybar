@@ -1934,8 +1934,18 @@ describe("the renderer", () => {
     }
   });
 
-  const PLACEMENT_NEEDS = `window placement needs 📺 renderer set to ${RENDERERS.web.label}`;
-  test("window placement is always drawn, and takes a click only while the WebKit window is chosen", async () => {
+  const PLACEMENT_NEEDS = `window placement ▶ needs 📺 renderer set to ${RENDERERS.web.label}`;
+  // Window placement's ◀ ▶: the step links of its own apply action.
+  const placementSteps = (frame: Frame) =>
+    linksOf(frame).filter(
+      (l) =>
+        (l.text === "◀" || l.text === "▶") &&
+        effectsOf(l.url).some(
+          (e) =>
+            e.verb === "ring-state" && e.args[1]!.includes("windowPlacement"),
+        ),
+    );
+  test("window placement is always drawn, and its arrows step only while the WebKit window is chosen", async () => {
     const { r } = await openRenderer(EVERYWHERE);
     try {
       for (const name of RENDERER_NAMES) {
@@ -1944,15 +1954,13 @@ describe("the renderer", () => {
         expect({
           name,
           needs: textOf(frame).includes(PLACEMENT_NEEDS),
-          drawn: textOf(frame).includes("window placement"),
-          clicks: linksOf(frame).some((l) =>
-            l.text.includes("window placement"),
-          ),
+          drawn: textOf(frame).includes("◀ window placement ▶"),
+          steps: placementSteps(frame).length,
         }).toEqual({
           name,
           needs: name !== "web",
           drawn: true,
-          clicks: name === "web",
+          steps: name === "web" ? 2 : 0,
         });
       }
     } finally {
@@ -2003,6 +2011,36 @@ describe("the renderer", () => {
       expect(r.sessionState.get(SID, "renderer")).toBe("tmux");
     } finally {
       r.dispose();
+    }
+  });
+  test("a persist carousel over the renderers steps the file over a renderer the session cannot use", async () => {
+    const durable = durableConfig("cc-candybar-renderer-pin-");
+    const r = rig(
+      `{
+        globals: {},
+        actions: {
+          pinRenderer: { persist: 'renderer', from: 'renderers' },
+          pinList: { set: 'pinlist', to: 'open' },
+        },
+        segments: { pin: { template: '{{ carousel "pinRenderer" "pinList" "pin" }}' } },
+        root: { h: ['pin'] },
+      }`,
+      durable,
+    );
+    try {
+      r.tmuxPane = "%1";
+      r.displays = { ...NO_DISPLAY_ISSUES, attached: false };
+      const next = linksOf(r.render()).find(
+        (l) =>
+          l.text === "▶" &&
+          effectsOf(l.url).some((e) => e.verb === "ring-config"),
+      );
+      if (next === undefined) throw new Error("the pin carousel has no ▶");
+      await r.click(next.url);
+      expect(durable.text()).toMatch(/renderer: ['"]tmux['"]/);
+    } finally {
+      r.dispose();
+      durable.dispose();
     }
   });
   test("with nowhere else to go, the renderer's arrows are drawn and take no click", async () => {

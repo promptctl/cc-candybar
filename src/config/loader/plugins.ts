@@ -866,9 +866,10 @@ function selfDepends(
     : v;
 }
 
-// [LAW:one-source-of-truth] Every field of an action that names an action or
-// a segment — a `do` member, a layout edit's segment and anchor, a persist
-// path into `segments.` — mapped through `f`: `self` binds there, and the
+// [LAW:one-source-of-truth] Every field of an action that names an action, a
+// segment or a variable — a `do` member, a layout edit's segment and anchor, a
+// persist path into `segments.`, the variable that says why it cannot act —
+// mapped through `f`: `self` binds there, and the
 // wrong-scope check reads the same fields.
 function mapActionNames(
   a: ActionDecl,
@@ -885,6 +886,8 @@ function mapActionNames(
         f(target, "on"),
       ]),
     );
+  if (out.unavailable !== undefined)
+    out.unavailable = f(out.unavailable, "unavailable");
   if ("removeSegment" in out)
     out.removeSegment = f(out.removeSegment, "removeSegment");
   if ("insertSegment" in out)

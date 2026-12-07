@@ -49,7 +49,6 @@ const COMMAND_TRAY = commandTray("commands.");
 const AUTOCOMPACT = autocompactControl(
   "autocompact.",
   (n) => `{{ template "formatTokenCount" ${n} }}`,
-  "hide",
 );
 
 // ─── Shared template fragments ───────────────────────────────────────────────
@@ -929,7 +928,12 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       group: "model-context",
       description:
         "Claude Code's auto-compact window: − and + move it by 100K, ↺ returns it to auto. Clicks type /autocompact into this session, so outside tmux the bar shows only the window.",
-      template: AUTOCOMPACT.template,
+      // In every preset's bar: where the controls cannot type, an unlinked
+      // − + and a sentence would cost every session outside tmux the width,
+      // so the bar shows the window alone.
+      template: AUTOCOMPACT.template(
+        (controls, why) => `{{ if eq ${why} "" }}${controls}{{ end }}`,
+      ),
       bg: AUTOCOMPACT.bg,
       when: AUTOCOMPACT.when,
     },

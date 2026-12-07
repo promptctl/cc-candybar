@@ -1130,6 +1130,46 @@ ends in a button
 is the plain click, which is the action's own effects
 ```
 
+### A click that cannot act here: `unavailable`
+
+Any action may name a declared variable whose value says why it cannot act in
+the session the bar is drawn for, `""` where it can. Where the value is not
+empty, every region, list row and arrow that would fire the action is drawn as
+its text with no link, so the button stays where it was laid and nothing
+vanishes. `{{ unavailable "name" }}` returns that reason for the template to
+say once beside its buttons:
+
+```json5 check:pass
+{
+  variables: {
+    "deploy.unavailable": {
+      kind: "template",
+      template: '{{ if eq .git.branch "main" }}{{ else }}needs the main branch{{ end }}',
+    },
+  },
+  actions: {
+    deploy: { run: ["just", "deploy"], unavailable: "deploy.unavailable" },
+  },
+  segments: {
+    deployButton: {
+      template: '{{ action "deploy" "⇪ deploy" }}{{ with unavailable "deploy" }} {{ . }}{{ end }}',
+    },
+  },
+  root: "deployButton",
+}
+```
+
+- **The variable must be declared.** A name no variable holds is a load error,
+  since it would read as "can act" everywhere.
+- **A `do` cannot act when any action it fires cannot.** A gesture (`on:`)
+  that cannot act is left unbound, and the region's plain click still draws.
+- **A catalogue member can carry its own reason.** `{{ unavailable "name"
+  "member" }}` asks about one member of an option action's domain: a renderer
+  the session cannot use is listed with why, takes no click, and the ◀ ▶
+  arrows step over it.
+- **A segment that would rather not show where its button cannot act** gates
+  on the variable itself: `when: '{{ eq .deploy.unavailable "" }}'`.
+
 ### A command button: `slash`
 
 The settings menu already carries `/compact`, `/model` and `/clear` (the
@@ -1162,19 +1202,16 @@ your own project slash command included — is one `slash` action and one
 - **A command that destroys work wants a confirm step.** Spell it as a
   `state` key the first click arms, and a `do` over a disarm and the `slash`
   that the armed view shows (the bundled `/clear` and `⟲` (reset all) are built
-  this way, `src/config/confirm-step.ts`).
+  this way, `src/config/confirm-step.ts`). The arming action names
+  `unavailable: "slash.unavailable"`, so outside tmux it cannot arm a confirm
+  that could never fire.
 - **Outside tmux the buttons stay and take no click.** A click types into the
-  tmux pane this session's Claude Code runs in, so where there is none every
-  `slash` region is drawn as its text with no link. `{{ unavailable "review" }}`
-  is why, `""` where a click can type: the segment above says it once after
-  its buttons. A segment that would rather not show at all where no click can
-  type gates on it: `when: '{{ eq (unavailable "review") "" }}'`.
-- **`unavailable` asks the draw's own question of any action.** `{{ unavailable
-  "name" }}`, or `{{ unavailable "name" "member" }}` for an option action, is
-  the reason the bar draws that click without a link, `""` when it draws one:
-  a `slash` outside tmux, or a member of a catalogue the session cannot pick
-  (a renderer it cannot use). Arrows and lists step over and mark exactly the
-  same members.
+  tmux pane this session's Claude Code runs in, so every `slash` action
+  carries the variable `slash.unavailable` without declaring it (see *A click
+  that cannot act here*). `{{ unavailable "review" }}` is why, `""` where a
+  click can type: the segment above says it once after its buttons. A segment
+  that would rather not show at all where no click can type gates on
+  `when: '{{ eq .slash.unavailable "" }}'`.
 
 ### Running a program: `run`
 
