@@ -26,11 +26,9 @@ import {
 import type { ProfileStorage } from "../../src/daemon/held-stores";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { memoryLimitBytes } from "../../src/daemon/limits";
-import { fileStorage } from "../../src/daemon/file-storage";
 import { DaemonLog } from "../../src/daemon/log";
 import {
   daemonPaths,
-  profilePaths,
   type DaemonPaths,
 } from "../../src/daemon/paths";
 import { productionAdapters } from "../../src/daemon/production-adapters";

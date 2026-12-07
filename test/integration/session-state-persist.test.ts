@@ -13,7 +13,6 @@ import { SessionState } from "../../src/renderer/session-state";
 import {
   SESSION_STATE_FILE,
   SessionFile,
-  type Loaded,
   type SessionFileKind,
   type SessionFileStorage,
   type SessionPicks,
@@ -43,17 +42,14 @@ const PICK = "t";
 
 describe("the session state's file", () => {
   let dir: string;
-  // The root of the session directories, and the single file that held every
-  // session before them.
+  // The root of the session directories.
   let root: string;
-  let legacy: string;
   // Where the bar says the picks are kept.
   let files: string;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "session-state-test-"));
     root = join(dir, "sessions");
-    legacy = join(dir, "session-state.json");
     files = join(root, "*", SESSION_STATE_FILE.file);
   });
 
@@ -87,12 +83,10 @@ describe("the session state's file", () => {
     return { state, turn, stores, said: reportText(load!) };
   };
   // What the file reads as, as a load finds it.
-  const readOf = (
-    session: SessionFileStorage<SessionPicks>,
-  ): Loaded<SessionPicks> => {
-    const { result } = session.observe();
-    if (result.kind === "failed") throw new Error(result.reason);
-    return result.value;
+  const readOf = (session: SessionFileStorage<SessionPicks>) => {
+    const { sessions, found } = session.observe();
+    if (found.kind === "refused") throw new Error(found.reason);
+    return { sessions, dropped: found.kind === "read" ? found.dropped : [] };
   };
   // The picks' storage over the session directories under `at`, as a profile
   // builds it.
@@ -115,11 +109,7 @@ describe("the session state's file", () => {
   ) =>
     new SessionFile(
       kind.name,
-      new SessionDirs(at, systemTimekeeper, log, bound).file(
-        kind,
-        legacy,
-        publish,
-      ),
+      new SessionDirs(at, systemTimekeeper, log, bound).file(kind, publish),
       systemTimekeeper,
       debounceMs,
       log,
@@ -195,26 +185,6 @@ describe("the session state's file", () => {
         `^session-state saved written=1 removed=0 bytes=${bytes} sessions=1 took=\\d+ms held=\\d+ms$`,
       ),
     );
-  });
-
-  // [LAW:parse-dont-validate] The former single file's keys cross the session
-  // id checkpoint on load: a refused key is reported and dropped, and the
-  // sessions beside it load whole. No directory can be named this key, so
-  // only that file can hold it.
-  it("a stored key the session id checkpoint refuses is reported and not loaded", async () => {
-    writeFileSync(
-      legacy,
-      JSON.stringify({ "a/b": { theme: "nord" }, [S1]: { theme: "dracula" } }),
-    );
-    const { sessions, dropped } = readOf(storage());
-    expect([...sessions]).toEqual([[S1, { theme: "dracula" }]]);
-    expect(dropped).toEqual([
-      {
-        session: "a/b",
-        part: null,
-        why: expect.stringMatching(/^session id contains a path separator/),
-      },
-    ]);
   });
 
   // Disk sync completes on the machine’s schedule within the owning test.
@@ -474,43 +444,15 @@ describe("the session state's file", () => {
     expect(state.get(S1, "theme")).toBe("nord");
     // The directories are read in the order the disk lists them, so the
     // order of what the load says is the disk's.
-    const lead = `Session picks (${files}): the load dropped what this build does not read: `;
+    const lead = `Session picks (${files}): the load dropped what it could not read: `;
     expect(said!.startsWith(lead)).toBe(true);
     expect(said!.slice(lead.length).split("; ").sort()).toEqual([
-      'a session (its value has a "theme" that is not a string) in "s2"',
-      'a session (its value holds no picks) in "s3"',
+      'a session (state.json has a "theme" that is not a string) in "s2"',
+      'a session (state.json holds no picks) in "s3"',
       'menus.edit_default_insertSeg (no menu is keyed that way in this build) in "s1"',
     ]);
     await stores.close();
   });
-
-  // [LAW:no-silent-failure] Nothing is written over bytes the store could not
-  // read: the former single file is set aside beside itself, and the store
-  // saves on from empty, into the sessions' directories.
-  it.each([
-    ["a stray byte", '{"s1":{"theme":"nord"}}x', /is not JSON/],
-    [
-      "a top level that is no object of sessions",
-      '["s1"]',
-      /is not an object keyed by session/,
-    ],
-  ])(
-    "a former single file holding %s is kept beside itself, and the store saves on",
-    async (_name, bytes, reason) => {
-      writeFileSync(legacy, bytes);
-      const { turn, said, stores } = daemonOver(storage());
-      turn((s) => s.set(S2, PICK, "dracula"));
-      await stores.close();
-      const [aside] = fs.readdirSync(dir).filter((f) => f.includes(".unread-"));
-      expect(readFileSync(join(dir, aside!), "utf8")).toBe(bytes);
-      expect(existsSync(legacy)).toBe(false);
-      expect(onDisk()).toEqual({ s2: { [PICK]: "dracula" } });
-      expect(said).toMatch(reason);
-      expect(said).toContain(
-        `it is kept as ${join(dir, aside!)}, and the store started again from empty`,
-      );
-    },
-  );
 
   // [LAW:no-silent-failure] One session's file that did not read is that
   // session's alone: the load names it and drops it, the sessions beside it
@@ -518,7 +460,7 @@ describe("the session state's file", () => {
   // write lands over its bytes.
   it.each([
     ["a stray byte", '{"t":"nord"}x', /state\.json is not JSON/],
-    ["a value that is no picks", '["t"]', /its value /],
+    ["a value that is no picks", '["t"]', /state\.json is not an object/],
   ])(
     "a session's file holding %s is dropped by name and kept beside itself, and the store saves on",
     async (_name, bytes, reason) => {
@@ -549,28 +491,6 @@ describe("the session state's file", () => {
     },
   );
 
-  // [LAW:single-enforcer] A link is set aside where it points, so it stays a
-  // link and the unread bytes are never written over: the store saves on
-  // into the sessions' directories.
-  test("a symlinked former single file that does not read is kept beside its target, and the link stays a link", async () => {
-    const target = join(dir, "dotfiles", "session-state.json");
-    fs.mkdirSync(join(dir, "dotfiles"));
-    writeFileSync(target, "{ not json");
-    fs.symlinkSync(target, legacy);
-    const { turn, said, stores } = daemonOver(storage());
-    turn((s) => s.set(S2, PICK, "dracula"));
-    await stores.close();
-    const [aside, ...more] = fs.readdirSync(join(dir, "dotfiles"));
-    expect(more).toEqual([]);
-    expect(aside).toContain(".unread-");
-    expect(readFileSync(join(dir, "dotfiles", aside!), "utf8")).toBe(
-      "{ not json",
-    );
-    expect(fs.lstatSync(legacy).isSymbolicLink()).toBe(true);
-    expect(onDisk()).toEqual({ s2: { [PICK]: "dracula" } });
-    expect(said).toContain(`it is kept as ${join(dir, "dotfiles", aside!)}`);
-  });
-
   it("a session's file the daemon may not read is kept beside itself, and the store saves on", async () => {
     writtenByHand(S1, JSON.stringify({ theme: "nord" }));
     using _denied = refuseFile(fileOf(S1), "openSync");
@@ -585,20 +505,6 @@ describe("the session state's file", () => {
     expect(onDisk()).toEqual({ s2: { [PICK]: "dracula" } });
     expect(said).toMatch(/EACCES/);
     expect(said).toContain('in "s1"');
-  });
-
-  // [LAW:no-silent-failure] A former single file that can be neither read nor
-  // set aside is never saved over, nothing is saved in its place, and the bar
-  // says so for as long as the daemon runs.
-  it("a former single file that can be neither read nor set aside is left as it was", async () => {
-    writeFileSync(legacy, "{ not json");
-    using _denied = refuseFile(legacy, "renameSync");
-    const { turn, said, stores } = daemonOver(storage());
-    turn((s) => s.set(S2, PICK, "dracula"));
-    await stores.close();
-    expect(readFileSync(legacy, "utf8")).toBe("{ not json");
-    expect(fs.readdirSync(dir)).toEqual(["session-state.json"]);
-    expect(said).toMatch(/setting it aside failed \(EACCES/);
   });
 
   // [LAW:no-silent-failure] A write behind has no caller to throw into, so

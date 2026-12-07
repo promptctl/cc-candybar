@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import type { Host } from "../host.js";
 import type { Locations } from "../config/loader/chain-places";
-import { MAIN_RENDERER, type RendererName } from "./foundations/renderer-name";
 
 // XDG Base Directory split:
 //   - daemon runtime (pid, log, heap snapshots, spawn.lock) → $XDG_STATE_HOME/cc-candybar
@@ -200,18 +199,6 @@ export function sessionsDir(host: Host): string {
   return path.join(stateDir(host), "sessions");
 }
 
-// The single file that held every session's picks before each session had a
-// directory. Its sessions are carried into theirs once, and it is set aside.
-export function sessionStatePath(host: Host): string {
-  return path.join(stateDir(host), "session-state.json");
-}
-
-// The single file that held every session's undo and redo history, carried
-// forward as the picks' is.
-export function settingsHistoryPath(host: Host): string {
-  return path.join(stateDir(host), "settings-history.json");
-}
-
 // [LAW:one-source-of-truth] The fork-bomb breaker's daemon-population registry
 // (fork-bomb-breaker.ts) shares socketPath()'s UID-anchored /tmp root and, like
 // it, deliberately ignores XDG_STATE_HOME — the very isolation
@@ -296,10 +283,6 @@ export interface DaemonPaths {
   // host's book of each session's durable context (src/daemon/session-book.ts)
   // keep their files for a session in its one directory there.
   readonly sessions: string;
-  // The single files that held every session before the directories did.
-  readonly sessionState: string;
-  readonly settingsHistory: string;
-  readonly sessionBook: string;
   readonly watchProbe: string;
   readonly spawnBackoff: string;
   // The pricing disk cache: the last fetched price table.
@@ -313,50 +296,9 @@ export function daemonPaths(host: Host): DaemonPaths {
     registry: daemonRegistryDir(host),
     log: logPath(host),
     sessions: sessionsDir(host),
-    sessionState: sessionStatePath(host),
-    settingsHistory: settingsHistoryPath(host),
-    sessionBook: path.join(stateDir(host), "session-book.json"),
     watchProbe: watchProbeDir(host),
     spawnBackoff: spawnBackoffPath(host),
     pricingCache: path.join(cacheDir(host), "usage", "pricing.json"),
-  };
-}
-
-// [LAW:one-source-of-truth] A renderer's profile: where its stores are kept,
-// a function of its name alone (docs/design/host-and-renderer.md, ADR-6).
-// Every renderer's files for a session are in that session's one directory,
-// so a session is bounded and removed whole whichever renderers drew it. A
-// pick is the renderer's that wrote it, so each renderer but the main one
-// keeps its picks and history under its own name there. A session's config
-// layer is the session's, and is one file for them all.
-export interface ProfilePaths {
-  // What the profile's own files in a session's directory are named with
-  // before the store's name: nothing for the main renderer.
-  readonly filePrefix: string;
-  // The single files that held every session before the directories did.
-  readonly formerSessionState: string;
-  readonly formerSettingsHistory: string;
-}
-
-export function profilePaths(
-  paths: Pick<DaemonPaths, "state" | "sessionState" | "settingsHistory">,
-  name: RendererName,
-): ProfilePaths {
-  if (name === MAIN_RENDERER)
-    return {
-      filePrefix: "",
-      formerSessionState: paths.sessionState,
-      formerSettingsHistory: paths.settingsHistory,
-    };
-  const state = path.join(paths.state, "renderers", name, "state");
-  return {
-    // A renderer's name holds no dot, so no name's files are another's.
-    filePrefix: `${name}.`,
-    formerSessionState: path.join(state, path.basename(paths.sessionState)),
-    formerSettingsHistory: path.join(
-      state,
-      path.basename(paths.settingsHistory),
-    ),
   };
 }
 

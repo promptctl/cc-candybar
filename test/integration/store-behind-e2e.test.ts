@@ -125,21 +125,21 @@ describe("a per-session file whose write fails", () => {
       profile: (log) => ({
         session: new SessionFile(
           SESSION_STATE_FILE.name,
-          dirs.file(SESSION_STATE_FILE, undefined, refusing(refused)),
+          dirs.file(SESSION_STATE_FILE, refusing(refused)),
           systemTimekeeper,
           0,
           log,
         ),
         history: sessionFileAtOnce(
           HISTORY_FILE.name,
-          dirs.file(HISTORY_FILE, undefined, refusing(historyRefused)),
+          dirs.file(HISTORY_FILE, refusing(historyRefused)),
           log,
         ),
       }),
       sessionBook: (log) =>
         new SessionFile(
           SESSION_BOOK_FILE.name,
-          dirs.file(SESSION_BOOK_FILE, undefined, refusing(bookRefused)),
+          dirs.file(SESSION_BOOK_FILE, refusing(bookRefused)),
           systemTimekeeper,
           0,
           log,

@@ -23,7 +23,7 @@ import { productionBarPaneEdge } from "./lane-edge.js";
 import { linkKeyFile, linkKeyFromFile } from "./link-key.js";
 import { realLimitsDeps } from "./limits";
 import type { DaemonLog } from "./log";
-import { profilePaths, type DaemonPaths } from "./paths";
+import type { DaemonPaths } from "./paths";
 import { checkoutFiles } from "../utils/git-root.js";
 import { writeConfigFile } from "./file-rewrites.js";
 import { fetchPricing } from "./cache/pricing-fetch";
@@ -52,14 +52,13 @@ export function productionAdapters(
     accountHome: () => (accountHome ??= userInfo().homedir),
     daemonLog,
     launcher: (own) => systemLauncher(own, machine),
-    profile: (name, log) =>
-      fileStorage(profilePaths(paths, name), log, machine, dirs(log)),
+    profile: (name, log) => fileStorage(name, log, machine, dirs(log)),
     claudeProcessStart: (configDir, pid) =>
       claudeProcessStart(configDir, pid, daemonLog.log),
     sessionBook: (log) =>
       new SessionFile(
         SESSION_BOOK_FILE.name,
-        dirs(log).file(SESSION_BOOK_FILE, paths.sessionBook),
+        dirs(log).file(SESSION_BOOK_FILE),
         machine,
         500,
         log,

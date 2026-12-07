@@ -10,6 +10,9 @@ const { PARENT_PID_ENV } = await import(`${W}/src/daemon/parent-watchdog.ts`);
 const { BAR_SESSION_ID } = await import(`${W}/scripts/lib/hook-data.ts`);
 const { withStamp } = await import(`${W}/scripts/version-stamp.cjs`);
 const { encodeFrame, makeFrameReader } = await import(`${W}/src/daemon/foundations/protocol.ts`);
+const { sessionsDir } = await import(`${W}/src/daemon/paths.ts`);
+const { hostOf } = await import(`${W}/scripts/lib/host.ts`);
+const { SESSION_FILES } = await import(`${W}/src/daemon/foundations/session-files.ts`);
 
 const cwd = "/Users/bmf/code/cc-candybar/.claude/worktrees/synthetic-zooming-wind";
 const spawn = async (prefix: string) => {
@@ -92,7 +95,7 @@ try {
 
   await new Promise((r) => setTimeout(r, 1500));
   const stateOf = (env: any) => {
-    const p = path.join(env.XDG_STATE_HOME, "cc-candybar", "session-state.json");
+    const p = path.join(sessionsDir(hostOf(env)), sid, SESSION_FILES.state);
     return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
   };
   out.persisted = {

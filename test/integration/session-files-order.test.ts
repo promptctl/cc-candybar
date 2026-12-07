@@ -105,7 +105,7 @@ const droppedKey = (
   key: string,
 ) =>
   expect(saidOf(loads, kind)).toEqual([
-    `${store} (${filesOf(kind)}): the load dropped what this build does not read: a session (session id is ${JSON.stringify(key)}, an array index, which is never a session id) in ${JSON.stringify(key)}`,
+    `${store} (${filesOf(kind)}): the load dropped what it could not read: a session (session id is ${JSON.stringify(key)}, an array index, which is never a session id) in ${JSON.stringify(key)}`,
   ]);
 
 // The host's held stores over the file, loaded as the daemon serves.
@@ -303,7 +303,7 @@ describe("the settings history's file", () => {
     // three are named is the disk's.
     const [said, ...more] = saidOf(loads, HISTORY_FILE);
     expect(more).toEqual([]);
-    const lead = `Settings history (${filesOf(HISTORY_FILE)}): the load dropped what this build does not read: a session (its value holds only changes to "look", not a setting in this build) in `;
+    const lead = `Settings history (${filesOf(HISTORY_FILE)}): the load dropped what it could not read: a session (${HISTORY_FILE.file} holds only changes to "look", not a setting in this build) in `;
     expect(said!.startsWith(lead)).toBe(true);
     expect(said!.slice(lead.length)).toMatch(
       /^"retired-\d+", "retired-\d+", "retired-\d+" and 29 more$/,

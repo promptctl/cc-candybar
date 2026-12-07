@@ -2,7 +2,7 @@
 // directory: its load, checked shape by shape.
 
 import { SESSION_FILES } from "./foundations/session-files";
-import type { SessionFileKind } from "./session-state-file";
+import type { SessionFileKind } from "./foundations/stored-file";
 import {
   type SessionHistory,
   parseSessionHistory,

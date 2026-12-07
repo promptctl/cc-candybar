@@ -30,6 +30,11 @@ import {
 } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually } from "../helpers/test-end";
+import { sessionsDir } from "../../src/daemon/paths";
+import { SessionDirs } from "../../src/daemon/session-dirs";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
+import { hostOf } from "../../scripts/lib/host";
 
 jest.setTimeout(90_000);
 
@@ -69,8 +74,7 @@ async function withDaemon(
   seeded: Record<string, Record<string, string>>,
   body: (rig: Rig) => Promise<void>,
 ): Promise<void> {
-  const { env, stateDir } =
-    prepareIsolatedDaemonEnv("ccb-stale");
+  const { env } = prepareIsolatedDaemonEnv("ccb-stale");
   const userFile = path.join(
     env.XDG_CONFIG_HOME!,
     "cc-candybar",
@@ -78,10 +82,12 @@ async function withDaemon(
   );
   fs.mkdirSync(path.dirname(userFile), { recursive: true });
   fs.writeFileSync(userFile, JSON.stringify(configWith(false)));
-  fs.writeFileSync(
-    path.join(stateDir, "session-state.json"),
-    JSON.stringify(seeded),
-  );
+  const dirs = new SessionDirs(sessionsDir(hostOf(env)), { now: Date.now });
+  for (const [sid, picks] of Object.entries(seeded)) {
+    const id = sessionIdOf(sid);
+    fs.mkdirSync(dirs.dirOf(id), { recursive: true });
+    fs.writeFileSync(dirs.fileOf(id, SESSION_FILES.state), JSON.stringify(picks));
+  }
   const project = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "ccb-stale-project-")),
   );

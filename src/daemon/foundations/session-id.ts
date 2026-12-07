@@ -6,8 +6,8 @@
 declare const SESSION_ID: unique symbol;
 
 // [LAW:types-are-the-program] Non-empty, a safe file name, never an array
-// index and never `__proto__`. `<id>.json` is a legal name in any folder, so a
-// path built from one needs no check of its own. A record lists its
+// index and never `__proto__`. An id is a legal directory name under the
+// session root, so a path built from one needs no check of its own. A record lists its
 // array-index keys first, and every other key in the order it was set, so a
 // record keyed by session ids lists them as they were set. An assignment of `__proto__` into a record
 // sets its prototype and adds no entry; every other name an object inherits
@@ -15,7 +15,7 @@ declare const SESSION_ID: unique symbol;
 // Claude Code's session ids are UUIDs, so no real id is refused.
 export type SessionId = string & { readonly [SESSION_ID]: true };
 
-// Room for `.json` inside the 255-byte file-name limit, with a byte to spare.
+// Inside the 255-byte limit on a directory's name, with room to spare.
 export const SESSION_ID_MAX_BYTES = 250;
 
 export type ParsedSessionId =
@@ -52,22 +52,6 @@ export function parseSessionId(raw: unknown): ParsedSessionId {
 function isArrayIndex(raw: string): boolean {
   const n = Number(raw);
   return Number.isInteger(n) && n >= 0 && n < 2 ** 32 - 1 && String(n) === raw;
-}
-
-// [LAW:single-enforcer] A stored record keyed by session id, as its file
-// spelled it: each key crosses the checkpoint, and one it refuses is named to
-// `refused` and dropped, so the keys that remain come back branded.
-export function sessionKeyed<V>(
-  record: Readonly<Record<string, V>>,
-  refused: (key: string, problem: string) => void,
-): Map<SessionId, V> {
-  const keyed = new Map<SessionId, V>();
-  for (const [key, value] of Object.entries(record)) {
-    const id = parseSessionId(key);
-    if (id.ok) keyed.set(id.id, value);
-    else refused(key, id.problem);
-  }
-  return keyed;
 }
 
 // A session id the program spells itself (check's, a bench's), parsed by the

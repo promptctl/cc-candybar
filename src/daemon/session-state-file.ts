@@ -1,50 +1,23 @@
 import { quietLogger, type DaemonLogger } from "../utils/logger";
 import { asError } from "../utils/atomic-write";
-import { sessionKeyed, type SessionId } from "./foundations/session-id";
+import type { SessionId } from "./foundations/session-id";
 import { elapsedMs, type Timekeeper } from "../time";
-import { ok, type Asked } from "../utils/outcome";
-import { isPlainObject } from "../config/loader/validate-core";
 import {
   parseSessionPicks,
   withoutRetiredKeys,
   type SessionPicks,
 } from "../renderer-interface/stored-state";
-import { stateFile, type StateObservation } from "./state-file";
-import { setAside, type FileRetirement } from "./file-rewrites";
 import type { Planned, SessionDisk, Wrote } from "./session-dirs";
 import { SESSION_FILES } from "./foundations/session-files";
 import {
   LANDED,
   Landings,
-  type Dropped,
-  type Kept,
   type Landed,
+  type Loaded,
+  type SessionFileKind,
 } from "./foundations/stored-file";
+export type { Loaded, SessionFileKind } from "./foundations/stored-file";
 export type { SessionPicks } from "../renderer-interface/stored-state";
-
-// [LAW:one-type-per-behavior] What one per-session file holds: the name its
-// log lines say, the file it is in a session's directory, each session's
-// value as the file keeps it, and as a load parses it back, or why not, read
-// after "its value". A value the parse keeps can still give up parts this
-// build reads nothing of, each named in what the load dropped.
-export interface SessionFileKind<V> {
-  readonly name: string;
-  readonly file: string;
-  readonly record: (value: V) => unknown;
-  readonly parse: (value: unknown) => Asked<Kept<V>>;
-}
-
-// What a per-session file's load holds: its sessions, and what
-// it dropped of what the file held.
-export interface Loaded<V> {
-  readonly sessions: ReadonlyMap<SessionId, V>;
-  readonly dropped: readonly Dropped[];
-}
-
-export const nothingLoaded = <V>(): Loaded<V> => ({
-  sessions: new Map(),
-  dropped: [],
-});
 
 // [LAW:locality-or-seam] Where one per-session file's sessions are kept: its
 // file, or nowhere. Its holder (src/daemon/held-file.ts) decides what a read
@@ -52,11 +25,8 @@ export const nothingLoaded = <V>(): Loaded<V> => ({
 export interface SessionFileStorage<V> {
   // Where it is kept, as the bar names it.
   readonly file: string;
-  // The file's read, by the rule every state file keeps (state-file.ts).
-  observe(): StateObservation<Loaded<V>>;
-  // Sets aside the file a read named as unread (`setAside` in
-  // file-rewrites.ts), and says where it went.
-  setAside(file: string): FileRetirement;
+  // Every session's file, read.
+  observe(): Loaded<V>;
   // Hears each session the storage's own bound removed, so its holder stops
   // holding what the disk no longer does.
   evicted(listener: (session: SessionId) => void): void;
@@ -78,10 +48,7 @@ export interface SessionFileStorage<V> {
 // path.
 export const ephemeralSessionFile = <V>(): SessionFileStorage<V> => ({
   file: "(kept nowhere)",
-  observe: () => ({ result: ok(nothingLoaded<V>()), paths: [], source: null }),
-  setAside: () => {
-    throw new Error("a file kept nowhere always reads");
-  },
+  observe: () => ({ sessions: new Map(), found: { kind: "absent" } }),
   evicted: () => {},
   save: () => {},
   landed: () => {},
@@ -99,52 +66,6 @@ export const SESSION_STATE_FILE: SessionFileKind<SessionPicks> = {
     return picks.kind === "ok" ? withoutRetiredKeys(picks.value) : picks;
   },
 };
-
-// [LAW:single-enforcer] The parse of every per-session file, keyed by session
-// id: each key crosses the session-id checkpoint and each value the kind's
-// parse, and an entry either refuses is named and dropped alone, so the
-// store never hydrates from a half-written or hand-edited entry. What did
-// not read as a whole is state-file's to classify.
-export const sessionsOf =
-  <V>(kind: Pick<SessionFileKind<V>, "parse">) =>
-  (doc: unknown): Asked<Loaded<V>> => {
-    if (!isPlainObject(doc))
-      return { kind: "failed", reason: "is not an object keyed by session" };
-    const sessions = new Map<SessionId, V>();
-    const dropped: Dropped[] = [];
-    const keyed = sessionKeyed(doc, (key, problem) =>
-      dropped.push({ session: key, part: null, why: `session id ${problem}` }),
-    );
-    for (const [id, value] of keyed) {
-      const entry = kind.parse(value);
-      if (entry.kind === "failed")
-        dropped.push({
-          session: id,
-          part: null,
-          why: `its value ${entry.reason}`,
-        });
-      else {
-        sessions.set(id, entry.value.value);
-        for (const part of entry.value.dropped)
-          dropped.push({ session: id, ...part });
-      }
-    }
-    return ok({ sessions, dropped });
-  };
-
-// [LAW:effects-at-boundaries] A per-session file as the disk holds it: read
-// through the one rule, a file that did not read renamed aside.
-export function sessionFileOnDisk<V>(
-  kind: Pick<SessionFileKind<V>, "parse">,
-  filePath: string,
-): Pick<SessionFileStorage<V>, "file" | "observe" | "setAside"> {
-  const file = stateFile([filePath], nothingLoaded<V>(), sessionsOf(kind));
-  return {
-    file: filePath,
-    observe: file.observe,
-    setAside,
-  };
-}
 
 // [LAW:single-enforcer] The debounce and the ordering of every per-session
 // file written behind. Its owner calls save() on every change; this coalesces
@@ -178,12 +99,8 @@ export class SessionFile<V> implements SessionFileStorage<V> {
     this.file = disk.file;
   }
 
-  observe(): StateObservation<Loaded<V>> {
+  observe(): Loaded<V> {
     return this.disk.observe();
-  }
-
-  setAside(file: string): FileRetirement {
-    return this.disk.setAside(file);
   }
 
   evicted(listener: (session: SessionId) => void): void {
@@ -321,7 +238,6 @@ export function sessionFileAtOnce<V>(
   return {
     file: disk.file,
     observe: () => disk.observe(),
-    setAside: (file) => disk.setAside(file),
     evicted: (listener) => disk.evicted(listener),
     save: (state) => {
       pending = disk.plan(new Map(state));

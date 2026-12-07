@@ -22,8 +22,8 @@ The probes found that most facts a doctor needs are visible only to the statusli
 ## Processes and state
 
 - A daemon is identified by its entry path, resolved through links, plus a checkout marker. A process name alone is no identity.
-- Session state persists and is never pruned, so what a daemon only observes in memory (a render sighting) must not be kept there: a session recorded by an older daemon would fail its check forever.
-- Session state is one unversioned file that builds of either age read, because a rollback or a pinned install runs over a newer build's records. So a record there only gains fields and a field keeps its meaning. A new value of an existing field needs the same care: a parser that refuses values it doesn't know fails every click on that build.
+- Session state persists until the bound removes the session's directory, so what a daemon only observes in memory (a render sighting) must not be kept there: a session recorded by an older daemon would fail its check for as long as it is kept.
+- Session state is unversioned files that builds of either age read, because a rollback or a pinned install runs over a newer build's records. So a record there only gains fields and a field keeps its meaning. A new value of an existing field needs the same care: a parser that refuses values it doesn't know fails every click on that build.
 - Node resolves its entry point through links, but argv[1] keeps the symlink of npm's global bin. Name a bundle by the resolved path.
 - The native build stamp is computed by calling the repo's tsx binary directly. pnpm exec prints its install check on stdout, which would end up in the stamp.
 

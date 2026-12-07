@@ -1,6 +1,7 @@
 // What a stored file's load says of what it could not use, shared by the
 // host's stores, their parsers and the repository gate.
 import type { Asked } from "../../utils/outcome.js";
+import type { SessionId } from "./session-id.js";
 
 // [LAW:one-source-of-truth] How every stored file that did not read is said:
 // what could not be read and why, then where its bytes are now and what that
@@ -61,8 +62,8 @@ export const kept = <V>(
 ): Asked<Kept<V>> => ({ kind: "ok", value: { value, dropped } });
 
 // [LAW:types-are-the-program] What a store found of its file: none, a file
-// that read (and what of it this build dropped), or one that did not, set
-// aside under `to`, or left where it is because setting it aside failed.
+// that read (and what of it this build dropped), one that did not, set aside
+// under `to`, or files that could not be listed, which nothing is saved over.
 export type Found =
   | { readonly kind: "absent" }
   | {
@@ -71,11 +72,53 @@ export type Found =
       readonly dropped: readonly Dropped[];
     }
   | { readonly kind: "set-aside"; readonly reason: string; readonly to: string }
-  | {
-      readonly kind: "refused";
-      readonly reason: string;
-      readonly error: string;
+  | { readonly kind: "refused"; readonly reason: string };
+
+// [LAW:single-enforcer] A stored document from its text: the value its
+// parse keeps, or why not, read after the name of the file it came from.
+export function documentOf<T>(
+  text: string,
+  parse: (doc: unknown) => Asked<T>,
+): Asked<T> {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch (e) {
+    // [LAW:one-way-deps] JSON.parse with no reviver throws only a SyntaxError,
+    // so its message is read without the node-only error helper: the
+    // portable renderer imports this module.
+    return {
+      kind: "failed",
+      reason: `is not JSON: ${(e as SyntaxError).message}`,
     };
+  }
+  return parse(doc);
+}
+
+// [LAW:one-type-per-behavior] What one per-session file holds: the name its
+// log lines say, the file it is in a session's directory, each session's
+// value as the file keeps it, and as a load parses it back, or why not, read
+// after the file's name. A value the parse keeps can still give up parts
+// this build reads nothing of, each named in what the load dropped.
+export interface SessionFileKind<V> {
+  readonly name: string;
+  readonly file: string;
+  readonly record: (value: V) => unknown;
+  readonly parse: (value: unknown) => Asked<Kept<V>>;
+}
+
+// [LAW:types-are-the-program] What a per-session file's load holds: its
+// sessions, and what the load found of them. A per-session store is never
+// set aside whole: a session's file that did not read is that session's
+// alone, and a root that could not be listed is every session's files,
+// refused. How many sessions it holds is its map's, counted by its holder.
+export interface Loaded<V> {
+  readonly sessions: ReadonlyMap<SessionId, V>;
+  readonly found:
+    | { readonly kind: "absent" }
+    | { readonly kind: "read"; readonly dropped: readonly Dropped[] }
+    | Extract<Found, { kind: "refused" }>;
+}
 
 // [LAW:one-type-per-behavior] One report for every store that keeps a file:
 // the per-session stores at their load, the repository answers when a write
@@ -88,8 +131,8 @@ export interface StoreReport {
 }
 
 // [LAW:no-silent-failure] A per-session file that is behind what the daemon
-// holds: one that did not read and could not be set aside, which nothing is
-// saved to while this daemon runs, or one whose last write failed. It stands
+// holds: one whose files could not be listed, which nothing is saved to
+// while this daemon runs, or one whose last write failed. It stands
 // on every bar, about its file, until a write lands.
 export interface StoreUnsavedWarning {
   readonly kind: "store-unsaved";
@@ -148,7 +191,7 @@ export function reportText({ store, file, found }: StoreReport): string | null {
     case "read":
       return found.dropped.length === 0
         ? null
-        : `${store} (${file}): the load dropped what this build does not read: ${droppedText(found.dropped, SHOWN_SESSIONS)}`;
+        : `${store} (${file}): the load dropped what it could not read: ${droppedText(found.dropped, SHOWN_SESSIONS)}`;
   }
 }
 
@@ -175,7 +218,7 @@ function unreadReport(
   const where =
     found.kind === "set-aside"
       ? `it is kept as ${found.to}, and the store started again from empty`
-      : `it stays where it is, since setting it aside failed (${found.error}), and nothing is saved to it until the daemon starts again`;
+      : "nothing is saved to it until the daemon starts again";
   return `${store} ${unreadText(found.reason, where)}`;
 }
 

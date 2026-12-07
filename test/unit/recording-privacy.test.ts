@@ -30,10 +30,8 @@ import {
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
-import {
-  SESSION_STATE_FILE,
-  sessionsOf,
-} from "../../src/daemon/session-state-file";
+import { SESSION_STATE_FILE } from "../../src/daemon/session-state-file";
+import { documentOf } from "../../src/daemon/foundations/stored-file";
 import type { RunReading } from "../../src/daemon/readings";
 import {
   recordingBootProblem,
@@ -465,21 +463,36 @@ test("the output check sees the evaluated run environment in ordinary and pane f
   }
 });
 
-test("recording can start from a profile saved with the former layout and toggles menus open", () => {
+test("recording can start from picks saved under menu keys since retired, and toggles menus open", () => {
   // The keys on disk in the release that offered these two menu members.
   const tab = "candybar.tab";
   const picker = "menus._candybarZ00002epickers";
-  const fromDisk = (sessions: unknown) => {
-    const parsed = sessionsOf(SESSION_STATE_FILE)(sessions);
-    if (parsed.kind !== "ok") throw new Error(parsed.reason);
+  // Each session's picks as the load of its own file parses them.
+  const fromDisk = (sessions: Record<string, unknown>) => {
+    const parsed = Object.entries(sessions).map(
+      ([session, value]) =>
+        [
+          session,
+          documentOf(JSON.stringify(value), SESSION_STATE_FILE.parse),
+        ] as const,
+    );
     const boot = {
       ...BOOT,
       stored: storedOf({
-        sessions: Object.fromEntries(parsed.value.sessions),
+        sessions: Object.fromEntries(
+          parsed.flatMap(([session, entry]) =>
+            entry.kind === "ok" ? [[session, entry.value.value]] : [],
+          ),
+        ),
         history: {},
       }),
     };
-    return { boot, dropped: parsed.value.dropped };
+    const dropped = parsed.flatMap(([session, entry]) =>
+      entry.kind === "ok"
+        ? entry.value.dropped.map((part) => ({ session, ...part }))
+        : [{ session, part: null, why: entry.reason }],
+    );
+    return { boot, dropped };
   };
   // Captured by clicking the drawn controls of v1.238.6. Every door open
   // disarms both confirm buttons before a user can reach either old member.

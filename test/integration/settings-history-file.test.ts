@@ -25,11 +25,7 @@ afterEach(() => {
 const historyStorage = (publish?: Publish) =>
   sessionFileAtOnce(
     HISTORY_FILE.name,
-    new SessionDirs(dir, { now: Date.now }).file(
-      HISTORY_FILE,
-      undefined,
-      publish,
-    ),
+    new SessionDirs(dir, { now: Date.now }).file(HISTORY_FILE, publish),
     () => {},
   );
 // A session's history file, in its own directory.
@@ -77,9 +73,8 @@ test("retired setting keys and the obsolete savepoint leave committed history", 
     },
   });
   writtenByHand("other", { past: [[file]], future: [] });
-  const { result } = historyStorage().observe();
-  if (result.kind === "failed") throw new Error(result.reason);
-  expect(Object.fromEntries(result.value.sessions)).toEqual({
+  const { sessions, found } = historyStorage().observe();
+  expect(Object.fromEntries(sessions)).toEqual({
     [SID]: {
       past: [[change("style")], [file]],
       future: [],
@@ -87,10 +82,13 @@ test("retired setting keys and the obsolete savepoint leave committed history", 
     other: { past: [[file]], future: [] },
   });
   const why = "its changes are to a key that is not a setting in this build";
-  expect(result.value.dropped).toEqual([
-    { session: SID, part: "look", why },
-    { session: SID, part: "progression", why },
-  ]);
+  expect(found).toEqual({
+    kind: "read",
+    dropped: [
+      { session: SID, part: "look", why },
+      { session: SID, part: "progression", why },
+    ],
+  });
 });
 
 // [LAW:no-silent-failure] A write the disk refuses is told as every
