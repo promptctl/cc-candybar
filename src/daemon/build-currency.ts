@@ -1,11 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
-// [LAW:one-source-of-truth] THE reading of "this bundle was built in a
-// source checkout": the checkout root is the bundle's grandparent
-// (`<root>/dist/index.mjs`), and it is a checkout exactly when `<root>/src`
-// exists. The installer uses it to recognize a source checkout.
+// [LAW:one-source-of-truth] THE root of the package or checkout a bundle runs
+// from: its grandparent, `<root>/dist/index.mjs` as published and built, and
+// `<root>/src/index.ts` run from source. Pass the bundle Node loaded, links
+// resolved; a global install's commands are links in a bin directory far from
+// the package.
+export function packageRootOf(bundlePath: string): string {
+  return path.dirname(path.dirname(bundlePath));
+}
+
+// THE reading of "this bundle was built in a source checkout": it is a checkout
+// exactly when its package root holds `src`. The installer uses it to recognize
+// a source checkout.
 export function sourceCheckoutOf(bundlePath: string): string | null {
-  const root = path.dirname(path.dirname(bundlePath));
+  const root = packageRootOf(bundlePath);
   return fs.existsSync(path.join(root, "src")) ? root : null;
 }
 
