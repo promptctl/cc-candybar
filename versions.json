@@ -4,15 +4,22 @@
     {
       "version": "pr-1038",
       "ref": "refs/pull/1038/merge",
-      "sha": "f8e7c00bb23876810c16f37dd26ee9056e17acaf",
-      "timestamp": "2026-12-07T20:55:01.182Z",
+      "sha": "b944767dfd73a3cb988ad1abc65c85cfda8badea",
+      "timestamp": "2026-12-07T20:57:43.630Z",
       "commits": [
         {
-          "sha": "f8e7c00bb23876810c16f37dd26ee9056e17acaf",
+          "sha": "b944767dfd73a3cb988ad1abc65c85cfda8badea",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:53:47Z",
-          "message": "Merge 4a98669fab45fff3395aeea4b282599df03041b3 into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
+          "timestamp": "2026-12-07T20:56:29Z",
+          "message": "Merge 21d922a874f3b3386efd4533bdc8721afcf6bc1a into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
+        },
+        {
+          "sha": "21d922a874f3b3386efd4533bdc8721afcf6bc1a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:56:13-07:00",
+          "message": "test: keep cli-dispatch in its own formatting\n"
         },
         {
           "sha": "4a98669fab45fff3395aeea4b282599df03041b3",
