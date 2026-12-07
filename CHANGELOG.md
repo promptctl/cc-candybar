@@ -1,3 +1,9 @@
+## [1.262.1](https://github.com/promptctl/cc-candybar/compare/v1.262.0...v1.262.1) (2026-12-07)
+
+### Bug Fixes
+
+* a style or effect rule whose result names nothing warns, naming the rule ([#1046](https://github.com/promptctl/cc-candybar/issues/1046)) ([5de7079](https://github.com/promptctl/cc-candybar/commit/5de70799a4003e3262f06cb58aab25c28b972164))
+
 ## [1.262.0](https://github.com/promptctl/cc-candybar/compare/v1.261.0...v1.262.0) (2026-12-07)
 
 ### Features
