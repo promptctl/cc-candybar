@@ -80,3 +80,30 @@ expect(windowOrder([4, 2]) == .hidden, "A terminal that left the screen cannot h
 expect(PanelOrder.resolve(windows: nil, terminal: 1, panel: 2) { _ in false } == .unavailable,
        "A failed WindowServer read reports an error distinct from an off-screen terminal")
 print("Panel order expectations passed")
+
+// Each lookup below is held open while events land, so every interleaving is
+// forced in order rather than raced.
+var tab = TabQuestion<String>()
+let firstQuestion = tab.ask()
+expect(firstQuestion != nil && tab.answer == nil, "With no answer yet, the first sample asks")
+expect(tab.ask() == nil, "Questions run one at a time")
+var stream = tab
+var question = firstQuestion!
+for n in 1...3 {
+    stream.moved()
+    expect(stream.land("tab \(n)", question: question), "An answer that ran behind an event still lands")
+    guard let next = stream.ask() else { expect(false, "An answer that landed behind is asked again"); break }
+    question = next
+}
+expect(stream.answer == "tab 3", "Events faster than lookups cannot keep the newest answer from landing")
+expect(tab.land("tab 1", question: firstQuestion!) && !tab.behind && tab.ask() == nil,
+       "An answer no event overtook settles the question")
+tab.moved()
+expect(tab.answer == "tab 1" && tab.behind, "An event leaves the answer standing until the next one lands")
+let pending = tab.ask()!
+expect(tab.recheck() == nil, "A poll during a lookup is answered by it")
+tab.forget()
+expect(!tab.land("old process", question: pending) && tab.answer == nil,
+       "An answer about another process never lands")
+expect(tab.recheck() != nil, "A poll asks when nothing is in flight")
+print("Tab question expectations passed")

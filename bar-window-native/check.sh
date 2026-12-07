@@ -4,7 +4,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 swiftc -typecheck "$here"/*.swift
-swiftc -o "$work/expectations" "$here/Geometry.swift" "$here/AdapterGeometry.swift" "$here/PanelOrder.swift" "$here/tests/main.swift"
+swiftc -o "$work/expectations" "$here/Geometry.swift" "$here/AdapterGeometry.swift" "$here/PanelOrder.swift" "$here/TabQuestion.swift" "$here/tests/main.swift"
 "$work/expectations"
 
 # Also exercise AppKit's cross-process window ordering on a Mac with a window

@@ -41,13 +41,9 @@ final class WindowObserver {
     private var ax: AXObserver?
     private var axApp: AXUIElement?
     private var pid: pid_t?
-    // The last answer to which tab holds the tty, and the question it answers.
-    private var identity: (answer: Result<TerminalLocation, Error>, asked: UInt64)?
-    private var preferred: CGWindowID?
-    // Counts the events that may have moved the tab. An answer to an earlier
-    // count is out of date.
-    private var generation: UInt64 = 0
-    private var looking = false
+    private var tab = TabQuestion<Result<TerminalLocation, Error>>()
+    // The window the standing answer names, tried first by the next lookup.
+    private var preferred: CGWindowID? { (try? tab.answer?.get())?.windowID }
     private var remeasurementStarted: TimeInterval?
     private var last: TerminalObservation?
     private var scheduled: Refresh?
@@ -98,10 +94,10 @@ final class WindowObserver {
             // events. Refresh their authoritative session data without hiding
             // a correctly placed panel while the read-only query is in flight.
             let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-                guard let self, let pid = self.pid, self.identity != nil, ProcessInfo.processInfo.systemUptime >= self.nextPoll,
+                guard let self, let pid = self.pid, self.tab.answer != nil, ProcessInfo.processInfo.systemUptime >= self.nextPoll,
                       (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool != true
                 else { return }
-                self.lookup(pid: pid)
+                self.lookup(self.tab.recheck(), pid: pid)
             }
             timer.tolerance = 0.05
             RunLoop.main.add(timer, forMode: .common)
@@ -119,6 +115,9 @@ final class WindowObserver {
     }
 
     fileprivate func invalidate(_ change: Refresh) {
+        // The question moves when the event arrives, whatever the sample it
+        // schedules then finds.
+        if change == .session { tab.moved() }
         if let previous = scheduled {
             if change.rawValue > previous.rawValue { scheduled = change }
             return
@@ -138,10 +137,7 @@ final class WindowObserver {
         ax = nil
         axApp = nil
         pid = nil
-        // Another process answers nothing about this one's tabs.
-        generation &+= 1
-        identity = nil
-        preferred = nil
+        tab.forget()
     }
 
     private func observe(_ app: NSRunningApplication) throws {
@@ -197,10 +193,9 @@ final class WindowObserver {
         return scrollBar != nil
     }
 
-    private func lookup(pid: pid_t) {
-        guard !looking else { return }
-        looking = true
-        let revision = generation
+    // Runs the lookup for the question the tab owes, if it owes one.
+    private func lookup(_ question: UInt64?, pid: pid_t) {
+        guard let question else { return }
         let (terminal, tty, preferred, client) = (self.terminal, self.tty, self.preferred, self.client)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = Result {
@@ -208,17 +203,11 @@ final class WindowObserver {
                 return try terminal.session(tty: tty, clientPID: client.pid, pid: pid, preferred: preferred)
             }
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.looking = false
-                // [LAW:no-ambient-temporal-coupling] A tab may change during
-                // discovery. An answer to an earlier question is dropped, and
-                // the next sample asks again.
-                if self.generation == revision, self.pid == pid {
-                    self.identity = (result, revision)
-                    if case .failure = result { self.nextPoll = ProcessInfo.processInfo.systemUptime + 5 }
-                    else { self.nextPoll = 0 }
-                    self.preferred = (try? result.get())?.windowID
-                }
+                guard let self, self.tab.land(result, question: question) else { return }
+                if case .failure = result { self.nextPoll = ProcessInfo.processInfo.systemUptime + 5 }
+                else { self.nextPoll = 0 }
+                // The sample this schedules asks again if events moved the
+                // question while this one ran.
                 self.invalidate(.grid)
             }
         }
@@ -234,21 +223,10 @@ final class WindowObserver {
             throw LocationFailure("\(terminal.name) is not running")
         }
         try observe(app)
-        // [LAW:one-source-of-truth] An app switch, a focus change and a tab
-        // switch all arrive as session events, and only the terminal's answer
-        // says whether the tab moved, so the last answer stands until a newer
-        // one lands. Re-locating from nothing on each event would hide the
-        // bar and hand it back to Claude's statusline, laying the screen out
-        // again for a tab that never moved.
-        if change == .session { generation &+= 1 }
-        guard let identity else {
-            try client.verify()
-            lookup(pid: app.processIdentifier)
-            return .locating
-        }
-        if identity.asked != generation { lookup(pid: app.processIdentifier) }
+        lookup(tab.ask(), pid: app.processIdentifier)
+        guard let answer = tab.answer else { return .locating }
         let session: TerminalSession
-        switch try identity.answer.get() {
+        switch try answer.get() {
         case let .window(located): session = located
         case let .hidden(reason): return .hidden(reason)
         case .missing: throw LocationFailure("\(terminal.name) has no local window for \(tty)")
