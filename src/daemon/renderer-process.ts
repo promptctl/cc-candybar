@@ -434,20 +434,14 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     line: Extract<RendererLine, { kind: "started" | "refused" }>,
   ): void => {
     const { link, queued } = starting;
-    const { diagnostics } = line;
-    if (diagnostics !== undefined) own.wrote(diagnostics);
     if (link.recordingBoot !== undefined) {
       const input = link.recordingBoot;
       delete link.recordingBoot;
       link.recording?.constructed(
         input,
         line.kind === "started"
-          ? { kind: "built", ...(diagnostics && { diagnostics }) }
-          : {
-              kind: "refused",
-              failure: line.failure,
-              ...(diagnostics && { diagnostics }),
-            },
+          ? { kind: "built" }
+          : { kind: "refused", failure: line.failure },
       );
     }
     if (line.kind === "refused") {

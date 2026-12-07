@@ -318,7 +318,7 @@ describe("nothing fades in where the frame is drawn from another source", () => 
   test("an undo is a write like a click's: the frame after it compares against nothing", () => {
     const on = renderer(ROW);
     try {
-      const history = new SettingsHistory(on.session, () => {});
+      const history = new SettingsHistory(on.session);
       const journal = history.begin(NO_LAYERS);
       journal.sessionState.set(SID_S, "theme", "nord");
       journal.commit();
@@ -499,7 +499,7 @@ describe("a session's state revision moves with every change to it, whoever writ
 
   test("the settings history's undo moves it, though it writes past the click's journal", () => {
     const state = new SessionState();
-    const history = new SettingsHistory(state, () => {});
+    const history = new SettingsHistory(state);
     const journal = history.begin(NO_LAYERS);
     journal.sessionState.set(SID_S, "theme", "nord");
     journal.commit();

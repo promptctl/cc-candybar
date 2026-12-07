@@ -30,14 +30,16 @@ export interface WireRoot {
   readonly type: string;
 }
 
-// Each line a peer reads, each entry replay reads, and the input of a turn
-// replay cannot read whole: the roots the parse is generated from, each with
-// the name its reader is exported under.
+// Each line a peer reads, each entry replay reads, the input of a turn
+// replay cannot read whole, and a session's history file, which holds a type
+// the wire also carries: the roots the parse is generated from, each with the
+// name its reader is exported under.
 const ROOTS: readonly WireRoot[] = [
   { file: "src/renderer-interface/wire.ts", type: "HostLine" },
   { file: "src/renderer-interface/wire.ts", type: "RendererLine" },
   { file: "src/renderer-interface/recording.ts", type: "RecordingEntry" },
   { file: "src/renderer-interface/interface.ts", type: "EventInput" },
+  { file: "src/renderer-interface/history-storage.ts", type: "SessionHistory" },
 ];
 
 // What emitting every reader made, that the parse's own declarations spell.

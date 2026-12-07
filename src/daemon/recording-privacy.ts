@@ -9,6 +9,10 @@ import {
   PAGE_HOLDING_CURRENT,
 } from "../config/menu-keys.js";
 import { entryOf, parseDocument } from "../config/json5-edit.js";
+import type {
+  Address,
+  Change as ConfigChange,
+} from "../config/config-changes.js";
 import { isPlainObject } from "../config/loader/validate-core.js";
 import { synthesizeSettingsMenu } from "../config/settings-menu.js";
 import { sessionKeyKind } from "../config/session-key.js";
@@ -110,6 +114,34 @@ function configTextProblem(text: string): string | null {
     return UNKNOWN_CONFIG;
   }
 }
+
+// [LAW:parse-dont-validate] An undo step holds a setting's text, not its
+// file's, so each text it carries is checked as the document it was part of:
+// set at its address. A text below one action's own keys says nothing of
+// whether that action runs, so the action it sits in is checked as one that
+// does.
+function configChangeProblem(change: ConfigChange): string | null {
+  const texts = [
+    ...(change.op === "remove" ? [] : [change.text]),
+    ...(change.op === "insert" || change.read.kind === "absent"
+      ? []
+      : [change.read.text]),
+  ];
+  for (const text of texts) {
+    const problem = configTextProblem(placedAt(change.at, text));
+    if (problem !== null) return problem;
+  }
+  return null;
+}
+
+// `text` as the document holding it at `at`. Each value ends its line, so a
+// comment closing it cannot swallow the brace after it.
+const placedAt = (at: Address, text: string): string =>
+  at.reduceRight(
+    (inner, key, depth) =>
+      `{${JSON.stringify(key)}: ${inner}\n${depth === 2 && at[0] === "actions" && key !== "run" ? ', "run": true\n' : ""}}`,
+    text,
+  );
 
 function configProblem({ chain, plugins }: ConfigSnapshot): string | null {
   for (const { content, listed } of chain) {
@@ -258,13 +290,19 @@ export function recordingBootProblem({ stored }: RendererBoot): string | null {
     for (const steps of [past, future]) {
       for (const step of steps) {
         for (const change of step) {
-          for (const value of [change.before, change.after]) {
-            if (value === null) continue;
-            if (change.kind === "session") {
-              if (!knownPick(gate, unrestricted, change.key, value))
+          if (change.kind === "session") {
+            for (const value of [change.before, change.after])
+              if (
+                value !== null &&
+                !knownPick(gate, unrestricted, change.key, value)
+              )
                 return UNKNOWN_PROFILE;
-            } else {
-              const problem = configTextProblem(value);
+          } else {
+            for (const configChange of [
+              ...change.toward.before,
+              ...change.toward.after,
+            ]) {
+              const problem = configChangeProblem(configChange);
               if (problem !== null)
                 return `${problem} or use a fresh renderer profile`;
             }

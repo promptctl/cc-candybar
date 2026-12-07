@@ -33,7 +33,6 @@ export function inProcessRenderer(
               capture.constructed(input, constructed);
             }
           }
-          if (result.diagnostics !== undefined) wrote(result.diagnostics);
           if (result.kind === "refused")
             throw new CrossedFailure(result.failure);
           const core = timed(

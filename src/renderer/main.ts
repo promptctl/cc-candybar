@@ -693,17 +693,11 @@ function closeIdleMenus(
 
 // [LAW:single-enforcer] The main renderer is built from its supplied state.
 export function mainRendererOf(boot: RendererBoot): RendererConstruction {
-  const turnLog = new TurnLog();
-  return turnLog.during<RendererConstruction>(() => {
-    try {
-      return {
-        kind: "built",
-        renderer: build(bootedOf(boot, turnLog.add), turnLog),
-      };
-    } catch (thrown) {
-      return { kind: "refused", failure: rendererFailureOf(thrown) };
-    }
-  });
+  try {
+    return { kind: "built", renderer: build(bootedOf(boot)) };
+  } catch (thrown) {
+    return { kind: "refused", failure: rendererFailureOf(thrown) };
+  }
 }
 
 // What a renderer keeps of its boot: the stores built from the profile it
@@ -722,11 +716,11 @@ interface Booted {
 // stores built from it: the renderer is built from what this keeps, so no
 // closure it makes can name the boot and hold a second copy of every
 // session's stored state for the renderer's life.
-function bootedOf(boot: RendererBoot, log: TurnLog["add"]): Booted {
+function bootedOf(boot: RendererBoot): Booted {
   const store = new SessionState(boot.stored.sessions, boot.stored.configs);
   return {
     store,
-    settingsHistory: new SettingsHistory(store, log, boot.stored.history),
+    settingsHistory: new SettingsHistory(store, boot.stored.history),
     locations: boot.locations,
     region: boot.region,
     budgetBytes: renderCacheBudget(boot.memoryLimitBytes),
@@ -735,8 +729,9 @@ function bootedOf(boot: RendererBoot, log: TurnLog["add"]): Booted {
   };
 }
 
-function build(booted: Booted, turnLog: TurnLog): Renderer {
+function build(booted: Booted): Renderer {
   const { store, settingsHistory } = booted;
+  const turnLog = new TurnLog();
   // Configs compiled by this renderer determine which action values it accepts.
   const gates = createGates();
   // [LAW:effects-at-boundaries] The renderer's one face of time: the readings

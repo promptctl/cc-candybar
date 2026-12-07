@@ -66,7 +66,7 @@ function rig(
     }),
   );
   const state = new SessionState();
-  const history = new SettingsHistory(state, () => {});
+  const history = new SettingsHistory(state);
   const cache = new (class extends RenderCache {
     override subscriptions() {
       fault.subscriptions?.();

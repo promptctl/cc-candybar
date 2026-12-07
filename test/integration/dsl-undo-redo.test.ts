@@ -601,31 +601,44 @@ describe("settings history: a step lands whole, and records only what landed", (
     expect(runtime.sessionState.get(S1, "theme")).toBe("nord");
   });
 
-  test("history is bounded by bytes for each session: one over it loses its own oldest step, and no other session's", () => {
-    const history = new SettingsHistory(new SessionState(), () => {});
-    const big = (c: string): string => c.repeat(256 * 1024);
-    const step = (
-      sid: SessionId,
-      file: string,
-      from: string,
-      to: string,
-    ): void => {
-      const journal = history.begin({
-        ...NO_LAYERS,
-        read: () => ({ kind: "absent" }),
-        land: () => {},
-        roleOf: (f) => (f === "/a" ? "user" : "project"),
-      });
-      journal.file(sid, file, big(from), big(to));
-      journal.commit();
-    };
-    // Each step is half the bound.
-    step(OLD, "/a", "a", "b");
-    step(NEW, "/b", "c", "d");
-    step(NEW, "/b", "d", "e"); // at the bound
-    expect(history.depth(NEW)).toEqual({ undo: 2, redo: 0, sinceEdit: 0 });
-    step(NEW, "/b", "e", "f"); // over it: its own oldest step goes
-    expect(history.depth(NEW)).toEqual({ undo: 2, redo: 0, sinceEdit: 0 });
-    expect(history.depth(OLD)).toEqual({ undo: 1, redo: 0, sinceEdit: 0 });
+  test("a step holds the setting a click changed, not the file it changed it in", () => {
+    const history = new SettingsHistory(new SessionState());
+    const lines = Array.from({ length: 2000 }, (_, i) => `  k${i}: ${i},`);
+    const file = (theme: string) =>
+      `{\n${lines.join("\n")}\n  globals: { theme: "${theme}" },\n}\n`;
+    const journal = history.begin({
+      ...NO_LAYERS,
+      read: () => ({ kind: "absent" }),
+      land: () => {},
+      roleOf: () => "user",
+    });
+    journal.file(S1, "/a", file("nord"), file("dusk"));
+    journal.commit();
+    const [step] = history.history(S1).past;
+    expect(step).toEqual([
+      {
+        kind: "layer",
+        role: "user",
+        digest: expect.any(String),
+        toward: {
+          before: [
+            {
+              op: "replace",
+              at: ["globals", "theme"],
+              text: '"nord"',
+              read: { kind: "value", text: '"dusk"' },
+            },
+          ],
+          after: [
+            {
+              op: "replace",
+              at: ["globals", "theme"],
+              text: '"dusk"',
+              read: { kind: "value", text: '"nord"' },
+            },
+          ],
+        },
+      },
+    ]);
   });
 });

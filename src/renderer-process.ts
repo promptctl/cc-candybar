@@ -78,10 +78,9 @@ export function runRenderer(monotonic: () => Monotonic): void {
       leave(1);
       return;
     }
-    const { renderer, diagnostics } = result;
     served = serveRenderer({
       // [LAW:single-enforcer] Each turn is timed in its own process.
-      renderer: timed(renderer, monotonic, (message) => {
+      renderer: timed(result.renderer, monotonic, (message) => {
         process.stderr.write(`${message}\n`);
       }),
       send,
@@ -106,10 +105,7 @@ export function runRenderer(monotonic: () => Monotonic): void {
         leave(1);
       },
     });
-    send({
-      kind: "started",
-      ...(diagnostics === undefined ? {} : { diagnostics }),
-    });
+    send({ kind: "started" });
   };
   const lines = lineSplitter(heard);
   process.stdin.setEncoding("utf8");

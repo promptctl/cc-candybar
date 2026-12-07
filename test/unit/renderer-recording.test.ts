@@ -132,26 +132,6 @@ test("a failed write preserves a real renderer answer and stop reports why nothi
 describe("an entry holding what this daemon has no form for refuses the capture", () => {
   const BUILD = "record with a daemon of the renderer's build";
 
-  test("a construction result's diagnostic at a level this daemon lacks", async () => {
-    const started = rendererLineOf(
-      JSON.stringify({
-        kind: "started",
-        diagnostics: [{ level: "verbose", line: "x" }],
-      }),
-    );
-    if (started.kind !== "started") throw new Error(`read ${started.kind}`);
-    const { capture, file } = recording();
-    capture.constructed(boot, {
-      kind: "built",
-      diagnostics: started.diagnostics,
-    });
-    await expect(capture.finish()).rejects.toThrow(
-      `this daemon has no level "verbose" at result.diagnostics[0]; ${BUILD}`,
-    );
-    expect(file.append).not.toHaveBeenCalled();
-    expect(file.publish).not.toHaveBeenCalled();
-  });
-
   const NOTHING_SUBSCRIBED = {
     sources: {},
     lanes: {},

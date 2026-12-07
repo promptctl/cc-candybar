@@ -97,7 +97,7 @@ test("a session's picks reach the host without edit mode's own, and one holding 
 });
 
 test("a history reaches the host without a placement draft's steps", () => {
-  const history = new SettingsHistory(new SessionState(), () => {});
+  const history = new SettingsHistory(new SessionState());
   const draft = `${PLACEMENT_DRAFT_NS}default.clock.format`;
   const both = history.begin(NO_LAYERS);
   both.sessionState.set(S1, "theme", "nord");
