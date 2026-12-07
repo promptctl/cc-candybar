@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 private enum Refresh: Int {
-    case position, grid, session
+    case position, grid
 }
 
 private let onAXEvent: AXObserverCallback = { _, element, notification, context in
@@ -73,16 +73,16 @@ final class WindowObserver {
             listen(workspace, name) { [weak self] note in
                 guard let self, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
                       app.bundleIdentifier == self.terminal.rawValue else { return }
-                self.invalidate(.session)
+                self.tabMayHaveMoved()
             }
         }
         for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.sessionDidBecomeActiveNotification,
                      NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidWakeNotification] {
-            listen(workspace, name) { [weak self] _ in self?.invalidate(.session) }
+            listen(workspace, name) { [weak self] _ in self?.tabMayHaveMoved() }
         }
         listen(.default, NSApplication.didChangeScreenParametersNotification) { [weak self] _ in self?.invalidate(.grid) }
         for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
-            listen(DistributedNotificationCenter.default(), Notification.Name(name)) { [weak self] _ in self?.invalidate(.session) }
+            listen(DistributedNotificationCenter.default(), Notification.Name(name)) { [weak self] _ in self?.tabMayHaveMoved() }
         }
         drag = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged) { [weak self] _ in
             guard let self, self.preferred != nil, self.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -94,16 +94,16 @@ final class WindowObserver {
             // events. Refresh their authoritative session data without hiding
             // a correctly placed panel while the read-only query is in flight.
             let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-                guard let self, let pid = self.pid, self.tab.answer != nil, ProcessInfo.processInfo.systemUptime >= self.nextPoll,
+                guard let self, ProcessInfo.processInfo.systemUptime >= self.nextPoll,
                       (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool != true
                 else { return }
-                self.lookup(self.tab.recheck(), pid: pid)
+                self.lookup(self.tab.poll())
             }
             timer.tolerance = 0.05
             RunLoop.main.add(timer, forMode: .common)
             poll = timer
         }
-        refresh(.session)
+        refresh(.grid)
     }
 
     deinit {
@@ -114,10 +114,13 @@ final class WindowObserver {
         detachAX()
     }
 
+    // Asks the terminal again and samples meanwhile from the standing answer.
+    fileprivate func tabMayHaveMoved() {
+        lookup(tab.moved())
+        invalidate(.grid)
+    }
+
     fileprivate func invalidate(_ change: Refresh) {
-        // The question moves when the event arrives, whatever the sample it
-        // schedules then finds.
-        if change == .session { tab.moved() }
         if let previous = scheduled {
             if change.rawValue > previous.rawValue { scheduled = change }
             return
@@ -137,7 +140,7 @@ final class WindowObserver {
         ax = nil
         axApp = nil
         pid = nil
-        tab.forget()
+        tab.detach()
     }
 
     private func observe(_ app: NSRunningApplication) throws {
@@ -179,7 +182,7 @@ final class WindowObserver {
         switch notice {
         case kAXWindowMovedNotification: invalidate(.position)
         case kAXValueChangedNotification, kAXWindowResizedNotification: invalidate(.grid)
-        default: invalidate(.session)
+        default: tabMayHaveMoved()
         }
     }
 
@@ -193,9 +196,10 @@ final class WindowObserver {
         return scrollBar != nil
     }
 
-    // Runs the lookup for the question the tab owes, if it owes one.
-    private func lookup(_ question: UInt64?, pid: pid_t) {
+    // Runs the lookup the tab question decided on, if it decided on one.
+    private func lookup(_ question: Question?) {
         guard let question else { return }
+        let pid = question.process
         let (terminal, tty, preferred, client) = (self.terminal, self.tty, self.preferred, self.client)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = Result {
@@ -203,11 +207,10 @@ final class WindowObserver {
                 return try terminal.session(tty: tty, clientPID: client.pid, pid: pid, preferred: preferred)
             }
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.tab.land(result, question: question) else { return }
+                guard let self, case let .landed(next) = self.tab.land(result, for: question) else { return }
                 if case .failure = result { self.nextPoll = ProcessInfo.processInfo.systemUptime + 5 }
                 else { self.nextPoll = 0 }
-                // The sample this schedules asks again if events moved the
-                // question while this one ran.
+                self.lookup(next)
                 self.invalidate(.grid)
             }
         }
@@ -223,7 +226,7 @@ final class WindowObserver {
             throw LocationFailure("\(terminal.name) is not running")
         }
         try observe(app)
-        lookup(tab.ask(), pid: app.processIdentifier)
+        lookup(tab.attach(app.processIdentifier))
         guard let answer = tab.answer else { return .locating }
         let session: TerminalSession
         switch try answer.get() {

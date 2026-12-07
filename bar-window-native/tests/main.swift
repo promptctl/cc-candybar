@@ -84,26 +84,37 @@ print("Panel order expectations passed")
 // Each lookup below is held open while events land, so every interleaving is
 // forced in order rather than raced.
 var tab = TabQuestion<String>()
-let firstQuestion = tab.ask()
-expect(firstQuestion != nil && tab.answer == nil, "With no answer yet, the first sample asks")
-expect(tab.ask() == nil, "Questions run one at a time")
-var stream = tab
+expect(tab.moved() == nil && tab.poll() == nil, "Nothing is asked before a terminal process is attached")
+let firstQuestion = tab.attach(100)
+expect(firstQuestion?.process == 100 && tab.answer == nil, "Attaching asks which tab holds the tty")
+expect(tab.attach(100) == nil && tab.moved() == nil, "Lookups run one at a time")
+expect(tab.poll() == nil, "Before the first answer there is nothing to recheck")
 var question = firstQuestion!
 for n in 1...3 {
-    stream.moved()
-    expect(stream.land("tab \(n)", question: question), "An answer that ran behind an event still lands")
-    guard let next = stream.ask() else { expect(false, "An answer that landed behind is asked again"); break }
+    _ = tab.moved()
+    guard case let .landed(next?) = tab.land("tab \(n)", for: question) else {
+        expect(false, "An answer that ran behind an event is asked again at once"); break
+    }
+    expect(tab.answer == "tab \(n)", "Events faster than lookups cannot keep the newest answer from landing")
     question = next
 }
-expect(stream.answer == "tab 3", "Events faster than lookups cannot keep the newest answer from landing")
-expect(tab.land("tab 1", question: firstQuestion!) && !tab.behind && tab.ask() == nil,
-       "An answer no event overtook settles the question")
-tab.moved()
-expect(tab.answer == "tab 1" && tab.behind, "An event leaves the answer standing until the next one lands")
-let pending = tab.ask()!
-expect(tab.recheck() == nil, "A poll during a lookup is answered by it")
-tab.forget()
-expect(!tab.land("old process", question: pending) && tab.answer == nil,
-       "An answer about another process never lands")
-expect(tab.recheck() != nil, "A poll asks when nothing is in flight")
+expect(tab.land("tab 4", for: question) == .landed(next: nil), "An answer no event overtook settles the question")
+expect(tab.attach(100) == nil, "A settled answer asks nothing of the next sample")
+let polled = tab.moved()
+expect(polled != nil && tab.answer == "tab 4", "An event asks again and leaves the answer standing")
+expect(tab.poll() == nil && tab.land("tab 5", for: polled!) == .landed(next: nil),
+       "A poll during a lookup is answered by it, so polls never queue lookups end to end")
+let pending = tab.moved()
+let fresh = tab.attach(200)
+expect(fresh?.process == 200 && tab.answer == nil, "A new terminal process forgets the last one's answer and asks")
+expect(tab.land("old process", for: pending!) == .dropped && tab.answer == nil,
+       "An answer asked of another process never lands")
+expect(tab.land("new", for: fresh!) == .landed(next: nil) && tab.poll() != nil, "A poll rechecks a settled answer")
+tab.detach()
+expect(tab.moved() == nil && tab.answer == nil, "A detached tab asks nothing")
+let beforeRelaunch = tab.attach(200)!
+tab.detach()
+let relaunched = tab.attach(200)
+expect(relaunched != nil && tab.land("stale", for: beforeRelaunch) == .dropped,
+       "An answer asked before a detach never lands, even from a process with the same pid")
 print("Tab question expectations passed")
