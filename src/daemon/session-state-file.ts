@@ -155,7 +155,7 @@ export class SessionFile<V> implements SessionFileStorage<V> {
   private clearTimer: (() => void) | null = null;
   // [LAW:one-source-of-truth] State not yet written: cleared only once its
   // write lands, so a disk that refuses leaves it for the next write.
-  private pending: ReadonlyMap<SessionId, V> | null = null;
+  private pending: Map<SessionId, V> | null = null;
   // [LAW:no-ambient-temporal-coupling] Every write joins the end of this
   // chain, so writes land in the order they began and none overtakes
   // another: older state still on its way never lands over newer.
@@ -176,6 +176,10 @@ export class SessionFile<V> implements SessionFileStorage<V> {
     private readonly logger: DaemonLogger = quietLogger,
   ) {
     this.file = disk.file;
+    // [LAW:one-source-of-truth] What waits to be written holds sessions too.
+    // One the disk removed leaves it, so a write already on its way never
+    // makes the session's directory again.
+    disk.evicted((session) => void this.pending?.delete(session));
   }
 
   observe(): StateObservation<Loaded<V>> {

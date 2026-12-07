@@ -7,7 +7,11 @@ import os from "node:os";
 import path from "node:path";
 import { SessionDirs, type SessionDisk } from "../../src/daemon/session-dirs";
 import { sessionConfigFiles } from "../../src/daemon/session-configs";
-import { SESSION_STATE_FILE } from "../../src/daemon/session-state-file";
+import {
+  SESSION_STATE_FILE,
+  SessionFile,
+} from "../../src/daemon/session-state-file";
+import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { HISTORY_FILE } from "../../src/daemon/history-file";
 import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -374,4 +378,26 @@ test("a directory removed while a write to it waited is not made again, and the 
   expect(listed()).toEqual(["other"]);
   expect(dirs.holds(S("s1"))).toBe(false);
   expect(logged).toEqual([expect.stringMatching(/removed past the bound/)]);
+});
+
+// [LAW:one-source-of-truth] A write waiting out its debounce holds the
+// session too: the removal reaches it, so it brings no directory back.
+test("a session removed while its write waited out the debounce is not written again", async () => {
+  const { dirs, clock } = dirsOf(1);
+  const file = new SessionFile(
+    SESSION_STATE_FILE.name,
+    dirs.file(SESSION_STATE_FILE),
+    systemTimekeeper,
+    60_000,
+  );
+  file.save(new Map([[S("s1"), pick("a")]]));
+  await file.flush();
+  expect(listed()).toEqual(["s1"]);
+  file.save(new Map([[S("s1"), pick("b")]]));
+  clock.tick();
+  dirs.admit(S("other"));
+  dirs.enforce();
+  await file.flush();
+  expect(listed()).toEqual(["other"]);
+  expect(dirs.holds(S("s1"))).toBe(false);
 });
