@@ -4,39 +4,39 @@
     {
       "version": "pr-1041",
       "ref": "refs/pull/1041/merge",
-      "sha": "6cfb2f5d8a0c5bc4ad3c78c64c93a92c0b28d208",
-      "timestamp": "2026-12-07T18:51:41.009Z",
+      "sha": "3b1384f2e73c0b375a85b155e381239c59c551db",
+      "timestamp": "2026-12-07T18:54:32.724Z",
       "commits": [
         {
-          "sha": "6cfb2f5d8a0c5bc4ad3c78c64c93a92c0b28d208",
+          "sha": "3b1384f2e73c0b375a85b155e381239c59c551db",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:49:10Z",
-          "message": "Merge 662cdf401639e08944734b18e698411ff644cf8c into 98d95cce69c1d5d534f8eaa441182eaa31a93f00\n"
+          "timestamp": "2026-12-07T18:53:15Z",
+          "message": "Merge 66e9b2c48c116ba7146dfd06bbc51322e1d91d3f into 98d95cce69c1d5d534f8eaa441182eaa31a93f00\n"
         },
         {
-          "sha": "662cdf401639e08944734b18e698411ff644cf8c",
+          "sha": "66e9b2c48c116ba7146dfd06bbc51322e1d91d3f",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T11:48:55-07:00",
           "message": "test(renderer): the boot retention check runs in the integration tier\n\nIt forces a collection and waits for the next task to end the job that\nholds a WeakRef's target, which the unit tier refuses as a clock.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
         },
         {
-          "sha": "c6ea999beaa2e1022c1ce30ce6352eb2d2683dfe",
+          "sha": "1d97c76f947824a285968ae33c61be29c02c5c6f",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T11:46:15-07:00",
           "message": "test(renderer): the budget follows the boot's limit, and renderers close at test end\n\nThe render cache's budget is a ByteCount end to end. A test proves the\nbudget a renderer reports is the share of the limit it was booted with.\nThe retention test watches every container the stores copy from, and draws\nthrough the shared opened-session helper the other renderer tests now use.\nRenderers the helper builds close at the end of the test that built them,\nand the gc helper owns the heap reading.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
         },
         {
-          "sha": "477c09905df73b464cb013165209aff8f6816b09",
+          "sha": "7e7cc6cca8e3b3c31686d6fb06a139a78e0fb7da",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T11:36:59-07:00",
           "message": "fix(renderer): build takes what it keeps of the boot, never the boot\n\nThe render cache's budget is a number, so no closure reads it off the boot.\nmainRendererOf turns the boot into what the renderer keeps (its stores,\nplaces, region, budget and unknowns report) and build is handed only that,\nso no closure it makes can name the boot. The retention test watches the\nboot's stored state, keeps a control the renderer must hold, and draws\nafter the collection; one test helper forces collections.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
         },
         {
-          "sha": "07fdb15071f4d6c745177d9016bf0223da47d321",
+          "sha": "df9225d6335ac6585e65f088e62bf58afbdc0cd0",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T11:27:09-07:00",
