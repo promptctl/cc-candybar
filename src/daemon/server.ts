@@ -471,7 +471,12 @@ function writeLeaseFile(sockPath: string): string | null {
 
 let shuttingDown = false;
 function shutdown(code: number): void {
-  if (shuttingDown) return;
+  // [LAW:no-silent-failure] The first shutdown goes on; a later one is said,
+  // so a signal sent to a close still running shows in the log as declined.
+  if (shuttingDown) {
+    serverLog("info", `shutdown(${code}) asked while a shutdown is under way`);
+    return;
+  }
   shuttingDown = true;
   // [LAW:no-silent-failure] Every exit comes through here, so what the
   // clock's tasks threw before a daemon could take it is said here, whichever
@@ -493,21 +498,19 @@ function shutdown(code: number): void {
   // process.exit; the stale path that remains is recovered by the
   // existing handleAddressInUse logic on the next daemon's startup
   // (probe → dead → unlink + rebind, ~50ms one-shot cost).
-  // [LAW:single-enforcer] The backstops are armed as the close starts, in the
+  // [LAW:single-enforcer] The backstop is armed as the close starts, in the
   // one way a daemon ends (exit-backstop.ts).
   const { world, log } = daemonProcess();
   world.clock.detach("daemon close", () =>
     endProcess(
       closeDaemon,
-      // The log writes every line still waiting as the process exits (log.ts),
-      // so the death line lands without a flush here.
-      () => process.exit(code),
+      // [LAW:no-silent-failure] A close with a failed step exits 1 whatever
+      // the shutdown asked. The log writes every line still waiting as the
+      // process exits (log.ts), so the last lines land without a flush here.
+      (clean) => process.exit(clean ? code : 1),
       {
         clock: world.clock,
-        said: (message) => {
-          serverLog("error", `shutdown: ${message}`);
-          log.writeNow();
-        },
+        log,
         kill: () => process.kill(process.pid, "SIGKILL"),
       },
     ),
@@ -518,12 +521,12 @@ function shutdown(code: number): void {
 // steps of its teardown, so every click ahead of the close lands before the
 // abort and the session state flushes last, whichever process the renderer
 // runs in.
-async function closeDaemon(): Promise<void> {
+async function closeDaemon(): Promise<boolean> {
   // [LAW:no-silent-failure][LAW:dataflow-not-control-flow] Every step runs,
   // in order, and one that throws is said by name without skipping the rest:
-  // a close that failed still gives up the registry slot. A throw past the
-  // daemon's close is the clock's to report, which says it in daemon.log.
-  await runTeardown(
+  // a close that failed still gives up the registry slot. It answers whether
+  // every step ran clean.
+  const failed = await runTeardown(
     [
       ["finish admission", () => startup ?? undefined],
       ["close", () => prepared?.close()],
@@ -538,4 +541,5 @@ async function closeDaemon(): Promise<void> {
     ],
     (_level, message) => serverLog("error", `shutdown ${message}`),
   );
+  return failed.length === 0;
 }

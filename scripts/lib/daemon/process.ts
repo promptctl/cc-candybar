@@ -25,10 +25,12 @@ export type AcquireSlot = () => Promise<DaemonSlot>;
 
 // Enough of the end of a child's stderr to hold why it died.
 const STDERR_TAIL_BYTES = 4096;
-// Past the bound a daemon's own backstops hold its shutdown to, so the kill
-// here never races the daemon's, and short enough that a wedged one fails
-// before a test's timeout.
-const STOP_BOUND_MS = SHUTDOWN_BOUND_MS + 2_000;
+// Past the bound a daemon's own backstop holds its shutdown to, by the time a
+// signal takes to arrive and an exit to be reported, so the kill here never
+// races the daemon's, and short enough that a wedged one fails before a
+// test's timeout.
+const SIGNAL_AND_REPORT_MS = 1_000;
+const STOP_BOUND_MS = SHUTDOWN_BOUND_MS + SIGNAL_AND_REPORT_MS;
 
 // What process runs the daemon, given the env it runs with: the binary and its
 // whole argument vector.

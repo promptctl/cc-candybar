@@ -420,7 +420,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   // wish can never be stranded on a dead socket, and a live peer always has
   // the frame in the kernel buffer before process.exit (unix-socket data
   // survives writer exit). No fixed sleep stands between the write and the
-  // exit; the shutdown's SIGKILL backstops (exit-backstop.ts) are the
+  // exit; the shutdown's SIGKILL backstop (exit-backstop.ts) is the
   // unrelated last-resort safety.
   //
   // A reply comes framed (reply.ts `replyOf`): one too big to send is already

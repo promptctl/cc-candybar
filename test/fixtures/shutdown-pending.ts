@@ -1,13 +1,15 @@
 import { writeFileSync, unlinkSync } from "node:fs";
 import { daemonWorld } from "../../src/host";
 import { runDaemon } from "../../src/daemon/server";
-import { EXIT_ALLOWANCE_MS } from "../../src/daemon/exit-backstop";
 import path from "node:path";
 import { sessionsDir } from "../../src/daemon/paths";
 
-// How long the flush holds the daemon's loop: well past the exit's allowance,
-// which once bounded the whole shutdown, and well inside the close's.
-const FLUSH_HOLD_MS = 3 * EXIT_ALLOWANCE_MS;
+// How long the flush holds the daemon's loop: a slow write on a loaded machine,
+// set apart from the close's allowance so a shorter allowance fails the test
+// rather than shrinking the hold with it. The flush's own write follows the
+// hold through the thread pool, so the loop reaches its timers before the
+// exit, and a backstop shorter than the hold fires.
+const FLUSH_HOLD_MS = 1_500;
 
 if (process.argv[2] === "daemon") {
   const world = daemonWorld();
