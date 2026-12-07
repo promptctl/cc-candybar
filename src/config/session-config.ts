@@ -224,7 +224,6 @@ export function sessionConfigWith(
     );
   if (config.text === null)
     return settings.size === 0 ? null : `${json5Text({ globals: whole() })}\n`;
-  // A readable layer's `globals` is an object, or absent.
   const globals = nodeAt(parseDocument(config.text), ["globals"]);
   // What the document holds at a setting, whether or not it read as a pick:
   // a member the layer could not read is replaced by the pick written over it.
@@ -235,7 +234,7 @@ export function sessionConfigWith(
       : { kind: "value" as const, text: textOf(config.text!, node) };
   };
   const changes: Change[] =
-    globals?.kind !== "object"
+    globals === undefined
       ? [
           {
             op: "insert",

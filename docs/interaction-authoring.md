@@ -907,19 +907,21 @@ pick of the value already in place) records no step.
 
 The history is kept per session in
 `$XDG_STATE_HOME/cc-candybar/sessions/<session id>/history.json`, fifty steps deep — the
-oldest fall off. A config-file change holds the whole file before and after,
-so `undo` writes the `before` text back; a first-ever write's `before` is the
-absent file, so undoing it removes the file rather than leaving an empty one
-the loader rejects.
+oldest fall off. A config-file change holds the changes the click made, each
+at its setting with what the click read there, so `undo` writes their inverse
+over the file as it now stands; a first-ever write created the file, so
+undoing it removes the file rather than leaving an empty one the loader
+rejects.
 
-`undo` applies a step only while everything it touched still reads exactly
-as the step left it; `redo` makes the mirror check. If the config file changed
-since — you hand-edited it, or **another session** wrote to it — the click
-refuses, loudly, naming the file (`undo: <file> changed since that edit —
-refusing to overwrite it; this session's undo history no longer steps it`),
-and writes nothing. Every step this session holds for that file chains
-through the state that is now gone, so they all leave this session's history
-at that moment; its other steps stay undoable. Another session's changes are
+`undo` applies a step only while every setting it touched still reads as the
+step left it; `redo` makes the mirror check. A write elsewhere in the same
+file — by you or by **another session** — does not stop it. If one of those
+settings changed since, the click refuses, loudly, naming it
+(`undo: <setting> in the <role> layer changed since that edit — refusing to
+overwrite it; this session's undo history no longer steps it`), and writes
+nothing. Every step this session holds for that file chains through the
+state that is now gone, so they all leave this session's history at that
+moment; its other steps stay undoable. Another session's changes are
 never in your history: two sessions on one config file each undo only their
 own clicks, and neither can overwrite the other's.
 

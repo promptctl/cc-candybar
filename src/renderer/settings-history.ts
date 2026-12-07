@@ -73,9 +73,10 @@ export const EMPTY_HISTORY_DEPTH: HistoryDepth = {
 };
 
 // [LAW:carrying-cost] A step holds what its click changed: a setting's text
-// each way for most clicks, the file's for a click whose diff is the whole
-// document (see `Change` in history-storage.ts), which is no more than the
-// click itself wrote. So a session's history is bounded in steps.
+// each way for most clicks, and the file's text each way only for a click
+// whose diff is the whole document (see `Change` in history-storage.ts), as
+// often as its config is replaced whole. So a session's history is bounded in
+// steps.
 // [LAW:single-enforcer] Each session's on its own: which sessions there are
 // is the host's to decide, and a bound across sessions would remove one
 // session's history for another's.

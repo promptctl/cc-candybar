@@ -4,7 +4,7 @@
 
 Claude Code’s statusline client sends the hook to the host and prints the reply. Worktrees can run different renderer builds against the same host. The host shares filesystem observations and watches across them. Each renderer owns its interpretation of those observations, including the last authorized config it could compile. A second build must be able to restart without dropping the first build’s watch or rereading its data. [LAW:one-source-of-truth]
 
-The host admits input, executes effects and owns delivery confirmation. A renderer receives data and answers with data. Its diagnostics belong to the construction or turn that produced them. A completed terminal write can acknowledge the daemon warning it displayed even after the renderer has been replaced. The renderer’s presentation state belongs to the generation that drew the frame. [LAW:effects-at-boundaries]
+The host admits input, executes effects and owns delivery confirmation. A renderer receives data and answers with data. Its diagnostics belong to the turn that produced them, and its construction logs nothing, so a line logged outside a turn throws. A completed terminal write can acknowledge the daemon warning it displayed even after the renderer has been replaced. The renderer’s presentation state belongs to the generation that drew the frame. [LAW:effects-at-boundaries]
 
 The daemon speaks JSON lines over the renderer child’s standard input and output. The in-process renderer used by tests speaks the same contract. The setup preview uses the ordinary statusline client and daemon.
 

@@ -75,7 +75,41 @@ const WRITES: ReadonlyArray<readonly [string, string | null, string | null]> = [
   ["a file that does not parse, fixed", "{ globals: ", BEFORE],
 ];
 
+// What each write's diff changes, by address: as narrow as rebuilds. The
+// rebuild tests alone pass when a diff widens, since a wider change rebuilds
+// too; this pins how narrow each one is. A first member restored with a
+// comment on its line does not rebuild member by member, so `globals` is
+// changed whole.
+const ADDRESSES: Readonly<Record<string, readonly string[]>> = {
+  "a value set in place": ["replace globals.padding"],
+  "a key added last": ["insert globals.shade"],
+  "a key removed from the middle": ["remove globals.theme"],
+  "a key restored to the middle": ["insert globals.theme"],
+  "a key restored first": ["replace globals"],
+  "a preset copied": ["insert presets.mine"],
+  "two neighbouring keys removed": [
+    "remove globals.theme",
+    "remove globals.separator",
+  ],
+  "two neighbouring keys restored": [
+    "insert globals.theme",
+    "insert globals.separator",
+  ],
+  "a key removed from an inline object": ["remove b"],
+  "keys reordered": ["replace "],
+  "a comment outside the root edited": ["replace "],
+  "a file created": ["insert "],
+  "a file deleted": ["remove "],
+  "a file that does not parse, fixed": ["replace "],
+};
+
 describe("diffChanges", () => {
+  test.each(WRITES)("%s changes only what it must", (name, before, after) => {
+    expect(
+      diffChanges(before, after).map(({ op, at }) => `${op} ${at.join(".")}`),
+    ).toEqual(ADDRESSES[name]);
+  });
+
   test.each(["", "  \n", "// editor is writing"])(
     "refuses a historical whole-file change to or from an incomplete document",
     (incomplete) => {

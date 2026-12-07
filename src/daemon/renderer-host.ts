@@ -798,8 +798,8 @@ export function rendererHost(
     }
   };
 
-  // [LAW:single-enforcer] The one writer of what this renderer wrote, at its
-  // boot and in its turns: each line once, at its own level, before the
+  // [LAW:single-enforcer] The one writer of what this renderer wrote, in its
+  // turns and its teardown answers: each line once, at its own level, before the
   // turn's effects can produce further input. What this daemon cannot read of
   // a line, a level it has none of or fields it has no form for, leads the
   // line it logs, and the line shows ❓ on every bar: its severity is not

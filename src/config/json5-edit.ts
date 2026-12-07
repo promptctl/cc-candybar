@@ -293,10 +293,15 @@ export function entryOf(node: Node, key: string): Entry | undefined {
     : undefined;
 }
 
-/** The key of the member written after `key` in an object, or null for the last. */
-export function followingKey(node: ObjectNode, key: string): string | null {
-  const i = node.entries.findIndex((e) => e.key === key);
-  return node.entries[i + 1]?.key ?? null;
+/**
+ * The key of the member written after `key` in an object, or null for the
+ * last. Throws when `node` holds no member `key`: there is no "after" to name.
+ */
+export function followingKey(node: Node, key: string): string | null {
+  const entries = node.kind === "object" ? node.entries : [];
+  const i = entries.findIndex((e) => e.key === key);
+  if (i < 0) throw new Error(`no member "${key}" to follow`);
+  return entries[i + 1]?.key ?? null;
 }
 
 /** The node at an object path, or undefined where any step is absent. */

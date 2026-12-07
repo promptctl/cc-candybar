@@ -12,6 +12,7 @@
 import JSON5 from "json5";
 import {
   deleteValue,
+  followingKey,
   holdsNoValue,
   HOLDS_NO_VALUE,
   insertValue,
@@ -233,8 +234,9 @@ function sameValue(a: unknown, b: unknown): boolean {
  * rebuild `after` byte for byte (a comment outside the root edited), the
  * change is the whole document, read whole. So is a change to or from a file
  * that does not parse, or one holding nothing.
- * [LAW:types-are-the-program] Reversible: their inverse takes `after` back to
- * `before` byte for byte, which is checked wherever the forward rebuild is.
+ * [LAW:single-enforcer] Reversible: their inverse takes `after` back to
+ * `before` byte for byte. That is checked here, wherever the forward rebuild
+ * is, and the diff widens where it would not hold.
  */
 export function diffChanges(
   before: string | null,
@@ -328,7 +330,7 @@ function diffMembers(
   const kept = new Set(will.entries.map((e) => e.key));
   // A removed member names the member it stood before, removed or not:
   // undone last first, each goes back in front of the one after it.
-  const gone = was.entries.flatMap((e, i): Change[] =>
+  const gone = was.entries.flatMap((e): Change[] =>
     kept.has(e.key)
       ? []
       : [
@@ -336,7 +338,7 @@ function diffMembers(
             op: "remove",
             at: [...at, e.key],
             read: heldOf(beforeText, e.value),
-            precedes: was.entries[i + 1]?.key ?? null,
+            precedes: followingKey(was, e.key),
           },
         ],
   );
