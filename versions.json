@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "5de70799a4003e3262f06cb58aab25c28b972164",
-      "timestamp": "2026-12-07T23:14:08.208Z",
+      "sha": "e4c9182e1898896e14fa76848b0245b5a6d32fd4",
+      "timestamp": "2026-12-07T23:19:02.301Z",
       "commits": [
         {
-          "sha": "5de70799a4003e3262f06cb58aab25c28b972164",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:12:57-07:00",
-          "message": "fix: a style or effect rule whose result names nothing warns, naming the rule (#1046)\n\n* fix: a style or effect rule whose result names nothing warns, naming the rule\n\nA globals.style or globals.effect rule whose result names nothing in its\nslot's domain draws the floor and raises an amber rule warning naming the\nrule's path and the name, as a theme rule's miss already did. The three\nrule slots share one decider shape, and the style floor is in the style\ndomain by construction, as the preset floor is in its domain.\n\nThe frame-feed cadence test waits for three turns' frames instead of a\nwall-clock window, and asserts every draw is pushed as a new frame.\n\n* refactor: each rule slot's domain is data, decided by one function\n\nA rule slot's domain (its members, its floor, how a miss reads) is a value,\nso one decider serves palette, style and effect, and the resolution folds\nevery slot through the same domain. A view's slot settles on the decided\nmember and carries its value, so a draw no longer decides a settled name a\nsecond time. A config's styles are typed to hold the floor, so readers use\nthe one map and the wire parse refuses a set without it.\n\n* refactor: a rule slot settles one way, kept or per-draw\n\nA rule's outcome becomes a slot member in one function, against one memory\nper slot in the view: what the slot last wore, its warning included. A\npending answer after a miss keeps the floor and the miss's warning on both\npaths, where the kept path dropped the warning and the per-draw path raised\nit again from a raw name the frame record kept. The frame record no longer\nkeeps rule names. A slot's state says when a higher rung decided it, so the\ndraw reads every slot through its state. Every slot domain is built by one\nfunction per config, and the theme floor is built when a config asks, not\nat import.\n\n* fix: a waiting rule keeps only its own last answer, never another rule's\n\nWhat a pending answer keeps is remembered per rule, not per slot, so after\na preset switch the new preset's rule, waiting, wears the floor with no\nwarning rather than the other preset's miss.\n\n* refactor: a rule's result returns its miss report as data\n\nThe decider returns the member with its warning, so the settle reads the report from the value instead of a callback writing a local the type narrows to null.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "e4c9182e1898896e14fa76848b0245b5a6d32fd4",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-07T23:16:54Z",
+          "message": "chore(release): set `package.json` to 1.262.1\n\n## [1.262.1](https://github.com/promptctl/cc-candybar/compare/v1.262.0...v1.262.1) (2026-12-07)\n\n### Bug Fixes\n\n* a style or effect rule whose result names nothing warns, naming the rule ([#1046](https://github.com/promptctl/cc-candybar/issues/1046)) ([5de7079](https://github.com/promptctl/cc-candybar/commit/5de70799a4003e3262f06cb58aab25c28b972164))\n"
         }
       ]
     }
