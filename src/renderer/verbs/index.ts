@@ -544,11 +544,18 @@ const toggleMember: VerbHandler = (args, ctx) => {
     (inherited && shown === inherited.value
       ? stateKeyShown(config, pick, inherited.key, visibleSettingValue)
       : shown) ?? ruleSeed;
-  const next = domain.toggle(current, member);
-  if (next === null)
+  // [LAW:parse-dont-validate] The click's raw values are proved here, once;
+  // the toggle itself takes only a selection and a member.
+  const selection = domain.parse(current);
+  if (
+    selection === null ||
+    selection === inherited?.value ||
+    !domain.isMember(member)
+  )
     throw new BadVerbArgs(
       `toggle-member: cannot toggle "${member}" in "${current}" for "${key}" (have: ${domain.members.join(", ")})`,
     );
+  const next = domain.toggle(selection, member);
   setState([key, next], ctx);
   ctx.log(
     "info",

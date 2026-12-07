@@ -487,10 +487,10 @@ export function ruleFloorMessage(
   return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
 }
 
-// [LAW:one-source-of-truth][LAW:types-are-the-program] Rich-js's catalogue
-// supplies both the LoopName type and the members the loader and controls
-// admit. [LAW:one-type-per-behavior] No loop is ordered by its name: a
-// selection composes in the order it was written.
+// [LAW:one-source-of-truth] Rich-js's catalogue supplies the members the
+// loader and controls admit; its keys are asserted to be rich-js's LoopName.
+// [LAW:dataflow-not-control-flow] No loop is ordered by its name: a selection
+// composes in the order it was written.
 export const LOOP_NAMES: readonly LoopName[] = Object.freeze(
   Object.keys(EFFECT_CATALOGUE.loops) as LoopName[],
 );
@@ -517,8 +517,7 @@ export function toggleEffect(
   selection: EffectName,
   member: LoopName,
 ): EffectName {
-  // [LAW:parse-dont-validate] Both arguments already belong to this catalogue.
-  return EFFECT_DOMAIN.global.toggle(selection, member)!;
+  return EFFECT_DOMAIN.global.toggle(selection, member);
 }
 
 // [LAW:one-source-of-truth] How fast the bar's animations run

@@ -388,7 +388,7 @@ describe("configure mode: one placement's settings at a time", () => {
   });
 
   test.each([
-    ["a global rule", `globals: { effect: '{{ "shimmer+wheel" }}' }`],
+    ["a global rule", `globals: { effect: '{{ "wheel+shimmer" }}' }`],
     [
       "an arrange-mode selection",
       `globals: { effect: 'pulse' }, editGlobals: { effect: 'wheel+shimmer' }`,
@@ -406,8 +406,8 @@ describe("configure mode: one placement's settings at a time", () => {
     await rt.click(linksOf(rt.render()).find((item) => item.text === "effect")!.url);
     const frame = rt.render();
     expect(textOf(frame)).toContain("☑ bar");
-    expect(textOf(frame)).toContain("☑ wheel");
-    expect(textOf(frame)).toContain("☑ shimmer");
+    expect(textOf(frame)).toContain("☑ 1 wheel");
+    expect(textOf(frame)).toContain("☑ 2 shimmer");
     const key = draftKey("vcs", "effect");
     await rt.click(rt.urlWriting(frame, key, "shimmer"));
     expect(rt.ctx.edits.view.get(SID, key)).toBe("wheel");
@@ -423,7 +423,7 @@ describe("configure mode: one placement's settings at a time", () => {
     await rt.click(open.url);
     const before = rt.render();
     expect(textOf(before)).toContain("☑ bar");
-    expect(textOf(before)).toContain("☑ shimmer");
+    expect(textOf(before)).toContain("☑ 1 shimmer");
     expect(textOf(before)).toContain("☐ wheel");
     const key = draftKey("vcs", "effect");
     const wheel = rt.urlWriting(before, key, "wheel");

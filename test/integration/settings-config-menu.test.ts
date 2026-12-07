@@ -447,11 +447,11 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await r.click(wheel);
     await r.click(shimmer);
     const both = textOf(r.render());
-    expect(both).toContain("☑ wheel");
-    expect(both).toContain("☑ shimmer");
+    expect(both).toContain("☑ 1 wheel");
+    expect(both).toContain("☑ 2 shimmer");
     await r.click(wheel);
     expect(textOf(r.render())).toContain("☐ wheel");
-    expect(textOf(r.render())).toContain("☑ shimmer");
+    expect(textOf(r.render())).toContain("☑ 1 shimmer");
     await r.click(checkbox("☑ none"));
     expect(textOf(r.render())).toContain("☑ none");
     await r.click(shimmer);
@@ -459,9 +459,10 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await r.click(saveUrl()!);
     expect(durable.parsed().globals).toMatchObject({ effect: "shimmer+wheel" });
     expect(r.sessionState.get(SID, "effect")).toBeNull();
+    // The menu shows the order the bar paints in, saved as clicked.
     const saved = textOf(r.render());
-    expect(saved).toContain("☑ wheel");
-    expect(saved).toContain("☑ shimmer");
+    expect(saved).toContain("☑ 1 shimmer");
+    expect(saved).toContain("☑ 2 wheel");
   });
 
   test("every setting the menu owns is one control, reachable from that root", async () => {

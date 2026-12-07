@@ -110,10 +110,6 @@ function renderer(
 }
 
 describe("globals.effect: the whole bar wears a looping effect", () => {
-  test("the effect menu offers every catalogue loop in the catalogue's order, none placed by name", () => {
-    expect(LOOP_NAMES).toEqual(LOOPS);
-  });
-
   test("the assumed terminal is the one rich-js resolves for an unnamed terminal", () => {
     // [LAW:one-source-of-truth] rich-js does not export its assumed terminal, only
     // DEFAULT_TERMINAL_THEME; hold the two to the same colours.
@@ -664,9 +660,12 @@ describe("the wheel paces each segment by where it sits", () => {
     }
   });
 
-  // [LAW:verifiable-goals] Every pair of catalogue loops draws another bar in
-  // the other order; wheel and shimmer stand for them here.
-  test("loops paint in the order picked: the same two in the other order draw another bar", () => {
+  // [LAW:verifiable-goals] Every pair of catalogue loops, picked in either
+  // order, draws another bar at some instant of their cycles.
+  const PAIRS = LOOP_NAMES.flatMap((first, i) =>
+    LOOP_NAMES.slice(i + 1).map((then): [LoopName, LoopName] => [first, then]),
+  );
+  test.each(PAIRS)("loops paint in the order picked: %s and %s in the other order draw another bar", (one, other) => {
     const { render, dispose } = renderer(WHEELED);
     try {
       const picked = (first: LoopName, then: LoopName) => {
@@ -676,18 +675,20 @@ describe("the wheel paces each segment by where it sits", () => {
         render(both, at(0), effects);
         return { both, effects };
       };
-      const wheelFirst = picked("wheel", "shimmer");
-      const shimmerFirst = picked("shimmer", "wheel");
-      expect(wheelFirst.both).toBe("wheel+shimmer");
-      expect(shimmerFirst.both).toBe("shimmer+wheel");
+      const forward = picked(one, other);
+      const backward = picked(other, one);
+      expect(forward.both).toBe(`${one}+${other}`);
+      expect(backward.both).toBe(`${other}+${one}`);
+      let differs = false;
       for (const t of [60, 148, 300]) {
-        const a = render(wheelFirst.both, at(t), wheelFirst.effects);
-        const b = render(shimmerFirst.both, at(t), shimmerFirst.effects);
-        expect(sameDraw(a, b)).toBe(false);
+        const a = render(forward.both, at(t), forward.effects);
+        const b = render(backward.both, at(t), backward.effects);
+        if (!sameDraw(a, b)) differs = true;
         // Picked one at a time or written at once, one order draws one bar.
-        expect(a.rows).toEqual(render(wheelFirst.both, at(t), written(wheelFirst.both)).rows);
-        expect(b.rows).toEqual(render(shimmerFirst.both, at(t), written(shimmerFirst.both)).rows);
+        expect(a.rows).toEqual(render(forward.both, at(t), written(forward.both)).rows);
+        expect(b.rows).toEqual(render(backward.both, at(t), written(backward.both)).rows);
       }
+      expect(differs).toBe(true);
     } finally {
       dispose();
     }

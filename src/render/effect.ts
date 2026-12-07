@@ -189,7 +189,7 @@ function selected(
 }
 
 // A row owns its composite and the individual layers that have measured its
-// geometry. selected() returns the same InForce for unchanged membership and
+// geometry. selected() returns the same InForce for an unchanged selection and
 // retains each surviving LoopStart object across edits. Those references key
 // the composite and layer caches, respectively.
 interface RowEffect {
@@ -486,7 +486,7 @@ export class SessionEffects<Line> {
    * The motion of each row of a render drawn at `clock` whose bar wears `name`,
    * given the row's strip items. Each loop newly selected by the bar or a
    * placement starts calm at its own t = 0: pulse at rest, shimmer entering
-   * from off the row, wheel at the theme's own hues. Records every placement
+   * from off the row, wheel not yet turned. Records every placement
    * the render draws, fades in each one the last frame did not, and dissolves
    * out each one the last frame drew and this one does not. All of it comes
    * back as the frame's `memory`, which the turn that drew it keeps.

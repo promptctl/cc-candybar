@@ -611,13 +611,19 @@ export function pickerFuncs(
         const members = domain.membersOf(selection);
         const label = (value: string, selected: boolean) =>
           `${selected ? "☑" : "☐"} ${value}`;
+        // [LAW:nothing-unseen] A selection paints in its written order, so each
+        // checked member shows its place in that order: the menu shows the
+        // value it edits, not only which members it holds.
         return {
           empty: label(domain.empty, held === domain.empty),
           follow: domain.inherit && label(domain.inherit.value, following),
-          members: domain.members.map((name) => ({
-            name,
-            label: label(name, members.includes(name)),
-          })),
+          members: domain.members.map((name) => {
+            const place = members.indexOf(name);
+            return {
+              name,
+              label: place < 0 ? label(name, false) : `☑ ${place + 1} ${name}`,
+            };
+          }),
         };
       },
       argTypes: ["string", "string", "string"],

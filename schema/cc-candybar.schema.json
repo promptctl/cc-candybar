@@ -19,7 +19,7 @@
         },
         "effect": {
           "type": "string",
-          "description": "Use \"none\" or distinct loop names joined by \"+\", in the order they apply (shimmer, pulse, sparkle, wheel), or a template choosing a selection.",
+          "description": "Use \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel), or a template choosing a selection.",
           "examples": [
             "wheel+shimmer"
           ],
@@ -1708,7 +1708,7 @@
               },
               "effect": {
                 "type": "string",
-                "description": "Use \"none\" or distinct loop names joined by \"+\", in the order they apply (shimmer, pulse, sparkle, wheel), or a template choosing a selection.",
+                "description": "Use \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel), or a template choosing a selection.",
                 "examples": [
                   "wheel+shimmer"
                 ],
@@ -1905,7 +1905,7 @@
         },
         "effect": {
           "type": "string",
-          "description": "Use \"none\" or distinct loop names joined by \"+\", in the order they apply (shimmer, pulse, sparkle, wheel), or a template choosing a selection.",
+          "description": "Use \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel), or a template choosing a selection.",
           "examples": [
             "wheel+shimmer"
           ],
@@ -3751,7 +3751,7 @@
               "properties": {
                 "effect": {
                   "type": "string",
-                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", in the order they apply (shimmer, pulse, sparkle, wheel).",
+                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel).",
                   "examples": [
                     "bar",
                     "wheel+shimmer"
@@ -3880,7 +3880,7 @@
               "properties": {
                 "effect": {
                   "type": "string",
-                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", in the order they apply (shimmer, pulse, sparkle, wheel).",
+                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel).",
                   "examples": [
                     "bar",
                     "wheel+shimmer"
