@@ -132,6 +132,24 @@ describe("an action that names why it cannot act", () => {
     expect(Object.keys(region?.gestures ?? {})).toEqual(["middle"]);
   });
 
+  test("a carousel whose open action cannot act draws its label without a link", () => {
+    const src = `{
+      variables: {
+        why: { kind: 'state', key: 'why', default: '' },
+        list: { kind: 'state', key: 'list', default: 'closed' },
+        pick: { kind: 'state', key: 'pick', default: 'a' },
+      },
+      actions: {
+        apply: { set: 'pick', from: ['a', 'b'] },
+        openList: { set: 'list', to: 'open', unavailable: 'why' },
+      },
+      segments: { bar: { template: '{{ carousel "apply" "openList" "pick" }}', fg: 'foreground' } },
+      root: 'bar',
+    }`;
+    expect(runOf(draw(src), "pick").link).toBeDefined();
+    expect(runOf(draw(src, "needs the list"), "pick").link).toBeUndefined();
+  });
+
   test("a second member is refused, naming the call", () => {
     expect(
       textOfRuns(

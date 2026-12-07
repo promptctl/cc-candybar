@@ -42,7 +42,9 @@ import {
   ruledName,
   renderBinding,
   renderLook,
-  memberReasons,
+  linkWhereOffered,
+  whyNotOffered,
+  type Realized,
   type ActionRuntime,
   type CompiledActionDecl,
 } from "./action.js";
@@ -461,19 +463,27 @@ export function renderPicker(
   // This is the same concatenation a `do` action's members get: one rule for
   // "several writes, one click", not one per producer.
   const closeEffects = close.kind === "own" && close.onPick ? closeWrite : [];
-  const optionTarget = (option: string): DrawnAction =>
-    actionTarget([
-      ...realize(declared, option, option, binding, sessionId).effects,
-      ...closeEffects,
-    ]);
-
-  // [LAW:single-enforcer] Why the session cannot pick each member, "" when it
-  // can, asked of the action the click realizes: a member withheld is still
-  // drawn, without a click.
-  const reasons = memberReasons(declared, apply.options, store);
-  const whyNot = (i: number): string => reasons[i]!;
-  const optionCell = (face: RichText, i: number, why: string): RichText =>
-    linkOver(face, why === "" ? optionTarget(apply.options[i]!) : undefined);
+  // [LAW:single-enforcer] Each drawn member's click, realized once: its link,
+  // or why the session cannot pick it. A member withheld is still drawn,
+  // without a link. Only the page's members are drawn, so only they are
+  // realized.
+  const picks: Realized[] = [];
+  const pickOf = (i: number): Realized =>
+    (picks[i] ??= realize(
+      declared,
+      apply.options[i]!,
+      apply.options[i],
+      binding,
+      sessionId,
+    ));
+  const whyNot = (i: number): string => whyNotOffered(pickOf(i));
+  const optionCell = (face: RichText, i: number): RichText =>
+    linkOver(
+      face,
+      linkWhereOffered(pickOf(i), (effects) =>
+        actionTarget([...effects, ...closeEffects]),
+      ),
+    );
   // [LAW:dataflow-not-control-flow] A led picker is closed by the body's ✕.
   const nav: RichText[] =
     close.kind === "led"
@@ -510,7 +520,7 @@ export function renderPicker(
     return [
       assemble([
         ...nav,
-        ...indices.map((i) => optionCell(gridFaces[i]!, i, whyNot(i))),
+        ...indices.map((i) => optionCell(gridFaces[i]!, i)),
         ...next,
       ]),
     ];
@@ -549,7 +559,7 @@ export function renderPicker(
       const row =
         description === undefined ? name : `${name}${gap}${description}`;
       const face = optionFace(i, fitCells(row, available));
-      lines.push(assemble([optionCell(face, i, why)]));
+      lines.push(assemble([optionCell(face, i)]));
     }
   }
   return lines;

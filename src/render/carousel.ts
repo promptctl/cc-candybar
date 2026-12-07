@@ -29,6 +29,7 @@ import {
   linkFragment,
   linkOver,
   clickSession,
+  linkWhereOffered,
   realize,
   realizeRing,
   renderBinding,
@@ -112,14 +113,15 @@ export function renderCarousel(
         shown,
         label,
       ),
-      actionTarget(
+      linkWhereOffered(
         realize(
           runtime.compiled.get(openName)!,
           shown,
           undefined,
           binding,
           sessionId,
-        ).effects,
+        ),
+        actionTarget,
       ),
     ),
     arrow(CAROUSEL_NEXT, 1),

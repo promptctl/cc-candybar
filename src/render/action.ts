@@ -813,9 +813,9 @@ export function readVar(store: VariableStore, name: string): string {
 
 // [LAW:single-enforcer] THE decision of what a draw offers: why a click on
 // `c` (bound to `member`, for an option action) cannot act in the session the
-// draw is for, "" when it can. Every place a click is drawn asks it of the
-// action that click realizes (a whole `do` included): an `{{ action }}`
-// region and its gestures, a picker's cells, a ring step's members. A click
+// draw is for, "" when it can, asked of the action a click realizes (a whole
+// `do` included). `realize` asks it of every click a draw links, and a ring
+// step asks it of each member (unavailableMembers). A click
 // it withholds is still drawn, without a link, so a reader learns what it
 // needs instead of finding it gone.
 // [LAW:dataflow-not-control-flow] The reasons are values the store already
@@ -1033,7 +1033,7 @@ function cycleIndex(
 // cell of an option picker, is pure waste). set-* arms read individual vars
 // directly. This is data locality, not a control-flow guard: the scope simply
 // flows into the arms that need it.
-export function realize(
+function realizeEffects(
   c: CompiledActionDecl,
   display: string,
   boundValue: string | undefined,
@@ -1327,12 +1327,19 @@ export function realize(
       // Nothing here makes them one transaction — the daemon's dispatch joins
       // adjacent session writes into one batch, for this producer and every
       // other.
-      const head = realize(c.head, display, boundValue, binding, sessionId);
+      const head = realizeEffects(
+        c.head,
+        display,
+        boundValue,
+        binding,
+        sessionId,
+      );
       return {
         effects: [
           ...head.effects,
           ...c.rest.flatMap(
-            (m) => realize(m, display, undefined, binding, sessionId).effects,
+            (m) =>
+              realizeEffects(m, display, undefined, binding, sessionId).effects,
           ),
         ],
         active: head.active,
@@ -1390,6 +1397,45 @@ export type RingAction = Extract<
   { kind: "set-option" | "persist-option" }
 >;
 
+// [LAW:single-enforcer] What a click on `c` is in this draw: its effects, or
+// why it cannot act here. Every site that draws a click realizes it here, so
+// none can link a click without the answer: a region, its gestures, a
+// picker's rows, a carousel's label, a menu's trigger.
+export type Realized = { readonly active: boolean } & (
+  | { readonly offered: true; readonly effects: readonly DrawnEffect[] }
+  | { readonly offered: false; readonly why: string }
+);
+
+export function realize(
+  c: CompiledActionDecl,
+  display: string,
+  boundValue: string | undefined,
+  binding: RenderBinding,
+  sessionId: SessionId,
+): Realized {
+  const { effects, active } = realizeEffects(
+    c,
+    display,
+    boundValue,
+    binding,
+    sessionId,
+  );
+  const why = unavailable(c, boundValue ?? display, binding.store);
+  return why === ""
+    ? { offered: true, effects, active }
+    : { offered: false, why, active };
+}
+
+// The link a realized click draws, built from its effects by `link`, or none
+// where it cannot act: the cell is drawn as it would be, minus the link.
+export const linkWhereOffered = <L>(
+  r: Realized,
+  link: (effects: readonly DrawnEffect[]) => L,
+): L | undefined => (r.offered ? link(r.effects) : undefined);
+
+// Why a realized click cannot act, "" where it can.
+export const whyNotOffered = (r: Realized): string => (r.offered ? "" : r.why);
+
 // What a ring step can head: an option action, or a cycle over its members.
 type RingHead =
   | RingAction
@@ -1441,7 +1487,8 @@ export function realizeRing(
   return [
     stepped,
     ...followers.flatMap(
-      (member) => realize(member, "", undefined, binding, sessionId).effects,
+      (member) =>
+        realizeEffects(member, "", undefined, binding, sessionId).effects,
     ),
   ];
 }
@@ -1519,56 +1566,57 @@ export function renderAction(
     store,
   );
   const sessionId = clickSession(runtime, `action "${name}"`);
-  const { effects, active } = realize(
+  const clicked = realize(
     declared,
     display.plain,
     boundValue,
     binding,
     sessionId,
   );
-  // [LAW:single-enforcer] Every click the region carries is asked what the
-  // draw offers, bound as it is realized: a gesture that cannot act is not
-  // bound, and a hover binding that cannot act leaves the region the hovered
-  // one, as binding none does.
-  const member = boundValue ?? display.plain;
   // [LAW:one-source-of-truth] A gesture's effects are realized by the same
   // fold as the click's, against the same state, so each link delivers what
-  // the frame drew for it.
+  // the frame drew for it; a gesture that cannot act here is not bound.
   const realized = Object.fromEntries(
     Object.entries(declared.on).flatMap(([gesture, target]) => {
-      const action = runtime.compiled.get(target)!;
-      return unavailable(action, member, store) !== ""
-        ? []
-        : [
-            [
-              gesture,
-              realize(action, display.plain, boundValue, binding, sessionId)
-                .effects,
-            ],
-          ];
+      const effects = linkWhereOffered(
+        realize(
+          runtime.compiled.get(target)!,
+          display.plain,
+          boundValue,
+          binding,
+          sessionId,
+        ),
+        (e) => e,
+      );
+      return effects === undefined ? [] : [[gesture, effects]];
     }),
   );
   // Hover is no gesture a pane presses: it is what a click means in hover
   // mode, so the region's published gestures never carry it. A region binding
-  // none makes itself the hovered one.
+  // none (or one that cannot act) makes itself the hovered one, a write of
+  // the draw's own that no author withholds.
   const { [HOVER]: hoverBinding, ...gestures } = realized;
   const hover =
     hoverBinding ??
-    realize(runtime.compiled.get(HOVER_REGION)!, name, name, binding, sessionId)
-      .effects;
+    realizeEffects(
+      runtime.compiled.get(HOVER_REGION)!,
+      name,
+      name,
+      binding,
+      sessionId,
+    ).effects;
   // [LAW:dataflow-not-control-flow] A click that cannot act here is drawn as
   // its author bound it, current mark included, with no link: the region
   // stays, and the template says why with `{{ unavailable }}` once, not once
   // per button.
-  const link =
-    unavailable(declared, member, store) === ""
-      ? actionTarget(effects, undefined, { name, gestures, hover })
-      : undefined;
+  const link = linkWhereOffered(clicked, (effects) =>
+    actionTarget(effects, undefined, { name, gestures, hover }),
+  );
   // [LAW:one-source-of-truth] The region carries what a click means in every
   // mode, and nothing here reads the mode or the surface: those are one
   // draw's, and a cell is drawn once for every lane that shows it. The one
   // step that picks a link by them is src/render/click-mode-frame.ts.
-  return linkOver(display, link, active);
+  return linkOver(display, link, clicked.active);
 }
 
 // ─── FuncMap entry ─────────────────────────────────────────────────────────────
