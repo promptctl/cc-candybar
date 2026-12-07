@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1047",
-      "ref": "refs/pull/1047/merge",
-      "sha": "f5c70830b59dd6a256828d0abefc159929cba44f",
-      "timestamp": "2026-12-07T23:45:29.335Z",
-      "commits": [
-        {
-          "sha": "f5c70830b59dd6a256828d0abefc159929cba44f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:44:21Z",
-          "message": "Merge 02ad9bcc4b14200029ad278194efc262c93d735f into e4c9182e1898896e14fa76848b0245b5a6d32fd4\n"
-        },
-        {
-          "sha": "02ad9bcc4b14200029ad278194efc262c93d735f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:44:06-07:00",
-          "message": "fix: the death line cannot hold the kill, and the exit keeps the shutdown's code\n\nThe backstop's line now goes to daemon.log off the loop's thread, and the\nkill follows it or a 1 s wait, so a disk that does not answer costs the\nline, never the kill. The exit code is again the one the shutdown asked for:\nnothing reads a detached daemon's status, and a failed close step is said by\nname in daemon.log. The parent watchdog stops polling once it has asked for\nthe shutdown, so a slow close is not asked again every 250 ms.\n"
-        },
-        {
-          "sha": "2088ed925f64031d4cbfa9f0aabf28d6381aa92a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:35:05-07:00",
-          "message": "fix: one backstop bounds the close, and a failed close exits 1\n\nprocess.exit never returns and no timer runs after it, so the exit-phase\nbackstop could not fire; it is gone. The close's backstop is armed before\nthe close and never disarmed. Its kill runs whatever the death line's write\ndoes, and the stated bound includes that write. A close that throws or has\na failed step exits 1 at once instead of waiting out the backstop. A second\nshutdown request is logged. The quiet shutdown test keeps its own budget,\nand the slow-flush fixture's hold is fixed so a shorter allowance fails it.\n"
-        },
-        {
-          "sha": "32ee81808f3a8606f2e3ce1b8cb7e9d73d9b7af3",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:24:10-07:00",
-          "message": "fix: a slow but progressing shutdown finishes its close instead of being killed at 500 ms\n\nThe exit backstop armed a SIGKILL 500 ms after shutdown began, before the\nclose ran, so on a loaded machine a SIGTERM ended in SIGKILL and lost what\nthe close had not yet written. The close now runs under a 5 s allowance and\nthe exit, once the close has settled, under its own 500 ms. A backstop that\nfires says which phase ran out in daemon.log before the kill.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e4c9182e1898896e14fa76848b0245b5a6d32fd4",
-      "timestamp": "2026-12-07T23:19:02.301Z",
+      "sha": "2e60bf289ceba47eed86e2fa799ae47fd0650cf0",
+      "timestamp": "2026-12-07T23:49:56.337Z",
       "commits": [
         {
-          "sha": "e4c9182e1898896e14fa76848b0245b5a6d32fd4",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-07T23:16:54Z",
-          "message": "chore(release): set `package.json` to 1.262.1\n\n## [1.262.1](https://github.com/promptctl/cc-candybar/compare/v1.262.0...v1.262.1) (2026-12-07)\n\n### Bug Fixes\n\n* a style or effect rule whose result names nothing warns, naming the rule ([#1046](https://github.com/promptctl/cc-candybar/issues/1046)) ([5de7079](https://github.com/promptctl/cc-candybar/commit/5de70799a4003e3262f06cb58aab25c28b972164))\n"
+          "sha": "2e60bf289ceba47eed86e2fa799ae47fd0650cf0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:48:37-07:00",
+          "message": "fix: a slow but progressing shutdown finishes its close instead of being killed at 500 ms (#1047)\n\n* fix: a slow but progressing shutdown finishes its close instead of being killed at 500 ms\n\nThe exit backstop armed a SIGKILL 500 ms after shutdown began, before the\nclose ran, so on a loaded machine a SIGTERM ended in SIGKILL and lost what\nthe close had not yet written. The close now runs under a 5 s allowance and\nthe exit, once the close has settled, under its own 500 ms. A backstop that\nfires says which phase ran out in daemon.log before the kill.\n\n* fix: one backstop bounds the close, and a failed close exits 1\n\nprocess.exit never returns and no timer runs after it, so the exit-phase\nbackstop could not fire; it is gone. The close's backstop is armed before\nthe close and never disarmed. Its kill runs whatever the death line's write\ndoes, and the stated bound includes that write. A close that throws or has\na failed step exits 1 at once instead of waiting out the backstop. A second\nshutdown request is logged. The quiet shutdown test keeps its own budget,\nand the slow-flush fixture's hold is fixed so a shorter allowance fails it.\n\n* fix: the death line cannot hold the kill, and the exit keeps the shutdown's code\n\nThe backstop's line now goes to daemon.log off the loop's thread, and the\nkill follows it or a 1 s wait, so a disk that does not answer costs the\nline, never the kill. The exit code is again the one the shutdown asked for:\nnothing reads a detached daemon's status, and a failed close step is said by\nname in daemon.log. The parent watchdog stops polling once it has asked for\nthe shutdown, so a slow close is not asked again every 250 ms.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }
