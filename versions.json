@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1045",
+      "ref": "refs/pull/1045/merge",
+      "sha": "68908a2e4e07851964eca7abb2ad328258a69b1a",
+      "timestamp": "2026-12-07T21:22:22.076Z",
+      "commits": [
+        {
+          "sha": "68908a2e4e07851964eca7abb2ad328258a69b1a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:21:11-07:00",
+          "message": "Merge 118424b229eefeae80067123e4882106e3ce5224 into 9e2baaea9d46590314bc133410a1928d4ca0aebd\n"
+        },
+        {
+          "sha": "118424b229eefeae80067123e4882106e3ce5224",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:20:40-07:00",
+          "message": "feat: bar animations paint in the order they were picked\n\nA selection of loops is kept in the order it was written or clicked,\nand the loops paint in that order, each over the last. Switching a loop\non puts it last; switching one off leaves the others in their order and\ntheir phase. Every pair of loops draws a visibly different bar in the\nother order, so the order a person picks is now what they see.\n\nBefore this, a selection was sorted into catalogue order with wheel\nforced first, so the picked order was lost and one loop was placed by\nits name. The catalogue order now orders only the menu's listing, and a\nloop added to the catalogue needs no change here.\n\nTests: the domain keeps written order, appends on enable and removes in\nplace; the row draws wheel+shimmer and shimmer+wheel differently and\nthe same whether picked one at a time or written at once; Save, Undo\nand the effect menu keep the order clicked; the closing flash lights\nand darkens at its host instants over running loops at 1x and 20x.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9e2baaea9d46590314bc133410a1928d4ca0aebd",
