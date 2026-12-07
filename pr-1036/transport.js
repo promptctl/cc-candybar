@@ -108859,9 +108859,8 @@ function turnText(content) {
   );
   return block?.text ?? "";
 }
-function entryActivity(parsed2, userEntry) {
-  const msg = parsed2.message;
-  const content = msg?.content;
+function entryActivity(msg, kind) {
+  const content = msg.content;
   const started2 = [];
   const finished = [];
   let todos2;
@@ -108887,7 +108886,7 @@ function entryActivity(parsed2, userEntry) {
       }
     }
   }
-  const command2 = userEntry === "prompt" ? slashCommand(turnText(content)) : void 0;
+  const command2 = kind === "prompt" ? slashCommand(turnText(content)) : void 0;
   if (started2.length === 0 && finished.length === 0 && todos2 === void 0 && command2 === void 0) {
     return void 0;
   }
@@ -108961,7 +108960,6 @@ async function findAgentTranscripts(sessionId2, projectPath, verified) {
         break;
       case "unknown":
         unowned.push({
-          kind: "unowned-sidechain",
           path: filePath2,
           reason: owner2.reason
         });
@@ -108992,13 +108990,12 @@ function sidechainOwnerOf(text6, sessionId2) {
     }
   }
 }
-function userEntryOf(parsed2) {
-  if (parsed2.type !== "user") return void 0;
-  const msg = parsed2.message;
+function messageKindOf(type3, parsed2, msg) {
+  if (type3 === "assistant") return "response";
   if (firstBlockType(msg) === "tool_result") return "tool-result";
   const origin = typeof parsed2.origin === "object" && parsed2.origin !== null ? parsed2.origin.kind : void 0;
   if (origin !== void 0 && origin !== "human") return "turn";
-  const text6 = turnText(msg?.content).trimStart();
+  const text6 = turnText(msg.content).trimStart();
   if (text6.startsWith("[Request interrupted by user")) return "interrupt";
   return parsed2.isMeta === true || parsed2.isCompactSummary === true || CLAUDE_CODE_TEXT.test(text6) ? "claude-code" : "prompt";
 }
@@ -109009,7 +109006,7 @@ var TURN_GOES_ON = /* @__PURE__ */ new Set([
 ]);
 function turnOpenAfter(open2, entry) {
   if (entry.isSidechain) return open2;
-  switch (entry.userEntry) {
+  switch (entry.kind) {
     case "prompt":
     case "turn":
       return true;
@@ -109018,8 +109015,8 @@ function turnOpenAfter(open2, entry) {
     case "tool-result":
     case "claude-code":
       return open2;
-    case void 0:
-      return entry.type === "assistant" ? TURN_GOES_ON.has(entry.message?.stopReason) : open2;
+    case "response":
+      return TURN_GOES_ON.has(entry.message.stopReason);
   }
 }
 var CLAUDE_CODE_TEXT = /^<(?:command-name|local-command-std(?:out|err)|bash-(?:input|stdout|stderr))>/;
@@ -109056,8 +109053,10 @@ function entryOf3(parsed2) {
   if (typeof type3 !== "string") return dropped("names no record type");
   if (type3 !== "user" && type3 !== "assistant") return NO_ENTRY;
   const message = parsed2.message;
-  const msg = typeof message === "object" && message !== null && !Array.isArray(message) ? message : void 0;
-  const read3 = usageOf(msg?.usage);
+  if (typeof message !== "object" || message === null || Array.isArray(message))
+    return dropped("has no message");
+  const msg = message;
+  const read3 = usageOf(msg.usage);
   if (read3.kind === "malformed")
     return dropped("has usage whose counts are not numbers");
   const usage = read3.kind === "counts" ? read3.counts : void 0;
@@ -109066,29 +109065,26 @@ function entryOf3(parsed2) {
   const timestamp = typeof parsed2.timestamp === "string" ? new Date(parsed2.timestamp) : void 0;
   if (timestamp === void 0 || Number.isNaN(timestamp.getTime()))
     return dropped("has a timestamp that is not a date");
-  const userEntry = userEntryOf(parsed2);
+  const kind = messageKindOf(type3, parsed2, msg);
+  const id2 = typeof msg.id === "string" ? msg.id : void 0;
+  const model = typeof msg.model === "string" ? msg.model : void 0;
   return {
     kind: "entry",
     entry: {
       timestamp,
-      type: type3,
-      message: msg ? {
-        id: typeof msg.id === "string" ? msg.id : void 0,
-        model: typeof msg.model === "string" ? msg.model : void 0,
+      kind,
+      message: {
+        id: id2,
+        model,
         usage,
         stopReason: typeof msg.stop_reason === "string" ? msg.stop_reason : void 0
-      } : void 0,
+      },
       costUSD: typeof parsed2.costUSD === "number" ? parsed2.costUSD : void 0,
       isSidechain: parsed2.isSidechain === true,
-      userEntry,
-      activity: entryActivity(parsed2, userEntry),
+      activity: entryActivity(msg, kind),
       raw: {
         model: typeof parsed2.model === "string" ? parsed2.model : void 0,
-        message: msg ? {
-          id: typeof msg.id === "string" ? msg.id : void 0,
-          model: typeof msg.model === "string" ? msg.model : void 0,
-          usage
-        } : void 0,
+        message: { id: id2, model, usage },
         requestId: typeof parsed2.requestId === "string" ? parsed2.requestId : void 0
       }
     }
@@ -109243,13 +109239,11 @@ function dayTotals(sets) {
 
 // src/utils/transcript-loss.ts
 init_globals();
-function transcriptLossText(loss) {
-  switch (loss.kind) {
-    case "dropped-lines":
-      return loss.lines === 1 ? `${loss.path}: line ${loss.firstLine} ${loss.reason}, so the session's usage leaves it out` : `${loss.path}: ${loss.lines} lines could not be read, so the session's usage leaves them out; the first, line ${loss.firstLine}, ${loss.reason}`;
-    case "unowned-sidechain":
-      return `${loss.path}: its first line ${loss.reason}, so whose sidechain it is cannot be told, and the session's usage leaves it out`;
-  }
+function droppedLinesText(path35, dropped2) {
+  return dropped2.lines === 1 ? `${path35}: line ${dropped2.firstLine} ${dropped2.reason}, so the session's usage leaves it out` : `${path35}: ${dropped2.lines} lines could not be read, so the session's usage leaves them out; the first, line ${dropped2.firstLine}, ${dropped2.reason}`;
+}
+function unownedSidechainText(sidechain) {
+  return `${sidechain.path}: its first line ${sidechain.reason}, so whose sidechain it is cannot be told, and the session's usage leaves it out`;
 }
 
 // src/daemon/cache/session-usage-store.ts
@@ -109281,7 +109275,7 @@ var EMPTY_FILE_FOLD = {
   response: void 0
 };
 function responseOf(entry) {
-  const id2 = entry.message?.id;
+  const id2 = entry.message.id;
   return id2 === void 0 ? void 0 : `${id2}:${entry.raw.requestId ?? ""}`;
 }
 async function foldFile(state, entries2, prices, keep2, calendar) {
@@ -109294,7 +109288,7 @@ async function foldFile(state, entries2, prices, keep2, calendar) {
   const days = DayLedgersDraft.keeping(state.days, keep2);
   for (const entry of entries2) {
     turnOpen = turnOpenAfter(turnOpen, entry);
-    const u = entry.message?.usage;
+    const u = entry.message.usage;
     if (!u) continue;
     const response = responseOf(entry);
     if (response !== void 0 && response === last2) continue;
@@ -109324,6 +109318,15 @@ async function foldFile(state, entries2, prices, keep2, calendar) {
     turnOpen,
     response: last2
   };
+}
+function lossLines(prior, record3) {
+  const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
+  return [
+    ...[...record3.files].flatMap(
+      ([path35, { dropped: dropped2 }]) => dropped2 !== null && dropped2.firstLine !== prior?.files.get(path35)?.dropped?.firstLine ? [droppedLinesText(path35, dropped2)] : []
+    ),
+    ...record3.unowned.filter((sidechain) => !logged.has(sidechain.path)).map(unownedSidechainText)
+  ];
 }
 function mergeFolds(files) {
   let count = 0;
@@ -109674,8 +109677,12 @@ var SessionUsageStore = class {
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
   // replaced in the observable map, which is the change the day sums derive
   // from.
+  // [LAW:single-enforcer] The one write of a session's record, so the losses
+  // it logs are those of the record that lands, said once, whatever number of
+  // refolds raced to produce it.
   stored(sessionId2, record3) {
     const slot = this.hold(sessionId2);
+    for (const line of lossLines(slot.record, record3)) this.log("warn", line);
     runInAction(() => this.sessions.set(sessionId2, { ...slot, record: record3 }));
   }
   // The one write of `lastSeenAt`: the session's slot, refreshed as seen, or
@@ -109763,16 +109770,6 @@ var SessionUsageStore = class {
       newFiles.set(filePath2, folded2);
       if (filePath2 === transcriptPath) mainStamp = folded2.cursor.stamp;
     }
-    for (const [path35, { dropped: dropped2 }] of newFiles)
-      if (dropped2 !== null && dropped2.firstLine !== prior?.files.get(path35)?.dropped?.firstLine)
-        this.log(
-          "warn",
-          transcriptLossText({ kind: "dropped-lines", path: path35, ...dropped2 })
-        );
-    const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
-    for (const sidechain of agents.unowned)
-      if (!logged.has(sidechain.path))
-        this.log("warn", transcriptLossText(sidechain));
     return ok({
       files: newFiles,
       unowned: agents.unowned,
@@ -110679,7 +110676,7 @@ var TranscriptFold = class {
 
 // src/daemon/cache/context-provider.ts
 function step(state, entry) {
-  const usage = entry.message?.usage;
+  const usage = entry.message.usage;
   if (!usage?.input_tokens || entry.isSidechain === true) return state;
   return usage.input_tokens + (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0);
 }
@@ -110744,8 +110741,8 @@ function step2(state, entry) {
   if (entry.isSidechain) return state;
   const grown = [...state.recent, entry];
   return {
-    messageCount: state.messageCount + (entry.userEntry === "prompt" ? 1 : 0),
-    nonPrompts: state.nonPrompts + (NON_PROMPTS.has(entry.userEntry) ? 1 : 0),
+    messageCount: state.messageCount + (entry.kind === "prompt" ? 1 : 0),
+    nonPrompts: state.nonPrompts + (NON_PROMPTS.has(entry.kind) ? 1 : 0),
     recent: grown.length > RECENT_WINDOW ? grown.slice(-RECENT_WINDOW) : grown
   };
 }
@@ -110753,9 +110750,9 @@ function lastResponseTime(entries2) {
   let lastUserTime = null;
   let best = null;
   for (const entry of entries2) {
-    if (entry.userEntry === "prompt" || entry.userEntry === "turn") {
+    if (entry.kind === "prompt" || entry.kind === "turn") {
       lastUserTime = entry.timestamp;
-    } else if (entry.type === "assistant" && lastUserTime) {
+    } else if (entry.kind === "response" && lastUserTime) {
       const elapsed = (entry.timestamp.getTime() - lastUserTime.getTime()) / 1e3;
       if (elapsed > 0.1 && elapsed < 300) best = elapsed;
     }
@@ -110822,7 +110819,7 @@ function bump2(tally, name) {
   );
 }
 function atBoundary(state, entry) {
-  switch (entry.userEntry) {
+  switch (entry.kind) {
     case "prompt":
       return {
         ...state,
@@ -110835,7 +110832,7 @@ function atBoundary(state, entry) {
     case "turn":
     case "tool-result":
     case "claude-code":
-    case void 0:
+    case "response":
       return state;
   }
 }
@@ -111223,7 +111220,7 @@ var CACHE_HIT_RE = /"(?:cache_read_input_tokens|cache_creation_input_tokens)":[1
 function cacheActivityTs(line) {
   const read3 = lineOf2(line);
   if (read3.kind !== "entry") return null;
-  const usage = read3.entry.message?.usage;
+  const usage = read3.entry.message.usage;
   const positive2 = (usage?.cache_read_input_tokens ?? 0) > 0 || (usage?.cache_creation_input_tokens ?? 0) > 0;
   return positive2 ? read3.entry.timestamp.getTime() : null;
 }
