@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "cc0d20f991af9a28a33b24eedcbeeca278fcb4b4",
+      "timestamp": "2026-12-07T22:20:27.223Z",
+      "commits": [
+        {
+          "sha": "cc0d20f991af9a28a33b24eedcbeeca278fcb4b4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T15:18:42-07:00",
+          "message": "feat(daemon): a session's stored state lives in its files, and a renderer holds only the sessions it serves (#1044)\n\n* feat(daemon): a session's stored state lives in its files, and a renderer holds only the sessions it serves\n\nThe host no longer loads every session's picks, config layer and history\ninto a per-renderer map at start, and the boot no longer hands that map\nto every renderer. A session's files are the one authority:\n\n- An input naming a session its renderer does not hold carries the\n  session's stored state (`EventInput.handed`), read in the input's\n  mailbox slot, pending writes first. A start hands every session it\n  opens; a retire or session-removed lets go of it in its slot.\n- The host keeps only which sessions each renderer holds (ProfileStores)\n  and the writes that have not landed. Storages put per session; the\n  whole-map save, DirFile's copy of every file's text and the config\n  layers' text map are gone.\n- A session handed with no request reading it (a click on a retired\n  session, a late act's outcome) is retired by the collector's one sweep.\n  A retire reaches every renderer that holds the session.\n- A /clear continuation copies the source's files on disk before the new\n  session is handed; its result is on the host's `session new` line.\n- The renderer's stores take and release sessions; their constructors no\n  longer default stored state to `{}`. Menu-idle is released with them.\n- The recording's privacy check reads each input's hand-off, the config\n  layer's text included.\n- The bound counts the directories already on disk before its first\n  holding, since no store lists the root as it loads.\n\n* fix(daemon): the host and a renderer hold one set of sessions, moved by what each input carries\n\nReview pass 1 of #1044.\n\n- Every input carries `released` beside `handed`, from one exhaustive\n  projection of its kind (`holdingMoveOf`). The host's ledger moves by the\n  two lists as the input is stamped, past every refusal, and undoes the\n  hand-offs of an input no renderer answered; the renderer moves by them\n  before its turn can throw. A start releases every session held before it.\n  A heard config layer hands nothing.\n- The renderer's store holds no session it was not handed: a write to one\n  throws (no invented empty session).\n- Every refused write is logged as it is refused, removals included.\n- Continuation: a session a renderer holds is not new; newness is one\n  typed decision (present, absent, unreadable) over every store; the copy\n  reads the profile that served the source, reports what a source read\n  dropped against the source's file, and says `source-unreadable`.\n- One session lifetime in the collector: requests, clicks and hand-offs\n  name a session, and one sweep retires it.\n- The ledger alone refuses writes after the close; the config store's close\n  stops its hearing by data.\n- A hand-off's turn line says `handed=`/`released=`; the history store says\n  each save.\n- `SessionDirs.holds` deleted; the whole-root read belongs to the session\n  book's storage type alone.\n\n* refactor(daemon): every session store reads and copies through one shape\n\nA session's config layer now reads as picks and history do, so one copy and\none standing cover all three stores, and a target file that refuses a copy\nstands on the bar by its own name instead of reading as an unreadable source.\nA layer heard moves nothing in the renderer's holding by its own arm, the\nboot's recording drops a gate that always passed, and the settings history\nholds a session through one setter.\n\n* fix(daemon): a write the bound took its session from is logged, and the design doc says where stored state crosses\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1046",
       "ref": "refs/pull/1046/merge",
       "sha": "1477d19e64c1e967544112d5efbbf9724c609032",
@@ -20,21 +35,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T15:17:32-07:00",
           "message": "fix: a style or effect rule whose result names nothing warns, naming the rule\n\nA globals.style or globals.effect rule whose result names nothing in its\nslot's domain draws the floor and raises an amber rule warning naming the\nrule's path and the name, as a theme rule's miss already did. The three\nrule slots share one decider shape, and the style floor is in the style\ndomain by construction, as the preset floor is in its domain.\n\nThe frame-feed cadence test waits for three turns' frames instead of a\nwall-clock window, and asserts every draw is pushed as a new frame.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "434935951a4e2318a1c3f866831d295801782462",
-      "timestamp": "2026-12-07T22:03:22.826Z",
-      "commits": [
-        {
-          "sha": "434935951a4e2318a1c3f866831d295801782462",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-07T22:02:08Z",
-          "message": "chore(release): set `package.json` to 1.261.0\n\n## [1.261.0](https://github.com/promptctl/cc-candybar/compare/v1.260.0...v1.261.0) (2026-12-07)\n\n### Features\n\n* bar animations paint in the order they were picked ([#1045](https://github.com/promptctl/cc-candybar/issues/1045)) ([53e65c5](https://github.com/promptctl/cc-candybar/commit/53e65c5a9252cd9cd26ee369c99efd8130ff94d8))\n"
         }
       ]
     }
