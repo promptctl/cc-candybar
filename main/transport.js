@@ -55816,7 +55816,7 @@ function shares({ pairs: pairs2, depth, terminal }, colors, touch) {
     const hex3 = own2(pair, side);
     return hex3 === void 0 ? [] : [[hex3, pair[side]]];
   })));
-  const settled2 = new Map([...colors].filter((hex3) => !rgba.has(hex3)).map((hex3) => [hex3, 1]));
+  const settled = new Map([...colors].filter((hex3) => !rgba.has(hex3)).map((hex3) => [hex3, 1]));
   const lightness2 = (hex3) => Oklch.fromRgba(rgba.get(hex3)).l;
   for (const hex3 of [...colors].filter((hex4) => rgba.has(hex4)).sort((a, b) => lightness2(b) - lightness2(a))) {
     const facing = pairs2.flatMap((pair) => {
@@ -55824,7 +55824,7 @@ function shares({ pairs: pairs2, depth, terminal }, colors, touch) {
       if (mine === void 0)
         return [];
       const partner = own2(pair, mine === "fg" ? "bg" : "fg");
-      return [[pair, mine, partner === void 0 ? 0 : settled2.get(partner) ?? 0]];
+      return [[pair, mine, partner === void 0 ? 0 : settled.get(partner) ?? 0]];
     });
     const holds3 = (share) => facing.every(([pair, mine, theirs]) => {
       const floor3 = floorOf(pair, depth);
@@ -55839,17 +55839,17 @@ function shares({ pairs: pairs2, depth, terminal }, colors, touch) {
       const mid = (lo + hi) / 2;
       [lo, hi] = holds3(mid) ? [mid, hi] : [lo, mid];
     }
-    settled2.set(hex3, lo);
+    settled.set(hex3, lo);
   }
-  return settled2;
+  return settled;
 }
 function onColors(loop, colors) {
-  const settled2 = new WeakMemo();
+  const settled = new WeakMemo();
   const litIn = (drawn) => colors ?? drawn.colors;
   const settle3 = (drawn) => {
     const lit = litIn(drawn);
     const key = [drawnKey(drawn), "|", ...lit].join(" ");
-    return settled2.get(drawn.terminal, () => new Memo()).get(key, () => shares(drawn, lit, loop.touch));
+    return settled.get(drawn.terminal, () => new Memo()).get(key, () => shares(drawn, lit, loop.touch));
   };
   return staticWhereUnchanged(SIDES, litIn, atShares(loop, settle3));
 }
@@ -56238,13 +56238,13 @@ function wheel(curve, z) {
   const P2 = curve.seconds;
   const stray = ({ row, centre }, t2) => noise(t2 / STRAY_PERIODS[0], centre / STRAY_SPREAD + 5.9, z + row / STRAY_SPREAD + 2.3) + 0.5 * noise(t2 / STRAY_PERIODS[1], centre / STRAY_SPREAD + 97.3, z + row / STRAY_SPREAD + 7.1);
   const turned = (place, t2) => 360 * t2 / P2 + curve.swing * STRAY * ((stray(place, t2) - stray(place, 0)) / 1.5);
-  const settled2 = new WeakMemo();
+  const settled = new WeakMemo();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
     const own2 = (supplied, color) => !supplied && colors.has(color.hex);
     const boundWith = (color, other, theirs) => fills.has(color.hex) || !theirs ? color.hex : other.hex;
     const keyOf = (color, bound) => `${color.hex} ${bound}`;
-    const bounds = settled2.get(terminal, () => new Memo()).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, (pair, side) => {
+    const bounds = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, (pair, side) => {
       const other = side === "fg" ? "bg" : "fg";
       return own2(pair.terminal[side], pair[side]) ? keyOf(pair[side], boundWith(pair[side], pair[other], own2(pair.terminal[other], pair[other]))) : void 0;
     }));
@@ -56343,10 +56343,10 @@ function groundBounds(pairs2, depth, terminal) {
   return bounds;
 }
 function layered(...effects) {
-  const settled2 = new WeakMemo();
+  const settled = new WeakMemo();
   return (drawn) => {
     const { depth, terminal } = drawn;
-    const grounds = settled2.get(terminal, () => new Memo()).get(drawnKey(drawn), () => groundBounds(drawn.pairs, depth, terminal));
+    const grounds = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => groundBounds(drawn.pairs, depth, terminal));
     const words3 = new Set(drawn.pairs.map(pairKey));
     const offered = depth === ColorDepth.TRUECOLOR ? void 0 : measuredIndexed(depth, terminal);
     const landing2 = (color, rested, ...bounds) => {
@@ -57479,7 +57479,7 @@ var EXPRESSION_SLOTS = ["style", "palette", "effect"];
 function isExpression(globalsValue) {
   return globalsValue !== void 0 && globalsValue.includes("{{");
 }
-function resolveSelection(stagedName2, sessionPick, globalsValue, floor3, named3) {
+function resolveSelection(stagedName2, sessionPick, globalsValue, { floor: floor3, named: named3 }) {
   const configRung = isExpression(globalsValue) ? { kind: "expression", source: globalsValue } : named3(globalsValue ?? floor3.name);
   return effectiveGlobal(
     stagedName2 === void 0 ? null : named3(stagedName2),
@@ -57489,36 +57489,29 @@ function resolveSelection(stagedName2, sessionPick, globalsValue, floor3, named3
     named3
   );
 }
-var STYLE_FLOOR = "none";
-function namedStyle(name, declaredStyles) {
-  if (!Object.hasOwn(declaredStyles, name)) return null;
-  return { kind: "decided", name, value: declaredStyles[name] };
-}
-function decideStyleName(name, declaredStyles) {
-  return namedStyle(name, declaredStyles) ?? namedStyle(STYLE_FLOOR, declaredStyles) ?? {
-    kind: "decided",
-    name: STYLE_FLOOR,
-    value: IDENTITY
+function decideRuleResult(domain2, name, where) {
+  const named3 = domain2.named(name);
+  return named3 !== null ? { decided: named3, warning: null } : {
+    decided: domain2.floor,
+    warning: ruleFloorMessage(where, domain2, domain2.miss(name))
   };
 }
-function resolveStyleSelection(stagedStyle, sessionStyle, globalsStyle, declaredStyles) {
-  return resolveSelection(
-    stagedStyle,
-    sessionStyle,
-    globalsStyle,
-    decideStyleName(STYLE_FLOOR, declaredStyles),
-    (raw) => namedStyle(raw, declaredStyles)
-  );
+function ruleFloorMessage(where, domain2, why) {
+  return `${where} rendered "${domain2.floor.name}": ${why}`;
+}
+var STYLE_FLOOR = "none";
+function namedStyle(name, styles) {
+  if (!Object.hasOwn(styles, name)) return null;
+  return { kind: "decided", name, value: styles[name] };
+}
+function styleSlotDomain(styles) {
+  return {
+    named: (name) => namedStyle(name, styles),
+    floor: { kind: "decided", name: STYLE_FLOOR, value: styles[STYLE_FLOOR] },
+    miss: (name) => `"${name}" names no declared style`
+  };
 }
 var EFFECT_FLOOR = "none";
-var SLOT_FLOORS = {
-  style: STYLE_FLOOR,
-  palette: THEME_FLOOR,
-  effect: EFFECT_FLOOR
-};
-function ruleFloorMessage(where, slot, why) {
-  return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
-}
 var LOOP_NAMES = Object.freeze(
   Object.keys(EFFECT_CATALOGUE.loops)
 );
@@ -57545,26 +57538,20 @@ var ANIMATION_SPEED_NAMES = Object.keys(
   ANIMATION_SPEEDS
 );
 var placementEffect = EFFECT_DOMAIN.placement.parse;
+var decidedEffect = (name) => ({
+  kind: "decided",
+  name,
+  value: name
+});
 function namedEffect(name) {
   const value = EFFECT_DOMAIN.global.parse(name);
-  return value === null ? null : { kind: "decided", name: value, value };
+  return value === null ? null : decidedEffect(value);
 }
-function decideEffectName(name) {
-  return namedEffect(name) ?? {
-    kind: "decided",
-    name: EFFECT_FLOOR,
-    value: EFFECT_FLOOR
-  };
-}
-function resolveEffectSelection(stagedEffect, sessionEffect, globalsEffect) {
-  return resolveSelection(
-    stagedEffect,
-    sessionEffect,
-    globalsEffect,
-    decideEffectName(EFFECT_FLOOR),
-    namedEffect
-  );
-}
+var EFFECT_SLOT_DOMAIN = {
+  named: namedEffect,
+  floor: decidedEffect(EFFECT_FLOOR),
+  miss: (name) => `"${name}" names no effect`
+};
 var ENDCAPS_SHAPES = Object.freeze(
   Object.keys(SEPARATOR_STYLES2)
 );
@@ -60690,6 +60677,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "nextChange",
   "noRepo",
   "nonPrompts",
+  "none",
   "notices",
   "number",
   "observers",
@@ -61637,52 +61625,53 @@ var C354 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable"
 var C355 = /* @__PURE__ */ new Set(["slash", "on", "unavailable"]);
 var C356 = /* @__PURE__ */ new Set(["run", "env", "refreshes", "cwd", "on", "unavailable"]);
 var C357 = /* @__PURE__ */ new Set(["do", "on", "unavailable"]);
-var C358 = /* @__PURE__ */ new Set([
+var C358 = /* @__PURE__ */ new Set(["none"]);
+var C359 = /* @__PURE__ */ new Set([
   "hueShift",
   "chromaScale",
   "lightnessScale",
   "lightnessShift"
 ]);
-var C359 = /* @__PURE__ */ new Set(["root", "globals"]);
-var C360 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
-var C361 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
-var C362 = literal("put");
-var C363 = literal("session-state");
-var C364 = literal("settings-history");
-var C365 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
-var C366 = /* @__PURE__ */ new Set(["level", "line"]);
-var C367 = oneOf2("info", "warn", "error");
-var C368 = /* @__PURE__ */ new Set([
+var C360 = /* @__PURE__ */ new Set(["root", "globals"]);
+var C361 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
+var C362 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
+var C363 = literal("put");
+var C364 = literal("session-state");
+var C365 = literal("settings-history");
+var C366 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
+var C367 = /* @__PURE__ */ new Set(["level", "line"]);
+var C368 = oneOf2("info", "warn", "error");
+var C369 = /* @__PURE__ */ new Set([
   "sources",
   "managedFolders",
   "lanes",
   "configs",
   "configSelections"
 ]);
-var C369 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
-var C370 = literal("plugin");
-var C371 = /* @__PURE__ */ new Set(["kind", "run"]);
-var C372 = /* @__PURE__ */ new Set(["digest", "identity"]);
-var C373 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
-var C374 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
-var C375 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
-var C376 = /* @__PURE__ */ new Set(["kind", "pattern"]);
-var C377 = literal("regex");
-var C378 = literal("json");
-var C379 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
-var C380 = literal("ttl");
-var C381 = /* @__PURE__ */ new Set(["kind", "path"]);
-var C382 = literal("watch_file");
-var C383 = /* @__PURE__ */ new Set(["kind", "hash"]);
-var C384 = literal("key");
-var C385 = literal("never");
-var C386 = /* @__PURE__ */ new Set(["kind", "name"]);
-var C387 = /* @__PURE__ */ new Set(["lane"]);
-var C388 = oneOf2("statusline", "pane");
-var C389 = /* @__PURE__ */ new Set(["lane", "windowPlacement"]);
-var C390 = literal("window");
-var C391 = /* @__PURE__ */ new Set(["origin", "digest"]);
-var C392 = /* @__PURE__ */ new Set([
+var C370 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
+var C371 = literal("plugin");
+var C372 = /* @__PURE__ */ new Set(["kind", "run"]);
+var C373 = /* @__PURE__ */ new Set(["digest", "identity"]);
+var C374 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
+var C375 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
+var C376 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
+var C377 = /* @__PURE__ */ new Set(["kind", "pattern"]);
+var C378 = literal("regex");
+var C379 = literal("json");
+var C380 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
+var C381 = literal("ttl");
+var C382 = /* @__PURE__ */ new Set(["kind", "path"]);
+var C383 = literal("watch_file");
+var C384 = /* @__PURE__ */ new Set(["kind", "hash"]);
+var C385 = literal("key");
+var C386 = literal("never");
+var C387 = /* @__PURE__ */ new Set(["kind", "name"]);
+var C388 = /* @__PURE__ */ new Set(["lane"]);
+var C389 = oneOf2("statusline", "pane");
+var C390 = /* @__PURE__ */ new Set(["lane", "windowPlacement"]);
+var C391 = literal("window");
+var C392 = /* @__PURE__ */ new Set(["origin", "digest"]);
+var C393 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -61695,9 +61684,9 @@ var C392 = /* @__PURE__ */ new Set([
   "secondary",
   "subscriptions"
 ]);
-var C393 = literal("threw");
-var C394 = /* @__PURE__ */ new Set(["stage", "failure"]);
-var C395 = oneOf2(
+var C394 = literal("threw");
+var C395 = /* @__PURE__ */ new Set(["stage", "failure"]);
+var C396 = oneOf2(
   "session-config",
   "subscriptions",
   "wake",
@@ -61705,16 +61694,16 @@ var C395 = oneOf2(
   "settings-history",
   "release-subscriptions"
 );
-var C396 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
-var C397 = literal("rejected");
-var C398 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
-var C399 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
-var C400 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
-var C401 = literal("heap-chunk");
-var C402 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
-var C404 = literal("built");
-var C406 = literal("turn");
-var C410 = literal("end");
+var C397 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
+var C398 = literal("rejected");
+var C399 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
+var C400 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
+var C401 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
+var C402 = literal("heap-chunk");
+var C403 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
+var C405 = literal("built");
+var C407 = literal("turn");
+var C411 = literal("end");
 function read_readonly_string(v) {
   return list(v, string);
 }
@@ -64932,7 +64921,7 @@ function read_Readonly_Record_string_ActionDecl(v) {
   };
 }
 function read_ColorAdjustment(v) {
-  const o = closedFields(v, C358);
+  const o = closedFields(v, C359);
   return {
     hueShift: field(o, "hueShift", number),
     chromaScale: field(o, "chromaScale", number),
@@ -64940,17 +64929,18 @@ function read_ColorAdjustment(v) {
     lightnessShift: field(o, "lightnessShift", number)
   };
 }
-function read_Readonly_Record_string_ColorAdjustment(v) {
+function read_StyleSet(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_ColorAdjustment)
+    ...rest(o, C358, (k) => k, read_ColorAdjustment),
+    none: field(o, "none", read_ColorAdjustment)
   };
 }
 function read_RootFragment_undefined(v) {
   return firstOf(read_Root, read_ContainerNode, read_SegmentNode)(v);
 }
 function read_PresetDecl(v) {
-  const o = closedFields(v, C359);
+  const o = closedFields(v, C360);
   return {
     ...optional(o, "root", read_RootFragment_undefined),
     ...optional(o, "globals", read_GlobalsOf_readonly_palette_SelectionRow_)
@@ -64963,7 +64953,7 @@ function read_Readonly_Record_string_PresetDecl(v) {
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_palette_(v) {
-  const o = closedFields(v, C360);
+  const o = closedFields(v, C361);
   return {
     ...optional(o, "style", string),
     ...optional(o, "variation", C270),
@@ -65020,7 +65010,7 @@ function read_DslConfig(v) {
     segments: field(o, "segments", read_Readonly_Record_string_SegmentDecl),
     root: field(o, "root", read_Root),
     actions: field(o, "actions", read_Readonly_Record_string_ActionDecl),
-    styles: field(o, "styles", read_Readonly_Record_string_ColorAdjustment),
+    styles: field(o, "styles", read_StyleSet),
     presets: field(o, "presets", read_Readonly_Record_string_PresetDecl),
     themeDefaults: field(
       o,
@@ -65099,27 +65089,27 @@ function read_Tick_null(v) {
   );
 }
 function read_readonly_kind_put_readonly_store_session(v) {
-  const o = closedFields(v, C361);
+  const o = closedFields(v, C362);
   return {
-    kind: field(o, "kind", C362),
-    store: field(o, "store", C363),
+    kind: field(o, "kind", C363),
+    store: field(o, "store", C364),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionPicks_null)
   };
 }
 function read_readonly_kind_put_readonly_store_setting(v) {
-  const o = closedFields(v, C361);
+  const o = closedFields(v, C362);
   return {
-    kind: field(o, "kind", C362),
-    store: field(o, "store", C364),
+    kind: field(o, "kind", C363),
+    store: field(o, "store", C365),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionHistory_null)
   };
 }
 function read_readonly_kind_put_readonly_store_session_2(v) {
-  const o = closedFields(v, C365);
+  const o = closedFields(v, C366);
   return {
-    kind: field(o, "kind", C362),
+    kind: field(o, "kind", C363),
     store: field(o, "store", C141),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_string_null),
@@ -65152,8 +65142,8 @@ function read_UnknownLevel(v) {
 function read_LogLine_Grows(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C366),
-    level: field(o, "level", C367),
+    ...unknownFields(o, C367),
+    level: field(o, "level", C368),
     line: field(o, "line", string)
   };
 }
@@ -65184,15 +65174,15 @@ function read_UnknownSubscription(v) {
   };
 }
 function read_readonly_kind_plugin_readonly_source_str(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C370);
   return {
-    kind: field(o, "kind", C370),
+    kind: field(o, "kind", C371),
     source: field(o, "source", string),
     folder: field(o, "folder", string)
   };
 }
 function read_readonly_kind_shell_readonly_command_str(v) {
-  const o = closedFields(v, C374);
+  const o = closedFields(v, C375);
   return {
     kind: field(o, "kind", C293),
     command: field(o, "command", string),
@@ -65201,7 +65191,7 @@ function read_readonly_kind_shell_readonly_command_str(v) {
   };
 }
 function read_readonly_kind_file_readonly_path_string_(v) {
-  const o = closedFields(v, C375);
+  const o = closedFields(v, C376);
   return {
     kind: field(o, "kind", C187),
     path: field(o, "path", string),
@@ -65225,16 +65215,16 @@ function read_readonly_kind_text(v) {
   };
 }
 function read_readonly_kind_regex_readonly_pattern_str(v) {
-  const o = closedFields(v, C376);
+  const o = closedFields(v, C377);
   return {
-    kind: field(o, "kind", C377),
+    kind: field(o, "kind", C378),
     pattern: field(o, "pattern", string)
   };
 }
 function read_readonly_kind_json(v) {
   const o = closedFields(v, C10);
   return {
-    kind: field(o, "kind", C378)
+    kind: field(o, "kind", C379)
   };
 }
 function read_ParserId(v) {
@@ -65250,30 +65240,30 @@ function read_ParserId(v) {
   }
 }
 function read_readonly_kind_ttl_readonly_durationMs_nu(v) {
-  const o = closedFields(v, C379);
+  const o = closedFields(v, C380);
   return {
-    kind: field(o, "kind", C380),
+    kind: field(o, "kind", C381),
     durationMs: field(o, "durationMs", number)
   };
 }
 function read_readonly_kind_watch_file_readonly_path_s(v) {
-  const o = closedFields(v, C381);
+  const o = closedFields(v, C382);
   return {
-    kind: field(o, "kind", C382),
+    kind: field(o, "kind", C383),
     path: field(o, "path", string)
   };
 }
 function read_readonly_kind_key_readonly_hash_string(v) {
-  const o = closedFields(v, C383);
+  const o = closedFields(v, C384);
   return {
-    kind: field(o, "kind", C384),
+    kind: field(o, "kind", C385),
     hash: field(o, "hash", string)
   };
 }
 function read_readonly_kind_never(v) {
   const o = closedFields(v, C10);
   return {
-    kind: field(o, "kind", C385)
+    kind: field(o, "kind", C386)
   };
 }
 function read_RunRefresh_2(v) {
@@ -65291,7 +65281,7 @@ function read_RunRefresh_2(v) {
   }
 }
 function read_SourceIdentity(v) {
-  const o = closedFields(v, C373);
+  const o = closedFields(v, C374);
   return {
     read: field(o, "read", read_SourceRead),
     parse: field(o, "parse", read_ParserId),
@@ -65299,7 +65289,7 @@ function read_SourceIdentity(v) {
   };
 }
 function read_Run_fields(v) {
-  const o = closedFields(v, C372);
+  const o = closedFields(v, C373);
   return {
     digest: field(o, "digest", string),
     identity: field(o, "identity", read_SourceIdentity)
@@ -65309,14 +65299,14 @@ function read_Run(v) {
   return BRANDS.Run(read_Run_fields(v));
 }
 function read_readonly_kind_run_readonly_run_Run(v) {
-  const o = closedFields(v, C371);
+  const o = closedFields(v, C372);
   return {
     kind: field(o, "kind", C171),
     run: field(o, "run", read_Run)
   };
 }
 function read_readonly_kind_env_readonly_name_string(v) {
-  const o = closedFields(v, C386);
+  const o = closedFields(v, C387);
   return {
     kind: field(o, "kind", C280),
     name: field(o, "name", string)
@@ -65350,21 +65340,21 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
 }
 function read_statusline_pane_null(v) {
   if (v === null) return null;
-  if (typeof v === "string") return C388(v);
+  if (typeof v === "string") return C389(v);
   return unread(
     `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_readonly_lane_statusline_pane_null(v) {
-  const o = closedFields(v, C387);
+  const o = closedFields(v, C388);
   return {
     lane: field(o, "lane", read_statusline_pane_null)
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v) {
-  const o = closedFields(v, C389);
+  const o = closedFields(v, C390);
   return {
-    lane: field(o, "lane", C390),
+    lane: field(o, "lane", C391),
     windowPlacement: field(o, "windowPlacement", C274)
   };
 }
@@ -65384,7 +65374,7 @@ function read_readonly_RenderOrigin(v) {
   return list(v, read_RenderOrigin);
 }
 function read_ConfigSelection(v) {
-  const o = closedFields(v, C391);
+  const o = closedFields(v, C392);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     digest: field(o, "digest", read_string_null)
@@ -65394,7 +65384,7 @@ function read_readonly_ConfigSelection(v) {
   return list(v, read_ConfigSelection);
 }
 function read_Subscriptions(v) {
-  const o = closedFields(v, C368);
+  const o = closedFields(v, C369);
   return {
     sources: field(
       o,
@@ -65427,9 +65417,9 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
   };
 }
 function read_FinalizationFailure(v) {
-  const o = closedFields(v, C394);
+  const o = closedFields(v, C395);
   return {
-    stage: field(o, "stage", C395),
+    stage: field(o, "stage", C396),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -65441,10 +65431,10 @@ function read_readonly_FinalizationFailure_Finalizatio(v) {
   );
 }
 function read_Omit_readonly_record_TurnRecord_readonly_3(v) {
-  const o = closedFields(v, C392);
+  const o = closedFields(v, C393);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
-    kind: field(o, "kind", C393),
+    kind: field(o, "kind", C394),
     record: field(o, "record", read_TurnRecord),
     effects: field(o, "effects", read_readonly_Effect),
     wake: field(o, "wake", read_Tick_null),
@@ -65479,22 +65469,22 @@ function read_readonly_kind_output_readonly_n_number_r(v) {
   };
 }
 function read_readonly_kind_rejected_readonly_n_number(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C397);
   return {
-    kind: field(o, "kind", C397),
+    kind: field(o, "kind", C398),
     n: field(o, "n", number),
     failure: field(o, "failure", read_Failure)
   };
 }
 function read_MemorySizes(v) {
-  const o = closedFields(v, C399);
+  const o = closedFields(v, C400);
   return {
     rss: field(o, "rss", number),
     heapTotal: field(o, "heapTotal", number)
   };
 }
 function read_readonly_kind_ping_readonly_n_number_rea(v) {
-  const o = closedFields(v, C398);
+  const o = closedFields(v, C399);
   return {
     kind: field(o, "kind", C192),
     n: field(o, "n", number),
@@ -65502,9 +65492,9 @@ function read_readonly_kind_ping_readonly_n_number_rea(v) {
   };
 }
 function read_readonly_kind_heap_chunk_readonly_n_numb(v) {
-  const o = closedFields(v, C400);
+  const o = closedFields(v, C401);
   return {
-    kind: field(o, "kind", C401),
+    kind: field(o, "kind", C402),
     n: field(o, "n", number),
     chunk: field(o, "chunk", string)
   };
@@ -65533,7 +65523,7 @@ function read_readonly_kind_ok_readonly_kind_failed_re(v) {
   }
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n_2(v) {
-  const o = closedFields(v, C402);
+  const o = closedFields(v, C403);
   return {
     kind: field(o, "kind", C193),
     n: field(o, "n", number),
@@ -72092,32 +72082,22 @@ function namedTheme(name) {
   const installed = installedTheme(name);
   return installed === null ? null : { kind: "decided", name, value: paletteForThemeName(installed) };
 }
-function decideThemeName(name, where, onUnresolvable) {
-  const named3 = namedTheme(name);
-  if (named3 !== null) return named3;
-  onUnresolvable(
-    ruleFloorMessage(
-      where,
-      "palette",
-      `"${name}" names no installed theme${retiredThemeNote(name)}`
-    )
-  );
-  return themeFloor();
-}
-function resolveThemeSelection(stagedPalette, sessionTheme, globalsPalette) {
-  return resolveSelection(
-    stagedPalette,
-    sessionTheme,
-    globalsPalette,
-    themeFloor(),
-    namedTheme
-  );
-}
-function themeFloor() {
+function slotDomainsOf(styles) {
   return {
-    kind: "decided",
-    name: THEME_FLOOR,
-    value: paletteForThemeName(THEME_FLOOR)
+    palette: themeSlotDomain(),
+    style: styleSlotDomain(styles),
+    effect: EFFECT_SLOT_DOMAIN
+  };
+}
+function themeSlotDomain() {
+  return {
+    named: namedTheme,
+    floor: {
+      kind: "decided",
+      name: THEME_FLOOR,
+      value: paletteForThemeName(THEME_FLOOR)
+    },
+    miss: (name) => `"${name}" names no installed theme${retiredThemeNote(name)}`
   };
 }
 
@@ -74271,8 +74251,8 @@ function mergeWithDefault(raw, dflt) {
     // ships none).
     actions: { ...dflt.actions, ...raw.actions ?? {} },
     // [LAW:one-source-of-truth] styles merge by name, same cascade — a user
-    // overrides one adaptation by re-declaring its name; the bundled stdlib
-    // (incl. the "none" identity floor) survives every merge by construction.
+    // overrides one adaptation by re-declaring its name; the default's floor
+    // survives every merge, as its type (StyleSet) says.
     styles: { ...dflt.styles, ...raw.styles ?? {} },
     // [LAW:one-source-of-truth] presets merge by name then by field, the
     // segments overlay — a user retunes one arrangement's root without
@@ -87631,8 +87611,8 @@ var RAW_DEFAULT_DSL_CONFIG = {
   // session via the `style` SessionState key (an action `{ set: "style", from:
   // "styles" }` + a `{{ menu }}`), exactly the theme/endcaps selection seam.
   // [LAW:one-source-of-truth] Merges by name (user wins per name), so this
-  // stdlib — including the "none" identity floor effectiveStyleName collapses
-  // to — is present in every merged config by construction.
+  // stdlib — including the "none" identity floor every style miss lands on —
+  // is present in every merged config by construction.
   styles: {
     // [LAW:dataflow-not-control-flow] "none" is just the identity style — the
     // resolution floor as a value, not a special case (rich-js's isIdentityKey
@@ -88149,10 +88129,12 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
   const preset = presetOf(config, sessionPick);
   const declared = presetGlobals(config, preset.value);
   const staged = editGlobalsOf(config, sessionPick);
-  const theme24 = resolveThemeSelection(
+  const domains = slotDomainsOf(config.styles);
+  const theme24 = resolveSelection(
     staged.palette,
     sessionPick(settingNameOf("palette")),
-    declared.palette
+    declared.palette,
+    domains.palette
   );
   const globals = underThemeDefault(
     declared,
@@ -88161,16 +88143,17 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
   const valued = VALUED_FIELDS.map(
     (field2) => [field2, resolveValued(field2, staged, sessionPick, globals)]
   );
-  const style = resolveStyleSelection(
+  const style = resolveSelection(
     staged.style,
     sessionPick(settingNameOf("style")),
     globals.style,
-    config.styles
+    domains.style
   );
-  const effect = resolveEffectSelection(
+  const effect = resolveSelection(
     staged.effect,
     sessionPick(settingNameOf("effect")),
-    globals.effect
+    globals.effect,
+    domains.effect
   );
   return {
     ...Object.fromEntries(
@@ -90386,7 +90369,6 @@ function recordFrom(last2, source) {
 }
 function beginRecord(source, returned2) {
   const placements = /* @__PURE__ */ new Map();
-  const rules = /* @__PURE__ */ new Map();
   return {
     placed: (id2, lines2) => {
       const { drawing: drawing2 } = returned2(id2, lines2);
@@ -90396,8 +90378,7 @@ function beginRecord(source, returned2) {
       );
       return lines2;
     },
-    rule: (slot, name) => rules.set(slot, name),
-    record: (passages) => ({ source, placements, rules, passages })
+    record: (passages) => ({ source, placements, passages })
   };
 }
 var HIDDEN_RECORD = { kind: "hidden" };
@@ -93012,11 +92993,11 @@ function nodeType(kind) {
 }
 
 // src/dsl/parts.ts
-var SELECTION_OF = {
-  palette: "theme",
-  style: "style",
-  effect: "effect"
-};
+var slotSelections = (selections) => ({
+  palette: selections.theme,
+  style: selections.style,
+  effect: selections.effect
+});
 var COLOR_PATH = CONFIG_KEY_TO_EFFECTIVE_VAR.get("colorCompatibility");
 var COLOR_FLOOR = "truecolor";
 var UNDRAWN2 = {
@@ -93049,6 +93030,11 @@ var ViewParts = class {
     this.registry = registry2;
     this.source = source;
     this.view = observable.box(view, { deep: false });
+    this.slots = {
+      palette: this.slotPart("palette"),
+      style: this.slotPart("style"),
+      effect: this.slotPart("effect")
+    };
     this.scope = buildScope(store);
     this.depth = store.derive("drawn depth", "computed", () => {
       const said3 = this.inputAt(COLOR_PATH);
@@ -93080,7 +93066,7 @@ var ViewParts = class {
       get layout() {
         return phase.ruling ? void 0 : layout;
       },
-      ruled: (slot) => this.selections()[SELECTION_OF[slot]].kind !== "decided"
+      ruled: (slot) => slotSelections(this.selections())[slot].kind !== "decided"
     };
     this.layout = this.derive("layout", source.layoutReadsInstant, () => {
       const root = source.roots.get(drawn.preset);
@@ -93132,16 +93118,15 @@ var ViewParts = class {
   gates = /* @__PURE__ */ new Map();
   placements = /* @__PURE__ */ new Map();
   rules = /* @__PURE__ */ new Map();
-  slots = /* @__PURE__ */ new Map();
+  slots;
   // [LAW:one-source-of-truth] What the view draws from (`bind`): its inputs
   // and its slots read it as it stands, never a copy a draw wrote.
   view;
   terminalWidth = observable.box(null);
   // The draw in progress's own facts — the payload fields its instant answers
-  // (DRAW_PROJECTIONS) — and the names its per-draw rules settled on: read by
-  // the projections over them, which only a draw reads.
+  // (DRAW_PROJECTIONS): read by the projections over them, which only a draw
+  // reads.
   projected = void 0;
-  drawnSlots = /* @__PURE__ */ new Map();
   // What the view draws from: a session view's source is bound once; a caller
   // drawing a fixed payload binds each.
   bind(view) {
@@ -93170,7 +93155,6 @@ var ViewParts = class {
   draw(facts, projected) {
     this.draws++;
     this.projected = projected;
-    this.drawnSlots.clear();
     runInAction(() => Object.assign(this.facts, facts));
   }
   // [LAW:dataflow-not-control-flow] The value at a payload path, by who
@@ -93193,72 +93177,62 @@ var ViewParts = class {
   colorCompatibility() {
     return this.depth.read();
   }
-  // [LAW:one-source-of-truth] A selection slot's node: the decided name, or
-  // the rule's answer. A rule that reads no instant is kept: settled in the
-  // turn what it reads changes, so a cache policy over the slot's
-  // `.effective` re-runs then, never at a draw. A pending answer keeps the
-  // name last settled (the floor before any); a failure is the floor with
-  // its warning, which every draw reading the slot reports.
+  // A selection slot's state.
   slot(slot) {
-    let node = this.slots.get(slot);
-    if (node === void 0) {
-      let last2;
-      const settle3 = () => {
-        const selection2 = this.selections()[SELECTION_OF[slot]];
-        if (selection2.kind === "decided")
-          return settled(selection2.name, null, null);
-        const rule = compiledRule(this.source, slot, selection2.source);
-        if (this.source.instant.has(rule.template))
-          return { kind: "per-draw", rule };
-        const outcome = this.rule(rule.template);
-        switch (outcome.kind) {
-          case "named": {
-            let warning = null;
-            last2 = decideSlot(
-              this.source,
-              slot,
-              outcome.name,
-              rule.where,
-              (m) => {
-                warning = m;
-              }
-            );
-            return settled(last2, warning, null);
-          }
-          case "pending":
-            return settled(last2 ?? SLOT_FLOORS[slot], null, outcome);
-          case "failed":
-            last2 = SLOT_FLOORS[slot];
-            return settled(
-              last2,
-              ruleFloorMessage(
-                rule.where,
-                slot,
-                `the rule failed \u2014 ${outcome.error}`
-              ),
-              null
-            );
-        }
-      };
-      let held;
-      node = this.store.derive(`slot ${slot}`, "computed", () => {
-        const next3 = settle3();
-        if (held === void 0 || !sameSlot(held, next3)) held = next3;
-        return held;
-      });
-      this.slots.set(slot, node);
-    }
-    return node.read();
+    return this.slots[slot].state.read();
   }
-  // The name a slot's `.effective` reads: its settled name, or what this
-  // draw's rule settled on.
+  // Settles a slot's per-draw rule at the draw in progress.
+  drawSlot(slot, rule) {
+    return this.slots[slot].draw(rule);
+  }
+  // [LAW:one-source-of-truth] A selection slot's parts: a decided selection
+  // as it stands, or its rule settled in the slot's domain. A rule that reads
+  // no instant is kept: settled in the turn what it reads changes, so a cache
+  // policy over the slot's `.effective` re-runs then, never at a draw. A rule
+  // that reads the instant is settled by each draw. Both settle against what
+  // that rule last settled on, which is what its pending answer keeps.
+  slotPart(slot) {
+    const domain2 = this.source.domains[slot];
+    const unsettled = {
+      decided: domain2.floor,
+      warning: null,
+      waited: null
+    };
+    const settledBy = /* @__PURE__ */ new Map();
+    const worn = (rule) => settledBy.get(rule) ?? unsettled;
+    const draw3 = (rule) => {
+      const settled = settleRule(
+        domain2,
+        rule.where,
+        this.rule(rule.template),
+        worn(rule)
+      );
+      settledBy.set(rule, settled);
+      return settled;
+    };
+    const settle3 = () => {
+      const selection2 = slotSelections(this.selections())[slot];
+      if (selection2.kind === "decided")
+        return {
+          kind: "decided",
+          settled: { decided: selection2, warning: null, waited: null }
+        };
+      const rule = compiledRule(this.source, slot, selection2.source);
+      return this.source.instant.has(rule.template) ? { kind: "per-draw", rule } : { kind: "kept", settled: draw3(rule) };
+    };
+    let held;
+    const state = this.store.derive(`slot ${slot}`, "computed", () => {
+      const next3 = settle3();
+      if (held === void 0 || !sameSlot(held, next3)) held = next3;
+      return held;
+    });
+    return { state, draw: draw3, worn };
+  }
+  // The name a slot's `.effective` reads: what it settled on, or what its
+  // per-draw rule last settled on.
   slotName(slot) {
     const state = this.slot(slot);
-    return state.kind === "settled" ? state.name : this.drawnSlots.get(slot) ?? SLOT_FLOORS[slot];
-  }
-  // What a per-draw rule settled on in the draw in progress.
-  drawnSlot(slot, name) {
-    this.drawnSlots.set(slot, name);
+    return state.kind === "per-draw" ? this.slots[slot].worn(state.rule).decided.name : state.settled.decided.name;
   }
   // Which draw is in progress: a part that reads the instant answers once in it.
   draws = 0;
@@ -93394,14 +93368,32 @@ function partsOf(source, store) {
   }
   return parts;
 }
-var settled = (name, warning, waited) => ({
-  kind: "settled",
-  name,
-  warning,
-  // Only what the read found: the variable and what it is pending for.
-  waited: waited === null ? null : { variable: waited.variable, why: waited.why }
-});
-var sameSlot = (a, b) => a.kind === "settled" ? b.kind === "settled" && a.name === b.name && a.warning === b.warning && a.waited?.variable === b.waited?.variable && a.waited?.why === b.waited?.why : b.kind === "per-draw" && a.rule === b.rule;
+var sameSlot = (a, b) => a.kind === "per-draw" ? b.kind === "per-draw" && a.rule === b.rule : b.kind === a.kind && sameSettled(a.settled, b.settled);
+var sameSettled = (a, b) => a.decided.name === b.decided.name && a.decided.value === b.decided.value && a.warning === b.warning && a.waited?.variable === b.waited?.variable && a.waited?.why === b.waited?.why;
+function settleRule(domain2, where, outcome, worn) {
+  switch (outcome.kind) {
+    case "named":
+      return {
+        ...decideRuleResult(domain2, outcome.name, where),
+        waited: null
+      };
+    case "pending":
+      return {
+        ...worn,
+        waited: { variable: outcome.variable, why: outcome.why }
+      };
+    case "failed":
+      return {
+        decided: domain2.floor,
+        warning: ruleFloorMessage(
+          where,
+          domain2,
+          `the rule failed \u2014 ${outcome.error}`
+        ),
+        waited: null
+      };
+  }
+}
 function compiledRule(source, slot, rule) {
   const compiled = source.globalExpressions.get(slot)?.get(rule);
   if (compiled === void 0) {
@@ -93410,16 +93402,6 @@ function compiledRule(source, slot, rule) {
     );
   }
   return compiled;
-}
-function decideSlot(source, slot, name, where, warn) {
-  switch (slot) {
-    case "palette":
-      return decideThemeName(name, where, warn).name;
-    case "style":
-      return decideStyleName(name, source.styles).name;
-    case "effect":
-      return decideEffectName(name).name;
-  }
 }
 var Placement = class {
   // What the walk hands each part: where it draws the placement, then what
@@ -94018,7 +94000,7 @@ function compileDslConfig({
     globalExpressions,
     instant,
     layoutReadsInstant,
-    styles: config.styles,
+    domains: slotDomainsOf(config.styles),
     runtime: actionRuntime,
     views: /* @__PURE__ */ new WeakMap()
   };
@@ -94048,34 +94030,6 @@ function parseExpressionSlot(parse3, path35, source) {
     throw new Error(
       `${path35} is not a valid template: ${e instanceof Error ? e.message : String(e)}`
     );
-  }
-}
-var unreachable = (message) => {
-  throw new Error(`a slot settled on a name its domain refuses: ${message}`);
-};
-function evalRule(slot, rule, parts, warn, frame2) {
-  const name = ruleName(slot, rule, parts.rule(rule.template), warn, frame2);
-  frame2.settled(slot, name);
-  return name;
-}
-function ruleName(slot, rule, outcome, warn, frame2) {
-  switch (outcome.kind) {
-    case "named":
-      return outcome.name;
-    case "pending":
-      frame2.waited(outcome);
-      return frame2.held(slot) ?? SLOT_FLOORS[slot];
-    case "failed":
-      warn({
-        kind: "rule",
-        slot,
-        message: ruleFloorMessage(
-          rule.where,
-          slot,
-          `the rule failed \u2014 ${outcome.error}`
-        )
-      });
-      return SLOT_FLOORS[slot];
   }
 }
 function placementsUnder(node) {
@@ -94132,40 +94086,20 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
     const wrapped2 = /* @__PURE__ */ new Map();
     const priorLayout2 = previous2 && sameLayoutSource(previous2.source, source) && previous2.strip.wrap === drawOpts.wrap && previous2.strip.padding === drawOpts.padding && previous2.strip.endcaps === drawOpts.endcaps && previous2.strip.separator === drawOpts.separator ? previous2 : void 0;
     const waited = /* @__PURE__ */ new Map();
-    const ruleFrame = {
-      held: (slot) => last2?.rules.get(slot),
-      waited: ({ variable, why }) => waited.set(variable, why),
-      settled: record3.rule
-    };
     const rules = /* @__PURE__ */ new Map();
-    const slotted2 = (slot) => {
+    const wear = (slot) => {
       const state = parts.slot(slot);
-      rules.set(slot, state.kind === "settled" ? "kept" : "per-draw");
-      if (state.kind === "settled") {
-        if (state.warning !== null)
-          warn({ kind: "rule", slot, message: state.warning });
-        if (state.waited !== null)
-          waited.set(state.waited.variable, state.waited.why);
-        return state.name;
-      }
-      const name = decideSlot(
-        compiled,
-        slot,
-        evalRule(slot, state.rule, parts, warn, ruleFrame),
-        state.rule.where,
-        (message) => warn({ kind: "rule", slot, message })
-      );
-      parts.drawnSlot(slot, name);
-      return name;
+      if (state.kind !== "decided") rules.set(slot, state.kind);
+      const settled = state.kind === "per-draw" ? parts.drawSlot(slot, state.rule) : state.settled;
+      if (settled.warning !== null)
+        warn({ kind: "rule", slot, message: settled.warning });
+      if (settled.waited !== null)
+        waited.set(settled.waited.variable, settled.waited.why);
+      return settled.decided;
     };
-    const {
-      theme: decidedTheme,
-      style: decidedStyle,
-      effect: decidedEffect
-    } = parts.selections();
-    const theme24 = decidedTheme.kind === "decided" ? decidedTheme : decideThemeName(slotted2("palette"), "", unreachable);
-    const style = decidedStyle.kind === "decided" ? decidedStyle : decideStyleName(slotted2("style"), config.styles);
-    const effect = decidedEffect.kind === "decided" ? decidedEffect : decideEffectName(slotted2("effect"));
+    const theme24 = wear("palette");
+    const style = wear("style");
+    const effect = wear("effect");
     const basePalette = theme24.value;
     const palette = transposedPalette(basePalette, style.value);
     parts.publishLook({ basePalette, palette, decor });
@@ -94876,10 +94810,10 @@ function pluginLoadLine(layers, {
   const pluginVariables = declared.length - sources;
   return `config load ${chainName(layers, "<default>")}: projections=${[...projectionsOf(config).keys()].join(",") || "-"} instantSegments=${instantSegments(compiled).join(",") || "-"} instantTemplates=${compiled.instant.size} plugins loaded=${loaded.length} sources=${sources} pluginVariables=${pluginVariables} dropped=${dropped2.length} unplaced=${unreached.length} checkout=${checkoutField}` + loaded.map((p2) => ` +${p2.path} data=${dataOf(p2)}`).join("") + dropped2.map((d) => ` -${d.path} (${d.reason})`).join("") + unreached.map((d) => ` ~${d.path} (${d.reason})`).join("");
 }
-function configLoadedLine(entry, cause, settled2) {
+function configLoadedLine(entry, cause, settled) {
   const { repo: repo2 } = entry.revision.snapshot;
   const { projectDir, cwd: cwd2 } = entry.origin;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled2} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 function configDisposeLine(teardown, released) {
   return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
@@ -101138,14 +101072,14 @@ var save = (args, ctx) => {
     ].join(" ")} \u2192 ${into.path} (session=${sid})`
   );
 };
-function releaseSaved(ctx, written2, settled2 = {}) {
+function releaseSaved(ctx, written2, settled = {}) {
   const sid = ctx.session;
-  const pick2 = settled2.read ?? ((key) => ctx.sessionState.get(sid, key));
+  const pick2 = settled.read ?? ((key) => ctx.sessionState.get(sid, key));
   const drafted = /* @__PURE__ */ new Set([
     ...settingDrafts(written2, pick2).map((d) => d.sessionKey),
     ...placementDrafts(written2, pick2).map((p2) => p2.key)
   ]);
-  for (const key of settled2.movedOn ?? []) drafted.delete(key);
+  for (const key of settled.movedOn ?? []) drafted.delete(key);
   const released = [...settingTable(written2).rows].flatMap(([key, row]) => {
     const raw = pick2(key);
     return drafted.has(key) || raw === null ? [] : [{ key, stale: row.parse(raw) === null }];
@@ -102470,8 +102404,8 @@ function build(booted) {
         // daemon.log with its cause — the operator's only record of why a load
         // ran, and whether a save was picked up cleanly, kept rendering
         // last-known-good behind an error, or resolved to a different file.
-        onReload: (entry, sessions, cause, settled2) => {
-          log("info", configLoadedLine(entry, cause, settled2));
+        onReload: (entry, sessions, cause, settled) => {
+          log("info", configLoadedLine(entry, cause, settled));
           for (const sessionId2 of sessions)
             feeds.wake(sessionId2, "reload", time.tick);
         },
@@ -102821,18 +102755,18 @@ init_globals();
 init_timers();
 var MAX_TIMER_MS = 2 ** 31 - 1;
 function clockOver(source, report2) {
-  const settle3 = (task, settled2) => void Promise.resolve(settled2).catch(
+  const settle3 = (task, settled) => void Promise.resolve(settled).catch(
     (thrown2) => report2(task, thrown2, source.now())
   );
   const run2 = (task, fire) => () => {
-    let settled2;
+    let settled;
     try {
-      settled2 = fire();
+      settled = fire();
     } catch (thrown2) {
       report2(task, thrown2, source.now());
       return;
     }
-    settle3(task, settled2);
+    settle3(task, settled);
   };
   function arm3(task, ms, fire, options, repeat2) {
     if (!Number.isFinite(ms))
@@ -102873,13 +102807,13 @@ function clockOver(source, report2) {
     every: (task, ms, fire, options) => arm3(task, ms, fire, options, true),
     defer: (task, fire) => source.turn(run2(task, fire)),
     detach: (task, fire) => {
-      let settled2;
+      let settled;
       try {
-        settled2 = fire();
+        settled = fire();
       } catch (thrown2) {
-        settled2 = Promise.reject(thrown2);
+        settled = Promise.reject(thrown2);
       }
-      settle3(task, settled2);
+      settle3(task, settled);
     },
     failed: (task, thrown2) => settle3(task, Promise.reject(thrown2))
   };
@@ -103535,7 +103469,7 @@ async function launchPiped(state, opts, pipes) {
       "stderr"
     );
     const output = () => ({ stdout: stdout2.take(), stderr: stderr2.take() });
-    let settled2 = false;
+    let settled = false;
     let timer = null;
     let killTimer = null;
     let groupEndTimer = null;
@@ -103547,8 +103481,8 @@ async function launchPiped(state, opts, pipes) {
       state.inFlight.delete(onAbort);
     };
     const finish = (deliver2) => {
-      if (settled2) return;
-      settled2 = true;
+      if (settled) return;
+      settled = true;
       timer?.();
       killTimer?.();
       groupEndTimer?.();
@@ -103593,7 +103527,7 @@ async function launchPiped(state, opts, pipes) {
     };
     const concludeWithGroup = () => conclude(child.exitCode, child.signalCode);
     const concludeNextTurn = () => {
-      if (!settled2)
+      if (!settled)
         concludeTurn ??= clock.defer(tasks.conclude, concludeWithGroup);
     };
     const groupEnded = () => {
@@ -103604,7 +103538,7 @@ async function launchPiped(state, opts, pipes) {
     };
     if (group !== void 0) {
       const awaitGroupEnd = (delayMs) => {
-        if (settled2 || guarded === void 0) return;
+        if (settled || guarded === void 0) return;
         if (spawner.groupGone(group)) {
           groupEnded();
           return;
@@ -103616,7 +103550,7 @@ async function launchPiped(state, opts, pipes) {
         );
       };
       afterExit(tasks.groupEnd, () => {
-        if (settled2) return;
+        if (settled) return;
         if (terminated !== null) awaitGroupEnd(GROUP_END_POLL_MIN_MS);
         else
           groupEndTimer = clock.defer(
@@ -107743,9 +107677,9 @@ var SessionContinuity = class {
 
 // src/daemon/reply.ts
 var toldAtOnce = (urlV, verdict, land) => awaitsVerdict(urlV) ? { when: "at-once", verdict, land } : { when: "never", land };
-function replyOf(resp, exitAfterFlush = null, settled2 = NOTHING_TO_SETTLE) {
+function replyOf(resp, exitAfterFlush = null, settled = NOTHING_TO_SETTLE) {
   const { sent, frame: frame2, unsent } = framedResponse(resp);
-  return { resp: sent, frame: frame2, unsent, exitAfterFlush, settled: settled2 };
+  return { resp: sent, frame: frame2, unsent, exitAfterFlush, settled };
 }
 var stay = (resp) => replyOf(resp);
 function renderRecord(rendered) {
@@ -108486,10 +108420,10 @@ async function handleClick(parts, {
     desktop
   };
 }
-function apartDesktop(settled2) {
+function apartDesktop(settled) {
   const desktop = [];
   const answered = [];
-  for (const outcome of settled2)
+  for (const outcome of settled)
     if (outcome.kind === "desktop") desktop.push(outcome.act);
     else answered.push(outcome);
   return { desktop, answered };
@@ -114487,12 +114421,12 @@ var FrameFeeds = class {
   }
   // The frames a renderer's turn drew: each kept as its session's last, and
   // sent to each of its subscribers whose lane's answer it changed.
-  took(renderer, frames, settled2) {
+  took(renderer, frames, settled) {
     for (const pushed of frames) {
       const { session, frame: frame2 } = pushed;
       const watched = this.watched.get(session);
       if (watched === void 0) {
-        settled2(pushed, false);
+        settled(pushed, false);
         continue;
       }
       let encoded2;
@@ -114515,25 +114449,25 @@ var FrameFeeds = class {
       }
       watched.last = encoded2;
       if (drawn) {
-        this.publish(session, watched, encoded2, (ok3) => settled2(pushed, ok3));
+        this.publish(session, watched, encoded2, (ok3) => settled(pushed, ok3));
       } else {
         this.publish(session, watched, encoded2);
-        settled2(pushed, false);
+        settled(pushed, false);
       }
     }
   }
-  publish(session, watched, encoded2, settled2) {
+  publish(session, watched, encoded2, settled) {
     const subscribers = [...watched.followers.keys()];
     let remaining = subscribers.length;
     let complete = false;
-    const done = settled2 && ((delivered) => {
+    const done = settled && ((delivered) => {
       if (complete) return;
       if (delivered || --remaining === 0) {
         complete = true;
-        settled2(delivered);
+        settled(delivered);
       }
     });
-    if (remaining === 0) settled2?.(false);
+    if (remaining === 0) settled?.(false);
     for (const sub2 of subscribers)
       this.send(session, watched, sub2, encoded2, done);
   }
@@ -117432,7 +117366,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         turn.kind === "threw" ? turn : { kind: "answered", event: input.event }
       );
     recordTaken("turn record", () => collector.recorded(turn.record));
-    const { settled: settled2, configFailure } = await landInSlot(
+    const { settled, configFailure } = await landInSlot(
       input.event,
       output,
       captures,
@@ -117446,7 +117380,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         ...turn,
         ...configFailure === null ? {} : { configFailure }
       },
-      settled: settled2.finally(
+      settled: settled.finally(
         () => void recordTaken("session release", release3)
       )
     };
@@ -117554,20 +117488,20 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           reason: `not performed: ${configOutcome.reason}`
         }
       );
-      const settled3 = acted.then((outcome) => settle3(act, outcome));
-      if (outlives(act)) unawaited("act", () => settled3);
+      const settled2 = acted.then((outcome) => settle3(act, outcome));
+      if (outlives(act)) unawaited("act", () => settled2);
       else {
-        owed.push(settled3);
+        owed.push(settled2);
         before = acted;
       }
     }
-    const settled2 = Promise.all([
+    const settled = Promise.all([
       Promise.all(waited),
       Promise.all(reloaded),
       Promise.all(owed)
     ]).then(([caused, , own2]) => [...caused.flat(), ...own2]);
     for (const origin of unreceived) markUnreceived(origin);
-    return { settled: settled2, configFailure };
+    return { settled, configFailure };
   };
   const landConfig = (changes, answers) => {
     try {
@@ -117631,15 +117565,15 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           ({ frame: frame2 }) => frame2.kind === "drawn" ? [frame2.receipt] : []
         )
       );
-      const settled2 = ({ session, frame: frame2 }, delivered) => {
+      const settled = ({ session, frame: frame2 }, delivered) => {
         if (frame2.kind === "drawn" && owed.delete(frame2.receipt))
           receipt(
             { session, id: frame2.receipt },
             delivered ? null : "no subscriber took the frame"
           );
       };
-      if (recordTaken("frames", () => collector.frames(frames, settled2)) === null)
-        for (const frame2 of frames) settled2(frame2, false);
+      if (recordTaken("frames", () => collector.frames(frames, settled)) === null)
+        for (const frame2 of frames) settled(frame2, false);
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named3 = [];
@@ -117722,7 +117656,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         settled: Promise.resolve([{ kind: "failed", reason: made.message }])
       };
     const input = stamped(made);
-    const { received, turn, settled: settled2 } = await inSlot(
+    const { received, turn, settled } = await inSlot(
       input,
       0,
       ACTS_ON_DAEMON,
@@ -117735,7 +117669,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         reason: turn.failure.message
       }
     ] : [];
-    const outcomes = settled2.then((outcomes2) => [...threw2, ...outcomes2]);
+    const outcomes = settled.then((outcomes2) => [...threw2, ...outcomes2]);
     return turn.kind === "threw" && !received ? {
       kind: "unreceived",
       failure: turn.failure,
@@ -117789,7 +117723,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const settleInSlot = async (effect, outcome, slot) => {
     const input = stamped(doneOf(effect, outcome));
-    const { turn, settled: settled2 } = await inSlot(
+    const { turn, settled } = await inSlot(
       input,
       0,
       ACTS_ON_DAEMON,
@@ -117798,7 +117732,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     record3(input.event, [["effect", String(effect.id)]], turn);
     faultOnBars(input.event, turn);
     sayUnsettled(effect, outcome, deliveredOf(turn));
-    return { settled: settled2.then(() => outcome) };
+    return { settled: settled.then(() => outcome) };
   };
   const record3 = (event, about, delivered) => {
     const session = event === null ? null : sessionOfEvent(event);
@@ -117976,7 +117910,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     due: async () => {
       const {
         event,
-        slotted: { turn, settled: settled2 }
+        slotted: { turn, settled }
       } = await throughSlot(
         () => wake.closed() ? {
           kind: "closing",
@@ -117992,7 +117926,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         ACTS_ON_DAEMON,
         "scheduled"
       );
-      unawaited("due acts", () => settled2);
+      unawaited("due acts", () => settled);
       record3(event, [], turn);
       return turn;
     },
@@ -120884,13 +120818,13 @@ function createDaemon(inputs) {
           });
           aggregate();
         },
-        frames: (frames, settled2) => {
+        frames: (frames, settled) => {
           const routed = frames.filter((frame2) => {
             if (nameOf4(frame2.session) === name) return true;
-            settled2(frame2, false);
+            settled(frame2, false);
             return false;
           });
-          frameFeeds.took(name, routed, settled2);
+          frameFeeds.took(name, routed, settled);
         },
         stores,
         referenceSession: (session) => collector.referenceSession(session),
@@ -123596,13 +123530,13 @@ function hookData() {
   };
 }
 async function daemon(request2) {
-  const { resp, settled: settled2 } = await pageDaemon.reply(
+  const { resp, settled } = await pageDaemon.reply(
     request2,
     () => false,
     pageDaemon.stats.accept(),
     () => false
   );
-  settled2(TAKEN);
+  settled(TAKEN);
   if (!resp.ok) throw new Error(`${resp.error} (${resp.code})`);
   return resp;
 }
