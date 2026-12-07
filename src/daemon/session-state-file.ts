@@ -2,7 +2,6 @@ import { quietLogger, type DaemonLogger } from "../utils/logger";
 import { asError } from "../utils/atomic-write";
 import type { SessionId } from "./foundations/session-id";
 import { elapsedMs, type Timekeeper } from "../time";
-import type { Asked } from "../utils/outcome";
 import {
   parseSessionPicks,
   withoutRetiredKeys,
@@ -13,54 +12,12 @@ import { SESSION_FILES } from "./foundations/session-files";
 import {
   LANDED,
   Landings,
-  type Found,
-  type Kept,
   type Landed,
+  type Loaded,
+  type SessionFileKind,
 } from "./foundations/stored-file";
+export type { Loaded, SessionFileKind } from "./foundations/stored-file";
 export type { SessionPicks } from "../renderer-interface/stored-state";
-
-// [LAW:one-type-per-behavior] What one per-session file holds: the name its
-// log lines say, the file it is in a session's directory, each session's
-// value as the file keeps it, and as a load parses it back, or why not, read
-// after "its value". A value the parse keeps can still give up parts this
-// build reads nothing of, each named in what the load dropped.
-export interface SessionFileKind<V> {
-  readonly name: string;
-  readonly file: string;
-  readonly record: (value: V) => unknown;
-  readonly parse: (value: unknown) => Asked<Kept<V>>;
-}
-
-// [LAW:single-enforcer] One session's file of a store, from its text: the
-// value it keeps and the parts this build dropped of it, or why the whole
-// file was refused.
-export function sessionValueOf<V>(
-  kind: SessionFileKind<V>,
-  text: string,
-): Asked<Kept<V>> {
-  let doc: unknown;
-  try {
-    doc = JSON.parse(text);
-  } catch (e) {
-    return {
-      kind: "failed",
-      reason: `${kind.file} is not JSON: ${asError(e).message}`,
-    };
-  }
-  const entry = kind.parse(doc);
-  return entry.kind === "failed"
-    ? { kind: "failed", reason: `its value ${entry.reason}` }
-    : entry;
-}
-
-// [LAW:types-are-the-program] What a per-session file's load holds: its
-// sessions, and what the load found. A per-session store is never set aside
-// whole: a session's file that did not read is that session's alone, and a
-// root that could not be listed is every session's files, refused.
-export interface Loaded<V> {
-  readonly sessions: ReadonlyMap<SessionId, V>;
-  readonly found: Extract<Found, { kind: "absent" | "read" | "refused" }>;
-}
 
 // [LAW:locality-or-seam] Where one per-session file's sessions are kept: its
 // file, or nowhere. Its holder (src/daemon/held-file.ts) decides what a read

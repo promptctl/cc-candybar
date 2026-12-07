@@ -22,11 +22,12 @@ import {
   type SessionEnvironment,
 } from "./foundations/session-env.js";
 import { originOfRecord, originRecord } from "./foundations/render-origin.js";
-import type {
-  SessionFileKind,
-  SessionFileStorage,
-} from "./session-state-file.js";
-import { kept, type StoreStanding } from "./foundations/stored-file.js";
+import type { SessionFileStorage } from "./session-state-file.js";
+import {
+  kept,
+  type SessionFileKind,
+  type StoreStanding,
+} from "./foundations/stored-file.js";
 import type { Asked } from "../utils/outcome.js";
 import { HeldFile } from "./held-file.js";
 import { SESSION_FILES } from "./foundations/session-files.js";

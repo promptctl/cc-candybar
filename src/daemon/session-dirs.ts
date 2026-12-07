@@ -18,10 +18,10 @@ import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 import type { Dropped } from "./foundations/stored-file.js";
 import { setAside } from "./file-rewrites.js";
 import {
-  sessionValueOf,
+  documentOf,
   type Loaded,
   type SessionFileKind,
-} from "./session-state-file.js";
+} from "./foundations/stored-file.js";
 
 // [LAW:carrying-cost] The most session directories a root holds. A session's
 // files are small and nobody returns to one after this many others, so the
@@ -358,9 +358,9 @@ class DirFile<V> implements SessionDisk<V> {
         continue;
       }
       if (text === null) continue;
-      const entry = sessionValueOf(this.kind, text);
+      const entry = documentOf(text, this.kind.parse);
       if (entry.kind === "failed") {
-        refuse(entry.reason);
+        refuse(`${this.kind.file} ${entry.reason}`);
         continue;
       }
       for (const part of entry.value.dropped)
@@ -373,9 +373,7 @@ class DirFile<V> implements SessionDisk<V> {
     const empty = listed.sessions.length + listed.dropped.length === 0;
     return {
       sessions,
-      found: empty
-        ? { kind: "absent" }
-        : { kind: "read", sessions: sessions.size, dropped },
+      found: empty ? { kind: "absent" } : { kind: "read", dropped },
     };
   }
 

@@ -6,7 +6,11 @@
 
 import type { SessionId } from "./foundations/session-id.js";
 import type { SessionFileStorage } from "./session-state-file.js";
-import type { StoreReport, StoreStanding } from "./foundations/stored-file.js";
+import type {
+  Found,
+  StoreReport,
+  StoreStanding,
+} from "./foundations/stored-file.js";
 
 // What a failed write came to, as the same thing every time its cause is: a
 // system error's code, or the message of an error that has none.
@@ -89,7 +93,11 @@ export class HeldFile<V> {
     const early = this.early;
     this.early = [];
     this.take(early);
-    return { report: { store: this.store, file: this.storage.file, found } };
+    const counted: Found =
+      found.kind === "read" ? { ...found, sessions: sessions.size } : found;
+    return {
+      report: { store: this.store, file: this.storage.file, found: counted },
+    };
   }
 
   // A turn's changes, in the order it made them, then one save: one write

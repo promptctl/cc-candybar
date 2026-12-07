@@ -444,11 +444,11 @@ describe("the session state's file", () => {
     expect(state.get(S1, "theme")).toBe("nord");
     // The directories are read in the order the disk lists them, so the
     // order of what the load says is the disk's.
-    const lead = `Session picks (${files}): the load dropped what this build does not read: `;
+    const lead = `Session picks (${files}): the load dropped what it could not read: `;
     expect(said!.startsWith(lead)).toBe(true);
     expect(said!.slice(lead.length).split("; ").sort()).toEqual([
-      'a session (its value has a "theme" that is not a string) in "s2"',
-      'a session (its value holds no picks) in "s3"',
+      'a session (state.json has a "theme" that is not a string) in "s2"',
+      'a session (state.json holds no picks) in "s3"',
       'menus.edit_default_insertSeg (no menu is keyed that way in this build) in "s1"',
     ]);
     await stores.close();
@@ -460,7 +460,7 @@ describe("the session state's file", () => {
   // write lands over its bytes.
   it.each([
     ["a stray byte", '{"t":"nord"}x', /state\.json is not JSON/],
-    ["a value that is no picks", '["t"]', /its value /],
+    ["a value that is no picks", '["t"]', /state\.json is not an object/],
   ])(
     "a session's file holding %s is dropped by name and kept beside itself, and the store saves on",
     async (_name, bytes, reason) => {

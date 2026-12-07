@@ -93,7 +93,7 @@ describe("a load", () => {
       ],
     });
     expect(reportText(held.load().report)).toBe(
-      `The store (${FILE}): the load dropped what this build does not read: menus.old (no menu is keyed that way in this build) in "a", "b", "c" and 2 more; a session (its value holds no picks) in "x"`,
+      `The store (${FILE}): the load dropped what it could not read: menus.old (no menu is keyed that way in this build) in "a", "b", "c" and 2 more; a session (its value holds no picks) in "x"`,
     );
   });
 

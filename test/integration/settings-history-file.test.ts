@@ -84,7 +84,6 @@ test("retired setting keys and the obsolete savepoint leave committed history", 
   const why = "its changes are to a key that is not a setting in this build";
   expect(found).toEqual({
     kind: "read",
-    sessions: 2,
     dropped: [
       { session: SID, part: "look", why },
       { session: SID, part: "progression", why },

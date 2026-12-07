@@ -307,7 +307,6 @@ test("a root whose every directory is refused says what it dropped", () => {
     sessions: new Map(),
     found: {
       kind: "read",
-      sessions: 0,
       dropped: [
         {
           session: "__proto__",

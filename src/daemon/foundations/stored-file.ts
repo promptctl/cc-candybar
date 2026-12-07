@@ -1,6 +1,8 @@
 // What a stored file's load says of what it could not use, shared by the
 // host's stores, their parsers and the repository gate.
 import type { Asked } from "../../utils/outcome.js";
+import { asError } from "../../utils/atomic-write.js";
+import type { SessionId } from "./session-id.js";
 
 // [LAW:one-source-of-truth] How every stored file that did not read is said:
 // what could not be read and why, then where its bytes are now and what that
@@ -73,6 +75,46 @@ export type Found =
   | { readonly kind: "set-aside"; readonly reason: string; readonly to: string }
   | { readonly kind: "refused"; readonly reason: string };
 
+// [LAW:single-enforcer] A stored document from its text: the value its
+// parse keeps, or why not, read after the name of the file it came from.
+export function documentOf<T>(
+  text: string,
+  parse: (doc: unknown) => Asked<T>,
+): Asked<T> {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch (e) {
+    return { kind: "failed", reason: `is not JSON: ${asError(e).message}` };
+  }
+  return parse(doc);
+}
+
+// [LAW:one-type-per-behavior] What one per-session file holds: the name its
+// log lines say, the file it is in a session's directory, each session's
+// value as the file keeps it, and as a load parses it back, or why not, read
+// after the file's name. A value the parse keeps can still give up parts
+// this build reads nothing of, each named in what the load dropped.
+export interface SessionFileKind<V> {
+  readonly name: string;
+  readonly file: string;
+  readonly record: (value: V) => unknown;
+  readonly parse: (value: unknown) => Asked<Kept<V>>;
+}
+
+// [LAW:types-are-the-program] What a per-session file's load holds: its
+// sessions, and what the load found of them. A per-session store is never
+// set aside whole: a session's file that did not read is that session's
+// alone, and a root that could not be listed is every session's files,
+// refused. How many sessions it holds is its map's, counted by its holder.
+export interface Loaded<V> {
+  readonly sessions: ReadonlyMap<SessionId, V>;
+  readonly found:
+    | { readonly kind: "absent" }
+    | { readonly kind: "read"; readonly dropped: readonly Dropped[] }
+    | Extract<Found, { kind: "refused" }>;
+}
+
 // [LAW:one-type-per-behavior] One report for every store that keeps a file:
 // the per-session stores at their load, the repository answers when a write
 // sets their book aside.
@@ -144,7 +186,7 @@ export function reportText({ store, file, found }: StoreReport): string | null {
     case "read":
       return found.dropped.length === 0
         ? null
-        : `${store} (${file}): the load dropped what this build does not read: ${droppedText(found.dropped, SHOWN_SESSIONS)}`;
+        : `${store} (${file}): the load dropped what it could not read: ${droppedText(found.dropped, SHOWN_SESSIONS)}`;
   }
 }
 

@@ -16,7 +16,11 @@ import { asError, linkChain } from "../utils/atomic-write.js";
 import type { FileRetirement, FileRewrite } from "./file-rewrites.js";
 import { ok, type Asked, type Ok } from "../utils/outcome.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
-import { readOrEmpty, type Unread } from "./foundations/stored-file.js";
+import {
+  documentOf,
+  readOrEmpty,
+  type Unread,
+} from "./foundations/stored-file.js";
 export type { Unread } from "./foundations/stored-file.js";
 
 export interface StateObservation<T> {
@@ -174,17 +178,7 @@ function documentAt<T>(
   text: string,
   parse: (doc: unknown) => Asked<T>,
 ): Ok<T> | Unread {
-  let doc: unknown;
-  try {
-    doc = JSON.parse(text);
-  } catch (e) {
-    return {
-      kind: "failed",
-      reason: `${file} is not JSON: ${(e as Error).message}`,
-      file,
-    };
-  }
-  const parsed = parse(doc);
+  const parsed = documentOf(text, parse);
   return parsed.kind === "ok"
     ? parsed
     : { kind: "failed", reason: `${file} ${parsed.reason}`, file };
