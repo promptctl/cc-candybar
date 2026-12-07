@@ -26,6 +26,8 @@ A background daemon caches git state, usage data, and per-session values across 
 pnpm dlx @promptctl/cc-candybar@latest install
 ```
 
+`cndy` is the same package under a short name, published with every release: `npx cndy install` does the same thing, and so does every other command, `npx cndy <command>` for `cc-candybar <command>`. A global install of either package puts the command on your PATH as `cndy`, and the scoped package also as `cc-candybar`.
+
 npm is the only install channel: the GitHub releases are tags plus a changelog with no downloadable assets, and installing from a GitHub tag does not work (the built `dist/` is not committed).
 
 pnpm 11 delays freshly published packages (`minimumReleaseAge`), so on or near a release day `@latest` can silently resolve to an older version. `install` compares what it staged against the registry and warns when it is behind; to get a specific release immediately, name it: `pnpm dlx @promptctl/cc-candybar@<version> install`.

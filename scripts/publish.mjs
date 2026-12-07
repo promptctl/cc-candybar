@@ -55,13 +55,24 @@ function publish(name, dir) {
     console.log(`  could not ask the registry about ${name}@${version} (${state.reason}); publishing and letting npm arbitrate`);
   }
   console.log(`  publishing ${name}@${version}`);
-  execFileSync("npm", ["publish", "--access", "public"], { cwd: dir, stdio: "inherit" });
+  // [LAW:single-enforcer] Step 0 ran the checks on this tree; a publish's own
+  // lifecycle scripts would only run them again on identical files.
+  execFileSync("npm", ["publish", "--access", "public", "--ignore-scripts"], { cwd: dir, stdio: "inherit" });
 }
 
-// 0. The checks every publish of the main package runs (its prepublishOnly),
-// before any package goes out: a platform package published ahead of a failed
-// check spends the version, which can never be published again. The main
-// package's own publish runs them again.
+// [LAW:one-source-of-truth] The short name is a second name for the main
+// package: npx runs the command named like the package, so the package's own
+// manifest must install a command of that name. A release that would publish
+// a `cndy` that `npx cndy` cannot run stops here, before anything goes out.
+const SHORT_NAME = "cndy";
+if (rootPkg.bin[SHORT_NAME] !== rootPkg.bin[rootPkg.name.replace(/^@[^/]+\//, "")]) {
+  fail(`package.json's bin must run the same entry as "${SHORT_NAME}" and as the main command`);
+}
+
+// 0. The checks a publish of the main package would run (its prepublishOnly),
+// once, before any package goes out: a platform package published ahead of a
+// failed check spends the version, which can never be published again. Its
+// build is the dist every package below ships.
 execFileSync("npm", ["run", "prepublishOnly"], { cwd: ROOT, stdio: "inherit" });
 
 // 1. The platform packages, each around the binary its build made, which
@@ -95,8 +106,16 @@ if (visibility.kind === "timedOut") {
       `. Rerunning all of this tag's jobs is safe: publish skips versions the registry already serves.`,
   );
 }
-writeJson(rootPkgPath, {
+const mainManifest = {
   ...rootPkg,
   optionalDependencies: Object.fromEntries(platformPackages.map((name) => [name, version])),
-});
+};
+writeJson(rootPkgPath, mainManifest);
 publish(rootPkg.name, ROOT);
+
+// 3. The same build again under the short name, so `npx cndy` and
+// `npm install -g cndy` reach this release without the scope. Only the name
+// differs: the same files, version and platform packages, so the two names
+// cannot drift.
+writeJson(rootPkgPath, { ...mainManifest, name: SHORT_NAME });
+publish(SHORT_NAME, ROOT);
