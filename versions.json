@@ -4,15 +4,22 @@
     {
       "version": "pr-1043",
       "ref": "refs/pull/1043/merge",
-      "sha": "b5a9917e9fedd55ae6e77d5275a3d52bc67066ff",
-      "timestamp": "2026-12-07T20:20:02.022Z",
+      "sha": "859778c122e8d7f730e8edac63c4648fdaee0987",
+      "timestamp": "2026-12-07T20:32:05.595Z",
       "commits": [
         {
-          "sha": "b5a9917e9fedd55ae6e77d5275a3d52bc67066ff",
+          "sha": "859778c122e8d7f730e8edac63c4648fdaee0987",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:18:50Z",
-          "message": "Merge 06f7b82c9d85ff5945633ee6b8ec82b5a1744d39 into daa01bdd16c68e1179c8109d559593a5ed0167b7\n"
+          "timestamp": "2026-12-07T20:31:04Z",
+          "message": "Merge 230e401c29485c2eec37fdd4d072d3984a40c4c6 into daa01bdd16c68e1179c8109d559593a5ed0167b7\n"
+        },
+        {
+          "sha": "230e401c29485c2eec37fdd4d072d3984a40c4c6",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:30:49-07:00",
+          "message": "refactor: realize says whether a click can act, so no site links one that cannot\n"
         },
         {
           "sha": "06f7b82c9d85ff5945633ee6b8ec82b5a1744d39",

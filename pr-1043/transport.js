@@ -90853,7 +90853,7 @@ function linkOver(cell3, target, current = false) {
 function cycleIndex(c, store) {
   return centreOf(c.members, readVar(store, c.stateVar));
 }
-function realize(c, display, boundValue, binding, sessionId2) {
+function realizeEffects(c, display, boundValue, binding, sessionId2) {
   const { store } = binding;
   switch (c.kind) {
     case "set-literal": {
@@ -91115,12 +91115,18 @@ function realize(c, display, boundValue, binding, sessionId2) {
         active: false
       };
     case "do": {
-      const head2 = realize(c.head, display, boundValue, binding, sessionId2);
+      const head2 = realizeEffects(
+        c.head,
+        display,
+        boundValue,
+        binding,
+        sessionId2
+      );
       return {
         effects: [
           ...head2.effects,
           ...c.rest.flatMap(
-            (m) => realize(m, display, void 0, binding, sessionId2).effects
+            (m) => realizeEffects(m, display, void 0, binding, sessionId2).effects
           )
         ],
         active: head2.active
@@ -91159,6 +91165,19 @@ function ruledName(binding, head2) {
   const slot = EXPRESSION_SLOT_OF_KEY.get(head2.key);
   return slot !== void 0 && binding.ruled(slot) ? readVar(binding.store, head2.stateVar) : "";
 }
+function realize(c, display, boundValue, binding, sessionId2) {
+  const { effects, active: active2 } = realizeEffects(
+    c,
+    display,
+    boundValue,
+    binding,
+    sessionId2
+  );
+  const why = unavailable(c, boundValue ?? display, binding.store);
+  return why === "" ? { offered: true, effects, active: active2 } : { offered: false, why, active: active2 };
+}
+var linkWhereOffered = (r, link) => r.offered ? link(r.effects) : void 0;
+var whyNotOffered = (r) => r.offered ? "" : r.why;
 function realizeRing(declared, head2, name, step4, unavailable2, turn, binding, sessionId2) {
   const ring = [
     spellStep(step4),
@@ -91177,7 +91196,7 @@ function realizeRing(declared, head2, name, step4, unavailable2, turn, binding, 
   return [
     stepped2,
     ...followers.flatMap(
-      (member) => realize(member, "", void 0, binding, sessionId2).effects
+      (member) => realizeEffects(member, "", void 0, binding, sessionId2).effects
     )
   ];
 }
@@ -91219,29 +91238,41 @@ function renderAction(name, displays, runtime) {
     store
   );
   const sessionId2 = clickSession(runtime, `action "${name}"`);
-  const { effects, active: active2 } = realize(
+  const clicked = realize(
     declared,
     display.plain,
     boundValue,
     binding,
     sessionId2
   );
-  const member = boundValue ?? display.plain;
   const realized = Object.fromEntries(
     Object.entries(declared.on).flatMap(([gesture, target]) => {
-      const action2 = runtime.compiled.get(target);
-      return unavailable(action2, member, store) !== "" ? [] : [
-        [
-          gesture,
-          realize(action2, display.plain, boundValue, binding, sessionId2).effects
-        ]
-      ];
+      const effects = linkWhereOffered(
+        realize(
+          runtime.compiled.get(target),
+          display.plain,
+          boundValue,
+          binding,
+          sessionId2
+        ),
+        (e) => e
+      );
+      return effects === void 0 ? [] : [[gesture, effects]];
     })
   );
   const { [HOVER]: hoverBinding, ...gestures2 } = realized;
-  const hover = hoverBinding ?? realize(runtime.compiled.get(HOVER_REGION), name, name, binding, sessionId2).effects;
-  const link = unavailable(declared, member, store) === "" ? actionTarget(effects, void 0, { name, gestures: gestures2, hover }) : void 0;
-  return linkOver(display, link, active2);
+  const hover = hoverBinding ?? realizeEffects(
+    runtime.compiled.get(HOVER_REGION),
+    name,
+    name,
+    binding,
+    sessionId2
+  ).effects;
+  const link = linkWhereOffered(
+    clicked,
+    (effects) => actionTarget(effects, void 0, { name, gestures: gestures2, hover })
+  );
+  return linkOver(display, link, clicked.active);
 }
 function actionFuncs(runtime) {
   return {
@@ -91719,13 +91750,22 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
     }
   ];
   const closeEffects = close.kind === "own" && close.onPick ? closeWrite : [];
-  const optionTarget = (option) => actionTarget([
-    ...realize(declared, option, option, binding, sessionId2).effects,
-    ...closeEffects
-  ]);
-  const reasons = memberReasons(declared, apply5.options, store);
-  const whyNot = (i) => reasons[i];
-  const optionCell = (face, i, why) => linkOver(face, why === "" ? optionTarget(apply5.options[i]) : void 0);
+  const picks = [];
+  const pickOf3 = (i) => picks[i] ??= realize(
+    declared,
+    apply5.options[i],
+    apply5.options[i],
+    binding,
+    sessionId2
+  );
+  const whyNot = (i) => whyNotOffered(pickOf3(i));
+  const optionCell = (face, i) => linkOver(
+    face,
+    linkWhereOffered(
+      pickOf3(i),
+      (effects) => actionTarget([...effects, ...closeEffects])
+    )
+  );
   const nav = close.kind === "led" ? [] : [
     linkFragment(
       DISCLOSURE_GLYPH_CLOSE,
@@ -91752,7 +91792,7 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
     return [
       assemble3([
         ...nav,
-        ...indices.map((i) => optionCell(gridFaces[i], i, whyNot(i))),
+        ...indices.map((i) => optionCell(gridFaces[i], i)),
         ...next3
       ])
     ];
@@ -91777,7 +91817,7 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
       const gap = " ".repeat(nameWidth - cellWidth2(name) + 2);
       const row = description === void 0 ? name : `${name}${gap}${description}`;
       const face = optionFace(i, fitCells(row, available));
-      lines2.push(assemble3([optionCell(face, i, why)]));
+      lines2.push(assemble3([optionCell(face, i)]));
     }
   }
   return lines2;
@@ -91933,14 +91973,15 @@ function renderCarousel(applyName, apply5, openName, label2, runtime) {
         shown,
         label2
       ),
-      actionTarget(
+      linkWhereOffered(
         realize(
           runtime.compiled.get(openName),
           shown,
           void 0,
           binding,
           sessionId2
-        ).effects
+        ),
+        actionTarget
       )
     ),
     arrow2(CAROUSEL_NEXT, 1)
@@ -92275,13 +92316,16 @@ function renderMenu(applyName, displays, options, runtime) {
     void 0,
     binding,
     sessionId2
-  ).effects;
+  );
   const glyph = linkFragment(
     pickCycleDisplay(`{{ menu "${applyName}" }}`, displays, 2, open2 ? 1 : 0),
-    actionTarget([
-      ...toggle,
-      { verb: VERB_SET_STATE, args: [sessionId2, pageKey, FIRST_PAGE] }
-    ]),
+    linkWhereOffered(
+      toggle,
+      (effects) => actionTarget([
+        ...effects,
+        { verb: VERB_SET_STATE, args: [sessionId2, pageKey, FIRST_PAGE] }
+      ])
+    ),
     false
   );
   const body = () => {
