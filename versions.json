@@ -4,15 +4,22 @@
     {
       "version": "pr-1038",
       "ref": "refs/pull/1038/merge",
-      "sha": "9eb74905c581dd5f729c2e3ff578fa5047c97b3d",
-      "timestamp": "2026-12-07T15:54:53.179Z",
+      "sha": "58545fa09bfb4202dc9db93e643793707677a217",
+      "timestamp": "2026-12-07T16:04:09.916Z",
       "commits": [
         {
-          "sha": "9eb74905c581dd5f729c2e3ff578fa5047c97b3d",
+          "sha": "58545fa09bfb4202dc9db93e643793707677a217",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T08:53:35-07:00",
-          "message": "Merge 8525fbd657f8eca609e6bfb033a2f420c9ad0b19 into 185c4e5d3321e25aac04bbca2d60ea857bafa506\n"
+          "timestamp": "2026-12-07T16:02:56Z",
+          "message": "Merge 7d5bf6af2a427289d6caf4a525afdc2d63079a77 into 185c4e5d3321e25aac04bbca2d60ea857bafa506\n"
+        },
+        {
+          "sha": "7d5bf6af2a427289d6caf4a525afdc2d63079a77",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:02:40-07:00",
+          "message": "fix: cndy is a command of the cc-candybar package, not a second package\n\nnpm refuses the package name cndy (too similar to existing packages), so\nthe release publishes nothing new. A global install of @promptctl/cc-candybar\nlinks cndy beside cc-candybar, and a unit test holds the manifest to both\ncommands running the one entry.\n"
         },
         {
           "sha": "8525fbd657f8eca609e6bfb033a2f420c9ad0b19",
