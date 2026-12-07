@@ -1,3 +1,4 @@
+import { UNFOLLOWED_DISPLAYS } from "../../src/facts/world-state";
 // [LAW:behavior-not-structure] A session's facts document is gathered from its
 // transcript alone, and the hook's instantaneous fields are the renderer's: two
 // requests whose hooks differ only in cost, context window, durations and
@@ -163,6 +164,7 @@ test("two hooks that differ only in their instantaneous fields read one document
       ),
       daemonFactsOf(),
       AT,
+      UNFOLLOWED_DISPLAYS,
     );
   };
   const document = await documentOf(one);

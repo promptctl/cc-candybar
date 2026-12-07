@@ -1,3 +1,4 @@
+import { UNFOLLOWED_DISPLAYS } from "../../src/facts/world-state";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type {
@@ -144,6 +145,7 @@ function facts(
     },
     daemonFactsOf(),
     AT,
+    UNFOLLOWED_DISPLAYS,
   );
 }
 
@@ -490,7 +492,9 @@ test("recording can start from a profile saved with the former layout and toggle
     layout: { ...door, [tab]: "layout" },
     toggles: { ...door, [tab]: "config", [picker]: "toggles" },
     retiredOnly: { [tab]: "layout" },
-    current: { [tab]: "config", [picker]: "renderer", padding: "2" },
+    rendererMenu: { ...door, [tab]: "config", [picker]: "renderer" },
+    switched: { experimentalWindow: "true", padding: "2" },
+    current: { [tab]: "config", padding: "2" },
   };
   const { boot, dropped } = fromDisk(old);
   expect(dropped).toEqual([
@@ -505,11 +509,23 @@ test("recording can start from a profile saved with the former layout and toggle
       part: null,
       why: expect.stringContaining('"layout"'),
     },
+    {
+      session: "rendererMenu",
+      part: picker,
+      why: expect.stringContaining('"renderer"'),
+    },
+    {
+      session: "switched",
+      part: "experimentalWindow",
+      why: expect.stringContaining("renderer setting"),
+    },
   ]);
   expect(recordingBootProblem(boot)).toBeNull();
   expect(boot.stored.sessions).toEqual({
     layout: door,
     toggles: { ...door, [tab]: "config" },
+    rendererMenu: { ...door, [tab]: "config" },
+    switched: { padding: "2" },
     current: old.current,
   });
   expect(

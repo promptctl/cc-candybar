@@ -1,3 +1,4 @@
+import { UNFOLLOWED_DISPLAYS } from "../../src/facts/world-state";
 // The main renderer as its host drives it, in process over in-memory storage:
 // built from boot data, handed a session's context, world state and config
 // snapshot, and read back from its answers. Every layer names a file that does
@@ -80,6 +81,7 @@ export function worldStateOf(session: SessionId): WorldState {
     runs: {},
     env: {},
     daemon: daemonFactsOf(),
+    displays: UNFOLLOWED_DISPLAYS,
     stampFailure: null,
     unknownReads: [],
   };

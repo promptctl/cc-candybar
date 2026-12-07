@@ -19,8 +19,9 @@ import type { Lane } from "../config/lanes";
 
 export const RECONNECT_FIRST_MS = 250;
 export const RECONNECT_MAX_MS = 2000;
-// A lane switched off is a setting, not a fault, so it is asked again at a
-// slower pace: a toggle left off costs the daemon one refusal per this.
+// A lane the session's renderer does not select is a setting, not a fault, so
+// it is asked again at a slower pace: a follower waiting for its renderer to
+// be chosen costs the daemon one refusal per this.
 export const SWITCHED_OFF_RETRY_MS = 5000;
 
 type Refusal = Extract<Response, { ok: false }>;
@@ -98,7 +99,7 @@ export function afterStreamEnd(
   }
 }
 
-// Where a follower's news goes: each pushed frame; the lane switched off (the
+// Where a follower's news goes: each pushed frame; the lane deselected (the
 // state until the next frame); a stream that ended for another reason, and
 // when the next is opened; and the end of the follower, for a daemon this
 // client is too old for. `beforeReconnect` runs before each reopening — the
@@ -138,7 +139,7 @@ export function followFrames(
 
   // `refresh`: hand the daemon the session's data again first — after a
   // fault, which may be a daemon that restarted without it; never after a
-  // lane switched off, which the daemon answered with the data in hand.
+  // lane deselected, which the daemon answered with the data in hand.
   const reopenAfter = (ms: number, refresh: boolean): void => {
     cancelReopen = world.clock.after("frame stream reopen", ms, async () => {
       cancelReopen = null;

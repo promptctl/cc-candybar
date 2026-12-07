@@ -32,13 +32,17 @@ Unanswered click and daemon-act diagnostics share one bounded text record. Short
 
 The Node and native followers share their reconnect decisions through one fixture of cases, which both test suites assert. Only a daemon speaking a newer protocol ends a follower. A bad-request answer comes from an older daemon, which restarts on the new build, so the follower reconnects.
 
-## Lane switches
+## The renderer and its lane
 
 A renderer's lane declaration sets the desired pane policy. The host's latest accepted statusline request locates that session. A pane move or a temporary setup failure is reconciled from those requests even when the renderer's policy stays the same. Pane lanes are referenced by declaration and not by acts, because an act makes the renderer remember what it asked, and that memory drifts from the host's when the host releases a pane on its own.
 
-A lane's switch is read where the config is, in the renderer, and every output declares each viewed session's switches, a turn that threw included, so the host's gate ends a lane switched off while the render throws. The host gates on the switches the last output declared: a subscribe to a lane that's off is refused at once, and a subscriber whose lane goes off is ended, told why. A session with no view yet has no switch to read, since only an event opens a view, so its subscriber is admitted and the switches its view opens with decide.
+A session has one renderer, a value of one setting, so at most one lane is ever admitted for it: two displays on at once is unrepresentable, not refused. The renderer is read where the config is, in the renderer process, and every output declares each viewed session's lane, a turn that threw included, so the host's gate ends a deselected lane while the render throws. A subscribe to a lane the session's renderer doesn't select is refused at once, and a subscriber whose lane is deselected is ended, told why. A session with no view yet has no renderer to read, since only an event opens a view, so its subscriber is admitted and the renderer its view opens with decides.
 
-While a lane that draws the bar somewhere else is on and actually followed, Claude Code's own statusline shows one small row instead of a second bar: a button that draws it back there, and the diagnostics indicator, so an error is seen even where the lane's bar isn't. Turning the switch on alone draws nothing.
+The refusal's code stays `SWITCHED_OFF` whatever its words say: the vendored attach launcher matches that code to keep asking every few seconds instead of giving up, which is how choosing the juiced statusline later reaches a launcher already running.
+
+Whether a session can choose the juiced statusline is whether the attach launcher has asked to follow it, admitted or refused. A subscriber count can't say it, because a launcher refused while another renderer is chosen follows nothing. The pane and window are started by the host, so their availability is the session's tmux pane and, once a window was tried, the window helper's own reason.
+
+While the tmux pane is followed, Claude Code's own statusline shows one small row instead of a second bar: a button that resets the renderer, drawing the bar back there, and the diagnostics indicator, so an error is seen even where the pane's bar isn't. Choosing the pane alone draws nothing. The window hands off nowhere: it lies over the statusline Claude Code still draws, so the polled bar stays whole beneath it.
 
 ## A follower's pointer
 

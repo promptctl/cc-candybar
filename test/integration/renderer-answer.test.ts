@@ -2275,7 +2275,7 @@ describe("a click", () => {
     fs.writeFileSync(
       path.join(dir, "availability.json5"),
       JSON.stringify({
-        globals: { experimentalStatusline: true },
+        globals: { renderer: "juiced" },
         variables: {
           canWrite: {
             kind: "input",
@@ -2392,7 +2392,7 @@ describe("a click", () => {
     const file = path.join(dir, "steps.json5");
     const bar = (template: string) =>
       JSON.stringify({
-        globals: { experimentalStatusline: true },
+        globals: { renderer: "juiced" },
         segments: { said: { template } },
         root: { h: ["said"] },
       });

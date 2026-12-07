@@ -1,3 +1,4 @@
+import { UNFOLLOWED_DISPLAYS } from "../../src/facts/world-state";
 import { manualWatcherRegistry } from "../../scripts/lib/draw-fixtures/directory-watches";
 // A session's view draws from one turn (candybar-gather-renderer-76bb.6pj.83l):
 // the world state, the payload composed from it and the globals the draw's
@@ -304,6 +305,7 @@ describe("the all-pending document", () => {
         pendingReadings,
         daemonFactsOf(),
         instantOf(new Date(0)),
+        UNFOLLOWED_DISPLAYS,
       );
       // Nothing is known: every fact of the document is pending, and the draw
       // takes each as its loading cell.

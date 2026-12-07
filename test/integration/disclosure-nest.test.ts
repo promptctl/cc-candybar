@@ -94,12 +94,13 @@ describe("case 1: a tab's lists and submenus close with the tab", () => {
     expect(rt.held(PICKERS)).toBe(DISCLOSURE_CLOSED);
   });
 
-  test("📺 renderer, closing ⚙ config by opening ⚡ session", async () => {
+  test("the 📺 renderer list, closing 🎨 look by opening ⚡ session", async () => {
     const rt = nestBar(BUNDLED);
     await openDoor(rt);
-    await rt.clickWriting(TAB, "config");
-    await rt.clickWriting(PICKERS, "renderer");
+    await rt.clickWriting(TAB, "look");
+    await rt.clickWriting(PICKERS, "candybar.apply.renderer");
     await rt.clickWriting(TAB, "session");
+    await rt.clickWriting(TAB, "look");
     expect(rt.held(PICKERS)).toBe(DISCLOSURE_CLOSED);
   });
 
@@ -130,17 +131,14 @@ describe("case 2: the gear's lists close with the gear", () => {
   });
 });
 
-test("case 3: a lane's (?) closes with 📺 renderer", async () => {
+test("case 3: the renderer's (?) closes with 🎨 look", async () => {
   const rt = nestBar(BUNDLED);
   await openDoor(rt);
-  await rt.clickWriting(TAB, "config");
-  await rt.clickWriting(PICKERS, "renderer");
-  await rt.clickWriting("candybar.help.experimentalStatusline", "open");
-  await rt.clickWriting(PICKERS, DISCLOSURE_CLOSED);
-  await rt.clickWriting(PICKERS, "renderer");
-  expect(rt.held("candybar.help.experimentalStatusline")).toBe(
-    DISCLOSURE_CLOSED,
-  );
+  await rt.clickWriting(TAB, "look");
+  await rt.clickWriting("candybar.help.renderer", "open");
+  await rt.clickWriting(TAB, "session");
+  await rt.clickWriting(TAB, "look");
+  expect(rt.held("candybar.help.renderer")).toBe(DISCLOSURE_CLOSED);
 });
 
 describe("cases 4 and 5: what edit mode opened closes when it is left", () => {

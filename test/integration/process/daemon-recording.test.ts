@@ -48,7 +48,7 @@ test("the running host records two independent renderer sessions for offline rep
   const refusedCapture = path.join(dir, "refused.jsonl");
   const config = path.join(project, "config.json5");
   const original = JSON.stringify({
-    globals: { experimentalPane: true, padding: 1 },
+    globals: { renderer: "tmux", padding: 1 },
     actions: {
       wider: { persist: "padding", min: 0, max: 4, by: 1, layer: "user" },
       remember: { set: "remembered", to: "saved-by-click" },

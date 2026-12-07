@@ -1,3 +1,4 @@
+import { RENDERERS } from "../../src/config/lanes";
 import { watchClock } from "../helpers/watch-clock";
 // candybar-animation-wbxz.jmm.usl, measured on a daemon: a subscriber
 // receives one session's frames at the rate its bar moves. While an effect
@@ -104,34 +105,38 @@ jest.setTimeout(30_000);
 // one just-noticeable step a second). `toggle` is a still bar a click changes.
 // Both subscribers receive ANSI frames.
 const CONFIGS = {
-  moving: `{ globals: { effect: "sparkle", experimentalStatusline: true }, segments: { a: { template: 'directory ~/code/cc-candybar' }, b: { template: 'branch main' }, c: { template: 'a moving mark' } }, root: { h: ['a', 'b', 'c'] } }`,
+  moving: `{ globals: { effect: "sparkle", renderer: "juiced" }, segments: { a: { template: 'directory ~/code/cc-candybar' }, b: { template: 'branch main' }, c: { template: 'a moving mark' } }, root: { h: ['a', 'b', 'c'] } }`,
   // A glyph that turns every thirtieth of a second, as a lane toggle's spinner
   // does, so every frame the daemon draws while it moves is a new one.
-  turning: `{ globals: { experimentalStatusline: true }, segments: { mark: { template: '{{ frames ${1 / 30} "a" ${1 / 30} "b" ${1 / 30} "c" }}' } }, root: { h: ['mark'] } }`,
-  still: `{ globals: { experimentalStatusline: true }, segments: { mark: { template: 'a still mark' } }, root: { h: ['mark'] } }`,
+  turning: `{ globals: { renderer: "juiced" }, segments: { mark: { template: '{{ frames ${1 / 30} "a" ${1 / 30} "b" ${1 / 30} "c" }}' } }, root: { h: ['mark'] } }`,
+  still: `{ globals: { renderer: "juiced" }, segments: { mark: { template: 'a still mark' } }, root: { h: ['mark'] } }`,
   // A glyph that turns once a second, the bar's only motion, as the effort
   // gauge at max does.
-  beat: `{ globals: { experimentalStatusline: true }, segments: { mark: { template: '{{ frames 1 "tick" 1 "tock" }}' } }, root: { h: ['mark'] } }`,
+  beat: `{ globals: { renderer: "juiced" }, segments: { mark: { template: '{{ frames 1 "tick" 1 "tock" }}' } }, root: { h: ['mark'] } }`,
   off: `{ segments: { mark: { template: 'an unswitched mark' } }, root: { h: ['mark'] } }`,
   fileLane: `{ segments: { mark: { template: 'a configured mark' } }, root: { h: ['mark'] } }`,
   // The pane alone draws the bar elsewhere. It has its own file, since
   // the statusline's reset button rewrites the file it names.
-  handoff: `{ globals: { experimentalPane: true }, segments: { mark: { template: 'a handed-off mark' } }, root: { h: ['mark'] } }`,
+  handoff: `{ globals: { renderer: "tmux" }, segments: { mark: { template: 'a handed-off mark' } }, root: { h: ['mark'] } }`,
   // The same over a bar in motion.
-  handoffMoving: `{ globals: { effect: "sparkle", experimentalPane: true }, segments: { mark: { template: 'a moving mark' } }, root: { h: ['mark'] } }`,
+  handoffMoving: `{ globals: { effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a moving mark' } }, root: { h: ['mark'] } }`,
   // Moves, and carries a load warning (a duplicate key) the indicator
   // shows on every frame.
-  warned: `{ globals: { effect: "sparkle", effect: "sparkle", experimentalPane: true, experimentalStatusline: true }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
+  warned: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "juiced" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
+  // The same, drawn in the tmux pane.
+  warnedPane: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
   // Still, and its palette rule names no theme for two seconds of every four:
   // a render warning that comes and goes while nothing else moves.
-  clock: `{ globals: { experimentalStatusline: true, palette: '{{ if or (eq (mod (int (unixEpoch now)) 4) 0) (eq (mod (int (unixEpoch now)) 4) 1) }}no-such-theme{{ else }}dracula{{ end }}' }, segments: { mark: { template: 'a clocked mark' } }, root: { h: ['mark'] } }`,
+  clock: `{ globals: { renderer: "juiced", palette: '{{ if or (eq (mod (int (unixEpoch now)) 4) 0) (eq (mod (int (unixEpoch now)) 4) 1) }}no-such-theme{{ else }}dracula{{ end }}' }, segments: { mark: { template: 'a clocked mark' } }, root: { h: ['mark'] } }`,
   // Reads the draw's pointer: what the surface delivers and the action the
   // pointer is on.
-  pointed: `{ globals: { experimentalPane: true, experimentalWindow: true }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
-  toggle: `{ globals: { experimentalStatusline: true }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
+  pointed: `{ globals: { renderer: "tmux" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
+  // The same, drawn in the window.
+  pointedWindow: `{ globals: { renderer: "web" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
+  toggle: `{ globals: { renderer: "juiced" }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
   // The same door drawn in a window that follows the session. Its own file,
   // since the handoff's reset button rewrites the file it names.
-  windowed: `{ globals: { experimentalWindow: true }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
+  windowed: `{ globals: { renderer: "web" }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
 };
 
 // The `toggle` config as the daemon loads it, to tell which link steps `face`.
@@ -569,7 +574,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const config = path.join(projectDir, "source-poll.json5");
     writeFileSync(
       config,
-      `{ globals: { experimentalStatusline: true }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusFile)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
+      `{ globals: { renderer: "juiced" }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusFile)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
     );
     await render(sockPath, sid, projectDir, {}, [
       "cc-candybar",
@@ -593,7 +598,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const sid = "feed-reload-wake";
     const config = path.join(projectDir, "reload-wake.json5");
     const configOf = (mark: string): string =>
-      `{ globals: { experimentalStatusline: true }, segments: { mark: { template: '${mark}' } }, root: { h: ['mark'] } }`;
+      `{ globals: { renderer: "juiced" }, segments: { mark: { template: '${mark}' } }, root: { h: ['mark'] } }`;
     writeFileSync(config, configOf("before the save"));
     await render(sockPath, sid, projectDir, {}, [
       "cc-candybar",
@@ -713,7 +718,8 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   // a request path (no owner) draws for a link's surface.
   test.each(["pane", "window"] as const)("a %s's pointer reaches the draw as `surface` and `hover`, and ends with its stream", async (lane) => {
     const sid = `feed-pointer-${lane}`;
-    const answered = await render(sockPath, sid, projectDir, {}, args("pointed"));
+    const pointed = lane === "pane" ? "pointed" : "pointedWindow";
+    const answered = await render(sockPath, sid, projectDir, {}, args(pointed));
     // A request is answered for a link: the plain click, nothing hovered.
     expect(textOf(answered)).toContain("no hover on left");
     const owner = (hover: string | null) => ({
@@ -794,7 +800,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       code: "BAD_REQUEST",
       error: expect.stringContaining(`no owner "pane-a" follows session "${sid}"`),
     });
-    expect(textOf(await render(sockPath, sid, projectDir, {}, args("pointed")))).toContain(
+    expect(textOf(await render(sockPath, sid, projectDir, {}, args(pointed)))).toContain(
       "no hover on left",
     );
   });
@@ -956,7 +962,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       args("handoff"),
     );
     expect(textOf(handedOff).trim().split("\n")).toEqual([
-      `🧪 ${HANDOFF_BUTTON}`,
+      `📺 ${HANDOFF_BUTTON}`,
     ]);
     // A reader asking for the Frame is answered the line the statusline shows.
     const handoffFrame = await frameRequest(sockPath, body);
@@ -967,10 +973,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(draws.of(sid).at(-1)?.get("handoff")).toBe("pane");
     const button = linksOf(handedOff).find((l) => l.text.includes("⟲"));
     await click(sockPath, button!.url);
-    // The reset took the lane's setting out of the file it was in.
+    // The reset took the renderer out of the file it was in.
     expect(
       readFileSync(path.join(projectDir, "handoff.json5"), "utf8"),
-    ).not.toContain("experimentalPane");
+    ).not.toContain("renderer");
     expect(
       textOf(await render(sockPath, sid, projectDir, {}, args("handoff"))),
     ).toContain("a handed-off mark");
@@ -1037,10 +1043,11 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     }
   });
 
-  // [LAW:verifiable-goals] The window replaces the statusline as the pane
-  // does, from the Frame: its follower clicks a link read off a run, and the
-  // handoff row's button turns the window off and brings the bar back.
-  test("a window follower clicks the links its frames carry, and while it follows, the statusline's handoff button ends it switched off", async () => {
+  // [LAW:verifiable-goals] The window lies over the statusline Claude Code
+  // still draws, from the Frame: its follower clicks a link read off a run,
+  // the statusline keeps the whole bar beneath it, and choosing the native
+  // statusline ends the window.
+  test("a window follower clicks the links its frames carry, the statusline keeps the bar beneath it, and choosing the native statusline ends it", async () => {
     const sid = "feed-window";
     // With no window following, the statusline keeps the bar.
     expect(
@@ -1058,22 +1065,13 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       () => stream.live().some((resp) => plainOf(resp)?.includes("door open")),
       "the clicked window",
     );
-    const handedOff = await render(sockPath, sid, projectDir, {}, args("windowed"));
-    expect(textOf(handedOff).trim().split("\n")).toEqual([
-      // This fixture has no attaching tty. Its manual window subscriber
-      // receives the bar and the handoff still shows the native setup warning.
-      `🧪 ${HANDOFF_BUTTON} ⚠ 1`,
-    ]);
-    expect(draws.of(sid).at(-1)?.get("handoff")).toBe("window");
-    const button = linksOf(handedOff).find((l) => l.text.includes("⟲"));
-    await click(sockPath, button!.url);
-    expect(
-      readFileSync(path.join(projectDir, "windowed.json5"), "utf8"),
-    ).not.toContain("experimentalWindow");
-    // The statusline draws the bar again, as the click left it.
-    expect(
-      textOf(await render(sockPath, sid, projectDir, {}, args("windowed"))),
-    ).toContain("door open");
+    // The statusline draws the whole bar beneath the window, as the click
+    // left it, and hands nothing off.
+    const beneath = await render(sockPath, sid, projectDir, {}, args("windowed"));
+    expect(textOf(beneath)).toContain("door open");
+    expect(textOf(beneath)).not.toContain(HANDOFF_BUTTON);
+    expect(draws.of(sid).at(-1)?.get("handoff")).toBe("-");
+    await setState(sid, "renderer", "native");
     expect(await stream.ended()).toMatchObject({
       kind: "refused",
       resp: { code: "SWITCHED_OFF" },
@@ -1085,7 +1083,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   // viewer there. The message itself is never drawn twice.
   test("a handed-off statusline carries the bar's indicator, which opens the viewer in the statusline", async () => {
     const sid = "feed-handoff-warned";
-    await render(sockPath, sid, projectDir, {}, args("warned"));
+    await render(sockPath, sid, projectDir, {}, args("warnedPane"));
     const stream = subscribeUntilEnd(sid, "pane");
     await stream.waitFor(
       () => stream.live().some((f) => String(barText(f)).includes("⚠ 1")),
@@ -1096,10 +1094,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       sid,
       projectDir,
       {},
-      args("warned"),
+      args("warnedPane"),
     );
     expect(textOf(handedOff).trim().split("\n")).toEqual([
-      `🧪 ${HANDOFF_BUTTON} ⚠ 1`,
+      `📺 ${HANDOFF_BUTTON} ⚠ 1`,
     ]);
     expect(textOf(handedOff)).not.toContain('duplicate key "effect"');
     const last = String(barText(stream.live().at(-1)!));
@@ -1109,13 +1107,13 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     // The statusline's indicator opens the viewer, drawn in the statusline.
     await click(sockPath, viewerLink(handedOff, "open")!.url);
     const viewer = pageOf(
-      await render(sockPath, sid, projectDir, {}, args("warned")),
+      await render(sockPath, sid, projectDir, {}, args("warnedPane")),
     );
     expect(viewer.position).toBe("1/1");
     expect(viewer.text).toContain('duplicate key "effect"');
     await click(sockPath, viewerLink(viewer.rendered, "✕")!.url);
     expect(
-      textOf(await render(sockPath, sid, projectDir, {}, args("warned"))),
+      textOf(await render(sockPath, sid, projectDir, {}, args("warnedPane"))),
     ).toContain(HANDOFF_BUTTON);
   });
 
@@ -1138,7 +1136,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       ok: false,
       code: "VERSION_MISMATCH",
       daemonV: PROTOCOL_VERSION,
-      error: expect.stringMatching(/names no lane .*predates the lane toggles/),
+      error: expect.stringMatching(/names no lane .*predates lanes/),
     });
     expect(await subscribe("everywhere")).toMatchObject({
       ok: false,
@@ -1149,7 +1147,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     });
   });
 
-  test("a subscribe for a lane its session leaves off is refused, naming the toggle, and opens no feed", async () => {
+  test("a subscribe for a lane its session's renderer does not select is refused, naming the renderer option, and opens no feed", async () => {
     await render(sockPath, "feed-off", projectDir, {}, args("off"));
     const before = await feedStats();
     const { frames, ended } = subscribeUntilEnd("feed-off", "statusline");
@@ -1158,7 +1156,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       resp: {
         ok: false,
         code: "SWITCHED_OFF",
-        error: expect.stringContaining("globals.experimentalStatusline"),
+        error: `${RENDERERS.juiced.label} is not this session's renderer — choose it in the settings menu's 🎨 look › 📺 renderer, or set globals.renderer: "juiced"`,
       },
     });
     expect(frames).toEqual([]);
@@ -1173,7 +1171,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await render(sockPath, "feed-lane", projectDir, {}, args("off"));
     // The menu's toggle is a session pick, honoured at the next subscribe
     // with no statusline request between.
-    await setState("feed-lane", "experimentalStatusline", "true");
+    await setState("feed-lane", "renderer", "juiced");
     const stream = subscribeUntilEnd("feed-lane", "statusline");
     // Another lane of the same session is still off.
     const pane = subscribeUntilEnd("feed-lane", "pane");
@@ -1181,7 +1179,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       kind: "refused",
       resp: {
         code: "SWITCHED_OFF",
-        error: expect.stringContaining("experimentalPane"),
+        error: expect.stringContaining('globals.renderer: "tmux"'),
       },
     });
     await stream.waitFor(
@@ -1192,7 +1190,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       expect.stringContaining("an unswitched mark"),
     ]);
     // Switching it off wakes the feed, whose next frame ends the stream.
-    await setState("feed-lane", "experimentalStatusline", "false");
+    await setState("feed-lane", "renderer", "native");
     expect(await stream.ended()).toMatchObject({
       kind: "refused",
       resp: { code: "SWITCHED_OFF" },
@@ -1205,17 +1203,17 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await render(sockPath, sid, projectDir, { termCols: 80 }, args("fileLane"));
     writeAtomic(
       file,
-      CONFIGS.fileLane.replace("{ segments", "{ globals: { experimentalStatusline: true }, segments"),
+      CONFIGS.fileLane.replace("{ segments", "{ globals: { renderer: 'juiced' }, segments"),
     );
     poll.sweep();
     await render(sockPath, sid, projectDir, { termCols: 81 }, args("fileLane"));
-    expect(draws.of(sid).some((record) => record.get("lanes") === "statusline")).toBe(true);
+    expect(draws.of(sid).some((record) => record.get("renderer") === "juiced")).toBe(true);
     const stream = subscribeUntilEnd(sid, "statusline");
     await stream.waitFor(
       () => stream.live().length > 0,
       "the enabled feed's first frame",
     );
-    await setState(sid, "experimentalStatusline", "false");
+    await setState(sid, "renderer", "native");
     expect(await stream.ended()).toMatchObject({
       kind: "refused",
       resp: { code: "SWITCHED_OFF" },
@@ -1254,7 +1252,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     try {
       await changes.waitFor(() => offs > 0, "the lane switched off");
       expect(offs).toBe(1);
-      await setState("feed-follow", "experimentalStatusline", "true");
+      await setState("feed-follow", "renderer", "juiced");
       await changes.waitFor(
         () => seen.length > 0,
         "a frame once the lane is on",
@@ -1433,7 +1431,7 @@ test("a file source rewritten between requests is pushed within the feed's spaci
   const config = path.join(projectDir, "source-wake.json5");
   writeFileSync(
     config,
-    `{ globals: { experimentalStatusline: true }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusDir)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
+    `{ globals: { renderer: "juiced" }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusDir)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
   );
   await render(sockPath, sid, projectDir, {}, [
     "cc-candybar",
@@ -1484,7 +1482,7 @@ test("a running pane recovers from a failed view on the next config edit", async
   const marks = ["paneBefore", "paneBroken", "paneRecovered"] as const;
   const config = (mark: (typeof marks)[number]) =>
     JSON.stringify({
-      globals: { experimentalPane: true },
+      globals: { renderer: "tmux" },
       segments: { [mark]: { template: mark } },
       root: { h: [mark] },
     });

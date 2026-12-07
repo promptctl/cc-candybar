@@ -10,7 +10,6 @@ import {
   describeType,
   isPlainObject,
   optionalBooleanSpec,
-  optionalEnumSpec,
   record,
   recordJson,
   type FieldSpec,
@@ -20,6 +19,11 @@ import {
   type ValidateCtx,
 } from "./validate-core.js";
 import { findKeyLine } from "./diagnostics.js";
+import {
+  acceptingRetiredRenderers,
+  RETIRED_SWITCH_DESCRIPTION,
+  RETIRED_SWITCH_NAMES,
+} from "./retired-renderer.js";
 
 // [LAW:one-source-of-truth] THE globals field specs, read off the globals
 // rows (src/config/globals-fields.ts). Both the top-level `globals:` schema and
@@ -44,6 +48,13 @@ function retired<T>(spec: FieldSpec<T>, description: string): FieldSpec<never> {
 }
 const GLOBALS_FIELDS = {
   ...LIVE_GLOBALS_FIELDS,
+  renderer: acceptingRetiredRenderers(GLOBAL_FIELDS.renderer.spec),
+  ...Object.fromEntries(
+    RETIRED_SWITCH_NAMES.map((name) => [
+      name,
+      retired(optionalBooleanSpec(), RETIRED_SWITCH_DESCRIPTION(name)),
+    ]),
+  ),
   updateNotice: retired(
     optionalBooleanSpec(),
     "Obsolete in-bar update notice.",
@@ -54,10 +65,6 @@ const GLOBALS_FIELDS = {
   ),
   experimentalTmuxStatus: retired(
     optionalBooleanSpec(),
-    "Obsolete tmux status renderer.",
-  ),
-  renderer: retired(
-    optionalEnumSpec(["claude", "tmux"]),
     "Obsolete tmux status renderer.",
   ),
 };

@@ -58,6 +58,7 @@ import {
   type SpeedSample,
   type TodayFacts,
   UNREAD_RUN,
+  type DisplayFacts,
   type WorldState,
   type SourceValue,
 } from "../facts/world-state.js";
@@ -170,6 +171,10 @@ export interface RenderPayloadOf<P>
   // say; the detached daemon's own environment is never consulted.
   // `session` is that pane's session name.
   readonly tmux?: { readonly pane: string; readonly session?: string | P };
+  // [LAW:one-source-of-truth] What the host observes of the displays that can
+  // draw this session's bar (WorldState.displays): the settings menu offers a
+  // renderer by them.
+  readonly displays: DisplayFacts;
   // [LAW:types-are-the-program] REQUIRED: every payload carries the object,
   // and the fields INSIDE it carry the real optionality — the name and the
   // user each a source of their own (src/daemon/cache/host-identity.ts), `ssh` the
@@ -306,6 +311,7 @@ const DAEMON_KEYS: ReadonlySet<string> = new Set([
     location: true,
     git: true,
     tmux: true,
+    displays: true,
     host: true,
     preset: true,
     feeds: true,
@@ -937,6 +943,7 @@ export function composePayload(
     ...(home !== undefined && { home }),
     ...(git !== undefined && { git }),
     ...(location !== undefined && { location }),
+    displays: facts.displays,
     ...(tmuxPane !== null && {
       tmux: {
         pane: tmuxPane.pane,

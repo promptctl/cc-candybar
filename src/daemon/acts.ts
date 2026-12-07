@@ -1,5 +1,5 @@
 // [LAW:single-enforcer] The host's one performer of the acts a renderer's
-// turns return: what a click or a lane switch asks done in the world. Each
+// turns return: what a click or a renderer choice asks done in the world. Each
 // act is performed by its kind's performer, and how it ended is its outcome:
 // what it did, or why it did not, said once on its act line and handed back as
 // the act's `effect-done`.

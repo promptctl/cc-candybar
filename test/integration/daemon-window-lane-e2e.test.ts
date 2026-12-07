@@ -47,7 +47,7 @@ async function windowLane(
     const config = path.join(projectDir, "bar.json5");
     writeFileSync(
       config,
-      `{ globals: { experimentalWindow: true }, segments: { mark: { template: 'mark' } }, root: { h: ['mark'] } }`,
+      `{ globals: { renderer: "web" }, segments: { mark: { template: 'mark' } }, root: { h: ['mark'] } }`,
     );
     const observed = new Map<string, Events>();
     let launcher: FakeLauncher | undefined;

@@ -102,6 +102,11 @@ export interface LibraryGroup {
 export interface LibraryEntry {
   readonly group: string;
   readonly description?: string;
+  // [LAW:dataflow-not-control-flow] The variable a draw reads for why this
+  // member cannot be picked in the session it draws for: "" when it can. A
+  // member that cannot is still listed, with that reason in place of its
+  // description and no click, so a reader learns what it needs.
+  readonly unavailable?: string;
 }
 export interface DomainLibrary {
   readonly groups: readonly LibraryGroup[];
@@ -282,6 +287,12 @@ export function resolveOptionDomain(
   }
   throw new Error(unknownOptionDomain(from, perConfigDomains));
 }
+
+// Whether a built-in domain is a catalogue (`library`): its members are
+// chosen from their described rows, never stepped through blind, since a
+// member may be one the session cannot pick.
+export const isCatalogue = (name: string): boolean =>
+  _GLOBAL_OPTION_DOMAINS.get(name)?.library !== undefined;
 
 // [LAW:one-source-of-truth] The option domains brandon-menu-ia-q30.xuz
 // renamed: old name → current name. The endcaps shapes' old domain name,

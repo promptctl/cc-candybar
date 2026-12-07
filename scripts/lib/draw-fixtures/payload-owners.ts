@@ -1,3 +1,4 @@
+import { UNFOLLOWED_DISPLAYS } from "../../../src/facts/world-state";
 // Fake owners of the payload's lanes (src/renderer/render-payload.ts), each over a
 // reader a test writes: what the lane's source answers for the arguments the
 // payload reads it with.
@@ -178,6 +179,7 @@ export function documentOf(inputs: LanedInputs) {
     readingsOf(inputs, inputs.lanes()),
     daemonFactsOf(),
     instantOf(new Date(0)),
+    UNFOLLOWED_DISPLAYS,
   );
 }
 
@@ -216,7 +218,9 @@ export function payloadOf(
   );
 }
 
-export function fakeTmux(read: (references: References, hint: TmuxHint) => Loose) {
+export function fakeTmux(
+  read: (references: References, hint: TmuxHint) => Loose,
+) {
   const current = keyed<[TmuxHint], string>(read);
   return {
     declare: (references: References, hint: TmuxHint): Lane<string> => {
@@ -240,17 +244,14 @@ export function fakeUsage(
   } = {},
 ): Pick<
   SessionUsageStore,
-  | "refresh"
-  | "usageOf"
-  | "declareToday"
-  | "daysOutside"
-  | "speedOf"
+  "refresh" | "usageOf" | "declareToday" | "daysOutside" | "speedOf"
 > {
   const usage = refreshed<TranscriptUsage>();
   const speed = refreshed<SpeedObservation>();
   // A directory set's scans: not answered until the first lands.
   const scans = keyed<[string | undefined], DaySums>(
-    (_references, claudeConfigDir) => readers.today?.(claudeConfigDir) ?? ABSENT,
+    (_references, claudeConfigDir) =>
+      readers.today?.(claudeConfigDir) ?? ABSENT,
   );
   return {
     // A refresh's lanes over its session, as the real store's `refresh`.
@@ -349,7 +350,10 @@ export function fakeAutoCompact(
 // with the refreshes its transcript lanes' trigger calls, and no trigger yet:
 // `withTranscriptLanes` builds it over them.
 export type FixtureOwners = Omit<RenderPayloadDeps, "transcriptLanes"> &
-  LaneOwners & { readonly environment: SessionEnvironment; readonly ledger: RefreshLedger };
+  LaneOwners & {
+    readonly environment: SessionEnvironment;
+    readonly ledger: RefreshLedger;
+  };
 
 // `owners` with the trigger of their transcript lanes built over them, as the
 // daemon builds its own over its providers (createPayloadProviders): built
@@ -392,7 +396,10 @@ const NO_LOG: DaemonLogger = () => {};
 
 // Every lane answering ABSENT: a payload whose sources have nothing, for a
 // session started in `environment`.
-export function absentOwners(environment: SessionEnvironment, ledger = new RefreshLedger()) {
+export function absentOwners(
+  environment: SessionEnvironment,
+  ledger = new RefreshLedger(),
+) {
   return {
     // The environment the session's client reported, which its lanes are
     // declared in.

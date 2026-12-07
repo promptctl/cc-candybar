@@ -1,3 +1,4 @@
+import { UNFOLLOWED_DISPLAYS } from "../../src/facts/world-state";
 // The host's collector and the main renderer's world-state store over a test's
 // own render cache, composed as the daemon composes them (src/daemon/daemon.ts,
 // src/renderer/main.ts) with no renderer built: a world state the collector
@@ -57,6 +58,7 @@ export function collected(
     clock: systemTimekeeper,
     watched: () => false,
     daemon: () => daemonFactsOf(),
+    displays: () => UNFOLLOWED_DISPLAYS,
     ...deps,
     // The host hands an output's subscriptions back once the renderer's
     // answer settles, a turn of the event loop after the store took the

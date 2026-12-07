@@ -117,19 +117,23 @@ import {
   type TabLine,
   type TabName,
 } from "./menu-places.js";
-import { settingControlDomain } from "./globals-fields.js";
+import {
+  rendererUnavailableVar,
+  settingControlDomain,
+} from "./globals-fields.js";
 import { settingControl, type Affordance } from "./setting-control.js";
 import { declareHelp, type HelpArtifacts } from "./help.js";
 import {
   drawingVar,
-  LANE_NAMES,
-  LANES,
   laneFeedVar,
+  RENDERERS,
+  RENDERER_NAMES,
+  RENDERER_SETTING,
   MOVING_FPS,
   type Drawing,
   type Lane,
 } from "./lanes.js";
-import { LANE_HELP } from "../help-text.js";
+import { RENDERER_HELP } from "../help-text.js";
 
 // The door lives in src/config/door.ts, downhill of edit mode, which sits
 // inside it.
@@ -330,13 +334,11 @@ const anyResettable = (
     ? "false"
     : `(or ${controls.map((c) => `(and (${c.shown}) .${controlResettable(c.name)})`).join(" ")})`;
 
-// The switches control which surfaces receive a session's frames. The daemon
-// reconciles the tmux bar pane from its switch (src/daemon/declared-bar-panes.ts).
-// The attached statusline receives frames when Claude Code starts under the
-// attach launcher. Each control draws its help from the same text as `--help`.
-const laneSettings = LANE_NAMES.map(
-  (lane) => [LANES[lane].switch.setting, lane] as const,
-);
+// The renderer chooses which surface draws a session's frames. The daemon
+// reconciles the tmux bar pane and the window from it
+// (src/daemon/declared-bar-panes.ts). The attached statusline receives frames
+// when Claude Code starts under the attach launcher. The control draws its
+// help from the same text as `--help`.
 
 // The `(?)` laid after a control, and the artifacts it declares.
 const HELP_ARTIFACTS: HelpArtifacts = {
@@ -344,12 +346,14 @@ const HELP_ARTIFACTS: HelpArtifacts = {
   actions: {},
   segments: {},
 };
-const HELP: Partial<Record<SettingName, LayoutNode>> = Object.fromEntries(
-  laneSettings.map(([setting, lane]) => {
-    const name = `${SETTINGS_NS}help.${setting}`;
-    return [setting, declareHelp(name, LANE_HELP[lane], [], HELP_ARTIFACTS)];
-  }),
-);
+const HELP: Partial<Record<SettingName, LayoutNode>> = {
+  [RENDERER_SETTING]: declareHelp(
+    `${SETTINGS_NS}help.${RENDERER_SETTING}`,
+    RENDERER_HELP,
+    [],
+    HELP_ARTIFACTS,
+  ),
+};
 
 // One control of the menu: its setting's row of SETTINGS and what the
 // generator made of that setting's declared domain.
@@ -382,15 +386,21 @@ const laneReadout = (lane: Lane): string => {
     " ",
   );
   return (
-    // [LAW:dataflow-not-control-flow] One test for every switch, a flag's or
-    // the renderer's: the setting's value against the one that turns the lane
-    // on, each spelled as a template literal of its own type.
-    `{{ if eq .${SETTINGS[LANES[lane].switch.setting].effectiveVar} ${JSON.stringify(LANES[lane].switch.on)} }} ` +
     `{{ if ${feed("subscribers")} }}{{ realtimeFrames ${spinner} }} {{ ${feed("fps")} }} fps` +
     `{{ if not ${feed("shown")} }} · off screen{{ end }}` +
-    `{{ else }}no subscriber{{ end }}{{ end }}`
+    `{{ else }}no subscriber{{ end }}`
   );
 };
+// [LAW:dataflow-not-control-flow] The renderer's readout is its lane's, read
+// by the renderer in force: one test, the setting's value, picks which lane
+// the readout reads, and the native statusline, which has none, reads nothing.
+const rendererReadout = (): string =>
+  RENDERER_NAMES.map((name) => {
+    const { lane } = RENDERERS[name];
+    return lane === null
+      ? ""
+      : `{{ if eq .${SETTINGS[RENDERER_SETTING].effectiveVar} ${JSON.stringify(name)} }} ${laneReadout(lane)}{{ end }}`;
+  }).join("");
 // [LAW:nothing-unseen] Every bar says how it is redrawn, in the cell beside the
 // door. On a frame the feed drew: the most frames a second the feed draws it
 // at — the moving rate while its pane is on a screen, one a second while it
@@ -458,10 +468,10 @@ const FRAME_RATE =
   `{{ printf "%${RATE_WIDTH - FPS_UNIT.length}s" (printf "${AT_MOST}%d" (int .${drawingVar("fps")})) }}${FPS_UNIT}` +
   `{{ else }}${POLLED.padStart(RATE_WIDTH)}{{ end }}`;
 
-// What a control shows after itself: a lane's toggle its readout.
-const TRAIL: Partial<Record<SettingName, string>> = Object.fromEntries(
-  laneSettings.map(([setting, lane]) => [setting, laneReadout(lane)]),
-);
+// What a control shows after itself: the renderer its lane's readout.
+const TRAIL: Partial<Record<SettingName, string>> = {
+  [RENDERER_SETTING]: rendererReadout(),
+};
 
 // [LAW:one-source-of-truth] Every setting the menu offers, generated
 // (brandon-settings-coverage-g4p.zoj): one control per row of SETTINGS, its
@@ -818,7 +828,6 @@ const PLACE_BODY: Readonly<Record<Place, PlaceBody>> = {
     content: [],
     after: [seg(THEME_DEFAULT_SEG)],
   },
-  renderer: { direction: "horizontal", content: [], after: [] },
 };
 // [LAW:dataflow-not-control-flow] A body's direction is how it lays its
 // lines: a vertical one stacks each as a row, a horizontal one runs them on.
@@ -1042,6 +1051,14 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       },
     },
   };
+  // [LAW:dataflow-not-control-flow] Why the session cannot choose each
+  // renderer, "" when it can: the picker lists every renderer and reads each
+  // one's reason here (globals-fields.ts `rendererUnavailableVar`).
+  for (const name of RENDERER_NAMES)
+    artifacts.variables[rendererUnavailableVar(name)] = {
+      kind: "template",
+      template: RENDERERS[name].unavailable,
+    };
   artifacts.variables[THEME_DEFAULT_DIFFERS] = {
     kind: "input",
     path: "themeDefault.differs",

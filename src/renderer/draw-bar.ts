@@ -53,22 +53,17 @@ import type { PendingRead } from "../var-system/types.js";
 import { isPending } from "../utils/outcome.js";
 import {
   editGlobalsOf,
-  laneSwitches,
-  declaredLanes,
+  declaredLane,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
 import type { PassageFrame } from "../render/effect.js";
 import {
   feedsFact,
-  LANES,
-  LANE_NAMES,
-  perLane,
   ANSWERING,
   type Drawing,
   type Lane,
   type LaneFeeds,
-  type LaneSwitches,
-  type DeclaredLanes,
+  type DeclaredLane,
 } from "../config/lanes.js";
 import type { Fault } from "../renderer-interface/noted-faults.js";
 import { SESSION_FILES } from "../daemon/foundations/session-files.js";
@@ -179,14 +174,14 @@ export function renderFrame(
   try {
     using setup = setUpFrame(parts, sessionId, readings, facts);
     if (setup === null) return null;
-    const { drawn, evaluated, cellBreaks, lanes, candidate, eventsShown } =
+    const { drawn, evaluated, cellBreaks, declared, candidate, eventsShown } =
       drawRender(parts, setup, { by: "feed", fps }, feeds, pointer);
     const bar = drawn.body;
     const { frame: statusline } = statuslineOf(
       setup,
       parts.sessionState,
       drawn,
-      handedOffTo(lanes, following),
+      handedOffTo(declared, following),
     );
     const handoff = statusline === bar ? null : statusline;
     const receipt = prepare({
@@ -217,8 +212,9 @@ export function renderFrame(
   }
 }
 
-// The committed lane settings for a session with a live view. The draft
-// can replace what the view draws while the host follows committed config.
+// The lane a session with a live view selects, by its committed settings. The
+// draft can replace what the view draws while the host follows committed
+// config.
 export function viewLanes(
   parts: RendererParts,
   sessionId: SessionId,
@@ -226,17 +222,17 @@ export function viewLanes(
     readonly settings: SessionStateRW;
     readonly state: DslRenderState;
   } | null,
-): DeclaredLanes | null {
+): DeclaredLane | null {
   const { renderCache } = parts;
   using reference = renderCache.referenceView(sessionId);
   if (reference === null) return null;
   if (committed === null)
-    return declaredLanes(reference.view.source.effective());
+    return declaredLane(reference.view.source.effective());
 
   // [LAW:effects-at-boundaries] Only committed settings declare a live
   // host surface. A draft changes the bar's preview until Save lands.
   const { config, authoredRoots } = committed.state;
-  return declaredLanes(
+  return declaredLane(
     resolveEffectiveGlobals(
       config,
       (key) => committed.settings.get(sessionId, key),
@@ -452,8 +448,8 @@ export function drawRender(
   // renderer's end, an act that failed, a task that threw), which an answer
   // carrying them marks answered.
   eventsShown: readonly DaemonEvent[] | undefined;
-  // Which animation lanes the session's settings switch on, as drawn.
-  lanes: LaneSwitches;
+  // The lane the session's renderer selects, as drawn.
+  declared: DeclaredLane;
   candidate: FrameCandidate;
   // What the frame met that went wrong, whole.
   trouble: Trouble;
@@ -486,11 +482,14 @@ export function drawRender(
   const effective = view.source.effective();
   const failure = view.source.failure();
   const document = view.source.facts();
-  // Which animation lanes this session's settings switch on, as drawn.
-  const lanes = laneSwitches(effective);
+  // The lane the session's renderer selects, as drawn.
+  const declared = declaredLane(effective);
   const configAccess = view.configAccess();
   noteFacts(facts, {
-    lanes: LANE_NAMES.filter((lane) => lanes[lane]).join(",") || "-",
+    renderer: effective.renderer,
+    // Whether an attach launcher follows the session, which decides whether
+    // the juiced statusline can be chosen.
+    attached: String(document.displays.attached),
     // The preset the session's settings resolve to, which the draw uses.
     preset: effective.preset,
   });
@@ -588,8 +587,8 @@ export function drawRender(
     }),
   );
   const standing: readonly Standing[] = [
-    ...(document.windowIssue
-      ? [alone({ kind: "window", message: document.windowIssue })]
+    ...(document.displays.windowIssue
+      ? [alone({ kind: "window", message: document.displays.windowIssue })]
       : []),
     ...daemon.fileEvents.map(alone),
     ...(daemon.launcher === null ? [] : [alone(daemon.launcher)]),
@@ -927,7 +926,7 @@ export function drawRender(
     cellBreaks,
     clickShown,
     eventsShown: eventsShown.length > 0 ? eventsShown : undefined,
-    lanes,
+    declared,
     trouble: {
       faults: diagnosticsRecord.faults,
       failedSources: sources.failed,
@@ -1142,7 +1141,7 @@ export function answerRequest(
     facts,
     presentation,
   );
-  const { drawn, clickShown, eventsShown, lanes, candidate, trouble } =
+  const { drawn, clickShown, eventsShown, declared, candidate, trouble } =
     drawRender(
       parts,
       setup,
@@ -1150,17 +1149,17 @@ export function answerRequest(
       feeds.feedsOf(sessionId, time.tick),
       null,
     );
-  const elsewhere = handedOffTo(lanes, feeds.following(sessionId));
+  const elsewhere = handedOffTo(declared, feeds.following(sessionId));
   // A `frames` display draws the bar itself; Claude Code's statusline hands
   // it to the lanes drawing it elsewhere.
   const toStatusline = roleOf(presentation.client ?? null) === "statusline";
   const { frame, waited } = toStatusline
     ? statuslineOf(setup, parts.sessionState, drawn, elsewhere)
     : { frame: drawn.body, waited: drawn.waited };
-  // [LAW:nothing-unseen] Which lanes the statusline handed the bar to. How
+  // [LAW:nothing-unseen] Which lane the statusline handed the bar to. How
   // long the turn took is the host's `drew=`, timed around the turn.
   noteFacts(facts, {
-    handoff: (toStatusline ? elsewhere : []).join(",") || "-",
+    handoff: (toStatusline ? elsewhere : null) ?? "-",
   });
   const awaiting = awaitingOf(waited, drawn.document);
   // [LAW:nothing-unseen] What the frame owes, by name; `-` for nothing.
@@ -1203,8 +1202,8 @@ export function deliver(
   return accepted;
 }
 
-// What Claude Code's statusline shows of `drawn`: the bar, or — while lanes
-// draw it `elsewhere` — the handoff line, which says where, with the bar's
+// What Claude Code's statusline shows of `drawn`: the bar, or — while a lane
+// draws it `elsewhere` — the handoff line, which says where, with the bar's
 // indicator after it. [LAW:one-source-of-truth] The indicator reads the draw's
 // one list, and its click opens the one viewer: while it is open the statusline
 // shows it, the same body the lanes draw. [LAW:single-enforcer] It says what
@@ -1215,25 +1214,21 @@ function statuslineOf(
   { sessionId, state, view }: RenderSetup,
   picks: SessionStateRW,
   drawn: DrawnBar,
-  elsewhere: readonly Lane[],
+  elsewhere: Lane | null,
 ): { readonly frame: Frame; readonly waited: readonly PendingRead[] } {
-  const first = elsewhere[0];
-  if (first === undefined || drawn.viewerOpen)
+  if (elsewhere === null || drawn.viewerOpen)
     return { frame: drawn.body, waited: drawn.waited };
 
   const effective = view.source.effective();
-  const defaultsAfterReset = state.remainingLanes.get(effective.preset);
-  if (defaultsAfterReset === undefined)
+  const defaultAfterReset = state.rendererAfterReset.get(effective.preset);
+  if (defaultAfterReset === undefined)
     throw new Error(
-      `No lane reset defaults for resolved preset '${effective.preset}'`,
+      `No renderer reset default for resolved preset '${effective.preset}'`,
     );
   const editGlobals = editGlobalsOf(state.config, (key) =>
     picks.get(sessionId, key),
   );
-  const remaining = perLane(
-    (lane) =>
-      editGlobals[LANES[lane].switch.setting] ?? defaultsAfterReset[lane],
-  );
+  const remaining = editGlobals.renderer ?? defaultAfterReset;
   return {
     frame: standIn(
       drawn.body,
@@ -1241,7 +1236,7 @@ function statuslineOf(
         laneHandoff(
           sessionId,
           writableRoles(view.configAccess()),
-          [first, ...elsewhere.slice(1)],
+          elsewhere,
           remaining,
         ),
         drawn.diagnostics,

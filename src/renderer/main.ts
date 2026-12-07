@@ -29,7 +29,7 @@ import { TurnTime } from "./turn-time.js";
 import { TurnLog } from "./turn-log.js";
 import { runEach } from "../utils/run-each.js";
 import { FEED_PERIODS, Feeds } from "./feeds.js";
-import type { DeclaredLanes } from "../config/lanes.js";
+import type { DeclaredLane } from "../config/lanes.js";
 import {
   noteFacts,
   type RequestFacts,
@@ -468,10 +468,10 @@ export function mainRenderer(
   const laneDeclaration = computed(
     () => {
       // [LAW:one-source-of-truth] Named by the same open views: a session whose
-      // view closes stops being named, so its switches go. Each switch comes
+      // view closes stops being named, so its lane goes. Each lane comes
       // from the view, or from the last returned plan for a draft whose
       // committed config is not held.
-      const lanes: Record<SessionId, DeclaredLanes> = {};
+      const lanes: Record<SessionId, DeclaredLane> = {};
       const unprepared = new Map<string, RenderOrigin>();
       for (const session of Object.keys(sources.get()) as SessionId[]) {
         const editing = parts.edits.draft(session) !== null;
@@ -480,7 +480,7 @@ export function mainRenderer(
           const { requested } = parts.worldStates.requestOf(session);
           // [LAW:no-ambient-temporal-coupling] A draft's preview is alive
           // while its committed config is not held. Keep its last committed
-          // lane switches until the host supplies that config again.
+          // lane until the host supplies that config again.
           const delivered = parts.renderCache.holdsConfig(requested);
           const state = parts.renderCache.committedState(requested);
           if (!delivered || state === null) {
@@ -496,8 +496,8 @@ export function mainRenderer(
           }
           committed = { settings: parts.edits.committed, state };
         }
-        const switches = viewLanes(parts, session, committed);
-        if (switches !== null) lanes[session] = switches;
+        const declared = viewLanes(parts, session, committed);
+        if (declared !== null) lanes[session] = declared;
       }
       return { lanes, unprepared: [...unprepared.values()] };
     },

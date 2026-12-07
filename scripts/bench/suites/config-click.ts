@@ -43,7 +43,7 @@ const afterWarmup = <T>(all: readonly T[]): T[] => all.slice(WARMUP);
 const MODES = ["a", "b"] as const;
 
 const CONFIG = JSON.stringify({
-  globals: { experimentalPane: true },
+  globals: { renderer: "tmux" },
   actions: {
     depth: {
       persist: "colorCompatibility",

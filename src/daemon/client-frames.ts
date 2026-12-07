@@ -19,7 +19,7 @@ import type { Lane } from "../config/lanes";
 // [LAW:types-are-the-program] Why a stream ended: the caller closed it, the
 // daemon closed it (a restart, a shutdown), the daemon answered the subscribe
 // with a refusal instead of frames (`resp`: too busy, a request it does not
-// accept, another protocol version, the lane switched off — which also ends a
+// accept, another protocol version, a lane the renderer does not select — which also ends a
 // stream already running), or the connection failed (no daemon listening, a
 // frame that would not parse).
 export type StreamEnd =

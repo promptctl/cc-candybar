@@ -24,6 +24,7 @@ import {
   type GlobalField,
   type SettingName,
   settingNameOf,
+  effectiveVarOf,
 } from "./globals-fields.js";
 
 export type { SettingName } from "./globals-fields.js";
@@ -45,11 +46,6 @@ export interface SettingProjection extends ConfigProjection, Control {
   // The SessionState key a `set` writes — the setting's name.
   readonly sessionKey: SettingName;
 }
-
-// [LAW:one-source-of-truth] The one spelling of a published value's input
-// variable: every `.effective` the payload carries is under the name its
-// session key (or, for a config-only value, its field) has.
-const effectiveVarOf = (name: string): string => `${name}.effective`;
 
 export const SETTINGS: Readonly<Record<SettingName, SettingProjection>> =
   Object.fromEntries(

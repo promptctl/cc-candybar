@@ -51,20 +51,14 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "total_lines_removed": 88,
     },
     "cwd": "/home/tester/code/cc-candybar/src",
+    "displays": {
+      "attached": false,
+    },
     "effort": {
       "level": "xhigh",
     },
     "endcaps": {
       "effective": "powerline",
-    },
-    "experimentalPane": {
-      "effective": false,
-    },
-    "experimentalStatusline": {
-      "effective": false,
-    },
-    "experimentalWindow": {
-      "effective": false,
     },
     "git": {
       "ahead": 2,
@@ -145,18 +139,19 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
         "used_percentage": 21,
       },
     },
+    "renderer": {
+      "effective": "native",
+    },
     "repo": {},
     "resettable": {
       "animationSpeed": true,
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
-      "experimentalPane": true,
-      "experimentalStatusline": true,
-      "experimentalWindow": true,
       "menuTimeout": true,
       "padding": true,
       "preset": true,
+      "renderer": true,
       "shade": true,
       "style": true,
       "theme": true,
@@ -262,20 +257,14 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "total_lines_removed": 88,
     },
     "cwd": "/home/tester/code/cc-candybar/src",
+    "displays": {
+      "attached": false,
+    },
     "effort": {
       "level": "xhigh",
     },
     "endcaps": {
       "effective": "powerline",
-    },
-    "experimentalPane": {
-      "effective": false,
-    },
-    "experimentalStatusline": {
-      "effective": false,
-    },
-    "experimentalWindow": {
-      "effective": false,
     },
     "git": {
       "ahead": 2,
@@ -356,18 +345,19 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
         "used_percentage": 21,
       },
     },
+    "renderer": {
+      "effective": "native",
+    },
     "repo": {},
     "resettable": {
       "animationSpeed": true,
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
-      "experimentalPane": true,
-      "experimentalStatusline": true,
-      "experimentalWindow": true,
       "menuTimeout": true,
       "padding": true,
       "preset": true,
+      "renderer": true,
       "shade": true,
       "style": true,
       "theme": true,
@@ -473,20 +463,14 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "total_lines_removed": 88,
     },
     "cwd": "/home/tester/code/cc-candybar/src",
+    "displays": {
+      "attached": false,
+    },
     "effort": {
       "level": "xhigh",
     },
     "endcaps": {
       "effective": "powerline",
-    },
-    "experimentalPane": {
-      "effective": false,
-    },
-    "experimentalStatusline": {
-      "effective": false,
-    },
-    "experimentalWindow": {
-      "effective": false,
     },
     "git": {
       "ahead": 2,
@@ -567,18 +551,19 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
         "used_percentage": 21,
       },
     },
+    "renderer": {
+      "effective": "native",
+    },
     "repo": {},
     "resettable": {
       "animationSpeed": true,
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
-      "experimentalPane": true,
-      "experimentalStatusline": true,
-      "experimentalWindow": true,
       "menuTimeout": true,
       "padding": true,
       "preset": true,
+      "renderer": true,
       "shade": true,
       "style": true,
       "theme": true,
@@ -684,20 +669,14 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "total_lines_removed": 88,
     },
     "cwd": "/home/tester/code/cc-candybar/src",
+    "displays": {
+      "attached": false,
+    },
     "effort": {
       "level": "xhigh",
     },
     "endcaps": {
       "effective": "powerline",
-    },
-    "experimentalPane": {
-      "effective": false,
-    },
-    "experimentalStatusline": {
-      "effective": false,
-    },
-    "experimentalWindow": {
-      "effective": false,
     },
     "git": {
       "ahead": 2,
@@ -778,18 +757,19 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
         "used_percentage": 21,
       },
     },
+    "renderer": {
+      "effective": "native",
+    },
     "repo": {},
     "resettable": {
       "animationSpeed": true,
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
-      "experimentalPane": true,
-      "experimentalStatusline": true,
-      "experimentalWindow": true,
       "menuTimeout": true,
       "padding": true,
       "preset": true,
+      "renderer": true,
       "shade": true,
       "style": true,
       "theme": true,
@@ -895,20 +875,14 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "total_lines_removed": 88,
     },
     "cwd": "/home/tester/code/cc-candybar/src",
+    "displays": {
+      "attached": false,
+    },
     "effort": {
       "level": "xhigh",
     },
     "endcaps": {
       "effective": "powerline",
-    },
-    "experimentalPane": {
-      "effective": false,
-    },
-    "experimentalStatusline": {
-      "effective": false,
-    },
-    "experimentalWindow": {
-      "effective": false,
     },
     "git": {
       "ahead": 2,
@@ -989,18 +963,19 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
         "used_percentage": 21,
       },
     },
+    "renderer": {
+      "effective": "native",
+    },
     "repo": {},
     "resettable": {
       "animationSpeed": true,
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
-      "experimentalPane": true,
-      "experimentalStatusline": true,
-      "experimentalWindow": true,
       "menuTimeout": true,
       "padding": true,
       "preset": true,
+      "renderer": true,
       "shade": true,
       "style": true,
       "theme": true,
@@ -1106,20 +1081,14 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "total_lines_removed": 88,
     },
     "cwd": "/home/tester/code/cc-candybar/src",
+    "displays": {
+      "attached": false,
+    },
     "effort": {
       "level": "xhigh",
     },
     "endcaps": {
       "effective": "powerline",
-    },
-    "experimentalPane": {
-      "effective": false,
-    },
-    "experimentalStatusline": {
-      "effective": false,
-    },
-    "experimentalWindow": {
-      "effective": false,
     },
     "git": {
       "ahead": 2,
@@ -1200,18 +1169,19 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
         "used_percentage": 21,
       },
     },
+    "renderer": {
+      "effective": "native",
+    },
     "repo": {},
     "resettable": {
       "animationSpeed": true,
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
-      "experimentalPane": true,
-      "experimentalStatusline": true,
-      "experimentalWindow": true,
       "menuTimeout": true,
       "padding": true,
       "preset": true,
+      "renderer": true,
       "shade": true,
       "style": true,
       "theme": true,
@@ -1317,20 +1287,14 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "total_lines_removed": 88,
     },
     "cwd": "/home/tester/code/cc-candybar/src",
+    "displays": {
+      "attached": false,
+    },
     "effort": {
       "level": "xhigh",
     },
     "endcaps": {
       "effective": "plain",
-    },
-    "experimentalPane": {
-      "effective": false,
-    },
-    "experimentalStatusline": {
-      "effective": false,
-    },
-    "experimentalWindow": {
-      "effective": false,
     },
     "git": {
       "ahead": 2,
@@ -1411,18 +1375,19 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
         "used_percentage": 21,
       },
     },
+    "renderer": {
+      "effective": "native",
+    },
     "repo": {},
     "resettable": {
       "animationSpeed": true,
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
-      "experimentalPane": true,
-      "experimentalStatusline": true,
-      "experimentalWindow": true,
       "menuTimeout": true,
       "padding": true,
       "preset": true,
+      "renderer": true,
       "shade": true,
       "style": true,
       "theme": true,
@@ -1529,20 +1494,14 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "total_lines_removed": 88,
   },
   "cwd": "/home/tester/code/project",
+  "displays": {
+    "attached": false,
+  },
   "effort": {
     "level": "xhigh",
   },
   "endcaps": {
     "effective": "powerline",
-  },
-  "experimentalPane": {
-    "effective": false,
-  },
-  "experimentalStatusline": {
-    "effective": false,
-  },
-  "experimentalWindow": {
-    "effective": false,
   },
   "git": {
     "ahead": 2,
@@ -1616,18 +1575,19 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
       "used_percentage": 21,
     },
   },
+  "renderer": {
+    "effective": "native",
+  },
   "repo": {},
   "resettable": {
     "animationSpeed": false,
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
-    "experimentalPane": false,
-    "experimentalStatusline": false,
-    "experimentalWindow": false,
     "menuTimeout": false,
     "padding": false,
     "preset": true,
+    "renderer": false,
     "shade": false,
     "style": false,
     "theme": false,
@@ -1733,20 +1693,14 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "total_lines_removed": 88,
   },
   "cwd": "/home/tester/code/project",
+  "displays": {
+    "attached": false,
+  },
   "effort": {
     "level": "xhigh",
   },
   "endcaps": {
     "effective": "powerline",
-  },
-  "experimentalPane": {
-    "effective": false,
-  },
-  "experimentalStatusline": {
-    "effective": false,
-  },
-  "experimentalWindow": {
-    "effective": false,
   },
   "git": {
     "ahead": 2,
@@ -1820,18 +1774,19 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
       "used_percentage": 21,
     },
   },
+  "renderer": {
+    "effective": "native",
+  },
   "repo": {},
   "resettable": {
     "animationSpeed": false,
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
-    "experimentalPane": false,
-    "experimentalStatusline": false,
-    "experimentalWindow": false,
     "menuTimeout": false,
     "padding": false,
     "preset": false,
+    "renderer": false,
     "shade": false,
     "style": false,
     "theme": false,
@@ -1937,20 +1892,14 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "total_lines_removed": 88,
   },
   "cwd": "/home/tester/code/project",
+  "displays": {
+    "attached": false,
+  },
   "effort": {
     "level": "xhigh",
   },
   "endcaps": {
     "effective": "powerline",
-  },
-  "experimentalPane": {
-    "effective": false,
-  },
-  "experimentalStatusline": {
-    "effective": false,
-  },
-  "experimentalWindow": {
-    "effective": false,
   },
   "git": {
     "ahead": 2,
@@ -2024,18 +1973,19 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
       "used_percentage": 21,
     },
   },
+  "renderer": {
+    "effective": "native",
+  },
   "repo": {},
   "resettable": {
     "animationSpeed": false,
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
-    "experimentalPane": false,
-    "experimentalStatusline": false,
-    "experimentalWindow": false,
     "menuTimeout": false,
     "padding": false,
     "preset": true,
+    "renderer": false,
     "shade": false,
     "style": false,
     "theme": false,
@@ -2141,20 +2091,14 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "total_lines_removed": 88,
   },
   "cwd": "/home/tester/code/project",
+  "displays": {
+    "attached": false,
+  },
   "effort": {
     "level": "xhigh",
   },
   "endcaps": {
     "effective": "powerline",
-  },
-  "experimentalPane": {
-    "effective": false,
-  },
-  "experimentalStatusline": {
-    "effective": false,
-  },
-  "experimentalWindow": {
-    "effective": false,
   },
   "git": {
     "ahead": 2,
@@ -2228,18 +2172,19 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
       "used_percentage": 21,
     },
   },
+  "renderer": {
+    "effective": "native",
+  },
   "repo": {},
   "resettable": {
     "animationSpeed": false,
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
-    "experimentalPane": false,
-    "experimentalStatusline": false,
-    "experimentalWindow": false,
     "menuTimeout": false,
     "padding": false,
     "preset": true,
+    "renderer": false,
     "shade": false,
     "style": false,
     "theme": false,
@@ -2345,20 +2290,14 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "total_lines_removed": 88,
   },
   "cwd": "/home/tester/code/project",
+  "displays": {
+    "attached": false,
+  },
   "effort": {
     "level": "xhigh",
   },
   "endcaps": {
     "effective": "powerline",
-  },
-  "experimentalPane": {
-    "effective": false,
-  },
-  "experimentalStatusline": {
-    "effective": false,
-  },
-  "experimentalWindow": {
-    "effective": false,
   },
   "git": {
     "ahead": 2,
@@ -2432,18 +2371,19 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
       "used_percentage": 21,
     },
   },
+  "renderer": {
+    "effective": "native",
+  },
   "repo": {},
   "resettable": {
     "animationSpeed": false,
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
-    "experimentalPane": false,
-    "experimentalStatusline": false,
-    "experimentalWindow": false,
     "menuTimeout": false,
     "padding": false,
     "preset": false,
+    "renderer": false,
     "shade": false,
     "style": false,
     "theme": false,
@@ -2550,20 +2490,14 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "total_lines_removed": 88,
   },
   "cwd": "/home/tester/code/project",
+  "displays": {
+    "attached": false,
+  },
   "effort": {
     "level": "xhigh",
   },
   "endcaps": {
     "effective": "powerline",
-  },
-  "experimentalPane": {
-    "effective": false,
-  },
-  "experimentalStatusline": {
-    "effective": false,
-  },
-  "experimentalWindow": {
-    "effective": false,
   },
   "git": {
     "ahead": 2,
@@ -2637,18 +2571,19 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
       "used_percentage": 21,
     },
   },
+  "renderer": {
+    "effective": "native",
+  },
   "repo": {},
   "resettable": {
     "animationSpeed": false,
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
-    "experimentalPane": false,
-    "experimentalStatusline": false,
-    "experimentalWindow": false,
     "menuTimeout": false,
     "padding": false,
     "preset": true,
+    "renderer": false,
     "shade": false,
     "style": false,
     "theme": false,
@@ -2756,20 +2691,14 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "total_lines_removed": 88,
   },
   "cwd": "/home/tester/code/project",
+  "displays": {
+    "attached": false,
+  },
   "effort": {
     "level": "xhigh",
   },
   "endcaps": {
     "effective": "powerline",
-  },
-  "experimentalPane": {
-    "effective": false,
-  },
-  "experimentalStatusline": {
-    "effective": false,
-  },
-  "experimentalWindow": {
-    "effective": false,
   },
   "git": {
     "ahead": 2,
@@ -2843,18 +2772,19 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
       "used_percentage": 21,
     },
   },
+  "renderer": {
+    "effective": "native",
+  },
   "repo": {},
   "resettable": {
     "animationSpeed": false,
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
-    "experimentalPane": false,
-    "experimentalStatusline": false,
-    "experimentalWindow": false,
     "menuTimeout": false,
     "padding": false,
     "preset": true,
+    "renderer": false,
     "shade": false,
     "style": false,
     "theme": false,
@@ -2957,20 +2887,14 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "total_lines_removed": 88,
   },
   "cwd": "/home/tester/code/project",
+  "displays": {
+    "attached": false,
+  },
   "effort": {
     "level": "xhigh",
   },
   "endcaps": {
     "effective": "plain",
-  },
-  "experimentalPane": {
-    "effective": false,
-  },
-  "experimentalStatusline": {
-    "effective": false,
-  },
-  "experimentalWindow": {
-    "effective": false,
   },
   "git": {
     "ahead": 2,
@@ -3044,18 +2968,19 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
       "used_percentage": 21,
     },
   },
+  "renderer": {
+    "effective": "native",
+  },
   "repo": {},
   "resettable": {
     "animationSpeed": false,
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
-    "experimentalPane": false,
-    "experimentalStatusline": false,
-    "experimentalWindow": false,
     "menuTimeout": false,
     "padding": false,
     "preset": true,
+    "renderer": false,
     "shade": false,
     "style": false,
     "theme": false,

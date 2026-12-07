@@ -37,7 +37,7 @@ import type {
   DebugWhat,
 } from "../daemon/foundations/debug-types";
 import type { Trouble } from "./trouble";
-import type { Lane, DeclaredLanes } from "../config/lanes";
+import type { Lane, DeclaredLane } from "../config/lanes";
 import type { Pointer } from "../click/gesture";
 import type { Change } from "../config/config-changes";
 import type { TmuxHint } from "../tmux-hint";
@@ -539,11 +539,11 @@ export interface Subscriptions {
   // Each managed folder declared by a retained config, even between sessions.
   // Its address came from the host's plugin discovery.
   readonly managedFolders: readonly string[];
-  // The lanes each session with an open view switches on, as it draws them:
-  // the host gates every subscriber by its lane, and reconciles the tmux bar
-  // pane of each session from its `pane` switch, in the pane its newest
-  // request reports. A session with no view has no switch to read.
-  readonly lanes: Readonly<Record<SessionId, DeclaredLanes>>;
+  // The lane each session with an open view selects, as it draws it: the host
+  // admits only that lane's subscribers, and reconciles the tmux bar pane and
+  // the window of each session from it, in the pane its newest request
+  // reports. A session with no view has no renderer to read.
+  readonly lanes: Readonly<Record<SessionId, DeclaredLane>>;
   // The origins whose config the renderer holds: each live session's, and
   // each a parked event waits on. The host discovers an origin as it is
   // first named, follows its files while it is named, and lets it go when it

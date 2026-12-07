@@ -117,14 +117,22 @@
           "minimum": 15,
           "maximum": 600
         },
-        "experimentalStatusline": {
-          "type": "boolean"
-        },
-        "experimentalPane": {
-          "type": "boolean"
-        },
-        "experimentalWindow": {
-          "type": "boolean"
+        "renderer": {
+          "anyOf": [
+            {
+              "enum": [
+                "native",
+                "juiced",
+                "tmux",
+                "web"
+              ]
+            },
+            {
+              "const": "claude",
+              "deprecated": true,
+              "description": "Replaced by renderer: \"native\"."
+            }
+          ]
         },
         "windowPlacement": {
           "enum": [
@@ -153,6 +161,21 @@
             "pattern": "^(?:✖|✕)[\\uFE0E\\uFE0F]?$"
           }
         },
+        "experimentalStatusline": {
+          "type": "boolean",
+          "deprecated": true,
+          "description": "Replaced by globals.renderer: \"juiced\"."
+        },
+        "experimentalPane": {
+          "type": "boolean",
+          "deprecated": true,
+          "description": "Replaced by globals.renderer: \"tmux\"."
+        },
+        "experimentalWindow": {
+          "type": "boolean",
+          "deprecated": true,
+          "description": "Replaced by globals.renderer: \"web\"."
+        },
         "updateNotice": {
           "type": "boolean",
           "deprecated": true,
@@ -165,14 +188,6 @@
         },
         "experimentalTmuxStatus": {
           "type": "boolean",
-          "deprecated": true,
-          "description": "Obsolete tmux status renderer."
-        },
-        "renderer": {
-          "enum": [
-            "claude",
-            "tmux"
-          ],
           "deprecated": true,
           "description": "Obsolete tmux status renderer."
         }
@@ -1683,14 +1698,22 @@
                 "minimum": 15,
                 "maximum": 600
               },
-              "experimentalStatusline": {
-                "type": "boolean"
-              },
-              "experimentalPane": {
-                "type": "boolean"
-              },
-              "experimentalWindow": {
-                "type": "boolean"
+              "renderer": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "native",
+                      "juiced",
+                      "tmux",
+                      "web"
+                    ]
+                  },
+                  {
+                    "const": "claude",
+                    "deprecated": true,
+                    "description": "Replaced by renderer: \"native\"."
+                  }
+                ]
               },
               "windowPlacement": {
                 "enum": [
@@ -1716,6 +1739,21 @@
                 "not": {},
                 "description": "not allowed here — a preset cannot change the settings menu glyph"
               },
+              "experimentalStatusline": {
+                "type": "boolean",
+                "deprecated": true,
+                "description": "Replaced by globals.renderer: \"juiced\"."
+              },
+              "experimentalPane": {
+                "type": "boolean",
+                "deprecated": true,
+                "description": "Replaced by globals.renderer: \"tmux\"."
+              },
+              "experimentalWindow": {
+                "type": "boolean",
+                "deprecated": true,
+                "description": "Replaced by globals.renderer: \"web\"."
+              },
               "updateNotice": {
                 "type": "boolean",
                 "deprecated": true,
@@ -1728,14 +1766,6 @@
               },
               "experimentalTmuxStatus": {
                 "type": "boolean",
-                "deprecated": true,
-                "description": "Obsolete tmux status renderer."
-              },
-              "renderer": {
-                "enum": [
-                  "claude",
-                  "tmux"
-                ],
                 "deprecated": true,
                 "description": "Obsolete tmux status renderer."
               }
@@ -1868,14 +1898,22 @@
           "minimum": 15,
           "maximum": 600
         },
-        "experimentalStatusline": {
-          "type": "boolean"
-        },
-        "experimentalPane": {
-          "type": "boolean"
-        },
-        "experimentalWindow": {
-          "type": "boolean"
+        "renderer": {
+          "anyOf": [
+            {
+              "enum": [
+                "native",
+                "juiced",
+                "tmux",
+                "web"
+              ]
+            },
+            {
+              "const": "claude",
+              "deprecated": true,
+              "description": "Replaced by renderer: \"native\"."
+            }
+          ]
         },
         "windowPlacement": {
           "enum": [
@@ -1901,6 +1939,21 @@
           "not": {},
           "description": "not allowed here — the editGlobals fragment cannot change the settings menu glyph"
         },
+        "experimentalStatusline": {
+          "type": "boolean",
+          "deprecated": true,
+          "description": "Replaced by globals.renderer: \"juiced\"."
+        },
+        "experimentalPane": {
+          "type": "boolean",
+          "deprecated": true,
+          "description": "Replaced by globals.renderer: \"tmux\"."
+        },
+        "experimentalWindow": {
+          "type": "boolean",
+          "deprecated": true,
+          "description": "Replaced by globals.renderer: \"web\"."
+        },
         "updateNotice": {
           "type": "boolean",
           "deprecated": true,
@@ -1913,14 +1966,6 @@
         },
         "experimentalTmuxStatus": {
           "type": "boolean",
-          "deprecated": true,
-          "description": "Obsolete tmux status renderer."
-        },
-        "renderer": {
-          "enum": [
-            "claude",
-            "tmux"
-          ],
           "deprecated": true,
           "description": "Obsolete tmux status renderer."
         }

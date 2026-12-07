@@ -16,7 +16,7 @@ The queue's implementation isn't the point. What matters is that an event source
 
 **`set-state` and `set-config` are pure.** Each produces an event. They don't flip switches, and nothing runs because of when they ran.
 
-**A surface change is a declaration.** The renderer's output declares each session's lane switches, and the host reconciles the surface from the declaration (`src/daemon/declared-bar-panes.ts`), so nothing infers that a surface moved from a measurement taken before a handler and after its commit. A hand edit or another session's save moves no surface, because only a declaration does.
+**A surface change is a declaration.** The renderer's output declares each session's lane, the one its renderer selects, and the host reconciles the surface from the declaration (`src/daemon/declared-bar-panes.ts`), so nothing infers that a surface moved from a measurement taken before a handler and after its commit. A hand edit or another session's save moves no surface, because only a declaration does.
 
 **Timers are event sources.** The idle close produces `idle-close`. It's one more source, not a special path.
 

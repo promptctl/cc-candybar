@@ -11,6 +11,7 @@ import { isEditModeKey } from "../config/session-key";
 import { menuOfKey } from "../config/menu-keys";
 import { CLICK_ERROR_KEY, isMenuStateKey } from "../config/reserved-names";
 import { isClickErrorRecord } from "../daemon/foundations/click-error";
+import { RETIRED_SWITCH_NAMES } from "../config/loader/retired-renderer";
 import type { HistoryState, SessionHistory } from "./history-storage";
 
 // [LAW:one-source-of-truth] Every store the profile holds, as it stands: each
@@ -55,14 +56,17 @@ export function parseSessionPicks(value: unknown): Asked<SessionPicks> {
 // does not parse would throw in every render of its session.
 function retiredBecause(key: string, value: string): string | undefined {
   if (isEditModeKey(key)) return "no edit outlives the renderer";
-  // [LAW:one-source-of-truth] Keep the two key/value pairs the old release saved.
+  // [LAW:one-source-of-truth] Keep the key/value pairs the old releases saved.
   // Both keys still serve other members. Changing today's shared-menu key
   // encoder cannot change the spelling on an old profile's disk.
   if (
     (key === "candybar.tab" && value === "layout") ||
-    (key === "menus._candybarZ00002epickers" && value === "toggles")
+    (key === "menus._candybarZ00002epickers" &&
+      (value === "toggles" || value === "renderer"))
   )
     return `the "${value}" settings menu was retired and now starts closed`;
+  if ((RETIRED_SWITCH_NAMES as readonly string[]).includes(key))
+    return `the "${key}" switch was replaced by the renderer setting`;
   if (isMenuStateKey(key) && menuOfKey(key) === undefined)
     return "no menu is keyed that way in this build";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))

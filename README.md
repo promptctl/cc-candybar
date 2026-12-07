@@ -98,7 +98,7 @@ Saving the file triggers a hot-reload of every active session.
 
 ### Floating window on macOS
 
-In a local tmux session, open **⚙ config → 📺 renderer**, enable **🧪 window (D)**. The selection applies to this session immediately. Use **Save** to keep it in the configuration file. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Claude Code shows a **[⟲ claude]** button that returns the bar to the statusline.
+In a local tmux session, open **🎨 look → 📺 renderer** and choose **WebKit window** (`globals.renderer: "web"` in a config file). The choice applies to this session immediately. Use **Save** to keep it in the configuration file. The window lies over Claude Code's own statusline, which still draws the bar beneath it. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
 
 Sweep the pointer across the window to draw a **prism wake**. Three strands of light braid behind the pointer and dissolve when it stops. The window respects the macOS Reduce Motion setting.
 

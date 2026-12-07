@@ -175,9 +175,7 @@ const PIN_AND_PICK: Record<PinnedSetting, { pin: string; pick: string }> = {
   padding: { pin: "3", pick: "2" },
   menuTimeout: { pin: "60", pick: "45" },
   transitions: { pin: "true", pick: "false" },
-  experimentalStatusline: { pin: "false", pick: "true" },
-  experimentalPane: { pin: "true", pick: "false" },
-  experimentalWindow: { pin: "true", pick: "false" },
+  renderer: { pin: "'tmux'", pick: "web" },
   windowPlacement: { pin: "'inset'", pick: "docked" },
 };
 

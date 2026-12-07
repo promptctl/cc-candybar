@@ -1,3 +1,4 @@
+import { UNFOLLOWED_DISPLAYS } from "../../../src/facts/world-state";
 import { SAMPLE_CALENDAR } from "./sample-region.js";
 import { daemonFactsOf } from "./daemon-facts";
 // Sample inputs for the production payload projection. The menu counters exercise
@@ -62,6 +63,7 @@ export function samplePayload(
     readings,
     daemonFactsOf(),
     at,
+    UNFOLLOWED_DISPLAYS,
   );
   const { term: _term, ...payload } = composePayload(
     document,
@@ -103,5 +105,8 @@ export function samplePayload(
       back: 1,
     },
   );
-  return { ...payload, ...instantFacts(document.builtins, at, SAMPLE_CALENDAR) };
+  return {
+    ...payload,
+    ...instantFacts(document.builtins, at, SAMPLE_CALENDAR),
+  };
 }

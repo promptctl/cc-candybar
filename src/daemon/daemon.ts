@@ -920,7 +920,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // after a request, so the parts exist by then.
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
-    windowIssue: (session) => windowFollowers.issue(session),
+    displays: (session) => {
+      const windowIssue = windowFollowers.issue(session);
+      return {
+        ...(windowIssue === undefined ? {} : { windowIssue }),
+        attached: frameFeeds.attached(session),
+      };
+    },
     daemon: () => daemonFaults.get(),
     clock,
     watched: (sessionId) => frameFeeds.isWatched(sessionId),
@@ -987,7 +993,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     managedStorage.follow(folders);
     collector.subscribed({ sources });
     enabledPanes = new Set(
-      (Object.keys(lanes) as SessionId[]).filter((sid) => lanes[sid]?.pane),
+      (Object.keys(lanes) as SessionId[]).filter(
+        (sid) => lanes[sid]?.lane === "pane",
+      ),
     );
     declaredSurfaces.declare(lanes);
     frameFeeds.switched(lanes);

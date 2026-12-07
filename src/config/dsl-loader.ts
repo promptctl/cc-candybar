@@ -83,6 +83,7 @@ import {
   reservedNamespaceCollisions,
 } from "./loader/reserved-namespace.js";
 import { SETTINGS_NS } from "./reserved-names.js";
+import { retiredRendererNotices } from "./loader/retired-renderer.js";
 import {
   actionHomeOf,
   validateActions,
@@ -1080,6 +1081,7 @@ function parseDslFile<L>(
         ? Object.keys(json.variables)
         : [],
     ),
+    ...retiredRendererNotices(filePath, source, json),
   ];
 
   const issues: ConfigIssue[] = [];
