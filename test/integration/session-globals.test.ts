@@ -15,7 +15,11 @@ import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-vali
 import { buildRig, type Rig } from "../helpers/rig";
 import { SessionState } from "../../src/renderer/session-state";
 import { effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
-import { resolveStyleSelection } from "../../src/themes";
+import {
+  resolveSelection,
+  styleSlotDomain,
+  type StyleSet,
+} from "../../src/themes";
 import { effectivePresetName } from "../../src/config/presets";
 import type { Globals, PresetDecl } from "../../src/config/dsl-types";
 import type { ColorAdjustment } from "@promptctl/rich-js";
@@ -287,7 +291,7 @@ describe("a stale session pick falls to the config default, not the floor", () =
     lightnessScale: 1,
     lightnessShift: 0,
   };
-  const STYLES: Record<string, ColorAdjustment> = {
+  const STYLES: StyleSet = {
     none: IDENTITY,
     vivid: IDENTITY,
     muted: IDENTITY,
@@ -333,10 +337,20 @@ describe("a stale session pick falls to the config default, not the floor", () =
 
   it("style: an orphaned name yields the configured style", () => {
     expect(
-      resolveStyleSelection(undefined, "deleted-look", "vivid", STYLES).value,
+      resolveSelection(
+        undefined,
+        "deleted-look",
+        "vivid",
+        styleSlotDomain(STYLES),
+      ).value,
     ).toMatchObject({ kind: "decided", name: "vivid" });
     expect(
-      resolveStyleSelection(undefined, "deleted-look", undefined, STYLES).value,
+      resolveSelection(
+        undefined,
+        "deleted-look",
+        undefined,
+        styleSlotDomain(STYLES),
+      ).value,
     ).toMatchObject({ kind: "decided", name: "none" });
   });
 
@@ -353,8 +367,12 @@ describe("a stale session pick falls to the config default, not the floor", () =
     // The per-config domains are the only ones where the loader cannot catch a
     // stale default, so both rungs have to be parsed, not just the session's.
     expect(
-      resolveStyleSelection(undefined, "deleted-look", "also-deleted", STYLES)
-        .value,
+      resolveSelection(
+        undefined,
+        "deleted-look",
+        "also-deleted",
+        styleSlotDomain(STYLES),
+      ).value,
     ).toMatchObject({ kind: "decided", name: "none" });
     expect(effectivePresetName(null, "also-deleted", PRESETS).value).toBe(
       "default",

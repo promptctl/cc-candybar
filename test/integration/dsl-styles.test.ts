@@ -10,11 +10,12 @@
 // [LAW:single-enforcer] Drives the real spine — parse/merge/validate for the
 // loader, registerDslConfig + drawDsl for rendering, the real dispatch for
 // the click (gated by the config the session renders), and the same
-// effectiveStyleName/styleKeyByName the daemon calls. No parallel rig.
+// style resolution the daemon calls. No parallel rig.
 
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { plainOf, textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
+import type { RenderWarning } from "../../src/dsl/render";
 import { ownValidators } from "../helpers/ambient-chrome";
 import { parseAndValidate, validateConfig } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { buildRig } from "../helpers/rig";
@@ -27,7 +28,7 @@ import {
 } from "../../src/config/dsl-loader";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { deriveActionValidators } from "../../src/daemon/foundations/state-validators";
-import { resolveStyleSelection } from "../../src/themes";
+import { resolveSelection, styleSlotDomain } from "../../src/themes";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 const SID = sessionIdOf("s-looks");
@@ -203,7 +204,7 @@ describe("the renamed keys refuse their old spellings", () => {
   test("a session pick of an endcaps shape under `style` names no style and falls through to the config", () => {
     const { styles } = DEFAULT_DSL_CONFIG;
     expect(
-      resolveStyleSelection(undefined, "capsule", "dim", styles).value,
+      resolveSelection(undefined, "capsule", "dim", styleSlotDomain(styles)).value,
     ).toMatchObject({
       kind: "decided",
       name: "dim",
@@ -237,7 +238,7 @@ describe("styles block — normalization and merge", () => {
       ALLOWED,
     );
     const merged = mergeWithDefault(raw, DEFAULT_DSL_CONFIG);
-    // The identity floor is always present — effectiveStyleName's collapse
+    // The identity floor is always present — every style miss's collapse
     // target cannot be merged away.
     expect(merged.styles.none).toEqual({
       hueShift: 0,
@@ -312,8 +313,8 @@ describe('from: "styles" — rendered options and the derived gate share the con
 // ─── Live recolor: the whole loop, composing with the theme ───────────────────
 
 // Mirrors the daemon's per-render resolution verbatim (draw-bar.ts): basePalette
-// from resolveThemeSelection, the style ColorAdjustment from effectiveStyleName →
-// styleKeyByName, threaded into drawDsl. The click drives the REAL wire.
+// from the theme slot's resolution, the style ColorAdjustment from the style
+// slot's, threaded into drawDsl. The click drives the REAL wire.
 describe("style click — live whole-bar recolor over the active theme", () => {
   const SRC = `{
     globals: { palette: '${THEME}' },
@@ -401,8 +402,8 @@ describe("style click — live whole-bar recolor over the active theme", () => {
 // the terminal receives) or the load-time refusal, never which function
 // computed the choice.
 //
-// The rig mirrors the daemon verbatim: `resolveStyleSelection` over the three
-// rungs, threaded into drawDsl as `RenderSelection.style`, exactly as
+// The rig mirrors the daemon verbatim: `resolveSelection` over the three
+// rungs and the style slot's domain, threaded into drawDsl as `RenderSelection.style`, exactly as
 // payloadOf → draw-bar.ts does.
 describe("globals.style as an expression — a style chosen by data", () => {
   // The expression reads a payload field, which is the point: `.context.pct` is
@@ -440,8 +441,9 @@ describe("globals.style as an expression — a style chosen by data", () => {
       sessionId: SID,
     });
     const { config, sessionState } = rig;
-    const render = (pct: number, staged?: string): Frame =>
-      rig.draw({
+    const warnings: RenderWarning[] = [];
+    const render = (pct: number, staged?: string): Frame => {
+      const drawn = rig.draw({
         payload: {
           session_id: SID,
           ctx: { pct },
@@ -451,17 +453,15 @@ describe("globals.style as an expression — a style chosen by data", () => {
         selection: selectionFor(
           config,
           {
-            style: resolveStyleSelection(
-              staged,
-              sessionState.get(SID, "style"),
-              config.globals.style,
-              config.styles,
-            ).value,
+            style: resolveSelection(staged, sessionState.get(SID, "style"), config.globals.style, styleSlotDomain(config.styles)).value,
           },
           (key) => sessionState.get(SID, key),
         ),
-      }).frame;
-    return { ...rig, render };
+      });
+      warnings.push(...drawn.warnings);
+      return drawn.frame;
+    };
+    return { ...rig, render, warnings };
   }
 
   // What the same bar looks like under a style chosen by NAME — the reference
@@ -532,17 +532,29 @@ describe("globals.style as an expression — a style chosen by data", () => {
     }
   });
 
-  // [LAW:no-silent-failure] but also: not a throw. A typo in an expression's
-  // result is the same class of mistake as a stale session style, and collapses
-  // the same way — the bar keeps rendering.
-  test("a result naming no declared style collapses to the none floor, and the bar renders", () => {
-    const { render, dispose } = styleExpressionBar(
-      SRC.replace(/style: '\{\{[^']*\}\}',/, `style: '{{ "vapor" }}',`),
+  // [LAW:no-silent-failure] but not a throw: a typo in a rule's result draws
+  // the floor, so the bar keeps rendering, and the strip names the rule and
+  // the name it wrote, as a theme rule's miss does.
+  test("a result naming no declared style draws the none floor and warns, naming the rule and the name", () => {
+    const { render, warnings, dispose } = styleExpressionBar(
+      SRC.replace(
+        /style: '\{\{[^']*\}\}',/,
+        `style: '{{ if ge (int .ctx.pct) 50 }}vapor{{ else }}washed{{ end }}',`,
+      ),
     );
     try {
+      expect(textOf(render(10))).toContain("L=washed");
+      expect(warnings).toEqual([]);
       const out = render(90);
       expect(bgOf(out, "◆ here")).toBe(byName("none"));
       expect(textOf(out)).toContain("L=none");
+      expect(warnings).toEqual([
+        {
+          kind: "rule",
+          slot: "style",
+          message: 'globals.style rendered "none": "vapor" names no declared style',
+        },
+      ]);
     } finally {
       dispose();
     }
@@ -660,9 +672,9 @@ describe("globals.style as an expression — a style chosen by data", () => {
   });
 });
 
-// ─── resolveStyleSelection: the fold, and where it stops ───────────────────────
+// ─── resolveSelection over the style slot: the fold, and where it stops ───────
 
-describe("resolveStyleSelection", () => {
+describe("resolveSelection over the style slot", () => {
   const STYLES = {
     none: { hueShift: 0, chromaScale: 1, lightnessScale: 1, lightnessShift: 0 },
     vivid: {
@@ -676,7 +688,7 @@ describe("resolveStyleSelection", () => {
 
   test("a plain name decides, carrying both the name and its key", () => {
     expect(
-      resolveStyleSelection(undefined, null, "vivid", STYLES).value,
+      resolveSelection(undefined, null, "vivid", styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "vivid",
@@ -685,28 +697,28 @@ describe("resolveStyleSelection", () => {
   });
 
   test("an expression is undecided only when no higher rung decided", () => {
-    expect(resolveStyleSelection(undefined, null, EXPR, STYLES).value).toEqual({
+    expect(resolveSelection(undefined, null, EXPR, styleSlotDomain(STYLES)).value).toEqual({
       kind: "expression",
       source: EXPR,
     });
     // A session pick decides, so the expression is never reached — including a
     // pick of the floor name itself.
     expect(
-      resolveStyleSelection(undefined, "vivid", EXPR, STYLES).value,
+      resolveSelection(undefined, "vivid", EXPR, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "vivid",
       value: STYLES.vivid,
     });
     expect(
-      resolveStyleSelection(undefined, "none", EXPR, STYLES).value,
+      resolveSelection(undefined, "none", EXPR, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "none",
       value: STYLES.none,
     });
     // A staged fragment is the rightmost rung and decides over both.
-    expect(resolveStyleSelection("vivid", null, EXPR, STYLES).value).toEqual({
+    expect(resolveSelection("vivid", null, EXPR, styleSlotDomain(STYLES)).value).toEqual({
       kind: "decided",
       name: "vivid",
       value: STYLES.vivid,
@@ -716,14 +728,14 @@ describe("resolveStyleSelection", () => {
   test("a stale name at any rung falls through to the next, never to an expression it outranks", () => {
     // A stale session pick is no pick, so the expression below it is reached.
     expect(
-      resolveStyleSelection(undefined, "vapor", EXPR, STYLES).value,
+      resolveSelection(undefined, "vapor", EXPR, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "expression",
       source: EXPR,
     });
     // With no expression, a stale name collapses to the floor as it always did.
     expect(
-      resolveStyleSelection(undefined, "vapor", undefined, STYLES).value,
+      resolveSelection(undefined, "vapor", undefined, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "none",

@@ -4,14 +4,14 @@ import type { Frame } from "../../src/render/frame";
 // prove the click writes SessionState and the active-marking moves, but they
 // omit the theme selection entirely — so they render the floor theme every time
 // and never exercise the recolor. The recolor lives in the daemon's PER-RENDER
-// theme resolution (resolveThemeSelection), OUTSIDE drawDsl. This test
+// theme resolution (resolveSelection over the theme slot), OUTSIDE drawDsl. This test
 // replicates that resolution exactly as src/renderer/draw-bar.ts does, so it proves
 // the end-to-end loop: a set-state `theme` click changes the colours a
 // non-picker segment renders.
 //
 // [LAW:single-enforcer] Drives the real spine — registerDslConfig + drawDsl
 // for rendering, parseHandlerUrl + VERBS for the click, and the same
-// resolveThemeSelection the daemon calls. No parallel rig.
+// theme resolution the daemon calls. No parallel rig.
 //
 // [LAW:behavior-not-structure] A cell's colour is read BY SEGMENT NAME, off the
 // per-segment cells the daemon itself renders, never by position in the
@@ -69,8 +69,8 @@ function recolorBar() {
   // daemon does — the session's chosen theme over the config default. This is
   // the line that makes a click recolor the bar; freezing it would silently
   // pass while the real daemon recolors. (draw-bar.ts hands drawDsl
-  // `theme: resolveThemeSelection(staged, sessionState.get(sid,'theme'),
-  // globals.palette)`, and the SELECTION carries the palette, so there is no
+  // `theme: resolveSelection(staged, sessionState.get(sid,'theme'),
+  // globals.palette, <the theme slot's domain>)`, and the SELECTION carries the palette, so there is no
   // separate base palette here to fall out of step with the name.)
   const render = (): Painted => {
     const drawn = rig.draw({ payload: { session_id: SID } });

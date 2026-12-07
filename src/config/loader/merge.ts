@@ -63,8 +63,8 @@ export function mergeWithDefault(
     // ships none).
     actions: { ...dflt.actions, ...(raw.actions ?? {}) },
     // [LAW:one-source-of-truth] styles merge by name, same cascade — a user
-    // overrides one adaptation by re-declaring its name; the bundled stdlib
-    // (incl. the "none" identity floor) survives every merge by construction.
+    // overrides one adaptation by re-declaring its name; the default's floor
+    // survives every merge, as its type (StyleSet) says.
     styles: { ...dflt.styles, ...(raw.styles ?? {}) },
     // [LAW:one-source-of-truth] presets merge by name then by field, the
     // segments overlay — a user retunes one arrangement's root without

@@ -43,7 +43,7 @@ import { frameWarnings } from "../../src/renderer/render-warnings";
 import type { Instant, Tick } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { lastBinding } from "../helpers/render-binding";
-import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
+import { picked, selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { textOf, ansiOf, type Frame } from "../../src/render/frame";
 import { exits, hangs, runsFor, shell } from "../../src/proc/spawner-fake";
 import { SourceRuns } from "../../src/daemon/source-runs";
@@ -114,7 +114,11 @@ function renderer(cfg: ValidatedConfig) {
     palette: () => drawn().look!.basePalette,
     answer: (value: JsonValue) => store.setDocument("doc", ok(value)),
     unanswer: () => store.setDocument("doc", pendingOf("unread")),
-    draw: (width = 160, record?: DrawnFrame["memory"]["record"]): Drawn => {
+    draw: (
+      width = 160,
+      record?: DrawnFrame["memory"]["record"],
+      picks: Readonly<Record<string, string>> = {},
+    ): Drawn => {
       const candidate = drawPayload(
         cfg,
         compiled,
@@ -129,7 +133,7 @@ function renderer(cfg: ValidatedConfig) {
           padding: 1,
           width,
         },
-        { ...selectionFor(cfg), record },
+        { ...selectionFor(cfg, {}, picked(picks)), record },
         runs.readings,
       );
       const { frame, warnings } = candidate;
@@ -528,6 +532,79 @@ describe("a globals rule over a value not answered yet decides nothing, and is n
       on.answer({ prod: false });
       on.draw();
       expect(on.palette()).toBe(paletteForThemeName("gruvbox"));
+    } finally {
+      on.dispose();
+    }
+  });
+});
+
+// A rule whose result named nothing wears its floor for that miss, so while
+// it waits on a value the floor it keeps is still that miss's, and so is the
+// ⚠. A kept rule and one that reads the instant settle alike.
+describe.each([
+  ["kept", ""],
+  ["per-draw", "{{ $t := now }}"],
+])("a %s style rule that missed, then waits", (how, instant) => {
+  test("keeps the floor and the miss's warning while it waits", () => {
+    const on = renderer(
+      config(`
+        globals: { style: '${instant}{{ if .doc.prod }}vapor{{ else }}none{{ end }}' },
+        segments: { left: { template: "S={{ .style.effective }}" } },
+        root: { h: ["left"] },
+      `),
+    );
+    const miss = {
+      kind: "rule",
+      slot: "style",
+      message: 'globals.style rendered "none": "vapor" names no declared style',
+    };
+    try {
+      const cold = on.draw();
+      expect(cold.candidate.rules.get("style")).toBe(how);
+      expect(cold.warnings).toEqual([]);
+      on.answer({ prod: true });
+      const missed = on.draw();
+      expect(missed.text).toContain("S=none");
+      expect(missed.warnings).toEqual([miss]);
+      on.unanswer();
+      const waiting = on.draw();
+      expect(waiting.text).toContain("S=none");
+      expect(waiting.warnings).toEqual([miss]);
+      expect(waiting.frame.pending).toEqual(["doc"]);
+      on.answer({ prod: false });
+      expect(on.draw().warnings).toEqual([]);
+    } finally {
+      on.dispose();
+    }
+  });
+
+  test("a preset's rule that waits wears none of another preset's miss", () => {
+    const on = renderer(
+      config(`
+        presets: {
+          A: { globals: { style: '${instant}{{ if .doc.prod }}vapor{{ else }}none{{ end }}' } },
+          B: { globals: { style: '${instant}{{ if .doc.prod }}none{{ else }}none{{ end }}' } },
+        },
+        segments: { left: { template: "S={{ .style.effective }}" } },
+        root: { h: ["left"] },
+      `),
+    );
+    try {
+      on.answer({ prod: true });
+      const missed = on.draw(160, undefined, { preset: "A" });
+      expect(missed.candidate.rules.get("style")).toBe(how);
+      expect(missed.warnings).toEqual([
+        {
+          kind: "rule",
+          slot: "style",
+          message: 'presets.A.globals.style rendered "none": "vapor" names no declared style',
+        },
+      ]);
+      on.unanswer();
+      const waiting = on.draw(160, undefined, { preset: "B" });
+      expect(waiting.text).toContain("S=none");
+      expect(waiting.warnings).toEqual([]);
+      expect(waiting.frame.pending).toEqual(["doc"]);
     } finally {
       on.dispose();
     }

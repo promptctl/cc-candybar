@@ -68,7 +68,7 @@ describe("DSL state cascade (vhi.1 acceptance)", () => {
     // [LAW:verifiable-goals] The k5a.4 contract: a theme click recolors the
     // bar. The drawDsl-level tests above prove the TEXT cascade; this proves
     // the COLOR cascade by resolving basePalette per render from the session
-    // theme exactly as the daemon does (resolveThemeSelection over
+    // theme exactly as the daemon does (resolveSelection over the theme slot and
     // SessionState, whose decided arm carries the palette) — no frozen entry
     // palette.
     // globals.palette is SET (as in the bundled default) — the regression this

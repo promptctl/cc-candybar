@@ -45,7 +45,7 @@ import { ReloadSignal } from "../helpers/reload-signal";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { linksOf } from "../../src/click/read";
-import { resolveThemeSelection } from "../../src/themes/palette-resolvers";
+import { resolveSelection, themeSlotDomain } from "../../src/themes";
 import { ConfigError } from "../../src/config/dsl-loader";
 import { testVerbContext, effectsOf, CLICK_VERBS } from "../helpers/click";
 import { linkClick } from "../helpers/click";
@@ -1243,19 +1243,11 @@ describe("RenderCache: the config file is the durable store", () => {
       sessionState.take(S1, null, null);
       sessionState.set(S1, "theme", "dracula");
       expect(
-        resolveThemeSelection(
-          undefined,
-          sessionState.get(S1, "theme"),
-          entry.state.config.globals.palette,
-        ).value,
+        resolveSelection(undefined, sessionState.get(S1, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
       ).toMatchObject({ kind: "decided", name: "dracula" });
       // A session that never picked reads the file's default.
       expect(
-        resolveThemeSelection(
-          undefined,
-          sessionState.get(S2_NO_PICK, "theme"),
-          entry.state.config.globals.palette,
-        ).value,
+        resolveSelection(undefined, sessionState.get(S2_NO_PICK, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
       ).toMatchObject({ kind: "decided", name: "nord" });
     } finally {
       for (const fn of cleanups) fn();

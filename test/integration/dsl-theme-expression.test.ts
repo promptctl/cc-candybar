@@ -14,7 +14,7 @@ import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 //
 // [LAW:single-enforcer] Drives the real spine — parse/merge/validate for the
 // loader, registerDslConfig + drawDsl for rendering, and the same
-// resolveThemeSelection the daemon calls. No parallel rig.
+// theme resolution the daemon calls. No parallel rig.
 //
 // [LAW:behavior-not-structure] Every colour assertion compares against the SAME
 // bar rendered under that theme BY NAME, so "it changed colour" is never mistaken
@@ -39,9 +39,10 @@ import { lastBinding } from "../helpers/render-binding";
 import { SessionState } from "../../src/renderer/session-state";
 import { ConfigError } from "../../src/config/dsl-loader";
 import {
-  decideThemeName,
-  resolveThemeSelection,
+  decideRuleResult,
+  resolveSelection,
   THEME_FLOOR,
+  themeSlotDomain,
 } from "../../src/themes";
 import { resolvedStyle } from "../../src/render/rich-theme.js";
 import {
@@ -417,9 +418,9 @@ describe("globals.palette as an expression — loader", () => {
   });
 });
 
-describe("resolveThemeSelection", () => {
+describe("resolveSelection over the theme slot", () => {
   test("a plain name decides, carrying both the name and the palette it denotes", () => {
-    expect(resolveThemeSelection(undefined, null, "nord").value).toEqual({
+    expect(resolveSelection(undefined, null, "nord", themeSlotDomain()).value).toEqual({
       kind: "decided",
       name: "nord",
       value: getThemePalette("nord"),
@@ -427,7 +428,7 @@ describe("resolveThemeSelection", () => {
   });
 
   test("a session pick naming no installed theme falls through to the config rung", () => {
-    expect(resolveThemeSelection(undefined, "dark", "nord").value).toEqual({
+    expect(resolveSelection(undefined, "dark", "nord", themeSlotDomain()).value).toEqual({
       kind: "decided",
       name: "nord",
       value: getThemePalette("nord"),
@@ -435,15 +436,15 @@ describe("resolveThemeSelection", () => {
   });
 
   test("an expression is undecided only when no higher rung decided", () => {
-    expect(resolveThemeSelection(undefined, null, RULE).value).toEqual({
+    expect(resolveSelection(undefined, null, RULE, themeSlotDomain()).value).toEqual({
       kind: "expression",
       source: RULE,
     });
-    expect(resolveThemeSelection(undefined, "nord", RULE).value).toMatchObject({
+    expect(resolveSelection(undefined, "nord", RULE, themeSlotDomain()).value).toMatchObject({
       kind: "decided",
       name: "nord",
     });
-    expect(resolveThemeSelection("dracula", null, RULE).value).toMatchObject({
+    expect(resolveSelection("dracula", null, RULE, themeSlotDomain()).value).toMatchObject({
       kind: "decided",
       name: "dracula",
     });
@@ -455,49 +456,43 @@ describe("resolveThemeSelection", () => {
     // through like every other field's — and the rung it falls to is the
     // expression, which is still the CONFIG's rung and must not be skipped.
     expect(
-      resolveThemeSelection(undefined, "no-such-theme", RULE).value,
+      resolveSelection(undefined, "no-such-theme", RULE, themeSlotDomain()).value,
     ).toEqual({
       kind: "expression",
       source: RULE,
     });
     expect(
-      resolveThemeSelection(undefined, "no-such-theme", "nord").value,
+      resolveSelection(undefined, "no-such-theme", "nord", themeSlotDomain()).value,
     ).toMatchObject({ kind: "decided", name: "nord" });
     // Nothing left below: the floor.
     expect(
-      resolveThemeSelection(undefined, "no-such-theme", undefined).value,
+      resolveSelection(undefined, "no-such-theme", undefined, themeSlotDomain()).value,
     ).toMatchObject({ kind: "decided", name: THEME_FLOOR });
   });
 });
 
-describe("decideThemeName", () => {
+describe("decideRuleResult over the theme slot", () => {
   test("an installed name decides and reports nothing", () => {
-    const said: string[] = [];
     expect(
-      decideThemeName("nord", "globals.palette", (m) => said.push(m)),
+      decideRuleResult(themeSlotDomain(), "nord", "globals.palette"),
     ).toMatchObject({
-      kind: "decided",
-      name: "nord",
+      decided: { kind: "decided", name: "nord" },
+      warning: null,
     });
-    expect(said).toEqual([]);
   });
 
-  test("an unresolvable name yields the floor and reports once, naming the slot, the value and the consequence", () => {
-    const said: string[] = [];
-    const decided = decideThemeName("nope", "globals.palette", (m) =>
-      said.push(m),
-    );
+  test("an unresolvable name yields the floor and a report naming the slot, the value and the consequence", () => {
+    const { decided, warning } = decideRuleResult(themeSlotDomain(), "nope", "globals.palette");
     expect(decided).toMatchObject({ kind: "decided", name: THEME_FLOOR });
-    expect(said).toHaveLength(1);
-    expect(said[0]).toContain("globals.palette");
-    expect(said[0]).toContain("nope");
-    expect(said[0]).toContain(THEME_FLOOR);
+    expect(warning).toContain("globals.palette");
+    expect(warning).toContain("nope");
+    expect(warning).toContain(THEME_FLOOR);
   });
 
   test("a rule rendering a retired name is told the theme that replaced it", () => {
-    const said: string[] = [];
-    decideThemeName("light", "globals.palette", (m) => said.push(m));
-    expect(said[0]).toMatch(/"light" was retired; write "textual-light"/);
+    expect(decideRuleResult(themeSlotDomain(), "light", "globals.palette").warning).toMatch(
+      /"light" was retired; write "textual-light"/,
+    );
   });
 });
 

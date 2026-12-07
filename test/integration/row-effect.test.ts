@@ -32,7 +32,7 @@ import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { SessionEffects } from "../../src/render/effect";
 import { segmentRow, type RenderedLine } from "../../src/dsl/node-registry";
 import {
-  decideEffectName,
+  decidedEffect,
   LOOP_NAMES,
   type ColorCompatibility,
   type EffectName,
@@ -101,7 +101,7 @@ function renderer(
   return {
     render: (effect, when, effects, payload = {}) =>
       drawPayload(config, compiled, store, registry, payload, when, opts, selectionFor(config, {
-          ...(effect === undefined ? {} : { effect: decideEffectName(effect) }),
+          ...(effect === undefined ? {} : { effect: decidedEffect(effect) }),
           ...(effects === undefined ? {} : { effects }),
         }),
       ).frame,
@@ -222,6 +222,42 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
       expect(after.rows).toEqual(render("none", at(200)).rows);
     } finally {
       dispose();
+    }
+  });
+
+  // [LAW:no-silent-failure] A rule's typo leaves the bar still, as naming
+  // `none` would, and the strip points at the rule and the name it wrote; a
+  // rule naming a member says nothing.
+  test("a rule whose result names no effect draws still and warns, naming the rule and the name", () => {
+    const rig = buildRig({
+      source: `{
+        segments: { fx: { template: 'fx={{ .effect.effective }}' } },
+        root: { rows: { fx: { h: ["fx"] } } },
+        globals: {
+          effect: '{{ if .activity.tool.running }}shimmmer{{ else }}none{{ end }}',
+        },
+      }`,
+      base: DEFAULT_DSL_CONFIG,
+    });
+    try {
+      expect(rig.draw({ at: at(0) }).warnings).toEqual([]);
+      const missed = rig.draw({ payload: RUNNING, at: at(10) });
+      const still = rig.draw({
+        payload: RUNNING,
+        at: at(10),
+        selection: selectionFor(rig.config, { effect: decidedEffect("none") }),
+      });
+      expect(textOf(missed.frame)).toContain("fx=none");
+      expect(missed.frame.rows).toEqual(still.frame.rows);
+      expect(missed.warnings).toEqual([
+        {
+          kind: "rule",
+          slot: "effect",
+          message: 'globals.effect rendered "none": "shimmmer" names no effect',
+        },
+      ]);
+    } finally {
+      rig.dispose();
     }
   });
 
@@ -530,7 +566,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
           rig.draw({
             payload,
             at: when,
-            selection: selectionFor(rig.config, { effect: decideEffectName(loop), effects }),
+            selection: selectionFor(rig.config, { effect: decidedEffect(loop), effects }),
           }).frame;
       // The menu's row is the one that lists a theme.
       expectRowStill(draw({}), draw(RUNNING), rowWith("textual-dark"));
@@ -565,7 +601,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
       const draw: Draw = (loop, when, effects) =>
         rig.draw({
           at: when,
-          selection: selectionFor(rig.config, { effect: decideEffectName(loop), effects }),
+          selection: selectionFor(rig.config, { effect: decidedEffect(loop), effects }),
         }).frame;
       const endcaps = rowWith("powerline");
       await toggle("applyEndcaps");

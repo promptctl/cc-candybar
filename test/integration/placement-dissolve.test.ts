@@ -22,7 +22,7 @@ import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import type { ValidatedConfig } from "../../src/config/dsl-types";
 import type { RenderedLine } from "../../src/dsl/node-registry";
 import { SessionEffects } from "../../src/render/effect";
-import { decideEffectName, type EffectName } from "../../src/themes";
+import { decidedEffect, type EffectName } from "../../src/themes";
 import type { Instant } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -102,7 +102,7 @@ function renderer(cfg: ValidatedConfig, session = new SessionState()) {
         { session_id: "s", shown, dark },
         when,
         { ...opts, width },
-        selectionFor(cfg, { effect: decideEffectName(bar), effects, transitions }),
+        selectionFor(cfg, { effect: decidedEffect(bar), effects, transitions }),
       ).frame,
     dispose: () => registry.dispose(),
   };

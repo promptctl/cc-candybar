@@ -512,7 +512,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
   // own applyTheme/applyStyle actions (clickUrl → VERBS → the gate of the
   // config the session renders, the same chain the daemon runs),
   // then re-renders with theme.effective/style.effective recomputed exactly as
-  // draw-bar.ts does (resolveThemeSelection/resolveStyleSelection over SessionState) —
+  // draw-bar.ts does (resolveSelection over each slot and SessionState) —
   // mirroring the daemon's real click → next-render loop, not a synthetic rig.
   test("clicking a theme/style option changes theme.effective/style.effective on the next render", async () => {
     const SID = sessionIdOf("theming-8uj-1");

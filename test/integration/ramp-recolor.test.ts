@@ -8,8 +8,8 @@
 //
 // Same rig as test/integration/dsl-theme-picker-recolor.test.ts: drawDsl with the
 // base palette resolved per render the way the daemon does
-// (resolveThemeSelection, whose decided arm carries the palette), the style the same way
-// (resolveStyleSelection), the clicks driven through the real
+// (resolveSelection over the theme slot, whose decided arm carries the palette),
+// the style the same way over the style slot, the clicks driven through the real
 // wire (effectsUrl → clickUrl → VERBS). No parallel rig.
 
 import { runUnder } from "../helpers/frame";

@@ -85,8 +85,9 @@ type SettingConfig = Pick<DslConfig, "styles"> &
 
 // [LAW:parse-dont-validate] The parse of each globals setting, by its field:
 // a selection's membership in this config's own domain, any other its row's
-// parse — the same function the fold reads (effective-globals.ts), so the two
-// cannot admit different spellings.
+// parse. A slot's membership is the one its domain's parse is built on
+// (`slotDomainsOf`), so the gate and the fold cannot admit different
+// spellings; a theme's is asked without building its palette.
 function globalParse(
   config: SettingConfig,
   field: ControlledField,

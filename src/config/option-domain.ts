@@ -26,10 +26,11 @@
 // the rendered options and the derived gate cannot diverge because there is
 // no second resolver.
 
-import type { Palette, ColorAdjustment } from "@promptctl/rich-js";
+import type { Palette } from "@promptctl/rich-js";
 import {
   listResolvablePaletteNames,
   placementThemeNames,
+  type StyleSet,
 } from "../themes/policy.js";
 import { NAMED_DOMAINS } from "./globals-fields.js";
 import {
@@ -219,7 +220,7 @@ export function registerOptionDomain(
 // option-domain.ts (type-only, but still a cycle this module stays clear of,
 // per [LAW:one-way-deps]).
 export function perConfigDomainsFor(config: {
-  readonly styles: Readonly<Record<string, ColorAdjustment>>;
+  readonly styles: StyleSet;
   readonly presets: Readonly<Record<string, unknown>>;
   readonly actions: Readonly<Record<string, unknown>>;
 }): ReadonlyMap<string, ResolvedDomain> {

@@ -73,10 +73,7 @@ export const PRESET_FLOOR = "default";
 // alternative root, no globals delta — which is exactly what "no preset chosen"
 // already means. It is a value the lookup below starts from rather than a case
 // the lookup handles, so the floor resolves whether or not any config declares
-// it. The bundled default declares `default: {}` for a different job: to put the
-// floor in the DOMAIN, so a `{{ menu }}` lists it and the derived click gate
-// admits a click that returns to it. Domain membership and resolvability are two
-// guarantees, and this one does not lean on the other.
+// it, as `presetNames` puts it in the domain whether or not any config does.
 const FLOOR_FRAGMENT: PresetDecl = {};
 
 // [LAW:one-source-of-truth] THE preset domain: every arrangement selectable in
@@ -89,10 +86,8 @@ const FLOOR_FRAGMENT: PresetDecl = {};
 // set by construction — a click returning to the floor cannot be rejected by a
 // gate that forgot the floor was selectable.
 //
-// This is deliberately STRONGER than the styles seam it otherwise mirrors, where
-// "none" is in the domain only because the bundled stdlib ships it. The floor's
-// membership is a fact about the resolution, not about any config, so it is
-// stated here once rather than depending on a merge going right.
+// The floor's membership is a fact about the resolution, not about any config,
+// so it is stated here once rather than depending on a merge going right.
 export function presetNames(
   presets: Readonly<Record<string, unknown>>,
 ): readonly string[] {
@@ -108,8 +103,7 @@ export const presetMember =
     presetNames(presets).includes(raw) ? raw : null;
 
 // [LAW:one-type-per-behavior] The preset domain's instance of the shared
-// per-config-member resolver — the same call shape effectiveStyleName makes, one
-// dimension over. A stale or deleted name collapses to PRESET_FLOOR rather than
+// per-config-member resolver. A stale or deleted name collapses to PRESET_FLOOR rather than
 // throwing, and the caller publishes this RESOLVED name as `preset.effective`
 // so the bar's label and the bar's layout can never disagree
 // [LAW:no-silent-failure].
