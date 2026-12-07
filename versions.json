@@ -4,15 +4,22 @@
     {
       "version": "pr-1040",
       "ref": "refs/pull/1040/merge",
-      "sha": "7a8e3ba3928ae875bba59d83ec90605d02813be4",
-      "timestamp": "2026-12-07T18:41:13.352Z",
+      "sha": "cf1c828a956f522d84cf52cc9fa787118fccb41c",
+      "timestamp": "2026-12-07T18:43:13.946Z",
       "commits": [
         {
-          "sha": "7a8e3ba3928ae875bba59d83ec90605d02813be4",
+          "sha": "cf1c828a956f522d84cf52cc9fa787118fccb41c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:37:19Z",
-          "message": "Merge 9eeffe1d03a6b160fda6c45e3586c146a88c5687 into 3aeb5613034927618b133682da71d32998eb2366\n"
+          "timestamp": "2026-12-07T18:41:00Z",
+          "message": "Merge 7fd5afce629140c44ca8129c0f588294e490954c into 3aeb5613034927618b133682da71d32998eb2366\n"
+        },
+        {
+          "sha": "7fd5afce629140c44ca8129c0f588294e490954c",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:40:45-07:00",
+          "message": "fix(daemon): keep the stored-document parse free of node-only imports, since the portable renderer imports it\n"
         },
         {
           "sha": "9eeffe1d03a6b160fda6c45e3586c146a88c5687",
