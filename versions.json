@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1036",
+      "ref": "refs/pull/1036/merge",
+      "sha": "4676ddba51e24b772bed03c30a6a2b2fdb58613f",
+      "timestamp": "2026-12-07T12:59:19.306Z",
+      "commits": [
+        {
+          "sha": "4676ddba51e24b772bed03c30a6a2b2fdb58613f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T05:58:08-07:00",
+          "message": "Merge 5b38ca66acc9f0e0ff4e5b10b3b17b29fd12e623 into fb8f2dadf195576e92a78dadae5d98d7c50ac323\n"
+        },
+        {
+          "sha": "5b38ca66acc9f0e0ff4e5b10b3b17b29fd12e623",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T05:57:43-07:00",
+          "message": "fix: keep transcript reader faults off the bar, and stop counting API request copies as lost lines\n\nClaude Code now writes `api-request-blob` records into subagent\ntranscripts. Each is a copy of an API request, with a `message` and no\n`timestamp`. The line reader dropped every message without a timestamp\nand reported it as a loss, so every recent subagent file put a ⚠ on the\nbar claiming the session's figures left lines out. They never did: the\nblobs carry no usage and no turn. Now only a user or assistant message\nwithout a timestamp counts as a loss. Any other record without one is\nno entry, like titles and snapshots.\n\nTranscript losses also stop being bar warnings. The bar's ⚠ is for what\nthe user can act on, and a transcript the reader can't read is a defect\nin the reader. Each loss is still logged once to the daemon log. The\nfacts document, the readings and the usage store's read path no longer\ncarry losses.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1035",
       "ref": "refs/pull/1035/merge",
       "sha": "d92ec5d1ba920372e69e6ede1b92bce631dceaf2",
