@@ -4,15 +4,22 @@
     {
       "version": "pr-1035",
       "ref": "refs/pull/1035/merge",
-      "sha": "ceb97fe37382d7ed52ac3f20980fd25e3a7fbe8c",
-      "timestamp": "2026-12-07T13:03:36.945Z",
+      "sha": "124019acc18080fbd1430db1b37a7526134f422d",
+      "timestamp": "2026-12-07T13:13:24.736Z",
       "commits": [
         {
-          "sha": "ceb97fe37382d7ed52ac3f20980fd25e3a7fbe8c",
+          "sha": "124019acc18080fbd1430db1b37a7526134f422d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:02:25Z",
-          "message": "Merge af6e982a1e3b5946b4112cfe7213af3824bc49b3 into fb8f2dadf195576e92a78dadae5d98d7c50ac323\n"
+          "timestamp": "2026-12-07T13:12:18Z",
+          "message": "Merge 281ae886130b946b33d4c54346da3d9a9dd0f11c into fb8f2dadf195576e92a78dadae5d98d7c50ac323\n"
+        },
+        {
+          "sha": "281ae886130b946b33d4c54346da3d9a9dd0f11c",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:11:45-07:00",
+          "message": "refactor(bar-window): the tab question decides every lookup from the moment\n\nEach input that may start a lookup carries the time and the screen lock, so\nnothing is asked while locked on any path, polls rest after a failed lookup\ninside the type, and the observer's process is the tab's. Events still retry\na failure at once, because an event can be the fix itself.\n"
         },
         {
           "sha": "af6e982a1e3b5946b4112cfe7213af3824bc49b3",
