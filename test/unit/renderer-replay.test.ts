@@ -135,16 +135,15 @@ test.each([
 
 // A turn whose input reads whole is taken though its output is not compared,
 // however its output went unread, so the turns after it replay against the
-// renderer it left. A profile over the session bound loses its oldest at
-// once, and the host hears that with the first turn's writes alone: a second
-// turn replayed without the first would carry them, and differ.
+// renderer it left. A setting kept among a session's picks moves to its
+// config layer as the profile loads, and the host hears that with the first
+// turn's writes alone: a second turn replayed without the first would carry
+// them, and differ.
 test.each([
   ["holds a form this build lacks", { effects: [{ kind: "glow", id: 1, session: null }] }, 'this renderer has no kind "glow" at output.effects[0]'],
   ["is not the shape this build reads", { record: "unread" }, "this build cannot read output.record"],
 ])("a turn whose output %s still has its input taken", async (_, over, said) => {
-  const sessions = Object.fromEntries(
-    Array.from({ length: 257 }, (_, i) => [sessionIdOf(`session-${i}`), picksOf({ pick: "kept" })]),
-  );
+  const sessions = { [sessionIdOf("session-0")]: picksOf({ theme: "nord" }) };
   const crowded: RendererBoot = { ...settings, stored: { ...EMPTY_STORED_STATE, sessions } };
   const built = mainRendererOf(crowded);
   if (built.kind === "refused") throw new Error("fixture renderer refused construction");
@@ -154,7 +153,7 @@ test.each([
   };
   const first = await renderer.answer(input);
   const second = await renderer.answer(input);
-  expect(first.stored).toHaveLength(1);
+  expect(first.stored.length).toBeGreaterThan(0);
   expect(second.stored).toEqual([]);
   const grown = { kind: "turn", input, output: { ...first, ...over } };
   expect(await replayRecording(linesOf(

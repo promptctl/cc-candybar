@@ -7,23 +7,25 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { click, linkTo, render } from "../helpers/daemon-e2e";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import type { TestDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { readDiagnostics } from "../helpers/diagnostics-viewer";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { eventually } from "../helpers/test-end";
-import { fileHistoryStorage } from "../../src/daemon/history-file";
-import { writeAtomic } from "../../src/utils/atomic-write";
+import { HISTORY_FILE } from "../../src/daemon/history-file";
+import {
+  publishByRename,
+  publishByRenameAsync,
+} from "../../src/utils/atomic-write";
 import { SESSION_BOOK_FILE } from "../../src/daemon/session-book";
 import {
   SESSION_STATE_FILE,
   SessionFile,
+  sessionFileAtOnce,
 } from "../../src/daemon/session-state-file";
-import { sessionStatePath } from "../../src/daemon/paths";
+import { SessionDirs, type Publish } from "../../src/daemon/session-dirs";
+import { sessionsDir } from "../../src/daemon/paths";
 import { hostOf } from "../../scripts/lib/host";
 
 jest.setTimeout(60_000);
@@ -80,15 +82,16 @@ const refusal = (disk: Disk): Error => {
     { code: "ENOSPC" },
   );
 };
-const refusing = (disk: Disk) => async (): Promise<void> => {
-  if (disk.value) throw refusal(disk);
-};
-const publishRefusing =
-  (disk: Disk): typeof writeAtomic =>
-  (file, text, mode) => {
+const refusing = (disk: Disk): Publish => ({
+  behind: async (file, body) => {
     if (disk.value) throw refusal(disk);
-    writeAtomic(file, text, mode);
-  };
+    await publishByRenameAsync(file, body, 0o600);
+  },
+  now: (file, body) => {
+    if (disk.value) throw refusal(disk);
+    publishByRename(file, body, 0o600);
+  },
+});
 
 // The messages a bar's viewer shows, each whole and without its wrapping.
 const said = async (sid: string): Promise<string[]> => {
@@ -108,9 +111,12 @@ const bare = (text: string) => text.replace(/\s/g, "");
 
 describe("a per-session file whose write fails", () => {
   test("stands behind on every bar, in the same words for the picks, the book and the history, until a write lands", async () => {
-    const picksFile = sessionStatePath(hostOf(isolated.env));
-    const bookFile = path.join(path.dirname(picksFile), "session-book.json");
-    const historyFile = path.join(project, "settings-history.json");
+    // Each store's file in every session's directory, as the bar names it.
+    const root = sessionsDir(hostOf(isolated.env));
+    const dirs = new SessionDirs(root, systemTimekeeper);
+    const picksFile = path.join(root, "*", SESSION_STATE_FILE.file);
+    const bookFile = path.join(root, "*", SESSION_BOOK_FILE.file);
+    const historyFile = path.join(root, "*", HISTORY_FILE.file);
     // Each file its own disk, so a landing of one says nothing of another.
     const refused = { value: true, attempts: 0 };
     const bookRefused = { value: true, attempts: 0 };
@@ -118,27 +124,25 @@ describe("a per-session file whose write fails", () => {
     daemon = startDaemon(isolated.env, {
       profile: (log) => ({
         session: new SessionFile(
-          SESSION_STATE_FILE,
-          picksFile,
+          SESSION_STATE_FILE.name,
+          dirs.file(SESSION_STATE_FILE, undefined, refusing(refused)),
           systemTimekeeper,
           0,
           log,
-          refusing(refused),
         ),
-        history: fileHistoryStorage(
-          historyFile,
+        history: sessionFileAtOnce(
+          HISTORY_FILE.name,
+          dirs.file(HISTORY_FILE, undefined, refusing(historyRefused)),
           log,
-          publishRefusing(historyRefused),
         ),
       }),
       sessionBook: (log) =>
         new SessionFile(
-          SESSION_BOOK_FILE,
-          bookFile,
+          SESSION_BOOK_FILE.name,
+          dirs.file(SESSION_BOOK_FILE, undefined, refusing(bookRefused)),
           systemTimekeeper,
           0,
           log,
-          refusing(bookRefused),
         ),
     });
 

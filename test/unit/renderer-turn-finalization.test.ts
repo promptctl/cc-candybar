@@ -105,14 +105,13 @@ function rig(
     },
     {
       "session-state": {
-        heard: (session) => state.heard(session),
         drain: () => {
           fault.state?.();
           return state.drain();
         },
       },
+      "session-config": { drain: () => state.drainConfigs() },
       "settings-history": {
-        heard: (session) => history.heard(session),
         drain: () => {
           fault.history?.(say);
           return history.drain();
@@ -208,6 +207,21 @@ const turnLineOf = (logged: readonly LogLine[]): LogLine => {
   return turn;
 };
 
+// A theme picked: the session's other state holds nothing, and its config
+// layer is written from the text it was.
+const configOf = (theme: string): string =>
+  `{\n  globals: {\n    palette: "${theme}",\n  },\n}\n`;
+const pickedTheme = (theme: string, was: string | null) => [
+  { kind: "put", store: "session-state", key: SESSION, value: null },
+  {
+    kind: "put",
+    store: "session-config",
+    key: SESSION,
+    value: configOf(theme),
+    was,
+  },
+];
+
 test("a failed body keeps its classification and the writes already drained", async () => {
   let historyFailed = false;
   const fixture = rig({
@@ -235,22 +249,8 @@ test("a failed body keeps its classification and the writes already drained", as
   historyFailed = false;
   expect(await fixture.due()).toMatchObject({ kind: "answered" });
   expect(fixture.stored).toEqual([
-    [
-      {
-        kind: "put",
-        store: "session-state",
-        key: SESSION,
-        value: { theme: "nord" },
-      },
-    ],
-    [
-      {
-        kind: "put",
-        store: "session-state",
-        key: SESSION,
-        value: { theme: "dracula" },
-      },
-    ],
+    [...pickedTheme("nord", null)],
+    [...pickedTheme("dracula", configOf("nord"))],
     [],
   ]);
 });
@@ -271,16 +271,7 @@ test("a failed end-clock read logs a transport warning and leaves semantic diagn
   expect(
     fixture.lines[0]?.kind === "output" && fixture.lines[0].output.turnMs,
   ).toBeNull();
-  expect(fixture.stored).toEqual([
-    [
-      {
-        kind: "put",
-        store: "session-state",
-        key: SESSION,
-        value: { theme: "nord" },
-      },
-    ],
-  ]);
+  expect(fixture.stored).toEqual([[...pickedTheme("nord", null)]]);
   const line = fixture.lines[0];
   expect(line?.kind === "output" && line.output.diagnostics).toEqual([
     { level: "info", line: "menu opened" },
@@ -398,7 +389,16 @@ test("the first failure in collection still lands history, holds subscriptions, 
   expect(
     fieldsOf(turnLineOf(fixture.logged).line).get("finalize.subscriptions"),
   ).toContain("subscription read failed");
+  // Each store is collected by itself: the setting's layer and its undo step
+  // land though the picks' drain threw.
   expect(fixture.stored[1]).toEqual([
+    {
+      kind: "put",
+      store: "session-config",
+      key: SESSION,
+      value: configOf("nord"),
+      was: null,
+    },
     {
       kind: "put",
       store: "settings-history",
@@ -420,19 +420,10 @@ test("the first failure in collection still lands history, holds subscriptions, 
   fixture.clock.advance(2_000);
   await woke;
   // A command settles after the scheduled turn. It sees nothing left to write
-  // from the successful part of the failed turn.
+  // from the successful part of the failed turn: the picks' drain that threw
+  // is all the scheduled turn had left.
   await fixture.host.command({ kind: "close-journal" });
-  expect(fixture.stored.slice(2)).toEqual([
-    [
-      {
-        kind: "put",
-        store: "session-state",
-        key: SESSION,
-        value: { theme: "nord" },
-      },
-    ],
-    [],
-  ]);
+  expect(fixture.stored.slice(2)).toEqual([[pickedTheme("nord", null)[0]], []]);
   fixture.host.closeWake();
 });
 
@@ -481,16 +472,7 @@ test("a failed command lands writes and carries both failures without runtime fr
     ].join("\n"),
   );
   expect(failureOf(primary).detail).toContain("\n    at ");
-  expect(fixture.stored).toEqual([
-    [
-      {
-        kind: "put",
-        store: "session-state",
-        key: SESSION,
-        value: { theme: "nord" },
-      },
-    ],
-  ]);
+  expect(fixture.stored).toEqual([[...pickedTheme("nord", null)]]);
 });
 
 test("a renderer answer preserves explicit crossed failure details", async () => {
@@ -567,17 +549,7 @@ test("a successful command reports its first finalizer failure and lands its suc
   expect(await fixture.host.command({ kind: "close-journal" })).toEqual({
     kind: "close-journal",
   });
-  expect(fixture.stored).toEqual([
-    [
-      {
-        kind: "put",
-        store: "session-state",
-        key: SESSION,
-        value: { theme: "nord" },
-      },
-    ],
-    [],
-  ]);
+  expect(fixture.stored).toEqual([[...pickedTheme("nord", null)], []]);
 });
 
 test("a failed prune of an offered config is retried even when the declared origins stay the same", async () => {

@@ -35,7 +35,9 @@ import path from "node:path";
 import { cellLen } from "@promptctl/rich-js";
 
 import { PARENT_PID_ENV } from "../../src/daemon/parent-watchdog";
-import { sessionStatePath } from "../../src/daemon/paths";
+import { sessionsDir } from "../../src/daemon/paths";
+import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
+import { picksOf, readSessionConfig } from "../../src/config/session-config";
 import { hostOf } from "./host";
 import { BAR_SESSION_ID, barHook } from "./hook-data";
 import { withStamp } from "./version-stamp.cjs";
@@ -211,14 +213,45 @@ export async function startBar(
     failAfter(e, daemonEnv.removeTmpDirs);
   }
   let size: TerminalSize = { width: opts.width, rows: opts.rows };
-  // [LAW:one-source-of-truth] The file the daemon keeps, named by the daemon's
-  // own path, so a read of it cannot look somewhere the daemon never writes
-  // and find nothing. Absent is the empty store, as the daemon reads it.
-  const storedPath = sessionStatePath(hostOf(isolated.env));
+  // [LAW:one-source-of-truth] The directories the daemon keeps, named by the
+  // daemon's own path, so a read of them cannot look somewhere the daemon
+  // never writes and find nothing. Each session's state is what its directory
+  // holds: the settings its config layer picks, and its other state beside
+  // them. A session with neither is absent, as the daemon reads it.
+  const sessionsRoot = sessionsDir(hostOf(isolated.env));
+  const kept = (sessionId: string, file: string): string | null => {
+    const at = path.join(sessionsRoot, sessionId, file);
+    return fs.existsSync(at) ? fs.readFileSync(at, "utf8") : null;
+  };
   const stored = (): StoredSessions =>
-    fs.existsSync(storedPath)
-      ? (JSON.parse(fs.readFileSync(storedPath, "utf8")) as StoredSessions)
-      : {};
+    Object.fromEntries(
+      (fs.existsSync(sessionsRoot) ? fs.readdirSync(sessionsRoot) : [])
+        .map((sessionId): [string, Record<string, string>] => [
+          sessionId,
+          {
+            ...(JSON.parse(
+              kept(sessionId, SESSION_FILES.state) ?? "{}",
+            ) as Record<string, string>),
+            ...Object.fromEntries(
+              picksOf(readSessionConfig(kept(sessionId, SESSION_FILES.config))),
+            ),
+          },
+        ])
+        .filter(([, state]) => Object.keys(state).length > 0),
+    );
+  // Every session's state as one file of picks holds it, which is how a
+  // rewritten state is laid down: a setting among a session's picks, with no
+  // config layer yet, is the session's until the daemon writes its layer.
+  const lay = (state: StoredSessions): void => {
+    fs.rmSync(sessionsRoot, { recursive: true, force: true });
+    for (const [sessionId, picks] of Object.entries(state)) {
+      fs.mkdirSync(path.join(sessionsRoot, sessionId), { recursive: true });
+      fs.writeFileSync(
+        path.join(sessionsRoot, sessionId, SESSION_FILES.state),
+        JSON.stringify(picks),
+      );
+    }
+  };
 
   const sessionOf = (sessionId: string): BarSession => {
     let last: Pick<Frame, "rows"> = { rows: [] };
@@ -310,9 +343,9 @@ export async function startBar(
       size = next;
     },
     session: sessionOf,
-    restart: async (rewrite = (stored) => stored) => {
+    restart: async (rewrite) => {
       await daemon.stop();
-      fs.writeFileSync(storedPath, JSON.stringify(rewrite(stored())));
+      if (rewrite !== undefined) lay(rewrite(stored()));
       daemon = await startDaemon(isolated);
     },
     stored,

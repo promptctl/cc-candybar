@@ -13,7 +13,6 @@
 
 import type { SessionId } from "./foundations/session-id.js";
 import type { Failure } from "./foundations/verb-error.js";
-import { MAX_SESSIONS } from "./session-book.js";
 import { faultsNote, KEPT_FAULTS } from "../renderer-interface/noted-faults.js";
 import { movedSources, type Trouble } from "../renderer-interface/trouble.js";
 import { evictedPast, putNewest } from "../utils/recency.js";
@@ -62,6 +61,11 @@ export type Verdict =
 // A session's record: what its written events last stated, its frame's
 // trouble `null` until one stated it.
 type LastStated = Omit<Stated, "session">;
+
+// [LAW:carrying-cost] A record per session a render stated something of. One
+// dropped only states itself whole again, so this is a cache's bound and
+// decides nothing of the session.
+const MAX_SESSIONS = 256;
 
 const PLAIN: Verdict = { kind: "plain" };
 const NOTHING_STATED: Verdict = { kind: "written", notes: {} };

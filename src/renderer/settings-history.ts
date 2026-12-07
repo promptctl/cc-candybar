@@ -55,7 +55,6 @@ import type {
   StoreWrite,
 } from "../renderer-interface/stored-state.js";
 import { digestOf } from "../utils/plain.js";
-import { putNewest, toNewest } from "../utils/recency.js";
 import { StoredMoves } from "./stored-moves.js";
 
 // What the settings menu shows: how many steps undo and redo can take.
@@ -74,13 +73,14 @@ export const EMPTY_HISTORY_DEPTH: HistoryDepth = {
 };
 
 // [LAW:carrying-cost] A file change holds two whole-file snapshots, so what a
-// history costs is its bytes, held in memory and rewritten on every step. It
-// is bounded three ways: steps per session, sessions, and total snapshot text.
-// Over either shared bound, the session that changed least recently goes
-// first; a lone session over the byte bound loses its oldest steps.
+// history costs is its bytes, held in memory and rewritten on every step.
+// [LAW:single-enforcer] Each session's history is bounded on its own, in
+// steps and in snapshot text, and over either it loses its own oldest steps.
+// Nothing here weighs one session against another: which sessions there are
+// is the host's to decide, and a bound across sessions would remove one
+// session's history for another's.
 const MAX_STEPS = 50;
-const MAX_SESSIONS = 32;
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 1024 * 1024;
 
 const EMPTY: SessionHistory = { past: [], future: [] };
 
@@ -140,9 +140,9 @@ export class SettingsHistory {
   // [LAW:no-ambient-temporal-coupling] Observable, so a view's payload over a
   // session's depth (`↶`/`↷`) is recomputed in the turn a step lands — a
   // refused `↶` that drops steps included, which moves no pick. Per key: a
-  // whole next state is adopted by `replace`, which keeps its order (the
-  // recency) and moves only the sessions whose history changed, so one
-  // session's click recomputes no other session's payload.
+  // whole next state is adopted by `replace`, which moves only the sessions
+  // whose history changed, so one session's click recomputes no other
+  // session's payload.
   private readonly held = observable.map<SessionId, SessionHistory>(undefined, {
     deep: false,
   });
@@ -155,43 +155,35 @@ export class SettingsHistory {
 
   private readonly moved = new StoredMoves();
 
-  // `loaded` is what the profile holds, oldest first, as the host handed it
-  // in: held to the same bounds as every step that lands.
+  // `loaded` is what the profile holds, as the host handed it in: each
+  // session's held to the same bounds as every step that lands.
   constructor(
     private readonly sessionState: SessionStateRW,
     private readonly logger: DaemonLogger,
     loaded: StoredState["history"] = {},
   ) {
-    this.adopt(
-      new Map(Object.entries(loaded) as Array<[SessionId, SessionHistory]>),
-    );
-  }
-
-  // A request from the session: it moves to the newest end, so the bounds
-  // drop the session idle longest. [LAW:carrying-cost] It runs on every
-  // request, so the order alone changes: a replace keeps each entry's
-  // observable, so no session's readers hear of it, only the order's.
-  heard(sessionId: SessionId): void {
-    const order = new Map(this.held);
-    if (!toNewest(order, sessionId)) return;
-    runInAction(() => this.held.replace(order));
-    this.moved.heard(sessionId);
+    const held = new Map<SessionId, SessionHistory>();
+    for (const [sessionId, history] of Object.entries(loaded) as Array<
+      [SessionId, SessionHistory]
+    >) {
+      const kept = this.bounded(sessionId, history);
+      // What the bounds trimmed of a file's history is told to the host.
+      if (kept !== history) this.moved.put(sessionId);
+      if (!holdsNothing(kept)) held.set(sessionId, kept);
+    }
+    this.state = held;
   }
 
   // What the host has not yet been told: each session whose history moved, as
-  // it now stands (null for one gone) or only its place, in the order they
-  // last moved.
+  // it now stands (null for one gone), in the order they last moved.
   drain(): StoreWrite[] {
     return this.moved.drain(
-      (key, moved): StoreWrite =>
-        moved === "heard"
-          ? { kind: "heard", store: "settings-history", key }
-          : {
-              kind: "put",
-              store: "settings-history",
-              key,
-              value: this.outliving(key),
-            },
+      (key): StoreWrite => ({
+        kind: "put",
+        store: "settings-history",
+        key,
+        value: this.outliving(key),
+      }),
     );
   }
 
@@ -375,55 +367,61 @@ export class SettingsHistory {
     click.move(sessionId, then);
   }
 
-  // Move-to-end keeps insertion order as recency, so the bounds drop the
-  // session that changed least recently.
-  private put(sessionId: SessionId, history: SessionHistory): void {
-    const next = new Map(this.state);
-    putNewest(next, sessionId, holdsNothing(history) ? null : history);
-    // A history that moved to the end is told even when it holds what it
-    // held, so the host's order is this one's.
-    this.moved.put(sessionId);
-    this.adopt(next);
+  holds(sessionId: SessionId): boolean {
+    return this.state.has(sessionId);
   }
 
-  // [LAW:single-enforcer] The one enforcer of the bounds, over what the
-  // profile handed in and over every step: each session the bounds trim or
-  // drop is told.
-  private adopt(next: Map<SessionId, SessionHistory>): void {
-    const before = new Map(next);
-    this.bound(next);
-    for (const [sessionId, history] of before)
-      if (next.get(sessionId) !== history) this.moved.put(sessionId);
+  // A session that continues another starts from its steps (see
+  // `continuation` in session-state.ts). Whether any were copied.
+  copy(from: SessionId, to: SessionId): boolean {
+    const source = this.state.get(from);
+    if (source !== undefined) this.put(to, source);
+    return source !== undefined;
+  }
+
+  // The host removed everything it kept of the session (see
+  // `SessionState.removed`).
+  removed(sessionId: SessionId): void {
+    const next = new Map(this.state);
+    // Nothing is written back of a session the host removed.
+    this.moved.forget(sessionId);
+    if (!next.delete(sessionId)) return;
     this.state = next;
   }
 
-  private bound(next: Map<SessionId, SessionHistory>): void {
-    while (next.size > MAX_SESSIONS || weight(next) > MAX_BYTES) {
-      const [oldest, h] = next.entries().next().value!;
-      if (next.size > 1) {
-        next.delete(oldest);
-        continue;
-      }
-      const trimmed = withoutOldestStep(h);
-      if (holdsNothing(trimmed)) next.delete(oldest);
-      else next.set(oldest, trimmed);
+  private put(sessionId: SessionId, history: SessionHistory): void {
+    const next = new Map(this.state);
+    const kept = this.bounded(sessionId, history);
+    if (holdsNothing(kept)) next.delete(sessionId);
+    else next.set(sessionId, kept);
+    this.moved.put(sessionId);
+    this.state = next;
+  }
+
+  // [LAW:single-enforcer] The one enforcer of a session's byte bound, over
+  // what the profile handed in and over every step: the session's own oldest
+  // steps go until what is left fits.
+  private bounded(
+    sessionId: SessionId,
+    history: SessionHistory,
+  ): SessionHistory {
+    let kept = history;
+    while (weight(kept) > MAX_BYTES) {
+      kept = withoutOldestStep(kept);
       this.logger(
         "info",
-        `settings-history: trimmed an old step for session ${oldest}`,
+        `settings-history: trimmed an old step for session ${sessionId}`,
       );
     }
+    return kept;
   }
 }
 
-function weight(state: ReadonlyMap<SessionId, SessionHistory>): number {
+function weight({ past, future }: SessionHistory): number {
   let bytes = 0;
-  for (const { past, future } of state.values()) {
-    for (const step of [...past, ...future]) {
-      for (const c of step) {
-        bytes += (c.before?.length ?? 0) + (c.after?.length ?? 0);
-      }
-    }
-  }
+  for (const step of [...past, ...future])
+    for (const c of step)
+      bytes += (c.before?.length ?? 0) + (c.after?.length ?? 0);
   return bytes;
 }
 

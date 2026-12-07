@@ -1,30 +1,24 @@
 // [LAW:one-source-of-truth] The sessions a renderer store moved since the
-// host was last told, in the order they last moved, and for each whether
-// what it holds moved or only its place: what the turn's stored writes carry,
-// so the host's copy keeps the store's recency order.
+// host was last told, in the order they last moved: what the turn's stored
+// writes carry.
 
 import type { SessionId } from "../daemon/foundations/session-id";
-import { putNewest } from "../utils/recency";
-
-export type Moved = "put" | "heard";
 
 export class StoredMoves {
-  private readonly moved = new Map<SessionId, Moved>();
+  private readonly moved = new Set<SessionId>();
 
   put(session: SessionId): void {
-    putNewest(this.moved, session, "put");
+    this.moved.delete(session);
+    this.moved.add(session);
   }
 
-  // A hearing after a put in the same turn is carried by the put, which
-  // moves the entry to the newest end as the hearing did.
-  heard(session: SessionId): void {
-    putNewest(this.moved, session, this.moved.get(session) ?? "heard");
+  // Nothing is owed of a session the host removed.
+  forget(session: SessionId): void {
+    this.moved.delete(session);
   }
 
-  drain<W>(write: (session: SessionId, moved: Moved) => W): W[] {
-    const writes = [...this.moved].map(([session, moved]) =>
-      write(session, moved),
-    );
+  drain<W>(write: (session: SessionId) => W): W[] {
+    const writes = [...this.moved].map((session) => write(session));
     this.moved.clear();
     return writes;
   }

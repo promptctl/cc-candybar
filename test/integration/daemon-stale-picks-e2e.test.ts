@@ -174,7 +174,17 @@ describe("a pick its setting cannot hold", () => {
         expect(staleAbout(messages, "preset")[0]).toContain(
           'holds "gone", which it cannot hold, so the bar wears "default". It can hold one of "default", "compact"',
         );
-        expect(staleAbout(messages, "effect")[0]).toContain('holds "glitter"');
+        // A setting lives in the session's config layer and nowhere else,
+        // and a layer has no place for an animation that is none: the pick
+        // kept from before is dropped, and the bar says so.
+        expect(staleAbout(messages, "effect")).toEqual([]);
+        expect(
+          messages.filter((m) => m.includes('"glitter" is no value')),
+        ).toEqual([
+          expect.stringMatching(
+            /this session's config .*: "glitter" is no value a session's config holds for effect: must be "none" or .*, so it is dropped/,
+          ),
+        ]);
         expect(staleAbout(messages, "endcaps")[0]).toContain('holds "bogus"');
         expect(staleAbout(messages, "padding")[0]).toContain(
           'holds "99", which it cannot hold, so the bar wears "1". It can hold an integer from 0 to 16',

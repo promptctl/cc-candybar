@@ -92,6 +92,8 @@ import {
   type RequestFacts,
   type RequestOutcome,
 } from "./foundations/request-event.js";
+import { continuedOf, continuityFacts } from "./session-continuity.js";
+import { eventLine } from "../utils/logfmt.js";
 
 // A click as its connection knows it: whether its client has left.
 interface ClickInFlight {
@@ -751,6 +753,24 @@ export async function replyTo(
         frameFeeds.note(checked.req.hookData.session_id, checked.req, order);
         // [LAW:one-source-of-truth] The book keeps what the newest request says,
         // never one that arrived behind it.
+        // Before the book hears it: a session the book holds nothing of is
+        // new to the host, and may continue the one its process showed.
+        const continuity = parts.continuity.heard(
+          checked.req,
+          !parts.sessionBook.holds(checked.req.hookData.session_id),
+        );
+        // [LAW:nothing-unseen] A session new to the host is said once, with
+        // what tied it or which fact was missing. Its own line, since a
+        // render that went plainly writes no event.
+        if (continuity !== undefined)
+          parts.log(
+            "info",
+            eventLine("session new", [
+              ["sid", checked.req.hookData.session_id],
+              ...Object.entries(continuityFacts(continuity)),
+            ]),
+          );
+        parts.followSession(checked.req.hookData.session_id);
         if (frameFeeds.latest(checked.req.hookData.session_id) === checked.req)
           parts.sessionBook.heard(
             checked.req,
@@ -789,6 +809,7 @@ export async function replyTo(
               (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
           },
           facts,
+          continuedOf(continuity),
         );
         noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
         const rendered = renderRecord(answered);

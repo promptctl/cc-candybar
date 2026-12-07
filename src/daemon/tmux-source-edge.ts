@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
+import type { DaemonLogger } from "../utils/logger.js";
 import type { WatcherRegistry } from "./cache/watchers.js";
 import { watchTargetsOf } from "./foundations/watch-targets.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id.js";
@@ -124,6 +125,31 @@ interface RecordFact {
   readonly pid: number;
   readonly start: string;
   readonly domain: string;
+}
+
+// [LAW:one-source-of-truth] When the interactive Claude Code process `pid`
+// started, by its own record under `configDir`: null for a process that
+// keeps none.
+// [LAW:no-silent-failure] A record that is there and does not read ties the
+// process to no start either, and the log says why, since a `/clear` then
+// carries nothing over.
+export function claudeProcessStart(
+  configDir: string,
+  pid: number,
+  log: DaemonLogger,
+): string | null {
+  const file = path.join(configDir, "sessions", `${pid}.json`);
+  let fact: RecordFact | null;
+  try {
+    fact = record(file);
+  } catch (e) {
+    log(
+      "warn",
+      `Claude Code's record of process ${pid} did not read, so a session new to it continues none: ${e instanceof Error ? e.message : String(e)}`,
+    );
+    return null;
+  }
+  return fact !== null && fact.pid === pid ? fact.start : null;
 }
 
 // No directory scan and no unbounded read. A missing PID file is ordinary for

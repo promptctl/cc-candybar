@@ -20,9 +20,11 @@ import {
   readFileSync,
   rmSync,
   writeFileSync,
+  readdirSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
 
 import {
   effectsUrl,
@@ -51,8 +53,7 @@ import { fakeSpawner, hangs, readsStdin, shell } from "../../src/proc/spawner-fa
 import { processProbe } from "../helpers/host";
 import {
   daemonPaths,
-  sessionStatePath,
-  settingsHistoryPath,
+  sessionsDir,
 } from "../../src/daemon/paths";
 import {
   classifyInbound,
@@ -324,8 +325,7 @@ describe("the daemon is a value", () => {
     }
     // A live scope would refuse the next test's daemon; this file runs one at a
     // time, so what is left here is the case's own.
-    rmSync(sessionStatePath(hostNow()), { force: true });
-    rmSync(settingsHistoryPath(hostNow()), { force: true });
+    rmSync(sessionsDir(hostNow()), { recursive: true, force: true });
     // A case's daemon that priced an entry left a fresh table here, which the
     // next case's would read in place of its own fetch.
     rmSync(daemonPaths(hostNow()).pricingCache, { force: true });
@@ -643,7 +643,10 @@ describe("the daemon is a value", () => {
     );
     expect(() => daemon.arm()).toThrow("the daemon closed");
     await close(daemon);
-    expect(existsSync(settingsHistoryPath(hostNow()))).toBe(false);
+    // The session's first request kept its context; the click kept nothing.
+    expect(
+      readdirSync(path.join(sessionsDir(hostNow()), "value-refused")),
+    ).toEqual([SESSION_FILES.context]);
     await Promise.all(openLogs.map((log) => log.drained()));
     const lines = readFileSync(daemonPaths(hostNow()).log, "utf8").split("\n");
     const event = lines.filter((line) =>

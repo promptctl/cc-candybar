@@ -1,5 +1,6 @@
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import type { FileRetirement } from "../../src/daemon/file-rewrites";
+import type { ConfigHearing } from "../../src/daemon/held-stores";
 import type { SessionFileStorage } from "../../src/daemon/session-state-file";
 import {
   Landings,
@@ -18,8 +19,8 @@ export type HeldRead<V> =
     }
   | { readonly kind: "failed"; readonly reason: string };
 
-// A per-session file in memory: what it reads as, every save, every set-aside
-// and every flush. A set-aside that fails throws `refuseAside`.
+// A per-session file in memory: what it reads as, every save, every set-aside,
+// every flush. A set-aside that fails throws `refuseAside`.
 export function heldStorage<V>(
   read: HeldRead<V> = { kind: "absent" },
   options: {
@@ -34,6 +35,7 @@ export function heldStorage<V>(
   const asides: FileRetirement[] = [];
   let flushes = 0;
   const landings = new Landings();
+  const evictions: Array<(session: SessionId) => void> = [];
   const storage: SessionFileStorage<V> = {
     file,
     observe: () => ({
@@ -56,6 +58,7 @@ export function heldStorage<V>(
       asides.push(aside);
       return aside;
     },
+    evicted: (listener) => void evictions.push(listener),
     save: (snapshot) => {
       options.save?.(snapshot);
       saves.push(new Map(snapshot));
@@ -68,5 +71,22 @@ export function heldStorage<V>(
   };
   // What a write of this file came to, as its storage tells the holder.
   const land = (landed: Landed): void => void landings.tell(landed);
-  return { storage, saves, asides, flushes: () => flushes, land };
+  // The storage removed a session whole, as its bound does.
+  const evict = (session: SessionId): void =>
+    evictions.forEach((listener) => listener(session));
+  return { storage, saves, asides, flushes: () => flushes, land, evict };
 }
+
+// A profile's config layers heard by nothing: no file is watched, and a text
+// the renderer does not hold goes nowhere.
+export const NOT_HEARD: ConfigHearing = {
+  watchers: {
+    acquire: () => ({
+      release: () => {},
+      observed: () => {},
+      deaf: [],
+      ridesStream: false,
+    }),
+  },
+  log: () => {},
+};

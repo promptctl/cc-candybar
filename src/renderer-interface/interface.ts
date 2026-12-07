@@ -139,6 +139,8 @@ export function sessionOfEvent(event: Event): SessionId | null {
       return event.click.scope === "session" ? event.click.session : null;
     case "retire":
     case "effect-done":
+    case "session-config":
+    case "session-removed":
       return event.session;
     case "stats":
     case "debug":
@@ -222,6 +224,12 @@ export type Notification =
       // renderer subscribes (`Subscriptions.configs`).
       readonly kind: "context";
       readonly context: CheckedRenderRequest;
+      // [LAW:one-source-of-truth] The session this one's Claude Code process
+      // was showing before it (a `/clear` gives the conversation a new id),
+      // named once, with the first context of a session the host holds
+      // nothing of. The new session starts from a copy of what is stored for
+      // that one, and the two part from there.
+      readonly continues?: SessionId;
       // [LAW:one-source-of-truth] The world state read at this context's own
       // keys: a session's context and its world state reach the renderer as
       // one value, so a renderer never holds a context beside a document read
@@ -250,6 +258,23 @@ export type Notification =
       // at the keys of the newest `context` the host delivered for it.
       readonly kind: "world-state";
       readonly worldState: WorldState;
+    }
+  | {
+      // [LAW:one-source-of-truth] A session's config layer as its file now
+      // stands (null for none), whoever wrote it: handed in when the host
+      // reads a text the renderer does not hold. Its settings replace the
+      // session's picks of them.
+      readonly kind: "session-config";
+      readonly session: SessionId;
+      readonly text: string | null;
+    }
+  | {
+      // [LAW:one-source-of-truth] The host removed everything it kept of
+      // the session: its directory was the one made longest ago past the
+      // bound on how many are kept. The renderer holds nothing of it from here,
+      // so what it draws is what a restart would.
+      readonly kind: "session-removed";
+      readonly session: SessionId;
     }
   | {
       // The host ended the session: the renderer lets go of what it holds

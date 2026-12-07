@@ -247,6 +247,30 @@ makes switching to a `compact` preset actually change the padding of a user who
 once persisted a padding they liked, and what keeps their next click on padding
 winning over the preset.
 
+The `session pick` layer is a file too, one per session:
+`$XDG_STATE_HOME/cc-candybar/sessions/<session id>/config.json5`. Every
+setting a session picks (a `set` of a setting's key) is written there, and
+nowhere else:
+
+```json5 check:pass
+{
+  globals: {
+    palette: "nord",
+    padding: 2,
+  },
+}
+```
+
+It is yours to write as well: a setting put there by hand, or by any program
+that knows the session's id (`{{ .session.id }}`), reaches that session's bar
+within a second and no other session's, and a click on the bar afterwards
+changes only the setting it picked, leaving your comments and the rest of the
+file as you wrote them. The file holds `globals` only, and only the settings a
+session can pick; anything else in it is listed on that session's bar and
+decides nothing. Remove the file and the session draws your config again. A
+session started by `/clear` begins with a copy of the settings the session
+before it had.
+
 The same rule puts `edit mode` last: entering edit mode is decided later than
 any pick, so its `editGlobals` fragment (see "Edit mode's own display settings" below)
 outranks even a session pick — and only while the mode is on. Nothing is saved
@@ -882,7 +906,7 @@ undo never walks back through navigation. A click that changes nothing (a
 pick of the value already in place) records no step.
 
 The history is kept per session in
-`$XDG_STATE_HOME/cc-candybar/settings-history.json`, fifty steps deep — the
+`$XDG_STATE_HOME/cc-candybar/sessions/<session id>/history.json`, fifty steps deep — the
 oldest fall off. A config-file change holds the whole file before and after,
 so `undo` writes the `before` text back; a first-ever write's `before` is the
 absent file, so undoing it removes the file rather than leaving an empty one

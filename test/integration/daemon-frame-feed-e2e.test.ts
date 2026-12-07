@@ -464,11 +464,25 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       "feed-beat",
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the first frame");
+        // [LAW:no-ambient-temporal-coupling] The renderer counts a draw and
+        // the daemon its push, a moment apart, so a read between the two
+        // holds a draw whose push it has not counted, and stands one behind
+        // a read that holds none. Either read can be the one between: the
+        // furthest ahead any read stands is where no draw is waiting, and a
+        // draw `before` held waiting is not one of the draws counted after
+        // it. A draw that is never pushed never gets back there.
+        const ahead = (read: { pushed: number; drawn: number }): number =>
+          read.pushed - read.drawn;
         const before = await feedStats();
+        let caughtUp = ahead(before);
         await sleep(3000);
-        const after = await feedStats();
-        drawn = after.drawn - before.drawn;
-        pushed = after.pushed - before.pushed;
+        await eventually(async () => {
+          const after = await feedStats();
+          caughtUp = Math.max(caughtUp, ahead(after));
+          drawn = after.drawn - before.drawn;
+          pushed = after.pushed - before.pushed - (caughtUp - ahead(before));
+          return ahead(after) === caughtUp;
+        }, "every draw the renderer counted pushed by the daemon");
         await waitFor(
           () => received.length >= pushed + 1,
           "every counted frame arrived",

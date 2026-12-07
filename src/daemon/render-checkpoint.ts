@@ -328,8 +328,11 @@ export function checkRenderRequest(
     cwd: req.cwd,
     hookData,
     // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
-    // own HOME too. Only a source pane needs a Claude process record.
-    ...(paneHint(hints.tmux) && {
+    // own HOME too. Where the session's Claude Code keeps its process
+    // records, for a request with a record to read: a source pane is
+    // confirmed by one, and a session new to the host is tied by its
+    // process's to the session that process showed before.
+    ...((paneHint(hints.tmux) || hints.parentPid !== undefined) && {
       sourceConfigDir:
         hints.claudeConfigDir ??
         claudeConfigDir(

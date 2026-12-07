@@ -194,14 +194,20 @@ export function leasePathFor(sockPath: string): string {
   return `${sockPath}.lease`;
 }
 
+// [LAW:one-source-of-truth] The root of the session directories: everything
+// kept for one session is in `sessions/<session id>/` (session-dirs.ts).
+export function sessionsDir(host: Host): string {
+  return path.join(stateDir(host), "sessions");
+}
+
+// The single file that held every session's picks before each session had a
+// directory. Its sessions are carried into theirs once, and it is set aside.
 export function sessionStatePath(host: Host): string {
   return path.join(stateDir(host), "session-state.json");
 }
 
-// [LAW:one-source-of-truth] Each session's undo/redo history over every
-// settings change it made (src/renderer/settings-history.ts). Daemon-owned
-// runtime state, so it sits beside session-state.json — the config files its
-// steps snapshot are the user's, wherever discovery resolved them.
+// The single file that held every session's undo and redo history, carried
+// forward as the picks' is.
 export function settingsHistoryPath(host: Host): string {
   return path.join(stateDir(host), "settings-history.json");
 }
@@ -286,9 +292,13 @@ export interface DaemonPaths {
   readonly state: string;
   readonly registry: string;
   readonly log: string;
+  // The root of the session directories: every renderer's profile and the
+  // host's book of each session's durable context (src/daemon/session-book.ts)
+  // keep their files for a session in its one directory there.
+  readonly sessions: string;
+  // The single files that held every session before the directories did.
   readonly sessionState: string;
   readonly settingsHistory: string;
-  // The host's book of each session's durable context (src/daemon/session-book.ts).
   readonly sessionBook: string;
   readonly watchProbe: string;
   readonly spawnBackoff: string;
@@ -302,6 +312,7 @@ export function daemonPaths(host: Host): DaemonPaths {
     state: stateDir(host),
     registry: daemonRegistryDir(host),
     log: logPath(host),
+    sessions: sessionsDir(host),
     sessionState: sessionStatePath(host),
     settingsHistory: settingsHistoryPath(host),
     sessionBook: path.join(stateDir(host), "session-book.json"),
@@ -311,13 +322,20 @@ export function daemonPaths(host: Host): DaemonPaths {
   };
 }
 
-// [LAW:one-source-of-truth] A renderer's profile: the files its stores are
-// kept in, a function of its name alone (docs/design/host-and-renderer.md,
-// ADR-6). The main renderer's is today's layout, so an installed bar keeps its
-// files; any other name's is its own directory under the state directory.
+// [LAW:one-source-of-truth] A renderer's profile: where its stores are kept,
+// a function of its name alone (docs/design/host-and-renderer.md, ADR-6).
+// Every renderer's files for a session are in that session's one directory,
+// so a session is bounded and removed whole whichever renderers drew it. A
+// pick is the renderer's that wrote it, so each renderer but the main one
+// keeps its picks and history under its own name there. A session's config
+// layer is the session's, and is one file for them all.
 export interface ProfilePaths {
-  readonly sessionState: string;
-  readonly settingsHistory: string;
+  // What the profile's own files in a session's directory are named with
+  // before the store's name: nothing for the main renderer.
+  readonly filePrefix: string;
+  // The single files that held every session before the directories did.
+  readonly formerSessionState: string;
+  readonly formerSettingsHistory: string;
 }
 
 export function profilePaths(
@@ -326,13 +344,19 @@ export function profilePaths(
 ): ProfilePaths {
   if (name === MAIN_RENDERER)
     return {
-      sessionState: paths.sessionState,
-      settingsHistory: paths.settingsHistory,
+      filePrefix: "",
+      formerSessionState: paths.sessionState,
+      formerSettingsHistory: paths.settingsHistory,
     };
   const state = path.join(paths.state, "renderers", name, "state");
   return {
-    sessionState: path.join(state, path.basename(paths.sessionState)),
-    settingsHistory: path.join(state, path.basename(paths.settingsHistory)),
+    // A renderer's name holds no dot, so no name's files are another's.
+    filePrefix: `${name}.`,
+    formerSessionState: path.join(state, path.basename(paths.sessionState)),
+    formerSettingsHistory: path.join(
+      state,
+      path.basename(paths.settingsHistory),
+    ),
   };
 }
 

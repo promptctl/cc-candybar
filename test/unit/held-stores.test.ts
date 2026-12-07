@@ -1,16 +1,19 @@
 // The host's held stores: a write a file refuses is told by its storage, and
 // the write is still held.
 
-import { HeldStores, type ProfileStorage } from "../../src/daemon/held-stores";
+import {
+  HeldStores,
+  ephemeralProfile,
+  type ProfileStorage,
+} from "../../src/daemon/held-stores";
 import { commandTray } from "../../src/config/command-tray";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
 import { EDIT_MODE_KEY } from "../../src/config/reserved-names";
 import { EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";
 import { SessionState } from "../../src/renderer/session-state";
-import { ephemeralSessionFile } from "../../src/daemon/session-state-file";
+
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { heldClock } from "../helpers/held-clock";
-import { heldStorage } from "../helpers/held-storage";
+import { heldStorage, NOT_HEARD } from "../helpers/held-storage";
 import type { StoreStanding } from "../../src/daemon/foundations/stored-file";
 import type { SessionHistory } from "../../src/renderer-interface/history-storage";
 import { picksOf } from "../helpers/stored-state";
@@ -25,13 +28,9 @@ function held(
   told: (standing: StoreStanding) => void = () => {},
 ): HeldStores {
   const stores = new HeldStores(
-    {
-      session: ephemeralSessionFile(),
-      history: ephemeralSessionFile(),
-      ...storage,
-    },
-    heldClock(new Date(1_000_000)),
+    { ...ephemeralProfile(), ...storage },
     told,
+    NOT_HEARD,
   );
   stores.load();
   return stores;
@@ -145,7 +144,6 @@ test("each store hears only its own writes, in the order the turn made them", ()
   const history = heldStorage<SessionHistory>();
   const stores = held({ session: session.storage, history: history.storage });
   stores.take([
-    { kind: "heard", store: "session-state", key: S1 },
     { kind: "put", store: "settings-history", key: S2, value: STEP },
     {
       kind: "put",
@@ -162,12 +160,57 @@ test("each store hears only its own writes, in the order the turn made them", ()
 });
 
 test("a boot read before the load is refused", () => {
-  const stores = new HeldStores(
-    { session: ephemeralSessionFile(), history: ephemeralSessionFile() },
-    heldClock(new Date(1_000_000)),
-    () => {},
-  );
+  const stores = new HeldStores(ephemeralProfile(), () => {}, NOT_HEARD);
   expect(() => stores.current()).toThrow(
     "Session picks is read before its load",
   );
+});
+
+// [LAW:no-ambient-temporal-coupling] The storage removed a session its
+// renderer has yet to hear of. What the renderer writes of it meanwhile it
+// wrote not knowing, and a removed session comes back only by a new request.
+test("a write of a session the storage removed is not taken until its renderer has heard", async () => {
+  const session = heldStorage<SessionPicks>();
+  const logged: string[] = [];
+  let remove: (session: typeof S1) => void = () => {};
+  const stores = new HeldStores(
+    {
+      ...ephemeralProfile(),
+      session: session.storage,
+      removed: (listener) => (remove = listener),
+    },
+    () => {},
+    { ...NOT_HEARD, log: (_level, line) => logged.push(line) },
+  );
+  stores.load();
+  let heard: () => void = () => {};
+  const told: string[] = [];
+  stores.connect({
+    configured: () => {},
+    removed: (removed) => {
+      told.push(removed);
+      return new Promise<void>((resolve) => (heard = resolve));
+    },
+  });
+
+  remove(S1);
+  expect(told).toEqual([S1]);
+  const put = (key: typeof S1) =>
+    ({
+      kind: "put",
+      store: "session-state",
+      key,
+      value: picksOf({ pick: "a" }),
+    }) as const;
+  stores.take([put(S1), put(S2)]);
+  expect([...session.saves.at(-1)!.keys()]).toEqual([S2]);
+  expect(logged).toEqual([
+    expect.stringMatching(/a write of session "s1" was not taken/),
+  ]);
+
+  // The renderer's turn for the removal settled: the session is as any other.
+  heard();
+  await Promise.resolve();
+  stores.take([put(S1)]);
+  expect([...session.saves.at(-1)!.keys()]).toEqual([S2, S1]);
 });

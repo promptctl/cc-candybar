@@ -51,7 +51,7 @@ import type {
 import { holdClickError } from "../daemon/foundations/click-error.js";
 import { floorOf } from "../config/globals-fields.js";
 import { EditTransactions } from "./edit-transaction.js";
-import { SessionState } from "./session-state.js";
+import { SessionState, continuation } from "./session-state.js";
 import { SettingsHistory } from "./settings-history.js";
 import { NavigationHistory } from "./navigation-history.js";
 import { ActsOnTheirWay } from "./acts.js";
@@ -100,10 +100,8 @@ type CommandByKind = {
 type ReplyByKind = { [K in CommandKind]: ReplyTo<K> };
 
 // [LAW:one-type-per-behavior] Each store the profile holds, as a turn reaches
-// it: a request moves its session to the newest end, and the turn's writes
-// are what moved since the last drain.
+// it: the turn's writes are what moved since the last drain.
 interface HeldStore {
-  heard(session: SessionId): void;
   drain(): readonly StoreWrite[];
 }
 type Stores = Readonly<Record<StoreWrite["store"], HeldStore>>;
@@ -258,9 +256,16 @@ export function mainRenderer(
         const session = context.hookData.session_id;
         const previous = parts.worldStates.contextOf(session);
         const origin = context.requested;
-        // [LAW:one-source-of-truth] Recency is the session's last request or
-        // write, so the bound drops the one idle longest.
-        for (const store of Object.values(stores)) store.heard(session);
+        // Before the session is heard or its view opens, so both find what
+        // it starts from.
+        // [LAW:nothing-unseen] The turn says which session it was told this
+        // one continues and what came of it, so a `/clear` that kept nothing
+        // reads apart from one the host never tied.
+        if (event.continues !== undefined)
+          record.push(
+            ["continues", event.continues],
+            ["continued", parts.stored.continued(event.continues, session)],
+          );
         // [LAW:one-source-of-truth] A view cannot observe a new context
         // while it is still bound to the previous origin's config.
         runInAction(() => {
@@ -336,6 +341,16 @@ export function mainRenderer(
       case "world-state":
         if (!parts.worldStates.take(event.worldState))
           record.push(["world-state", "no-live-session"]);
+        return;
+      case "session-config":
+        // [LAW:dataflow-not-control-flow] The settings are session state, so
+        // every view that reads one redraws as it does for a click's write.
+        parts.stored.configured(event.session, event.text);
+        feeds.wake(event.session, "interaction", time.tick);
+        return;
+      case "session-removed":
+        parts.stored.removed(event.session);
+        feeds.wake(event.session, "interaction", time.tick);
         return;
       case "retire":
         opening.delete(event.session);
@@ -692,7 +707,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
   const time = new TurnTime();
   const now = () => time.at;
   const log = turnLog.add;
-  const store = new SessionState(inputs.stored.sessions);
+  const store = new SessionState(inputs.stored.sessions, inputs.stored.configs);
   const edits = new EditTransactions(store, log);
   // [LAW:one-source-of-truth] Every reader takes the session as its open
   // edit shows it.
@@ -806,6 +821,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     feeds,
     // Each at its place in the line that carried the boot.
     unknownBoot: unknownsIn({ boot: inputs }),
+    sessionConfigProblems: (session) => store.configProblems(session),
   };
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,
@@ -844,8 +860,21 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
       acts,
       configWrites,
       sessionStats: () => store.stats(),
+      stored: {
+        continued: continuation([store, settingsHistory]),
+        configured: (session, text) => store.configured(session, text),
+        removed: (session) => {
+          store.removed(session);
+          settingsHistory.removed(session);
+        },
+      },
     },
-    { "session-state": store, "settings-history": settingsHistory },
+    {
+      "session-state": store,
+      // Its writes are made by the picks' drain, so it is drained after it.
+      "session-config": { drain: () => store.drainConfigs() },
+      "settings-history": settingsHistory,
+    },
   );
 }
 

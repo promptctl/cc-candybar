@@ -73,10 +73,26 @@ test("a session's picks reach the host without edit mode's own, and one holding 
   const state = new SessionState();
   state.set(S1, "theme", "nord");
   state.set(S1, EDIT_MODE_KEY, "closed");
+  state.set(S1, "candybar.menu", "open");
   state.set(S2, EDIT_CONFIGURE_KEY, "default:clock");
   expect(state.drain()).toEqual([
-    { kind: "put", store: "session-state", key: S1, value: { theme: "nord" } },
+    {
+      kind: "put",
+      store: "session-state",
+      key: S1,
+      value: { "candybar.menu": "open" },
+    },
     { kind: "put", store: "session-state", key: S2, value: null },
+  ]);
+  // The setting is the config layer's, and nowhere else.
+  expect(state.drainConfigs()).toEqual([
+    {
+      kind: "put",
+      store: "session-config",
+      key: S1,
+      value: '{\n  globals: {\n    palette: "nord",\n  },\n}\n',
+      was: null,
+    },
   ]);
 });
 

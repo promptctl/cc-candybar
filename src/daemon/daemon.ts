@@ -83,6 +83,7 @@ import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { rendererHost, type RendererHost } from "./renderer-host.js";
 import { HeldStores, type ProfileStorage } from "./held-stores.js";
+import { SessionContinuity } from "./session-continuity.js";
 import {
   behindText,
   reportLine,
@@ -106,6 +107,7 @@ import type {
   RendererBoot,
   RequestId,
   Subscriptions,
+  TurnRecord,
   Viewers,
 } from "../renderer-interface/interface.js";
 import type { RendererLink, RendererPort } from "./renderer-process.js";
@@ -165,6 +167,12 @@ export interface DaemonAdapters {
   // finishes after it, and what it logs says so like any other line of the
   // daemon's work.
   readonly profile: (name: RendererName, log: DaemonLogger) => ProfileStorage;
+  // When an interactive Claude Code process started, by its own record, or
+  // null for one that keeps none (src/daemon/session-continuity.ts).
+  readonly claudeProcessStart: (
+    configDir: string,
+    pid: number,
+  ) => string | null;
   // Where the host keeps its book of each session's durable context: the
   // host's own, whichever renderer it runs.
   readonly sessionBook: (
@@ -571,11 +579,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
   const linkSigner = linkSignerOver(inputs.linkKey);
   const publishFrame = publishingFrames(linkSigner);
-  const sessionBook = new SessionBook(
-    inputs.sessionBook(log),
-    clock,
-    storeStanding,
-  );
+  const sessionBook = new SessionBook(inputs.sessionBook(log), storeStanding);
   // [LAW:no-ambient-temporal-coupling] Prepare the primary before any host
   // provider installs a timer. A failing profile or renderer factory leaves
   // the daemon unbuilt and nothing to close.
@@ -924,13 +928,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const session =
         event.kind === "retire" ? event.session : event.worldState.session;
       const route = routes.get(session);
-      const renderer = (renderers.get(nameOf(session)) ?? primary).renderer;
-      return renderer
-        .deliver(() => ({ kind: "event", event }), [])
-        .finally(() => {
-          if (event.kind === "retire" && routes.get(session) === route)
-            routes.delete(session);
+      const runtime = renderers.get(nameOf(session)) ?? primary;
+      if (event.kind === "retire")
+        return retireFrom(runtime, session, []).finally(() => {
+          if (routes.get(session) === route) routes.delete(session);
         });
+      return runtime.renderer.deliver(() => ({ kind: "event", event }), []);
     },
     log,
   });
@@ -991,16 +994,30 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     reconcileTmux();
   };
 
+  // [LAW:single-enforcer] A session a renderer no longer draws, whyever: the
+  // renderer lets go of it, and its profile stops hearing the session's
+  // config layer, which is the next renderer's to hear.
+  const retireFrom = (
+    runtime: RendererRuntime,
+    session: SessionId,
+    about: TurnRecord,
+  ) =>
+    runtime.renderer
+      .deliver(
+        () => ({ kind: "event", event: { kind: "retire", session } }),
+        about,
+      )
+      .finally(() => runtime.stores.unfollow(session));
+
   function prepareRenderer(
     name: RendererName,
     reported: string,
     entry: string,
   ) {
-    const stores = new HeldStores(
-      inputs.profile(name, log),
-      clock,
-      storeStanding,
-    );
+    const stores = new HeldStores(inputs.profile(name, log), storeStanding, {
+      watchers: watcherRegistry,
+      log,
+    });
     // [LAW:one-source-of-truth] Each start reads the latest held profile.
     const boot = (): RendererBoot => ({
       stored: stores.current(),
@@ -1125,6 +1142,27 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         unclassified: (about, text) => unclassified.occur({ about, text }),
       },
     );
+    // [LAW:one-source-of-truth] What moves the profile from outside this
+    // renderer's turns is one more input in its mailbox, so it lands between
+    // turns.
+    stores.connect({
+      configured: (session, text) =>
+        void renderer.deliver(
+          () => ({
+            kind: "event",
+            event: { kind: "session-config", session, text },
+          }),
+          [["why", "session-config"]],
+        ),
+      removed: (session) =>
+        renderer.deliver(
+          () => ({
+            kind: "event",
+            event: { kind: "session-removed", session },
+          }),
+          [["why", "session-removed"]],
+        ),
+    });
     return { reported, entry, stores, link, renderer };
   };
 
@@ -1215,14 +1253,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         if (former !== undefined)
           clock.detach(
             `renderer ${former.renderer.name} retire ${session}`,
-            () =>
-              former.renderer.deliver(
-                () => ({
-                  kind: "event",
-                  event: { kind: "retire", session },
-                }),
-                [["why", "renderer-moved"]],
-              ),
+            () => retireFrom(former, session, [["why", "renderer-moved"]]),
           );
         frameFeeds.handedIn(null);
         frameFeeds.announce();
@@ -1254,6 +1285,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     bundle: bundle.path,
     sourceDigest: bundle.digest,
     sessionBook,
+    continuity: new SessionContinuity(inputs.claudeProcessStart),
+    followSession: (session) =>
+      (renderers.get(nameOf(session)) ?? primary).stores.follow(session),
     stats,
     linkSigner,
     publishFrame,

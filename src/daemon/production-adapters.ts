@@ -8,6 +8,8 @@ import { userInfo } from "node:os";
 import { SESSION_BOOK_FILE } from "./session-book.js";
 import { openRecordingFile } from "./recording-file.js";
 import { SessionFile } from "./session-state-file.js";
+import { SessionDirs } from "./session-dirs.js";
+import type { DaemonLogger } from "../utils/logger.js";
 import fs from "node:fs";
 import { productionClaudeInputEdge } from "../claude-input/edge.js";
 import { systemLauncher } from "../proc/system-launcher";
@@ -16,6 +18,7 @@ import type { DaemonAdapters } from "./daemon.js";
 import { fileStorage } from "./file-storage";
 import { productionTmuxServerObserver } from "./tmux-server-observer.js";
 import { createTmuxSourceEdges } from "./tmux-source-authority.js";
+import { claudeProcessStart } from "./tmux-source-edge.js";
 import { productionBarPaneEdge } from "./lane-edge.js";
 import { linkKeyFile, linkKeyFromFile } from "./link-key.js";
 import { realLimitsDeps } from "./limits";
@@ -36,6 +39,12 @@ export function productionAdapters(
   machine: Timekeeper,
 ): DaemonAdapters {
   let accountHome: string | undefined;
+  // [LAW:single-enforcer] One holder of the root of session directories,
+  // whichever stores keep files there: every profile's and the session
+  // book's, so one bound removes a session's directory whole.
+  let held: SessionDirs | undefined;
+  const dirs = (log: DaemonLogger): SessionDirs =>
+    (held ??= new SessionDirs(paths.sessions, machine, log));
   return {
     watchers: (owner) =>
       new WatcherRegistry({ ...owner, watchDirectory: systemWatchDirectory }),
@@ -44,9 +53,17 @@ export function productionAdapters(
     daemonLog,
     launcher: (own) => systemLauncher(own, machine),
     profile: (name, log) =>
-      fileStorage(profilePaths(paths, name), log, machine),
+      fileStorage(profilePaths(paths, name), log, machine, dirs(log)),
+    claudeProcessStart: (configDir, pid) =>
+      claudeProcessStart(configDir, pid, daemonLog.log),
     sessionBook: (log) =>
-      new SessionFile(SESSION_BOOK_FILE, paths.sessionBook, machine, 500, log),
+      new SessionFile(
+        SESSION_BOOK_FILE.name,
+        dirs(log).file(SESSION_BOOK_FILE, paths.sessionBook),
+        machine,
+        500,
+        log,
+      ),
     linkKey: linkKeyFromFile(linkKeyFile(paths.state), daemonLog.log),
     claudeInput: productionClaudeInputEdge,
     barPaneEdge: productionBarPaneEdge,

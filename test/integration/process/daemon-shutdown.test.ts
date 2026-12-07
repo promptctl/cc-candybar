@@ -5,7 +5,9 @@ import path from "node:path";
 import { daemonAt } from "../../../scripts/lib/daemon/process";
 
 import { effectsUrl, VERB_SET_STATE } from "../../../src/click/wire";
-import { sessionStatePath } from "../../../src/daemon/paths";
+import { sessionsDir } from "../../../src/daemon/paths";
+import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../../src/config/door";
+import { SESSION_FILES } from "../../../src/daemon/foundations/session-files";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { click, render, drawnLink } from "../../helpers/daemon-e2e";
 import { type IsolatedDaemonHandle } from "../../../scripts/lib/daemon/isolated";
@@ -133,16 +135,20 @@ describe("daemon shutdown contract", () => {
     await click(
       sockPath,
       drawnLink(sockPath, effectsUrl([
-        { verb: VERB_SET_STATE, args: [sessionId, "padding", "4"] },
+        // No setting: a setting is its config layer's, written at once.
+        { verb: VERB_SET_STATE, args: [sessionId, SETTINGS_ANCHOR, SETTINGS_OPEN] },
       ])),
     );
-    const file = sessionStatePath(hostOf(env));
-    expect(readFileSync(file + ".pending", "utf8")).toBe("session-state write");
+    const sessions = sessionsDir(hostOf(env));
+    const file = path.join(sessions, sessionId, SESSION_FILES.state);
+    const pending = path.join(path.dirname(sessions), "pending");
+    expect(readFileSync(pending, "utf8")).toBe("session-state write");
     expect(existsSync(file)).toBe(false);
     expect(await daemon.stop("SIGTERM")).toEqual({ code: 0, signal: null });
-    expect(existsSync(file + ".pending")).toBe(false);
+    expect(existsSync(pending)).toBe(false);
 
-    const saved = JSON.parse(readFileSync(sessionStatePath(hostOf(env)), "utf8"));
-    expect(saved[sessionId]).toMatchObject({ padding: "4" });
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
+      [SETTINGS_ANCHOR]: SETTINGS_OPEN,
+    });
   });
 });

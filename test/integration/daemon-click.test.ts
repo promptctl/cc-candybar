@@ -70,24 +70,24 @@ describe("SessionState", () => {
   // order they last moved, and hears it once.
   test("drain tells each session that moved, in the order it last moved", () => {
     const state = new SessionState();
-    state.set(A_2, "theme", "ocean");
-    state.set(B, "theme", "ember");
-    state.set(C, "theme", "forest");
-    state.clear(B, "theme");
-    state.set(A_2, "style", "surface");
+    state.set(A_2, "pick", "ocean");
+    state.set(B, "pick", "ember");
+    state.set(C, "pick", "forest");
+    state.clear(B, "pick");
+    state.set(A_2, "other", "surface");
     expect(state.drain()).toEqual([
       {
         kind: "put",
         store: "session-state",
         key: C,
-        value: { theme: "forest" },
+        value: { pick: "forest" },
       },
       { kind: "put", store: "session-state", key: B, value: null },
       {
         kind: "put",
         store: "session-state",
         key: A_2,
-        value: { theme: "ocean", style: "surface" },
+        value: { pick: "ocean", other: "surface" },
       },
     ]);
     expect(state.drain()).toEqual([]);

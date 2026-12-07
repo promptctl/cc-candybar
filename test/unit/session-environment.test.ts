@@ -111,7 +111,7 @@ describe("a reported environment", () => {
   });
 
   // An unkeyed client is older than the host: the facts it sends cannot name
-  // the server, so the host takes no pane from it and has no source to verify.
+  // the server, so the host takes no pane from it.
   test("an unkeyed client's tmux facts are refused, and name no pane", () => {
     const checked = check(undefined, undefined, {
       tmux: { socket: "/private/server", pane: "%2", truecolor: null },
@@ -119,6 +119,17 @@ describe("a reported environment", () => {
     if (!checked.ok) throw new Error(checked.problems.join("; "));
     expect(checked.req.hints).not.toHaveProperty("tmux");
     expect(checked.req).not.toHaveProperty("sourceConfigDir");
+  });
+
+  // A session new to the host is tied to its process's last by that
+  // process's record, which a client outside tmux has too.
+  test("a client that reports its process names where its record is kept, in tmux or out", () => {
+    const checked = check({ HOME: "home" }, undefined, {
+      envKey: environmentKey({ HOME: "home" }),
+      parentPid: 42,
+    });
+    if (!checked.ok) throw new Error(checked.problems.join("; "));
+    expect(checked.req.sourceConfigDir).toBe("/p/home/.claude");
   });
 
   // Both client runtimes report the environment, so this one reading is what

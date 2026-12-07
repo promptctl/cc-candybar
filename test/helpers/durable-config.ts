@@ -35,13 +35,14 @@ import {
   type SessionHistory,
   type Step,
 } from "../../src/renderer-interface/history-storage";
-import { settingsHistoryPath } from "../../src/daemon/paths";
+import { sessionsDir } from "../../src/daemon/paths";
 import { digestOf } from "../../src/utils/plain";
-import { fileHistoryStorage } from "../../src/daemon/history-file";
-import { HeldStores } from "../../src/daemon/held-stores";
-import { ephemeralSessionFile } from "../../src/daemon/session-state-file";
+import { HISTORY_FILE } from "../../src/daemon/history-file";
+import { HeldStores, ephemeralProfile } from "../../src/daemon/held-stores";
+import { sessionFileAtOnce } from "../../src/daemon/session-state-file";
+import { SessionDirs } from "../../src/daemon/session-dirs";
+import { NOT_HEARD } from "./held-storage";
 import { recordRender } from "./click";
-import { heldClock } from "./held-clock";
 
 export interface DurableConfig {
   /** The machine the fixture's files are under: its XDG pair names them. */
@@ -103,12 +104,17 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
   const profile = (): HeldStores => {
     const stores = new HeldStores(
       {
-        session: ephemeralSessionFile(),
-        history: fileHistoryStorage(settingsHistoryPath(host), () => {}),
+        ...ephemeralProfile(),
+        history: sessionFileAtOnce(
+          HISTORY_FILE.name,
+          new SessionDirs(sessionsDir(host), { now: Date.now }).file(
+            HISTORY_FILE,
+          ),
+          () => {},
+        ),
       },
-      // An order alone waits for a period no case here reaches.
-      heldClock(new Date()),
       () => {},
+      NOT_HEARD,
     );
     stores.load();
     return stores;
@@ -118,7 +124,8 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
     projectDir: root,
     configPath,
     projectPath: join(root, ".cc-candybar.json5"),
-    historyPath: settingsHistoryPath(host),
+    // Every history is a file in its session's directory under this root.
+    historyPath: sessionsDir(host),
     write: (text) => writeFileSync(configPath, text),
     text: readText,
     parsed: () => JSON5.parse(readText() ?? "") as Record<string, unknown>,
