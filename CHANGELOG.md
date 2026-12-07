@@ -1,3 +1,9 @@
+## [1.257.0](https://github.com/promptctl/cc-candybar/compare/v1.256.0...v1.257.0) (2026-12-07)
+
+### Features
+
+* choose how the bar is drawn from one renderer option on 🎨 look ([#1039](https://github.com/promptctl/cc-candybar/issues/1039)) ([a7e371f](https://github.com/promptctl/cc-candybar/commit/a7e371fda4774f7035c7e782b59bf279baf34771))
+
 ## [1.256.0](https://github.com/promptctl/cc-candybar/compare/v1.255.2...v1.256.0) (2026-12-07)
 
 ### Features
