@@ -90,7 +90,7 @@ function rig(
       gates: createGates(),
       source: SOURCES_NOTHING,
     },
-    { budgetBytes: () => 1024 * 1024 * 1024 },
+    { budgetBytes: 1024 * 1024 * 1024 },
   );
   const parts = rendererParts({
     cache,

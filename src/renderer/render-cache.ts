@@ -1211,15 +1211,16 @@ export class RenderCache<
   private readonly compiles = new Map<string, CompiledConfig>();
   private readonly deps: RenderDeps<S, F> & StateDeps;
   private readonly log: DaemonLogger;
-  // Read when an eviction is decided: the budget is a boot-time fact.
-  private readonly budgetBytes: () => number;
+  // [LAW:types-are-the-program] The budget is a boot-time fact, so it is a
+  // number: nothing here can hold more than the value it reads.
+  private readonly budgetBytes: number;
   private readonly maxEntries: number;
   private readonly observers: RenderCacheObservers;
 
   constructor(
     deps: RenderDeps<S, F>,
     opts: {
-      budgetBytes: () => number;
+      budgetBytes: number;
       maxEntries?: number;
       observers?: RenderCacheObservers;
     },
@@ -1377,7 +1378,7 @@ export class RenderCache<
       () =>
         this.log(
           "info",
-          `render-cache entry projectDir=${projectDir} cwd=${cwd} compile=${entry.state.compileKey.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes())}MB`,
+          `render-cache entry projectDir=${projectDir} cwd=${cwd} compile=${entry.state.compileKey.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`,
         ),
       // An entry just created was drawn by no session.
       () => this.observers.onReload?.(entry, [], { kind: "open" }, loaded.kind),
@@ -1875,7 +1876,7 @@ export class RenderCache<
       retiredViews,
       passages: this.presentations.stats().passages,
       accountedBytes: this.accountedBytes(),
-      budgetBytes: this.budgetBytes(),
+      budgetBytes: this.budgetBytes,
     };
   }
 
@@ -1887,7 +1888,7 @@ export class RenderCache<
   private fit(served: CacheEntry): void {
     const fits = (): boolean =>
       this.entries.size <= this.maxEntries &&
-      this.accountedBytes() <= this.budgetBytes();
+      this.accountedBytes() <= this.budgetBytes;
     // [LAW:no-ambient-temporal-coupling] An open feed protects the entry its
     // view draws or will retry. A frame never rebuilds it (`referenceView`).
     const pinned = new Set(
@@ -1909,7 +1910,7 @@ export class RenderCache<
     if (!fits())
       this.log(
         "warn",
-        `render-cache over budget entries=${this.entries.size} views=${this.views.size} pinned=${pinned.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes())}MB`,
+        `render-cache over budget entries=${this.entries.size} views=${this.views.size} pinned=${pinned.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`,
       );
   }
 

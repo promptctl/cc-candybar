@@ -278,7 +278,7 @@ function rig(): Rig {
         navigation: () => 0,
       }),
     },
-    { budgetBytes: () => 1024 * 1024 * 1024, observers: reloads.observers },
+    { budgetBytes: 1024 * 1024 * 1024, observers: reloads.observers },
   );
   served.serve(cache);
   const stopFollowing = followManagedStorage(cache, providers.managedStorage);

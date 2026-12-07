@@ -120,7 +120,7 @@ function makeCache(
         lines.push(line);
       },
     },
-    { budgetBytes: () => opts.budgetBytes ?? 1024 * 1024 * 1024 },
+    { budgetBytes: opts.budgetBytes ?? 1024 * 1024 * 1024 },
   );
   cleanups.push(() => cache.close());
   const ledger = new RefreshLedger();

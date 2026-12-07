@@ -96,7 +96,7 @@ function setUp() {
       source: runs.source,
     },
     {
-      budgetBytes: () => Number.MAX_SAFE_INTEGER,
+      budgetBytes: Number.MAX_SAFE_INTEGER,
       observers: {
         onViewChanged: (sid) => changed.push(sid),
         onReload: (_entry, sessions) => reloads.push(sessions),

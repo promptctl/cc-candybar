@@ -202,7 +202,7 @@ export function sessionRig(
         ...source,
       }),
     },
-    { budgetBytes: () => 1024 * 1024 * 1024, observers },
+    { budgetBytes: 1024 * 1024 * 1024, observers },
   );
   served.serve(cache);
   cleanups.push(() => {

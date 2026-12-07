@@ -82,7 +82,7 @@ function rig(
       log: (_level, line) => lines.push(line),
     },
     {
-      budgetBytes: () => Number.MAX_SAFE_INTEGER,
+      budgetBytes: Number.MAX_SAFE_INTEGER,
       maxEntries: opts.maxEntries,
       observers: {
         onReload: (entry, _s, cause, settled) => {

@@ -1033,7 +1033,7 @@ function makeCache(): {
       source: SOURCES_NOTHING,
     },
     {
-      budgetBytes: () => renderCacheBudget(memoryLimitBytes({})),
+      budgetBytes: renderCacheBudget(memoryLimitBytes({})),
       observers: reloads.observers,
     },
   );

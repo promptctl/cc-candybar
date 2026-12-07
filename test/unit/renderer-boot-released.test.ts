@@ -2,35 +2,97 @@
 // boot carries every session's stored state as the host held it, and a copy
 // kept beside the stores built from it is never read again.
 
-import v8 from "node:v8";
-import vm from "node:vm";
-import { setImmediate as nextTask } from "node:timers/promises";
-import { bootOf, rendererOf } from "../helpers/main-renderer";
-import { parseSessionPicks } from "../../src/renderer-interface/stored-state";
+import {
+  answered,
+  bootOf,
+  contextOf,
+  handIn,
+  presentOf,
+  rendererOf,
+  snapshotOf,
+  worldStateOf,
+} from "../helpers/main-renderer";
+import { storedOf } from "../helpers/stored-state";
+import { survivorOf } from "../helpers/gc";
+import { textOf } from "../../src/render/frame";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
-import type { Renderer } from "../../src/renderer-interface/interface";
+import type { SessionHistory } from "../../src/renderer-interface/history-storage";
+import type {
+  Renderer,
+  RequestId,
+} from "../../src/renderer-interface/interface";
 
-v8.setFlagsFromString("--expose_gc");
-const gc = vm.runInNewContext("gc") as () => void;
+const SESSION = "s1" as SessionId;
 
-// Built in a frame of its own, so nothing on this test's stack holds the boot.
-function built(): { renderer: Renderer; boot: WeakRef<object> } {
-  const picks = parseSessionPicks({ "menus.example": "open" });
-  if (picks.kind === "failed") throw new Error(picks.reason);
-  const boot = bootOf({
-    sessions: { ["s1" as SessionId]: picks.value },
-    configs: {},
-    history: {},
-  });
-  return { renderer: rendererOf(boot), boot: new WeakRef(boot) };
+// Built in a frame of its own, so nothing on this test's stack holds the
+// boot: what survives a collection is what the renderer holds.
+function built(): {
+  readonly renderer: Renderer;
+  readonly boot: WeakRef<object>;
+  readonly stored: WeakRef<object>;
+  readonly history: WeakRef<SessionHistory>;
+} {
+  const history: SessionHistory = {
+    past: [[{ kind: "session", key: "theme", before: null, after: "dusk" }]],
+    future: [],
+  };
+  const boot = bootOf(
+    storedOf({
+      sessions: { [SESSION]: { "menus.example": "open" } },
+      history: { [SESSION]: history },
+    }),
+  );
+  return {
+    renderer: rendererOf(boot),
+    boot: new WeakRef(boot),
+    stored: new WeakRef(boot.stored),
+    history: new WeakRef(history),
+  };
 }
 
-test("a built renderer keeps no reference to the boot it was built from", async () => {
-  const { renderer, boot } = built();
-  // A WeakRef's target is held to the end of the job that made it.
-  await nextTask();
-  gc();
-  expect(boot.deref()).toBeUndefined();
-  // The renderer itself is still alive: what was let go is only the boot.
-  expect(renderer).toBeDefined();
+// The bar the renderer draws for `SESSION` from `text`.
+async function barOf(renderer: Renderer, text: string): Promise<string> {
+  const context = contextOf(SESSION);
+  answered(
+    await handIn(renderer, {
+      kind: "start",
+      viewers: {},
+      sessions: [],
+      configs: [],
+    }),
+  );
+  answered(
+    await handIn(renderer, {
+      kind: "context",
+      context,
+      worldState: worldStateOf(SESSION),
+    }),
+  );
+  answered(
+    await handIn(renderer, {
+      kind: "config",
+      origin: context.requested,
+      config: snapshotOf(text),
+    }),
+  );
+  const request = answered(
+    await handIn(renderer, { kind: "request", id: 1 as RequestId, context }),
+  );
+  return textOf(presentOf(request.effects).frame);
+}
+
+test("a built renderer keeps none of its boot but the stores built from it", async () => {
+  const { renderer, boot, stored, history } = built();
+  expect(await survivorOf(boot)).toBeUndefined();
+  expect(await survivorOf(stored)).toBeUndefined();
+  // The control: the history the boot carried is the renderer's own now, so
+  // the collection let go of the boot alone.
+  expect(await survivorOf(history)).toBeDefined();
+  // And the renderer, with its boot gone, still draws.
+  expect(
+    await barOf(
+      renderer,
+      '{ segments: { s: { template: "booted" } }, root: { h: ["s"] } }',
+    ),
+  ).toContain("booted");
 });

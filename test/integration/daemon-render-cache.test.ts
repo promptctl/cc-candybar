@@ -143,7 +143,7 @@ function makeCache(
     },
     {
       // Room for four entries over one compile: the fifth evicts the oldest.
-      budgetBytes: () => 4 * ENTRY_BYTES + COMPILE_BYTES,
+      budgetBytes: 4 * ENTRY_BYTES + COMPILE_BYTES,
       observers: observers ?? reloads.observers,
     },
   );
@@ -1499,7 +1499,7 @@ describe("RenderCache close", () => {
         sessionState: new SessionState(),
         source: SOURCES_NOTHING,
       },
-      { budgetBytes: () => 4 * ENTRY_BYTES + COMPILE_BYTES },
+      { budgetBytes: 4 * ENTRY_BYTES + COMPILE_BYTES },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1560,7 +1560,7 @@ describe("RenderCache frames and pins", () => {
         source,
       },
       // Room for four entries over one compile, and the view of one.
-      { budgetBytes: () => 4 * ENTRY_BYTES + COMPILE_BYTES + VIEW_BYTES },
+      { budgetBytes: 4 * ENTRY_BYTES + COMPILE_BYTES + VIEW_BYTES },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1690,7 +1690,7 @@ describe("RenderCache frames and pins", () => {
           },
         },
         {
-          budgetBytes: () => 4 * ENTRY_BYTES + COMPILE_BYTES + VIEW_BYTES,
+          budgetBytes: 4 * ENTRY_BYTES + COMPILE_BYTES + VIEW_BYTES,
           maxEntries: 1,
         },
       );
@@ -1795,7 +1795,7 @@ describe("RenderCache frames and pins", () => {
           return SOURCES_NOTHING(view);
         },
       },
-      { budgetBytes: () => 4 * ENTRY_BYTES + COMPILE_BYTES + VIEW_BYTES },
+      { budgetBytes: 4 * ENTRY_BYTES + COMPILE_BYTES + VIEW_BYTES },
     );
     const configs = configHost(cache, {
       locations: locations(host),

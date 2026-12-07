@@ -269,7 +269,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
         navigation: () => 0,
       }),
     },
-    { budgetBytes: () => 1024 * 1024 * 1024 },
+    { budgetBytes: 1024 * 1024 * 1024 },
   );
   served.serve(cache);
   const stopFollowing = followManagedStorage(cache, providers.managedStorage);

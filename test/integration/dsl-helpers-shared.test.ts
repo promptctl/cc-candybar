@@ -1,7 +1,6 @@
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import v8 from "node:v8";
-import vm from "node:vm";
+import { collectGarbage } from "../helpers/gc";
 import { loadChain } from "../helpers/discovered-load";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { registerDslConfig } from "../../src/dsl/render";
@@ -23,11 +22,9 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 // ordinary growth of the stdlib does not.
 const PER_CONFIG_BOUND_BYTES = 12 * 1024 * 1024;
 
-v8.setFlagsFromString("--expose_gc");
-const gc = vm.runInNewContext("gc") as () => void;
 function heapUsed(): number {
-  gc();
-  gc();
+  collectGarbage();
+  collectGarbage();
   return process.memoryUsage().heapUsed;
 }
 
