@@ -102,6 +102,11 @@ export interface LibraryGroup {
 export interface LibraryEntry {
   readonly group: string;
   readonly description?: string;
+  // [LAW:dataflow-not-control-flow] The variable a draw reads for why this
+  // member cannot be picked in the session it draws for: "" when it can. A
+  // member that cannot is still listed, with that reason in place of its
+  // description and no click, so a reader learns what it needs.
+  readonly unavailable?: string;
 }
 export interface DomainLibrary {
   readonly groups: readonly LibraryGroup[];

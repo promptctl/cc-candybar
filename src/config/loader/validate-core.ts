@@ -32,6 +32,9 @@ export interface ValidateCtx {
   // each with its issue under that tree: the loader reports each against the
   // file that wrote it.
   readonly inherited: Array<ConfigIssue & { readonly name: string }>;
+  // Keys the config still writes that nothing reads now, each with what to
+  // write instead: a ⚠ apiece, and the load goes on (`noteRetired`).
+  readonly retired: ConfigIssue[];
 }
 
 export type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -276,6 +279,22 @@ export function refuseRemoved(
     reject(ctx, `${path}.${key}`, `${path}.${key} was removed: ${pointer}`);
   }
   return new Set(present.map(([key]) => `${path}.${key}`));
+}
+
+// [LAW:single-enforcer] The one note of a retired key: a key a record still
+// admits, so a config written for an older build loads, but reads as nothing
+// or as its replacement, and says what to write instead.
+export function noteRetired(
+  ctx: ValidateCtx,
+  path: string,
+  field: string,
+  fix: string,
+): void {
+  ctx.retired.push({
+    path: `${path}.${field}`,
+    message: `${path}.${field} ${fix}`,
+    line: findKeyLine(ctx.source, [...path.split("."), field]),
+  });
 }
 
 // [LAW:decomposition] The field-assembly core: run each field spec against an

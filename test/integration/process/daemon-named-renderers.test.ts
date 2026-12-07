@@ -13,7 +13,8 @@ import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { rendererStatsOf } from "../../../src/daemon/foundations/stats-snapshot";
 import { WORKTREE_MODEL } from "../../fixtures/named-renderer-payload";
 import { click, findUrl, frameRequest, hookData, observePane, renderBody, renderRequest, urlWriting, urlsOfAnsi } from "../../helpers/daemon-e2e";
-import { saidOf, sendClick } from "../../../scripts/lib/daemon/requests";
+import { saidOf } from "../../../scripts/lib/daemon/requests";
+import { clickAnswer } from "../../helpers/daemon-e2e";
 import {
   VERB_APPLY_LAYOUT_OP,
   VERB_REDO,
@@ -109,7 +110,7 @@ test("two named renderer processes draw separately and share config, transcript 
     fs.writeFileSync(
       config,
       `{
-      globals: { experimentalStatusline: true, padding: 1 },
+      globals: { renderer: "juiced", padding: 1 },
       actions: { wider: { persist: "padding", min: 0, max: 4, by: 1, layer: "user" } },
       variables: {
         modelName: { kind: "input", path: "model.display_name" },
@@ -526,7 +527,7 @@ test("a conflicting save keeps the named renderer's draft undo and redo until ca
   expect(JSON5.parse(winner)).toMatchObject({
     root: { h: ["source", "right"] },
   });
-  const refused = saidOf(await sendClick(daemon.sockPath, secondSave));
+  const refused = saidOf(await clickAnswer(daemon.sockPath, secondSave));
   expect(bytes()).toBe(winner);
   expect(refused).toMatch(
     /\broot\.h\b.*changed (while editing|since it was read)/,
@@ -664,7 +665,7 @@ test("a delivered pane frame settles in the subprocess that drew it", async () =
   fs.writeFileSync(
     config,
     JSON.stringify({
-      globals: { experimentalPane: true },
+      globals: { renderer: "tmux" },
       segments: { sample: { template: text } },
       root: { h: ["sample"] },
     }),
@@ -709,7 +710,7 @@ test("the named renderer receives its pane control and earlier statusline run", 
   fs.writeFileSync(
     config,
     JSON.stringify({
-      globals: { experimentalPane: true },
+      globals: { renderer: "tmux" },
       variables: {
         shown: { kind: "input", path: "model.id", type: "string" },
       },

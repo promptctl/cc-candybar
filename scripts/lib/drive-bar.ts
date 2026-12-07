@@ -148,9 +148,10 @@ export type StartBarDaemon = (
 // per run, and it dies with the tool.
 const outsideThePool: AcquireSlot = async () => ({ release: () => {} });
 
-// The command-line tools give a live daemon twelve seconds to answer and then
-// report where the boot stopped. Each invocation owns its own deadline.
-const TOOL_BOOT_TIMEOUT_MS = 12_000;
+// The command-line tools give a live daemon twelve seconds to boot, and each
+// render or click twelve seconds to be answered, asks again included, and
+// then report where it stopped. Each invocation owns its own deadline.
+const TOOL_TIMEOUT_MS = 12_000;
 
 /** A real daemon that dies with this process: the one a hand-run tool draws on. */
 export const realBarDaemon: StartBarDaemon = async ({ env }) => {
@@ -161,7 +162,7 @@ export const realBarDaemon: StartBarDaemon = async ({ env }) => {
       NODE_OPTIONS: withStamp(env.NODE_OPTIONS),
     },
     outsideThePool,
-    AbortSignal.timeout(TOOL_BOOT_TIMEOUT_MS),
+    AbortSignal.timeout(TOOL_TIMEOUT_MS),
   );
   return {
     target: daemon.sockPath,
@@ -286,6 +287,7 @@ export async function startBar(
         },
         REPLY_BUDGET_MS,
         (reached, what) => until(reached, what, REPLY_BUDGET_MS),
+        AbortSignal.timeout(TOOL_TIMEOUT_MS),
       );
       last = frame;
       return frame;
@@ -327,7 +329,11 @@ export async function startBar(
           rendered: await render(),
         };
       }
-      const answer = await sendClick(daemon.target, hit.url, REPLY_BUDGET_MS);
+      const answer = await sendClick(
+        daemon.target,
+        hit.url,
+        AbortSignal.timeout(TOOL_TIMEOUT_MS),
+      );
       return {
         refused: answer.ok ? null : saidOf(answer),
         rendered: await render(),

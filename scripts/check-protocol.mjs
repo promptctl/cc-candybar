@@ -57,6 +57,7 @@ const markers = inFile(reads.markers);
 // --- the mirrored set -----------------------------------------------------
 
 const TS_PROTOCOL = "src/daemon/foundations/protocol.ts";
+const TS_ATTACH_LAUNCHER = "src/attach-launcher.ts";
 const TS_CLIENT_HINTS = "src/client-hints.ts";
 const TS_CLI_FLAGS = "src/cli-flags.ts";
 const TS_TMUX_HINT = "src/tmux-hint.ts";
@@ -81,6 +82,7 @@ const TS_FRAME_FOLLOW = "src/daemon/frame-follow.ts";
 // cc-extra's statusline push, vendored (scripts/vendor-cc-extra.mjs): lane B's
 // subscriber, the third runtime speaking the wire contract.
 const JS_PUSH = "vendor/cc-extra/src/statusline-push.js";
+const JS_LAUNCHER = "vendor/cc-extra/src/bun-attach.js";
 const TS_ENTRY = "src/index.ts";
 const TS_DEBUG_TYPES = "src/daemon/foundations/debug-types.ts";
 const RS_FOLLOW = "rust-client/src/follow.rs";
@@ -563,6 +565,27 @@ const CHECKS = [
       /"([A-Z_]+)"/g,
     ),
   },
+  // The variable the attach launcher sets inside the Claude Code it attaches.
+  // Spelled differently in the launcher or the native client, a session
+  // started with the attach command would read as a stock one.
+  {
+    label: "attached pid env var",
+    ts: memberSet(
+      TS_ATTACH_LAUNCHER,
+      /export const ATTACHED_PID_VARIABLE = "[A-Z_]+";/,
+      /"([A-Z_]+)"/g,
+    ),
+    rust: memberSet(
+      RS_MAIN,
+      /const ATTACHED_PID_VARIABLE: &str = "[A-Z_]+";/,
+      /"([A-Z_]+)"/g,
+    ),
+    launcher: memberSet(
+      JS_LAUNCHER,
+      /^const ATTACHED_PID_VARIABLE = '[A-Z_]+';/m,
+      /'([A-Z_]+)'/g,
+    ),
+  },
   // Which env vars name the session's terminal. Same drift hazard: a variable
   // one runtime stops reporting would not fail — the session's terminal would
   // go unnamed under whichever client rendered last.
@@ -767,29 +790,36 @@ const CHECKS = [
 
 // --- runner ----------------------------------------------------------------
 
-const MIRRORS = { rust: "Rust", push: "statusline push", swift: "Swift URL handler" };
+const MIRRORS = {
+  rust: "Rust",
+  push: "statusline push",
+  launcher: "attach launcher",
+  swift: "Swift URL handler",
+};
 const failures = [];
 for (const row of CHECKS) {
-  const key = Object.keys(MIRRORS).find((k) => k in row);
+  // [LAW:dataflow-not-control-flow] Every mirror a row names is compared with
+  // its TS value, so a constant spelled in three runtimes is one row.
+  const keys = Object.keys(MIRRORS).filter((k) => k in row);
   // [LAW:no-silent-failure] A row naming no mirror is a mistake in this file,
-  // said by its label, not a TypeError from calling what it lacks.
-  if (key === undefined) {
+  // said by its label, not a row that checks nothing.
+  if (keys.length === 0) {
     throw new Error(
       `check-protocol: row "${row.label}" names no mirror (one of ${Object.keys(MIRRORS).join(", ")})`,
     );
   }
-  const [mirrorName, mirror] = [MIRRORS[key], row[key]];
   const tsValue = row.ts();
-  const mirrorValue = mirror();
-  if (tsValue === null || mirrorValue === null) {
-    const missing = [tsValue === null && "TS", mirrorValue === null && mirrorName]
-      .filter(Boolean)
-      .join(" and ");
-    failures.push(`${row.label}: anchor not found in ${missing} source`);
-    continue;
-  }
-  if (tsValue !== mirrorValue) {
-    failures.push(`${row.label}: TS=${tsValue} vs ${mirrorName}=${mirrorValue}`);
+  for (const key of keys) {
+    const mirrorName = MIRRORS[key];
+    const mirrorValue = row[key]();
+    if (tsValue === null || mirrorValue === null) {
+      const missing = [tsValue === null && "TS", mirrorValue === null && mirrorName]
+        .filter(Boolean)
+        .join(" and ");
+      failures.push(`${row.label}: anchor not found in ${missing} source`);
+    } else if (tsValue !== mirrorValue) {
+      failures.push(`${row.label}: TS=${tsValue} vs ${mirrorName}=${mirrorValue}`);
+    }
   }
 }
 
@@ -801,5 +831,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `check-protocol: ${CHECKS.length} mirrored constants verified (TS, Rust, the statusline push and the Swift URL handler agree).`,
+  `check-protocol: ${CHECKS.length} mirrored constants verified (TS agrees with ${Object.values(MIRRORS).join(", ")}).`,
 );

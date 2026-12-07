@@ -3,7 +3,7 @@ import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
-import { LANES } from "../../src/config/lanes";
+import { RENDERER_NAMES } from "../../src/config/lanes";
 import {
   clickUrl,
   hearRender,
@@ -22,24 +22,19 @@ const CONFIG = parseAndValidate(
 );
 
 test.each([true, false])(
-  "display controls record settings without sending commands (live=%s)",
+  "choosing a renderer records the setting without sending commands (live=%s)",
   async (live) => {
     const state = new SessionState();
     if (live) hearRender(state, heardRequest(SID));
     else recordRender(state, SID);
     const ctx = testVerbContext(state, undefined, CONFIG);
-    const switches = Object.values(LANES).map((lane) => lane.switch);
-    await clickUrl(
-      effectsUrl(
-        switches.map(({ setting, on }) => ({
-          verb: VERB_SET_STATE,
-          args: [SID, setting, String(on)],
-        })),
-      ),
-      ctx,
-    );
-    for (const { setting, on } of switches)
-      expect(state.get(SID, setting)).toBe(String(on));
+    for (const renderer of RENDERER_NAMES) {
+      await clickUrl(
+        effectsUrl([{ verb: VERB_SET_STATE, args: [SID, "renderer", renderer] }]),
+        ctx,
+      );
+      expect(state.get(SID, "renderer")).toBe(renderer);
+    }
     expect(ctx.effects).toEqual([]);
   },
 );

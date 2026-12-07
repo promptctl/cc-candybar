@@ -33,6 +33,14 @@ export function attachPreloadOf(bundle: string): string {
 // The variable that carries the preload into a Bun-compiled Claude Code.
 export const PRELOAD_VARIABLE = "BUN_OPTIONS";
 
+// The variable the attach launcher sets, from inside the Claude Code it
+// attaches and before releasing it, to that process's own pid (cc-extra's
+// ATTACHED_PID_VARIABLE, vendor/cc-extra/src/bun-attach.js). Claude Code's
+// statusline command inherits it, so the session's reported environment says
+// its Claude Code runs attached. A stock Claude Code started from inside the
+// session inherits it too, so it counts only beside the parent pid it names.
+export const ATTACHED_PID_VARIABLE = "CC_EXTRA_ATTACHED_PID";
+
 // `command` started under the launcher with `preload`: BUN_OPTIONS set to
 // `--preload <preload>` on it — `BUN_OPTIONS='--preload <preload>' claude`.
 // Bun splits BUN_OPTIONS on whitespace and reads a backslash as taking the

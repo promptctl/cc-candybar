@@ -103,8 +103,7 @@ export class WindowFollowers {
   ) {
     // [LAW:nothing-unseen] A session's window issue is logged as it changes.
     this.stopLogging = reaction(
-      () =>
-        new Map([...this.desired.keys()].map((s) => [s, this.issue(s) ?? ""])),
+      () => new Map([...this.desired.keys()].map((s) => [s, this.issue(s)])),
       (next, prior) => {
         for (const session of new Set([...prior.keys(), ...next.keys()])) {
           const reason = next.get(session) ?? "";
@@ -121,15 +120,15 @@ export class WindowFollowers {
 
   // [LAW:one-source-of-truth] A session's window issue is derived from its
   // demand, the host's loss of its server and what its follower last said,
-  // so only its own cause's resolution clears it.
-  issue(session: SessionId): string | undefined {
+  // so only its own cause's resolution clears it. "" is none.
+  issue(session: SessionId): string {
     const want = this.desired.get(session);
-    if (want === undefined) return undefined;
+    if (want === undefined) return "";
     if (want.kind === "refuse") return want.reason;
     const lost = this.servers.loss(want.pane.socket);
     if (lost !== undefined)
       return `The host cannot observe this tmux server: ${lost}`;
-    return this.said.get(session) || undefined;
+    return this.said.get(session) ?? "";
   }
 
   private report(session: SessionId, reason: string) {
@@ -295,10 +294,16 @@ export class WindowFollowers {
         heard(String(e));
         return;
       }
+      // [LAW:dataflow-not-control-flow] A window that follows again has no
+      // issue: the reason it gave before it recovered is no longer true.
       if (status.kind === "following") follower.found = true;
-      else heard(status.reason);
+      heard(status.kind === "following" ? "" : status.reason);
     });
-    const stderr = lineSplitter(heard);
+    // What the follower writes to stderr is its reason only when it says
+    // something: a blank line does not clear the reason it gave.
+    const stderr = lineSplitter((line) => {
+      if (line.trim() !== "") heard(line);
+    });
     const termination = new AbortController();
     let cancelDeadline: (() => void) | undefined;
     const channel = this.launcher.launchChannel({

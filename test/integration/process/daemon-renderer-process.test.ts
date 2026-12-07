@@ -530,7 +530,7 @@ describe("the daemon's renderer process", () => {
     fs.writeFileSync(
       config,
       `{
-      globals: { experimentalPane: true },
+      globals: { renderer: "tmux" },
       segments: {
         body: { template: 'DISCLOSURE-BODY' },
         external: { template: '{{ link "${external}" "external" }}' },
@@ -613,7 +613,7 @@ describe("the daemon's renderer process", () => {
     fs.writeFileSync(
       config,
       JSON.stringify({
-        globals: { experimentalPane: true },
+        globals: { renderer: "tmux" },
         variables: {
           shown: { kind: "input", path: "model.display_name", type: "string" },
         },

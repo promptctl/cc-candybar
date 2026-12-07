@@ -1,8 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  DEFAULT_WINDOW_PLACEMENT,
-  type DeclaredLanes,
-} from "../config/lanes.js";
+import type { DeclaredLane } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
 import {
@@ -35,6 +32,16 @@ import {
   type PaneFacts,
   type TmuxServerView,
 } from "./pane-visibility.js";
+
+// [LAW:types-are-the-program] Whether a session's renderer is the tmux pane,
+// another one, or unknown while the session has no view to say.
+type PaneChoice = "pane" | "other" | "no-view";
+const paneChoice = (declared: DeclaredLane | undefined): PaneChoice =>
+  declared === undefined
+    ? "no-view"
+    : declared.lane === "pane"
+      ? "pane"
+      : "other";
 
 interface Dependencies {
   paneOf(sid: SessionId): SessionPane;
@@ -87,7 +94,7 @@ interface Physical {
 export class DeclaredSurfaces {
   private readonly sources = new Map<string, Physical>();
   private readonly views = new Map<string, TmuxServerView>();
-  private lanes: Readonly<Record<SessionId, DeclaredLanes>> = {};
+  private lanes: Readonly<Record<SessionId, DeclaredLane>> = {};
   private closed = false;
   constructor(private readonly deps: Dependencies) {}
 
@@ -137,7 +144,7 @@ export class DeclaredSurfaces {
       !state ||
       !this.current(source) ||
       state.session !== session ||
-      !this.lanes[session]?.pane ||
+      paneChoice(this.lanes[session]) !== "pane" ||
       state.busy ||
       !("allowOpen" in state.slot)
     )
@@ -159,7 +166,7 @@ export class DeclaredSurfaces {
             !this.closed &&
             this.sources.get(paneKey(source)) === state &&
             state.session === session &&
-            this.lanes[session]?.pane &&
+            paneChoice(this.lanes[session]) === "pane" &&
             "allowOpen" in state.slot &&
             state.slot.allowOpen === retry
           ) {
@@ -177,13 +184,13 @@ export class DeclaredSurfaces {
     );
   }
 
-  declare(lanes: Readonly<Record<SessionId, DeclaredLanes>>): void {
+  declare(lanes: Readonly<Record<SessionId, DeclaredLane>>): void {
     const prior = this.lanes;
     this.lanes = lanes;
     for (const s of this.sources.values()) {
       if (
         s.session &&
-        prior[s.session]?.pane !== lanes[s.session]?.pane &&
+        paneChoice(prior[s.session]) !== paneChoice(lanes[s.session]) &&
         "allowOpen" in s.slot
       )
         s.slot.allowOpen = true;
@@ -193,10 +200,10 @@ export class DeclaredSurfaces {
   }
   reported(): void {
     const windows = new Map<SessionId, WindowDemand>();
-    for (const [sid, settings] of Object.entries(this.lanes) as Array<
-      [SessionId, DeclaredLanes]
+    for (const [sid, declared] of Object.entries(this.lanes) as Array<
+      [SessionId, DeclaredLane]
     >) {
-      if (!settings.window) continue;
+      if (declared.lane !== "window") continue;
       const reported = this.deps.paneOf(sid);
       const target: SessionPane =
         reported.kind === "pane" &&
@@ -210,7 +217,7 @@ export class DeclaredSurfaces {
       if (!owner || owner === sid)
         windows.set(sid, {
           target,
-          placement: settings.windowPlacement ?? DEFAULT_WINDOW_PLACEMENT,
+          placement: declared.windowPlacement,
         });
     }
     this.deps.windows(windows);
@@ -431,8 +438,8 @@ export class DeclaredSurfaces {
   private reconcile(s: Physical): void {
     if (this.closed || this.sources.get(paneKey(s.source)) !== s) return;
     const view = this.current(s.source);
-    const enabled = s.session ? this.lanes[s.session]?.pane : undefined;
-    const off = s.lost || enabled === false;
+    const choice = s.session ? paneChoice(this.lanes[s.session]) : "no-view";
+    const off = s.lost || choice === "other";
     const slot = s.slot;
     if (off) {
       if (slot.kind === "managed" && [...s.clients].some((c) => c.assignment))
@@ -464,7 +471,7 @@ export class DeclaredSurfaces {
           continue;
         }
         if (
-          (enabled || slot.phase === "subscribed") &&
+          (choice === "pane" || slot.phase === "subscribed") &&
           (fact || c.assignment)
         ) {
           slot.phase = "subscribed";
@@ -472,20 +479,19 @@ export class DeclaredSurfaces {
         }
       }
     }
-    if (
-      s.busy ||
-      !view ||
-      (!s.clients.size && enabled === undefined && !s.lost)
-    )
+    if (s.busy || !view || (!s.clients.size && choice === "no-view" && !s.lost))
       return;
     const inspect = slot.kind === "discover";
     const retire = off && slot.kind === "managed" && slot.phase !== "retiring";
     const migrate =
       slot.kind === "legacy" &&
       slot.pane.grant === "connected" &&
-      (s.lost || enabled !== undefined);
+      (s.lost || choice !== "no-view");
     const open =
-      !off && enabled && slot.kind === "missing" && slot.allowOpen === true;
+      !off &&
+      choice === "pane" &&
+      slot.kind === "missing" &&
+      slot.allowOpen === true;
     if (!inspect && !retire && !open && !migrate) {
       if (slot.kind === "missing" && s.clients.size)
         this.refuseAll(s, "no matching managed pane on this server");
@@ -543,14 +549,18 @@ export class DeclaredSurfaces {
             });
             s.slot = { kind: "discover", allowOpen: true };
           } else if (retire) {
-            if (!s.lost && s.session && this.lanes[s.session]?.pane !== false)
+            if (
+              !s.lost &&
+              s.session &&
+              paneChoice(this.lanes[s.session]) !== "other"
+            )
               return;
             await this.deps.edge.retire(s.source, this.deps.host, slot.pane);
             s.slot = { kind: "missing", allowOpen: true };
           } else if (
             open &&
             s.session &&
-            this.lanes[s.session]?.pane &&
+            paneChoice(this.lanes[s.session]) === "pane" &&
             !s.lost
           ) {
             slot.allowOpen = false;

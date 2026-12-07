@@ -4,6 +4,7 @@ import { ownValue } from "../utils/plain";
 import type {
   BuiltinFacts,
   DaemonFacts,
+  DisplayFacts,
   RunFact,
   WorldState,
   SourceValue,
@@ -65,7 +66,7 @@ export function assembleFacts(
   readings: Readings,
   daemon: DaemonFacts,
   at: Instant,
-  windowIssue?: string,
+  displays: DisplayFacts,
 ): WorldState {
   const { lanes } = readings;
   const stamp = <T>(held: Fact<T> | undefined, reading: Reading<T>): Fact<T> =>
@@ -133,7 +134,7 @@ export function assembleFacts(
     runs,
     env,
     daemon,
-    ...(windowIssue === undefined ? {} : { windowIssue }),
+    displays,
     stampFailure: null,
     unknownReads,
   };
@@ -150,7 +151,7 @@ export function assembleFacts(
     sameFacts(sources, prior.sources) &&
     sameFacts(runs, prior.runs) &&
     sameFacts(env, prior.env) &&
-    prior.windowIssue === windowIssue &&
+    compareStructural(prior.displays, displays) &&
     prior.stampFailure === null &&
     compareStructural(
       { daemon, unknownReads },
@@ -177,17 +178,17 @@ export function failedStamp(
   prior: WorldState,
   reason: string,
   daemon: DaemonFacts,
-  windowIssue?: string,
+  displays: DisplayFacts,
 ): WorldState {
   if (
-    prior.windowIssue === windowIssue &&
+    compareStructural(prior.displays, displays) &&
     prior.stampFailure === reason &&
     compareStructural(daemon, prior.daemon)
   )
     return prior;
   return {
     ...prior,
-    windowIssue,
+    displays,
     daemon,
     seq: prior.seq + 1,
     stampFailure: reason,

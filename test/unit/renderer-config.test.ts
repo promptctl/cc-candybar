@@ -345,7 +345,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
     diagnostics: [bootDiagnostic],
   });
   const config = JSON.stringify({
-    globals: { experimentalPane: true },
+    globals: { renderer: "tmux" },
     actions: {
       pal: { persist: "palette", from: "themes" },
       remember: { set: "remembered", to: "remembered by click" },
@@ -388,7 +388,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
     expect.stringContaining("cause=open state=built"),
   ]);
   expect(started.subscriptions.configs).toEqual([origin]);
-  expect(started.subscriptions.lanes[session]?.pane).toBe(true);
+  expect(started.subscriptions.lanes[session]).toEqual({ lane: "pane" });
   expect(started.stored).toContainEqual({
     kind: "put",
     store: "settings-history",

@@ -9,15 +9,18 @@ import {
   settingsByPlace,
   type TabLine,
 } from "./config/menu-places";
-import { LANES, LANE_NAMES, type Lane } from "./config/lanes";
+import {
+  LANE_NAMES,
+  RENDERERS,
+  RENDERER_NAMES,
+  RENDERER_SETTING,
+  rendererOf,
+  type Renderer,
+} from "./config/lanes";
 import { SETTINGS } from "./config/setting-projections";
 
-// Where the pushed displays' switches are.
-const LANE_PLACES = [
-  ...new Set(
-    Object.values(LANES).map((l) => settingMenuPath(l.switch.setting)),
-  ),
-].join(" or ");
+// [LAW:one-source-of-truth] Where the renderer is chosen, as the menu draws it.
+const RENDERER_PLACE = `${settingMenuPath(RENDERER_SETTING)} › ${SETTINGS[RENDERER_SETTING].label}`;
 
 // The labels of the tabs one line of the menu leads, in order.
 const tabsOn = (line: TabLine): string =>
@@ -54,24 +57,18 @@ export const EDIT_MODE_HELP = [
   "↺ resets layout",
 ] as const;
 
-// What each animation lane is and what turning its toggle on does — the
-// `(?)` beside each lane's toggle in the settings menu, and `--help`'s
-// "Animation lanes". Each lane draws the bar faster than Claude Code reruns
-// its statusline (once a second at best), from frames the daemon pushes.
-export const LANE_HELP: Readonly<Record<Lane, readonly string[]>> = {
-  statusline: [
-    "animates the statusline itself, through the attach launcher shipped with cc-candybar",
-    "launch Claude Code with the command printed by cc-candybar --help",
-  ],
-  pane: [
-    "animates the bar in a tmux pane under this session's",
-    "on: opens that pane · off: closes it",
-  ],
-  window: [
-    "animates the bar in a window that follows this session's terminal",
-    "on: a window following this session draws the bar · off: it stops",
-  ],
-};
+// The four ways the bar is drawn and what the one that animates Claude Code's
+// own statusline needs — the `(?)` beside the renderer in the settings menu,
+// and `--help`'s "Renderers". Every choice but the native statusline draws the
+// bar faster than Claude Code reruns its statusline (once a second at best),
+// from frames the daemon pushes.
+const rendererLine = (name: Renderer): string =>
+  `${RENDERERS[name].label}: ${RENDERERS[name].about}`;
+const ATTACH_LINE = `for ${RENDERERS.juiced.label}, start Claude Code with the attach command (cc-candybar --help prints it)`;
+export const RENDERER_HELP: readonly string[] = [
+  ...RENDERER_NAMES.map(rendererLine),
+  ATTACH_LINE,
+];
 
 export const HELP_TEXT = `
 cc-candybar - Beautiful powerline statusline for Claude Code
@@ -119,8 +116,14 @@ ${settingsByPlace()
   Anywhere the bar shows ${HELP_GLYPH_CLOSED}, clicking it reveals these same instructions
   in place. In edit mode: ${EDIT_MODE_HELP.join(", ")}.
 
-Animation lanes (each switched in the settings menu's ${LANE_PLACES}):
-${LANE_NAMES.map((lane) => `  ${LANES[lane].label}\n${LANE_HELP[lane].map((line) => `    ${line}`).join("\n")}`).join("\n")}
+Renderers (one is chosen in the settings menu's ${RENDERER_PLACE}, or by
+globals.${RENDERER_SETTING} in a config file):
+${RENDERER_NAMES.map((name) => `  ${name.padEnd(8)}${rendererLine(name)}`).join("\n")}
+  ${ATTACH_LINE}, printed below.
+  A choice the session cannot use yet is listed with what it needs:
+${RENDERER_NAMES.filter((name) => RENDERERS[name].needs !== "")
+  .map((name) => `    ${RENDERERS[name].label} needs ${RENDERERS[name].needs}`)
+  .join("\n")}
 
 Subcommands:
   install [--force]        One-shot setup: stages the runtime (native render
@@ -170,9 +173,10 @@ Subcommands:
                            a line) and sends it as the session's data
                            (config flags ride with it). LANE is one of
                            ${LANE_NAMES.join(", ")}:
-                           the experimental lane this stream serves,
-                           which streams only while its toggle in the settings
-                           menu's ${LANE_PLACES} is on.
+                           the lane this stream serves, which streams only
+                           while the session's renderer is the one that
+                           draws through it (${LANE_NAMES.map((lane) => rendererOf(lane)).join(", ")}),
+                           chosen in the settings menu's ${RENDERER_PLACE}.
   bar-pane PANE SERVER INSTANCE
                            Draw the bar of the Claude Code session in tmux
                            pane PANE (e.g. %3), whose tmux server has pid
@@ -180,9 +184,9 @@ Subcommands:
                            while this pane is shown. INSTANCE is the managed
                            instance id the host starts it with. The bar is
                            drawn at PANE's width, so split PANE with -v for a
-                           pane under it that fits. Experimental:
-                           runs while ${LANES.pane.label} is on in the settings
-                           menu's ${settingMenuPath(LANES.pane.switch.setting)}.
+                           pane under it that fits. Runs while the
+                           session's renderer is ${RENDERERS.tmux.label}, chosen
+                           in the settings menu's ${RENDERER_PLACE}.
 
 Config tooling:
   schema                   Print the JSON Schema for the config file shape

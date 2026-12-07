@@ -182,6 +182,21 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // `slash` click types into, so IN_TMUX below is the gate for one.
   "tmux.pane": { kind: "input", path: "tmux.pane", default: "" },
 
+  // What can draw this session's bar: whether the attach launcher follows its
+  // statusline, by the session's hints, and why its window cannot draw it, ""
+  // while it can or none is asked for (WorldState.displays).
+  "displays.attached": {
+    kind: "input",
+    path: "displays.attached",
+    type: "boolean",
+    default: false,
+  },
+  "displays.windowIssue": {
+    kind: "input",
+    path: "displays.windowIssue",
+    default: "",
+  },
+
   // Claude Code's auto-compact window as its `/autocompact` last wrote it
   // (src/segments/autocompact.ts, autoCompactControls): `window` in tokens,
   // 0 under `auto`, -1 (default) ⇒ not read; `applied` is that window capped

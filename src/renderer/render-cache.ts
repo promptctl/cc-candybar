@@ -28,7 +28,7 @@ import {
   type ConfigSnapshot,
   type RepoQuestion,
 } from "../config/config-snapshot.js";
-import type { Drawing, LaneSwitches } from "../config/lanes.js";
+import type { Drawing, Renderer } from "../config/lanes.js";
 import { laneDefaultsAfterReset } from "./lane-handoff.js";
 import { PresentedFrames, type FrameCandidate } from "./presented-frames.js";
 import type { EffectId } from "../renderer-interface/interface.js";
@@ -298,7 +298,7 @@ export interface DslRenderState {
   readonly configPath: string | null;
   // The roles of the chain a click can write — what the save offers.
   readonly writable: readonly LayerRole[];
-  readonly remainingLanes: ReadonlyMap<string, LaneSwitches>;
+  readonly rendererAfterReset: ReadonlyMap<string, Renderer>;
   // The plugin definitions this load merged, and those it dropped.
   readonly plugins: LoadedPlugins;
   // [LAW:no-ambient-temporal-coupling] Each plugin source the config
@@ -815,7 +815,7 @@ function buildRenderState(load: ResolvedLoad, deps: StateDeps): Attempt {
       fileHeldSettings: fileHeldSettings(userRaw),
       configPath: files.user,
       writable: files.writable,
-      remainingLanes: laneDefaultsAfterReset(
+      rendererAfterReset: laneDefaultsAfterReset(
         config,
         loaded.base,
         projectRaw ?? {},

@@ -20,7 +20,7 @@ The code declares 23 leaf verbs and `dispatch` (`src/click/wire.ts`). A verb's h
 
 ## Effects outside a verb's handler
 
-- **Lane switches.** A click that changes a lane switch changes what the renderer declares, and the host reconciles tmux bar panes from that declaration (`src/daemon/declared-bar-panes.ts`), opening or closing the pane through `src/daemon/lane-setup.ts`. A failed setup is retried, and logged.
+- **The renderer.** A click that chooses a renderer changes the lane the renderer process declares, and the host reconciles tmux bar panes from that declaration (`src/daemon/declared-bar-panes.ts`), opening or closing the pane through `src/daemon/lane-setup.ts`. A failed setup is retried, and logged.
 - **Idle close.** A menu's idle timer closes the menus through the same journaled write the ✕ makes (`closeIdleMenus`), so savepoints and back treat it like a click, with no click involved.
 - **Closing view.** Every session write clears the disclosures nested inside a closed one in the same transaction (`src/renderer/closing-view.ts`).
 - **Click errors.** A failed click and each act it asked for hold their errors in the clicking session's state; the request boundary marks them carried once an answer went out.

@@ -142,7 +142,7 @@ describe("the handoff line", () => {
   test("is followed by an indicator in the list's worst level", () => {
     const handoff = {
       severity: HANDOFF_SEVERITY,
-      lines: [[diagnosticSpan("[⟲ claude]", null)]],
+      lines: [[diagnosticSpan("[⟲ statusline]", null)]],
     } as const;
     const rows = handoffRows(handoff, list(["an error"], [offer], []), SID, {
       width: 80,

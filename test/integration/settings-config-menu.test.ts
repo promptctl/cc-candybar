@@ -1,3 +1,4 @@
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 // [LAW:verifiable-goals] Acceptance for the settings menu's config controls —
 // ONE control per setting (candybar-settings-ui-aok.3), every one of them a
 // session pick that stays a DRAFT until it is saved (brandon-save-undo-bwi.hpi)
@@ -36,6 +37,7 @@ import { listResolvablePaletteNames } from "../../src/themes/policy";
 import {
   effectiveInputs,
   renderOptionsOf,
+  type PayloadDisplays,
 } from "../../src/renderer/render-payload";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
 import { type VerbContext } from "../../src/renderer/verbs";
@@ -56,15 +58,15 @@ import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-vali
 import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { instantOf, type Instant } from "../../src/utils/instant";
 import {
-  LANES,
-  TOGGLED_LANES,
+  RENDERERS,
+  RENDERER_NAMES,
   MOVING_FPS,
+  type Renderer,
   UNFOLLOWED_FEEDS,
   type Drawing,
-  type Lane,
   type LaneFeeds,
 } from "../../src/config/lanes";
-import { LANE_HELP } from "../../src/help-text";
+import { RENDERER_HELP } from "../../src/help-text";
 import { settingMenuPath } from "../../src/config/menu-places";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { layerFlags } from "../../src/config/layer-role";
@@ -114,6 +116,9 @@ function rig(
   // The tmux pane the session's client reports it runs in, "" outside tmux —
   // the `tmux.pane` input every render's payload carries.
   tmuxPane: string;
+  // What the host observes of the session's displays — the `displays`
+  // every render's payload carries.
+  displays: PayloadDisplays;
 } {
   const sessionState = new SessionState();
   durable?.write(source);
@@ -142,6 +147,7 @@ function rig(
   };
   let entry = load(source);
   let tmuxPane = "";
+  let displays: PayloadDisplays = { ...NO_DISPLAY_ISSUES, attached: false };
   const logs: string[] = [];
   const reloads: { text: string; picks: Record<string, string | null> }[] = [];
   const ctx: VerbContext = verbContextWith(
@@ -173,6 +179,12 @@ function rig(
     },
     get tmuxPane() {
       return tmuxPane;
+    },
+    get displays() {
+      return displays;
+    },
+    set displays(facts: PayloadDisplays) {
+      displays = facts;
     },
     set tmuxPane(pane: string) {
       tmuxPane = pane;
@@ -228,6 +240,7 @@ function rig(
           },
           feeds,
           tmux: { pane: tmuxPane },
+          displays,
           // What the daemon sets beside the payload (draw-bar.ts).
           drawing,
         },
@@ -1060,16 +1073,11 @@ describe("the drift marker", () => {
     }
   });
 
-  // brandon-menus-sjhy.5zy: a control inside a submenu still marks its tab,
-  // with the submenu closed.
-  test("a lane toggle's draft marks ⚙ config while 📺 renderer is closed", async () => {
+  test("a renderer draft marks 🎨 look", async () => {
     const r = await open(TWO_SEGMENT_ROOT);
     try {
-      r.sessionState.set(SID, "experimentalPane", "true");
-      expect(markedTabs(r)).toEqual(["config"]);
-      await showTab(r, "config");
-      expect(textOf(r.render())).toContain("📺 renderer");
-      expect(textOf(r.render())).not.toContain("tmux pane (C)");
+      r.sessionState.set(SID, "renderer", "tmux");
+      expect(markedTabs(r)).toEqual(["look"]);
     } finally {
       r.dispose();
     }
@@ -1797,108 +1805,190 @@ describe("the themeDefault action", () => {
   });
 });
 
-// brandon-menus-sjhy.amf — Brandon: "Each toggle should explain what it does.
-// Each toggle also needs to do all of the work needed to turn its lane on, not
-// just part of it."
-describe("the animation lanes' toggles", () => {
-  // The settings menu open on ⚙ config with 📺 renderer open.
-  const openToggles = async () => {
+// 🎨 look's renderer: one setting, four ways to draw the bar.
+describe("the renderer", () => {
+  // The settings menu open on 🎨 look with the renderer's list open.
+  const openRenderer = async (
+    facts: { tmuxPane?: string; displays?: PayloadDisplays } = {},
+  ) => {
     const r = rig(TWO_SEGMENT_ROOT);
+    r.tmuxPane = facts.tmuxPane ?? "";
+    r.displays = facts.displays ?? { ...NO_DISPLAY_ISSUES, attached: false };
     await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
-    await showTab(r, "config");
-    const url = urlsOf(r.render()).find((u) =>
-      effectsOf(u).some((e) => landsAt(r.config, e, PICKERS_KEY, "renderer")),
+    await showTab(r, "look");
+    const opener = linksOf(r.render()).find((l) =>
+      l.text.includes("📺 renderer"),
     );
-    if (url === undefined) throw new Error("no link opens 📺 renderer");
-    await r.click(url);
+    if (opener === undefined) throw new Error("no link opens 📺 renderer");
+    await r.click(opener.url);
     return { r };
   };
 
-  // What the lane runs follows the switch the session renders by, whatever
-  // moved it (test/integration/lane-setup.test.ts, "LaneSetups"), so the toggle is its
-  // setting's write and nothing else.
-  test.each(TOGGLED_LANES)(
-    "%s: the toggle's click is its switch's write alone",
-    async (lane) => {
-      const { r } = await openToggles();
-      try {
-        const [url, ...others] = writesTo(
-          r.config,
-          r.render(),
-          LANES[lane].switch.setting,
-        );
-        expect(others).toEqual([]);
-        expect(effectsOf(url!).map((e) => [e.verb, ...e.args])).toEqual([
-          [
-            "ring-state",
-            SID,
-            `candybar.apply.${LANES[lane].switch.setting}`,
-            "1",
-            "",
-          ],
-        ]);
-        await r.click(url!);
-        expect(textOf(r.render())).toContain(`☑ ${LANES[lane].label}`);
-      } finally {
-        r.dispose();
-      }
-    },
-  );
+  // The text the frame draws bold: the renderer in force, among the rows.
+  const boldText = (frame: Frame): string =>
+    frame.rows
+      .flatMap(({ runs }) => runs)
+      .filter((run) => run.attrs?.includes("bold") === true)
+      .map((run) => run.text)
+      .join("");
+  // A row of the list: the renderer's name, then what it is or what it needs.
+  const rowOf = (frame: Frame, renderer: Renderer): string =>
+    textOf(frame)
+      .split("\n")
+      .find((l) => l.includes(`${RENDERERS[renderer].label}  `))!;
+  const linkOf = (frame: Frame, renderer: Renderer) =>
+    linksOf(frame).find((l) => l.text.startsWith(RENDERERS[renderer].label));
+  const EVERYWHERE = {
+    tmuxPane: "%1",
+    displays: { ...NO_DISPLAY_ISSUES, attached: true },
+  } as const;
 
-  test.each(TOGGLED_LANES)(
-    "%s: the (?) beside the toggle says what the lane does",
-    async (lane) => {
-      const { r } = await openToggles();
-      try {
-        for (const line of LANE_HELP[lane])
-          expect(textOf(r.render())).not.toContain(line);
-        const key = `candybar.help.${LANES[lane].switch.setting}`;
-        const url = urlsOf(r.render()).find((u) => {
-          const effects = effectsOf(u);
-          return effects.length === 1 && effects[0]!.args[1] === key;
-        });
-        if (url === undefined) throw new Error(`no (?) writes ${key}`);
-        await r.click(url);
-        for (const line of LANE_HELP[lane])
-          expect(textOf(r.render())).toContain(line);
-      } finally {
-        r.dispose();
+  test("lists the four renderers in order, each explained, the one in force marked", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      const text = textOf(r.render());
+      const rows = RENDERER_NAMES.map((name) => rowOf(r.render(), name));
+      expect(rows.map((row) => text.indexOf(row))).toEqual(
+        [...rows.map((row) => text.indexOf(row))].sort((a, b) => a - b),
+      );
+      RENDERER_NAMES.forEach((name, i) =>
+        expect(rows[i]).toContain(RENDERERS[name].about),
+      );
+      const marked = RENDERER_NAMES.filter((name) =>
+        boldText(r.render()).includes(RENDERERS[name].label),
+      );
+      expect(marked).toEqual(["native"]);
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("choosing a renderer is its setting's write, and marks it", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      for (const name of RENDERER_NAMES) {
+        await r.click(linkOf(r.render(), name)!.url);
+        expect(r.sessionState.get(SID, "renderer")).toBe(name);
+        expect(
+          RENDERER_NAMES.filter((n) =>
+            boldText(r.render()).includes(RENDERERS[n].label),
+          ),
+        ).toEqual([name]);
       }
-    },
-  );
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("a renderer the session cannot use stays listed, says what it needs, and takes no click", async () => {
+    const { r } = await openRenderer();
+    try {
+      const frame = r.render();
+      expect(rowOf(frame, "juiced")).toContain(
+        "needs Claude Code started with the attach command printed by cc-candybar --help",
+      );
+      expect(rowOf(frame, "tmux")).toContain(
+        "needs Claude Code running in a tmux pane",
+      );
+      expect(rowOf(frame, "web")).toContain(
+        "needs Claude Code running in a tmux pane",
+      );
+      for (const name of ["juiced", "tmux", "web"] as const)
+        expect(linkOf(frame, name)).toBeUndefined();
+      expect(linkOf(frame, "native")).toBeDefined();
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("the WebKit window says why the window helper cannot place it", async () => {
+    const issue = "the window helper needs Accessibility access";
+    const { r } = await openRenderer({
+      tmuxPane: "%1",
+      displays: { attached: false, windowIssue: issue },
+    });
+    try {
+      const frame = r.render();
+      expect(rowOf(frame, "web")).toContain(issue);
+      expect(linkOf(frame, "web")).toBeUndefined();
+      expect(linkOf(frame, "tmux")).toBeDefined();
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("window placement is offered only while the WebKit window is chosen", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      for (const name of RENDERER_NAMES) {
+        await r.click(linkOf(r.render(), name)!.url);
+        expect(textOf(r.render()).includes("window placement")).toBe(
+          name === "web",
+        );
+      }
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("its (?) says what each renderer is and how to start a juiced session", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      for (const line of RENDERER_HELP)
+        expect(textOf(r.render())).not.toContain(line);
+      const key = "candybar.help.renderer";
+      const url = urlsOf(r.render()).find((u) => {
+        const effects = effectsOf(u);
+        return effects.length === 1 && effects[0]!.args[1] === key;
+      });
+      if (url === undefined) throw new Error(`no (?) writes ${key}`);
+      await r.click(url);
+      for (const line of RENDERER_HELP)
+        expect(textOf(r.render())).toContain(line);
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("the ⚙ config tab holds no renderer", async () => {
+    const r = rig(TWO_SEGMENT_ROOT);
+    try {
+      await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
+      await showTab(r, "config");
+      expect(textOf(r.render())).not.toContain("📺 renderer");
+      expect(textOf(r.render())).not.toContain("🧪");
+    } finally {
+      r.dispose();
+    }
+  });
 });
 
 // [LAW:verifiable-goals] candybar-animation-wbxz.a4h: a lane toggle says what
 // its frames are doing, so whether a lane works can be seen from the bar.
 
-describe("a lane toggle's readout", () => {
+describe("the renderer's readout", () => {
   const SPINNER = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/u;
-  // The 📺 renderer submenu open in the ⚙ config tab, statusline (B) on.
+  // The settings menu open on 🎨 look, the juiced statusline chosen.
   const showToggles = async (): Promise<ReturnType<typeof rig>> => {
     const r = rig(TWO_SEGMENT_ROOT);
     await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
-    await showTab(r, "config");
-    const url = urlsOf(r.render()).find((u) =>
-      effectsOf(u).some((e) => landsAt(r.config, e, PICKERS_KEY, "renderer")),
-    );
-    if (url === undefined) throw new Error("no link opens 📺 renderer");
-    await r.click(url);
-    r.sessionState.set(SID, "experimentalStatusline", "true");
+    await showTab(r, "look");
+    r.sessionState.set(SID, "renderer", "juiced");
     return r;
   };
   const lineOf = (rendered: Frame): string =>
     textOf(rendered)
       .split("\n")
-      .find((l) => l.includes("statusline (B)"))!;
+      .find((l) => l.includes("📺 renderer"))!;
   const following = (feed: Partial<LaneFeeds["statusline"]>): LaneFeeds => ({
     ...UNFOLLOWED_FEEDS,
     statusline: { subscribers: 1, fps: MOVING_FPS, shown: true, ...feed },
   });
 
-  test("off, the toggle says nothing more", async () => {
+  test("under the native statusline, the renderer says nothing more", async () => {
     const r = await showToggles();
     try {
-      r.sessionState.set(SID, "experimentalStatusline", "false");
+      r.sessionState.set(SID, "renderer", "native");
       const line = lineOf(r.render(following({})));
       expect(line).not.toMatch(/fps|no subscriber/u);
       expect(line).not.toMatch(SPINNER);
@@ -1907,11 +1997,11 @@ describe("a lane toggle's readout", () => {
     }
   });
 
-  test("on with nobody following, it says so, and nothing turns", async () => {
+  test("chosen with nobody following, it says so, and nothing turns", async () => {
     const r = await showToggles();
     try {
       const line = lineOf(r.render());
-      expect(line).toContain("statusline (B) no subscriber");
+      expect(line).toContain("no subscriber");
       expect(line).not.toMatch(SPINNER);
     } finally {
       r.dispose();
@@ -1933,7 +2023,7 @@ describe("a lane toggle's readout", () => {
       );
       expect(new Set(glyphs).size).toBe(3);
       expect(lineOf(r.render(following({ fps: 29 })))).toMatch(
-        new RegExp(`statusline \\(B\\) ${SPINNER.source} 29 fps`, "u"),
+        new RegExp(`${SPINNER.source} 29 fps`, "u"),
       );
       expect(lineOf(r.render(following({}))).includes("off screen")).toBe(
         false,

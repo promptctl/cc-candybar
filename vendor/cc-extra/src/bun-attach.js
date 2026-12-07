@@ -87,6 +87,14 @@ const LOG_PATH = path.join(LOG_DIR, 'attach.log');
 // What the binary is started with: its inspector on the socket, holding at entry until released.
 const inspectedEnv = (env, socketPath) => ({ ...env, BUN_INSPECT: `ws+unix://${socketPath}?wait=1` });
 
+// The variable an attached process carries its own pid in, set from inside it before release, so
+// every process it starts — its status line command above all — can tell that the Claude Code that
+// started it runs attached. The pid, not a flag: a stock claude started from inside the session
+// inherits the variable too, and it is attached only where the pid is its own (a status line
+// command's parent). Set from inside because the launcher spawns the binary as its child: no pid the
+// launcher knows before the spawn names it.
+const ATTACHED_PID_VARIABLE = 'CC_EXTRA_ATTACHED_PID';
+
 // The inspector calls that make a held process an attached one, in the order they must run: the
 // debugger is enabled before any app code compiles, the registrar exists before any breakpoint can
 // call it, and release comes last. BUN_INSPECT is taken out of the process's environment before a
@@ -102,6 +110,7 @@ function attachCalls(points, registrarExpression) {
     // JSC's debugger starts with breakpoints deactivated; its own frontend activates them on connect.
     ['Debugger.setBreakpointsActive', { active: true }],
     ['Runtime.evaluate', { expression: 'delete process.env.BUN_INSPECT', returnByValue: true }],
+    ['Runtime.evaluate', { expression: `process.env.${ATTACHED_PID_VARIABLE} = String(process.pid)`, returnByValue: true }],
     ['Runtime.evaluate', { expression: registrarExpression, returnByValue: true }],
     ...points.map((p, i) => ['Debugger.setBreakpointByUrl', {
       url: p.url, lineNumber: p.lineNumber, columnNumber: p.columnNumber,
@@ -311,7 +320,7 @@ async function attachAndRun(binary, args, io = {}) {
   return exitStatus(code, signal);
 }
 
-module.exports = { SOCKET_DEADLINE_MS, ASK_EVERY_MS, ASK_WITHIN_MS, TUI_IS_UP, LOG_PATH, inspectedEnv, attachCalls, readSample, socketAppears, askWhatRuns, attachAndRun };
+module.exports = { ATTACHED_PID_VARIABLE, SOCKET_DEADLINE_MS, ASK_EVERY_MS, ASK_WITHIN_MS, TUI_IS_UP, LOG_PATH, inspectedEnv, attachCalls, readSample, socketAppears, askWhatRuns, attachAndRun };
 
 if (require.main === module) (async function main() {
   const [binary, ...args] = process.argv.slice(2);

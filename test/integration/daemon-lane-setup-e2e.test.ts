@@ -26,10 +26,12 @@ import {
   EDIT_MODE_KEY,
 } from "../../src/config/loader/edit-mode";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
-import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { linksOf } from "../../src/click/read";
-import { LANE_NAMES, LANES, type Lane } from "../../src/config/lanes";
-import { GLOBAL_FIELDS } from "../../src/config/globals-fields";
+import {
+  RENDERERS,
+  RENDERER_SETTING,
+  type Renderer,
+} from "../../src/config/lanes";
 import { sendDaemonRequest } from "../helpers/daemon-request";
 import {
   PROTOCOL_VERSION,
@@ -40,7 +42,6 @@ import {
   render,
   drawnLink,
   landedLog,
-  linkTo,
   urlWriting,
   type ReportedHints,
 } from "../helpers/daemon-e2e";
@@ -241,82 +242,75 @@ describe("tmux panes follow effective display settings", () => {
   });
   const renderIn = (sid: string, dir = projectDir): Promise<Frame> =>
     render(daemon, sid, dir, inTmux(sid), args());
-  // A lane's switch, moved: on is the value that turns it on, off the
-  // setting's floor (`false` for a 🧪 toggle, `claude` for the renderer).
-  const switchLanes = async (sid: string, on: boolean, ...lanes: Lane[]) =>
+  // The session's renderer, chosen as the menu's row writes it.
+  const choose = async (sid: string, renderer: Renderer) =>
     await click(
       daemon,
       drawnLink(
         daemon,
-        effectsUrl(
-          lanes.map((lane) => {
-            const { setting, on: value } = LANES[lane].switch;
-            return {
-              verb: VERB_SET_STATE,
-              args: [
-                sid,
-                setting,
-                on ? String(value) : String(GLOBAL_FIELDS[setting].floor),
-              ],
-            };
-          }),
-        ),
+        effectsUrl([
+          { verb: VERB_SET_STATE, args: [sid, RENDERER_SETTING, renderer] },
+        ]),
       ),
     );
-  test("renderer switches saved through the menu reach a fresh session on its first render", async () => {
+  // The text a frame draws bold: the renderer in force, in its list.
+  const boldText = (frame: Frame): string =>
+    frame.rows
+      .flatMap(({ runs }) => runs)
+      .filter((run) => run.attrs?.includes("bold") === true)
+      .map((run) => run.text)
+      .join("");
+  test("a renderer saved through the menu reaches a fresh session on its first render", async () => {
     const sid = "lane-pane-config";
     const file = path.join(projectDir, "pane.json5");
     writeFileSync(file, CONFIG);
+    // The editor reports a tmux pane, so the tmux pane is offered to it, but
+    // that pane's Claude record holds another session: no pane opens for the
+    // editor, and its statusline keeps the bar and the save beside it.
+    const editor = "lane-pane-editor";
     const bar = (session: string) =>
       render(
         daemon,
         session,
         projectDir,
-        session === sid ? inTmux(session) : { tmux: null },
+        session === sid || session === editor ? inTmux(sid) : { tmux: null },
         ["cc-candybar", "--config", file],
       );
-    const follow = async (session: string, label: string) =>
-      click(daemon, linkTo(await bar(session), label));
+    const follow = async (session: string, label: string) => {
+      const frame = await bar(session);
+      const link = linksOf(frame).find((l) => l.text.startsWith(label));
+      if (link === undefined)
+        throw new Error(`no link "${label}" in:\n${textOf(frame)}`);
+      await click(daemon, link.url);
+    };
     const openRenderer = async (session: string) => {
       await click(
         daemon,
         urlWriting(await bar(session), SETTINGS_ANCHOR, SETTINGS_OPEN),
       );
-      await click(
-        daemon,
-        urlWriting(await bar(session), "candybar.tab", "config"),
-      );
-      await click(
-        daemon,
-        urlWriting(
-          await bar(session),
-          sharedMenuStateKey("candybar.pickers"),
-          "renderer",
-        ),
-      );
+      await click(daemon, urlWriting(await bar(session), "candybar.tab", "look"));
+      await follow(session, "📺 renderer");
     };
 
-    const editor = "lane-pane-editor";
     await openRenderer(editor);
-    for (const lane of LANE_NAMES)
-      await follow(editor, `☐ ${LANES[lane].label}`);
+    await follow(editor, RENDERERS.tmux.label);
     expect(readFileSync(file, "utf8")).toBe(CONFIG);
-    await follow(editor, `💾 save ${LANE_NAMES.length}`);
+    await follow(editor, "💾 save 1");
 
     await bar(sid);
     const source = server(sid);
     await placements.waitFor(
       () => source.opened === 1,
-      "the saved switch to open its cold source on a legacy render",
+      "the saved renderer to open its cold source on a fresh session's render",
     );
     // Inspect the saved controls in another fresh Claude session outside
     // tmux. The enrolled pane now owns the drawing surface at sid.
     const settingsReader = "fresh-settings-reader";
     await openRenderer(settingsReader);
     const fresh = textOf(await bar(settingsReader));
-    for (const lane of LANE_NAMES) {
-      expect(fresh).toContain(`☑ ${LANES[lane].label}`);
-    }
+    expect(boldText(await bar(settingsReader))).toContain(
+      RENDERERS.tmux.label,
+    );
     expect(fresh).not.toContain("💾 save");
     expect(source.opened).toBe(1);
     await render(daemon, "unrelated-tool", projectDir, inTmux(sid), args());
@@ -339,7 +333,7 @@ describe("tmux panes follow effective display settings", () => {
       writeFileSync(
         file,
         JSON.stringify({
-          globals: { experimentalPane: true },
+          globals: { renderer: "tmux" },
           segments: { mark: { template: mark } },
           root: { h: ["mark"] },
         }),
@@ -428,7 +422,7 @@ describe("tmux panes follow effective display settings", () => {
       daemon,
       urlWriting(await bar(), EDIT_MODE_KEY, EDIT_MODE_ARRANGE),
     );
-    await switchLanes(sid, true, "pane");
+    await choose(sid, "tmux");
     const draft = await bar();
     expect(readFileSync(file, "utf8")).toBe(CONFIG);
     expect(held.instance).toBeNull();
@@ -440,7 +434,7 @@ describe("tmux panes follow effective display settings", () => {
       () => held.instance !== null,
       "the saved bar pane to open",
     );
-    expect(readFileSync(file, "utf8")).toContain("experimentalPane: true");
+    expect(readFileSync(file, "utf8")).toContain('renderer: "tmux"');
   });
 
   test("a first off declaration closes a split left by a previous host", async () => {
@@ -460,7 +454,7 @@ describe("tmux panes follow effective display settings", () => {
     const held = server(sid);
     held.fail = true;
     await renderIn(sid);
-    await switchLanes(sid, true, "pane");
+    await choose(sid, "tmux");
     await eventually(
       () =>
         logLines(env).some((line) => line.includes("temporary split failure")),
@@ -479,7 +473,7 @@ describe("tmux panes follow effective display settings", () => {
     const replacement = server(next);
     replacement.session = sid;
     await renderIn(sid);
-    await switchLanes(sid, true, "pane");
+    await choose(sid, "tmux");
     await placements.waitFor(
       () => held.instance !== null,
       "the original pane to open",
@@ -525,8 +519,8 @@ describe("tmux panes follow effective display settings", () => {
       }
       const written = (): bigint => statSync(cfg, { bigint: true }).mtimeNs;
       const unwritten = written();
-      await switchLanes(`${sid}-0`, true, "pane");
-      const clicked = `set-state: ${LANES.pane.switch.setting}=true (session=${sid}-0)`;
+      await choose(`${sid}-0`, "tmux");
+      const clicked = `set-state: ${RENDERER_SETTING}=tmux (session=${sid}-0)`;
       // The click's one file write, landed: the setting in the session's own
       // config layer.
       const layer = path.join(
@@ -538,7 +532,7 @@ describe("tmux panes follow effective display settings", () => {
         () =>
           logLines(env).some((l) => l.includes(clicked)) &&
           existsSync(layer) &&
-          readFileSync(layer, "utf8").includes(LANES.pane.switch.setting),
+          readFileSync(layer, "utf8").includes(RENDERER_SETTING),
         "the session's config layer written after the click",
       );
       expect(written()).toBe(unwritten);

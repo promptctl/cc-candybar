@@ -20,11 +20,11 @@ const settings = (picks: Record<string, string>) =>
 
 test("each setting in `globals` is the session's pick, under the key a click writes it by", () => {
   const config = readSessionConfig(
-    `{ globals: { palette: "nord", experimentalPane: true, padding: 2 } }`,
+    `{ globals: { palette: "nord", transitions: true, padding: 2 } }`,
   );
   expect(Object.fromEntries(picksOf(config))).toEqual({
     theme: "nord",
-    experimentalPane: "true",
+    transitions: "true",
     padding: "2",
   });
   expect(problemsOf(config)).toEqual([]);
@@ -42,7 +42,7 @@ test("what is not a setting a session can pick is said, and the rest is read", (
     `{
       segments: {},
       globals: {
-        experimentalPane: "yes",
+        transitions: "yes",
         padding: 1.5,
         colorCompatibility: "truecolor",
         nothing: 1,
@@ -53,7 +53,7 @@ test("what is not a setting a session can pick is said, and the rest is read", (
   expect(Object.fromEntries(picksOf(config))).toEqual({ endcaps: "round" });
   expect(problemsOf(config)).toEqual([
     "`segments` is not read: a session's config holds only `globals`",
-    '`globals.experimentalPane` expects a boolean, got "yes"',
+    '`globals.transitions` expects a boolean, got "yes"',
     '`globals.padding` expects an integer written plainly, got "1.5"',
     "`globals.colorCompatibility` is no setting a session can pick",
     "`globals.nothing` is no setting a session can pick",
@@ -93,10 +93,10 @@ test("the first setting makes the layer's text", () => {
   expect(
     sessionConfigWith(
       NO_SESSION_CONFIG,
-      settings({ theme: "nord", experimentalPane: "true" }),
+      settings({ theme: "nord", transitions: "true" }),
     ),
   ).toBe(
-    `{\n  globals: {\n    palette: "nord",\n    experimentalPane: true,\n  },\n}\n`,
+    `{\n  globals: {\n    palette: "nord",\n    transitions: true,\n  },\n}\n`,
   );
   expect(sessionConfigWith(NO_SESSION_CONFIG, settings({}))).toBeNull();
 });
@@ -106,7 +106,7 @@ test("a setting that moved is spliced in place, and every other byte stays", () 
 {
   globals: {
     // over ssh
-    experimentalPane: true, // keep
+    transitions: true, // keep
     padding: 2,
   },
 }
@@ -114,13 +114,13 @@ test("a setting that moved is spliced in place, and every other byte stays", () 
   const config = readSessionConfig(text);
   const next = sessionConfigWith(
     config,
-    settings({ experimentalPane: "true", padding: "3", theme: "nord" }),
+    settings({ transitions: "true", padding: "3", theme: "nord" }),
   );
   expect(next).toBe(`// mine
 {
   globals: {
     // over ssh
-    experimentalPane: true, // keep
+    transitions: true, // keep
     padding: 3,
     palette: "nord",
   },
@@ -132,7 +132,7 @@ test("a setting that moved is spliced in place, and every other byte stays", () 
 
 test("a setting no longer picked leaves the layer, and a layer left holding nothing is none", () => {
   const config = readSessionConfig(
-    `{ globals: { experimentalPane: true, padding: 2 } }`,
+    `{ globals: { transitions: true, padding: 2 } }`,
   );
   const one = sessionConfigWith(config, settings({ padding: "2" }));
   expect(read(one!)).toEqual({ padding: "2" });

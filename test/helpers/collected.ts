@@ -5,6 +5,7 @@
 // drops its document, and every turn's subscriptions go back to the
 // collector, as the host hands back every output's (src/daemon/renderer-host.ts).
 
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { Collector, type CollectorDeps } from "../../src/daemon/collector";
 import type { RendererHost } from "../../src/daemon/renderer-host";
 import { instantAt } from "../../src/utils/instant";
@@ -57,6 +58,7 @@ export function collected(
     clock: systemTimekeeper,
     watched: () => false,
     daemon: () => daemonFactsOf(),
+    displays: () => NO_DISPLAY_ISSUES,
     ...deps,
     // The host hands an output's subscriptions back once the renderer's
     // answer settles, a turn of the event loop after the store took the

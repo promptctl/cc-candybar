@@ -402,14 +402,14 @@ function subscription(req: SubscribeRequest): HandledRequest {
   const sessionId = parseSessionId(req.sessionId);
   if (!sessionId.ok)
     return refuse("BAD_REQUEST", `subscribe's sessionId ${sessionId.problem}`);
-  // A subscribe that names no lane speaks the contract from before the
-  // lane toggles: VERSION_MISMATCH, which every older client reads as "this
+  // A subscribe that names no lane speaks the contract from before lanes:
+  // VERSION_MISMATCH, which every older client reads as "this
   // client is out of date" and stops on, rather than BAD_REQUEST, which it
   // reads as a daemon too old to take subscribe and retries forever.
   if (req.lane === undefined)
     return refuse(
       "VERSION_MISMATCH",
-      `this client's subscribe names no lane (${LANE_NAMES.join(", ")}): it predates the lane toggles — update it`,
+      `this client's subscribe names no lane (${LANE_NAMES.join(", ")}): it predates lanes — update it`,
     );
   const lane = parseLane(req.lane);
   if (lane === null)

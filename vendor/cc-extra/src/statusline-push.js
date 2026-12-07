@@ -70,13 +70,13 @@ function frameReader(onFrame, onError) {
 const asStatusText = (output) =>
   output.trim().split('\n').flatMap((line) => line.trim() || []).join('\n') || undefined;
 
-// The animation lane this subscription is (cc-candybar candybar-animation-wbxz.81o.azo): the daemon
-// streams it only while the session's settings switch it on (`🧪 statusline (B)` in the settings
-// menu, `globals.experimentalStatusline`), and refuses it SWITCHED_OFF otherwise.
+// The animation lane this subscription is: the daemon streams it only while the session's renderer
+// is the juiced statusline (`📺 renderer` on 🎨 look, `globals.renderer: "juiced"`), and refuses it
+// SWITCHED_OFF otherwise.
 const LANE = 'statusline';
 
-// How long a subscription the daemon refused SWITCHED_OFF waits before it asks again: a toggle turned
-// on is picked up within this, and a lane left off costs the daemon one refusal per wait, not one per
+// How long a subscription the daemon refused SWITCHED_OFF waits before it asks again: the juiced
+// renderer chosen later is picked up within this, and a lane left off costs the daemon one refusal per wait, not one per
 // run of the command.
 const SWITCHED_OFF_RETRY_MS = 5000;
 

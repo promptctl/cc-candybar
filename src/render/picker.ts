@@ -525,17 +525,25 @@ export function renderPicker(
     );
     for (const i of section.indices) {
       const name = labelOf(apply.options[i]!);
+      const entry = catalogue.entries[i]!;
+      // [LAW:dataflow-not-control-flow] Why the session cannot pick this
+      // member, "" when it can, read from the session's own values: a member
+      // it cannot pick says what it needs where its description goes, and
+      // carries no click.
+      const unavailable =
+        entry.unavailable === undefined
+          ? ""
+          : readVar(store, entry.unavailable);
       // An authored description is free text and a row is one cell: control
       // characters and line breaks fold to single spaces, as a diagnostic's do.
-      const authored = catalogue.entries[i]!.description;
+      const authored = unavailable === "" ? entry.description : unavailable;
       const description =
         authored === undefined ? undefined : sanitizeText(authored);
       const gap = " ".repeat(nameWidth - cellWidth(name) + 2);
       const row =
         description === undefined ? name : `${name}${gap}${description}`;
-      lines.push(
-        assemble([optionCell(optionFace(i, fitCells(row, available)), i)]),
-      );
+      const face = optionFace(i, fitCells(row, available));
+      lines.push(assemble([unavailable === "" ? optionCell(face, i) : face]));
     }
   }
   return lines;

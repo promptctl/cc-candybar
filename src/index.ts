@@ -39,7 +39,7 @@ import { planAfterKick, planOutcome } from "./outcome-plan";
 import { HELP_TEXT } from "./help-text";
 import { attachCommandLine } from "./attach-launcher";
 import fs from "node:fs";
-import { LANES } from "./config/lanes";
+import { RENDERERS } from "./config/lanes";
 import { NODE_FLAGS, PRINT_BUNDLE_ENV, printedBundle } from "./cli-flags";
 import { PACKAGE_VERSION } from "./version";
 import { terminalObservation } from "./client-hints";
@@ -91,7 +91,7 @@ function showHelpText(host: Host): void {
     ? ""
     : "  (nothing is there yet: run `cc-candybar install` first — in a checkout, `pnpm build`)\n";
   console.log(
-    `Starting Claude Code on ${LANES.statusline.label} yourself (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, { dir: undefined, env: [], program: "claude", args: [] })}\n${missing}`,
+    `Starting Claude Code under the attach launcher, so ${RENDERERS.juiced.label} can animate its statusline (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, { dir: undefined, env: [], program: "claude", args: [] })}\n${missing}`,
   );
 }
 

@@ -18,7 +18,7 @@ import {
 import type { Refusal } from "../../src/daemon/foundations/protocol";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { TEST_SIGNER } from "../helpers/link-signer";
-import type { Lane, LaneSwitches } from "../../src/config/lanes";
+import type { DeclaredLane, Lane } from "../../src/config/lanes";
 import type { WireFrame } from "../../src/render/frame";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
 import { actionTarget } from "../../src/render/drawn-link";
@@ -957,26 +957,41 @@ describe("feed delivery", () => {
 });
 
 describe("a subscription's lane", () => {
-  const OFF: LaneSwitches = {
-    statusline: true,
-    pane: false,
-    window: false,
-  };
+  // The session's renderer is the juiced statusline: the pane is not chosen.
+  const OFF: DeclaredLane = { lane: "statusline" };
 
-  test("switched off in the session's settings is refused at once, and opens nothing", () => {
+  test("not its session's renderer is refused at once, naming the choice that selects it, and opens nothing", () => {
     const r = rig();
     r.feeds.switched({ [S]: OFF });
     const { sub, refusals } = subscriber("pane");
     r.feeds.subscribe(S, sub);
     expect(refusals).toEqual([
-      expect.objectContaining({ ok: false, code: "SWITCHED_OFF" }),
+      expect.objectContaining({
+        ok: false,
+        code: "SWITCHED_OFF",
+        error:
+          'tmux pane is not this session\'s renderer — choose it in the settings menu\'s 🎨 look › 📺 renderer, or set globals.renderer: "tmux"',
+      }),
     ]);
     expect(r.feeds.isWatched(S)).toBe(false);
     expect(r.owed).toHaveLength(0);
     expect(r.feeds.getStats().refused).toBe(1);
   });
 
-  test("of a session with no view yet is admitted, and the switches its view opens with decide", () => {
+  // [LAW:nothing-unseen] The log names the renderer in force by the name the
+  // config and the menu use, the native statusline included.
+  test("a refusal's log line names the session's renderer as the config does", () => {
+    const r = rig();
+    r.feeds.switched({ [S]: OFF, [T]: { lane: null } });
+    r.feeds.subscribe(S, subscriber("pane").sub);
+    r.feeds.subscribe(T, subscriber("window").sub);
+    expect(r.logged.filter((line) => line.includes("refused"))).toEqual([
+      `info feed sid=${JSON.stringify(S)} refused lane=pane renderer=juiced`,
+      `info feed sid=${JSON.stringify(T)} refused lane=window renderer=native`,
+    ]);
+  });
+
+  test("of a session with no view yet is admitted, and the renderer its view opens with decides", () => {
     const r = rig();
     const pane = subscriber("pane");
     const line = subscriber("statusline");
@@ -1193,7 +1208,7 @@ test("a pane write confirmed while its lane's refusal is flushing still answers 
   };
   const offered = frame(S, "warning", null, 1, [shown]);
   took([offered]);
-  feeds.switched({ [S]: { pane: false, statusline: true, window: false } });
+  feeds.switched({ [S]: { lane: "statusline" } });
   expect(settled).toEqual([[offered, false]]);
   expect(acknowledged).toEqual([]);
 

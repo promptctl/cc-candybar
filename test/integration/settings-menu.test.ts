@@ -725,7 +725,6 @@ describe("a user menu cannot join a synthesized accordion", () => {
   // in edit mode's namespace.
   for (const key of [
     "candybar.pickers",
-    "candybar.rendererPickers",
     "edit.things",
   ]) {
     test(`the key "${key}" is a load error naming its namespace`, () => {

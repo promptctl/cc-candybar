@@ -19,7 +19,7 @@ import {
 } from "../click/wire.js";
 import type { About } from "../config/about.js";
 import { DIAGNOSTICS_CLOSED, DIAGNOSTICS_VIEWING } from "../config/door.js";
-import type { Drawing } from "../config/lanes.js";
+import { RENDERER_GLYPH, type Drawing } from "../config/lanes.js";
 import {
   MANUAL_SCROLL,
   textPanel,
@@ -100,12 +100,12 @@ export const APPROVAL_SEVERITY: DiagnosticSeverity = {
   level: "info",
   glyph: "🔒",
 };
-// The statusline handing the bar off to an animation lane that draws it
-// elsewhere (src/renderer/lane-handoff.ts): it says where the bar is drawn for as
-// long as a lane is on, and its glyph is the lanes' own.
+// The statusline handing the bar off to the tmux pane that draws it
+// (src/renderer/lane-handoff.ts): it says where the bar is drawn for as long
+// as the pane is followed, and its glyph is the renderer setting's own.
 export const HANDOFF_SEVERITY: DiagnosticSeverity = {
   level: "info",
-  glyph: "🧪",
+  glyph: RENDERER_GLYPH,
 };
 
 // The colours a message at `severity` is drawn in.

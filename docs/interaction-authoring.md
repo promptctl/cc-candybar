@@ -1606,13 +1606,14 @@ there is nothing to go back to), and the bar's row closes up where the door was.
 - **`🎨 look`** holds, row by row, the theme picker with its `⚙` (style,
   variation, shade, and `⤓ default for <theme>` while the look differs from
   the theme's default) and the endcaps; then the effect and the animation
-  speed; then fade in/out.
+  speed; then fade in/out; then `📺 renderer`, how the bar is drawn
+  (`globals.renderer`: `native`, `juiced`, `tmux` or `web`), with the
+  window placement beside it while the WebKit window is chosen.
 - **`📚 saves & presets`** holds the preset switcher and `+ preset`, which
   keeps the bar as a new preset and switches to it. Under the preset control,
   `🚮 delete <name>` removes the preset you are in when you made it (see
   "Save as preset" above).
-- **`⚙ config`** holds wrap, padding, `📺 renderer` (the lane switches) and
-  the menu timeout.
+- **`⚙ config`** holds wrap, padding and the menu timeout.
   Every setting is ONE control, in
   exactly one place. A control shows `↺` while resetting it would change
   something — it holds a draft, or your config file holds a value for it —
@@ -2587,8 +2588,7 @@ Give the second its own id and each copy's menu opens on its own:
 
 A `set` on a setting's key (`theme`, `style`, `effect`, `preset`, `endcaps`,
 `variation`, `shade`, `autoWrap`, `padding`, `menuTimeout`,
-`transitions`, `animationSpeed`, `experimentalStatusline`,
-`experimentalPane`, `experimentalWindow`, `windowPlacement`) may only write members of
+`transitions`, `animationSpeed`, `renderer`, `windowPlacement`) may only write members of
 that setting's domain. Anything else would load, be admitted by the click
 gate, and change nothing. The check covers a `to`, a `cycle`'s members, a
 `from`'s options and a stepper's ends, and refuses an `int` cursor, which

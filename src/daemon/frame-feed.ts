@@ -23,10 +23,11 @@ import type { RendererName } from "./foundations/renderer-name.js";
 import type { PublishFrame } from "./foundations/frame-publication.js";
 import {
   answerOf,
+  declaredRenderer,
   LANES,
   LANE_NAMES,
   type Lane,
-  type LaneSwitches,
+  type DeclaredLane,
 } from "../config/lanes";
 import { laneOffReason } from "../config/menu-places";
 import type { SessionId } from "./foundations/session-id";
@@ -238,9 +239,9 @@ type Delivery = "current" | "owed" | "closed";
 export class FrameFeeds<Req> {
   private readonly requests = new Map<SessionId, Noted<Req>>();
   private readonly watched = new Map<SessionId, Watched>();
-  // The lanes each session with a view switches on, as the renderer's last
-  // output said: a subscriber is gated by its lane.
-  private lanes: Readonly<Record<SessionId, LaneSwitches>> = {};
+  // The lane each session with a view selects, as the renderer's last output
+  // said: a subscriber is gated by its lane.
+  private lanes: Readonly<Record<SessionId, DeclaredLane>> = {};
   private delivery: Delivery = "current";
   // The viewers as the renderer was last handed them, serialized; null when
   // what it holds is unknown (a delivery failed).
@@ -279,10 +280,10 @@ export class FrameFeeds<Req> {
   }
 
   // [LAW:single-enforcer] The one gate on the lanes: a subscription whose
-  // lane the session's settings switch off is refused here, and one whose
-  // lane is switched off while it streams is ended as the renderer's output
+  // lane the session's renderer does not select is refused here, and one whose
+  // lane is deselected while it streams is ended as the renderer's output
   // says so (`switched`). A session with no view yet is admitted, and the
-  // switches its view opens with decide.
+  // renderer its view opens with decides.
   private moving = false;
   subscribe(
     sessionId: SessionId,
@@ -312,7 +313,7 @@ export class FrameFeeds<Req> {
       );
       return () => {};
     }
-    if (this.lanes[sessionId]?.[sub.lane] === false) {
+    if (!this.admits(sessionId, sub.lane)) {
       this.refuse(sessionId, sub);
       return () => {};
     }
@@ -513,14 +514,20 @@ export class FrameFeeds<Req> {
     this.handed = viewers === null ? null : JSON.stringify(viewers);
   }
 
-  // [LAW:one-source-of-truth] The lanes each session's view switches on, as
-  // a renderer's output declared them: every subscriber whose lane is now
-  // off is ended, told why.
-  switched(lanes: Readonly<Record<SessionId, LaneSwitches>>): void {
+  // A session with no view yet has no renderer to say otherwise.
+  private admits(sessionId: SessionId, lane: Lane): boolean {
+    const declared = this.lanes[sessionId];
+    return declared === undefined || declared.lane === lane;
+  }
+
+  // [LAW:one-source-of-truth] The lane each session's view selects, as a
+  // renderer's output declared it: every subscriber of another lane is ended,
+  // told why.
+  switched(lanes: Readonly<Record<SessionId, DeclaredLane>>): void {
     this.lanes = lanes;
     for (const [sessionId, { followers }] of [...this.watched])
       for (const sub of [...followers.keys()]) {
-        if (lanes[sessionId]?.[sub.lane] !== false) continue;
+        if (this.admits(sessionId, sub.lane)) continue;
         this.unsubscribe(sessionId, sub);
         this.refuse(sessionId, sub);
       }
@@ -720,12 +727,14 @@ export class FrameFeeds<Req> {
     }
   }
 
-  // A subscription its lane's toggle refuses, told why.
+  // A subscription to a lane that is not its session's renderer, refused and
+  // told why.
   private refuse(sessionId: SessionId, sub: Subscriber): void {
     this.refused++;
+    const declared = this.lanes[sessionId];
     this.deps.log(
       "info",
-      `feed sid=${JSON.stringify(sessionId)} refused lane=${sub.lane} switched-off`,
+      `feed sid=${JSON.stringify(sessionId)} refused lane=${sub.lane} renderer=${declared === undefined ? "-" : declaredRenderer(declared)}`,
     );
     sub.refused({
       ok: false,

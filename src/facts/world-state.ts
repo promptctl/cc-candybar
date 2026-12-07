@@ -93,6 +93,13 @@ export interface BuiltinFacts {
   readonly hostUser: Fact<string>;
 }
 
+// [LAW:one-source-of-truth] What the host observes of the displays that can
+// draw a session's bar, beside its readings: why the session's window cannot
+// draw it, "" while it can or none was asked for.
+export interface DisplayFacts {
+  readonly windowIssue: string;
+}
+
 export interface WorldState {
   readonly session: SessionId;
   readonly seq: number;
@@ -106,7 +113,7 @@ export interface WorldState {
   // [LAW:types-are-the-program] Why the document is drawn from older facts:
   // the stamp that threw, which kept the readings of the document before it;
   // null while the stamp holds.
-  readonly windowIssue?: string;
+  readonly displays: DisplayFacts;
   readonly stampFailure: string | null;
   // [LAW:no-silent-failure] The kinds of source the session's renderer asked
   // read that the host has no read for, which no fact here answers.

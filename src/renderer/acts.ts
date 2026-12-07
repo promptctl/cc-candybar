@@ -1,4 +1,4 @@
-// [LAW:single-enforcer] How what a click or a lane switch asks done in the
+// [LAW:single-enforcer] How what a click or a renderer choice asks done in the
 // world leaves the renderer: as an act its turn returns, which the host
 // performs once the turn's changes have landed (src/daemon/acts.ts), never as
 // a reach into the host. Each act is held here from its turn until its one

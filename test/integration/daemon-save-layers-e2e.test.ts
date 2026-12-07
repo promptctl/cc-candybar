@@ -216,11 +216,11 @@ describe("save writes the layer it is asked for", () => {
     );
   });
 
-  test("the pane handoff explains when the pane stays enabled by project config", async () => {
+  test("the pane handoff explains when project config keeps the tmux pane chosen", async () => {
     await withProject(
       ASKING,
       async ({ daemon, project, projectFile, sockPath }) => {
-        const checkedIn = "{ globals: { experimentalPane: true } }";
+        const checkedIn = '{ globals: { renderer: "tmux" } }';
         fs.writeFileSync(projectFile, checkedIn);
         git(project, "add", ".cc-candybar.json5");
         git(project, "commit", "-q", "-m", "enable the pane");
@@ -250,7 +250,7 @@ describe("save writes the layer it is asked for", () => {
           }, "the project-enabled pane frame");
           const frame = await render(daemon, SID, project);
           expect(textOf(frame)).toContain(
-            "The pane stays enabled by its config",
+            "tmux pane stays chosen by its config",
           );
           expect(linksOf(frame).map(({ text }) => text)).not.toContain(
             HANDOFF_BUTTON,

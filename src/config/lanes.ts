@@ -13,32 +13,27 @@ import {
 export const IN_TMUX = 'ne .tmux.pane ""';
 
 // `handsOff` is whether a lane draws the bar somewhere other than the
-// statusline: while it is on, the statusline hands off to it
-// (src/renderer/lane-handoff.ts). Lane B draws the statusline itself, so it
-// hands off nowhere. `encoding` is what its subscribers are pushed
-// (src/render/encodings.ts), and `called` is what prose calls it.
-// [LAW:one-source-of-truth] Settings, the feed and the protocol derive the
-// available displays from this table.
+// statusline: while it is followed, the statusline hands off to it
+// (src/renderer/lane-handoff.ts). The statusline lane draws the statusline
+// itself, so it hands off nowhere. `encoding` is what its subscribers are
+// pushed (src/render/encodings.ts), and `called` is what prose calls it.
+// [LAW:one-source-of-truth] The feed and the protocol derive the pushed
+// displays from this table.
 export const LANES = {
   statusline: {
-    switch: { setting: "experimentalStatusline", on: true },
-    label: "🧪 statusline (B)",
     handsOff: false,
     encoding: "ansi",
     called: "the statusline",
   },
   pane: {
-    switch: { setting: "experimentalPane", on: true },
-    label: "🧪 tmux pane (C)",
     handsOff: true,
     encoding: "hit-mapped",
     called: "the pane",
   },
-  // The native window the bar floats in beside the session's terminal.
+  // The native window the bar floats in over the session's terminal. It lies
+  // over the statusline Claude Code still draws, so it hands off nowhere.
   window: {
-    switch: { setting: "experimentalWindow", on: true },
-    label: "🧪 window (D)",
-    handsOff: true,
+    handsOff: false,
     encoding: "frame",
     called: "the window",
   },
@@ -46,8 +41,6 @@ export const LANES = {
   Record<
     string,
     {
-      readonly switch: { readonly setting: string; readonly on: boolean };
-      readonly label: string;
       readonly handsOff: boolean;
       readonly encoding: FeedEncoding;
       readonly called: string;
@@ -55,35 +48,123 @@ export const LANES = {
   >
 >;
 
+export type Lane = keyof typeof LANES;
+export const LANE_NAMES = Object.keys(LANES) as readonly Lane[];
+
+// What a renderer needs before a session can choose it, said once each: the
+// menu says it of the session it draws for, and `--help` of every session.
+const ATTACHED =
+  "Claude Code started with the attach command printed by cc-candybar --help";
+const IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
+// Why a session outside tmux cannot have a display that lives in its pane.
+const NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ end }}`;
+
+// [LAW:one-source-of-truth] The ways a session's bar is drawn, in the order
+// 🎨 look lists them: the members of the one renderer setting
+// (globals.renderer). Each names the pushed lane it draws through (`native`
+// is Claude Code polling its statusline, which needs no lane), the long name
+// the menu shows, what it is, what it `needs` of any session ("" for
+// nothing), and `unavailable`: a template over the session's facts saying
+// what it needs before it can be chosen, empty when it can. The setting's row, the picker's described rows, `--help`, the feed's
+// gate and its refusal all read this table.
+// [LAW:one-type-per-behavior] A renderer is a value of this table, never a
+// switch of its own: one setting holds exactly one, so two displays switched
+// on at once is unrepresentable.
+export const RENDERERS = {
+  native: {
+    lane: null,
+    label: "native statusline",
+    about: "Claude Code polls the bar and draws it in its statusline",
+    needs: "",
+    unavailable: "",
+  },
+  juiced: {
+    lane: "statusline",
+    label: "juiced statusline",
+    about:
+      "animates the statusline itself, through the attach launcher shipped with cc-candybar",
+    needs: ATTACHED,
+    unavailable: `{{ if not .displays.attached }}needs ${ATTACHED}{{ end }}`,
+  },
+  tmux: {
+    lane: "pane",
+    label: "tmux pane",
+    about: "animates the bar in a tmux pane split under this session's pane",
+    needs: IN_A_TMUX_PANE,
+    unavailable: NEEDS_TMUX,
+  },
+  web: {
+    lane: "window",
+    label: "WebKit window",
+    about:
+      "animates the bar in a window over this session's statusline, which Claude Code still draws beneath it",
+    needs: IN_A_TMUX_PANE,
+    // The window helper's own reason, once it has tried and cannot.
+    unavailable: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
+  },
+} as const satisfies Readonly<
+  Record<
+    string,
+    {
+      readonly lane: Lane | null;
+      readonly label: string;
+      readonly about: string;
+      readonly needs: string;
+      readonly unavailable: string;
+    }
+  >
+>;
+export type Renderer = keyof typeof RENDERERS;
+export const RENDERER_NAMES = Object.keys(RENDERERS) as readonly Renderer[];
+export const DEFAULT_RENDERER = "native" satisfies Renderer;
+// The setting that holds a session's renderer, and the glyph that marks it
+// wherever the bar names it.
+export const RENDERER_SETTING = "renderer";
+export const RENDERER_GLYPH = "📺";
+
+// [LAW:types-are-the-program] The renderer whose frames each lane carries. For
+// each lane the type admits only the one renderer the table above draws
+// through it, and it requires every lane, so a lane that no renderer, or two,
+// draws through fails to compile, as does one handed another lane's renderer.
+type DrawsThrough<L extends Lane | null> = {
+  [R in Renderer]: (typeof RENDERERS)[R]["lane"] extends L ? R : never;
+}[Renderer];
+type IsUnion<T, All = T> = T extends unknown
+  ? [All] extends [T]
+    ? false
+    : true
+  : never;
+type OnlyDrawsThrough<L extends Lane | null> =
+  true extends IsUnion<DrawsThrough<L>> ? never : DrawsThrough<L>;
+const LANE_RENDERERS: { readonly [L in Lane]: OnlyDrawsThrough<L> } = {
+  statusline: "juiced",
+  pane: "tmux",
+  window: "web",
+};
+export const rendererOf = (lane: Lane): Renderer => LANE_RENDERERS[lane];
+// The renderer that draws through no lane: Claude Code polling its statusline.
+const LANELESS: OnlyDrawsThrough<null> = "native";
+
+// The renderer a session's declared lane is: the one that names it.
+export const declaredRenderer = ({ lane }: DeclaredLane): Renderer =>
+  lane === null ? LANELESS : rendererOf(lane);
+
 export const WINDOW_PLACEMENTS = ["docked", "inset"] as const;
 export type WindowPlacement = (typeof WINDOW_PLACEMENTS)[number];
 export const DEFAULT_WINDOW_PLACEMENT = "inset" satisfies WindowPlacement;
-export type DeclaredLanes = LaneSwitches & {
-  readonly windowPlacement?: WindowPlacement;
-};
 
-export type Lane = keyof typeof LANES;
+// [LAW:types-are-the-program] The lane a session's renderer selects, as the
+// renderer declares it to the host: none for the native statusline, and the
+// window's placement only beside the window, the one lane that has one.
+export type DeclaredLane =
+  | { readonly lane: Exclude<Lane, "window"> | null }
+  | { readonly lane: "window"; readonly windowPlacement: WindowPlacement };
 
 // [LAW:one-source-of-truth] Whether a lane's follower may own the session's
 // pointer: only one whose frames say where a pointer can act, since the hover
 // it reports is the action it found there.
 export const ownsPointer = (lane: Lane): boolean =>
   SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
-export type LaneSwitch = (typeof LANES)[Lane]["switch"];
-// The settings that are a lane's own 🧪 toggle: a flag, on at `true`.
-export type LaneSetting = Extract<LaneSwitch, { readonly on: true }>["setting"];
-// The lanes a toggle of their own switches.
-export type ToggledLane = {
-  [L in Lane]: (typeof LANES)[L]["switch"]["on"] extends true ? L : never;
-}[Lane];
-
-export const LANE_NAMES = Object.keys(LANES) as readonly Lane[];
-export const TOGGLED_LANES = LANE_NAMES.filter(
-  (lane): lane is ToggledLane => LANES[lane].switch.on === true,
-);
-
-// Which lanes a session's settings switch on.
-export type LaneSwitches = Readonly<Record<Lane, boolean>>;
 
 // [LAW:one-source-of-truth] The animation rate for a visible surface. The feed and
 // the spinner share this cadence. A click that changes the session view can

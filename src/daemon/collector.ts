@@ -29,6 +29,7 @@ import {
 } from "mobx";
 import {
   type DaemonFacts,
+  type DisplayFacts,
   type WorldState,
   shortDigest,
 } from "../facts/world-state.js";
@@ -75,9 +76,11 @@ export interface CollectorDeps {
   // The owners every lane is read from, and the log for those whose owner
   // does not log.
   readonly owners: RenderPayloadDeps;
+  // What the host observes of each session's displays, observed: a move
+  // restamps that session.
+  readonly displays: (session: SessionId) => DisplayFacts;
   // The daemon diagnostics every session's document carries. An observable
   // change restamps every session.
-  readonly windowIssue?: (session: SessionId) => string | undefined;
   readonly daemon: () => DaemonFacts;
   readonly clock: Pick<Timekeeper, "now" | "every" | "detach">;
   // [LAW:one-source-of-truth] Whether an open feed draws the session: the
@@ -163,7 +166,7 @@ interface SessionRecord<Context extends LaneKeys> {
 // the daemon's facts re-reads no owner.
 interface StampInputs {
   readonly owners: Ok<Readings> | Failed;
-  readonly windowIssue?: string;
+  readonly displays: DisplayFacts;
   readonly daemon: DaemonFacts;
 }
 
@@ -456,7 +459,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
         first.owners.value,
         first.daemon,
         instantAt(this.deps.clock),
-        first.windowIssue,
+        first.displays,
       );
     } catch (e) {
       reader.references.close();
@@ -511,7 +514,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
       inputs: computed(() => ({
         owners: owners.get(),
         daemon: this.daemon.get(),
-        windowIssue: this.deps.windowIssue?.(keys.session),
+        displays: this.deps.displays(keys.session),
       })),
     };
   }
@@ -628,13 +631,13 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     const { owners, daemon } = moved;
     const next =
       owners.kind === "failed"
-        ? failedStamp(prior, owners.reason, daemon, moved.windowIssue)
+        ? failedStamp(prior, owners.reason, daemon, moved.displays)
         : this.assembled(
             prior,
             owners.value,
             daemon,
             instantAt(this.deps.clock),
-            moved.windowIssue,
+            moved.displays,
           );
     const failure = next === prior ? null : next.stampFailure;
     // [LAW:no-silent-failure] Told to the log as well as to the bar.
@@ -653,7 +656,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     readings: Readings,
     daemon: DaemonFacts,
     at: Instant,
-    windowIssue?: string,
+    displays: DisplayFacts,
   ): WorldState {
     try {
       return assembleFacts(
@@ -662,14 +665,14 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
         readings,
         daemon,
         at,
-        windowIssue,
+        displays,
       );
     } catch (e) {
       return failedStamp(
         prior,
         `stamping the world state: ${String(e)}`,
         daemon,
-        windowIssue,
+        displays,
       );
     }
   }

@@ -2,12 +2,7 @@
 // precedence chain (staged › session pick › active preset's globals › the
 // theme's default › floor) every renderer draws through.
 
-import {
-  LANES,
-  perLane,
-  type DeclaredLanes,
-  type LaneSwitches,
-} from "./lanes.js";
+import { RENDERERS, type DeclaredLane } from "./lanes.js";
 import { effectivePresetName, presetGlobals } from "./presets.js";
 import { EDIT_MODE_ARRANGE, EDIT_MODE_KEY } from "./loader/edit-mode.js";
 import type { DslConfig, Globals } from "./dsl-types.js";
@@ -93,16 +88,13 @@ export type EffectiveGlobals = ValuedGlobals & {
   readonly decidedBy: Readonly<Record<SettingName, DecidedBy>>;
 };
 
-// [LAW:single-enforcer] A display's checkbox admits its feed through its
-// effective configuration, however that configuration was authored.
-export const laneSwitches = (effective: EffectiveGlobals): LaneSwitches =>
-  perLane((lane) => effective[LANES[lane].switch.setting]);
-
-export function declaredLanes(effective: EffectiveGlobals): DeclaredLanes {
-  const switches = laneSwitches(effective);
-  return switches.window
-    ? { ...switches, windowPlacement: effective.windowPlacement }
-    : switches;
+// [LAW:single-enforcer] The lane a session's renderer selects admits its
+// feed, however that renderer was chosen: a click, a config file or a preset.
+export function declaredLane(effective: EffectiveGlobals): DeclaredLane {
+  const { lane } = RENDERERS[effective.renderer];
+  return lane === "window"
+    ? { lane, windowPlacement: effective.windowPlacement }
+    : { lane };
 }
 
 export function editGlobalsOf(

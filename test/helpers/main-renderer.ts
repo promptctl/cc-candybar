@@ -3,6 +3,7 @@
 // snapshot, and read back from its answers. Every layer names a file that does
 // not exist, so a renderer that read one would fail at that call.
 
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
@@ -80,6 +81,7 @@ export function worldStateOf(session: SessionId): WorldState {
     runs: {},
     env: {},
     daemon: daemonFactsOf(),
+    displays: NO_DISPLAY_ISSUES,
     stampFailure: null,
     unknownReads: [],
   };

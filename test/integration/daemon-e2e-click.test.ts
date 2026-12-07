@@ -1,7 +1,7 @@
 // The e2e click helper on a click the daemon answered TIMEOUT. A TIMEOUT to a
 // click means the daemon refused it unread and its action did not run, so the
-// helper sends it again within its budget, and reads what became of it from
-// the answer it got, never from the daemon's log.
+// helper sends it again until it is answered or its caller's end, and reads
+// what became of it from the answer it got, never from the daemon's log.
 
 import net from "node:net";
 
@@ -72,18 +72,6 @@ test("a click answered TIMEOUT is sent again, and is done on the answer it then 
   try {
     await expect(click(daemon.sockPath, URL)).resolves.toBeUndefined();
     expect(daemon.clicks()).toBe(2);
-  } finally {
-    await daemon.close();
-  }
-});
-
-test("a click answered TIMEOUT until the budget is spent fails naming TIMEOUT", async () => {
-  const daemon = await answering(TIMEOUT);
-  try {
-    await expect(click(daemon.sockPath, URL, 150)).rejects.toThrow(
-      /click failed: .*\(TIMEOUT\)/,
-    );
-    expect(daemon.clicks()).toBeGreaterThan(1);
   } finally {
     await daemon.close();
   }

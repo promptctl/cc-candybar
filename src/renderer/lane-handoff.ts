@@ -13,11 +13,13 @@ import type { DslConfig, RawDslConfig } from "../config/dsl-types.js";
 import { presetGlobalsKey } from "../config/loader/persist-target.js";
 import { presetByName, presetNames } from "../config/presets.js";
 import {
+  DEFAULT_RENDERER,
   LANES,
-  LANE_NAMES,
-  perLane,
+  RENDERERS,
+  RENDERER_SETTING,
+  type DeclaredLane,
   type Lane,
-  type LaneSwitches,
+  type Renderer,
 } from "../config/lanes.js";
 import { configWriteEffect, VERB_RESET_CONFIG } from "../click/wire.js";
 import { actionTarget } from "../render/drawn-link.js";
@@ -28,73 +30,64 @@ import {
   type ChannelMessage,
 } from "../render/diagnostics.js";
 
-// The lanes the statusline hands the bar to: switched on, drawing it
-// elsewhere, and followed by a subscriber now — a switch alone draws nothing,
-// and a lane whose setup failed or has yet to start leaves the bar here.
+// The lane the statusline hands the bar to: the one the session's renderer
+// selects, when it draws the bar elsewhere and a subscriber follows it now — a
+// choice alone draws nothing, and a lane whose setup failed or has yet to
+// start leaves the bar here.
 export function handedOffTo(
-  lanes: LaneSwitches,
+  declared: DeclaredLane,
   following: ReadonlySet<Lane>,
-): Lane[] {
-  return LANE_NAMES.filter(
-    (lane) => lanes[lane] && LANES[lane].handsOff && following.has(lane),
-  );
+): Lane | null {
+  const { lane } = declared;
+  return lane !== null && LANES[lane].handsOff && following.has(lane)
+    ? lane
+    : null;
 }
 
-export const HANDOFF_BUTTON = "[⟲ claude]";
+// The way back: it resets the renderer, so the statusline draws the bar again.
+export const HANDOFF_BUTTON = "[⟲ statusline]";
 
-// [LAW:one-source-of-truth] Compute what survives the same reset keys the
-// writer clears. The project layer never takes part in the handoff reset.
+// [LAW:one-source-of-truth] Compute, per preset, the renderer the same reset
+// the writer makes would leave: what the layers the reset keeps still say.
+// The project layer never takes part in the handoff reset.
 export function laneDefaultsAfterReset(
   config: DslConfig,
   bundled: DslConfig,
   project: RawDslConfig,
-): ReadonlyMap<string, LaneSwitches> {
-  const resetKeys = perLane(
-    (lane) => new Set(resetLayers(LANES[lane].switch.setting).fileKeys),
-  );
+): ReadonlyMap<string, Renderer> {
+  const resetKeys = new Set(resetLayers(RENDERER_SETTING).fileKeys);
   return new Map(
     presetNames(config.presets).map((name) => {
       const preset = presetByName(config.presets, name);
+      const pin = resetKeys.has(presetGlobalsKey(name, RENDERER_SETTING))
+        ? (project.presets?.[name]?.globals?.renderer ??
+          bundled.presets[name]?.globals?.renderer)
+        : preset.globals?.renderer;
       return [
         name,
-        perLane((lane) => {
-          const { setting } = LANES[lane].switch;
-          const pin = resetKeys[lane].has(presetGlobalsKey(name, setting))
-            ? (project.presets?.[name]?.globals?.[setting] ??
-              bundled.presets[name]?.globals?.[setting])
-            : preset.globals?.[setting];
-          return (
-            (pin ?? project.globals?.[setting] ?? bundled.globals[setting]) ===
-            true
-          );
-        }),
+        pin ??
+          project.globals?.renderer ??
+          bundled.globals.renderer ??
+          DEFAULT_RENDERER,
       ];
     }),
   );
 }
 
-// [LAW:one-source-of-truth] The lanes as prose names them, from the lane table.
-const called = (lanes: readonly Lane[]): string =>
-  lanes.map((lane) => LANES[lane].called).join(" and ");
-
-const capitalized = (text: string): string =>
-  text.charAt(0).toUpperCase() + text.slice(1);
-
-// The handoff resets writable personal settings when that returns the bar.
-// The project file keeps its settings.
+// The handoff resets the renderer in the writable personal layers when that
+// returns the bar. The project file keeps its settings.
 export function laneHandoff(
   sessionId: SessionId,
   writable: readonly LayerRole[],
-  lanes: readonly [Lane, ...Lane[]],
-  remaining: LaneSwitches,
+  lane: Lane,
+  remaining: Renderer,
 ): ChannelMessage {
   const personal = writable.filter((role) => role !== "project");
-  const pinned = lanes.filter((lane) => remaining[lane]);
   const reason =
     personal.length === 0
-      ? `No writable personal config layer for ${called(lanes)}`
-      : pinned.length > 0
-        ? `${capitalized(called(pinned))} ${pinned.length === 1 ? "stays" : "stay"} enabled by ${pinned.length === 1 ? "its" : "their"} config`
+      ? `No writable personal config layer for ${LANES[lane].called}`
+      : RENDERERS[remaining].lane === lane
+        ? `${RENDERERS[remaining].label} stays chosen by its config`
         : null;
   const line =
     reason === null
@@ -106,7 +99,7 @@ export function laneHandoff(
                 VERB_RESET_CONFIG,
                 sessionId,
                 role,
-                ...lanes.map((lane) => LANES[lane].switch.setting),
+                RENDERER_SETTING,
               ),
             ),
           ),

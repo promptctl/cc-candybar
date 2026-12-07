@@ -1,3 +1,4 @@
+import { NO_DISPLAY_ISSUES } from "./displays";
 import { RefreshLedger } from "../../../src/utils/refresh-ledger";
 import {
   WatcherRegistry,
@@ -55,7 +56,10 @@ export interface CollectedRuns {
 // `registry`'s runs, referenced for session `session` in `cwd` by a collector over
 // `sourceRuns`, with `environment` as what the host heard of the session's.
 export function collectedRuns(
-  { sourceRuns, ledger }: { sourceRuns: Pick<SourceRuns, "declare">; ledger: RefreshLedger },
+  {
+    sourceRuns,
+    ledger,
+  }: { sourceRuns: Pick<SourceRuns, "declare">; ledger: RefreshLedger },
   registry: SourceRegistry,
   environment: SessionEnvironment,
   { cwd = "/tmp", session = "s1" }: { cwd?: string; session?: string } = {},
@@ -70,6 +74,7 @@ export function collectedRuns(
   const collector = new Collector({
     owners,
     daemon: () => daemonFactsOf(),
+    displays: () => NO_DISPLAY_ISSUES,
     clock: systemTimekeeper,
     watched: () => false,
     deliver: async (event) => {
@@ -182,9 +187,14 @@ export function referencedRuns(
         references.get(view.sessionId)?.readings.env(name) ?? UNREAD_ENV,
     }),
     reference: (view) => {
-      const reference = collectedRuns({ sourceRuns, ledger }, view.registry, environment, {
-        session: view.sessionId,
-      });
+      const reference = collectedRuns(
+        { sourceRuns, ledger },
+        view.registry,
+        environment,
+        {
+          session: view.sessionId,
+        },
+      );
       const prior = references.get(view.sessionId);
       runInAction(() => references.set(view.sessionId, reference));
       prior?.close();

@@ -461,7 +461,7 @@ describe("payloadOf — effective globals projection", () => {
       colorCompatibility: "256",
       autoWrap: false,
       padding: 3,
-      experimentalPane: true,
+      renderer: "tmux",
     };
     const logs: LogEntry[] = [];
     const payload = await requestPayload(
@@ -491,7 +491,7 @@ describe("payloadOf — effective globals projection", () => {
     }
     expect(payload.endcaps).toEqual({ effective: "capsule" });
     expect(payload.padding).toEqual({ effective: 3 });
-    expect(payload.experimentalPane).toEqual({ effective: true });
+    expect(payload.renderer).toEqual({ effective: "tmux" });
     expect(payload).not.toHaveProperty("separator");
   });
 });

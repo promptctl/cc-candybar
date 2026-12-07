@@ -57,14 +57,22 @@ import {
 import { findKeyLine } from "./loader/diagnostics.js";
 import { DISCLOSURE_GLYPH_CLOSE, DOOR_CLOSE_GLYPH } from "./disclosure.js";
 import {
-  LANES,
-  TOGGLED_LANES,
+  DEFAULT_RENDERER,
   DEFAULT_WINDOW_PLACEMENT,
+  RENDERERS,
+  RENDERER_NAMES,
+  RENDERER_GLYPH,
+  RENDERER_SETTING,
+  rendererOf,
   WINDOW_PLACEMENTS,
-  type LaneSetting,
-  type ToggledLane,
+  type Renderer,
 } from "./lanes.js";
-import type { DomainLibrary, OptionLabel } from "./option-domain.js";
+import type {
+  DomainLibrary,
+  LibraryEntry,
+  OptionLabel,
+} from "./option-domain.js";
+import { SETTINGS_NS } from "./reserved-names.js";
 import type { ControlDomain } from "./setting-control.js";
 import type { SettingRange } from "./dsl-types.js";
 import { MENU_TIMEOUT_DEFAULT, MENU_TIMEOUT_RANGE } from "./menu-timeout.js";
@@ -183,23 +191,51 @@ const control = (
   }: Partial<Pick<Control, "line" | "previews" | "shown">> = {},
 ): Control => ({ label, place, line, previews, shown });
 
+// What a domain's lists ask of each member, asked with the member itself.
+interface MemberFacets<T extends string> {
+  readonly labelOf?: (option: T) => string;
+  readonly library?: {
+    readonly groups: DomainLibrary["groups"];
+    readonly entry: (option: T) => LibraryEntry;
+  };
+}
+
 const enumValues = <T extends string>(
   members: readonly T[],
   optionDomain?: string,
-  facets: Pick<NamedDomain, "library" | "labelOf"> = {},
-) => ({
-  spec: optionalEnumSpec(members),
-  domain: { from: members } as ValueDomain<T>,
-  parse: (raw: string): T | null =>
-    (members as readonly string[]).includes(raw) ? (raw as T) : null,
-  ...(optionDomain !== undefined && {
-    optionDomain: {
-      name: optionDomain,
-      members,
-      ...facets,
-    },
-  }),
-});
+  { labelOf, library }: MemberFacets<T> = {},
+) => {
+  const parse = (raw: string): T | null =>
+    members.find((member) => member === raw) ?? null;
+  // [LAW:parse-dont-validate] A domain's lists hand its callbacks its own
+  // members; anything else is a wiring fault, said where it happens.
+  const member = (raw: string): T => {
+    const found = parse(raw);
+    if (found === null)
+      throw new Error(`"${raw}" is not one of ${members.join(", ")}`);
+    return found;
+  };
+  return {
+    spec: optionalEnumSpec(members),
+    domain: { from: members } as ValueDomain<T>,
+    parse,
+    ...(optionDomain !== undefined && {
+      optionDomain: {
+        name: optionDomain,
+        members,
+        ...(labelOf !== undefined && {
+          labelOf: (option: string) => labelOf(member(option)),
+        }),
+        ...(library !== undefined && {
+          library: {
+            groups: library.groups,
+            entry: (option: string) => library.entry(member(option)),
+          },
+        }),
+      },
+    }),
+  };
+};
 
 // A member still on trial shows marked 🧪, in every list of its domain.
 const markTrials =
@@ -225,8 +261,8 @@ function enumSetting<T extends string, const D extends boolean = false>(
   shown: Control,
   extra: {
     readonly optionDomain?: string;
-    readonly library?: DomainLibrary;
-    readonly labelOf?: OptionLabel;
+    readonly library?: MemberFacets<T>["library"];
+    readonly labelOf?: MemberFacets<T>["labelOf"];
     readonly themeDefault?: D;
   } = {},
 ): SessionRow<T, D> {
@@ -406,15 +442,16 @@ const menuGlyphSpec: FieldSpec<string> = {
 
 // ─── The rows ────────────────────────────────────────────────────────────────
 
-// The experimental lanes' toggles (LANES, src/config/lanes.ts): each such
-// lane's setting is a flag, off until a config or a session turns it on,
-// behind the `📺 renderer` submenu.
-const LANE_ROWS = Object.fromEntries(
-  TOGGLED_LANES.map((lane: ToggledLane) => [
-    LANES[lane].switch.setting,
-    boolSetting(false, control(LANES[lane].label, "renderer")),
-  ]),
-) as { readonly [K in LaneSetting]: SessionRow<boolean, false> };
+// [LAW:one-source-of-truth] The value a setting publishes for templates to
+// read: `<setting>.effective`. A control's `shown` reads another setting's
+// value under this name, and the settings table publishes it under the same.
+export const effectiveVarOf = (name: string): string => `${name}.effective`;
+
+// The variable the settings menu declares for why a session cannot choose a
+// renderer, "" when it can (src/config/settings-menu.ts).
+const RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;
+export const rendererUnavailableVar = (renderer: Renderer): string =>
+  `${SETTINGS_NS}unavailable.${RENDERER_SETTING}.${renderer}`;
 
 // Row order is the order the settings carry everywhere they are listed — the
 // menu's controls within a place, the drafts a save writes, the schema's keys.
@@ -534,11 +571,35 @@ export const GLOBAL_FIELDS = {
     MENU_TIMEOUT_DEFAULT,
     control("menu timeout", "config"),
   ),
-  ...LANE_ROWS,
+  // How the session's bar is drawn (RENDERERS, src/config/lanes.ts): one of
+  // four ways, each listed with its long name and what it is, an option a
+  // session cannot use yet listing what it needs instead of a click.
+  renderer: enumSetting(
+    RENDERER_NAMES,
+    DEFAULT_RENDERER,
+    control(RENDERER_LABEL, "look", { line: 3 }),
+    {
+      optionDomain: "renderers",
+      labelOf: (option) => RENDERERS[option].label,
+      library: {
+        groups: [{ id: RENDERER_SETTING, label: RENDERER_LABEL }],
+        entry: (option) => ({
+          group: RENDERER_SETTING,
+          description: RENDERERS[option].about,
+          unavailable: rendererUnavailableVar(option),
+        }),
+      },
+    },
+  ),
+  // Where the WebKit window sits over the session's terminal: offered only
+  // while the session's renderer is that window.
   windowPlacement: enumSetting(
     WINDOW_PLACEMENTS,
     DEFAULT_WINDOW_PLACEMENT,
-    control("window placement", "renderer"),
+    control("window placement", "look", {
+      line: 3,
+      shown: `eq .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))}`,
+    }),
   ),
   // The color depth rich-js downsamples output to (the legacy
   // display.colorCompatibility) — truecolor by default, deliberately NOT the

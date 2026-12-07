@@ -792,7 +792,7 @@ describe("the daemon is a value", () => {
     const session = sessionIdOf("value-close");
     const command = "hold-source";
     writeConfig(`{
-      globals: { experimentalStatusline: true },
+      globals: { renderer: "juiced" },
       variables: { slow: { kind: 'shell', command: '${command}', parse: { json: true }, cache: { never: true } } },
       segments: { mark: { template: 'mark {{ .slow }}' } },
       root: { h: ['mark'] },

@@ -126,7 +126,7 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     fs.writeFileSync(
       config(session),
       JSON.stringify({
-        globals: { experimentalStatusline: true },
+        globals: { renderer: "juiced" },
         ...(needsPlugin ? { plugins: [definition] } : {}),
         segments: { removed: { template: `removed ${session}` } },
         root: { h: [needsPlugin ? "plugins.p.marker" : "removed"] },

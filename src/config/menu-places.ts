@@ -12,7 +12,7 @@ import {
   perSetting,
   type SettingName,
 } from "./setting-projections.js";
-import { LANES, type Lane } from "./lanes.js";
+import { RENDERERS, RENDERER_SETTING, rendererOf, type Lane } from "./lanes.js";
 
 // The tabs the door opens onto, and the line of the menu each one's trigger
 // leads from: the first line, beside ◁, holds what the menu is most often
@@ -43,12 +43,11 @@ export const TAB_LABEL = Object.fromEntries(
 // the controls `PLACE` puts in it. The theme picker is `[Theme ▀▀▀] [⚙]`, and
 // the gear opens "the theme configuration menu … bright/dim, etc, and the
 // primary/secondary, etc": the settings that adapt the theme rather than
-// choose it. The renderer menu holds the switches for the displays that
-// draw the bar beyond Claude Code's polled statusline.
+// choose it.
 // [LAW:types-are-the-program] The submenu names are spelled as a type of their
 // own, before the table: a setting's row names its place, so the places must
 // not be computed from a table whose type reads the settings.
-export type SubmenuName = "gear" | "renderer";
+export type SubmenuName = "gear";
 export const SUBMENUS: Readonly<
   Record<
     SubmenuName,
@@ -56,7 +55,6 @@ export const SUBMENUS: Readonly<
   >
 > = {
   gear: { beside: "theme", trigger: "⚙" },
-  renderer: { beside: "padding", trigger: "📺 renderer" },
 };
 export const SUBMENU_NAMES = Object.keys(SUBMENUS) as readonly SubmenuName[];
 
@@ -91,7 +89,7 @@ const placePath = (place: Place): string =>
     ? `${placePath(PLACE[SUBMENUS[place].beside])} › ${SUBMENUS[place].trigger}`
     : TAB_LABEL[place];
 
-// Where a setting's control is in the settings menu — `⚙ config › 📺 renderer`.
+// Where a setting's control is in the settings menu — `🎨 look › ⚙`.
 export const settingMenuPath = (name: SettingName): string =>
   placePath(PLACE[name]);
 
@@ -124,8 +122,10 @@ export const settingsByPlace = (): readonly PlaceSettings[] =>
     }))
     .filter(({ names }) => names.length > 0);
 
-// The preference that admits a subscriber of this lane.
+// [LAW:one-source-of-truth] Why a subscriber of a lane its session's renderer
+// does not select is refused: the choice that selects it, where it is chosen,
+// and the config value that chooses it.
 export const laneOffReason = (lane: Lane): string => {
-  const { setting, on } = LANES[lane].switch;
-  return `${LANES[lane].label} is off — turn it on in the settings menu's ${settingMenuPath(setting)}, or set globals.${setting}: ${JSON.stringify(on)}`;
+  const renderer = rendererOf(lane);
+  return `${RENDERERS[renderer].label} is not this session's renderer — choose it in the settings menu's ${settingMenuPath(RENDERER_SETTING)} › ${SETTINGS[RENDERER_SETTING].label}, or set globals.${RENDERER_SETTING}: ${JSON.stringify(renderer)}`;
 };

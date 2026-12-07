@@ -341,6 +341,15 @@ fn legacy_hints(request: &mut serde_json::Value, cwd: &std::path::Path) {
     // environment does not set left out of it — absence stays "client too old
     // to report".
     request["terminalEnv"] = detect_terminal_env();
+    // attachPid is CONDITIONAL like claudeConfigDir: absent when no attach
+    // launcher set it in this session's Claude Code. Both runtimes send the one set of
+    // environmental hints, whether or not the host they reach reads this one.
+    if let Some(pid) = env::var(ATTACHED_PID_VARIABLE)
+        .ok()
+        .and_then(|marker| positive_u32(&marker))
+    {
+        request["attachPid"] = serde_json::Value::from(pid);
+    }
 }
 
 type SessionEnvironment = BTreeMap<String, String>;
@@ -587,22 +596,21 @@ fn detect_term_extents() -> (Option<u32>, Option<u32>) {
     )
 }
 
+// [LAW:one-source-of-truth] An environment value read as a positive count
+// or id: what `parse::<u32>` reads, above zero. The TS client's positiveU32
+// (src/utils/positive-u32.ts) mirrors it, and both suites pin the same table.
+fn positive_u32(text: &str) -> Option<u32> {
+    text.parse::<u32>().ok().filter(|&n| n > 0)
+}
+
 // [LAW:one-type-per-behavior] Columns and rows are the same fact about two
 // axes: env var, then the TTY's answer, then None. Zero is "no answer" on
-// both sources. `parse::<u32>` is what the TS client's detectTermExtent
-// mirrors (src/term-extent.ts) — both suites pin the same table.
+// both sources.
 fn detect_term_extent(env_value: Option<String>, tty_extent: u32) -> Option<u32> {
-    if let Some(s) = env_value {
-        if let Ok(n) = s.parse::<u32>() {
-            if n > 0 {
-                return Some(n);
-            }
-        }
-    }
-    if tty_extent > 0 {
-        return Some(tty_extent);
-    }
-    None
+    env_value
+        .as_deref()
+        .and_then(positive_u32)
+        .or(Some(tty_extent).filter(|&n| n > 0))
 }
 
 // The env vars an SSH login shell inherits from sshd — mirrors SSH_ENV_VARS in
@@ -683,6 +691,11 @@ fn expand_home(value: &str, home: Option<String>) -> String {
 // only the client can resolve it: the first entry of the comma list, made
 // absolute against this client's cwd — detectClaudeConfigDir's rule.
 const CLAUDE_CONFIG_DIR_ENV: &str = "CLAUDE_CONFIG_DIR";
+
+// [LAW:one-source-of-truth] Mirrors ATTACHED_PID_VARIABLE (src/attach-launcher.ts),
+// diffed by scripts/check-protocol.mjs: the pid the attach launcher sets inside
+// the Claude Code it attaches.
+const ATTACHED_PID_VARIABLE: &str = "CC_EXTRA_ATTACHED_PID";
 
 fn detect_claude_config_dir(cwd: &std::path::Path) -> Option<String> {
     claude_config_dir_hint(env::var(CLAUDE_CONFIG_DIR_ENV).ok(), cwd)
@@ -1584,13 +1597,14 @@ mod tests {
         );
     }
 
+    // [LAW:one-source-of-truth] The same table as
+    // test/contract/unit/positive-u32.test.ts.
     #[test]
-    fn detect_term_extent_parses_exactly_what_the_ts_client_parses() {
-        let env = |s: &str| detect_term_extent(Some(s.to_string()), 0);
-        assert_eq!(env("80"), Some(80));
-        assert_eq!(env("+80"), Some(80));
-        assert_eq!(env("080"), Some(80));
-        assert_eq!(env("4294967295"), Some(4294967295));
+    fn positive_u32_reads_exactly_what_the_ts_client_reads() {
+        assert_eq!(positive_u32("80"), Some(80));
+        assert_eq!(positive_u32("+80"), Some(80));
+        assert_eq!(positive_u32("080"), Some(80));
+        assert_eq!(positive_u32("4294967295"), Some(4294967295));
         for rejected in [
             "",
             "0",
@@ -1600,10 +1614,17 @@ mod tests {
             "80\n",
             "80abc",
             "-80",
+            "1e3",
+            "0x10",
             "4294967296",
         ] {
-            assert_eq!(env(rejected), None, "{rejected:?}");
+            assert_eq!(positive_u32(rejected), None, "{rejected:?}");
         }
+    }
+
+    #[test]
+    fn detect_term_extent_reads_the_env_value_then_the_tty() {
+        assert_eq!(detect_term_extent(Some("80".to_string()), 24), Some(80));
         assert_eq!(detect_term_extent(Some("x".to_string()), 24), Some(24));
         assert_eq!(detect_term_extent(None, 24), Some(24));
         assert_eq!(detect_term_extent(None, 0), None);

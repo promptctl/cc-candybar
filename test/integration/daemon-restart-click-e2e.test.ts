@@ -14,8 +14,8 @@ import type { ClaudeInputEdge } from "../../src/claude-input/typing";
 import type { Frame } from "../../src/render/frame";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import type { TmuxHint } from "../../src/tmux-hint";
-import { answeredEvents, saidOf, sendClick } from "../../scripts/lib/daemon/requests";
-import { click, frameRequest, hookData, linkTo, render } from "../helpers/daemon-e2e";
+import { answeredEvents, saidOf } from "../../scripts/lib/daemon/requests";
+import { click, clickAnswer, frameRequest, hookData, linkTo, render } from "../helpers/daemon-e2e";
 import { sendDaemonRequest } from "../helpers/daemon-request";
 import { environmentKey } from "../../src/daemon/foundations/session-env";
 import { PROTOCOL_VERSION, URL_FRAME_VERSION } from "../../src/daemon/foundations/protocol";
@@ -118,7 +118,7 @@ test("a click after a restart writes the session's own config, and types into no
     ).globals?.palette;
     expect(palette).toBe(PALETTE);
 
-    const refused = await sendClick(second, linkTo(bar, "COMPACT"));
+    const refused = await clickAnswer(second, linkTo(bar, "COMPACT"));
     expect(saidOf(refused)).toMatch(
       /the daemon holds no request of session .*\(BAD_REQUEST\)$/,
     );

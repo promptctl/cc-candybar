@@ -77,6 +77,17 @@ describe("a connection to a daemon built in this worker", () => {
   let root: string;
   let projectDir: string;
   let config: string;
+  let paneConfig: string;
+  // A session has one renderer: the sessions these tests follow in a tmux
+  // pane render by a config choosing it, the rest by one choosing the juiced
+  // statusline.
+  const PANE_SESSIONS = new Set([
+    "pane-warning",
+    "connection-pane-hangup",
+    "draw-b",
+  ]);
+  const configOf = (sessionId: string): string =>
+    PANE_SESSIONS.has(sessionId) ? paneConfig : config;
   let started: InWorkerDaemon | null = null;
   const exit = jest.fn();
 
@@ -94,7 +105,7 @@ describe("a connection to a daemon built in this worker", () => {
       sessionId,
       projectDir,
       { termCols: 200, termRows: 40 },
-      ["cc-candybar", "--config", config],
+      ["cc-candybar", "--config", configOf(sessionId)],
     );
     return {
       v: PROTOCOL_VERSION,
@@ -154,18 +165,19 @@ describe("a connection to a daemon built in this worker", () => {
         sessionId,
         projectDir,
         { termCols: 200, termRows: 40 },
-        ["cc-candybar", "--config", config],
+        ["cc-candybar", "--config", configOf(sessionId)],
       ),
     );
 
   beforeAll(() => {
     root = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-connection-"));
     projectDir = root;
+    const barOf = (renderer: string) =>
+      `{ globals: { renderer: "${renderer}" }, segments: { mark: { template: 'a drawn mark {{ .session.cost }}' } }, root: { h: ['mark'] } }`;
     config = path.join(root, "bar.json5");
-    writeFileSync(
-      config,
-      `{ globals: { experimentalStatusline: true, experimentalPane: true }, segments: { mark: { template: 'a drawn mark {{ .session.cost }}' } }, root: { h: ['mark'] } }`,
-    );
+    writeFileSync(config, barOf("juiced"));
+    paneConfig = path.join(root, "pane.json5");
+    writeFileSync(paneConfig, barOf("tmux"));
   });
 
   afterEach(async () => {

@@ -28,8 +28,7 @@ import { EDIT_MODE_KEY, EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-m
 import { SETTINGS_ANCHOR } from "../../src/config/settings-menu";
 import { HELP_GLYPH_CLOSED } from "../../src/config/help";
 import { DISCLOSURE_CLOSED, DISCLOSURE_GLYPH_CLOSE } from "../../src/config/disclosure";
-import { EDIT_MODE_HELP, HELP_TEXT, LANE_HELP } from "../../src/help-text";
-import { LANE_NAMES } from "../../src/config/lanes";
+import { EDIT_MODE_HELP, HELP_TEXT, RENDERER_HELP } from "../../src/help-text";
 import { effectsOf, landsAt } from "../helpers/click";
 import { buildRig } from "../helpers/rig";
 import type { DslConfig } from "../../src/config/dsl-types";
@@ -173,19 +172,19 @@ describe("in-bar help IS src/help-text.ts, not a second copy", () => {
     for (const line of EDIT_MODE_HELP) {
       expect(helpTemplates).toContain(line);
     }
-    for (const line of Object.values(LANE_HELP).flat()) {
+    for (const line of RENDERER_HELP) {
       expect(helpTemplates).toContain(line);
     }
     // And nothing else does — no segment carries prose the corpus never saw.
     const corpus = new Set<string>([
       ...EDIT_MODE_HELP,
-      ...Object.values(LANE_HELP).flat(),
+      ...RENDERER_HELP,
     ]);
     for (const t of helpTemplates) expect(corpus.has(t)).toBe(true);
   });
 
   test("--help prints the same values the bar renders", () => {
-    for (const line of [...EDIT_MODE_HELP, ...Object.values(LANE_HELP).flat()]) {
+    for (const line of [...EDIT_MODE_HELP, ...RENDERER_HELP]) {
       expect(HELP_TEXT).toContain(line);
     }
   });
@@ -243,8 +242,8 @@ describe("the (?) is an ordinary declaration", () => {
     const helpNames = Object.entries(config.segments)
       .filter(([, seg]) => seg.template.includes(HELP_GLYPH_CLOSED))
       .map(([name]) => name);
-    // Edit mode's, and one beside each animation lane's toggle.
-    expect(helpNames).toHaveLength(1 + LANE_NAMES.length);
+    // Edit mode's, and the renderer's.
+    expect(helpNames).toHaveLength(2);
 
     for (const name of helpNames) {
       expect(config.variables[name]).toMatchObject({ kind: "state" });
@@ -266,7 +265,7 @@ describe("the (?) is an ordinary declaration", () => {
     const helpGates = deriveActionValidators(config).filter(({ key }) =>
       helpKeys.includes(key),
     );
-    expect(helpGates).toHaveLength(1 + LANE_NAMES.length);
+    expect(helpGates).toHaveLength(2);
     for (const { spec } of helpGates) {
       // The ordinary binary-cycle allow-list every disclosure toggle derives —
       // no bespoke spec kind reaches the wire gate.

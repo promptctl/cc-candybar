@@ -2,115 +2,123 @@
 
 import { effectsUrl, VERB_RESET_CONFIG } from "../../src/click/wire";
 import { hrefOfDrawnLink } from "../../src/render/drawn-link";
-import { laneSwitches } from "../../src/config/effective-globals";
+import { declaredLane } from "../../src/config/effective-globals";
 import type { EffectiveGlobals } from "../../src/config/effective-globals";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { mergeWithDefault } from "../../src/config/loader/merge";
 import {
+  handedOffTo,
   HANDOFF_BUTTON,
   laneDefaultsAfterReset,
   laneHandoff,
 } from "../../src/renderer/lane-handoff";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { LANE_NAMES, RENDERER_NAMES } from "../../src/config/lanes";
 
 const S1 = sessionIdOf("s1");
-const OFF = { pane: false, statusline: false, window: false };
 
 const effective = (
   globals: Partial<Record<string, unknown>>,
 ): EffectiveGlobals =>
   ({
-    experimentalStatusline: false,
-    experimentalPane: false,
+    renderer: "native",
+    windowPlacement: "inset",
     ...globals,
   }) as unknown as EffectiveGlobals;
 
-test("the tmux pane preference gates its lane independently of the statusline", () => {
-  expect(laneSwitches(effective({ experimentalPane: true }))).toEqual({
-    pane: true,
-    statusline: false,
-  });
+// [LAW:behavior-not-structure] What each renderer asks the host for: the one
+// lane that draws it, with the window's placement beside the window alone.
+test.each([
+  ["native", { lane: null }],
+  ["juiced", { lane: "statusline" }],
+  ["tmux", { lane: "pane" }],
+  ["web", { lane: "window", windowPlacement: "docked" }],
+])("the %s renderer declares exactly its own lane", (renderer, declared) => {
+  expect(
+    declaredLane(effective({ renderer, windowPlacement: "docked" })),
+  ).toEqual(declared);
+});
+
+// Only a drawing tmux pane takes the bar from the statusline: the window lies
+// over the statusline Claude Code still draws, and the juiced statusline is the
+// statusline.
+test.each(
+  RENDERER_NAMES.flatMap((renderer) =>
+    LANE_NAMES.map((following) => [renderer, following] as const),
+  ),
+)("renderer %s followed on %s hands off only a followed pane", (renderer, following) => {
+  const declared = declaredLane(effective({ renderer }));
+  expect(handedOffTo(declared, new Set([following]))).toBe(
+    renderer === "tmux" && following === "pane" ? "pane" : null,
+  );
 });
 
 describe("laneHandoff", () => {
   test("is one row holding the button alone", () => {
-    const row = laneHandoff(S1, ["user"], ["pane"], OFF);
+    const row = laneHandoff(S1, ["user"], "pane", "native");
     expect(row.lines).toHaveLength(1);
     expect(row.lines[0]!.map((span) => span.text)).toEqual([HANDOFF_BUTTON]);
   });
 
-  test("its button resets the switch of the pane preference", () => {
-    const row = laneHandoff(S1, ["user"], ["pane"], OFF);
+  test("its button resets the renderer", () => {
+    const row = laneHandoff(S1, ["user"], "pane", "native");
     expect(hrefOfDrawnLink(row.lines[0]![0]!.link!)).toBe(
       effectsUrl([
         {
           verb: VERB_RESET_CONFIG,
-          args: ["s1", "user", "experimentalPane"],
+          args: ["s1", "user", "renderer"],
         },
       ]),
     );
   });
 
-  // The way out of a lane holds however this person saved the switch, and
+  // The way out of a pane holds however this person saved the renderer, and
   // leaves the project's checked-in file alone.
-  test("its button resets the switch in this person's own layers, never the project's", () => {
-    const row = laneHandoff(S1, ["user", "project", "local"], ["pane"], OFF);
+  test("its button resets the renderer in this person's own layers, never the project's", () => {
+    const row = laneHandoff(S1, ["user", "project", "local"], "pane", "native");
     expect(hrefOfDrawnLink(row.lines[0]![0]!.link!)).toBe(
       effectsUrl(
         (["user", "local"] as const).map((layer) => ({
           verb: VERB_RESET_CONFIG,
-          args: ["s1", layer, "experimentalPane"],
+          args: ["s1", layer, "renderer"],
         })),
       ),
     );
   });
 
-  test("a checked-in pane setting survives resetting personal layers", () => {
-    const project = { globals: { experimentalPane: true } };
+  test("a checked-in tmux pane survives resetting personal layers", () => {
+    const project = { globals: { renderer: "tmux" as const } };
     const config = mergeWithDefault(project, DEFAULT_DSL_CONFIG);
     const remaining = laneDefaultsAfterReset(
       config,
       DEFAULT_DSL_CONFIG,
       project,
     ).get("default");
-    if (remaining === undefined) throw new Error("missing default preset");
+    expect(remaining).toBe("tmux");
     const row = laneHandoff(
       S1,
       ["user", "project", "local"],
-      ["pane"],
-      remaining,
+      "pane",
+      remaining!,
     );
     expect(row.lines[0]![0]).toMatchObject({
-      text: "The pane stays enabled by its config",
+      text: "tmux pane stays chosen by its config",
       link: null,
     });
   });
 
+  test("with nothing checked in, the reset returns the native statusline", () => {
+    const config = mergeWithDefault({}, DEFAULT_DSL_CONFIG);
+    expect(
+      laneDefaultsAfterReset(config, DEFAULT_DSL_CONFIG, {}).get("default"),
+    ).toBe("native");
+  });
+
   test("an unavailable personal layer has no reset link", () => {
-    const row = laneHandoff(S1, ["project"], ["pane"], OFF);
+    const row = laneHandoff(S1, ["project"], "pane", "native");
     expect(row.lines[0]![0]).toMatchObject({
       text: "No writable personal config layer for the pane",
       link: null,
     });
-  });
-});
-
-describe("laneHandoff names the lanes it hands off", () => {
-  test("the window, when the window draws the bar", () => {
-    const row = laneHandoff(S1, ["project"], ["window"], OFF);
-    expect(row.lines[0]![0]!.text).toBe(
-      "No writable personal config layer for the window",
-    );
-  });
-
-  test("every lane its config keeps on, together", () => {
-    const row = laneHandoff(S1, ["user"], ["pane", "window"], {
-      ...OFF,
-      pane: true,
-      window: true,
-    });
-    expect(row.lines[0]![0]!.text).toBe(
-      "The pane and the window stay enabled by their config",
-    );
   });
 });

@@ -353,6 +353,30 @@ describe("config JSON Schema", () => {
       expect(loaderAccepts(source)).toBe(true);
     }
   });
+
+  // An editor offers the four renderers, and the retired `claude` only as a
+  // deprecated value naming its replacement.
+  it("lists the four renderers, and claude as deprecated", () => {
+    const schema = JSON.parse(fs.readFileSync(SCHEMA_PATH, "utf-8"));
+    expect(schema.properties.globals.properties.renderer).toEqual({
+      anyOf: [
+        { enum: ["native", "juiced", "tmux", "web"] },
+        {
+          const: "claude",
+          deprecated: true,
+          description: 'Replaced by renderer: "native".',
+        },
+      ],
+    });
+    for (const renderer of ["native", "juiced", "tmux", "web"]) {
+      const source = `{ globals: { renderer: "${renderer}" } }`;
+      expect(schemaAccepts(source)).toBe(true);
+      expect(loaderAccepts(source)).toBe(true);
+    }
+    const unknown = `{ globals: { renderer: "kitty" } }`;
+    expect(schemaAccepts(unknown)).toBe(false);
+    expect(loaderAccepts(unknown)).toBe(false);
+  });
 });
 
 describe("authored picker values and their click destinations", () => {

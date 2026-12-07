@@ -107,6 +107,7 @@ export interface RenderRequest {
   configEnv?: string;
   claudeConfigDir?: string;
   terminalEnv?: TerminalEnvHint;
+  attachPid?: number;
   client?: ClientHint;
 }
 
@@ -185,6 +186,12 @@ export type SessionRenderRequest = Pick<
 //     Present, it is the absolute directory the client resolved from it
 //     (detectClaudeConfigDir, src/claude-settings.ts) — the one whose
 //     settings.json that session's Claude Code reads.
+//   • `attachPid` absent — nothing set the attach launcher's variable in the
+//     session's environment, so its Claude Code does not run attached (or the
+//     request carried no environment, from a client older than the snapshot
+//     request, which predates the launcher). Present, it is the pid the
+//     launcher set from inside the Claude Code it attached (src/attach-hint.ts),
+//     read beside `parentPid` by launcherFollows.
 //   • `client` absent — the client did not REPORT what it is: a client too
 //     old to carry the field (an install whose client predates its daemon). Present, it is total: the
 //     client's kind, the bundle it runs, its build stamp (src/client-hint.ts).
@@ -197,6 +204,7 @@ export interface ClientHints {
   readonly configEnv?: string;
   readonly claudeConfigDir?: string;
   readonly terminalEnv?: TerminalEnvHint;
+  readonly attachPid?: number;
   readonly client?: ClientHint;
 }
 
@@ -211,10 +219,22 @@ const CLIENT_HINT_FIELDS = Object.keys({
   configEnv: true,
   claudeConfigDir: true,
   terminalEnv: true,
+  attachPid: true,
   client: true,
 } satisfies Record<keyof ClientHints, true>) as ReadonlyArray<
   keyof ClientHints
 >;
+
+// [LAW:single-enforcer] The one decision of whether the attach launcher
+// follows a session: when the Claude Code that ran this statusline (its
+// client's parent) is the one the launcher attached, which set its own pid in
+// its environment (src/attach-hint.ts). A stock Claude Code started from
+// inside an attached session inherits the mark, and its own pid is not the
+// one the mark names.
+export const launcherFollows = (
+  hints: Pick<ClientHints, "attachPid" | "parentPid">,
+): boolean =>
+  hints.attachPid !== undefined && hints.attachPid === hints.parentPid;
 
 // [LAW:single-enforcer] The ONE checkpoint where wire-supplied client hints
 // become trusted values. Per-field sanitizers stay separate (each fact has its
@@ -223,12 +243,7 @@ const CLIENT_HINT_FIELDS = Object.keys({
 export function parseClientHints(
   req: Partial<Record<keyof ClientHints, unknown>>,
 ): ClientHints {
-  const parentPid =
-    typeof req.parentPid === "number" &&
-    Number.isSafeInteger(req.parentPid) &&
-    req.parentPid > 0
-      ? req.parentPid
-      : undefined;
+  const parentPid = sanitizePid(req.parentPid);
   const termCols = sanitizeTermExtent(req.termCols);
   const termRows = sanitizeTermExtent(req.termRows);
   const ssh = sanitizeSsh(req.ssh);
@@ -236,6 +251,7 @@ export function parseClientHints(
   const configEnv = sanitizeAbsolutePath(req.configEnv);
   const claudeConfigDir = sanitizeAbsolutePath(req.claudeConfigDir);
   const terminalEnv = sanitizeTerminalEnv(req.terminalEnv);
+  const attachPid = sanitizePid(req.attachPid);
   const client = sanitizeClient(req.client);
   return {
     ...(parentPid !== undefined && { parentPid }),
@@ -246,6 +262,7 @@ export function parseClientHints(
     ...(configEnv !== undefined && { configEnv }),
     ...(claudeConfigDir !== undefined && { claudeConfigDir }),
     ...(terminalEnv !== undefined && { terminalEnv }),
+    ...(attachPid !== undefined && { attachPid }),
     ...(client !== undefined && { client }),
   };
 }
@@ -372,6 +389,13 @@ export function sanitizeTerminalEnv(v: unknown): TerminalEnvHint | undefined {
   const set = TERMINAL_ENV_VARS.filter((name) => o[name] !== undefined);
   return set.every((name) => typeof o[name] === "string" && o[name] !== "")
     ? Object.fromEntries(set.map((name) => [name, o[name] as string]))
+    : undefined;
+}
+
+// A process id: a positive integer, or not reported.
+function sanitizePid(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isSafeInteger(v) && v > 0
+    ? v
     : undefined;
 }
 

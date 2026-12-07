@@ -1,3 +1,4 @@
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { unscriptedLauncher } from "../helpers/scripted-launcher";
 import { manualWatcherRegistry } from "../../scripts/lib/draw-fixtures/directory-watches";
 // The host's collector (src/daemon/collector.ts): one record per session the
@@ -141,6 +142,7 @@ function collectorOver(
   const collector = new Collector({
     owners: laned,
     daemon: () => daemonFactsOf(fileEvents()),
+    displays: () => NO_DISPLAY_ISSUES,
     clock,
     watched: (session) => watched.has(session),
     deliver: async (event) => {

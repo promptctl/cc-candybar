@@ -1,3 +1,4 @@
+import { RENDERERS, RENDERER_NAMES } from "../../src/config/lanes";
 // [LAW:verifiable-goals] Byte-exact coverage of EVERY `{{ menu }}` the bundled
 // default can render — both disclosure states — so that a change to where a
 // menu's trigger glyph comes from is measured, not asserted.
@@ -166,18 +167,19 @@ describe("every {{ menu }} the bundled default renders", () => {
     expect(ansiOf(out)).toMatchSnapshot("closed");
   });
 
-  // ⚙ config's 📺 renderer opens onto the lane switches, each a session draft
-  // like every control in the menu.
-  test("the config menu with 📺 renderer open: exact bytes", async () => {
-    const rig = await openConfigMenu();
+  // 🎨 look's 📺 renderer opens onto its four choices, each named and
+  // explained; picking one is a session draft like every control in the menu.
+  // Outside tmux and with no attach launcher, only the native statusline takes
+  // a click, and the others say what they need.
+  test("the look menu with 📺 renderer open: exact bytes", async () => {
+    const rig = menuBar(`{ h: ['directory', 'model'] }`);
+    await rig.clickLabel(rig.render(), "🍫");
+    await rig.clickLabel(rig.render(), "🎨 look");
     await rig.clickLabel(rig.render(), "📺 renderer");
     const out = rig.render();
-    for (const label of ["🧪 statusline (B)", "🧪 tmux pane (C)"]) {
-      expect(textOf(out)).toContain(`☐ ${label}`);
-    }
-    expect(ansiOf(out)).toMatchSnapshot("renderer open");
-    await rig.clickLabel(out, "🧪 statusline (B)");
-    expect(rig.sessionState.get(SID, "experimentalStatusline")).toBe("true");
+    for (const name of RENDERER_NAMES)
+      expect(textOf(out)).toContain(RENDERERS[name].label);
+    expect(ansiOf(out)).toMatchSnapshot("renderer list open");
   });
 
   // [LAW:verifiable-goals] The affordance the ticket is about. These bytes

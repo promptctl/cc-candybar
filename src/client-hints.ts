@@ -5,6 +5,7 @@
 import type { Host } from "./host";
 import type { UserHome } from "./utils/user-path";
 import type { ClientHints } from "./daemon/foundations/protocol";
+import { detectAttachPid } from "./attach-hint";
 import { detectClaudeConfigDir } from "./claude-settings";
 import { detectConfigEnv } from "./config-hint";
 import { detectTermExtent } from "./term-extent";
@@ -70,5 +71,7 @@ export function detectClientHints(
     // too old". No code reads them today; they name the terminal that draws the
     // bar (src/terminal-hint.ts).
     terminalEnv: detectTerminalEnv(env),
+    // Conditional: absent is a Claude Code no attach launcher started.
+    attachPid: detectAttachPid(env),
   };
 }

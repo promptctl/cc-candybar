@@ -5,6 +5,7 @@
 // what those fields answer. Read over the real usage, context and metrics
 // owners, the three whose answers the hook used to be laid into.
 
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { heldClock } from "../helpers/held-clock";
@@ -163,6 +164,7 @@ test("two hooks that differ only in their instantaneous fields read one document
       ),
       daemonFactsOf(),
       AT,
+      NO_DISPLAY_ISSUES,
     );
   };
   const document = await documentOf(one);

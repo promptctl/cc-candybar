@@ -66,7 +66,7 @@ import { lostBecause } from "../../src/daemon/foundations/delivery";
 jest.setTimeout(30_000);
 
 const CONFIG = `{
-  globals: { experimentalStatusline: true },
+  globals: { renderer: "juiced" },
   actions: { wide: { set: "padding", to: "4" } },
   segments: {
     pad: { template: '{{ action "wide" "[wide]" }}', bg: "surface", fg: "foreground" },
