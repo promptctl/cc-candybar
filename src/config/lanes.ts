@@ -6,11 +6,9 @@ import {
 } from "../render/encodings.js";
 
 // [LAW:one-source-of-truth] The one spelling of "this session runs in a tmux
-// pane", as a template expression over the client's tmux hint: a slash click
-// has a pane to type into (every bundled slash control gates on it, so none
-// shows a button whose every click the verb would refuse). A user's own slash button gates the same
-// way: `when: '{{ ne .tmux.pane "" }}'`.
-export const IN_TMUX = 'ne .tmux.pane ""';
+// pane", as a template expression over the client's tmux hint: the pane a
+// slash click types into, and the one a pane renderer splits.
+const IN_TMUX = 'ne .tmux.pane ""';
 
 // `handsOff` is whether a lane draws the bar somewhere other than the
 // statusline: while it is followed, the statusline hands off to it
@@ -56,8 +54,16 @@ export const LANE_NAMES = Object.keys(LANES) as readonly Lane[];
 const ATTACHED =
   "Claude Code started with the attach command printed by cc-candybar --help";
 const IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
-// Why a session outside tmux cannot have a display that lives in its pane.
+// Why a session outside tmux cannot have a display that lives in its pane, or
+// type a slash line into it.
 const NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ end }}`;
+
+// [LAW:single-enforcer] Why a slash click cannot type in the session a draw is
+// for, "" when it can: the need is the verb's, so every slash action, the
+// user's own included, is withheld by this one variable (`withheld`,
+// src/render/action.ts), and no button gates itself on tmux.
+export const SLASH_UNAVAILABLE = "slash.unavailable";
+export const SLASH_UNAVAILABLE_TEMPLATE = NEEDS_TMUX;
 
 // [LAW:one-source-of-truth] The ways a session's bar is drawn, in the order
 // 🎨 look lists them: the members of the one renderer setting

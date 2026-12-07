@@ -90,7 +90,7 @@ declares exactly one value source:
 | `{ do: ["first", "second", …] }` | fire several declared actions in ONE click — the first is the click's face (its display and current-state mark), the rest ride along; their session writes land together or not at all — see below |
 | `{ copy: "template" }` | copy the evaluated template to the clipboard |
 | `{ open: "template" }` | open the evaluated target in the editor |
-| `{ slash: "/compact" }` | type the slash command into THIS session's Claude Code prompt and submit it, through its tmux pane. The line is `/` then a command name, one line, no control characters — anything else is a load error. A draft in the prompt is stashed and comes back after; mid-turn, Claude Code runs the command or queues it. The click is refused in the bar, typing nothing, outside tmux, while a dialog or picker is open, while you hold a ctrl+s stash, or while the pane is in tmux copy mode. A click is honoured only as a line the config declares |
+| `{ slash: "/compact" }` | type the slash command into THIS session's Claude Code prompt and submit it, through its tmux pane. The line is `/` then a command name, one line, no control characters — anything else is a load error. A draft in the prompt is stashed and comes back after; mid-turn, Claude Code runs the command or queues it. Outside tmux the button is drawn with no click (`{{ unavailable "name" }}` says why). The click is refused in the bar, typing nothing, while a dialog or picker is open, while you hold a ctrl+s stash, or while the pane is in tmux copy mode. A click is honoured only as a line the config declares |
 | `{ run: ["<program>", "<arg>", …], env: { NAME: "template" }, refreshes: ["<source>"] }` | run the program with the arguments and environment the bar drew — no shell — after the click returns; each source in `refreshes` reads as loading until the program exits, then shows what it wrote. A failure, or a link the daemon did not draw, is the click's error in the bar — see below |
 
 A `set` action writing SessionState needs a matching `state` **variable** to
@@ -1146,8 +1146,7 @@ your own project slash command included — is one `slash` action and one
   },
   segments: {
     myCommands: {
-      template: '{{ action "review" "⌕ review" }} {{ action "compactKeepApi" "⊘ compact" }}',
-      when: '{{ ne .tmux.pane "" }}',
+      template: '{{ action "review" "⌕ review" }} {{ action "compactKeepApi" "⊘ compact" }}{{ with unavailable "review" }} {{ . }}{{ end }}',
     },
   },
   root: "myCommands",
@@ -1164,12 +1163,18 @@ your own project slash command included — is one `slash` action and one
   `state` key the first click arms, and a `do` over a disarm and the `slash`
   that the armed view shows (the bundled `/clear` and `⟲` (reset all) are built
   this way, `src/config/confirm-step.ts`).
-- **Gate the button on `.tmux.pane`.** It is the tmux pane this session's
-  Claude Code runs in — the pane a click types into — and `""` outside tmux,
-  where every click would be refused. The `when` above hides the segment
-  there; the bundled trays and `autocompact`'s controls gate the same way. An
-  ungated button still types nothing outside tmux and says why in the bar,
-  like every refusal in the table above.
+- **Outside tmux the buttons stay and take no click.** A click types into the
+  tmux pane this session's Claude Code runs in, so where there is none every
+  `slash` region is drawn as its text with no link. `{{ unavailable "review" }}`
+  is why, `""` where a click can type: the segment above says it once after
+  its buttons. A segment that would rather not show at all where no click can
+  type gates on it: `when: '{{ eq (unavailable "review") "" }}'`.
+- **`unavailable` asks the draw's own question of any action.** `{{ unavailable
+  "name" }}`, or `{{ unavailable "name" "member" }}` for an option action, is
+  the reason the bar draws that click without a link, `""` when it draws one:
+  a `slash` outside tmux, or a member of a catalogue the session cannot pick
+  (a renderer it cannot use). Arrows and lists step over and mark exactly the
+  same members.
 
 ### Running a program: `run`
 

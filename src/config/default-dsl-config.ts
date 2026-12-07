@@ -49,6 +49,7 @@ const COMMAND_TRAY = commandTray("commands.");
 const AUTOCOMPACT = autocompactControl(
   "autocompact.",
   (n) => `{{ template "formatTokenCount" ${n} }}`,
+  "hide",
 );
 
 // ─── Shared template fragments ───────────────────────────────────────────────
@@ -768,9 +769,8 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     commands: {
       group: "session-tools",
       description:
-        "Type /compact, /model or /clear into this session; /clear asks for a second click. Hidden when not inside tmux.",
+        "Type /compact, /model or /clear into this session; /clear asks for a second click. Outside tmux the buttons take no click and say what they need.",
       template: COMMAND_TRAY.template,
-      when: COMMAND_TRAY.when,
     },
     session: {
       group: "cost-limits",
@@ -928,7 +928,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     autocompact: {
       group: "model-context",
       description:
-        "Claude Code's auto-compact window: − and + move it by 100K, ↺ returns it to auto. Clicks type /autocompact into this session, so the controls show only inside tmux.",
+        "Claude Code's auto-compact window: − and + move it by 100K, ↺ returns it to auto. Clicks type /autocompact into this session, so outside tmux the bar shows only the window.",
       template: AUTOCOMPACT.template,
       bg: AUTOCOMPACT.bg,
       when: AUTOCOMPACT.when,

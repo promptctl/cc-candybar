@@ -182,7 +182,7 @@ describe("a swatches row's ◀ ▶ ? land one step per click", () => {
     ];
     expect(() =>
       CLICK_VERBS.get("ring-state")!(
-        encodeSegments([SID, name!, step!, centre!, pageKey!, "0.3-1.3"]),
+        encodeSegments([SID, name!, step!, centre!, "[]", pageKey!, "0.3-1.3"]),
         rt.ctx,
       ),
     ).toThrow(/does not cover the \d+ option\(s\) now in the list/);
@@ -190,7 +190,7 @@ describe("a swatches row's ◀ ▶ ? land one step per click", () => {
     rt.dispose();
   });
 
-  test("a ring link missing its centre slot is refused, not stepped from the first option", () => {
+  test("a ring link missing its centre or withheld slot, or with a malformed one, is refused, not stepped from the first option", () => {
     const rt = rigOf(SWATCHES);
     rt.draw();
     expect(() =>
@@ -198,7 +198,20 @@ describe("a swatches row's ◀ ▶ ? land one step per click", () => {
         encodeSegments([SID, "applyTheme", "1"]),
         rt.ctx,
       ),
-    ).toThrow(/a ring step is <step>\/<centre>/);
+    ).toThrow(/a ring step is <step>\/<centre>\/<withheld>/);
+    // The members the draw withheld are a list, or the link is malformed.
+    expect(() =>
+      CLICK_VERBS.get("ring-state")!(
+        encodeSegments([SID, "applyTheme", "1", "", "not a list"]),
+        rt.ctx,
+      ),
+    ).toThrow(/the withheld members are a JSON list of names/);
+    expect(() =>
+      CLICK_VERBS.get("ring-state")!(
+        encodeSegments([SID, "applyTheme", "1", ""]),
+        rt.ctx,
+      ),
+    ).toThrow(/a ring step is <step>\/<centre>\/<withheld>/);
     expect(() =>
       CLICK_VERBS.get("turn-page")!(
         encodeSegments([SID, "applyTheme", "themes-page", "1", "0.1"]),
@@ -213,7 +226,7 @@ describe("a swatches row's ◀ ▶ ? land one step per click", () => {
     rt.draw();
     expect(() =>
       CLICK_VERBS.get("ring-state")!(
-        encodeSegments([SID, "themesPage", "1", ""]),
+        encodeSegments([SID, "themesPage", "1", "", "[]"]),
         rt.ctx,
       ),
     ).toThrow(/"themesPage" is not a set action over a list of options/);

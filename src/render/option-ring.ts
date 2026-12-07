@@ -54,6 +54,42 @@ export function parseStep(
   };
 }
 
+// The members a draw withheld (`withheldMembers`, render/action.ts), as a
+// link carries them: a JSON list, since a member's name may hold any text.
+export const spellWithheld = (members: readonly string[]): string =>
+  JSON.stringify(members);
+
+// [LAW:parse-dont-validate] The withheld members a link carried, or why they
+// are none.
+export function parseWithheld(
+  raw: string,
+): { ok: true; members: readonly string[] } | { ok: false; problem: string } {
+  const problem = {
+    ok: false as const,
+    problem: `the withheld members are a JSON list of names, got ${JSON.stringify(raw)}`,
+  };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) &&
+      parsed.every((m): m is string => typeof m === "string")
+      ? { ok: true, members: parsed }
+      : problem;
+  } catch {
+    return problem;
+  }
+}
+
+// [LAW:one-source-of-truth] The ring a step walks, for the draw that decides
+// whether an arrow can go anywhere and the click that lands it alike: the
+// options less those the draw withheld, keeping the one the step starts from,
+// so the step is taken from where the key stands.
+export const offeredRing = (
+  options: readonly string[],
+  withheld: readonly string[],
+  from: string,
+): readonly string[] =>
+  options.filter((option) => option === from || !withheld.includes(option));
+
 // [LAW:one-source-of-truth] THE rule every enumerated control folds over: the
 // value in force is the option it names, and an unknown current counts as the
 // first member. A cycle (render/action.ts) and a ring both centre here, so a

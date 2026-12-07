@@ -6,7 +6,6 @@
 // and ↺ hands the window back to `auto`.
 
 import type { ActionDecl } from "./action.js";
-import { IN_TMUX } from "./lanes.js";
 import { AUTOCOMPACT_WINDOWS } from "../segments/autocompact.js";
 import { slashLine } from "../claude-input/slash-line.js";
 
@@ -19,23 +18,35 @@ import { slashLine } from "../claude-input/slash-line.js";
 export function autocompactControl(
   prefix: string,
   formatCount: (n: string) => string,
+  // Where its controls cannot type: "explain" draws them without a click and
+  // says what they need (a menu, whose entries never vanish), "hide" leaves
+  // the window's readout alone (the bar, where an unclickable − + and a
+  // sentence would cost every session outside tmux the width).
+  withheld: "explain" | "hide",
 ): {
   readonly template: string;
   readonly bg: string;
   readonly when: string;
   readonly actions: Readonly<Record<string, ActionDecl>>;
 } {
+  // Every control types the same way, so one names what they all need.
+  const why = `(unavailable "${prefix}auto")`;
   return {
     template:
       '{{ if ne .autocompact.error "" }}⇲ ⚠ {{ .autocompact.error }}{{ else }}' +
       "⇲ {{ if eq .autocompact.window 0 }}auto{{ else }}" +
       `${formatCount(".autocompact.applied")}{{ end }}` +
-      // The window reads anywhere; its controls show only where a click has a
-      // pane to type into.
-      `{{ if ${IN_TMUX} }}` +
+      // The window reads anywhere. Its controls are slash clicks, drawn
+      // without a click where none can type (`withheld`,
+      // src/render/action.ts).
+      (withheld === "explain" ? "" : `{{ if eq ${why} "" }}`) +
       `{{ if gt .autocompact.lower 0 }} {{ action (printf "${prefix}%d" .autocompact.lower) "−" }}{{ end }}` +
       `{{ if gt .autocompact.higher 0 }} {{ action (printf "${prefix}%d" .autocompact.higher) "+" }}{{ end }}` +
-      `{{ if gt .autocompact.window 0 }} {{ action "${prefix}auto" "↺" }}{{ end }}{{ end }}{{ end }}`,
+      `{{ if gt .autocompact.window 0 }} {{ action "${prefix}auto" "↺" }}{{ end }}` +
+      (withheld === "explain"
+        ? `{{ with ${why} }} {{ . }}{{ end }}`
+        : "{{ end }}") +
+      "{{ end }}",
     // [LAW:no-silent-failure] An unreadable settings file paints `error`.
     bg: '{{ if ne .autocompact.error "" }}{{ color "error" }}{{ else }}{{ tint }}{{ end }}',
     when: '{{ or (ge .autocompact.window 0) (ne .autocompact.error "") }}',

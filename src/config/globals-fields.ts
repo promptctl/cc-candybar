@@ -91,12 +91,12 @@ export interface Control {
   // vertically draws each line as a row; one laid across runs them together.
   readonly line: number;
   readonly previews: readonly PreviewName[];
-  // A template expression, true in the sessions the control is offered to:
-  // `true` for one every session may turn, or a session fact such as being
-  // inside tmux for a setting only such a session can act on.
-  // [LAW:dataflow-not-control-flow] Every control carries one, so the menu
-  // gates each the same way and none is a special case.
-  readonly shown: string;
+  // A template saying why the session the menu draws for cannot act on the
+  // control, rendering "" where it can; "" for a control every session may
+  // turn. A control is drawn either way: one that cannot act shows its label
+  // and this reason in place of its click, so a reader learns what it needs
+  // instead of finding it gone.
+  readonly unavailable: string;
 }
 
 // The values a session-resolved field ranges, one arm per primitive: a flag, a
@@ -187,9 +187,9 @@ const control = (
   {
     line = 0,
     previews = [],
-    shown = "true",
-  }: Partial<Pick<Control, "line" | "previews" | "shown">> = {},
-): Control => ({ label, place, line, previews, shown });
+    unavailable = "",
+  }: Partial<Pick<Control, "line" | "previews" | "unavailable">> = {},
+): Control => ({ label, place, line, previews, unavailable });
 
 // What a domain's lists ask of each member, asked with the member itself.
 interface MemberFacets<T extends string> {
@@ -591,14 +591,14 @@ export const GLOBAL_FIELDS = {
       },
     },
   ),
-  // Where the WebKit window sits over the session's terminal: offered only
+  // Where the WebKit window sits over the session's terminal: it acts only
   // while the session's renderer is that window.
   windowPlacement: enumSetting(
     WINDOW_PLACEMENTS,
     DEFAULT_WINDOW_PLACEMENT,
     control("window placement", "look", {
       line: 3,
-      shown: `eq .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))}`,
+      unavailable: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`,
     }),
   ),
   // The color depth rich-js downsamples output to (the legacy

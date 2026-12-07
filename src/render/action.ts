@@ -43,6 +43,7 @@ import {
   type ResolvedDomain,
 } from "../config/option-domain.js";
 import { pickCycleDisplay } from "../config/disclosure.js";
+import { SLASH_UNAVAILABLE } from "../config/lanes.js";
 import { resolvedStyle } from "./rich-theme.js";
 import {
   CONFIG_KEY_TO_EFFECTIVE_VAR,
@@ -80,6 +81,7 @@ import {
 import {
   centreOf,
   spellStep,
+  spellWithheld,
   stepOffset,
   type OptionStep,
 } from "./option-ring.js";
@@ -763,6 +765,56 @@ export function readVar(store: VariableStore, name: string): string {
   return store.has(name) ? varToString(store.read(name)) : "";
 }
 
+// [LAW:single-enforcer] THE decision of what a draw offers: why a click on
+// `c` (bound to `member`, for an option action) cannot act in the session the
+// draw is for, "" when it can. Every place a click is drawn asks it of the
+// action that click realizes (a whole `do` included): an `{{ action }}`
+// region, a picker's cells, a ring step's withheld members. An entry it
+// withholds is still drawn, without a click, so a reader learns what it
+// needs instead of finding it gone.
+// [LAW:dataflow-not-control-flow] The reasons are values the store already
+// derives: a catalogue member's names the variable that says why, and a slash
+// line's is the one variable every config declares for its verb.
+export function withheld(
+  c: CompiledActionDecl,
+  member: string | undefined,
+  store: VariableStore,
+): string {
+  switch (c.kind) {
+    // The head is bound to the member; the actions riding behind it are not.
+    case "do":
+      return (
+        [
+          withheld(c.head, member, store),
+          ...c.rest.map((action) => withheld(action, undefined, store)),
+        ].find((why) => why !== "") ?? ""
+      );
+    case "slash":
+      return readVar(store, SLASH_UNAVAILABLE);
+    case "set-option":
+    case "persist-option":
+    case "layout-op-option": {
+      const need =
+        member === undefined ? undefined : c.library?.entry(member).unavailable;
+      return need === undefined ? "" : readVar(store, need);
+    }
+    default:
+      return "";
+  }
+}
+
+// The members of an option action a draw withholds, for a ring step's link to
+// carry: the click lands on none of them.
+export function withheldMembers(
+  c: CompiledActionDecl,
+  store: VariableStore,
+): readonly string[] {
+  const head = presentedAction(c);
+  return "options" in head
+    ? head.options.filter((option) => withheld(c, option, store) !== "")
+    : [];
+}
+
 // [LAW:parse-dont-validate] The session a click names: the view's checked id,
 // the same one the payload hands `session.id`.
 export function clickSession(
@@ -1227,7 +1279,10 @@ type RingHead =
 // key holds then (ring-state / ring-config, src/renderer/verbs/index.ts), so a
 // terminal that keeps the link it found when the mouse last moved still lands
 // one step per click. A key a rule chooses holds no name the click can read,
-// so the link also carries the name the draw wore (ruledName). `turn` is the page
+// so the link also carries the name the draw wore (ruledName). It carries the
+// members the draw withholds too (withheldMembers): why a member cannot act is
+// a fact only the draw holds (a window helper's reason reaches no click), so
+// the step lands on none of them. `turn` is the page
 // cursor to turn to the page holding the option landed on (`pageKey,
 // pageLayout`), or nothing.
 //
@@ -1243,7 +1298,12 @@ export function realizeRing(
   binding: RenderBinding,
   sessionId: SessionId,
 ): readonly DrawnEffect[] {
-  const ring = [spellStep(step), ruledName(binding, head), ...turn];
+  const ring = [
+    spellStep(step),
+    ruledName(binding, head),
+    spellWithheld(withheldMembers(declared, binding.store)),
+    ...turn,
+  ];
   const stepped: DrawnEffect =
     head.kind === "set-option" || head.kind === "set-cycle"
       ? { verb: VERB_RING_STATE, args: [sessionId, name, ...ring] }
@@ -1300,6 +1360,21 @@ function selectDisplay(
   return { display: displays[0]!, boundValue: displays[1]?.plain };
 }
 
+// [LAW:no-defensive-null-guards] The loader validates every `{{ action "x" }}`
+// and `{{ unavailable "x" }}` reference resolves to a declared action, and
+// compileActions compiled every declared action for THIS config's engine. A
+// miss is a caller/wiring bug.
+function declaredAction(
+  runtime: ActionRuntime,
+  name: string,
+): CompiledActionDecl {
+  const declared = runtime.compiled.get(name);
+  if (!declared) {
+    throw new Error(`action "${name}" is not declared in this config`);
+  }
+  return declared;
+}
+
 // Realize a named action against the live state into ONE clickable RichText. The
 // `action` template function delegates here.
 export function renderAction(
@@ -1307,13 +1382,7 @@ export function renderAction(
   displays: readonly RichText[],
   runtime: ActionRuntime,
 ): RichText {
-  const declared = runtime.compiled.get(name);
-  // [LAW:no-defensive-null-guards] The loader validates every `{{ action "x" }}`
-  // reference resolves to a declared action, and compileActions compiled every
-  // declared action for THIS config's engine. A miss is a caller/wiring bug.
-  if (!declared) {
-    throw new Error(`action "${name}" is not declared in this config`);
-  }
+  const declared = declaredAction(runtime, name);
   const binding = renderBinding(runtime, `action "${name}"`);
   const { store } = binding;
   // [LAW:dataflow-not-control-flow] DISPLAY selection reads the action the
@@ -1326,6 +1395,11 @@ export function renderAction(
     displays,
     store,
   );
+  // [LAW:single-enforcer] A click that cannot act here is drawn as its
+  // author bound it, with no link: the region stays, and the template says why
+  // with `{{ unavailable }}` once, not once per button.
+  if (withheld(declared, boundValue ?? display.plain, store) !== "")
+    return display;
   const sessionId = clickSession(runtime, `action "${name}"`);
   const { effects, active } = realize(
     declared,
@@ -1391,6 +1465,20 @@ export function actionFuncs(runtime: ActionRuntime): FuncMap {
       argTypes: ["string", "liftable"],
       arity: { kind: "variadic" },
       returnType: "T",
+    },
+    // Why a click on the named action (bound to a member, for an option
+    // action) cannot act in this session, "" when it can: the same answer
+    // that leaves its region unlinked, for the template to say beside it.
+    unavailable: {
+      fn: (name: string, ...member: string[]) =>
+        withheld(
+          declaredAction(runtime, name),
+          member[0],
+          renderBinding(runtime, `unavailable "${name}"`).store,
+        ),
+      argTypes: ["string", "string"],
+      arity: { kind: "variadic" },
+      returnType: "string",
     },
   };
 }

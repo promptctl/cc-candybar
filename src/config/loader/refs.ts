@@ -459,7 +459,8 @@ export function templateReads(
 export type ActionSite = "action" | "options";
 
 // [LAW:dataflow-not-control-flow] The action names one action's text binds,
-// for the load-time existence check. The `action` keyword lives in a CODE span
+// for the load-time existence check (`unavailable` names its action as
+// `action` does). The `action` keyword lives in a CODE span
 // and its NAME is the very next string literal (the display/boundValue
 // literals that follow are preceded by a non-`action` span, so they are never
 // misread as the name). A `picker` binds an (apply, page) pair as its first
@@ -479,9 +480,10 @@ export type ActionSite = "action" | "options";
 // carousel's spelled label, is never misread as one. A keyword after `.` or
 // `$` is a field read (`eq .menu "open"`), never a call.
 const BINDING_KEYWORD_RE =
-  /(?<![.$])\b(action|picker|menu|carousel|swatches|swatch|themePreview|memberChecks)\s+$/;
+  /(?<![.$])\b(action|unavailable|picker|menu|carousel|swatches|swatch|themePreview|memberChecks)\s+$/;
 const NAME_ARGS: Readonly<Record<string, number>> = {
   action: 1,
+  unavailable: 1,
   picker: 2,
   menu: 1,
   carousel: 2,
@@ -502,7 +504,11 @@ function* actionBindings(
     if (kw !== null) {
       pending = NAME_ARGS[kw[1]!]!;
       site =
-        kw[1] === "action" || kw[1] === "memberChecks" ? "action" : "options";
+        kw[1] === "action" ||
+        kw[1] === "unavailable" ||
+        kw[1] === "memberChecks"
+          ? "action"
+          : "options";
     } else if (between.trim() !== "") {
       pending = 0;
     }

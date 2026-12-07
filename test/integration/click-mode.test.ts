@@ -152,7 +152,7 @@ describe("the click mode on a surface that delivers only the plain click", () =>
     // The link names the step, and the mode it lands on is where the key
     // stands when the click arrives: the same link on every draw.
     const step = [
-      { verb: "ring-state", args: ["s1", "candybar.clickMode.cycle", "1", ""] },
+      { verb: "ring-state", args: ["s1", "candybar.clickMode.cycle", "1", "", "[]"] },
       ...set(HOVER_KEY, "candybar.none"),
     ];
     expect(clicked(draw({ mode: "hover", hover: "plain" }), TOGGLE)).toEqual(

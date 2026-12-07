@@ -22,7 +22,7 @@
 // [LAW:one-way-deps] Lives in render/ beside the picker, injected into the
 // engine by registerDslConfig as data; the generic engine never imports it.
 
-import type { RichText } from "@promptctl/rich-js";
+import { RichText } from "@promptctl/rich-js";
 import type { FuncMap } from "@promptctl/go-template-js";
 import { actionTarget, type DrawnAction } from "./drawn-link.js";
 import {
@@ -34,10 +34,11 @@ import {
   realizeRing,
   renderBinding,
   renderLook,
+  withheldMembers,
   type ActionRuntime,
 } from "./action.js";
 import { labelPaint } from "./option-paint.js";
-import { centreOf, stepOffset } from "./option-ring.js";
+import { centreOf, offeredRing, stepOffset } from "./option-ring.js";
 import { assemble, requireOptionKind, type OptionAction } from "./picker.js";
 
 export const CAROUSEL_PREV = "◀";
@@ -87,12 +88,16 @@ export function renderCarousel(
       ),
     );
 
-  // [LAW:dataflow-not-control-flow] A catalogue (`library`) is chosen from
-  // its described rows, which say what a member the session cannot pick
-  // needs; arrows would step onto such a member blind, so its ring has none.
-  const arrows = apply.library === undefined;
+  // [LAW:single-enforcer] The arrows step over what the draw offers (the
+  // ring step carries the withheld members), and an arrow with nowhere to go
+  // but the member in force is drawn without a click, as every withheld
+  // click is: a link there would write the value over itself and say nothing.
+  const moves =
+    offeredRing(options, withheldMembers(declared, store), shown).length > 1;
+  const arrow = (glyph: string, by: number): RichText =>
+    moves ? linkFragment(glyph, step(by), false) : still(glyph);
   return assemble([
-    ...(arrows ? [linkFragment(CAROUSEL_PREV, step(-1), false)] : []),
+    arrow(CAROUSEL_PREV, -1),
     linkOver(
       // Drawn as the arrows are, in the segment's own colours (Brandon: "The
       // name loses its styling"), beside the swatch of the value in force
@@ -113,8 +118,16 @@ export function renderCarousel(
         ).effects,
       ),
     ),
-    ...(arrows ? [linkFragment(CAROUSEL_NEXT, step(1), false)] : []),
+    arrow(CAROUSEL_NEXT, 1),
   ]);
+}
+
+// An arrow's glyph laid as a link fragment is, without the link.
+function still(glyph: string): RichText {
+  const rt = new RichText(glyph);
+  rt.overflow = "ignore";
+  rt.end = "";
+  return rt;
 }
 
 export function carouselFuncs(runtime: ActionRuntime): FuncMap {

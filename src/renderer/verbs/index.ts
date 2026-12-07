@@ -45,7 +45,9 @@ import { stateKeyShown, configKeyShown, configKeySeed } from "./key-seeds";
 import {
   landing as landOnOption,
   parseOffset,
+  offeredRing,
   parseStep,
+  parseWithheld,
   type OptionStep,
 } from "../../render/option-ring";
 import {
@@ -948,6 +950,12 @@ function stepOf(verb: string, raw: string): OptionStep {
   return parsed.step;
 }
 
+function withheldOf(verb: string, raw: string): readonly string[] {
+  const parsed = parseWithheld(raw);
+  if (!parsed.ok) throw new BadVerbArgs(`${verb}: ${parsed.problem}`);
+  return parsed.members;
+}
+
 function pageMapOfLink(
   verb: string,
   raw: string,
@@ -1008,20 +1016,30 @@ function landRing(
   ctx: ClickContext,
   name: string,
   twin: OptionRing["twin"],
-  [stepRaw, centre, ...turnRaw]: readonly string[],
+  [stepRaw, centre, withheldRaw, ...turnRaw]: readonly string[],
   held: (ring: OptionRing) => string | null,
 ): RingLanding {
   // [LAW:no-silent-failure] `centre` is empty when no rule chooses the key; a
-  // link that lacks the slot is malformed, never a ring from the first option.
-  if (stepRaw === undefined || centre === undefined)
+  // link that lacks a slot is malformed, never a ring from the first option.
+  if (
+    stepRaw === undefined ||
+    centre === undefined ||
+    withheldRaw === undefined
+  )
     throw new BadVerbArgs(
-      `${verb}: a ring step is <step>/<centre>[/<pageKey>/<pageLayout>]`,
+      `${verb}: a ring step is <step>/<centre>/<withheld>[/<pageKey>/<pageLayout>]`,
     );
   const ring = ringOf(verb, ctx, name, twin);
   const turn = turnOf(verb, turnRaw, ring.options);
   const from = held(ring) ?? centre;
   const step = stepOf(verb, stepRaw);
-  const next = landOnOption(ring.options, from, step, ctx.now());
+  // The draw decided what it offered; the step lands on nothing else.
+  const next = landOnOption(
+    offeredRing(ring.options, withheldOf(verb, withheldRaw), from),
+    from,
+    step,
+    ctx.now(),
+  );
   ctx.log(
     "info",
     `${verb}: ${ring.key} ${JSON.stringify(from)}→${JSON.stringify(next)} (step ${stepRaw}, session=${ctx.session})`,

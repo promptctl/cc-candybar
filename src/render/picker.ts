@@ -42,6 +42,7 @@ import {
   ruledName,
   renderBinding,
   renderLook,
+  withheld,
   type ActionRuntime,
   type CompiledActionDecl,
 } from "./action.js";
@@ -461,8 +462,13 @@ export function renderPicker(
       ...closeEffects,
     ]);
 
-  const optionCell = (face: RichText, i: number): RichText =>
-    linkOver(face, optionTarget(apply.options[i]!));
+  // [LAW:single-enforcer] Why the session cannot pick each member, "" when it
+  // can, asked of the action the click realizes: a member withheld is still
+  // drawn, without a click.
+  const whyNot = (i: number): string =>
+    withheld(declared, apply.options[i]!, store);
+  const optionCell = (face: RichText, i: number, why: string): RichText =>
+    why === "" ? linkOver(face, optionTarget(apply.options[i]!)) : face;
   // [LAW:dataflow-not-control-flow] A led picker is closed by the body's ✕.
   const nav: RichText[] =
     close.kind === "led"
@@ -499,7 +505,7 @@ export function renderPicker(
     return [
       assemble([
         ...nav,
-        ...indices.map((i) => optionCell(gridFaces[i]!, i)),
+        ...indices.map((i) => optionCell(gridFaces[i]!, i, whyNot(i))),
         ...next,
       ]),
     ];
@@ -526,24 +532,19 @@ export function renderPicker(
     for (const i of section.indices) {
       const name = labelOf(apply.options[i]!);
       const entry = catalogue.entries[i]!;
-      // [LAW:dataflow-not-control-flow] Why the session cannot pick this
-      // member, "" when it can, read from the session's own values: a member
-      // it cannot pick says what it needs where its description goes, and
-      // carries no click.
-      const unavailable =
-        entry.unavailable === undefined
-          ? ""
-          : readVar(store, entry.unavailable);
+      // A member the session cannot pick says what it needs where its
+      // description goes.
+      const why = whyNot(i);
       // An authored description is free text and a row is one cell: control
       // characters and line breaks fold to single spaces, as a diagnostic's do.
-      const authored = unavailable === "" ? entry.description : unavailable;
+      const authored = why === "" ? entry.description : why;
       const description =
         authored === undefined ? undefined : sanitizeText(authored);
       const gap = " ".repeat(nameWidth - cellWidth(name) + 2);
       const row =
         description === undefined ? name : `${name}${gap}${description}`;
       const face = optionFace(i, fitCells(row, available));
-      lines.push(assemble([unavailable === "" ? optionCell(face, i) : face]));
+      lines.push(assemble([optionCell(face, i, why)]));
     }
   }
   return lines;

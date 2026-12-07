@@ -8,7 +8,6 @@
 import type { ActionDecl } from "./action.js";
 import type { VariableDecl } from "./dsl-types.js";
 import { confirmStep } from "./confirm-step.js";
-import { IN_TMUX } from "./lanes.js";
 import { slashLine } from "../claude-input/slash-line.js";
 
 const COMMANDS = ["/compact", "/model"] as const;
@@ -19,8 +18,6 @@ const CLEAR = "/clear";
 // `candybar.commands` are two instances of this one tray.
 export function commandTray(prefix: string): {
   readonly template: string;
-  // The tray is all slash buttons, so it shows only where a click can type.
-  readonly when: string;
   readonly actions: Readonly<Record<string, ActionDecl>>;
   readonly variables: Readonly<Record<string, VariableDecl>>;
   readonly disarm: string;
@@ -33,12 +30,18 @@ export function commandTray(prefix: string): {
     { arm: CLEAR, confirm: `${CLEAR} ✓ confirm` },
     [{ action: typeClear, when: "true" }],
   );
+  // [LAW:dataflow-not-control-flow] The tray is drawn wherever it is laid.
+  // Where a slash click cannot type, each button is drawn without a click
+  // (`withheld`, src/render/action.ts), /clear as its bare line rather than a
+  // confirm that could never fire, and the tray says once what it needs.
+  const why = `(unavailable "${typeClear}")`;
   return {
     template:
       COMMANDS.map(
         (line) => `{{ action "${commandAction(line)}" "${line}" }} `,
-      ).join("") + clear.template,
-    when: `{{ ${IN_TMUX} }}`,
+      ).join("") +
+      `{{ if eq ${why} "" }}${clear.template}` +
+      `{{ else }}{{ action "${typeClear}" "${CLEAR}" }} {{ ${why} }}{{ end }}`,
     actions: {
       ...Object.fromEntries(
         COMMANDS.map((line) => [
