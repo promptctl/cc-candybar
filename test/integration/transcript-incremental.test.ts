@@ -883,7 +883,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     }
   });
 
-  test("what the session's transcripts gave its folds less of is logged once as it begins: the main file's dropped lines, and each sidechain whose first line cannot say whose it is", async () => {
+  test("what the session's transcripts gave its folds less of is logged once per change: the main file's dropped lines, and each sidechain whose first line cannot say whose it is", async () => {
     const sid = sessionIdOf("L");
     const mainPath = join(dir, `${sid}.jsonl`);
     writeFileSync(mainPath, line(new Date(), 0.01) + "{not json\n");
@@ -923,13 +923,16 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       expect(warm.value.calculatedCost).toBeCloseTo(0.03, 5);
       expect(logged).toEqual(said);
 
-      // A second bad line is more of the same loss, which the log said when
-      // it began, so it says nothing new.
+      // A second bad line grows the file's loss, so the log says it again,
+      // with the count it has now.
       appendFileSync(mainPath, "{again\n");
       touch(mainPath);
       const more = await usageFold(store, sid, mainPath);
       if (more.kind !== "ok") throw new Error("expected ok");
-      expect(logged).toEqual(said);
+      expect(logged).toEqual([
+        ...said,
+        expect.stringContaining(`${mainPath}: 2 lines could not be read`),
+      ]);
     } finally {
       store.close();
     }

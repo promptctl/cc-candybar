@@ -254,11 +254,11 @@ const EMPTY_FILE_FOLD: FileFold = {
 // [LAW:one-source-of-truth] The API response an entry belongs to. Claude Code
 // writes each content block of one response as its own entry, in a run, and
 // every entry of the run repeats the response's usage: the usage is the
-// response's, counted once, at the run's first entry. An entry naming no
-// message is a response of its own.
+// response's, counted once, at the run's first entry. A message with no id
+// is a response of its own.
 function responseOf(entry: ParsedEntry): string | undefined {
   const id = entry.message.id;
-  return id === undefined ? undefined : `${id}:${entry.raw.requestId ?? ""}`;
+  return id === undefined ? undefined : `${id}:${entry.requestId ?? ""}`;
 }
 
 // [LAW:effects-at-boundaries] The fold step: NEW entries onto a file fold,
@@ -295,7 +295,7 @@ async function foldFile(
     last = response;
     count++;
     const priced =
-      entry.costUSD ?? costOf((table ??= await prices()), entry.raw);
+      entry.costUSD ?? costOf((table ??= await prices()), entry.message);
     cost += priced;
     breakdown.input += u.input_tokens || 0;
     breakdown.output += u.output_tokens || 0;
@@ -339,9 +339,9 @@ type Refolded = {
 // [LAW:nothing-unseen] What a record landing over `prior` owes the daemon's
 // log: each loss it holds that `prior` did not. It goes to the log and never
 // the bar: a transcript the reader cannot read is the reader's defect, which
-// the person at the bar can do nothing about. More lines dropped after the
-// first are the same loss; a file read again from its start that drops from
-// another line is another.
+// the person at the bar can do nothing about. A file is logged again when the
+// lines it drops change, with what it drops now, since the log is the one
+// place a loss is seen.
 // [LAW:single-enforcer] Only this store reports losses: every fold reads a
 // line through the one line reading, so the other folds of the main
 // transcript drop the lines this one drops, and only this store folds the
@@ -353,12 +353,14 @@ function lossLines(
 ): string[] {
   const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
   return [
-    ...[...record.files].flatMap(([path, { dropped }]) =>
-      dropped !== null &&
-      dropped.firstLine !== prior?.files.get(path)?.dropped?.firstLine
+    ...[...record.files].flatMap(([path, { dropped }]) => {
+      const before = prior?.files.get(path)?.dropped;
+      return dropped !== null &&
+        (dropped.firstLine !== before?.firstLine ||
+          dropped.lines !== before.lines)
         ? [droppedLinesText(path, dropped)]
-        : [],
-    ),
+        : [];
+    }),
     ...record.unowned
       .filter((sidechain) => !logged.has(sidechain.path))
       .map(unownedSidechainText),
@@ -879,10 +881,8 @@ export class SessionUsageStore {
 
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
   // replaced in the observable map, which is the change the day sums derive
-  // from.
-  // [LAW:single-enforcer] The one write of a session's record, so the losses
-  // it logs are those of the record that lands, said once, whatever number of
-  // refolds raced to produce it.
+  // from, and the losses logged are those of the record that lands, said
+  // once, whatever number of refolds raced to produce it.
   private stored(sessionId: SessionId, record: SessionRecord): void {
     const slot = this.hold(sessionId);
     for (const line of lossLines(slot.record, record)) this.log("warn", line);

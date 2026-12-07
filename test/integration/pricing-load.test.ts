@@ -42,7 +42,7 @@ const perMillion = (
   model: string,
   kind: "input_tokens" | "cache_creation_input_tokens" = "input_tokens",
 ): number =>
-  costOf(table, { model, message: { model, usage: { [kind]: 1_000_000 } } });
+  costOf(table, { model, usage: { [kind]: 1_000_000 } });
 
 interface Asked {
   readonly signal: AbortSignal;

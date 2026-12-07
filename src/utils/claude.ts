@@ -285,17 +285,6 @@ interface UsageCounts {
   cache_read_input_tokens?: number;
 }
 
-// [LAW:one-source-of-truth] The only fields ever read from raw are
-// model, message.{id,model,usage}, and requestId. Storing the full
-// parsed JSON (including content arrays with full message text) causes
-// hundreds of MB of V8 heap churn per transcript re-parse. raw is
-// pruned to this shape at parse time so the GC pressure is bounded.
-export interface PrunedRaw {
-  model?: string;
-  message?: { id?: string; model?: string; usage?: UsageCounts };
-  requestId?: string;
-}
-
 // [LAW:types-are-the-program] The records that are the conversation's
 // messages, the only records a fold reads.
 type MessageType = "user" | "assistant";
@@ -303,10 +292,9 @@ type MessageType = "user" | "assistant";
 export interface ParsedEntry {
   timestamp: Date;
   // [LAW:one-source-of-truth] The pruned projection carries every scalar any
-  // consumer reads. `kind` is the one classification the folds read; it is a
-  // small enum-like value, so projecting it keeps every fold on this one parse
-  // path WITHOUT retaining the multi-MB `message.content[]` arrays the pruning
-  // exists to drop.
+  // consumer reads, and nothing else: holding a line's parsed JSON (its
+  // content arrays hold whole responses) costs hundreds of MB of heap churn
+  // per re-parse. `kind` is the one classification the folds read.
   kind: MessageKind;
   message: {
     id?: string;
@@ -323,7 +311,9 @@ export interface ParsedEntry {
   // never the array. Undefined for every entry that contributes no activity,
   // which is most of them.
   activity?: EntryActivity;
-  raw: PrunedRaw;
+  // The API request a response answered; with the message's id, it names the
+  // response whose blocks Claude Code writes as a run of entries.
+  requestId?: string;
 }
 
 // What a message is, read from the marks Claude Code writes. An assistant
@@ -516,12 +506,8 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
       costUSD: typeof parsed.costUSD === "number" ? parsed.costUSD : undefined,
       isSidechain: parsed.isSidechain === true,
       activity: entryActivity(msg, kind),
-      raw: {
-        model: typeof parsed.model === "string" ? parsed.model : undefined,
-        message: { id, model, usage },
-        requestId:
-          typeof parsed.requestId === "string" ? parsed.requestId : undefined,
-      },
+      requestId:
+        typeof parsed.requestId === "string" ? parsed.requestId : undefined,
     },
   };
 }
