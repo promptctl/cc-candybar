@@ -17,7 +17,6 @@
 
 import type { AnimationTime } from "../utils/instant.js";
 import type { ColorRgba, Effect, TransitionName } from "@promptctl/rich-js";
-import type { ExpressionSlot } from "../themes/policy.js";
 
 // What a frame is drawn from. A placement appears only between two frames
 // drawn from the same config — one object per load, so a reload is another —
@@ -78,8 +77,6 @@ export interface Passage {
 export interface FrameRecord<Line> {
   readonly source: FrameSource;
   readonly placements: ReadonlyMap<string, PlacementRecord<Line>>;
-  // Each globals rule's settled name, by slot.
-  readonly rules: ReadonlyMap<ExpressionSlot, string>;
   // [LAW:types-are-the-program] The transitions in flight at this frame, by
   // placement — what a placement's appearing and leaving go on from when the
   // next frame is drawn from the same source — or null: drawn with
@@ -92,7 +89,6 @@ export interface FrameRecord<Line> {
 export interface FrameWrite<Line> {
   // Records what the bar shows of the placement `id`, and returns it.
   readonly placed: (id: string, lines: readonly Line[]) => readonly Line[];
-  readonly rule: (slot: ExpressionSlot, name: string) => void;
   // [LAW:no-ambient-temporal-coupling] Read after the rows serialize: a row's
   // fill grows its cells in place, so a drawing is the width it was drawn at
   // only then.
@@ -129,7 +125,6 @@ export function beginRecord<Line>(
   returned: (id: string, lines: readonly Line[]) => Returned<Line>,
 ): FrameWrite<Line> {
   const placements = new Map<string, PlacementRecord<Line>>();
-  const rules = new Map<ExpressionSlot, string>();
   return {
     placed: (id, lines) => {
       const { drawing } = returned(id, lines);
@@ -139,8 +134,7 @@ export function beginRecord<Line>(
       );
       return lines;
     },
-    rule: (slot, name) => rules.set(slot, name),
-    record: (passages) => ({ source, placements, rules, passages }),
+    record: (passages) => ({ source, placements, passages }),
   };
 }
 

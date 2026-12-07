@@ -77,17 +77,13 @@ import {
   type FrameRecord,
 } from "../render/frame-memory.js";
 import {
-  decideRuleResult,
-  ruleFloorMessage,
   EXPRESSION_SLOTS,
   type Decided,
   type ExpressionSlot,
   type SlotDomains,
   type SlotValues,
   EFFECT_FLOOR,
-  EFFECT_SLOT_DOMAIN,
-  styleSlotDomain,
-  THEME_SLOT_DOMAIN,
+  slotDomainsOf,
   transposedPalette,
 } from "../themes/index.js";
 import { ANIMATION_SPEEDS, FOLLOW_BAR } from "../themes/policy.js";
@@ -1031,11 +1027,7 @@ export function compileDslConfig({
     globalExpressions,
     instant,
     layoutReadsInstant,
-    domains: {
-      palette: THEME_SLOT_DOMAIN,
-      style: styleSlotDomain(config.styles),
-      effect: EFFECT_SLOT_DOMAIN,
-    },
+    domains: slotDomainsOf(config.styles),
     runtime: actionRuntime,
     views: new WeakMap(),
   };
@@ -1088,65 +1080,6 @@ function parseExpressionSlot(
     throw new Error(
       `${path} is not a valid template: ${e instanceof Error ? e.message : String(e)}`,
     );
-  }
-}
-
-// What a draw keeps of its globals rules: the name each slot settled on in
-// the view's last frame, and where this frame's go.
-interface RuleFrame {
-  readonly held: (slot: ExpressionSlot) => string | undefined;
-  readonly waited: (read: PendingRead) => void;
-  readonly settled: (slot: ExpressionSlot, name: string) => void;
-}
-
-// [LAW:single-enforcer] THE reading of a globals rule: the name it wrote, or —
-// when its template threw (a `fail`, a missing field) — its slot's floor,
-// reported. Thrown on, a rule's own fault would take the whole statusline away
-// (brandon-unfiled-3248.2gq), where a failing segment costs one ⚠ cell; a
-// globals slot has no cell of its own, so the strip is where it says so
-// [LAW:no-silent-failure]. A rule reading a value not answered yet decides
-// nothing and is no fault: the slot keeps the name this view last settled on,
-// or its floor in a view that has settled none, and nothing is reported. The
-// floor is a NAME, so the slot's domain decides it as it would a rule naming
-// it. The rule itself is a part of the view (`ViewParts.rule`).
-function evalRule(
-  slot: ExpressionSlot,
-  rule: CompiledRule,
-  parts: ViewParts,
-  warn: (warning: RenderWarning) => void,
-  frame: RuleFrame,
-): string {
-  const name = ruleName(slot, rule, parts, warn, frame);
-  frame.settled(slot, name);
-  return name;
-}
-
-function ruleName(
-  slot: ExpressionSlot,
-  rule: CompiledRule,
-  parts: ViewParts,
-  warn: (warning: RenderWarning) => void,
-  frame: RuleFrame,
-): string {
-  const outcome = parts.rule(rule.template);
-  const domain = parts.source.domains[slot];
-  switch (outcome.kind) {
-    case "named":
-      return outcome.name;
-    case "pending":
-      frame.waited(outcome);
-      return frame.held(slot) ?? domain.floor.name;
-    case "failed":
-      warn({
-        kind: "rule",
-        slot,
-        message: ruleFloorMessage(
-          rule.where,
-          domain,
-          `the rule failed — ${outcome.error}`,
-        ),
-      });
-      return domain.floor.name;
   }
 }
 
@@ -1409,52 +1342,28 @@ export function drawDsl(
       ? previous
       : undefined;
   const waited = new Map<string, PendingWhy>();
-  const ruleFrame: RuleFrame = {
-    held: (slot) => last?.rules.get(slot),
-    waited: ({ variable, why }) => waited.set(variable, why),
-    settled: record.rule,
-  };
-  // [LAW:one-source-of-truth] Each slot's member is its view node's: settled
-  // there, or — for a rule reading the instant — evaluated here, at this
-  // draw's instant, decided in the slot's domain, and published for the
-  // projections reading it.
+  // [LAW:one-source-of-truth] What each slot wears is its view part's: a
+  // decided selection with its value — a value no declaration names (a staged
+  // look) included — a kept rule as it settled, or a per-draw rule settled
+  // here, at this draw's instant. Its warning and the variable it waits on
+  // are reported for every draw that wears it.
   const rules = new Map<ExpressionSlot, "kept" | "per-draw">();
-  const slotted = <S extends ExpressionSlot>(
-    slot: S,
-  ): Decided<SlotValues[S]> => {
+  const wear = <S extends ExpressionSlot>(slot: S): Decided<SlotValues[S]> => {
     const state = parts.slot(slot);
-    rules.set(slot, state.kind === "settled" ? "kept" : "per-draw");
-    if (state.kind === "settled") {
-      if (state.warning !== null)
-        warn({ kind: "rule", slot, message: state.warning });
-      if (state.waited !== null)
-        waited.set(state.waited.variable, state.waited.why);
-      return state.decided;
-    }
-    const decided = decideRuleResult(
-      compiled.domains[slot],
-      evalRule(slot, state.rule, parts, warn, ruleFrame),
-      state.rule.where,
-      (message) => warn({ kind: "rule", slot, message }),
-    );
-    parts.drawnSlot(slot, decided.name);
-    return decided;
+    if (state.kind !== "decided") rules.set(slot, state.kind);
+    const settled =
+      state.kind === "per-draw"
+        ? parts.drawSlot(slot, state.rule)
+        : state.settled;
+    if (settled.warning !== null)
+      warn({ kind: "rule", slot, message: settled.warning });
+    if (settled.waited !== null)
+      waited.set(settled.waited.variable, settled.waited.why);
+    return settled.decided;
   };
-  // [LAW:one-source-of-truth] A decided selection carries its value — the
-  // name a higher rung settled AND what it names — so it is drawn as decided,
-  // a value no declaration names (a staged look) included. Only a rule's
-  // answer is decided here, in its slot's domain.
-  const {
-    theme: decidedTheme,
-    style: decidedStyle,
-    effect: decidedEffect,
-  } = parts.selections();
-  const theme =
-    decidedTheme.kind === "decided" ? decidedTheme : slotted("palette");
-  const style =
-    decidedStyle.kind === "decided" ? decidedStyle : slotted("style");
-  const effect =
-    decidedEffect.kind === "decided" ? decidedEffect : slotted("effect");
+  const theme = wear("palette");
+  const style = wear("style");
+  const effect = wear("effect");
   // [LAW:one-source-of-truth] The render's BASE palette: a picker over a
   // colour-valued domain paints each option in the palette picking it would put
   // in force, and a style's answer is this base transposed by that style's key —

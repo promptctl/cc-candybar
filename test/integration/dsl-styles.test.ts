@@ -10,7 +10,7 @@
 // [LAW:single-enforcer] Drives the real spine — parse/merge/validate for the
 // loader, registerDslConfig + drawDsl for rendering, the real dispatch for
 // the click (gated by the config the session renders), and the same
-// effectiveStyleName/styleKeyByName the daemon calls. No parallel rig.
+// style resolution the daemon calls. No parallel rig.
 
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { plainOf, textOf } from "../../src/render/frame";
@@ -238,7 +238,7 @@ describe("styles block — normalization and merge", () => {
       ALLOWED,
     );
     const merged = mergeWithDefault(raw, DEFAULT_DSL_CONFIG);
-    // The identity floor is always present — effectiveStyleName's collapse
+    // The identity floor is always present — every style miss's collapse
     // target cannot be merged away.
     expect(merged.styles.none).toEqual({
       hueShift: 0,
@@ -313,8 +313,8 @@ describe('from: "styles" — rendered options and the derived gate share the con
 // ─── Live recolor: the whole loop, composing with the theme ───────────────────
 
 // Mirrors the daemon's per-render resolution verbatim (draw-bar.ts): basePalette
-// from resolveThemeSelection, the style ColorAdjustment from effectiveStyleName →
-// styleKeyByName, threaded into drawDsl. The click drives the REAL wire.
+// from the theme slot's resolution, the style ColorAdjustment from the style
+// slot's, threaded into drawDsl. The click drives the REAL wire.
 describe("style click — live whole-bar recolor over the active theme", () => {
   const SRC = `{
     globals: { palette: '${THEME}' },
@@ -402,8 +402,8 @@ describe("style click — live whole-bar recolor over the active theme", () => {
 // the terminal receives) or the load-time refusal, never which function
 // computed the choice.
 //
-// The rig mirrors the daemon verbatim: `resolveStyleSelection` over the three
-// rungs, threaded into drawDsl as `RenderSelection.style`, exactly as
+// The rig mirrors the daemon verbatim: `resolveSelection` over the three
+// rungs and the style slot's domain, threaded into drawDsl as `RenderSelection.style`, exactly as
 // payloadOf → draw-bar.ts does.
 describe("globals.style as an expression — a style chosen by data", () => {
   // The expression reads a payload field, which is the point: `.context.pct` is
@@ -672,9 +672,9 @@ describe("globals.style as an expression — a style chosen by data", () => {
   });
 });
 
-// ─── resolveStyleSelection: the fold, and where it stops ───────────────────────
+// ─── resolveSelection over the style slot: the fold, and where it stops ───────
 
-describe("resolveStyleSelection", () => {
+describe("resolveSelection over the style slot", () => {
   const STYLES = {
     none: { hueShift: 0, chromaScale: 1, lightnessScale: 1, lightnessShift: 0 },
     vivid: {

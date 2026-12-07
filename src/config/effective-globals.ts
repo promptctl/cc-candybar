@@ -17,8 +17,6 @@ import {
 } from "./globals-fields.js";
 import {
   resolveSelection,
-  styleSlotDomain,
-  EFFECT_SLOT_DOMAIN,
   type StyleSelection,
   type EffectSelection,
   effectiveGlobal,
@@ -26,7 +24,7 @@ import {
   type Folded,
 } from "../themes/policy.js";
 import {
-  THEME_SLOT_DOMAIN,
+  slotDomainsOf,
   type ThemeSelection,
 } from "../themes/palette-resolvers.js";
 import { themeDefaultsOf, underThemeDefault } from "./theme-defaults.js";
@@ -169,11 +167,12 @@ export function resolveEffectiveGlobals(
   // (src/config/theme-defaults.ts): which theme decides which fragment.
   // [LAW:one-source-of-truth] Every pick is read under the key the settings
   // write it under.
+  const domains = slotDomainsOf(config.styles);
   const theme = resolveSelection(
     staged.palette,
     sessionPick(settingNameOf("palette")),
     declared.palette,
-    THEME_SLOT_DOMAIN,
+    domains.palette,
   );
   const globals = underThemeDefault(
     declared,
@@ -187,13 +186,13 @@ export function resolveEffectiveGlobals(
     staged.style,
     sessionPick(settingNameOf("style")),
     globals.style,
-    styleSlotDomain(config.styles),
+    domains.style,
   );
   const effect = resolveSelection(
     staged.effect,
     sessionPick(settingNameOf("effect")),
     globals.effect,
-    EFFECT_SLOT_DOMAIN,
+    domains.effect,
   );
   return {
     ...(Object.fromEntries(

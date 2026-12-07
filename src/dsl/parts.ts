@@ -64,6 +64,7 @@ import {
   type Decided,
   type ExpressionSlot,
   type Selection,
+  type SlotDomain,
   type SlotDomains,
   type SlotValues,
 } from "../themes/policy.js";
@@ -116,20 +117,30 @@ export interface PartsSource {
   readonly runtime: ActionRuntime;
 }
 
-// [LAW:types-are-the-program] What a selection slot holds in a view: the
-// member it settled on, with what that member denotes — a decided selection,
-// or the answer of a rule that reads no instant, decided in the slot's domain
-// and kept until what it read changes — with the `rule` warning a miss or a
-// failure carries and the variable a pending answer waits on; or a rule that
-// reads the instant, which each draw evaluates (`per-draw`).
+// [LAW:types-are-the-program] What a slot wears once settled: the member and
+// what it denotes, the `rule` warning a miss or a failure carries, and the
+// variable a pending answer waits on.
+export interface Settled<T> {
+  readonly decided: Decided<T>;
+  readonly warning: string | null;
+  readonly waited: PendingRead | null;
+}
+
+// [LAW:types-are-the-program] What a selection slot holds in a view: a
+// selection a higher rung decided; a rule that reads no instant, settled and
+// kept until what it read changes; or a rule that reads the instant, which
+// each draw settles (`per-draw`).
 export type SlotState<T> =
-  | {
-      readonly kind: "settled";
-      readonly decided: Decided<T>;
-      readonly warning: string | null;
-      readonly waited: PendingRead | null;
-    }
+  | { readonly kind: "decided" | "kept"; readonly settled: Settled<T> }
   | { readonly kind: "per-draw"; readonly rule: CompiledRule };
+
+// A slot's parts in a view: its state, the settling of its per-draw rule at
+// the draw in progress, and what it last wore.
+interface SlotPart<T> {
+  readonly state: Derived<SlotState<T>>;
+  readonly draw: (rule: CompiledRule) => Settled<T>;
+  readonly worn: () => Settled<T>;
+}
 
 // [LAW:types-are-the-program] The selection each slot reads, keyed by slot, so
 // a slot's selection carries the value its domain denotes.
@@ -232,17 +243,16 @@ export class ViewParts {
   private readonly placements = new Map<CompiledSegmentNode, Placement>();
   private readonly rules = new Map<Template<RichText>, Derived<RuleOutcome>>();
   private readonly slots: {
-    readonly [S in ExpressionSlot]: Derived<SlotState<SlotValues[S]>>;
+    readonly [S in ExpressionSlot]: SlotPart<SlotValues[S]>;
   };
   // [LAW:one-source-of-truth] What the view draws from (`bind`): its inputs
   // and its slots read it as it stands, never a copy a draw wrote.
   private readonly view: IObservableValue<ViewSource>;
   private readonly terminalWidth = observable.box<number | null>(null);
   // The draw in progress's own facts — the payload fields its instant answers
-  // (DRAW_PROJECTIONS) — and the names its per-draw rules settled on: read by
-  // the projections over them, which only a draw reads.
+  // (DRAW_PROJECTIONS): read by the projections over them, which only a draw
+  // reads.
   private projected: unknown = undefined;
-  private readonly drawnSlots = new Map<ExpressionSlot, string>();
 
   constructor(
     private readonly store: VariableStore,
@@ -252,9 +262,9 @@ export class ViewParts {
   ) {
     this.view = observable.box(view, { deep: false });
     this.slots = {
-      palette: this.slotNode("palette"),
-      style: this.slotNode("style"),
-      effect: this.slotNode("effect"),
+      palette: this.slotPart("palette"),
+      style: this.slotPart("style"),
+      effect: this.slotPart("effect"),
     };
     this.scope = buildScope(store);
     // [LAW:one-source-of-truth] The depth the view draws at: kept over its
@@ -363,7 +373,6 @@ export class ViewParts {
   draw(facts: DrawFacts, projected: unknown): void {
     this.draws++;
     this.projected = projected;
-    this.drawnSlots.clear();
     runInAction(() => Object.assign(this.facts, facts));
   }
 
@@ -389,78 +398,66 @@ export class ViewParts {
     return this.depth.read();
   }
 
-  // [LAW:one-source-of-truth] A selection slot's node: the decided selection,
-  // or the rule's answer decided in the slot's domain. A rule that reads no
-  // instant is kept: settled in the turn what it reads changes, so a cache
-  // policy over the slot's `.effective` re-runs then, never at a draw. A
-  // pending answer keeps the member last settled (the floor before any); a
-  // miss or a failure is the floor with its warning, which every draw reading
-  // the slot reports.
+  // A selection slot's state.
   slot<S extends ExpressionSlot>(slot: S): SlotState<SlotValues[S]> {
-    return this.slots[slot].read();
+    return this.slots[slot].state.read();
   }
 
-  private slotNode<S extends ExpressionSlot>(
+  // Settles a slot's per-draw rule at the draw in progress.
+  drawSlot<S extends ExpressionSlot>(
     slot: S,
-  ): Derived<SlotState<SlotValues[S]>> {
+    rule: CompiledRule,
+  ): Settled<SlotValues[S]> {
+    return this.slots[slot].draw(rule);
+  }
+
+  // [LAW:one-source-of-truth] A selection slot's parts: a decided selection
+  // as it stands, or its rule settled in the slot's domain. A rule that reads
+  // no instant is kept: settled in the turn what it reads changes, so a cache
+  // policy over the slot's `.effective` re-runs then, never at a draw. A rule
+  // that reads the instant is settled by each draw. Both settle against what
+  // the slot last wore, which is what a pending answer keeps.
+  private slotPart<S extends ExpressionSlot>(slot: S): SlotPart<SlotValues[S]> {
     type State = SlotState<SlotValues[S]>;
     const domain = this.source.domains[slot];
-    let last: Decided<SlotValues[S]> | undefined;
+    let worn: Settled<SlotValues[S]> = {
+      decided: domain.floor,
+      warning: null,
+      waited: null,
+    };
+    const draw = (rule: CompiledRule): Settled<SlotValues[S]> =>
+      (worn = settleRule(domain, rule.where, this.rule(rule.template), worn));
     const settle = (): State => {
       const selection = slotSelections(this.selections())[slot];
-      if (selection.kind === "decided") return settled(selection, null, null);
+      if (selection.kind === "decided")
+        return {
+          kind: "decided",
+          settled: { decided: selection, warning: null, waited: null },
+        };
       const rule = compiledRule(this.source, slot, selection.source);
-      if (this.source.instant.has(rule.template))
-        return { kind: "per-draw", rule };
-      const outcome = this.rule(rule.template);
-      switch (outcome.kind) {
-        case "named": {
-          let warning: string | null = null;
-          last = decideRuleResult(domain, outcome.name, rule.where, (m) => {
-            warning = m;
-          });
-          return settled(last, warning, null);
-        }
-        case "pending":
-          return settled(last ?? domain.floor, null, outcome);
-        case "failed":
-          // A failure settles on the floor, so a pending answer after it
-          // keeps the floor, as a per-draw rule's frame does.
-          last = domain.floor;
-          return settled(
-            last,
-            ruleFloorMessage(
-              rule.where,
-              domain,
-              `the rule failed — ${outcome.error}`,
-            ),
-            null,
-          );
-      }
+      return this.source.instant.has(rule.template)
+        ? { kind: "per-draw", rule }
+        : { kind: "kept", settled: draw(rule) };
     };
     // [LAW:one-source-of-truth] A state equal to the one held IS that one:
     // a source rebound with the same selections (a fixed payload drawn
     // again) moves no reader of the slot.
     let held: State | undefined;
-    return this.store.derive(`slot ${slot}`, "computed", (): State => {
+    const state = this.store.derive(`slot ${slot}`, "computed", (): State => {
       const next = settle();
       if (held === undefined || !sameSlot(held, next)) held = next;
       return held;
     });
+    return { state, draw, worn: () => worn };
   }
 
-  // The name a slot's `.effective` reads: its settled name, or what this
-  // draw's rule settled on.
+  // The name a slot's `.effective` reads: what it settled on, or what its
+  // per-draw rule last settled on.
   slotName(slot: ExpressionSlot): string {
     const state = this.slot(slot);
-    return state.kind === "settled"
-      ? state.decided.name
-      : (this.drawnSlots.get(slot) ?? this.source.domains[slot].floor.name);
-  }
-
-  // What a per-draw rule settled on in the draw in progress.
-  drawnSlot(slot: ExpressionSlot, name: string): void {
-    this.drawnSlots.set(slot, name);
+    return state.kind === "per-draw"
+      ? this.slots[slot].worn().decided.name
+      : state.settled.decided.name;
   }
 
   // Which draw is in progress: a part that reads the instant answers once in it.
@@ -635,28 +632,55 @@ export function partsOf(source: ViewsOf, store: VariableStore): ViewParts {
   return parts;
 }
 
-const settled = <T>(
-  decided: Decided<T>,
-  warning: string | null,
-  waited: PendingRead | null,
-): SlotState<T> => ({
-  kind: "settled",
-  decided,
-  warning,
-  // Only what the read found: the variable and what it is pending for.
-  waited:
-    waited === null ? null : { variable: waited.variable, why: waited.why },
-});
-
 const sameSlot = <T>(a: SlotState<T>, b: SlotState<T>): boolean =>
-  a.kind === "settled"
-    ? b.kind === "settled" &&
-      a.decided.name === b.decided.name &&
-      a.decided.value === b.decided.value &&
-      a.warning === b.warning &&
-      a.waited?.variable === b.waited?.variable &&
-      a.waited?.why === b.waited?.why
-    : b.kind === "per-draw" && a.rule === b.rule;
+  a.kind === "per-draw"
+    ? b.kind === "per-draw" && a.rule === b.rule
+    : b.kind === a.kind && sameSettled(a.settled, b.settled);
+
+const sameSettled = <T>(a: Settled<T>, b: Settled<T>): boolean =>
+  a.decided.name === b.decided.name &&
+  a.decided.value === b.decided.value &&
+  a.warning === b.warning &&
+  a.waited?.variable === b.waited?.variable &&
+  a.waited?.why === b.waited?.why;
+
+// [LAW:single-enforcer] THE settling of a rule's outcome in its slot's
+// domain, for a kept rule and a per-draw rule alike: the name it wrote,
+// decided there; a failure, the floor with its warning; a pending answer,
+// what the slot wore with that warning still — its floor before anything
+// settled, with nothing to report — waiting on the variable it read.
+function settleRule<T>(
+  domain: SlotDomain<T>,
+  where: string,
+  outcome: RuleOutcome,
+  worn: Settled<T>,
+): Settled<T> {
+  switch (outcome.kind) {
+    case "named": {
+      let warning: string | null = null;
+      const decided = decideRuleResult(domain, outcome.name, where, (m) => {
+        warning = m;
+      });
+      return { decided, warning, waited: null };
+    }
+    case "pending":
+      // Only what the read found: the variable and what it is pending for.
+      return {
+        ...worn,
+        waited: { variable: outcome.variable, why: outcome.why },
+      };
+    case "failed":
+      return {
+        decided: domain.floor,
+        warning: ruleFloorMessage(
+          where,
+          domain,
+          `the rule failed — ${outcome.error}`,
+        ),
+        waited: null,
+      };
+  }
+}
 
 // [LAW:no-defensive-null-guards] The compile parses every rule the resolution
 // can hand a view; a miss is drift between the two readers of `isExpression`.

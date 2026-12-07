@@ -534,6 +534,47 @@ describe("a globals rule over a value not answered yet decides nothing, and is n
   });
 });
 
+// A rule whose result named nothing wears its floor for that miss, so while
+// it waits on a value the floor it keeps is still that miss's, and so is the
+// ⚠. A kept rule and one that reads the instant settle alike.
+describe.each([
+  ["kept", ""],
+  ["per-draw", "{{ $t := now }}"],
+])("a %s style rule that missed, then waits", (how, instant) => {
+  test("keeps the floor and the miss's warning while it waits", () => {
+    const on = renderer(
+      config(`
+        globals: { style: '${instant}{{ if .doc.prod }}vapor{{ else }}none{{ end }}' },
+        segments: { left: { template: "S={{ .style.effective }}" } },
+        root: { h: ["left"] },
+      `),
+    );
+    const miss = {
+      kind: "rule",
+      slot: "style",
+      message: 'globals.style rendered "none": "vapor" names no declared style',
+    };
+    try {
+      const cold = on.draw();
+      expect(cold.candidate.rules.get("style")).toBe(how);
+      expect(cold.warnings).toEqual([]);
+      on.answer({ prod: true });
+      const missed = on.draw();
+      expect(missed.text).toContain("S=none");
+      expect(missed.warnings).toEqual([miss]);
+      on.unanswer();
+      const waiting = on.draw();
+      expect(waiting.text).toContain("S=none");
+      expect(waiting.warnings).toEqual([miss]);
+      expect(waiting.frame.pending).toEqual(["doc"]);
+      on.answer({ prod: false });
+      expect(on.draw().warnings).toEqual([]);
+    } finally {
+      on.dispose();
+    }
+  });
+});
+
 // brandon-unfiled-3248.8ro6 step 3, part 3: not answered yet flows through the
 // walk as a value. A placement waiting on a source still hangs what is open
 // under it, so the open body is drawn, keeps the shape it drew, and its

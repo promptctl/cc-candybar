@@ -10,7 +10,6 @@ export {
   ruleFloorMessage,
   decideRuleResult,
   styleSlotDomain,
-  EFFECT_SLOT_DOMAIN,
   isExpression,
   resolveSelection,
   EFFECT_FLOOR,
@@ -49,7 +48,8 @@ export type {
 export {
   paletteForThemeName,
   transposedPalette,
-  THEME_SLOT_DOMAIN,
+  slotDomainsOf,
+  themeSlotDomain,
   placementPalette,
 } from "./palette-resolvers.js";
 export type { ThemeSelection, DecidedTheme } from "./palette-resolvers.js";

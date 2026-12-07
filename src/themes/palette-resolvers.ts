@@ -25,6 +25,10 @@ import {
   type Decided,
   type Selection,
   type SlotDomain,
+  type SlotDomains,
+  type StyleSet,
+  EFFECT_SLOT_DOMAIN,
+  styleSlotDomain,
 } from "./policy.js";
 
 const baseCache = new Map<string, Palette>();
@@ -117,16 +121,31 @@ function namedTheme(name: string): DecidedTheme | null {
     : { kind: "decided", name, value: paletteForThemeName(installed) };
 }
 
-// The theme slot's domain: the installed themes, over the floor. The floor is
-// a palette this package ships, so it resolves as a pre-validated name does:
-// through `paletteForThemeName`, which names it if the registry ever stops
-// installing it.
-export const THEME_SLOT_DOMAIN: SlotDomain<Palette> = {
-  named: namedTheme,
-  floor: {
-    kind: "decided",
-    name: THEME_FLOOR,
-    value: paletteForThemeName(THEME_FLOOR),
-  },
-  miss: (name) => `"${name}" names no installed theme${retiredThemeNote(name)}`,
-};
+// [LAW:one-source-of-truth] Every rule slot's domain in a config: the
+// installed themes over the floor theme, the config's styles over its `none`,
+// and the effect catalogue over no effect. The fold, the compile and a rule's
+// result all read these, so a slot cannot admit a name in one and refuse it in
+// another. The floor theme is built here, when a config asks, never at import,
+// so a module's import never depends on the registry; a registry that cannot
+// build it throws here, by name (`paletteForThemeName`).
+export function slotDomainsOf(styles: StyleSet): SlotDomains {
+  return {
+    palette: themeSlotDomain(),
+    style: styleSlotDomain(styles),
+    effect: EFFECT_SLOT_DOMAIN,
+  };
+}
+
+// The theme slot's domain: the installed themes over the floor theme.
+export function themeSlotDomain(): SlotDomain<Palette> {
+  return {
+    named: namedTheme,
+    floor: {
+      kind: "decided",
+      name: THEME_FLOOR,
+      value: paletteForThemeName(THEME_FLOOR),
+    },
+    miss: (name) =>
+      `"${name}" names no installed theme${retiredThemeNote(name)}`,
+  };
+}

@@ -103,8 +103,7 @@ export const presetMember =
     presetNames(presets).includes(raw) ? raw : null;
 
 // [LAW:one-type-per-behavior] The preset domain's instance of the shared
-// per-config-member resolver — the same call shape effectiveStyleName makes, one
-// dimension over. A stale or deleted name collapses to PRESET_FLOOR rather than
+// per-config-member resolver. A stale or deleted name collapses to PRESET_FLOOR rather than
 // throwing, and the caller publishes this RESOLVED name as `preset.effective`
 // so the bar's label and the bar's layout can never disagree
 // [LAW:no-silent-failure].
