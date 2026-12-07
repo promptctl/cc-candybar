@@ -4,15 +4,22 @@
     {
       "version": "pr-1036",
       "ref": "refs/pull/1036/merge",
-      "sha": "de1d684467f6eb8a0c769760735338ae399baf0c",
-      "timestamp": "2026-12-07T13:54:21.187Z",
+      "sha": "1b2ed98fc778cc4b525c413228b0182c9fb07699",
+      "timestamp": "2026-12-07T14:04:20.729Z",
       "commits": [
         {
-          "sha": "de1d684467f6eb8a0c769760735338ae399baf0c",
+          "sha": "1b2ed98fc778cc4b525c413228b0182c9fb07699",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:53:08Z",
-          "message": "Merge 85e04b4b10a96f1c84ef070d7001bbc5e9225c1f into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
+          "timestamp": "2026-12-07T14:02:29Z",
+          "message": "Merge 1d40e29c08ba2d80569676ee7b37bb503c4de729 into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
+        },
+        {
+          "sha": "1d40e29c08ba2d80569676ee7b37bb503c4de729",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T07:02:16-07:00",
+          "message": "fix: log a transcript loss again when it grows, and price a response from its message\n\nThe daemon log is now the one place a transcript loss shows, so a file is\nlogged again when the lines it drops change, with the count it drops now,\ninstead of only when the loss begins.\n\nA parsed entry no longer keeps a second, pruned copy of its message. Pricing\nreads the message the entry carries, and the entry carries the request id\nthat, with the message's id, names a response. No record Claude Code writes\nhas a top-level model, so pricing no longer reads one.\n"
         },
         {
           "sha": "85e04b4b10a96f1c84ef070d7001bbc5e9225c1f",

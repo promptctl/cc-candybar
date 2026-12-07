@@ -108610,10 +108610,10 @@ var PriceTable = class {
 function bundledTable() {
   return new PriceTable(new Map(Object.entries(BUNDLED)));
 }
-function costOf(table, raw) {
-  const usage = raw.message?.usage;
+function costOf(table, message) {
+  const usage = message.usage;
   if (usage === void 0) return 0;
-  const rates = table.ratesOf(raw.model ?? raw.message?.model ?? DEFAULT_MODEL);
+  const rates = table.ratesOf(message.model ?? DEFAULT_MODEL);
   return ((usage.input_tokens ?? 0) * rates.input + (usage.output_tokens ?? 0) * rates.output + (usage.cache_creation_input_tokens ?? 0) * rates.cache_write_5m + (usage.cache_read_input_tokens ?? 0) * rates.cache_read) / 1e6;
 }
 function parsedJson(body) {
@@ -109082,11 +109082,7 @@ function entryOf3(parsed2) {
       costUSD: typeof parsed2.costUSD === "number" ? parsed2.costUSD : void 0,
       isSidechain: parsed2.isSidechain === true,
       activity: entryActivity(msg, kind),
-      raw: {
-        model: typeof parsed2.model === "string" ? parsed2.model : void 0,
-        message: { id: id2, model, usage },
-        requestId: typeof parsed2.requestId === "string" ? parsed2.requestId : void 0
-      }
+      requestId: typeof parsed2.requestId === "string" ? parsed2.requestId : void 0
     }
   };
 }
@@ -109276,7 +109272,7 @@ var EMPTY_FILE_FOLD = {
 };
 function responseOf(entry) {
   const id2 = entry.message.id;
-  return id2 === void 0 ? void 0 : `${id2}:${entry.raw.requestId ?? ""}`;
+  return id2 === void 0 ? void 0 : `${id2}:${entry.requestId ?? ""}`;
 }
 async function foldFile(state, entries2, prices, keep2, calendar) {
   let table;
@@ -109294,7 +109290,7 @@ async function foldFile(state, entries2, prices, keep2, calendar) {
     if (response !== void 0 && response === last2) continue;
     last2 = response;
     count++;
-    const priced = entry.costUSD ?? costOf(table ??= await prices(), entry.raw);
+    const priced = entry.costUSD ?? costOf(table ??= await prices(), entry.message);
     cost += priced;
     breakdown.input += u.input_tokens || 0;
     breakdown.output += u.output_tokens || 0;
@@ -109322,9 +109318,10 @@ async function foldFile(state, entries2, prices, keep2, calendar) {
 function lossLines(prior, record3) {
   const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
   return [
-    ...[...record3.files].flatMap(
-      ([path35, { dropped: dropped2 }]) => dropped2 !== null && dropped2.firstLine !== prior?.files.get(path35)?.dropped?.firstLine ? [droppedLinesText(path35, dropped2)] : []
-    ),
+    ...[...record3.files].flatMap(([path35, { dropped: dropped2 }]) => {
+      const before = prior?.files.get(path35)?.dropped;
+      return dropped2 !== null && (dropped2.firstLine !== before?.firstLine || dropped2.lines !== before.lines) ? [droppedLinesText(path35, dropped2)] : [];
+    }),
     ...record3.unowned.filter((sidechain) => !logged.has(sidechain.path)).map(unownedSidechainText)
   ];
 }
@@ -109676,10 +109673,8 @@ var SessionUsageStore = class {
   }
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
   // replaced in the observable map, which is the change the day sums derive
-  // from.
-  // [LAW:single-enforcer] The one write of a session's record, so the losses
-  // it logs are those of the record that lands, said once, whatever number of
-  // refolds raced to produce it.
+  // from, and the losses logged are those of the record that lands, said
+  // once, whatever number of refolds raced to produce it.
   stored(sessionId2, record3) {
     const slot = this.hold(sessionId2);
     for (const line of lossLines(slot.record, record3)) this.log("warn", line);
