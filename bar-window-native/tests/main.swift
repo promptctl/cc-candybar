@@ -83,38 +83,56 @@ print("Panel order expectations passed")
 
 // Each lookup below is held open while events land, so every interleaving is
 // forced in order rather than raced.
+struct Refused: Error {}
+let open = Moment(now: 100, locked: false)
+func tabNamed(_ name: String) -> Result<String, Error> { .success(name) }
 var tab = TabQuestion<String>()
-expect(tab.moved() == nil && tab.poll() == nil, "Nothing is asked before a terminal process is attached")
-let firstQuestion = tab.attach(100)
+func shown() -> String? { try? tab.answer?.get() }
+expect(tab.moved(at: open) == nil && tab.poll(at: open) == nil, "Nothing is asked before a terminal process is attached")
+let firstQuestion = tab.attach(100, at: open)
 expect(firstQuestion?.process == 100 && tab.answer == nil, "Attaching asks which tab holds the tty")
-expect(tab.attach(100) == nil && tab.moved() == nil, "Lookups run one at a time")
-expect(tab.poll() == nil, "Before the first answer there is nothing to recheck")
+expect(tab.attach(100, at: open) == nil && tab.moved(at: open) == nil, "Lookups run one at a time")
+expect(tab.poll(at: open) == nil, "Before the first answer there is nothing to recheck")
 var question = firstQuestion!
 for n in 1...3 {
-    _ = tab.moved()
-    guard case let .landed(next?) = tab.land("tab \(n)", for: question) else {
+    _ = tab.moved(at: open)
+    guard case let .landed(next?) = tab.land(tabNamed("tab \(n)"), for: question, at: open) else {
         expect(false, "An answer that ran behind an event is asked again at once"); break
     }
-    expect(tab.answer == "tab \(n)", "Events faster than lookups cannot keep the newest answer from landing")
+    expect(shown() == "tab \(n)", "Events faster than lookups cannot keep the newest answer from landing")
     question = next
 }
-expect(tab.land("tab 4", for: question) == .landed(next: nil), "An answer no event overtook settles the question")
-expect(tab.attach(100) == nil, "A settled answer asks nothing of the next sample")
-let polled = tab.moved()
-expect(polled != nil && tab.answer == "tab 4", "An event asks again and leaves the answer standing")
-expect(tab.poll() == nil && tab.land("tab 5", for: polled!) == .landed(next: nil),
+expect(tab.land(tabNamed("tab 4"), for: question, at: open) == .landed(next: nil),
+       "An answer no event overtook settles the question")
+expect(tab.attach(100, at: open) == nil, "A settled answer asks nothing of the next sample")
+let polled = tab.moved(at: open)
+expect(polled != nil && shown() == "tab 4", "An event asks again and leaves the answer standing")
+expect(tab.poll(at: open) == nil && tab.land(tabNamed("tab 5"), for: polled!, at: open) == .landed(next: nil),
        "A poll during a lookup is answered by it, so polls never queue lookups end to end")
-let pending = tab.moved()
-let fresh = tab.attach(200)
+let locked = Moment(now: 101, locked: true)
+expect(tab.moved(at: locked) == nil && tab.poll(at: locked) == nil, "Nothing is asked while the screen is locked")
+let unlocked = tab.moved(at: Moment(now: 102, locked: false))
+expect(unlocked != nil && shown() == "tab 5", "The unlock asks what is owed")
+expect(tab.land(.failure(Refused()), for: unlocked!, at: Moment(now: 103, locked: false)) == .landed(next: nil),
+       "A failed answer lands like any other")
+expect(tab.poll(at: Moment(now: 107, locked: false)) == nil, "Polls rest after a failed lookup")
+let retried = tab.moved(at: Moment(now: 104, locked: false))
+expect(retried != nil, "An event retries a failed lookup at once")
+expect(tab.land(tabNamed("tab 6"), for: retried!, at: Moment(now: 105, locked: false)) == .landed(next: nil),
+       "A retried answer lands")
+let pending = tab.poll(at: Moment(now: 105.5, locked: false))
+expect(pending != nil, "An answer that lands ends the rest")
+let fresh = tab.attach(200, at: open)
 expect(fresh?.process == 200 && tab.answer == nil, "A new terminal process forgets the last one's answer and asks")
-expect(tab.land("old process", for: pending!) == .dropped && tab.answer == nil,
+expect(tab.land(tabNamed("old process"), for: pending!, at: open) == .dropped && tab.answer == nil,
        "An answer asked of another process never lands")
-expect(tab.land("new", for: fresh!) == .landed(next: nil) && tab.poll() != nil, "A poll rechecks a settled answer")
+expect(tab.land(tabNamed("new"), for: fresh!, at: open) == .landed(next: nil) && tab.poll(at: open) != nil,
+       "A poll rechecks a settled answer")
 tab.detach()
-expect(tab.moved() == nil && tab.answer == nil, "A detached tab asks nothing")
-let beforeRelaunch = tab.attach(200)!
+expect(tab.moved(at: open) == nil && tab.answer == nil, "A detached tab asks nothing")
+let beforeRelaunch = tab.attach(200, at: open)!
 tab.detach()
-let relaunched = tab.attach(200)
-expect(relaunched != nil && tab.land("stale", for: beforeRelaunch) == .dropped,
+let relaunched = tab.attach(200, at: open)
+expect(relaunched != nil && tab.land(tabNamed("stale"), for: beforeRelaunch, at: open) == .dropped,
        "An answer asked before a detach never lands, even from a process with the same pid")
 print("Tab question expectations passed")

@@ -36,12 +36,12 @@ final class WindowObserver {
     private let report: (TerminalObservation) -> Void
     private var listeners = [(NotificationCenter, NSObjectProtocol)]()
     private var poll: Timer?
-    private var nextPoll = TimeInterval.zero
     private var drag: Any?
     private var ax: AXObserver?
     private var axApp: AXUIElement?
-    private var pid: pid_t?
-    private var tab = TabQuestion<Result<TerminalLocation, Error>>()
+    // The terminal process its AX observer and lookups follow.
+    private var pid: pid_t? { tab.process }
+    private var tab = TabQuestion<TerminalLocation>()
     // The window the standing answer names, tried first by the next lookup.
     private var preferred: CGWindowID? { (try? tab.answer?.get())?.windowID }
     private var remeasurementStarted: TimeInterval?
@@ -94,10 +94,8 @@ final class WindowObserver {
             // events. Refresh their authoritative session data without hiding
             // a correctly placed panel while the read-only query is in flight.
             let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-                guard let self, ProcessInfo.processInfo.systemUptime >= self.nextPoll,
-                      (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool != true
-                else { return }
-                self.lookup(self.tab.poll())
+                guard let self else { return }
+                self.lookup(self.tab.poll(at: self.moment()))
             }
             timer.tolerance = 0.05
             RunLoop.main.add(timer, forMode: .common)
@@ -116,7 +114,7 @@ final class WindowObserver {
 
     // Asks the terminal again and samples meanwhile from the standing answer.
     fileprivate func tabMayHaveMoved() {
-        lookup(tab.moved())
+        lookup(tab.moved(at: moment()))
         invalidate(.grid)
     }
 
@@ -139,12 +137,16 @@ final class WindowObserver {
         targetWindow = nil
         ax = nil
         axApp = nil
-        pid = nil
         tab.detach()
     }
 
-    private func observe(_ app: NSRunningApplication) throws {
-        if pid == app.processIdentifier { return }
+    // Follows the terminal process, and returns the lookup its tab owes.
+    private func observe(_ app: NSRunningApplication, at moment: Moment) throws -> Question? {
+        if pid != app.processIdentifier { try watch(app) }
+        return tab.attach(app.processIdentifier, at: moment)
+    }
+
+    private func watch(_ app: NSRunningApplication) throws {
         detachAX()
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.5)
@@ -165,7 +167,6 @@ final class WindowObserver {
         }
         ax = observer
         axApp = element
-        pid = app.processIdentifier
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
     }
 
@@ -207,26 +208,28 @@ final class WindowObserver {
                 return try terminal.session(tty: tty, clientPID: client.pid, pid: pid, preferred: preferred)
             }
             DispatchQueue.main.async { [weak self] in
-                guard let self, case let .landed(next) = self.tab.land(result, for: question) else { return }
-                if case .failure = result { self.nextPoll = ProcessInfo.processInfo.systemUptime + 5 }
-                else { self.nextPoll = 0 }
+                guard let self, case let .landed(next) = self.tab.land(result, for: question, at: self.moment())
+                else { return }
                 self.lookup(next)
                 self.invalidate(.grid)
             }
         }
     }
 
+    private func moment() -> Moment {
+        Moment(now: ProcessInfo.processInfo.systemUptime,
+               locked: (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true)
+    }
+
     private func sample(_ change: Refresh) throws -> TerminalObservation {
-        if (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true {
-            return .hidden("Screen locked")
-        }
+        let moment = moment()
+        if moment.locked { return .hidden("Screen locked") }
         guard AXIsProcessTrusted() else { throw LocationFailure("Accessibility permission required for the bar window") }
         guard let app = NSRunningApplication(processIdentifier: client.terminalPID), app.bundleIdentifier == terminal.rawValue else {
             detachAX()
             throw LocationFailure("\(terminal.name) is not running")
         }
-        try observe(app)
-        lookup(tab.attach(app.processIdentifier))
+        lookup(try observe(app, at: moment))
         guard let answer = tab.answer else { return .locating }
         let session: TerminalSession
         switch try answer.get() {
