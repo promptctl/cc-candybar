@@ -6,6 +6,7 @@
 export {
   THEME_FLOOR,
   STYLE_FLOOR,
+  styleDomain,
   EXPRESSION_SLOTS,
   SLOT_FLOORS,
   ruleFloorMessage,
@@ -21,6 +22,7 @@ export {
   ANIMATION_SPEED_NAMES,
   type AnimationSpeedName,
   decideEffectName,
+  decidedEffect,
   resolveEffectSelection,
   VARIATION_NAMES,
   SHADE_NAMES,

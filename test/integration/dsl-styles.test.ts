@@ -15,6 +15,7 @@
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { plainOf, textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
+import type { RenderWarning } from "../../src/dsl/render";
 import { ownValidators } from "../helpers/ambient-chrome";
 import { parseAndValidate, validateConfig } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { buildRig } from "../helpers/rig";
@@ -440,8 +441,9 @@ describe("globals.style as an expression — a style chosen by data", () => {
       sessionId: SID,
     });
     const { config, sessionState } = rig;
-    const render = (pct: number, staged?: string): Frame =>
-      rig.draw({
+    const warnings: RenderWarning[] = [];
+    const render = (pct: number, staged?: string): Frame => {
+      const drawn = rig.draw({
         payload: {
           session_id: SID,
           ctx: { pct },
@@ -460,8 +462,11 @@ describe("globals.style as an expression — a style chosen by data", () => {
           },
           (key) => sessionState.get(SID, key),
         ),
-      }).frame;
-    return { ...rig, render };
+      });
+      warnings.push(...drawn.warnings);
+      return drawn.frame;
+    };
+    return { ...rig, render, warnings };
   }
 
   // What the same bar looks like under a style chosen by NAME — the reference
@@ -532,17 +537,29 @@ describe("globals.style as an expression — a style chosen by data", () => {
     }
   });
 
-  // [LAW:no-silent-failure] but also: not a throw. A typo in an expression's
-  // result is the same class of mistake as a stale session style, and collapses
-  // the same way — the bar keeps rendering.
-  test("a result naming no declared style collapses to the none floor, and the bar renders", () => {
-    const { render, dispose } = styleExpressionBar(
-      SRC.replace(/style: '\{\{[^']*\}\}',/, `style: '{{ "vapor" }}',`),
+  // [LAW:no-silent-failure] but not a throw: a typo in a rule's result draws
+  // the floor, so the bar keeps rendering, and the strip names the rule and
+  // the name it wrote, as a theme rule's miss does.
+  test("a result naming no declared style draws the none floor and warns, naming the rule and the name", () => {
+    const { render, warnings, dispose } = styleExpressionBar(
+      SRC.replace(
+        /style: '\{\{[^']*\}\}',/,
+        `style: '{{ if ge (int .ctx.pct) 50 }}vapor{{ else }}washed{{ end }}',`,
+      ),
     );
     try {
+      expect(textOf(render(10))).toContain("L=washed");
+      expect(warnings).toEqual([]);
       const out = render(90);
       expect(bgOf(out, "◆ here")).toBe(byName("none"));
       expect(textOf(out)).toContain("L=none");
+      expect(warnings).toEqual([
+        {
+          kind: "rule",
+          slot: "style",
+          message: 'globals.style rendered "none": "vapor" names no declared style',
+        },
+      ]);
     } finally {
       dispose();
     }

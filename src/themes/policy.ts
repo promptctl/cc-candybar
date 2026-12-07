@@ -99,9 +99,7 @@ export function installedThemesNote(): string {
 // [LAW:one-source-of-truth] The theme domain's floor: the palette a render wears
 // when nothing above it decided. Spelled once because three things reach it — a
 // config declaring no `palette`, a session pick naming nothing installed, and an
-// EXPRESSION whose result names nothing (brandon-themes-dzl) — and, unlike the
-// style's floor, it is a SPECIFIC theme rather than an identity, which is why the
-// third of those reports itself (see `decideThemeName`).
+// EXPRESSION whose result names nothing (brandon-themes-dzl).
 export const THEME_FLOOR = "textual-dark";
 
 // --- The one globals resolution ---
@@ -386,7 +384,7 @@ export function finishSelection<T>(
 // --- Style (theme-adaptation) identifiers ---
 
 // [LAW:one-source-of-truth] The style domain's floor: the name of the identity
-// adaptation every merged config carries. Spelled once because three different
+// adaptation. Spelled once because three different
 // things collapse to it — a stale session pick, a config default naming no
 // declared style, and an EXPRESSION whose result names none (brandon-looks-pe6)
 // — and they must all land on the same name.
@@ -397,8 +395,20 @@ export const STYLE_FLOOR = "none";
 export type StyleSelection = Selection<ColorAdjustment>;
 export type DecidedStyle = Decided<ColorAdjustment>;
 
-// One rung's contribution: the style this name selects, or null when it names no
-// declared style — which is not a pick at all, so the fold moves on.
+// [LAW:one-source-of-truth] THE style domain: every style selectable in this
+// config, the declared adaptations with the floor always among them, laid under
+// them so a user's own `none` is the floor. The floor's membership is a fact
+// about the resolution, not about any config, as the preset floor's is, so the
+// menu, the click gate and a rule's result read one set that never depends on
+// a merge going right.
+export function styleDomain(
+  declaredStyles: Readonly<Record<string, ColorAdjustment>>,
+): Readonly<Record<string, ColorAdjustment>> {
+  return { [STYLE_FLOOR]: IDENTITY, ...declaredStyles };
+}
+
+// One rung's contribution: the style this name selects, or null when it names
+// nothing in the style domain — which is not a pick at all, so the fold moves on.
 // [LAW:parse-dont-validate] Membership is by own key: a plain record also
 // answers for `constructor` and the rest of Object.prototype, which are no
 // declared style and must not decide one.
@@ -406,39 +416,40 @@ export function namedStyle(
   name: string,
   declaredStyles: Readonly<Record<string, ColorAdjustment>>,
 ): DecidedStyle | null {
-  if (!Object.hasOwn(declaredStyles, name)) return null;
-  return { kind: "decided", name, value: declaredStyles[name]! };
+  const domain = styleDomain(declaredStyles);
+  if (!Object.hasOwn(domain, name)) return null;
+  return { kind: "decided", name, value: domain[name]! };
 }
 
-// [LAW:single-enforcer] The membership policy for a style NAME, wherever the name
-// came from — a config default, a session pick, or an expression's RESULT. A
-// declared style decides; anything else is the floor. This is the one place the
-// forgiveness for an expression's result lives, and it is the same forgiveness a
-// stale session pick has always had.
-//
-// Silent, unlike the theme's counterpart, and the asymmetry is the floor itself:
-// this floor is the IDENTITY adaptation, so collapsing to it means the bar wears
-// no style — a benign answer an author reading the bar can see. A theme's floor is
-// a specific palette nobody asked for, which is why `decideThemeName` reports.
-//
-// The floor is looked up too, because `styles` merges BY NAME and a user may
-// declare their own `none` — the floor is whatever this config says it is. Only
-// a config declaring no `none` at all (no merge with the bundled stdlib: a
-// compile-only caller) falls back to the identity key, which is what the stdlib
-// would have declared anyway; the NAME reported is `STYLE_FLOOR` either way, so
-// nothing downstream can tell the two apart or needs to.
+// THE style floor as a decided selection: what a rule's miss collapses to and
+// what the rung below every other rung is.
+function styleFloor(
+  declaredStyles: Readonly<Record<string, ColorAdjustment>>,
+): DecidedStyle {
+  return {
+    kind: "decided",
+    name: STYLE_FLOOR,
+    value: styleDomain(declaredStyles)[STYLE_FLOOR]!,
+  };
+}
+
+// [LAW:single-enforcer] The membership policy for a style rule's RESULT: a
+// declared style decides; anything else is the floor, and SAYS SO, as a theme
+// rule's miss does [LAW:no-silent-failure]. The floor is the identity, so a
+// silent collapse would leave the bar wearing no style with nothing pointing at
+// the rule whose result was a typo.
 export function decideStyleName(
   name: string,
   declaredStyles: Readonly<Record<string, ColorAdjustment>>,
+  where: string,
+  onUnresolvable: (message: string) => void,
 ): DecidedStyle {
-  return (
-    namedStyle(name, declaredStyles) ??
-    namedStyle(STYLE_FLOOR, declaredStyles) ?? {
-      kind: "decided",
-      name: STYLE_FLOOR,
-      value: IDENTITY,
-    }
+  const named = namedStyle(name, declaredStyles);
+  if (named !== null) return named;
+  onUnresolvable(
+    ruleFloorMessage(where, "style", `"${name}" names no declared style`),
   );
+  return styleFloor(declaredStyles);
 }
 
 // The style a render should use, as far as it can be known before the render runs
@@ -454,7 +465,7 @@ export function resolveStyleSelection(
     stagedStyle,
     sessionStyle,
     globalsStyle,
-    decideStyleName(STYLE_FLOOR, declaredStyles),
+    styleFloor(declaredStyles),
     (raw) => namedStyle(raw, declaredStyles),
   );
 }
@@ -478,7 +489,7 @@ export const SLOT_FLOORS: Readonly<Record<ExpressionSlot, string>> = {
 
 // [LAW:one-source-of-truth] The one spelling of "this slot's rule could not be
 // honoured": where the rule was written, the floor it wears instead, and why —
-// a template that threw, or a palette result naming no installed theme.
+// a template that threw, or a result naming nothing in the slot's domain.
 export function ruleFloorMessage(
   where: string,
   slot: ExpressionSlot,
@@ -539,22 +550,35 @@ export const placementEffect = EFFECT_DOMAIN.placement.parse;
 export type EffectSelection = Selection<EffectName>;
 export type DecidedEffect = Decided<EffectName>;
 
+// [LAW:parse-dont-validate] An effect name is its own value, so a member
+// decides itself; `namedEffect` is the parse from any string to one.
+export const decidedEffect = (name: EffectName): DecidedEffect => ({
+  kind: "decided",
+  name,
+  value: name,
+});
+
 export function namedEffect(name: string): DecidedEffect | null {
   const value = EFFECT_DOMAIN.global.parse(name);
-  return value === null ? null : { kind: "decided", name: value, value };
+  return value === null ? null : decidedEffect(value);
 }
 
-// [LAW:single-enforcer] The membership policy for an effect NAME, wherever it
-// came from. Silent, as the style's is and for the same reason: the floor is the
-// identity, so a rule that named nothing leaves a still bar, which is right.
-export function decideEffectName(name: string): DecidedEffect {
-  return (
-    namedEffect(name) ?? {
-      kind: "decided",
-      name: EFFECT_FLOOR,
-      value: EFFECT_FLOOR,
-    }
+const effectFloor = decidedEffect(EFFECT_FLOOR);
+
+// [LAW:single-enforcer] The membership policy for an effect rule's RESULT, the
+// style's policy over the effect's domain: a member decides; anything else is
+// the still floor, reported [LAW:no-silent-failure].
+export function decideEffectName(
+  name: string,
+  where: string,
+  onUnresolvable: (message: string) => void,
+): DecidedEffect {
+  const named = namedEffect(name);
+  if (named !== null) return named;
+  onUnresolvable(
+    ruleFloorMessage(where, "effect", `"${name}" names no effect`),
   );
+  return effectFloor;
 }
 
 // The effect a render should wear, as far as it can be known before the render
@@ -569,7 +593,7 @@ export function resolveEffectSelection(
     stagedEffect,
     sessionEffect,
     globalsEffect,
-    decideEffectName(EFFECT_FLOOR),
+    effectFloor,
     namedEffect,
   );
 }

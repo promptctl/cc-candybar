@@ -89,10 +89,9 @@ const FLOOR_FRAGMENT: PresetDecl = {};
 // set by construction — a click returning to the floor cannot be rejected by a
 // gate that forgot the floor was selectable.
 //
-// This is deliberately STRONGER than the styles seam it otherwise mirrors, where
-// "none" is in the domain only because the bundled stdlib ships it. The floor's
-// membership is a fact about the resolution, not about any config, so it is
-// stated here once rather than depending on a merge going right.
+// The floor's membership is a fact about the resolution, not about any config,
+// so it is stated here once rather than depending on a merge going right, as
+// the style domain states its floor.
 export function presetNames(
   presets: Readonly<Record<string, unknown>>,
 ): readonly string[] {

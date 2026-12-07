@@ -119,27 +119,18 @@ function namedTheme(name: string): DecidedTheme | null {
     : { kind: "decided", name, value: paletteForThemeName(installed) };
 }
 
-// [LAW:single-enforcer] The membership policy for a theme NAME, wherever the
-// name came from — a config default, a session pick, or an expression's RESULT.
-// An installed theme decides; anything else is the floor, and SAYS SO.
-//
-// The report is what makes this the theme's version rather than a copy of
-// `decideStyleName`: that floor is the identity adaptation, so collapsing to it in
-// silence leaves a bar that simply wears no style. This floor is a specific
-// palette, so a silent collapse would leave the bar in a theme nobody asked for
-// with nothing to point at [LAW:no-silent-failure]. It is reported rather than
+// [LAW:single-enforcer] The membership policy for a theme rule's RESULT: an
+// installed theme decides; anything else is the floor, and SAYS SO, as every
+// rule slot's miss does [LAW:no-silent-failure]. It is reported rather than
 // thrown because the value is DATA-driven: an expression can be correct for a
 // week and then name nothing when a threshold moves, and a throw would take the
 // whole statusline away (the error alone, no bar) at exactly that moment.
 //
 // [LAW:effects-at-boundaries] `onUnresolvable` is a capability the caller hands
-// in — the message belongs to this domain, the channel does not. The one return
-// type also means this and `decideStyleName` are interchangeable as
-// `finishSelection`'s `decide`.
-//
-// `where` names the path(s) the rule was written at, since a rule may live in the
-// config's own globals or in a preset's — the report must send the reader to the
-// fragment that holds it (brandon-themes-owl).
+// in — the message belongs to this domain, the channel does not. `where` names
+// the path(s) the rule was written at, since a rule may live in the config's own
+// globals or in a preset's — the report must send the reader to the fragment
+// that holds it (brandon-themes-owl).
 export function decideThemeName(
   name: string,
   where: string,

@@ -209,13 +209,12 @@ export function validateCrossReferences(
   //
   // An EXPRESSION in that slot is exempt (brandon-looks-pe6): it names no
   // member, it names the RULE for choosing one per render, so there is nothing
-  // here to check membership of. Its result gets the same forgiveness a stale
-  // session pick does (`decideStyleName` collapses a non-member to the floor),
-  // and its own well-formedness is checked where every other template's is —
-  // parsed eagerly by registerDslConfig, so a malformed one is still a load
-  // error. `isExpression` is the ONE predicate every reader uses, so this
-  // exemption cannot be wider or narrower than what the render will actually
-  // evaluate.
+  // here to check membership of. Its result is checked per render, where a
+  // non-member collapses to the floor and reports the rule, and its own
+  // well-formedness is checked where every other template's is — parsed
+  // eagerly by registerDslConfig, so a malformed one is still a load error.
+  // `isExpression` is the ONE predicate every reader uses, so this exemption
+  // cannot be wider or narrower than what the render will actually evaluate.
   //
   // [LAW:one-type-per-behavior] Every globals fragment a name can come from is
   // checked the same way — the config's own, each preset's, editGlobals, and

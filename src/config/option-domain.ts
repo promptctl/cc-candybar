@@ -30,6 +30,7 @@ import type { Palette, ColorAdjustment } from "@promptctl/rich-js";
 import {
   listResolvablePaletteNames,
   placementThemeNames,
+  styleDomain,
 } from "../themes/policy.js";
 import { NAMED_DOMAINS } from "./globals-fields.js";
 import {
@@ -227,16 +228,19 @@ export function perConfigDomainsFor(config: {
     [
       "styles",
       {
-        members: Object.keys(config.styles),
+        members: Object.keys(styleDomain(config.styles)),
         // [LAW:one-source-of-truth] A style IS a ColorAdjustment, and the one
         // construction of an adapted palette is transposedPalette — the same
         // call drawDsl makes for the style actually in force. One
         // transposition of the BASE, never a second over an already-styled
         // palette (see OptionPalette).
-        // [LAW:no-defensive-null-guards] The members above ARE this map's keys,
-        // so a member always names a declared style.
+        // [LAW:no-defensive-null-guards] The members above ARE the domain's
+        // keys, so a member always names a style in it.
         paletteOf: (option: string, render: RenderPalettes) =>
-          transposedPalette(render.basePalette, config.styles[option]!),
+          transposedPalette(
+            render.basePalette,
+            styleDomain(config.styles)[option]!,
+          ),
       },
     ],
     // [LAW:one-source-of-truth] Not `Object.keys` — the floor is selectable

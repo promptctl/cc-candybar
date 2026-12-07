@@ -21,7 +21,7 @@ import { parseSettingSpelling, settingsOf, type ValidatedConfig } from "../../sr
 import { SessionEffects } from "../../src/render/effect";
 import type { RenderedLine } from "../../src/dsl/node-registry";
 import { menuStateKey } from "../../src/config/menu-keys";
-import { decideEffectName, type EffectName } from "../../src/themes";
+import { decidedEffect, type EffectName } from "../../src/themes";
 import { EFFECT_DOMAIN } from "../../src/themes/policy";
 import type { Instant } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -94,7 +94,7 @@ function renderer(
   };
   return {
     render: (bar, when, effects) =>
-      drawPayload(config, compiled, store, registry, PAYLOAD, when, opts, selectionFor(config, { effect: decideEffectName(bar), effects }),
+      drawPayload(config, compiled, store, registry, PAYLOAD, when, opts, selectionFor(config, { effect: decidedEffect(bar), effects }),
       ).frame,
     dispose: () => registry.dispose(),
   };

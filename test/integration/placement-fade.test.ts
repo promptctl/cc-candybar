@@ -30,7 +30,7 @@ import { framed, surfaceRecord } from "../helpers/frames";
 import { drawnChars, shown } from "../helpers/seams";
 import { segmentRow, type RenderedLine } from "../../src/dsl/node-registry";
 import {
-  decideEffectName,
+  decidedEffect,
   paletteForThemeName,
   type EffectName,
 } from "../../src/themes";
@@ -119,7 +119,7 @@ function renderer(
         when,
         opts,
         selectionFor(cfg, {
-          effect: decideEffectName(selection.bar ?? "none"),
+          effect: decidedEffect(selection.bar ?? "none"),
           effects,
           ...(selection.transitions !== undefined && {
             transitions: selection.transitions,
