@@ -108993,9 +108993,8 @@ function sidechainOwnerOf(text6, sessionId2) {
   }
 }
 function userEntryOf(parsed2) {
+  if (parsed2.type !== "user") return void 0;
   const msg = parsed2.message;
-  const messageType = parsed2.type || msg?.role || msg?.type;
-  if (messageType !== "user") return void 0;
   if (firstBlockType(msg) === "tool_result") return "tool-result";
   const origin = typeof parsed2.origin === "object" && parsed2.origin !== null ? parsed2.origin.kind : void 0;
   if (origin !== void 0 && origin !== "human") return "turn";
@@ -109029,10 +109028,6 @@ function firstBlockType(msg) {
   return Array.isArray(content) && typeof content[0] === "object" && content[0] ? content[0].type : void 0;
 }
 var NO_ENTRY = { kind: "none" };
-var CONVERSATION_MESSAGE = /* @__PURE__ */ new Set([
-  "user",
-  "assistant"
-]);
 var dropped = (reason) => ({ kind: "dropped", reason });
 var USAGE_COUNTS = [
   "input_tokens",
@@ -109057,6 +109052,9 @@ function usageOf(usage) {
   return Object.keys(counts).length === 0 ? NO_USAGE : { kind: "counts", counts };
 }
 function entryOf3(parsed2) {
+  const type3 = parsed2.type;
+  if (typeof type3 !== "string") return dropped("names no record type");
+  if (type3 !== "user" && type3 !== "assistant") return NO_ENTRY;
   const message = parsed2.message;
   const msg = typeof message === "object" && message !== null && !Array.isArray(message) ? message : void 0;
   const read3 = usageOf(msg?.usage);
@@ -109064,7 +109062,7 @@ function entryOf3(parsed2) {
     return dropped("has usage whose counts are not numbers");
   const usage = read3.kind === "counts" ? read3.counts : void 0;
   if (parsed2.timestamp === void 0 || parsed2.timestamp === null)
-    return CONVERSATION_MESSAGE.has(parsed2.type) ? dropped("is a message with no timestamp") : NO_ENTRY;
+    return dropped("is a message with no timestamp");
   const timestamp = typeof parsed2.timestamp === "string" ? new Date(parsed2.timestamp) : void 0;
   if (timestamp === void 0 || Number.isNaN(timestamp.getTime()))
     return dropped("has a timestamp that is not a date");
@@ -109073,13 +109071,11 @@ function entryOf3(parsed2) {
     kind: "entry",
     entry: {
       timestamp,
-      type: typeof parsed2.type === "string" ? parsed2.type : void 0,
+      type: type3,
       message: msg ? {
         id: typeof msg.id === "string" ? msg.id : void 0,
         model: typeof msg.model === "string" ? msg.model : void 0,
         usage,
-        role: typeof msg.role === "string" ? msg.role : void 0,
-        type: typeof msg.type === "string" ? msg.type : void 0,
         stopReason: typeof msg.stop_reason === "string" ? msg.stop_reason : void 0
       } : void 0,
       costUSD: typeof parsed2.costUSD === "number" ? parsed2.costUSD : void 0,
@@ -109250,7 +109246,7 @@ init_globals();
 function transcriptLossText(loss) {
   switch (loss.kind) {
     case "dropped-lines":
-      return loss.lines === 1 ? `${loss.path}: line ${loss.firstLine} ${loss.reason}, so the bar's figures for this session leave it out` : `${loss.path}: ${loss.lines} lines could not be read, so the bar's figures for this session leave them out; the first, line ${loss.firstLine}, ${loss.reason}`;
+      return loss.lines === 1 ? `${loss.path}: line ${loss.firstLine} ${loss.reason}, so the session's usage leaves it out` : `${loss.path}: ${loss.lines} lines could not be read, so the session's usage leaves them out; the first, line ${loss.firstLine}, ${loss.reason}`;
     case "unowned-sidechain":
       return `${loss.path}: its first line ${loss.reason}, so whose sidechain it is cannot be told, and the session's usage leaves it out`;
   }
@@ -109328,14 +109324,6 @@ async function foldFile(state, entries2, prices, keep2, calendar) {
     turnOpen,
     response: last2
   };
-}
-function lossIdentity(loss) {
-  switch (loss.kind) {
-    case "dropped-lines":
-      return `${loss.kind}\0${loss.path}\0${loss.firstLine}`;
-    case "unowned-sidechain":
-      return `${loss.kind}\0${loss.path}`;
-  }
 }
 function mergeFolds(files) {
   let count = 0;
@@ -109775,19 +109763,19 @@ var SessionUsageStore = class {
       newFiles.set(filePath2, folded2);
       if (filePath2 === transcriptPath) mainStamp = folded2.cursor.stamp;
     }
-    const losses = [
-      ...[...newFiles].flatMap(
-        ([path35, { dropped: dropped2 }]) => dropped2 === null ? [] : [{ kind: "dropped-lines", path: path35, ...dropped2 }]
-      ),
-      ...agents.unowned
-    ];
-    const known = new Set(prior?.losses.map(lossIdentity));
-    for (const loss of losses)
-      if (!known.has(lossIdentity(loss)))
-        this.log("warn", transcriptLossText(loss));
+    for (const [path35, { dropped: dropped2 }] of newFiles)
+      if (dropped2 !== null && dropped2.firstLine !== prior?.files.get(path35)?.dropped?.firstLine)
+        this.log(
+          "warn",
+          transcriptLossText({ kind: "dropped-lines", path: path35, ...dropped2 })
+        );
+    const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
+    for (const sidechain of agents.unowned)
+      if (!logged.has(sidechain.path))
+        this.log("warn", transcriptLossText(sidechain));
     return ok({
       files: newFiles,
-      losses,
+      unowned: agents.unowned,
       ...mergeFolds(newFiles),
       mainStamp,
       turnOpen: newFiles.get(transcriptPath)?.value.turnOpen ?? false
@@ -110765,10 +110753,9 @@ function lastResponseTime(entries2) {
   let lastUserTime = null;
   let best = null;
   for (const entry of entries2) {
-    const messageType = entry.type || entry.message?.role || entry.message?.type;
     if (entry.userEntry === "prompt" || entry.userEntry === "turn") {
       lastUserTime = entry.timestamp;
-    } else if (messageType === "assistant" && lastUserTime) {
+    } else if (entry.type === "assistant" && lastUserTime) {
       const elapsed = (entry.timestamp.getTime() - lastUserTime.getTime()) / 1e3;
       if (elapsed > 0.1 && elapsed < 300) best = elapsed;
     }

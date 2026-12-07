@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1036",
+      "ref": "refs/pull/1036/merge",
+      "sha": "566709cebc6119c08521e5cfa98b4301a132f5b7",
+      "timestamp": "2026-12-07T13:40:45.621Z",
+      "commits": [
+        {
+          "sha": "566709cebc6119c08521e5cfa98b4301a132f5b7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:39:33Z",
+          "message": "Merge db8e37ae908b426a6747cd30ef1eff9e0dc80121 into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
+        },
+        {
+          "sha": "db8e37ae908b426a6747cd30ef1eff9e0dc80121",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:39:01-07:00",
+          "message": "fix: parse a transcript record's type first, and write test transcripts through one builder\n\nA record's type is read once, before anything else, and it decides what the\nline is. Only user and assistant messages become entries, and only they face\nthe usage and timestamp checks. Every other record is Claude Code's own and is\nneither an entry nor a loss, whatever fields it carries. A record with no type\nis a loss. The parsed type is the closed \"user\" | \"assistant\", so the folds no\nlonger fall back to message.role.\n\nThe usage store logs a file's dropped lines by comparing them with that file's\nprior fold, and keeps only the unowned sidechains on its record. The second\nlist of losses and its identity key are gone.\n\nCLAUDE.md scopes the bar's ⚠ to what the person at the bar can act on, and\nsends the daemon's reading defects to its log.\n\nTests write transcript records through test/helpers/transcript-records.ts. Its\ntypes admit only the shapes Claude Code writes: a record is a user or an\nassistant message, an assistant message states why it stopped, and a file's\nchain is bound once per file. The hand-written copies of the format had\ndrifted (untyped records, sidechain files led by a bare sessionId, unstated\nstop reasons). Raw JSON remains only in the tests that feed the parse a line\nit must refuse.\n"
+        },
+        {
+          "sha": "5b38ca66acc9f0e0ff4e5b10b3b17b29fd12e623",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T05:57:43-07:00",
+          "message": "fix: keep transcript reader faults off the bar, and stop counting API request copies as lost lines\n\nClaude Code now writes `api-request-blob` records into subagent\ntranscripts. Each is a copy of an API request, with a `message` and no\n`timestamp`. The line reader dropped every message without a timestamp\nand reported it as a loss, so every recent subagent file put a ⚠ on the\nbar claiming the session's figures left lines out. They never did: the\nblobs carry no usage and no turn. Now only a user or assistant message\nwithout a timestamp counts as a loss. Any other record without one is\nno entry, like titles and snapshots.\n\nTranscript losses also stop being bar warnings. The bar's ⚠ is for what\nthe user can act on, and a transcript the reader can't read is a defect\nin the reader. Each loss is still logged once to the daemon log. The\nfacts document, the readings and the usage store's read path no longer\ncarry losses.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1037",
       "ref": "refs/pull/1037/merge",
       "sha": "0d6130c4bcbcbe2d4c4b7ba82a7b14bae4856381",
@@ -42,28 +71,6 @@
           "author_email": "action@github.com",
           "timestamp": "2026-12-06T09:57:06Z",
           "message": "chore: update pricing data 2026-12-06 [skip ci]\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1036",
-      "ref": "refs/pull/1036/merge",
-      "sha": "4676ddba51e24b772bed03c30a6a2b2fdb58613f",
-      "timestamp": "2026-12-07T12:59:19.306Z",
-      "commits": [
-        {
-          "sha": "4676ddba51e24b772bed03c30a6a2b2fdb58613f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T05:58:08-07:00",
-          "message": "Merge 5b38ca66acc9f0e0ff4e5b10b3b17b29fd12e623 into fb8f2dadf195576e92a78dadae5d98d7c50ac323\n"
-        },
-        {
-          "sha": "5b38ca66acc9f0e0ff4e5b10b3b17b29fd12e623",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T05:57:43-07:00",
-          "message": "fix: keep transcript reader faults off the bar, and stop counting API request copies as lost lines\n\nClaude Code now writes `api-request-blob` records into subagent\ntranscripts. Each is a copy of an API request, with a `message` and no\n`timestamp`. The line reader dropped every message without a timestamp\nand reported it as a loss, so every recent subagent file put a ⚠ on the\nbar claiming the session's figures left lines out. They never did: the\nblobs carry no usage and no turn. Now only a user or assistant message\nwithout a timestamp counts as a loss. Any other record without one is\nno entry, like titles and snapshots.\n\nTranscript losses also stop being bar warnings. The bar's ⚠ is for what\nthe user can act on, and a transcript the reader can't read is a defect\nin the reader. Each loss is still logged once to the daemon log. The\nfacts document, the readings and the usage store's read path no longer\ncarry losses.\n"
         }
       ]
     },
