@@ -4,15 +4,22 @@
     {
       "version": "pr-1042",
       "ref": "refs/pull/1042/merge",
-      "sha": "949f003719bb82f42c014257fed733a80d7d980f",
-      "timestamp": "2026-12-07T19:48:45.589Z",
+      "sha": "11ce130a2f6b0c3f6c680720c2faf18c8d5ac9ce",
+      "timestamp": "2026-12-07T19:57:18.405Z",
       "commits": [
         {
-          "sha": "949f003719bb82f42c014257fed733a80d7d980f",
+          "sha": "11ce130a2f6b0c3f6c680720c2faf18c8d5ac9ce",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T12:36:31-07:00",
-          "message": "Merge 409934d37ced0d33a6ce0960e1616b416bb25a6a into e07d34d562978221361952f23e16969981a7751b\n"
+          "timestamp": "2026-12-07T12:53:05-07:00",
+          "message": "Merge 86709c5411e11870dc2d13147b42485877a1c893 into e07d34d562978221361952f23e16969981a7751b\n"
+        },
+        {
+          "sha": "86709c5411e11870dc2d13147b42485877a1c893",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T12:51:14-07:00",
+          "message": "fix(undo): pin each diff's narrowness, and one rule for the member a remove stood before\n"
         },
         {
           "sha": "409934d37ced0d33a6ce0960e1616b416bb25a6a",

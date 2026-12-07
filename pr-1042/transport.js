@@ -58112,8 +58112,10 @@ function entryOf2(node, key) {
   return node.kind === "object" ? node.entries.find((e) => e.key === key) : void 0;
 }
 function followingKey(node, key) {
-  const i = node.entries.findIndex((e) => e.key === key);
-  return node.entries[i + 1]?.key ?? null;
+  const entries2 = node.kind === "object" ? node.entries : [];
+  const i = entries2.findIndex((e) => e.key === key);
+  if (i < 0) throw new Error(`no member "${key}" to follow`);
+  return entries2[i + 1]?.key ?? null;
 }
 function nodeAt(root, path35) {
   let node = root;
@@ -97970,12 +97972,12 @@ function diffMembers(at, beforeText, was, afterText, will) {
   const prior = new Map(was.entries.map((e) => [e.key, e.value]));
   const kept3 = new Set(will.entries.map((e) => e.key));
   const gone = was.entries.flatMap(
-    (e, i) => kept3.has(e.key) ? [] : [
+    (e) => kept3.has(e.key) ? [] : [
       {
         op: "remove",
         at: [...at, e.key],
         read: heldOf(beforeText, e.value),
-        precedes: was.entries[i + 1]?.key ?? null
+        precedes: followingKey(was, e.key)
       }
     ]
   );
@@ -98512,7 +98514,7 @@ function sessionConfigWith(config, settings) {
     const node = nodeAt(globals, [fieldOf(key)]);
     return node === void 0 ? void 0 : { kind: "value", text: textOf(config.text, node) };
   };
-  const changes = globals?.kind !== "object" ? [
+  const changes = globals === void 0 ? [
     {
       op: "insert",
       at: ["globals"],
