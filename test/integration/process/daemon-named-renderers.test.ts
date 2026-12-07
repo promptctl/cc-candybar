@@ -13,7 +13,8 @@ import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { rendererStatsOf } from "../../../src/daemon/foundations/stats-snapshot";
 import { WORKTREE_MODEL } from "../../fixtures/named-renderer-payload";
 import { click, findUrl, frameRequest, hookData, observePane, renderBody, renderRequest, urlWriting, urlsOfAnsi } from "../../helpers/daemon-e2e";
-import { saidOf, sendClick } from "../../../scripts/lib/daemon/requests";
+import { saidOf } from "../../../scripts/lib/daemon/requests";
+import { clickAnswer } from "../../helpers/daemon-e2e";
 import {
   VERB_APPLY_LAYOUT_OP,
   VERB_REDO,
@@ -526,7 +527,7 @@ test("a conflicting save keeps the named renderer's draft undo and redo until ca
   expect(JSON5.parse(winner)).toMatchObject({
     root: { h: ["source", "right"] },
   });
-  const refused = saidOf(await sendClick(daemon.sockPath, secondSave));
+  const refused = saidOf(await clickAnswer(daemon.sockPath, secondSave));
   expect(bytes()).toBe(winner);
   expect(refused).toMatch(
     /\broot\.h\b.*changed (while editing|since it was read)/,

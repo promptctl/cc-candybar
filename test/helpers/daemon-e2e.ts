@@ -35,7 +35,10 @@ import {
   REPLY_BUDGET_MS,
   type DaemonTarget,
 } from "../../scripts/lib/daemon/wire";
-import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import {
+  PROTOCOL_VERSION,
+  type Response,
+} from "../../src/daemon/foundations/protocol";
 import { logLines } from "../../src/daemon/log";
 import { renderEventsOf } from "../../scripts/lib/daemon/log";
 import {
@@ -215,13 +218,25 @@ export const linkTo = (frame: Frame, text: string): string => {
   return hit.url;
 };
 
-// `sendClick`, for a test whose click must land.
+// The daemon's answer to a click, asked again while it is busy, until the
+// test's end.
+export const clickAnswer = (
+  target: DaemonTarget,
+  url: string,
+  replyBudgetMs = REPLY_BUDGET_MS,
+): Promise<Response> =>
+  untilTestEnds(
+    (end) => sendClick(target, url, end, replyBudgetMs),
+    `the answer to the click on ${url}`,
+  );
+
+// `clickAnswer`, for a test whose click must land.
 export async function click(
   target: DaemonTarget,
   url: string,
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<void> {
-  const resp = await sendClick(target, url, replyBudgetMs);
+  const resp = await clickAnswer(target, url, replyBudgetMs);
   if (!resp.ok) throw new Error(`click failed: ${saidOf(resp)}`);
 }
 
@@ -233,14 +248,14 @@ const REPLY_CODE = {
   threw: "RENDER_FAILED",
 } as const;
 
-// `sendClick`, for a test whose click the daemon must refuse: a forged link
+// `clickAnswer`, for a test whose click the daemon must refuse: a forged link
 // is a bad request, and a click whose verb fails threw.
 export async function refusedClick(
   target: DaemonTarget,
   url: string,
   outcome: keyof typeof REPLY_CODE,
 ): Promise<void> {
-  const resp = await sendClick(target, url);
+  const resp = await clickAnswer(target, url);
   expect(resp.ok ? "ok" : resp.code).toBe(REPLY_CODE[outcome]);
 }
 

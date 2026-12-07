@@ -58,12 +58,12 @@ export type SessionRenderAsk = Omit<SessionRenderRequest, "v" | "encoding">;
 // first config parse + template compile — can genuinely exceed 200ms on a
 // loaded CI runner even though it's fast on a warm local machine. A real client
 // shows a blank line and lets the next natural render tick retry; a test has no
-// "next tick" to lean on, so it asks again inline until the request's reply
-// budget runs out, measured from its first ask. Each ask waits on the daemon's
-// own answer, so the budget is a backstop for a daemon that never answers,
-// not a guess at how long a cold one takes: a count of asks was one, and a
-// first render queued behind a cold config load on a loaded runner outlasted
-// five 200ms guards.
+// "next tick" to lean on, so it asks again inline until it is answered or its
+// caller's end: a test's end, or the bound a hand-run tool sets itself. Any
+// budget of the asks' own is a guess at how long the machine takes: the daemon
+// holds a render to its client's deadline, so one ask behind a renderer that
+// took seconds to boot on a loaded runner spent a whole budget counted from
+// the first ask, and left none for the ask that would have been answered.
 
 // [LAW:no-ambient-temporal-coupling] The same contract for an answer drawn at
 // its deadline: a request is answered by its client's deadline, and a source
@@ -76,16 +76,9 @@ export type SessionRenderAsk = Omit<SessionRenderRequest, "v" | "encoding">;
 const PENDING_RETRY_BUDGET = 20;
 
 // [LAW:single-enforcer] The one rule for when an answer is asked again: one the
-// real client calls busy (interpretResponse), while the budget, counted from
-// the first ask, has time left.
-const askAgain = (
-  kind: "render" | "click",
-  resp: Response,
-  firstAskMs: number,
-  budgetMs: number,
-): boolean =>
-  interpretResponse(kind, resp, () => resp).kind === "busy" &&
-  Date.now() - firstAskMs < budgetMs;
+// real client calls busy (interpretResponse). The caller's end bounds the asks.
+const askAgain = (kind: "render" | "click", resp: Response): boolean =>
+  interpretResponse(kind, resp, () => resp).kind === "busy";
 
 // A session's render events whose reply its client read, in log order
 // (scripts/lib/daemon/log.ts).
@@ -130,20 +123,19 @@ export async function renderFrame(
   request: RenderAsk | SessionRenderAsk,
   replyBudgetMs: number,
   waitForLog: WaitForLog,
-  end?: AbortSignal,
+  end: AbortSignal,
 ): Promise<Frame> {
   const { log } = endpointOf(target);
   const sessionId = request.hookData.session_id;
   const asked = logLines(log).length;
-  const firstAskMs = Date.now();
   for (let attempt = 1; ; attempt++) {
-    end?.throwIfAborted();
+    end.throwIfAborted();
     const before = answeredEvents(log, sessionId).length;
     const linesBefore = logLines(log).length;
     const resp = await sendRender(target, request, "frame", replyBudgetMs, end);
-    end?.throwIfAborted();
+    end.throwIfAborted();
     if (!resp.ok) {
-      if (askAgain("render", resp, firstAskMs, replyBudgetMs)) continue;
+      if (askAgain("render", resp)) continue;
       // [LAW:nothing-unseen] What the daemon logged across every attempt,
       // so a runner that failed says where its turns' time went.
       throw new Error(
@@ -210,10 +202,9 @@ export function clickBody(url: string) {
 }
 
 // A click sent as the URL handler app sends it, and sent again while the
-// daemon answers TIMEOUT, within the reply budget counted from the first ask.
-// Each ask gets the whole budget, since one given the remainder can expire
-// before the round trip does. The daemon's answer is returned as it came,
-// refusal included; a TIMEOUT only once the budget is spent.
+// daemon answers TIMEOUT, until it answers otherwise or the caller's end. Each
+// ask gets the whole reply budget. The daemon's answer is returned as it came,
+// refusal included.
 //
 // [LAW:one-source-of-truth] A TIMEOUT to a click is safe to send again
 // (request-deadline.ts), so a click is asked again as a render is, and what
@@ -221,12 +212,18 @@ export function clickBody(url: string) {
 export async function sendClick(
   target: DaemonTarget,
   url: string,
+  end: AbortSignal,
   replyBudgetMs = REPLY_BUDGET_MS,
 ): Promise<Response> {
-  const firstAskMs = Date.now();
   for (;;) {
-    const resp = await sendDaemonRequest(target, clickBody(url), replyBudgetMs);
-    if (!askAgain("click", resp, firstAskMs, replyBudgetMs)) return resp;
+    end.throwIfAborted();
+    const resp = await sendDaemonRequest(
+      target,
+      clickBody(url),
+      replyBudgetMs,
+      end,
+    );
+    if (!askAgain("click", resp)) return resp;
   }
 }
 
