@@ -24,13 +24,18 @@ export type TranscriptLoss =
       readonly reason: string;
     };
 
+export type UnownedSidechain = Extract<
+  TranscriptLoss,
+  { readonly kind: "unowned-sidechain" }
+>;
+
 // A loss in words, as the daemon's log records it.
 export function transcriptLossText(loss: TranscriptLoss): string {
   switch (loss.kind) {
     case "dropped-lines":
       return loss.lines === 1
-        ? `${loss.path}: line ${loss.firstLine} ${loss.reason}, so the bar's figures for this session leave it out`
-        : `${loss.path}: ${loss.lines} lines could not be read, so the bar's figures for this session leave them out; the first, line ${loss.firstLine}, ${loss.reason}`;
+        ? `${loss.path}: line ${loss.firstLine} ${loss.reason}, so the session's usage leaves it out`
+        : `${loss.path}: ${loss.lines} lines could not be read, so the session's usage leaves them out; the first, line ${loss.firstLine}, ${loss.reason}`;
     case "unowned-sidechain":
       return `${loss.path}: its first line ${loss.reason}, so whose sidechain it is cannot be told, and the session's usage leaves it out`;
   }

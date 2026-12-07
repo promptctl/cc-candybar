@@ -68,7 +68,7 @@ import type {
 } from "../../facts/world-state";
 import {
   transcriptLossText,
-  type TranscriptLoss,
+  type UnownedSidechain,
 } from "../../utils/transcript-loss";
 
 // [LAW:one-source-of-truth] The daemon's single owner of per-session usage.
@@ -120,14 +120,13 @@ function speedSampleOf(
 
 interface SessionRecord {
   // [LAW:one-source-of-truth] `files` is canonical (main transcript + agent
-  // sidechains, each its own incremental FileFold); `usage`/`days`/`losses`
-  // are derived beside mergeFolds and re-synced on every ingest — the single
-  // writer.
+  // sidechains, each its own incremental FileFold, which carries the lines it
+  // dropped); `usage`/`days` are derived beside mergeFolds and re-synced on
+  // every ingest — the single writer.
   files: Map<string, Folded<FileFold>>;
-  // What `files` folded without: each file's dropped lines, and each sidechain
-  // whose first line cannot say whose it is, which no file in `files` stands
-  // for. Kept so the next fold logs only the losses this one did not.
-  losses: readonly TranscriptLoss[];
+  // Each sidechain whose first line cannot say whose it is, which no file in
+  // `files` stands for. Kept so the next fold logs only the ones this did not.
+  unowned: readonly UnownedSidechain[];
   usage: TranscriptUsage;
   days: DayLedgers;
   turnOpen: boolean;
@@ -328,23 +327,12 @@ async function foldFile(
 // transcript's stamp they were read at.
 type Refolded = {
   readonly files: Map<string, Folded<FileFold>>;
-  readonly losses: readonly TranscriptLoss[];
+  readonly unowned: readonly UnownedSidechain[];
   readonly mainStamp: string;
   // Whether the session's turn is open: the main transcript's fold alone,
   // since a sidechain's entries move no turn (turnOpenAfter).
   readonly turnOpen: boolean;
 } & ReturnType<typeof mergeFolds>;
-
-// Which loss this is, whatever its count: its file, and for dropped lines the
-// first of them, so a file read again from its start drops anew as another.
-function lossIdentity(loss: TranscriptLoss): string {
-  switch (loss.kind) {
-    case "dropped-lines":
-      return `${loss.kind}\0${loss.path}\0${loss.firstLine}`;
-    case "unowned-sidechain":
-      return `${loss.kind}\0${loss.path}`;
-  }
-}
 
 // [LAW:effects-at-boundaries] Pure merge of a session's file folds into the
 // derived record shape the read path serves. `entries === 0` across all files is
@@ -970,28 +958,32 @@ export class SessionUsageStore {
       newFiles.set(filePath, folded);
       if (filePath === transcriptPath) mainStamp = folded.cursor.stamp;
     }
-    const losses = [
-      ...[...newFiles].flatMap(([path, { dropped }]): TranscriptLoss[] =>
-        dropped === null ? [] : [{ kind: "dropped-lines", path, ...dropped }],
-      ),
-      ...agents.unowned,
-    ];
     // [LAW:nothing-unseen] A loss this fold meets that the prior did not is
     // logged once. It goes to the daemon's log and never the bar: a
     // transcript the reader cannot read is the reader's defect, which the
     // person at the bar can do nothing about. More lines dropped after the
-    // first are the same loss.
+    // first are the same loss; a file read again from its start that drops
+    // from another line is another.
     // [LAW:single-enforcer] Only this store reports losses: every fold reads
     // a line through the one line reading, so the other folds of the main
     // transcript drop the lines this one drops, and only this store folds
     // the sidechains.
-    const known = new Set(prior?.losses.map(lossIdentity));
-    for (const loss of losses)
-      if (!known.has(lossIdentity(loss)))
-        this.log("warn", transcriptLossText(loss));
+    for (const [path, { dropped }] of newFiles)
+      if (
+        dropped !== null &&
+        dropped.firstLine !== prior?.files.get(path)?.dropped?.firstLine
+      )
+        this.log(
+          "warn",
+          transcriptLossText({ kind: "dropped-lines", path, ...dropped }),
+        );
+    const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
+    for (const sidechain of agents.unowned)
+      if (!logged.has(sidechain.path))
+        this.log("warn", transcriptLossText(sidechain));
     return ok({
       files: newFiles,
-      losses,
+      unowned: agents.unowned,
       ...mergeFolds(newFiles),
       mainStamp,
       turnOpen: newFiles.get(transcriptPath)?.value.turnOpen ?? false,

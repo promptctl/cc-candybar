@@ -18,25 +18,32 @@ import { dirname, join } from "node:path";
 
 import { CacheExpiryProvider, cacheExpiresAt } from "../../src/segments/cache";
 import { ABSENT, pendingOf, ok } from "../../src/utils/outcome";
+import { mainChain } from "../helpers/transcript-records";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
 const TTL_SEC = 60 * 60;
 
+let responses = 0;
+// One finished response's line, with the cache tokens it read and wrote.
 function entry(opts: {
   ts: string;
   cacheRead?: number;
   cacheCreation?: number;
 }): string {
-  return JSON.stringify({
-    timestamp: opts.ts,
-    message: {
-      usage: {
-        input_tokens: 10,
-        output_tokens: 5,
-        cache_read_input_tokens: opts.cacheRead ?? 0,
-        cache_creation_input_tokens: opts.cacheCreation ?? 0,
-      },
+  const tag = responses++;
+  return mainChain.assistant({
+    at: new Date(opts.ts),
+    id: `msg-${tag}`,
+    requestId: `req-${tag}`,
+    model: "claude-opus-4-8",
+    usage: {
+      input_tokens: 10,
+      output_tokens: 5,
+      cache_read_input_tokens: opts.cacheRead ?? 0,
+      cache_creation_input_tokens: opts.cacheCreation ?? 0,
     },
+    stopReason: "end_turn",
+    content: [],
   });
 }
 
@@ -49,7 +56,7 @@ function writeTranscript(lines: string[]): string {
   const dir = mkdtempSync(join(tmpdir(), "cc-cache-"));
   createdDirs.push(dir);
   const path = join(dir, "transcript.jsonl");
-  writeFileSync(path, lines.join("\n") + "\n");
+  writeFileSync(path, lines.join(""));
   return path;
 }
 
@@ -97,7 +104,7 @@ describe("cacheExpiresAt", () => {
     const dir = mkdtempSync(join(tmpdir(), "cc-cache-"));
     createdDirs.push(dir);
     const path = join(dir, "transcript.jsonl");
-    writeFileSync(path, entry({ ts: "2026-05-30T11:00:00.000Z" }) + "\n");
+    writeFileSync(path, entry({ ts: "2026-05-30T11:00:00.000Z" }));
     chmodSync(path, 0o000);
     // A transcript that EXISTS but can't be read is a real failure, not the
     // everyday "no transcript yet" — it must not silently hide the segment.
@@ -124,17 +131,21 @@ describe("cacheExpiresAt", () => {
     // later line whose CONTENT quotes the token string (zero actual usage) must
     // NOT win over an earlier real cache hit.
     const realHit = "2026-05-30T10:00:00.000Z";
-    const decoy = JSON.stringify({
-      timestamp: "2026-05-30T12:00:00.000Z", // later, but content-only
-      message: {
-        content: 'pasted "cache_read_input_tokens":999 from a log',
-        usage: {
-          input_tokens: 1,
-          output_tokens: 1,
-          cache_read_input_tokens: 0,
-          cache_creation_input_tokens: 0,
-        },
+    const decoy = mainChain.assistant({
+      at: new Date("2026-05-30T12:00:00.000Z"), // later, but content-only
+      id: "msg-decoy",
+      requestId: "req-decoy",
+      model: "claude-opus-4-8",
+      usage: {
+        input_tokens: 1,
+        output_tokens: 1,
+        cache_read_input_tokens: 0,
+        cache_creation_input_tokens: 0,
       },
+      stopReason: "end_turn",
+      content: [
+        { type: "text", text: 'pasted "cache_read_input_tokens":999 from a log' },
+      ],
     });
     const path = writeTranscript([
       entry({ ts: realHit, cacheRead: 100 }),
@@ -204,7 +215,7 @@ describe("CacheExpiryProvider", () => {
     expect(provider.expiryOf("s")).toEqual(ok(at(A)));
 
     const replacement = join(dirname(path), "replacement.jsonl");
-    writeFileSync(replacement, entry({ ts: B, cacheRead: 1 }) + "\n");
+    writeFileSync(replacement, entry({ ts: B, cacheRead: 1 }));
     utimesSync(replacement, MTIME, MTIME);
     renameSync(replacement, path);
     expect(await provider.refresh("s", path, "change")).toEqual(ok(at(B)));

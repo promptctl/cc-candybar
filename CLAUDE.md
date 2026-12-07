@@ -38,7 +38,7 @@ How they show up here:
 - **One render path.** The ordinary statusline, tmux pane and setup preview draw through the shared daemon. Renderer tests exercise the same drawing functions.
 - **One store.** The variable store (MobX) is the single source of truth for derived values. Don't add a cache beside it.
 - **Variability lives in data.** The payload carries every value a template reads. Segments show and hide by `when` over values, not by branches in code.
-- **Errors are loud.** Every error and warning shows as a `⚠ N` indicator beside the settings door, red or amber, whose click opens a viewer with the message in full. A list with nothing wrong in it (a repository question) shows as `ℹ N` in blue. A line a renderer of another build wrote whose severity the daemon can't tell shows as `❓ N` in purple. Nothing a config authors can make a render throw. Don't add a silent default that hides a broken state.
+- **Errors are loud.** Every error and warning the person at the bar can act on (their config, a setting, their environment) shows as a `⚠ N` indicator beside the settings door, red or amber, whose click opens a viewer with the message in full. A list with nothing wrong in it (a repository question) shows as `ℹ N` in blue. A line a renderer of another build wrote whose severity the daemon can't tell shows as `❓ N` in purple. A defect in the daemon's own reading, such as a transcript line it can't read, goes to the daemon log, never the bar. Nothing a config authors can make a render throw. Don't add a silent default that hides a broken state.
 
 ## Memory
 

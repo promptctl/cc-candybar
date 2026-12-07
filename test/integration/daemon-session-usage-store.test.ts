@@ -46,6 +46,7 @@ import { todayInfo, todayNow } from "../helpers/today";
 import { usageFold } from "../helpers/usage-fold";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 
 const SID_W = sessionIdOf("W");
 const OTHER_LATE = sessionIdOf("other-late");
@@ -74,22 +75,30 @@ async function countFsOps(body: () => Promise<unknown>): Promise<number> {
   return total;
 }
 
-// One JSONL line of usage for `day` with the given cost. Unique requestId/msgId
-// so each line is a response of its own and the fold counts every one.
-function usageLine(tag: string, day: Date, cost: number): string {
-  return (
-    JSON.stringify({
-      timestamp: day.toISOString(),
-      requestId: `req-${tag}`,
-      costUSD: cost,
-      message: {
-        id: `msg-${tag}`,
-        model: "claude-opus-4-8",
-        usage: { input_tokens: 10, output_tokens: 5 },
-      },
-    }) + "\n"
-  );
+// The line of one finished response on `chain` for `day`, priced as written.
+// Unique requestId/msgId so each line is a response of its own and the fold
+// counts every one.
+function usageLineOn(
+  chain: ReturnType<typeof transcriptRecords>,
+  tag: string,
+  day: Date,
+  cost: number,
+): string {
+  return chain.assistant({
+    at: day,
+    id: `msg-${tag}`,
+    requestId: `req-${tag}`,
+    model: "claude-opus-4-8",
+    usage: { input_tokens: 10, output_tokens: 5 },
+    stopReason: "end_turn",
+    content: [],
+    costUSD: cost,
+  });
 }
+
+// One finished response on the main chain.
+const usageLine = (tag: string, day: Date, cost: number): string =>
+  usageLineOn(mainChain, tag, day, cost);
 
 // A path as a regex matching itself.
 function escaped(path: string): string {
@@ -258,11 +267,14 @@ describe("SessionUsageStore — session projection", () => {
     writeFileSync(
       agent,
       JSON.stringify({
-        ...(JSON.parse(usageLine("agent", now, 0.25)) as Record<
-          string,
-          unknown
-        >),
-        sessionId: "W",
+        ...(JSON.parse(
+          usageLineOn(
+            transcriptRecords({ isSidechain: true, sessionId: "W" }),
+            "agent",
+            now,
+            0.25,
+          ),
+        ) as Record<string, unknown>),
         pad: "z".repeat(Math.floor(FOLD_WINDOW_BYTES * 1.5)),
       }) + "\n",
     );

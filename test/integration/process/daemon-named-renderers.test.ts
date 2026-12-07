@@ -43,6 +43,7 @@ import {
 } from "../../../src/daemon/config-discovery/repo-configs";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv, spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
+import { mainChain } from "../../helpers/transcript-records";
 
 const BUNDLE = path.resolve("dist/index.mjs");
 const builtDaemon = (env: NodeJS.ProcessEnv) => ({
@@ -59,19 +60,17 @@ beforeAll(() => {
   execFileSync(process.execPath, [path.resolve("test/helpers/build-named-renderer.mjs"), worktreeBuilt]);
 });
 
+// One finished response that read the prompt cache.
 function cacheEntry(id: string, timestamp: string): string {
-  return (
-    JSON.stringify({
-      type: "assistant",
-      uuid: id,
-      timestamp,
-      message: {
-        role: "assistant",
-        content: [],
-        usage: { cache_read_input_tokens: 10 },
-      },
-    }) + "\n"
-  );
+  return mainChain.assistant({
+    at: new Date(timestamp),
+    id: `msg-${id}`,
+    requestId: `req-${id}`,
+    model: "claude-opus-4-8",
+    usage: { cache_read_input_tokens: 10 },
+    stopReason: "end_turn",
+    content: [],
+  });
 }
 
 test("two named renderer processes draw separately and share config, transcript and plugin-source reads", async () => {

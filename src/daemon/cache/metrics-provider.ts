@@ -59,14 +59,11 @@ function lastResponseTime(entries: readonly ParsedEntry[]): number | null {
   let best: number | null = null;
 
   for (const entry of entries) {
-    const messageType =
-      entry.type || entry.message?.role || entry.message?.type;
-
     // The clock starts where a turn does — a prompt, or Claude Code opening
     // another turn of it; a skill's body written mid-turn does not restart it.
     if (entry.userEntry === "prompt" || entry.userEntry === "turn") {
       lastUserTime = entry.timestamp;
-    } else if (messageType === "assistant" && lastUserTime) {
+    } else if (entry.type === "assistant" && lastUserTime) {
       const elapsed =
         (entry.timestamp.getTime() - lastUserTime.getTime()) / 1000;
       if (elapsed > 0.1 && elapsed < 300) best = elapsed;

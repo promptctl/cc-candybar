@@ -8,6 +8,7 @@ import {
   type UserEntry,
 } from "../../src/utils/claude";
 import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
+import { mainChain, type UserRecord } from "../helpers/transcript-records";
 
 describe("findAgentTranscripts", () => {
   let tempDir: string;
@@ -178,17 +179,17 @@ describe("findAgentTranscripts", () => {
 // brandon-effects-2gka.2rm: what a "user" entry is, from the marks Claude Code
 // writes. Every row is a shape seen in real transcripts, 2.1.0–2.1.289.
 describe("userEntryOf", () => {
-  const user = (content: unknown, fields: Record<string, unknown> = {}) => ({
-    type: "user",
-    ...fields,
-    message: { role: "user", content },
-  });
-  const text = (t: string) => [{ type: "text", text: t }];
+  const at = new Date(0);
+  const record = (line: string) => JSON.parse(line) as Record<string, unknown>;
+  const user = (
+    content: UserRecord["content"],
+    marks: Omit<UserRecord, "at" | "content"> = {},
+  ) => record(mainChain.user({ at, content, ...marks }));
+  const text = (t: string) => [{ type: "text" as const, text: t }];
   test.each<[string, Record<string, unknown>, UserEntry | undefined]>([
     ["a typed prompt", user("go", { origin: { kind: "human" }, promptSource: "typed" }), "prompt"],
     ["a prompt from an older Claude Code, which writes no origin", user("go"), "prompt"],
     ["an SDK caller's prompt, which carries no origin", user("go", { promptSource: "sdk" }), "prompt"],
-    ["a user line known only by its role", { message: { role: "user", content: "go" } }, "prompt"],
     [
       "a skill command, which leads with <command-message>",
       user("<command-message>lit:next</command-message>\n<command-name>/lit:next</command-name>", { origin: { kind: "human" } }),
@@ -204,14 +205,14 @@ describe("userEntryOf", () => {
       user(text("Please continue"), { isMeta: true, origin: { kind: "auto-continuation" } }),
       "turn",
     ],
-    ["an interrupt marker", user(text("[Request interrupted by user]"), { interruptedMessageId: "m" }), "interrupt"],
-    ["an interrupt marker with no interruptedMessageId", user(text("[Request interrupted by user for tool use]")), "interrupt"],
-    ["a tool result", user([{ type: "tool_result", tool_use_id: "a" }]), "tool-result"],
-    ["a skill's expanded body (isMeta)", user(text("Base directory for this skill: …"), { isMeta: true, sourceToolUseID: "a" }), "claude-code"],
+    ["an interrupt marker", user(text("[Request interrupted by user]")), "interrupt"],
+    ["an interrupt marker for a tool call", user(text("[Request interrupted by user for tool use]")), "interrupt"],
+    ["a tool result", user([{ type: "tool_result", tool_use_id: "a", content: "ok" }]), "tool-result"],
+    ["a skill's expanded body (isMeta)", user(text("Base directory for this skill: …"), { isMeta: true }), "claude-code"],
     ["a command caveat (isMeta)", user("<local-command-caveat>Caveat…</local-command-caveat>", { isMeta: true }), "claude-code"],
     [
       "a compaction summary",
-      user("This session is being continued…", { isCompactSummary: true, isVisibleInTranscriptOnly: true }),
+      user("This session is being continued…", { isCompactSummary: true }),
       "claude-code",
     ],
     [
@@ -223,7 +224,21 @@ describe("userEntryOf", () => {
     ["a built-in command's error", user("<local-command-stderr>no</local-command-stderr>"), "claude-code"],
     ["a ! shell command", user("<bash-input>ls</bash-input>"), "claude-code"],
     ["a ! shell command's output", user("<bash-stdout>a</bash-stdout><bash-stderr></bash-stderr>"), "claude-code"],
-    ["an assistant entry", { type: "assistant", message: { role: "assistant", content: text("hi") } }, undefined],
+    [
+      "an assistant entry",
+      record(
+        mainChain.assistant({
+          at,
+          id: "msg-hi",
+          requestId: "req-hi",
+          model: "claude-opus-4-8",
+          usage: { input_tokens: 1, output_tokens: 1 },
+          stopReason: "end_turn",
+          content: text("hi"),
+        }),
+      ),
+      undefined,
+    ],
   ])("%s", (_, parsed, expected) => {
     expect(userEntryOf(parsed)).toBe(expected);
   });

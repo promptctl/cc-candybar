@@ -988,9 +988,10 @@ const faultAbout = (
 // the warning a load carried, beside what a draw could not honour
 // (`load`); what the config's watch cannot hear, so an edit may not reload
 // (`config-watch`); the facts the bar is drawn from being behind, the latest
-// turn not stamped (`facts`); a field the daemon started this renderer with that
-// its build lacks (`unknown-boot`); and a kind of source the daemon has no
-// read for (`unknown-read`).
+// turn not stamped (`facts`); what keeps the session's tmux window from being
+// followed (`window`); a field the daemon started this renderer with that its
+// build lacks (`unknown-boot`); and a kind of source the daemon has no read
+// for (`unknown-read`).
 interface MessageWarning {
   readonly kind:
     | "load"

@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { readAppendedText, readdir, type WholeLines } from "./transcript-fs";
 import { join } from "node:path";
 import { failed, ok, type Failed, type Ok, type Outcome } from "./outcome";
-import type { DroppedLines, TranscriptLoss } from "./transcript-loss";
+import type { DroppedLines, UnownedSidechain } from "./transcript-loss";
 import {
   entryActivity,
   turnText,
@@ -177,7 +177,7 @@ export async function unlessGone<T>(read: Promise<T>): Promise<T | undefined> {
 export interface AgentTranscripts {
   readonly paths: readonly string[];
   readonly longLines: readonly LongLine[];
-  readonly unowned: readonly TranscriptLoss[];
+  readonly unowned: readonly UnownedSidechain[];
 }
 
 export async function findAgentTranscripts(
@@ -191,7 +191,7 @@ export async function findAgentTranscripts(
   verified?: ReadonlySet<string>,
 ): Promise<Ok<AgentTranscripts> | Failed> {
   const paths: string[] = [];
-  const unowned: TranscriptLoss[] = [];
+  const unowned: UnownedSidechain[] = [];
   let longLines: readonly LongLine[] = [];
 
   const subagentsDir = join(projectPath, sessionId, "subagents");
@@ -297,21 +297,22 @@ export interface PrunedRaw {
   requestId?: string;
 }
 
+// [LAW:types-are-the-program] The records that are the conversation's
+// messages, the only records a fold reads.
+export type MessageType = "user" | "assistant";
+
 export interface ParsedEntry {
   timestamp: Date;
   // [LAW:one-source-of-truth] The pruned projection carries every scalar any
-  // consumer reads. `type`, `message.role/type` and `userEntry` are the
-  // message-classification discriminators the metrics segment needs; they are
-  // small enum-like strings, so projecting them keeps metrics on this one parse
-  // path WITHOUT retaining the multi-MB `message.content[]` arrays the pruning
-  // exists to drop.
-  type?: string;
+  // consumer reads. `type` and `userEntry` are the message-classification
+  // discriminators the folds need; they are small enum-like values, so
+  // projecting them keeps every fold on this one parse path WITHOUT retaining
+  // the multi-MB `message.content[]` arrays the pruning exists to drop.
+  type: MessageType;
   message?: {
     id?: string;
     usage?: UsageCounts;
     model?: string;
-    role?: string;
-    type?: string;
     // Why an assistant message stopped: `tool_use` while its turn goes on.
     stopReason?: string;
   };
@@ -353,9 +354,8 @@ export type UserEntry =
 export function userEntryOf(
   parsed: Record<string, unknown>,
 ): UserEntry | undefined {
+  if (parsed.type !== "user") return undefined;
   const msg = parsed.message as Record<string, unknown> | undefined;
-  const messageType = parsed.type || msg?.role || msg?.type;
-  if (messageType !== "user") return undefined;
   if (firstBlockType(msg) === "tool_result") return "tool-result";
   const origin =
     typeof parsed.origin === "object" && parsed.origin !== null
@@ -418,23 +418,18 @@ function firstBlockType(msg: Record<string, unknown> | undefined): unknown {
     : undefined;
 }
 
-// [LAW:types-are-the-program] What one line gives a fold: its entry; nothing,
-// for a blank line or a record of Claude Code's own with no timestamp (a
-// title, a mode, a snapshot, an API request's copy), since a fold reads a line
-// only for its time and its message; or a line the folds drop, and why
-// (`reason` says what the line is: "is not JSON (…)").
+// [LAW:types-are-the-program] What one line gives a fold: its entry, for a
+// user or assistant message; nothing, for a blank line or any other record
+// (Claude Code's own: a title, a mode, an attachment, a copy of an API
+// request, whose message repeats the conversation's), since a fold reads only
+// the conversation; or a line the folds drop, and why (`reason` says what the
+// line is: "is not JSON (…)").
 export type LineRead =
   | { readonly kind: "entry"; readonly entry: ParsedEntry }
   | { readonly kind: "none" }
   | { readonly kind: "dropped"; readonly reason: string };
 
 const NO_ENTRY: LineRead = { kind: "none" };
-
-// The record types that are the conversation's turns, which every fold reads.
-const CONVERSATION_MESSAGE: ReadonlySet<unknown> = new Set([
-  "user",
-  "assistant",
-]);
 const dropped = (reason: string): LineRead => ({ kind: "dropped", reason });
 
 // The token counts the folds read off a message's usage.
@@ -482,6 +477,11 @@ function usageOf(usage: unknown): Usage {
 // folds count wrongly or silently skip.
 // [LAW:one-source-of-truth] All callers go through here; no second parse path.
 function entryOf(parsed: Record<string, unknown>): LineRead {
+  // Claude Code writes a `type` on every record, so a record without one is
+  // not one the folds can place.
+  const type = parsed.type;
+  if (typeof type !== "string") return dropped("names no record type");
+  if (type !== "user" && type !== "assistant") return NO_ENTRY;
   const message = parsed.message;
   const msg =
     typeof message === "object" && message !== null && !Array.isArray(message)
@@ -492,13 +492,9 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
     return dropped("has usage whose counts are not numbers");
   const usage = read.kind === "counts" ? read.counts : undefined;
   // A JSON writer spells an absent field as null as readily as by leaving it
-  // out, so either is no timestamp. Only a conversation message without one
-  // is a loss: Claude Code writes records of its own that carry a `message`
-  // without being a turn (an API request's copy), and a fold never reads them.
+  // out, so either is no timestamp.
   if (parsed.timestamp === undefined || parsed.timestamp === null)
-    return CONVERSATION_MESSAGE.has(parsed.type)
-      ? dropped("is a message with no timestamp")
-      : NO_ENTRY;
+    return dropped("is a message with no timestamp");
   const timestamp =
     typeof parsed.timestamp === "string"
       ? new Date(parsed.timestamp)
@@ -510,14 +506,12 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
     kind: "entry",
     entry: {
       timestamp,
-      type: typeof parsed.type === "string" ? parsed.type : undefined,
+      type,
       message: msg
         ? {
             id: typeof msg.id === "string" ? msg.id : undefined,
             model: typeof msg.model === "string" ? msg.model : undefined,
             usage,
-            role: typeof msg.role === "string" ? msg.role : undefined,
-            type: typeof msg.type === "string" ? msg.type : undefined,
             stopReason:
               typeof msg.stop_reason === "string" ? msg.stop_reason : undefined,
           }

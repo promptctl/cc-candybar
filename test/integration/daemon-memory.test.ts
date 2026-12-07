@@ -43,6 +43,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { findProjectPaths, foldAppended } from "../../src/utils/claude";
+import { mainChain } from "../helpers/transcript-records";
 
 // Synthetic transcript tree: K project dirs × J .jsonl files. Sized so one
 // render alone fans out to hundreds of concurrent fs ops (K readdirs + J stats
@@ -69,16 +70,16 @@ beforeAll(() => {
     const dir = join(projectsDir, `proj-${p}`);
     mkdirSync(dir, { recursive: true });
     for (let f = 0; f < FILES_PER_PROJECT; f++) {
-      const line = JSON.stringify({
-        timestamp: new Date().toISOString(),
+      const line = mainChain.assistant({
+        at: new Date(),
+        id: `msg-${p}-${f}`,
         requestId: `req-${p}-${f}`,
-        message: {
-          id: `msg-${p}-${f}`,
-          model: "claude-opus-4-8",
-          usage: { input_tokens: 1, output_tokens: 1 },
-        },
+        model: "claude-opus-4-8",
+        usage: { input_tokens: 1, output_tokens: 1 },
+        stopReason: "end_turn",
+        content: [],
       });
-      writeFileSync(join(dir, `sess-${f}.jsonl`), line + "\n");
+      writeFileSync(join(dir, `sess-${f}.jsonl`), line);
     }
   }
 });
