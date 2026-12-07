@@ -25,8 +25,9 @@ test("editor suggestions include all singletons and inherit only where declared"
 test("schema and parser agree on distinct members, even when names contain regex metacharacters", () => {
   const validate = new Ajv().compile({ type: "string", anyOf: local.schema });
   const examples: Record<string, string | null> = {
-    "a(b)+b|z+c.$": "c.$+a(b)+b|z",
-    "b|z+c.$": "c.$+b|z",
+    "a(b)+b|z+c.$": "a(b)+b|z+c.$",
+    "b|z+c.$": "b|z+c.$",
+    "c.$+b|z": "c.$+b|z",
     "c.$+c.$": null,
     "a(b)+b|z+a(b)": null,
     "cx+a(b)": null,
@@ -42,10 +43,12 @@ test("schema and parser agree on distinct members, even when names contain regex
   }
 });
 
-test("a toggle preserves the other members in declaration order", () => {
-  expect(global.toggle("a(b)", "c.$")).toBe("c.$+a(b)");
+test("a selection keeps its written order: a member switched on goes last, one switched off leaves the rest in place", () => {
+  expect(global.toggle("a(b)", "c.$")).toBe("a(b)+c.$");
   expect(global.toggle("c.$", "a(b)")).toBe("c.$+a(b)");
-  expect(global.membersOf(global.parse("a(b)+c.$")!)).toEqual(["c.$", "a(b)"]);
+  expect(global.membersOf(global.parse("a(b)+c.$")!)).toEqual(["a(b)", "c.$"]);
+  expect(global.toggle("b|z+a(b)+c.$", "a(b)")).toBe("b|z+c.$");
+  expect(global.toggle("b|z+c.$", "a(b)")).toBe("b|z+c.$+a(b)");
   expect(global.toggle("a(b)+c.$", "c.$")).toBe("a(b)");
   expect(global.toggle("a(b)", "a(b)")).toBe("off");
   expect(global.toggle("off", "unknown")).toBeNull();

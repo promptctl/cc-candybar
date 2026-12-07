@@ -434,7 +434,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
       effectsOf(l.url).some((e) => e.verb === "save"),
     )?.url;
 
-  test("effect checkboxes apply old links to the live set and save it", async () => {
+  test("effect checkboxes apply old links to the live set and save it in the order clicked", async () => {
     await showTab(r, "look");
     const open = linksOf(r.render()).find((item) => item.text === "✨ effect")!;
     await r.click(open.url);
@@ -457,7 +457,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await r.click(shimmer);
     await r.click(wheel);
     await r.click(saveUrl()!);
-    expect(durable.parsed().globals).toMatchObject({ effect: "wheel+shimmer" });
+    expect(durable.parsed().globals).toMatchObject({ effect: "shimmer+wheel" });
     expect(r.sessionState.get(SID, "effect")).toBeNull();
     const saved = textOf(r.render());
     expect(saved).toContain("☑ wheel");

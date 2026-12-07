@@ -550,7 +550,7 @@ describe("2de.12 — copy / open actions derive no gate", () => {
 // ─── per-key merge: daemon-wide keys, and one config's actions ─────────────────
 
 describe("2de.12 — same-key specs merge, daemon-wide and derived", () => {
-  test("global and placement effect writes keep their own scope and canonical order", () => {
+  test("global and placement effect writes keep their own scope and written order", () => {
     const config = parseAndValidate(
       "<test>",
       `{
@@ -568,7 +568,7 @@ describe("2de.12 — same-key specs merge, daemon-wide and derived", () => {
     for (const key of ["effect", placed]) {
       expect(gate.validate(key, "shimmer+wheel")).toEqual({
         ok: true,
-        value: "wheel+shimmer",
+        value: "shimmer+wheel",
       });
       expect(gate.validate(key, "wheel+wheel").ok).toBe(false);
     }

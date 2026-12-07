@@ -247,7 +247,7 @@ test("a loop toggle starts from the drawn rule result, then follows the session 
   await clickUrl(shimmer.url, { ...rig.ctx, log });
   expect(log).toHaveBeenCalledWith(
     "info",
-    `toggle-member: effect wheel+shimmer→wheel (member=shimmer, session=${SID})`,
+    `toggle-member: effect shimmer+wheel→wheel (member=shimmer, session=${SID})`,
   );
   expect(rig.sessionState.get(SID, "effect")).toBe("wheel");
   await rig.click(shimmer.url);

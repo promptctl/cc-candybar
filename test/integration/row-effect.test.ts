@@ -20,6 +20,7 @@ import {
   ColorDepth,
   Segment,
   render as drawSegments,
+  type LoopName,
 } from "@promptctl/rich-js";
 
 import { SessionState } from "../../src/renderer/session-state";
@@ -109,8 +110,8 @@ function renderer(
 }
 
 describe("globals.effect: the whole bar wears a looping effect", () => {
-  test("the paint order starts with wheel and includes every catalogue loop", () => {
-    expect(LOOP_NAMES).toEqual(["wheel", ...LOOPS.filter((loop) => loop !== "wheel")]);
+  test("the effect menu offers every catalogue loop in the catalogue's order, none placed by name", () => {
+    expect(LOOP_NAMES).toEqual(LOOPS);
   });
 
   test("the assumed terminal is the one rich-js resolves for an unnamed terminal", () => {
@@ -660,6 +661,41 @@ describe("the wheel paces each segment by where it sits", () => {
       }
     } finally {
       dispose();
+    }
+  });
+
+  // [LAW:verifiable-goals] Every pair of catalogue loops draws another bar in
+  // the other order; wheel and shimmer stand for them here.
+  test("loops paint in the order picked: the same two in the other order draw another bar", () => {
+    const { render, dispose } = renderer(WHEELED);
+    try {
+      const picked = (first: LoopName, then: LoopName) => {
+        const effects = new SessionEffects<RenderedLine>("s");
+        render(first, at(0), effects);
+        const both = toggleEffect(first, then);
+        render(both, at(0), effects);
+        return { both, effects };
+      };
+      const wheelFirst = picked("wheel", "shimmer");
+      const shimmerFirst = picked("shimmer", "wheel");
+      expect(wheelFirst.both).toBe("wheel+shimmer");
+      expect(shimmerFirst.both).toBe("shimmer+wheel");
+      for (const t of [60, 148, 300]) {
+        const a = render(wheelFirst.both, at(t), wheelFirst.effects);
+        const b = render(shimmerFirst.both, at(t), shimmerFirst.effects);
+        expect(sameDraw(a, b)).toBe(false);
+        // Picked one at a time or written at once, one order draws one bar.
+        expect(a.rows).toEqual(render(wheelFirst.both, at(t), written(wheelFirst.both)).rows);
+        expect(b.rows).toEqual(render(shimmerFirst.both, at(t), written(shimmerFirst.both)).rows);
+      }
+    } finally {
+      dispose();
+    }
+
+    function written(name: EffectName): SessionEffects<RenderedLine> {
+      const effects = new SessionEffects<RenderedLine>("s");
+      render(name, at(0), effects);
+      return effects;
     }
   });
 

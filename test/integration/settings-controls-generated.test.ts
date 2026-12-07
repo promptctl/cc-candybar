@@ -158,7 +158,7 @@ describe("each controlled field's control is generated from its declared domain"
       } else if ("multiple" in domain) {
         expect(admit("shimmer+wheel")).toEqual({
           ok: true,
-          value: "wheel+shimmer",
+          value: "shimmer+wheel",
         });
         expect(admit("bar").ok).toBe(false);
         expect(admit("wheel+unknown").ok).toBe(false);

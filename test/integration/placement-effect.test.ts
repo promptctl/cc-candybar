@@ -120,7 +120,7 @@ function middleColumns(line: readonly Run[]): { from: number; to: number } {
 }
 
 describe("a placement's effect setting", () => {
-  test("a fresh placement follows the bar and accepts any set of catalogue loops", () => {
+  test("a fresh placement follows the bar and accepts any catalogue loops in the order written", () => {
     const setting = settingsOf({ template: "x" }).effect!;
     expect(setting.default).toBe("bar");
     const parse = (value: string) => parseSettingSpelling(setting, value);
@@ -128,10 +128,10 @@ describe("a placement's effect setting", () => {
     for (const value of ["bar", "none", ...catalogue]) {
       expect(parse(value)).toBe(value);
     }
-    expect(parse("shimmer+wheel")).toBe("wheel+shimmer");
-    expect(parse(catalogue.join("+"))).toBe(
-      ["wheel", ...catalogue.filter((name) => name !== "wheel")].join("+"),
-    );
+    expect(parse("shimmer+wheel")).toBe("shimmer+wheel");
+    expect(parse("wheel+shimmer")).toBe("wheel+shimmer");
+    const reversed = [...catalogue].reverse().join("+");
+    expect(parse(reversed)).toBe(reversed);
     expect(parse("wheel+wheel")).toBeUndefined();
     expect(parse("bar+wheel")).toBeUndefined();
   });

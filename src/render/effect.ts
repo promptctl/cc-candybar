@@ -161,8 +161,8 @@ interface LoopStart {
   readonly origin: Scope;
 }
 
-// The canonical selection name keys the unchanged-frame fast path. selected()
-// constructs its ordered starts from that same name when membership changes.
+// The selection's name keys the unchanged-frame fast path. selected()
+// constructs its ordered starts from that same name when the selection changes.
 interface InForce {
   readonly name: EffectName;
   readonly loops: readonly LoopStart[];
@@ -213,8 +213,8 @@ export const animationAt = (clock: FrameClock): AnimationTime =>
   Timeline.at(clock.timeline, clock.wall) as AnimationTime;
 
 // [LAW:one-source-of-truth] Report the same start times used to draw the
-// loops. The phases follow the selection's wheel-first paint order. A still
-// bar or placement has no phases.
+// loops. The phases follow the selection's paint order. A still bar or
+// placement has no phases.
 interface SelectionFrame {
   readonly effect: EffectName;
   readonly loopTimes: readonly number[];
@@ -684,9 +684,9 @@ export class SessionEffects<Line> {
         layers.set(start, layer);
         return layer;
       };
-      // [LAW:composability] selected() supplies wheel first, followed by the
-      // lighting loops in catalogue order. rich-js enforces their combined
-      // contrast floor wherever these layers paint the same colour.
+      // [LAW:composability] The loops paint in the selection's written order,
+      // each over the last. rich-js enforces their combined contrast floor
+      // wherever these layers paint the same colour.
       const [first, ...others] = selection.loops;
       const base = paint(first);
       const effect =

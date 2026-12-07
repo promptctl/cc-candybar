@@ -413,7 +413,7 @@ describe("configure mode: one placement's settings at a time", () => {
     expect(rt.ctx.edits.view.get(SID, key)).toBe("wheel");
   });
 
-  test("a placement can follow the bar, choose loops, undo and save", async () => {
+  test("a placement can follow the bar, choose loops in order, undo and save", async () => {
     const source = SRC.replace("globals: {}", 'globals: { effect: "shimmer" }');
     durable.write(source);
     const rt = configureBar(source);
@@ -428,7 +428,7 @@ describe("configure mode: one placement's settings at a time", () => {
     const key = draftKey("vcs", "effect");
     const wheel = rt.urlWriting(before, key, "wheel");
     await rt.click(wheel);
-    expect(rt.ctx.edits.view.get(SID, key)).toBe("wheel+shimmer");
+    expect(rt.ctx.edits.view.get(SID, key)).toBe("shimmer+wheel");
     await rt.click(rt.urlWriting(rt.render(), key, "none"));
     expect(rt.ctx.edits.view.get(SID, key)).toBe("none");
     await rt.click(rt.urlWriting(rt.render(), key, "bar"));
@@ -436,13 +436,13 @@ describe("configure mode: one placement's settings at a time", () => {
     await CLICK_VERBS.get(VERB_UNDO)!(SID, rt.ctx);
     expect(rt.ctx.edits.view.get(SID, key)).toBe("none");
     await CLICK_VERBS.get(VERB_UNDO)!(SID, rt.ctx);
-    expect(rt.ctx.edits.view.get(SID, key)).toBe("wheel+shimmer");
+    expect(rt.ctx.edits.view.get(SID, key)).toBe("shimmer+wheel");
     expect(durable.text()).toBe(source);
     const save = linkUrls(rt.render()).find((u) =>
       effectsOf(u).some((e) => e.verb === VERB_SAVE),
     )!;
     await rt.click(save);
-    expect(durable.text()).toContain('effect: "wheel+shimmer"');
+    expect(durable.text()).toContain('effect: "shimmer+wheel"');
     expect(rt.ctx.edits.view.get(SID, key)).toBeNull();
   });
 

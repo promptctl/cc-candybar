@@ -489,13 +489,11 @@ export function ruleFloorMessage(
 
 // [LAW:one-source-of-truth][LAW:types-are-the-program] Rich-js's catalogue
 // supplies both the LoopName type and the members the loader and controls
-// admit. Wheel turns the original hues before the lighting loops move them.
-// Other loops keep their catalogue order, regardless of selection order.
-const catalogueLoops = Object.keys(EFFECT_CATALOGUE.loops) as LoopName[];
-export const LOOP_NAMES: readonly LoopName[] = Object.freeze([
-  ...catalogueLoops.filter((name) => name === "wheel"),
-  ...catalogueLoops.filter((name) => name !== "wheel"),
-]);
+// admit. [LAW:one-type-per-behavior] No loop is ordered by its name: a
+// selection composes in the order it was written.
+export const LOOP_NAMES: readonly LoopName[] = Object.freeze(
+  Object.keys(EFFECT_CATALOGUE.loops) as LoopName[],
+);
 
 // [LAW:one-source-of-truth] Both settings select from the same ordered
 // catalogue; only the placement can inherit a value from the global setting.

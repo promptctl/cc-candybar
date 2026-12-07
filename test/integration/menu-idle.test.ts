@@ -401,6 +401,31 @@ describe("the flash on the bar", () => {
     }
   });
 
+  // The flash and the bar's loops are separate layers of one row, each on
+  // its own clock: the loops never move the flash's holds, and the flash adds
+  // nothing to the loops while dark.
+  test("over running loops, the flash still lights and darkens at its host instants", async () => {
+    for (const speed of ["1x", "20x"]) {
+      const rt = idleBar(
+        `{ globals: { effect: "shimmer+wheel", animationSpeed: "${speed}" }, root: { h: ['directory', 'model'] } }`,
+      );
+      await rt.clickWriting(SETTINGS_ANCHOR, SETTINGS_OPEN);
+      const calm = rt.draw(LIT);
+      // With no idle period, only the loops can move this frame.
+      expect(calm.motion).toBe("moves");
+      const lit = rt.draw(LIT, SINCE);
+      const bar = calm.rows.filter((row) => row.kind === "bar").length;
+      const menu = ({ rows }: Frame) => rows.slice(0, -bar);
+      const grounds = ({ runs }: Row): Set<string> =>
+        new Set(runs.flatMap(({ bg }) => bg ?? []));
+      expect(menu(lit).length).toBeGreaterThan(0);
+      for (const row of menu(lit)) expect([speed, grounds(row).size]).toEqual([speed, 1]);
+      expect(lit.rows.slice(-bar)).toEqual(calm.rows.slice(-bar));
+      expect(rt.draw(DARK, SINCE).rows).toEqual(rt.draw(DARK).rows);
+      expect(rt.draw(BEFORE, SINCE).rows).toEqual(rt.draw(BEFORE).rows);
+    }
+  });
+
   test("a menu the frame first draws, its idle period not begun, can move but says no change", async () => {
     const rt = idleBar(BUNDLED);
     await rt.clickWriting(SETTINGS_ANCHOR, SETTINGS_OPEN);

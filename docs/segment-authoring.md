@@ -798,8 +798,8 @@ default for every placement of it; a placement's own `theme` overrides it for
 that placement alone, `"bar"` included. A placement's `effect` defaults to
 `"bar"` and follows the loops selected in `globals.effect`. To give the cell
 and its seams their own animation, set `effect` to one or more loop names
-(`wheel`, `shimmer`, `pulse`, `sparkle`) joined by `+`. Each loop starts when
-you switch it on. Set `effect` to `"none"` to keep that placement still while
+(`wheel`, `shimmer`, `pulse`, `sparkle`) joined by `+`. They paint in the
+order written. Each loop starts when you switch it on. Set `effect` to `"none"` to keep that placement still while
 the rest of the bar moves. In the placement's effect menu, `bar` marks
 inheritance and the checked loops show what the cell currently wears.
 Toggling one of those loops gives the placement its own selection. The

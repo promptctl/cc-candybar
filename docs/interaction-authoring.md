@@ -2181,13 +2181,14 @@ rule there could never be evaluated.
 ### The whole bar in motion: `globals.effect`
 
 `globals.effect` selects the loops that colour the whole bar. Join loop names
-with `+` to run them together. For example, `wheel+shimmer` turns each
-segment's hue at a pace set by its position while a band of light crosses
-the row. The other loops are `pulse` (a slow breath) and `sparkle` (short
+with `+` to run them together. They paint in the order written, each over the
+ones before it. For example, `wheel+shimmer` turns each segment's hue at a
+pace set by its position while a band of light crosses the row. The other loops are `pulse` (a slow breath) and `sparkle` (short
 lit strokes). The default, `none`, leaves the bar still.
 
 Open `✨ effect` under `🎨 look` to see which loops are on. Click a loop
-to switch it on or off. The others keep their place in the animation.
+to switch it on or off. A loop switched on paints last. The others keep their
+order and their place in the animation.
 Click `none` to clear the selection, or `💾 save` to write it to the config.
 
 ```json5 check:pass
@@ -2214,7 +2215,7 @@ An unknown loop in a literal selection is a load error.
 ```
 
 ```error
-globals.effect must be "none" or distinct loop names joined by "+" (wheel, shimmer, pulse, sparkle) or a template, got "wheel+glitter"
+globals.effect must be "none" or distinct loop names joined by "+", in the order they apply (shimmer, pulse, sparkle, wheel) or a template, got "wheel+glitter"
 ```
 
 The effects are slow by design, tuned for Claude Code's fastest statusline
