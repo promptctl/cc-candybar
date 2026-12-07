@@ -727,7 +727,8 @@ export class FrameFeeds<Req> {
     }
   }
 
-  // A subscription its lane's toggle refuses, told why.
+  // A subscription to a lane that is not its session's renderer, refused and
+  // told why.
   private refuse(sessionId: SessionId, sub: Subscriber): void {
     this.refused++;
     const declared = this.lanes[sessionId];

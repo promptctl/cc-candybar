@@ -57,6 +57,7 @@ const markers = inFile(reads.markers);
 // --- the mirrored set -----------------------------------------------------
 
 const TS_PROTOCOL = "src/daemon/foundations/protocol.ts";
+const TS_ATTACH_LAUNCHER = "src/attach-launcher.ts";
 const TS_CLIENT_HINTS = "src/client-hints.ts";
 const TS_CLI_FLAGS = "src/cli-flags.ts";
 const TS_TMUX_HINT = "src/tmux-hint.ts";
@@ -64,7 +65,6 @@ const TS_CONFIG_HINT = "src/config-hint.ts";
 const TS_TERMINAL_HINT = "src/terminal-hint.ts";
 const TS_CLIENT_HINT = "src/client-hint.ts";
 const TS_CLAUDE_SETTINGS = "src/claude-settings.ts";
-const TS_ATTACH_LAUNCHER = "src/attach-launcher.ts";
 const TS_GLYPH = "src/render/error-glyph.ts";
 const TS_OUTCOME = "src/outcome-plan.ts";
 const TS_DIAG_TEXT = "src/render/diagnostic-text.ts";
@@ -180,13 +180,11 @@ function followerCodesTheDaemonSends() {
 // vendored statusline push (`push`) or the Swift URL handler (`swift`); the
 // runner diffs any of them against TS.
 const CHECKS = [
-  ...["SESSION_RENDER_KIND", "ENVIRONMENT_NEEDED", "UNKNOWN_REQUEST_KIND"].map(
-    (name) => ({
-      label: name,
-      ts: lit(TS_PROTOCOL, new RegExp(`export const ${name} = "([^"]+)";`)),
-      rust: lit(RS_MAIN, new RegExp(`^const ${name}: &str = "([^"]+)";$`, "m")),
-    }),
-  ),
+  ...["SESSION_RENDER_KIND", "ENVIRONMENT_NEEDED", "UNKNOWN_REQUEST_KIND"].map((name) => ({
+    label: name,
+    ts: lit(TS_PROTOCOL, new RegExp(`export const ${name} = "([^"]+)";`)),
+    rust: lit(RS_MAIN, new RegExp(`^const ${name}: &str = "([^"]+)";$`, "m")),
+  })),
   {
     label: "FRAME_HEADER_BYTES, as the URL handler writes frames",
     ts: num(TS_PROTOCOL, /export const FRAME_HEADER_BYTES = ([\d\s*]+);/),
@@ -195,11 +193,7 @@ const CHECKS = [
   {
     label: "frame-header byte order, as the URL handler writes it",
     ts: markers(TS_PROTOCOL, [/writeUInt32BE/], "u32 big-endian"),
-    swift: markers(
-      SWIFT_WIRE,
-      [/UInt32\(body\.count\)\.bigEndian/],
-      "u32 big-endian",
-    ),
+    swift: markers(SWIFT_WIRE, [/UInt32\(body\.count\)\.bigEndian/], "u32 big-endian"),
   },
   {
     label: "the URL handler's frame kind",
@@ -214,11 +208,7 @@ const CHECKS = [
   // The frame's field names, as the daemon reads them and the app writes them.
   {
     label: "the URL handler's frame fields",
-    ts: memberSet(
-      TS_PROTOCOL,
-      /export interface UrlFrame \{[\s\S]+?\n\}/,
-      /^ {2}(\w+)\??:/gm,
-    ),
+    ts: memberSet(TS_PROTOCOL, /export interface UrlFrame \{[\s\S]+?\n\}/, /^ {2}(\w+)\??:/gm),
     swift: memberSet(SWIFT_WIRE, /^func frame\([\s\S]+?^\}/m, /"(\w+)":/g),
   },
   {
@@ -240,8 +230,7 @@ const CHECKS = [
     swift: lit(SWIFT_WIRE, /^let ACTS_ON_DESKTOP = "([^"]+)"$/m),
   },
   {
-    label:
-      "the code a refused link is answered with, as the URL handler reads it",
+    label: "the code a refused link is answered with, as the URL handler reads it",
     ts: lit(TS_PROTOCOL, /^ {2}\| "(BAD_REQUEST)"$/m),
     swift: lit(SWIFT_WIRE, /^let ERROR_CODE_BAD_REQUEST = "([^"]+)"$/m),
   },
@@ -252,11 +241,7 @@ const CHECKS = [
       /export interface ClickVerdict \{[\s\S]+?\n\}/,
       /^ {2}(desktopActs):/gm,
     ),
-    swift: memberSet(
-      SWIFT_WIRE,
-      /^let DESKTOP_ACTS_KEY = "[^"]+"$/m,
-      /"(\w+)"/g,
-    ),
+    swift: memberSet(SWIFT_WIRE, /^let DESKTOP_ACTS_KEY = "[^"]+"$/m, /"(\w+)"/g),
   },
   {
     label: "the reason a forwarded click only partially succeeded",
@@ -264,8 +249,7 @@ const CHECKS = [
     swift: lit(SWIFT_WIRE, /^let DESKTOP_ERROR_KEY = "([^"]+)"$/m),
   },
   {
-    label:
-      "the acts a click asks of the URL handler's machine, and their fields",
+    label: "the acts a click asks of the URL handler's machine, and their fields",
     ts: memberSet(
       TS_PROTOCOL,
       /export type DesktopAct =[\s\S]+?;\n/,
@@ -276,14 +260,8 @@ const CHECKS = [
         ["ACT_KIND_COPY", "ACT_COPY_TEXT_KEY"],
         ["ACT_KIND_OPEN", "ACT_OPEN_TARGET_KEY"],
       ].map(([kind, field]) => {
-        const k = lit(
-          SWIFT_WIRE,
-          new RegExp(`^let ${kind} = "([^"]+)"$`, "m"),
-        )();
-        const f = lit(
-          SWIFT_WIRE,
-          new RegExp(`^let ${field} = "([^"]+)"$`, "m"),
-        )();
+        const k = lit(SWIFT_WIRE, new RegExp(`^let ${kind} = "([^"]+)"$`, "m"))();
+        const f = lit(SWIFT_WIRE, new RegExp(`^let ${field} = "([^"]+)"$`, "m"))();
         return k === null || f === null
           ? null
           : `${JSON.parse(k)}=${JSON.parse(f)}`;
@@ -303,8 +281,7 @@ const CHECKS = [
   },
   // How a forward's file name carries the alias an editor reaches the machine by.
   {
-    label:
-      "the separator before a forward's host alias, as the URL handler reads it",
+    label: "the separator before a forward's host alias, as the URL handler reads it",
     ts: lit(TS_PATHS, /REMOTE_SOCKET_HOST_SEPARATOR = "([^"]+)"/),
     swift: lit(SWIFT_WIRE, /^let REMOTE_SOCKET_HOST_SEPARATOR = "([^"]+)"$/m),
   },
@@ -319,8 +296,7 @@ const CHECKS = [
     swift: lit(SWIFT_WIRE, /^let HOST_ALIAS_FIRST = "([^"]+)"$/m),
   },
   {
-    label:
-      "the spelling the rest of a host alias is in, as the URL handler reads it",
+    label: "the spelling the rest of a host alias is in, as the URL handler reads it",
     ts: lit(TS_PATHS, /HOST_ALIAS_REST = `\$\{HOST_ALIAS_FIRST\}([^`]+)`/),
     swift: lit(
       SWIFT_WIRE,
@@ -358,8 +334,7 @@ const CHECKS = [
     swift: lit(SWIFT_WIRE, /^let REMOTE_SOCKET_SUFFIX = "([^"]+)"$/m),
   },
   {
-    label:
-      "the length of the key id a link names its signer by, as the URL handler reads it",
+    label: "the length of the key id a link names its signer by, as the URL handler reads it",
     ts: num(TS_LINK_SIGNER, /export const LINK_KEY_ID_CHARS = ([\d\s*]+);/),
     swift: num(SWIFT_WIRE, /^let LINK_KEY_ID_CHARS = ([\d\s*]+)$/m),
   },
@@ -406,24 +381,13 @@ const CHECKS = [
   },
   {
     label: "SWITCHED_OFF_RETRY_MS, as the statusline push waits",
-    ts: num(
-      TS_FRAME_FOLLOW,
-      /export const SWITCHED_OFF_RETRY_MS = ([\d\s*_]+);/,
-    ),
+    ts: num(TS_FRAME_FOLLOW, /export const SWITCHED_OFF_RETRY_MS = ([\d\s*_]+);/),
     push: num(JS_PUSH, /^const SWITCHED_OFF_RETRY_MS = ([\d\s*_]+);/m),
   },
   {
     label: "animation lane names",
-    ts: memberSet(
-      TS_LANES,
-      /export const LANES = \{[\s\S]*?\} as const\b/,
-      /^ {2}([A-Za-z]+): \{/gm,
-    ),
-    rust: memberSet(
-      RS_FOLLOW,
-      /const LANE_NAMES: \[&str; \d+\] = \[[^\]]+\]/,
-      /"([A-Za-z]+)"/g,
-    ),
+    ts: memberSet(TS_LANES, /export const LANES = \{[\s\S]*?\} as const\b/, /^ {2}([A-Za-z]+): \{/gm),
+    rust: memberSet(RS_FOLLOW, /const LANE_NAMES: \[&str; \d+\] = \[[^\]]+\]/, /"([A-Za-z]+)"/g),
   },
   {
     label: "RECONNECT_FIRST_MS",
@@ -437,20 +401,13 @@ const CHECKS = [
   },
   {
     label: "SWITCHED_OFF_RETRY_MS",
-    ts: num(
-      TS_FRAME_FOLLOW,
-      /export const SWITCHED_OFF_RETRY_MS = ([\d\s*_]+);/,
-    ),
+    ts: num(TS_FRAME_FOLLOW, /export const SWITCHED_OFF_RETRY_MS = ([\d\s*_]+);/),
     rust: num(RS_FOLLOW, /const SWITCHED_OFF_RETRY_MS: u64 = ([\d\s*_]+);/),
   },
   {
     label: "native subcommands Node does not name",
     ts: nativeNamesNodeLacks,
-    rust: memberSet(
-      RS_MAIN,
-      /const NATIVE_SUBCOMMANDS: [^=]+= \[[^;]+;/,
-      /\("([a-z][a-z-]*)",/g,
-    ),
+    rust: memberSet(RS_MAIN, /const NATIVE_SUBCOMMANDS: [^=]+= \[[^;]+;/, /\("([a-z][a-z-]*)",/g),
   },
   {
     label: "PROTOCOL_VERSION",
@@ -495,11 +452,7 @@ const CHECKS = [
   {
     label: "error-code vocabulary",
     ts: errorCodes,
-    rust: memberSet(
-      RS_MAIN,
-      /match code \{[\s\S]+?\n {4}\}/,
-      /"([A-Z_]+)" =>/g,
-    ),
+    rust: memberSet(RS_MAIN, /match code \{[\s\S]+?\n {4}\}/, /"([A-Z_]+)" =>/g),
   },
   {
     label: "error codes the native follower decides by",
@@ -539,7 +492,11 @@ const CHECKS = [
       /export interface ClientHint \{[\s\S]+?\n\}/,
       /readonly (\w+):/g,
     ),
-    rust: memberSet(RS_MAIN, /fn client_hint\([\s\S]+?\n\}/, /"(\w+)": /g),
+    rust: memberSet(
+      RS_MAIN,
+      /fn client_hint\([\s\S]+?\n\}/,
+      /"(\w+)": /g,
+    ),
   },
   // What "this session is over SSH" MEANS. Both runtimes answer the same
   // question for the same session; disagreeing on the vocabulary would make the
@@ -684,28 +641,17 @@ const CHECKS = [
   // the empty stdin an install asks with.
   {
     label: "print-bundle env var",
-    ts: lit(
-      TS_CLI_FLAGS,
-      /export const PRINT_BUNDLE_ENV = "((?:[^"\\]|\\.)*)";/,
-    ),
+    ts: lit(TS_CLI_FLAGS, /export const PRINT_BUNDLE_ENV = "((?:[^"\\]|\\.)*)";/),
     rust: lit(RS_MAIN, /const PRINT_BUNDLE_ENV: &str = "((?:[^"\\]|\\.)*)";/),
   },
   {
     label: "glyph FG",
-    ts: sgrOfHex(
-      TS_STYLE,
-      /const DIAGNOSTIC_ERROR_COLORS: DiagnosticColors = \{[^}]*\bfg: "(#[0-9a-f]{6})"/,
-      38,
-    ),
+    ts: sgrOfHex(TS_STYLE, /const DIAGNOSTIC_ERROR_COLORS: DiagnosticColors = \{[^}]*\bfg: "(#[0-9a-f]{6})"/, 38),
     rust: lit(RS_GLYPH, /const FG: &str = "((?:[^"\\]|\\.)*)";/),
   },
   {
     label: "glyph BG",
-    ts: sgrOfHex(
-      TS_STYLE,
-      /const DIAGNOSTIC_ERROR_COLORS: DiagnosticColors = \{[^}]*\bbg: "(#[0-9a-f]{6})"/,
-      48,
-    ),
+    ts: sgrOfHex(TS_STYLE, /const DIAGNOSTIC_ERROR_COLORS: DiagnosticColors = \{[^}]*\bbg: "(#[0-9a-f]{6})"/, 48),
     rust: lit(RS_GLYPH, /const BG: &str = "((?:[^"\\]|\\.)*)";/),
   },
   {
@@ -718,33 +664,21 @@ const CHECKS = [
     ts: lit(TS_GLYPH, /const PREFIX = "((?:[^"\\]|\\.)*)";/),
     rust: lit(RS_GLYPH, /const PREFIX: &str = "((?:[^"\\]|\\.)*)";/),
   },
-  ...[
-    "WAITING_FOR_DAEMON",
-    "RENDER_TIMED_OUT",
-    "DEFAULT_LOG_COMMAND",
-    "XDG_LOG_COMMAND",
-  ].map((name) => ({
-    label: `statusline feedback ${name}`,
-    ts: lit(TS_OUTCOME, new RegExp(`const ${name} =\\s*["'](.+)["'];`)),
-    rust: lit(
-      RS_GLYPH,
-      new RegExp(`const ${name}: &str =\\s*(?:r#)?"(.+)"#?;`),
-    ),
-  })),
+  ...["WAITING_FOR_DAEMON", "RENDER_TIMED_OUT", "DEFAULT_LOG_COMMAND", "XDG_LOG_COMMAND"].map(
+    (name) => ({
+      label: `statusline feedback ${name}`,
+      ts: lit(TS_OUTCOME, new RegExp(`const ${name} =\\s*["'](.+)["'];`)),
+      rust: lit(RS_GLYPH, new RegExp(`const ${name}: &str =\\s*(?:r#)?"(.+)"#?;`)),
+    }),
+  ),
   // The code points the diagnostic sanitizer turns into spaces. The tables
   // alone would not do: a term beside the fold, in the predicate or at its one
   // use, changes the set with the tables still equal — so the second row
   // anchors both whole (whitespace aside): a term added to either breaks it.
   {
     label: "diagnostic sanitizer code points",
-    ts: codeRanges(
-      TS_DIAG_TEXT,
-      /const NEUTRALIZED_RANGES = \[([\s\S]*?)\] as const;/,
-    ),
-    rust: codeRanges(
-      RS_GLYPH,
-      /const NEUTRALIZED_RANGES: &\[\(u32, u32\)\] = &\[([\s\S]*?)\];/,
-    ),
+    ts: codeRanges(TS_DIAG_TEXT, /const NEUTRALIZED_RANGES = \[([\s\S]*?)\] as const;/),
+    rust: codeRanges(RS_GLYPH, /const NEUTRALIZED_RANGES: &\[\(u32, u32\)\] = &\[([\s\S]*?)\];/),
   },
   {
     label: "diagnostic sanitizer predicate",
@@ -774,11 +708,7 @@ const CHECKS = [
   // from its own list, so the lists themselves are the mirrored fact.
   {
     label: "budget grammar: accepted vectors",
-    ts: memberSet(
-      TS_LIMITS_TEST,
-      /const ACCEPT[\s\S]*?\];/,
-      /"([^"]*)", ?(\d+)/g,
-    ),
+    ts: memberSet(TS_LIMITS_TEST, /const ACCEPT[\s\S]*?\];/, /"([^"]*)", ?(\d+)/g),
     rust: memberSet(RS_LAUNCH, /const ACCEPT[\s\S]*?\];/, /"([^"]*)", ?(\d+)/g),
   },
   {
@@ -794,10 +724,7 @@ const CHECKS = [
   {
     label: "spawn-cooldown filename",
     ts: lit(TS_PATHS, /const SPAWN_COOLDOWN_FILE = "((?:[^"\\]|\\.)*)";/),
-    rust: lit(
-      RS_MAIN,
-      /const SPAWN_COOLDOWN_FILE: &str = "((?:[^"\\]|\\.)*)";/,
-    ),
+    rust: lit(RS_MAIN, /const SPAWN_COOLDOWN_FILE: &str = "((?:[^"\\]|\\.)*)";/),
   },
   {
     // The left boundary of the shared cooldown window [-STALE_LOCK_MS,
@@ -833,18 +760,12 @@ const CHECKS = [
   {
     label: "glyph host bundle unrecorded",
     ts: lit(TS_GLYPH, /const HOST_BUNDLE_UNRECORDED =\s*"((?:[^"\\]|\\.)*)";/),
-    rust: lit(
-      RS_GLYPH,
-      /const HOST_BUNDLE_UNRECORDED: &str = "((?:[^"\\]|\\.)*)";/,
-    ),
+    rust: lit(RS_GLYPH, /const HOST_BUNDLE_UNRECORDED: &str = "((?:[^"\\]|\\.)*)";/),
   },
   {
     label: "glyph host bundle unusable",
     ts: lit(TS_GLYPH, /const HOST_BUNDLE_UNUSABLE =\s*"((?:[^"\\]|\\.)*)";/),
-    rust: lit(
-      RS_GLYPH,
-      /const HOST_BUNDLE_UNUSABLE: &str = "((?:[^"\\]|\\.)*)";/,
-    ),
+    rust: lit(RS_GLYPH, /const HOST_BUNDLE_UNUSABLE: &str = "((?:[^"\\]|\\.)*)";/),
   },
   // The daemon's memory budget: both spawners derive node's --max-old-space-size
   // from it, the daemon derives its RSS backstop from it, and the cap must stay
@@ -892,17 +813,12 @@ for (const row of CHECKS) {
     const mirrorName = MIRRORS[key];
     const mirrorValue = row[key]();
     if (tsValue === null || mirrorValue === null) {
-      const missing = [
-        tsValue === null && "TS",
-        mirrorValue === null && mirrorName,
-      ]
+      const missing = [tsValue === null && "TS", mirrorValue === null && mirrorName]
         .filter(Boolean)
         .join(" and ");
       failures.push(`${row.label}: anchor not found in ${missing} source`);
     } else if (tsValue !== mirrorValue) {
-      failures.push(
-        `${row.label}: TS=${tsValue} vs ${mirrorName}=${mirrorValue}`,
-      );
+      failures.push(`${row.label}: TS=${tsValue} vs ${mirrorName}=${mirrorValue}`);
     }
   }
 }
@@ -910,9 +826,7 @@ for (const row of CHECKS) {
 if (failures.length > 0) {
   console.error("check-protocol: wire-contract mirror drift detected:");
   for (const f of failures) console.error(`  - ${f}`);
-  console.error(
-    "Update both runtimes in lockstep when changing the wire contract.",
-  );
+  console.error("Update both runtimes in lockstep when changing the wire contract.");
   process.exit(1);
 }
 

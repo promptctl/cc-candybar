@@ -2,6 +2,7 @@
 // caller's end, never by a budget of the asks' own: the daemon holds a render
 // to its client's deadline, so one ask behind a slow boot spends a whole
 // reply budget, and the ask after it is the one that is answered.
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -10,6 +11,7 @@ import {
   type RenderAsk,
 } from "../../scripts/lib/daemon/requests";
 import type { DaemonEndpoint } from "../../scripts/lib/daemon/wire";
+import { testDir } from "../helpers/test-end";
 import {
   PROTOCOL_VERSION,
   type Response,
@@ -75,27 +77,40 @@ test("a click whose first ask spent its whole budget busy is asked again and ans
   expect(asks).toHaveLength(2);
 });
 
-// A daemon that answers every ask busy, and whose third ask ends the caller.
+// A daemon that answers every ask busy, logging each, and whose third ask
+// ends the caller.
 function alwaysBusy() {
   const ended = new AbortController();
   let asked = 0;
+  const log = path.join(testDir("cc-candybar-ask-"), "daemon.log");
+  fs.writeFileSync(log, "before the first ask\n");
   const endpoint: DaemonEndpoint = {
     send: async () => {
-      if (++asked === 3) ended.abort(new Error("the caller ended"));
+      fs.appendFileSync(log, `busy for ask ${++asked}\n`);
+      if (asked === 3) ended.abort(new Error("the caller ended"));
       return TIMEOUT;
     },
-    log: path.join(os.tmpdir(), `cc-candybar-no-log-${process.pid}`),
+    log,
     now: Date.now,
   };
   return { endpoint, end: ended.signal, asked: () => asked };
 }
 
-test("a render answered busy every time is asked until its caller's end, and fails with the end's reason", async () => {
+test("a render answered busy every time is asked until its caller's end, and fails saying what the daemon logged across its asks", async () => {
   const { endpoint, end, asked } = alwaysBusy();
-  await expect(
-    renderFrame(endpoint, ASK, BUDGET_MS, NO_LOG_WAIT, end),
-  ).rejects.toThrow("the caller ended");
+  const failed = await renderFrame(
+    endpoint,
+    ASK,
+    BUDGET_MS,
+    NO_LOG_WAIT,
+    end,
+  ).catch((thrown: Error) => thrown);
   expect(asked()).toBe(3);
+  expect(failed).toBeInstanceOf(Error);
+  const { message, cause } = failed as Error;
+  expect(message).toContain("busy for ask 1\nbusy for ask 2\nbusy for ask 3");
+  expect(message).not.toContain("before the first ask");
+  expect((cause as Error).message).toBe("the caller ended");
 });
 
 test("a click answered busy every time is asked until its caller's end, and fails with the end's reason", async () => {

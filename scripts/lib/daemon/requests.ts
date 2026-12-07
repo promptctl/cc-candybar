@@ -112,12 +112,11 @@ export const sendRender = (
   );
 
 // The Frame of a render, as a reader of one render's answer asks for it:
-// retried on TIMEOUT and on an answer that drew a source pending, within the
-// budgets above.
-// [LAW:no-ambient-temporal-coupling] Its asks of a session are one at a time,
-// so the session's first event past an ask's count that drew pending is that
-// ask's: an earlier ask that drew pending was waited for, and an earlier one
-// that did not drew nothing pending.
+// retried on TIMEOUT until its caller's end, and on an answer that drew a
+// source pending within the budget above.
+// [LAW:nothing-unseen] Every way it fails says what the daemon logged across
+// its asks, the caller's end included: a render stopped while the daemon was
+// still busy is the one whose log says where the time went.
 export async function renderFrame(
   target: DaemonTarget,
   request: RenderAsk | SessionRenderAsk,
@@ -126,8 +125,39 @@ export async function renderFrame(
   end: AbortSignal,
 ): Promise<Frame> {
   const { log } = endpointOf(target);
-  const sessionId = request.hookData.session_id;
   const asked = logLines(log).length;
+  try {
+    return await askForFrame(
+      target,
+      request,
+      replyBudgetMs,
+      waitForLog,
+      end,
+      asked,
+    );
+  } catch (thrown) {
+    if (!end.aborted) throw thrown;
+    throw new Error(
+      `stopped by its caller's end; what the daemon logged across its asks:\n${logLines(log).slice(asked).join("\n")}`,
+      { cause: thrown },
+    );
+  }
+}
+
+// [LAW:no-ambient-temporal-coupling] Its asks of a session are one at a time,
+// so the session's first event past an ask's count that drew pending is that
+// ask's: an earlier ask that drew pending was waited for, and an earlier one
+// that did not drew nothing pending.
+async function askForFrame(
+  target: DaemonTarget,
+  request: RenderAsk | SessionRenderAsk,
+  replyBudgetMs: number,
+  waitForLog: WaitForLog,
+  end: AbortSignal,
+  asked: number,
+): Promise<Frame> {
+  const { log } = endpointOf(target);
+  const sessionId = request.hookData.session_id;
   for (let attempt = 1; ; attempt++) {
     end.throwIfAborted();
     const before = answeredEvents(log, sessionId).length;

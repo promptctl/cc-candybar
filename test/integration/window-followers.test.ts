@@ -80,6 +80,10 @@ test("placement changes reuse a follower and a new session waits for the pane's 
   // A blank line on stderr says nothing, so the reason it gave stands.
   first.opts.heard.stderr("\n");
   expect(windows.issue(a)).toBe("Needs Accessibility");
+  // Following again, it has no issue left to say.
+  first.opts.heard.stdout(FOLLOWING);
+  expect(windows.issue(a)).toBe("");
+  first.opts.heard.stdout('{"kind":"issue","reason":"Needs Accessibility"}\n');
   windows.declare(
     new Map([[b, { target: { kind: "pane", hint: pane }, placement: "inset" }]]),
   );

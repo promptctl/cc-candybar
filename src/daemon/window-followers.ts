@@ -294,8 +294,10 @@ export class WindowFollowers {
         heard(String(e));
         return;
       }
+      // [LAW:dataflow-not-control-flow] A window that follows again has no
+      // issue: the reason it gave before it recovered is no longer true.
       if (status.kind === "following") follower.found = true;
-      else heard(status.reason);
+      heard(status.kind === "following" ? "" : status.reason);
     });
     // What the follower writes to stderr is its reason only when it says
     // something: a blank line does not clear the reason it gave.
