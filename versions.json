@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1038",
+      "ref": "refs/pull/1038/merge",
+      "sha": "9eb74905c581dd5f729c2e3ff578fa5047c97b3d",
+      "timestamp": "2026-12-07T15:54:53.179Z",
+      "commits": [
+        {
+          "sha": "9eb74905c581dd5f729c2e3ff578fa5047c97b3d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T08:53:35-07:00",
+          "message": "Merge 8525fbd657f8eca609e6bfb033a2f420c9ad0b19 into 185c4e5d3321e25aac04bbca2d60ea857bafa506\n"
+        },
+        {
+          "sha": "8525fbd657f8eca609e6bfb033a2f420c9ad0b19",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T08:53:07-07:00",
+          "message": "feat: cndy is a second name for the cc-candybar command and package\n\nThe package installs a cndy command beside cc-candybar, and every release\npublishes the same build a second time as the unscoped package cndy, so\nnpx cndy and npm install -g cndy reach the release without the scope.\n\npublish.mjs runs the checks once before anything goes out and publishes\neach package with --ignore-scripts, so the short name adds no third run of\nthe checks to the release.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "185c4e5d3321e25aac04bbca2d60ea857bafa506",
@@ -42,28 +64,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T06:36:10-07:00",
           "message": "feat: keep each session's state in its own directory, its settings as a config file\n\nEverything the host keeps of a session is now a file in\nsessions/<session id>/ under the state directory: its context, its picks,\nits settings history, and config.json5, the settings that session picks.\n\nThe settings file is the session's config layer. It holds `globals` only,\nis polled like every config file, and is the one store of a session's\nsettings: a setting written there by hand reaches that session's bar within\nthe poll's period, a setting picked on the bar is spliced into the file as\nit stands, and what the file holds that is not read is a warning on that\nsession's bar naming the file.\n\nA session new to the host starts from a copy of the session its Claude Code\nprocess was showing, tied by the process's own record of its start, so\nsettings cross `/clear` and a reused process id hands on nothing.\n\nAt most 256 session directories are kept; the one idle longest is removed\nwhole. The former single files are read once and set aside when their\nsessions have files of their own.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1030",
-      "ref": "refs/pull/1030/merge",
-      "sha": "ea387befedb7d4d5fd895f0433552c5f37f01a07",
-      "timestamp": "2026-12-04T19:23:10.826Z",
-      "commits": [
-        {
-          "sha": "ea387befedb7d4d5fd895f0433552c5f37f01a07",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:21:54-07:00",
-          "message": "Merge 5298ed18b4feac316921f794f840c244b94bb496 into e5afca67d598f08bb4abfd368c4dbaf3fbb74718\n"
-        },
-        {
-          "sha": "5298ed18b4feac316921f794f840c244b94bb496",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-04T12:21:37-07:00",
-          "message": "feat: choose the session renderer from a Claude skill\n"
         }
       ]
     }
