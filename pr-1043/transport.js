@@ -87491,9 +87491,10 @@ var RAW_DEFAULT_DSL_CONFIG = {
     autocompact: {
       group: "model-context",
       description: "Claude Code's auto-compact window: \u2212 and + move it by 100K, \u21BA returns it to auto. Clicks type /autocompact into this session, so outside tmux the bar shows only the window.",
-      // In every preset's bar: where the controls cannot type, an unlinked
-      // − + and a sentence would cost every session outside tmux the width,
-      // so the bar shows the window alone.
+      // [LAW:dataflow-not-control-flow] exception: in every preset's bar,
+      // where the controls cannot type, an unlinked − + and a sentence would
+      // cost every session outside tmux the width, so the bar shows the
+      // window alone. The menu's instance draws them and says why.
       template: AUTOCOMPACT2.template(
         (controls, why) => `{{ if eq ${why} "" }}${controls}{{ end }}`
       ),

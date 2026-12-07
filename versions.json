@@ -4,15 +4,22 @@
     {
       "version": "pr-1043",
       "ref": "refs/pull/1043/merge",
-      "sha": "859778c122e8d7f730e8edac63c4648fdaee0987",
-      "timestamp": "2026-12-07T20:32:05.595Z",
+      "sha": "b6d2658d2f43c21e345d1f1f5ea1b2bf35bdec71",
+      "timestamp": "2026-12-07T20:38:19.137Z",
       "commits": [
         {
-          "sha": "859778c122e8d7f730e8edac63c4648fdaee0987",
+          "sha": "b6d2658d2f43c21e345d1f1f5ea1b2bf35bdec71",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:31:04Z",
-          "message": "Merge 230e401c29485c2eec37fdd4d072d3984a40c4c6 into daa01bdd16c68e1179c8109d559593a5ed0167b7\n"
+          "timestamp": "2026-12-07T20:36:17Z",
+          "message": "Merge 75afc70d861dbcd96397721327222bff5dfab801 into daa01bdd16c68e1179c8109d559593a5ed0167b7\n"
+        },
+        {
+          "sha": "75afc70d861dbcd96397721327222bff5dfab801",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:36:02-07:00",
+          "message": "docs: say where a control's picks and its reset name their reason, and cite the bar's width exception\n"
         },
         {
           "sha": "230e401c29485c2eec37fdd4d072d3984a40c4c6",
