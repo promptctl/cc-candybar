@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "caf46bf57e856f89cf7841fd5a602a022382c945",
-      "timestamp": "2026-12-07T20:02:33.427Z",
+      "sha": "daa01bdd16c68e1179c8109d559593a5ed0167b7",
+      "timestamp": "2026-12-07T20:07:02.966Z",
       "commits": [
         {
-          "sha": "caf46bf57e856f89cf7841fd5a602a022382c945",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:00:28-07:00",
-          "message": "feat(undo): an undo step holds the change a click made, not the file (#1042)\n\n* feat(undo): an undo step holds the change a click made, not the file\n\n* fix(undo): a step keeps one reversible change list, and undo writes its inverse\n\n* fix(undo): pin each diff's narrowness, and one rule for the member a remove stood before\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "daa01bdd16c68e1179c8109d559593a5ed0167b7",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-07T20:04:36Z",
+          "message": "chore(release): set `package.json` to 1.258.0\n\n## [1.258.0](https://github.com/promptctl/cc-candybar/compare/v1.257.1...v1.258.0) (2026-12-07)\n\n### Features\n\n* **undo:** an undo step holds the change a click made, not the file ([#1042](https://github.com/promptctl/cc-candybar/issues/1042)) ([caf46bf](https://github.com/promptctl/cc-candybar/commit/caf46bf57e856f89cf7841fd5a602a022382c945))\n"
         }
       ]
     },
