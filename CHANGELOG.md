@@ -1,3 +1,9 @@
+## [1.259.0](https://github.com/promptctl/cc-candybar/compare/v1.258.0...v1.259.0) (2026-12-07)
+
+### Features
+
+* a menu entry that cannot act stays drawn and says what it needs ([#1043](https://github.com/promptctl/cc-candybar/issues/1043)) ([62c447f](https://github.com/promptctl/cc-candybar/commit/62c447f2c670b7dd2660ad58fe354a054cf5337d))
+
 ## [1.258.0](https://github.com/promptctl/cc-candybar/compare/v1.257.1...v1.258.0) (2026-12-07)
 
 ### Features
