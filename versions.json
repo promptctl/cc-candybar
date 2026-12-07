@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1040",
+      "ref": "refs/pull/1040/merge",
+      "sha": "df717aa97323e71e88b0a26a866ddb52f9b2bd7a",
+      "timestamp": "2026-12-07T18:15:51.571Z",
+      "commits": [
+        {
+          "sha": "df717aa97323e71e88b0a26a866ddb52f9b2bd7a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:14:31-07:00",
+          "message": "Merge 421ff29f1b077c485f76442bba6530310818321f into 3aeb5613034927618b133682da71d32998eb2366\n"
+        },
+        {
+          "sha": "421ff29f1b077c485f76442bba6530310818321f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:14:09-07:00",
+          "message": "refactor(daemon): stop reading the single state files that held every session\n\nOne build runs, and the live bar has started on the directory layout, so the\ncarry from session-state.json, settings-history.json and session-book.json\ninto each session's directory has no reader. The store's directory read is\nnow the whole load: the former-file read, the rename after the last session\nlanded, its log lines, and the keyed-record parse only that file used are\ngone, with their tests. A renderer's profile is a function of its name alone.\n\nThe end-to-end tests that seeded the former file seed each session's own file\ninstead, and the unread-file test checks what the bar says for one session's\nfile that does not read.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "3aeb5613034927618b133682da71d32998eb2366",
