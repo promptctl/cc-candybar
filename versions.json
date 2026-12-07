@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1039",
+      "ref": "refs/pull/1039/merge",
+      "sha": "fd0d1444ac4405e14daf2f31c79c352e023c940a",
+      "timestamp": "2026-12-07T16:34:32.085Z",
+      "commits": [
+        {
+          "sha": "fd0d1444ac4405e14daf2f31c79c352e023c940a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:33:07-07:00",
+          "message": "Merge be6b817eecdd7750e70f284097587b72f773e079 into 185c4e5d3321e25aac04bbca2d60ea857bafa506\n"
+        },
+        {
+          "sha": "be6b817eecdd7750e70f284097587b72f773e079",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:32:35-07:00",
+          "message": "feat: choose how the bar is drawn from one renderer option on 🎨 look\n\nA session has one renderer, `globals.renderer`, with four values: native\n(Claude Code polls the bar), juiced (the attach launcher animates the\nstatusline), tmux (a tmux pane under the session) and web (a WebKit window\nover the statusline). 🎨 look lists them in that order under 📺 renderer, each\nnamed and explained, the one in force marked. A choice the session cannot use\nstays listed and says what it needs instead of taking a click: tmux for the\npane, the attach launcher for juiced, tmux and the window helper's reason for\nweb. Window placement shows only while the WebKit window is chosen.\n\nThe three 🧪 switches and ⚙ config's renderer submenu are gone. Each session\ndeclares the one lane its renderer selects, so two displays at once is\nunrepresentable. A subscribe for another lane is refused (still SWITCHED_OFF,\nwhich the vendored launcher retries), naming 🎨 look › 📺 renderer and the\nconfig value. The window no longer hands the statusline off: Claude Code keeps\ndrawing the bar beneath it. The tmux pane's handoff button reads\n[⟲ statusline] and resets the renderer.\n\nWhether a session can choose juiced is a host fact: the attach launcher has\nasked to follow it. The payload carries it as `displays.attached`, beside the\nwindow helper's `displays.windowIssue`.\n\nA config that still sets experimentalStatusline/Pane/Window, or the retired\nrenderer `claude`, loads; each such key is a ⚠ naming the renderer value to\nwrite instead, and the schema marks them deprecated. A stored session pick of\na retired switch or the old renderer submenu is dropped on load.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1038",
       "ref": "refs/pull/1038/merge",
       "sha": "58545fa09bfb4202dc9db93e643793707677a217",
