@@ -180,7 +180,7 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
     process.exit(await runPlugin(args, commandWorld()));
   },
   schema: async () => {
-    await exitWith(schemaPlan());
+    await exitWith(schemaPlan(RUNNING_BUNDLE));
   },
   // Runs until the pane closes.
   "bar-window": async (args) => {
