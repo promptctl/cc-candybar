@@ -20,6 +20,10 @@ import type { HistoryState, SessionHistory } from "./history-storage";
 // which reads their shape alone, since a pick is the writing renderer's.
 export interface StoredState {
   readonly sessions: Readonly<Record<SessionId, SessionPicks>>;
+  // Each session's config layer, as its file's text
+  // (src/config/session-config.ts): the settings it picks. The picks above
+  // are what else it holds.
+  readonly configs: Readonly<Record<SessionId, string>>;
   readonly history: HistoryState;
 }
 
@@ -92,7 +96,11 @@ export function withoutRetiredKeys(
 }
 
 // The profile's stores, empty: a profile nothing was ever stored under.
-export const EMPTY_STORED_STATE: StoredState = { sessions: {}, history: {} };
+export const EMPTY_STORED_STATE: StoredState = {
+  sessions: {},
+  configs: {},
+  history: {},
+};
 
 // [LAW:types-are-the-program] One entry of one store as a turn left it: a
 // session's picks or history written, which null drops, or the session heard
@@ -111,6 +119,17 @@ export type StoreWrite =
       readonly store: "settings-history";
       readonly key: SessionId;
       readonly value: SessionHistory | null;
+    }
+  | {
+      // [LAW:one-source-of-truth] A session's config layer rewritten: the
+      // text it now is (null for none), and the text it was written from.
+      // The host lands the difference between the two on the file as it
+      // stands, so a hand edit to another setting is kept.
+      readonly kind: "put";
+      readonly store: "session-config";
+      readonly key: SessionId;
+      readonly value: string | null;
+      readonly was: string | null;
     }
   | {
       readonly kind: "heard";

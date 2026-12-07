@@ -466,9 +466,16 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         await waitFor(() => received.length > 0, "the first frame");
         const before = await feedStats();
         await sleep(3000);
-        const after = await feedStats();
-        drawn = after.drawn - before.drawn;
-        pushed = after.pushed - before.pushed;
+        // [LAW:no-ambient-temporal-coupling] The renderer counts a draw and
+        // the daemon its push, a moment apart, so a read between the two
+        // holds a draw whose push it has not counted: the counts are read
+        // once they agree. A draw that is never pushed never agrees.
+        await eventually(async () => {
+          const after = await feedStats();
+          drawn = after.drawn - before.drawn;
+          pushed = after.pushed - before.pushed;
+          return pushed === drawn;
+        }, "every draw the renderer counted pushed by the daemon");
         await waitFor(
           () => received.length >= pushed + 1,
           "every counted frame arrived",

@@ -27,6 +27,9 @@ import type { DaemonLogger } from "../utils/logger";
 import type { Launcher } from "../proc/launcher";
 import type { Locate } from "./statusline-answer.js";
 
+import type { SessionContinuity } from "./session-continuity.js";
+import type { SessionId } from "./foundations/session-id.js";
+
 // [LAW:one-source-of-truth] What one daemon holds, built once by `createDaemon`
 // (src/daemon/daemon.ts) and read by the request handling, which keeps none of
 // its own.
@@ -42,6 +45,11 @@ export interface DaemonParts {
   readonly bundle: string;
   readonly sourceDigest: string | null;
   readonly sessionBook: SessionBook;
+  // Which session each Claude Code process shows, so a new one finds the
+  // session it continues.
+  readonly continuity: SessionContinuity;
+  // A session with requests has its config layer's file heard.
+  readonly followSession: (session: SessionId) => void;
   readonly stats: RuntimeStats;
   // What every click is opened with before any renderer sees it.
   readonly linkSigner: LinkSigner;

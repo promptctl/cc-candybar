@@ -57,6 +57,7 @@ export function eventRenderer(
 const noneStored = { heard: (): void => {}, drain: (): readonly [] => [] };
 export const NOTHING_STORED = {
   "session-state": noneStored,
+  "session-config": noneStored,
   "settings-history": noneStored,
 };
 

@@ -46,6 +46,12 @@ Every write first loads and validates the text it's about to write, and refuses 
 
 Precedence, lowest to highest: bundled default < file < active preset < session pick < edit-mode staging.
 
+A session's picks of settings are a config file of its own, in the session's directory: the one place a person, a program or the bar sets what one session draws. It holds `globals` only. A layer that could add segments or a layout would need a compile per session, and compiles are shared across sessions because one each exhausts the memory limit; settings resolve per render with no compile. Anything else in the file is said on that session's bar and decides nothing. A setting lives in that file and nowhere else, so there is no second copy to disagree with a hand edit.
+
+The renderer never sees that file. It holds the text it was last handed and writes a new text with the text it changed from; the host lands the difference on the file as it stands, setting by setting, so a hand edit to another setting survives a click, and a click on a setting the file has since moved is refused and the renderer is handed the file. The host polls the file of every session with requests, and writes it synchronously, because a poll that read a write still on its way would take it for someone else's edit.
+
+A session new to the host starts from a copy of the session its Claude Code process was showing, which is how settings cross `/clear`. The tie is the process's own record of when it started, read only when a process shows a session it was not showing: a process id is reused, so a process with no record, or one that started at another time, hands on nothing. The copy is made once, into a session holding nothing, so the two diverge from there and a resumed session is found as it was left.
+
 ## Settings are rows
 
 Every globals field is one row of the fields table. The schema, the resolved globals, the menu control, the option domain, the payload field and the save format all derive from that row. A new setting is a row, the code that uses its value, and its tests. Controls are generated from the row's domain. A field no control fits is text-only. A field only the file sets has no control and no session pick; colour depth is one of these.

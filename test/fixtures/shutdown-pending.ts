@@ -1,11 +1,12 @@
 import { writeFileSync, unlinkSync } from "node:fs";
 import { daemonWorld } from "../../src/host";
 import { runDaemon } from "../../src/daemon/server";
-import { sessionStatePath } from "../../src/daemon/paths";
+import path from "node:path";
+import { sessionsDir } from "../../src/daemon/paths";
 
 if (process.argv[2] === "daemon") {
   const world = daemonWorld();
-  const marker = sessionStatePath(world.host) + ".pending";
+  const marker = path.join(path.dirname(sessionsDir(world.host)), "pending");
   // [LAW:effects-at-boundaries] Hold the actual session write timer until
   // its owner cancels it on flush. All other daemon tasks run normally.
   runDaemon({

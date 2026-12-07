@@ -258,6 +258,10 @@ export function mainRenderer(
         const session = context.hookData.session_id;
         const previous = parts.worldStates.contextOf(session);
         const origin = context.requested;
+        // Before the session is heard or its view opens, so both find what
+        // it starts from.
+        if (event.continues !== undefined)
+          parts.stored.continued(event.continues, session);
         // [LAW:one-source-of-truth] Recency is the session's last request or
         // write, so the bound drops the one idle longest.
         for (const store of Object.values(stores)) store.heard(session);
@@ -336,6 +340,12 @@ export function mainRenderer(
       case "world-state":
         if (!parts.worldStates.take(event.worldState))
           record.push(["world-state", "no-live-session"]);
+        return;
+      case "session-config":
+        // [LAW:dataflow-not-control-flow] The settings are session state, so
+        // every view that reads one redraws as it does for a click's write.
+        parts.stored.configured(event.session, event.text);
+        feeds.wake(event.session, "interaction", time.tick);
         return;
       case "retire":
         opening.delete(event.session);
@@ -692,7 +702,11 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
   const time = new TurnTime();
   const now = () => time.at;
   const log = turnLog.add;
-  const store = new SessionState(inputs.stored.sessions);
+  const store = new SessionState(
+    inputs.stored.sessions,
+    undefined,
+    inputs.stored.configs,
+  );
   const edits = new EditTransactions(store, log);
   // [LAW:one-source-of-truth] Every reader takes the session as its open
   // edit shows it.
@@ -806,6 +820,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     feeds,
     // Each at its place in the line that carried the boot.
     unknownBoot: unknownsIn({ boot: inputs }),
+    sessionConfigProblems: (session) => store.configProblems(session),
   };
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,
@@ -844,8 +859,20 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
       acts,
       configWrites,
       sessionStats: () => store.stats(),
+      stored: {
+        continued: (from, to) => {
+          store.continued(from, to);
+          settingsHistory.continued(from, to);
+        },
+        configured: (session, text) => store.configured(session, text),
+      },
     },
-    { "session-state": store, "settings-history": settingsHistory },
+    {
+      "session-state": store,
+      // Its writes are made by the picks' drain, so it is drained after it.
+      "session-config": { heard: () => {}, drain: () => store.drainConfigs() },
+      "settings-history": settingsHistory,
+    },
   );
 }
 

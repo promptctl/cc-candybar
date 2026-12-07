@@ -81,6 +81,9 @@ export class HeldFile<V> {
     // told when it changes, and a failure is the same standing while its
     // cause is. The message is not the cause of a system error: a failed
     // write's names a staged file unique to the attempt, so the code is.
+    // [LAW:one-source-of-truth] A session the storage's bound removed is held
+    // no longer: holding it would write it back with the next save.
+    storage.evicted((session) => this.held.delete(session));
     let cause: string | null = null;
     storage.landed((landed) => {
       const now = landed.ok ? null : causeOf(landed.error);
@@ -162,6 +165,12 @@ export class HeldFile<V> {
     if (content || evicted.length > 0) this.save();
     else if (this.owed) this.orderDue();
     return evicted;
+  }
+
+  // Whether the session is held, as far as is known: before the load nothing
+  // of the file is.
+  has(key: SessionId): boolean {
+    return this.held.has(key);
   }
 
   get(key: SessionId): V | undefined {

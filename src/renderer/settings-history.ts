@@ -375,6 +375,13 @@ export class SettingsHistory {
     click.move(sessionId, then);
   }
 
+  // A session that continues another starts from its steps (see
+  // `SessionState.continued`): one with a history of its own keeps it.
+  continued(from: SessionId, to: SessionId): void {
+    const source = this.state.get(from);
+    if (source !== undefined && !this.state.has(to)) this.put(to, source);
+  }
+
   // Move-to-end keeps insertion order as recency, so the bounds drop the
   // session that changed least recently.
   private put(sessionId: SessionId, history: SessionHistory): void {

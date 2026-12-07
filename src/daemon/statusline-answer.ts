@@ -3,6 +3,7 @@
 // effects the request's turn returned, and answers the client with the one
 // frame presented for it, in the encoding the client asked for.
 
+import type { SessionId } from "./foundations/session-id.js";
 import type {
   Notification,
   Present,
@@ -176,6 +177,9 @@ export async function answerStatusline(
     readonly gone: () => boolean;
   },
   facts: RequestFacts,
+  // The session this one continues, when this is the first request of a
+  // session the host held nothing of.
+  continues?: SessionId,
 ): Promise<StatuslineAnswer> {
   const { req, error: checkoutError } = located(arrived, locate);
   const session = req.hookData.session_id;
@@ -398,7 +402,12 @@ export async function answerStatusline(
       // mailbox: another input's turn that lands meanwhile, one that evicts
       // the session's view included, moves what the wait covers.
       configured = await host.answer(
-        unlessClosing({ kind: "context", context: req, worldState }),
+        unlessClosing({
+          kind: "context",
+          context: req,
+          worldState,
+          ...(continues !== undefined && { continues }),
+        }),
       );
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the
       // session, which the event's readers key on (`render sid=`), and says

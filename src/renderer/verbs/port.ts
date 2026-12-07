@@ -63,6 +63,12 @@ export type MainRendererParts = RendererParts & {
   readonly turnLog: TurnLog;
   readonly configWrites: Pick<ConfigWrites, "close">;
   readonly sessionStats: () => RendererStats["sessionState"];
+  // What the host's store says of a session outside this renderer's own
+  // turns: the session it continues, and its config layer as the file stands.
+  readonly stored: {
+    continued(from: SessionId, to: SessionId): void;
+    configured(session: SessionId, text: string | null): void;
+  };
   // The owners of a tick a `due` runs: the draw reads only part of each.
   readonly menuIdle: MenuIdle;
   readonly feeds: Feeds;

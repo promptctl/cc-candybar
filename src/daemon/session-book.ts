@@ -30,6 +30,7 @@ import { kept, type StoreStanding } from "./foundations/stored-file.js";
 import type { Asked } from "../utils/outcome.js";
 import type { Timekeeper } from "../time.js";
 import { HeldFile } from "./held-file.js";
+import { SESSION_FILES } from "./foundations/session-files.js";
 import type { StoreReport } from "./foundations/stored-file.js";
 
 // [LAW:carrying-cost] As many sessions as the host holds requests of.
@@ -37,6 +38,7 @@ export const MAX_SESSIONS = 256;
 
 export const SESSION_BOOK_FILE: SessionFileKind<DurableContext> = {
   name: "session-book",
+  file: SESSION_FILES.context,
   // Flat: the origin's record, and the Claude Code directory beside it.
   record: ({ origin, claudeConfigDir }) => ({
     ...originRecord(origin),
@@ -105,6 +107,7 @@ export class SessionBook {
       MAX_SESSIONS,
       sameDurable,
     );
+    storage.evicted((session) => this.forget([session]));
   }
 
   // Read once the daemon serves. A session heard before it is newer than
@@ -127,6 +130,12 @@ export class SessionBook {
     this.forget(
       this.book.take([{ kind: "put", key: session, value: durableOf(req) }]),
     );
+  }
+
+  // Whether the book holds anything of the session: one it does not is new
+  // to the host.
+  holds(session: SessionId): boolean {
+    return this.book.has(session);
   }
 
   // [LAW:one-source-of-truth] The session as a click finds it: live from the

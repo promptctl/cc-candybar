@@ -72,6 +72,7 @@ import {
   type DeclaredLanes,
 } from "../config/lanes.js";
 import type { Fault } from "../renderer-interface/noted-faults.js";
+import { SESSION_FILES } from "../daemon/foundations/session-files.js";
 import type { Trouble } from "../renderer-interface/trouble.js";
 import type { Pointer } from "../click/gesture.js";
 import { pointerFacts, surfaceOf } from "../render/pointer-facts.js";
@@ -143,6 +144,9 @@ export interface RendererParts {
   // What the daemon started this renderer with that its build has no form
   // for, at any depth of the boot.
   readonly unknownBoot: readonly UnknownAt[];
+  // What of a session's config layer this build does not read
+  // (src/config/session-config.ts).
+  readonly sessionConfigProblems: (session: SessionId) => readonly string[];
 }
 
 // One frame of a subscribed session, drawn from its latest request at this
@@ -644,6 +648,18 @@ export function drawRender(
         ),
       }),
     ),
+    // [LAW:no-silent-failure] What the session's own config layer holds
+    // that is not read decides nothing, so its bar says which and where, for
+    // as long as the file holds it. Each is one message.
+    ...parts.sessionConfigProblems(sessionId).map(
+      (problem): Standing => ({
+        warning: {
+          kind: "session-config",
+          message: `this session's config (${sessionConfigName(sessionId)} in the state directory): ${problem}`,
+        },
+        about: aboutSubject("session-config", problem),
+      }),
+    ),
     // [LAW:no-silent-failure] A kind of source the daemon has no read for
     // reads nothing for as long as it is asked. Each kind is one message.
     ...document.unknownReads.map(
@@ -995,6 +1011,11 @@ const faultAbout = (
     about.rule === "subject" ? about.subject : undefined,
   );
 
+// A session's config layer as a message names it: the renderer is handed
+// its text and never a path, so it is named from the state directory.
+const sessionConfigName = (session: SessionId): string =>
+  `sessions/${session}/${SESSION_FILES.config}`;
+
 // [LAW:one-type-per-behavior] A standing warning that is its message alone:
 // the warning a load carried, beside what a draw could not honour
 // (`load`); what the config's watch cannot hear, so an edit may not reload
@@ -1010,6 +1031,7 @@ interface MessageWarning {
     | "facts"
     | "transcript"
     | "window"
+    | "session-config"
     | "unknown-boot"
     | "unknown-read";
   readonly message: string;

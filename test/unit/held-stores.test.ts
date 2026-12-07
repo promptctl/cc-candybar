@@ -1,16 +1,20 @@
 // The host's held stores: a write a file refuses is told by its storage, and
 // the write is still held.
 
-import { HeldStores, type ProfileStorage } from "../../src/daemon/held-stores";
+import {
+  HeldStores,
+  ephemeralProfile,
+  type ProfileStorage,
+} from "../../src/daemon/held-stores";
 import { commandTray } from "../../src/config/command-tray";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
 import { EDIT_MODE_KEY } from "../../src/config/reserved-names";
 import { EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";
 import { SessionState } from "../../src/renderer/session-state";
-import { ephemeralSessionFile } from "../../src/daemon/session-state-file";
+
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { heldClock } from "../helpers/held-clock";
-import { heldStorage } from "../helpers/held-storage";
+import { heldStorage, NOT_HEARD } from "../helpers/held-storage";
 import type { StoreStanding } from "../../src/daemon/foundations/stored-file";
 import type { SessionHistory } from "../../src/renderer-interface/history-storage";
 import { picksOf } from "../helpers/stored-state";
@@ -25,13 +29,10 @@ function held(
   told: (standing: StoreStanding) => void = () => {},
 ): HeldStores {
   const stores = new HeldStores(
-    {
-      session: ephemeralSessionFile(),
-      history: ephemeralSessionFile(),
-      ...storage,
-    },
+    { ...ephemeralProfile(), ...storage },
     heldClock(new Date(1_000_000)),
     told,
+    NOT_HEARD,
   );
   stores.load();
   return stores;
@@ -163,9 +164,10 @@ test("each store hears only its own writes, in the order the turn made them", ()
 
 test("a boot read before the load is refused", () => {
   const stores = new HeldStores(
-    { session: ephemeralSessionFile(), history: ephemeralSessionFile() },
+    ephemeralProfile(),
     heldClock(new Date(1_000_000)),
     () => {},
+    NOT_HEARD,
   );
   expect(() => stores.current()).toThrow(
     "Session picks is read before its load",

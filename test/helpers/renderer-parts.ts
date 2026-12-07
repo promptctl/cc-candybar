@@ -60,11 +60,16 @@ export function rendererParts({
     time: new TurnTime(),
     turnLog: new TurnLog(),
     configWrites: { close: () => {} },
+    stored: {
+      continued: (from, to) => sessionState.continued(from, to),
+      configured: (session, text) => sessionState.configured(session, text),
+    },
     sessionStats: () => sessionState.stats(),
     // No feed follows a session, and nothing is idle.
     menuIdle: renderCache.presentations.menuIdle,
     feeds: noFeeds(),
     unknownBoot: [],
+    sessionConfigProblems: (session) => sessionState.configProblems(session),
     sessionState,
     renderCache,
     worldStates,

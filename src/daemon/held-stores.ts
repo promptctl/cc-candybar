@@ -3,7 +3,11 @@
 // every renderer it builds, and moved only by the stored writes the renderer's
 // turns return, each written behind to its file.
 
-import type { SessionFileStorage, SessionPicks } from "./session-state-file.js";
+import {
+  ephemeralSessionFile,
+  type SessionFileStorage,
+  type SessionPicks,
+} from "./session-state-file.js";
 import type { SessionHistory } from "../renderer-interface/history-storage.js";
 import { runEach, throwAll } from "../utils/run-each.js";
 import type {
@@ -13,12 +17,38 @@ import type {
 import type { Timekeeper } from "../time.js";
 import { HeldFile, type HeldChange } from "./held-file.js";
 import type { StoreReport, StoreStanding } from "./foundations/stored-file.js";
+import type { SessionId } from "./foundations/session-id.js";
+import type { WatcherRegistry } from "./cache/watchers.js";
+import type { DaemonLogger } from "../utils/logger.js";
+import {
+  SessionConfigs,
+  ephemeralSessionConfigs,
+  type SessionConfigStorage,
+} from "./session-configs.js";
 
 // Where a profile's stores are kept: its files, or nowhere.
 export interface ProfileStorage {
   readonly session: SessionFileStorage<SessionPicks>;
+  // Each session's config layer: the settings it picks.
+  readonly config: SessionConfigStorage;
   readonly history: SessionFileStorage<SessionHistory>;
 }
+
+// What hears a config layer's file, and what hands its renderer a text the
+// renderer does not hold.
+export interface ConfigHearing {
+  readonly watchers: Pick<WatcherRegistry, "acquire">;
+  readonly configured: (session: SessionId, text: string | null) => void;
+  readonly log: DaemonLogger;
+}
+
+// [LAW:dataflow-not-control-flow] A profile kept nowhere, for a daemon that
+// keeps no files (the page): every store reads as absent and writes nothing.
+export const ephemeralProfile = (): ProfileStorage => ({
+  session: ephemeralSessionFile(),
+  config: ephemeralSessionConfigs(),
+  history: ephemeralSessionFile(),
+});
 
 export class HeldStores {
   // [LAW:one-source-of-truth] Each store's order is its renderer's, which
@@ -26,12 +56,21 @@ export class HeldStores {
   // here evicts.
   private readonly sessions: HeldFile<SessionPicks>;
   private readonly history: HeldFile<SessionHistory>;
+  private readonly configs: SessionConfigs;
 
   constructor(
     private readonly storage: ProfileStorage,
     clock: Pick<Timekeeper, "after">,
     told: (standing: StoreStanding) => void,
+    hearing: ConfigHearing,
   ) {
+    this.configs = new SessionConfigs(
+      storage.config,
+      hearing.watchers,
+      hearing.configured,
+      hearing.log,
+      told,
+    );
     this.sessions = new HeldFile("Session picks", storage.session, clock, told);
     this.history = new HeldFile(
       "Settings history",
@@ -45,6 +84,7 @@ export class HeldStores {
   // daemon that won the socket reads what the one before it flushed in its
   // close.
   load(): readonly StoreReport[] {
+    this.configs.load();
     return [this.sessions.load().report, this.history.load().report];
   }
 
@@ -60,6 +100,7 @@ export class HeldStores {
   current(): StoredState {
     return {
       sessions: Object.fromEntries(this.sessions.entries()),
+      configs: this.configs.current(),
       history: Object.fromEntries(this.history.entries()),
     };
   }
@@ -74,8 +115,12 @@ export class HeldStores {
   take(writes: readonly StoreWrite[]): void {
     const sessions: Array<HeldChange<SessionPicks>> = [];
     const history: Array<HeldChange<SessionHistory>> = [];
+    const configs: Array<Extract<StoreWrite, { store: "session-config" }>> = [];
     for (const write of writes)
       switch (write.store) {
+        case "session-config":
+          configs.push(write);
+          break;
         case "session-state":
           sessions.push(write);
           break;
@@ -87,9 +132,21 @@ export class HeldStores {
       }
     // [LAW:single-enforcer] Each store its own error boundary (`runEach`).
     runEach([
+      () => {
+        for (const write of configs) this.configs.put(write);
+      },
       () => this.sessions.take(sessions),
       () => this.history.take(history),
     ]);
+  }
+
+  // A session with requests: its config layer's file is heard while it has.
+  follow(session: SessionId): void {
+    this.configs.follow(session);
+  }
+
+  unfollow(session: SessionId): void {
+    this.configs.unfollow(session);
   }
 
   // [LAW:no-ambient-temporal-coupling] The daemon's close: what is pending
@@ -97,6 +154,7 @@ export class HeldStores {
   // settling) stays in memory, so it never lands over the files a next
   // daemon has taken up.
   async close(): Promise<void> {
+    this.configs.close();
     const closed = await Promise.allSettled([
       this.sessions.close(),
       this.history.close(),

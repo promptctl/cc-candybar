@@ -128,6 +128,21 @@ interface RecordFact {
 
 // No directory scan and no unbounded read. A missing PID file is ordinary for
 // every foreground helper that is not Claude.
+// [LAW:one-source-of-truth] When the interactive Claude Code process `pid`
+// started, by its own record under `configDir`: null for a process that
+// keeps none, or whose record cannot be read.
+export function claudeProcessStart(
+  configDir: string,
+  pid: number,
+): string | null {
+  try {
+    const fact = record(path.join(configDir, "sessions", `${pid}.json`));
+    return fact !== null && fact.pid === pid ? fact.start : null;
+  } catch {
+    return null;
+  }
+}
+
 function record(file: string): RecordFact | null {
   let fd: number;
   try {

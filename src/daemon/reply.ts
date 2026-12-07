@@ -751,6 +751,13 @@ export async function replyTo(
         frameFeeds.note(checked.req.hookData.session_id, checked.req, order);
         // [LAW:one-source-of-truth] The book keeps what the newest request says,
         // never one that arrived behind it.
+        // Before the book hears it: a session the book holds nothing of is
+        // new to the host, and may continue the one its process showed.
+        const continues = parts.continuity.heard(
+          checked.req,
+          !parts.sessionBook.holds(checked.req.hookData.session_id),
+        );
+        parts.followSession(checked.req.hookData.session_id);
         if (frameFeeds.latest(checked.req.hookData.session_id) === checked.req)
           parts.sessionBook.heard(
             checked.req,
@@ -789,6 +796,7 @@ export async function replyTo(
               (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
           },
           facts,
+          continues,
         );
         noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
         const rendered = renderRecord(answered);

@@ -18,7 +18,9 @@ export function picksOf(picks: Readonly<Record<string, string>>): SessionPicks {
 export const storedOf = ({
   sessions = {},
   history = {},
+  configs = {},
 }: {
+  readonly configs?: Readonly<Record<SessionId, string>>;
   readonly sessions?: Readonly<
     Record<SessionId, Readonly<Record<string, string>>>
   >;
@@ -30,5 +32,6 @@ export const storedOf = ({
       picksOf(picks),
     ]),
   ),
+  configs,
   history,
 });

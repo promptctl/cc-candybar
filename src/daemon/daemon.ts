@@ -83,6 +83,7 @@ import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { rendererHost, type RendererHost } from "./renderer-host.js";
 import { HeldStores, type ProfileStorage } from "./held-stores.js";
+import { SessionContinuity } from "./session-continuity.js";
 import {
   behindText,
   reportLine,
@@ -165,6 +166,12 @@ export interface DaemonAdapters {
   // finishes after it, and what it logs says so like any other line of the
   // daemon's work.
   readonly profile: (name: RendererName, log: DaemonLogger) => ProfileStorage;
+  // When an interactive Claude Code process started, by its own record, or
+  // null for one that keeps none (src/daemon/session-continuity.ts).
+  readonly claudeProcessStart: (
+    configDir: string,
+    pid: number,
+  ) => string | null;
   // Where the host keeps its book of each session's durable context: the
   // host's own, whichever renderer it runs.
   readonly sessionBook: (
@@ -928,8 +935,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return renderer
         .deliver(() => ({ kind: "event", event }), [])
         .finally(() => {
-          if (event.kind === "retire" && routes.get(session) === route)
-            routes.delete(session);
+          if (event.kind === "retire") {
+            (renderers.get(nameOf(session)) ?? primary).stores.unfollow(
+              session,
+            );
+            if (routes.get(session) === route) routes.delete(session);
+          }
         });
     },
     log,
@@ -1000,6 +1011,20 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       inputs.profile(name, log),
       clock,
       storeStanding,
+      {
+        watchers: watcherRegistry,
+        // [LAW:one-source-of-truth] A layer's text the renderer does not
+        // hold is one more input in its mailbox, so it lands between turns.
+        configured: (session, text) =>
+          void renderers.get(name)?.renderer.deliver(
+            () => ({
+              kind: "event",
+              event: { kind: "session-config", session, text },
+            }),
+            [["why", "session-config"]],
+          ),
+        log,
+      },
     );
     // [LAW:one-source-of-truth] Each start reads the latest held profile.
     const boot = (): RendererBoot => ({
@@ -1254,6 +1279,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     bundle: bundle.path,
     sourceDigest: bundle.digest,
     sessionBook,
+    continuity: new SessionContinuity(inputs.claudeProcessStart),
+    followSession: (session) =>
+      (renderers.get(nameOf(session)) ?? primary).stores.follow(session),
     stats,
     linkSigner,
     publishFrame,

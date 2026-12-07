@@ -4,6 +4,7 @@ import { textOf, type Frame } from "../../src/render/frame";
 import {
   mkdirSync,
   mkdtempSync,
+  existsSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -15,6 +16,9 @@ import { randomUUID } from "node:crypto";
 import { HANDOFF_BUTTON } from "../../src/renderer/lane-handoff";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import path from "node:path";
+import { sessionsDir } from "../../src/daemon/paths";
+import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
+import { hostOf } from "../../scripts/lib/host";
 
 import { effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
 import {
@@ -523,16 +527,20 @@ describe("tmux panes follow effective display settings", () => {
       const unwritten = written();
       await switchLanes(`${sid}-0`, true, "pane");
       const clicked = `set-state: ${LANES.pane.switch.setting}=true (session=${sid}-0)`;
-      // The click's one file write, landed: a save after the click wrote a
-      // snapshot taken after its pick.
-      await eventually(() => {
-        const lines = logLines(env);
-        const at = lines.findIndex((l) => l.includes(clicked));
-        return (
-          at >= 0 &&
-          lines.slice(at).some((l) => l.includes(" session-state saved "))
-        );
-      }, "the session-state save after the click");
+      // The click's one file write, landed: the setting in the session's own
+      // config layer.
+      const layer = path.join(
+        sessionsDir(hostOf(env)),
+        `${sid}-0`,
+        SESSION_FILES.config,
+      );
+      await eventually(
+        () =>
+          logLines(env).some((l) => l.includes(clicked)) &&
+          existsSync(layer) &&
+          readFileSync(layer, "utf8").includes(LANES.pane.switch.setting),
+        "the session's config layer written after the click",
+      );
       expect(written()).toBe(unwritten);
       const causes = (lines: readonly string[], d: string): string[] =>
         lines

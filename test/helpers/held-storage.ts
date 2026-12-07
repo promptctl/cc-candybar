@@ -1,5 +1,6 @@
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import type { FileRetirement } from "../../src/daemon/file-rewrites";
+import type { ConfigHearing } from "../../src/daemon/held-stores";
 import type { SessionFileStorage } from "../../src/daemon/session-state-file";
 import {
   Landings,
@@ -56,6 +57,7 @@ export function heldStorage<V>(
       asides.push(aside);
       return aside;
     },
+    evicted: () => {},
     save: (snapshot) => {
       options.save?.(snapshot);
       saves.push(new Map(snapshot));
@@ -70,3 +72,18 @@ export function heldStorage<V>(
   const land = (landed: Landed): void => void landings.tell(landed);
   return { storage, saves, asides, flushes: () => flushes, land };
 }
+
+// A profile's config layers heard by nothing: no file is watched, and a text
+// the renderer does not hold goes nowhere.
+export const NOT_HEARD: ConfigHearing = {
+  watchers: {
+    acquire: () => ({
+      release: () => {},
+      observed: () => {},
+      deaf: [],
+      ridesStream: false,
+    }),
+  },
+  configured: () => {},
+  log: () => {},
+};

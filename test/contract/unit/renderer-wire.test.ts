@@ -316,6 +316,7 @@ describe("a renderer's boot line", () => {
   };
   const stored = {
     sessions: { "session-a": { pick: "blue" } },
+    configs: { "session-a": "{ globals: {} }" },
     history: { "session-a": { past: [], future: [] } },
   };
   const boot = {

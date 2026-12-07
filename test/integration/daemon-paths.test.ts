@@ -1,3 +1,4 @@
+import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
 import { unscriptedLauncher } from "../helpers/scripted-launcher";
 import fs from "node:fs";
 import { hostOf } from "../../scripts/lib/host";
@@ -78,16 +79,23 @@ describe("a daemon aimed by its paths value", () => {
       new Map([[sessionIdOf("s1"), picksOf({ theme: "x" })]]),
     );
     await second.session.flush();
-    second.history.save(new Map());
+    second.history.save(
+      new Map([[sessionIdOf("s1"), { past: [], future: [] }]]),
+    );
+    second.config.write(sessionIdOf("s1"), "{ globals: {} }\n");
 
     const own = path.join(aimed.state, "renderers", "second", "state");
     expect(tree(aimed.state).filter((f) => !f.startsWith("renderers"))).toEqual(
       [],
     );
+    // Every store of the profile is a file in the session's one directory.
     expect(tree(own).sort()).toEqual(
       [
-        path.basename(aimed.sessionState),
-        path.basename(aimed.settingsHistory),
+        "sessions",
+        "sessions/s1",
+        ...Object.values(SESSION_FILES)
+          .filter((file) => file !== SESSION_FILES.context)
+          .map((file) => `sessions/s1/${file}`),
       ].sort(),
     );
   });
@@ -131,7 +139,9 @@ describe("a daemon aimed by its paths value", () => {
       limits.writeLogNow();
 
       expect(logLines(aimed.log).join("\n")).toContain("a line");
-      expect(fs.existsSync(aimed.sessionState)).toBe(true);
+      expect(
+        fs.existsSync(path.join(aimed.sessions, "s1", SESSION_FILES.state)),
+      ).toBe(true);
       expect(fs.readFileSync(retiredFile, "utf8")).toBe(retiredContents);
       expect(fs.existsSync(path.join(aimed.state, "link.key"))).toBe(true);
       expect(fs.existsSync(path.join(aimed.state, "report.txt"))).toBe(true);
