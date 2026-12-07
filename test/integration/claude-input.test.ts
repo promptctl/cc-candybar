@@ -215,7 +215,9 @@ const pasted = () =>
     .find((spawn) => tmuxCall(spawn.args).commands[0]![0] === "load-buffer")
     ?.stdin;
 
-function runtime(tmux: TmuxHint | null) {
+// `tmux` is the hint the session holds when a click arrives; `drawnIn` is the
+// one its bar was drawn with, as for the tray below.
+function runtime(tmux: TmuxHint | null, drawnIn: TmuxHint | null = tmux) {
   const config = parseAndValidate(
     "<user>",
     `{
@@ -243,7 +245,10 @@ function runtime(tmux: TmuxHint | null) {
     compiled,
     store,
     registry,
-    { session_id: "s1" },
+    {
+      session_id: "s1",
+      ...(drawnIn !== null && { tmux: { pane: drawnIn.pane } }),
+    },
     instantAt(clock),
     OPTS,
   ).frame;
@@ -331,8 +336,10 @@ describe("a slash click", () => {
     expect(firstCommands()).toEqual(["display", "display", "load-buffer"]);
   });
 
+  // A button drawn inside tmux, clicked once the session's client reports no
+  // pane: the verb is the gate, whatever a render once drew.
   test("outside tmux: refused in the bar, and tmux is never run", async () => {
-    const rt = runtime(null);
+    const rt = runtime(null, HINT);
     await expect(clickUrl(rt.urls[0]!, rt.ctx)).rejects.toThrow(
       /not running inside tmux/,
     );
@@ -495,7 +502,7 @@ describe("the command tray: /compact, /model, /clear from the bar", () => {
     expect(typedLines(clearLinks().flatMap((l) => l.effects))).toEqual([]);
   });
 
-  test("outside tmux the tray is not drawn", async () => {
+  test("outside tmux the tray draws no link", async () => {
     expect(
       tray(null)
         .links()

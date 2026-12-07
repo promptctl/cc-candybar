@@ -58,6 +58,7 @@ import {
   linkFragment,
   clickSession,
   readVar,
+  linkWhereOffered,
   realize,
   renderBinding,
   renderLook,
@@ -140,7 +141,7 @@ function renderMenu(
     undefined,
     binding,
     sessionId,
-  ).effects;
+  );
   // [LAW:one-source-of-truth] The trigger's text is AUTHORED, resolved through
   // the one display rule a cycle `{{ action }}` uses — a menu's disclosure is a
   // two-member cycle, so binding `"▸" "▾"` gives the per-state form and binding
@@ -149,10 +150,12 @@ function renderMenu(
   // edit mode's `+` came to read `+▸`.
   const glyph = linkFragment(
     pickCycleDisplay(`{{ menu "${applyName}" }}`, displays, 2, open ? 1 : 0),
-    actionTarget([
-      ...toggle,
-      { verb: VERB_SET_STATE, args: [sessionId, pageKey, FIRST_PAGE] },
-    ]),
+    linkWhereOffered(toggle, (effects) =>
+      actionTarget([
+        ...effects,
+        { verb: VERB_SET_STATE, args: [sessionId, pageKey, FIRST_PAGE] },
+      ]),
+    ),
     false,
   );
 

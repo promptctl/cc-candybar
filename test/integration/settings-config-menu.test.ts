@@ -60,6 +60,7 @@ import { instantOf, type Instant } from "../../src/utils/instant";
 import {
   RENDERERS,
   RENDERER_NAMES,
+  WINDOW_PLACEMENTS,
   MOVING_FPS,
   type Renderer,
   UNFOLLOWED_FEEDS,
@@ -918,6 +919,22 @@ describe("reset returns settings to the bundled default", () => {
     expect(labelled("⟲")).toBeDefined();
     expect(durable.text()).toBe(before);
   });
+
+  // The sessions share the setting, so a reset all clicked where window
+  // placement cannot act leaves it to the sessions where it can.
+  test.each([
+    ["native", "inset"],
+    ["web", null],
+  ] as const)(
+    "under the %s renderer, reset all leaves window placement as %s",
+    async (renderer, after) => {
+      r.sessionState.set(SID, "renderer", renderer);
+      r.sessionState.set(SID, "windowPlacement", "inset");
+      await r.click(labelled("⟲")!);
+      await r.click(labelled("⟲ reset all?")!);
+      expect(r.sessionState.get(SID, "windowPlacement")).toBe(after);
+    },
+  );
 
   test("the armed reset all offers a ✕ that disarms it without resetting", async () => {
     const before = durable.text();
@@ -1917,15 +1934,121 @@ describe("the renderer", () => {
     }
   });
 
-  test("window placement is offered only while the WebKit window is chosen", async () => {
+  const PLACEMENT_NEEDS = `window placement ▶ needs 📺 renderer set to ${RENDERERS.web.label}`;
+  // Window placement's ◀ ▶: the step links of its own apply action.
+  const placementSteps = (frame: Frame) =>
+    linksOf(frame).filter(
+      (l) =>
+        (l.text === "◀" || l.text === "▶") &&
+        effectsOf(l.url).some(
+          (e) =>
+            e.verb === "ring-state" && e.args[1]!.includes("windowPlacement"),
+        ),
+    );
+  test("window placement is always drawn, and its arrows step only while the WebKit window is chosen", async () => {
     const { r } = await openRenderer(EVERYWHERE);
     try {
       for (const name of RENDERER_NAMES) {
         await r.click(linkOf(r.render(), name)!.url);
-        expect(textOf(r.render()).includes("window placement")).toBe(
-          name === "web",
-        );
+        const frame = r.render();
+        expect({
+          name,
+          needs: textOf(frame).includes(PLACEMENT_NEEDS),
+          drawn: textOf(frame).includes("◀ window placement ▶"),
+          steps: placementSteps(frame).length,
+        }).toEqual({
+          name,
+          needs: name !== "web",
+          drawn: true,
+          steps: name === "web" ? 2 : 0,
+        });
       }
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("a window placement list left open offers none of its rows once the renderer moves off the window", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      await r.click(linkOf(r.render(), "web")!.url);
+      const opener = linksOf(r.render()).find((l) =>
+        l.text.includes("window placement"),
+      );
+      if (opener === undefined) throw new Error("no link opens window placement");
+      await r.click(opener.url);
+      const rowLinks = () =>
+        linksOf(r.render()).filter((l) =>
+          WINDOW_PLACEMENTS.some((p) => l.text.trim().startsWith(p)),
+        );
+      expect(rowLinks()).not.toEqual([]);
+      r.sessionState.set(SID, "renderer", "native");
+      expect(rowLinks()).toEqual([]);
+      expect(textOf(r.render())).toContain(PLACEMENT_NEEDS);
+    } finally {
+      r.dispose();
+    }
+  });
+
+  // The renderer carousel's ◀ ▶: the step links of its own apply action.
+  const rendererSteps = (frame: Frame) =>
+    linksOf(frame).filter(
+      (l) =>
+        (l.text === "◀" || l.text === "▶") &&
+        effectsOf(l.url).some(
+          (e) => e.verb === "ring-state" && e.args[1]!.includes("renderer"),
+        ),
+    );
+  test("the renderer's ▶ steps over a renderer the session cannot use", async () => {
+    const { r } = await openRenderer({
+      tmuxPane: "%1",
+      displays: { ...NO_DISPLAY_ISSUES, attached: false },
+    });
+    try {
+      const next = rendererSteps(r.render()).find((l) => l.text === "▶");
+      if (next === undefined) throw new Error("the renderer has no ▶");
+      await r.click(next.url);
+      expect(r.sessionState.get(SID, "renderer")).toBe("tmux");
+    } finally {
+      r.dispose();
+    }
+  });
+  test("a persist carousel over the renderers steps the file over a renderer the session cannot use", async () => {
+    const durable = durableConfig("cc-candybar-renderer-pin-");
+    const r = rig(
+      `{
+        globals: {},
+        actions: {
+          pinRenderer: { persist: 'renderer', from: 'renderers' },
+          pinList: { set: 'pinlist', to: 'open' },
+        },
+        segments: { pin: { template: '{{ carousel "pinRenderer" "pinList" "pin" }}' } },
+        root: { h: ['pin'] },
+      }`,
+      durable,
+    );
+    try {
+      r.tmuxPane = "%1";
+      r.displays = { ...NO_DISPLAY_ISSUES, attached: false };
+      const next = linksOf(r.render()).find(
+        (l) =>
+          l.text === "▶" &&
+          effectsOf(l.url).some((e) => e.verb === "ring-config"),
+      );
+      if (next === undefined) throw new Error("the pin carousel has no ▶");
+      await r.click(next.url);
+      expect(durable.text()).toMatch(/renderer: ['"]tmux['"]/);
+    } finally {
+      r.dispose();
+      durable.dispose();
+    }
+  });
+  test("with nowhere else to go, the renderer's arrows are drawn and take no click", async () => {
+    const { r } = await openRenderer();
+    try {
+      const frame = r.render();
+      expect(textOf(frame)).toContain("◀ 📺 renderer ▶");
+      expect(rendererSteps(frame)).toEqual([]);
     } finally {
       r.dispose();
     }

@@ -8,7 +8,7 @@
 import type { ActionDecl } from "./action.js";
 import type { VariableDecl } from "./dsl-types.js";
 import { confirmStep } from "./confirm-step.js";
-import { IN_TMUX } from "./lanes.js";
+import { SLASH_UNAVAILABLE } from "./lanes.js";
 import { slashLine } from "../claude-input/slash-line.js";
 
 const COMMANDS = ["/compact", "/model"] as const;
@@ -19,26 +19,33 @@ const CLEAR = "/clear";
 // `candybar.commands` are two instances of this one tray.
 export function commandTray(prefix: string): {
   readonly template: string;
-  // The tray is all slash buttons, so it shows only where a click can type.
-  readonly when: string;
   readonly actions: Readonly<Record<string, ActionDecl>>;
   readonly variables: Readonly<Record<string, VariableDecl>>;
   readonly disarm: string;
 } {
   const commandAction = (line: string) => `${prefix}${line.slice(1)}`;
   const typeClear = `${prefix}clear.slash`;
-  // /clear throws the conversation away, so it takes two clicks.
+  // /clear throws the conversation away, so it takes two clicks, and its arm
+  // cannot act where the line it fires cannot type.
   const clear = confirmStep(
     `${prefix}clear`,
     { arm: CLEAR, confirm: `${CLEAR} ✓ confirm` },
     [{ action: typeClear, when: "true" }],
+    SLASH_UNAVAILABLE,
   );
+  // [LAW:dataflow-not-control-flow] The tray is drawn wherever it is laid.
+  // Where a slash click cannot type, every button is drawn without a link
+  // (`unavailable`, src/render/action.ts), and the tray says once what it
+  // needs.
   return {
     template:
       COMMANDS.map(
         (line) => `{{ action "${commandAction(line)}" "${line}" }} `,
-      ).join("") + clear.template,
-    when: `{{ ${IN_TMUX} }}`,
+      ).join("") +
+      clear.template +
+      // Every button types through the one verb, so the verb's need is the
+      // tray's.
+      `{{ with .${SLASH_UNAVAILABLE} }} {{ . }}{{ end }}`,
     actions: {
       ...Object.fromEntries(
         COMMANDS.map((line) => [

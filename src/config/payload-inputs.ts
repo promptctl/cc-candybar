@@ -14,6 +14,8 @@ import {
   drawingVar,
   LANE_NAMES,
   laneFeedVar,
+  NEEDS_TMUX,
+  SLASH_UNAVAILABLE,
   UNFOLLOWED,
   type LaneFeed,
 } from "./lanes.js";
@@ -179,8 +181,16 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
 
   // The tmux pane this session's Claude Code runs in, as its client reported
   // it; "" outside tmux (and for a client too old to say). It is the pane a
-  // `slash` click types into, so IN_TMUX below is the gate for one.
+  // `slash` click types into.
   "tmux.pane": { kind: "input", path: "tmux.pane", default: "" },
+  // Why a slash click cannot type here, derived from the pane above. Declared
+  // beside the inputs because every config's slash actions read it, and the
+  // merge's last word means no layer can make a slash button look clickable
+  // where its verb would refuse it.
+  [SLASH_UNAVAILABLE]: {
+    kind: "template",
+    template: NEEDS_TMUX,
+  },
 
   // What can draw this session's bar: whether the attach launcher follows its
   // statusline, by the session's hints, and why its window cannot draw it, ""

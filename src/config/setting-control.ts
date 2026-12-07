@@ -64,6 +64,10 @@ const optionsOf = (
 export interface ControlDecl {
   readonly label: string;
   readonly domain: ControlDomain;
+  // The declared variable saying why the session cannot set it, "" where it
+  // can: every action the control writes its setting through names it, so
+  // each is drawn without a link there. Absent for one every session may set.
+  readonly unavailable?: string;
 }
 
 // [LAW:types-are-the-program] What the generator hands back, discriminated by
@@ -146,12 +150,19 @@ export function settingControl(
 ): Affordance {
   const label = escapeTemplateLiteral(decl.label);
   const { domain } = decl;
+  // [LAW:single-enforcer] Every pick of the setting is built here, so this is
+  // where each one names what it needs (the menu's ↺ names it beside the
+  // reset it builds).
+  const writes = (action: ActionDecl): ActionDecl =>
+    decl.unavailable === undefined
+      ? action
+      : { ...action, unavailable: decl.unavailable };
   if (domain === "bool") {
     // The displays match BOOLEAN_MEMBERS position by position: ☑ is true.
     return {
       kind: "inline",
       template: `{{ action "${name}" "☑ ${label}" "☐ ${label}" }}`,
-      actions: { [name]: { set: key, cycle: [...BOOLEAN_MEMBERS] } },
+      actions: { [name]: writes({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
       variables: {},
     };
   }
@@ -165,11 +176,11 @@ export function settingControl(
     const open = menuActionName(listKey, name);
     const actions: Record<string, ActionDecl> = {
       [open]: disclosureCycleAction(listKey, name),
-      [name]: { set: key, toggleMember: true },
+      [name]: writes({ set: key, toggleMember: true }),
     };
     const box = (value: string, label: string) => {
       const pick = `${name}.${value}`;
-      actions[pick] = { set: key, to: value };
+      actions[pick] = writes({ set: key, to: value });
       return `{{ action "${pick}" $checks.${label} }}`;
     };
     const fixed = [
@@ -195,10 +206,15 @@ export function settingControl(
     };
   }
   if ("from" in domain) {
-    return optionPicker(key, name, listKey, domain.from, (n) => ({
-      template: `{{ carousel "${n.apply}" "${n.open}" "${label}" }}`,
-      rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`],
-    }));
+    return optionPicker(
+      writes({ set: key, from: domain.from }),
+      name,
+      listKey,
+      (n) => ({
+        template: `{{ carousel "${n.apply}" "${n.open}" "${label}" }}`,
+        rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`],
+      }),
+    );
   }
   if ("themes" in domain) {
     // The theme picker (design-docs/PROPOSAL-ui-pickers.md, "Theme picker"):
@@ -207,20 +223,21 @@ export function settingControl(
     // demo of the theme selected. Brandon: "The name loses its styling and
     // the swatch carries the colour." The name and the swatch are one button
     // (`[Theme [=]]`): each is a link to the same open.
-    return optionPicker(key, name, listKey, domain.themes, (n) => ({
-      template: `{{ action "${n.open}" "${label}" .${readVar} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
-      rows: [
-        `{{ swatches "${n.apply}" "${n.page}" }}`,
-        `{{ themePreview "${n.apply}" }}`,
-      ],
-    }));
+    return optionPicker(
+      writes({ set: key, from: domain.themes }),
+      name,
+      listKey,
+      (n) => ({
+        template: `{{ action "${n.open}" "${label}" .${readVar} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
+        rows: [
+          `{{ swatches "${n.apply}" "${n.page}" }}`,
+          `{{ themePreview "${n.apply}" }}`,
+        ],
+      }),
+    );
   }
-  const step = (by: number): ActionDecl => ({
-    set: key,
-    min: domain.min,
-    max: domain.max,
-    by,
-  });
+  const step = (by: number): ActionDecl =>
+    writes({ set: key, min: domain.min, max: domain.max, by });
   return {
     kind: "inline",
     template:
@@ -264,10 +281,9 @@ interface PickerFace {
 // on an accordion key, so one cursor per key is exact, and the cursor lives in
 // the menu namespace, never under a setting's draft namespace.
 function optionPicker(
-  key: string,
+  apply: ActionDecl,
   name: string,
   listKey: string,
-  from: OptionDomain,
   face: (names: PickerNames) => PickerFace,
 ): Affordance {
   const ref: DisclosureRef = { variable: listKey, key: listKey, member: name };
@@ -280,7 +296,7 @@ function optionPicker(
     kind: "picker",
     template,
     actions: {
-      [name]: { set: key, from },
+      [name]: apply,
       [toggle]: disclosureCycleAction(listKey, name),
       [page]: { set: page, int: true },
       [currentPage]: { set: page, to: PAGE_HOLDING_CURRENT },

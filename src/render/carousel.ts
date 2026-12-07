@@ -24,20 +24,21 @@
 
 import type { RichText } from "@promptctl/rich-js";
 import type { FuncMap } from "@promptctl/go-template-js";
-import { actionTarget, type DrawnAction } from "./drawn-link.js";
+import { actionTarget } from "./drawn-link.js";
 import {
   linkFragment,
   linkOver,
   clickSession,
-  readVar,
+  linkWhereOffered,
   realize,
   realizeRing,
   renderBinding,
   renderLook,
+  ringOffer,
   type ActionRuntime,
 } from "./action.js";
 import { labelPaint } from "./option-paint.js";
-import { centreOf, stepOffset } from "./option-ring.js";
+import { stepOffset } from "./option-ring.js";
 import { assemble, requireOptionKind, type OptionAction } from "./picker.js";
 
 export const CAROUSEL_PREV = "◀";
@@ -69,30 +70,39 @@ export function renderCarousel(
   }
   const declared = runtime.compiled.get(applyName)!;
   const sessionId = clickSession(runtime, "carousel");
-  const { options } = apply;
+  // [LAW:single-enforcer] The arrows step over what the draw offers (the
+  // ring step carries the members it withholds), and an arrow with nowhere to
+  // go but the member in force is drawn without a link, as every withheld
+  // click is: a link there would write the value over itself and say nothing.
+  const {
+    centre: shown,
+    unavailable,
+    moves,
+  } = ringOffer(declared, apply, store);
   // [LAW:dataflow-not-control-flow] An empty domain holds nothing to step to
   // or show, so the ring is empty, as a grid over it has no cells.
-  if (options.length === 0) return assemble([]);
-  const shown = options[centreOf(options, readVar(store, apply.stateVar))]!;
-  const step = (by: number): DrawnAction =>
-    actionTarget(
-      realizeRing(
-        declared,
-        apply,
-        applyName,
-        stepOffset(by),
-        [],
-        binding,
-        sessionId,
-      ),
+  if (shown === undefined) return assemble([]);
+  const arrow = (glyph: string, by: number): RichText =>
+    linkFragment(
+      glyph,
+      moves
+        ? actionTarget(
+            realizeRing(
+              declared,
+              apply,
+              applyName,
+              stepOffset(by),
+              unavailable,
+              [],
+              binding,
+              sessionId,
+            ),
+          )
+        : undefined,
+      false,
     );
-
-  // [LAW:dataflow-not-control-flow] A catalogue (`library`) is chosen from
-  // its described rows, which say what a member the session cannot pick
-  // needs; arrows would step onto such a member blind, so its ring has none.
-  const arrows = apply.library === undefined;
   return assemble([
-    ...(arrows ? [linkFragment(CAROUSEL_PREV, step(-1), false)] : []),
+    arrow(CAROUSEL_PREV, -1),
     linkOver(
       // Drawn as the arrows are, in the segment's own colours (Brandon: "The
       // name loses its styling"), beside the swatch of the value in force
@@ -103,17 +113,18 @@ export function renderCarousel(
         shown,
         label,
       ),
-      actionTarget(
+      linkWhereOffered(
         realize(
           runtime.compiled.get(openName)!,
           shown,
           undefined,
           binding,
           sessionId,
-        ).effects,
+        ),
+        actionTarget,
       ),
     ),
-    ...(arrows ? [linkFragment(CAROUSEL_NEXT, step(1), false)] : []),
+    arrow(CAROUSEL_NEXT, 1),
   ]);
 }
 

@@ -140,7 +140,9 @@ describe("each controlled field's control is generated from its declared domain"
         });
       } else if (typeof domain === "object" && !("min" in domain)) {
         const declared = "from" in domain ? domain.from : domain.themes;
-        expect(writers).toContainEqual({ set: row.sessionKey, from: declared });
+        expect(writers).toContainEqual(
+          expect.objectContaining({ set: row.sessionKey, from: declared }),
+        );
       }
       expect(
         Object.values(config.actions).some(

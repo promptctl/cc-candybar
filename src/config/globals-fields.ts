@@ -74,7 +74,7 @@ import type {
 } from "./option-domain.js";
 import { SETTINGS_NS } from "./reserved-names.js";
 import type { ControlDomain } from "./setting-control.js";
-import type { SettingRange } from "./dsl-types.js";
+import type { SettingRange, TemplateVarDecl } from "./dsl-types.js";
 import { MENU_TIMEOUT_DEFAULT, MENU_TIMEOUT_RANGE } from "./menu-timeout.js";
 import type { Place, PreviewName } from "./menu-places.js";
 
@@ -91,12 +91,12 @@ export interface Control {
   // vertically draws each line as a row; one laid across runs them together.
   readonly line: number;
   readonly previews: readonly PreviewName[];
-  // A template expression, true in the sessions the control is offered to:
-  // `true` for one every session may turn, or a session fact such as being
-  // inside tmux for a setting only such a session can act on.
-  // [LAW:dataflow-not-control-flow] Every control carries one, so the menu
-  // gates each the same way and none is a special case.
-  readonly shown: string;
+  // The template variable saying why the session the menu draws for cannot
+  // act on the control, rendering "" where it can; absent for a control every
+  // session may turn. The menu declares it, and the control's actions name it. [LAW:dataflow-not-control-flow] A control is drawn either way:
+  // one that cannot act draws its clicks without links and says why, so a
+  // reader learns what it needs instead of finding it gone.
+  readonly unavailable?: TemplateVarDecl;
 }
 
 // The values a session-resolved field ranges, one arm per primitive: a flag, a
@@ -187,9 +187,15 @@ const control = (
   {
     line = 0,
     previews = [],
-    shown = "true",
-  }: Partial<Pick<Control, "line" | "previews" | "shown">> = {},
-): Control => ({ label, place, line, previews, shown });
+    unavailable,
+  }: Partial<Pick<Control, "line" | "previews" | "unavailable">> = {},
+): Control => ({
+  label,
+  place,
+  line,
+  previews,
+  ...(unavailable === undefined ? {} : { unavailable }),
+});
 
 // What a domain's lists ask of each member, asked with the member itself.
 interface MemberFacets<T extends string> {
@@ -443,7 +449,7 @@ const menuGlyphSpec: FieldSpec<string> = {
 // ─── The rows ────────────────────────────────────────────────────────────────
 
 // [LAW:one-source-of-truth] The value a setting publishes for templates to
-// read: `<setting>.effective`. A control's `shown` reads another setting's
+// read: `<setting>.effective`. A control's `unavailable` reads another setting's
 // value under this name, and the settings table publishes it under the same.
 export const effectiveVarOf = (name: string): string => `${name}.effective`;
 
@@ -591,14 +597,17 @@ export const GLOBAL_FIELDS = {
       },
     },
   ),
-  // Where the WebKit window sits over the session's terminal: offered only
+  // Where the WebKit window sits over the session's terminal: it acts only
   // while the session's renderer is that window.
   windowPlacement: enumSetting(
     WINDOW_PLACEMENTS,
     DEFAULT_WINDOW_PLACEMENT,
     control("window placement", "look", {
       line: 3,
-      shown: `eq .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))}`,
+      unavailable: {
+        kind: "template",
+        template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`,
+      },
     }),
   ),
   // The color depth rich-js downsamples output to (the legacy

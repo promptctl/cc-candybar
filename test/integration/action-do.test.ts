@@ -83,7 +83,7 @@ describe("do: several declared actions, one click", () => {
     // Members' effects, head first; the daemon joins the adjacent session
     // writes into one batch (test/integration/click-wire.test.ts pins that).
     expect(effectsOf(url!)).toEqual([
-      { verb: "ring-state", args: ["s1", "toggleFocus", "1", ""] },
+      { verb: "ring-state", args: ["s1", "toggleFocus", "1", "", "[]"] },
       { verb: "set-state", args: ["s1", "panel", "closed"] },
     ]);
     await rt.click(url!);

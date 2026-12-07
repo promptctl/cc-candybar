@@ -1492,6 +1492,20 @@ export function validateDeclarations(
       }
     }
   }
+  // [LAW:no-silent-failure] The variable that says why an action cannot act
+  // is declared: an undeclared one would read as "can act" everywhere.
+  for (const [name, a] of subjects(cfg.actions, subject)) {
+    if (
+      a.unavailable === undefined ||
+      Object.hasOwn(cfg.variables, a.unavailable)
+    )
+      continue;
+    ctx.issues.push({
+      path: `actions.${name}.unavailable`,
+      message: `actions.${name} unavailable names "${a.unavailable}", which is not a declared variable: it names the variable whose value says why the action cannot act, "" where it can`,
+      line: findKeyLine(ctx.source, ["actions", name, "unavailable"]),
+    });
+  }
   // [LAW:types-are-the-program] A `run` refreshes only declared sources:
   // superseding — pending from the click until the program exits — is built
   // for a source alone, so any other name is refused here, naming it.

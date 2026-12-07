@@ -4,13 +4,12 @@ import {
   SAYS_WHERE_POINTER_ACTS,
   type FeedEncoding,
 } from "../render/encodings.js";
+import type { TemplateVarDecl } from "./dsl-types.js";
 
 // [LAW:one-source-of-truth] The one spelling of "this session runs in a tmux
-// pane", as a template expression over the client's tmux hint: a slash click
-// has a pane to type into (every bundled slash control gates on it, so none
-// shows a button whose every click the verb would refuse). A user's own slash button gates the same
-// way: `when: '{{ ne .tmux.pane "" }}'`.
-export const IN_TMUX = 'ne .tmux.pane ""';
+// pane", as a template expression over the client's tmux hint: the pane a
+// slash click types into, and the one a pane renderer splits.
+const IN_TMUX = 'ne .tmux.pane ""';
 
 // `handsOff` is whether a lane draws the bar somewhere other than the
 // statusline: while it is followed, the statusline hands off to it
@@ -56,16 +55,24 @@ export const LANE_NAMES = Object.keys(LANES) as readonly Lane[];
 const ATTACHED =
   "Claude Code started with the attach command printed by cc-candybar --help";
 const IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
-// Why a session outside tmux cannot have a display that lives in its pane.
-const NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ end }}`;
+// Why a session outside tmux cannot have a display that lives in its pane, or
+// type a slash line into it.
+export const NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ end }}`;
+
+// [LAW:single-enforcer] The variable saying why a slash click cannot type in
+// the session a draw is for, "" when it can (NEEDS_TMUX): the need is the
+// verb's, so every slash action, the user's own included, names it
+// (`unavailable`, src/render/action.ts), and no button gates itself on tmux.
+export const SLASH_UNAVAILABLE = "slash.unavailable";
 
 // [LAW:one-source-of-truth] The ways a session's bar is drawn, in the order
 // 🎨 look lists them: the members of the one renderer setting
 // (globals.renderer). Each names the pushed lane it draws through (`native`
 // is Claude Code polling its statusline, which needs no lane), the long name
 // the menu shows, what it is, what it `needs` of any session ("" for
-// nothing), and `unavailable`: a template over the session's facts saying
-// what it needs before it can be chosen, empty when it can. The setting's row, the picker's described rows, `--help`, the feed's
+// nothing), and `unavailable`: the variable declaration, a template over the
+// session's facts, saying what it needs before it can be chosen, empty when it
+// can. The setting's row, the picker's described rows, `--help`, the feed's
 // gate and its refusal all read this table.
 // [LAW:one-type-per-behavior] A renderer is a value of this table, never a
 // switch of its own: one setting holds exactly one, so two displays switched
@@ -76,7 +83,7 @@ export const RENDERERS = {
     label: "native statusline",
     about: "Claude Code polls the bar and draws it in its statusline",
     needs: "",
-    unavailable: "",
+    unavailable: { kind: "template", template: "" },
   },
   juiced: {
     lane: "statusline",
@@ -84,14 +91,17 @@ export const RENDERERS = {
     about:
       "animates the statusline itself, through the attach launcher shipped with cc-candybar",
     needs: ATTACHED,
-    unavailable: `{{ if not .displays.attached }}needs ${ATTACHED}{{ end }}`,
+    unavailable: {
+      kind: "template",
+      template: `{{ if not .displays.attached }}needs ${ATTACHED}{{ end }}`,
+    },
   },
   tmux: {
     lane: "pane",
     label: "tmux pane",
     about: "animates the bar in a tmux pane split under this session's pane",
     needs: IN_A_TMUX_PANE,
-    unavailable: NEEDS_TMUX,
+    unavailable: { kind: "template", template: NEEDS_TMUX },
   },
   web: {
     lane: "window",
@@ -100,7 +110,10 @@ export const RENDERERS = {
       "animates the bar in a window over this session's statusline, which Claude Code still draws beneath it",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
-    unavailable: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
+    unavailable: {
+      kind: "template",
+      template: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
+    },
   },
 } as const satisfies Readonly<
   Record<
@@ -110,7 +123,7 @@ export const RENDERERS = {
       readonly label: string;
       readonly about: string;
       readonly needs: string;
-      readonly unavailable: string;
+      readonly unavailable: TemplateVarDecl;
     }
   >
 >;

@@ -276,6 +276,22 @@ const gestures: OptionalField<Record<GestureName, string>> = {
   parse: (ctx, path, name, raw) =>
     validateGestures(ctx, path, raw[name]) ?? undefined,
 };
+// The variable that says why the action cannot act. Whether it is declared is
+// a cross-ref concern, as for a gesture's target.
+const availability: OptionalField<string> = {
+  required: false,
+  json: { type: "string", minLength: 1 },
+  parse(ctx, path, name, raw) {
+    const v = raw[name];
+    if (typeof v === "string" && v !== "") return v;
+    issue(
+      ctx,
+      `${path}.${name}`,
+      `${path}.${name} must name a declared variable, got ${describeValue(v)}`,
+    );
+    return undefined;
+  },
+};
 const program = required<readonly [string, ...string[]]>(
   {
     type: "array",
@@ -409,21 +425,24 @@ function readMembers<F extends Specs>(
   return valid ? (out as ParsedActionFields<F>) : null;
 }
 
-function sharedFields(
-  key: ActionKey,
-):
-  | { on: typeof gestures }
-  | { on: typeof gestures; layer: DefaultedField<LayerChoice> } {
+function sharedFields(key: ActionKey):
+  | { on: typeof gestures; unavailable: typeof availability }
+  | {
+      on: typeof gestures;
+      unavailable: typeof availability;
+      layer: DefaultedField<LayerChoice>;
+    } {
   const layers = LAYER_CHOICES[key];
   return layers
     ? {
         on: gestures,
+        unavailable: availability,
         layer: defaulted(
           choice(layers, "must be one of " + layers.join(", ")),
           () => DEFAULT_WRITE_LAYER,
         ),
       }
-    : { on: gestures };
+    : { on: gestures, unavailable: availability };
 }
 
 function unknownKeys(
@@ -474,12 +493,13 @@ function arm<F extends Specs>(
         refine?.(available, ctx, path),
       );
       if (body === null || !extras || ctx.issues.length !== before) return null;
-      const { on, ...layer } = extras;
+      const { on, unavailable, ...layer } = extras;
       return Object.assign(
         {},
         project(body),
         layer,
         on && Object.keys(on).length ? { on } : {},
+        unavailable === undefined ? {} : { unavailable },
       );
     },
   };

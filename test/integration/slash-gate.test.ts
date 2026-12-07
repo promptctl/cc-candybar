@@ -1,10 +1,11 @@
-// [LAW:verifiable-goals] brandon-tmux-tk7: a `slash` control shows exactly
-// where its click has a pane to type into. Each of the client's three tmux
-// answers — a pane, "not in tmux", and nothing (a client too old to say) — is
-// driven through the daemon's own payload assembly (payloadOf) and the
-// real spine (registerDslConfig + drawDsl), over the bundled default with
-// every bundled slash control on the bar: the `commands` tray, `autocompact`,
-// and the settings menu's own tray, its door open.
+// [LAW:verifiable-goals] A `slash` control is drawn wherever it is laid, and
+// carries a click exactly where that click has a pane to type into; where it
+// has none, the control takes no click and the tray says what it needs. Each of
+// the client's three tmux answers — a pane, "not in tmux", and nothing (a
+// client too old to say) — is driven through the daemon's own payload assembly
+// (payloadOf) and the real spine (registerDslConfig + drawDsl), over the
+// bundled default with the bar's bundled slash controls on it: the `commands`
+// tray and `autocompact`, and, with its door open, the settings menu's own.
 
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
@@ -64,12 +65,14 @@ const HOOK_DATA = {
 
 // What the bar draws for a session whose client reported `hints`: the visible
 // text, and the line each slash control would type, in drawing order.
+const BUNDLED_SLASH = `{ globals: {}, root: { h: ['commands', 'autocompact'] } }`;
 async function bar(
   hints: ClientHints,
-): Promise<{ text: string; lines: string[] }> {
+  { menu, user = BUNDLED_SLASH }: { readonly menu: boolean; readonly user?: string },
+): Promise<{ text: string; lines: string[]; arms: string[] }> {
   const config = parseAndValidate(
     "<user>",
-    `{ globals: {}, root: { h: ['commands', 'autocompact'] } }`,
+    user,
     new Set(listResolvablePaletteNames()),
     DEFAULT_DSL_CONFIG,
   );
@@ -115,38 +118,103 @@ async function bar(
       instantOf(new Date()),
       OPTS,
     ).frame;
-  // Open the door by the write its own link carries, so the menu's session
-  // tab — and its tray — is on the bar too.
+  // Open the door by the write its own link carries, then its session tab, so
+  // the menu's tray is on the bar too.
   const door = linkUrls(render())
     .flatMap((u) => effectsOf(u))
     .flatMap((e) => landingsOf(config, e))
     .find((l) => l.key === "candybar.menu" && l.member !== DISCLOSURE_CLOSED)!;
-  sessionState.set(SID, door.key, door.member);
+  if (menu) {
+    sessionState.set(SID, door.key, door.member);
+    // Then its ⚡ session tab, by the write that tab's link carries.
+    const tab = linkUrls(render())
+      .flatMap((u) => effectsOf(u))
+      .flatMap((e) => landingsOf(config, e))
+      .find((l) => l.key === "candybar.tab" && l.member === "session")!;
+    sessionState.set(SID, tab.key, tab.member);
+  }
   const raw = render();
   registry.dispose();
+  const effects = linkUrls(raw).flatMap((u) => effectsOf(u));
   return {
     text: textOf(raw),
-    lines: linkUrls(raw)
-      .flatMap((u) => effectsOf(u))
+    lines: effects
       .filter((e) => e.verb === VERB_SLASH)
+      .map((e) => e.args[1]!),
+    // The confirm keys a link arms: /clear's, where its arm can act.
+    arms: effects
+      .filter((e) => e.args[2] === "armed")
       .map((e) => e.args[1]!),
   };
 }
+
+const NEEDS = "needs Claude Code running in a tmux pane";
+const IN_TMUX: ClientHints = {
+  tmux: { socket: "/tmp/tmux.sock", pane: "%7", server: 1, truecolor: null },
+};
+const occurrences = (text: string, part: string): number =>
+  text.split(part).length - 1;
 
 describe("slash controls and the session's tmux pane", () => {
   test.each<[string, ClientHints]>([
     ["not in tmux", { tmux: null }],
     ["a client too old to say", {}],
   ])(
-    "%s: no slash control anywhere, and the window still reads",
+    "%s: the bar's tray stays, takes no click and says what it needs; the window reads alone",
     async (_name, hints) => {
-      const { text, lines } = await bar(hints);
-      expect(text).toContain("🎨 look");
+      const { text, lines, arms } = await bar(hints, { menu: false });
       expect(lines).toEqual([]);
-      expect(text).not.toContain("/compact");
-      expect(text).not.toContain("/clear");
+      // /clear's arm cannot arm a confirm that could never fire.
+      expect(arms).toEqual([]);
+      expect(text).toContain(`/compact /model /clear ${NEEDS}`);
       expect(text).toContain("⇲ 400.0K");
       expect(text).not.toMatch(/⇲ 400\.0K\s*[−+↺]/);
     },
   );
+
+  test.each<[string, ClientHints]>([
+    ["not in tmux", { tmux: null }],
+    ["a client too old to say", {}],
+  ])(
+    "%s: the menu's tray and auto-compact controls stay, take no click and say what they need",
+    async (_name, hints) => {
+      const { text, lines } = await bar(hints, { menu: true });
+      expect(text).toContain("🎨 look");
+      expect(lines).toEqual([]);
+      expect(occurrences(text, `/compact /model /clear ${NEEDS}`)).toBe(2);
+      expect(text).toMatch(new RegExp(`⇲ 400\\.0K( [−+↺])+ ${NEEDS}`));
+    },
+  );
+
+  // The need is the verb's, so a button a user declares, with no `when`, is
+  // withheld the same way, and `unavailable` says why.
+  const OWN = `{
+    actions: { review: { slash: '/review' } },
+    segments: {
+      mine: {
+        template: '{{ action "review" "⌕ review" }}{{ with unavailable "review" }} {{ . }}{{ end }}',
+      },
+    },
+    root: { h: ['mine'] },
+  }`;
+  test("a user's own slash button outside tmux takes no click and says what it needs", async () => {
+    const { text, lines } = await bar({ tmux: null }, { menu: false, user: OWN });
+    expect(lines).toEqual([]);
+    expect(text).toContain(`⌕ review ${NEEDS}`);
+  });
+  test("a user's own slash button in a tmux pane clicks and says nothing more", async () => {
+    const { text, lines } = await bar(IN_TMUX, { menu: false, user: OWN });
+    expect(lines).toEqual(["/review"]);
+    expect(text).toContain("⌕ review");
+    expect(text).not.toContain(NEEDS);
+  });
+
+  test("in a tmux pane every slash control clicks, and none says it needs one", async () => {
+    const { text, lines, arms } = await bar(IN_TMUX, { menu: true });
+    expect(lines).toEqual(expect.arrayContaining(["/compact", "/model"]));
+    expect(arms.some((key) => key.endsWith("clear.armed"))).toBe(true);
+    expect(lines.some((line) => line.startsWith("/autocompact"))).toBe(true);
+    expect(text).not.toContain(NEEDS);
+    expect(text).toMatch(/⇲ 400\.0K( [−+↺])+/);
+  });
 });

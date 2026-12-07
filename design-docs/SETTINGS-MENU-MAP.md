@@ -18,9 +18,9 @@ The save cell follows arrange. It shows `💾 save` and a count for pending draf
 
 | Tab | Controls in display order |
 |---|---|
-| 🎨 look | Theme picker, theme gear and endcaps on the first row. Effect and animation speed on the second row. Fade in/out on the third row. 📺 renderer on the fourth row: its list names native statusline, juiced statusline, tmux pane and WebKit window, each with what it is, and a choice the session cannot use yet says what it needs instead of taking a click. The renderer has its own help and shows its lane's feed activity; window placement sits beside it while WebKit window is chosen. The gear expands below the first row with style, variation and shade. |
+| 🎨 look | Theme picker, theme gear and endcaps on the first row. Effect and animation speed on the second row. Fade in/out on the third row. 📺 renderer on the fourth row: its list names native statusline, juiced statusline, tmux pane and WebKit window, each with what it is, and a choice the session cannot use yet says what it needs instead of taking a click. The renderer has its own help and shows its lane's feed activity; its ◀ ▶ step over the choices the session can use. Window placement sits beside it, and while WebKit window is not chosen its arrows and list take no click and it says that is what it needs. The gear expands below the first row with style, variation and shade. |
 | 📚 saves & presets | Preset picker and `+ preset`. The picker previews the selected layout and offers delete for a user-created preset. |
-| ⚡ session | Session ID and resume links, project, log, repository and config links where available, followed by the session commands available in the current host. |
+| ⚡ session | Session ID and resume links, project, log, repository and config links where available, followed by the commands typed into Claude Code (/compact, /model, /clear) and the auto-compact window's − + ↺. Outside tmux those take no click and say they need a tmux pane. |
 | ⚙ config | Wrap, padding and menu timeout. |
 
 The settings declaration assigns each control its place and row. CLI help and a refused lane's message use the same map. See the [interaction authoring reference](../docs/interaction-authoring.md).

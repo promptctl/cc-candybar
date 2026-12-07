@@ -72,12 +72,14 @@ export const VERB_SET_STATE = "set-state";
 export const VERB_STEP_STATE = "step-state";
 export const VERB_TOGGLE_MEMBER = "toggle-member";
 // [LAW:types-are-the-program] A step through an option action's ring, resolved
-// when the click lands. Args: `[sessionId, action, step, centre, ...turn]`:
-// the action whose domain is the ring, a step (a signed whole number of
-// options, or "random"), the name the draw wore while a rule chooses the
-// key's value (else empty), and optionally the page cursor to turn to the page
+// when the click lands. Args: `[sessionId, action, step, ruled, unavailable,
+// ...turn]`: the action whose domain is the ring, a step (a signed whole
+// number of options, or "random"), the name the draw wore while a rule chooses
+// the key's value (else empty), the members the draw withheld as a JSON list
+// of the ring's members (the step lands on none of them), and optionally the
+// page cursor to turn to the page
 // holding the option landed on, as `pageKey, pageLayout`. The ring, the value
-// it starts from and the landing are read at click time (the centre is that
+// it starts from and the landing are read at click time (the ruled name is that
 // value only while the key holds no name), so N clicks without a redraw land N
 // steps.
 export const VERB_RING_STATE = "ring-state";
@@ -102,7 +104,7 @@ export const VERB_SET_CONFIG = "set-config";
 // `[sessionId, layer, key, by]`.
 export const VERB_STEP_CONFIG = "step-config";
 // The config twin of ring-state. Args: `[sessionId, layer, action, step,
-// centre, ...turn]`; the page turn, which is session state, lands with the
+// ruled, unavailable, ...turn]`; the page turn, which is session state, lands with the
 // write.
 export const VERB_RING_CONFIG = "ring-config";
 // [LAW:no-ambient-temporal-coupling] Write every one of the session's unsaved

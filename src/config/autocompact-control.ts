@@ -6,7 +6,7 @@
 // and ↺ hands the window back to `auto`.
 
 import type { ActionDecl } from "./action.js";
-import { IN_TMUX } from "./lanes.js";
+import { SLASH_UNAVAILABLE } from "./lanes.js";
 import { AUTOCOMPACT_WINDOWS } from "../segments/autocompact.js";
 import { slashLine } from "../claude-input/slash-line.js";
 
@@ -16,26 +16,36 @@ import { slashLine } from "../claude-input/slash-line.js";
 // spells the window's token count from a template expression: the bundled
 // instance calls the config's overridable `formatTokenCount` helper, the
 // menu's inlines the rule (src/config/format-token-count.ts).
+//
+// `template` lays the window's readout and then what the instance draws after
+// it, given the controls and the template expression saying why they cannot
+// act ("" where they can): a menu says why beside them, and a bar may leave
+// them out where they cannot act, to keep the width.
 export function autocompactControl(
   prefix: string,
   formatCount: (n: string) => string,
 ): {
-  readonly template: string;
+  readonly template: (
+    after: (controls: string, unavailable: string) => string,
+  ) => string;
   readonly bg: string;
   readonly when: string;
   readonly actions: Readonly<Record<string, ActionDecl>>;
 } {
+  // The window reads anywhere. Its controls are slash clicks, drawn without
+  // a link where none can type (`unavailable`, src/render/action.ts), so the
+  // verb's need is theirs.
+  const controls =
+    `{{ if gt .autocompact.lower 0 }} {{ action (printf "${prefix}%d" .autocompact.lower) "−" }}{{ end }}` +
+    `{{ if gt .autocompact.higher 0 }} {{ action (printf "${prefix}%d" .autocompact.higher) "+" }}{{ end }}` +
+    `{{ if gt .autocompact.window 0 }} {{ action "${prefix}auto" "↺" }}{{ end }}`;
   return {
-    template:
+    template: (after) =>
       '{{ if ne .autocompact.error "" }}⇲ ⚠ {{ .autocompact.error }}{{ else }}' +
       "⇲ {{ if eq .autocompact.window 0 }}auto{{ else }}" +
       `${formatCount(".autocompact.applied")}{{ end }}` +
-      // The window reads anywhere; its controls show only where a click has a
-      // pane to type into.
-      `{{ if ${IN_TMUX} }}` +
-      `{{ if gt .autocompact.lower 0 }} {{ action (printf "${prefix}%d" .autocompact.lower) "−" }}{{ end }}` +
-      `{{ if gt .autocompact.higher 0 }} {{ action (printf "${prefix}%d" .autocompact.higher) "+" }}{{ end }}` +
-      `{{ if gt .autocompact.window 0 }} {{ action "${prefix}auto" "↺" }}{{ end }}{{ end }}{{ end }}`,
+      after(controls, `.${SLASH_UNAVAILABLE}`) +
+      "{{ end }}",
     // [LAW:no-silent-failure] An unreadable settings file paints `error`.
     bg: '{{ if ne .autocompact.error "" }}{{ color "error" }}{{ else }}{{ tint }}{{ end }}',
     when: '{{ or (ge .autocompact.window 0) (ne .autocompact.error "") }}',

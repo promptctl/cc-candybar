@@ -801,7 +801,7 @@ describe("2de.4 — cycle set action", () => {
     const urls = ownUrls(out);
     expect(urls).toHaveLength(1);
     expect(effectsOf(urls[0]!)).toEqual([
-      { verb: "ring-state", args: ["s1", "toggle", "1", ""] },
+      { verb: "ring-state", args: ["s1", "toggle", "1", "", "[]"] },
     ]);
     await click(urls[0]!);
     expect(sessionState.get(S1, "details-open")).toBe("1");
@@ -822,7 +822,7 @@ describe("2de.4 — cycle set action", () => {
     const out = render();
     expect(textOf(out)).toContain("▸ details");
     expect(effectsOf(ownUrls(out)[0]!)).toEqual([
-      { verb: "ring-state", args: ["s1", "toggle", "1", ""] },
+      { verb: "ring-state", args: ["s1", "toggle", "1", "", "[]"] },
     ]);
   });
 

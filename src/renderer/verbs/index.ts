@@ -43,9 +43,13 @@ import { holdClickError } from "../../daemon/foundations/click-error";
 import type { Instant } from "../../utils/instant";
 import { stateKeyShown, configKeyShown, configKeySeed } from "./key-seeds";
 import {
+  availableRing,
+  centreOf,
   landing as landOnOption,
   parseOffset,
   parseStep,
+  parseUnavailable,
+  spellUnavailable,
   type OptionStep,
 } from "../../render/option-ring";
 import {
@@ -948,6 +952,16 @@ function stepOf(verb: string, raw: string): OptionStep {
   return parsed.step;
 }
 
+function unavailableOf(
+  verb: string,
+  raw: string,
+  options: readonly string[],
+): readonly string[] {
+  const parsed = parseUnavailable(raw, options);
+  if (!parsed.ok) throw new BadVerbArgs(`${verb}: ${parsed.problem}`);
+  return parsed.members;
+}
+
 function pageMapOfLink(
   verb: string,
   raw: string,
@@ -1008,23 +1022,37 @@ function landRing(
   ctx: ClickContext,
   name: string,
   twin: OptionRing["twin"],
-  [stepRaw, centre, ...turnRaw]: readonly string[],
+  [stepRaw, ruled, unavailableRaw, ...turnRaw]: readonly string[],
   held: (ring: OptionRing) => string | null,
 ): RingLanding {
-  // [LAW:no-silent-failure] `centre` is empty when no rule chooses the key; a
-  // link that lacks the slot is malformed, never a ring from the first option.
-  if (stepRaw === undefined || centre === undefined)
+  // [LAW:no-silent-failure] `ruled` is empty when no rule chooses the key; a
+  // link that lacks a slot is malformed, never a ring from the first option.
+  if (
+    stepRaw === undefined ||
+    ruled === undefined ||
+    unavailableRaw === undefined
+  )
     throw new BadVerbArgs(
-      `${verb}: a ring step is <step>/<centre>[/<pageKey>/<pageLayout>]`,
+      `${verb}: a ring step is <step>/<ruled>/<unavailable>[/<pageKey>/<pageLayout>]`,
     );
   const ring = ringOf(verb, ctx, name, twin);
   const turn = turnOf(verb, turnRaw, ring.options);
-  const from = held(ring) ?? centre;
+  const from = held(ring) ?? ruled;
   const step = stepOf(verb, stepRaw);
-  const next = landOnOption(ring.options, from, step, ctx.now());
+  const unavailable = unavailableOf(verb, unavailableRaw, ring.options);
+  // [LAW:one-source-of-truth] The member in force, as the draw centred on it,
+  // so the draw and the click walk the same ring from the same place. The
+  // draw decided what it offered; the step lands on nothing else.
+  const centre = ring.options[centreOf(ring.options, from)]!;
+  const next = landOnOption(
+    availableRing(ring.options, unavailable, centre),
+    centre,
+    step,
+    ctx.now(),
+  );
   ctx.log(
     "info",
-    `${verb}: ${ring.key} ${JSON.stringify(from)}→${JSON.stringify(next)} (step ${stepRaw}, session=${ctx.session})`,
+    `${verb}: ${ring.key} ${JSON.stringify(from)}→${JSON.stringify(next)} (step ${stepRaw}, unavailable ${spellUnavailable(unavailable)}, session=${ctx.session})`,
   );
   return { ring, next, turn: turnWrites(turn, ring.options, next) };
 }

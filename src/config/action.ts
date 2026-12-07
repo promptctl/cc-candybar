@@ -219,7 +219,14 @@ interface Writes {
 export interface Gestures {
   readonly on?: Readonly<Record<GestureName, string>>;
 }
-export type ActionDecl = ActionArm & Gestures;
+// [LAW:one-source-of-truth] The declared variable whose value says why the
+// action cannot act in the session a draw is for, "" where it can. A click it
+// withholds is drawn without a link and `{{ unavailable "name" }}` says why;
+// a `slash` action carries its verb's need besides.
+interface Availability {
+  readonly unavailable?: string;
+}
+export type ActionDecl = ActionArm & Gestures & Availability;
 type ActionArm =
   | { readonly set: string; readonly to: string }
   | { readonly set: string; readonly from: OptionDomain }

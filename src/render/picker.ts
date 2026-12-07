@@ -42,6 +42,9 @@ import {
   ruledName,
   renderBinding,
   renderLook,
+  linkWhereOffered,
+  whyNotOffered,
+  type Realized,
   type ActionRuntime,
   type CompiledActionDecl,
 } from "./action.js";
@@ -213,7 +216,12 @@ export interface PickerStep {
   readonly glyph: string;
   // The step's effects, given the page cursor and layout it turns with
   // (`pageKey, pageLayout`): the caller holds the ring action it steps.
-  readonly effects: (turn: readonly string[]) => readonly DrawnEffect[];
+  // `undefined` when the ring offers nowhere to go but the member in force:
+  // the glyph is drawn without a link, since one would write the value over
+  // itself and say nothing.
+  readonly effects:
+    | ((turn: readonly string[]) => readonly DrawnEffect[])
+    | undefined;
 }
 
 // [LAW:no-defensive-null-guards] The loader proves both picker arg names resolve
@@ -455,14 +463,27 @@ export function renderPicker(
   // This is the same concatenation a `do` action's members get: one rule for
   // "several writes, one click", not one per producer.
   const closeEffects = close.kind === "own" && close.onPick ? closeWrite : [];
-  const optionTarget = (option: string): DrawnAction =>
-    actionTarget([
-      ...realize(declared, option, option, binding, sessionId).effects,
-      ...closeEffects,
-    ]);
-
+  // [LAW:single-enforcer] Each drawn member's click, realized once: its link,
+  // or why the session cannot pick it. A member withheld is still drawn,
+  // without a link. Only the page's members are drawn, so only they are
+  // realized.
+  const picks: Realized[] = [];
+  const pickOf = (i: number): Realized =>
+    (picks[i] ??= realize(
+      declared,
+      apply.options[i]!,
+      apply.options[i],
+      binding,
+      sessionId,
+    ));
+  const whyNot = (i: number): string => whyNotOffered(pickOf(i));
   const optionCell = (face: RichText, i: number): RichText =>
-    linkOver(face, optionTarget(apply.options[i]!));
+    linkOver(
+      face,
+      linkWhereOffered(pickOf(i), (effects) =>
+        actionTarget([...effects, ...closeEffects]),
+      ),
+    );
   // [LAW:dataflow-not-control-flow] A led picker is closed by the body's ✕.
   const nav: RichText[] =
     close.kind === "led"
@@ -481,7 +502,7 @@ export function renderPicker(
     ...steps.map(({ glyph, effects }) =>
       linkFragment(
         glyph,
-        actionTarget(effects([page.key, spelledPageMap])),
+        effects && actionTarget(effects([page.key, spelledPageMap])),
         false,
       ),
     ),
@@ -526,24 +547,19 @@ export function renderPicker(
     for (const i of section.indices) {
       const name = labelOf(apply.options[i]!);
       const entry = catalogue.entries[i]!;
-      // [LAW:dataflow-not-control-flow] Why the session cannot pick this
-      // member, "" when it can, read from the session's own values: a member
-      // it cannot pick says what it needs where its description goes, and
-      // carries no click.
-      const unavailable =
-        entry.unavailable === undefined
-          ? ""
-          : readVar(store, entry.unavailable);
+      // [LAW:dataflow-not-control-flow] A member the session cannot pick says
+      // what it needs where its description goes.
+      const why = whyNot(i);
       // An authored description is free text and a row is one cell: control
       // characters and line breaks fold to single spaces, as a diagnostic's do.
-      const authored = unavailable === "" ? entry.description : unavailable;
+      const authored = why === "" ? entry.description : why;
       const description =
         authored === undefined ? undefined : sanitizeText(authored);
       const gap = " ".repeat(nameWidth - cellWidth(name) + 2);
       const row =
         description === undefined ? name : `${name}${gap}${description}`;
       const face = optionFace(i, fitCells(row, available));
-      lines.push(assemble([unavailable === "" ? optionCell(face, i) : face]));
+      lines.push(assemble([optionCell(face, i)]));
     }
   }
   return lines;

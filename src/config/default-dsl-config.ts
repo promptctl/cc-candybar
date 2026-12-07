@@ -768,9 +768,8 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     commands: {
       group: "session-tools",
       description:
-        "Type /compact, /model or /clear into this session; /clear asks for a second click. Hidden when not inside tmux.",
+        "Type /compact, /model or /clear into this session; /clear asks for a second click. Outside tmux the buttons take no click and say what they need.",
       template: COMMAND_TRAY.template,
-      when: COMMAND_TRAY.when,
     },
     session: {
       group: "cost-limits",
@@ -928,8 +927,14 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     autocompact: {
       group: "model-context",
       description:
-        "Claude Code's auto-compact window: − and + move it by 100K, ↺ returns it to auto. Clicks type /autocompact into this session, so the controls show only inside tmux.",
-      template: AUTOCOMPACT.template,
+        "Claude Code's auto-compact window: − and + move it by 100K, ↺ returns it to auto. Clicks type /autocompact into this session, so outside tmux the bar shows only the window.",
+      // [LAW:dataflow-not-control-flow] exception: in every preset's bar,
+      // where the controls cannot type, an unlinked − + and a sentence would
+      // cost every session outside tmux the width, so the bar shows the
+      // window alone. The menu's instance draws them and says why.
+      template: AUTOCOMPACT.template(
+        (controls, why) => `{{ if eq ${why} "" }}${controls}{{ end }}`,
+      ),
       bg: AUTOCOMPACT.bg,
       when: AUTOCOMPACT.when,
     },

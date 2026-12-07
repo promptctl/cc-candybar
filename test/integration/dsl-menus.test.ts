@@ -685,7 +685,7 @@ describe("toggle round trip + drop stacking", () => {
     );
     if (!url) throw new Error("no disclosure toggle rendered");
     expect(effectsOf(url).map((e) => [e.verb, ...e.args.slice(1)])).toEqual([
-      ["ring-state", menuActionName(TKEY, "applyTheme"), "1", ""],
+      ["ring-state", menuActionName(TKEY, "applyTheme"), "1", "", "[]"],
       ["set-state", PKEY, "0"],
     ]);
     // Clicked twice with no redraw between: it opens, then closes. Every open

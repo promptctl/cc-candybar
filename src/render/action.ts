@@ -42,7 +42,9 @@ import {
   type RenderPalettes,
   type ResolvedDomain,
 } from "../config/option-domain.js";
+import { refuseSurplus } from "../template-engine/optional-tail.js";
 import { pickCycleDisplay } from "../config/disclosure.js";
+import { SLASH_UNAVAILABLE } from "../config/lanes.js";
 import { resolvedStyle } from "./rich-theme.js";
 import {
   CONFIG_KEY_TO_EFFECTIVE_VAR,
@@ -78,8 +80,10 @@ import {
   VERB_SLASH,
 } from "../click/wire.js";
 import {
+  availableRing,
   centreOf,
   spellStep,
+  spellUnavailable,
   stepOffset,
   type OptionStep,
 } from "./option-ring.js";
@@ -313,6 +317,10 @@ export type CompiledActionDecl = CompiledActionShape & {
   // The gestures the action answers besides its plain click, each as the
   // name of the action it runs.
   readonly on: Readonly<Record<GestureName, string>>;
+  // The declared variables whose values say why the action cannot act, ""
+  // where it can: the one its author named, and its verb's need (a `slash`
+  // types into a tmux pane).
+  readonly unavailable: readonly string[];
 };
 
 export type CompiledActions = ReadonlyMap<string, CompiledActionDecl>;
@@ -510,10 +518,50 @@ export function compileActions(
       ...compiled,
       on: action.on ?? {},
       bindsTemplateValue: bindsTemplateValue(actions, action),
+      unavailable: [
+        ...(action.unavailable === undefined ? [] : [action.unavailable]),
+        ...VERB_NEEDS[compiled.kind],
+      ],
     });
   }
   return out;
 }
+
+// [LAW:single-enforcer] What each kind of click needs of the session by its
+// verb alone, as the variables saying why it cannot act: a slash types into
+// the session's tmux pane, so every slash action carries that need, the
+// user's own included, and none gates itself on tmux. Total over the kinds,
+// so a new verb states its need here.
+const VERB_NEEDS: Readonly<
+  Record<CompiledActionShape["kind"], readonly string[]>
+> = {
+  back: [],
+  copy: [],
+  do: [],
+  "layout-op-option": [],
+  "layout-op": [],
+  open: [],
+  "persist-bounded": [],
+  "persist-cycle": [],
+  "persist-literal": [],
+  "persist-option": [],
+  "preset-delete": [],
+  "preset-save": [],
+  redo: [],
+  reset: [],
+  rewind: [],
+  run: [],
+  save: [],
+  "set-bounded": [],
+  "set-cycle": [],
+  "set-int": [],
+  "set-literal": [],
+  "set-option": [],
+  slash: [SLASH_UNAVAILABLE],
+  "theme-default-save": [],
+  "toggle-member": [],
+  undo: [],
+};
 
 // [LAW:dataflow-not-control-flow] One total fold maps each ActionDecl to its
 // compiled shape — the discriminator is which key is present (set's value SOURCE
@@ -763,6 +811,127 @@ export function readVar(store: VariableStore, name: string): string {
   return store.has(name) ? varToString(store.read(name)) : "";
 }
 
+// [LAW:single-enforcer] THE decision of what a draw offers: why a click on
+// `c` (bound to `member`, for an option action) cannot act in the session the
+// draw is for, "" when it can, asked of the action a click realizes (a whole
+// `do` included). `realize` asks it of every click a draw links, and a ring
+// step asks it of each member (unavailableMembers). A click
+// it withholds is still drawn, without a link, so a reader learns what it
+// needs instead of finding it gone.
+// [LAW:dataflow-not-control-flow] The reasons are values the store already
+// derives: the variables an action names, and the one a catalogue member
+// names.
+export function unavailable(
+  c: CompiledActionDecl,
+  member: string | undefined,
+  store: VariableStore,
+): string {
+  return member === undefined
+    ? ownReason(c, store)
+    : memberReasons(c, [member], store)[0]!;
+}
+
+// [LAW:one-source-of-truth] THE availability rule, over the members a draw
+// lays at once (a picker's rows, a ring): why each cannot be picked, "" where
+// it can. A reason the action itself names withholds every member;
+// otherwise a catalogue member's own does. Read once per draw.
+export function memberReasons(
+  c: CompiledActionDecl,
+  members: readonly string[],
+  store: VariableStore,
+): readonly string[] {
+  const own = ownReason(c, store);
+  const catalogue = catalogueOf(c);
+  return members.map((m) =>
+    own !== "" || catalogue === undefined
+      ? own
+      : memberReason(catalogue, m, store),
+  );
+}
+
+// The members of a ring over `c` that a draw withholds, for a ring step's
+// link to carry: the click lands on none of them.
+export function unavailableMembers(
+  c: CompiledActionDecl,
+  members: readonly string[],
+  store: VariableStore,
+): readonly string[] {
+  const reasons = memberReasons(c, members, store);
+  return members.filter((_, i) => reasons[i] !== "");
+}
+
+// [LAW:single-enforcer] What a ring step over an option action offers, for
+// every draw of its steps (a carousel's arrows, a swatches row's ◀ ? ▶): the
+// member in force (none in an empty domain), the members the draw withholds,
+// which each step's link carries, and whether a step leads anywhere but the
+// member in force.
+export function ringOffer(
+  declared: CompiledActionDecl,
+  apply: RingAction,
+  store: VariableStore,
+): {
+  readonly centre: string | undefined;
+  readonly unavailable: readonly string[];
+  readonly moves: boolean;
+} {
+  const { options } = apply;
+  const unavailable = unavailableMembers(declared, options, store);
+  const centre: string | undefined =
+    options[centreOf(options, readVar(store, apply.stateVar))];
+  return {
+    centre,
+    unavailable,
+    moves:
+      centre !== undefined &&
+      availableRing(options, unavailable, centre).length > 1,
+  };
+}
+
+// Why `c` cannot act whatever it is bound to: the first reason any action the
+// click realizes names, read no further than the first that answers.
+function ownReason(c: CompiledActionDecl, store: VariableStore): string {
+  const realized = c.kind === "do" ? [c, c.head, ...c.rest] : [c];
+  for (const name of realized.flatMap((a) => a.unavailable)) {
+    const why = reasonOf(store, name);
+    if (why !== "") return why;
+  }
+  return "";
+}
+
+interface Catalogue {
+  readonly options: readonly string[];
+  readonly library: DomainLibrary;
+}
+
+// [LAW:one-source-of-truth] A catalogue is the one source of per-member
+// reasons, keyed on whether the domain is one, never on a list of kinds.
+function catalogueOf(c: CompiledActionDecl): Catalogue | undefined {
+  const head = presentedAction(c);
+  return "library" in head && head.library !== undefined
+    ? { options: head.options, library: head.library }
+    : undefined;
+}
+
+// Why the catalogue member `member` cannot be picked. A display that names no
+// member binds none, so no member's reason is its.
+function memberReason(
+  { options, library }: Catalogue,
+  member: string,
+  store: VariableStore,
+): string {
+  const need = options.includes(member)
+    ? library.entry(member).unavailable
+    : undefined;
+  return need === undefined ? "" : reasonOf(store, need);
+}
+
+// [LAW:no-silent-failure] A reason is declared wiring (the loader proves an
+// action's; the bundled catalogues declare theirs), so a missing one throws
+// rather than reading as "can act".
+function reasonOf(store: VariableStore, name: string): string {
+  return varToString(store.read(name));
+}
+
 // [LAW:parse-dont-validate] The session a click names: the view's checked id,
 // the same one the payload hands `session.id`.
 export function clickSession(
@@ -779,20 +948,27 @@ function evalTemplate(tpl: Template<RichText>, scope: object): string {
     .join("");
 }
 
+// The current mark, as bold, and the drawn link when the draw offers one: a
+// cell that cannot act is laid exactly as one that can, minus the link.
+function markStyle(
+  bold: boolean | undefined,
+  link: DrawnLink | undefined,
+): Style {
+  const mark = new Style({ bold });
+  return link === undefined ? mark : styleWithLink(mark, link);
+}
+
 // [LAW:single-enforcer] One link-span constructor for both action and picker
 // cells — a Style carrying the drawn link, with `active` riding as bold.
 export function linkFragment(
   text: string,
-  link: DrawnLink,
+  link: DrawnLink | undefined,
   active: boolean,
   base?: Style,
 ): RichText {
   // The link and current mark ride on the cell's own colouring.
   const rt = new RichText(text, {
-    style: Style.combine([
-      base,
-      styleWithLink(new Style({ bold: active }), link),
-    ]),
+    style: Style.combine([base, markStyle(active, link)]),
   });
   rt.overflow = "ignore";
   rt.end = "";
@@ -806,13 +982,10 @@ export function linkFragment(
 // makes the cell bold, and never unbolds a display its author made bold.
 export function linkOver(
   cell: RichText,
-  target: DrawnLink,
+  target: DrawnLink | undefined,
   current = false,
 ): RichText {
-  const link = styleWithLink(
-    new Style({ bold: current ? true : undefined }),
-    target,
-  );
+  const link = markStyle(current ? true : undefined, target);
   const linked = new RichText(cell.plain, {
     style: Style.combine([resolvedStyle(cell.style), link]),
   });
@@ -860,7 +1033,7 @@ function cycleIndex(
 // cell of an option picker, is pure waste). set-* arms read individual vars
 // directly. This is data locality, not a control-flow guard: the scope simply
 // flows into the arms that need it.
-export function realize(
+function realizeEffects(
   c: CompiledActionDecl,
   display: string,
   boundValue: string | undefined,
@@ -932,6 +1105,7 @@ export function realize(
           c,
           c.name,
           stepOffset(1),
+          unavailableMembers(c, c.members, binding.store),
           [],
           binding,
           sessionId,
@@ -1153,12 +1327,19 @@ export function realize(
       // Nothing here makes them one transaction — the daemon's dispatch joins
       // adjacent session writes into one batch, for this producer and every
       // other.
-      const head = realize(c.head, display, boundValue, binding, sessionId);
+      const head = realizeEffects(
+        c.head,
+        display,
+        boundValue,
+        binding,
+        sessionId,
+      );
       return {
         effects: [
           ...head.effects,
           ...c.rest.flatMap(
-            (m) => realize(m, display, undefined, binding, sessionId).effects,
+            (m) =>
+              realizeEffects(m, display, undefined, binding, sessionId).effects,
           ),
         ],
         active: head.active,
@@ -1216,6 +1397,45 @@ export type RingAction = Extract<
   { kind: "set-option" | "persist-option" }
 >;
 
+// [LAW:single-enforcer] What a click on `c` is in this draw: its effects, or
+// why it cannot act here. Every site that draws a click realizes it here, so
+// none can link a click without the answer: a region, its gestures, a
+// picker's rows, a carousel's label, a menu's trigger.
+export type Realized = { readonly active: boolean } & (
+  | { readonly offered: true; readonly effects: readonly DrawnEffect[] }
+  | { readonly offered: false; readonly why: string }
+);
+
+export function realize(
+  c: CompiledActionDecl,
+  display: string,
+  boundValue: string | undefined,
+  binding: RenderBinding,
+  sessionId: SessionId,
+): Realized {
+  const { effects, active } = realizeEffects(
+    c,
+    display,
+    boundValue,
+    binding,
+    sessionId,
+  );
+  const why = unavailable(c, boundValue ?? display, binding.store);
+  return why === ""
+    ? { offered: true, effects, active }
+    : { offered: false, why, active };
+}
+
+// The link a realized click draws, built from its effects by `link`, or none
+// where it cannot act: the cell is drawn as it would be, minus the link.
+export const linkWhereOffered = <L>(
+  r: Realized,
+  link: (effects: readonly DrawnEffect[]) => L,
+): L | undefined => (r.offered ? link(r.effects) : undefined);
+
+// Why a realized click cannot act, "" where it can.
+export const whyNotOffered = (r: Realized): string => (r.offered ? "" : r.why);
+
 // What a ring step can head: an option action, or a cycle over its members.
 type RingHead =
   | RingAction
@@ -1227,7 +1447,10 @@ type RingHead =
 // key holds then (ring-state / ring-config, src/renderer/verbs/index.ts), so a
 // terminal that keeps the link it found when the mouse last moved still lands
 // one step per click. A key a rule chooses holds no name the click can read,
-// so the link also carries the name the draw wore (ruledName). `turn` is the page
+// so the link also carries the name the draw wore (ruledName). It carries the
+// members the draw withholds too (`unavailable`, from unavailableMembers): why
+// a member cannot act is a fact only the draw holds (a window helper's reason
+// reaches no click), so the step lands on none of them. `turn` is the page
 // cursor to turn to the page holding the option landed on (`pageKey,
 // pageLayout`), or nothing.
 //
@@ -1239,11 +1462,17 @@ export function realizeRing(
   head: RingHead,
   name: string,
   step: OptionStep,
+  unavailable: readonly string[],
   turn: readonly string[],
   binding: RenderBinding,
   sessionId: SessionId,
 ): readonly DrawnEffect[] {
-  const ring = [spellStep(step), ruledName(binding, head), ...turn];
+  const ring = [
+    spellStep(step),
+    ruledName(binding, head),
+    spellUnavailable(unavailable),
+    ...turn,
+  ];
   const stepped: DrawnEffect =
     head.kind === "set-option" || head.kind === "set-cycle"
       ? { verb: VERB_RING_STATE, args: [sessionId, name, ...ring] }
@@ -1258,7 +1487,8 @@ export function realizeRing(
   return [
     stepped,
     ...followers.flatMap(
-      (member) => realize(member, "", undefined, binding, sessionId).effects,
+      (member) =>
+        realizeEffects(member, "", undefined, binding, sessionId).effects,
     ),
   ];
 }
@@ -1300,6 +1530,21 @@ function selectDisplay(
   return { display: displays[0]!, boundValue: displays[1]?.plain };
 }
 
+// [LAW:no-defensive-null-guards] The loader validates every `{{ action "x" }}`
+// and `{{ unavailable "x" }}` reference resolves to a declared action, and
+// compileActions compiled every declared action for THIS config's engine. A
+// miss is a caller/wiring bug.
+function declaredAction(
+  runtime: ActionRuntime,
+  name: string,
+): CompiledActionDecl {
+  const declared = runtime.compiled.get(name);
+  if (!declared) {
+    throw new Error(`action "${name}" is not declared in this config`);
+  }
+  return declared;
+}
+
 // Realize a named action against the live state into ONE clickable RichText. The
 // `action` template function delegates here.
 export function renderAction(
@@ -1307,13 +1552,7 @@ export function renderAction(
   displays: readonly RichText[],
   runtime: ActionRuntime,
 ): RichText {
-  const declared = runtime.compiled.get(name);
-  // [LAW:no-defensive-null-guards] The loader validates every `{{ action "x" }}`
-  // reference resolves to a declared action, and compileActions compiled every
-  // declared action for THIS config's engine. A miss is a caller/wiring bug.
-  if (!declared) {
-    throw new Error(`action "${name}" is not declared in this config`);
-  }
+  const declared = declaredAction(runtime, name);
   const binding = renderBinding(runtime, `action "${name}"`);
   const { store } = binding;
   // [LAW:dataflow-not-control-flow] DISPLAY selection reads the action the
@@ -1327,7 +1566,7 @@ export function renderAction(
     store,
   );
   const sessionId = clickSession(runtime, `action "${name}"`);
-  const { effects, active } = realize(
+  const clicked = realize(
     declared,
     display.plain,
     boundValue,
@@ -1336,36 +1575,48 @@ export function renderAction(
   );
   // [LAW:one-source-of-truth] A gesture's effects are realized by the same
   // fold as the click's, against the same state, so each link delivers what
-  // the frame drew for it.
+  // the frame drew for it; a gesture that cannot act here is not bound.
   const realized = Object.fromEntries(
-    Object.entries(declared.on).map(([gesture, target]) => [
-      gesture,
-      realize(
-        runtime.compiled.get(target)!,
-        display.plain,
-        boundValue,
-        binding,
-        sessionId,
-      ).effects,
-    ]),
+    Object.entries(declared.on).flatMap(([gesture, target]) => {
+      const effects = linkWhereOffered(
+        realize(
+          runtime.compiled.get(target)!,
+          display.plain,
+          boundValue,
+          binding,
+          sessionId,
+        ),
+        (e) => e,
+      );
+      return effects === undefined ? [] : [[gesture, effects]];
+    }),
   );
   // Hover is no gesture a pane presses: it is what a click means in hover
   // mode, so the region's published gestures never carry it. A region binding
-  // none makes itself the hovered one.
+  // none (or one that cannot act) makes itself the hovered one, a write of
+  // the draw's own that no author withholds.
   const { [HOVER]: hoverBinding, ...gestures } = realized;
   const hover =
     hoverBinding ??
-    realize(runtime.compiled.get(HOVER_REGION)!, name, name, binding, sessionId)
-      .effects;
+    realizeEffects(
+      runtime.compiled.get(HOVER_REGION)!,
+      name,
+      name,
+      binding,
+      sessionId,
+    ).effects;
+  // [LAW:dataflow-not-control-flow] A click that cannot act here is drawn as
+  // its author bound it, current mark included, with no link: the region
+  // stays, and the template says why with `{{ unavailable }}` once, not once
+  // per button.
+  const link = linkWhereOffered(clicked, (effects) =>
+    actionTarget(effects, undefined, { name, gestures, hover }),
+  );
   // [LAW:one-source-of-truth] The region carries what a click means in every
   // mode, and nothing here reads the mode or the surface: those are one
   // draw's, and a cell is drawn once for every lane that shows it. The one
   // step that picks a link by them is src/render/click-mode-frame.ts.
-  return linkOver(
-    display,
-    actionTarget(effects, undefined, { name, gestures, hover }),
-    active,
-  );
+  return linkOver(display, link, clicked.active);
 }
 
 // ─── FuncMap entry ─────────────────────────────────────────────────────────────
@@ -1391,6 +1642,25 @@ export function actionFuncs(runtime: ActionRuntime): FuncMap {
       argTypes: ["string", "liftable"],
       arity: { kind: "variadic" },
       returnType: "T",
+    },
+    // Why a click on the named action (bound to a member, for a catalogue)
+    // cannot act in this session, "" when it can: the same answer that leaves
+    // its region unlinked, for the template to say beside it. Without a member
+    // it is why the action cannot act whatever it binds. Go templates have no
+    // optional parameter, so the member is the variadic tail.
+    unavailable: {
+      fn: (name: string, ...tail: string[]) => {
+        const [member, ...surplus] = tail;
+        refuseSurplus(`unavailable "${name}"`, ["member"], surplus);
+        return unavailable(
+          declaredAction(runtime, name),
+          member,
+          renderBinding(runtime, `unavailable "${name}"`).store,
+        );
+      },
+      argTypes: ["string", "string"],
+      arity: { kind: "variadic" },
+      returnType: "string",
     },
   };
 }

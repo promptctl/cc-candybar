@@ -324,15 +324,31 @@ const controlResettable = (name: string): string =>
   `${SETTINGS_NS}resettable.${name}`;
 // What a marked trigger carries after its label.
 const DRIFT_MARK = " •";
+// [LAW:one-source-of-truth] Why the session cannot act on a control, "" when
+// it can: its `unavailable` template, declared as the variable every one of
+// its actions names, so its clicks, the `•` and `⟲` read one derived value.
+// Its own branch of names: a member's reason sits at
+// `unavailable.<setting>.<member>`, and a variable at `unavailable.<setting>`
+// would own that subtree.
+const controlUnavailable = (name: string): string =>
+  `${SETTINGS_NS}unavailable.control.${name}`;
+// A template expression, true while the session can act on the control: what
+// its reset and the counts that point at it go by. A control that can always
+// act holds no gate, since each gate doubles the confirms `⟲` draws from.
+const availableWhen = (c: Pick<MenuControl, "name" | "unavailable">): string =>
+  c.unavailable === undefined
+    ? "true"
+    : `(eq .${controlUnavailable(c.name)} "")`;
 // A boolean `or` over the controls' resettable flags, each only while its
 // control is offered to the session — `false` over none, so a tab holding no
-// control is never marked, and a mark never points at a control not drawn.
+// control is never marked, and a mark never points at a control that cannot
+// act there.
 const anyResettable = (
-  controls: ReadonlyArray<Pick<MenuControl, "name" | "shown">>,
+  controls: ReadonlyArray<Pick<MenuControl, "name" | "unavailable">>,
 ): string =>
   controls.length === 0
     ? "false"
-    : `(or ${controls.map((c) => `(and (${c.shown}) .${controlResettable(c.name)})`).join(" ")})`;
+    : `(or ${controls.map((c) => `(and ${availableWhen(c)} .${controlResettable(c.name)})`).join(" ")})`;
 
 // The renderer chooses which surface draws a session's frames. The daemon
 // reconciles the tmux bar pane and the window from it
@@ -494,6 +510,9 @@ const menuControl = (name: SettingName): MenuControl => {
       {
         label: row.label,
         domain: settingControlDomain(row.configKey),
+        ...(row.unavailable === undefined
+          ? {}
+          : { unavailable: controlUnavailable(name) }),
       },
       row.sessionKey,
       row.effectiveVar,
@@ -521,7 +540,10 @@ const markedDisplay =
     `(print ${templateLiteral(text)} (ternary ${templateLiteral(DRIFT_MARK)} "" ${anyResettable(
       controlsUnder(place),
     )}))`;
-// [LAW:single-enforcer] A control, its help and its submenus share one gate.
+// [LAW:single-enforcer] A control, its help and its submenus are drawn
+// wherever they are laid: whether each click can act is its action's own
+// question (`unavailable`, src/render/action.ts), so a list left open under a
+// control that cannot act draws its rows without links.
 const nodesForControl = (name: SettingName): LayoutNode[] => {
   const c = CONTROL_BY_NAME[name];
   return [
@@ -530,7 +552,7 @@ const nodesForControl = (name: SettingName): LayoutNode[] => {
     ...c.submenus.map((s) =>
       disclosureNode(submenuSeg(s), submenuRef(s), placeBody(s), "drop"),
     ),
-  ].map((node): LayoutNode => ({ ...node, when: `{{ ${c.shown} }}` }));
+  ];
 };
 
 // [LAW:one-source-of-truth] Every PLAIN key the settings menu writes — the
@@ -546,15 +568,17 @@ export const SETTINGS_WRITTEN_KEYS: ReadonlySet<string> = new Set(
   CONTROLS.flatMap((c) => [c.sessionKey, c.configKey]),
 );
 
-// [LAW:single-enforcer] `⟲` resets the controls the session it is drawn in is
-// offered, by the same gate each control is drawn by and the `•` counts it by:
-// a control offered only to some sessions is reset
-// where it is drawn, and never by a reset-all clicked where it is not, since
-// the sessions share the setting.
+// [LAW:single-enforcer] `⟲` resets the controls the session it is drawn in
+// can act on, by the same check the `•` counts them by: a control that acts
+// only in some sessions is reset where it acts, and never by a reset-all
+// clicked where it cannot, since the sessions share the setting.
 const RESET_ALL = confirmStep(
   RESET_ALL_SEG,
   { arm: "⟲", confirm: "⟲ reset all?" },
-  CONTROLS.map((c) => ({ action: controlReset(c.name), when: c.shown })),
+  CONTROLS.map((c) => ({
+    action: controlReset(c.name),
+    when: availableWhen(c),
+  })),
 );
 
 // ─── The save cell ──────────────────────────────────────────────────────────
@@ -1026,9 +1050,13 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         when: CLICK_MODE_WHEN,
       },
       [TOOLBAR_SEG]: { template: TOOLBAR.template },
-      [COMMANDS_SEG]: { template: COMMANDS.template, when: COMMANDS.when },
+      [COMMANDS_SEG]: { template: COMMANDS.template },
       [AUTOCOMPACT_SEG]: {
-        template: AUTOCOMPACT.template,
+        // A menu's entries never vanish: where the controls cannot type they
+        // are drawn without links, and the cell says why.
+        template: AUTOCOMPACT.template(
+          (controls, why) => `${controls}{{ with ${why} }} {{ . }}{{ end }}`,
+        ),
         bg: AUTOCOMPACT.bg,
         when: AUTOCOMPACT.when,
       },
@@ -1055,10 +1083,8 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
   // renderer, "" when it can: the picker lists every renderer and reads each
   // one's reason here (globals-fields.ts `rendererUnavailableVar`).
   for (const name of RENDERER_NAMES)
-    artifacts.variables[rendererUnavailableVar(name)] = {
-      kind: "template",
-      template: RENDERERS[name].unavailable,
-    };
+    artifacts.variables[rendererUnavailableVar(name)] =
+      RENDERERS[name].unavailable;
   artifacts.variables[THEME_DEFAULT_DIFFERS] = {
     kind: "input",
     path: "themeDefault.differs",
@@ -1140,9 +1166,20 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
 // keys, not tree positions.
 function declareSettingControls(artifacts: MenuArtifacts): void {
   for (const c of CONTROLS) {
+    // [LAW:dataflow-not-control-flow] A control that cannot act in some
+    // sessions names its reason on every action that writes its setting: its
+    // picks (settingControl) and its ↺, so each is drawn without a link
+    // there, as any action that cannot act is. Opening its list still shows
+    // what it holds.
+    const why =
+      c.unavailable === undefined
+        ? {}
+        : { unavailable: controlUnavailable(c.name) };
+    if (c.unavailable !== undefined)
+      artifacts.variables[controlUnavailable(c.name)] = c.unavailable;
     Object.assign(artifacts.actions, c.control.actions);
     const reset = controlReset(c.name);
-    artifacts.actions[reset] = { reset: c.configKey };
+    artifacts.actions[reset] = { reset: c.configKey, ...why };
     // The ↺ shows only while its reset would change something — a draft, or
     // a value the file holds at a layer the reset clears (brandon-menu-ia-q30.nk8).
     artifacts.variables[controlResettable(c.name)] = {
@@ -1153,11 +1190,14 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
     };
     const resetCell = `{{ if and ${USER_LAYER_WRITABLE} .${controlResettable(c.name)} }} {{ action "${reset}" "↺" }}{{ end }}`;
     Object.assign(artifacts.variables, c.control.variables);
-    // Whom a control is offered to gates where it is laid (`nodesForControl`); its
-    // list hangs on it, so hiding it hides the list.
+    // Where it cannot act, the control says why once, after its clicks.
+    const whyCell =
+      c.unavailable === undefined
+        ? ""
+        : `{{ with .${controlUnavailable(c.name)} }} {{ . }}{{ end }}`;
     artifacts.segments[controlSeg(c.name)] = {
       ...MENU_CONTROL_STYLE,
-      template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}`,
+      template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}${whyCell}`,
     };
     if (c.control.kind === "picker") {
       [
