@@ -60760,6 +60760,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "regex",
   "region",
   "relation",
+  "released",
   "removeSegment",
   "renderCache",
   "renderer",
@@ -60913,7 +60914,7 @@ var C4 = /* @__PURE__ */ new Set(["locale", "timeZone", "integers"]);
 var C5 = /* @__PURE__ */ new Set(["digits", "positive", "negative"]);
 var C6 = /* @__PURE__ */ new Set(["kind", "n", "input"]);
 var C7 = literal("input");
-var C8 = /* @__PURE__ */ new Set(["kind", "event", "handed", "at", "tick"]);
+var C8 = /* @__PURE__ */ new Set(["kind", "event", "released", "handed", "at", "tick"]);
 var C9 = literal("event");
 var C10 = /* @__PURE__ */ new Set(["kind"]);
 var C11 = literal("stats");
@@ -63601,6 +63602,7 @@ function read_EventInput(v) {
   return {
     kind: field(o, "kind", C9),
     event: field(o, "event", read_Event),
+    released: field(o, "released", read_readonly_SessionId),
     handed: field(o, "handed", read_readonly_HandedSession),
     at: field(o, "at", read_Instant),
     tick: field(o, "tick", read_Tick)
@@ -97760,6 +97762,38 @@ function timed(renderer, monotonic, warn) {
     }
   };
 }
+function holdingMoveOf(event) {
+  switch (event.kind) {
+    case "start":
+      return {
+        kind: "restart",
+        sessions: event.sessions.map(
+          ({ context }) => context.hookData.session_id
+        )
+      };
+    case "retire":
+    case "session-removed":
+      return { kind: "ends", session: event.session };
+    // A layer heard for a session the renderer let go of is moot: the next
+    // hand-off reads the file as it then stands. Handing the session for it
+    // would apply the heard text over that read.
+    case "session-config":
+      return { kind: "names", session: null };
+    case "context":
+    case "request":
+    case "world-state":
+    case "click":
+    case "effect-done":
+    case "stats":
+    case "debug":
+    case "close-journal":
+    case "close-views":
+    case "config":
+    case "viewers":
+    case "due":
+      return { kind: "names", session: sessionOfEvent(event) };
+  }
+}
 function sessionOfEvent(event) {
   switch (event.kind) {
     case "context":
@@ -98868,12 +98902,6 @@ function recordingView(store, records, onChange) {
     clear: (sessionId2, key) => recorded3(sessionId2, [key], () => store.clear(sessionId2, key))
   };
 }
-var fresh = () => ({
-  values: /* @__PURE__ */ new Map(),
-  revision: 0,
-  config: NO_SESSION_CONFIG,
-  lost: []
-});
 var isSetting = (key) => settingFieldOf(key) !== void 0;
 var pickOf2 = (session, key) => (isSetting(key) ? picksOf(session?.config ?? NO_SESSION_CONFIG).get(key) : session?.values.get(key)) ?? null;
 var SessionState = class {
@@ -98970,9 +98998,8 @@ var SessionState = class {
   // its layer has no place for throws before anything is written: the click
   // that made it says why, and nothing holds a setting no file does.
   setBatch(sessionId2, pairs2) {
-    const held = this.sessions.get(sessionId2);
-    if (!pairs2.some(({ key, value }) => pickOf2(held, key) !== value)) return;
-    const session = held ?? fresh();
+    const session = this.handed(sessionId2);
+    if (!pairs2.some(({ key, value }) => pickOf2(session, key) !== value)) return;
     const layer = this.layerWith(
       session,
       pairs2.filter(({ key }) => isSetting(key))
@@ -98986,8 +99013,8 @@ var SessionState = class {
     });
   }
   clear(sessionId2, key) {
-    const session = this.sessions.get(sessionId2);
-    if (session === void 0 || pickOf2(session, key) === null) return;
+    const session = this.handed(sessionId2);
+    if (pickOf2(session, key) === null) return;
     runInAction(() => {
       session.values.delete(key);
       const settings = new Map(picksOf(session.config));
@@ -99032,6 +99059,18 @@ var SessionState = class {
       this.sessions.delete(sessionId2);
       this.atom.reportChanged();
     });
+  }
+  // [LAW:types-are-the-program] A session is held here only as the host
+  // handed it in, from its files: a write to one it never handed has nothing
+  // to write into, and throws, so its click says so and no bar draws a pick
+  // no file holds.
+  handed(sessionId2) {
+    const session = this.sessions.get(sessionId2);
+    if (session === void 0)
+      throw new Error(
+        `session ${JSON.stringify(sessionId2)} was not handed to this renderer, so nothing of it is written`
+      );
+    return session;
   }
   // [LAW:no-silent-failure] What of a session's config layer this build does
   // not read, for its bar to say.
@@ -102120,7 +102159,6 @@ function mainRenderer(parts, stores) {
         return;
       case "session-removed":
         parts.menuIdle.retire(event.session);
-        parts.stored.released(event.session);
         feeds.wake(event.session, "interaction", time.tick);
         return;
       case "retire":
@@ -102128,7 +102166,6 @@ function mainRenderer(parts, stores) {
         parts.edits.retire(event.session);
         parts.menuIdle.retire(event.session);
         retireSession(parts, event.session);
-        parts.stored.released(event.session);
         return;
       case "effect-done": {
         if (parts.verbs.changeDone(event.of, event.outcome, effects)) {
@@ -102326,6 +102363,8 @@ function mainRenderer(parts, stores) {
         const frames = [];
         const { event } = input;
         const { outcome, ...declaration2 } = ending(event, () => {
+          for (const session of input.released)
+            parts.stored.released(session);
           for (const { session, stored } of input.handed)
             parts.stored.handed(session, stored);
           return isCommand(event) ? command2(event) : notify2(event, record3, effects, frames);
@@ -102626,6 +102665,7 @@ function inProcessRenderer(decorate = (renderer) => renderer) {
                 kind: "event",
                 ...readingsAt(clock),
                 event: { kind },
+                released: [],
                 handed: []
               });
               if (output.diagnostics !== void 0) wrote(output.diagnostics);
@@ -104581,8 +104621,12 @@ function sessionFileAtOnce(name, disk, logger) {
     const planned = new Map(pending2);
     let landed = LANDED;
     try {
-      disk.writeNow(planned);
+      const wrote = disk.writeNow(planned);
       landedFrom(pending2, planned);
+      logger(
+        "info",
+        `${name} saved ${savedText(wrote)} sessions=${planned.size}`
+      );
     } catch (e) {
       const error = asError(e);
       logger("warn", `${name} save failed: ${error.message}`);
@@ -107671,11 +107715,11 @@ var SessionContinuity = class {
   // ends, so the earlier session counts only when the process that showed it
   // started when this one did: a process with no record of its start
   // continues nothing.
-  heard(req, fresh2) {
+  heard(req, fresh) {
     const pid2 = req.hints.parentPid;
     const configDir = req.sourceConfigDir;
     if (pid2 === void 0 || configDir === void 0)
-      return fresh2 ? { kind: "none", why: "process-not-reported" } : void 0;
+      return fresh ? { kind: "none", why: "process-not-reported" } : void 0;
     const session = req.hookData.session_id;
     const before = this.shown.get(pid2);
     if (before?.session === session) {
@@ -107685,7 +107729,7 @@ var SessionContinuity = class {
     const start = this.startOf(configDir, pid2);
     putNewest(this.shown, pid2, { session, start });
     evictedPast(this.shown, MAX_PROCESSES);
-    if (!fresh2) return void 0;
+    if (!fresh) return void 0;
     if (before === void 0)
       return { kind: "none", why: "process-showed-none" };
     if (start === null) return { kind: "none", why: "process-has-no-record" };
@@ -109837,9 +109881,9 @@ var DayLedgersDraft = class _DayLedgersDraft {
   ledger(day) {
     const found3 = this.days.get(day);
     if (found3 !== void 0) return found3;
-    const fresh2 = { responses: /* @__PURE__ */ new Map(), unnamed: { ...EMPTY_DAY } };
-    this.days.set(day, fresh2);
-    return fresh2;
+    const fresh = { responses: /* @__PURE__ */ new Map(), unnamed: { ...EMPTY_DAY } };
+    this.days.set(day, fresh);
+    return fresh;
   }
 };
 function dayTotals(sets) {
@@ -112619,7 +112663,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.259.0";
+var PACKAGE_VERSION = "1.260.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -113717,12 +113761,13 @@ var Collector = class {
     { deep: false }
   );
   stopSweep = null;
-  // [LAW:single-enforcer] Each session a renderer was handed that no request
-  // reads (a click on a retired session, a late act's outcome), and whether
-  // anything named it since the last sweep. The sweep retires one idle across
-  // a whole sweep as it does a record, so every session a renderer holds is
-  // let go of by one rule on one timer.
-  unread = /* @__PURE__ */ new Map();
+  // [LAW:single-enforcer] Each session's lifetime: every session a request
+  // reads or a renderer was handed, read or not (a click on a retired
+  // session, a late act's outcome), and whether a request, a click or a
+  // hand-off named it since the last sweep. The sweep retires each one idle
+  // across a whole sweep, so every session a renderer holds is let go of by
+  // one rule on one timer.
+  lifetimes = /* @__PURE__ */ new Map();
   // [LAW:one-source-of-truth] The daemon's facts, derived once for every
   // session, and moved only when what they say moved.
   daemon = computed(() => this.deps.daemon(), {
@@ -113736,7 +113781,7 @@ var Collector = class {
   requested(context, environment2) {
     const request2 = { context, environment: environment2 };
     const sessionId2 = context.hookData.session_id;
-    this.unread.delete(sessionId2);
+    this.named(sessionId2);
     const document = runInAction(() => {
       const held = this.records.get(sessionId2);
       if (held === void 0) {
@@ -113744,7 +113789,6 @@ var Collector = class {
         this.records.set(sessionId2, opened2);
         return opened2.stamped.document;
       }
-      held.active = true;
       const { phase } = held;
       if (phase.kind === "live")
         phase.declared.set(
@@ -113782,17 +113826,13 @@ var Collector = class {
   // next sweep keeps it whatever the click's turn draws in the meantime. A
   // retiring session stays retiring: only a request reopens its reads.
   clicked(session) {
-    const record3 = this.records.get(session);
-    if (record3?.phase.kind === "live") record3.active = true;
-    const unread3 = this.unread.get(session);
-    if (unread3 !== void 0) unread3.active = true;
+    const lifetime = this.lifetimes.get(session);
+    if (lifetime !== void 0) lifetime.active = true;
   }
-  // A session handed to a renderer, whatever handed it. One the collector
-  // reads is retired with its record; any other is retired by the sweep once
-  // nothing named it across a whole sweep.
+  // A session handed to a renderer, whatever handed it: it lives until a
+  // sweep finds it idle, read or not.
   handed(session) {
-    if (this.records.get(session)?.phase.kind === "live") return;
-    this.unread.set(session, { active: true });
+    this.named(session);
     this.armSweep();
   }
   // [LAW:one-source-of-truth] The aggregate of the renderers' subscriptions:
@@ -113871,19 +113911,16 @@ var Collector = class {
     );
   }
   // One sweep. Public so a test can run it at an instant it chose.
+  // A read session also waits out every turn still drawing it; one nothing
+  // reads is retired as it is.
   sweep() {
-    for (const record3 of this.records.values()) {
-      if (record3.phase.kind !== "live") continue;
-      if (record3.active) record3.active = false;
-      else if (record3.turns === 0 && !this.deps.watched(record3.session))
-        this.retire(record3, record3.phase);
-    }
-    for (const [session, unread3] of [...this.unread]) {
-      if (unread3.active) unread3.active = false;
+    for (const [session, lifetime] of [...this.lifetimes]) {
+      if (lifetime.active) lifetime.active = false;
       else if (!this.deps.watched(session)) {
-        this.unread.delete(session);
-        this.retired(session, () => {
+        const record3 = this.records.get(session);
+        if (record3?.phase.kind !== "live") this.retired(session, () => {
         });
+        else if (record3.turns === 0) this.retire(record3, record3.phase);
       }
     }
   }
@@ -113900,7 +113937,7 @@ var Collector = class {
     for (const { phase } of this.records.values())
       if (phase.kind === "live") release2(phase);
     runInAction(() => this.records.clear());
-    this.unread.clear();
+    this.lifetimes.clear();
   }
   open(session, request2) {
     const subscriptions = {
@@ -113935,7 +113972,6 @@ var Collector = class {
         session,
         stamped,
         subscriptions,
-        active: true,
         turns: 0,
         phase: this.watch(session, stamped, reader)
       },
@@ -113943,7 +113979,6 @@ var Collector = class {
         session: false,
         stamped: false,
         subscriptions: observableRef,
-        active: false,
         turns: false,
         phase: observableRef
       }
@@ -114117,16 +114152,20 @@ var Collector = class {
   // [LAW:single-enforcer] Every retire the sweep makes: said, handed to every
   // renderer that holds the session, and `ended` however that went.
   retired(session, ended) {
+    this.lifetimes.delete(session);
     this.deps.log("info", `session retired sid=${JSON.stringify(session)}`);
     this.deps.clock.detach(`session retire ${session}`, async () => {
       try {
         await this.deps.deliver({ kind: "retire", session });
       } finally {
         ended();
-        if (this.records.size === 0 && this.unread.size === 0)
-          this.disarmSweep();
+        if (this.lifetimes.size === 0) this.disarmSweep();
       }
     });
+  }
+  // A request, a click or a hand-off named the session.
+  named(session) {
+    this.lifetimes.set(session, { active: true });
   }
   armSweep() {
     if (this.stopSweep !== null) return;
@@ -114765,7 +114804,7 @@ var PaneVisibility = class {
       held.ended = true;
       held.view = null;
       held.lostInRow += 1;
-      const fresh2 = !this.losses.has(socket);
+      const fresh = !this.losses.has(socket);
       if (this.losses.get(socket) !== reason)
         this.log(
           "warn",
@@ -114776,7 +114815,7 @@ var PaneVisibility = class {
       held.close = null;
       close?.();
       this.heard.changed(socket, null);
-      if (fresh2) this.heard.moved(socket);
+      if (fresh) this.heard.moved(socket);
       this.retryAfter(
         socket,
         held,
@@ -117187,23 +117226,6 @@ var finalizationFields = (outcome) => outcome.kind === "threw" ? outcome.seconda
   `finalize.${stage}`,
   `${failure2.kind}: ${failure2.detail}`
 ]) : void 0;
-var handedWith = (event, stores) => {
-  switch (event.kind) {
-    case "start":
-      return stores.started(
-        event.sessions.map(({ context }) => context.hookData.session_id)
-      );
-    case "retire":
-    case "session-removed":
-      return [];
-    default: {
-      const session = sessionOfEvent(event);
-      const handed = session === null ? null : stores.handOff(session);
-      return handed === null ? [] : [handed];
-    }
-  }
-};
-var endedBy = (event) => event.kind === "retire" || event.kind === "session-removed" ? event.session : null;
 var heardLine = (diagnostic) => {
   if (diagnostic.level === UNKNOWN_TAG)
     return {
@@ -117348,6 +117370,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       output = await renderer.answer(input);
     } catch (thrown2) {
       recordTaken("session release", release3);
+      for (const { session: handed } of input.handed)
+        recordTaken("undo hand-off", () => collector.stores.released(handed));
       const failure2 = failureOf(thrown2);
       if (input.event.kind === "start") endedStart({ kind: "threw", failure: failure2 });
       return unanswered(failure2, queuedMs);
@@ -117386,7 +117410,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const finalization = finalizationFields(answer3);
     const turn = {
       ...answer3,
-      record: finalization === void 0 ? answer3.record : [...answer3.record, ...finalization],
+      // The renderer's own record leads: a render's line opens with its
+      // session, as every reader of the log finds it.
+      record: [...answer3.record, ...finalization ?? [], ...movedFacts(input)],
       settlePresentation: receipt,
       queuedMs,
       turnMs,
@@ -117811,7 +117837,6 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     return inMailbox(async (queuedMs, holds3) => {
       let restore;
-      let ends = null;
       try {
         let made;
         let starting = at === "first";
@@ -117843,7 +117868,6 @@ function rendererHost(name, clock, renderer, log, collector, world) {
                 };
             } else made = { ...captured2, event };
           } else made = captured2;
-          if (made.kind === "event") ends = endedBy(made.event);
         } catch (thrown2) {
           made = failureOf(thrown2);
         }
@@ -117872,12 +117896,6 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         }
         if (held !== null && --held.count === 0)
           pendingClicks.delete(held.session);
-        const ended = ends;
-        if (ended !== null)
-          recordTaken(
-            "release stored session",
-            () => collector.stores.released(ended)
-          );
       }
     }, at);
   };
@@ -117997,10 +118015,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     wrote: recordDiagnostics
   };
 }
+var movedFacts = ({ released, handed }) => [
+  ...released.length === 0 ? [] : [["released", released.join(",")]],
+  ...handed.length === 0 ? [] : [["handed", handed.map(({ session }) => session).join(",")]]
+];
 var stampedOf = (clock, stores) => (made) => ({
   kind: "event",
   event: made.event,
-  handed: handedWith(made.event, stores),
+  ...stores.moved(holdingMoveOf(made.event)),
   ...readingsAt(clock)
 });
 
@@ -118045,17 +118067,19 @@ var digestOf2 = (text6) => text6 === null ? null : sha256Text(text6);
 var SessionConfigs = class {
   constructor(storage, watchers, changed, log, told) {
     this.storage = storage;
-    this.watchers = watchers;
     this.changed = changed;
     this.log = log;
     this.told = told;
+    this.hear = ({ key, targets }, heard) => {
+      const handle = watchers.acquire(key, targets, heard);
+      return () => handle.release();
+    };
     storage.evicted((session) => {
       this.released(session);
       this.reached(session);
     });
   }
   storage;
-  watchers;
   changed;
   log;
   told;
@@ -118069,10 +118093,9 @@ var SessionConfigs = class {
   // write. Each stands by its own file until that file answers: another
   // session's write landing says nothing of this one's.
   behind = /* @__PURE__ */ new Set();
-  // [LAW:one-type-per-behavior] Closed as every store is: what a turn writes
-  // after the close reaches no file, since a next daemon may have taken the
-  // files up. It is lost with this daemon, and the log says which.
-  closed = false;
+  // How a layer's file is heard, until the daemon's close: what it returns
+  // stops hearing it.
+  hear;
   // [LAW:one-source-of-truth] A session handed to its renderer: the layer as
   // its file stands, heard from here until the session is released, so a
   // setting written there by hand or by another program reaches its bar
@@ -118087,15 +118110,12 @@ var SessionConfigs = class {
       this.failed(session, asError(e));
     }
     this.held.set(session, digestOf2(text6));
-    const spec = this.closed ? null : this.storage.watchOf(session);
-    if (spec !== null && !this.watches.has(session)) {
-      const handle = this.watchers.acquire(
-        spec.key,
-        spec.targets,
-        () => this.reread(session)
+    const spec = this.storage.watchOf(session);
+    if (spec !== null && !this.watches.has(session))
+      this.watches.set(
+        session,
+        this.hear(spec, () => this.reread(session))
       );
-      this.watches.set(session, () => handle.release());
-    }
     return text6;
   }
   // The renderer let go of the session: its file is no longer heard.
@@ -118113,42 +118133,51 @@ var SessionConfigs = class {
   // wrote from: its bar then shows what the file holds and never a setting
   // no file does.
   put({ key, value, was }) {
-    if (this.closed) {
-      this.log(
-        "warn",
-        `${STORE} of ${JSON.stringify(key)}: written after the daemon's close, so it reached no file`
-      );
-      return;
-    }
     const text6 = this.landed(key, was, value);
     this.held.set(key, digestOf2(text6));
     if (text6 !== value) this.changed(key, text6);
   }
   // [LAW:one-source-of-truth] A session that continues another starts from a
-  // copy of its layer's file. Whether there was one to copy.
-  copy(from, to2) {
+  // copy of its layer's file, read from the profile that served the source.
+  // [LAW:no-silent-failure] A file that refuses stands on every bar by its
+  // own name: the source's read, or the target's write.
+  copied(source, from, to2) {
+    let text6;
     try {
-      const text6 = this.storage.read(from);
-      if (text6 === null) return false;
+      text6 = source.storage.read(from);
+      source.reached(from);
+    } catch (e) {
+      source.failed(from, asError(e));
+      return "failed";
+    }
+    if (text6 === null) return "absent";
+    try {
       this.storage.write(to2, text6);
       this.reached(to2);
-      return true;
+      return "copied";
     } catch (e) {
       this.failed(to2, asError(e));
-      return false;
+      return "failed";
     }
   }
-  // Whether the session's layer has a file.
-  holds(session) {
+  // [LAW:parse-dont-validate] The session's layer as its file stands, and a
+  // file that cannot be read stands on every bar.
+  standing(session) {
     try {
-      return this.storage.read(session) !== null;
+      const text6 = this.storage.read(session);
+      this.reached(session);
+      return text6 === null ? "absent" : "present";
     } catch (e) {
       this.failed(session, asError(e));
-      return true;
+      return "unreadable";
     }
   }
+  // [LAW:dataflow-not-control-flow] The daemon's close: what is heard stops,
+  // and a session handed after it is heard by nothing. Whether a write is
+  // taken after the close is the ledger's to say (profile-stores.ts).
   close() {
-    this.closed = true;
+    this.hear = () => () => {
+    };
     for (const session of [...this.watches.keys()]) this.released(session);
   }
   // The layer's text once the write is landed on its file, or the text the
@@ -118255,21 +118284,34 @@ var ProfileStores = class {
   holds(session) {
     return this.holding.has(session);
   }
-  // [LAW:single-enforcer] The session an input names, handed with it when
-  // the renderer does not hold it: read from its files (a write still on its
-  // way first) as the input's slot comes up. Null for a session it holds.
-  handOff(session) {
-    return this.holding.has(session) ? null : this.hand(session);
+  // [LAW:single-enforcer] An input's move, made in the ledger as the input
+  // is stamped in its slot, right before it is sent: what it lets go of, and
+  // each session it hands in, read from its files (a write still on its way
+  // first). The renderer makes the same move from the same two lists.
+  moved(move) {
+    switch (move.kind) {
+      case "restart": {
+        const released = [...this.holding.keys()];
+        for (const session of released) this.released(session);
+        return {
+          released,
+          handed: move.sessions.map((session) => this.hand(session))
+        };
+      }
+      case "ends":
+        this.released(move.session);
+        return { released: [move.session], handed: [] };
+      case "names":
+        return {
+          released: [],
+          handed: move.session === null || this.holding.has(move.session) ? [] : [this.hand(move.session)]
+        };
+    }
   }
-  // [LAW:no-ambient-temporal-coupling] A renderer's start: it holds nothing
-  // yet, so every session it is started with is handed whole, and none it
-  // held before is held any longer.
-  started(sessions) {
-    for (const session of [...this.holding.keys()]) this.released(session);
-    return sessions.map((session) => this.hand(session));
-  }
-  // The renderer let go of the session in the slot of its `retire` or
-  // `session-removed`.
+  // The ledger lets go of a session: by an input that ends it, or because
+  // the input that handed it was never answered. A renderer that took it
+  // anyway is handed it again by the next input naming it, which replaces
+  // what it holds with the same files, so a hand-off undone is never lost.
   released(session) {
     this.holding.delete(session);
     this.configs.released(session);
@@ -118277,39 +118319,43 @@ var ProfileStores = class {
   // [LAW:single-enforcer] A turn's stored writes, in the order it made them,
   // each to its session's file. [LAW:no-silent-failure] A write a file
   // refuses is told by its storage where it lands, and the file stands
-  // behind on every bar until a write lands. A write of a session the
-  // renderer does not hold is not taken, and the log says whose. A write
-  // whose taking throws anyway throws once every write has been taken.
+  // behind on every bar until a write lands. A write this does not take is
+  // said as it is refused, whatever its value and whatever a later write
+  // throws. A write whose taking throws anyway throws once every write has
+  // been taken.
   take(writes2) {
-    const untaken = /* @__PURE__ */ new Map();
     runEach(
       writes2.map((write) => () => {
         const refusal2 = this.refusal(write.key);
         if (refusal2 === null) this.put(write);
-        else if (write.value !== null) untaken.set(write.key, refusal2);
+        else
+          this.hearing.log(
+            refusal2.level,
+            `a ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal2.why}`
+          );
       })
     );
-    for (const [session, { level, why }] of untaken)
-      this.hearing.log(
-        level,
-        `a write of session ${JSON.stringify(session)} was not taken: ${why}`
-      );
   }
   // [LAW:single-enforcer] A session new to the host that continues another
   // starts from a copy of its source's files, made before it is handed, so
-  // its renderer is handed the copy as any session's files. Whether it is new
-  // is one decision over every store: one that holds anything of it is not,
-  // and keeps its own.
-  continued(from, to2) {
-    const target = this.read(to2);
-    if (target.picks.value !== null || target.history.value !== null || this.configs.holds(to2))
+  // its renderer is handed the copy as any session's files. The source's
+  // files are in the profile of the renderer that served it. Whether the
+  // target is new is one decision over every store: one a renderer holds, or
+  // whose files hold anything or cannot be read, is not, and keeps its own.
+  continued(source, from, to2) {
+    const target = [
+      standingOf(this.picks.read(to2)),
+      standingOf(this.history.read(to2)),
+      this.configs.standing(to2)
+    ];
+    if (this.holding.has(to2) || target.some((s) => s !== "absent"))
       return "not-new";
-    const source = this.read(from);
-    const config = this.configs.copy(from, to2);
-    if (source.picks.value !== null) this.picks.put(to2, source.picks.value);
-    if (source.history.value !== null)
-      this.history.put(to2, source.history.value);
-    return source.picks.value !== null || source.history.value !== null || config ? "copied" : "source-not-held";
+    const copies = [
+      this.copied("Session picks", source.picks, this.picks, from, to2),
+      this.copied("Settings history", source.history, this.history, from, to2),
+      this.configs.copied(source.configs, from, to2)
+    ];
+    return copies.includes("copied") ? "copied" : copies.includes("failed") ? "source-unreadable" : "source-not-held";
   }
   // [LAW:no-ambient-temporal-coupling] The daemon's close: what is pending
   // lands, and what is written after it reaches no file, so it never lands
@@ -118327,37 +118373,43 @@ var ProfileStores = class {
   }
   hand(session) {
     this.holding.set(session, "held");
-    const { picks, history } = this.read(session);
+    const picks = this.picks.read(session);
+    const history = this.history.read(session);
     const config = this.configs.handed(session);
-    this.hearing.reported(
-      [
-        { store: "Session picks", file: this.picks.file, read: picks },
-        { store: "Settings history", file: this.history.file, read: history }
-      ].flatMap(
-        ({ store, file, read: read3 }) => read3.dropped.length === 0 ? [] : [
-          {
-            store,
-            file,
-            found: {
-              kind: "read",
-              sessions: read3.value === null ? 0 : 1,
-              dropped: read3.dropped
-            }
-          }
-        ]
-      )
-    );
+    this.said("Session picks", this.picks, picks);
+    this.said("Settings history", this.history, history);
     this.hearing.handed(session);
     return {
       session,
       stored: { picks: picks.value, config, history: history.value }
     };
   }
-  read(session) {
-    return {
-      picks: this.picks.read(session),
-      history: this.history.read(session)
-    };
+  // One store's file of the source, copied to the target's: what it came to.
+  // What the source's read could not use is said by the source's file.
+  copied(store, source, target, from, to2) {
+    const read3 = source.read(from);
+    this.said(store, source, read3);
+    if (read3.value === null)
+      return standingOf(read3) === "absent" ? "absent" : "failed";
+    target.put(to2, read3.value);
+    return "copied";
+  }
+  // [LAW:no-silent-failure] What a read could not use reaches the bar, as a
+  // load's did.
+  said(store, storage, read3) {
+    this.hearing.reported(
+      read3.dropped.length === 0 ? [] : [
+        {
+          store,
+          file: storage.file,
+          found: {
+            kind: "read",
+            sessions: read3.value === null ? 0 : 1,
+            dropped: read3.dropped
+          }
+        }
+      ]
+    );
   }
   // Why a write of the session is not taken, or null for one that is.
   // [LAW:no-silent-failure] A write of a session the renderer was never
@@ -118395,6 +118447,7 @@ var ProfileStores = class {
     }
   }
 };
+var standingOf = (read3) => read3.value !== null ? "present" : read3.dropped.some(({ part }) => part === null) ? "unreadable" : "absent";
 
 // src/daemon/renderer-recording.ts
 init_globals();
@@ -119543,11 +119596,11 @@ var ConfigDiscovery = class {
   follow(renderer, origins) {
     if (this.closed) return;
     const wanted = new Map(origins.map((o) => [originKey(o), o]));
-    const fresh2 = [...wanted].filter(([key]) => !this.followed.has(key));
-    if (fresh2.length > 0) {
+    const fresh = [...wanted].filter(([key]) => !this.followed.has(key));
+    if (fresh.length > 0) {
       const shared = this.batch();
       const observed2 = [];
-      for (const [key, origin] of fresh2) {
+      for (const [key, origin] of fresh) {
         const found3 = this.discovered(origin, shared, null);
         this.followed.set(key, {
           ...found3,
@@ -119570,10 +119623,10 @@ var ConfigDiscovery = class {
       watch2.handle.release();
       released++;
     }
-    if (fresh2.length + released === 0) return;
+    if (fresh.length + released === 0) return;
     this.deps.log(
       "info",
-      `config discovery why=follow followed=${this.followed.size} discovered=${fresh2.length} released=${released}`
+      `config discovery why=follow followed=${this.followed.size} discovered=${fresh.length} released=${released}`
     );
   }
   // [LAW:single-enforcer] The renderer can keep its earlier selection or
@@ -119881,15 +119934,15 @@ function checkoutObservations(files, clock) {
     // [LAW:parse-dont-validate] Repository admission gets fresh proof for its
     // own batch. Its physical observations can warm display, never the reverse.
     discovery: () => {
-      const fresh2 = {
+      const fresh = {
         stat: stat3.fresh(),
         lstat: lstat2.fresh(),
         realpath: realpath2.fresh(),
         text: text6.fresh()
       };
       return {
-        checkout: (dir) => checkoutOf(dir, fresh2),
-        worktree: (dir) => worktreeLink(dir, fresh2)
+        checkout: (dir) => checkoutOf(dir, fresh),
+        worktree: (dir) => worktreeLink(dir, fresh)
       };
     }
   };
@@ -120648,7 +120701,13 @@ function createDaemon(inputs) {
     sourceDigest: bundle.digest,
     sessionBook,
     continuity: new SessionContinuity(inputs.claudeProcessStart),
-    continueSession: (name, from, to2) => (renderers.get(name) ?? primary).stores.continued(from, to2),
+    // [LAW:locality-or-seam] The source's files are in the profile of the
+    // renderer that served it, whichever the new session is routed to.
+    continueSession: (name, from, to2) => (renderers.get(name) ?? primary).stores.continued(
+      (renderers.get(nameOf4(from)) ?? primary).stores,
+      from,
+      to2
+    ),
     stats,
     linkSigner: linkSigner2,
     publishFrame,
@@ -121883,10 +121942,6 @@ var SessionDirs = class {
     if (!this.current(session, holding)) return false;
     fs_default.mkdirSync(this.dirOf(session), { recursive: true, mode: 448 });
     return true;
-  }
-  // Whether the bound counts a directory for the session.
-  holds(session) {
-    return this.made.has(session);
   }
   evicted(listener) {
     this.listeners.push(listener);
