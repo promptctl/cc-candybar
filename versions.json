@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1039",
+      "ref": "refs/pull/1039/merge",
+      "sha": "18744415667341b4b1d750e01a1cf64154bbaec8",
+      "timestamp": "2026-12-07T17:20:36.482Z",
+      "commits": [
+        {
+          "sha": "18744415667341b4b1d750e01a1cf64154bbaec8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:19:28Z",
+          "message": "Merge 2328b18a16307a4559b3f2883ee223bd7129a43f into 8167035a9d09dbf322031a56d71900c05aca9eae\n"
+        },
+        {
+          "sha": "2328b18a16307a4559b3f2883ee223bd7129a43f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T10:19:13-07:00",
+          "message": "test: write the session config layer tests with a setting that still exists\n\nThe session config layer tests that came with main used the retired pane\nswitch as their sample boolean. They now use transitions. The protocol\ncheck's summary names its mirrors from the table it checks, so the attach\nlauncher appears there.\n"
+        },
+        {
+          "sha": "18e480b860f15b29f638803988aa1b9636542e6b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T10:12:04-07:00",
+          "message": "fix: read attachment from the pid the launcher sets inside Claude Code\n\nThe attach launcher spawns Claude Code as its child, so a pid stamped by\nthe preload names the launcher, and no attached session could ever read\nas attached. cc-extra's launcher now sets CC_EXTRA_ATTACHED_PID from\ninside the Claude Code it attaches, before release, to that process's own\npid. The re-vendor also carries cc-candybar's in-place protocol 5 edit\nback into cc-extra, so the vendored copy matches its source again. The\npreload goes back to doing only the exec.\n\nThe marker is read with the Rust client's u32 grammar, which term-extent\nnow shares. The feed's refusal log names the renderer as the config does,\na blank stderr line from the window follower no longer clears its reason,\nand the pid sanitizer sits apart from the path sanitizer's comment.\n"
+        },
+        {
+          "sha": "c0f32bec1dfc50fbc6e93059a25684caac419f7d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T10:01:15-07:00",
+          "message": "fix: read juiced availability from the session's environment, and note every retired setting once\n\nThe attach preload stamps the pid of the Claude Code it starts into that\nprocess's environment. The host reads it from the session's reported\nenvironment and counts the session attached only when the statusline\nclient's parent is that pid. Before, the host inferred attachment from\nthe launcher's subscribes, which stayed true after a plain resume and\nmissed a subscribe that arrived before the session's request.\n\nEvery retired globals key now reports through its own spec into one\nretired list, which the loader turns into warnings. The separate JSON\nwalk is gone, and the older retired keys warn too. The retired `claude`\nrenderer loads as `native`.\n\nAlso: a typed lane-to-renderer map, one phrase per renderer need for both\nthe menu and --help, one renderer glyph, the carousel reading its\ndomain's library, windowIssue as a required string, a named pane choice,\nand member-typed enum facets.\n"
+        },
+        {
+          "sha": "c03e3a046f9b155afb028a984a43839fbb57782d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:32:35-07:00",
+          "message": "feat: choose how the bar is drawn from one renderer option on 🎨 look\n\nA session has one renderer, `globals.renderer`, with four values: native\n(Claude Code polls the bar), juiced (the attach launcher animates the\nstatusline), tmux (a tmux pane under the session) and web (a WebKit window\nover the statusline). 🎨 look lists them in that order under 📺 renderer, each\nnamed and explained, the one in force marked. A choice the session cannot use\nstays listed and says what it needs instead of taking a click: tmux for the\npane, the attach launcher for juiced, tmux and the window helper's reason for\nweb. Window placement shows only while the WebKit window is chosen.\n\nThe three 🧪 switches and ⚙ config's renderer submenu are gone. Each session\ndeclares the one lane its renderer selects, so two displays at once is\nunrepresentable. A subscribe for another lane is refused (still SWITCHED_OFF,\nwhich the vendored launcher retries), naming 🎨 look › 📺 renderer and the\nconfig value. The window no longer hands the statusline off: Claude Code keeps\ndrawing the bar beneath it. The tmux pane's handoff button reads\n[⟲ statusline] and resets the renderer.\n\nWhether a session can choose juiced is a host fact: the attach launcher has\nasked to follow it. The payload carries it as `displays.attached`, beside the\nwindow helper's `displays.windowIssue`.\n\nA config that still sets experimentalStatusline/Pane/Window, or the retired\nrenderer `claude`, loads; each such key is a ⚠ naming the renderer value to\nwrite instead, and the schema marks them deprecated. A stored session pick of\na retired switch or the old renderer submenu is dropped on load.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8167035a9d09dbf322031a56d71900c05aca9eae",
@@ -13,28 +56,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-07T16:52:34Z",
           "message": "chore(release): set `package.json` to 1.256.0\n\n## [1.256.0](https://github.com/promptctl/cc-candybar/compare/v1.255.2...v1.256.0) (2026-12-07)\n\n### Features\n\n* keep each session's state in its own directory, its settings as a config file ([#1037](https://github.com/promptctl/cc-candybar/issues/1037)) ([cf39afd](https://github.com/promptctl/cc-candybar/commit/cf39afdf70e76586105ca288c3603b73ce7acf23))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1039",
-      "ref": "refs/pull/1039/merge",
-      "sha": "fd0d1444ac4405e14daf2f31c79c352e023c940a",
-      "timestamp": "2026-12-07T16:34:32.085Z",
-      "commits": [
-        {
-          "sha": "fd0d1444ac4405e14daf2f31c79c352e023c940a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T09:33:07-07:00",
-          "message": "Merge be6b817eecdd7750e70f284097587b72f773e079 into 185c4e5d3321e25aac04bbca2d60ea857bafa506\n"
-        },
-        {
-          "sha": "be6b817eecdd7750e70f284097587b72f773e079",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T09:32:35-07:00",
-          "message": "feat: choose how the bar is drawn from one renderer option on 🎨 look\n\nA session has one renderer, `globals.renderer`, with four values: native\n(Claude Code polls the bar), juiced (the attach launcher animates the\nstatusline), tmux (a tmux pane under the session) and web (a WebKit window\nover the statusline). 🎨 look lists them in that order under 📺 renderer, each\nnamed and explained, the one in force marked. A choice the session cannot use\nstays listed and says what it needs instead of taking a click: tmux for the\npane, the attach launcher for juiced, tmux and the window helper's reason for\nweb. Window placement shows only while the WebKit window is chosen.\n\nThe three 🧪 switches and ⚙ config's renderer submenu are gone. Each session\ndeclares the one lane its renderer selects, so two displays at once is\nunrepresentable. A subscribe for another lane is refused (still SWITCHED_OFF,\nwhich the vendored launcher retries), naming 🎨 look › 📺 renderer and the\nconfig value. The window no longer hands the statusline off: Claude Code keeps\ndrawing the bar beneath it. The tmux pane's handoff button reads\n[⟲ statusline] and resets the renderer.\n\nWhether a session can choose juiced is a host fact: the attach launcher has\nasked to follow it. The payload carries it as `displays.attached`, beside the\nwindow helper's `displays.windowIssue`.\n\nA config that still sets experimentalStatusline/Pane/Window, or the retired\nrenderer `claude`, loads; each such key is a ⚠ naming the renderer value to\nwrite instead, and the schema marks them deprecated. A stored session pick of\na retired switch or the old renderer submenu is dropped on load.\n"
         }
       ]
     },
