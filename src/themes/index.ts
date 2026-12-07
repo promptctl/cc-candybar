@@ -17,7 +17,6 @@ export {
   EFFECT_FLOOR,
   LOOP_NAMES,
   effectLoops,
-  toggleEffect,
   ANIMATION_SPEEDS,
   ANIMATION_SPEED_NAMES,
   type AnimationSpeedName,

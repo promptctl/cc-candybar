@@ -21,7 +21,8 @@ import { parseSettingSpelling, settingsOf, type ValidatedConfig } from "../../sr
 import { SessionEffects } from "../../src/render/effect";
 import type { RenderedLine } from "../../src/dsl/node-registry";
 import { menuStateKey } from "../../src/config/menu-keys";
-import { decideEffectName, toggleEffect, type EffectName } from "../../src/themes";
+import { decideEffectName, type EffectName } from "../../src/themes";
+import { EFFECT_DOMAIN } from "../../src/themes/policy";
 import type { Instant } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -207,7 +208,7 @@ describe("a placement's effect setting", () => {
   });
 
   test("a placement retains a surviving loop and rejoins both global loops when set to bar", () => {
-    const global = toggleEffect("shimmer", "wheel");
+    const global = EFFECT_DOMAIN.global.toggle("shimmer", "wheel");
     const followed = renderer(PLAIN);
     const own = renderer(row('{ seg: "middle", settings: { effect: "wheel+shimmer" } }'));
     const wheel = renderer(row('{ seg: "middle", settings: { effect: "wheel" } }'));
@@ -237,7 +238,7 @@ describe("a placement's effect setting", () => {
   });
 
   test("turning off an inherited wheel preserves the placement's running shimmer", () => {
-    const global = toggleEffect("wheel", "shimmer");
+    const global = EFFECT_DOMAIN.global.toggle("wheel", "shimmer");
     const bar = renderer(PLAIN);
     const detached = renderer(row('{ seg: "middle", settings: { effect: "shimmer" } }'));
     const newcomer = renderer(row('{ seg: "middle", id: "new", settings: { effect: "shimmer" } }'));

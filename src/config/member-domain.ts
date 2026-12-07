@@ -1,7 +1,7 @@
 import { clickValue } from "../click/wire-value.js";
 
 // [LAW:types-are-the-program] An ordered selection of distinct members, stored
-// in a string-valued setting. Only the domain's parser can mint a compound.
+// in a string-valued setting. Only the domain mints a compound.
 type Compound<M extends string> = string & { readonly __members: M };
 export type MemberSelection<M extends string, E extends string> =
   | E
@@ -21,12 +21,15 @@ export interface MemberDomain<
     { readonly enum: readonly string[] },
     { readonly pattern: string },
   ];
+  // The setting's value: inheritance where the domain has it, or a selection.
   parse(raw: string): MemberSelection<M, E> | I | null;
+  // [LAW:types-are-the-program] A selection of the domain's own, never its
+  // inheritance: what a draw lists and a toggle edits.
+  parseSelection(raw: string): MemberSelection<M, E> | null;
   isMember(name: string): name is M;
-  membersOf(selection: MemberSelection<M, E> | I): readonly M[];
-  // Toggle an explicit selection: a member switched on goes last, and one
-  // switched off leaves the rest in their order. A caller resolves inheritance
-  // before toggling, so the first local edit retains the inherited members.
+  membersOf(selection: MemberSelection<M, E>): readonly M[];
+  // A member switched on goes last, and one switched off leaves the rest in
+  // their order.
   toggle(selection: MemberSelection<M, E>, member: M): MemberSelection<M, E>;
 }
 
@@ -66,10 +69,14 @@ export function memberDomain<
   );
   const known: ReadonlySet<string> = new Set(members);
   const isMember = (name: string): name is M => known.has(name);
-  const membersOf = (selection: MemberSelection<M, E> | I): readonly M[] =>
-    selection === empty || selection === inherit?.value
-      ? []
-      : (selection.split("+") as M[]);
+  const membersOf = (selection: MemberSelection<M, E>): readonly M[] =>
+    selection === empty ? [] : (selection.split("+") as M[]);
+  // [LAW:parse-dont-validate] A selection is spelled as written, so proving
+  // it is the whole parse: the brand records the proof.
+  const parseSelection = (raw: string): MemberSelection<M, E> | null =>
+    raw === empty || isMember(raw) || compound.test(raw)
+      ? (raw as MemberSelection<M, E>)
+      : null;
   const choices = `${JSON.stringify(empty)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
   return {
     members,
@@ -79,15 +86,9 @@ export function memberDomain<
       ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}`
       : choices,
     schema: [{ enum: singletons }, { pattern: compound.source }],
-    // [LAW:parse-dont-validate] A selection is spelled as written, so proving
-    // it is the whole parse: the brand records the proof.
     parse: (raw) =>
-      (inherit && raw === inherit.value) ||
-      raw === empty ||
-      isMember(raw) ||
-      compound.test(raw)
-        ? (raw as MemberSelection<M, E> | I)
-        : null,
+      inherit && raw === inherit.value ? inherit.value : parseSelection(raw),
+    parseSelection,
     isMember,
     // [LAW:parse-dont-validate] The parser has already proved this selection.
     // Draws can read the members without validating again.

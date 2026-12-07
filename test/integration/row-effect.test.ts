@@ -34,10 +34,10 @@ import { segmentRow, type RenderedLine } from "../../src/dsl/node-registry";
 import {
   decideEffectName,
   LOOP_NAMES,
-  toggleEffect,
   type ColorCompatibility,
   type EffectName,
 } from "../../src/themes";
+import { EFFECT_DOMAIN } from "../../src/themes/policy";
 import type { Instant } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -269,7 +269,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
   test("a wheel and shimmer row holds still under reduced motion", () => {
     const effects = new SessionEffects<RenderedLine>("s");
     const motion = effects.motion(
-      toggleEffect("wheel", "shimmer"), effects.clockAt(at(0), 1), STILL_FRAME,
+      EFFECT_DOMAIN.global.toggle("wheel", "shimmer"), effects.clockAt(at(0), 1), STILL_FRAME,
     );
     const moving = motion.row(segmentRow("row", 0), "bar", []);
     if (moving.kind !== "moving") throw new Error("the selected loops were dropped");
@@ -624,7 +624,7 @@ describe("the wheel paces each segment by where it sits", () => {
     const layered = session();
     const firstOnly = session();
     const secondOnly = session();
-    const both = toggleEffect(first, second);
+    const both = EFFECT_DOMAIN.global.toggle(first, second);
     try {
       render(first, at(0), layered);
       render(first, at(0), firstOnly);
@@ -671,7 +671,7 @@ describe("the wheel paces each segment by where it sits", () => {
       const picked = (first: LoopName, then: LoopName) => {
         const effects = new SessionEffects<RenderedLine>("s");
         render(first, at(0), effects);
-        const both = toggleEffect(first, then);
+        const both = EFFECT_DOMAIN.global.toggle(first, then);
         render(both, at(0), effects);
         return { both, effects };
       };

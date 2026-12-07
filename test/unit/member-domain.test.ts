@@ -19,6 +19,9 @@ test("editor suggestions include all singletons and inherit only where declared"
   expect(local.schema[0].enum).toEqual(["follow", "off", ...choices.members]);
   expect(global.parse("follow")).toBeNull();
   expect(local.parse("follow")).toBe("follow");
+  // Inheritance is the setting's, never a selection a draw lists or a toggle edits.
+  expect(local.parseSelection("follow")).toBeNull();
+  expect(local.parseSelection("off")).toBe("off");
 });
 
 test("schema and parser agree on distinct members, even when names contain regex metacharacters", () => {

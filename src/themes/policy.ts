@@ -513,13 +513,6 @@ export const EFFECT_DOMAIN = {
 export type EffectName = MemberSelection<LoopName, typeof EFFECT_FLOOR>;
 export const effectLoops = EFFECT_DOMAIN.global.membersOf;
 
-export function toggleEffect(
-  selection: EffectName,
-  member: LoopName,
-): EffectName {
-  return EFFECT_DOMAIN.global.toggle(selection, member);
-}
-
 // [LAW:one-source-of-truth] How fast the bar's animations run
 // (brandon-menus-sjhy.nt2), by name: the keys are the `globals.animationSpeed`
 // domain the loader, the settings control and the session gate admit, and each
