@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "53e65c5a9252cd9cd26ee369c99efd8130ff94d8",
-      "timestamp": "2026-12-07T21:59:19.199Z",
+      "sha": "434935951a4e2318a1c3f866831d295801782462",
+      "timestamp": "2026-12-07T22:03:22.826Z",
       "commits": [
         {
-          "sha": "53e65c5a9252cd9cd26ee369c99efd8130ff94d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:57:55-07:00",
-          "message": "feat: bar animations paint in the order they were picked (#1045)\n\n* feat: bar animations paint in the order they were picked\n\nA selection of loops is kept in the order it was written or clicked,\nand the loops paint in that order, each over the last. Switching a loop\non puts it last; switching one off leaves the others in their order and\ntheir phase. Every pair of loops draws a visibly different bar in the\nother order, so the order a person picks is now what they see.\n\nBefore this, a selection was sorted into catalogue order with wheel\nforced first, so the picked order was lost and one loop was placed by\nits name. The catalogue order now orders only the menu's listing, and a\nloop added to the catalogue needs no change here.\n\nTests: the domain keeps written order, appends on enable and removes in\nplace; the row draws wheel+shimmer and shimmer+wheel differently and\nthe same whether picked one at a time or written at once; Save, Undo\nand the effect menu keep the order clicked; the closing flash lights\nand darkens at its host instants over running loops at 1x and 20x.\n\n* fix: the effect menu numbers each picked loop by the order it paints in\n\nA selection now paints in its written order, so the menu shows each checked\nloop's place in that order (☑ 1 shimmer … ☑ 2 wheel). The member domain's\ndescription says the order written applies and lists the loops apart from it.\nA selection parses to itself once proved, and the toggle takes a parsed\nselection and member: the click handler proves the raw click values once.\nEvery pair of catalogue loops is shown to paint differently in the other order.\n\n* refactor: a member selection parses apart from its inheritance, so no caller re-checks for it\n\nparseSelection admits only a selection of the domain's own; membersOf and toggle take only that. The click handler and the effect menu lose their inherit re-checks, the draw and click share one membership predicate, the menu has one checkbox spelling, and the test-only toggleEffect wrapper is gone.\n\n* docs: say the loop catalogue's keys are cast back to LoopName, and where the checkbox spelling is one\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "434935951a4e2318a1c3f866831d295801782462",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-07T22:02:08Z",
+          "message": "chore(release): set `package.json` to 1.261.0\n\n## [1.261.0](https://github.com/promptctl/cc-candybar/compare/v1.260.0...v1.261.0) (2026-12-07)\n\n### Features\n\n* bar animations paint in the order they were picked ([#1045](https://github.com/promptctl/cc-candybar/issues/1045)) ([53e65c5](https://github.com/promptctl/cc-candybar/commit/53e65c5a9252cd9cd26ee369c99efd8130ff94d8))\n"
         }
       ]
     },
