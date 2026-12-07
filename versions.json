@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1037",
+      "ref": "refs/pull/1037/merge",
+      "sha": "0d6130c4bcbcbe2d4c4b7ba82a7b14bae4856381",
+      "timestamp": "2026-12-07T13:38:38.602Z",
+      "commits": [
+        {
+          "sha": "0d6130c4bcbcbe2d4c4b7ba82a7b14bae4856381",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:37:36-07:00",
+          "message": "Merge 88847aee2228aba0b1c7e4e3ed62484a859c5161 into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
+        },
+        {
+          "sha": "88847aee2228aba0b1c7e4e3ed62484a859c5161",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:36:10-07:00",
+          "message": "feat: keep each session's state in its own directory, its settings as a config file\n\nEverything the host keeps of a session is now a file in\nsessions/<session id>/ under the state directory: its context, its picks,\nits settings history, and config.json5, the settings that session picks.\n\nThe settings file is the session's config layer. It holds `globals` only,\nis polled like every config file, and is the one store of a session's\nsettings: a setting written there by hand reaches that session's bar within\nthe poll's period, a setting picked on the bar is spliced into the file as\nit stands, and what the file holds that is not read is a warning on that\nsession's bar naming the file.\n\nA session new to the host starts from a copy of the session its Claude Code\nprocess was showing, tied by the process's own record of its start, so\nsettings cross `/clear` and a reused process id hands on nothing.\n\nAt most 256 session directories are kept; the one idle longest is removed\nwhole. The former single files are read once and set aside when their\nsessions have files of their own.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ce049f44ca2e9dba9fff178e968a54058b1a45a9",
