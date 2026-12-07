@@ -9,7 +9,8 @@
     ".": "./dist/index.mjs"
   },
   "bin": {
-    "cc-candybar": "./bin/cc-candybar"
+    "cc-candybar": "./bin/cc-candybar",
+    "cndy": "./bin/cc-candybar"
   },
   "scripts": {
     "build": "tsdown",
