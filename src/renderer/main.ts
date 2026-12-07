@@ -700,6 +700,11 @@ export function mainRendererOf(inputs: RendererBoot): RendererConstruction {
 }
 
 function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
+  // [LAW:carrying-cost] A closure made here captures what it names for the
+  // renderer's life, and one closure naming the boot would keep every
+  // session's stored state as the host handed it in, beside the stores built
+  // from it. So the boot is read here, and closures name only what they read.
+  const { memoryLimitBytes } = inputs;
   // Configs compiled by this renderer determine which action values it accepts.
   const gates = createGates();
   // [LAW:effects-at-boundaries] The renderer's one face of time: the readings
@@ -757,7 +762,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
       }),
     },
     {
-      budgetBytes: () => renderCacheBudget(inputs.memoryLimitBytes),
+      budgetBytes: () => renderCacheBudget(memoryLimitBytes),
       observers: {
         // [LAW:no-silent-failure] Every config (re)load's outcome lands in
         // daemon.log with its cause — the operator's only record of why a load
