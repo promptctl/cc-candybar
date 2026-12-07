@@ -61,41 +61,15 @@ describe("a load", () => {
     );
   });
 
-  test("a file that does not read is set aside beside itself, and the store starts empty and saves", () => {
-    const { held, saves, asides } = holder({
-      kind: "failed",
-      reason: "is not JSON",
-    });
+  // [LAW:no-silent-failure] Nothing is ever written over files the load
+  // could not see: a root that could not be listed is never saved to.
+  test("files that could not be listed are never saved to, and say so", async () => {
+    const reason = "/state/sessions could not be listed: EACCES: permission denied, scandir";
+    const { held, saves, flushes } = holder({ kind: "refused", reason });
     const { report } = held.load();
-    expect(asides).toEqual([{ from: FILE, to: `${FILE}.unread-0` }]);
-    expect(report.found).toEqual({
-      kind: "set-aside",
-      reason: "is not JSON",
-      to: `${FILE}.unread-0`,
-    });
+    expect(report.found).toEqual({ kind: "refused", reason });
     expect(reportText(report)).toBe(
-      `The store could not be read: is not JSON — it is kept as ${FILE}.unread-0, and the store started again from empty`,
-    );
-    expect([...held.entries()]).toEqual([]);
-    held.take([{ kind: "put", key: S1, value: "a" }]);
-    expect([...saves.at(-1)!]).toEqual([[S1, "a"]]);
-  });
-
-  // [LAW:no-silent-failure] Nothing is ever written over bytes that did not
-  // read: a file that cannot be set aside is never saved to.
-  test("a file that can be neither read nor set aside is never saved to, and says so", async () => {
-    const { held, saves, flushes } = holder(
-      { kind: "failed", reason: "EIO: i/o error, read" },
-      { refuseAside: new Error("EROFS: read-only file system, rename") },
-    );
-    const { report } = held.load();
-    expect(report.found).toEqual({
-      kind: "refused",
-      reason: "EIO: i/o error, read",
-      error: "EROFS: read-only file system, rename",
-    });
-    expect(reportText(report)).toBe(
-      `The store could not be read: EIO: i/o error, read — it stays where it is, since setting it aside failed (EROFS: read-only file system, rename), and nothing is saved to it until the daemon starts again`,
+      `The store could not be read: ${reason} — nothing is saved to it until the daemon starts again`,
     );
     held.take([{ kind: "put", key: S1, value: "a" }]);
     await held.close();

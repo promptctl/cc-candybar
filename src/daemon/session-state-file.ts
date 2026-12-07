@@ -2,20 +2,18 @@ import { quietLogger, type DaemonLogger } from "../utils/logger";
 import { asError } from "../utils/atomic-write";
 import type { SessionId } from "./foundations/session-id";
 import { elapsedMs, type Timekeeper } from "../time";
-import { ok, type Asked } from "../utils/outcome";
+import type { Asked } from "../utils/outcome";
 import {
   parseSessionPicks,
   withoutRetiredKeys,
   type SessionPicks,
 } from "../renderer-interface/stored-state";
-import type { StateObservation } from "./state-file";
-import type { FileRetirement } from "./file-rewrites";
 import type { Planned, SessionDisk, Wrote } from "./session-dirs";
 import { SESSION_FILES } from "./foundations/session-files";
 import {
   LANDED,
   Landings,
-  type Dropped,
+  type Found,
   type Kept,
   type Landed,
 } from "./foundations/stored-file";
@@ -33,17 +31,36 @@ export interface SessionFileKind<V> {
   readonly parse: (value: unknown) => Asked<Kept<V>>;
 }
 
-// What a per-session file's load holds: its sessions, and what
-// it dropped of what the file held.
-export interface Loaded<V> {
-  readonly sessions: ReadonlyMap<SessionId, V>;
-  readonly dropped: readonly Dropped[];
+// [LAW:single-enforcer] One session's file of a store, from its text: the
+// value it keeps and the parts this build dropped of it, or why the whole
+// file was refused.
+export function sessionValueOf<V>(
+  kind: SessionFileKind<V>,
+  text: string,
+): Asked<Kept<V>> {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch (e) {
+    return {
+      kind: "failed",
+      reason: `${kind.file} is not JSON: ${asError(e).message}`,
+    };
+  }
+  const entry = kind.parse(doc);
+  return entry.kind === "failed"
+    ? { kind: "failed", reason: `its value ${entry.reason}` }
+    : entry;
 }
 
-export const nothingLoaded = <V>(): Loaded<V> => ({
-  sessions: new Map(),
-  dropped: [],
-});
+// [LAW:types-are-the-program] What a per-session file's load holds: its
+// sessions, and what the load found. A per-session store is never set aside
+// whole: a session's file that did not read is that session's alone, and a
+// root that could not be listed is every session's files, refused.
+export interface Loaded<V> {
+  readonly sessions: ReadonlyMap<SessionId, V>;
+  readonly found: Extract<Found, { kind: "absent" | "read" | "refused" }>;
+}
 
 // [LAW:locality-or-seam] Where one per-session file's sessions are kept: its
 // file, or nowhere. Its holder (src/daemon/held-file.ts) decides what a read
@@ -51,11 +68,8 @@ export const nothingLoaded = <V>(): Loaded<V> => ({
 export interface SessionFileStorage<V> {
   // Where it is kept, as the bar names it.
   readonly file: string;
-  // The file's read, by the rule every state file keeps (state-file.ts).
-  observe(): StateObservation<Loaded<V>>;
-  // Sets aside the file a read named as unread (`setAside` in
-  // file-rewrites.ts), and says where it went.
-  setAside(file: string): FileRetirement;
+  // Every session's file, read.
+  observe(): Loaded<V>;
   // Hears each session the storage's own bound removed, so its holder stops
   // holding what the disk no longer does.
   evicted(listener: (session: SessionId) => void): void;
@@ -77,10 +91,7 @@ export interface SessionFileStorage<V> {
 // path.
 export const ephemeralSessionFile = <V>(): SessionFileStorage<V> => ({
   file: "(kept nowhere)",
-  observe: () => ({ result: ok(nothingLoaded<V>()), paths: [], source: null }),
-  setAside: () => {
-    throw new Error("a file kept nowhere always reads");
-  },
+  observe: () => ({ sessions: new Map(), found: { kind: "absent" } }),
   evicted: () => {},
   save: () => {},
   landed: () => {},
@@ -131,12 +142,8 @@ export class SessionFile<V> implements SessionFileStorage<V> {
     this.file = disk.file;
   }
 
-  observe(): StateObservation<Loaded<V>> {
+  observe(): Loaded<V> {
     return this.disk.observe();
-  }
-
-  setAside(file: string): FileRetirement {
-    return this.disk.setAside(file);
   }
 
   evicted(listener: (session: SessionId) => void): void {
@@ -274,7 +281,6 @@ export function sessionFileAtOnce<V>(
   return {
     file: disk.file,
     observe: () => disk.observe(),
-    setAside: (file) => disk.setAside(file),
     evicted: (listener) => disk.evicted(listener),
     save: (state) => {
       pending = disk.plan(new Map(state));

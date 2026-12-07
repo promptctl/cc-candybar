@@ -31,6 +31,8 @@ import {
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually } from "../helpers/test-end";
 import { sessionsDir } from "../../src/daemon/paths";
+import { SessionDirs } from "../../src/daemon/session-dirs";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
 import { hostOf } from "../../scripts/lib/host";
 
@@ -80,10 +82,11 @@ async function withDaemon(
   );
   fs.mkdirSync(path.dirname(userFile), { recursive: true });
   fs.writeFileSync(userFile, JSON.stringify(configWith(false)));
+  const dirs = new SessionDirs(sessionsDir(hostOf(env)), { now: Date.now });
   for (const [sid, picks] of Object.entries(seeded)) {
-    const file = path.join(sessionsDir(hostOf(env)), sid, SESSION_FILES.state);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(picks));
+    const id = sessionIdOf(sid);
+    fs.mkdirSync(dirs.dirOf(id), { recursive: true });
+    fs.writeFileSync(dirs.fileOf(id, SESSION_FILES.state), JSON.stringify(picks));
   }
   const project = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "ccb-stale-project-")),

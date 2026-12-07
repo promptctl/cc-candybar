@@ -5,17 +5,8 @@
 // and the storage differ, so each is an instance of this.
 
 import type { SessionId } from "./foundations/session-id.js";
-import { writeBase } from "./state-file.js";
-import {
-  nothingLoaded,
-  type SessionFileStorage,
-} from "./session-state-file.js";
-import { asError } from "../utils/atomic-write.js";
-import type {
-  Found,
-  StoreReport,
-  StoreStanding,
-} from "./foundations/stored-file.js";
+import type { SessionFileStorage } from "./session-state-file.js";
+import type { StoreReport, StoreStanding } from "./foundations/stored-file.js";
 
 // What a failed write came to, as the same thing every time its cause is: a
 // system error's code, or the message of an error that has none.
@@ -32,8 +23,8 @@ export interface HeldChange<V> {
 
 // [LAW:no-ambient-temporal-coupling] Saved to only while open. Before the
 // load a save would land over a file nobody has read; after the close, over
-// the file a next daemon has taken up; and a file that did not read and
-// could not be set aside is never saved over at all. What is taken outside
+// the file a next daemon has taken up; and files that could not be listed
+// are never saved over at all. What is taken outside
 // the open phase stays in memory, and nothing reads it before the load.
 type Phase = "unread" | "open" | "refused" | "closed";
 
@@ -85,41 +76,15 @@ export class HeldFile<V> {
     });
   }
 
-  // [LAW:single-enforcer] Read once. A file that did not read is set aside by
-  // the rule every state file keeps, before anything is written. What was
-  // taken before the load is newer than anything the file holds, so it is
-  // taken over the file's sessions, and saved, so a save made before the load
-  // never lands without them. Returns what the store found.
+  // [LAW:single-enforcer] Read once. What was taken before the load is newer
+  // than anything the file holds, so it is taken over the file's sessions,
+  // and saved, so a save made before the load never lands without them.
+  // Returns what the store found.
   load(): { readonly report: StoreReport } {
     if (this.phase !== "unread")
       throw new Error(`${this.store} is loaded twice`);
-    const observed = this.storage.observe();
-    const { current, setAside } = writeBase(observed, nothingLoaded<V>());
-    let found: Found;
-    if (setAside !== null)
-      try {
-        found = {
-          kind: "set-aside",
-          reason: setAside.reason,
-          to: this.storage.setAside(setAside.file).to,
-        };
-      } catch (e) {
-        found = {
-          kind: "refused",
-          reason: setAside.reason,
-          error: asError(e).message,
-        };
-      }
-    else
-      found =
-        observed.source === null
-          ? { kind: "absent" }
-          : {
-              kind: "read",
-              sessions: current.sessions.size,
-              dropped: current.dropped,
-            };
-    this.held = new Map(current.sessions);
+    const { sessions, found } = this.storage.observe();
+    this.held = new Map(sessions);
     this.phase = found.kind === "refused" ? "refused" : "open";
     const early = this.early;
     this.early = [];

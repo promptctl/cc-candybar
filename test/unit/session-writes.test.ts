@@ -63,14 +63,7 @@ const setup = () => {
   // first error is the write's.
   const dirs: SessionDisk<SessionPicks> = {
     file: `*/${SESSION_STATE_FILE.file}`,
-    observe: () => ({
-      result: { kind: "ok", value: { sessions: new Map(), dropped: [] } },
-      paths: [],
-      source: null,
-    }),
-    setAside: () => {
-      throw new Error("nothing here is read");
-    },
+    observe: () => ({ sessions: new Map(), found: { kind: "absent" } }),
     evicted: () => {},
     plan: (sessions) => ({ sessions, into: new Map() }),
     async write({ sessions }) {

@@ -13,7 +13,6 @@ import { SessionState } from "../../src/renderer/session-state";
 import {
   SESSION_STATE_FILE,
   SessionFile,
-  type Loaded,
   type SessionFileKind,
   type SessionFileStorage,
   type SessionPicks,
@@ -84,12 +83,10 @@ describe("the session state's file", () => {
     return { state, turn, stores, said: reportText(load!) };
   };
   // What the file reads as, as a load finds it.
-  const readOf = (
-    session: SessionFileStorage<SessionPicks>,
-  ): Loaded<SessionPicks> => {
-    const { result } = session.observe();
-    if (result.kind === "failed") throw new Error(result.reason);
-    return result.value;
+  const readOf = (session: SessionFileStorage<SessionPicks>) => {
+    const { sessions, found } = session.observe();
+    if (found.kind === "refused") throw new Error(found.reason);
+    return { sessions, dropped: found.kind === "read" ? found.dropped : [] };
   };
   // The picks' storage over the session directories under `at`, as a profile
   // builds it.

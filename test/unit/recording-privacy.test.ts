@@ -30,7 +30,10 @@ import {
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
-import { SESSION_STATE_FILE } from "../../src/daemon/session-state-file";
+import {
+  SESSION_STATE_FILE,
+  sessionValueOf,
+} from "../../src/daemon/session-state-file";
 import type { RunReading } from "../../src/daemon/readings";
 import {
   recordingBootProblem,
@@ -469,7 +472,11 @@ test("recording can start from picks saved under menu keys since retired, and to
   // Each session's picks as the load of its own file parses them.
   const fromDisk = (sessions: Record<string, unknown>) => {
     const parsed = Object.entries(sessions).map(
-      ([session, value]) => [session, SESSION_STATE_FILE.parse(value)] as const,
+      ([session, value]) =>
+        [
+          session,
+          sessionValueOf(SESSION_STATE_FILE, JSON.stringify(value)),
+        ] as const,
     );
     const boot = {
       ...BOOT,

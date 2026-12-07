@@ -13,13 +13,15 @@ import {
   resolvedTarget,
 } from "../utils/atomic-write.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
-import { ok } from "../utils/outcome.js";
 import type { Timekeeper } from "../time.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 import type { Dropped } from "./foundations/stored-file.js";
-import { setAside, type FileRetirement } from "./file-rewrites.js";
-import type { StateObservation } from "./state-file.js";
-import type { Loaded, SessionFileKind } from "./session-state-file.js";
+import { setAside } from "./file-rewrites.js";
+import {
+  sessionValueOf,
+  type Loaded,
+  type SessionFileKind,
+} from "./session-state-file.js";
 
 // [LAW:carrying-cost] The most session directories a root holds. A session's
 // files are small and nobody returns to one after this many others, so the
@@ -44,8 +46,7 @@ export interface Wrote {
 export interface SessionDisk<V> {
   // Where it is kept, as the bar names it.
   readonly file: string;
-  observe(): StateObservation<Loaded<V>>;
-  setAside(file: string): FileRetirement;
+  observe(): Loaded<V>;
   // Hears each session whose directory the bound removed.
   evicted(listener: (session: SessionId) => void): void;
   // A write decided now, of the sessions as they stand, to be carried out
@@ -326,26 +327,18 @@ class DirFile<V> implements SessionDisk<V> {
     this.listeners.push(listener);
   }
 
-  // [LAW:types-are-the-program] A root that could not be listed is every
-  // session's files, not a file of this store that did not read: it is left
-  // where it is, and the store saves nothing over what it could not see.
-  setAside(file: string): FileRetirement {
-    if (file === this.dirs.root)
-      throw new Error("it holds every session's files, so it is left as it is");
-    return setAside(file);
-  }
-
   // [LAW:single-enforcer] The read of every session's file of this store:
   // each directory name crosses the session-id checkpoint and each value the
   // store's parse, and one either refuses is named and dropped alone.
-  observe(): StateObservation<Loaded<V>> {
-    const { root } = this.dirs;
+  // [LAW:types-are-the-program] A root that could not be listed is every
+  // session's files, not a file of this store that did not read: the load is
+  // refused, and the store saves nothing over what it could not see.
+  observe(): Loaded<V> {
     const listed = this.dirs.list();
     if ("error" in listed)
       return {
-        result: { kind: "failed", reason: listed.error, file: root },
-        paths: [root],
-        source: root,
+        sessions: new Map(),
+        found: { kind: "refused", reason: listed.error },
       };
     const dropped: Dropped[] = [...listed.dropped];
     const sessions = new Map<SessionId, V>();
@@ -365,16 +358,9 @@ class DirFile<V> implements SessionDisk<V> {
         continue;
       }
       if (text === null) continue;
-      let doc: unknown;
-      try {
-        doc = JSON.parse(text);
-      } catch (e) {
-        refuse(`${this.kind.file} is not JSON: ${asError(e).message}`);
-        continue;
-      }
-      const entry = this.kind.parse(doc);
+      const entry = sessionValueOf(this.kind, text);
       if (entry.kind === "failed") {
-        refuse(`its value ${entry.reason}`);
+        refuse(entry.reason);
         continue;
       }
       for (const part of entry.value.dropped)
@@ -382,10 +368,14 @@ class DirFile<V> implements SessionDisk<V> {
       this.known.set(id, text);
       sessions.set(id, entry.value.value);
     }
+    // [LAW:nothing-unseen] A root with any directory in it was read, so what
+    // it dropped is said even when no session's file came through.
+    const empty = listed.sessions.length + listed.dropped.length === 0;
     return {
-      result: ok({ sessions, dropped }),
-      paths: [root],
-      source: listed.sessions.length > 0 ? root : null,
+      sessions,
+      found: empty
+        ? { kind: "absent" }
+        : { kind: "read", sessions: sessions.size, dropped },
     };
   }
 

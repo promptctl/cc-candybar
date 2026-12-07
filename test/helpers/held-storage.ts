@@ -1,5 +1,4 @@
 import type { SessionId } from "../../src/daemon/foundations/session-id";
-import type { FileRetirement } from "../../src/daemon/file-rewrites";
 import type { ConfigHearing } from "../../src/daemon/held-stores";
 import type { SessionFileStorage } from "../../src/daemon/session-state-file";
 import {
@@ -9,7 +8,7 @@ import {
 } from "../../src/daemon/foundations/stored-file";
 
 // What a per-session file in memory reads as: none, its sessions and what
-// the load dropped of them, or a read that failed.
+// the load dropped of them, or files that could not be listed.
 export type HeldRead<V> =
   | { readonly kind: "absent" }
   | {
@@ -17,47 +16,35 @@ export type HeldRead<V> =
       readonly sessions: ReadonlyMap<SessionId, V>;
       readonly dropped?: readonly Dropped[];
     }
-  | { readonly kind: "failed"; readonly reason: string };
+  | { readonly kind: "refused"; readonly reason: string };
 
-// A per-session file in memory: what it reads as, every save, every set-aside,
-// every flush. A set-aside that fails throws `refuseAside`.
+// A per-session file in memory: what it reads as, every save, every flush.
 export function heldStorage<V>(
   read: HeldRead<V> = { kind: "absent" },
   options: {
     readonly file?: string;
-    readonly refuseAside?: Error;
     readonly save?: (snapshot: ReadonlyMap<SessionId, V>) => void;
     readonly flush?: () => Promise<void>;
   } = {},
 ) {
   const file = options.file ?? "/state/store.json";
   const saves: Array<ReadonlyMap<SessionId, V>> = [];
-  const asides: FileRetirement[] = [];
   let flushes = 0;
   const landings = new Landings();
   const evictions: Array<(session: SessionId) => void> = [];
   const storage: SessionFileStorage<V> = {
     file,
-    observe: () => ({
-      result:
-        read.kind === "failed"
-          ? { kind: "failed", reason: read.reason, file }
-          : {
-              kind: "ok",
-              value:
-                read.kind === "ok"
-                  ? { sessions: read.sessions, dropped: read.dropped ?? [] }
-                  : { sessions: new Map(), dropped: [] },
+    observe: () =>
+      read.kind === "ok"
+        ? {
+            sessions: read.sessions,
+            found: {
+              kind: "read",
+              sessions: read.sessions.size,
+              dropped: read.dropped ?? [],
             },
-      paths: [file],
-      source: read.kind === "absent" ? null : file,
-    }),
-    setAside: () => {
-      if (options.refuseAside !== undefined) throw options.refuseAside;
-      const aside = { from: file, to: `${file}.unread-${asides.length}` };
-      asides.push(aside);
-      return aside;
-    },
+          }
+        : { sessions: new Map(), found: read },
     evicted: (listener) => void evictions.push(listener),
     save: (snapshot) => {
       options.save?.(snapshot);
@@ -74,7 +61,7 @@ export function heldStorage<V>(
   // The storage removed a session whole, as its bound does.
   const evict = (session: SessionId): void =>
     evictions.forEach((listener) => listener(session));
-  return { storage, saves, asides, flushes: () => flushes, land, evict };
+  return { storage, saves, flushes: () => flushes, land, evict };
 }
 
 // A profile's config layers heard by nothing: no file is watched, and a text

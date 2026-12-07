@@ -64,9 +64,9 @@ const behind = <V>(disk: SessionDisk<V>, held: ReadonlyMap<SessionId, V>) =>
   disk.write(disk.plan(held));
 // What a store's files read as: its sessions oldest first, and what it dropped.
 const read = <V>(disk: SessionDisk<V>) => {
-  const { result } = disk.observe();
-  if (result.kind !== "ok") throw new Error(`the store did not read`);
-  return result.value;
+  const { sessions, found } = disk.observe();
+  if (found.kind === "refused") throw new Error(found.reason);
+  return { sessions, dropped: found.kind === "read" ? found.dropped : [] };
 };
 
 test("no directory is made until a store has something to write, and only the bound removes one", () => {
@@ -278,22 +278,55 @@ test("a directory the bound could not remove is still the session's, and the log
 });
 
 // [LAW:types-are-the-program] The root is every session's files. A listing
-// that failed is no one file that did not read, so nothing moves it.
-test("a root that could not be listed is never set aside, and the store refuses to save over it", () => {
+// that failed is no one file that did not read, so the load is refused and
+// nothing moves.
+test("a root that could not be listed is refused whole, and nothing in it moves", () => {
   const { dirs } = dirsOf();
   const state = dirs.file(SESSION_STATE_FILE);
   now(state, new Map([[S("s1"), pick("a")]]));
   jest.spyOn(fs, "readdirSync").mockImplementationOnce(() => {
     throw Object.assign(new Error("EMFILE: scandir"), { code: "EMFILE" });
   });
-  const { result } = dirs.file(SESSION_STATE_FILE).observe();
-  if (result.kind !== "failed") throw new Error("the listing read");
-  expect(result.file).toBe(sessions);
-  expect(() => state.setAside(result.file)).toThrow(
-    "it holds every session's files, so it is left as it is",
-  );
+  expect(dirs.file(SESSION_STATE_FILE).observe()).toEqual({
+    sessions: new Map(),
+    found: {
+      kind: "refused",
+      reason: `${sessions} could not be listed: EMFILE: scandir`,
+    },
+  });
   expect(listed()).toEqual(["s1"]);
   expect(fs.readdirSync(root)).toEqual(["sessions"]);
+});
+
+// [LAW:nothing-unseen] A root that holds only directories no session id
+// names was still read: what it dropped is said, and none is a session.
+test("a root whose every directory is refused says what it dropped", () => {
+  const { dirs } = dirsOf();
+  fs.mkdirSync(path.join(sessions, "__proto__"), { recursive: true });
+  expect(dirs.file(SESSION_STATE_FILE).observe()).toEqual({
+    sessions: new Map(),
+    found: {
+      kind: "read",
+      sessions: 0,
+      dropped: [
+        {
+          session: "__proto__",
+          part: null,
+          why: 'session id is "__proto__", which is never a session id',
+        },
+      ],
+    },
+  });
+});
+
+// A root with no directory in it holds nothing, as one not made yet does.
+test("a root with no directory, or none at all, is absent", () => {
+  const { dirs } = dirsOf();
+  const absent = { sessions: new Map(), found: { kind: "absent" } };
+  expect(dirs.file(SESSION_STATE_FILE).observe()).toEqual(absent);
+  fs.mkdirSync(sessions);
+  fs.writeFileSync(path.join(sessions, "stray"), "");
+  expect(dirs.file(SESSION_STATE_FILE).observe()).toEqual(absent);
 });
 
 // [LAW:no-ambient-temporal-coupling] A write waits on the disk, and the bound

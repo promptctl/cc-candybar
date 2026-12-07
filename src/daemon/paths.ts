@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import type { Host } from "../host.js";
 import type { Locations } from "../config/loader/chain-places";
-import { MAIN_RENDERER, type RendererName } from "./foundations/renderer-name";
 
 // XDG Base Directory split:
 //   - daemon runtime (pid, log, heap snapshots, spawn.lock) → $XDG_STATE_HOME/cc-candybar
@@ -284,7 +283,6 @@ export interface DaemonPaths {
   // host's book of each session's durable context (src/daemon/session-book.ts)
   // keep their files for a session in its one directory there.
   readonly sessions: string;
-  // The single files that held every session before the directories did.
   readonly watchProbe: string;
   readonly spawnBackoff: string;
   // The pricing disk cache: the last fetched price table.
@@ -302,24 +300,6 @@ export function daemonPaths(host: Host): DaemonPaths {
     spawnBackoff: spawnBackoffPath(host),
     pricingCache: path.join(cacheDir(host), "usage", "pricing.json"),
   };
-}
-
-// [LAW:one-source-of-truth] A renderer's profile: where its stores are kept,
-// a function of its name alone (docs/design/host-and-renderer.md, ADR-6).
-// Every renderer's files for a session are in that session's one directory,
-// so a session is bounded and removed whole whichever renderers drew it. A
-// pick is the renderer's that wrote it, so each renderer but the main one
-// keeps its picks and history under its own name there. A session's config
-// layer is the session's, and is one file for them all.
-export interface ProfilePaths {
-  // What the profile's own files in a session's directory are named with
-  // before the store's name: nothing for the main renderer.
-  readonly filePrefix: string;
-}
-
-export function profilePaths(name: RendererName): ProfilePaths {
-  // A renderer's name holds no dot, so no name's files are another's.
-  return { filePrefix: name === MAIN_RENDERER ? "" : `${name}.` };
 }
 
 export function locations(host: Host): Locations {

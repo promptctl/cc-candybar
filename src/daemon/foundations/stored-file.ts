@@ -61,8 +61,8 @@ export const kept = <V>(
 ): Asked<Kept<V>> => ({ kind: "ok", value: { value, dropped } });
 
 // [LAW:types-are-the-program] What a store found of its file: none, a file
-// that read (and what of it this build dropped), or one that did not, set
-// aside under `to`, or left where it is because setting it aside failed.
+// that read (and what of it this build dropped), one that did not, set aside
+// under `to`, or files that could not be listed, which nothing is saved over.
 export type Found =
   | { readonly kind: "absent" }
   | {
@@ -71,11 +71,7 @@ export type Found =
       readonly dropped: readonly Dropped[];
     }
   | { readonly kind: "set-aside"; readonly reason: string; readonly to: string }
-  | {
-      readonly kind: "refused";
-      readonly reason: string;
-      readonly error: string;
-    };
+  | { readonly kind: "refused"; readonly reason: string };
 
 // [LAW:one-type-per-behavior] One report for every store that keeps a file:
 // the per-session stores at their load, the repository answers when a write
@@ -88,8 +84,8 @@ export interface StoreReport {
 }
 
 // [LAW:no-silent-failure] A per-session file that is behind what the daemon
-// holds: one that did not read and could not be set aside, which nothing is
-// saved to while this daemon runs, or one whose last write failed. It stands
+// holds: one whose files could not be listed, which nothing is saved to
+// while this daemon runs, or one whose last write failed. It stands
 // on every bar, about its file, until a write lands.
 export interface StoreUnsavedWarning {
   readonly kind: "store-unsaved";
@@ -175,7 +171,7 @@ function unreadReport(
   const where =
     found.kind === "set-aside"
       ? `it is kept as ${found.to}, and the store started again from empty`
-      : `it stays where it is, since setting it aside failed (${found.error}), and nothing is saved to it until the daemon starts again`;
+      : "nothing is saved to it until the daemon starts again";
   return `${store} ${unreadText(found.reason, where)}`;
 }
 
