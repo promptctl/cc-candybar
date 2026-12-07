@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1044",
-      "ref": "refs/pull/1044/merge",
-      "sha": "abcad9588dadcae6f11dd1a08f74a3a5a18d0d19",
-      "timestamp": "2026-12-07T20:52:29.574Z",
-      "commits": [
-        {
-          "sha": "abcad9588dadcae6f11dd1a08f74a3a5a18d0d19",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:50:58Z",
-          "message": "Merge db5580d7c609db6cc3b3384e0fdba5288b1a5526 into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
-        },
-        {
-          "sha": "db5580d7c609db6cc3b3384e0fdba5288b1a5526",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:44:33-07:00",
-          "message": "feat(daemon): a session's stored state lives in its files, and a renderer holds only the sessions it serves\n\nThe host no longer loads every session's picks, config layer and history\ninto a per-renderer map at start, and the boot no longer hands that map\nto every renderer. A session's files are the one authority:\n\n- An input naming a session its renderer does not hold carries the\n  session's stored state (`EventInput.handed`), read in the input's\n  mailbox slot, pending writes first. A start hands every session it\n  opens; a retire or session-removed lets go of it in its slot.\n- The host keeps only which sessions each renderer holds (ProfileStores)\n  and the writes that have not landed. Storages put per session; the\n  whole-map save, DirFile's copy of every file's text and the config\n  layers' text map are gone.\n- A session handed with no request reading it (a click on a retired\n  session, a late act's outcome) is retired by the collector's one sweep.\n  A retire reaches every renderer that holds the session.\n- A /clear continuation copies the source's files on disk before the new\n  session is handed; its result is on the host's `session new` line.\n- The renderer's stores take and release sessions; their constructors no\n  longer default stored state to `{}`. Menu-idle is released with them.\n- The recording's privacy check reads each input's hand-off, the config\n  layer's text included.\n- The bound counts the directories already on disk before its first\n  holding, since no store lists the root as it loads.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1038",
       "ref": "refs/pull/1038/merge",
-      "sha": "1724636673427e17305567a50d36160ad74656ee",
-      "timestamp": "2026-12-07T20:48:53.712Z",
+      "sha": "f8e7c00bb23876810c16f37dd26ee9056e17acaf",
+      "timestamp": "2026-12-07T20:55:01.182Z",
       "commits": [
         {
-          "sha": "1724636673427e17305567a50d36160ad74656ee",
+          "sha": "f8e7c00bb23876810c16f37dd26ee9056e17acaf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:47:42Z",
-          "message": "Merge c5ff766d6f545c6d85c2651a0ab7230fde87ef01 into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
+          "timestamp": "2026-12-07T20:53:47Z",
+          "message": "Merge 4a98669fab45fff3395aeea4b282599df03041b3 into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
+        },
+        {
+          "sha": "4a98669fab45fff3395aeea4b282599df03041b3",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:53:31-07:00",
+          "message": "refactor: schema reads the one file at the package root\n\nThe schema sits at the package root in the published package and in a\nsource checkout alike, so there is nothing to search for. The command reads\nthat one path, derived the way the installer already finds a checkout, and\na missing or unreadable schema reports the path and the reason. The global\ninstall test joins the other dispatch tests on their one runner.\n"
         },
         {
           "sha": "c5ff766d6f545c6d85c2651a0ab7230fde87ef01",
@@ -56,6 +41,28 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T08:53:07-07:00",
           "message": "feat: cndy is a second name for the cc-candybar command and package\n\nThe package installs a cndy command beside cc-candybar, and every release\npublishes the same build a second time as the unscoped package cndy, so\nnpx cndy and npm install -g cndy reach the release without the scope.\n\npublish.mjs runs the checks once before anything goes out and publishes\neach package with --ignore-scripts, so the short name adds no third run of\nthe checks to the release.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1044",
+      "ref": "refs/pull/1044/merge",
+      "sha": "abcad9588dadcae6f11dd1a08f74a3a5a18d0d19",
+      "timestamp": "2026-12-07T20:52:29.574Z",
+      "commits": [
+        {
+          "sha": "abcad9588dadcae6f11dd1a08f74a3a5a18d0d19",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:50:58Z",
+          "message": "Merge db5580d7c609db6cc3b3384e0fdba5288b1a5526 into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
+        },
+        {
+          "sha": "db5580d7c609db6cc3b3384e0fdba5288b1a5526",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:44:33-07:00",
+          "message": "feat(daemon): a session's stored state lives in its files, and a renderer holds only the sessions it serves\n\nThe host no longer loads every session's picks, config layer and history\ninto a per-renderer map at start, and the boot no longer hands that map\nto every renderer. A session's files are the one authority:\n\n- An input naming a session its renderer does not hold carries the\n  session's stored state (`EventInput.handed`), read in the input's\n  mailbox slot, pending writes first. A start hands every session it\n  opens; a retire or session-removed lets go of it in its slot.\n- The host keeps only which sessions each renderer holds (ProfileStores)\n  and the writes that have not landed. Storages put per session; the\n  whole-map save, DirFile's copy of every file's text and the config\n  layers' text map are gone.\n- A session handed with no request reading it (a click on a retired\n  session, a late act's outcome) is retired by the collector's one sweep.\n  A retire reaches every renderer that holds the session.\n- A /clear continuation copies the source's files on disk before the new\n  session is handed; its result is on the host's `session new` line.\n- The renderer's stores take and release sessions; their constructors no\n  longer default stored state to `{}`. Menu-idle is released with them.\n- The recording's privacy check reads each input's hand-off, the config\n  layer's text included.\n- The bound counts the directories already on disk before its first\n  holding, since no store lists the root as it loads.\n"
         }
       ]
     },
