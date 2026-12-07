@@ -1,3 +1,9 @@
+## [1.257.1](https://github.com/promptctl/cc-candybar/compare/v1.257.0...v1.257.1) (2026-12-07)
+
+### Bug Fixes
+
+* **renderer:** a built renderer lets go of its boot ([#1041](https://github.com/promptctl/cc-candybar/issues/1041)) ([146f281](https://github.com/promptctl/cc-candybar/commit/146f28177f98f60ca304b68cc7376e733f07b52e))
+
 ## [1.257.0](https://github.com/promptctl/cc-candybar/compare/v1.256.0...v1.257.0) (2026-12-07)
 
 ### Features
