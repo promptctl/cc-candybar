@@ -603,21 +603,32 @@ export function pickerFuncs(
         );
         const following = domain.inherit?.value === held;
         const worn = following ? parent : held;
-        const selection = domain.parse(worn);
-        if (selection === null || selection === domain.inherit?.value)
+        const selection = domain.parseSelection(worn);
+        if (selection === null)
           throw new Error(
             `memberChecks "${name}": invalid selection "${worn}"`,
           );
         const members = domain.membersOf(selection);
-        const label = (value: string, selected: boolean) =>
-          `${selected ? "☑" : "☐"} ${value}`;
+        // [LAW:one-source-of-truth] One checkbox spelling across this menu: a
+        // box, then what it checks.
+        const label = (value: string, mark: string) => `${mark} ${value}`;
+        const box = (checked: boolean) => (checked ? "☑" : "☐");
+        // [LAW:nothing-unseen] A selection paints in its written order, so each
+        // checked member shows its place in that order: the menu shows the
+        // value it edits, not only which members it holds.
         return {
-          empty: label(domain.empty, held === domain.empty),
-          follow: domain.inherit && label(domain.inherit.value, following),
-          members: domain.members.map((name) => ({
-            name,
-            label: label(name, members.includes(name)),
-          })),
+          empty: label(domain.empty, box(held === domain.empty)),
+          follow: domain.inherit && label(domain.inherit.value, box(following)),
+          members: domain.members.map((name) => {
+            const place = members.indexOf(name);
+            return {
+              name,
+              label: label(
+                name,
+                place < 0 ? box(false) : `${box(true)} ${place + 1}`,
+              ),
+            };
+          }),
         };
       },
       argTypes: ["string", "string", "string"],

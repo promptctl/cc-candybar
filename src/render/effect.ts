@@ -161,8 +161,8 @@ interface LoopStart {
   readonly origin: Scope;
 }
 
-// The canonical selection name keys the unchanged-frame fast path. selected()
-// constructs its ordered starts from that same name when membership changes.
+// The selection's name keys the unchanged-frame fast path. selected()
+// constructs its ordered starts from that same name when the selection changes.
 interface InForce {
   readonly name: EffectName;
   readonly loops: readonly LoopStart[];
@@ -189,7 +189,7 @@ function selected(
 }
 
 // A row owns its composite and the individual layers that have measured its
-// geometry. selected() returns the same InForce for unchanged membership and
+// geometry. selected() returns the same InForce for an unchanged selection and
 // retains each surviving LoopStart object across edits. Those references key
 // the composite and layer caches, respectively.
 interface RowEffect {
@@ -213,8 +213,8 @@ export const animationAt = (clock: FrameClock): AnimationTime =>
   Timeline.at(clock.timeline, clock.wall) as AnimationTime;
 
 // [LAW:one-source-of-truth] Report the same start times used to draw the
-// loops. The phases follow the selection's wheel-first paint order. A still
-// bar or placement has no phases.
+// loops. The phases follow the selection's paint order. A still bar or
+// placement has no phases.
 interface SelectionFrame {
   readonly effect: EffectName;
   readonly loopTimes: readonly number[];
@@ -486,7 +486,7 @@ export class SessionEffects<Line> {
    * The motion of each row of a render drawn at `clock` whose bar wears `name`,
    * given the row's strip items. Each loop newly selected by the bar or a
    * placement starts calm at its own t = 0: pulse at rest, shimmer entering
-   * from off the row, wheel at the theme's own hues. Records every placement
+   * from off the row, wheel not yet turned. Records every placement
    * the render draws, fades in each one the last frame did not, and dissolves
    * out each one the last frame drew and this one does not. All of it comes
    * back as the frame's `memory`, which the turn that drew it keeps.
@@ -684,9 +684,9 @@ export class SessionEffects<Line> {
         layers.set(start, layer);
         return layer;
       };
-      // [LAW:composability] selected() supplies wheel first, followed by the
-      // lighting loops in catalogue order. rich-js enforces their combined
-      // contrast floor wherever these layers paint the same colour.
+      // [LAW:composability] The loops paint in the selection's written order,
+      // each over the last. rich-js enforces their combined contrast floor
+      // wherever these layers paint the same colour.
       const [first, ...others] = selection.loops;
       const base = paint(first);
       const effect =

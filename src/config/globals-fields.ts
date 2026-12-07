@@ -146,7 +146,8 @@ export interface SessionRow<T, D extends boolean = boolean> extends Valued<T> {
   // Whether a theme's default look may carry it (themeDefaults:, ix8).
   readonly themeDefault: D;
 }
-// The loader and the writer share a selection's canonical file spelling.
+// The loader and the writer share one lift: it admits a literal selection
+// exactly as written, or gives the reason it can't.
 interface SelectionSpec extends FieldSpec<string> {
   readonly lift: (raw: string) => FileValue<string>;
 }

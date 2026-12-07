@@ -215,8 +215,12 @@ function idleBar(src: string) {
   return { config, draw, clickWriting, held, logged, ctx };
 }
 
-const menuRows = (frame: Frame): number =>
-  frame.rows.filter((row) => row.kind === "menu").length;
+const menuOf = ({ rows }: Frame): Row[] =>
+  rows.filter((row) => row.kind === "menu");
+const menuRows = (frame: Frame): number => menuOf(frame).length;
+// The backgrounds a row's cells sit on: a lit row has exactly one.
+const grounds = ({ runs }: Row): Set<string> =>
+  new Set(runs.flatMap(({ bg }) => bg ?? []));
 
 const BUNDLED = `{ root: { h: ['directory', 'model'] } }`;
 const IDLE = { idleS: 30, timeoutS: 30 };
@@ -359,16 +363,13 @@ describe("the flash on the bar", () => {
     const bar = calm.rows.filter((row) => row.kind === "bar").length;
     // The risen door's rows stack over the bar's: the bar is the last rows.
     expect(lit.rows.slice(-bar)).toEqual(calm.rows.slice(-bar));
-    const menu = ({ rows }: Frame) => rows.slice(0, -bar);
-    expect(menu(lit)).not.toEqual(menu(calm));
+    expect(menuOf(lit)).not.toEqual(menuOf(calm));
     // Light changes colour, never the words.
     expect(textOf(lit)).toBe(textOf(calm));
     expect(lit.motion).toBe("moves");
     // Lit, a menu row is one colour: every cell on the flash's fill.
-    const grounds = ({ runs }: Row): Set<string> =>
-      new Set(runs.flatMap(({ bg }) => bg ?? []));
-    for (const row of menu(lit)) expect(grounds(row).size).toBe(1);
-    expect(grounds(menu(calm)[0]!).size).toBeGreaterThan(1);
+    for (const row of menuOf(lit)) expect(grounds(row).size).toBe(1);
+    expect(grounds(menuOf(calm)[0]!).size).toBeGreaterThan(1);
   });
 
   test("dark between flashes, and before the flash begins, the bar is as it was", async () => {
@@ -398,6 +399,28 @@ describe("the flash on the bar", () => {
         1112.5,
       ]);
       expect([speed, rt.draw(DARK, SINCE).nextChange]).toEqual([speed, 1114.5]);
+    }
+  });
+
+  // The flash and the bar's loops are separate layers of one row, each on
+  // its own clock: the loops never move the flash's holds, and the flash adds
+  // nothing to the loops while dark.
+  test("over running loops, the flash still lights and darkens at its host instants", async () => {
+    for (const speed of ["1x", "20x"]) {
+      const rt = idleBar(
+        `{ globals: { effect: "shimmer+wheel", animationSpeed: "${speed}" }, root: { h: ['directory', 'model'] } }`,
+      );
+      await rt.clickWriting(SETTINGS_ANCHOR, SETTINGS_OPEN);
+      const calm = rt.draw(LIT);
+      // With no idle period, only the loops can move this frame.
+      expect(calm.motion).toBe("moves");
+      const lit = rt.draw(LIT, SINCE);
+      const bar = calm.rows.filter((row) => row.kind === "bar").length;
+      expect(menuRows(lit)).toBeGreaterThan(0);
+      for (const row of menuOf(lit)) expect([speed, grounds(row).size]).toEqual([speed, 1]);
+      expect(lit.rows.slice(-bar)).toEqual(calm.rows.slice(-bar));
+      expect(rt.draw(DARK, SINCE).rows).toEqual(rt.draw(DARK).rows);
+      expect(rt.draw(BEFORE, SINCE).rows).toEqual(rt.draw(BEFORE).rows);
     }
   });
 

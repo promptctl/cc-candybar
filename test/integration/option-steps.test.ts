@@ -49,13 +49,13 @@ test("authored effect actions mark and step from the composition they wrote", as
   }`);
   try {
     await rt.click(rt.urlOf(rt.draw(), "Both"));
-    expect(rt.sessionState.get(SID, "effect")).toBe("wheel+shimmer");
+    expect(rt.sessionState.get(SID, "effect")).toBe("shimmer+wheel");
     const selected = rt.draw();
     const marked = selected.rows.flatMap(({ runs }) =>
       runs.filter((r) => r.attrs?.includes("bold")).map((r) => r.text.trim()),
     );
     expect(marked).toEqual(
-      expect.arrayContaining(["Both", "Bound", "wheel+shimmer"]),
+      expect.arrayContaining(["Both", "Bound", "shimmer+wheel"]),
     );
     expect(textOf(selected)).toContain("Together");
     await rt.click(rt.urlOf(selected, "Together"));
@@ -69,8 +69,16 @@ test("authored effect actions mark and step from the composition they wrote", as
 
 test.each(["from", "cycle"])("an effect %s cannot list one composition twice", (source) => {
   expect(() => rigOf(`{
-    actions: { pick: { set: 'effect', ${source}: ['shimmer+wheel', 'wheel+shimmer'] } }
+    actions: { pick: { set: 'effect', ${source}: ['shimmer+wheel', 'shimmer+wheel'] } }
   }`)).toThrow(/members must be unique/);
+});
+
+// The same loops in another order paint in another order, so they are two
+// compositions and one list may offer both.
+test("an effect list may offer the same loops in both orders", () => {
+  rigOf(`{
+    actions: { pick: { set: 'effect', from: ['shimmer+wheel', 'wheel+shimmer'] } }
+  }`).dispose();
 });
 
 // A row of swatches over the session's theme, paged by its own cursor.

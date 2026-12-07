@@ -8,7 +8,7 @@
 // floor under the rule, shows here.
 
 import { linksOf, effectsOf } from "../../src/click/read";
-import { VERB_SET_STATE, VERB_TURN_PAGE } from "../../src/click/wire";
+import { effectsUrl, VERB_SET_STATE, VERB_TOGGLE_MEMBER, VERB_TURN_PAGE } from "../../src/click/wire";
 import { plainOf, textOf, type Frame, type Row } from "../../src/render/frame";
 import { instantOf, type Instant } from "../../src/utils/instant";
 import { EFFECT_FLOOR, LOOP_NAMES } from "../../src/themes/policy";
@@ -247,11 +247,33 @@ test("a loop toggle starts from the drawn rule result, then follows the session 
   await clickUrl(shimmer.url, { ...rig.ctx, log });
   expect(log).toHaveBeenCalledWith(
     "info",
-    `toggle-member: effect wheel+shimmer→wheel (member=shimmer, session=${SID})`,
+    `toggle-member: effect shimmer+wheel→wheel (member=shimmer, session=${SID})`,
   );
   expect(rig.sessionState.get(SID, "effect")).toBe("wheel");
   await rig.click(shimmer.url);
   expect(rig.sessionState.get(SID, "effect")).toBe("wheel+shimmer");
+});
+
+test("a loop toggle naming no member of the catalogue is refused, and the selection stays", async () => {
+  const rig = buildRig({
+    source: JSON.stringify({
+      globals: { effect: "wheel" },
+      actions: { toggle: { set: "effect", toggleMember: true } },
+      segments: { fx: { template: 'fx {{ action "toggle" "Toggle lighting" "shimmer" }}' } },
+      root: { h: ["fx"] },
+    }),
+    base: DEFAULT_DSL_CONFIG,
+    sessionId: SID,
+  });
+  rigs.push(rig);
+  const link = linksOf(rig.draw().frame).find((l) => l.text === "Toggle lighting")!;
+  const [toggle] = effectsOf(link.url).filter((e) => e.verb === VERB_TOGGLE_MEMBER);
+  const args = toggle!.args.map((arg) => (arg === "shimmer" ? "glitter" : arg));
+  const forged = effectsUrl([{ verb: VERB_TOGGLE_MEMBER, args }]);
+  await expect(clickUrl(forged, rig.ctx)).rejects.toThrow(
+    `toggle-member: cannot toggle "glitter" in "wheel" for "effect" (have: ${LOOP_NAMES.join(", ")})`,
+  );
+  expect(rig.sessionState.get(SID, "effect")).toBeNull();
 });
 
 // The option ring as the picker draws it: every option, in the domain's

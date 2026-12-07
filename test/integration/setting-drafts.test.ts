@@ -13,7 +13,7 @@ import {
 } from "../../src/config/loader/persist-target";
 import { presetGlobals } from "../../src/config/presets";
 import { settingDrafts } from "../../src/renderer/setting-drafts";
-import { effectLoops, listResolvablePaletteNames, toggleEffect } from "../../src/themes/policy";
+import { EFFECT_DOMAIN, effectLoops, listResolvablePaletteNames } from "../../src/themes/policy";
 import { EMPTY_DEFAULT, parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { SETTINGS } from "../../src/config/setting-projections";
 import { persistValueText, writeValues } from "../../src/renderer/config-file-store";
@@ -87,18 +87,22 @@ describe("settingDrafts", () => {
     ]);
   });
 
-  test("file, pick and persist agree on the same loops in either order", () => {
+  test("file, pick and persist keep the loops in the order written", () => {
     const source = '{ globals: { effect: "shimmer+wheel" } }';
-    const fromWheel = toggleEffect("wheel", "shimmer");
-    const fromShimmer = toggleEffect("shimmer", "wheel");
-    expect(fromWheel).toBe(fromShimmer);
+    const fromWheel = EFFECT_DOMAIN.global.toggle("wheel", "shimmer");
+    const fromShimmer = EFFECT_DOMAIN.global.toggle("shimmer", "wheel");
+    expect(fromWheel).toBe("wheel+shimmer");
+    expect(fromShimmer).toBe("shimmer+wheel");
     expect(effectLoops(fromWheel)).toEqual(["wheel", "shimmer"]);
-    expect(toggleEffect(fromWheel, "wheel")).toBe("shimmer");
-    expect(toggleEffect(fromShimmer, "shimmer")).toBe("wheel");
-    expect(config(source).globals.effect).toBe(fromWheel);
-    expect(drafts(source, { effect: "wheel+shimmer" })).toEqual([]);
+    expect(EFFECT_DOMAIN.global.toggle(fromWheel, "wheel")).toBe("shimmer");
+    expect(EFFECT_DOMAIN.global.toggle(fromShimmer, "shimmer")).toBe("wheel");
+    expect(config(source).globals.effect).toBe(fromShimmer);
     expect(drafts(source, { effect: "shimmer+wheel" })).toEqual([]);
-    expect(persistValueText("effect", "shimmer+wheel")).toBe(JSON.stringify(fromWheel));
+    // The same loops in the other order paint in the other order: a change.
+    expect(drafts(source, { effect: "wheel+shimmer" })).toEqual([
+      { sessionKey: "effect", value: "wheel+shimmer", target: "effect" },
+    ]);
+    expect(persistValueText("effect", "shimmer+wheel")).toBe(JSON.stringify(fromShimmer));
     expect(persistValueText("presets.compact.globals.effect", "wheel+shimmer")).toBe(JSON.stringify(fromWheel));
     const rule = '{{ if .busy }}wheel+shimmer{{ else }}none{{ end }}';
     expect(persistValueText("effect", rule)).toBe(JSON.stringify(rule));

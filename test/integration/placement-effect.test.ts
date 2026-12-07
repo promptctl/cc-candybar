@@ -21,7 +21,8 @@ import { parseSettingSpelling, settingsOf, type ValidatedConfig } from "../../sr
 import { SessionEffects } from "../../src/render/effect";
 import type { RenderedLine } from "../../src/dsl/node-registry";
 import { menuStateKey } from "../../src/config/menu-keys";
-import { decideEffectName, toggleEffect, type EffectName } from "../../src/themes";
+import { decideEffectName, type EffectName } from "../../src/themes";
+import { EFFECT_DOMAIN } from "../../src/themes/policy";
 import type { Instant } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -120,7 +121,7 @@ function middleColumns(line: readonly Run[]): { from: number; to: number } {
 }
 
 describe("a placement's effect setting", () => {
-  test("a fresh placement follows the bar and accepts any set of catalogue loops", () => {
+  test("a fresh placement follows the bar and accepts any catalogue loops in the order written", () => {
     const setting = settingsOf({ template: "x" }).effect!;
     expect(setting.default).toBe("bar");
     const parse = (value: string) => parseSettingSpelling(setting, value);
@@ -128,10 +129,10 @@ describe("a placement's effect setting", () => {
     for (const value of ["bar", "none", ...catalogue]) {
       expect(parse(value)).toBe(value);
     }
-    expect(parse("shimmer+wheel")).toBe("wheel+shimmer");
-    expect(parse(catalogue.join("+"))).toBe(
-      ["wheel", ...catalogue.filter((name) => name !== "wheel")].join("+"),
-    );
+    expect(parse("shimmer+wheel")).toBe("shimmer+wheel");
+    expect(parse("wheel+shimmer")).toBe("wheel+shimmer");
+    const reversed = [...catalogue].reverse().join("+");
+    expect(parse(reversed)).toBe(reversed);
     expect(parse("wheel+wheel")).toBeUndefined();
     expect(parse("bar+wheel")).toBeUndefined();
   });
@@ -207,7 +208,7 @@ describe("a placement's effect setting", () => {
   });
 
   test("a placement retains a surviving loop and rejoins both global loops when set to bar", () => {
-    const global = toggleEffect("shimmer", "wheel");
+    const global = EFFECT_DOMAIN.global.toggle("shimmer", "wheel");
     const followed = renderer(PLAIN);
     const own = renderer(row('{ seg: "middle", settings: { effect: "wheel+shimmer" } }'));
     const wheel = renderer(row('{ seg: "middle", settings: { effect: "wheel" } }'));
@@ -237,7 +238,7 @@ describe("a placement's effect setting", () => {
   });
 
   test("turning off an inherited wheel preserves the placement's running shimmer", () => {
-    const global = toggleEffect("wheel", "shimmer");
+    const global = EFFECT_DOMAIN.global.toggle("wheel", "shimmer");
     const bar = renderer(PLAIN);
     const detached = renderer(row('{ seg: "middle", settings: { effect: "shimmer" } }'));
     const newcomer = renderer(row('{ seg: "middle", id: "new", settings: { effect: "shimmer" } }'));

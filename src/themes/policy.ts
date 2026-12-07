@@ -487,15 +487,14 @@ export function ruleFloorMessage(
   return `${where} rendered "${SLOT_FLOORS[slot]}": ${why}`;
 }
 
-// [LAW:one-source-of-truth][LAW:types-are-the-program] Rich-js's catalogue
-// supplies both the LoopName type and the members the loader and controls
-// admit. Wheel turns the original hues before the lighting loops move them.
-// Other loops keep their catalogue order, regardless of selection order.
-const catalogueLoops = Object.keys(EFFECT_CATALOGUE.loops) as LoopName[];
-export const LOOP_NAMES: readonly LoopName[] = Object.freeze([
-  ...catalogueLoops.filter((name) => name === "wheel"),
-  ...catalogueLoops.filter((name) => name !== "wheel"),
-]);
+// [LAW:one-source-of-truth] Rich-js's catalogue supplies the members the
+// loader and controls admit; its keys are cast back to rich-js's LoopName,
+// the key type Object.keys drops.
+// [LAW:dataflow-not-control-flow] No loop is ordered by its name: a selection
+// composes in the order it was written.
+export const LOOP_NAMES: readonly LoopName[] = Object.freeze(
+  Object.keys(EFFECT_CATALOGUE.loops) as LoopName[],
+);
 
 // [LAW:one-source-of-truth] Both settings select from the same ordered
 // catalogue; only the placement can inherit a value from the global setting.
@@ -514,14 +513,6 @@ export const EFFECT_DOMAIN = {
 
 export type EffectName = MemberSelection<LoopName, typeof EFFECT_FLOOR>;
 export const effectLoops = EFFECT_DOMAIN.global.membersOf;
-
-export function toggleEffect(
-  selection: EffectName,
-  member: LoopName,
-): EffectName {
-  // [LAW:parse-dont-validate] Both arguments already belong to this catalogue.
-  return EFFECT_DOMAIN.global.toggle(selection, member)!;
-}
 
 // [LAW:one-source-of-truth] How fast the bar's animations run
 // (brandon-menus-sjhy.nt2), by name: the keys are the `globals.animationSpeed`

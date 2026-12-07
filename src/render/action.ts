@@ -1061,7 +1061,7 @@ function realizeEffects(
       // Only a rule's result belongs to this frame. Named selections and all
       // session picks are re-read when the click arrives. [LAW:no-ambient-temporal-coupling]
       const member = boundValue ?? display;
-      if (!c.domain.members.includes(member))
+      if (!c.domain.isMember(member))
         throw new Error(
           `toggleMember for "${c.key}": unknown member "${member}" (have: ${c.domain.members.join(", ")})`,
         );

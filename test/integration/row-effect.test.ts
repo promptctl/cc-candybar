@@ -20,6 +20,7 @@ import {
   ColorDepth,
   Segment,
   render as drawSegments,
+  type LoopName,
 } from "@promptctl/rich-js";
 
 import { SessionState } from "../../src/renderer/session-state";
@@ -33,10 +34,10 @@ import { segmentRow, type RenderedLine } from "../../src/dsl/node-registry";
 import {
   decideEffectName,
   LOOP_NAMES,
-  toggleEffect,
   type ColorCompatibility,
   type EffectName,
 } from "../../src/themes";
+import { EFFECT_DOMAIN } from "../../src/themes/policy";
 import type { Instant } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -109,10 +110,6 @@ function renderer(
 }
 
 describe("globals.effect: the whole bar wears a looping effect", () => {
-  test("the paint order starts with wheel and includes every catalogue loop", () => {
-    expect(LOOP_NAMES).toEqual(["wheel", ...LOOPS.filter((loop) => loop !== "wheel")]);
-  });
-
   test("the assumed terminal is the one rich-js resolves for an unnamed terminal", () => {
     // [LAW:one-source-of-truth] rich-js does not export its assumed terminal, only
     // DEFAULT_TERMINAL_THEME; hold the two to the same colours.
@@ -272,7 +269,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
   test("a wheel and shimmer row holds still under reduced motion", () => {
     const effects = new SessionEffects<RenderedLine>("s");
     const motion = effects.motion(
-      toggleEffect("wheel", "shimmer"), effects.clockAt(at(0), 1), STILL_FRAME,
+      EFFECT_DOMAIN.global.toggle("wheel", "shimmer"), effects.clockAt(at(0), 1), STILL_FRAME,
     );
     const moving = motion.row(segmentRow("row", 0), "bar", []);
     if (moving.kind !== "moving") throw new Error("the selected loops were dropped");
@@ -627,7 +624,7 @@ describe("the wheel paces each segment by where it sits", () => {
     const layered = session();
     const firstOnly = session();
     const secondOnly = session();
-    const both = toggleEffect(first, second);
+    const both = EFFECT_DOMAIN.global.toggle(first, second);
     try {
       render(first, at(0), layered);
       render(first, at(0), firstOnly);
@@ -660,6 +657,46 @@ describe("the wheel paces each segment by where it sits", () => {
       }
     } finally {
       dispose();
+    }
+  });
+
+  // [LAW:verifiable-goals] Every pair of catalogue loops, picked in either
+  // order, draws another bar at some instant of their cycles.
+  const PAIRS = LOOP_NAMES.flatMap((first, i) =>
+    LOOP_NAMES.slice(i + 1).map((then): [LoopName, LoopName] => [first, then]),
+  );
+  test.each(PAIRS)("loops paint in the order picked: %s and %s in the other order draw another bar", (one, other) => {
+    const { render, dispose } = renderer(WHEELED);
+    try {
+      const picked = (first: LoopName, then: LoopName) => {
+        const effects = new SessionEffects<RenderedLine>("s");
+        render(first, at(0), effects);
+        const both = EFFECT_DOMAIN.global.toggle(first, then);
+        render(both, at(0), effects);
+        return { both, effects };
+      };
+      const forward = picked(one, other);
+      const backward = picked(other, one);
+      expect(forward.both).toBe(`${one}+${other}`);
+      expect(backward.both).toBe(`${other}+${one}`);
+      let differs = false;
+      for (const t of [60, 148, 300]) {
+        const a = render(forward.both, at(t), forward.effects);
+        const b = render(backward.both, at(t), backward.effects);
+        if (!sameDraw(a, b)) differs = true;
+        // Picked one at a time or written at once, one order draws one bar.
+        expect(a.rows).toEqual(render(forward.both, at(t), written(forward.both)).rows);
+        expect(b.rows).toEqual(render(backward.both, at(t), written(backward.both)).rows);
+      }
+      expect(differs).toBe(true);
+    } finally {
+      dispose();
+    }
+
+    function written(name: EffectName): SessionEffects<RenderedLine> {
+      const effects = new SessionEffects<RenderedLine>("s");
+      render(name, at(0), effects);
+      return effects;
     }
   });
 

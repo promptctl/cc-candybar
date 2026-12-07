@@ -1,7 +1,7 @@
 import { clickValue } from "../click/wire-value.js";
 
-// [LAW:types-are-the-program] A set is stored in a string-valued setting. Only
-// the domain that orders its members can mint a canonical compound spelling.
+// [LAW:types-are-the-program] An ordered selection of distinct members, stored
+// in a string-valued setting. Only the domain mints a compound.
 type Compound<M extends string> = string & { readonly __members: M };
 export type MemberSelection<M extends string, E extends string> =
   | E
@@ -21,15 +21,21 @@ export interface MemberDomain<
     { readonly enum: readonly string[] },
     { readonly pattern: string },
   ];
+  // The setting's value: inheritance where the domain has it, or a selection.
   parse(raw: string): MemberSelection<M, E> | I | null;
-  membersOf(selection: MemberSelection<M, E> | I): readonly M[];
-  // Toggle an explicit selection. A caller resolves inheritance before
-  // toggling, so the first local edit retains the other inherited members.
-  toggle(selection: string, member: string): MemberSelection<M, E> | null;
+  // [LAW:types-are-the-program] A selection of the domain's own, never its
+  // inheritance: what a draw lists and a toggle edits.
+  parseSelection(raw: string): MemberSelection<M, E> | null;
+  isMember(name: string): name is M;
+  membersOf(selection: MemberSelection<M, E>): readonly M[];
+  // A member switched on goes last, and one switched off leaves the rest in
+  // their order.
+  toggle(selection: MemberSelection<M, E>, member: M): MemberSelection<M, E>;
 }
 
-// [LAW:one-source-of-truth] The declaration orders both composition and saved
-// spellings. Its editor grammar and runtime parser accept every ordering and
+// [LAW:one-source-of-truth] A selection's written order is its order: the one
+// it composes in, saves in and reports. The declaration orders only the menu's
+// listing. The editor grammar and runtime parser accept every ordering and
 // reject a repeated member, including one separated by other names.
 export function memberDomain<
   M extends string,
@@ -63,19 +69,15 @@ export function memberDomain<
   );
   const known: ReadonlySet<string> = new Set(members);
   const isMember = (name: string): name is M => known.has(name);
-  function decode(raw: string): readonly M[] | null {
-    if (raw === empty) return [];
-    if (isMember(raw)) return [raw];
-    if (!compound.test(raw)) return null;
-    const names = raw.split("+");
-    return members.filter((m) => names.includes(m));
-  }
-  function encode(names: readonly M[]): MemberSelection<M, E> {
-    return names.length > 1
-      ? (names.join("+") as Compound<M>)
-      : (names[0] ?? empty);
-  }
-  const choices = `${JSON.stringify(empty)} or distinct ${noun} joined by "+" (${members.join(", ")})`;
+  const membersOf = (selection: MemberSelection<M, E>): readonly M[] =>
+    selection === empty ? [] : (selection.split("+") as M[]);
+  // [LAW:parse-dont-validate] A selection is spelled as written, so proving
+  // it is the whole parse: the brand records the proof.
+  const parseSelection = (raw: string): MemberSelection<M, E> | null =>
+    raw === empty || isMember(raw) || compound.test(raw)
+      ? (raw as MemberSelection<M, E>)
+      : null;
+  const choices = `${JSON.stringify(empty)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
   return {
     members,
     empty,
@@ -84,22 +86,21 @@ export function memberDomain<
       ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}`
       : choices,
     schema: [{ enum: singletons }, { pattern: compound.source }],
-    parse(raw) {
-      if (inherit && raw === inherit.value) return inherit.value;
-      const names = decode(raw);
-      return names === null ? null : encode(names);
-    },
-    // [LAW:parse-dont-validate] The parser has already proved and ordered
-    // this selection. Draws can read the members without validating again.
-    membersOf: (selection) =>
-      selection === empty || selection === inherit?.value
-        ? []
-        : (selection.split("+") as M[]),
-    toggle(raw, member) {
-      const names = decode(raw);
-      return names === null || !isMember(member)
-        ? null
-        : encode(members.filter((m) => names.includes(m) !== (m === member)));
+    parse: (raw) =>
+      inherit && raw === inherit.value ? inherit.value : parseSelection(raw),
+    parseSelection,
+    isMember,
+    // [LAW:parse-dont-validate] The parser has already proved this selection.
+    // Draws can read the members without validating again.
+    membersOf,
+    toggle(selection, member) {
+      const names = membersOf(selection);
+      const next = names.includes(member)
+        ? names.filter((name) => name !== member)
+        : [...names, member];
+      return next.length > 1
+        ? (next.join("+") as Compound<M>)
+        : (next[0] ?? empty);
     },
   };
 }
