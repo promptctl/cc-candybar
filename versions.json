@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "39c7771adc2281ce124791e1e710b9b373a970b8",
-      "timestamp": "2026-12-07T20:47:23.175Z",
-      "commits": [
-        {
-          "sha": "39c7771adc2281ce124791e1e710b9b373a970b8",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-07T20:45:00Z",
-          "message": "chore(release): set `package.json` to 1.259.0\n\n## [1.259.0](https://github.com/promptctl/cc-candybar/compare/v1.258.0...v1.259.0) (2026-12-07)\n\n### Features\n\n* a menu entry that cannot act stays drawn and says what it needs ([#1043](https://github.com/promptctl/cc-candybar/issues/1043)) ([62c447f](https://github.com/promptctl/cc-candybar/commit/62c447f2c670b7dd2660ad58fe354a054cf5337d))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1038",
       "ref": "refs/pull/1038/merge",
-      "sha": "5343bb7ad149565d77752bad5a624dc491a02106",
-      "timestamp": "2026-12-07T20:44:17.097Z",
+      "sha": "1724636673427e17305567a50d36160ad74656ee",
+      "timestamp": "2026-12-07T20:48:53.712Z",
       "commits": [
         {
-          "sha": "5343bb7ad149565d77752bad5a624dc491a02106",
+          "sha": "1724636673427e17305567a50d36160ad74656ee",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:41:47Z",
-          "message": "Merge 0a917b2dbbf80b8ba40bec0ab98c8c5f658ab547 into 62c447f2c670b7dd2660ad58fe354a054cf5337d\n"
+          "timestamp": "2026-12-07T20:47:42Z",
+          "message": "Merge c5ff766d6f545c6d85c2651a0ab7230fde87ef01 into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
+        },
+        {
+          "sha": "c5ff766d6f545c6d85c2651a0ab7230fde87ef01",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:47:17-07:00",
+          "message": "fix: cndy schema finds the schema from a global install\n\nA global install links cc-candybar and cndy into a bin directory far from\nthe package, and the schema lookup walked up from that link's own path, so\nschema reported the bundled schema missing. It now walks up from the bundle\nNode loaded, links resolved, which the CLI already names once.\n\nThe package-commands test holds the contract (cndy runs the cc-candybar\nentry) rather than a copy of the bin map.\n"
         },
         {
           "sha": "0a917b2dbbf80b8ba40bec0ab98c8c5f658ab547",
@@ -42,6 +34,21 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T08:53:07-07:00",
           "message": "feat: cndy is a second name for the cc-candybar command and package\n\nThe package installs a cndy command beside cc-candybar, and every release\npublishes the same build a second time as the unscoped package cndy, so\nnpx cndy and npm install -g cndy reach the release without the scope.\n\npublish.mjs runs the checks once before anything goes out and publishes\neach package with --ignore-scripts, so the short name adds no third run of\nthe checks to the release.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "39c7771adc2281ce124791e1e710b9b373a970b8",
+      "timestamp": "2026-12-07T20:47:23.175Z",
+      "commits": [
+        {
+          "sha": "39c7771adc2281ce124791e1e710b9b373a970b8",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-07T20:45:00Z",
+          "message": "chore(release): set `package.json` to 1.259.0\n\n## [1.259.0](https://github.com/promptctl/cc-candybar/compare/v1.258.0...v1.259.0) (2026-12-07)\n\n### Features\n\n* a menu entry that cannot act stays drawn and says what it needs ([#1043](https://github.com/promptctl/cc-candybar/issues/1043)) ([62c447f](https://github.com/promptctl/cc-candybar/commit/62c447f2c670b7dd2660ad58fe354a054cf5337d))\n"
         }
       ]
     }
