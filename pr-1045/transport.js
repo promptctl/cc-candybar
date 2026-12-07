@@ -40269,7 +40269,8 @@ function memberDomain(options) {
   );
   const known = new Set(members);
   const isMember = (name) => known.has(name);
-  const membersOf2 = (selection2) => selection2 === empty2 || selection2 === inherit?.value ? [] : selection2.split("+");
+  const membersOf2 = (selection2) => selection2 === empty2 ? [] : selection2.split("+");
+  const parseSelection = (raw) => raw === empty2 || isMember(raw) || compound.test(raw) ? raw : null;
   const choices = `${JSON.stringify(empty2)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
   return {
     members,
@@ -40277,9 +40278,8 @@ function memberDomain(options) {
     inherit,
     description: inherit ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}` : choices,
     schema: [{ enum: singletons }, { pattern: compound.source }],
-    // [LAW:parse-dont-validate] A selection is spelled as written, so proving
-    // it is the whole parse: the brand records the proof.
-    parse: (raw) => inherit && raw === inherit.value || raw === empty2 || isMember(raw) || compound.test(raw) ? raw : null,
+    parse: (raw) => inherit && raw === inherit.value ? inherit.value : parseSelection(raw),
+    parseSelection,
     isMember,
     // [LAW:parse-dont-validate] The parser has already proved this selection.
     // Draws can read the members without validating again.
@@ -90863,7 +90863,7 @@ function realizeEffects(c, display, boundValue, binding, sessionId2) {
     }
     case "toggle-member": {
       const member = boundValue ?? display;
-      if (!c.domain.members.includes(member))
+      if (!c.domain.isMember(member))
         throw new Error(
           `toggleMember for "${c.key}": unknown member "${member}" (have: ${c.domain.members.join(", ")})`
         );
@@ -91827,21 +91827,25 @@ function pickerFuncs(runtime, activeSegment) {
         );
         const following = domain2.inherit?.value === held;
         const worn = following ? parent : held;
-        const selection2 = domain2.parse(worn);
-        if (selection2 === null || selection2 === domain2.inherit?.value)
+        const selection2 = domain2.parseSelection(worn);
+        if (selection2 === null)
           throw new Error(
             `memberChecks "${name}": invalid selection "${worn}"`
           );
         const members = domain2.membersOf(selection2);
-        const label2 = (value, selected2) => `${selected2 ? "\u2611" : "\u2610"} ${value}`;
+        const label2 = (value, mark2) => `${mark2} ${value}`;
+        const box = (checked) => checked ? "\u2611" : "\u2610";
         return {
-          empty: label2(domain2.empty, held === domain2.empty),
-          follow: domain2.inherit && label2(domain2.inherit.value, following),
+          empty: label2(domain2.empty, box(held === domain2.empty)),
+          follow: domain2.inherit && label2(domain2.inherit.value, box(following)),
           members: domain2.members.map((name2) => {
             const place = members.indexOf(name2);
             return {
               name: name2,
-              label: place < 0 ? label2(name2, false) : `\u2611 ${place + 1} ${name2}`
+              label: label2(
+                name2,
+                place < 0 ? box(false) : `${box(true)} ${place + 1}`
+              )
             };
           })
         };
@@ -100751,8 +100755,8 @@ var toggleMember = (args, ctx) => {
   const shown = stateKeyShown(config, pick2, key);
   const inherited = domain2.inherit;
   const current = (inherited && shown === inherited.value ? stateKeyShown(config, pick2, inherited.key, visibleSettingValue) : shown) ?? ruleSeed;
-  const selection2 = domain2.parse(current);
-  if (selection2 === null || selection2 === inherited?.value || !domain2.isMember(member))
+  const selection2 = domain2.parseSelection(current);
+  if (selection2 === null || !domain2.isMember(member))
     throw new BadVerbArgs(
       `toggle-member: cannot toggle "${member}" in "${current}" for "${key}" (have: ${domain2.members.join(", ")})`
     );
