@@ -4,46 +4,46 @@
     {
       "version": "pr-1038",
       "ref": "refs/pull/1038/merge",
-      "sha": "b944767dfd73a3cb988ad1abc65c85cfda8badea",
-      "timestamp": "2026-12-07T20:57:43.630Z",
+      "sha": "4306ef21a628726f7a79d252316a633684a5b2fa",
+      "timestamp": "2026-12-07T21:02:50.346Z",
       "commits": [
         {
-          "sha": "b944767dfd73a3cb988ad1abc65c85cfda8badea",
+          "sha": "4306ef21a628726f7a79d252316a633684a5b2fa",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:56:29Z",
-          "message": "Merge 21d922a874f3b3386efd4533bdc8721afcf6bc1a into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
+          "timestamp": "2026-12-07T21:01:37Z",
+          "message": "Merge 5650a25d2daa64004bf367146db6438cd6894925 into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
         },
         {
-          "sha": "21d922a874f3b3386efd4533bdc8721afcf6bc1a",
+          "sha": "5650a25d2daa64004bf367146db6438cd6894925",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T13:56:13-07:00",
           "message": "test: keep cli-dispatch in its own formatting\n"
         },
         {
-          "sha": "4a98669fab45fff3395aeea4b282599df03041b3",
+          "sha": "9af00d829482e70e3c8e5c45d270c1ef662c982e",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T13:53:31-07:00",
           "message": "refactor: schema reads the one file at the package root\n\nThe schema sits at the package root in the published package and in a\nsource checkout alike, so there is nothing to search for. The command reads\nthat one path, derived the way the installer already finds a checkout, and\na missing or unreadable schema reports the path and the reason. The global\ninstall test joins the other dispatch tests on their one runner.\n"
         },
         {
-          "sha": "c5ff766d6f545c6d85c2651a0ab7230fde87ef01",
+          "sha": "fa954fea543a6583999090dc4ccd4e29dda6e9fe",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T13:47:17-07:00",
           "message": "fix: cndy schema finds the schema from a global install\n\nA global install links cc-candybar and cndy into a bin directory far from\nthe package, and the schema lookup walked up from that link's own path, so\nschema reported the bundled schema missing. It now walks up from the bundle\nNode loaded, links resolved, which the CLI already names once.\n\nThe package-commands test holds the contract (cndy runs the cc-candybar\nentry) rather than a copy of the bin map.\n"
         },
         {
-          "sha": "0a917b2dbbf80b8ba40bec0ab98c8c5f658ab547",
+          "sha": "52eb5276e70e100df0cb5c657a966a2a216d0c6a",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T09:02:40-07:00",
           "message": "fix: cndy is a command of the cc-candybar package, not a second package\n\nnpm refuses the package name cndy (too similar to existing packages), so\nthe release publishes nothing new. A global install of @promptctl/cc-candybar\nlinks cndy beside cc-candybar, and a unit test holds the manifest to both\ncommands running the one entry.\n"
         },
         {
-          "sha": "66fad970e7be126db6f665f7c9fbe1051d4c4771",
+          "sha": "1495bb2a408e3b3578919b8b31c2ac2bc62d18d1",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T08:53:07-07:00",
