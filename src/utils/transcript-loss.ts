@@ -12,31 +12,22 @@ export interface DroppedLines {
   readonly reason: string;
 }
 
-// [LAW:no-silent-failure] What a session's transcripts give its folds less
-// of: lines of one file the folds read without, or a sidechain whose first
-// line cannot say whose it is (`reason` says what that line is), which the
-// session's usage leaves out.
-export type TranscriptLoss =
-  | ({ readonly kind: "dropped-lines"; readonly path: string } & DroppedLines)
-  | {
-      readonly kind: "unowned-sidechain";
-      readonly path: string;
-      readonly reason: string;
-    };
+// A sidechain whose first line cannot say whose it is (`reason` says what
+// that line is), which the session's usage leaves out.
+export interface UnownedSidechain {
+  readonly path: string;
+  readonly reason: string;
+}
 
-export type UnownedSidechain = Extract<
-  TranscriptLoss,
-  { readonly kind: "unowned-sidechain" }
->;
+// Dropped lines of the file at `path` in words, as the daemon's log records
+// them.
+export function droppedLinesText(path: string, dropped: DroppedLines): string {
+  return dropped.lines === 1
+    ? `${path}: line ${dropped.firstLine} ${dropped.reason}, so the session's usage leaves it out`
+    : `${path}: ${dropped.lines} lines could not be read, so the session's usage leaves them out; the first, line ${dropped.firstLine}, ${dropped.reason}`;
+}
 
-// A loss in words, as the daemon's log records it.
-export function transcriptLossText(loss: TranscriptLoss): string {
-  switch (loss.kind) {
-    case "dropped-lines":
-      return loss.lines === 1
-        ? `${loss.path}: line ${loss.firstLine} ${loss.reason}, so the session's usage leaves it out`
-        : `${loss.path}: ${loss.lines} lines could not be read, so the session's usage leaves them out; the first, line ${loss.firstLine}, ${loss.reason}`;
-    case "unowned-sidechain":
-      return `${loss.path}: its first line ${loss.reason}, so whose sidechain it is cannot be told, and the session's usage leaves it out`;
-  }
+// An unowned sidechain in words, as the daemon's log records it.
+export function unownedSidechainText(sidechain: UnownedSidechain): string {
+  return `${sidechain.path}: its first line ${sidechain.reason}, so whose sidechain it is cannot be told, and the session's usage leaves it out`;
 }

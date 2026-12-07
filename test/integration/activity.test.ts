@@ -26,8 +26,8 @@ import { ActivityProvider, type ActivityInfo } from "../../src/segments/activity
 import { type EffectiveGlobals } from "../../src/config/effective-globals";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { ABSENT, ok } from "../../src/utils/outcome";
-import { entryActivity } from "../../src/utils/transcript-activity";
-import { userEntryOf, type ClaudeHookData } from "../../src/utils/claude";
+import { lineOf, type ClaudeHookData } from "../../src/utils/claude";
+import type { EntryActivity } from "../../src/utils/transcript-activity";
 import {
   RAW_DEFAULT_DSL_CONFIG,
   DEFAULT_DSL_CONFIG,
@@ -169,11 +169,12 @@ beforeEach(() => {
 
 // ─── the per-entry projection ────────────────────────────────────────────────
 
-// The projection as the parse site runs it: classified first, then projected.
-const project = (
-  parsed: Record<string, unknown>,
-): ReturnType<typeof entryActivity> =>
-  entryActivity(parsed, userEntryOf(parsed));
+// The projection as the parse gives it to a fold.
+const project = (parsed: Record<string, unknown>): EntryActivity | undefined => {
+  const read = lineOf(JSON.stringify(parsed));
+  if (read.kind !== "entry") throw new Error(`expected an entry: ${read.kind}`);
+  return read.entry.activity;
+};
 
 describe("the entry projection carries the scalars and never the content array", () => {
   test("a tool call keeps its id and name; the input is not retained", () => {

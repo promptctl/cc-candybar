@@ -67,7 +67,8 @@ import type {
   SpeedSample,
 } from "../../facts/world-state";
 import {
-  transcriptLossText,
+  droppedLinesText,
+  unownedSidechainText,
   type UnownedSidechain,
 } from "../../utils/transcript-loss";
 
@@ -125,7 +126,8 @@ interface SessionRecord {
   // every ingest — the single writer.
   files: Map<string, Folded<FileFold>>;
   // Each sidechain whose first line cannot say whose it is, which no file in
-  // `files` stands for. Kept so the next fold logs only the ones this did not.
+  // `files` stands for. Kept so the record that replaces this one logs only
+  // the ones it adds.
   unowned: readonly UnownedSidechain[];
   usage: TranscriptUsage;
   days: DayLedgers;
@@ -255,7 +257,7 @@ const EMPTY_FILE_FOLD: FileFold = {
 // response's, counted once, at the run's first entry. An entry naming no
 // message is a response of its own.
 function responseOf(entry: ParsedEntry): string | undefined {
-  const id = entry.message?.id;
+  const id = entry.message.id;
   return id === undefined ? undefined : `${id}:${entry.raw.requestId ?? ""}`;
 }
 
@@ -286,7 +288,7 @@ async function foldFile(
   const days = DayLedgersDraft.keeping(state.days, keep);
   for (const entry of entries) {
     turnOpen = turnOpenAfter(turnOpen, entry);
-    const u = entry.message?.usage;
+    const u = entry.message.usage;
     if (!u) continue;
     const response = responseOf(entry);
     if (response !== undefined && response === last) continue;
@@ -333,6 +335,35 @@ type Refolded = {
   // since a sidechain's entries move no turn (turnOpenAfter).
   readonly turnOpen: boolean;
 } & ReturnType<typeof mergeFolds>;
+
+// [LAW:nothing-unseen] What a record landing over `prior` owes the daemon's
+// log: each loss it holds that `prior` did not. It goes to the log and never
+// the bar: a transcript the reader cannot read is the reader's defect, which
+// the person at the bar can do nothing about. More lines dropped after the
+// first are the same loss; a file read again from its start that drops from
+// another line is another.
+// [LAW:single-enforcer] Only this store reports losses: every fold reads a
+// line through the one line reading, so the other folds of the main
+// transcript drop the lines this one drops, and only this store folds the
+// sidechains.
+// [LAW:effects-at-boundaries] Pure: the store's one record write logs them.
+function lossLines(
+  prior: SessionRecord | undefined,
+  record: SessionRecord,
+): string[] {
+  const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
+  return [
+    ...[...record.files].flatMap(([path, { dropped }]) =>
+      dropped !== null &&
+      dropped.firstLine !== prior?.files.get(path)?.dropped?.firstLine
+        ? [droppedLinesText(path, dropped)]
+        : [],
+    ),
+    ...record.unowned
+      .filter((sidechain) => !logged.has(sidechain.path))
+      .map(unownedSidechainText),
+  ];
+}
 
 // [LAW:effects-at-boundaries] Pure merge of a session's file folds into the
 // derived record shape the read path serves. `entries === 0` across all files is
@@ -849,8 +880,12 @@ export class SessionUsageStore {
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
   // replaced in the observable map, which is the change the day sums derive
   // from.
+  // [LAW:single-enforcer] The one write of a session's record, so the losses
+  // it logs are those of the record that lands, said once, whatever number of
+  // refolds raced to produce it.
   private stored(sessionId: SessionId, record: SessionRecord): void {
     const slot = this.hold(sessionId);
+    for (const line of lossLines(slot.record, record)) this.log("warn", line);
     runInAction(() => this.sessions.set(sessionId, { ...slot, record }));
   }
 
@@ -958,29 +993,6 @@ export class SessionUsageStore {
       newFiles.set(filePath, folded);
       if (filePath === transcriptPath) mainStamp = folded.cursor.stamp;
     }
-    // [LAW:nothing-unseen] A loss this fold meets that the prior did not is
-    // logged once. It goes to the daemon's log and never the bar: a
-    // transcript the reader cannot read is the reader's defect, which the
-    // person at the bar can do nothing about. More lines dropped after the
-    // first are the same loss; a file read again from its start that drops
-    // from another line is another.
-    // [LAW:single-enforcer] Only this store reports losses: every fold reads
-    // a line through the one line reading, so the other folds of the main
-    // transcript drop the lines this one drops, and only this store folds
-    // the sidechains.
-    for (const [path, { dropped }] of newFiles)
-      if (
-        dropped !== null &&
-        dropped.firstLine !== prior?.files.get(path)?.dropped?.firstLine
-      )
-        this.log(
-          "warn",
-          transcriptLossText({ kind: "dropped-lines", path, ...dropped }),
-        );
-    const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
-    for (const sidechain of agents.unowned)
-      if (!logged.has(sidechain.path))
-        this.log("warn", transcriptLossText(sidechain));
     return ok({
       files: newFiles,
       unowned: agents.unowned,

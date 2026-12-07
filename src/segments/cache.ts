@@ -65,7 +65,7 @@ const CACHE_HIT_RE =
 function cacheActivityTs(line: string): number | null {
   const read = lineOf(line);
   if (read.kind !== "entry") return null;
-  const usage = read.entry.message?.usage;
+  const usage = read.entry.message.usage;
   const positive =
     (usage?.cache_read_input_tokens ?? 0) > 0 ||
     (usage?.cache_creation_input_tokens ?? 0) > 0;

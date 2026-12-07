@@ -1,7 +1,7 @@
 import type { SessionId } from "../foundations/session-id.js";
 import type { MetricsFold } from "../../segments/metrics.js";
 import type { Timekeeper } from "../../time.js";
-import type { ParsedEntry, UserEntry } from "../../utils/claude.js";
+import type { MessageKind, ParsedEntry } from "../../utils/claude.js";
 import { debug, quietLogger, type DaemonLogger } from "../../utils/logger.js";
 import { failed, ok, type Outcome, type Reading } from "../../utils/outcome.js";
 import type {
@@ -38,7 +38,7 @@ const EMPTY: MetricsState = {
 // FRESH state — so two concurrent renders of one session both fold from the same
 // prior and last-writer-wins is a correct answer, never a double-count, and the
 // stored state can be handed out without copying.
-const NON_PROMPTS: ReadonlySet<UserEntry | undefined> = new Set<UserEntry>([
+const NON_PROMPTS: ReadonlySet<MessageKind> = new Set<MessageKind>([
   "turn",
   "interrupt",
   "claude-code",
@@ -48,8 +48,8 @@ function step(state: MetricsState, entry: ParsedEntry): MetricsState {
   if (entry.isSidechain) return state;
   const grown = [...state.recent, entry];
   return {
-    messageCount: state.messageCount + (entry.userEntry === "prompt" ? 1 : 0),
-    nonPrompts: state.nonPrompts + (NON_PROMPTS.has(entry.userEntry) ? 1 : 0),
+    messageCount: state.messageCount + (entry.kind === "prompt" ? 1 : 0),
+    nonPrompts: state.nonPrompts + (NON_PROMPTS.has(entry.kind) ? 1 : 0),
     recent: grown.length > RECENT_WINDOW ? grown.slice(-RECENT_WINDOW) : grown,
   };
 }
@@ -61,9 +61,9 @@ function lastResponseTime(entries: readonly ParsedEntry[]): number | null {
   for (const entry of entries) {
     // The clock starts where a turn does — a prompt, or Claude Code opening
     // another turn of it; a skill's body written mid-turn does not restart it.
-    if (entry.userEntry === "prompt" || entry.userEntry === "turn") {
+    if (entry.kind === "prompt" || entry.kind === "turn") {
       lastUserTime = entry.timestamp;
-    } else if (entry.type === "assistant" && lastUserTime) {
+    } else if (entry.kind === "response" && lastUserTime) {
       const elapsed =
         (entry.timestamp.getTime() - lastUserTime.getTime()) / 1000;
       if (elapsed > 0.1 && elapsed < 300) best = elapsed;

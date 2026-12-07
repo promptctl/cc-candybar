@@ -447,9 +447,14 @@ describe("foldAppended — the windowed fold", () => {
       "is a message with no timestamp",
     ],
     [
-      "a user record with no message and no timestamp",
-      { type: "user" },
-      "is a message with no timestamp",
+      "a user record with no message",
+      { type: "user", timestamp: new Date().toISOString() },
+      "has no message",
+    ],
+    [
+      "an assistant record whose message is not an object",
+      { type: "assistant", timestamp: new Date().toISOString(), message: "hi" },
+      "has no message",
     ],
     [
       "a prompt but no timestamp",
@@ -780,6 +785,63 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
         kind: "ok",
         value: { calculatedCost: expect.closeTo(0.03, 5), tokens: 360 },
       });
+    } finally {
+      store.close();
+    }
+  });
+
+  // [LAW:no-ambient-temporal-coupling] Two folds racing from one record both
+  // meet the same loss; only the record that lands says it.
+  test("a loss two racing folds both meet is logged once", async () => {
+    const t = join(dir, "D.jsonl");
+    const logged: string[] = [];
+    const logger: DaemonLogger = (level, message) => {
+      if (level === "warn") logged.push(message);
+    };
+    const store = new SessionUsageStore({
+      ledger: new RefreshLedger(logger),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+      sweepIntervalMs: 0,
+      logger,
+    });
+    // Hold both folds until released, so each reads before either lands.
+    const internals = store as unknown as {
+      refold: (...args: unknown[]) => Promise<unknown>;
+    };
+    const refold = internals.refold.bind(store);
+    const folds = testChanges();
+    const held: Array<() => void> = [];
+    internals.refold = async (...args) => {
+      const out = await refold(...args);
+      if (held.length < 2) {
+        await new Promise<void>((release) => {
+          held.push(release);
+          folds.notify();
+        });
+      }
+      return out;
+    };
+    const referencedCount = (n: number) =>
+      folds.waitFor(() => held.length >= n, `${n} held folds`);
+    const sid = sessionIdOf("D");
+    try {
+      writeFileSync(t, "{not json\n" + line(new Date(), 0.01));
+      touch(t);
+      const first = usageFold(store, sid, t);
+      await referencedCount(1);
+      appendFileSync(t, line(new Date(), 0.02));
+      touch(t);
+      const second = usageFold(store, sid, t);
+      await referencedCount(2);
+      held[0]!();
+      await first;
+      held[1]!();
+      await second;
+
+      expect(logged).toEqual([expect.stringContaining(`${t}: line 1 is not JSON`)]);
     } finally {
       store.close();
     }

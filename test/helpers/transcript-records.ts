@@ -4,8 +4,10 @@
 // (its type, the chain it is on, why a response stopped) is a required
 // argument, never a default, so a fixture states what it is and cannot drift
 // from the format. Fields the parse never reads (a record's uuid, its cwd) are
-// not written. A line a test means the parse to refuse is written raw beside
-// these, where it reads as the exception it is.
+// not written. Two kinds of line are written raw beside these, where each
+// reads as the exception it is: a line a test means the parse to refuse, and a
+// record of Claude Code's own (an attachment, a title), of which the parse
+// reads nothing.
 
 export type ContentBlock =
   | { readonly type: "text"; readonly text: string }

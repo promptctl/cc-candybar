@@ -3,9 +3,9 @@ import { join } from "path";
 import { tmpdir } from "os";
 import {
   findAgentTranscripts,
-  userEntryOf,
+  lineOf,
   longLineLog,
-  type UserEntry,
+  type MessageKind,
 } from "../../src/utils/claude";
 import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
 import { mainChain, type UserRecord } from "../helpers/transcript-records";
@@ -137,7 +137,7 @@ describe("findAgentTranscripts", () => {
 
     expect(paths).toEqual([]);
     const reasons = Object.fromEntries(
-      unowned.map((loss) => [loss.path, loss.kind === "unowned-sidechain" && loss.reason]),
+      unowned.map((sidechain) => [sidechain.path, sidechain.reason]),
     );
     expect(reasons).toEqual({
       [blank]: "is blank",
@@ -178,15 +178,14 @@ describe("findAgentTranscripts", () => {
 
 // brandon-effects-2gka.2rm: what a "user" entry is, from the marks Claude Code
 // writes. Every row is a shape seen in real transcripts, 2.1.0–2.1.289.
-describe("userEntryOf", () => {
+describe("what a message is", () => {
   const at = new Date(0);
-  const record = (line: string) => JSON.parse(line) as Record<string, unknown>;
   const user = (
     content: UserRecord["content"],
     marks: Omit<UserRecord, "at" | "content"> = {},
-  ) => record(mainChain.user({ at, content, ...marks }));
+  ) => mainChain.user({ at, content, ...marks });
   const text = (t: string) => [{ type: "text" as const, text: t }];
-  test.each<[string, Record<string, unknown>, UserEntry | undefined]>([
+  test.each<[string, string, MessageKind]>([
     ["a typed prompt", user("go", { origin: { kind: "human" }, promptSource: "typed" }), "prompt"],
     ["a prompt from an older Claude Code, which writes no origin", user("go"), "prompt"],
     ["an SDK caller's prompt, which carries no origin", user("go", { promptSource: "sdk" }), "prompt"],
@@ -226,20 +225,18 @@ describe("userEntryOf", () => {
     ["a ! shell command's output", user("<bash-stdout>a</bash-stdout><bash-stderr></bash-stderr>"), "claude-code"],
     [
       "an assistant entry",
-      record(
-        mainChain.assistant({
-          at,
-          id: "msg-hi",
-          requestId: "req-hi",
-          model: "claude-opus-4-8",
-          usage: { input_tokens: 1, output_tokens: 1 },
-          stopReason: "end_turn",
-          content: text("hi"),
-        }),
-      ),
-      undefined,
+      mainChain.assistant({
+        at,
+        id: "msg-hi",
+        requestId: "req-hi",
+        model: "claude-opus-4-8",
+        usage: { input_tokens: 1, output_tokens: 1 },
+        stopReason: "end_turn",
+        content: text("hi"),
+      }),
+      "response",
     ],
-  ])("%s", (_, parsed, expected) => {
-    expect(userEntryOf(parsed)).toBe(expected);
+  ])("%s", (_, line, expected) => {
+    expect(lineOf(line)).toMatchObject({ kind: "entry", entry: { kind: expected } });
   });
 });

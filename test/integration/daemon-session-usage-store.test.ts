@@ -525,17 +525,16 @@ describe("SessionUsageStore — session projection", () => {
     const t = join(dir, "A.jsonl");
     const at = new Date();
     const block = (id: string, request: string) =>
-      JSON.stringify({
-        timestamp: at.toISOString(),
-        type: "assistant",
+      mainChain.assistant({
+        at,
+        id,
         requestId: request,
+        model: "claude-opus-4-8",
+        usage: { input_tokens: 10, output_tokens: 5 },
+        stopReason: "end_turn",
+        content: [{ type: "text", text: "a block" }],
         costUSD: 0.01,
-        message: {
-          id,
-          model: "claude-opus-4-8",
-          usage: { input_tokens: 10, output_tokens: 5 },
-        },
-      }) + "\n";
+      });
     writeFileSync(
       t,
       block("msg-1", "req-1") +

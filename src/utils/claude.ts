@@ -233,7 +233,6 @@ export async function findAgentTranscripts(
         break;
       case "unknown":
         unowned.push({
-          kind: "unowned-sidechain",
           path: filePath,
           reason: owner.reason,
         });
@@ -299,17 +298,17 @@ export interface PrunedRaw {
 
 // [LAW:types-are-the-program] The records that are the conversation's
 // messages, the only records a fold reads.
-export type MessageType = "user" | "assistant";
+type MessageType = "user" | "assistant";
 
 export interface ParsedEntry {
   timestamp: Date;
   // [LAW:one-source-of-truth] The pruned projection carries every scalar any
-  // consumer reads. `type` and `userEntry` are the message-classification
-  // discriminators the folds need; they are small enum-like values, so
-  // projecting them keeps every fold on this one parse path WITHOUT retaining
-  // the multi-MB `message.content[]` arrays the pruning exists to drop.
-  type: MessageType;
-  message?: {
+  // consumer reads. `kind` is the one classification the folds read; it is a
+  // small enum-like value, so projecting it keeps every fold on this one parse
+  // path WITHOUT retaining the multi-MB `message.content[]` arrays the pruning
+  // exists to drop.
+  kind: MessageKind;
+  message: {
     id?: string;
     usage?: UsageCounts;
     model?: string;
@@ -318,18 +317,17 @@ export interface ParsedEntry {
   };
   costUSD?: number;
   isSidechain?: boolean;
-  // Who wrote a "user" entry; undefined on every other entry.
-  userEntry?: UserEntry;
   // [LAW:one-source-of-truth] What this entry says Claude is DOING, projected
   // here rather than by a second scanner (src/utils/transcript-activity.ts).
-  // Same discipline as `userEntry`: bounded scalars out of
-  // `message.content[]`, never the array. Undefined for every entry that
-  // contributes no activity, which is most of them.
+  // Same discipline as `kind`: bounded scalars out of `message.content[]`,
+  // never the array. Undefined for every entry that contributes no activity,
+  // which is most of them.
   activity?: EntryActivity;
   raw: PrunedRaw;
 }
 
-// A "user" entry is one of five facts, read from the marks Claude Code writes:
+// What a message is, read from the marks Claude Code writes. An assistant
+// message is Claude's `response`. A user message is one of five:
 // - `prompt`: input Claude answers, a person's or an SDK caller's — the input
 //   Claude Code's own `turnPosition.promptIndex` counts.
 // - `turn`: Claude Code opening another turn of the same prompt (an `origin`
@@ -341,21 +339,23 @@ export interface ParsedEntry {
 //   skill's expanded body, a command caveat; a compaction summary; a command's
 //   output) and what a person addresses to Claude Code itself (a built-in
 //   command such as `/clear` or `/model`, a `!` shell command).
-export type UserEntry =
+export type MessageKind =
+  | "response"
   | "prompt"
   | "turn"
   | "interrupt"
   | "tool-result"
   | "claude-code";
 
-// [LAW:one-source-of-truth] Classified once, at the parse site, from the marks
-// Claude Code writes — the message count, the response clock and the activity
-// fold all read the one projected value.
-export function userEntryOf(
+// [LAW:one-source-of-truth] Classified once, at the parse site, from the
+// record's type and the marks Claude Code writes — the message count, the
+// response clock, the turn and the activity fold all read the one value.
+function messageKindOf(
+  type: MessageType,
   parsed: Record<string, unknown>,
-): UserEntry | undefined {
-  if (parsed.type !== "user") return undefined;
-  const msg = parsed.message as Record<string, unknown> | undefined;
+  msg: Record<string, unknown>,
+): MessageKind {
+  if (type === "assistant") return "response";
   if (firstBlockType(msg) === "tool_result") return "tool-result";
   const origin =
     typeof parsed.origin === "object" && parsed.origin !== null
@@ -365,7 +365,7 @@ export function userEntryOf(
   // Claude Code marks the rest only by the fixed text it writes. A skill
   // command, which Claude answers, leads with `<command-message>`; a built-in
   // command leads with `<command-name>`.
-  const text = turnText(msg?.content).trimStart();
+  const text = turnText(msg.content).trimStart();
   if (text.startsWith("[Request interrupted by user")) return "interrupt";
   return parsed.isMeta === true ||
     parsed.isCompactSummary === true ||
@@ -375,7 +375,7 @@ export function userEntryOf(
 }
 
 // The stop reasons that leave Claude working on its turn: a tool call, and the
-// server pausing a long turn. A block of a message still streaming states
+// server pausing a long turn. A block of a response still streaming states
 // none. Any other reason ends the turn, one the API adds later included, so
 // an unknown stop ends a rate rather than holding it.
 const TURN_GOES_ON: ReadonlySet<string | undefined> = new Set([
@@ -385,12 +385,12 @@ const TURN_GOES_ON: ReadonlySet<string | undefined> = new Set([
 ]);
 
 // [LAW:one-source-of-truth] Whether the session's turn is open after `entry`:
-// input Claude answers opens one, an interrupt or a final assistant message
-// ends it, and everything else (a tool's answer, what Claude Code writes on
-// its own, a subagent's sidechain) leaves it as it was.
+// input Claude answers opens one, an interrupt or a final response ends it,
+// and everything else (a tool's answer, what Claude Code writes on its own, a
+// subagent's sidechain) leaves it as it was.
 export function turnOpenAfter(open: boolean, entry: ParsedEntry): boolean {
   if (entry.isSidechain) return open;
-  switch (entry.userEntry) {
+  switch (entry.kind) {
     case "prompt":
     case "turn":
       return true;
@@ -399,10 +399,8 @@ export function turnOpenAfter(open: boolean, entry: ParsedEntry): boolean {
     case "tool-result":
     case "claude-code":
       return open;
-    case undefined:
-      return entry.type === "assistant"
-        ? TURN_GOES_ON.has(entry.message?.stopReason)
-        : open;
+    case "response":
+      return TURN_GOES_ON.has(entry.message.stopReason);
   }
 }
 
@@ -483,11 +481,10 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
   if (typeof type !== "string") return dropped("names no record type");
   if (type !== "user" && type !== "assistant") return NO_ENTRY;
   const message = parsed.message;
-  const msg =
-    typeof message === "object" && message !== null && !Array.isArray(message)
-      ? (message as Record<string, unknown>)
-      : undefined;
-  const read = usageOf(msg?.usage);
+  if (typeof message !== "object" || message === null || Array.isArray(message))
+    return dropped("has no message");
+  const msg = message as Record<string, unknown>;
+  const read = usageOf(msg.usage);
   if (read.kind === "malformed")
     return dropped("has usage whose counts are not numbers");
   const usage = read.kind === "counts" ? read.counts : undefined;
@@ -501,34 +498,27 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
       : undefined;
   if (timestamp === undefined || Number.isNaN(timestamp.getTime()))
     return dropped("has a timestamp that is not a date");
-  const userEntry = userEntryOf(parsed);
+  const kind = messageKindOf(type, parsed, msg);
+  const id = typeof msg.id === "string" ? msg.id : undefined;
+  const model = typeof msg.model === "string" ? msg.model : undefined;
   return {
     kind: "entry",
     entry: {
       timestamp,
-      type,
-      message: msg
-        ? {
-            id: typeof msg.id === "string" ? msg.id : undefined,
-            model: typeof msg.model === "string" ? msg.model : undefined,
-            usage,
-            stopReason:
-              typeof msg.stop_reason === "string" ? msg.stop_reason : undefined,
-          }
-        : undefined,
+      kind,
+      message: {
+        id,
+        model,
+        usage,
+        stopReason:
+          typeof msg.stop_reason === "string" ? msg.stop_reason : undefined,
+      },
       costUSD: typeof parsed.costUSD === "number" ? parsed.costUSD : undefined,
       isSidechain: parsed.isSidechain === true,
-      userEntry,
-      activity: entryActivity(parsed, userEntry),
+      activity: entryActivity(msg, kind),
       raw: {
         model: typeof parsed.model === "string" ? parsed.model : undefined,
-        message: msg
-          ? {
-              id: typeof msg.id === "string" ? msg.id : undefined,
-              model: typeof msg.model === "string" ? msg.model : undefined,
-              usage,
-            }
-          : undefined,
+        message: { id, model, usage },
         requestId:
           typeof parsed.requestId === "string" ? parsed.requestId : undefined,
       },

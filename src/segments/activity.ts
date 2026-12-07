@@ -84,7 +84,7 @@ function bump(tally: readonly ToolTally[], name: string): readonly ToolTally[] {
 // else — another turn of the same prompt, a skill's body, a built-in command —
 // is part of the prompt's work.
 function atBoundary(state: ActivityState, entry: ParsedEntry): ActivityState {
-  switch (entry.userEntry) {
+  switch (entry.kind) {
     case "prompt":
       return {
         ...state,
@@ -97,7 +97,7 @@ function atBoundary(state: ActivityState, entry: ParsedEntry): ActivityState {
     case "turn":
     case "tool-result":
     case "claude-code":
-    case undefined:
+    case "response":
       return state;
   }
 }
