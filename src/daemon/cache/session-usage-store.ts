@@ -126,7 +126,7 @@ interface SessionRecord {
   files: Map<string, Folded<FileFold>>;
   // What `files` folded without: each file's dropped lines, and each sidechain
   // whose first line cannot say whose it is, which no file in `files` stands
-  // for.
+  // for. Kept so the next fold logs only the losses this one did not.
   losses: readonly TranscriptLoss[];
   usage: TranscriptUsage;
   days: DayLedgers;
@@ -616,14 +616,6 @@ export class SessionUsageStore {
     return ok(slot.record?.usage ?? EMPTY_USAGE);
   }
 
-  // [LAW:no-silent-failure] What the session's transcripts gave its folds
-  // less of, as its last refresh left them. A loss qualifies a fold, so a
-  // session with none folded yet has none; whether its usage is pending or
-  // failed is its usage reading's to say (usageOf).
-  lossesOf(sessionId: SessionId): readonly TranscriptLoss[] {
-    return this.sessions.get(sessionId)?.record?.losses ?? [];
-  }
-
   // A refresh's ingest of its session, whose outcome the session's slot keeps
   // for the draws until the next one.
   private refreshed(
@@ -985,8 +977,14 @@ export class SessionUsageStore {
       ...agents.unowned,
     ];
     // [LAW:nothing-unseen] A loss this fold meets that the prior did not is
-    // logged once, in the words the bar shows it in. More lines dropped after
-    // the first are the same loss, which the bar counts as they come.
+    // logged once. It goes to the daemon's log and never the bar: a
+    // transcript the reader cannot read is the reader's defect, which the
+    // person at the bar can do nothing about. More lines dropped after the
+    // first are the same loss.
+    // [LAW:single-enforcer] Only this store reports losses: every fold reads
+    // a line through the one line reading, so the other folds of the main
+    // transcript drop the lines this one drops, and only this store folds
+    // the sidechains.
     const known = new Set(prior?.losses.map(lossIdentity));
     for (const loss of losses)
       if (!known.has(lossIdentity(loss)))

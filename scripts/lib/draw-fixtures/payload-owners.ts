@@ -38,7 +38,6 @@ import type { ActivityInfo } from "../../../src/segments/activity";
 import type { TranscriptUsage } from "../../../src/segments/session";
 import type { DaySums } from "../../../src/daemon/cache/session-usage-store";
 import type { SpeedObservation } from "../../../src/facts/world-state";
-import type { TranscriptLoss } from "../../../src/utils/transcript-loss";
 import type { AutoCompactWindow } from "../../../src/segments/autocompact";
 import type { Instant } from "../../../src/utils/instant";
 import {
@@ -238,8 +237,6 @@ export function fakeUsage(
       transcriptPath: string | undefined,
       nowMs: number,
     ) => Loose;
-    // What the session's transcripts could not give, as its last fold left it.
-    readonly losses?: (sessionId: string) => readonly TranscriptLoss[];
   } = {},
 ): Pick<
   SessionUsageStore,
@@ -248,7 +245,6 @@ export function fakeUsage(
   | "declareToday"
   | "daysOutside"
   | "speedOf"
-  | "lossesOf"
 > {
   const usage = refreshed<TranscriptUsage>();
   const speed = refreshed<SpeedObservation>();
@@ -277,7 +273,6 @@ export function fakeUsage(
       return { current: () => scans(references, claudeConfigDir) };
     },
     daysOutside: (): Outcome<never> => ABSENT,
-    lossesOf: (sessionId: string) => readers.losses?.(sessionId) ?? [],
     speedOf: (sessionId: string): Reading<SpeedObservation> =>
       speed.read(sessionId),
   };

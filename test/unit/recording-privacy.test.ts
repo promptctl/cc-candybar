@@ -140,7 +140,6 @@ function facts(
         env,
       },
       today: ABSENT,
-      losses: [],
       unknown: [],
     },
     daemonFactsOf(),

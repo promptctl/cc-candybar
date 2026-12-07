@@ -44,7 +44,6 @@ import { instantOf } from "../../src/utils/instant";
 import { todayInfo } from "../helpers/today";
 import { testChanges } from "../helpers/test-end";
 import { usageFold } from "../helpers/usage-fold";
-import { transcriptLossText } from "../../src/utils/transcript-loss";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 const INC_2 = sessionIdOf("INC");
@@ -422,7 +421,7 @@ describe("foldAppended — the windowed fold", () => {
   test.each([
     [
       "usage but no timestamp",
-      { message: { id: "m", usage: { input_tokens: 1200 } } },
+      { type: "assistant", message: { id: "m", usage: { input_tokens: 1200 } } },
       "is a message with no timestamp",
     ],
     [
@@ -432,7 +431,11 @@ describe("foldAppended — the windowed fold", () => {
     ],
     [
       "a null timestamp on a message",
-      { timestamp: null, message: { id: "m", usage: { input_tokens: 1 } } },
+      {
+        type: "assistant",
+        timestamp: null,
+        message: { id: "m", usage: { input_tokens: 1 } },
+      },
       "is a message with no timestamp",
     ],
     [
@@ -456,13 +459,23 @@ describe("foldAppended — the windowed fold", () => {
     expect(folded.dropped).toEqual({ lines: 1, firstLine: 2, reason });
   });
 
-  test("a record of Claude Code's own, with no message and no timestamp or a null one, is no entry and no loss", async () => {
+  test("a record of Claude Code's own with no timestamp or a null one, a message in it or not, is no entry and no loss", async () => {
     const t = join(dir, "A.jsonl");
     writeFileSync(
       t,
       JSON.stringify({ type: "summary", summary: "s" }) +
         "\n" +
         JSON.stringify({ type: "ai-title", title: "t", timestamp: null }) +
+        "\n" +
+        // A copy of a request sent to the API: a message, but not a turn.
+        JSON.stringify({
+          type: "api-request-blob",
+          hash: "h",
+          message: {
+            role: "user",
+            content: [{ type: "tool_result", tool_use_id: "x" }],
+          },
+        }) +
         "\n" +
         line(new Date(), 0.01),
     );
@@ -767,7 +780,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     }
   });
 
-  test("what the session's transcripts gave its folds less of is its losses: the main file's dropped lines, and each sidechain whose first line cannot say whose it is", async () => {
+  test("what the session's transcripts gave its folds less of is logged once as it begins: the main file's dropped lines, and each sidechain whose first line cannot say whose it is", async () => {
     const sid = sessionIdOf("L");
     const mainPath = join(dir, `${sid}.jsonl`);
     writeFileSync(mainPath, line(new Date(), 0.01) + "{not json\n");
@@ -790,46 +803,29 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       logger,
     });
     try {
-      expect(store.lossesOf(sid)).toEqual([]);
       const read = await usageFold(store, sid, mainPath);
       if (read.kind !== "ok") throw new Error("expected ok");
       expect(read.value.calculatedCost).toBeCloseTo(0.01, 5);
-      const losses = [
-        {
-          kind: "dropped-lines",
-          path: mainPath,
-          lines: 1,
-          firstLine: 2,
-          reason: expect.stringMatching(/^is not JSON/),
-        },
-        {
-          kind: "unowned-sidechain",
-          path: garbled,
-          reason: expect.stringMatching(/^is not JSON/),
-        },
-      ];
-      expect(store.lossesOf(sid)).toEqual(losses);
-      // Each logged once, in the words the bar shows it in.
-      const said = store.lossesOf(sid).map(transcriptLossText);
-      expect(logged).toEqual(said);
+      expect(logged).toHaveLength(2);
+      expect(logged[0]).toContain(`${mainPath}: line 2 is not JSON`);
+      expect(logged[1]).toContain(`${garbled}: its first line is not JSON`);
+      const said = [...logged];
 
       // A warm refresh that reads only good lines leaves the totals short by
-      // the same line, so the loss stands, and is not logged again.
+      // the same line: the same loss, not logged again.
       appendFileSync(mainPath, line(new Date(), 0.02));
       touch(mainPath);
       const warm = await usageFold(store, sid, mainPath);
       if (warm.kind !== "ok") throw new Error("expected ok");
       expect(warm.value.calculatedCost).toBeCloseTo(0.03, 5);
-      expect(store.lossesOf(sid)).toEqual(losses);
       expect(logged).toEqual(said);
 
-      // A second bad line is more of the same loss: the bar counts it, and
-      // the log, which said the loss when it began, says nothing new.
+      // A second bad line is more of the same loss, which the log said when
+      // it began, so it says nothing new.
       appendFileSync(mainPath, "{again\n");
       touch(mainPath);
       const more = await usageFold(store, sid, mainPath);
       if (more.kind !== "ok") throw new Error("expected ok");
-      expect(store.lossesOf(sid)[0]).toEqual({ ...losses[0], lines: 2 });
       expect(logged).toEqual(said);
     } finally {
       store.close();
@@ -883,7 +879,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       appendFileSync(mainPath, line(new Date(), 0.01));
       touch(mainPath);
       expect(await cost()).toBe("failed");
-      expect(store.lossesOf(sid)).toEqual([]);
     } finally {
       store.close();
     }

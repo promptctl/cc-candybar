@@ -54,7 +54,6 @@ export function samplePayload(
       env: new Map(),
     },
     today: ok({ sums: sampleDay(at).sums, own: {} }),
-    losses: [],
     unknown: [],
   };
   const document = assembleFacts(

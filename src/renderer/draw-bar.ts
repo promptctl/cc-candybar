@@ -49,7 +49,6 @@ import { runInAction } from "mobx";
 import type { WorldStates } from "./world-states.js";
 import { awaitingOf, type Awaiting } from "../facts/awaited.js";
 import type { WorldState } from "../facts/world-state.js";
-import { transcriptLossText } from "../utils/transcript-loss.js";
 import type { PendingRead } from "../var-system/types.js";
 import { isPending } from "../utils/outcome.js";
 import {
@@ -619,16 +618,6 @@ export function drawRender(
             message: `the bar is drawn from the last facts that were read; the next could not be stamped: ${failure}`,
           }),
         ]),
-    // [LAW:no-silent-failure] What the session's transcripts gave its folds
-    // less of is missing from the bar's figures for it, so the bar says so
-    // for as long as the folds that lack it hold the figures. Each file is
-    // one message.
-    ...document.transcriptLosses.map(
-      (loss): Standing => ({
-        warning: { kind: "transcript", message: transcriptLossText(loss) },
-        about: aboutSubject("transcript", loss.path),
-      }),
-    ),
     // [LAW:no-silent-failure] What the daemon started this renderer with
     // that it cannot honour, on every bar it draws. Each item is one
     // message.
@@ -999,8 +988,7 @@ const faultAbout = (
 // the warning a load carried, beside what a draw could not honour
 // (`load`); what the config's watch cannot hear, so an edit may not reload
 // (`config-watch`); the facts the bar is drawn from being behind, the latest
-// turn not stamped (`facts`); what a transcript gave the session's folds
-// less of (`transcript`); a field the daemon started this renderer with that
+// turn not stamped (`facts`); a field the daemon started this renderer with that
 // its build lacks (`unknown-boot`); and a kind of source the daemon has no
 // read for (`unknown-read`).
 interface MessageWarning {
@@ -1008,7 +996,6 @@ interface MessageWarning {
     | "load"
     | "config-watch"
     | "facts"
-    | "transcript"
     | "window"
     | "unknown-boot"
     | "unknown-read";

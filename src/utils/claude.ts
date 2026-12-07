@@ -419,16 +419,22 @@ function firstBlockType(msg: Record<string, unknown> | undefined): unknown {
 }
 
 // [LAW:types-are-the-program] What one line gives a fold: its entry; nothing,
-// for a blank line or a record of Claude Code's own with no timestamp and no
-// message (a title, a mode, a snapshot), since a fold reads a line only for
-// its time and its message; or a line the folds drop, and why (`reason` says
-// what the line is: "is not JSON (…)").
+// for a blank line or a record of Claude Code's own with no timestamp (a
+// title, a mode, a snapshot, an API request's copy), since a fold reads a line
+// only for its time and its message; or a line the folds drop, and why
+// (`reason` says what the line is: "is not JSON (…)").
 export type LineRead =
   | { readonly kind: "entry"; readonly entry: ParsedEntry }
   | { readonly kind: "none" }
   | { readonly kind: "dropped"; readonly reason: string };
 
 const NO_ENTRY: LineRead = { kind: "none" };
+
+// The record types that are the conversation's turns, which every fold reads.
+const CONVERSATION_MESSAGE: ReadonlySet<unknown> = new Set([
+  "user",
+  "assistant",
+]);
 const dropped = (reason: string): LineRead => ({ kind: "dropped", reason });
 
 // The token counts the folds read off a message's usage.
@@ -486,11 +492,13 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
     return dropped("has usage whose counts are not numbers");
   const usage = read.kind === "counts" ? read.counts : undefined;
   // A JSON writer spells an absent field as null as readily as by leaving it
-  // out, so either is no timestamp.
+  // out, so either is no timestamp. Only a conversation message without one
+  // is a loss: Claude Code writes records of its own that carry a `message`
+  // without being a turn (an API request's copy), and a fold never reads them.
   if (parsed.timestamp === undefined || parsed.timestamp === null)
-    return msg === undefined
-      ? NO_ENTRY
-      : dropped("is a message with no timestamp");
+    return CONVERSATION_MESSAGE.has(parsed.type)
+      ? dropped("is a message with no timestamp")
+      : NO_ENTRY;
   const timestamp =
     typeof parsed.timestamp === "string"
       ? new Date(parsed.timestamp)
