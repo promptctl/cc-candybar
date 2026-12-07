@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1041",
+      "ref": "refs/pull/1041/merge",
+      "sha": "e16d0d5d7ec40ae6e7bb20ef03c19cf70b1a4b01",
+      "timestamp": "2026-12-07T18:29:24.082Z",
+      "commits": [
+        {
+          "sha": "e16d0d5d7ec40ae6e7bb20ef03c19cf70b1a4b01",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:27:46-07:00",
+          "message": "Merge 07fdb15071f4d6c745177d9016bf0223da47d321 into 3aeb5613034927618b133682da71d32998eb2366\n"
+        },
+        {
+          "sha": "07fdb15071f4d6c745177d9016bf0223da47d321",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:27:09-07:00",
+          "message": "fix(renderer): a built renderer lets go of its boot\n\nThe render cache's budget closure read memoryLimitBytes off the whole boot,\nso every session's stored state as the host handed it in stayed reachable\nfor the renderer's life, beside the stores built from it. The closure now\nnames only the number it reads, and a test proves the boot is collectable\nonce the renderer is built.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1040",
       "ref": "refs/pull/1040/merge",
       "sha": "e075c4d4cde8a912fe8a6dfd018e61a62fd40ccf",
