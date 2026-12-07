@@ -109673,8 +109673,8 @@ var SessionUsageStore = class {
   }
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
   // replaced in the observable map, which is the change the day sums derive
-  // from, and the losses logged are those of the record that lands, said
-  // once, whatever number of refolds raced to produce it.
+  // from, and the losses logged are those the landing record adds over the
+  // one it replaces, whatever number of refolds raced to produce it.
   stored(sessionId2, record3) {
     const slot = this.hold(sessionId2);
     for (const line of lossLines(slot.record, record3)) this.log("warn", line);

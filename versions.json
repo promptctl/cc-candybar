@@ -4,39 +4,46 @@
     {
       "version": "pr-1036",
       "ref": "refs/pull/1036/merge",
-      "sha": "1b2ed98fc778cc4b525c413228b0182c9fb07699",
-      "timestamp": "2026-12-07T14:04:20.729Z",
+      "sha": "ea86fdb2fbf8c6002844bae61ad746fa703a96cc",
+      "timestamp": "2026-12-07T14:09:24.041Z",
       "commits": [
         {
-          "sha": "1b2ed98fc778cc4b525c413228b0182c9fb07699",
+          "sha": "ea86fdb2fbf8c6002844bae61ad746fa703a96cc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:02:29Z",
-          "message": "Merge 1d40e29c08ba2d80569676ee7b37bb503c4de729 into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
+          "timestamp": "2026-12-07T14:08:14Z",
+          "message": "Merge 3fb6f9533088ce575c43405f2234ae7f2d5c1846 into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
         },
         {
-          "sha": "1d40e29c08ba2d80569676ee7b37bb503c4de729",
+          "sha": "3fb6f9533088ce575c43405f2234ae7f2d5c1846",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T07:03:24-07:00",
+          "message": "docs: say what a landing record logs\n"
+        },
+        {
+          "sha": "a3fc2dbe4865ad24b5fb2f4e1200069e4bc0ab19",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T07:02:16-07:00",
           "message": "fix: log a transcript loss again when it grows, and price a response from its message\n\nThe daemon log is now the one place a transcript loss shows, so a file is\nlogged again when the lines it drops change, with the count it drops now,\ninstead of only when the loss begins.\n\nA parsed entry no longer keeps a second, pruned copy of its message. Pricing\nreads the message the entry carries, and the entry carries the request id\nthat, with the message's id, names a response. No record Claude Code writes\nhas a top-level model, so pricing no longer reads one.\n"
         },
         {
-          "sha": "85e04b4b10a96f1c84ef070d7001bbc5e9225c1f",
+          "sha": "411fa25a36b6a0a6a25256dd8c44db7367474761",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T06:52:55-07:00",
           "message": "fix: classify every transcript message once, and log a loss where its record lands\n\nEvery parsed entry carries one total classification. An assistant message is\na response, and a user message is a prompt, another turn, an interrupt, a\ntool result, or Claude Code's own. The turn, the message count, the response\nclock and the activity fold all read it as data. A message must carry a\nmessage object; one that doesn't is dropped, not read as a prompt or as a\nresponse still streaming.\n\nThe usage store logs a session's losses where its record is written, by\ncomparing the record that lands with the one it replaces. Folds that race\nfrom one record log a loss once. The loss vocabulary is two total text\nfunctions, with no union for one switch to branch on.\n"
         },
         {
-          "sha": "db8e37ae908b426a6747cd30ef1eff9e0dc80121",
+          "sha": "710494f737593ebe0b7bb5a188225f84df0bb18f",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T06:39:01-07:00",
           "message": "fix: parse a transcript record's type first, and write test transcripts through one builder\n\nA record's type is read once, before anything else, and it decides what the\nline is. Only user and assistant messages become entries, and only they face\nthe usage and timestamp checks. Every other record is Claude Code's own and is\nneither an entry nor a loss, whatever fields it carries. A record with no type\nis a loss. The parsed type is the closed \"user\" | \"assistant\", so the folds no\nlonger fall back to message.role.\n\nThe usage store logs a file's dropped lines by comparing them with that file's\nprior fold, and keeps only the unowned sidechains on its record. The second\nlist of losses and its identity key are gone.\n\nCLAUDE.md scopes the bar's ⚠ to what the person at the bar can act on, and\nsends the daemon's reading defects to its log.\n\nTests write transcript records through test/helpers/transcript-records.ts. Its\ntypes admit only the shapes Claude Code writes: a record is a user or an\nassistant message, an assistant message states why it stopped, and a file's\nchain is bound once per file. The hand-written copies of the format had\ndrifted (untyped records, sidechain files led by a bare sessionId, unstated\nstop reasons). Raw JSON remains only in the tests that feed the parse a line\nit must refuse.\n"
         },
         {
-          "sha": "5b38ca66acc9f0e0ff4e5b10b3b17b29fd12e623",
+          "sha": "1a9857aacd750963df4e1a5a302d5ece0ac42e72",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T05:57:43-07:00",
