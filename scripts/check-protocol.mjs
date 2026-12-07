@@ -64,6 +64,7 @@ const TS_CONFIG_HINT = "src/config-hint.ts";
 const TS_TERMINAL_HINT = "src/terminal-hint.ts";
 const TS_CLIENT_HINT = "src/client-hint.ts";
 const TS_CLAUDE_SETTINGS = "src/claude-settings.ts";
+const TS_ATTACH_LAUNCHER = "src/attach-launcher.ts";
 const TS_GLYPH = "src/render/error-glyph.ts";
 const TS_OUTCOME = "src/outcome-plan.ts";
 const TS_DIAG_TEXT = "src/render/diagnostic-text.ts";
@@ -560,6 +561,22 @@ const CHECKS = [
     rust: memberSet(
       RS_MAIN,
       /const CLAUDE_CONFIG_DIR_ENV: &str = "[A-Z_]+";/,
+      /"([A-Z_]+)"/g,
+    ),
+  },
+  // The variable the attach launcher's preload stamps. Spelled differently in
+  // the native client, a session started under the launcher would read as a
+  // stock one to every host that takes the client's hints.
+  {
+    label: "attach pid env var",
+    ts: memberSet(
+      TS_ATTACH_LAUNCHER,
+      /export const ATTACH_PID_VARIABLE = "[A-Z_]+";/,
+      /"([A-Z_]+)"/g,
+    ),
+    rust: memberSet(
+      RS_MAIN,
+      /const ATTACH_PID_VARIABLE: &str = "[A-Z_]+";/,
       /"([A-Z_]+)"/g,
     ),
   },

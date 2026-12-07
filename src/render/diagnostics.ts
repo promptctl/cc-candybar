@@ -19,7 +19,7 @@ import {
 } from "../click/wire.js";
 import type { About } from "../config/about.js";
 import { DIAGNOSTICS_CLOSED, DIAGNOSTICS_VIEWING } from "../config/door.js";
-import type { Drawing } from "../config/lanes.js";
+import { RENDERER_GLYPH, type Drawing } from "../config/lanes.js";
 import {
   MANUAL_SCROLL,
   textPanel,
@@ -105,7 +105,7 @@ export const APPROVAL_SEVERITY: DiagnosticSeverity = {
 // as the pane is followed, and its glyph is the renderer setting's own.
 export const HANDOFF_SEVERITY: DiagnosticSeverity = {
   level: "info",
-  glyph: "📺",
+  glyph: RENDERER_GLYPH,
 };
 
 // The colours a message at `severity` is drawn in.

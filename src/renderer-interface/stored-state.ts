@@ -11,7 +11,7 @@ import { isEditModeKey } from "../config/session-key";
 import { menuOfKey } from "../config/menu-keys";
 import { CLICK_ERROR_KEY, isMenuStateKey } from "../config/reserved-names";
 import { isClickErrorRecord } from "../daemon/foundations/click-error";
-import { RETIRED_SWITCH_NAMES } from "../config/loader/retired-renderer";
+import { isRetiredSwitch } from "../config/loader/retired-renderer";
 import type { HistoryState, SessionHistory } from "./history-storage";
 
 // [LAW:one-source-of-truth] Every store the profile holds, as it stands: each
@@ -65,7 +65,7 @@ function retiredBecause(key: string, value: string): string | undefined {
       (value === "toggles" || value === "renderer"))
   )
     return `the "${value}" settings menu was retired and now starts closed`;
-  if ((RETIRED_SWITCH_NAMES as readonly string[]).includes(key))
+  if (isRetiredSwitch(key))
     return `the "${key}" switch was replaced by the renderer setting`;
   if (isMenuStateKey(key) && menuOfKey(key) === undefined)
     return "no menu is keyed that way in this build";

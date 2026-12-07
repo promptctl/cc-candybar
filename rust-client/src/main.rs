@@ -341,6 +341,15 @@ fn legacy_hints(request: &mut serde_json::Value, cwd: &std::path::Path) {
     // environment does not set left out of it — absence stays "client too old
     // to report".
     request["terminalEnv"] = detect_terminal_env();
+    // attachPid is CONDITIONAL like claudeConfigDir: absent when no attach
+    // launcher stamped this session. Both runtimes send the one set of
+    // environmental hints, whether or not the host they reach reads this one.
+    if let Some(pid) = env::var(ATTACH_PID_VARIABLE)
+        .ok()
+        .and_then(|marker| marker.parse::<u32>().ok())
+    {
+        request["attachPid"] = serde_json::Value::from(pid);
+    }
 }
 
 type SessionEnvironment = BTreeMap<String, String>;
@@ -683,6 +692,11 @@ fn expand_home(value: &str, home: Option<String>) -> String {
 // only the client can resolve it: the first entry of the comma list, made
 // absolute against this client's cwd — detectClaudeConfigDir's rule.
 const CLAUDE_CONFIG_DIR_ENV: &str = "CLAUDE_CONFIG_DIR";
+
+// [LAW:one-source-of-truth] Mirrors ATTACH_PID_VARIABLE (src/attach-launcher.ts),
+// diffed by scripts/check-protocol.mjs: the pid the attach launcher's preload
+// stamps on the Claude Code it starts.
+const ATTACH_PID_VARIABLE: &str = "CC_CANDYBAR_ATTACH_PID";
 
 fn detect_claude_config_dir(cwd: &std::path::Path) -> Option<String> {
     claude_config_dir_hint(env::var(CLAUDE_CONFIG_DIR_ENV).ok(), cwd)

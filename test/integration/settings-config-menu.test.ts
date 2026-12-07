@@ -1,7 +1,4 @@
-import {
-  UNFOLLOWED_DISPLAYS,
-  type DisplayFacts,
-} from "../../src/facts/world-state";
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 // [LAW:verifiable-goals] Acceptance for the settings menu's config controls —
 // ONE control per setting (candybar-settings-ui-aok.3), every one of them a
 // session pick that stays a DRAFT until it is saved (brandon-save-undo-bwi.hpi)
@@ -40,6 +37,7 @@ import { listResolvablePaletteNames } from "../../src/themes/policy";
 import {
   effectiveInputs,
   renderOptionsOf,
+  type PayloadDisplays,
 } from "../../src/renderer/render-payload";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
 import { type VerbContext } from "../../src/renderer/verbs";
@@ -120,7 +118,7 @@ function rig(
   tmuxPane: string;
   // What the host observes of the session's displays — the `displays`
   // every render's payload carries.
-  displays: DisplayFacts;
+  displays: PayloadDisplays;
 } {
   const sessionState = new SessionState();
   durable?.write(source);
@@ -149,7 +147,7 @@ function rig(
   };
   let entry = load(source);
   let tmuxPane = "";
-  let displays: DisplayFacts = UNFOLLOWED_DISPLAYS;
+  let displays: PayloadDisplays = { ...NO_DISPLAY_ISSUES, attached: false };
   const logs: string[] = [];
   const reloads: { text: string; picks: Record<string, string | null> }[] = [];
   const ctx: VerbContext = verbContextWith(
@@ -185,7 +183,7 @@ function rig(
     get displays() {
       return displays;
     },
-    set displays(facts: DisplayFacts) {
+    set displays(facts: PayloadDisplays) {
       displays = facts;
     },
     set tmuxPane(pane: string) {
@@ -1811,11 +1809,11 @@ describe("the themeDefault action", () => {
 describe("the renderer", () => {
   // The settings menu open on 🎨 look with the renderer's list open.
   const openRenderer = async (
-    facts: { tmuxPane?: string; displays?: DisplayFacts } = {},
+    facts: { tmuxPane?: string; displays?: PayloadDisplays } = {},
   ) => {
     const r = rig(TWO_SEGMENT_ROOT);
     r.tmuxPane = facts.tmuxPane ?? "";
-    r.displays = facts.displays ?? UNFOLLOWED_DISPLAYS;
+    r.displays = facts.displays ?? { ...NO_DISPLAY_ISSUES, attached: false };
     await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
     await showTab(r, "look");
     const opener = linksOf(r.render()).find((l) =>
@@ -1842,7 +1840,7 @@ describe("the renderer", () => {
     linksOf(frame).find((l) => l.text.startsWith(RENDERERS[renderer].label));
   const EVERYWHERE = {
     tmuxPane: "%1",
-    displays: { attached: true },
+    displays: { ...NO_DISPLAY_ISSUES, attached: true },
   } as const;
 
   test("lists the four renderers in order, each explained, the one in force marked", async () => {

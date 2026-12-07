@@ -76,11 +76,11 @@ export interface CollectorDeps {
   // The owners every lane is read from, and the log for those whose owner
   // does not log.
   readonly owners: RenderPayloadDeps;
-  // The daemon diagnostics every session's document carries. An observable
-  // change restamps every session.
   // What the host observes of each session's displays, observed: a move
   // restamps that session.
   readonly displays: (session: SessionId) => DisplayFacts;
+  // The daemon diagnostics every session's document carries. An observable
+  // change restamps every session.
   readonly daemon: () => DaemonFacts;
   readonly clock: Pick<Timekeeper, "now" | "every" | "detach">;
   // [LAW:one-source-of-truth] Whether an open feed draws the session: the

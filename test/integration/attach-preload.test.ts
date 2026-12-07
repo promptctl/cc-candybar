@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { HOST } from "../../scripts/lib/host";
 import path from "node:path";
 import {
+  ATTACH_PID_VARIABLE,
   attachCommandLine,
   attachLauncherOf,
   attachPreloadOf,
@@ -23,9 +24,12 @@ import { executableOn } from "../../src/path-search";
 const DIST = "/opt/cc candybar/dist";
 const SELF = attachPreloadOf(path.join(DIST, "index.mjs"));
 const CLAUDE = "/home/u/.local/share/claude/versions/2.1.289";
+const PID = 4242;
+const MARKER = `${ATTACH_PID_VARIABLE}=${PID}`;
 
 const facts = (over: Partial<PreloadFacts> = {}): PreloadFacts => ({
   self: SELF,
+  pid: PID,
   executable: CLAUDE,
   argv: ["bun", "/$bunfs/root/cli", "--resume", "abc", "--model", "opus"],
   env: {
@@ -54,7 +58,7 @@ describe("the attach preload", () => {
         "--model",
         "opus",
       ],
-      env: ["PATH=relative/bin:/usr/local/bin:/usr/bin", "HOME=/home/u"],
+      env: ["PATH=relative/bin:/usr/local/bin:/usr/bin", "HOME=/home/u", MARKER],
     });
   });
 
@@ -71,6 +75,7 @@ describe("the attach preload", () => {
     expect(plan.kind === "exec" && plan.env).toEqual([
       "PATH=/usr/local/bin",
       "BUN_OPTIONS=--smol -r /x/mine.js",
+      MARKER,
     ]);
     // `--preload=` keeps a backslash (measured), so Bun reads it only for a
     // path with no space.
@@ -99,7 +104,16 @@ describe("the attach preload", () => {
         env: { PATH: "/usr/local/bin", BUN_OPTIONS: `--preload ${typed}` },
       }),
     );
-    expect(plan.kind === "exec" && plan.env).toEqual(["PATH=/usr/local/bin"]);
+    expect(plan.kind === "exec" && plan.env).toEqual(["PATH=/usr/local/bin", MARKER]);
+  });
+
+  // A Claude Code started from inside an attached session inherits that
+  // session's marker; the one it starts under the launcher is itself.
+  test("names its own Claude Code as attached, in place of any marker it inherited", () => {
+    const plan = planExec(
+      facts({ env: { PATH: "/usr/local/bin", [ATTACH_PID_VARIABLE]: "17" } }),
+    );
+    expect(plan.kind === "exec" && plan.env).toEqual(["PATH=/usr/local/bin", MARKER]);
   });
 
   test("starts nothing in place of a process that is not a Bun-compiled Claude Code", () => {

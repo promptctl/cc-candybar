@@ -489,7 +489,7 @@ export function drawRender(
     renderer: effective.renderer,
     // Whether an attach launcher follows the session, which decides whether
     // the juiced statusline can be chosen.
-    attached: String(document.displays.attached),
+    attached: String(payload.displays.attached),
     // The preset the session's settings resolve to, which the draw uses.
     preset: effective.preset,
   });
@@ -587,7 +587,7 @@ export function drawRender(
     }),
   );
   const standing: readonly Standing[] = [
-    ...(document.displays.windowIssue
+    ...(document.displays.windowIssue !== ""
       ? [alone({ kind: "window", message: document.displays.windowIssue })]
       : []),
     ...daemon.fileEvents.map(alone),

@@ -2,10 +2,14 @@
 // it becomes the session's environment and never reaches the renderer's
 // context (src/daemon/foundations/session-env.ts).
 
-import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import {
+  launcherFollows,
+  PROTOCOL_VERSION,
+} from "../../src/daemon/foundations/protocol";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import { environmentKey } from "../../src/daemon/foundations/session-env";
 import { isMalformedTmux } from "../../src/tmux-hint";
+import { ATTACH_PID_VARIABLE } from "../../src/attach-launcher";
 
 function check(
   env: unknown,
@@ -108,6 +112,28 @@ describe("a reported environment", () => {
         parentPid === 42 ? 42 : undefined,
       );
     }
+  });
+
+  // The preload stamps the pid of the Claude Code it starts under the launcher,
+  // and every process that Claude Code starts inherits it: its statusline, and
+  // a stock Claude Code started from inside the session.
+  test("the attach launcher follows a session only where the marker names the Claude Code that ran its statusline", () => {
+    const follows = (marker: string | undefined, parentPid: number) => {
+      const env = {
+        HOME: "/h",
+        ...(marker !== undefined && { [ATTACH_PID_VARIABLE]: marker }),
+      };
+      const checked = check(env, undefined, {
+        envKey: environmentKey(env),
+        parentPid,
+      });
+      if (!checked.ok) throw new Error(checked.problems.join("; "));
+      return launcherFollows(checked.req.hints);
+    };
+    expect(follows("42", 42)).toBe(true);
+    expect(follows("42", 77)).toBe(false);
+    expect(follows(undefined, 42)).toBe(false);
+    expect(follows("not a pid", 42)).toBe(false);
   });
 
   // An unkeyed client is older than the host: the facts it sends cannot name

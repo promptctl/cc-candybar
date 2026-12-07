@@ -1,4 +1,3 @@
-import { UNFOLLOWED_DISPLAYS } from "../../../src/facts/world-state";
 // Fake owners of the payload's lanes (src/renderer/render-payload.ts), each over a
 // reader a test writes: what the lane's source answers for the arguments the
 // payload reads it with.
@@ -12,6 +11,7 @@ import { UNFOLLOWED_DISPLAYS } from "../../../src/facts/world-state";
 // reads it the way it reads the daemon's. `requestPayload` below declares
 // the lanes over the fakes as the collector declares a session's.
 
+import { NO_DISPLAY_ISSUES } from "./displays";
 import { SAMPLE_CALENDAR } from "./sample-region.js";
 import type { SessionEnvironment } from "../../../src/daemon/foundations/session-env";
 import { daemonFactsOf } from "./daemon-facts";
@@ -179,7 +179,7 @@ export function documentOf(inputs: LanedInputs) {
     readingsOf(inputs, inputs.lanes()),
     daemonFactsOf(),
     instantOf(new Date(0)),
-    UNFOLLOWED_DISPLAYS,
+    NO_DISPLAY_ISSUES,
   );
 }
 

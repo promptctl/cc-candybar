@@ -1,9 +1,9 @@
-import { UNFOLLOWED_DISPLAYS } from "../../src/facts/world-state";
 // [LAW:behavior-not-structure] A session's facts document, as the daemon's
 // owners hold them: what each fact says against the owners read directly, what
 // a turn in which nothing moved leaves untouched, and what the stamp says when
 // one answer does.
 
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { SAMPLE_CALENDAR } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { daemonFactsOf, FILE_EVENTS_STALLED } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { restamp, type Fact } from "../../src/facts/fact";
@@ -163,7 +163,7 @@ describe("a session's facts document", () => {
       readingsOf(r.inputs, r.inputs.lanes()),
       daemonFactsOf(),
       T0,
-      UNFOLLOWED_DISPLAYS,
+      NO_DISPLAY_ISSUES,
     );
     // The expected document is read from the owners, never from the readings.
     const lanes = r.inputs.lanes();
@@ -203,7 +203,7 @@ describe("a session's facts document", () => {
       readingsOf(r.inputs, r.inputs.lanes()),
       daemonFactsOf(),
       T0,
-      UNFOLLOWED_DISPLAYS,
+      NO_DISPLAY_ISSUES,
     );
     expect(Object.keys(doc.builtins).sort()).toEqual([...BUILTIN_KEYS]);
     for (const key of ["session", "git", "pr", "tmux", "context"] as const) {
@@ -220,7 +220,7 @@ describe("a session's facts document", () => {
         readingsOf(r.inputs, r.inputs.lanes()),
         daemonFactsOf(),
         T0,
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       ).builtins.pr;
     };
 
@@ -266,7 +266,7 @@ describe("a session's facts document", () => {
         readingsOf(r.inputs, lanes),
         daemonFactsOf(),
         T0,
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       expect(doc.sources).toEqual({
         written: { kind: "ok", value: { home: "/h" }, at: T0 },
@@ -284,7 +284,7 @@ describe("a session's facts document", () => {
         readingsOf(r.inputs, r.inputs.lanes()),
         daemonFactsOf(),
         T0,
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       const again = assembleFacts(
         first,
@@ -292,7 +292,7 @@ describe("a session's facts document", () => {
         readingsOf(r.inputs, r.inputs.lanes()),
         daemonFactsOf(),
         at(60),
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       expect(again).toBe(first);
     });
@@ -305,7 +305,7 @@ describe("a session's facts document", () => {
         readingsOf(r.inputs, r.inputs.lanes()),
         daemonFactsOf(),
         T0,
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       r.held.faults.refreshed(SID, "cache", "refresh threw");
       const second = assembleFacts(
@@ -314,7 +314,7 @@ describe("a session's facts document", () => {
         readingsOf(r.inputs, r.inputs.lanes()),
         daemonFactsOf(),
         at(60),
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       expect(second.seq).toBe(2);
       expect(second.builtins.cache).toEqual({
@@ -336,7 +336,7 @@ describe("a session's facts document", () => {
         readingsOf(r.inputs, r.inputs.lanes()),
         daemonFactsOf(),
         at(120),
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       expect(third.seq).toBe(3);
       expect(third.builtins.cache).toEqual({
@@ -355,11 +355,11 @@ describe("a session's facts document", () => {
         readings,
         daemonFactsOf(),
         T0,
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       expect(first.daemon.fileEvents).toEqual([]);
       expect(
-        assembleFacts(first, SID, readings, daemonFactsOf(), at(5), UNFOLLOWED_DISPLAYS),
+        assembleFacts(first, SID, readings, daemonFactsOf(), at(5), NO_DISPLAY_ISSUES),
       ).toBe(first);
       const second = assembleFacts(
         first,
@@ -367,7 +367,7 @@ describe("a session's facts document", () => {
         readings,
         daemonFactsOf(FILE_EVENTS_STALLED),
         at(10),
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       expect(second.daemon.fileEvents).toBe(FILE_EVENTS_STALLED);
       expect(second.seq).toBe(2);
@@ -386,17 +386,17 @@ describe("a session's facts document", () => {
         readingsOf(r.inputs, r.inputs.lanes()),
         daemonFactsOf(),
         T0,
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
-      const failedOnce = failedStamp(first, "the read broke", daemonFactsOf(), UNFOLLOWED_DISPLAYS);
+      const failedOnce = failedStamp(first, "the read broke", daemonFactsOf(), NO_DISPLAY_ISSUES);
       expect(failedOnce.seq).toBe(first.seq + 1);
       expect(failedOnce.builtins).toBe(first.builtins);
       expect(failedOnce.stampFailure).toBe("the read broke");
-      expect(failedStamp(failedOnce, "the read broke", daemonFactsOf(), UNFOLLOWED_DISPLAYS)).toBe(
+      expect(failedStamp(failedOnce, "the read broke", daemonFactsOf(), NO_DISPLAY_ISSUES)).toBe(
         failedOnce,
       );
       expect(
-        failedStamp(failedOnce, "another", daemonFactsOf(), UNFOLLOWED_DISPLAYS).stampFailure,
+        failedStamp(failedOnce, "another", daemonFactsOf(), NO_DISPLAY_ISSUES).stampFailure,
       ).toBe("another");
       // The daemon's facts are read apart from the owners that threw, so a
       // failure that persists still carries them as they stand.
@@ -404,7 +404,7 @@ describe("a session's facts document", () => {
         failedOnce,
         "the read broke",
         daemonFactsOf(FILE_EVENTS_STALLED),
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       expect(moved.seq).toBe(failedOnce.seq + 1);
       expect(moved.daemon.fileEvents).toBe(FILE_EVENTS_STALLED);
@@ -417,7 +417,7 @@ describe("a session's facts document", () => {
         readingsOf(r.inputs, r.inputs.lanes()),
         daemonFactsOf(),
         at(60),
-        UNFOLLOWED_DISPLAYS,
+        NO_DISPLAY_ISSUES,
       );
       expect(clean.seq).toBe(failedOnce.seq + 1);
       expect(clean.stampFailure).toBeNull();

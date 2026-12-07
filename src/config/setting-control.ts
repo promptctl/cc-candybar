@@ -39,7 +39,6 @@ import {
   type ResolvedDomain,
 } from "./option-domain.js";
 import { BOOLEAN_MEMBERS, oneOf } from "../themes/policy.js";
-import { isCatalogue } from "./option-domain.js";
 
 // [LAW:types-are-the-program] What a control can range: a flag, a bounded
 // integer, the members of an option domain — a registered name ("styles",
@@ -196,15 +195,8 @@ export function settingControl(
     };
   }
   if ("from" in domain) {
-    // [LAW:dataflow-not-control-flow] A catalogue's control opens its
-    // described rows, which say what a member the session cannot pick needs;
-    // a carousel's ◀ ▶ would step onto such a member blind.
-    const opener = (n: PickerNames): string =>
-      typeof domain.from === "string" && isCatalogue(domain.from)
-        ? `{{ action "${n.open}" "${label}" }}`
-        : `{{ carousel "${n.apply}" "${n.open}" "${label}" }}`;
     return optionPicker(key, name, listKey, domain.from, (n) => ({
-      template: opener(n),
+      template: `{{ carousel "${n.apply}" "${n.open}" "${label}" }}`,
       rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`],
     }));
   }

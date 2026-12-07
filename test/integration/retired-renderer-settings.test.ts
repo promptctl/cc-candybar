@@ -1,6 +1,7 @@
 // A config written for the three display switches, or for the `claude`
-// renderer, still loads: what it wrote is read by nothing, and each retired key
-// is a ⚠ naming the renderer value that draws the bar as the file meant.
+// renderer, still loads: a switch is read by nothing, `claude` reads as the
+// renderer it was renamed to, and each retired key is a ⚠ naming the renderer
+// value to write instead.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -66,7 +67,7 @@ test("two switches on name both choices, since a session has one renderer", () =
     "both.json5",
     `{\n  globals: {\n    experimentalPane: true,\n    experimentalWindow: true,\n  },\n}\n`,
   );
-  const fix = `a session has one renderer, so set globals.renderer to one of renderer: "tmux" (tmux pane), renderer: "web" (WebKit window) instead`;
+  const fix = `a session has one renderer, so set globals.renderer to one of "tmux" (tmux pane), "web" (WebKit window) instead`;
   expect(warnings).toEqual([
     retired(
       file,
@@ -96,20 +97,49 @@ test("a switch beside a renderer is stale: the renderer decides", () => {
   ]);
 });
 
-test("the claude renderer chooses nothing, so the layers beneath decide, and names native", () => {
+test("the claude renderer reads as native, its new name, and says to write that", () => {
   const { file, config, warnings } = load(
     "claude.json5",
     `{ globals: { renderer: "claude" } }`,
   );
-  expect(config.globals.renderer).toBeUndefined();
+  expect(config.globals.renderer).toBe("native");
   expect(warnings).toEqual([
     retired(
       file,
       "globals.renderer",
-      `${file}:1: globals.renderer "claude" is no longer a renderer — set globals.renderer: "native" (native statusline)`,
+      `${file}:1: globals.renderer "claude" was renamed — write globals.renderer: "native" (native statusline)`,
     ),
   ]);
 });
+
+test("a switch beside the claude renderer is stale: native decides", () => {
+  const { file, warnings } = load(
+    "claude-beside.json5",
+    `{ globals: { renderer: "claude", experimentalStatusline: true } }`,
+  );
+  expect(warnings.map((w) => w.message)).toContain(
+    `${file}:1: globals.experimentalStatusline is no longer read — globals.renderer: "native" (native statusline) chooses how the bar is drawn: delete it`,
+  );
+});
+
+// One concept, one behaviour: every retired globals key is a ⚠, the
+// renderer's switches and the older keys alike.
+test.each(["updateNotice", "experimentalBand", "experimentalTmuxStatus"])(
+  "the retired %s is a ⚠ to delete it",
+  (key) => {
+    const { file, warnings } = load(
+      `${key}-old.json5`,
+      `{ globals: { ${key}: true } }`,
+    );
+    expect(warnings).toEqual([
+      retired(
+        file,
+        `globals.${key}`,
+        `${file}:1: globals.${key} is no longer read — delete it`,
+      ),
+    ]);
+  },
+);
 
 test("a preset's globals are read the same way", () => {
   const { file, warnings } = load(

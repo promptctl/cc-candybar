@@ -82,7 +82,7 @@ test("placement changes reuse a follower and a new session waits for the pane's 
   );
   expect(first.end).toHaveBeenCalledTimes(1);
   expect(channels).toHaveLength(1);
-  expect(windows.issue(a)).toBeUndefined();
+  expect(windows.issue(a)).toBe("");
   first.finish();
   await clock.settle(0);
   expect(channels).toHaveLength(2);
@@ -144,7 +144,7 @@ test("a followed session's server is observed by the host, and a layout change t
   expect(second!.write).not.toHaveBeenCalled();
   windows.declare(new Map());
   expect([...windows.sockets()]).toEqual([]);
-  expect(windows.issue(c)).toBeUndefined();
+  expect(windows.issue(c)).toBe("");
 });
 
 test("a lost observer of the session's server shows while the host holds the loss, whatever the follower says", () => {
@@ -157,7 +157,7 @@ test("a lost observer of the session's server shows while the host holds the los
       JSON.stringify({ kind: "issue", reason }) + "\n",
     );
   // What draws the bar reads the issue and follows it.
-  const seen: Array<string | undefined> = [];
+  const seen: string[] = [];
   const stop = autorun(() => seen.push(windows.issue(a)));
   runInAction(() => losses.set("/tmp/one", "server exited"));
   const lost = "The host cannot observe this tmux server: server exited";
@@ -165,7 +165,7 @@ test("a lost observer of the session's server shows while the host holds the los
   runInAction(() => losses.set("/tmp/other", "server exited"));
   runInAction(() => losses.delete("/tmp/one"));
   said("Needs Accessibility");
-  expect(seen).toEqual([undefined, lost, undefined, "Needs Accessibility"]);
+  expect(seen).toEqual(["", lost, "", "Needs Accessibility"]);
   expect(log.mock.calls).toEqual([
     ["warn", `window sid="a" ${lost}`],
     ["info", `window sid="a" ready`],

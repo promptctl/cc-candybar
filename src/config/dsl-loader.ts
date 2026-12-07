@@ -37,6 +37,7 @@ import {
 } from "./dsl-types.js";
 import { listResolvablePaletteNames } from "../themes/policy.js";
 import {
+  advisory,
   ConfigError,
   editabilityNotice,
   findKeyLine,
@@ -83,7 +84,6 @@ import {
   reservedNamespaceCollisions,
 } from "./loader/reserved-namespace.js";
 import { SETTINGS_NS } from "./reserved-names.js";
-import { retiredRendererNotices } from "./loader/retired-renderer.js";
 import {
   actionHomeOf,
   validateActions,
@@ -644,6 +644,7 @@ function checkPlugin(
     groups: [],
     unplaced: [],
     inherited: [],
+    retired: [],
   };
   validateDeclarations(ctx, config, templateScopeOf(config), owned);
   validateNoCycles(ctx, config, owned);
@@ -814,6 +815,7 @@ function judgeRenderable(
     groups: [],
     unplaced: [],
     inherited: [],
+    retired: [],
   };
   // [LAW:single-enforcer] The one refusal every stage throws through, so the
   // drops ride with whichever issue refuses the config.
@@ -1081,7 +1083,6 @@ function parseDslFile<L>(
         ? Object.keys(json.variables)
         : [],
     ),
-    ...retiredRendererNotices(filePath, source, json),
   ];
 
   const issues: ConfigIssue[] = [];
@@ -1092,6 +1093,7 @@ function parseDslFile<L>(
     groups: [],
     unplaced: [],
     inherited: [],
+    retired: [],
   };
 
   // ── Stage 2: top-level shape + per-record shape. Absence survives as
@@ -1126,11 +1128,22 @@ function parseDslFile<L>(
     filePath,
   );
 
+  // [LAW:no-silent-failure] Every retired key the file still writes, as the
+  // validation noted it, said where it is written.
+  const advised = [
+    ...warnings,
+    ...ctx.retired.map((issue) =>
+      advisory(
+        ["retired-setting", filePath, issue.path],
+        `${issue.line === undefined ? filePath : `${filePath}:${issue.line}`}: ${issue.message}`,
+      ),
+    ),
+  ];
   if (issues.length > 0) {
-    throw new ConfigError(filePath, issues, warnings);
+    throw new ConfigError(filePath, issues, advised);
   }
 
-  return { raw, warnings, layer };
+  return { raw, warnings: advised, layer };
 }
 
 // ─── Internals ───────────────────────────────────────────────────────────────

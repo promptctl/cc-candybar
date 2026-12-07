@@ -963,6 +963,7 @@ describe("loadDslConfig — the parse step of shell/file sources", () => {
         groups: [],
         unplaced: [],
         inherited: [],
+        retired: [],
       },
       "variables",
       {

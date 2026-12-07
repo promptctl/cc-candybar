@@ -288,12 +288,6 @@ export function resolveOptionDomain(
   throw new Error(unknownOptionDomain(from, perConfigDomains));
 }
 
-// Whether a built-in domain is a catalogue (`library`): its members are
-// chosen from their described rows, never stepped through blind, since a
-// member may be one the session cannot pick.
-export const isCatalogue = (name: string): boolean =>
-  _GLOBAL_OPTION_DOMAINS.get(name)?.library !== undefined;
-
 // [LAW:one-source-of-truth] The option domains brandon-menu-ia-q30.xuz
 // renamed: old name → current name. The endcaps shapes' old domain name,
 // `styles`, has no row — it names the styles now, so it still resolves and no

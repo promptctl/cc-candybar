@@ -87,8 +87,12 @@ export function renderCarousel(
       ),
     );
 
+  // [LAW:dataflow-not-control-flow] A catalogue (`library`) is chosen from
+  // its described rows, which say what a member the session cannot pick
+  // needs; arrows would step onto such a member blind, so its ring has none.
+  const arrows = apply.library === undefined;
   return assemble([
-    linkFragment(CAROUSEL_PREV, step(-1), false),
+    ...(arrows ? [linkFragment(CAROUSEL_PREV, step(-1), false)] : []),
     linkOver(
       // Drawn as the arrows are, in the segment's own colours (Brandon: "The
       // name loses its styling"), beside the swatch of the value in force
@@ -109,7 +113,7 @@ export function renderCarousel(
         ).effects,
       ),
     ),
-    linkFragment(CAROUSEL_NEXT, step(1), false),
+    ...(arrows ? [linkFragment(CAROUSEL_NEXT, step(1), false)] : []),
   ]);
 }
 

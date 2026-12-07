@@ -235,7 +235,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "at",
   "atLeast",
   "atMs",
-  "attached",
+  "attachPid",
   "attrs",
   "autoWrap",
   "autocompact",
@@ -689,6 +689,7 @@ const C41 = new Set([
   "configEnv",
   "claudeConfigDir",
   "terminalEnv",
+  "attachPid",
   "client",
 ]);
 const C42 = new Set(["server", "socket", "pane", "truecolor"]);
@@ -713,6 +714,7 @@ const C49 = w.oneOf(
   "configEnv",
   "claudeConfigDir",
   "terminalEnv",
+  "attachPid",
   "client",
 );
 const C50 = w.literal("malformed-tmux");
@@ -809,7 +811,7 @@ const C102 = w.literal("launch-pipes");
 const C103 = w.literal("task-threw");
 const C104 = w.literal("store-load");
 const C105 = w.literal("unclassified");
-const C106 = new Set(["windowIssue", "attached"]);
+const C106 = new Set(["windowIssue"]);
 const C107 = new Set(["origin", "config", "retained"]);
 const C108 = new Set(["projectDir", "cwd", "target"]);
 const C109 = w.literal("unknown");
@@ -1800,6 +1802,7 @@ function read_ClientHints(v: unknown): ClientHints {
       "terminalEnv",
       read_Readonly_Partial_Record_TERM_PROGRAM_TER,
     ),
+    ...w.optional(o, "attachPid", w.number),
     ...w.optional(o, "client", read_ClientHint),
   };
 }
@@ -2586,8 +2589,7 @@ function read_DaemonFacts(v: unknown): DaemonFacts {
 function read_DisplayFacts(v: unknown): DisplayFacts {
   const o = w.closedFields(v, C106);
   return {
-    ...w.optional(o, "windowIssue", w.string),
-    attached: w.field(o, "attached", w.boolean),
+    windowIssue: w.field(o, "windowIssue", w.string),
   };
 }
 function read_WorldState(v: unknown): WorldState {

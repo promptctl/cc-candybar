@@ -95,14 +95,10 @@ export interface BuiltinFacts {
 
 // [LAW:one-source-of-truth] What the host observes of the displays that can
 // draw a session's bar, beside its readings: why the session's window cannot
-// draw it, when it cannot, and whether the attach launcher follows the
-// session's statusline, which is what lets its renderer animate it.
+// draw it, "" while it can or none was asked for.
 export interface DisplayFacts {
-  readonly windowIssue?: string;
-  readonly attached: boolean;
+  readonly windowIssue: string;
 }
-// A session no window was asked for and no launcher follows.
-export const UNFOLLOWED_DISPLAYS: DisplayFacts = { attached: false };
 
 export interface WorldState {
   readonly session: SessionId;

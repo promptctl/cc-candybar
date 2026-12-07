@@ -1,4 +1,3 @@
-import { UNFOLLOWED_DISPLAYS } from "../../src/facts/world-state";
 // The host's collector and the main renderer's world-state store over a test's
 // own render cache, composed as the daemon composes them (src/daemon/daemon.ts,
 // src/renderer/main.ts) with no renderer built: a world state the collector
@@ -6,6 +5,7 @@ import { UNFOLLOWED_DISPLAYS } from "../../src/facts/world-state";
 // drops its document, and every turn's subscriptions go back to the
 // collector, as the host hands back every output's (src/daemon/renderer-host.ts).
 
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { Collector, type CollectorDeps } from "../../src/daemon/collector";
 import type { RendererHost } from "../../src/daemon/renderer-host";
 import { instantAt } from "../../src/utils/instant";
@@ -58,7 +58,7 @@ export function collected(
     clock: systemTimekeeper,
     watched: () => false,
     daemon: () => daemonFactsOf(),
-    displays: () => UNFOLLOWED_DISPLAYS,
+    displays: () => NO_DISPLAY_ISSUES,
     ...deps,
     // The host hands an output's subscriptions back once the renderer's
     // answer settles, a turn of the event loop after the store took the

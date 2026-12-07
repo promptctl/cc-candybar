@@ -79,6 +79,7 @@ function execve(
 
 const plan = planExec({
   self: __filename,
+  pid: process.pid,
   executable: fs.realpathSync(process.execPath),
   argv: process.argv,
   env: process.env,

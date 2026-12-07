@@ -24,7 +24,7 @@ The fps a frame shows is the feed's ceiling, `≤30` while its pane is shown and
 
 The rate cell hangs on the menu's anchor, beside the door, because the anchor is the one position every bar is guaranteed. Placed in a preset's root instead, it would be missing from every preset and authored root that didn't name it.
 
-A throw while taking an output's frames or switches is logged and shown on every bar, and never fails the turn that drew them: the turn's other effects already happened.
+A throw while taking an output's frames or lanes is logged and shown on every bar, and never fails the turn that drew them: the turn's other effects already happened.
 
 Unanswered click and daemon-act diagnostics share one bounded text record. Short messages keep their order. At the limit the bar keeps recent details and can shorten one oversized message around its middle. The full error still follows its usual log path. Each joined record has its own acknowledgement revision, so equal visible text in the same instant can still identify separate arrivals.
 
@@ -38,9 +38,9 @@ A renderer's lane declaration sets the desired pane policy. The host's latest ac
 
 A session has one renderer, a value of one setting, so at most one lane is ever admitted for it: two displays on at once is unrepresentable, not refused. The renderer is read where the config is, in the renderer process, and every output declares each viewed session's lane, a turn that threw included, so the host's gate ends a deselected lane while the render throws. A subscribe to a lane the session's renderer doesn't select is refused at once, and a subscriber whose lane is deselected is ended, told why. A session with no view yet has no renderer to read, since only an event opens a view, so its subscriber is admitted and the renderer its view opens with decides.
 
-The refusal's code stays `SWITCHED_OFF` whatever its words say: the vendored attach launcher matches that code to keep asking every few seconds instead of giving up, which is how choosing the juiced statusline later reaches a launcher already running.
+The refusal keeps the code the vendored attach launcher retries on, whatever its words say: the launcher matches that code to keep asking every few seconds instead of giving up, which is how choosing the juiced statusline later reaches a launcher already running.
 
-Whether a session can choose the juiced statusline is whether the attach launcher has asked to follow it, admitted or refused. A subscriber count can't say it, because a launcher refused while another renderer is chosen follows nothing. The pane and window are started by the host, so their availability is the session's tmux pane and, once a window was tried, the window helper's own reason.
+Whether a session can choose the juiced statusline comes from the session's own environment, like every session fact: the preload stamps the pid of the Claude Code it starts, and the session counts as attached only when that pid is the statusline client's parent. The pid check matters because every process the session starts inherits the stamp, including a stock Claude Code run from inside it. Inferring it in the host from the launcher's subscribes fails: a subscribe outlives the launcher (a plain resume of the same session still reads attached), and one that lands before the session's request is missed. A subscriber count can't say it either, because a launcher refused while another renderer is chosen follows nothing. The pane and window are started by the host, so their availability is the session's tmux pane and, once a window was tried, the window helper's own reason.
 
 While the tmux pane is followed, Claude Code's own statusline shows one small row instead of a second bar: a button that resets the renderer, drawing the bar back there, and the diagnostics indicator, so an error is seen even where the pane's bar isn't. Choosing the pane alone draws nothing. The window hands off nowhere: it lies over the statusline Claude Code still draws, so the polled bar stays whole beneath it.
 

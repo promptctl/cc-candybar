@@ -20,7 +20,10 @@ import type { ZonedCalendar } from "../utils/calendar.js";
 import { paneHint } from "../tmux-hint.js";
 import type { HistoryDepth } from "./settings-history";
 import type { CheckoutLocation } from "../utils/git-root.js";
-import type { ClientHints } from "../daemon/foundations/protocol.js";
+import {
+  launcherFollows,
+  type ClientHints,
+} from "../daemon/foundations/protocol.js";
 import {
   DEFAULT_TERMINAL_WIDTH,
   type BuildLineOptions,
@@ -95,6 +98,11 @@ import type { LayerRole } from "../config/layer-role.js";
 // [LAW:one-source-of-truth] Shared options let a field added to EffectiveGlobals reach every
 // renderer at once and no caller can leave one out — a hand copy of this
 // projection drops whichever field it forgets.
+
+// What can draw a session's bar, as its payload carries it: the host's
+// observations of its displays and what its hints say of the attach launcher.
+export type PayloadDisplays = DisplayFacts & { readonly attached: boolean };
+
 export function renderOptionsOf(
   effective: EffectiveGlobals,
   width: number,
@@ -171,10 +179,11 @@ export interface RenderPayloadOf<P>
   // say; the detached daemon's own environment is never consulted.
   // `session` is that pane's session name.
   readonly tmux?: { readonly pane: string; readonly session?: string | P };
-  // [LAW:one-source-of-truth] What the host observes of the displays that can
-  // draw this session's bar (WorldState.displays): the settings menu offers a
+  // [LAW:one-source-of-truth] What can draw this session's bar: what the host
+  // observes of its displays (WorldState.displays), and whether the attach
+  // launcher follows it, from the request's hints. The settings menu offers a
   // renderer by them.
-  readonly displays: DisplayFacts;
+  readonly displays: PayloadDisplays;
   // [LAW:types-are-the-program] REQUIRED: every payload carries the object,
   // and the fields INSIDE it carry the real optionality — the name and the
   // user each a source of their own (src/daemon/cache/host-identity.ts), `ssh` the
@@ -943,7 +952,7 @@ export function composePayload(
     ...(home !== undefined && { home }),
     ...(git !== undefined && { git }),
     ...(location !== undefined && { location }),
-    displays: facts.displays,
+    displays: { ...facts.displays, attached: launcherFollows(hints) },
     ...(tmuxPane !== null && {
       tmux: {
         pane: tmuxPane.pane,

@@ -9,6 +9,7 @@ import { isExpression, oneOf, retiredThemeNote } from "../../themes/policy.js";
 import {
   describeType,
   isPlainObject,
+  noteRetired,
   optionalBooleanSpec,
   record,
   recordJson,
@@ -23,6 +24,7 @@ import {
   acceptingRetiredRenderers,
   RETIRED_SWITCH_DESCRIPTION,
   RETIRED_SWITCH_NAMES,
+  retiredSwitchFix,
 } from "./retired-renderer.js";
 
 // [LAW:one-source-of-truth] THE globals field specs, read off the globals
@@ -35,13 +37,24 @@ const LIVE_GLOBALS_FIELDS = Object.fromEntries(
 ) as FieldSpecMap<Globals>;
 
 // [LAW:parse-dont-validate] Accept retired fields where installed configs
-// declare them. Their values never enter the renderer's Globals.
-function retired<T>(spec: FieldSpec<T>, description: string): FieldSpec<never> {
+// declare them. Their values never enter the renderer's Globals, and each one
+// written is a ⚠ saying what to write instead (`fix`, judged against the block
+// it is in).
+function retired<T>(
+  spec: FieldSpec<T>,
+  description: string,
+  fix: (block: Record<string, unknown>, path: string) => string = () =>
+    "delete it",
+): FieldSpec<never> {
   return {
     ...spec,
     json: { ...spec.json, deprecated: true, description },
     parse(ctx, path, field, raw) {
       spec.parse(ctx, path, field, raw);
+      // The record runs every field's spec; only a key the block writes is
+      // one to delete.
+      if (raw[field] !== undefined)
+        noteRetired(ctx, path, field, `is no longer read — ${fix(raw, path)}`);
       return undefined;
     },
   };
@@ -52,7 +65,11 @@ const GLOBALS_FIELDS = {
   ...Object.fromEntries(
     RETIRED_SWITCH_NAMES.map((name) => [
       name,
-      retired(optionalBooleanSpec(), RETIRED_SWITCH_DESCRIPTION(name)),
+      retired(
+        optionalBooleanSpec(),
+        RETIRED_SWITCH_DESCRIPTION(name),
+        (block, path) => retiredSwitchFix(name, block, path),
+      ),
     ]),
   ),
   updateNotice: retired(

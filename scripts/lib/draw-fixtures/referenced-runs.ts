@@ -1,4 +1,4 @@
-import { UNFOLLOWED_DISPLAYS } from "../../../src/facts/world-state";
+import { NO_DISPLAY_ISSUES } from "./displays";
 import { RefreshLedger } from "../../../src/utils/refresh-ledger";
 import {
   WatcherRegistry,
@@ -74,7 +74,7 @@ export function collectedRuns(
   const collector = new Collector({
     owners,
     daemon: () => daemonFactsOf(),
-    displays: () => UNFOLLOWED_DISPLAYS,
+    displays: () => NO_DISPLAY_ISSUES,
     clock: systemTimekeeper,
     watched: () => false,
     deliver: async (event) => {

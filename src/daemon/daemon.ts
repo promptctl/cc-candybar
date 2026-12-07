@@ -920,13 +920,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // after a request, so the parts exist by then.
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
-    displays: (session) => {
-      const windowIssue = windowFollowers.issue(session);
-      return {
-        ...(windowIssue === undefined ? {} : { windowIssue }),
-        attached: frameFeeds.attached(session),
-      };
-    },
+    displays: (session) => ({ windowIssue: windowFollowers.issue(session) }),
     daemon: () => daemonFaults.get(),
     clock,
     watched: (sessionId) => frameFeeds.isWatched(sessionId),

@@ -33,12 +33,15 @@ import {
   type TmuxServerView,
 } from "./pane-visibility.js";
 
-// Whether a session's renderer is the tmux pane: undefined while the session
-// has no view, and so no renderer to read.
-const selectsPane = (
-  declared: DeclaredLane | undefined,
-): boolean | undefined =>
-  declared === undefined ? undefined : declared.lane === "pane";
+// [LAW:types-are-the-program] Whether a session's renderer is the tmux pane,
+// another one, or unknown while the session has no view to say.
+type PaneChoice = "pane" | "other" | "no-view";
+const paneChoice = (declared: DeclaredLane | undefined): PaneChoice =>
+  declared === undefined
+    ? "no-view"
+    : declared.lane === "pane"
+      ? "pane"
+      : "other";
 
 interface Dependencies {
   paneOf(sid: SessionId): SessionPane;
@@ -141,7 +144,7 @@ export class DeclaredSurfaces {
       !state ||
       !this.current(source) ||
       state.session !== session ||
-      !selectsPane(this.lanes[session]) ||
+      paneChoice(this.lanes[session]) !== "pane" ||
       state.busy ||
       !("allowOpen" in state.slot)
     )
@@ -163,7 +166,7 @@ export class DeclaredSurfaces {
             !this.closed &&
             this.sources.get(paneKey(source)) === state &&
             state.session === session &&
-            selectsPane(this.lanes[session]) &&
+            paneChoice(this.lanes[session]) === "pane" &&
             "allowOpen" in state.slot &&
             state.slot.allowOpen === retry
           ) {
@@ -187,7 +190,7 @@ export class DeclaredSurfaces {
     for (const s of this.sources.values()) {
       if (
         s.session &&
-        selectsPane(prior[s.session]) !== selectsPane(lanes[s.session]) &&
+        paneChoice(prior[s.session]) !== paneChoice(lanes[s.session]) &&
         "allowOpen" in s.slot
       )
         s.slot.allowOpen = true;
@@ -435,8 +438,8 @@ export class DeclaredSurfaces {
   private reconcile(s: Physical): void {
     if (this.closed || this.sources.get(paneKey(s.source)) !== s) return;
     const view = this.current(s.source);
-    const enabled = s.session ? selectsPane(this.lanes[s.session]) : undefined;
-    const off = s.lost || enabled === false;
+    const choice = s.session ? paneChoice(this.lanes[s.session]) : "no-view";
+    const off = s.lost || choice === "other";
     const slot = s.slot;
     if (off) {
       if (slot.kind === "managed" && [...s.clients].some((c) => c.assignment))
@@ -468,7 +471,7 @@ export class DeclaredSurfaces {
           continue;
         }
         if (
-          (enabled || slot.phase === "subscribed") &&
+          (choice === "pane" || slot.phase === "subscribed") &&
           (fact || c.assignment)
         ) {
           slot.phase = "subscribed";
@@ -476,20 +479,19 @@ export class DeclaredSurfaces {
         }
       }
     }
-    if (
-      s.busy ||
-      !view ||
-      (!s.clients.size && enabled === undefined && !s.lost)
-    )
+    if (s.busy || !view || (!s.clients.size && choice === "no-view" && !s.lost))
       return;
     const inspect = slot.kind === "discover";
     const retire = off && slot.kind === "managed" && slot.phase !== "retiring";
     const migrate =
       slot.kind === "legacy" &&
       slot.pane.grant === "connected" &&
-      (s.lost || enabled !== undefined);
+      (s.lost || choice !== "no-view");
     const open =
-      !off && enabled && slot.kind === "missing" && slot.allowOpen === true;
+      !off &&
+      choice === "pane" &&
+      slot.kind === "missing" &&
+      slot.allowOpen === true;
     if (!inspect && !retire && !open && !migrate) {
       if (slot.kind === "missing" && s.clients.size)
         this.refuseAll(s, "no matching managed pane on this server");
@@ -550,7 +552,7 @@ export class DeclaredSurfaces {
             if (
               !s.lost &&
               s.session &&
-              selectsPane(this.lanes[s.session]) !== false
+              paneChoice(this.lanes[s.session]) !== "other"
             )
               return;
             await this.deps.edge.retire(s.source, this.deps.host, slot.pane);
@@ -558,7 +560,7 @@ export class DeclaredSurfaces {
           } else if (
             open &&
             s.session &&
-            selectsPane(this.lanes[s.session]) &&
+            paneChoice(this.lanes[s.session]) === "pane" &&
             !s.lost
           ) {
             slot.allowOpen = false;

@@ -1,4 +1,4 @@
-import { UNFOLLOWED_DISPLAYS } from "../../src/facts/world-state";
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type {
@@ -145,7 +145,7 @@ function facts(
     },
     daemonFactsOf(),
     AT,
-    UNFOLLOWED_DISPLAYS,
+    NO_DISPLAY_ISSUES,
   );
 }
 

@@ -992,26 +992,6 @@ describe("a subscription's lane", () => {
     expect(pane.sent).toEqual([]);
     expect(line.sent).toEqual([ansiAnswer("s", "statusline")]);
   });
-
-  // [LAW:behavior-not-structure] The attach launcher asks for its session's
-  // statusline whatever renderer the session has, so its ask, admitted or
-  // refused, is what says the session can be animated there.
-  test("a statusline follower's ask marks its session attached, admitted or refused; a pane's does not", () => {
-    const r = rig();
-    r.feeds.note(S, { pane: "%1" }, 1);
-    r.feeds.note(T, { pane: "%2" }, 2);
-    r.feeds.switched({ [S]: { lane: null }, [T]: { lane: "pane" } });
-    r.feeds.subscribe(S, subscriber("statusline").sub);
-    r.feeds.subscribe(T, subscriber("pane").sub);
-    expect(r.feeds.attached(S)).toBe(true);
-    expect(r.feeds.attached(T)).toBe(false);
-  });
-
-  test("an ask for a session whose request the feed does not hold marks nothing", () => {
-    const r = rig();
-    r.feeds.subscribe(S, subscriber("statusline").sub);
-    expect(r.feeds.attached(S)).toBe(false);
-  });
 });
 
 describe("the daemon's close", () => {

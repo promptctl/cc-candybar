@@ -229,6 +229,7 @@ export function persistedValueIssue(
     groups: [],
     unplaced: [],
     inherited: [],
+    retired: [],
   };
   record(scratch, PLACE_SCHEMAS[target.scope], steps.slice(0, -1).join("."), {
     [steps[steps.length - 1]!]: lifted.value,

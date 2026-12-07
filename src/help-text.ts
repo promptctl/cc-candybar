@@ -120,9 +120,10 @@ Renderers (one is chosen in the settings menu's ${RENDERER_PLACE}, or by
 globals.${RENDERER_SETTING} in a config file):
 ${RENDERER_NAMES.map((name) => `  ${name.padEnd(8)}${rendererLine(name)}`).join("\n")}
   ${ATTACH_LINE}, printed below.
-  A choice the session cannot use yet is listed with what it needs: the
-  attach command for ${RENDERERS.juiced.label}, Claude Code in tmux for a tmux
-  pane and a WebKit window.
+  A choice the session cannot use yet is listed with what it needs:
+${RENDERER_NAMES.filter((name) => RENDERERS[name].needs !== "")
+  .map((name) => `    ${RENDERERS[name].label} needs ${RENDERERS[name].needs}`)
+  .join("\n")}
 
 Subcommands:
   install [--force]        One-shot setup: stages the runtime (native render

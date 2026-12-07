@@ -182,9 +182,9 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // `slash` click types into, so IN_TMUX below is the gate for one.
   "tmux.pane": { kind: "input", path: "tmux.pane", default: "" },
 
-  // What the host observes of the displays that can draw this session's bar
-  // (WorldState.displays): whether the attach launcher follows its statusline,
-  // and why its window cannot draw it, "" while it can or none is asked for.
+  // What can draw this session's bar: whether the attach launcher follows its
+  // statusline, by the session's hints, and why its window cannot draw it, ""
+  // while it can or none is asked for (WorldState.displays).
   "displays.attached": {
     kind: "input",
     path: "displays.attached",

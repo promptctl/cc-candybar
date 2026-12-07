@@ -12,7 +12,6 @@
 // in a turn's output, and the host sends each subscriber what changed for it.
 
 import { inspect } from "node:util";
-import { observable, runInAction } from "mobx";
 import { PROTOCOL_VERSION, type Refusal } from "./foundations/protocol";
 import {
   failedWith,
@@ -25,7 +24,6 @@ import type { PublishFrame } from "./foundations/frame-publication.js";
 import {
   answerOf,
   LANES,
-  RENDERERS,
   LANE_NAMES,
   type Lane,
   type DeclaredLane,
@@ -243,11 +241,6 @@ export class FrameFeeds<Req> {
   // The lane each session with a view selects, as the renderer's last output
   // said: a subscriber is gated by its lane.
   private lanes: Readonly<Record<SessionId, DeclaredLane>> = {};
-  // [LAW:one-source-of-truth] The sessions a statusline follower has asked to
-  // follow, admitted or refused: the attach launcher asks for its own session
-  // whatever renderer it has, so this is what says a session's Claude Code
-  // runs under it. Kept as long as the session's request is.
-  private readonly asked = observable.set<SessionId>();
   private delivery: Delivery = "current";
   // The viewers as the renderer was last handed them, serialized; null when
   // what it holds is unknown (a delivery failed).
@@ -276,7 +269,6 @@ export class FrameFeeds<Req> {
       if (this.requests.size <= MAX_REQUESTS) break;
       if (!this.watched.has(oldest)) {
         this.requests.delete(oldest);
-        runInAction(() => this.asked.delete(oldest));
         this.deps.requestChanged(oldest, previous.req);
       }
     }
@@ -320,14 +312,6 @@ export class FrameFeeds<Req> {
       );
       return () => {};
     }
-    // [LAW:one-source-of-truth] The asks are a subset of the sessions whose
-    // request is held, so the bound on those bounds them.
-    if (
-      sub.lane === RENDERERS.juiced.lane &&
-      this.requests.has(sessionId) &&
-      !this.asked.has(sessionId)
-    )
-      runInAction(() => this.asked.add(sessionId));
     if (!this.admits(sessionId, sub.lane)) {
       this.refuse(sessionId, sub);
       return () => {};
@@ -527,12 +511,6 @@ export class FrameFeeds<Req> {
   // that turn failed, so what it holds is unknown, as after a failed delivery.
   handedIn(viewers: Viewers | null): void {
     this.handed = viewers === null ? null : JSON.stringify(viewers);
-  }
-
-  // Whether the session's statusline is followed by the attach launcher,
-  // observed: a session's facts carry it, so its renderer can be offered.
-  attached(sessionId: SessionId): boolean {
-    return this.asked.has(sessionId);
   }
 
   // A session with no view yet has no renderer to say otherwise.
