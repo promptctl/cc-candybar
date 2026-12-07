@@ -23,6 +23,7 @@ import type { RendererName } from "./foundations/renderer-name.js";
 import type { PublishFrame } from "./foundations/frame-publication.js";
 import {
   answerOf,
+  declaredRenderer,
   LANES,
   LANE_NAMES,
   type Lane,
@@ -729,9 +730,10 @@ export class FrameFeeds<Req> {
   // A subscription its lane's toggle refuses, told why.
   private refuse(sessionId: SessionId, sub: Subscriber): void {
     this.refused++;
+    const declared = this.lanes[sessionId];
     this.deps.log(
       "info",
-      `feed sid=${JSON.stringify(sessionId)} refused lane=${sub.lane} renderer=${this.lanes[sessionId]?.lane ?? "-"}`,
+      `feed sid=${JSON.stringify(sessionId)} refused lane=${sub.lane} renderer=${declared === undefined ? "-" : declaredRenderer(declared)}`,
     );
     sub.refused({
       ok: false,

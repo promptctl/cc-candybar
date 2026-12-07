@@ -126,7 +126,7 @@ export const RENDERER_GLYPH = "📺";
 // each lane the type admits only a renderer the table above draws through it,
 // and it requires every lane, so a lane no renderer draws through fails to
 // compile, as does one handed another lane's renderer.
-type DrawsThrough<L extends Lane> = {
+type DrawsThrough<L extends Lane | null> = {
   [R in Renderer]: (typeof RENDERERS)[R]["lane"] extends L ? R : never;
 }[Renderer];
 const LANE_RENDERERS: { readonly [L in Lane]: DrawsThrough<L> } = {
@@ -135,6 +135,12 @@ const LANE_RENDERERS: { readonly [L in Lane]: DrawsThrough<L> } = {
   window: "web",
 };
 export const rendererOf = (lane: Lane): Renderer => LANE_RENDERERS[lane];
+// The renderer that draws through no lane: Claude Code polling its statusline.
+const LANELESS: DrawsThrough<null> = "native";
+
+// The renderer a session's declared lane is: the one that names it.
+export const declaredRenderer = ({ lane }: DeclaredLane): Renderer =>
+  lane === null ? LANELESS : rendererOf(lane);
 
 export const WINDOW_PLACEMENTS = ["docked", "inset"] as const;
 export type WindowPlacement = (typeof WINDOW_PLACEMENTS)[number];

@@ -9,7 +9,7 @@ import {
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import { environmentKey } from "../../src/daemon/foundations/session-env";
 import { isMalformedTmux } from "../../src/tmux-hint";
-import { ATTACH_PID_VARIABLE } from "../../src/attach-launcher";
+import { ATTACHED_PID_VARIABLE } from "../../src/attach-launcher";
 
 function check(
   env: unknown,
@@ -114,14 +114,18 @@ describe("a reported environment", () => {
     }
   });
 
-  // The preload stamps the pid of the Claude Code it starts under the launcher,
-  // and every process that Claude Code starts inherits it: its statusline, and
-  // a stock Claude Code started from inside the session.
+  // The launcher spawns Claude Code (C) as its child and, from inside C, sets
+  // the variable to C's own pid; every process C starts inherits it: its
+  // statusline client (parent C), and a stock claude started inside the
+  // session (N), whose own statusline client has parent N.
   test("the attach launcher follows a session only where the marker names the Claude Code that ran its statusline", () => {
+    const LAUNCHER = 4100;
+    const CLAUDE = 4242;
+    const NESTED = 5151;
     const follows = (marker: string | undefined, parentPid: number) => {
       const env = {
         HOME: "/h",
-        ...(marker !== undefined && { [ATTACH_PID_VARIABLE]: marker }),
+        ...(marker !== undefined && { [ATTACHED_PID_VARIABLE]: marker }),
       };
       const checked = check(env, undefined, {
         envKey: environmentKey(env),
@@ -130,10 +134,16 @@ describe("a reported environment", () => {
       if (!checked.ok) throw new Error(checked.problems.join("; "));
       return launcherFollows(checked.req.hints);
     };
-    expect(follows("42", 42)).toBe(true);
-    expect(follows("42", 77)).toBe(false);
-    expect(follows(undefined, 42)).toBe(false);
-    expect(follows("not a pid", 42)).toBe(false);
+    // The attached Claude Code's statusline.
+    expect(follows(String(CLAUDE), CLAUDE)).toBe(true);
+    // A stock claude inside the session, and a mark naming the launcher.
+    expect(follows(String(CLAUDE), NESTED)).toBe(false);
+    expect(follows(String(LAUNCHER), CLAUDE)).toBe(false);
+    // No mark, or one no runtime reads as a pid (Rust's u32 grammar).
+    expect(follows(undefined, CLAUDE)).toBe(false);
+    for (const marker of ["", "0", " 4242", "4242.0", "1e3", "0x10", "-4242"])
+      expect(follows(marker, Number(marker) || CLAUDE)).toBe(false);
+    expect(follows("+4242", CLAUDE)).toBe(true);
   });
 
   // An unkeyed client is older than the host: the facts it sends cannot name

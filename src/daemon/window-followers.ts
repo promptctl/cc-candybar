@@ -297,7 +297,11 @@ export class WindowFollowers {
       if (status.kind === "following") follower.found = true;
       else heard(status.reason);
     });
-    const stderr = lineSplitter(heard);
+    // What the follower writes to stderr is its reason only when it says
+    // something: a blank line does not clear the reason it gave.
+    const stderr = lineSplitter((line) => {
+      if (line.trim() !== "") heard(line);
+    });
     const termination = new AbortController();
     let cancelDeadline: (() => void) | undefined;
     const channel = this.launcher.launchChannel({

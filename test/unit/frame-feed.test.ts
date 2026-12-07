@@ -978,6 +978,19 @@ describe("a subscription's lane", () => {
     expect(r.feeds.getStats().refused).toBe(1);
   });
 
+  // [LAW:nothing-unseen] The log names the renderer in force by the name the
+  // config and the menu use, the native statusline included.
+  test("a refusal's log line names the session's renderer as the config does", () => {
+    const r = rig();
+    r.feeds.switched({ [S]: OFF, [T]: { lane: null } });
+    r.feeds.subscribe(S, subscriber("pane").sub);
+    r.feeds.subscribe(T, subscriber("window").sub);
+    expect(r.logged.filter((line) => line.includes("refused"))).toEqual([
+      `info feed sid=${JSON.stringify(S)} refused lane=pane renderer=juiced`,
+      `info feed sid=${JSON.stringify(T)} refused lane=window renderer=native`,
+    ]);
+  });
+
   test("of a session with no view yet is admitted, and the renderer its view opens with decides", () => {
     const r = rig();
     const pane = subscriber("pane");

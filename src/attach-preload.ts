@@ -23,11 +23,7 @@
 // attached one that failed.
 
 import path from "node:path";
-import {
-  ATTACH_PID_VARIABLE,
-  attachLauncherOf,
-  PRELOAD_VARIABLE,
-} from "./attach-launcher.js";
+import { attachLauncherOf, PRELOAD_VARIABLE } from "./attach-launcher.js";
 import { executableOn } from "./path-search.js";
 
 export type ExecPlan =
@@ -98,8 +94,6 @@ export function withoutPreload(
 export interface PreloadFacts {
   // This file, as Bun loaded it.
   readonly self: string;
-  // The process's pid, which the exec keeps: Claude Code's under the launcher.
-  readonly pid: number;
   // The binary running it: Claude Code's release, links resolved.
   readonly executable: string;
   // `process.argv`: `bun`, the compiled entry, then the user's arguments.
@@ -177,9 +171,7 @@ export function planExec(facts: PreloadFacts): ExecPlan {
   const isSelf = (file: string): boolean => facts.canonical(file) === self;
   const env: string[] = [];
   for (const [name, value] of Object.entries(facts.env)) {
-    // An inherited marker names some other session's Claude Code; this
-    // process sets its own below.
-    if (value === undefined || name === ATTACH_PID_VARIABLE) continue;
+    if (value === undefined) continue;
     if (name === PRELOAD_VARIABLE) {
       const left = withoutPreload(value, isSelf);
       if (left !== null) env.push(`${name}=${left}`);
@@ -187,7 +179,6 @@ export function planExec(facts: PreloadFacts): ExecPlan {
     }
     env.push(`${name}=${value}`);
   }
-  env.push(`${ATTACH_PID_VARIABLE}=${facts.pid}`);
   return {
     kind: "exec",
     file: node.file,
