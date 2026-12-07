@@ -48,17 +48,17 @@ import type { LayerRole } from "../config/layer-role";
 import type { ConfigSnapshot } from "../config/config-snapshot";
 import type { PlacementSeed } from "../config/layout-ops";
 import type { Locations } from "../config/loader/chain-places";
-import type { StoredState, StoreWrite } from "./stored-state";
+import type { HandedSession, StoreWrite } from "./stored-state";
 import type { RegionalSettings } from "../utils/region.js";
 import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 
 // [LAW:one-source-of-truth] Every renderer starts from locations the host
-// resolved and the stored values it holds at the moment the renderer starts.
+// resolved. It holds no session's stored state until an input hands it one
+// (`EventInput.handed`).
 // [LAW:no-silent-failure] It grows by fields, and so do its locations and its
 // region: a renderer of another build starts from the ones it has and says
-// which it has none of. Its stored state is read strictly.
+// which it has none of.
 export interface RendererBoot extends Grows {
-  readonly stored: StoredState;
   readonly locations: Locations & Grows;
   readonly region: RegionalSettings & Grows;
   readonly memoryLimitBytes: ByteCount;
@@ -121,9 +121,14 @@ export function timed(
 // [LAW:effects-at-boundaries] Every input carries the host's two readings,
 // made as its slot in the mailbox comes (`Readings`): the renderer reads no
 // clock.
+// [LAW:one-source-of-truth] It carries the stored state of each session it
+// hands the renderer, read as its slot came up: the session its event names
+// when the renderer does not hold it, and every session a `start` opens. The
+// renderer takes them before its turn does anything else.
 export interface EventInput extends Readings {
   readonly kind: "event";
   readonly event: Event;
+  readonly handed: readonly HandedSession[];
 }
 
 // [LAW:one-source-of-truth] The same event session is held while the turn
@@ -224,12 +229,6 @@ export type Notification =
       // renderer subscribes (`Subscriptions.configs`).
       readonly kind: "context";
       readonly context: CheckedRenderRequest;
-      // [LAW:one-source-of-truth] The session this one's Claude Code process
-      // was showing before it (a `/clear` gives the conversation a new id),
-      // named once, with the first context of a session the host holds
-      // nothing of. The new session starts from a copy of what is stored for
-      // that one, and the two part from there.
-      readonly continues?: SessionId;
       // [LAW:one-source-of-truth] The world state read at this context's own
       // keys: a session's context and its world state reach the renderer as
       // one value, so a renderer never holds a context beside a document read
@@ -278,9 +277,9 @@ export type Notification =
     }
   | {
       // The host ended the session: the renderer lets go of what it holds
-      // of it, and its document goes however the turn ends, answered or
-      // threw, so the host's next record for the session starts again at
-      // seq 1.
+      // of it, its stored state included, and its document goes however the
+      // turn ends, answered or threw, so the host's next record for the
+      // session starts again at seq 1, and its next input hands it again.
       readonly kind: "retire";
       readonly session: SessionId;
     }

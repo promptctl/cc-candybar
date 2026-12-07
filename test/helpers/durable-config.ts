@@ -39,10 +39,8 @@ import {
 import { sessionsDir } from "../../src/daemon/paths";
 import { digestOf } from "../../src/utils/plain";
 import { HISTORY_FILE } from "../../src/daemon/history-file";
-import { HeldStores, ephemeralProfile } from "../../src/daemon/held-stores";
 import { sessionFileAtOnce } from "../../src/daemon/session-state-file";
 import { SessionDirs } from "../../src/daemon/session-dirs";
-import { NOT_HEARD } from "./held-storage";
 import { recordRender } from "./click";
 
 export interface DurableConfig {
@@ -101,25 +99,13 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
   };
   const readText = (): string | null => readOrNull(configPath);
   let made: SettingsHistory | null = null;
-  // The host's stores over this fixture's history file, as a daemon loads them.
-  const profile = (): HeldStores => {
-    const stores = new HeldStores(
-      {
-        ...ephemeralProfile(),
-        history: sessionFileAtOnce(
-          HISTORY_FILE.name,
-          new SessionDirs(sessionsDir(host), { now: Date.now }).file(
-            HISTORY_FILE,
-          ),
-          () => {},
-        ),
-      },
-      () => {},
-      NOT_HEARD,
-    );
-    stores.load();
-    return stores;
-  };
+  // The host's storage of this fixture's history file, as a daemon keeps it.
+  const dirs = new SessionDirs(sessionsDir(host), { now: Date.now });
+  const historyFile = sessionFileAtOnce(
+    HISTORY_FILE.name,
+    dirs.file(HISTORY_FILE),
+    () => {},
+  );
   return {
     host,
     projectDir: root,
@@ -140,12 +126,18 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
         changes: diffChanges(before, after),
       },
     ],
+    // A renderer built again: the last one's writes land on the files, and
+    // every session they hold is handed to the new one, as a start would.
     historyFor: (sessionState) => {
-      if (made !== null) profile().take(made.drain());
-      return (made = new SettingsHistory(
-        sessionState,
-        profile().current().history,
-      ));
+      for (const write of made?.drain() ?? [])
+        if (write.store === "settings-history")
+          historyFile.put(write.key, write.value);
+      made = new SettingsHistory(sessionState);
+      const listed = dirs.list();
+      if ("error" in listed) throw new Error(listed.error);
+      for (const session of listed.sessions)
+        made.take(session, historyFile.read(session).value);
+      return made;
     },
     seedOrigin: (sessionState, sessionId, configFile) =>
       recordRender(sessionState, sessionId, root, {

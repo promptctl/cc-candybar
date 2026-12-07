@@ -5,7 +5,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { SessionDirs, type SessionDisk } from "../../src/daemon/session-dirs";
+import {
+  SessionDirs,
+  type Planned,
+  type SessionDisk,
+} from "../../src/daemon/session-dirs";
 import { sessionConfigFiles } from "../../src/daemon/session-configs";
 import {
   SESSION_STATE_FILE,
@@ -56,12 +60,25 @@ const arrive = (dirs: SessionDirs, session: SessionId): void => {
   const holding = dirs.hold([session]).get(session);
   if (holding !== undefined) dirs.make(session, holding);
 };
-// A write of the sessions as they stand, decided and carried out at once, or
-// on the thread pool.
-const now = <V>(disk: SessionDisk<V>, held: ReadonlyMap<SessionId, V>) =>
-  disk.writeNow(disk.plan(held));
-const behind = <V>(disk: SessionDisk<V>, held: ReadonlyMap<SessionId, V>) =>
-  disk.write(disk.plan(held));
+// A write of each session's value (null drops it), decided now, as a storage
+// decides each put.
+const planned = <V>(
+  disk: SessionDisk<V>,
+  puts: ReadonlyMap<SessionId, V | null>,
+): ReadonlyMap<SessionId, Planned<V>> =>
+  new Map(
+    [...puts].flatMap(([session, value]) => {
+      const plan = disk.plan(session, value);
+      return plan === null ? [] : [[session, plan] as const];
+    }),
+  );
+// That write carried out at once, or on the thread pool.
+const now = <V>(disk: SessionDisk<V>, puts: ReadonlyMap<SessionId, V | null>) =>
+  disk.writeNow(planned(disk, puts));
+const behind = <V>(
+  disk: SessionDisk<V>,
+  puts: ReadonlyMap<SessionId, V | null>,
+) => disk.write(planned(disk, puts));
 // What a store's files read as: its sessions oldest first, and what it dropped.
 const read = <V>(disk: SessionDisk<V>) => {
   const { sessions, found } = disk.observe();
@@ -81,18 +98,26 @@ test("no directory is made until a store has something to write, and only the bo
   expect(fs.statSync(path.join(sessions, "s1")).mode & 0o777).toBe(0o700);
 
   // Its last file removed: the directory is still the session's.
-  now(state, new Map());
+  now(state, new Map([[S("s1"), null]]));
   expect(listed()).toEqual(["s1"]);
   expect(fs.readdirSync(path.join(sessions, "s1"))).toEqual([]);
+});
+
+test("a drop of a session never held makes no directory", () => {
+  const { dirs } = dirsOf();
+  const state = dirs.file(SESSION_STATE_FILE);
+  now(state, new Map([[S("s1"), null]]));
+  expect(fs.existsSync(sessions)).toBe(false);
+  expect(dirs.holds(S("s1"))).toBe(false);
 });
 
 test("a store that leaves a session removes its own file and nothing else", () => {
   const { dirs } = dirsOf();
   const state = dirs.file(SESSION_STATE_FILE);
-  const configs = sessionConfigFiles(dirs, () => {});
+  const configs = sessionConfigFiles(dirs);
   now(state, new Map([[S("s1"), pick("a")]]));
   configs.write(S("s1"), "{ globals: {} }\n");
-  now(state, new Map());
+  now(state, new Map([[S("s1"), null]]));
   expect(fs.readdirSync(path.join(sessions, "s1"))).toEqual([
     SESSION_FILES.config,
   ]);
@@ -104,7 +129,7 @@ test("a store that leaves a session removes its own file and nothing else", () =
 test("past the bound the directory made longest ago is removed whole, and every store hears which", () => {
   const { dirs, clock, logged } = dirsOf(2);
   const state = dirs.file(SESSION_STATE_FILE);
-  const configs = sessionConfigFiles(dirs, () => {});
+  const configs = sessionConfigFiles(dirs);
   const gone: string[] = [];
   dirs.evicted((session) => gone.push(session));
 
@@ -165,13 +190,40 @@ test("a directory left holding a file set aside as unread stays, with the bytes 
   now(state, new Map([[S("s1"), pick("a")]]));
   expect(logged).toEqual([expect.stringMatching(/did not read; kept as/)]);
   // The session's own file leaves: what was set aside is all that is left.
-  now(state, new Map());
+  now(state, new Map([[S("s1"), null]]));
   expect(fs.readdirSync(dir)).toEqual([
     expect.stringMatching(/^state\.json\.unread-/),
   ]);
   expect(fs.readFileSync(path.join(dir, fs.readdirSync(dir)[0]!), "utf8")).toBe(
     "{ not json",
   );
+});
+
+test("one session's read finds its value, or names a file that did not read, reads it as none, and sets it aside before that session's next write", () => {
+  const dir = path.join(sessions, "bad");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, SESSION_FILES.state), "{ not json");
+  const { dirs, logged } = dirsOf();
+  const state = dirs.file(SESSION_STATE_FILE);
+  now(state, new Map([[S("good"), pick("a")]]));
+
+  expect(state.read(S("good"))).toEqual({ value: pick("a"), dropped: [] });
+  expect(state.read(S("none"))).toEqual({ value: null, dropped: [] });
+  expect(state.read(S("bad"))).toEqual({
+    value: null,
+    dropped: [
+      {
+        session: "bad",
+        part: null,
+        why: expect.stringMatching(/^state\.json is not JSON/),
+      },
+    ],
+  });
+  expect(logged).toEqual([]);
+
+  now(state, new Map([[S("bad"), pick("b")]]));
+  expect(logged).toEqual([expect.stringMatching(/did not read; kept as/)]);
+  expect(state.read(S("bad"))).toEqual({ value: pick("b"), dropped: [] });
 });
 
 test("a session's file someone linked elsewhere is written where it points, and stays a link", () => {
@@ -349,6 +401,28 @@ test("a directory removed while a write to it waited is not made again, and the 
   expect(logged).toEqual([expect.stringMatching(/removed past the bound/)]);
 });
 
+// [LAW:one-source-of-truth] A session handed while its write waits out the
+// debounce is handed what it was written, not what its file still holds.
+test("a read inside the debounce answers the write on its way, ahead of the file", async () => {
+  const { dirs } = dirsOf();
+  const file = new SessionFile(
+    SESSION_STATE_FILE.name,
+    dirs.file(SESSION_STATE_FILE),
+    systemTimekeeper,
+    60_000,
+  );
+  file.put(S("s1"), pick("a"));
+  await file.flush();
+  file.put(S("s1"), pick("b"));
+  expect(file.read(S("s1")).value).toEqual(pick("b"));
+  file.put(S("s1"), null);
+  expect(file.read(S("s1")).value).toBeNull();
+  // The file itself still holds the last write that landed.
+  expect(dirs.file(SESSION_STATE_FILE).read(S("s1")).value).toEqual(pick("a"));
+  await file.flush();
+  expect(file.read(S("s1")).value).toBeNull();
+});
+
 // [LAW:one-source-of-truth] A write waiting out its debounce holds the
 // session too: the removal reaches it, so it brings no directory back.
 test("a session removed while its write waited out the debounce is not written again", async () => {
@@ -359,10 +433,10 @@ test("a session removed while its write waited out the debounce is not written a
     systemTimekeeper,
     60_000,
   );
-  file.save(new Map([[S("s1"), pick("a")]]));
+  file.put(S("s1"), pick("a"));
   await file.flush();
   expect(listed()).toEqual(["s1"]);
-  file.save(new Map([[S("s1"), pick("b")]]));
+  file.put(S("s1"), pick("b"));
   clock.tick();
   arrive(dirs, S("other"));
   await file.flush();
@@ -404,7 +478,7 @@ test("a session removed between two steps of a running write is not written", as
 test("a write decided for a session since removed and held again is not written into the new directory", () => {
   const { dirs, clock } = dirsOf(1);
   const state = dirs.file(SESSION_STATE_FILE);
-  const planned = state.plan(new Map([[S("s1"), pick("old")]]));
+  const planned = new Map([[S("s1"), state.plan(S("s1"), pick("old"))!]]);
   clock.tick();
   arrive(dirs, S("other"));
   clock.tick();
@@ -431,7 +505,7 @@ test("a refused write retried after its session was removed does not make the di
     dirs.file(HISTORY_FILE, publish),
     () => {},
   );
-  history.save(new Map([[S("s1"), { past: [], future: [] }]]));
+  history.put(S("s1"), { past: [], future: [] });
   clock.tick();
   arrive(dirs, S("other"));
   refuse = false;

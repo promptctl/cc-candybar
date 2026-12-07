@@ -28,7 +28,7 @@ import type { Monotonic, TimerSource } from "../../src/time";
 import { handClock } from "../helpers/hand-clock";
 import type { Tick } from "../../src/utils/instant";
 import { fieldsOf } from "../../src/utils/logfmt";
-import { hostHeld, NO_ACTS } from "../helpers/renderers";
+import { hostHeld, NO_ACTS, NO_STORES } from "../helpers/renderers";
 import type { Renderer } from "../../src/renderer-interface/interface";
 import { digestOf } from "../../src/utils/plain";
 import { heardRequest } from "../helpers/click";
@@ -100,7 +100,7 @@ function hostOver(
     {
       subscribed: (subscriptions) => void taken.push(subscriptions),
       frames: (frames) => void framed.push(...frames),
-      stored: (writes) => void stored.push(...writes),
+      stores: { ...NO_STORES, take: (writes) => void stored.push(...writes) },
       recorded: () => {},
       referenceSession: () => {
         throw new Error("a command holds no session");
@@ -370,7 +370,7 @@ test("a command whose asker stopped waiting before its slot is not made, and rej
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -407,7 +407,7 @@ test("a start heads the mailbox, behind only the slot in progress", async () => 
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -446,7 +446,7 @@ test("every turn's record reaches `recorded`, whatever input it took and however
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: (record) =>
         void records.push(record.map(([k, v]) => `${k}=${v}`).join(" ")),
       referenceSession: () => () => {},
@@ -490,7 +490,7 @@ test("an input carries the clock's two readings as its slot comes, never as it w
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -549,7 +549,7 @@ test("a taker that throws fails no turn that answered: it is said on every bar, 
         throw new Error("the collector broke");
       },
       frames: (taken) => void frames.push(...taken),
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -598,7 +598,7 @@ function faultingHost(fault: (event: Event) => Failure | null) {
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -686,7 +686,7 @@ test("a delayed presentation receipt belongs to the worker that drew the frame",
     () => {},
     {
       subscribed: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
       frames: (frames, settle) => {
@@ -751,7 +751,7 @@ test("a failed record and a rejected act leave the answer and both effect acknow
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {
         throw new Error("record sink failed");
       },
@@ -817,7 +817,7 @@ test("a config named by a command reaches the renderer before the next queued ev
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -942,7 +942,7 @@ test("failed replacement starts leave the accepted declaration until a complete 
     {
       subscribed: (subscriptions) => void taken.push(subscriptions),
       frames: () => {},
-      stored: (writes) => void stored.push(...writes),
+      stores: { ...NO_STORES, take: (writes) => void stored.push(...writes) },
       recorded: (record) =>
         void recorded.push(...record.map(([key, value]) => `${key}=${value}`)),
       referenceSession: () => () => {},
@@ -1087,7 +1087,7 @@ test("a declared wake is handed in as a `due`, and none is made after the wake c
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -1138,7 +1138,7 @@ test("the wake arms its next `due` once the renderer answered, while an act its 
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -1192,7 +1192,7 @@ test("a scheduled turn gives a short burst of queued input its turn first", asyn
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -1277,7 +1277,7 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
         if (frames.some((frame) => frame.session === session))
           receivedAt.push(traffic);
       },
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -1306,4 +1306,81 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
   await Promise.all([blocked, first, done]);
   expect(receivedAt).toEqual([FOREGROUND_BURST]);
   expect(traffic).toBe(3 * FOREGROUND_BURST);
+});
+
+// [LAW:single-enforcer] The renderer's sessions move at one place: as an
+// input is made in its slot. An input naming a session the renderer does not
+// hold hands it in, one that ends a session lets go of it in its slot, and
+// a start hands every session it opens.
+test("an input hands the session it names once, until an input that ends it lets go of it", async () => {
+  const s1 = sessionIdOf("hand-off");
+  const held = new Set<string>();
+  const ledger: string[] = [];
+  const stored = { picks: null, config: "{}", history: null };
+  const stores = {
+    ...NO_STORES,
+    handOff: (session: typeof s1) => {
+      if (held.has(session)) return null;
+      held.add(session);
+      return { session, stored };
+    },
+    started: (sessions: readonly (typeof s1)[]) => {
+      held.clear();
+      for (const session of sessions) held.add(session);
+      ledger.push(`started ${sessions.join(",")}`);
+      return sessions.map((session) => ({ session, stored }));
+    },
+    released: (session: typeof s1) => {
+      held.delete(session);
+      ledger.push(`released ${session}`);
+    },
+  };
+  const handed: Array<readonly string[]> = [];
+  const host = rendererHost(
+    MAIN_RENDERER,
+    clockAt({ wall: 0, mono: 0 }),
+    hostHeld(
+      {
+        answer: async (input) => {
+          handed.push(input.handed.map(({ session }) => session));
+          return answered();
+        },
+      },
+      () => 0,
+    ),
+    () => {},
+    {
+      subscribed: () => {},
+      frames: () => {},
+      stores,
+      recorded: () => {},
+      referenceSession: () => () => {},
+    },
+    NO_ACTS,
+  );
+  const configured = () =>
+    host.deliver(
+      () => ({
+        kind: "event",
+        event: { kind: "session-config", session: s1, text: null },
+      }),
+      [],
+    );
+  await host.start(
+    () => ({
+      kind: "event",
+      event: { kind: "start", viewers: {}, sessions: [] },
+    }),
+    [],
+  );
+  await configured();
+  await configured();
+  await host.deliver(
+    () => ({ kind: "event", event: { kind: "retire", session: s1 } }),
+    [],
+  );
+  await configured();
+  expect(handed).toEqual([[], [s1], [], [], [s1]]);
+  // The retire let go of the session in its own slot.
+  expect(ledger).toEqual(["started ", `released ${s1}`]);
 });

@@ -3,7 +3,6 @@
 
 import {
   SessionContinuity,
-  continuedOf,
   continuityFacts,
 } from "../../src/daemon/session-continuity";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -124,7 +123,7 @@ test.each([
   },
 );
 
-test("what a request's event says of a new session, and whom the renderer is told it continues", () => {
+test("what the log says of a new session", () => {
   expect(continuityFacts({ kind: "continues", session: A })).toEqual({
     continuity: "continues",
     continues: "a",
@@ -132,9 +131,4 @@ test("what a request's event says of a new session, and whom the renderer is tol
   expect(continuityFacts({ kind: "none", why: "process-id-reused" })).toEqual({
     continuity: "process-id-reused",
   });
-  expect(continuedOf({ kind: "continues", session: A })).toBe(A);
-  expect(
-    continuedOf({ kind: "none", why: "process-showed-none" }),
-  ).toBeUndefined();
-  expect(continuedOf(undefined)).toBeUndefined();
 });

@@ -26,10 +26,10 @@ import {
 import { HISTORY_FILE } from "../../src/daemon/history-file";
 import { SessionDirs } from "../../src/daemon/session-dirs";
 import {
-  HeldStores,
+  ProfileStores,
   ephemeralProfile,
   type ProfileStorage,
-} from "../../src/daemon/held-stores";
+} from "../../src/daemon/profile-stores";
 import {
   reportText,
   type StoreReport,
@@ -108,14 +108,20 @@ const droppedKey = (
     `${store} (${filesOf(kind)}): the load dropped what it could not read: a session (session id is ${JSON.stringify(key)}, an array index, which is never a session id) in ${JSON.stringify(key)}`,
   ]);
 
-// The host's held stores over the file, loaded as the daemon serves.
-const heldOver = (storage: Partial<ProfileStorage>) => {
-  const stores = new HeldStores(
+// The host's stores over the file, and every session in `serves` handed to
+// a renderer as the first input naming it would hand it: what each hand-off
+// read, and what the bar is told of them.
+const handedOver = (
+  storage: Partial<ProfileStorage>,
+  serves: readonly SessionId[],
+) => {
+  const loads: StoreReport[] = [];
+  const stores = new ProfileStores(
     { ...ephemeralProfile(), ...storage },
-    () => {},
-    NOT_HEARD,
+    { ...NOT_HEARD, reported: (reports) => loads.push(...reports) },
   );
-  return { stores, loads: stores.load() };
+  const handed = serves.map((session) => stores.handOff(session)!);
+  return { stores, handed, loads };
 };
 
 describe("the session book's file", () => {
@@ -193,37 +199,42 @@ describe("the session book's file", () => {
 
 describe("the session state's file", () => {
   const PICK = "t";
-  // A daemon over the file whose root holds `bound` sessions, each write
-  // taken as a turn's are.
-  const daemonOver = (bound: number) => {
-    const { stores, loads } = heldOver({
-      session: new SessionFile(
-        SESSION_STATE_FILE.name,
-        diskOf(SESSION_STATE_FILE, bound),
-        systemTimekeeper,
-        0,
-        log,
-      ),
-    });
-    const state = new SessionState(stores.current().sessions);
+  // A daemon over the file whose root holds `bound` sessions, its renderer
+  // handed `serves`, each write taken as a turn's are.
+  const daemonOver = (bound: number, serves: readonly SessionId[]) => {
+    const { stores, handed } = handedOver(
+      {
+        session: new SessionFile(
+          SESSION_STATE_FILE.name,
+          diskOf(SESSION_STATE_FILE, bound),
+          systemTimekeeper,
+          0,
+          log,
+        ),
+      },
+      serves,
+    );
+    const state = new SessionState();
+    for (const { session, stored } of handed)
+      state.take(session, stored.picks, stored.config);
     // A pick that is no setting's, so the picks' file is what keeps it.
     const write = (id: SessionId, pick: string): void => {
       state.set(id, PICK, pick);
       stores.take(state.drain());
     };
-    return { state, write, stores, loads };
+    return { state, write, stores };
   };
 
   test("read back full, the root drops the session made longest ago", async () => {
     const ids = idsOf(6);
-    const first = daemonOver(6);
+    const first = daemonOver(6, ids);
     ids.forEach((id, i) => first.write(id, `t${i}`));
     await first.stores.close();
 
-    const second = daemonOver(6);
+    const second = daemonOver(6, [NEWEST]);
     second.write(NEWEST, "new");
     await second.stores.close();
-    const third = daemonOver(6);
+    const third = daemonOver(6, [...ids, NEWEST]);
     expect(third.state.get(ids[0]!, PICK)).toBeNull();
     ids
       .slice(1)
@@ -231,29 +242,25 @@ describe("the session state's file", () => {
     expect(third.state.get(NEWEST, PICK)).toBe("new");
     await third.stores.close();
   });
-
-  test("a key that is an array index is dropped by name", () => {
-    writtenByHand(SESSION_STATE_FILE, {
-      a: { [PICK]: "nord" },
-      "7": { [PICK]: "dracula" },
-    });
-    const { state, loads } = daemonOver(6);
-    expect(state.get(sessionIdOf("a"), PICK)).toBe("nord");
-    droppedKey(loads, "Session picks", SESSION_STATE_FILE, "7");
-  });
 });
 
 describe("the settings history's file", () => {
-  // A daemon over the file: a renderer's history built from what it holds,
-  // each pick taken as a turn's are.
-  const daemonOver = () => {
-    const { stores, loads } = heldOver({
-      history: sessionFileAtOnce(HISTORY_FILE.name, diskOf(HISTORY_FILE), log),
-    });
-    const history = new SettingsHistory(
-      new SessionState(),
-      stores.current().history,
+  // A daemon over the file: a renderer's history handed `serves`, each pick
+  // taken as a turn's are.
+  const daemonOver = (serves: readonly SessionId[]) => {
+    const { stores, handed, loads } = handedOver(
+      {
+        history: sessionFileAtOnce(
+          HISTORY_FILE.name,
+          diskOf(HISTORY_FILE),
+          log,
+        ),
+      },
+      serves,
     );
+    const history = new SettingsHistory(new SessionState());
+    for (const { session, stored } of handed)
+      history.take(session, stored.history);
     const pick = (id: SessionId, theme: string): void => {
       const journal = history.begin(NO_LAYERS);
       journal.sessionState.set(id, "theme", theme);
@@ -267,11 +274,11 @@ describe("the settings history's file", () => {
   // decide: the history drops none for being many.
   test("read back, the history keeps every session's steps however many there are", async () => {
     const ids = idsOf(64);
-    const first = daemonOver();
+    const first = daemonOver(ids);
     ids.forEach((id, i) => first.pick(id, `t${i}`));
     await first.stores.close();
 
-    const second = daemonOver();
+    const second = daemonOver([...ids, NEWEST]);
     second.pick(NEWEST, "new");
     for (const id of ids) expect(second.history.depth(id).undo).toBe(1);
     await second.stores.close();
@@ -287,36 +294,16 @@ describe("the settings history's file", () => {
       after: "x",
     });
     const real = sessionIdOf("6a1f9a52-3c1e-4d7b-9e0a-2f4b8c6d1e00");
+    const retired = sessionIdOf("retired");
     writtenByHand(HISTORY_FILE, {
       [real]: { past: [[change("theme")]], future: [] },
-      ...Object.fromEntries(
-        Array.from({ length: 32 }, (_, i) => [
-          `retired-${i}`,
-          { past: [[change("look")]], future: [] },
-        ]),
-      ),
+      [retired]: { past: [[change("look")]], future: [] },
     });
-    const { history, loads } = daemonOver();
+    const { history, loads } = daemonOver([real, retired]);
     expect(history.depth(real).undo).toBe(1);
-    // The directories are read in the order the disk lists them, so which
-    // three are named is the disk's.
-    const [said, ...more] = saidOf(loads, HISTORY_FILE);
-    expect(more).toEqual([]);
-    const lead = `Settings history (${filesOf(HISTORY_FILE)}): the load dropped what it could not read: a session (${HISTORY_FILE.file} holds only changes to "look", not a setting in this build) in `;
-    expect(said!.startsWith(lead)).toBe(true);
-    expect(said!.slice(lead.length)).toMatch(
-      /^"retired-\d+", "retired-\d+", "retired-\d+" and 29 more$/,
-    );
-  });
-
-  test("a key that is an array index is dropped by name", () => {
-    const step = {
-      past: [[{ kind: "session", key: "theme", before: null, after: "x" }]],
-      future: [],
-    };
-    writtenByHand(HISTORY_FILE, { a: step, "7": step });
-    const { history, loads } = daemonOver();
-    expect(history.depth(sessionIdOf("a")).undo).toBe(1);
-    droppedKey(loads, "Settings history", HISTORY_FILE, "7");
+    expect(history.depth(retired).undo).toBe(0);
+    expect(saidOf(loads, HISTORY_FILE)).toEqual([
+      `Settings history (${filesOf(HISTORY_FILE)}): the load dropped what it could not read: a session (${HISTORY_FILE.file} holds only changes to "look", not a setting in this build) in "retired"`,
+    ]);
   });
 });

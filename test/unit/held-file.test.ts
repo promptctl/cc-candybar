@@ -181,29 +181,6 @@ describe("a turn's changes", () => {
     expect(saves).toHaveLength(0);
   });
 
-  // [LAW:no-silent-failure] A save that throws leaves the file behind the
-  // map, so what it carried is still owed: the close writes it.
-  test("a save that throws is still owed, and the close writes it", async () => {
-    let refuse = true;
-    const { held, saves } = holder(
-      { kind: "ok", sessions: sessions(S1) },
-      {
-        save: () => {
-          if (refuse) throw new Error("ENOSPC: no space left on device");
-        },
-      },
-    );
-    held.load();
-    expect(() => held.take([{ kind: "put", key: S2, value: "b" }])).toThrow(
-      "ENOSPC",
-    );
-    refuse = false;
-    await held.close();
-    expect([...saves.at(-1)!]).toEqual([
-      [S1, "s1 value"],
-      [S2, "b"],
-    ]);
-  });
 });
 
 // [LAW:no-silent-failure] What its storage tells of a write is the owner's to

@@ -24,10 +24,11 @@ import {
 import type { WorldState } from "../facts/world-state.js";
 import type { WireFrame } from "../render/frame.js";
 import type {
+  Event,
   EventInput,
-  RendererBoot,
   RendererOutput,
 } from "../renderer-interface/interface.js";
+import type { StoredSession } from "../renderer-interface/stored-state.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { validateHookData } from "../utils/schema-validator.js";
 import { isEnvironmentOutput } from "./environment-output.js";
@@ -154,7 +155,18 @@ function configProblem({ chain, plugins }: ConfigSnapshot): string | null {
 
 // [LAW:single-enforcer] Every input kind has one export disposition. The
 // check reads the checked renderer input, never the host's environment book.
-export function recordingInputProblem({ event }: EventInput): string | null {
+export function recordingInputProblem({
+  event,
+  handed,
+}: EventInput): string | null {
+  for (const { stored } of handed) {
+    const problem = storedProblem(stored);
+    if (problem !== null) return problem;
+  }
+  return eventProblem(event);
+}
+
+function eventProblem(event: Event): string | null {
   switch (event.kind) {
     case "start":
       for (const { context, worldState } of event.sessions) {
@@ -257,9 +269,15 @@ function knownPick(
 }
 
 // [LAW:effects-at-boundaries] Refuse unproven historical values at export,
-// when all their original text is still private. Replay needs the whole boot
-// profile, including untouched sessions and both sides of history changes.
-export function recordingBootProblem({ stored }: RendererBoot): string | null {
+// when all their original text is still private. Replay needs a handed
+// session whole: its picks, its config layer's text and both sides of its
+// history's changes.
+function storedProblem({
+  picks,
+  config,
+  history,
+}: StoredSession): string | null {
+  if (picks === null && config === null && history === null) return null;
   const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
   const gate = makeStateKeyspace().gateFor(bundled);
   const unrestricted = new Set(
@@ -267,15 +285,17 @@ export function recordingBootProblem({ stored }: RendererBoot): string | null {
       "set" in action && "int" in action ? [action.set] : [],
     ),
   );
-  for (const picks of Object.values(stored.sessions)) {
-    if (
-      !Object.entries(picks).every(([key, value]) =>
-        knownPick(gate, unrestricted, key, value),
-      )
+  if (
+    picks !== null &&
+    !Object.entries(picks).every(([key, value]) =>
+      knownPick(gate, unrestricted, key, value),
     )
-      return UNKNOWN_PROFILE;
-  }
-  for (const { past, future } of Object.values(stored.history)) {
+  )
+    return UNKNOWN_PROFILE;
+  const problem = config === null ? null : configTextProblem(config);
+  if (problem !== null) return problem;
+  if (history !== null) {
+    const { past, future } = history;
     for (const steps of [past, future]) {
       for (const step of steps) {
         for (const change of step) {

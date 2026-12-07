@@ -23,7 +23,7 @@ import { DaemonLog } from "../src/daemon/log";
 import { daemonPaths } from "../src/daemon/paths";
 import { productionAdapters } from "../src/daemon/production-adapters";
 import { ephemeralSessionFile } from "../src/daemon/session-state-file";
-import { ephemeralProfile } from "../src/daemon/held-stores";
+import { ephemeralProfile } from "../src/daemon/profile-stores";
 import { MAIN_RENDERER } from "../src/daemon/foundations/renderer-name";
 import {
   PROTOCOL_VERSION,

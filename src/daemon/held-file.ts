@@ -1,21 +1,16 @@
-// [LAW:one-type-per-behavior] The one holder of a per-session file: the
-// session book and a renderer profile's picks and history are each a map
-// of sessions, read once from its file, changed by what its owner takes, and
-// saved whole. Only the value each session holds
-// and the storage differ, so each is an instance of this.
+// [LAW:single-enforcer] The host's holder of the session book's file: a map of
+// sessions, read once from its file, changed by what its owner takes, and each
+// session written as it changes. A renderer's stores hold no such map: their
+// sessions are read when one is handed to a renderer
+// (src/daemon/profile-stores.ts).
 
 import type { SessionId } from "./foundations/session-id.js";
-import type { SessionFileStorage } from "./session-state-file.js";
+import { toldStanding, type SessionFileStorage } from "./session-state-file.js";
 import type {
   Found,
   StoreReport,
   StoreStanding,
 } from "./foundations/stored-file.js";
-
-// What a failed write came to, as the same thing every time its cause is: a
-// system error's code, or the message of an error that has none.
-const causeOf = (error: Error): string =>
-  (error as NodeJS.ErrnoException).code ?? error.message;
 
 // [LAW:types-are-the-program] One thing a turn did to a session: its value
 // written, or null to drop it.
@@ -25,11 +20,11 @@ export interface HeldChange<V> {
   readonly value: V | null;
 }
 
-// [LAW:no-ambient-temporal-coupling] Saved to only while open. Before the
-// load a save would land over a file nobody has read; after the close, over
+// [LAW:no-ambient-temporal-coupling] Written to only while open. Before the
+// load a write would land over a file nobody has read; after the close, over
 // the file a next daemon has taken up; and files that could not be listed
-// are never saved over at all. What is taken outside
-// the open phase stays in memory, and nothing reads it before the load.
+// are never written over at all. What is taken outside the open phase stays
+// in memory, and nothing reads it before the load.
 type Phase = "unread" | "open" | "refused" | "closed";
 
 export class HeldFile<V> {
@@ -39,12 +34,6 @@ export class HeldFile<V> {
   // over the file's sessions as it loads: a put and a drop each run one
   // way, whenever they come.
   private early: Array<HeldChange<V>> = [];
-  // [LAW:one-source-of-truth] Whether the storage is yet to be handed the map
-  // as it stands: set by every change, cleared once a save is made. Whether a
-  // write handed over lands is the storage's, and it tells us. A write it
-  // refuses is not owed again until the next change or the close, since a
-  // timer retrying a disk that keeps refusing is load for nothing.
-  private owed = false;
 
   constructor(
     // The store, as the bar names it.
@@ -58,31 +47,17 @@ export class HeldFile<V> {
     // no change: nothing is written for it.
     private readonly same: (held: V, put: V) => boolean = Object.is,
   ) {
-    // [LAW:one-source-of-truth] The file's standing is held here, once: it is
-    // told when it changes, and a failure is the same standing while its
-    // cause is. The message is not the cause of a system error: a failed
-    // write's names a staged file unique to the attempt, so the code is.
     // [LAW:one-source-of-truth] The storage decides which sessions there are.
     // One it removed is held no longer, and nothing here drops one for being
-    // many: holding it would write it back with the next save, and a bound
+    // many: holding it would write it back with the next change, and a bound
     // here would be a second answer to whether a session exists.
     storage.evicted((session) => this.held.delete(session));
-    let cause: string | null = null;
-    storage.landed((landed) => {
-      const now = landed.ok ? null : causeOf(landed.error);
-      if (now === cause) return;
-      cause = now;
-      told({
-        store,
-        file: storage.file,
-        behind: landed.ok ? null : landed.error,
-      });
-    });
+    toldStanding(store, storage, told);
   }
 
   // [LAW:single-enforcer] Read once. What was taken before the load is newer
   // than anything the file holds, so it is taken over the file's sessions,
-  // and saved, so a save made before the load never lands without them.
+  // and written, so a write made before the load never lands without them.
   // Returns what the store found.
   load(): { readonly report: StoreReport } {
     if (this.phase !== "unread")
@@ -100,16 +75,20 @@ export class HeldFile<V> {
     };
   }
 
-  // A turn's changes, in the order it made them, then one save: one write
-  // per store per turn, and none for a turn that changed nothing held.
+  // A turn's changes, in the order it made them: each session that changed
+  // is written, and none for a turn that changed nothing held.
   take(changes: ReadonlyArray<HeldChange<V>>): void {
     if (this.phase === "unread") {
       this.early.push(...changes);
       return;
     }
     for (const { key, value } of changes)
-      if (!this.holds(key, value) && this.put(key, value)) this.owed = true;
-    if (this.owed) this.save();
+      if (
+        !this.holds(key, value) &&
+        this.put(key, value) &&
+        this.phase === "open"
+      )
+        this.storage.put(key, value);
   }
 
   // Whether the session is held, as far as is known: before the load nothing
@@ -129,16 +108,10 @@ export class HeldFile<V> {
     return this.held;
   }
 
-  // [LAW:no-ambient-temporal-coupling] The daemon's close: what the storage
-  // is still owed is handed over now, what is pending lands, and what is
-  // taken after it stays in memory.
-  // A save that throws rejects the close.
+  // [LAW:no-ambient-temporal-coupling] The daemon's close: what is pending
+  // lands, and what is taken after it stays in memory.
   async close(): Promise<void> {
-    try {
-      if (this.owed) this.save();
-    } finally {
-      this.phase = "closed";
-    }
+    this.phase = "closed";
     await this.storage.flush();
   }
 
@@ -152,11 +125,5 @@ export class HeldFile<V> {
   private holds(key: SessionId, value: V | null): boolean {
     const held = this.held.get(key);
     return value !== null && held !== undefined && this.same(held, value);
-  }
-
-  private save(): void {
-    if (this.phase !== "open") return;
-    this.storage.save(this.held);
-    this.owed = false;
   }
 }

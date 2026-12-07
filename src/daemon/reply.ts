@@ -92,7 +92,7 @@ import {
   type RequestFacts,
   type RequestOutcome,
 } from "./foundations/request-event.js";
-import { continuedOf, continuityFacts } from "./session-continuity.js";
+import { continuityFacts } from "./session-continuity.js";
 import { eventLine } from "../utils/logfmt.js";
 
 // A click as its connection knows it: whether its client has left.
@@ -759,18 +759,33 @@ export async function replyTo(
           checked.req,
           !parts.sessionBook.holds(checked.req.hookData.session_id),
         );
+        // [LAW:one-source-of-truth] A session that continues another starts
+        // from a copy of its files, made on disk before its context is
+        // queued, so its renderer is handed the copy as any session's files.
+        const continued =
+          continuity?.kind === "continues"
+            ? parts.continueSession(
+                renderer.name,
+                continuity.session,
+                checked.req.hookData.session_id,
+              )
+            : null;
         // [LAW:nothing-unseen] A session new to the host is said once, with
-        // what tied it or which fact was missing. Its own line, since a
-        // render that went plainly writes no event.
+        // what tied it or which fact was missing, and what came of the copy,
+        // so a `/clear` that kept nothing reads apart from one the host never
+        // tied. Its own line, since a render that went plainly writes no
+        // event.
         if (continuity !== undefined)
           parts.log(
             "info",
             eventLine("session new", [
               ["sid", checked.req.hookData.session_id],
               ...Object.entries(continuityFacts(continuity)),
+              ...(continued === null
+                ? []
+                : [["continued", continued] as const]),
             ]),
           );
-        parts.followSession(checked.req.hookData.session_id);
         if (frameFeeds.latest(checked.req.hookData.session_id) === checked.req)
           parts.sessionBook.heard(
             checked.req,
@@ -809,7 +824,6 @@ export async function replyTo(
               (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
           },
           facts,
-          continuedOf(continuity),
         );
         noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
         const rendered = renderRecord(answered);

@@ -1,16 +1,14 @@
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type { EventInput, RendererBoot } from "../../src/renderer-interface/interface";
 import type { RecordingEntry } from "../../src/renderer-interface/recording";
-import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import { replayRecording } from "../../src/renderer/replay";
 import type { Instant, Tick } from "../../src/utils/instant";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { picksOf } from "../helpers/stored-state";
+import { handedOf } from "../helpers/stored-state";
 
 const settings: RendererBoot = {
-  stored: EMPTY_STORED_STATE,
   locations: { home: "/offline", configHome: "/offline/config", dataHome: "/offline/data", dataDirs: [] },
   region: SAMPLE_REGION,
   memoryLimitBytes: byteCountOf(1024 * 1024 * 1024),
@@ -25,7 +23,7 @@ async function recordedStats() {
   const built = mainRendererOf(settings);
   if (built.kind === "refused") throw new Error("fixture renderer refused construction");
   const input: EventInput = {
-    kind: "event", event: { kind: "stats" }, at: 1 as Instant, tick: 0 as Tick,
+    kind: "event", event: { kind: "stats" }, handed: [], at: 1 as Instant, tick: 0 as Tick,
   };
   const output = await built.renderer.answer(input);
   return { kind: "turn", input, output } as const satisfies RecordingEntry;
@@ -136,27 +134,27 @@ test.each([
 // A turn whose input reads whole is taken though its output is not compared,
 // however its output went unread, so the turns after it replay against the
 // renderer it left. A setting kept among a session's picks moves to its
-// config layer as the profile loads, and the host hears that with the first
-// turn's writes alone: a second turn replayed without the first would carry
-// them, and differ.
+// config layer as the session is handed in, and the host hears that with
+// that turn's writes alone: a second turn replayed without the first would
+// carry them, and differ.
 test.each([
   ["holds a form this build lacks", { effects: [{ kind: "glow", id: 1, session: null }] }, 'this renderer has no kind "glow" at output.effects[0]'],
   ["is not the shape this build reads", { record: "unread" }, "this build cannot read output.record"],
 ])("a turn whose output %s still has its input taken", async (_, over, said) => {
-  const sessions = { [sessionIdOf("session-0")]: picksOf({ theme: "nord" }) };
-  const crowded: RendererBoot = { ...settings, stored: { ...EMPTY_STORED_STATE, sessions } };
-  const built = mainRendererOf(crowded);
+  const built = mainRendererOf(settings);
   if (built.kind === "refused") throw new Error("fixture renderer refused construction");
   const { renderer, ...result } = built;
-  const input: EventInput = {
-    kind: "event", event: { kind: "stats" }, at: 1 as Instant, tick: 0 as Tick,
-  };
-  const first = await renderer.answer(input);
-  const second = await renderer.answer(input);
+  const stats = (handed: EventInput["handed"]): EventInput => ({
+    kind: "event", event: { kind: "stats" }, handed, at: 1 as Instant, tick: 0 as Tick,
+  });
+  const handing = stats([handedOf(sessionIdOf("session-0"), { picks: { theme: "nord" } })]);
+  const after = stats([]);
+  const first = await renderer.answer(handing);
+  const second = await renderer.answer(after);
   expect(first.stored.length).toBeGreaterThan(0);
   expect(second.stored).toEqual([]);
-  const grown = { kind: "turn", input, output: { ...first, ...over } };
+  const grown = { kind: "turn", input: handing, output: { ...first, ...over } };
   expect(await replayRecording(linesOf(
-    { kind: "boot", input: crowded, result }, grown, { kind: "turn", input, output: second }, { ...end, turns: 2 },
+    { kind: "boot", input: settings, result }, grown, { kind: "turn", input: after, output: second }, { ...end, turns: 2 },
   ))).toEqual({ kind: "unread", turns: 2, unread: [{ turn: 1, said: [said] }] });
 });

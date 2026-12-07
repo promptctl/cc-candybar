@@ -44,7 +44,12 @@ import { VERB_RUN } from "../../src/click/wire";
 import { handClock } from "../helpers/hand-clock";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { readTextIfPresent } from "../../src/utils/regular-text";
-import { eventRenderer, hostHeld, NO_ACTS } from "../helpers/renderers";
+import {
+  eventRenderer,
+  hostHeld,
+  NO_ACTS,
+  NO_STORES,
+} from "../helpers/renderers";
 import { originOf } from "../helpers/config-host";
 import { HOST } from "../../scripts/lib/host";
 
@@ -142,7 +147,7 @@ function hostOver(
       subscribed: (value) => void declarations.push(value),
       frames: () => {},
       referenceSession: () => () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
     },
     {

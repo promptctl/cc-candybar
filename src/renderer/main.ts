@@ -54,7 +54,7 @@ import type {
 import { holdClickError } from "../daemon/foundations/click-error.js";
 import { floorOf } from "../config/globals-fields.js";
 import { EditTransactions } from "./edit-transaction.js";
-import { SessionState, continuation } from "./session-state.js";
+import { SessionState } from "./session-state.js";
 import { SettingsHistory } from "./settings-history.js";
 import { NavigationHistory } from "./navigation-history.js";
 import { ActsOnTheirWay } from "./acts.js";
@@ -260,16 +260,6 @@ export function mainRenderer(
         const session = context.hookData.session_id;
         const previous = parts.worldStates.contextOf(session);
         const origin = context.requested;
-        // Before the session is heard or its view opens, so both find what
-        // it starts from.
-        // [LAW:nothing-unseen] The turn says which session it was told this
-        // one continues and what came of it, so a `/clear` that kept nothing
-        // reads apart from one the host never tied.
-        if (event.continues !== undefined)
-          record.push(
-            ["continues", event.continues],
-            ["continued", parts.stored.continued(event.continues, session)],
-          );
         // [LAW:one-source-of-truth] A view cannot observe a new context
         // while it is still bound to the previous origin's config.
         runInAction(() => {
@@ -349,17 +339,26 @@ export function mainRenderer(
       case "session-config":
         // [LAW:dataflow-not-control-flow] The settings are session state, so
         // every view that reads one redraws as it does for a click's write.
-        parts.stored.configured(event.session, event.text);
+        // [LAW:nothing-unseen] A layer heard for a session already let go of
+        // changes nothing here, and the turn says so.
+        if (!parts.stored.configured(event.session, event.text))
+          record.push(["session-config", "not-held"]);
         feeds.wake(event.session, "interaction", time.tick);
         return;
       case "session-removed":
-        parts.stored.removed(event.session);
+        // [LAW:single-enforcer] What writes a session's stored state outside
+        // a click (its menus' idle close) ends with it, so nothing writes a
+        // session this renderer no longer holds.
+        parts.menuIdle.retire(event.session);
+        parts.stored.released(event.session);
         feeds.wake(event.session, "interaction", time.tick);
         return;
       case "retire":
         opening.delete(event.session);
         parts.edits.retire(event.session);
+        parts.menuIdle.retire(event.session);
         retireSession(parts, event.session);
+        parts.stored.released(event.session);
         return;
       case "effect-done": {
         if (parts.verbs.changeDone(event.of, event.outcome, effects)) {
@@ -638,11 +637,16 @@ export function mainRenderer(
           const effects: Effect[] = [];
           const frames: PushedFrame[] = [];
           const { event } = input;
-          const { outcome, ...declaration } = ending(event, () =>
-            isCommand(event)
+          const { outcome, ...declaration } = ending(event, () => {
+            // [LAW:one-source-of-truth] The sessions this input hands in
+            // are taken before anything the turn does can throw, so the
+            // renderer holds what the host now counts it as holding.
+            for (const { session, stored } of input.handed)
+              parts.stored.handed(session, stored);
+            return isCommand(event)
               ? command(event)
-              : notify(event, record, effects, frames),
-          );
+              : notify(event, record, effects, frames);
+          });
           return {
             ...(outcome.kind === "answered"
               ? {
@@ -712,15 +716,15 @@ interface Booted {
   readonly unknownBoot: readonly UnknownAt[];
 }
 
-// [LAW:one-source-of-truth] The boot's stored state lives on only in the
-// stores built from it: the renderer is built from what this keeps, so no
-// closure it makes can name the boot and hold a second copy of every
-// session's stored state for the renderer's life.
+// [LAW:one-source-of-truth] The renderer is built from what this keeps of
+// its boot, so no closure it makes can name the boot and hold it for the
+// renderer's life. Its stores start empty: each session's stored state is
+// handed in with the input that names it.
 function bootedOf(boot: RendererBoot): Booted {
-  const store = new SessionState(boot.stored.sessions, boot.stored.configs);
+  const store = new SessionState();
   return {
     store,
-    settingsHistory: new SettingsHistory(store, boot.stored.history),
+    settingsHistory: new SettingsHistory(store),
     locations: boot.locations,
     region: boot.region,
     budgetBytes: renderCacheBudget(boot.memoryLimitBytes),
@@ -886,11 +890,14 @@ function build(booted: Booted): Renderer {
       configWrites,
       sessionStats: () => store.stats(),
       stored: {
-        continued: continuation([store, settingsHistory]),
+        handed: (session, { picks, config, history }) => {
+          store.take(session, picks, config);
+          settingsHistory.take(session, history);
+        },
         configured: (session, text) => store.configured(session, text),
-        removed: (session) => {
-          store.removed(session);
-          settingsHistory.removed(session);
+        released: (session) => {
+          store.release(session);
+          settingsHistory.release(session);
         },
       },
     },

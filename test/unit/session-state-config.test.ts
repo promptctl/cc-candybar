@@ -1,8 +1,8 @@
 // [LAW:verifiable-goals] A session's settings are its config layer's: a pick
 // of one is written there and nowhere else, what the layer's file says
-// replaces them, and a session that continues another starts from a copy.
+// replaces them, and the host hands each session in and lets go of it.
 
-import { SessionState, continuation } from "../../src/renderer/session-state";
+import { SessionState } from "../../src/renderer/session-state";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { picksOf } from "../helpers/stored-state";
 
@@ -130,30 +130,38 @@ test("a pick that is no value of its setting is refused aloud, and nothing holds
   expect(turn(state)).toEqual([]);
 });
 
-test("a session continued from one with nothing to copy says so", () => {
-  const state = new SessionState();
-  state.configured(S1, `{ globals: { nothing: 1 } }`);
-  expect(continuation([state])(S1, S2)).toBe("nothing-to-copy");
-  expect(state.get(S2, "theme")).toBeNull();
-});
-
 test("a session with only a layer of problems still says them", () => {
   const state = new SessionState();
-  state.configured(S1, `{ globals: { nothing: 1 } }`);
+  state.take(S1, null, `{ globals: { nothing: 1 } }`);
   expect(state.configProblems(S1)).toEqual([
     "`globals.nothing` is no setting a session can pick",
   ]);
   expect(state.configProblems(S2)).toEqual([]);
 });
 
-test("a profile's layers are read as it starts, and decide over the picks kept beside them", () => {
-  const state = new SessionState(
-    { [S1]: picksOf({ theme: "old", [MENU]: "open" }) },
-    {
-      [S1]: `{ globals: { padding: 3 } }`,
-      [S2]: `{ globals: { palette: "nord" } }`,
-    },
+// [LAW:one-source-of-truth] The store holds what the host hands it: a layer
+// heard for a session not handed in changes nothing, and a session handed in
+// holding nothing is still held, so a layer heard for it is its own.
+test("a layer heard for a session not handed in changes nothing, and one handed in empty takes it", () => {
+  const state = new SessionState();
+  expect(state.configured(S1, `{ globals: { palette: "nord" } }`)).toBe(false);
+  expect(state.get(S1, "theme")).toBeNull();
+  expect(turn(state)).toEqual([]);
+
+  state.take(S1, null, null);
+  expect(turn(state)).toEqual([]);
+  expect(state.configured(S1, `{ globals: { palette: "nord" } }`)).toBe(true);
+  expect(state.get(S1, "theme")).toBe("nord");
+});
+
+test("a session's layer is read as it is handed in, and decides over the picks kept beside it", () => {
+  const state = new SessionState();
+  state.take(
+    S1,
+    picksOf({ theme: "old", [MENU]: "open" }),
+    `{ globals: { padding: 3 } }`,
   );
+  state.take(S2, null, `{ globals: { palette: "nord" } }`);
   expect(state.get(S1, "padding")).toBe("3");
   expect(state.get(S1, "theme")).toBeNull();
   expect(state.get(S1, MENU)).toBe("open");
@@ -164,10 +172,9 @@ test("a profile's layers are read as it starts, and decide over the picks kept b
   ]);
 });
 
-test("settings kept among a profile's picks, with no layer yet, are written to one at the first drain", () => {
-  const state = new SessionState({
-    [S1]: picksOf({ theme: "nord", [MENU]: "open" }),
-  });
+test("settings kept among a session's picks, with no layer yet, are written to one at the first drain", () => {
+  const state = new SessionState();
+  state.take(S1, picksOf({ theme: "nord", [MENU]: "open" }), null);
   expect(state.get(S1, "theme")).toBe("nord");
   expect(turn(state)).toEqual([
     { kind: "put", store: "session-state", key: S1, value: { [MENU]: "open" } },
@@ -181,39 +188,7 @@ test("settings kept among a profile's picks, with no layer yet, are written to o
   ]);
 });
 
-test("a session that continues another starts from a copy, and the two part from there", () => {
-  const state = new SessionState();
-  state.setBatch(S1, [
-    { key: "theme", value: "nord" },
-    { key: MENU, value: "open" },
-  ]);
-  turn(state);
-  const continued = continuation([state]);
-  expect(continued(S1, S2)).toBe("copied");
-  expect(state.get(S2, "theme")).toBe("nord");
-  expect(state.get(S2, MENU)).toBe("open");
-  expect(turn(state)).toEqual([
-    { kind: "put", store: "session-state", key: S2, value: { [MENU]: "open" } },
-    {
-      kind: "put",
-      store: "session-config",
-      key: S2,
-      value: layer(`    palette: "nord",\n`),
-      was: null,
-    },
-  ]);
-  state.set(S2, "theme", "dracula");
-  expect(state.get(S1, "theme")).toBe("nord");
-  // One that already holds something is not new: it keeps its own.
-  expect(continued(S1, S2)).toBe("not-new");
-  expect(state.get(S2, "theme")).toBe("dracula");
-  // And a session nothing is held of hands on nothing, and says so.
-  expect(continued(sessionIdOf("gone"), sessionIdOf("s3"))).toBe(
-    "source-not-held",
-  );
-});
-
-test("a session the host removed is held no longer, and nothing is written back of it", () => {
+test("a session the host lets go of is held no longer, and nothing is written back of it", () => {
   const state = new SessionState();
   state.setBatch(S1, [
     { key: "theme", value: "nord" },
@@ -221,18 +196,29 @@ test("a session the host removed is held no longer, and nothing is written back 
   ]);
   turn(state);
   const before = state.revision(S1);
-  state.removed(S1);
+  state.release(S1);
   expect(state.get(S1, "theme")).toBeNull();
   expect(state.get(S1, MENU)).toBeNull();
   expect(state.revision(S1)).not.toBe(before);
   expect(state.size()).toBe(0);
   expect(turn(state)).toEqual([]);
-  // A write it owed the host when the removal came is owed no longer.
+  // A write it owed the host when the release came is owed no longer.
   state.set(S1, "theme", "dracula");
-  state.removed(S1);
+  state.release(S1);
   expect(turn(state)).toEqual([]);
   // One it holds nothing of is no change.
-  state.removed(S2);
+  state.release(S2);
+  expect(turn(state)).toEqual([]);
+});
+
+// [LAW:one-source-of-truth] The host's files are the authority: a session
+// handed in again is what its files hold, whatever was held of it.
+test("a session handed in again holds what its files hold", () => {
+  const state = new SessionState();
+  state.set(S1, MENU, "open");
+  turn(state);
+  state.take(S1, picksOf({ [MENU]: "shut" }), null);
+  expect(state.get(S1, MENU)).toBe("shut");
   expect(turn(state)).toEqual([]);
 });
 
@@ -252,13 +238,24 @@ test("the store drops no session for being many, so no layer is removed for one"
   ).toEqual([]);
 });
 
-test("the last setting cleared leaves no session, and its readers are told", () => {
+test("the last setting cleared leaves its session holding nothing, its layer's file gone, and its readers told", () => {
   const state = new SessionState();
   state.set(S1, "theme", "nord");
   turn(state);
-  const before = state.latestRevision();
+  const before = state.revision(S1);
   state.clear(S1, "theme");
-  expect(state.size()).toBe(0);
-  expect(state.revision(S1)).toBe(0);
-  expect(state.latestRevision()).toBeGreaterThan(before);
+  // Still served, so still held: it holds nothing.
+  expect(state.size()).toBe(1);
+  expect(state.get(S1, "theme")).toBeNull();
+  expect(state.revision(S1)).toBeGreaterThan(before);
+  expect(turn(state)).toEqual([
+    { kind: "put", store: "session-state", key: S1, value: null },
+    {
+      kind: "put",
+      store: "session-config",
+      key: S1,
+      value: null,
+      was: layer(`    palette: "nord",\n`),
+    },
+  ]);
 });

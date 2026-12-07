@@ -7,7 +7,7 @@ import {
   withoutRetiredKeys,
   type SessionPicks,
 } from "../renderer-interface/stored-state";
-import type { Planned, SessionDisk, Wrote } from "./session-dirs";
+import type { Planned, SessionDisk, SessionRead, Wrote } from "./session-dirs";
 import { SESSION_FILES } from "./foundations/session-files";
 import {
   LANDED,
@@ -15,27 +15,30 @@ import {
   type Landed,
   type Loaded,
   type SessionFileKind,
+  type StoreStanding,
 } from "./foundations/stored-file";
 export type { Loaded, SessionFileKind } from "./foundations/stored-file";
 export type { SessionPicks } from "../renderer-interface/stored-state";
 
 // [LAW:locality-or-seam] Where one per-session file's sessions are kept: its
-// file, or nowhere. Its holder (src/daemon/held-file.ts) decides what a read
+// file, or nowhere. Its holders (the session book, src/daemon/held-file.ts,
+// and a renderer's stores, src/daemon/profile-stores.ts) decide what a read
 // means; persistence is the storage's.
 export interface SessionFileStorage<V> {
   // Where it is kept, as the bar names it.
   readonly file: string;
   // Every session's file, read.
   observe(): Loaded<V>;
+  // [LAW:one-source-of-truth] One session as it stands: a write still on its
+  // way is what it holds, ahead of its file.
+  read(session: SessionId): SessionRead<V>;
   // Hears each session the storage's own bound removed, so its holder stops
   // holding what the disk no longer does.
   evicted(listener: (session: SessionId) => void): void;
-  // The sessions as they stand. The storage keeps its own copy until the
-  // write behind lands, so the owner may go on changing its map. A write
-  // that fails does not throw: it is told
-  // through `landed`, and the snapshot stays pending for the next save or
-  // flush.
-  save(snapshot: ReadonlyMap<SessionId, V>): void;
+  // A session's value written (null drops it). The storage keeps it until
+  // its write lands. A write that fails does not throw: it is told through
+  // `landed`, and stays pending for the next put or flush.
+  put(session: SessionId, value: V | null): void;
   // [LAW:no-silent-failure] Hears what each write came to, landed or not,
   // when it is known: a write behind has no caller to throw into.
   landed(listener: (landed: Landed) => void): void;
@@ -43,17 +46,41 @@ export interface SessionFileStorage<V> {
   flush(): Promise<void>;
 }
 
-// [LAW:dataflow-not-control-flow] Kept nowhere: it reads as absent and
-// writes nothing, so a daemon that keeps no files (the page) runs the same
-// path.
-export const ephemeralSessionFile = <V>(): SessionFileStorage<V> => ({
-  file: "(kept nowhere)",
-  observe: () => ({ sessions: new Map(), found: { kind: "absent" } }),
-  evicted: () => {},
-  save: () => {},
-  landed: () => {},
-  flush: async () => {},
-});
+const NOTHING_READ = { value: null, dropped: [] } as const;
+
+// [LAW:dataflow-not-control-flow] Kept nowhere: what is put is held while the
+// daemon runs and nothing outlives it, so a daemon that keeps no files (the
+// page) runs the same path.
+export const ephemeralSessionFile = <V>(): SessionFileStorage<V> => {
+  const held = new Map<SessionId, V>();
+  return {
+    file: "(kept nowhere)",
+    observe: () => ({ sessions: new Map(), found: { kind: "absent" } }),
+    read: (session) => {
+      const value = held.get(session);
+      return value === undefined ? NOTHING_READ : { value, dropped: [] };
+    },
+    evicted: () => {},
+    put: (session, value) =>
+      void (value === null ? held.delete(session) : held.set(session, value)),
+    landed: () => {},
+    flush: async () => {},
+  };
+};
+
+// [LAW:single-enforcer] A session's read through its writes on their way: the
+// latest one is what the session holds, and its file only without one.
+function readThrough<V>(
+  pending: ReadonlyMap<SessionId, Planned<V>>,
+  disk: SessionDisk<V>,
+  session: SessionId,
+): SessionRead<V> {
+  const planned = pending.get(session);
+  if (planned === undefined) return disk.read(session);
+  return planned.kind === "write"
+    ? { value: planned.value, dropped: [] }
+    : NOTHING_READ;
+}
 
 // The session picks' file uses the same value shape as a renderer profile,
 // less the picks nothing reads now.
@@ -68,15 +95,16 @@ export const SESSION_STATE_FILE: SessionFileKind<SessionPicks> = {
 };
 
 // [LAW:single-enforcer] The debounce and the ordering of every per-session
-// file written behind. Its owner calls save() on every change; this coalesces
-// the bursty 22-session × 1 Hz write load into at most one write per window.
+// file written behind. Its owner puts every change; this coalesces the
+// bursty 22-session × 1 Hz write load into at most one write per window.
 export class SessionFile<V> implements SessionFileStorage<V> {
   readonly file: string;
   // What clears the debounce timer while one is armed.
   private clearTimer: (() => void) | null = null;
-  // [LAW:one-source-of-truth] State not yet written: cleared only once its
-  // write lands, so a disk that refuses leaves it for the next write.
-  private pending: Planned<V> | null = null;
+  // [LAW:one-source-of-truth] Each session's write not yet landed: cleared
+  // only once its write lands, so a disk that refuses leaves it for the next
+  // write, and a session the bound removed has none.
+  private readonly pending = new Map<SessionId, Planned<V>>();
   // [LAW:no-ambient-temporal-coupling] Every write joins the end of this
   // chain, so writes land in the order they began and none overtakes
   // another: older state still on its way never lands over newer.
@@ -97,10 +125,15 @@ export class SessionFile<V> implements SessionFileStorage<V> {
     private readonly logger: DaemonLogger = quietLogger,
   ) {
     this.file = disk.file;
+    disk.evicted((session) => this.pending.delete(session));
   }
 
   observe(): Loaded<V> {
     return this.disk.observe();
+  }
+
+  read(session: SessionId): SessionRead<V> {
+    return readThrough(this.pending, this.disk, session);
   }
 
   evicted(listener: (session: SessionId) => void): void {
@@ -111,12 +144,13 @@ export class SessionFile<V> implements SessionFileStorage<V> {
     this.landings.listen(listener);
   }
 
-  save(snapshot: ReadonlyMap<SessionId, V>): void {
-    // [LAW:no-ambient-temporal-coupling] A copy of its own, decided now: the
-    // landing clears what is pending only if it is the one that write began
-    // with, and an owner's map that moved while the write was on its way is
-    // a new one, so it stays pending.
-    this.pending = this.disk.plan(new Map(snapshot));
+  put(session: SessionId, value: V | null): void {
+    // [LAW:no-ambient-temporal-coupling] Decided now: the landing clears a
+    // session's pending write only if it is the one that write began with,
+    // so a put made while the write was on its way stays pending.
+    const planned = this.disk.plan(session, value);
+    if (planned === null) this.pending.delete(session);
+    else this.pending.set(session, planned);
     this.schedule();
   }
 
@@ -164,9 +198,9 @@ export class SessionFile<V> implements SessionFileStorage<V> {
   // [LAW:no-silent-failure] A write that fails says so and is a value; the
   // next write still runs.
   private async land(): Promise<Landed> {
-    // An earlier write in the chain may have landed this snapshot already.
-    const planned = this.pending;
-    if (planned === null) return LANDED;
+    // An earlier write in the chain may have landed what is pending already.
+    if (this.pending.size === 0) return LANDED;
+    const planned = new Map(this.pending);
     const started = this.clock.monotonic();
     let wrote: Wrote;
     let heldMs: number;
@@ -176,20 +210,18 @@ export class SessionFile<V> implements SessionFileStorage<V> {
       heldMs = elapsedMs(this.clock, started);
       wrote = await writing;
     } catch (e) {
-      // A snapshot whose write failed waits for the next save or shutdown's
-      // flush, so a disk that keeps refusing is not retried on a timer.
+      // A write that failed waits for the next put or shutdown's flush, so
+      // a disk that keeps refusing is not retried on a timer.
       const error = asError(e);
       this.logger("warn", `${this.name} save failed: ${error.message}`);
       return this.landings.tell({ ok: false, error });
     }
-    // [LAW:no-ambient-temporal-coupling] An identity, not a value: a newer
-    // save made while this one was on its way stays pending.
-    if (this.pending === planned) this.pending = null;
+    landedFrom(this.pending, planned);
     // [LAW:nothing-unseen] Every write that writes says what it wrote, how
     // long it took, and how much of that it held the daemon's one thread.
     this.logger(
       "info",
-      `${this.name} saved ${savedText(wrote)} sessions=${planned.sessions.size} took=${elapsedMs(this.clock, started)}ms held=${heldMs}ms`,
+      `${this.name} saved ${savedText(wrote)} sessions=${planned.size} took=${elapsedMs(this.clock, started)}ms held=${heldMs}ms`,
     );
     return this.landings.tell(LANDED);
   }
@@ -205,6 +237,45 @@ export class SessionFile<V> implements SessionFileStorage<V> {
   }
 }
 
+// What a failed write came to, as the same thing every time its cause is: a
+// system error's code, or the message of an error that has none.
+const causeOf = (error: Error): string =>
+  (error as NodeJS.ErrnoException).code ?? error.message;
+
+// [LAW:single-enforcer] How a per-session file's standing reaches the bar,
+// for every holder of one: told when it changes, and a failure is the same
+// standing while its cause is. The message is not the cause of a system
+// error: a failed write's names a staged file unique to the attempt, so the
+// code is.
+export function toldStanding<V>(
+  store: string,
+  storage: SessionFileStorage<V>,
+  told: (standing: StoreStanding) => void,
+): void {
+  let cause: string | null = null;
+  storage.landed((landed) => {
+    const now = landed.ok ? null : causeOf(landed.error);
+    if (now === cause) return;
+    cause = now;
+    told({
+      store,
+      file: storage.file,
+      behind: landed.ok ? null : landed.error,
+    });
+  });
+}
+
+// [LAW:no-ambient-temporal-coupling] A landed write clears each session's
+// pending write it began with, by identity: one put while it was on its way
+// is newer, and stays pending.
+function landedFrom<V>(
+  pending: Map<SessionId, Planned<V>>,
+  landed: ReadonlyMap<SessionId, Planned<V>>,
+): void {
+  for (const [session, planned] of landed)
+    if (pending.get(session) === planned) pending.delete(session);
+}
+
 // [LAW:one-source-of-truth] How every per-session store's log says what a
 // write did.
 export const savedText = (wrote: Wrote): string =>
@@ -213,7 +284,7 @@ export const savedText = (wrote: Wrote): string =>
 // [LAW:one-type-per-behavior] exception: a per-session file written at once,
 // not behind as the others are, for a store whose every write must be on
 // disk before its click answers. A write that fails is told as every file's
-// is, through `landed`, and stays pending for the next save or the close's
+// is, through `landed`, and stays pending for the next put or the close's
 // flush.
 export function sessionFileAtOnce<V>(
   name: string,
@@ -221,13 +292,15 @@ export function sessionFileAtOnce<V>(
   logger: DaemonLogger,
 ): SessionFileStorage<V> {
   const landings = new Landings();
-  let pending: Planned<V> | null = null;
+  const pending = new Map<SessionId, Planned<V>>();
+  disk.evicted((session) => pending.delete(session));
   const write = (): Landed => {
-    if (pending === null) return LANDED;
+    if (pending.size === 0) return LANDED;
+    const planned = new Map(pending);
     let landed: Landed = LANDED;
     try {
-      disk.writeNow(pending);
-      pending = null;
+      disk.writeNow(planned);
+      landedFrom(pending, planned);
     } catch (e) {
       const error = asError(e);
       logger("warn", `${name} save failed: ${error.message}`);
@@ -238,9 +311,12 @@ export function sessionFileAtOnce<V>(
   return {
     file: disk.file,
     observe: () => disk.observe(),
+    read: (session) => readThrough(pending, disk, session),
     evicted: (listener) => disk.evicted(listener),
-    save: (state) => {
-      pending = disk.plan(new Map(state));
+    put: (session, value) => {
+      const planned = disk.plan(session, value);
+      if (planned === null) pending.delete(session);
+      else pending.set(session, planned);
       write();
     },
     landed: (listener) => landings.listen(listener),

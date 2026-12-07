@@ -485,16 +485,17 @@ describe("a session's state revision moves with every change to it, whoever writ
     expect(state.revision(SID_S)).toBeGreaterThan(before);
   });
 
-  test("another session's write leaves it alone; an emptied session reads 0, and never repeats a revision", () => {
+  test("another session's write leaves it alone, and an emptied session never repeats a revision", () => {
     const state = new SessionState();
     state.set(SID_S, "theme", "nord");
     const mine = state.revision(SID_S);
     state.set(T, "theme", "nord");
     expect(state.revision(SID_S)).toBe(mine);
     state.clear(SID_S, "theme");
-    expect(state.revision(SID_S)).toBe(0);
+    const emptied = state.revision(SID_S);
+    expect(emptied).toBeGreaterThan(state.revision(T));
     state.set(SID_S, "theme", "nord");
-    expect(state.revision(SID_S)).toBeGreaterThan(state.revision(T));
+    expect(state.revision(SID_S)).toBeGreaterThan(emptied);
   });
 
   test("the settings history's undo moves it, though it writes past the click's journal", () => {

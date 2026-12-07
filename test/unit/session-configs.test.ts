@@ -31,7 +31,6 @@ function rig(files: Record<string, string> = {}) {
       unbound: false,
       unresolved: [],
     }),
-    load: () => new Map(disk),
     read: (session) => {
       if (fault.read) throw fault.read;
       return disk.get(session) ?? null;
@@ -66,7 +65,6 @@ function rig(files: Record<string, string> = {}) {
     (_level, line) => logged.push(line),
     (standing) => told.push(standing),
   );
-  configs.load();
   return {
     configs,
     disk,
@@ -90,7 +88,6 @@ test("a layer's first write makes its file, and the renderer is handed nothing i
     was: null,
   });
   expect(r.disk.get(S1)).toBe(NORD);
-  expect(r.configs.current()).toEqual({ [S1]: NORD });
   expect(r.handed).toEqual([]);
   // A layer left holding nothing has no file.
   r.configs.put({
@@ -101,7 +98,6 @@ test("a layer's first write makes its file, and the renderer is handed nothing i
     was: NORD,
   });
   expect(r.disk.has(S1)).toBe(false);
-  expect(r.configs.current()).toEqual({});
 });
 
 test("a write lands on the file as it stands, so a hand edit to another setting stays", () => {
@@ -121,7 +117,6 @@ test("a write lands on the file as it stands, so a hand edit to another setting 
   expect(merged.startsWith("// mine\n")).toBe(true);
   // The renderer holds the text it wrote, which is not the file's.
   expect(r.handed).toEqual([[S1, merged]]);
-  expect(r.configs.current()).toEqual({ [S1]: merged });
 });
 
 test("a setting the bar moved after the file did is the bar's: the later act is the one kept", () => {
@@ -169,11 +164,10 @@ test("a layer the renderer dropped, its file already gone, writes nothing", () =
   expect(r.handed).toEqual([]);
 });
 
-test("a followed session's file is polled: a hand edit reaches its renderer once, and no other's", () => {
+test("a handed session's file is polled: a hand edit reaches its renderer once, and no other's", () => {
   const r = rig({ s1: NORD });
-  r.configs.follow(S1);
-  r.configs.follow(S1);
-  r.configs.follow(S2);
+  expect(r.configs.handed(S1)).toBe(NORD);
+  expect(r.configs.handed(S2)).toBe(null);
   expect(r.watched()).toBe(2);
   r.poll();
   expect(r.handed).toEqual([]);
@@ -185,22 +179,47 @@ test("a followed session's file is polled: a hand edit reaches its renderer once
   r.disk.delete(S1);
   r.poll();
   expect(r.handed.at(-1)).toEqual([S1, null]);
-  r.configs.unfollow(S1);
+  r.configs.released(S1);
   expect(r.watched()).toBe(1);
 });
 
-test("a file written while nothing watched is handed in as the session is first followed", () => {
-  const r = rig();
-  r.disk.set(S2, NORD);
-  r.configs.follow(S2);
-  expect(r.handed).toEqual([[S2, NORD]]);
+test("a session is handed its file as it stands, whatever was written while no renderer held it", () => {
+  const r = rig({ s1: NORD });
+  expect(r.configs.handed(S1)).toBe(NORD);
+  r.configs.released(S1);
+  r.disk.set(S1, NORD_PADDED);
+  expect(r.configs.handed(S1)).toBe(NORD_PADDED);
+  // The text comes with the hand-off, so no input is owed for it.
+  expect(r.handed).toEqual([]);
+});
+
+test("a session whose file cannot be read is handed none, and the file stands on the bar", () => {
+  const r = rig({ s1: NORD });
+  const refused = new Error("EACCES: permission denied");
+  r.fault.read = refused;
+  expect(r.configs.handed(S1)).toBe(null);
+  expect(r.told).toEqual([
+    {
+      store: "Session config",
+      file: "/state/sessions/s1/config.json5",
+      behind: refused,
+    },
+  ]);
+});
+
+test("a continued session starts from a copy of its source's file", () => {
+  const r = rig({ s1: NORD });
+  expect(r.configs.copy(S1, S2)).toBe(true);
+  expect(r.disk.get(S2)).toBe(NORD);
+  expect(r.configs.copy(sessionIdOf("none"), sessionIdOf("s3"))).toBe(false);
+  expect(r.disk.has(sessionIdOf("s3"))).toBe(false);
 });
 
 // [LAW:no-silent-failure] A session's file that refused stands by its own
 // name until that file answers.
 test("a file that cannot be read stands on the bar, by its own name, until it reads", () => {
   const r = rig({ s1: NORD });
-  r.configs.follow(S1);
+  r.configs.handed(S1);
   const refused = new Error("EACCES: permission denied");
   r.fault.read = refused;
   r.poll();
@@ -222,8 +241,8 @@ test("a file that cannot be read stands on the bar, by its own name, until it re
 });
 
 // [LAW:one-source-of-truth] The renderer drew its text before the host landed
-// it. A write the file refused is answered with the text held here, so the
-// bar shows what the file holds and never a setting no file does.
+// it. A write the file refused is answered with the text it was written from,
+// so the bar shows what the file holds and never a setting no file does.
 test("a write the file refuses hands the renderer back what the file holds, and stands until that file answers", () => {
   const r = rig({ s1: NORD, s2: NORD });
   const put = (key: SessionId, value: string, was: string) =>
@@ -232,7 +251,6 @@ test("a write the file refuses hands the renderer back what the file holds, and 
   r.fault.write = full;
   put(S1, NORD_PADDED, NORD);
   expect(r.handed).toEqual([[S1, NORD]]);
-  expect(r.configs.current()).toMatchObject({ [S1]: NORD });
   expect(r.told).toEqual([
     {
       store: "Session config",
@@ -255,7 +273,7 @@ test("a write the file refuses hands the renderer back what the file holds, and 
 
 test("after the close a write reaches no file, and nothing is polled", () => {
   const r = rig({ s1: NORD });
-  r.configs.follow(S1);
+  r.configs.handed(S1);
   r.configs.close();
   expect(r.watched()).toBe(0);
   r.configs.put({
@@ -266,7 +284,6 @@ test("after the close a write reaches no file, and nothing is polled", () => {
     was: NORD,
   });
   expect(r.disk.get(S1)).toBe(NORD);
-  expect(r.configs.current()).toEqual({ [S1]: NORD_PADDED });
-  r.configs.follow(S2);
+  r.configs.handed(S2);
   expect(r.watched()).toBe(0);
 });

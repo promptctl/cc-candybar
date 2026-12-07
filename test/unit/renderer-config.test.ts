@@ -20,7 +20,6 @@ import {
   worldStateOf,
 } from "../helpers/main-renderer";
 import { applyChanges } from "../../src/config/config-changes";
-import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
 import type { RenderOrigin } from "../../src/config-hint";
 import { effectsOf, linksOf } from "../../src/click/read";
 import {
@@ -39,6 +38,7 @@ import { parseFrame, textOf } from "../../src/render/frame";
 import { timed } from "../../src/renderer-interface/interface";
 import type {
   EffectId,
+  EventInput,
   Event,
   Renderer,
   RendererBoot,
@@ -65,7 +65,7 @@ import { readingsAt, type Tick } from "../../src/utils/instant";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import { heldClock } from "../helpers/held-clock";
 import { unexpectedTimingProblem } from "../helpers/renderers";
-import { picksOf } from "../helpers/stored-state";
+import { handedOf } from "../helpers/stored-state";
 
 const SAID = "said-by-the-snapshot";
 // The palette is a persisted setting, so a click may write it.
@@ -310,11 +310,8 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
   const context = contextOf(session);
   const origin = context.requested;
   const palette = [...listResolvablePaletteNames()][0]!;
-  const profile = "captured at construction";
-  const boot = bootOf({
-    ...EMPTY_STORED_STATE,
-    sessions: { [session]: picksOf({ remembered: profile }) },
-  });
+  const profile = "handed in at its start";
+  const boot = bootOf();
   const live = await recordedRenderer(boot);
   const recording: RecordingEntry[] = [
     {
@@ -341,12 +338,17 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
     root: { h: ["said"] },
   });
   const clock = heldClock(new Date(1_700_000_000_000));
-  const turn = async (event: Event, afterMs: number) => {
+  const turn = async (
+    event: Event,
+    afterMs: number,
+    handed: EventInput["handed"] = [],
+  ) => {
     clock.advance(afterMs);
     const input = {
       kind: "event" as const,
       ...readingsAt(clock),
       event,
+      handed,
     };
     const answer = await live.renderer.answer(input);
     const { turnMs: _transport, ...output } = answer;
@@ -362,6 +364,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
         configs: [{ origin, config: snapshotOf(config) }],
       },
       0,
+      [handedOf(session, { picks: { remembered: profile } })],
     ),
   );
   expect(configLoads(started)).toEqual([

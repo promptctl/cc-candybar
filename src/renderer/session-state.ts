@@ -21,10 +21,7 @@ import type {
   SessionStateReader,
   SessionStateRW,
 } from "../renderer-interface/session-state";
-import type {
-  StoredState,
-  StoreWrite,
-} from "../renderer-interface/stored-state";
+import type { StoreWrite } from "../renderer-interface/stored-state";
 import { StoredMoves } from "./stored-moves";
 import {
   withoutRetiredKeys,
@@ -118,35 +115,6 @@ const pickOf = (session: Session | undefined, key: string): string | null =>
     ? picksOf(session?.config ?? NO_SESSION_CONFIG).get(key)
     : session?.values.get(key)) ?? null;
 
-// [LAW:types-are-the-program] What became of naming the session a new one
-// continues: its state copied, or why nothing was.
-export type Continued =
-  | "copied"
-  | "nothing-to-copy"
-  | "source-not-held"
-  | "not-new";
-
-// What a store holds per session, as a continuation reads and copies it.
-interface Continuable {
-  holds(session: SessionId): boolean;
-  copy(from: SessionId, to: SessionId): boolean;
-}
-
-// [LAW:single-enforcer] A session that continues another starts from a copy
-// of what every store holds for it, and the two part from there. Whether the
-// session is new is decided once, over every store: one that holds anything
-// of it in any is not, and keeps its own.
-// [LAW:nothing-unseen] Answers what it did, for the turn's record.
-export const continuation =
-  (stores: readonly Continuable[]) =>
-  (from: SessionId, to: SessionId): Continued => {
-    if (stores.some((store) => store.holds(to))) return "not-new";
-    if (!stores.some((store) => store.holds(from))) return "source-not-held";
-    return stores.map((store) => store.copy(from, to)).some(Boolean)
-      ? "copied"
-      : "nothing-to-copy";
-  };
-
 // A config layer's write the host is owed: the text the layer is now, and
 // the text the host last held, which it lands the difference from.
 interface Rewritten {
@@ -155,12 +123,12 @@ interface Rewritten {
 }
 
 export class SessionState implements SessionStateReader, SessionStateRW {
-  // [LAW:one-source-of-truth] The host decides which sessions there are:
-  // one is held here from its first change until it holds nothing, or until
-  // the host says it removed it. Nothing here drops a session for being
-  // many, since that would be a second answer to whether a session exists,
-  // and would take its settings' file with it.
-  private readonly sessions: Map<SessionId, Session>;
+  // [LAW:one-source-of-truth] The host decides which sessions there are and
+  // which this renderer serves: one is held here from when the host hands it
+  // in until the host lets go of it, holding nothing or not. Nothing here
+  // drops a session for being many, since that would be a second answer to
+  // whether a session exists, and would take its settings' file with it.
+  private readonly sessions = new Map<SessionId, Session>();
   private readonly moved = new StoredMoves();
   // [LAW:one-source-of-truth] The config layers rewritten since the host was
   // last told, each from the text the host holds to the text it is now.
@@ -173,45 +141,41 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   // session-state's load — mutations are rare and computeds are cheap.
   private readonly atom: IAtom = createAtom("SessionState");
 
-  // `loaded` is what the profile holds, as the host handed it in, and `configs` each session's config layer.
-  constructor(
-    loaded: StoredState["sessions"] = {},
-    configs: StoredState["configs"] = {},
-  ) {
-    const texts = configs as Readonly<Record<string, string>>;
-    const ids = new Set([
-      ...(Object.keys(loaded) as SessionId[]),
-      ...(Object.keys(texts) as SessionId[]),
-    ]);
-    this.sessions = new Map(
-      [...ids].map((id): [SessionId, Session] => {
-        const picks = Object.entries(
-          (loaded as Record<string, SessionPicks>)[id] ?? {},
-        );
-        const session: Session = {
-          values: new Map(picks.filter(([key]) => !isSetting(key))),
-          revision: ++this.head,
-          config: readSessionConfig(texts[id] ?? null),
-          lost: picks.flatMap(([key, pick]) => {
-            const refused = refusedPick(key, pick);
-            return refused === null ? [] : [`${refused}, so it is dropped`];
-          }),
-        };
-        // [LAW:one-source-of-truth] Picks kept before settings had a layer
-        // hold them. With no layer yet they are written into one; a layer
-        // with a file is the store already. Either way the picks' file is
-        // told, so it stops holding a setting.
-        const settings = picks.filter(([key]) => isSetting(key));
-        if (settings.length > 0) this.moved.put(id);
-        if (texts[id] === undefined)
-          this.layered(
-            id,
-            session,
-            sessionConfigWith(session.config, settingPicksOf(settings)),
-          );
-        return [id, session];
+  // [LAW:one-source-of-truth] A session the host hands in: its picks and its
+  // config layer as their files stand, which replace whatever was held of
+  // it, since its files are the authority.
+  take(
+    sessionId: SessionId,
+    picks: SessionPicks | null,
+    text: string | null,
+  ): void {
+    const entries = Object.entries(picks ?? {});
+    const session: Session = {
+      values: new Map(entries.filter(([key]) => !isSetting(key))),
+      revision: 0,
+      config: readSessionConfig(text),
+      lost: entries.flatMap(([key, pick]) => {
+        const refused = refusedPick(key, pick);
+        return refused === null ? [] : [`${refused}, so it is dropped`];
       }),
-    );
+    };
+    runInAction(() => {
+      // [LAW:one-source-of-truth] Picks kept before settings had a layer
+      // hold them. With no layer yet they are written into one; a layer with
+      // a file is the store already. Either way the picks' file is told, so
+      // it stops holding a setting.
+      const settings = entries.filter(([key]) => isSetting(key));
+      if (settings.length > 0) this.moved.put(sessionId);
+      if (text === null)
+        this.layered(
+          sessionId,
+          session,
+          sessionConfigWith(session.config, settingPicksOf(settings)),
+        );
+      session.revision = ++this.head;
+      this.sessions.set(sessionId, session);
+      this.atom.reportChanged();
+    });
   }
 
   get(sessionId: SessionId, key: string): string | null {
@@ -285,7 +249,7 @@ export class SessionState implements SessionStateReader, SessionStateRW {
       for (const { key, value } of pairs)
         if (!isSetting(key)) session.values.set(key, value);
       this.layered(sessionId, session, layer);
-      this.settled(sessionId, session);
+      this.changed(sessionId, session);
       this.atom.reportChanged();
     });
   }
@@ -302,7 +266,7 @@ export class SessionState implements SessionStateReader, SessionStateRW {
         session,
         sessionConfigWith(session.config, settingPicksOf(settings)),
       );
-      this.settled(sessionId, session);
+      this.changed(sessionId, session);
       this.atom.reportChanged();
     });
   }
@@ -310,42 +274,27 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   // [LAW:single-enforcer] The host's word on a session's config layer: its
   // file as it now stands, read where the settings are (a hand edit, another
   // program's write, or the host's own merge of a write of ours). Its
-  // settings are the session's, and every reader is told.
-  configured(sessionId: SessionId, text: string | null): void {
-    const held = this.sessions.get(sessionId);
-    if ((held?.config.text ?? null) === text) return;
+  // settings are the session's, and every reader is told. False for a
+  // session this renderer does not hold: the host heard the file before it
+  // let go of the session, and its next hand-off reads the file again.
+  configured(sessionId: SessionId, text: string | null): boolean {
+    const session = this.sessions.get(sessionId);
+    if (session === undefined) return false;
+    if (session.config.text === text) return true;
     runInAction(() => {
-      const session = held ?? fresh();
       session.config = readSessionConfig(text);
-      this.settled(sessionId, session);
+      this.changed(sessionId, session);
       this.atom.reportChanged();
     });
+    return true;
   }
 
-  holds(sessionId: SessionId): boolean {
-    return this.sessions.has(sessionId);
-  }
-
-  // A session that continues another starts from a copy of what is stored
-  // for it (see `continuation`): its settings and what else outlives a
-  // renderer. The copy is a write like any other, so it reaches the
-  // session's own files. Whether anything was copied.
-  copy(from: SessionId, to: SessionId): boolean {
-    const source = this.sessions.get(from);
-    if (source === undefined) return false;
-    const outlives = withoutRetiredKeys(Object.fromEntries(source.values));
-    const copied = [
-      ...Object.entries(outlives.kind === "ok" ? outlives.value.value : {}),
-      ...picksOf(source.config),
-    ].map(([key, value]) => ({ key, value }));
-    this.setBatch(to, copied);
-    return copied.length > 0;
-  }
-
-  // [LAW:one-source-of-truth] The host removed everything it kept of the
-  // session, so nothing is held of it here either, and nothing is written
-  // back of it: a write owed for it would be a write to what is gone.
-  removed(sessionId: SessionId): void {
+  // [LAW:one-source-of-truth] The host let go of the session (a retire, or
+  // the removal of everything it kept of it), so nothing is held of it here
+  // either, and nothing is written back of it: what was owed was drained by
+  // the turn that owed it, and a write made now would be one to a session no
+  // longer served, or to what is gone.
+  release(sessionId: SessionId): void {
     this.moved.forget(sessionId);
     this.rewritten.delete(sessionId);
     if (!this.sessions.has(sessionId)) return;
@@ -427,15 +376,6 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     session.config = readSessionConfig(text);
   }
 
-  // [LAW:single-enforcer] Every change of a session ends here: one left
-  // holding nothing, with no layer, is no state, so it does not persist as
-  // an empty entry.
-  private settled(sessionId: SessionId, session: Session): void {
-    if (session.values.size === 0 && session.config.text === null)
-      this.dropped(sessionId);
-    else this.changed(sessionId, session);
-  }
-
   // The host is owed the layer as it now is, from the text it last held.
   private owed(
     sessionId: SessionId,
@@ -460,17 +400,12 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     return outlives.kind === "ok" ? outlives.value.value : null;
   }
 
+  // [LAW:single-enforcer] Every change of a session ends here. One left
+  // holding nothing is still served, so it stays held; its picks' file is
+  // told it holds none (`valuesOf`), so no empty entry persists.
   private changed(sessionId: SessionId, session: Session): void {
     session.revision = ++this.head;
     this.sessions.set(sessionId, session);
-    this.told(sessionId);
-  }
-
-  // A session that holds nothing is held no longer, and its picks' file is
-  // told so.
-  private dropped(sessionId: SessionId): void {
-    this.head++;
-    this.sessions.delete(sessionId);
     this.told(sessionId);
   }
 

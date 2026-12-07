@@ -82,7 +82,7 @@ import { publishingFrames } from "./foundations/frame-publication.js";
 import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { rendererHost, type RendererHost } from "./renderer-host.js";
-import { HeldStores, type ProfileStorage } from "./held-stores.js";
+import { ProfileStores, type ProfileStorage } from "./profile-stores.js";
 import { SessionContinuity } from "./session-continuity.js";
 import {
   behindText,
@@ -929,11 +929,19 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         event.kind === "retire" ? event.session : event.worldState.session;
       const route = routes.get(session);
       const runtime = renderers.get(nameOf(session)) ?? primary;
-      if (event.kind === "retire")
-        return retireFrom(runtime, session, []).finally(() => {
-          if (routes.get(session) === route) routes.delete(session);
-        });
-      return runtime.renderer.deliver(() => ({ kind: "event", event }), []);
+      if (event.kind === "world-state")
+        return runtime.renderer.deliver(() => ({ kind: "event", event }), []);
+      // [LAW:single-enforcer] A retire reaches every renderer that holds the
+      // session: a click goes to the renderer that drew its link, which need
+      // not be the one its requests go to.
+      const holders = new Set(
+        [...renderers.values()].filter(({ stores }) => stores.holds(session)),
+      ).add(runtime);
+      return Promise.all(
+        [...holders].map((holder) => retireFrom(holder, session, [])),
+      ).finally(() => {
+        if (routes.get(session) === route) routes.delete(session);
+      });
     },
     log,
   });
@@ -953,7 +961,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   interface RendererRuntime {
     readonly reported: string;
     readonly entry: string;
-    readonly stores: HeldStores;
+    readonly stores: ProfileStores;
     readonly link: RendererLink;
     readonly renderer: RendererHost;
   }
@@ -997,32 +1005,35 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
 
   // [LAW:single-enforcer] A session a renderer no longer draws, whyever: the
-  // renderer lets go of it, and its profile stops hearing the session's
-  // config layer, which is the next renderer's to hear.
+  // renderer lets go of it, its stored state included, in the retire's slot
+  // (src/daemon/renderer-host.ts).
   const retireFrom = (
     runtime: RendererRuntime,
     session: SessionId,
     about: TurnRecord,
   ) =>
-    runtime.renderer
-      .deliver(
-        () => ({ kind: "event", event: { kind: "retire", session } }),
-        about,
-      )
-      .finally(() => runtime.stores.unfollow(session));
+    runtime.renderer.deliver(
+      () => ({ kind: "event", event: { kind: "retire", session } }),
+      about,
+    );
 
   function prepareRenderer(
     name: RendererName,
     reported: string,
     entry: string,
   ) {
-    const stores = new HeldStores(inputs.profile(name, log), storeStanding, {
+    const stores = new ProfileStores(inputs.profile(name, log), {
       watchers: watcherRegistry,
       log,
+      told: storeStanding,
+      reported: storeReported,
+      // Called only as a session is handed, which is after the collector is
+      // built: nothing is handed before a renderer serves.
+      handed: (session) => collector.handed(session),
     });
-    // [LAW:one-source-of-truth] Each start reads the latest held profile.
+    // [LAW:one-source-of-truth] A renderer starts holding no session's
+    // stored state: each is handed with the input that names it.
     const boot = (): RendererBoot => ({
-      stored: stores.current(),
       locations: locs,
       region: inputs.region,
       memoryLimitBytes,
@@ -1113,7 +1124,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           });
           frameFeeds.took(name, routed, settled);
         },
-        stored: (writes) => stores.take(writes),
+        stores,
         referenceSession: (session) => collector.referenceSession(session),
         recorded: () => {},
       },
@@ -1157,7 +1168,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           [["why", "session-config"]],
         ),
       removed: (session) =>
-        renderer.deliver(
+        void renderer.deliver(
           () => ({
             kind: "event",
             event: { kind: "session-removed", session },
@@ -1230,7 +1241,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       target = connectRenderer(
         prepareRenderer(name, binding, canonicalEntry(name, binding)),
       );
-      storeReported(target.stores.load());
       target.link.serve();
       renderers.set(name, target);
       if (phase.kind === "armed") target.link.arm();
@@ -1288,8 +1298,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     sourceDigest: bundle.digest,
     sessionBook,
     continuity: new SessionContinuity(inputs.claudeProcessStart),
-    followSession: (session) =>
-      (renderers.get(nameOf(session)) ?? primary).stores.follow(session),
+    continueSession: (name, from, to) =>
+      (renderers.get(name) ?? primary).stores.continued(from, to),
     stats,
     linkSigner,
     publishFrame,
@@ -1415,7 +1425,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const starting: DaemonPhase = { kind: "starting" };
     phase = starting;
     try {
-      storeReported([...primary.stores.load(), sessionBook.load()]);
+      storeReported([sessionBook.load()]);
       if (currentPhase() !== starting) throw new DaemonClosing("serve");
       primary.link.serve();
       if (currentPhase() !== starting) throw new DaemonClosing("serve");

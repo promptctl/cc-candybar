@@ -246,6 +246,12 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     { deep: false },
   );
   private stopSweep: (() => void) | null = null;
+  // [LAW:single-enforcer] Each session a renderer was handed that no request
+  // reads (a click on a retired session, a late act's outcome), and whether
+  // anything named it since the last sweep. The sweep retires one idle across
+  // a whole sweep as it does a record, so every session a renderer holds is
+  // let go of by one rule on one timer.
+  private readonly unread = new Map<SessionId, { active: boolean }>();
 
   constructor(private readonly deps: CollectorDeps) {}
 
@@ -263,6 +269,8 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   requested(context: Context, environment: SessionEnvironment): WorldState {
     const request = { context, environment };
     const sessionId = context.hookData.session_id;
+    // Its record holds the session's lifetime from here.
+    this.unread.delete(sessionId);
     const document = runInAction(() => {
       const held = this.records.get(sessionId);
       if (held === undefined) {
@@ -317,6 +325,17 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   clicked(session: SessionId): void {
     const record = this.records.get(session);
     if (record?.phase.kind === "live") record.active = true;
+    const unread = this.unread.get(session);
+    if (unread !== undefined) unread.active = true;
+  }
+
+  // A session handed to a renderer, whatever handed it. One the collector
+  // reads is retired with its record; any other is retired by the sweep once
+  // nothing named it across a whole sweep.
+  handed(session: SessionId): void {
+    if (this.records.get(session)?.phase.kind === "live") return;
+    this.unread.set(session, { active: true });
+    this.armSweep();
   }
 
   // [LAW:one-source-of-truth] The aggregate of the renderers' subscriptions:
@@ -418,6 +437,13 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
       else if (record.turns === 0 && !this.deps.watched(record.session))
         this.retire(record, record.phase);
     }
+    for (const [session, unread] of [...this.unread]) {
+      if (unread.active) unread.active = false;
+      else if (!this.deps.watched(session)) {
+        this.unread.delete(session);
+        this.retired(session, () => {});
+      }
+    }
   }
 
   stats(): CollectorStats {
@@ -434,6 +460,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     for (const { phase } of this.records.values())
       if (phase.kind === "live") release(phase);
     runInAction(() => this.records.clear());
+    this.unread.clear();
   }
 
   private open(
@@ -688,23 +715,29 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     release(live);
     const retiring = { kind: "retiring" } as const;
     runInAction(() => (record.phase = retiring));
-    this.deps.log(
-      "info",
-      `session retired sid=${JSON.stringify(record.session)}`,
-    );
     // [LAW:no-ambient-temporal-coupling] The record leaves however the
     // retire ended: one that threw reaches the clock, and keeping the record
     // would only reference a session nothing will retire again.
-    this.deps.clock.detach(`session retire ${record.session}`, async () => {
+    this.retired(record.session, () => {
+      if (
+        record.phase === retiring &&
+        this.records.get(record.session) === record
+      )
+        runInAction(() => this.records.delete(record.session));
+    });
+  }
+
+  // [LAW:single-enforcer] Every retire the sweep makes: said, handed to every
+  // renderer that holds the session, and `ended` however that went.
+  private retired(session: SessionId, ended: () => void): void {
+    this.deps.log("info", `session retired sid=${JSON.stringify(session)}`);
+    this.deps.clock.detach(`session retire ${session}`, async () => {
       try {
-        await this.deps.deliver({ kind: "retire", session: record.session });
+        await this.deps.deliver({ kind: "retire", session });
       } finally {
-        if (
-          record.phase === retiring &&
-          this.records.get(record.session) === record
-        )
-          runInAction(() => this.records.delete(record.session));
-        if (this.records.size === 0) this.disarmSweep();
+        ended();
+        if (this.records.size === 0 && this.unread.size === 0)
+          this.disarmSweep();
       }
     });
   }

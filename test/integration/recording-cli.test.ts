@@ -30,6 +30,7 @@ const handoff = frame("handoff");
 const input: EventInput = {
   kind: "event",
   event: { kind: "due" },
+  handed: [],
   at: 0 as Instant,
   tick: 0 as Tick,
 };

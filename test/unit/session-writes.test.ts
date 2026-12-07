@@ -3,7 +3,7 @@ import {
   SESSION_STATE_FILE,
   type SessionPicks,
 } from "../../src/daemon/session-state-file";
-import type { SessionDisk } from "../../src/daemon/session-dirs";
+import type { Holding, SessionDisk } from "../../src/daemon/session-dirs";
 import {
   sessionIdOf,
   type SessionId,
@@ -64,13 +64,18 @@ const setup = () => {
   const dirs: SessionDisk<SessionPicks> = {
     file: `*/${SESSION_STATE_FILE.file}`,
     observe: () => ({ sessions: new Map(), found: { kind: "absent" } }),
+    read: () => ({ value: null, dropped: [] }),
     evicted: () => {},
-    plan: (sessions) => ({ sessions, into: new Map() }),
-    async write({ sessions }) {
+    plan: (_session, value) =>
+      value === null
+        ? { kind: "remove" }
+        : { kind: "write", value, into: 0 as Holding },
+    async write(planned) {
       const wrote = { written: 0, removed: 0, bytes: 0 };
       let first: unknown = null;
-      for (const [session, value] of sessions) {
-        const body = JSON.stringify(value);
+      for (const [session, step] of planned) {
+        if (step.kind === "remove") continue;
+        const body = JSON.stringify(step.value);
         try {
           await publishByRenameAsync(
             fileOf(session),
@@ -104,14 +109,12 @@ test.each([false, true])(
   "flush behind a held rename preserves newer session values (refused=%s)",
   async (refused) => {
     const { clock, store, disk, files, reached, release } = setup();
-    const sessions = new Map([[S1, picksOf({ theme: "old" })]]);
-    store.save(sessions);
+    store.put(S1, picksOf({ theme: "old" }));
     clock.advance(10);
     await reached.promise;
     expect([...files.keys()]).toEqual([expect.stringMatching(/\.tmp$/)]);
-    sessions.set(S1, picksOf({ theme: "new" }));
-    sessions.set(S2, picksOf({ theme: "other" }));
-    store.save(sessions);
+    store.put(S1, picksOf({ theme: "new" }));
+    store.put(S2, picksOf({ theme: "other" }));
     const landing = store.flush();
     if (refused)
       jest.spyOn(disk, "rename").mockRejectedValueOnce(new Error("ENOSPC"));

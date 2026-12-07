@@ -25,7 +25,6 @@ import type {
   Event,
   RequestId,
 } from "../../../src/renderer-interface/interface";
-import { EMPTY_STORED_STATE } from "../../../src/renderer-interface/stored-state";
 import { byteCountOf } from "../../../src/daemon/foundations/memory-limit";
 import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
 import {
@@ -65,7 +64,6 @@ jest.setTimeout(30_000);
 
 const BOOT_LINE = {
   boot: {
-    stored: EMPTY_STORED_STATE,
     locations: {
       home: "/home",
       configHome: "/home/.config",
@@ -175,7 +173,7 @@ test("a built renderer answers command and draw events on the same numbered stre
   const lines: HostLine[] = events.map((event, index) => ({
     kind: "input",
     n: index + 1,
-    input: { kind: "event", at: 0 as Instant, tick: 0 as Tick, event },
+    input: { kind: "event", handed: [], at: 0 as Instant, tick: 0 as Tick, event },
   }));
   const child = bootChild(BOOT_LINE, ...lines);
   expect(child.status).toBe(0);
@@ -233,6 +231,7 @@ test("the same failed turn returns identical data from different worker paths", 
           n: 1,
           input: {
             kind: "event",
+            handed: [],
             at: 0 as Instant,
             tick: 0 as Tick,
             event: {
@@ -324,6 +323,7 @@ test("the supervisor names the unanswered input when its built worker is killed"
     start: async () => {
       const answer = await link.renderer.answer({
         kind: "event",
+        handed: [],
         ...readings,
         event: { kind: "start", sessions: [], viewers: {}, configs: [] },
       });
@@ -342,6 +342,7 @@ test("the supervisor names the unanswered input when its built worker is killed"
     const unanswered = expect(
       link.renderer.answer({
         kind: "event",
+        handed: [],
         ...readings,
         event: { kind: "retire", session },
       }),

@@ -674,6 +674,46 @@ describe("the sweep", () => {
     expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
   });
 
+  // [LAW:single-enforcer] One rule lets go of every session a renderer
+  // holds: one handed by a click or an act's outcome, with no request to
+  // read it, is retired by the same sweep once idle across a whole one.
+  test("a session handed with no request is retired once nothing named it across a whole sweep, and a click keeps it as a request does", async () => {
+    const { owners } = handLanded();
+    const { collector, clock, handedIn } = collectorOver(owners);
+    collector.handed(SID);
+    clock.advance(SESSION_SWEEP_MS);
+    collector.clicked(SID);
+    clock.advance(SESSION_SWEEP_MS);
+    expect(handedIn).toEqual([]);
+    expect(collector.stats()).toEqual({ sessions: 0, retiring: 0 });
+    clock.advance(SESSION_SWEEP_MS);
+    expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
+    await drained();
+    // Nothing left to sweep, so the sweep stops.
+    expect(clock.pending()).toBe(0);
+  });
+
+  test("a session handed and then requested is the request's record's to retire, and is retired once", () => {
+    const { owners } = handLanded();
+    const { collector, clock, handedIn } = collectorOver(owners);
+    collector.handed(SID);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    // A live record's session is handed with it: nothing more is held.
+    collector.handed(SID);
+    clock.advance(2 * SESSION_SWEEP_MS);
+    expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
+  });
+
+  test("a session handed with no request that an open feed draws is kept", () => {
+    const { owners } = handLanded();
+    const { collector, clock, handedIn } = collectorOver(owners, {
+      watched: new Set([SID]),
+    });
+    collector.handed(SID);
+    clock.advance(3 * SESSION_SWEEP_MS);
+    expect(handedIn).toEqual([]);
+  });
+
   test("a click on a session it holds no record of holds nothing", () => {
     const { owners } = handLanded();
     const { collector, clock, handedIn } = collectorOver(owners);

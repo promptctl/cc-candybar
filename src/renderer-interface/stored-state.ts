@@ -1,7 +1,7 @@
 // A renderer's stored state (docs/design/host-and-renderer.md §7): what its
-// profile keeps across its restarts, which the host reads, holds and hands in
-// as the renderer is built, and which changes only by the writes the
-// renderer's turns return.
+// profile keeps of each session across its restarts, which the host reads
+// from the session's files as it hands the session to the renderer, and
+// which changes only by the writes the renderer's turns return.
 
 import type { SessionId } from "../daemon/foundations/session-id";
 import { isPlainObject } from "../config/loader/validate-core";
@@ -12,20 +12,29 @@ import { menuOfKey } from "../config/menu-keys";
 import { CLICK_ERROR_KEY, isMenuStateKey } from "../config/reserved-names";
 import { isClickErrorRecord } from "../daemon/foundations/click-error";
 import { isRetiredSwitch } from "../config/loader/retired-renderer";
-import type { HistoryState, SessionHistory } from "./history-storage";
+import type { SessionHistory } from "./history-storage";
 
-// [LAW:one-source-of-truth] Every store the profile holds, as it stands: each
-// session's picks and its settings history.
+// [LAW:one-source-of-truth] One session's stored state as its files hold it:
+// each store's value, null for a store that holds nothing of it.
 // [LAW:types-are-the-program] Each part was parsed where it crossed: a file's
-// load, which also drops the picks this build reads nothing of, or the wire,
+// read, which also drops the picks this build reads nothing of, or the wire,
 // which reads their shape alone, since a pick is the writing renderer's.
-export interface StoredState {
-  readonly sessions: Readonly<Record<SessionId, SessionPicks>>;
-  // Each session's config layer, as its file's text
+export interface StoredSession {
+  readonly picks: SessionPicks | null;
+  // The session's config layer, as its file's text
   // (src/config/session-config.ts): the settings it picks. The picks above
   // are what else it holds.
-  readonly configs: Readonly<Record<SessionId, string>>;
-  readonly history: HistoryState;
+  readonly config: string | null;
+  readonly history: SessionHistory | null;
+}
+
+// [LAW:one-source-of-truth] A session the host hands a renderer with an
+// input, read from its files as the input's slot came up: the renderer holds
+// its stored state from this turn until a `retire` or `session-removed`
+// lets go of it, and holds no session's it was not handed.
+export interface HandedSession {
+  readonly session: SessionId;
+  readonly stored: StoredSession;
 }
 
 // [LAW:types-are-the-program] A session's picks hold at least one: a session
@@ -98,13 +107,6 @@ export function withoutRetiredKeys(
       }
     : kept(Object.fromEntries(held) as SessionPicks, dropped);
 }
-
-// The profile's stores, empty: a profile nothing was ever stored under.
-export const EMPTY_STORED_STATE: StoredState = {
-  sessions: {},
-  configs: {},
-  history: {},
-};
 
 // [LAW:types-are-the-program] One entry of one store as a turn left it: a
 // session's picks or history written, which null drops.

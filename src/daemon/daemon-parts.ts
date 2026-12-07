@@ -27,7 +27,7 @@ import type { DaemonLogger } from "../utils/logger";
 import type { Launcher } from "../proc/launcher";
 import type { Locate } from "./statusline-answer.js";
 
-import type { SessionContinuity } from "./session-continuity.js";
+import type { Continued, SessionContinuity } from "./session-continuity.js";
 import type { SessionId } from "./foundations/session-id.js";
 
 // [LAW:one-source-of-truth] What one daemon holds, built once by `createDaemon`
@@ -48,8 +48,14 @@ export interface DaemonParts {
   // Which session each Claude Code process shows, so a new one finds the
   // session it continues.
   readonly continuity: SessionContinuity;
-  // A session with requests has its config layer's file heard.
-  readonly followSession: (session: SessionId) => void;
+  // [LAW:single-enforcer] A session new to the host that continues another
+  // starts from a copy of its source's files, in the stores of the renderer
+  // that is to serve it, made before that renderer is handed it.
+  readonly continueSession: (
+    renderer: RendererName,
+    from: SessionId,
+    to: SessionId,
+  ) => Continued;
   readonly stats: RuntimeStats;
   // What every click is opened with before any renderer sees it.
   readonly linkSigner: LinkSigner;

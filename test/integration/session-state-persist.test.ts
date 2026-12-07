@@ -19,22 +19,31 @@ import {
 } from "../../src/daemon/session-state-file";
 import { SessionDirs, type Publish } from "../../src/daemon/session-dirs";
 import { sessionConfigFiles } from "../../src/daemon/session-configs";
-import { HeldStores, ephemeralProfile } from "../../src/daemon/held-stores";
+import { ProfileStores, ephemeralProfile } from "../../src/daemon/profile-stores";
 import { publishByRenameAsync } from "../../src/utils/atomic-write";
 import type { DaemonLogger } from "../../src/utils/logger";
 import { NOT_HEARD } from "../helpers/held-storage";
-import { reportText } from "../../src/daemon/foundations/stored-file";
+import {
+  reportText,
+  type StoreReport,
+} from "../../src/daemon/foundations/stored-file";
 import { eventually } from "../helpers/test-end";
 import { throughout } from "../../scripts/lib/until";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import {
+  sessionIdOf,
+  type SessionId,
+} from "../../src/daemon/foundations/session-id";
 import { picksOf } from "../helpers/stored-state";
 
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
+const S3 = sessionIdOf("s3");
 const A_2 = sessionIdOf("a");
 const B = sessionIdOf("b");
 const C = sessionIdOf("c");
+// Every session a case's renderer serves.
+const SERVED = [S1, S2, S3, A_2, B, C];
 
 // A pick that is no setting's, so the picks' file is what keeps it: a
 // setting's pick is kept in the session's config layer.
@@ -57,30 +66,35 @@ describe("the session state's file", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  // A daemon over the file: the host's held stores, loaded as it serves, and
-  // a renderer built from them, each of its writes taken as a turn's are.
-  const daemonOver = (session: SessionFileStorage<SessionPicks>) => {
-    const stores = new HeldStores(
+  // A daemon over the file: the host's stores, and a renderer handed each of
+  // `serves` as the first input naming it would hand it, each of its writes
+  // taken as a turn's are. What the hand-offs could not read is what the bar
+  // says.
+  const daemonOver = (
+    session: SessionFileStorage<SessionPicks>,
+    serves: readonly SessionId[] = SERVED,
+  ) => {
+    const reported: StoreReport[] = [];
+    const stores = new ProfileStores(
       {
         ...ephemeralProfile(),
         session,
         // A setting's pick is kept in the session's config layer.
-        config: sessionConfigFiles(
-          new SessionDirs(root, systemTimekeeper),
-          () => {},
-        ),
+        config: sessionConfigFiles(new SessionDirs(root, systemTimekeeper)),
       },
-      () => {},
-      NOT_HEARD,
+      { ...NOT_HEARD, reported: (reports) => reported.push(...reports) },
     );
-    const [load] = stores.load();
-    const { sessions, configs } = stores.current();
-    const state = new SessionState(sessions, configs);
+    const state = new SessionState();
+    for (const served of serves) {
+      const { stored } = stores.handOff(served)!;
+      state.take(served, stored.picks, stored.config);
+    }
     const turn = (write: (state: SessionState) => void): void => {
       write(state);
       stores.take([...state.drain(), ...state.drainConfigs()]);
     };
-    return { state, turn, stores, said: reportText(load!) };
+    const said = reported.flatMap((report) => reportText(report) ?? []);
+    return { state, turn, stores, said };
   };
   // What the file reads as, as a load finds it.
   const readOf = (session: SessionFileStorage<SessionPicks>) => {
@@ -166,7 +180,6 @@ describe("the session state's file", () => {
 
     turn((s) => s.set(S1, PICK, "dracula"));
     expect(state.get(S1, PICK)).toBe("dracula");
-    expect(stores.current().sessions[S1]).toEqual({ [PICK]: "dracula" });
     await session.flush();
     expect(readFileSync(fileOf(S1), "utf8")).toBe(closedWith);
     expect(onDisk()).toEqual({ s1: { [PICK]: "nord" } });
@@ -177,7 +190,7 @@ describe("the session state's file", () => {
   it("each flush logs the files, bytes and sessions it wrote and how long it took", async () => {
     const logged: string[] = [];
     const session = storage((_level, line) => logged.push(line));
-    session.save(new Map([[S1, picksOf({ theme: "dracula" })]]));
+    session.put(S1, picksOf({ theme: "dracula" }));
     await session.flush();
     const bytes = Buffer.byteLength(readFileSync(fileOf(S1), "utf8"));
     expect(logged.at(-1)).toMatch(
@@ -195,8 +208,9 @@ describe("the session state's file", () => {
   // called, and the file still lands whole, owner-only.
   it("a debounced save lands on disk by itself and says so", async () => {
     const logged: string[] = [];
-    storage((_level, line) => logged.push(line)).save(
-      new Map([[S1, picksOf({ theme: "nord" })]]),
+    storage((_level, line) => logged.push(line)).put(
+      S1,
+      picksOf({ theme: "nord" }),
     );
     await settled(() =>
       logged.some((l) => l.startsWith("session-state saved")),
@@ -216,7 +230,7 @@ describe("the session state's file", () => {
         Object.assign(new Error("ENOSPC: no space"), { code: "ENOSPC" }),
       );
     try {
-      session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
+      session.put(S1, picksOf({ theme: "nord" }));
       await expect(session.flush()).rejects.toThrow(
         expect.objectContaining({ code: "ENOSPC" }),
       );
@@ -243,7 +257,7 @@ describe("the session state's file", () => {
         },
       },
     });
-    session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
+    session.put(S1, picksOf({ theme: "nord" }));
     await expect(session.flush()).rejects.toThrow("not encodable");
     encodable = true;
     await session.flush();
@@ -256,8 +270,9 @@ describe("the session state's file", () => {
     const blocked = join(dir, "not-a-folder");
     writeFileSync(blocked, "");
     const logged: string[] = [];
-    storage((_level, line) => logged.push(line), { at: blocked }).save(
-      new Map([[S1, picksOf({ theme: "nord" })]]),
+    storage((_level, line) => logged.push(line), { at: blocked }).put(
+      S1,
+      picksOf({ theme: "nord" }),
     );
     await settled(() => logged.some((l) => l.includes("save failed")));
     await throughout(
@@ -318,8 +333,8 @@ describe("the session state's file", () => {
     jest.useFakeTimers();
     try {
       const session = storage(undefined, { debounceMs: 500 });
-      session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
-      session.save(new Map([[S1, picksOf({ theme: "nord", style: "muted" })]]));
+      session.put(S1, picksOf({ theme: "nord" }));
+      session.put(S1, picksOf({ theme: "nord", style: "muted" }));
       jest.advanceTimersByTime(499);
       expect(existsSync(fileOf(S1))).toBe(false);
 
@@ -392,7 +407,7 @@ describe("the session state's file", () => {
     writeFileSync(blocker, "");
     const badPath = fileOf(S1, blocker);
     const session = storage(undefined, { at: blocker });
-    session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
+    session.put(S1, picksOf({ theme: "nord" }));
     // The write fails; the snapshot must NOT be dropped.
     await expect(session.flush()).rejects.toThrow(/ENOTDIR/);
     expect(existsSync(badPath)).toBe(false);
@@ -406,7 +421,7 @@ describe("the session state's file", () => {
 
   it("writes the state file with owner-only (no group/other) permissions", async () => {
     const session = storage();
-    session.save(new Map([[S1, picksOf({ theme: "nord" })]]));
+    session.put(S1, picksOf({ theme: "nord" }));
     await session.flush();
     expect(statSync(fileOf(S1)).mode & 0o077).toBe(0);
   });
@@ -428,11 +443,11 @@ describe("the session state's file", () => {
     ]);
   });
 
-  // [LAW:nothing-unseen] A load says what it dropped, and a missing file has
-  // nothing to say.
-  it("a load says what it dropped, and a missing file says nothing", async () => {
+  // [LAW:nothing-unseen] A hand-off says what its read dropped, and a missing
+  // file has nothing to say.
+  it("a hand-off says what its read dropped, and a missing file says nothing", async () => {
     const missing = daemonOver(storage());
-    expect(missing.said).toBeNull();
+    expect(missing.said).toEqual([]);
     await missing.stores.close();
     writtenByHand(
       "s1",
@@ -442,14 +457,14 @@ describe("the session state's file", () => {
     writtenByHand("s3", JSON.stringify({}));
     const { state, said, stores } = daemonOver(storage());
     expect(state.get(S1, "theme")).toBe("nord");
-    // The directories are read in the order the disk lists them, so the
-    // order of what the load says is the disk's.
+    // One report for each session whose read dropped something, in the
+    // order the sessions were handed.
     const lead = `Session picks (${files}): the load dropped what it could not read: `;
-    expect(said!.startsWith(lead)).toBe(true);
-    expect(said!.slice(lead.length).split("; ").sort()).toEqual([
+    expect(said.every((line) => line.startsWith(lead))).toBe(true);
+    expect(said.map((line) => line.slice(lead.length))).toEqual([
+      'menus.edit_default_insertSeg (no menu is keyed that way in this build) in "s1"',
       'a session (state.json has a "theme" that is not a string) in "s2"',
       'a session (state.json holds no picks) in "s3"',
-      'menus.edit_default_insertSeg (no menu is keyed that way in this build) in "s1"',
     ]);
     await stores.close();
   });
@@ -472,8 +487,8 @@ describe("the session state's file", () => {
       );
       expect(state.get(S1, PICK)).toBeNull();
       expect(state.get(A_2, PICK)).toBe("kept");
-      expect(said).toMatch(reason);
-      expect(said).toContain('in "s1"');
+      expect(said.join("\n")).toMatch(reason);
+      expect(said.join("\n")).toContain(`in "s1"`);
       // Nothing is set aside before a write.
       expect(asideOf(S1)).toEqual([]);
       turn((s) => s.set(S2, PICK, "dracula"));
@@ -503,8 +518,8 @@ describe("the session state's file", () => {
       theme: "nord",
     });
     expect(onDisk()).toEqual({ s2: { [PICK]: "dracula" } });
-    expect(said).toMatch(/EACCES/);
-    expect(said).toContain('in "s1"');
+    expect(said.join("\n")).toMatch(/EACCES/);
+    expect(said.join("\n")).toContain(`in "s1"`);
   });
 
   // [LAW:no-silent-failure] A write behind has no caller to throw into, so
@@ -525,7 +540,7 @@ describe("the session state's file", () => {
       },
     });
     refusing.landed((landed) => told.push(landed.ok ? null : landed.error));
-    refusing.save(new Map([[S1, picksOf({ theme: "nord" })]]));
+    refusing.put(S1, picksOf({ theme: "nord" }));
     await expect(refusing.flush()).rejects.toThrow("ENOSPC");
     expect(told).toEqual([failure]);
     refused.value = false;

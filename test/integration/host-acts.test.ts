@@ -28,7 +28,7 @@ import type {
 } from "../../src/renderer-interface/interface";
 import type { Monotonic } from "../../src/time";
 import { handClock } from "../helpers/hand-clock";
-import { eventRenderer, hostHeld } from "../helpers/renderers";
+import { eventRenderer, hostHeld, NO_STORES } from "../helpers/renderers";
 import { NO_CONFIGS } from "../helpers/renderers";
 import { authorizeRun } from "../../src/daemon/foundations/run-authorization";
 import { VERB_RUN, type RunEvidence } from "../../src/click/wire";
@@ -160,7 +160,7 @@ function hostOver(
       subscribed: () => {},
       frames: () => {},
       referenceSession: () => () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
     },
     world,

@@ -114,6 +114,7 @@ import {
   hearingEvents,
   hostHeld,
   NO_ACTS,
+  NO_STORES,
   NOTHING_STORED,
   unfollowedCollector,
 } from "../helpers/renderers";
@@ -317,6 +318,7 @@ const contextTurn = (
 ) =>
   r.answer({
     kind: "event",
+    handed: [],
     ...READ,
     event: {
       kind: "context",
@@ -338,6 +340,7 @@ const configsNamed = async (
     rig.cache.configs.follow(origin);
     last = await r.answer({
       kind: "event",
+      handed: [],
       ...READ,
       event: {
         kind: "config",
@@ -365,6 +368,7 @@ const request = async (
   await configure(t, context);
   return t.r.answer({
     kind: "event",
+    handed: [],
     ...readings,
     event: {
       kind: "request",
@@ -396,6 +400,7 @@ const done = (
 ) =>
   r.answer({
     kind: "event",
+    handed: [],
     ...READ,
     event: {
       kind: "effect-done",
@@ -429,6 +434,7 @@ async function dueTurn(r: Renderer, elapsed = 0) {
   return answered(
     await r.answer({
       kind: "event",
+      handed: [],
       at: (READ.at + elapsed) as Instant,
       tick: (READ.tick + elapsed) as Tick,
       event: { kind: "due" },
@@ -466,7 +472,7 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
     {
       subscribed: (subscriptions) => void published.push(subscriptions),
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -887,6 +893,7 @@ describe("a statusline request", () => {
     if (config === null) throw new Error("missing shared start config");
     const output = await r.answer({
       kind: "event",
+      handed: [],
       ...READ,
       event: {
         kind: "start",
@@ -922,6 +929,7 @@ describe("a statusline request", () => {
     const { effects } = answered(
       await t.r.answer({
         kind: "event",
+        handed: [],
         ...READ,
         event: {
           kind: "request",
@@ -1897,6 +1905,7 @@ describe("the session's config, ahead of its request", () => {
     const t = renderer();
     const answering = await t.r.answer({
       kind: "event",
+      handed: [],
       ...READ,
       event: {
         kind: "request",
@@ -2599,6 +2608,7 @@ describe("the idle close", () => {
     const due = (tick: number) =>
       t.r.answer({
         kind: "event",
+        handed: [],
         at: AT,
         tick: tick as Tick,
         event: { kind: "due" },
