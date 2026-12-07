@@ -121235,7 +121235,7 @@ var MAX_BYTES2 = 5 * 1024 * 1024;
 var KEEP_GENERATIONS = 3;
 var MAX_WAITING_BYTES = 4 * 1024 * 1024;
 var EXIT_WAIT_MS = 1e3;
-var WRITE_NOW_WAIT_MS = 2e3;
+var BREACH_WAIT_MS = 2e3;
 function idOf3(st) {
   return `${st.dev}:${st.ino}`;
 }
@@ -121357,7 +121357,7 @@ var DaemonLog = class {
   // first. The wait for a write already out may be long here: a snapshot that
   // holds the loop for seconds follows it anyway.
   writeNow() {
-    this.writeWaitingSync(false, WRITE_NOW_WAIT_MS);
+    this.writeWaitingSync(false, BREACH_WAIT_MS);
   }
   // The log of a daemon that is done with it: its descriptor and its exit
   // listener go, so a process that builds many logs holds none of the ended
