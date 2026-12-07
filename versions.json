@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1044",
+      "ref": "refs/pull/1044/merge",
+      "sha": "0b6af72abb76dc5171cdc3b7227829ad69d9c8b5",
+      "timestamp": "2026-12-07T20:50:36.688Z",
+      "commits": [
+        {
+          "sha": "0b6af72abb76dc5171cdc3b7227829ad69d9c8b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:49:15-07:00",
+          "message": "Merge 72c357aaf31c1abf84f4ce2831dfd9c3dac4416a into 39c7771adc2281ce124791e1e710b9b373a970b8\n"
+        },
+        {
+          "sha": "72c357aaf31c1abf84f4ce2831dfd9c3dac4416a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:44:33-07:00",
+          "message": "feat(daemon): a session's stored state lives in its files, and a renderer holds only the sessions it serves\n\nThe host no longer loads every session's picks, config layer and history\ninto a per-renderer map at start, and the boot no longer hands that map\nto every renderer. A session's files are the one authority:\n\n- An input naming a session its renderer does not hold carries the\n  session's stored state (`EventInput.handed`), read in the input's\n  mailbox slot, pending writes first. A start hands every session it\n  opens; a retire or session-removed lets go of it in its slot.\n- The host keeps only which sessions each renderer holds (ProfileStores)\n  and the writes that have not landed. Storages put per session; the\n  whole-map save, DirFile's copy of every file's text and the config\n  layers' text map are gone.\n- A session handed with no request reading it (a click on a retired\n  session, a late act's outcome) is retired by the collector's one sweep.\n  A retire reaches every renderer that holds the session.\n- A /clear continuation copies the source's files on disk before the new\n  session is handed; its result is on the host's `session new` line.\n- The renderer's stores take and release sessions; their constructors no\n  longer default stored state to `{}`. Menu-idle is released with them.\n- The recording's privacy check reads each input's hand-off, the config\n  layer's text included.\n- The bound counts the directories already on disk before its first\n  holding, since no store lists the root as it loads.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1038",
       "ref": "refs/pull/1038/merge",
       "sha": "1724636673427e17305567a50d36160ad74656ee",
