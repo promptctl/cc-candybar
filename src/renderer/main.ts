@@ -89,6 +89,7 @@ import {
   type Subscriptions,
 } from "../renderer-interface/interface.js";
 import { ConfigWrites } from "./config-writes.js";
+import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 import { Kept } from "../var-system/store.js";
 import { compareStructural, computed, reaction, runInAction } from "mobx";
 import type { SessionId } from "../daemon/foundations/session-id.js";
@@ -713,7 +714,7 @@ interface Booted {
   readonly settingsHistory: SettingsHistory;
   readonly locations: RendererBoot["locations"];
   readonly region: RendererBoot["region"];
-  readonly budgetBytes: number;
+  readonly budgetBytes: ByteCount;
   readonly unknownBoot: readonly UnknownAt[];
 }
 

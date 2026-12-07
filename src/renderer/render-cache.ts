@@ -58,7 +58,12 @@ import {
   type CompiledConfig,
   type Registration,
 } from "../dsl/render.js";
-import { mb, nearAtOf } from "../daemon/foundations/memory-limit.js";
+import {
+  byteCountOf,
+  mb,
+  nearAtOf,
+  type ByteCount,
+} from "../daemon/foundations/memory-limit.js";
 import { rendererFailureOf } from "../daemon/foundations/verb-error.js";
 import { deriveActionGates, type Gates } from "../daemon/foundations/gates.js";
 import { presetNames, presetRoot } from "../config/presets.js";
@@ -142,12 +147,14 @@ const RENDER_CACHE_RESERVE_BYTES = 96 * 1024 * 1024;
 export const SESSIONS_AT_DEFAULT_LIMIT = 100;
 // Never less than a quarter of the limit, which a small limit has always had:
 // there the reserve would leave the cache too little to hold two sessions.
-export function renderCacheBudget(memoryLimitBytes: number): number {
-  return Math.floor(
-    Math.max(
-      memoryLimitBytes / 4,
-      // [LAW:single-enforcer] The near line is the one a reading is judged by.
-      nearAtOf(memoryLimitBytes) - RENDER_CACHE_RESERVE_BYTES,
+export function renderCacheBudget(memoryLimitBytes: ByteCount): ByteCount {
+  return byteCountOf(
+    Math.floor(
+      Math.max(
+        memoryLimitBytes / 4,
+        // [LAW:single-enforcer] The near line is the one a reading is judged by.
+        nearAtOf(memoryLimitBytes) - RENDER_CACHE_RESERVE_BYTES,
+      ),
     ),
   );
 }
@@ -1213,14 +1220,14 @@ export class RenderCache<
   private readonly log: DaemonLogger;
   // [LAW:types-are-the-program] The budget is a boot-time fact, so it is a
   // number: nothing here can hold more than the value it reads.
-  private readonly budgetBytes: number;
+  private readonly budgetBytes: ByteCount;
   private readonly maxEntries: number;
   private readonly observers: RenderCacheObservers;
 
   constructor(
     deps: RenderDeps<S, F>,
     opts: {
-      budgetBytes: number;
+      budgetBytes: ByteCount;
       maxEntries?: number;
       observers?: RenderCacheObservers;
     },

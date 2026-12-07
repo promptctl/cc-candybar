@@ -11,6 +11,7 @@ import {
   bootOf,
   contextOf,
   handIn,
+  openedSession,
   indicatorLinkOf,
   presentOf,
   rendererOf,
@@ -194,21 +195,10 @@ const configLoads = ({ diagnostics }: RendererDiagnostics): string[] =>
 // handed in as `text`, then a request of it answered: the bar drawn.
 async function drawn(text: string) {
   const t = rendererOf();
-  const context = contextOf("s1");
+  const { context, named, opened } = await openedSession(t, text);
   const origin: RenderOrigin = context.requested;
-  answered(
-    await handIn(t, { kind: "start", viewers: {}, sessions: [], configs: [] }),
-  );
-  const named = answered(
-    await handIn(t, {
-      kind: "context",
-      context,
-      worldState: worldStateOf(context.hookData.session_id),
-    }),
-  );
   const config = (text: string) =>
     handIn(t, { kind: "config", origin, config: snapshotOf(text) });
-  const opened = answered(await config(text));
   const request = answered(
     await handIn(t, {
       kind: "request",

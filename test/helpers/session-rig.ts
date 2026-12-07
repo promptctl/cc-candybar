@@ -1,3 +1,4 @@
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -202,7 +203,7 @@ export function sessionRig(
         ...source,
       }),
     },
-    { budgetBytes: 1024 * 1024 * 1024, observers },
+    { budgetBytes: byteCountOf(1024 * 1024 * 1024), observers },
   );
   served.serve(cache);
   cleanups.push(() => {

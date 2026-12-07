@@ -1,6 +1,6 @@
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import { collectGarbage } from "../helpers/gc";
+import { heapUsed } from "../helpers/gc";
 import { loadChain } from "../helpers/discovered-load";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { registerDslConfig } from "../../src/dsl/render";
@@ -21,12 +21,6 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 // a regression back to per-template copies overshoots the bound several times;
 // ordinary growth of the stdlib does not.
 const PER_CONFIG_BOUND_BYTES = 12 * 1024 * 1024;
-
-function heapUsed(): number {
-  collectGarbage();
-  collectGarbage();
-  return process.memoryUsage().heapUsed;
-}
 
 function registerStdlib() {
   const warnings: string[] = [];

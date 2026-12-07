@@ -1,3 +1,4 @@
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:behavior-not-structure] The `run` action through what a user and an
@@ -269,7 +270,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
         navigation: () => 0,
       }),
     },
-    { budgetBytes: 1024 * 1024 * 1024 },
+    { budgetBytes: byteCountOf(1024 * 1024 * 1024) },
   );
   served.serve(cache);
   const stopFollowing = followManagedStorage(cache, providers.managedStorage);

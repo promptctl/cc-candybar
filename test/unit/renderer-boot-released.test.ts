@@ -5,16 +5,16 @@
 import {
   answered,
   bootOf,
-  contextOf,
   handIn,
+  openedSession,
   presentOf,
   rendererOf,
-  snapshotOf,
-  worldStateOf,
 } from "../helpers/main-renderer";
 import { storedOf } from "../helpers/stored-state";
 import { survivorOf } from "../helpers/gc";
 import { textOf } from "../../src/render/frame";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
+import { renderCacheBudget } from "../../src/renderer/render-cache";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import type { SessionHistory } from "../../src/renderer-interface/history-storage";
 import type {
@@ -26,12 +26,7 @@ const SESSION = "s1" as SessionId;
 
 // Built in a frame of its own, so nothing on this test's stack holds the
 // boot: what survives a collection is what the renderer holds.
-function built(): {
-  readonly renderer: Renderer;
-  readonly boot: WeakRef<object>;
-  readonly stored: WeakRef<object>;
-  readonly history: WeakRef<SessionHistory>;
-} {
+function built() {
   const history: SessionHistory = {
     past: [[{ kind: "session", key: "theme", before: null, after: "dusk" }]],
     future: [],
@@ -39,42 +34,27 @@ function built(): {
   const boot = bootOf(
     storedOf({
       sessions: { [SESSION]: { "menus.example": "open" } },
+      configs: { [SESSION]: "{}" },
       history: { [SESSION]: history },
     }),
   );
   return {
     renderer: rendererOf(boot),
-    boot: new WeakRef(boot),
-    stored: new WeakRef(boot.stored),
-    history: new WeakRef(history),
+    // Everything of the boot the renderer copies from, each a container its
+    // stores read once and keep nothing of.
+    copied: [boot, boot.stored, boot.stored.sessions, boot.stored.configs].map(
+      (held) => new WeakRef(held),
+    ),
+    // What the renderer takes as its own: the history its store adopts.
+    adopted: new WeakRef(history),
   };
 }
 
 // The bar the renderer draws for `SESSION` from `text`.
 async function barOf(renderer: Renderer, text: string): Promise<string> {
-  const context = contextOf(SESSION);
-  answered(
-    await handIn(renderer, {
-      kind: "start",
-      viewers: {},
-      sessions: [],
-      configs: [],
-    }),
-  );
-  answered(
-    await handIn(renderer, {
-      kind: "context",
-      context,
-      worldState: worldStateOf(SESSION),
-    }),
-  );
-  answered(
-    await handIn(renderer, {
-      kind: "config",
-      origin: context.requested,
-      config: snapshotOf(text),
-    }),
-  );
+  const { context } = await openedSession(renderer, text, {
+    session: SESSION,
+  });
   const request = answered(
     await handIn(renderer, { kind: "request", id: 1 as RequestId, context }),
   );
@@ -82,12 +62,11 @@ async function barOf(renderer: Renderer, text: string): Promise<string> {
 }
 
 test("a built renderer keeps none of its boot but the stores built from it", async () => {
-  const { renderer, boot, stored, history } = built();
-  expect(await survivorOf(boot)).toBeUndefined();
-  expect(await survivorOf(stored)).toBeUndefined();
-  // The control: the history the boot carried is the renderer's own now, so
+  const { renderer, copied, adopted } = built();
+  for (const ref of copied) expect(await survivorOf(ref)).toBeUndefined();
+  // The control: what the renderer adopted outlives the same collection, so
   // the collection let go of the boot alone.
-  expect(await survivorOf(history)).toBeDefined();
+  expect(await survivorOf(adopted)).toBeDefined();
   // And the renderer, with its boot gone, still draws.
   expect(
     await barOf(
@@ -95,4 +74,14 @@ test("a built renderer keeps none of its boot but the stores built from it", asy
       '{ segments: { s: { template: "booted" } }, root: { h: ["s"] } }',
     ),
   ).toContain("booted");
+});
+
+test("the render cache's budget is the share of the memory limit the renderer was booted with", async () => {
+  const limit = byteCountOf(512 * 1024 * 1024);
+  const renderer = rendererOf({ ...bootOf(), memoryLimitBytes: limit });
+  const output = answered(await handIn(renderer, { kind: "stats" }));
+  expect(output.reply).toMatchObject({
+    kind: "stats",
+    stats: { renderCache: { budgetBytes: renderCacheBudget(limit) } },
+  });
 });

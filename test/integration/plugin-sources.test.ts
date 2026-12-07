@@ -4,6 +4,7 @@
 // function ran. Every view here is the daemon's own: a render cache over the
 // payload providers, declared by `declareLanes`, drawn from `sessionSource`.
 
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { checkoutLocation } from "../../src/utils/git-root";
 import { TEST_ENV } from "../helpers/session-environment";
@@ -278,7 +279,7 @@ function rig(): Rig {
         navigation: () => 0,
       }),
     },
-    { budgetBytes: 1024 * 1024 * 1024, observers: reloads.observers },
+    { budgetBytes: byteCountOf(1024 * 1024 * 1024), observers: reloads.observers },
   );
   served.serve(cache);
   const stopFollowing = followManagedStorage(cache, providers.managedStorage);
