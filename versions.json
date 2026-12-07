@@ -4,15 +4,22 @@
     {
       "version": "pr-1044",
       "ref": "refs/pull/1044/merge",
-      "sha": "21b79edbc48c9df5bc2821b1034c946f67ddd054",
-      "timestamp": "2026-12-07T22:06:56.462Z",
+      "sha": "1971a9c8e78a67b4e82aa95d0812f90bc5c57f22",
+      "timestamp": "2026-12-07T22:12:19.341Z",
       "commits": [
         {
-          "sha": "21b79edbc48c9df5bc2821b1034c946f67ddd054",
+          "sha": "1971a9c8e78a67b4e82aa95d0812f90bc5c57f22",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:04:12Z",
-          "message": "Merge 6cd781f6ffc769db1af181488844b95c7983a500 into 434935951a4e2318a1c3f866831d295801782462\n"
+          "timestamp": "2026-12-07T22:10:14Z",
+          "message": "Merge d57c9cb65f3c0154c6b75c48029da421d30e2cc0 into 434935951a4e2318a1c3f866831d295801782462\n"
+        },
+        {
+          "sha": "d57c9cb65f3c0154c6b75c48029da421d30e2cc0",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T15:10:01-07:00",
+          "message": "fix(daemon): a write the bound took its session from is logged, and the design doc says where stored state crosses\n"
         },
         {
           "sha": "6cd781f6ffc769db1af181488844b95c7983a500",

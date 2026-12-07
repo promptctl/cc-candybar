@@ -104515,8 +104515,10 @@ var SessionFile = class {
   }
   put(session, value) {
     const planned = this.disk.plan(session, value);
-    if (planned === null) this.pending.delete(session);
-    else this.pending.set(session, planned);
+    if (planned === null) {
+      this.pending.delete(session);
+      this.logger("info", boundTookText(this.name, session));
+    } else this.pending.set(session, planned);
     this.schedule();
   }
   // One debounce window at a time: the saves inside it coalesce into the
@@ -104610,6 +104612,7 @@ function landedFrom(pending2, landed) {
   for (const [session, planned] of landed)
     if (pending2.get(session) === planned) pending2.delete(session);
 }
+var boundTookText = (name, session) => `${name} write of session ${JSON.stringify(session)} was dropped: the bound removed its directory as it was held`;
 var savedText = (wrote) => `written=${wrote.written} removed=${wrote.removed} bytes=${wrote.bytes}`;
 function sessionFileAtOnce(name, disk, logger) {
   const landings = new Landings();
@@ -104640,8 +104643,10 @@ function sessionFileAtOnce(name, disk, logger) {
     evicted: (listener) => disk.evicted(listener),
     put: (session, value) => {
       const planned = disk.plan(session, value);
-      if (planned === null) pending2.delete(session);
-      else pending2.set(session, planned);
+      if (planned === null) {
+        pending2.delete(session);
+        logger("info", boundTookText(name, session));
+      } else pending2.set(session, planned);
       write();
     },
     landed: (listener) => landings.listen(listener),
