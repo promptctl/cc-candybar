@@ -80,7 +80,7 @@ function rig(files: Record<string, string> = {}) {
 
 test("a layer's first write makes its file, and the renderer is handed nothing it already holds", () => {
   const r = rig();
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -90,7 +90,7 @@ test("a layer's first write makes its file, and the renderer is handed nothing i
   expect(r.disk.get(S1)).toBe(NORD);
   expect(r.handed).toEqual([]);
   // A layer left holding nothing has no file.
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -104,7 +104,7 @@ test("a write lands on the file as it stands, so a hand edit to another setting 
   const r = rig({ s1: NORD });
   const edited = `// mine\n{\n  globals: {\n    palette: "nord",\n    endcaps: "round", // by hand\n  },\n}\n`;
   r.disk.set(S1, edited);
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -123,7 +123,7 @@ test("a setting the bar moved after the file did is the bar's: the later act is 
   const r = rig({ s1: NORD });
   r.disk.set(S1, NORD.replace("nord", "dracula"));
   const gruvbox = NORD.replace("nord", "gruvbox");
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -139,7 +139,7 @@ test("a setting the bar moved after the file did is the bar's: the later act is 
 test("a file no setting can be written into is left as it is, and the renderer is handed it to say so", () => {
   const r = rig({ s1: NORD });
   r.disk.set(S1, "{ globals: ");
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -153,7 +153,7 @@ test("a file no setting can be written into is left as it is, and the renderer i
 
 test("a layer the renderer dropped, its file already gone, writes nothing", () => {
   const r = rig();
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -207,29 +207,42 @@ test("a session whose file cannot be read is handed none, and the file stands on
   ]);
 });
 
-test("a continued session starts from a copy of its source's file", () => {
+// [LAW:one-type-per-behavior] A layer reads as every session store's does,
+// so one copy and one standing cover all of them.
+test("a layer reads as its text, as none, or as a file that could not be read, which stands on the bar", () => {
   const r = rig({ s1: NORD });
-  expect(r.configs.copied(r.configs, S1, S2)).toBe("copied");
-  expect(r.disk.get(S2)).toBe(NORD);
-  expect(
-    r.configs.copied(r.configs, sessionIdOf("none"), sessionIdOf("s3")),
-  ).toBe("absent");
-  expect(r.disk.has(sessionIdOf("s3"))).toBe(false);
-});
-
-// [LAW:no-silent-failure] A source that cannot be read stands on the bar by
-// its own file, not the new session's.
-test("a continued session whose source cannot be read copies nothing, and the source's file stands on the bar", () => {
-  const r = rig({ s1: NORD });
+  expect(r.configs.read(S1)).toEqual({ value: NORD, dropped: [] });
+  expect(r.configs.read(S2)).toEqual({ value: null, dropped: [] });
   const refused = new Error("EACCES: permission denied");
   r.fault.read = refused;
-  expect(r.configs.copied(r.configs, S1, S2)).toBe("failed");
-  expect(r.disk.has(S2)).toBe(false);
+  expect(r.configs.read(S1)).toEqual({
+    value: null,
+    dropped: [{ session: S1, part: null, why: refused.message }],
+  });
   expect(r.told).toEqual([
     {
       store: "Session config",
       file: "/state/sessions/s1/config.json5",
       behind: refused,
+    },
+  ]);
+});
+
+// [LAW:no-silent-failure] A layer written whole that its file refuses stands
+// on the bar by that file, as a write it refuses always does.
+test("a layer written whole lands on its file, and a file that refuses stands on the bar by its own name", () => {
+  const r = rig();
+  r.configs.put(S1, NORD);
+  expect(r.disk.get(S1)).toBe(NORD);
+  const full = new Error("ENOSPC: no space left");
+  r.fault.write = full;
+  r.configs.put(S2, NORD);
+  expect(r.disk.has(S2)).toBe(false);
+  expect(r.told).toEqual([
+    {
+      store: "Session config",
+      file: "/state/sessions/s2/config.json5",
+      behind: full,
     },
   ]);
 });
@@ -265,7 +278,7 @@ test("a file that cannot be read stands on the bar, by its own name, until it re
 test("a write the file refuses hands the renderer back what the file holds, and stands until that file answers", () => {
   const r = rig({ s1: NORD, s2: NORD });
   const put = (key: SessionId, value: string, was: string) =>
-    r.configs.put({ kind: "put", store: "session-config", key, value, was });
+    r.configs.take({ kind: "put", store: "session-config", key, value, was });
   const full = new Error("ENOSPC: no space left");
   r.fault.write = full;
   put(S1, NORD_PADDED, NORD);

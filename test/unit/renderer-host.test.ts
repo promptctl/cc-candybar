@@ -1324,7 +1324,9 @@ const ledgerStores = () => {
       moves.push(
         move.kind === "restart"
           ? `restart ${move.sessions.join(",")}`
-          : `${move.kind} ${move.session ?? "-"}`,
+          : move.kind === "heard"
+            ? "heard"
+            : `${move.kind} ${move.session ?? "-"}`,
       );
       switch (move.kind) {
         case "restart": {
@@ -1339,6 +1341,8 @@ const ledgerStores = () => {
         case "ends":
           held.delete(move.session);
           return { released: [move.session], handed: [] };
+        case "heard":
+          return { released: [], handed: [] };
         case "names":
           if (move.session === null || held.has(move.session))
             return { released: [], handed: [] };
@@ -1427,9 +1431,9 @@ test("each input carries the move its ledger made for it, by its kind", async ()
     "restart ",
     `names ${s1}`,
     `names ${s1}`,
-    "names -",
+    "heard",
     `ends ${s1}`,
-    "names -",
+    "heard",
     `names ${s1}`,
   ]);
 });

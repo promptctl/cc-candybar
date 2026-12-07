@@ -437,21 +437,21 @@ describe("a continued session", () => {
   test("says a source it could not read, and the file stands on the bar", () => {
     const reported: StoreReport[] = [];
     const unread = { session: S1, part: null, why: "state.json is not JSON" };
-    const source = stores({
-      session: heldStorage<SessionPicks>(
-        { kind: "ok", sessions: new Map(), dropped: [unread] },
-        { file: "/state/sessions/*/state.json" },
-      ).storage,
-    });
-    // Another renderer's profile names its picks' file by its own name.
-    const target = stores(
+    const source = stores(
       {
-        session: heldStorage<SessionPicks>(undefined, {
-          file: "/state/sessions/*/other.state.json",
-        }).storage,
+        session: heldStorage<SessionPicks>(
+          { kind: "ok", sessions: new Map(), dropped: [unread] },
+          { file: "/state/sessions/*/state.json" },
+        ).storage,
       },
       { reported: (reports) => reported.push(...reports) },
     );
+    // Another renderer's profile names its picks' file by its own name.
+    const target = stores({
+      session: heldStorage<SessionPicks>(undefined, {
+        file: "/state/sessions/*/other.state.json",
+      }).storage,
+    });
     expect(target.continued(source, S1, S2)).toBe("source-unreadable");
     expect(reported).toEqual([
       {
@@ -460,6 +460,67 @@ describe("a continued session", () => {
         found: { kind: "read", sessions: 0, dropped: [unread] },
       },
     ]);
+  });
+
+  // [LAW:one-type-per-behavior] Every store's source reads and copies alike:
+  // one that cannot be read is said by its own file, whichever store it is.
+  test("says a source config layer it could not read, by the source's file", () => {
+    const told: StoreStanding[] = [];
+    const refused = new Error("EACCES: permission denied");
+    const source = stores(
+      {
+        config: {
+          ...ephemeralSessionConfigs(),
+          fileOf: (session) => `/state/sessions/${session}/config.json5`,
+          read: () => {
+            throw refused;
+          },
+        },
+      },
+      { told: (standing) => told.push(standing) },
+    );
+    expect(stores().continued(source, S1, S2)).toBe("source-unreadable");
+    expect(told).toEqual([
+      {
+        store: "Session config",
+        file: "/state/sessions/s1/config.json5",
+        behind: refused,
+      },
+    ]);
+  });
+
+  // [LAW:no-silent-failure] A copy the target's file refuses is the target
+  // file's failure, standing on the bar by its name; the source was read, so
+  // the copy is what the outcome says.
+  test("a copy the target's config file refuses stands on the bar by the target's file", () => {
+    const { profile: source } = rig();
+    const told: StoreStanding[] = [];
+    const full = new Error("ENOSPC: no space left");
+    const target = stores(
+      {
+        config: {
+          ...ephemeralSessionConfigs(),
+          fileOf: (session) => `/state/sessions/${session}/config.json5`,
+          write: () => {
+            throw full;
+          },
+        },
+      },
+      { told: (standing) => told.push(standing) },
+    );
+    expect(target.continued(source, S1, S2)).toBe("copied");
+    expect(told).toEqual([
+      {
+        store: "Session config",
+        file: "/state/sessions/s2/config.json5",
+        behind: full,
+      },
+    ]);
+    expect(handOff(target, S2)?.stored).toEqual({
+      picks: picksOf({ pick: "a" }),
+      config: null,
+      history: STEP,
+    });
   });
 
   test("keeps its own when its own file cannot be read", () => {

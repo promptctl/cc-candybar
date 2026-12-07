@@ -78,8 +78,8 @@ export function rendererOf(
 
 // [LAW:one-source-of-truth] What an input hands the renderer, as the host's
 // slot decides it (src/daemon/renderer-host.ts): a start every session it
-// opens, an input that ends a session nothing, and any other the session it
-// names when the renderer does not hold it.
+// opens, an input that ends a session nothing, a layer heard nothing, and any
+// other the session it names when the renderer does not hold it.
 function movedWith(
   r: Renderer,
   event: Event,
@@ -100,6 +100,8 @@ function movedWith(
     case "ends":
       ledger.held.delete(move.session);
       return { released: [move.session], handed: [] };
+    case "heard":
+      return { released: [], handed: [] };
     case "names":
       return {
         released: [],

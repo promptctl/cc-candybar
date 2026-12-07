@@ -170,13 +170,9 @@ export class SettingsHistory {
   // held to the bounds every step is, which replaces whatever was held of
   // it. What the bounds change is told to the host.
   take(sessionId: SessionId, history: SessionHistory | null): void {
-    const kept = history === null ? EMPTY : bounded(history);
+    const kept = this.hold(sessionId, history ?? EMPTY);
     if (history !== null && (kept !== history || holdsNothing(kept)))
       this.moved.put(sessionId);
-    runInAction(() => {
-      if (holdsNothing(kept)) this.held.delete(sessionId);
-      else this.held.set(sessionId, kept);
-    });
   }
 
   // What the host has not yet been told: each session whose history moved, as
@@ -378,12 +374,19 @@ export class SettingsHistory {
   }
 
   private put(sessionId: SessionId, history: SessionHistory): void {
-    const kept = bounded(history);
+    this.hold(sessionId, history);
     this.moved.put(sessionId);
+  }
+
+  // [LAW:single-enforcer] The one setter of what is held of a session: its
+  // history within its bound, and a history holding nothing not held at all.
+  private hold(sessionId: SessionId, history: SessionHistory): SessionHistory {
+    const kept = bounded(history);
     runInAction(() => {
       if (holdsNothing(kept)) this.held.delete(sessionId);
       else this.held.set(sessionId, kept);
     });
+    return kept;
   }
 }
 

@@ -29,9 +29,8 @@ import {
   ephemeralSessionConfigs,
   type SessionConfigStorage,
 } from "./session-configs.js";
-import type { SessionRead } from "./session-dirs.js";
+import { standingOf, type SessionRead } from "./session-dirs.js";
 import type { Continued } from "./session-continuity.js";
-import type { Copied } from "./session-configs.js";
 
 // Where a profile's stores are kept: its files, or nowhere.
 export interface ProfileStorage {
@@ -83,16 +82,26 @@ export const ephemeralProfile = (): ProfileStorage => ({
   history: ephemeralSessionFile(),
 });
 
-// [LAW:types-are-the-program] A session the renderer holds: `leaving` once
-// the storage's bound removed it and until the renderer's turn for that
-// lands. What it writes of a leaving session it wrote not knowing, so it is
-// not taken: a removed session comes back by a new request of it, never by
-// a write that was on its way.
+// [LAW:types-are-the-program] A session the renderer holds: `leaving` from
+// when the storage's bound removed it until the `session-removed` input that
+// tells the renderer is stamped in its slot. What it writes of a leaving
+// session it wrote not knowing, so it is not taken: a removed session comes
+// back by a new request of it, never by a write that was on its way.
 type Holding = "held" | "leaving";
 
+// [LAW:one-type-per-behavior] One of a session's stores, as a hand-off, a
+// continuation and a turn's writes use each: the session as it stands, with
+// what its read could not use already said where its file stands, and a
+// value put. A put its file refuses is told by that file's standing, never
+// thrown.
+interface SessionStore<V> {
+  read(session: SessionId): SessionRead<V>;
+  put(session: SessionId, value: V | null): void;
+}
+
 export class ProfileStores {
-  private readonly picks: SessionFileStorage<SessionPicks>;
-  private readonly history: SessionFileStorage<SessionHistory>;
+  private readonly picks: SessionStore<SessionPicks>;
+  private readonly history: SessionStore<SessionHistory>;
   private readonly configs: SessionConfigs;
   // [LAW:one-source-of-truth] Which sessions the renderer holds: each handed
   // in an input's slot and held until a `retire` or `session-removed` slot
@@ -102,11 +111,11 @@ export class ProfileStores {
   private closed = false;
 
   constructor(
-    storage: ProfileStorage,
+    private readonly storage: ProfileStorage,
     private readonly hearing: StoreHearing,
   ) {
-    this.picks = storage.session;
-    this.history = storage.history;
+    this.picks = this.saying("Session picks", storage.session);
+    this.history = this.saying("Settings history", storage.history);
     this.configs = new SessionConfigs(
       storage.config,
       hearing.watchers,
@@ -157,6 +166,8 @@ export class ProfileStores {
               ? []
               : [this.hand(move.session)],
         };
+      case "heard":
+        return { released: [], handed: [] };
     }
   }
 
@@ -200,18 +211,18 @@ export class ProfileStores {
     const target = [
       standingOf(this.picks.read(to)),
       standingOf(this.history.read(to)),
-      this.configs.standing(to),
+      standingOf(this.configs.read(to)),
     ];
     if (this.holding.has(to) || target.some((s) => s !== "absent"))
       return "not-new";
-    const copies = [
-      this.copied("Session picks", source.picks, this.picks, from, to),
-      this.copied("Settings history", source.history, this.history, from, to),
-      this.configs.copied(source.configs, from, to),
+    const sources = [
+      copied(source.picks, this.picks, from, to),
+      copied(source.history, this.history, from, to),
+      copied(source.configs, this.configs, from, to),
     ];
-    return copies.includes("copied")
+    return sources.includes("present")
       ? "copied"
-      : copies.includes("failed")
+      : sources.includes("unreadable")
         ? "source-unreadable"
         : "source-not-held";
   }
@@ -223,8 +234,8 @@ export class ProfileStores {
     this.closed = true;
     this.configs.close();
     const closed = await Promise.allSettled([
-      this.picks.flush(),
-      this.history.flush(),
+      this.storage.session.flush(),
+      this.storage.history.flush(),
     ]);
     throwAll(
       closed.flatMap((c) => (c.status === "rejected" ? [c.reason] : [])),
@@ -233,57 +244,43 @@ export class ProfileStores {
 
   private hand(session: SessionId): HandedSession {
     this.holding.set(session, "held");
-    const picks = this.picks.read(session);
-    const history = this.history.read(session);
-    const config = this.configs.handed(session);
-    this.said("Session picks", this.picks, picks);
-    this.said("Settings history", this.history, history);
-    this.hearing.handed(session);
-    return {
-      session,
-      stored: { picks: picks.value, config, history: history.value },
+    const stored = {
+      picks: this.picks.read(session).value,
+      config: this.configs.handed(session),
+      history: this.history.read(session).value,
     };
+    this.hearing.handed(session);
+    return { session, stored };
   }
 
-  // One store's file of the source, copied to the target's: what it came to.
-  // What the source's read could not use is said by the source's file.
-  private copied<V>(
-    store: string,
-    source: SessionFileStorage<V>,
-    target: SessionFileStorage<V>,
-    from: SessionId,
-    to: SessionId,
-  ): Copied {
-    const read = source.read(from);
-    this.said(store, source, read);
-    if (read.value === null)
-      return standingOf(read) === "absent" ? "absent" : "failed";
-    target.put(to, read.value);
-    return "copied";
-  }
-
-  // [LAW:no-silent-failure] What a read could not use reaches the bar, as a
-  // load's did.
-  private said<V>(
+  // [LAW:no-silent-failure] A file store whose every read says what it could
+  // not use to the bar, as a load's did.
+  private saying<V>(
     store: string,
     storage: SessionFileStorage<V>,
-    read: SessionRead<V>,
-  ): void {
-    this.hearing.reported(
-      read.dropped.length === 0
-        ? []
-        : [
-            {
-              store,
-              file: storage.file,
-              found: {
-                kind: "read",
-                sessions: read.value === null ? 0 : 1,
-                dropped: read.dropped,
-              },
-            },
-          ],
-    );
+  ): SessionStore<V> {
+    return {
+      read: (session) => {
+        const read = storage.read(session);
+        this.hearing.reported(
+          read.dropped.length === 0
+            ? []
+            : [
+                {
+                  store,
+                  file: storage.file,
+                  found: {
+                    kind: "read",
+                    sessions: read.value === null ? 0 : 1,
+                    dropped: read.dropped,
+                  },
+                },
+              ],
+        );
+        return read;
+      },
+      put: (session, value) => storage.put(session, value),
+    };
   }
 
   // Why a write of the session is not taken, or null for one that is.
@@ -312,7 +309,7 @@ export class ProfileStores {
   private put(write: StoreWrite): void {
     switch (write.store) {
       case "session-config":
-        this.configs.put(write);
+        this.configs.take(write);
         return;
       case "session-state":
         this.picks.put(write.key, write.value);
@@ -332,14 +329,16 @@ interface Refusal {
 // What an input's move hands the renderer and lets it go of.
 type Moved = Pick<EventInput, "released" | "handed">;
 
-// [LAW:types-are-the-program] A session's file as a read found it: holding
-// something, holding nothing, or there and unreadable as a whole (set aside
-// before the session's next write).
-export type Standing = "present" | "absent" | "unreadable";
-
-const standingOf = <V>(read: SessionRead<V>): Standing =>
-  read.value !== null
-    ? "present"
-    : read.dropped.some(({ part }) => part === null)
-      ? "unreadable"
-      : "absent";
+// One store's session copied from the source's file to the target's: the
+// source's standing, `present` for one copied. A target that refuses the copy
+// stands on the bar by its own file, as any write it refuses does.
+function copied<V>(
+  source: SessionStore<V>,
+  target: SessionStore<V>,
+  from: SessionId,
+  to: SessionId,
+) {
+  const read = source.read(from);
+  if (read.value !== null) target.put(to, read.value);
+  return standingOf(read);
+}

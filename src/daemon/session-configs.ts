@@ -24,8 +24,11 @@ import {
   watchTargetsOf,
   type PathsWatch,
 } from "./foundations/watch-targets.js";
-import type { SessionDirs } from "./session-dirs.js";
-import type { Standing } from "./profile-stores.js";
+import {
+  standingOf,
+  type SessionDirs,
+  type SessionRead,
+} from "./session-dirs.js";
 
 const STORE = "Session config";
 
@@ -90,9 +93,6 @@ export function sessionConfigFiles(dirs: SessionDirs): SessionConfigStorage {
 
 type ConfigPut = Extract<StoreWrite, { readonly store: "session-config" }>;
 
-// What a copy of one store's file came to.
-export type Copied = "copied" | "absent" | "failed";
-
 // [LAW:one-source-of-truth] A layer's text as a digest, so the host tells the
 // renderer's text from the file's without keeping a second copy of it.
 const digestOf = (text: string | null): string | null =>
@@ -137,13 +137,7 @@ export class SessionConfigs {
   // within the poll's period. A file that cannot be read stands on every bar
   // and is handed as none.
   handed(session: SessionId): string | null {
-    let text: string | null = null;
-    try {
-      text = this.storage.read(session);
-      this.reached(session);
-    } catch (e) {
-      this.failed(session, asError(e));
-    }
+    const text = this.read(session).value;
     this.held.set(session, digestOf(text));
     const spec = this.storage.watchOf(session);
     if (spec !== null && !this.watches.has(session))
@@ -169,47 +163,34 @@ export class SessionConfigs {
   // is not the text it wrote, and a put the file refused with the text it
   // wrote from: its bar then shows what the file holds and never a setting
   // no file does.
-  put({ key, value, was }: ConfigPut): void {
+  take({ key, value, was }: ConfigPut): void {
     const text = this.landed(key, was, value);
     this.held.set(key, digestOf(text));
     if (text !== value) this.changed(key, text);
   }
 
-  // [LAW:one-source-of-truth] A session that continues another starts from a
-  // copy of its layer's file, read from the profile that served the source.
-  // [LAW:no-silent-failure] A file that refuses stands on every bar by its
-  // own name: the source's read, or the target's write.
-  copied(source: SessionConfigs, from: SessionId, to: SessionId): Copied {
-    let text: string | null;
+  // [LAW:one-type-per-behavior] The session's layer as its file stands, read
+  // as every session store's is: a file that cannot be read is held as none,
+  // and stands on every bar by its own name until it answers.
+  read(session: SessionId): SessionRead<string> {
     try {
-      text = source.storage.read(from);
-      source.reached(from);
+      const value = this.storage.read(session);
+      this.reached(session);
+      return { value, dropped: [] };
     } catch (e) {
-      source.failed(from, asError(e));
-      return "failed";
-    }
-    if (text === null) return "absent";
-    try {
-      this.storage.write(to, text);
-      this.reached(to);
-      return "copied";
-    } catch (e) {
-      this.failed(to, asError(e));
-      return "failed";
+      const error = asError(e);
+      this.failed(session, error);
+      return {
+        value: null,
+        dropped: [{ session, part: null, why: error.message }],
+      };
     }
   }
 
-  // [LAW:parse-dont-validate] The session's layer as its file stands, and a
-  // file that cannot be read stands on every bar.
-  standing(session: SessionId): Standing {
-    try {
-      const text = this.storage.read(session);
-      this.reached(session);
-      return text === null ? "absent" : "present";
-    } catch (e) {
-      this.failed(session, asError(e));
-      return "unreadable";
-    }
+  // The session's layer written whole, as a continued session's copy is. A
+  // file that refuses stands on every bar by its own name.
+  put(session: SessionId, text: string | null): void {
+    this.wrote(session, text);
   }
 
   // [LAW:dataflow-not-control-flow] The daemon's close: what is heard stops,
@@ -227,31 +208,35 @@ export class SessionConfigs {
     was: string | null,
     value: string | null,
   ): string | null {
+    const disk = this.read(key);
+    if (standingOf(disk) === "unreadable") return was;
+    const text = sessionConfigLanded(disk.value, was, value);
+    return text === disk.value || this.wrote(key, text) ? text : was;
+  }
+
+  // Whether the file took the text.
+  private wrote(session: SessionId, text: string | null): boolean {
     try {
-      const disk = this.storage.read(key);
-      const text = sessionConfigLanded(disk, was, value);
-      if (text !== disk) this.storage.write(key, text);
-      this.reached(key);
-      return text;
+      this.storage.write(session, text);
+      this.reached(session);
+      return true;
     } catch (e) {
-      this.failed(key, asError(e));
-      return was;
+      this.failed(session, asError(e));
+      return false;
     }
   }
 
   private reread(session: SessionId): void {
-    let text: string | null;
-    try {
-      text = this.storage.read(session);
-    } catch (e) {
-      this.failed(session, asError(e));
+    const read = this.read(session);
+    const digest = digestOf(read.value);
+    if (
+      standingOf(read) === "unreadable" ||
+      !this.held.has(session) ||
+      this.held.get(session) === digest
+    )
       return;
-    }
-    this.reached(session);
-    const digest = digestOf(text);
-    if (!this.held.has(session) || this.held.get(session) === digest) return;
     this.held.set(session, digest);
-    this.changed(session, text);
+    this.changed(session, read.value);
   }
 
   // The session's file answered: its standing failure is over.

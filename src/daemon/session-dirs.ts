@@ -67,6 +67,17 @@ export interface SessionRead<V> {
   readonly dropped: readonly Dropped[];
 }
 
+// [LAW:types-are-the-program] A session's file as a read found it: holding
+// something, holding nothing, or there and unreadable as a whole.
+export type Standing = "present" | "absent" | "unreadable";
+
+export const standingOf = <V>(read: SessionRead<V>): Standing =>
+  read.value !== null
+    ? "present"
+    : read.dropped.some(({ part }) => part === null)
+      ? "unreadable"
+      : "absent";
+
 // [LAW:types-are-the-program] A session's write as it was decided: its file
 // removed, or its value written into the directory it was held in then. A
 // write waits, for its debounce or the disk or a retry, and the bound can

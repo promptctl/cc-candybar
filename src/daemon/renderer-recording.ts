@@ -74,17 +74,8 @@ export class RendererRecording {
     if (this.state.kind !== "booting") return;
     // [LAW:single-enforcer] A boot carries no session's stored state: that
     // crosses with the inputs that hand it, and is checked there.
-    this.admit(
-      () => null,
-      () => {
-        this.state = { kind: result.kind };
-        return this.append({
-          kind: "boot",
-          input,
-          result,
-        });
-      },
-    );
+    this.state = { kind: result.kind };
+    this.append({ kind: "boot", input, result });
   }
 
   async turn(
