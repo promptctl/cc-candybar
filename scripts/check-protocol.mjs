@@ -923,5 +923,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `check-protocol: ${CHECKS.length} mirrored constants verified (TS, Rust, the statusline push and the Swift URL handler agree).`,
+  `check-protocol: ${CHECKS.length} mirrored constants verified (TS agrees with ${Object.values(MIRRORS).join(", ")}).`,
 );
