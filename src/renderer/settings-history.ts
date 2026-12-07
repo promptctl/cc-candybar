@@ -375,11 +375,16 @@ export class SettingsHistory {
     click.move(sessionId, then);
   }
 
+  holds(sessionId: SessionId): boolean {
+    return this.state.has(sessionId);
+  }
+
   // A session that continues another starts from its steps (see
-  // `SessionState.continued`): one with a history of its own keeps it.
-  continued(from: SessionId, to: SessionId): void {
+  // `continuation` in session-state.ts). Whether any were copied.
+  copy(from: SessionId, to: SessionId): boolean {
     const source = this.state.get(from);
-    if (source !== undefined && !this.state.has(to)) this.put(to, source);
+    if (source !== undefined) this.put(to, source);
+    return source !== undefined;
   }
 
   // The host removed everything it kept of the session (see

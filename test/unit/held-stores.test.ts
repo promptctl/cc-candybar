@@ -173,3 +173,74 @@ test("a boot read before the load is refused", () => {
     "Session picks is read before its load",
   );
 });
+
+// [LAW:no-ambient-temporal-coupling] The storage removed a session its
+// renderer has yet to hear of. What the renderer writes of it meanwhile it
+// wrote not knowing, and a removed session comes back only by a new request.
+test("a write of a session the storage removed is not taken until its renderer has heard", async () => {
+  const session = heldStorage<SessionPicks>();
+  const logged: string[] = [];
+  let remove: (session: typeof S1) => void = () => {};
+  const stores = new HeldStores(
+    {
+      ...ephemeralProfile(),
+      session: session.storage,
+      removed: (listener) => (remove = listener),
+    },
+    heldClock(new Date(1_000_000)),
+    () => {},
+    { ...NOT_HEARD, log: (_level, line) => logged.push(line) },
+  );
+  stores.load();
+  let heard: () => void = () => {};
+  const told: string[] = [];
+  stores.connect({
+    configured: () => {},
+    removed: (removed) => {
+      told.push(removed);
+      return new Promise<void>((resolve) => (heard = resolve));
+    },
+  });
+
+  remove(S1);
+  expect(told).toEqual([S1]);
+  const put = (key: typeof S1) =>
+    ({
+      kind: "put",
+      store: "session-state",
+      key,
+      value: picksOf({ pick: "a" }),
+    }) as const;
+  stores.take([put(S1), put(S2)]);
+  expect([...session.saves.at(-1)!.keys()]).toEqual([S2]);
+  expect(logged).toEqual([
+    expect.stringMatching(/a write of session "s1" was not taken/),
+  ]);
+
+  // The renderer's turn for the removal settled: the session is as any other.
+  heard();
+  await Promise.resolve();
+  stores.take([put(S1)]);
+  expect([...session.saves.at(-1)!.keys()]).toEqual([S2, S1]);
+});
+
+test("every session a turn wrote is in use before any of its writes reaches a file", () => {
+  const order: string[] = [];
+  const session = heldStorage<SessionPicks>(undefined, {
+    save: () => order.push("save"),
+  });
+  const stores = held({
+    session: session.storage,
+    heard: (key) => order.push(`heard ${key}`),
+  });
+  stores.take([
+    {
+      kind: "put",
+      store: "session-state",
+      key: S1,
+      value: picksOf({ pick: "a" }),
+    },
+    { kind: "put", store: "settings-history", key: S2, value: STEP },
+  ]);
+  expect(order).toEqual(["heard s1", "heard s2", "save"]);
+});

@@ -2,7 +2,7 @@
 // of one is written there and nowhere else, what the layer's file says
 // replaces them, and a session that continues another starts from a copy.
 
-import { SessionState } from "../../src/renderer/session-state";
+import { SessionState, continuation } from "../../src/renderer/session-state";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { picksOf } from "../helpers/stored-state";
 
@@ -85,26 +85,56 @@ test("what the layer's file says replaces the session's settings, and nothing el
   expect(state.get(S1, MENU)).toBe("open");
 });
 
-test("a layer that cannot be read decides nothing, says so, and is not written over", () => {
+test("a layer that cannot be read picks nothing, says so, and refuses a setting aloud", () => {
   const state = new SessionState();
-  state.set(S1, "theme", "nord");
+  state.setBatch(S1, [
+    { key: "theme", value: "nord" },
+    { key: MENU, value: "open" },
+  ]);
   turn(state);
   state.configured(S1, "{ globals: ");
-  expect(state.get(S1, "theme")).toBe("nord");
+  // The layer is the one home of a setting, so none is picked while it
+  // does not read.
+  expect(state.get(S1, "theme")).toBeNull();
   expect(state.configProblems(S1)).toEqual([
     expect.stringContaining("JSON5 syntax error"),
   ]);
-  state.set(S1, "theme", "dracula");
-  // The bar holds the pick while the layer has no place for it. A setting
-  // has one home, so nothing else is written it.
-  expect(state.get(S1, "theme")).toBe("dracula");
+  turn(state);
+  // A click on a setting fails where its bar shows it, and writes nothing,
+  // not even the pick that came with it.
+  expect(() =>
+    state.setBatch(S1, [
+      { key: MENU, value: "shut" },
+      { key: "theme", value: "dracula" },
+    ]),
+  ).toThrow(/cannot take a setting until it reads: JSON5 syntax error/);
+  expect(state.get(S1, MENU)).toBe("open");
+  expect(turn(state)).toEqual([]);
+  // Any other pick is taken as ever.
+  state.set(S1, MENU, "shut");
   expect(turn(state)).toEqual([
-    { kind: "put", store: "session-state", key: S1, value: null },
+    { kind: "put", store: "session-state", key: S1, value: { [MENU]: "shut" } },
   ]);
-  // The file mended: it is the store of the settings again.
+  // The file mended: its settings are the session's again.
   state.configured(S1, `{ globals: { palette: "nord" } }`);
   expect(state.get(S1, "theme")).toBe("nord");
   expect(state.configProblems(S1)).toEqual([]);
+});
+
+test("a pick that is no value of its setting is refused aloud, and nothing holds it", () => {
+  const state = new SessionState();
+  expect(() => state.set(S1, "padding", "wide")).toThrow(
+    /"wide" is no value a session's config holds for padding/,
+  );
+  expect(state.get(S1, "padding")).toBeNull();
+  expect(turn(state)).toEqual([]);
+});
+
+test("a session continued from one with nothing to copy says so", () => {
+  const state = new SessionState();
+  state.configured(S1, `{ globals: { nothing: 1 } }`);
+  expect(continuation([state])(S1, S2)).toBe("nothing-to-copy");
+  expect(state.get(S2, "theme")).toBeNull();
 });
 
 test("a session with only a layer of problems still says them", () => {
@@ -159,7 +189,8 @@ test("a session that continues another starts from a copy, and the two part from
     { key: MENU, value: "open" },
   ]);
   turn(state);
-  expect(state.continued(S1, S2)).toBe("copied");
+  const continued = continuation([state]);
+  expect(continued(S1, S2)).toBe("copied");
   expect(state.get(S2, "theme")).toBe("nord");
   expect(state.get(S2, MENU)).toBe("open");
   expect(turn(state)).toEqual([
@@ -175,10 +206,10 @@ test("a session that continues another starts from a copy, and the two part from
   state.set(S2, "theme", "dracula");
   expect(state.get(S1, "theme")).toBe("nord");
   // One that already holds something is not new: it keeps its own.
-  expect(state.continued(S1, S2)).toBe("not-new");
+  expect(continued(S1, S2)).toBe("not-new");
   expect(state.get(S2, "theme")).toBe("dracula");
   // And a session nothing is held of hands on nothing, and says so.
-  expect(state.continued(sessionIdOf("gone"), sessionIdOf("s3"))).toBe(
+  expect(continued(sessionIdOf("gone"), sessionIdOf("s3"))).toBe(
     "source-not-held",
   );
 });

@@ -86,7 +86,5 @@ export const NOT_HEARD: ConfigHearing = {
       ridesStream: false,
     }),
   },
-  configured: () => {},
-  removed: () => {},
   log: () => {},
 };

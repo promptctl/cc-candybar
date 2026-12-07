@@ -51,7 +51,7 @@ import type {
 import { holdClickError } from "../daemon/foundations/click-error.js";
 import { floorOf } from "../config/globals-fields.js";
 import { EditTransactions } from "./edit-transaction.js";
-import { SessionState } from "./session-state.js";
+import { SessionState, continuation } from "./session-state.js";
 import { SettingsHistory } from "./settings-history.js";
 import { NavigationHistory } from "./navigation-history.js";
 import { ActsOnTheirWay } from "./acts.js";
@@ -870,10 +870,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
       configWrites,
       sessionStats: () => store.stats(),
       stored: {
-        continued: (from, to) => {
-          settingsHistory.continued(from, to);
-          return store.continued(from, to);
-        },
+        continued: continuation([store, settingsHistory]),
         configured: (session, text) => store.configured(session, text),
         removed: (session) => {
           store.removed(session);

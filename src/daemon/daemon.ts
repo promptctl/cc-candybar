@@ -107,6 +107,7 @@ import type {
   RendererBoot,
   RequestId,
   Subscriptions,
+  TurnRecord,
   Viewers,
 } from "../renderer-interface/interface.js";
 import type { RendererLink, RendererPort } from "./renderer-process.js";
@@ -931,17 +932,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const session =
         event.kind === "retire" ? event.session : event.worldState.session;
       const route = routes.get(session);
-      const renderer = (renderers.get(nameOf(session)) ?? primary).renderer;
-      return renderer
-        .deliver(() => ({ kind: "event", event }), [])
-        .finally(() => {
-          if (event.kind === "retire") {
-            (renderers.get(nameOf(session)) ?? primary).stores.unfollow(
-              session,
-            );
-            if (routes.get(session) === route) routes.delete(session);
-          }
+      const runtime = renderers.get(nameOf(session)) ?? primary;
+      if (event.kind === "retire")
+        return retireFrom(runtime, session, []).finally(() => {
+          if (routes.get(session) === route) routes.delete(session);
         });
+      return runtime.renderer.deliver(() => ({ kind: "event", event }), []);
     },
     log,
   });
@@ -1002,6 +998,21 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     reconcileTmux();
   };
 
+  // [LAW:single-enforcer] A session a renderer no longer draws, whyever: the
+  // renderer lets go of it, and its profile stops hearing the session's
+  // config layer, which is the next renderer's to hear.
+  const retireFrom = (
+    runtime: RendererRuntime,
+    session: SessionId,
+    about: TurnRecord,
+  ) =>
+    runtime.renderer
+      .deliver(
+        () => ({ kind: "event", event: { kind: "retire", session } }),
+        about,
+      )
+      .finally(() => runtime.stores.unfollow(session));
+
   function prepareRenderer(
     name: RendererName,
     reported: string,
@@ -1013,24 +1024,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       storeStanding,
       {
         watchers: watcherRegistry,
-        // [LAW:one-source-of-truth] A layer's text the renderer does not
-        // hold is one more input in its mailbox, so it lands between turns.
-        configured: (session, text) =>
-          void renderers.get(name)?.renderer.deliver(
-            () => ({
-              kind: "event",
-              event: { kind: "session-config", session, text },
-            }),
-            [["why", "session-config"]],
-          ),
-        removed: (session) =>
-          void renderers.get(name)?.renderer.deliver(
-            () => ({
-              kind: "event",
-              event: { kind: "session-removed", session },
-            }),
-            [["why", "session-removed"]],
-          ),
         log,
       },
     );
@@ -1158,6 +1151,27 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         unclassified: (about, text) => unclassified.occur({ about, text }),
       },
     );
+    // [LAW:one-source-of-truth] What moves the profile from outside this
+    // renderer's turns is one more input in its mailbox, so it lands between
+    // turns.
+    stores.connect({
+      configured: (session, text) =>
+        void renderer.deliver(
+          () => ({
+            kind: "event",
+            event: { kind: "session-config", session, text },
+          }),
+          [["why", "session-config"]],
+        ),
+      removed: (session) =>
+        renderer.deliver(
+          () => ({
+            kind: "event",
+            event: { kind: "session-removed", session },
+          }),
+          [["why", "session-removed"]],
+        ),
+    });
     return { reported, entry, stores, link, renderer };
   };
 
@@ -1248,14 +1262,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         if (former !== undefined)
           clock.detach(
             `renderer ${former.renderer.name} retire ${session}`,
-            () =>
-              former.renderer.deliver(
-                () => ({
-                  kind: "event",
-                  event: { kind: "retire", session },
-                }),
-                [["why", "renderer-moved"]],
-              ),
+            () => retireFrom(former, session, [["why", "renderer-moved"]]),
           );
         frameFeeds.handedIn(null);
         frameFeeds.announce();

@@ -106,10 +106,10 @@ export function sessionConfigFiles(
         dirs.vacated(session);
         return;
       }
-      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+      dirs.admit(session);
       // A file someone made keeps the mode they gave it.
       writeAtomic(file, text, filePermissions(file) ?? 0o600);
-      dirs.wrote(session);
+      dirs.enforce();
     },
     evicted: (listener) => dirs.evicted(listener),
   };
@@ -125,7 +125,8 @@ export class SessionConfigs {
   private readonly watches = new Map<SessionId, () => void>();
   private behind = false;
   // [LAW:one-type-per-behavior] Closed as every held store is: what a turn
-  // writes after the close is held for the next boot and reaches no file.
+  // writes after the close reaches no file, since a next daemon may have
+  // taken the files up. It is lost with this daemon, and the log says which.
   private closed = false;
 
   constructor(
@@ -158,6 +159,10 @@ export class SessionConfigs {
   // file cannot be read.
   put({ key, value, was }: ConfigPut): void {
     if (this.closed) {
+      this.log(
+        "warn",
+        `${STORE} of ${JSON.stringify(key)}: written after the daemon's close, so it reached no file`,
+      );
       this.hold(key, value);
       return;
     }

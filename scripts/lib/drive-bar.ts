@@ -37,7 +37,7 @@ import { cellLen } from "@promptctl/rich-js";
 import { PARENT_PID_ENV } from "../../src/daemon/parent-watchdog";
 import { sessionsDir } from "../../src/daemon/paths";
 import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
-import { readSessionConfig } from "../../src/config/session-config";
+import { picksOf, readSessionConfig } from "../../src/config/session-config";
 import { hostOf } from "./host";
 import { BAR_SESSION_ID, barHook } from "./hook-data";
 import { withStamp } from "./version-stamp.cjs";
@@ -233,7 +233,7 @@ export async function startBar(
               kept(sessionId, SESSION_FILES.state) ?? "{}",
             ) as Record<string, string>),
             ...Object.fromEntries(
-              readSessionConfig(kept(sessionId, SESSION_FILES.config)).picks,
+              picksOf(readSessionConfig(kept(sessionId, SESSION_FILES.config))),
             ),
           },
         ])

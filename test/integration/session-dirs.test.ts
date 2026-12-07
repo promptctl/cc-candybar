@@ -229,7 +229,8 @@ test("a session heard is the newest at once, so the bound takes another", () => 
   // A request of the oldest, which no store's order has written yet.
   state.heard(S("old"));
   clock.tick();
-  dirs.wrote(S("new"));
+  dirs.admit(S("new"));
+  dirs.enforce();
   expect(fs.existsSync(path.join(sessions, "old"))).toBe(true);
   expect(fs.existsSync(path.join(sessions, "mid"))).toBe(false);
 });
@@ -258,7 +259,10 @@ test("a file that did not read and could not be set aside is still owed, so no l
   expect(read(history).dropped).toEqual([
     expect.objectContaining({ session: "s1" }),
   ]);
-  const step = new Map([[S("s1"), { past: [], future: [] }]]);
+  const step = new Map([
+    [S("s1"), { past: [], future: [] }],
+    [S("s2"), { past: [], future: [] }],
+  ]);
 
   const rename = fs.renameSync;
   const refused = jest.spyOn(fs, "renameSync").mockImplementationOnce(() => {
@@ -266,6 +270,10 @@ test("a file that did not read and could not be set aside is still owed, so no l
   });
   expect(() => history.writeNow(step)).toThrow("EACCES: rename");
   expect(fs.readFileSync(file, "utf8")).toBe("{ not json");
+  // The debt is that session's alone: another's write landed beside it.
+  expect(
+    fs.existsSync(path.join(sessions, "s2", SESSION_FILES.history)),
+  ).toBe(true);
   refused.mockImplementation(rename);
 
   history.writeNow(step);
@@ -279,4 +287,99 @@ test("a file that did not read and could not be set aside is still owed, so no l
     past: [],
     future: [],
   });
+});
+
+// [LAW:single-enforcer] One remover, and one way in: what the bound could not
+// remove is still held and counted, and nobody is told it went.
+test("a directory the bound could not remove is still the session's, and the log says the root is over", () => {
+  const { dirs, clock, logged } = dirsOf(1);
+  const state = dirs.file(SESSION_STATE_FILE);
+  const gone: string[] = [];
+  dirs.evicted((session) => gone.push(session));
+  const held = new Map([[S("old"), pick("a")]]);
+  state.writeNow(held);
+  clock.tick();
+
+  const stuck = jest.spyOn(fs, "rmSync").mockImplementationOnce(() => {
+    throw Object.assign(new Error("EACCES: rm"), { code: "EACCES" });
+  });
+  held.set(S("new"), pick("b"));
+  state.writeNow(held);
+  stuck.mockRestore();
+  expect(gone).toEqual([]);
+  expect(listed()).toEqual(["new", "old"]);
+  expect(dirs.holds(S("old"))).toBe(true);
+  expect(logged).toEqual([
+    expect.stringMatching(
+      /could not be removed, so .*sessions holds more than its bound of 1: .*old: EACCES: rm/,
+    ),
+  ]);
+
+  // The next write holds the bound again, by the one now idle longest.
+  clock.tick();
+  dirs.enforce();
+  expect(gone).toEqual(["new"]);
+  expect(listed()).toEqual(["old"]);
+});
+
+// [LAW:types-are-the-program] The root is every session's files. A listing
+// that failed is no one file that did not read, so nothing moves it.
+test("a root that could not be listed is never set aside, and the store refuses to save over it", () => {
+  const { dirs } = dirsOf();
+  const state = dirs.file(SESSION_STATE_FILE);
+  state.writeNow(new Map([[S("s1"), pick("a")]]));
+  jest.spyOn(fs, "readdirSync").mockImplementationOnce(() => {
+    throw Object.assign(new Error("EMFILE: scandir"), { code: "EMFILE" });
+  });
+  const { result } = dirs.file(SESSION_STATE_FILE).observe();
+  if (result.kind !== "failed") throw new Error("the listing read");
+  expect(result.file).toBe(sessions);
+  expect(() => state.setAside(result.file)).toThrow(
+    "it holds every session's files, so it is left as it is",
+  );
+  expect(listed()).toEqual(["s1"]);
+  expect(fs.readdirSync(root)).toEqual(["sessions"]);
+});
+
+test("a single file that did not read, beside directories that did, is set aside at the load and said", () => {
+  const former = path.join(root, "session-state.json");
+  const first = dirsOf().dirs.file(SESSION_STATE_FILE);
+  first.writeNow(new Map([[S("s1"), pick("a")]]));
+  fs.writeFileSync(former, "{ not json");
+
+  const { dirs, logged } = dirsOf();
+  const loaded = read(dirs.file(SESSION_STATE_FILE, former));
+  expect(Object.fromEntries(loaded.sessions)).toEqual({ s1: { t: "a" } });
+  expect(logged).toEqual([
+    expect.stringMatching(
+      /session-state\.json did not read \(.+\), so the sessions it holds with no file of their own in .* are not carried; kept as .*\.unread-/,
+    ),
+  ]);
+  const [aside] = fs
+    .readdirSync(root)
+    .filter((f) => f.startsWith("session-state.json.unread-"));
+  expect(fs.readFileSync(path.join(root, aside!), "utf8")).toBe("{ not json");
+  expect(fs.existsSync(former)).toBe(false);
+});
+
+// [LAW:no-ambient-temporal-coupling] A write waits on the disk, and the bound
+// can take its directory meanwhile. What was on its way went with it: no
+// directory comes back outside the count, and the write is no failure.
+test("a directory removed while a write to it waited is not made again, and the write did not fail", async () => {
+  const { dirs, clock, logged } = dirsOf(1);
+  const publish = {
+    now: () => {},
+    behind: async (file: string) => {
+      clock.tick();
+      dirs.admit(S("other"));
+      dirs.enforce();
+      expect(fs.existsSync(path.dirname(file))).toBe(false);
+      throw Object.assign(new Error("ENOENT: open"), { code: "ENOENT" });
+    },
+  };
+  const state = dirs.file(SESSION_STATE_FILE, undefined, publish);
+  await state.write(new Map([[S("s1"), pick("a")]]));
+  expect(listed()).toEqual(["other"]);
+  expect(dirs.holds(S("s1"))).toBe(false);
+  expect(logged).toEqual([expect.stringMatching(/removed past the bound/)]);
 });

@@ -39,15 +39,12 @@ export function productionAdapters(
   machine: Timekeeper,
 ): DaemonAdapters {
   let accountHome: string | undefined;
-  // [LAW:single-enforcer] One holder of each root of session directories,
-  // whichever stores keep files there: the main profile's and the session
-  // book's are one root, so they share its bound.
-  const roots = new Map<string, SessionDirs>();
-  const dirsAt = (root: string, log: DaemonLogger): SessionDirs => {
-    const held = roots.get(root) ?? new SessionDirs(root, machine, log);
-    roots.set(root, held);
-    return held;
-  };
+  // [LAW:single-enforcer] One holder of the root of session directories,
+  // whichever stores keep files there: every profile's and the session
+  // book's, so one bound removes a session's directory whole.
+  let held: SessionDirs | undefined;
+  const dirs = (log: DaemonLogger): SessionDirs =>
+    (held ??= new SessionDirs(paths.sessions, machine, log));
   return {
     watchers: (owner) =>
       new WatcherRegistry({ ...owner, watchDirectory: systemWatchDirectory }),
@@ -55,16 +52,14 @@ export function productionAdapters(
     accountHome: () => (accountHome ??= userInfo().homedir),
     daemonLog,
     launcher: (own) => systemLauncher(own, machine),
-    profile: (name, log) => {
-      const profile = profilePaths(paths, name);
-      return fileStorage(profile, log, machine, dirsAt(profile.sessions, log));
-    },
+    profile: (name, log) =>
+      fileStorage(profilePaths(paths, name), log, machine, dirs(log)),
     claudeProcessStart: (configDir, pid) =>
       claudeProcessStart(configDir, pid, daemonLog.log),
     sessionBook: (log) =>
       new SessionFile(
         SESSION_BOOK_FILE.name,
-        dirsAt(paths.sessions, log).file(SESSION_BOOK_FILE, paths.sessionBook),
+        dirs(log).file(SESSION_BOOK_FILE, paths.sessionBook),
         machine,
         500,
         log,

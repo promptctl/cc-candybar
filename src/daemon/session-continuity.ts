@@ -11,6 +11,32 @@ import type { SessionId } from "./foundations/session-id.js";
 // As many processes as the host holds sessions of.
 const MAX_PROCESSES = 256;
 
+// [LAW:types-are-the-program] Where a session new to the host came from: the
+// session its process was showing, or why the host ties it to none.
+export type Continuity =
+  | { readonly kind: "continues"; readonly session: SessionId }
+  | {
+      readonly kind: "none";
+      readonly why:
+        | "process-not-reported"
+        | "process-showed-none"
+        | "process-has-no-record"
+        | "process-id-reused";
+    };
+
+// [LAW:nothing-unseen] What the log says of a new session, and the session
+// the renderer is told it continues.
+export const continuityFacts = (
+  continuity: Continuity,
+): Readonly<Record<string, string>> =>
+  continuity.kind === "continues"
+    ? { continuity: "continues", continues: continuity.session }
+    : { continuity: continuity.why };
+export const continuedOf = (
+  continuity: Continuity | undefined,
+): SessionId | undefined =>
+  continuity?.kind === "continues" ? continuity.session : undefined;
+
 interface Shown {
   readonly session: SessionId;
   // When the process started, by Claude Code's own record of it, or null
@@ -27,15 +53,17 @@ export class SessionContinuity {
     private readonly startOf: (configDir: string, pid: number) => string | null,
   ) {}
 
-  // [LAW:types-are-the-program] The session this request's process was
-  // showing before this one, when `fresh` says the host holds nothing of this
-  // one. A process id is reused once its process ends, so the earlier session
-  // counts only when the process that showed it started when this one did:
-  // a process with no record of its start continues nothing.
-  heard(req: CheckedRenderRequest, fresh: boolean): SessionId | undefined {
+  // [LAW:types-are-the-program] Where this request's session came from, when
+  // `fresh` says the host holds nothing of it and its process has just begun
+  // to show it: undefined otherwise. A process id is reused once its process
+  // ends, so the earlier session counts only when the process that showed it
+  // started when this one did: a process with no record of its start
+  // continues nothing.
+  heard(req: CheckedRenderRequest, fresh: boolean): Continuity | undefined {
     const pid = req.hints.parentPid;
     const configDir = req.sourceConfigDir;
-    if (pid === undefined || configDir === undefined) return undefined;
+    if (pid === undefined || configDir === undefined)
+      return fresh ? { kind: "none", why: "process-not-reported" } : undefined;
     const session = req.hookData.session_id;
     const before = this.shown.get(pid);
     // The steady state: one lookup, and no file read.
@@ -43,11 +71,12 @@ export class SessionContinuity {
     const start = this.startOf(configDir, pid);
     putNewest(this.shown, pid, { session, start });
     evictedPast(this.shown, MAX_PROCESSES);
-    return fresh &&
-      before !== undefined &&
-      start !== null &&
-      before.start === start
-      ? before.session
-      : undefined;
+    if (!fresh) return undefined;
+    if (before === undefined)
+      return { kind: "none", why: "process-showed-none" };
+    if (start === null) return { kind: "none", why: "process-has-no-record" };
+    return before.start === start
+      ? { kind: "continues", session: before.session }
+      : { kind: "none", why: "process-id-reused" };
   }
 }

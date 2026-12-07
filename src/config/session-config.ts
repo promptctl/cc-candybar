@@ -45,13 +45,42 @@ export const settingFieldOf = (key: string): ControlledField | undefined =>
   FIELD_OF_KEY.get(key);
 
 // The value a pick is in a config file, or undefined for a pick no file can
-// hold as its field's kind. Such a pick is held by the bar that made it and
-// kept nowhere: a setting has one home, and this is not a value of it.
+// hold as its field's kind.
 function fileValueOf(key: string, pick: string): FileValue | undefined {
   const field = FIELD_OF_KEY.get(key);
   if (field === undefined) return undefined;
   const lifted = liftToFile(field, pick);
   return "value" in lifted ? lifted.value : undefined;
+}
+
+// [LAW:parse-dont-validate] Picks of settings a config layer can hold: each
+// key a setting's, each pick a value of its field's kind. Only
+// `settingPicksOf` and the layer's own read make one, so what is written
+// into a layer is never a key or a value it has no place for.
+declare const SETTINGS: unique symbol;
+export type SettingPicks = ReadonlyMap<string, string> & {
+  readonly [SETTINGS]: true;
+};
+const NO_SETTINGS = new Map<string, string>() as unknown as SettingPicks;
+
+// [LAW:no-silent-failure] Why a layer has no place for a setting's pick, or
+// null for one it holds (and for a key that is no setting's).
+export function refusedPick(key: string, pick: string): string | null {
+  const field = FIELD_OF_KEY.get(key);
+  if (field === undefined) return null;
+  const lifted = liftToFile(field, pick);
+  return "reason" in lifted
+    ? `${JSON.stringify(pick)} is no value a session's config holds for ${key}: ${lifted.reason}`
+    : null;
+}
+
+// The settings among `picks`, less each a layer has no place for.
+export function settingPicksOf(
+  picks: Iterable<readonly [string, string]>,
+): SettingPicks {
+  return new Map(
+    [...picks].filter(([key, pick]) => fileValueOf(key, pick) !== undefined),
+  ) as unknown as SettingPicks;
 }
 
 // [LAW:parse-dont-validate] The pick a file's value is, or why it is none. A
@@ -76,35 +105,50 @@ function pickOf(
     : { problem: "reason" in back ? back.reason : "is not a value it holds" };
 }
 
-// [LAW:types-are-the-program] A session's config layer as read: its text, the
-// picks its settings are, by session key, what of it this build does not
-// read, and whether a setting can be written into it. A text that does not
-// parse, whose `globals` is no object, or that an edit cannot address has no
-// place to write one.
-export interface SessionConfig {
-  readonly text: string | null;
-  readonly picks: ReadonlyMap<string, string>;
-  readonly problems: readonly string[];
-  readonly editable: boolean;
-}
+// [LAW:types-are-the-program] A session's config layer as read. One that
+// read holds its text (null for no file), the picks its settings are, by
+// session key, and what of it this build does not read. One that did not (a
+// text that does not parse, whose `globals` is no object, or that an edit
+// cannot address) holds no pick and has no place to write one.
+export type SessionConfig =
+  | {
+      readonly kind: "layer";
+      readonly text: string | null;
+      readonly picks: SettingPicks;
+      readonly problems: readonly string[];
+    }
+  | {
+      readonly kind: "unreadable";
+      readonly text: string;
+      readonly problem: string;
+    };
 
 export const NO_SESSION_CONFIG: SessionConfig = {
+  kind: "layer",
   text: null,
-  picks: new Map(),
+  picks: NO_SETTINGS,
   problems: [],
-  editable: true,
 };
 
 const unreadable = (text: string, problem: string): SessionConfig => ({
+  kind: "unreadable",
   text,
-  picks: new Map(),
-  problems: [problem],
-  editable: false,
+  problem,
 });
 
-// [LAW:parse-dont-validate] The one read of a layer's text. What it calls
-// editable, `sessionConfigWith` can write every setting into: the checks an
-// edit would fail are made here, so no edit of a layer that read can.
+// [LAW:dataflow-not-control-flow] What a layer is to each of its readers,
+// whichever kind it is: the settings it picks, what its bar says of it, and
+// why no setting can be written into it (null when one can).
+export const picksOf = (config: SessionConfig): SettingPicks =>
+  config.kind === "layer" ? config.picks : NO_SETTINGS;
+export const problemsOf = (config: SessionConfig): readonly string[] =>
+  config.kind === "layer" ? config.problems : [config.problem];
+export const refusalOf = (config: SessionConfig): string | null =>
+  config.kind === "layer" ? null : config.problem;
+
+// [LAW:parse-dont-validate] The one read of a layer's text. What it reads
+// as a layer, `sessionConfigWith` can write every setting into: the checks
+// an edit would fail are made here, so no edit of a layer that read can.
 export function readSessionConfig(text: string | null): SessionConfig {
   if (text === null) return NO_SESSION_CONFIG;
   const syntax = parseJson5Syntax(text);
@@ -145,17 +189,7 @@ export function readSessionConfig(text: string | null): SessionConfig {
     if ("pick" in read) picks.set(key, read.pick);
     else problems.push(`\`globals.${field}\` ${read.problem}`);
   }
-  return { text, picks, problems, editable: true };
-}
-
-// [LAW:one-source-of-truth] The settings among a session's picks that its
-// config layer holds: each a setting's key whose pick a file can hold.
-export function settingPicksOf(
-  values: ReadonlyMap<string, string>,
-): ReadonlyMap<string, string> {
-  return new Map(
-    [...values].filter(([key, pick]) => fileValueOf(key, pick) !== undefined),
-  );
+  return { kind: "layer", text, picks: settingPicksOf(picks), problems };
 }
 
 const sameValue = (key: string, a: string, b: string): boolean =>
@@ -168,9 +202,9 @@ const sameValue = (key: string, a: string, b: string): boolean =>
 // layer's own text when it already holds them, or cannot be written into.
 export function sessionConfigWith(
   config: SessionConfig,
-  settings: ReadonlyMap<string, string>,
+  settings: SettingPicks,
 ): string | null {
-  if (!config.editable) return config.text;
+  if (config.kind === "unreadable") return config.text;
   const valueText = (key: string): string =>
     json5Text(fileValueOf(key, settings.get(key)!));
   const fieldOf = (key: string): string => FIELD_OF_KEY.get(key)!;
@@ -225,7 +259,7 @@ export function sessionConfigWith(
           }),
         ];
   const applied = applyChanges(config.text, changes, JSON5_DIALECT);
-  // The reads are the text's own and the layer read as editable, so nothing
+  // The reads are the text's own and the text read as a layer, so nothing
   // has moved under them and every address has one place.
   if (applied.kind !== "applied")
     throw new Error(
@@ -247,14 +281,14 @@ export function sessionConfigLanded(
   was: string | null,
   wrote: string | null,
 ): string | null {
-  const before = readSessionConfig(was).picks;
-  const after = readSessionConfig(wrote).picks;
+  const before = picksOf(readSessionConfig(was));
+  const after = picksOf(readSessionConfig(wrote));
   const on = readSessionConfig(file);
-  const settings = new Map(on.picks);
+  const settings = new Map(picksOf(on));
   for (const key of before.keys()) if (!after.has(key)) settings.delete(key);
   for (const [key, pick] of after)
     if (before.get(key) !== pick) settings.set(key, pick);
-  return sessionConfigWith(on, settings);
+  return sessionConfigWith(on, settingPicksOf(settings));
 }
 
 // A layer whose document holds no setting and nothing else is no layer.

@@ -67,37 +67,44 @@ describe("a daemon aimed by its paths value", () => {
     ).toEqual([]);
   });
 
-  // [LAW:one-source-of-truth] A renderer's profile is a function of its name:
-  // the main one keeps the state directory's own files, and any other writes
-  // under its own directory and nowhere else.
-  test("a profile under a second name writes only under its own directory", async () => {
+  // [LAW:one-source-of-truth] A renderer's profile is a function of its name.
+  // Every renderer's files for a session are in that session's one directory,
+  // so one bound removes the session whole: a second name's picks and history
+  // are files of its own there, and the session's config layer is the one
+  // file every renderer reads.
+  test("a profile under a second name keeps its own files in the session's one directory", async () => {
     const aimed = daemonPaths(hostOf(aimedEnv()));
     const daemonLog = new DaemonLog(aimed.log, systemTimekeeper);
     const adapters = productionAdapters(aimed, daemonLog, systemTimekeeper);
+    const main = adapters.profile(MAIN_RENDERER, () => {});
     const second = adapters.profile(rendererNameOf("second"), () => {});
-    second.session.save(
-      new Map([[sessionIdOf("s1"), picksOf({ theme: "x" })]]),
-    );
+    const s1 = sessionIdOf("s1");
+    main.session.save(new Map([[s1, picksOf({ theme: "main" })]]));
+    await main.session.flush();
+    second.session.save(new Map([[s1, picksOf({ theme: "x" })]]));
     await second.session.flush();
-    second.history.save(
-      new Map([[sessionIdOf("s1"), { past: [], future: [] }]]),
-    );
-    second.config.write(sessionIdOf("s1"), "{ globals: {} }\n");
+    second.history.save(new Map([[s1, { past: [], future: [] }]]));
+    second.config.write(s1, "{ globals: {} }\n");
 
-    const own = path.join(aimed.state, "renderers", "second", "state");
-    expect(tree(aimed.state).filter((f) => !f.startsWith("renderers"))).toEqual(
+    expect(tree(aimed.state).filter((f) => f.startsWith("renderers"))).toEqual(
       [],
     );
-    // Every store of the profile is a file in the session's one directory.
-    expect(tree(own).sort()).toEqual(
+    expect(tree(aimed.sessions).sort()).toEqual(
       [
-        "sessions",
-        "sessions/s1",
-        ...Object.values(SESSION_FILES)
-          .filter((file) => file !== SESSION_FILES.context)
-          .map((file) => `sessions/s1/${file}`),
+        "s1",
+        `s1/${SESSION_FILES.state}`,
+        `s1/${SESSION_FILES.config}`,
+        `s1/second.${SESSION_FILES.state}`,
+        `s1/second.${SESSION_FILES.history}`,
       ].sort(),
     );
+    // Each renderer's picks are its own.
+    const kept = (file: string) =>
+      JSON.parse(
+        fs.readFileSync(path.join(aimed.sessions, "s1", file), "utf8"),
+      );
+    expect(kept(SESSION_FILES.state)).toEqual({ theme: "main" });
+    expect(kept(`second.${SESSION_FILES.state}`)).toEqual({ theme: "x" });
   });
 
   test("what its adapters write lands under the value, and the environment's directories stay empty", async () => {

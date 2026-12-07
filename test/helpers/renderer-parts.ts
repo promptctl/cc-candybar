@@ -2,7 +2,10 @@ import { EditTransactions } from "../../src/renderer/edit-transaction.js";
 // The main renderer's parts over a test's own render cache, session state,
 // world states and owners (src/renderer/draw-bar.ts RendererParts).
 
-import type { SessionState } from "../../src/renderer/session-state";
+import {
+  continuation,
+  type SessionState,
+} from "../../src/renderer/session-state";
 import type {
   MainRendererParts,
   RendererVerbs,
@@ -61,7 +64,7 @@ export function rendererParts({
     turnLog: new TurnLog(),
     configWrites: { close: () => {} },
     stored: {
-      continued: (from, to) => sessionState.continued(from, to),
+      continued: continuation([sessionState]),
       configured: (session, text) => sessionState.configured(session, text),
       removed: (session) => sessionState.removed(session),
     },
