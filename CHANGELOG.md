@@ -1,3 +1,9 @@
+## [1.256.0](https://github.com/promptctl/cc-candybar/compare/v1.255.2...v1.256.0) (2026-12-07)
+
+### Features
+
+* keep each session's state in its own directory, its settings as a config file ([#1037](https://github.com/promptctl/cc-candybar/issues/1037)) ([cf39afd](https://github.com/promptctl/cc-candybar/commit/cf39afdf70e76586105ca288c3603b73ce7acf23))
+
 ## [1.255.2](https://github.com/promptctl/cc-candybar/compare/v1.255.1...v1.255.2) (2026-12-07)
 
 ### Bug Fixes
