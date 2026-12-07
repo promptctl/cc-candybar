@@ -2,45 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1045",
-      "ref": "refs/pull/1045/merge",
-      "sha": "29bf60700fdc0d0dfe082e9f4f5bbc6df43c4a9d",
-      "timestamp": "2026-12-07T21:55:46.551Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "53e65c5a9252cd9cd26ee369c99efd8130ff94d8",
+      "timestamp": "2026-12-07T21:59:19.199Z",
       "commits": [
         {
-          "sha": "29bf60700fdc0d0dfe082e9f4f5bbc6df43c4a9d",
+          "sha": "53e65c5a9252cd9cd26ee369c99efd8130ff94d8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:54:29Z",
-          "message": "Merge a0d65da35fc89ebd788c44687935cc94a5f2512e into 9e2baaea9d46590314bc133410a1928d4ca0aebd\n"
-        },
-        {
-          "sha": "a0d65da35fc89ebd788c44687935cc94a5f2512e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:54:16-07:00",
-          "message": "docs: say the loop catalogue's keys are cast back to LoopName, and where the checkbox spelling is one\n"
-        },
-        {
-          "sha": "7a6cc0b48192e6d0a7231ef4a2da735a08d6be05",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:49:11-07:00",
-          "message": "refactor: a member selection parses apart from its inheritance, so no caller re-checks for it\n\nparseSelection admits only a selection of the domain's own; membersOf and toggle take only that. The click handler and the effect menu lose their inherit re-checks, the draw and click share one membership predicate, the menu has one checkbox spelling, and the test-only toggleEffect wrapper is gone.\n"
-        },
-        {
-          "sha": "8e538d63b881013770c403e2f632893d3af17ed6",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:37:42-07:00",
-          "message": "fix: the effect menu numbers each picked loop by the order it paints in\n\nA selection now paints in its written order, so the menu shows each checked\nloop's place in that order (☑ 1 shimmer … ☑ 2 wheel). The member domain's\ndescription says the order written applies and lists the loops apart from it.\nA selection parses to itself once proved, and the toggle takes a parsed\nselection and member: the click handler proves the raw click values once.\nEvery pair of catalogue loops is shown to paint differently in the other order.\n"
-        },
-        {
-          "sha": "118424b229eefeae80067123e4882106e3ce5224",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:20:40-07:00",
-          "message": "feat: bar animations paint in the order they were picked\n\nA selection of loops is kept in the order it was written or clicked,\nand the loops paint in that order, each over the last. Switching a loop\non puts it last; switching one off leaves the others in their order and\ntheir phase. Every pair of loops draws a visibly different bar in the\nother order, so the order a person picks is now what they see.\n\nBefore this, a selection was sorted into catalogue order with wheel\nforced first, so the picked order was lost and one loop was placed by\nits name. The catalogue order now orders only the menu's listing, and a\nloop added to the catalogue needs no change here.\n\nTests: the domain keeps written order, appends on enable and removes in\nplace; the row draws wheel+shimmer and shimmer+wheel differently and\nthe same whether picked one at a time or written at once; Save, Undo\nand the effect menu keep the order clicked; the closing flash lights\nand darkens at its host instants over running loops at 1x and 20x.\n"
+          "timestamp": "2026-12-07T14:57:55-07:00",
+          "message": "feat: bar animations paint in the order they were picked (#1045)\n\n* feat: bar animations paint in the order they were picked\n\nA selection of loops is kept in the order it was written or clicked,\nand the loops paint in that order, each over the last. Switching a loop\non puts it last; switching one off leaves the others in their order and\ntheir phase. Every pair of loops draws a visibly different bar in the\nother order, so the order a person picks is now what they see.\n\nBefore this, a selection was sorted into catalogue order with wheel\nforced first, so the picked order was lost and one loop was placed by\nits name. The catalogue order now orders only the menu's listing, and a\nloop added to the catalogue needs no change here.\n\nTests: the domain keeps written order, appends on enable and removes in\nplace; the row draws wheel+shimmer and shimmer+wheel differently and\nthe same whether picked one at a time or written at once; Save, Undo\nand the effect menu keep the order clicked; the closing flash lights\nand darkens at its host instants over running loops at 1x and 20x.\n\n* fix: the effect menu numbers each picked loop by the order it paints in\n\nA selection now paints in its written order, so the menu shows each checked\nloop's place in that order (☑ 1 shimmer … ☑ 2 wheel). The member domain's\ndescription says the order written applies and lists the loops apart from it.\nA selection parses to itself once proved, and the toggle takes a parsed\nselection and member: the click handler proves the raw click values once.\nEvery pair of catalogue loops is shown to paint differently in the other order.\n\n* refactor: a member selection parses apart from its inheritance, so no caller re-checks for it\n\nparseSelection admits only a selection of the domain's own; membersOf and toggle take only that. The click handler and the effect menu lose their inherit re-checks, the draw and click share one membership predicate, the menu has one checkbox spelling, and the test-only toggleEffect wrapper is gone.\n\n* docs: say the loop catalogue's keys are cast back to LoopName, and where the checkbox spelling is one\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -70,21 +42,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T13:44:33-07:00",
           "message": "feat(daemon): a session's stored state lives in its files, and a renderer holds only the sessions it serves\n\nThe host no longer loads every session's picks, config layer and history\ninto a per-renderer map at start, and the boot no longer hands that map\nto every renderer. A session's files are the one authority:\n\n- An input naming a session its renderer does not hold carries the\n  session's stored state (`EventInput.handed`), read in the input's\n  mailbox slot, pending writes first. A start hands every session it\n  opens; a retire or session-removed lets go of it in its slot.\n- The host keeps only which sessions each renderer holds (ProfileStores)\n  and the writes that have not landed. Storages put per session; the\n  whole-map save, DirFile's copy of every file's text and the config\n  layers' text map are gone.\n- A session handed with no request reading it (a click on a retired\n  session, a late act's outcome) is retired by the collector's one sweep.\n  A retire reaches every renderer that holds the session.\n- A /clear continuation copies the source's files on disk before the new\n  session is handed; its result is on the host's `session new` line.\n- The renderer's stores take and release sessions; their constructors no\n  longer default stored state to `{}`. Menu-idle is released with them.\n- The recording's privacy check reads each input's hand-off, the config\n  layer's text included.\n- The bound counts the directories already on disk before its first\n  holding, since no store lists the root as it loads.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9e2baaea9d46590314bc133410a1928d4ca0aebd",
-      "timestamp": "2026-12-07T21:11:33.873Z",
-      "commits": [
-        {
-          "sha": "9e2baaea9d46590314bc133410a1928d4ca0aebd",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-07T21:10:12Z",
-          "message": "chore(release): set `package.json` to 1.260.0\n\n## [1.260.0](https://github.com/promptctl/cc-candybar/compare/v1.259.0...v1.260.0) (2026-12-07)\n\n### Features\n\n* cndy is a second name for the cc-candybar command ([#1038](https://github.com/promptctl/cc-candybar/issues/1038)) ([9d945a3](https://github.com/promptctl/cc-candybar/commit/9d945a3779712cf68ad6568da84ba93292ca26b2))\n"
         }
       ]
     }
