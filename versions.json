@@ -4,15 +4,22 @@
     {
       "version": "pr-1046",
       "ref": "refs/pull/1046/merge",
-      "sha": "7453d64692b5f354216e55c874b64ad970ddec59",
-      "timestamp": "2026-12-07T22:55:50.065Z",
+      "sha": "809a7cf76dbfe6a3a2705d9fe276d4a4c67c253e",
+      "timestamp": "2026-12-07T23:04:17.268Z",
       "commits": [
         {
-          "sha": "7453d64692b5f354216e55c874b64ad970ddec59",
+          "sha": "809a7cf76dbfe6a3a2705d9fe276d4a4c67c253e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:54:37Z",
-          "message": "Merge d74d3ae4354cd7115518814bf08a5f53def1d5ae into 67c206b78e5667721cbc35181fb5091c21fb7750\n"
+          "timestamp": "2026-12-07T23:03:04Z",
+          "message": "Merge 78b08d65dae85a6218acf177e33a309e3a5d8561 into 67c206b78e5667721cbc35181fb5091c21fb7750\n"
+        },
+        {
+          "sha": "78b08d65dae85a6218acf177e33a309e3a5d8561",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:02:47-07:00",
+          "message": "fix: a waiting rule keeps only its own last answer, never another rule's\n\nWhat a pending answer keeps is remembered per rule, not per slot, so after\na preset switch the new preset's rule, waiting, wears the floor with no\nwarning rather than the other preset's miss.\n"
         },
         {
           "sha": "d74d3ae4354cd7115518814bf08a5f53def1d5ae",

@@ -93189,15 +93189,26 @@ var ViewParts = class {
   // no instant is kept: settled in the turn what it reads changes, so a cache
   // policy over the slot's `.effective` re-runs then, never at a draw. A rule
   // that reads the instant is settled by each draw. Both settle against what
-  // the slot last wore, which is what a pending answer keeps.
+  // that rule last settled on, which is what its pending answer keeps.
   slotPart(slot) {
     const domain2 = this.source.domains[slot];
-    let worn = {
+    const unsettled = {
       decided: domain2.floor,
       warning: null,
       waited: null
     };
-    const draw3 = (rule) => worn = settleRule(domain2, rule.where, this.rule(rule.template), worn);
+    const settledBy = /* @__PURE__ */ new Map();
+    const worn = (rule) => settledBy.get(rule) ?? unsettled;
+    const draw3 = (rule) => {
+      const settled = settleRule(
+        domain2,
+        rule.where,
+        this.rule(rule.template),
+        worn(rule)
+      );
+      settledBy.set(rule, settled);
+      return settled;
+    };
     const settle3 = () => {
       const selection2 = slotSelections(this.selections())[slot];
       if (selection2.kind === "decided")
@@ -93214,13 +93225,13 @@ var ViewParts = class {
       if (held === void 0 || !sameSlot(held, next3)) held = next3;
       return held;
     });
-    return { state, draw: draw3, worn: () => worn };
+    return { state, draw: draw3, worn };
   }
   // The name a slot's `.effective` reads: what it settled on, or what its
   // per-draw rule last settled on.
   slotName(slot) {
     const state = this.slot(slot);
-    return state.kind === "per-draw" ? this.slots[slot].worn().decided.name : state.settled.decided.name;
+    return state.kind === "per-draw" ? this.slots[slot].worn(state.rule).decided.name : state.settled.decided.name;
   }
   // Which draw is in progress: a part that reads the instant answers once in it.
   draws = 0;
