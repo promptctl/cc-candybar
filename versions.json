@@ -2,6 +2,84 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1037",
+      "ref": "refs/pull/1037/merge",
+      "sha": "3b64718f440d44eed51427b8d25243a5fa1554b9",
+      "timestamp": "2026-12-07T16:46:31.061Z",
+      "commits": [
+        {
+          "sha": "3b64718f440d44eed51427b8d25243a5fa1554b9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:45:05-07:00",
+          "message": "Merge 8090915e3b8eaff7ad4fcb42f342b46963d07406 into 185c4e5d3321e25aac04bbca2d60ea857bafa506\n"
+        },
+        {
+          "sha": "8090915e3b8eaff7ad4fcb42f342b46963d07406",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:40:45-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into brandon-up-next-1t27.k6b\n\n# Conflicts:\n#\tsrc/renderer-interface/wire-parse.generated.ts\n"
+        },
+        {
+          "sha": "db024ac9bd4b2713afc71732e85e24d61a3f3d04",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:39:58-07:00",
+          "message": "fix: a session's config file keeps its comments when its last setting is cleared\n\nA file that still holds a comment someone wrote is kept, holding no\nsetting. A write whose bytes land after its session was removed is taken\nback, and is not taken for what the file holds.\n"
+        },
+        {
+          "sha": "0882810ed5cec2fcd696479d568a6c084b1633a0",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:28:11-07:00",
+          "message": "fix: one operation holds a write's sessions and keeps the limit\n\nA writer asks once for its sessions to be held and gets a holding for\neach; making a directory takes that holding. A directory the limit could\nnot remove is tried again. A directory whose making time cannot be read\nis said in the log.\n\nNo store keeps its sessions in last-changed order: nothing read it. A\nprocess still heard keeps its place in the process record.\n"
+        },
+        {
+          "sha": "1c5d75c786ecf763d350c46aba5915f1b5e4b526",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:08:52-07:00",
+          "message": "fix: a write lands only in the session directory it was decided for\n\nA write records which holding of each session it was decided for, and the\none place a directory is made refuses any other. A write that waited for\nits debounce, the disk or a retry no longer brings a removed session back.\n\nThe undo history bounds each session's steps and bytes on its own and\ndrops no session.\n"
+        },
+        {
+          "sha": "9d9ff901191cd2c0cf719350b840fdf5991302d5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T08:51:37-07:00",
+          "message": "fix: a write waiting out its debounce drops a session the limit removed\n\nThe waiting snapshot held every session, so a write already on its way\nmade a removed session's directory again. The removal now reaches it.\n"
+        },
+        {
+          "sha": "65c9cb577188c3d59301e2660ca03a4ea6515aaa",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T08:42:21-07:00",
+          "message": "fix: one limit removes a session, by when its directory was made\n\nThe directory limit is the only thing that removes a session, and it\nremoves the one made longest ago, whole. The renderer's and the session\nbook's own session limits are gone, with the file deletion the renderer's\ncarried, the empty-directory cleanup, and all tracking of when a session\nwas last used.\n\nA config write the file refuses is answered with the text the host holds,\nand its warning is that session's own.\n"
+        },
+        {
+          "sha": "6b748a7dd144a6b62c956f9a2020f6620709b6c4",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T07:49:18-07:00",
+          "message": "fix: give a session directory one creator, one root and one home for a setting\n\nLaw review pass 2 on the session store.\n\n- A session directory is created in one place and counted as it is made, so\n  a write in flight cannot bring back one the bound removed. The host takes\n  no write of a removed session until its renderer has heard of the removal.\n- A directory that will not be removed stays held and counted, and nobody is\n  told it went.\n- A root that could not be listed is never set aside. An unread file is one\n  session's debt and holds up no other session's write.\n- Every renderer keeps its files for a session in that session's one\n  directory, under one bound; a renderer other than the main one names its\n  picks and history with its own name.\n- A setting is held only in the session's config layer. A click the layer\n  cannot take fails at the click and says why.\n- A new session's log line says what tied it to the one before, or which\n  fact was missing; the copy answers \"nothing-to-copy\" for an empty one.\n- A session moved to another renderer releases the former one's config watch.\n"
+        },
+        {
+          "sha": "8d130e829324c9c8f2b1dd36d1b0fdf153838ac0",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T07:10:33-07:00",
+          "message": "fix: one holder decides which session directories exist, and every holder of a session is told\n\nReview pass 1 of the session store.\n\n- The renderer is told when the host removes a session's directory, as an\n  input in its mailbox, and holds nothing of it from there. Before, it kept\n  the session and wrote it back.\n- A session the renderer's own bound drops takes its config layer with it.\n- A request makes its session's directory the newest at once. Before, the\n  bound read the files' times, which trail a request by the order period, so\n  it could remove a session someone had just returned to.\n- A directory a store leaves is removed only when empty, so a file set aside\n  as unread and another store's staged write are kept.\n- The former single file's sessions are read beneath the directories' on\n  every boot until each has its own file, so a first write that lands only\n  some of them loses none. The log says what is carried and when it is done.\n- A setting is kept in the config layer and nowhere else: the picks' file\n  never holds one. The layer is brought to the picks at each change.\n- A bar's write of a layer lands the settings it moved on the file as it\n  stands. A setting the file moved since is the bar's, the later act; there\n  is no refused click.\n- `globals: null` and a member held twice read as a layer no setting can be\n  written into, so no click can make the drain throw.\n- A per-session file someone linked elsewhere is written where it points.\n- One run of a write's steps serves the write behind and the write at once.\n- A Claude Code process record that does not read is logged.\n- The turn records which session a new one continues and what came of it.\n"
+        },
+        {
+          "sha": "88847aee2228aba0b1c7e4e3ed62484a859c5161",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:36:10-07:00",
+          "message": "feat: keep each session's state in its own directory, its settings as a config file\n\nEverything the host keeps of a session is now a file in\nsessions/<session id>/ under the state directory: its context, its picks,\nits settings history, and config.json5, the settings that session picks.\n\nThe settings file is the session's config layer. It holds `globals` only,\nis polled like every config file, and is the one store of a session's\nsettings: a setting written there by hand reaches that session's bar within\nthe poll's period, a setting picked on the bar is spliced into the file as\nit stands, and what the file holds that is not read is a warning on that\nsession's bar naming the file.\n\nA session new to the host starts from a copy of the session its Claude Code\nprocess was showing, tied by the process's own record of its start, so\nsettings cross `/clear` and a reused process id hands on nothing.\n\nAt most 256 session directories are kept; the one idle longest is removed\nwhole. The former single files are read once and set aside when their\nsessions have files of their own.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1039",
       "ref": "refs/pull/1039/merge",
       "sha": "fd0d1444ac4405e14daf2f31c79c352e023c940a",
@@ -64,35 +142,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-07T14:24:17Z",
           "message": "chore(release): set `package.json` to 1.255.2\n\n## [1.255.2](https://github.com/promptctl/cc-candybar/compare/v1.255.1...v1.255.2) (2026-12-07)\n\n### Bug Fixes\n\n* **bar-window:** an app switch keeps the window bar's tab, so the screen holds still ([#1035](https://github.com/promptctl/cc-candybar/issues/1035)) ([ce049f4](https://github.com/promptctl/cc-candybar/commit/ce049f44ca2e9dba9fff178e968a54058b1a45a9))\n* keep transcript reader faults off the bar, and stop counting API request copies as lost lines ([#1036](https://github.com/promptctl/cc-candybar/issues/1036)) ([07ceeef](https://github.com/promptctl/cc-candybar/commit/07ceeef6168c24d4c76cc03f3d8b353568b3a32f))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1037",
-      "ref": "refs/pull/1037/merge",
-      "sha": "4fbb99ff86ce94a95dc07f823991171b76413e5b",
-      "timestamp": "2026-12-07T14:11:59.583Z",
-      "commits": [
-        {
-          "sha": "4fbb99ff86ce94a95dc07f823991171b76413e5b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:10:48Z",
-          "message": "Merge 8d130e829324c9c8f2b1dd36d1b0fdf153838ac0 into ce049f44ca2e9dba9fff178e968a54058b1a45a9\n"
-        },
-        {
-          "sha": "8d130e829324c9c8f2b1dd36d1b0fdf153838ac0",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T07:10:33-07:00",
-          "message": "fix: one holder decides which session directories exist, and every holder of a session is told\n\nReview pass 1 of the session store.\n\n- The renderer is told when the host removes a session's directory, as an\n  input in its mailbox, and holds nothing of it from there. Before, it kept\n  the session and wrote it back.\n- A session the renderer's own bound drops takes its config layer with it.\n- A request makes its session's directory the newest at once. Before, the\n  bound read the files' times, which trail a request by the order period, so\n  it could remove a session someone had just returned to.\n- A directory a store leaves is removed only when empty, so a file set aside\n  as unread and another store's staged write are kept.\n- The former single file's sessions are read beneath the directories' on\n  every boot until each has its own file, so a first write that lands only\n  some of them loses none. The log says what is carried and when it is done.\n- A setting is kept in the config layer and nowhere else: the picks' file\n  never holds one. The layer is brought to the picks at each change.\n- A bar's write of a layer lands the settings it moved on the file as it\n  stands. A setting the file moved since is the bar's, the later act; there\n  is no refused click.\n- `globals: null` and a member held twice read as a layer no setting can be\n  written into, so no click can make the drain throw.\n- A per-session file someone linked elsewhere is written where it points.\n- One run of a write's steps serves the write behind and the write at once.\n- A Claude Code process record that does not read is logged.\n- The turn records which session a new one continues and what came of it.\n"
-        },
-        {
-          "sha": "88847aee2228aba0b1c7e4e3ed62484a859c5161",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:36:10-07:00",
-          "message": "feat: keep each session's state in its own directory, its settings as a config file\n\nEverything the host keeps of a session is now a file in\nsessions/<session id>/ under the state directory: its context, its picks,\nits settings history, and config.json5, the settings that session picks.\n\nThe settings file is the session's config layer. It holds `globals` only,\nis polled like every config file, and is the one store of a session's\nsettings: a setting written there by hand reaches that session's bar within\nthe poll's period, a setting picked on the bar is spliced into the file as\nit stands, and what the file holds that is not read is a warning on that\nsession's bar naming the file.\n\nA session new to the host starts from a copy of the session its Claude Code\nprocess was showing, tied by the process's own record of its start, so\nsettings cross `/clear` and a reused process id hands on nothing.\n\nAt most 256 session directories are kept; the one idle longest is removed\nwhole. The former single files are read once and set aside when their\nsessions have files of their own.\n"
         }
       ]
     }
