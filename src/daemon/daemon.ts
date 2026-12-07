@@ -579,11 +579,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
   const linkSigner = linkSignerOver(inputs.linkKey);
   const publishFrame = publishingFrames(linkSigner);
-  const sessionBook = new SessionBook(
-    inputs.sessionBook(log),
-    clock,
-    storeStanding,
-  );
+  const sessionBook = new SessionBook(inputs.sessionBook(log), storeStanding);
   // [LAW:no-ambient-temporal-coupling] Prepare the primary before any host
   // provider installs a timer. A failing profile or renderer factory leaves
   // the daemon unbuilt and nothing to close.
@@ -1018,15 +1014,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     reported: string,
     entry: string,
   ) {
-    const stores = new HeldStores(
-      inputs.profile(name, log),
-      clock,
-      storeStanding,
-      {
-        watchers: watcherRegistry,
-        log,
-      },
-    );
+    const stores = new HeldStores(inputs.profile(name, log), storeStanding, {
+      watchers: watcherRegistry,
+      log,
+    });
     // [LAW:one-source-of-truth] Each start reads the latest held profile.
     const boot = (): RendererBoot => ({
       stored: stores.current(),

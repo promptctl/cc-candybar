@@ -55,7 +55,7 @@ import type {
   StoreWrite,
 } from "../renderer-interface/stored-state.js";
 import { digestOf } from "../utils/plain.js";
-import { putNewest, toNewest } from "../utils/recency.js";
+import { putNewest } from "../utils/recency.js";
 import { StoredMoves } from "./stored-moves.js";
 
 // What the settings menu shows: how many steps undo and redo can take.
@@ -167,31 +167,17 @@ export class SettingsHistory {
     );
   }
 
-  // A request from the session: it moves to the newest end, so the bounds
-  // drop the session idle longest. [LAW:carrying-cost] It runs on every
-  // request, so the order alone changes: a replace keeps each entry's
-  // observable, so no session's readers hear of it, only the order's.
-  heard(sessionId: SessionId): void {
-    const order = new Map(this.held);
-    if (!toNewest(order, sessionId)) return;
-    runInAction(() => this.held.replace(order));
-    this.moved.heard(sessionId);
-  }
-
   // What the host has not yet been told: each session whose history moved, as
   // it now stands (null for one gone) or only its place, in the order they
   // last moved.
   drain(): StoreWrite[] {
     return this.moved.drain(
-      (key, moved): StoreWrite =>
-        moved === "heard"
-          ? { kind: "heard", store: "settings-history", key }
-          : {
-              kind: "put",
-              store: "settings-history",
-              key,
-              value: this.outliving(key),
-            },
+      (key): StoreWrite => ({
+        kind: "put",
+        store: "settings-history",
+        key,
+        value: this.outliving(key),
+      }),
     );
   }
 
@@ -391,8 +377,9 @@ export class SettingsHistory {
   // `SessionState.removed`).
   removed(sessionId: SessionId): void {
     const next = new Map(this.state);
+    // Nothing is written back of a session the host removed.
+    this.moved.forget(sessionId);
     if (!next.delete(sessionId)) return;
-    this.moved.put(sessionId);
     this.adopt(next);
   }
 

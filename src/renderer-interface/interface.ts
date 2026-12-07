@@ -270,8 +270,8 @@ export type Notification =
     }
   | {
       // [LAW:one-source-of-truth] The host removed everything it kept of
-      // the session: its directory was the one idle longest past the bound
-      // on how many are kept. The renderer holds nothing of it from here,
+      // the session: its directory was the one made longest ago past the
+      // bound on how many are kept. The renderer holds nothing of it from here,
       // so what it draws is what a restart would.
       readonly kind: "session-removed";
       readonly session: SessionId;

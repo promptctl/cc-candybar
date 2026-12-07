@@ -5,7 +5,6 @@
 // that is not its own.
 
 import fs from "node:fs";
-import path from "node:path";
 import { sessionConfigLanded } from "../config/session-config.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
 import {
@@ -30,8 +29,8 @@ const STORE = "Session config";
 // [LAW:locality-or-seam] Where the sessions' config layers are kept: a file
 // in each session's directory, or nowhere.
 export interface SessionConfigStorage {
-  // Where they are kept, as the bar names it.
-  readonly file: string;
+  // Where a session's is kept, as the bar names it.
+  fileOf(session: SessionId): string;
   // What to watch to hear a hand edit of a session's layer, or null for one
   // kept nowhere.
   watchOf(session: SessionId): PathsWatch | null;
@@ -52,7 +51,7 @@ export interface SessionConfigStorage {
 export function ephemeralSessionConfigs(): SessionConfigStorage {
   const texts = new Map<SessionId, string>();
   return {
-    file: "(kept nowhere)",
+    fileOf: (session) => `(kept nowhere: ${session})`,
     watchOf: () => null,
     load: () => new Map(),
     read: (session) => texts.get(session) ?? null,
@@ -73,7 +72,7 @@ export function sessionConfigFiles(
   const fileOf = (session: SessionId): string =>
     dirs.fileOf(session, SESSION_FILES.config);
   return {
-    file: path.join(dirs.root, "*", SESSION_FILES.config),
+    fileOf,
     watchOf: (session) =>
       watchTargetsOf({ named: [fileOf(session)], whole: [] }),
     load: () => {
@@ -89,7 +88,6 @@ export function sessionConfigFiles(
           const text = readTextIfPresent(file);
           if (text === null) continue;
           texts.set(session, text);
-          dirs.noted(session, Math.round(fs.statSync(file).mtimeMs));
         } catch (e) {
           // [LAW:no-silent-failure] The session's own bar says it too, when
           // the poll reads the file for it.
@@ -103,7 +101,6 @@ export function sessionConfigFiles(
       const file = fileOf(session);
       if (text === null) {
         fs.rmSync(file, { force: true });
-        dirs.vacated(session);
         return;
       }
       dirs.admit(session);
@@ -123,7 +120,10 @@ export class SessionConfigs {
   // written by someone else.
   private readonly held = new Map<SessionId, string>();
   private readonly watches = new Map<SessionId, () => void>();
-  private behind = false;
+  // [LAW:no-silent-failure] The sessions whose file last refused a read or a
+  // write. Each stands by its own file until that file answers: another
+  // session's write landing says nothing of this one's.
+  private readonly behind = new Set<SessionId>();
   // [LAW:one-type-per-behavior] Closed as every held store is: what a turn
   // writes after the close reaches no file, since a next daemon may have
   // taken the files up. It is lost with this daemon, and the log says which.
@@ -140,6 +140,7 @@ export class SessionConfigs {
     storage.evicted((session) => {
       this.held.delete(session);
       this.unfollow(session);
+      this.reached(session);
     });
   }
 
@@ -154,9 +155,11 @@ export class SessionConfigs {
 
   // [LAW:single-enforcer] A renderer's write of a layer. The settings it
   // moved are landed on the file as it stands, so a hand edit to another
-  // setting stays. The renderer is handed the file's text when it is not the
-  // text it wrote: its bar then shows what the file holds, and what of the
-  // file cannot be read.
+  // setting stays.
+  // [LAW:one-source-of-truth] The renderer drew its text before this landed
+  // it, so every put is answered with the text held here whenever that is
+  // not the text it wrote, a put the file refused included: its bar then
+  // shows what the file holds and never a setting no file does.
   put({ key, value, was }: ConfigPut): void {
     if (this.closed) {
       this.log(
@@ -166,24 +169,28 @@ export class SessionConfigs {
       this.hold(key, value);
       return;
     }
-    let disk: string | null;
-    try {
-      disk = this.storage.read(key);
-    } catch (e) {
-      this.failed(asError(e));
-      return;
-    }
-    const text = sessionConfigLanded(disk, was, value);
-    if (text !== disk)
-      try {
-        this.storage.write(key, text);
-      } catch (e) {
-        this.failed(asError(e));
-        return;
-      }
-    this.reached();
+    const text = this.landed(key, was, value);
     this.hold(key, text);
     if (text !== value) this.changed(key, text);
+  }
+
+  // The layer's text once the write is landed on its file, or the text held
+  // before it for a file that refused the read or the write.
+  private landed(
+    key: SessionId,
+    was: string | null,
+    value: string | null,
+  ): string | null {
+    try {
+      const disk = this.storage.read(key);
+      const text = sessionConfigLanded(disk, was, value);
+      if (text !== disk) this.storage.write(key, text);
+      this.reached(key);
+      return text;
+    } catch (e) {
+      this.failed(key, asError(e));
+      return this.held.get(key) ?? null;
+    }
   }
 
   // [LAW:one-source-of-truth] A session with requests has its layer's file
@@ -216,10 +223,10 @@ export class SessionConfigs {
     try {
       text = this.storage.read(session);
     } catch (e) {
-      this.failed(asError(e));
+      this.failed(session, asError(e));
       return;
     }
-    this.reached();
+    this.reached(session);
     if (text === (this.held.get(session) ?? null)) return;
     this.hold(session, text);
     this.changed(session, text);
@@ -230,18 +237,28 @@ export class SessionConfigs {
     else this.held.set(session, text);
   }
 
-  // The files answered: a standing failure is over.
-  private reached(): void {
-    if (!this.behind) return;
-    this.behind = false;
-    this.told({ store: STORE, file: this.storage.file, behind: null });
+  // The session's file answered: its standing failure is over.
+  private reached(session: SessionId): void {
+    if (!this.behind.delete(session)) return;
+    this.told({
+      store: STORE,
+      file: this.storage.fileOf(session),
+      behind: null,
+    });
   }
 
   // [LAW:no-silent-failure] A layer that could not be read or written stands
-  // on every bar, as every store's file that is behind does.
-  private failed(error: Error): void {
-    this.behind = true;
-    this.log("warn", `${STORE} save failed: ${error.message}`);
-    this.told({ store: STORE, file: this.storage.file, behind: error });
+  // on every bar, by its own file, as every store's file that is behind does.
+  private failed(session: SessionId, error: Error): void {
+    this.behind.add(session);
+    this.log(
+      "warn",
+      `${STORE} of ${JSON.stringify(session)} failed: ${error.message}`,
+    );
+    this.told({
+      store: STORE,
+      file: this.storage.fileOf(session),
+      behind: error,
+    });
   }
 }

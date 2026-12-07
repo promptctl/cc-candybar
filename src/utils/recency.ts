@@ -24,14 +24,6 @@ export function putNewest<K, V>(
   return true;
 }
 
-// A hearing: the key's entry goes to the newest end, holding what it held.
-// False when nothing moved: no entry, or already the newest.
-export function toNewest<K, V>(map: Map<K, V>, key: K): boolean {
-  const value = map.get(key);
-  if (value === undefined || newestOf(map) === key) return false;
-  return putNewest(map, key, value);
-}
-
 // The bound: the oldest entries leave until the map holds `max`. Answers each
 // that left, oldest first, for its owner to retire.
 export function evictedPast<K>(

@@ -14,7 +14,8 @@ import { isClickErrorRecord } from "../daemon/foundations/click-error";
 import type { HistoryState, SessionHistory } from "./history-storage";
 
 // [LAW:one-source-of-truth] Every store the profile holds, as it stands: each
-// session's picks and its settings history, in recency order, oldest first.
+// session's picks and its settings history, in the order each last changed,
+// oldest first.
 // [LAW:types-are-the-program] Each part was parsed where it crossed: a file's
 // load, which also drops the picks this build reads nothing of, or the wire,
 // which reads their shape alone, since a pick is the writing renderer's.
@@ -103,10 +104,8 @@ export const EMPTY_STORED_STATE: StoredState = {
 };
 
 // [LAW:types-are-the-program] One entry of one store as a turn left it: a
-// session's picks or history written, which null drops, or the session heard
-// by a render, which moves it without changing what it holds. Either moves
-// the entry to the end of its store's recency order, as the renderer's own
-// store moved it.
+// session's picks or history written, which null drops. It moves the entry
+// to the end of its store's order, as the renderer's own store moved it.
 export type StoreWrite =
   | {
       readonly kind: "put";
@@ -130,9 +129,4 @@ export type StoreWrite =
       readonly key: SessionId;
       readonly value: string | null;
       readonly was: string | null;
-    }
-  | {
-      readonly kind: "heard";
-      readonly store: "session-state" | "settings-history";
-      readonly key: SessionId;
     };

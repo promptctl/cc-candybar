@@ -105,18 +105,13 @@ function rig(
     },
     {
       "session-state": {
-        heard: (session) => state.heard(session),
         drain: () => {
           fault.state?.();
           return state.drain();
         },
       },
-      "session-config": {
-        heard: () => {},
-        drain: () => state.drainConfigs(),
-      },
+      "session-config": { drain: () => state.drainConfigs() },
       "settings-history": {
-        heard: (session) => history.heard(session),
         drain: () => {
           fault.history?.(say);
           return history.drain();

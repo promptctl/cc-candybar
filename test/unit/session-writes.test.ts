@@ -72,9 +72,8 @@ const setup = () => {
       throw new Error("nothing here is read");
     },
     evicted: () => {},
-    heard: () => {},
     async write(snapshot) {
-      const wrote = { written: 0, touched: 0, removed: 0, bytes: 0 };
+      const wrote = { written: 0, removed: 0, bytes: 0 };
       let first: unknown = null;
       for (const [session, value] of snapshot) {
         const body = JSON.stringify(value);

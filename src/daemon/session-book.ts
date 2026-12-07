@@ -28,13 +28,9 @@ import type {
 } from "./session-state-file.js";
 import { kept, type StoreStanding } from "./foundations/stored-file.js";
 import type { Asked } from "../utils/outcome.js";
-import type { Timekeeper } from "../time.js";
 import { HeldFile } from "./held-file.js";
 import { SESSION_FILES } from "./foundations/session-files.js";
 import type { StoreReport } from "./foundations/stored-file.js";
-
-// [LAW:carrying-cost] As many sessions as the host holds requests of.
-export const MAX_SESSIONS = 256;
 
 export const SESSION_BOOK_FILE: SessionFileKind<DurableContext> = {
   name: "session-book",
@@ -85,8 +81,8 @@ const sameDurable = (a: DurableContext, b: DurableContext): boolean =>
   a.claudeConfigDir === b.claudeConfigDir;
 
 export class SessionBook {
-  // [LAW:types-are-the-program] Insertion order is the order each session
-  // was last heard in, which the bound drops the oldest of.
+  // [LAW:one-source-of-truth] Its storage decides which sessions there are,
+  // and one it removes is forgotten here.
   private readonly book: HeldFile<DurableContext>;
   // The environment of each session heard since the daemon started.
   private readonly environments = new Map<
@@ -96,40 +92,27 @@ export class SessionBook {
 
   constructor(
     storage: SessionFileStorage<DurableContext>,
-    clock: Pick<Timekeeper, "after">,
     told: (standing: StoreStanding) => void,
   ) {
-    this.book = new HeldFile(
-      "Session book",
-      storage,
-      clock,
-      told,
-      MAX_SESSIONS,
-      sameDurable,
-    );
-    storage.evicted((session) => this.forget([session]));
+    this.book = new HeldFile("Session book", storage, told, sameDurable);
+    storage.evicted((session) => this.environments.delete(session));
   }
 
   // Read once the daemon serves. A session heard before it is newer than
   // anything the file holds of it, so it stays, and the file's come first.
   load(): StoreReport {
-    const { report, evicted } = this.book.load();
-    this.forget(evicted);
-    return report;
+    return this.book.load().report;
   }
 
   // The session's newest request: what it says the session is, saved when
-  // it moved, and otherwise only its place, which the file takes within the
-  // order period.
+  // it moved.
   heard(
     req: CheckedRenderRequest,
     environment: SessionEnvironment | RegisteredEnvironment,
   ): void {
     const session = req.hookData.session_id;
     this.environments.set(session, environment);
-    this.forget(
-      this.book.take([{ kind: "put", key: session, value: durableOf(req) }]),
-    );
+    this.book.take([{ kind: "put", key: session, value: durableOf(req) }]);
   }
 
   // Whether the book holds anything of the session: one it does not is new
@@ -176,9 +159,5 @@ export class SessionBook {
 
   close(): Promise<void> {
     return this.book.close();
-  }
-
-  private forget(evicted: readonly SessionId[]): void {
-    for (const session of evicted) this.environments.delete(session);
   }
 }

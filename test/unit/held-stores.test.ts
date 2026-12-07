@@ -13,7 +13,6 @@ import { EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";
 import { SessionState } from "../../src/renderer/session-state";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { heldClock } from "../helpers/held-clock";
 import { heldStorage, NOT_HEARD } from "../helpers/held-storage";
 import type { StoreStanding } from "../../src/daemon/foundations/stored-file";
 import type { SessionHistory } from "../../src/renderer-interface/history-storage";
@@ -30,7 +29,6 @@ function held(
 ): HeldStores {
   const stores = new HeldStores(
     { ...ephemeralProfile(), ...storage },
-    heldClock(new Date(1_000_000)),
     told,
     NOT_HEARD,
   );
@@ -146,7 +144,6 @@ test("each store hears only its own writes, in the order the turn made them", ()
   const history = heldStorage<SessionHistory>();
   const stores = held({ session: session.storage, history: history.storage });
   stores.take([
-    { kind: "heard", store: "session-state", key: S1 },
     { kind: "put", store: "settings-history", key: S2, value: STEP },
     {
       kind: "put",
@@ -163,12 +160,7 @@ test("each store hears only its own writes, in the order the turn made them", ()
 });
 
 test("a boot read before the load is refused", () => {
-  const stores = new HeldStores(
-    ephemeralProfile(),
-    heldClock(new Date(1_000_000)),
-    () => {},
-    NOT_HEARD,
-  );
+  const stores = new HeldStores(ephemeralProfile(), () => {}, NOT_HEARD);
   expect(() => stores.current()).toThrow(
     "Session picks is read before its load",
   );
@@ -187,7 +179,6 @@ test("a write of a session the storage removed is not taken until its renderer h
       session: session.storage,
       removed: (listener) => (remove = listener),
     },
-    heldClock(new Date(1_000_000)),
     () => {},
     { ...NOT_HEARD, log: (_level, line) => logged.push(line) },
   );
@@ -222,25 +213,4 @@ test("a write of a session the storage removed is not taken until its renderer h
   await Promise.resolve();
   stores.take([put(S1)]);
   expect([...session.saves.at(-1)!.keys()]).toEqual([S2, S1]);
-});
-
-test("every session a turn wrote is in use before any of its writes reaches a file", () => {
-  const order: string[] = [];
-  const session = heldStorage<SessionPicks>(undefined, {
-    save: () => order.push("save"),
-  });
-  const stores = held({
-    session: session.storage,
-    heard: (key) => order.push(`heard ${key}`),
-  });
-  stores.take([
-    {
-      kind: "put",
-      store: "session-state",
-      key: S1,
-      value: picksOf({ pick: "a" }),
-    },
-    { kind: "put", store: "settings-history", key: S2, value: STEP },
-  ]);
-  expect(order).toEqual(["heard s1", "heard s2", "save"]);
 });

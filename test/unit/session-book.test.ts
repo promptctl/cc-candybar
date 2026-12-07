@@ -12,12 +12,10 @@ import {
   NOT_HEARD,
 } from "../../src/daemon/foundations/session-env";
 import { tmuxEnvOf } from "../../src/tmux-hint";
-import { ORDER_PERIOD_MS } from "../../src/daemon/held-file";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { SESSION_BOOK_FILE, SessionBook } from "../../src/daemon/session-book";
 import type { SessionFileStorage } from "../../src/daemon/session-state-file";
-import { heldClock } from "../helpers/held-clock";
 import { heldStorage } from "../helpers/held-storage";
 import type {
   CheckedRenderRequest,
@@ -66,11 +64,8 @@ const durable = (dir: string): DurableContext => ({
 const storage = (held: ReadonlyMap<SessionId, DurableContext> = new Map()) =>
   heldStorage<DurableContext>({ kind: "ok", sessions: held });
 
-// An order alone waits for a period no case here reaches but the one that
-// moves this clock.
-const CLOCK = heldClock(new Date(1_000_000));
 const bookOver = (kept: SessionFileStorage<DurableContext>): SessionBook =>
-  new SessionBook(kept, CLOCK, () => {});
+  new SessionBook(kept, () => {});
 
 // A book over `kept`, loaded as the daemon serves.
 function loaded(kept: SessionFileStorage<DurableContext>): SessionBook {
@@ -239,7 +234,7 @@ describe("the book", () => {
   });
 
   test("registration belongs to the reporting session and its lifetime in the book", () => {
-    const { storage: kept, saves } = storage();
+    const { storage: kept, saves, evict } = storage();
     const book = loaded(kept);
     const reported = { TOKEN: "synthetic-private-value" };
     const registration = {
@@ -261,8 +256,7 @@ describe("the book", () => {
     book.heard(request("s1"), TEST_ENVIRONMENT);
     expect(book.reportedFor(S1, registration.key)).toBeNull();
     book.heard(request("s1"), registration);
-    for (let i = 0; i < 256; i++)
-      book.heard(request(`other-${i}`), TEST_ENVIRONMENT);
+    evict(S1);
     expect(book.reportedFor(S1, registration.key)).toBeNull();
   });
 
@@ -345,18 +339,6 @@ describe("the book", () => {
     });
   });
 
-  test("the book holds its newest sessions and drops the oldest", () => {
-    const { storage: kept, saves } = storage();
-    const book = loaded(kept);
-    for (let i = 0; i <= 256; i += 1)
-      book.heard(request(`s${i}`, `/p${i}`), TEST_ENVIRONMENT);
-    expect(saves.at(-1)!.size).toBe(256);
-    expect(book.contextOf(sessionIdOf("s0"), null)).toBeNull();
-    expect(book.contextOf(sessionIdOf("s256"), null)?.durable).toEqual(
-      durable("/p256"),
-    );
-  });
-
   test("a close flushes the file, and nothing heard after it is saved", async () => {
     const { storage: kept, saves, flushes } = storage();
     const book = loaded(kept);
@@ -374,52 +356,28 @@ describe("the book", () => {
     expect(saves).toHaveLength(0);
   });
 
-  test("a session heard again moves to the newest end, so the bound drops the one heard longest ago", () => {
-    const { storage: kept } = storage();
-    const book = loaded(kept);
-    for (let i = 0; i < 256; i += 1)
+  // [LAW:one-source-of-truth] The storage decides which sessions there are:
+  // the book drops none for being many, and forgets one the storage removed.
+  test("a session its storage removed is forgotten, and none is dropped for being many", () => {
+    const kept = storage();
+    const book = loaded(kept.storage);
+    for (let i = 0; i < 300; i += 1)
       book.heard(request(`s${i}`, `/p${i}`), TEST_ENVIRONMENT);
-    book.heard(request("s0", "/p0"), TEST_ENVIRONMENT);
-    book.heard(request("s256", "/p256"), TEST_ENVIRONMENT);
     expect(book.contextOf(sessionIdOf("s0"), null)?.durable).toEqual(
       durable("/p0"),
     );
-    expect(book.contextOf(sessionIdOf("s1"), null)).toBeNull();
+    kept.evict(sessionIdOf("s0"));
+    expect(book.contextOf(sessionIdOf("s0"), null)).toBeNull();
+    expect(book.holds(sessionIdOf("s0"))).toBe(false);
+    expect(book.environmentOf(sessionIdOf("s0"))).toEqual(NOT_HEARD);
   });
 
-  // A restart keeps the sessions in use: a session heard since the last save
-  // with nothing durable moved holds its place by the order the book last
-  // wrote, at a close or within the order period, so a new session at the
-  // bound drops the one idle longest.
-  test.each([
-    ["after a clean close", "close"],
-    [
-      "after a kill inside the order period, by the order the period wrote",
-      "kill",
-    ],
-  ] as const)(
-    "a restart at the bound keeps a session heard since the last save, %s",
-    async (_name, end) => {
-      const kept = storage();
-      const book = loaded(kept.storage);
-      for (let i = 0; i < 256; i += 1)
-        book.heard(request(`s${i}`, `/p${i}`), TEST_ENVIRONMENT);
-      const writes = kept.saves.length;
-      book.heard(request("s0", "/p0"), TEST_ENVIRONMENT);
-      expect(kept.saves).toHaveLength(writes);
-      if (end === "close") await book.close();
-      else {
-        CLOCK.advance(ORDER_PERIOD_MS);
-        // A hearing after the period's write is what a kill loses.
-        book.heard(request("s1", "/p1"), TEST_ENVIRONMENT);
-      }
-      expect(kept.saves).toHaveLength(writes + 1);
-      const restarted = loaded(storage(kept.saves.at(-1)!).storage);
-      restarted.heard(request("new", "/new"), TEST_ENVIRONMENT);
-      expect(restarted.contextOf(sessionIdOf("s0"), null)?.durable).toEqual(
-        durable("/p0"),
-      );
-      expect(restarted.contextOf(sessionIdOf("s1"), null)).toBeNull();
-    },
-  );
+  test("a request that says what the book holds of its session writes nothing", () => {
+    const kept = storage();
+    const book = loaded(kept.storage);
+    book.heard(request("s1", "/p1"), TEST_ENVIRONMENT);
+    const writes = kept.saves.length;
+    book.heard(request("s1", "/p1"), TEST_ENVIRONMENT);
+    expect(kept.saves).toHaveLength(writes);
+  });
 });

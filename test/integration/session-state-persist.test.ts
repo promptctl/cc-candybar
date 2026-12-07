@@ -24,10 +24,7 @@ import { HeldStores, ephemeralProfile } from "../../src/daemon/held-stores";
 import { publishByRenameAsync } from "../../src/utils/atomic-write";
 import type { DaemonLogger } from "../../src/utils/logger";
 import { NOT_HEARD } from "../helpers/held-storage";
-import { ORDER_PERIOD_MS } from "../../src/daemon/held-file";
 import { reportText } from "../../src/daemon/foundations/stored-file";
-import type { Timekeeper } from "../../src/time";
-import { heldClock } from "../helpers/held-clock";
 import { eventually } from "../helpers/test-end";
 import { throughout } from "../../scripts/lib/until";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -66,11 +63,7 @@ describe("the session state's file", () => {
 
   // A daemon over the file: the host's held stores, loaded as it serves, and
   // a renderer built from them, each of its writes taken as a turn's are.
-  const daemonOver = (
-    session: SessionFileStorage<SessionPicks>,
-    maxSessions?: number,
-    clock: Pick<Timekeeper, "after"> = systemTimekeeper,
-  ) => {
+  const daemonOver = (session: SessionFileStorage<SessionPicks>) => {
     const stores = new HeldStores(
       {
         ...ephemeralProfile(),
@@ -81,13 +74,12 @@ describe("the session state's file", () => {
           () => {},
         ),
       },
-      clock,
       () => {},
       NOT_HEARD,
     );
     const [load] = stores.load();
     const { sessions, configs } = stores.current();
-    const state = new SessionState(sessions, maxSessions, configs);
+    const state = new SessionState(sessions, configs);
     const turn = (write: (state: SessionState) => void): void => {
       write(state);
       stores.take([...state.drain(), ...state.drainConfigs()]);
@@ -111,16 +103,23 @@ describe("the session state's file", () => {
       kind = SESSION_STATE_FILE,
       debounceMs = 0,
       publish,
+      bound,
     }: {
       readonly at?: string;
       readonly kind?: SessionFileKind<SessionPicks>;
       readonly debounceMs?: number;
       readonly publish?: Publish;
+      // How many session directories the root may hold.
+      readonly bound?: number;
     } = {},
   ) =>
     new SessionFile(
       kind.name,
-      new SessionDirs(at, systemTimekeeper, log).file(kind, legacy, publish),
+      new SessionDirs(at, systemTimekeeper, log, bound).file(
+        kind,
+        legacy,
+        publish,
+      ),
       systemTimekeeper,
       debounceMs,
       log,
@@ -159,8 +158,8 @@ describe("the session state's file", () => {
 
   // A daemon started after one closed reads what it closed with: flushed so
   // no debounced write outlives the temp dir.
-  const restarted = async (maxSessions?: number) => {
-    const daemon = daemonOver(storage(), maxSessions);
+  const restarted = async () => {
+    const daemon = daemonOver(storage());
     await daemon.stores.close();
     return daemon.state;
   };
@@ -193,7 +192,7 @@ describe("the session state's file", () => {
     const bytes = Buffer.byteLength(readFileSync(fileOf(S1), "utf8"));
     expect(logged.at(-1)).toMatch(
       new RegExp(
-        `^session-state saved written=1 touched=0 removed=0 bytes=${bytes} sessions=1 took=\\d+ms held=\\d+ms$`,
+        `^session-state saved written=1 removed=0 bytes=${bytes} sessions=1 took=\\d+ms held=\\d+ms$`,
       ),
     );
   });
@@ -318,25 +317,31 @@ describe("the session state's file", () => {
     await first.stores.close();
 
     expect((await restarted()).get(S1, "endcaps")).toBeNull();
-    // A setting's pick is kept in the session's config layer, and a session
-    // left holding nothing keeps no directory.
-    expect(sessionDirs()).toEqual([]);
+    // A setting's pick is kept in the session's config layer. The session's
+    // directory is the session's until the root's bound takes it, and holds
+    // no file now.
+    expect(sessionDirs()).toEqual(["s1"]);
+    expect(fs.readdirSync(join(root, "s1"))).toEqual([]);
   });
 
-  // [LAW:types-are-the-program] Both copies are ordered by write, so the
-  // file keeps the recency the renderer's bound evicts by.
-  it("a restart keeps the order the sessions were last written in", async () => {
-    const first = daemonOver(storage());
-    first.turn((s) => s.set(A_2, "t", "1"));
-    first.turn((s) => s.set(B, "t", "2"));
-    first.turn((s) => s.set(A_2, "t", "3"));
-    await first.stores.close();
-    expect(Object.keys(onDisk())).toEqual(["b", "a"]);
-
-    const reborn = await restarted(2);
-    reborn.set(C, "t", "4");
-    expect(reborn.get(B, "t")).toBeNull();
-    expect(reborn.get(A_2, "t")).toBe("3");
+  // [LAW:one-source-of-truth] The root's bound is the one that decides which
+  // sessions there are, and it removes the one made longest ago, whatever
+  // was written to it since.
+  it("past the root's bound the session made longest ago goes, though it was written last", async () => {
+    const session = storage(undefined, { bound: 2 });
+    const { turn, stores } = daemonOver(session);
+    // Each lands before the next, so each directory is made in its turn.
+    for (const [id, value] of [
+      [A_2, "1"],
+      [B, "2"],
+      [A_2, "3"],
+      [C, "4"],
+    ] as const) {
+      turn((s) => s.set(id, "t", value));
+      await session.flush();
+    }
+    await stores.close();
+    expect(sessionDirs().sort()).toEqual(["b", "c"]);
   });
 
   it("debounces: no write before the window elapses, then one atomic file", async () => {
@@ -367,44 +372,6 @@ describe("the session state's file", () => {
     expect(ss.get(S1, "theme")).toBeNull();
   });
 
-  // A restart keeps the sessions in use: one heard since the last write with
-  // nothing moved keeps its place by the order the store wrote at its close.
-  it("a restart at the bound keeps a session heard since the last write", async () => {
-    const first = daemonOver(storage(), 2);
-    first.turn((s) => s.set(A_2, "t", "1"));
-    first.turn((s) => s.set(B, "t", "2"));
-    first.turn((s) => s.heard(A_2));
-    await first.stores.close();
-    expect(Object.keys(onDisk())).toEqual(["b", "a"]);
-
-    const reborn = await restarted(2);
-    reborn.set(C, "t", "3");
-    expect(reborn.get(A_2, "t")).toBe("1");
-    expect(reborn.get(B, "t")).toBeNull();
-  });
-
-  // Killed with no close, the file holds the order the period last wrote.
-  it("a restart after a kill inside the order period keeps the order the period wrote", async () => {
-    const clock = heldClock(new Date(1_000_000));
-    const session = storage();
-    const first = daemonOver(session, 3, clock);
-    first.turn((s) => s.set(A_2, "t", "1"));
-    first.turn((s) => s.set(B, "t", "2"));
-    first.turn((s) => s.set(C, "t", "3"));
-    await session.flush();
-    first.turn((s) => s.heard(A_2));
-    clock.advance(ORDER_PERIOD_MS);
-    // What a kill loses: a hearing after the period's write.
-    first.turn((s) => s.heard(B));
-    await session.flush();
-    expect(Object.keys(onDisk())).toEqual(["b", "c", "a"]);
-
-    const reborn = await restarted(3);
-    reborn.set(sessionIdOf("d"), "t", "4");
-    expect(reborn.get(B, "t")).toBeNull();
-    expect(reborn.get(A_2, "t")).toBe("1");
-  });
-
   it("wrong-shape file hydrates to empty state", async () => {
     writtenByHand(S1, JSON.stringify({ theme: 42 }));
     const ss = await restarted();
@@ -416,43 +383,28 @@ describe("the session state's file", () => {
     expect(ss.get(S1, "theme")).toBeNull();
   });
 
-  it("bounds the store: oldest idle session is evicted past the cap", async () => {
-    const ss = new SessionState(undefined, 2);
-    ss.set(A_2, "theme", "1");
-    ss.set(B, "theme", "2");
-    ss.set(C, "theme", "3"); // pushes "a" out
-    expect(ss.get(A_2, "theme")).toBeNull();
-    expect(ss.get(B, "theme")).toBe("2");
-    expect(ss.get(C, "theme")).toBe("3");
+  // [LAW:one-source-of-truth] The store holds what it is told to and drops
+  // none for being many: which sessions there are is the root's to decide.
+  it("the store drops no session for being many", async () => {
+    const ss = new SessionState();
+    const ids = Array.from({ length: 300 }, (_, n) => sessionIdOf(`s-${n}`));
+    for (const id of ids) ss.set(id, PICK, "x");
+    expect(ss.size()).toBe(300);
+    expect(ss.get(ids[0]!, PICK)).toBe("x");
   });
 
-  // A read moves nothing, so the host's copy, which hears only writes, is
-  // ordered as this one is.
-  it("a read does not protect a session from eviction", async () => {
-    const ss = new SessionState(undefined, 2);
-    ss.set(A_2, "theme", "1");
-    ss.set(B, "theme", "2");
-    ss.get(A_2, "theme");
-    ss.set(C, "theme", "3");
-    expect(ss.get(A_2, "theme")).toBeNull();
-    expect(ss.get(B, "theme")).toBe("2");
-  });
-
-  it("over-cap files are trimmed on hydrate and the trim is persisted to disk", async () => {
+  it("a root over its bound loses its oldest with the next write", async () => {
     writtenByHand(A_2, JSON.stringify({ t: "1" }), 1_000);
     writtenByHand(B, JSON.stringify({ t: "2" }), 2_000);
     writtenByHand(C, JSON.stringify({ t: "3" }), 3_000);
-    const { state, turn, stores } = daemonOver(storage(), 2);
-    // Oldest (first modified) dropped; the two most-recent survive — and the
-    // host hears the trim with the first turn, whatever it wrote.
-    expect(state.get(A_2, "t")).toBeNull();
-    turn(() => {});
+    const { turn, stores } = daemonOver(storage(undefined, { bound: 2 }));
+    turn((s) => s.set(C, "t", "4"));
     await stores.close();
     expect(Object.keys(onDisk())).toEqual(["b", "c"]);
     expect(sessionDirs().sort()).toEqual(["b", "c"]);
   });
 
-  it("clear() of the last key removes the session entirely (no empty husk)", async () => {
+  it("clear() of the last key removes the session's file", async () => {
     const session = storage();
     const { turn, stores } = daemonOver(session);
     turn((s) => s.set(S1, PICK, "plain"));
@@ -461,18 +413,7 @@ describe("the session state's file", () => {
     turn((s) => s.clear(S1, PICK));
     await stores.close();
     expect(onDisk()).toEqual({});
-    expect(sessionDirs()).toEqual([]);
-  });
-
-  it("clear() promotes a surviving session so it isn't evicted early", async () => {
-    const ss = new SessionState(undefined, 2);
-    ss.set(A_2, "theme", "1");
-    ss.set(A_2, "style", "x");
-    ss.set(B, "theme", "2"); // order: a, b
-    ss.clear(A_2, "style"); // "a" survives (still has theme) → promoted to b, a
-    ss.set(C, "theme", "3"); // evicts the now-oldest "b", not "a"
-    expect(ss.get(A_2, "theme")).toBe("1");
-    expect(ss.get(B, "theme")).toBeNull();
+    expect(fs.readdirSync(join(root, "s1"))).toEqual([]);
   });
 
   it("a failed write keeps pending and retries on the next flush", async () => {

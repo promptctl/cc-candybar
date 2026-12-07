@@ -1,6 +1,6 @@
 // [LAW:verifiable-goals] A session's state is the files in its own directory:
-// none until a store has something to write, gone when no store holds a file
-// there, and at most a bound of them, the one idle longest removed whole.
+// none until a store has something to write, and at most a bound of them,
+// the one made longest ago removed whole. Nothing else removes one.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -50,7 +50,7 @@ const read = <V>(disk: SessionDisk<V>) => {
   return result.value;
 };
 
-test("no directory is made until a store has something to write, and one holding no store's file goes", () => {
+test("no directory is made until a store has something to write, and only the bound removes one", () => {
   const { dirs } = dirsOf();
   const state = dirs.file(SESSION_STATE_FILE);
   expect(read(state).sessions.size).toBe(0);
@@ -61,12 +61,13 @@ test("no directory is made until a store has something to write, and one holding
   expect(listed()).toEqual(["s1"]);
   expect(fs.statSync(path.join(sessions, "s1")).mode & 0o777).toBe(0o700);
 
-  // Its last file removed: the directory is no session's.
+  // Its last file removed: the directory is still the session's.
   state.writeNow(new Map());
-  expect(listed()).toEqual([]);
+  expect(listed()).toEqual(["s1"]);
+  expect(fs.readdirSync(path.join(sessions, "s1"))).toEqual([]);
 });
 
-test("a directory another store still holds a file in stays when one store leaves it", () => {
+test("a store that leaves a session removes its own file and nothing else", () => {
   const { dirs } = dirsOf();
   const state = dirs.file(SESSION_STATE_FILE);
   const configs = sessionConfigFiles(dirs, () => {});
@@ -77,10 +78,11 @@ test("a directory another store still holds a file in stays when one store leave
     SESSION_FILES.config,
   ]);
   configs.write(S("s1"), null);
-  expect(listed()).toEqual([]);
+  expect(listed()).toEqual(["s1"]);
+  expect(fs.readdirSync(path.join(sessions, "s1"))).toEqual([]);
 });
 
-test("past the bound the directory idle longest is removed whole, and every store hears which", () => {
+test("past the bound the directory made longest ago is removed whole, and every store hears which", () => {
   const { dirs, clock, logged } = dirsOf(2);
   const state = dirs.file(SESSION_STATE_FILE);
   const configs = sessionConfigFiles(dirs, () => {});
@@ -101,7 +103,8 @@ test("past the bound the directory idle longest is removed whole, and every stor
   // A third session's first file, from another store.
   configs.write(S("c"), "{ globals: {} }\n");
 
-  // `a` was written longest ago: its settings go with its other state.
+  // `a` was made longest ago, though written to since `b` was made: its
+  // settings go with its other state.
   expect(listed()).toEqual(["b", "c"]);
   expect(gone).toEqual(["a"]);
   expect(logged).toEqual([
@@ -109,11 +112,12 @@ test("past the bound the directory idle longest is removed whole, and every stor
   ]);
 });
 
-test("a later boot counts the directories it finds, by their files' times", () => {
+test("a later boot counts the directories it finds, by when each was made", () => {
+  // Made in this order, and written in the other.
   for (const [name, at] of [
-    ["old", 1_000],
-    ["mid", 2_000],
-    ["new", 3_000],
+    ["first", 3_000],
+    ["second", 2_000],
+    ["third", 1_000],
   ] as const) {
     const file = path.join(sessions, name, SESSION_FILES.state);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -122,9 +126,10 @@ test("a later boot counts the directories it finds, by their files' times", () =
   }
   const { dirs } = dirsOf(2);
   const state = dirs.file(SESSION_STATE_FILE);
-  expect([...read(state).sessions.keys()]).toEqual(["old", "mid", "new"]);
+  // A store reads its sessions in the order their files were last written.
+  expect([...read(state).sessions.keys()]).toEqual(["third", "second", "first"]);
   dirs.enforce();
-  expect(listed()).toEqual(["mid", "new"]);
+  expect(listed()).toEqual(["second", "third"]);
 });
 
 test("the single file that held every session is read once, and set aside when its sessions have files of their own", () => {
@@ -174,7 +179,7 @@ test("a first write that lands only some of the single file's sessions leaves th
   const first = dirsOf();
   const state = first.dirs.file(SESSION_STATE_FILE, former, publish);
   expect(() => state.writeNow(read(state).sessions)).toThrow("ENOSPC: write");
-  expect(listed()).toEqual(["s1"]);
+  expect(fs.readdirSync(path.join(sessions, "s2"))).toEqual([]);
   // The write failed, so the single file is still there to be read.
   expect(fs.existsSync(former)).toBe(true);
   expect(first.logged).toEqual([
@@ -216,23 +221,6 @@ test("a directory left holding a file set aside as unread stays, with the bytes 
   expect(fs.readFileSync(path.join(dir, fs.readdirSync(dir)[0]!), "utf8")).toBe(
     "{ not json",
   );
-});
-
-test("a session heard is the newest at once, so the bound takes another", () => {
-  const { dirs, clock } = dirsOf(2);
-  const state = dirs.file(SESSION_STATE_FILE);
-  const held = new Map([[S("old"), pick("a")]]);
-  state.writeNow(held);
-  clock.tick();
-  held.set(S("mid"), pick("b"));
-  state.writeNow(held);
-  // A request of the oldest, which no store's order has written yet.
-  state.heard(S("old"));
-  clock.tick();
-  dirs.admit(S("new"));
-  dirs.enforce();
-  expect(fs.existsSync(path.join(sessions, "old"))).toBe(true);
-  expect(fs.existsSync(path.join(sessions, "mid"))).toBe(false);
 });
 
 test("a session's file someone linked elsewhere is written where it points, and stays a link", () => {
@@ -315,11 +303,15 @@ test("a directory the bound could not remove is still the session's, and the log
     ),
   ]);
 
-  // The next write holds the bound again, by the one now idle longest.
-  clock.tick();
+  // It is not counted against the rest: no other session goes for the room
+  // it takes, and the bound holds among them.
   dirs.enforce();
+  expect(gone).toEqual([]);
+  clock.tick();
+  held.set(S("newer"), pick("c"));
+  state.writeNow(held);
   expect(gone).toEqual(["new"]);
-  expect(listed()).toEqual(["old"]);
+  expect(listed()).toEqual(["newer", "old"]);
 });
 
 // [LAW:types-are-the-program] The root is every session's files. A listing

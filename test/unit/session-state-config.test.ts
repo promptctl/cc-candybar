@@ -149,7 +149,6 @@ test("a session with only a layer of problems still says them", () => {
 test("a profile's layers are read as it starts, and decide over the picks kept beside them", () => {
   const state = new SessionState(
     { [S1]: picksOf({ theme: "old", [MENU]: "open" }) },
-    undefined,
     {
       [S1]: `{ globals: { padding: 3 } }`,
       [S2]: `{ globals: { palette: "nord" } }`,
@@ -214,7 +213,7 @@ test("a session that continues another starts from a copy, and the two part from
   );
 });
 
-test("a session the host removed is held no longer, and its files are told so", () => {
+test("a session the host removed is held no longer, and nothing is written back of it", () => {
   const state = new SessionState();
   state.setBatch(S1, [
     { key: "theme", value: "nord" },
@@ -227,46 +226,30 @@ test("a session the host removed is held no longer, and its files are told so", 
   expect(state.get(S1, MENU)).toBeNull();
   expect(state.revision(S1)).not.toBe(before);
   expect(state.size()).toBe(0);
-  // A write of it on its way to the host is taken back by these.
-  expect(turn(state)).toEqual([
-    { kind: "put", store: "session-state", key: S1, value: null },
-    {
-      kind: "put",
-      store: "session-config",
-      key: S1,
-      value: null,
-      was: layer(`    palette: "nord",\n`),
-    },
-  ]);
+  expect(turn(state)).toEqual([]);
+  // A write it owed the host when the removal came is owed no longer.
+  state.set(S1, "theme", "dracula");
+  state.removed(S1);
+  expect(turn(state)).toEqual([]);
   // One it holds nothing of is no change.
   state.removed(S2);
   expect(turn(state)).toEqual([]);
 });
 
-test("a session the bound drops takes its config layer with it", () => {
-  const state = new SessionState({}, 1);
-  state.set(S1, "theme", "nord");
-  turn(state);
-  state.set(S2, "theme", "dracula");
-  expect(state.get(S1, "theme")).toBeNull();
-  expect(turn(state)).toEqual([
-    { kind: "put", store: "session-state", key: S2, value: null },
-    { kind: "put", store: "session-state", key: S1, value: null },
-    {
-      kind: "put",
-      store: "session-config",
-      key: S2,
-      value: layer(`    palette: "dracula",\n`),
-      was: null,
-    },
-    {
-      kind: "put",
-      store: "session-config",
-      key: S1,
-      value: null,
-      was: layer(`    palette: "nord",\n`),
-    },
-  ]);
+// [LAW:one-source-of-truth] The host decides which sessions there are. The
+// store holds every one it is told of, and none of its own drops is a write
+// that removes a session's config layer.
+test("the store drops no session for being many, so no layer is removed for one", () => {
+  const state = new SessionState();
+  const ids = Array.from({ length: 300 }, (_, n) => sessionIdOf(`many-${n}`));
+  for (const id of ids) state.set(id, "theme", "nord");
+  expect(state.size()).toBe(300);
+  expect(state.get(ids[0]!, "theme")).toBe("nord");
+  expect(
+    turn(state).filter(
+      (write) => write.store === "session-config" && write.value === null,
+    ),
+  ).toEqual([]);
 });
 
 test("the last setting cleared leaves no session, and its readers are told", () => {

@@ -100,10 +100,8 @@ type CommandByKind = {
 type ReplyByKind = { [K in CommandKind]: ReplyTo<K> };
 
 // [LAW:one-type-per-behavior] Each store the profile holds, as a turn reaches
-// it: a request moves its session to the newest end, and the turn's writes
-// are what moved since the last drain.
+// it: the turn's writes are what moved since the last drain.
 interface HeldStore {
-  heard(session: SessionId): void;
   drain(): readonly StoreWrite[];
 }
 type Stores = Readonly<Record<StoreWrite["store"], HeldStore>>;
@@ -268,9 +266,6 @@ export function mainRenderer(
             ["continues", event.continues],
             ["continued", parts.stored.continued(event.continues, session)],
           );
-        // [LAW:one-source-of-truth] Recency is the session's last request or
-        // write, so the bound drops the one idle longest.
-        for (const store of Object.values(stores)) store.heard(session);
         // [LAW:one-source-of-truth] A view cannot observe a new context
         // while it is still bound to the previous origin's config.
         runInAction(() => {
@@ -712,11 +707,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
   const time = new TurnTime();
   const now = () => time.at;
   const log = turnLog.add;
-  const store = new SessionState(
-    inputs.stored.sessions,
-    undefined,
-    inputs.stored.configs,
-  );
+  const store = new SessionState(inputs.stored.sessions, inputs.stored.configs);
   const edits = new EditTransactions(store, log);
   // [LAW:one-source-of-truth] Every reader takes the session as its open
   // edit shows it.
@@ -881,7 +872,7 @@ function build(inputs: RendererBoot, turnLog: TurnLog): Renderer {
     {
       "session-state": store,
       // Its writes are made by the picks' drain, so it is drained after it.
-      "session-config": { heard: () => {}, drain: () => store.drainConfigs() },
+      "session-config": { drain: () => store.drainConfigs() },
       "settings-history": settingsHistory,
     },
   );

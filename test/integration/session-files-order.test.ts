@@ -1,6 +1,8 @@
-// [LAW:behavior-not-structure] Each bounded per-session store, saved through
-// its own file and read back by a fresh store, evicts the session written
-// longest ago: the session book, the session state and the settings history.
+// [LAW:behavior-not-structure] Each per-session store, saved through its own
+// file and read back by a fresh store, keeps what the root of session
+// directories keeps: past the root's bound the session made longest ago goes,
+// from the session book and the session state alike. The settings history
+// bounds its own steps, by the session changed longest ago.
 // Ids that look numeric keep their place among UUIDs; an array index, which a
 // record would list first, never enters (test/unit/session-id.test.ts), and a
 // session directory named by one is dropped by name.
@@ -69,8 +71,8 @@ afterEach(() => {
 });
 
 // One store's file across the session directories, as a daemon reads it.
-const diskOf = <V>(kind: SessionFileKind<V>) =>
-  new SessionDirs(dir, systemTimekeeper, log).file(kind);
+const diskOf = <V>(kind: SessionFileKind<V>, bound?: number) =>
+  new SessionDirs(dir, systemTimekeeper, log, bound).file(kind);
 // Where the bar says a store's files are.
 const filesOf = (kind: { readonly file: string }): string =>
   path.join(dir, "*", kind.file);
@@ -110,7 +112,6 @@ const droppedKey = (
 const heldOver = (storage: Partial<ProfileStorage>) => {
   const stores = new HeldStores(
     { ...ephemeralProfile(), ...storage },
-    systemTimekeeper,
     () => {},
     NOT_HEARD,
   );
@@ -152,7 +153,6 @@ describe("the session book's file", () => {
         0,
         log,
       ),
-      systemTimekeeper,
       () => {},
     );
     return { book, loads: [book.load()] };
@@ -160,8 +160,8 @@ describe("the session book's file", () => {
   const known = (book: SessionBook, id: SessionId): boolean =>
     book.contextOf(id, null) !== null;
 
-  test("read back full, the book drops the session heard longest ago", async () => {
-    // The book holds 256 sessions.
+  test("read back full, the root drops the session made longest ago, and the book forgets it", async () => {
+    // The root holds 256 sessions.
     const ids = idsOf(256);
     const { book: first } = bookOver();
     for (const id of ids) first.heard(request(id), TEST_ENVIRONMENT);
@@ -169,9 +169,10 @@ describe("the session book's file", () => {
 
     const { book: second } = bookOver();
     second.heard(request(NEWEST), TEST_ENVIRONMENT);
+    // The bound is held as the write lands.
+    await second.close();
     expect(known(second, ids[0]!)).toBe(false);
     for (const id of ids.slice(1)) expect(known(second, id)).toBe(true);
-    await second.close();
   });
 
   test("a key that is an array index is dropped by name", async () => {
@@ -192,19 +193,19 @@ describe("the session book's file", () => {
 
 describe("the session state's file", () => {
   const PICK = "t";
-  // A daemon over the file whose renderer holds `maxSessions`, each write
+  // A daemon over the file whose root holds `bound` sessions, each write
   // taken as a turn's are.
-  const daemonOver = (maxSessions: number) => {
+  const daemonOver = (bound: number) => {
     const { stores, loads } = heldOver({
       session: new SessionFile(
         SESSION_STATE_FILE.name,
-        diskOf(SESSION_STATE_FILE),
+        diskOf(SESSION_STATE_FILE, bound),
         systemTimekeeper,
         0,
         log,
       ),
     });
-    const state = new SessionState(stores.current().sessions, maxSessions);
+    const state = new SessionState(stores.current().sessions);
     // A pick that is no setting's, so the picks' file is what keeps it.
     const write = (id: SessionId, pick: string): void => {
       state.set(id, PICK, pick);
@@ -213,7 +214,7 @@ describe("the session state's file", () => {
     return { state, write, stores, loads };
   };
 
-  test("read back full, the state drops the session written longest ago", async () => {
+  test("read back full, the root drops the session made longest ago", async () => {
     const ids = idsOf(6);
     const first = daemonOver(6);
     ids.forEach((id, i) => first.write(id, `t${i}`));
@@ -221,11 +222,14 @@ describe("the session state's file", () => {
 
     const second = daemonOver(6);
     second.write(NEWEST, "new");
-    expect(second.state.get(ids[0]!, PICK)).toBeNull();
+    await second.stores.close();
+    const third = daemonOver(6);
+    expect(third.state.get(ids[0]!, PICK)).toBeNull();
     ids
       .slice(1)
-      .forEach((id, i) => expect(second.state.get(id, PICK)).toBe(`t${i + 1}`));
-    await second.stores.close();
+      .forEach((id, i) => expect(third.state.get(id, PICK)).toBe(`t${i + 1}`));
+    expect(third.state.get(NEWEST, PICK)).toBe("new");
+    await third.stores.close();
   });
 
   test("a key that is an array index is dropped by name", () => {

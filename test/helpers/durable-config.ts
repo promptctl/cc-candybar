@@ -43,7 +43,6 @@ import { sessionFileAtOnce } from "../../src/daemon/session-state-file";
 import { SessionDirs } from "../../src/daemon/session-dirs";
 import { NOT_HEARD } from "./held-storage";
 import { recordRender } from "./click";
-import { heldClock } from "./held-clock";
 
 export interface DurableConfig {
   /** The machine the fixture's files are under: its XDG pair names them. */
@@ -114,8 +113,6 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
           () => {},
         ),
       },
-      // An order alone waits for a period no case here reaches.
-      heldClock(new Date()),
       () => {},
       NOT_HEARD,
     );

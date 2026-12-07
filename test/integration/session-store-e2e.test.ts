@@ -240,7 +240,7 @@ test("a session that only draws keeps no settings and no state", async () => {
   expect(kept.filter((file) => file !== SESSION_FILES.context)).toEqual([]);
 });
 
-test("past the bound the session idle longest is removed whole, from the disk and from the bar that held it", async () => {
+test("past the bound the session made longest ago is removed whole, from the disk and from the bar that held it", async () => {
   await daemon!.stop();
   daemon = startBounded(2);
   const plain = await bar("first");
@@ -253,22 +253,22 @@ test("past the bound the session idle longest is removed whole, from the disk an
       `the config layer of ${sid}`,
     );
   }
-  // A request of the first moves nothing in its files, and still makes it
-  // the newest: the third session's directory takes the second's place.
+  // A request of the first changes nothing of when it was made: the third
+  // session's directory takes its place.
   await bar("first");
   await bar("third");
   await eventually(
-    () => !fs.existsSync(layerOf("second")),
-    "the second session's settings gone with its directory",
+    () => !fs.existsSync(layerOf("first")),
+    "the first session's settings gone with its directory",
   );
-  expect(fs.existsSync(layerOf("first"))).toBe(true);
+  expect(fs.existsSync(layerOf("second"))).toBe(true);
   // The renderer held its settings too: its bar draws what a restart would.
   expect(
     await barUntil(
-      "second",
+      "first",
       (text) => text === plain,
       "the bar with no setting",
     ),
   ).toBe(plain);
-  expect(fs.existsSync(layerOf("second"))).toBe(false);
+  expect(fs.existsSync(layerOf("first"))).toBe(false);
 });

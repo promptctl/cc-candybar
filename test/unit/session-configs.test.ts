@@ -24,7 +24,7 @@ function rig(files: Record<string, string> = {}) {
   const fault: { read?: Error; write?: Error } = {};
   const writes: Array<[SessionId, string | null]> = [];
   const storage: SessionConfigStorage = {
-    file: "/state/sessions/*/config.json5",
+    fileOf: (session) => `/state/sessions/${session}/config.json5`,
     watchOf: (session) => ({
       key: session,
       targets: { dirs: [], polled: [] },
@@ -196,7 +196,9 @@ test("a file written while nothing watched is handed in as the session is first 
   expect(r.handed).toEqual([[S2, NORD]]);
 });
 
-test("a file that cannot be read or written stands on the bar until the disk answers", () => {
+// [LAW:no-silent-failure] A session's file that refused stands by its own
+// name until that file answers.
+test("a file that cannot be read stands on the bar, by its own name, until it reads", () => {
   const r = rig({ s1: NORD });
   r.configs.follow(S1);
   const refused = new Error("EACCES: permission denied");
@@ -205,37 +207,53 @@ test("a file that cannot be read or written stands on the bar until the disk ans
   expect(r.told).toEqual([
     {
       store: "Session config",
-      file: "/state/sessions/*/config.json5",
+      file: "/state/sessions/s1/config.json5",
       behind: refused,
     },
   ]);
   expect(r.handed).toEqual([]);
   delete r.fault.read;
+  r.poll();
+  expect(r.told.at(-1)).toEqual({
+    store: "Session config",
+    file: "/state/sessions/s1/config.json5",
+    behind: null,
+  });
+});
+
+// [LAW:one-source-of-truth] The renderer drew its text before the host landed
+// it. A write the file refused is answered with the text held here, so the
+// bar shows what the file holds and never a setting no file does.
+test("a write the file refuses hands the renderer back what the file holds, and stands until that file answers", () => {
+  const r = rig({ s1: NORD, s2: NORD });
+  const put = (key: SessionId, value: string, was: string) =>
+    r.configs.put({ kind: "put", store: "session-config", key, value, was });
   const full = new Error("ENOSPC: no space left");
   r.fault.write = full;
-  r.configs.put({
-    kind: "put",
-    store: "session-config",
-    key: S1,
-    value: NORD_PADDED,
-    was: NORD,
-  });
-  expect(r.told.at(-1)).toMatchObject({ behind: full });
-  // What the renderer wrote is not held as the file's: it reads as the file does.
-  expect(r.configs.current()).toEqual({ [S1]: NORD });
+  put(S1, NORD_PADDED, NORD);
+  expect(r.handed).toEqual([[S1, NORD]]);
+  expect(r.configs.current()).toMatchObject({ [S1]: NORD });
+  expect(r.told).toEqual([
+    {
+      store: "Session config",
+      file: "/state/sessions/s1/config.json5",
+      behind: full,
+    },
+  ]);
+  // Another session's write landing says nothing of this one's file.
   delete r.fault.write;
-  r.configs.put({
-    kind: "put",
-    store: "session-config",
-    key: S1,
-    value: NORD_PADDED,
-    was: NORD,
+  put(S2, NORD_PADDED, NORD);
+  expect(r.told).toHaveLength(1);
+  // The renderer, handed back the file's text, writes from it: this lands.
+  put(S1, NORD_PADDED, NORD);
+  expect(r.told.at(-1)).toMatchObject({
+    file: "/state/sessions/s1/config.json5",
+    behind: null,
   });
-  expect(r.told.at(-1)).toMatchObject({ behind: null });
   expect(r.disk.get(S1)).toBe(NORD_PADDED);
 });
 
-test("after the close a write is held for the next boot, reaches no file, and nothing is polled", () => {
+test("after the close a write reaches no file, and nothing is polled", () => {
   const r = rig({ s1: NORD });
   r.configs.follow(S1);
   r.configs.close();

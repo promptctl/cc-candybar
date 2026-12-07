@@ -14,7 +14,6 @@ import type {
   StoredState,
   StoreWrite,
 } from "../renderer-interface/stored-state.js";
-import type { Timekeeper } from "../time.js";
 import { HeldFile, type HeldChange } from "./held-file.js";
 import type { StoreReport, StoreStanding } from "./foundations/stored-file.js";
 import type { SessionId } from "./foundations/session-id.js";
@@ -31,8 +30,6 @@ export interface ProfileStorage {
   // Hears each session the storage's bound removed whole, so the renderer
   // that holds it is told.
   readonly removed: (listener: (session: SessionId) => void) => void;
-  // The session is in use now, so the storage's bound does not take it.
-  readonly heard: (session: SessionId) => void;
   readonly session: SessionFileStorage<SessionPicks>;
   // Each session's config layer: the settings it picks.
   readonly config: SessionConfigStorage;
@@ -69,7 +66,6 @@ const NOT_CONNECTED: RendererInputs = {
 // write of one is answered with the layer as it stands.
 export const ephemeralProfile = (): ProfileStorage => ({
   removed: () => {},
-  heard: () => {},
   session: ephemeralSessionFile(),
   config: ephemeralSessionConfigs(),
   history: ephemeralSessionFile(),
@@ -77,8 +73,8 @@ export const ephemeralProfile = (): ProfileStorage => ({
 
 export class HeldStores {
   // [LAW:one-source-of-truth] Each store's order is its renderer's: the
-  // renderer's writes and hearings move these. A session leaves one when its
-  // renderer drops it, or when the storage's bound removes its directory.
+  // renderer's writes move these. A session leaves one when its renderer
+  // drops it, or when the storage's bound removes its directory.
   private readonly sessions: HeldFile<SessionPicks>;
   private readonly history: HeldFile<SessionHistory>;
   private readonly configs: SessionConfigs;
@@ -91,7 +87,6 @@ export class HeldStores {
 
   constructor(
     private readonly storage: ProfileStorage,
-    clock: Pick<Timekeeper, "after">,
     told: (standing: StoreStanding) => void,
     private readonly hearing: ConfigHearing,
   ) {
@@ -107,13 +102,8 @@ export class HeldStores {
       const heard = (): void => void this.leaving.delete(session);
       void this.inputs.removed(session).then(heard, heard);
     });
-    this.sessions = new HeldFile("Session picks", storage.session, clock, told);
-    this.history = new HeldFile(
-      "Settings history",
-      storage.history,
-      clock,
-      told,
-    );
+    this.sessions = new HeldFile("Session picks", storage.session, told);
+    this.history = new HeldFile("Settings history", storage.history, told);
   }
 
   // The renderer built over these stores, from when it can be told.
@@ -171,10 +161,6 @@ export class HeldStores {
         "info",
         `a write of session ${JSON.stringify(session)} was not taken: its directory was removed before its renderer heard`,
       );
-    // [LAW:no-ambient-temporal-coupling] Every session the turn wrote is in
-    // use now, before any of its writes can cross the bound, so the bound
-    // takes none of them for another's.
-    for (const { key } of taken) this.storage.heard(key);
     for (const write of taken)
       switch (write.store) {
         case "session-config":

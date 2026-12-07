@@ -28,7 +28,8 @@ import {
 
 // [LAW:carrying-cost] The most session directories a root holds. A session's
 // files are small and nobody returns to one after this many others, so the
-// count is the whole of the cleanup: past it the directory idle longest goes.
+// count is the whole of the cleanup: past it the directory made longest ago
+// goes.
 export const MAX_SESSION_DIRS = 256;
 
 const codeOf = (e: unknown): string | undefined =>
@@ -38,7 +39,6 @@ const isAbsent = (e: unknown): boolean => codeOf(e) === "ENOENT";
 // What one write of a store's sessions did, for its log line.
 export interface Wrote {
   readonly written: number;
-  readonly touched: number;
   readonly removed: number;
   readonly bytes: number;
 }
@@ -53,8 +53,6 @@ export interface SessionDisk<V> {
   setAside(file: string): FileRetirement;
   // Hears each session whose directory the bound removed.
   evicted(listener: (session: SessionId) => void): void;
-  // The session had a request, so its directory is not idle.
-  heard(session: SessionId): void;
   // Rejects, or throws, with the first error once every session was tried;
   // what did land is not written again.
   write(snapshot: ReadonlyMap<SessionId, unknown>): Promise<Wrote>;
@@ -68,29 +66,20 @@ type Step =
       readonly kind: "write";
       readonly session: SessionId;
       readonly body: string;
-      readonly stamp: number;
-    }
-  | {
-      readonly kind: "touch";
-      readonly session: SessionId;
-      readonly stamp: number;
     };
 
-// What a store's file is known to hold for a session, and its modified time.
-interface Known {
-  readonly body: string;
-  readonly stamp: number;
-}
-
-// [LAW:single-enforcer] One root of session directories: which exist, how
-// long each has been idle, and the bound on how many there are.
+// [LAW:single-enforcer] One root of session directories: which exist, when
+// each was made, and the bound on how many there are.
 export class SessionDirs {
-  // [LAW:one-source-of-truth] When each directory was last written to or its
-  // session last heard: the one recency the bound reads. The files' modified
-  // times are its record on disk, read once at the load and brought up to it
-  // by each store's writes, within that store's order period.
-  private readonly stamps = new Map<SessionId, number>();
+  // [LAW:one-source-of-truth] When each directory was made: its own birth
+  // time for one found at a load, the clock's for one made since. It never
+  // moves, so nothing has to keep it up to date.
+  private readonly made = new Map<SessionId, number>();
+  // The latest time any was made, so those made in one tick of the clock
+  // keep the order they were made in.
   private last = 0;
+  // What the bound could not remove, and has said so.
+  private readonly stuck = new Set<SessionId>();
   private readonly listeners: Array<(session: SessionId) => void> = [];
 
   constructor(
@@ -108,38 +97,19 @@ export class SessionDirs {
     return path.join(this.root, session, name);
   }
 
-  // A modified time later than every one given before, so the files' times
-  // order their sessions whatever the wall clock does.
-  stamp(): number {
-    this.last = Math.max(Math.floor(this.clock.now()), this.last + 1);
-    return this.last;
-  }
-
-  // A directory, and a modified time of something in it.
-  noted(session: SessionId, stamp: number): void {
-    if ((this.stamps.get(session) ?? -1) < stamp)
-      this.stamps.set(session, stamp);
-    this.last = Math.max(this.last, stamp);
-  }
-
-  // [LAW:no-ambient-temporal-coupling] A request of the session: its
-  // directory is the newest now, not when a store's order next reaches its
-  // file, so the bound never takes a session someone is looking at.
-  heard(session: SessionId): void {
-    if (this.stamps.has(session)) this.stamps.set(session, this.stamp());
-  }
-
   // [LAW:single-enforcer] The one way a session's directory comes to be:
   // every write into one passes here first, so a directory on the disk is
   // one the bound counts, whatever removed it a moment before.
-  admit(session: SessionId, stamp: number = this.stamp()): void {
+  admit(session: SessionId): void {
     fs.mkdirSync(this.dirOf(session), { recursive: true, mode: 0o700 });
-    this.noted(session, stamp);
+    if (this.made.has(session)) return;
+    this.last = Math.max(this.clock.now(), this.last + 0.001);
+    this.made.set(session, this.last);
   }
 
   // Whether the bound counts a directory for the session.
   holds(session: SessionId): boolean {
-    return this.stamps.has(session);
+    return this.made.has(session);
   }
 
   evicted(listener: (session: SessionId) => void): void {
@@ -170,8 +140,10 @@ export class SessionDirs {
     for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
       if (!entry.isDirectory()) continue;
       const id = parseSessionId(entry.name);
-      if (id.ok) sessions.push(id.id);
-      else
+      if (id.ok) {
+        sessions.push(id.id);
+        this.found(id.id);
+      } else
         dropped.push({
           session: entry.name,
           part: null,
@@ -181,35 +153,48 @@ export class SessionDirs {
     return { sessions, dropped };
   }
 
-  // [LAW:single-enforcer] The bound: while the root holds more directories
-  // than it may, the one idle longest goes whole, and every store hears it.
+  // A directory the listing found: counted from when it was made. One whose
+  // time cannot be read is counted as made now, so it is the last to go.
+  private found(session: SessionId): void {
+    if (this.made.has(session)) return;
+    let at: number;
+    try {
+      at = fs.statSync(this.dirOf(session)).birthtimeMs;
+    } catch {
+      at = this.clock.now();
+    }
+    this.made.set(session, at);
+    this.last = Math.max(this.last, at);
+  }
+
+  // [LAW:single-enforcer] The bound, and the one way a session's directory
+  // goes: while the root holds more directories than it may, the one made
+  // longest ago goes whole, and every store hears it. A store that removes
+  // its own file leaves the directory, which is the session's until this
+  // takes it: a second remover could not be told from this one by a write
+  // that found its directory gone.
   // [LAW:no-ambient-temporal-coupling] Synchronous, so no write of another
   // store begins between the choice and the removal.
   enforce(): void {
-    while (this.stamps.size > this.bound) {
-      let oldest: SessionId | undefined;
-      let least = Infinity;
-      for (const [session, stamp] of this.stamps)
-        if (stamp < least) {
-          oldest = session;
-          least = stamp;
-        }
+    // One that would not go is not counted against the rest: no other
+    // session is removed for the room it still takes.
+    while (this.made.size - this.stuck.size > this.bound) {
+      const oldest = this.oldest();
       if (oldest === undefined) return;
       try {
         fs.rmSync(this.dirOf(oldest), { recursive: true, force: true });
       } catch (e) {
         // [LAW:no-silent-failure] A directory that would not go is still
         // the session's, held and counted as it was: nobody is told it went.
-        // It is tried last from here, so the next write tries another, and
-        // the root stays over its bound for as long as this one is stuck.
-        this.stamps.set(oldest, this.stamp());
+        // It is not tried again, and the root stays over its bound by it.
+        this.stuck.add(oldest);
         this.logger(
           "warn",
           `session directory could not be removed, so ${this.root} holds more than its bound of ${this.bound}: ${this.dirOf(oldest)}: ${asError(e).message}`,
         );
-        return;
+        continue;
       }
-      this.stamps.delete(oldest);
+      this.made.delete(oldest);
       this.logger(
         "info",
         `session directory removed past the bound of ${this.bound}: ${this.dirOf(oldest)}`,
@@ -218,27 +203,19 @@ export class SessionDirs {
     }
   }
 
-  // A store removed its file from a session's directory. A directory left
-  // empty is no session's and goes. One that still holds anything stays, and
-  // is counted until the bound takes it: another store's file, a file set
-  // aside as unread, a write another store has staged.
-  vacated(session: SessionId): void {
-    const dir = this.dirOf(session);
-    try {
-      fs.rmdirSync(dir);
-    } catch (e) {
-      const code = codeOf(e);
-      if (code === "ENOTEMPTY" || code === "EEXIST") return;
-      if (code !== "ENOENT") {
-        // [LAW:no-silent-failure] Still there, so still counted.
-        this.logger(
-          "warn",
-          `session directory could not be removed: ${dir}: ${asError(e).message}`,
-        );
-        return;
+  // The directory made longest ago that the bound can still try, by name
+  // among those made together.
+  private oldest(): SessionId | undefined {
+    let oldest: SessionId | undefined;
+    let least = Infinity;
+    for (const [session, at] of this.made) {
+      if (this.stuck.has(session)) continue;
+      if (at < least || (at === least && session < oldest!)) {
+        oldest = session;
+        least = at;
       }
     }
-    this.stamps.delete(session);
+    return oldest;
   }
 
   // [LAW:one-type-per-behavior] One store's file in every session directory.
@@ -275,22 +252,20 @@ const PUBLISH: Publish = {
 interface Disk<R> {
   readonly rm: (file: string) => R;
   readonly publish: (file: string, body: string) => R;
-  readonly utimes: (file: string, stamp: number) => R;
 }
 const behind = (publish: Publish): Disk<Promise<unknown>> => ({
   rm: (file) => fs.promises.rm(file, { force: true }),
   publish: publish.behind,
-  utimes: (file, stamp) => fs.promises.utimes(file, stamp / 1000, stamp / 1000),
 });
 const atOnce = (publish: Publish): Disk<void> => ({
   rm: (file) => fs.rmSync(file, { force: true }),
   publish: publish.now,
-  utimes: (file, stamp) => fs.utimesSync(file, stamp / 1000, stamp / 1000),
 });
 
 class DirFile<V> implements SessionDisk<V> {
   readonly file: string;
-  private readonly known = new Map<SessionId, Known>();
+  // What this store's file is known to hold for each session.
+  private readonly known = new Map<SessionId, string>();
   // [LAW:locality-or-seam] Each session's file that did not read, set aside
   // before the next write. The debt is its session's alone: one that will
   // not move refuses that session's write and holds up no other's.
@@ -316,10 +291,6 @@ class DirFile<V> implements SessionDisk<V> {
     this.listeners.push(listener);
   }
 
-  heard(session: SessionId): void {
-    this.dirs.heard(session);
-  }
-
   // [LAW:types-are-the-program] A root that could not be listed is every
   // session's files, not a file of this store that did not read: it is left
   // where it is, and the store saves nothing over what it could not see.
@@ -332,7 +303,7 @@ class DirFile<V> implements SessionDisk<V> {
   // [LAW:single-enforcer] The read of every session's file of this store:
   // each directory name crosses the session-id checkpoint and each value the
   // store's parse, and one either refuses is named and dropped alone. The
-  // sessions come oldest first, by their files' modified times.
+  // sessions come in the order their files were last written, oldest first.
   observe(): StateObservation<Loaded<V>> {
     const { root } = this.dirs;
     const listed = this.dirs.list();
@@ -343,7 +314,12 @@ class DirFile<V> implements SessionDisk<V> {
         source: root,
       };
     const dropped: Dropped[] = [...listed.dropped];
-    const read: Array<{ id: SessionId; value: V; known: Known }> = [];
+    const read: Array<{
+      id: SessionId;
+      value: V;
+      body: string;
+      at: number;
+    }> = [];
     this.known.clear();
     this.unread.clear();
     this.carried = null;
@@ -354,18 +330,14 @@ class DirFile<V> implements SessionDisk<V> {
         this.unread.set(id, file);
       };
       let text: string | null;
-      let stamp: number;
+      let at: number;
       try {
         text = readTextIfPresent(file);
-        stamp = text === null ? 0 : Math.round(fs.statSync(file).mtimeMs);
+        at = text === null ? 0 : fs.statSync(file).mtimeMs;
       } catch (e) {
-        // Nothing says how idle a file nobody could read is, so its
-        // directory is kept as the newest.
-        this.dirs.noted(id, this.dirs.stamp());
         refuse(`${this.kind.file} could not be read: ${asError(e).message}`);
         continue;
       }
-      this.dirs.noted(id, stamp);
       if (text === null) continue;
       let doc: unknown;
       try {
@@ -381,12 +353,10 @@ class DirFile<V> implements SessionDisk<V> {
       }
       for (const part of entry.value.dropped)
         dropped.push({ session: id, ...part });
-      read.push({ id, value: entry.value.value, known: { body: text, stamp } });
+      read.push({ id, value: entry.value.value, body: text, at });
     }
-    read.sort(
-      (a, b) => a.known.stamp - b.known.stamp || (a.id < b.id ? -1 : 1),
-    );
-    for (const { id, known } of read) this.known.set(id, known);
+    read.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+    for (const { id, body } of read) this.known.set(id, body);
     const sessions = new Map(read.map(({ id, value }) => [id, value]));
     const former = this.former();
     if (former === null)
@@ -443,54 +413,29 @@ class DirFile<V> implements SessionDisk<V> {
   }
 
   // [LAW:dataflow-not-control-flow] What brings the files to the sessions as
-  // they stand: a file for each session whose value moved, a later modified
-  // time for each whose place did, and none for a session no longer held.
-  // The snapshot's order is recency, so each file's time must exceed the one
-  // before it.
+  // they stand: a file for each session whose value moved, and none for a
+  // session no longer held.
   private steps(snapshot: ReadonlyMap<SessionId, unknown>): Step[] {
     const steps: Step[] = [];
     for (const session of this.known.keys())
       if (!snapshot.has(session)) steps.push({ kind: "remove", session });
-    let floor = -1;
     for (const [session, value] of snapshot) {
       const body = JSON.stringify(this.kind.record(value as V));
-      const known = this.known.get(session);
-      let stamp = known?.stamp ?? -1;
-      if (known?.body !== body) {
-        stamp = this.dirs.stamp();
-        steps.push({ kind: "write", session, body, stamp });
-      } else if (stamp <= floor) {
-        stamp = this.dirs.stamp();
-        steps.push({ kind: "touch", session, stamp });
-      }
-      // [LAW:no-ambient-temporal-coupling] Noted before the write begins, so
-      // the bound never takes a directory a write is on its way to.
-      this.dirs.noted(session, stamp);
-      floor = stamp;
+      if (this.known.get(session) !== body)
+        steps.push({ kind: "write", session, body });
     }
     return steps;
   }
 
   private done(step: Step, wrote: Mutable<Wrote>): void {
-    switch (step.kind) {
-      case "remove":
-        this.known.delete(step.session);
-        this.dirs.vacated(step.session);
-        wrote.removed++;
-        return;
-      case "write":
-        this.known.set(step.session, { body: step.body, stamp: step.stamp });
-        wrote.written++;
-        wrote.bytes += Buffer.byteLength(step.body);
-        return;
-      case "touch": {
-        const known = this.known.get(step.session);
-        if (known !== undefined)
-          this.known.set(step.session, { ...known, stamp: step.stamp });
-        wrote.touched++;
-        return;
-      }
+    if (step.kind === "remove") {
+      this.known.delete(step.session);
+      wrote.removed++;
+      return;
     }
+    this.known.set(step.session, step.body);
+    wrote.written++;
+    wrote.bytes += Buffer.byteLength(step.body);
   }
 
   // [LAW:no-silent-failure] A former single file that did not read, beside
@@ -512,14 +457,6 @@ class DirFile<V> implements SessionDisk<V> {
       "warn",
       `${this.kind.name}: ${file} did not read (${why}), so the sessions it holds with no file of their own in ${this.dirs.root} are not carried; ${kept}`,
     );
-  }
-
-  // A touch of a file that is gone: what was known of it is forgotten, so
-  // the next write makes it again.
-  private missing(step: Step, e: unknown): boolean {
-    if (step.kind !== "touch" || !isAbsent(e)) return false;
-    this.known.delete(step.session);
-    return true;
   }
 
   // [LAW:single-enforcer] Before anything is written: each file that did not
@@ -572,7 +509,7 @@ class DirFile<V> implements SessionDisk<V> {
     snapshot: ReadonlyMap<SessionId, unknown>,
     disk: Disk<R>,
   ): Generator<R, Wrote, void> {
-    const wrote = { written: 0, touched: 0, removed: 0, bytes: 0 };
+    const wrote = { written: 0, removed: 0, bytes: 0 };
     let first = this.aside();
     for (const step of this.steps(snapshot)) {
       // Still owed: nothing of this store is written beside the unread file.
@@ -581,20 +518,15 @@ class DirFile<V> implements SessionDisk<V> {
       try {
         if (step.kind === "remove") yield disk.rm(file);
         else {
-          if (step.kind === "write") {
-            this.dirs.admit(step.session, step.stamp);
-            yield disk.publish(file, step.body);
-          }
-          yield disk.utimes(file, step.stamp);
+          this.dirs.admit(step.session);
+          yield disk.publish(file, step.body);
         }
         this.done(step, wrote);
       } catch (e) {
         // A directory the bound removed while this step waited on the disk
         // is gone on purpose: what was on its way to it went with it.
         const removed = isAbsent(e) && !this.dirs.holds(step.session);
-        if (!removed && !this.missing(step, e)) first ??= asError(e);
-        // A directory made for a file that did not land holds nothing.
-        if (step.kind === "write") this.dirs.vacated(step.session);
+        if (!removed) first ??= asError(e);
       }
     }
     this.after(first !== null);

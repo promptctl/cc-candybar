@@ -25,7 +25,7 @@ import type {
   StoredState,
   StoreWrite,
 } from "../renderer-interface/stored-state";
-import { putNewest, toNewest } from "../utils/recency";
+import { putNewest } from "../utils/recency";
 import { StoredMoves } from "./stored-moves";
 import {
   withoutRetiredKeys,
@@ -119,11 +119,6 @@ const pickOf = (session: Session | undefined, key: string): string | null =>
     ? picksOf(session?.config ?? NO_SESSION_CONFIG).get(key)
     : session?.values.get(key)) ?? null;
 
-// Generous headroom over realistic concurrent-session counts; matches the
-// render cache's LRU bound. Only a session no click has written to for longest
-// is ever evicted — eviction *is* "drop dead sessions".
-const DEFAULT_MAX_SESSIONS = 256;
-
 // [LAW:types-are-the-program] What became of naming the session a new one
 // continues: its state copied, or why nothing was.
 export type Continued =
@@ -161,11 +156,13 @@ interface Rewritten {
 }
 
 export class SessionState implements SessionStateReader, SessionStateRW {
-  // [LAW:types-are-the-program] Insertion order is recency order, the order
-  // each session was last written or heard by a request: the store cannot
-  // hold more than maxSessions, so the bound is structural, not dependent on
-  // an external prune caller, and drops the session idle longest. A read
-  // moves nothing, so the host's copy, told of every move, keeps the order.
+  // [LAW:one-source-of-truth] The host decides which sessions there are:
+  // one is held here from its first change until it holds nothing, or until
+  // the host says it removed it. Nothing here drops a session for being
+  // many, since that would be a second answer to whether a session exists,
+  // and would take its settings' file with it.
+  // Insertion order is the order each session was last written in, which
+  // the host's copy keeps.
   private readonly sessions: Map<SessionId, Session>;
   private readonly moved = new StoredMoves();
   // [LAW:one-source-of-truth] The config layers rewritten since the host was
@@ -183,7 +180,6 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   // in, and `configs` each session's config layer.
   constructor(
     loaded: StoredState["sessions"] = {},
-    private readonly maxSessions: number = DEFAULT_MAX_SESSIONS,
     configs: StoredState["configs"] = {},
   ) {
     const texts = configs as Readonly<Record<string, string>>;
@@ -220,9 +216,6 @@ export class SessionState implements SessionStateReader, SessionStateRW {
         return [id, session];
       }),
     );
-    // A profile over the bound loses its oldest at once, and the host hears
-    // it with the first turn's writes.
-    this.evictOldest();
   }
 
   get(sessionId: SessionId, key: string): string | null {
@@ -278,7 +271,7 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   // [LAW:no-silent-failure] Atomic commit of N pairs: every write lands
   // BEFORE the single reportChanged() that marks the transaction complete, so
   // no observer sees half of it. A batch that writes only values already held
-  // changes nothing, and moves no session in the recency order. A setting
+  // changes nothing, and moves no session's place. A setting
   // its layer has no place for throws before anything is written: the click
   // that made it says why, and nothing holds a setting no file does.
   setBatch(
@@ -297,7 +290,6 @@ export class SessionState implements SessionStateReader, SessionStateRW {
         if (!isSetting(key)) session.values.set(key, value);
       this.layered(sessionId, session, layer);
       this.settled(sessionId, session);
-      this.evictOldest();
       this.atom.reportChanged();
     });
   }
@@ -319,13 +311,6 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     });
   }
 
-  // A request from the session: it moves to the newest end, so the bound
-  // drops the session idle longest. What it holds is unchanged, so no reader
-  // is told, and the host hears only its place.
-  heard(sessionId: SessionId): void {
-    if (toNewest(this.sessions, sessionId)) this.moved.heard(sessionId);
-  }
-
   // [LAW:single-enforcer] The host's word on a session's config layer: its
   // file as it now stands, read where the settings are (a hand edit, another
   // program's write, or the host's own merge of a write of ours). Its
@@ -337,7 +322,6 @@ export class SessionState implements SessionStateReader, SessionStateRW {
       const session = held ?? fresh();
       session.config = readSessionConfig(text);
       this.settled(sessionId, session);
-      this.evictOldest();
       this.atom.reportChanged();
     });
   }
@@ -363,11 +347,15 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   }
 
   // [LAW:one-source-of-truth] The host removed everything it kept of the
-  // session, so nothing is held of it here either.
+  // session, so nothing is held of it here either, and nothing is written
+  // back of it: a write owed for it would be a write to what is gone.
   removed(sessionId: SessionId): void {
+    this.moved.forget(sessionId);
+    this.rewritten.delete(sessionId);
     if (!this.sessions.has(sessionId)) return;
     runInAction(() => {
-      this.dropped(sessionId);
+      this.head++;
+      this.sessions.delete(sessionId);
       this.atom.reportChanged();
     });
   }
@@ -388,15 +376,12 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   // moved. A session's settings are its config layer's, told beside these.
   drain(): StoreWrite[] {
     return this.moved.drain(
-      (key, moved): StoreWrite =>
-        moved === "heard"
-          ? { kind: "heard", store: "session-state", key }
-          : {
-              kind: "put",
-              store: "session-state",
-              key,
-              value: this.valuesOf(key),
-            },
+      (key): StoreWrite => ({
+        kind: "put",
+        store: "session-state",
+        key,
+        value: this.valuesOf(key),
+      }),
     );
   }
 
@@ -448,8 +433,8 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   }
 
   // [LAW:single-enforcer] Every change of a session ends here: one left
-  // holding nothing, with no layer, is no state, so it neither takes a slot
-  // of the bound nor persists as an empty entry.
+  // holding nothing, with no layer, is no state, so it does not persist as
+  // an empty entry.
   private settled(sessionId: SessionId, session: Session): void {
     if (session.values.size === 0 && session.config.text === null)
       this.dropped(sessionId);
@@ -488,11 +473,9 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     this.told(sessionId);
   }
 
-  // A session no longer held: its layer goes with it, so no file keeps
-  // settings for a session this store holds nothing of.
+  // A session that holds nothing is held no longer, and its picks' file is
+  // told so.
   private dropped(sessionId: SessionId): void {
-    const text = this.sessions.get(sessionId)?.config.text ?? null;
-    if (text !== null) this.owed(sessionId, text, null);
     this.head++;
     putNewest(this.sessions, sessionId, null);
     this.told(sessionId);
@@ -500,13 +483,5 @@ export class SessionState implements SessionStateReader, SessionStateRW {
 
   private told(sessionId: SessionId): void {
     this.moved.put(sessionId);
-  }
-
-  // Each session the bound forgets is dropped as a write would drop it, here
-  // and in what the host is told.
-  private evictOldest(): void {
-    const over = this.sessions.size - this.maxSessions;
-    for (const id of [...this.sessions.keys()].slice(0, Math.max(0, over)))
-      this.dropped(id);
   }
 }

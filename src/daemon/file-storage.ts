@@ -30,7 +30,6 @@ export function fileStorage(
   });
   return {
     removed: (listener) => dirs.evicted(listener),
-    heard: (session) => dirs.heard(session),
     session: new SessionFile(
       SESSION_STATE_FILE.name,
       dirs.file(own(SESSION_STATE_FILE), paths.formerSessionState),
