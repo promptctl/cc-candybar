@@ -4,15 +4,22 @@
     {
       "version": "pr-1040",
       "ref": "refs/pull/1040/merge",
-      "sha": "df717aa97323e71e88b0a26a866ddb52f9b2bd7a",
-      "timestamp": "2026-12-07T18:15:51.571Z",
+      "sha": "e075c4d4cde8a912fe8a6dfd018e61a62fd40ccf",
+      "timestamp": "2026-12-07T18:29:07.418Z",
       "commits": [
         {
-          "sha": "df717aa97323e71e88b0a26a866ddb52f9b2bd7a",
+          "sha": "e075c4d4cde8a912fe8a6dfd018e61a62fd40ccf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:14:31-07:00",
-          "message": "Merge 421ff29f1b077c485f76442bba6530310818321f into 3aeb5613034927618b133682da71d32998eb2366\n"
+          "timestamp": "2026-12-07T18:27:49Z",
+          "message": "Merge 729c0de9535f88a51fa256d791aaf1a9e19391d7 into 3aeb5613034927618b133682da71d32998eb2366\n"
+        },
+        {
+          "sha": "729c0de9535f88a51fa256d791aaf1a9e19391d7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:27:30-07:00",
+          "message": "refactor(daemon): refuse an unlisted session root by type, and say what a root of refused directories dropped\n\nA per-session store's load now returns its sessions and what it found: none,\na read (with what it dropped), or a root that could not be listed, refused.\nNothing sets a per-session store aside whole, so the set-aside step leaves the\nstorage interface and the holder's load. A root whose only directories are\nrefused reads as read, so what it dropped reaches the log and the bar.\n\nThe per-session parse (text, JSON, the store's parse) is one function the\nload and the recording-privacy test share. A renderer's file prefix is\nderived in the file storage from its name; the one-field ProfilePaths goes.\nTest seeds and the p7 probe derive session paths from SessionDirs and the\npath functions. Stale comments about profiles and the former single files\nare corrected.\n"
         },
         {
           "sha": "421ff29f1b077c485f76442bba6530310818321f",
