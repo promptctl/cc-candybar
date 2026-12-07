@@ -557,7 +557,15 @@ class DirFile<V> implements SessionDisk<V> {
       try {
         if (step.kind === "remove") yield disk.rm(file);
         else if (!this.dirs.make(step.session, into!)) continue;
-        else yield disk.publish(file, step.body);
+        else {
+          yield disk.publish(file, step.body);
+          // Removed while the bytes were on their way: they are not what
+          // the file holds, and none stay in a directory made since.
+          if (!this.dirs.current(step.session, into!)) {
+            yield disk.rm(file);
+            continue;
+          }
+        }
         this.done(step, wrote);
       } catch (e) {
         // A directory the bound removed while this step waited on the disk

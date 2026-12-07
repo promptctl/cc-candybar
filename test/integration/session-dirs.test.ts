@@ -500,3 +500,28 @@ test("a refused write retried after its session was removed does not make the di
   expect(listed()).toEqual(["other"]);
   expect(dirs.holds(S("s1"))).toBe(false);
 });
+
+// The bytes of a write land after the bound took its session and a later
+// request made the directory again: they are not kept there, and the store
+// does not take them for what the file holds.
+test("a write that lands in a directory made since its session was removed is taken back", async () => {
+  const { dirs, clock } = dirsOf(1);
+  const publish = {
+    now: () => {},
+    behind: async (file: string, body: string) => {
+      clock.tick();
+      arrive(dirs, S("other"));
+      clock.tick();
+      arrive(dirs, S("s1"));
+      fs.writeFileSync(file, body);
+    },
+  };
+  const state = dirs.file(SESSION_STATE_FILE, undefined, publish);
+  await behind(state, new Map([[S("s1"), pick("a")]]));
+  expect(fs.readdirSync(path.join(sessions, "s1"))).toEqual([]);
+  // The same value, written for the session as it is held now, is written.
+  now(dirs.file(SESSION_STATE_FILE), new Map([[S("s1"), pick("a")]]));
+  expect(fs.readdirSync(path.join(sessions, "s1"))).toEqual([
+    SESSION_FILES.state,
+  ]);
+});

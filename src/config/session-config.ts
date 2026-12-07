@@ -291,12 +291,16 @@ export function sessionConfigLanded(
   return sessionConfigWith(on, settingPicksOf(settings));
 }
 
-// A layer whose document holds no setting and nothing else is no layer.
+// A layer whose document holds no setting and nothing else is no layer. A
+// comment is something someone wrote there, so a document that keeps one is
+// kept. Such a document holds no string value, so a comment's opening
+// anywhere in it is a comment.
 function holdsNothing(text: string): boolean {
   const syntax = parseJson5Syntax(text);
   if (syntax.kind === "invalid" || !isPlainObject(syntax.value)) return false;
   const { globals, ...rest } = syntax.value;
   return (
+    !/\/\/|\/\*/.test(text) &&
     Object.keys(rest).length === 0 &&
     (globals === undefined ||
       (isPlainObject(globals) && Object.keys(globals).length === 0))

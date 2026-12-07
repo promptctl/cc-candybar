@@ -139,6 +139,18 @@ test("a setting no longer picked leaves the layer, and a layer left holding noth
   expect(sessionConfigWith(config, settings({}))).toBeNull();
 });
 
+test("a layer left holding no setting keeps its file while a comment is written there", () => {
+  for (const text of [
+    `// why this session differs\n{ globals: { padding: 2 } }`,
+    `{ globals: { /* was 4 */ padding: 2 } }`,
+  ]) {
+    const left = sessionConfigWith(readSessionConfig(text), settings({}));
+    expect(left).not.toBeNull();
+    expect(read(left!)).toEqual({});
+    expect(left).toContain(text.includes("//") ? "// why" : "/* was 4 */");
+  }
+});
+
 test("a layer with no `globals` yet is given one", () => {
   const next = sessionConfigWith(
     readSessionConfig(`{\n  // settings go here\n}\n`),
