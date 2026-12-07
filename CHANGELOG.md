@@ -1,3 +1,10 @@
+## [1.255.2](https://github.com/promptctl/cc-candybar/compare/v1.255.1...v1.255.2) (2026-12-07)
+
+### Bug Fixes
+
+* **bar-window:** an app switch keeps the window bar's tab, so the screen holds still ([#1035](https://github.com/promptctl/cc-candybar/issues/1035)) ([ce049f4](https://github.com/promptctl/cc-candybar/commit/ce049f44ca2e9dba9fff178e968a54058b1a45a9))
+* keep transcript reader faults off the bar, and stop counting API request copies as lost lines ([#1036](https://github.com/promptctl/cc-candybar/issues/1036)) ([07ceeef](https://github.com/promptctl/cc-candybar/commit/07ceeef6168c24d4c76cc03f3d8b353568b3a32f))
+
 ## [1.255.1](https://github.com/promptctl/cc-candybar/compare/v1.255.0...v1.255.1) (2026-12-05)
 
 ### Bug Fixes
