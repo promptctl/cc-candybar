@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1035",
+      "ref": "refs/pull/1035/merge",
+      "sha": "ceb97fe37382d7ed52ac3f20980fd25e3a7fbe8c",
+      "timestamp": "2026-12-07T13:03:36.945Z",
+      "commits": [
+        {
+          "sha": "ceb97fe37382d7ed52ac3f20980fd25e3a7fbe8c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:02:25Z",
+          "message": "Merge af6e982a1e3b5946b4112cfe7213af3824bc49b3 into fb8f2dadf195576e92a78dadae5d98d7c50ac323\n"
+        },
+        {
+          "sha": "af6e982a1e3b5946b4112cfe7213af3824bc49b3",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:02:09-07:00",
+          "message": "refactor(bar-window): the tab question owns its whole lifecycle\n\nAttach, detach, events, polls and landings each return the lookup to start,\nso the observer only runs effects. A question names the process it was asked\nof, an answer that lands behind is asked again by the landing itself, and\nthe sampling enum no longer carries whether the tab may have moved.\n"
+        },
+        {
+          "sha": "c121b0b98a8dc44935efb7fd3187a35d57923488",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T05:51:37-07:00",
+          "message": "fix(bar-window): every tab answer lands, so events cannot starve it\n\nThe tab question is a value type: an event moves it, one lookup runs at a\ntime, and the answer to the question in flight always lands, asked again if\nit ran behind. Dropping overtaken answers let events faster than a lookup keep\nthe bar on an old answer. Polls recheck only when nothing is in flight.\n"
+        },
+        {
+          "sha": "7334601521562b2b8011a94009f61b760ec1dbad",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T05:41:52-07:00",
+          "message": "fix(bar-window): an app switch keeps the window bar's tab, so the screen holds still\n\nA session event re-asks which tab holds the tty but keeps the last answer\nuntil a newer one lands. Forgetting it on every app activation and focus\nevent reported locating, which hid the panel, handed the bar back to Claude\nCode's statusline and laid the screen out again, several times per switch.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1036",
       "ref": "refs/pull/1036/merge",
       "sha": "4676ddba51e24b772bed03c30a6a2b2fdb58613f",
@@ -20,35 +56,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T05:57:43-07:00",
           "message": "fix: keep transcript reader faults off the bar, and stop counting API request copies as lost lines\n\nClaude Code now writes `api-request-blob` records into subagent\ntranscripts. Each is a copy of an API request, with a `message` and no\n`timestamp`. The line reader dropped every message without a timestamp\nand reported it as a loss, so every recent subagent file put a ⚠ on the\nbar claiming the session's figures left lines out. They never did: the\nblobs carry no usage and no turn. Now only a user or assistant message\nwithout a timestamp counts as a loss. Any other record without one is\nno entry, like titles and snapshots.\n\nTranscript losses also stop being bar warnings. The bar's ⚠ is for what\nthe user can act on, and a transcript the reader can't read is a defect\nin the reader. Each loss is still logged once to the daemon log. The\nfacts document, the readings and the usage store's read path no longer\ncarry losses.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1035",
-      "ref": "refs/pull/1035/merge",
-      "sha": "d92ec5d1ba920372e69e6ede1b92bce631dceaf2",
-      "timestamp": "2026-12-07T12:53:05.454Z",
-      "commits": [
-        {
-          "sha": "d92ec5d1ba920372e69e6ede1b92bce631dceaf2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T12:51:54Z",
-          "message": "Merge c121b0b98a8dc44935efb7fd3187a35d57923488 into fb8f2dadf195576e92a78dadae5d98d7c50ac323\n"
-        },
-        {
-          "sha": "c121b0b98a8dc44935efb7fd3187a35d57923488",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T05:51:37-07:00",
-          "message": "fix(bar-window): every tab answer lands, so events cannot starve it\n\nThe tab question is a value type: an event moves it, one lookup runs at a\ntime, and the answer to the question in flight always lands, asked again if\nit ran behind. Dropping overtaken answers let events faster than a lookup keep\nthe bar on an old answer. Polls recheck only when nothing is in flight.\n"
-        },
-        {
-          "sha": "7334601521562b2b8011a94009f61b760ec1dbad",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T05:41:52-07:00",
-          "message": "fix(bar-window): an app switch keeps the window bar's tab, so the screen holds still\n\nA session event re-asks which tab holds the tty but keeps the last answer\nuntil a newer one lands. Forgetting it on every app activation and focus\nevent reported locating, which hid the panel, handed the bar back to Claude\nCode's statusline and laid the screen out again, several times per switch.\n"
         }
       ]
     },
