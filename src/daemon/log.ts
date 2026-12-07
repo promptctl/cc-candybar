@@ -40,8 +40,7 @@ export const MAX_WAITING_BYTES = 4 * 1024 * 1024;
 // write that is out lands within this unless the disk is stalled or the write
 // never started: the slowest write measured on a busy disk took ~450 ms.
 const EXIT_WAIT_MS = 1000;
-// The longest writeNow blocks: a caller bounding its own death adds it.
-export const WRITE_NOW_WAIT_MS = 2000;
+const BREACH_WAIT_MS = 2000;
 
 // [LAW:types-are-the-program] The open log is one value, or none: the file it
 // is and its descriptor.
@@ -237,7 +236,7 @@ export class DaemonLog {
   // first. The wait for a write already out may be long here: a snapshot that
   // holds the loop for seconds follows it anyway.
   writeNow(): void {
-    this.writeWaitingSync(false, WRITE_NOW_WAIT_MS);
+    this.writeWaitingSync(false, BREACH_WAIT_MS);
   }
 
   // The log of a daemon that is done with it: its descriptor and its exit

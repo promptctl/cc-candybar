@@ -504,10 +504,9 @@ function shutdown(code: number): void {
   world.clock.detach("daemon close", () =>
     endProcess(
       closeDaemon,
-      // [LAW:no-silent-failure] A close with a failed step exits 1 whatever
-      // the shutdown asked. The log writes every line still waiting as the
-      // process exits (log.ts), so the last lines land without a flush here.
-      (clean) => process.exit(clean ? code : 1),
+      // The log writes every line still waiting as the process exits (log.ts),
+      // so the close's last lines land without a flush here.
+      () => process.exit(code),
       {
         clock: world.clock,
         log,
@@ -521,12 +520,11 @@ function shutdown(code: number): void {
 // steps of its teardown, so every click ahead of the close lands before the
 // abort and the session state flushes last, whichever process the renderer
 // runs in.
-async function closeDaemon(): Promise<boolean> {
+async function closeDaemon(): Promise<void> {
   // [LAW:no-silent-failure][LAW:dataflow-not-control-flow] Every step runs,
   // in order, and one that throws is said by name without skipping the rest:
-  // a close that failed still gives up the registry slot. It answers whether
-  // every step ran clean.
-  const failed = await runTeardown(
+  // a close that failed still gives up the registry slot.
+  await runTeardown(
     [
       ["finish admission", () => startup ?? undefined],
       ["close", () => prepared?.close()],
@@ -541,5 +539,4 @@ async function closeDaemon(): Promise<boolean> {
     ],
     (_level, message) => serverLog("error", `shutdown ${message}`),
   );
-  return failed.length === 0;
 }
