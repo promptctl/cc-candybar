@@ -11,7 +11,7 @@ import type { Trouble } from "../../src/renderer-interface/trouble";
 import { spelledFaults } from "../../src/renderer-interface/noted-faults";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import type { RendererPort } from "../../src/daemon/renderer-process";
-import type { HostWorld } from "../../src/daemon/renderer-host";
+import type { HostWorld, SlotStores } from "../../src/daemon/renderer-host";
 import type { Collector } from "../../src/daemon/collector";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { authorizeRun } from "../../src/daemon/foundations/run-authorization";
@@ -42,7 +42,7 @@ export const unfollowedCollector = (
   subscribed: collector.subscribed.bind(collector),
   referenceSession: collector.referenceSession.bind(collector),
   frames: () => {},
-  stored: () => {},
+  stores: NO_STORES,
   recorded: () => {},
 });
 
@@ -59,6 +59,14 @@ export const NOTHING_STORED = {
   "session-state": noneStored,
   "session-config": noneStored,
   "settings-history": noneStored,
+};
+
+// The host's stores of a rig that keeps nothing: no input hands a session
+// (the rig's renderer reads none), and its writes go nowhere.
+export const NO_STORES: SlotStores = {
+  take: () => {},
+  moved: () => ({ released: [], handed: [] }),
+  released: () => {},
 };
 
 // The config discovery of a rig whose renderer names no origin: one it

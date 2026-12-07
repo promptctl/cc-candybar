@@ -81,6 +81,7 @@ function renderer(
 } {
   const store = new VariableStore(systemTimekeeper);
   const session = new SessionState();
+  session.take(S, null, null);
   for (const [key, value] of Object.entries(state)) session.set(S, key, value);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
   const compiled = registerDslConfig(config, registry, { cwd: "/tmp" });

@@ -26,6 +26,7 @@
 // landing left.
 
 import {
+  holdingMoveOf,
   isCommand,
   sessionOfEvent,
   type Diagnostic,
@@ -37,6 +38,7 @@ import {
   type EffectOutcome,
   type Event,
   type EventInput,
+  type HoldingMove,
   type Notification,
   type Present,
   type PushedFrame,
@@ -144,6 +146,15 @@ interface MadeEvent<E = Event> {
 }
 export type Made<E = BeforeDiscovery> = MadeEvent<E> | Failure;
 type MadeClick = Made<Extract<Notification, { kind: "click" }>>;
+
+// [LAW:locality-or-seam] The renderer's stores as its mailbox moves them
+// (src/daemon/profile-stores.ts): each input's move is made in the ledger as
+// it is stamped, and a hand-off whose input was never answered is let go of.
+export interface SlotStores {
+  take(writes: readonly StoreWrite[]): void;
+  moved(move: HoldingMove): Pick<EventInput, "released" | "handed">;
+  released(session: SessionId): void;
+}
 
 // What the host's turns act in: the performer of acts, the trust book's
 // directory, what config discovery found at each origin it follows, whether
@@ -332,9 +343,10 @@ export function rendererHost(
       frames: readonly PushedFrame[],
       settled: (frame: PushedFrame, delivered: boolean) => void,
     ) => void;
-    // [LAW:single-enforcer] Where every output's stored writes go: the host's
-    // copy of the renderer's stores, before any later input.
-    readonly stored: (writes: readonly StoreWrite[]) => void;
+    // [LAW:single-enforcer] The renderer's stores: where every output's
+    // stored writes go, before any later input, and which sessions the
+    // renderer holds, moved only as an input is made in its slot.
+    readonly stores: SlotStores;
     // [LAW:single-enforcer] [LAW:no-ambient-temporal-coupling] Every turn
     // holds the session its event names until it settles, so no sweep retires
     // a session under a turn on it.
@@ -350,7 +362,7 @@ export function rendererHost(
     (name) => `renderer ${name} mailbox`,
   );
   let generation = 0;
-  const stamped = stampedOf(clock);
+  const stamped = stampedOf(clock, collector.stores);
   // [LAW:nothing-unseen] The input whose slot holds the mailbox, and since
   // when: its answer, its changes landing and their `effect-done` turns.
   let holder: { input: string; readonly since: Monotonic } | null = null;
@@ -512,6 +524,10 @@ export function rendererHost(
       output = await renderer.answer(input);
     } catch (thrown) {
       recordTaken("session release", release);
+      // [LAW:one-source-of-truth] No renderer answered, so none is counted
+      // as holding what this input handed.
+      for (const { session: handed } of input.handed)
+        recordTaken("undo hand-off", () => collector.stores.released(handed));
       const failure = failureOf(thrown);
       if (input.event.kind === "start") endedStart({ kind: "threw", failure });
       return unanswered(failure, queuedMs);
@@ -552,10 +568,9 @@ export function rendererHost(
     const finalization = finalizationFields(answer);
     const turn: TakenTurn = {
       ...answer,
-      record:
-        finalization === undefined
-          ? answer.record
-          : [...answer.record, ...finalization],
+      // The renderer's own record leads: a render's line opens with its
+      // session, as every reader of the log finds it.
+      record: [...answer.record, ...(finalization ?? []), ...movedFacts(input)],
       settlePresentation: receipt,
       queuedMs,
       turnMs,
@@ -847,7 +862,7 @@ export function rendererHost(
     if (adoptDemand)
       recordTaken("wake declaration", () => wake.declare(nextWake));
     stages.time("stored", () =>
-      recordTaken("stored writes", () => collector.stored(stored)),
+      recordTaken("stored writes", () => collector.stores.take(stored)),
     );
     if (frames.length > 0) {
       const owed = new Set(
@@ -1431,13 +1446,30 @@ export function rendererHost(
   };
 }
 
+// [LAW:nothing-unseen] What an input moved of the sessions its renderer
+// holds, on its turn's line: a bar that comes up without its settings reads
+// apart as handed empty files, handed nothing, or let go of.
+const movedFacts = ({ released, handed }: EventInput): TurnRecord => [
+  ...(released.length === 0
+    ? []
+    : ([["released", released.join(",")]] as const)),
+  ...(handed.length === 0
+    ? []
+    : ([["handed", handed.map(({ session }) => session).join(",")]] as const)),
+];
+
 // [LAW:single-enforcer] An input as its slot comes up: the event made then,
 // and the clock's two readings, read then, never at its arrival.
 // [LAW:no-ambient-temporal-coupling] `stamped` is called only in a slot.
+// [LAW:single-enforcer] The one place the renderer's holding moves: as an
+// input is stamped, in its slot, past every refusal, right before it is sent,
+// so no input made earlier and sent later can miss a hand-off or carry a
+// stale one, and no input refused moves the ledger.
 const stampedOf =
-  (clock: Pick<Timekeeper, "now" | "monotonic">) =>
+  (clock: Pick<Timekeeper, "now" | "monotonic">, stores: SlotStores) =>
   (made: MadeEvent): EventInput => ({
     kind: "event",
     event: made.event,
+    ...stores.moved(holdingMoveOf(made.event)),
     ...readingsAt(clock),
   });

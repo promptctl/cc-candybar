@@ -976,6 +976,7 @@ describe("edit chrome is ordinary segment data — no special-cased render path"
   test("padding applies to a chrome segment exactly like a hand-authored one", () => {
     const config = parseAndValidate("<test>", BASE, ALLOWED);
     const sessionState = new SessionState();
+    sessionState.take(S1, null, null);
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
     const compiled = registerDslConfig(config, registry, {

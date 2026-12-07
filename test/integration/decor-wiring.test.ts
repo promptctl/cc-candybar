@@ -94,6 +94,7 @@ function build(src: string, look?: ColorAdjustment, dflt?: DslConfig) {
   const config = parseAndValidate("<test>", src, ALLOWED, dflt);
   const store = new VariableStore(systemTimekeeper);
   const sessionState = new SessionState();
+  sessionState.take(S1, null, null);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, { cwd: process.cwd() });
   // The cells of the latest draw, which bgOf and fgOf read after it.

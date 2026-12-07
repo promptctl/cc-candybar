@@ -27,18 +27,23 @@ export type Continuity =
         | "process-id-reused";
     };
 
-// [LAW:nothing-unseen] What the log says of a new session, and the session
-// the renderer is told it continues.
+// [LAW:types-are-the-program] What became of a new session continuing
+// another: the source's files copied, or why nothing was. A source file that
+// could not be read stands on every bar by its name.
+export type Continued =
+  | "copied"
+  | "source-not-held"
+  | "source-unreadable"
+  | "not-new";
+
+// [LAW:nothing-unseen] What the log says of a new session: what tied it, or
+// which fact was missing.
 export const continuityFacts = (
   continuity: Continuity,
 ): Readonly<Record<string, string>> =>
   continuity.kind === "continues"
     ? { continuity: "continues", continues: continuity.session }
     : { continuity: continuity.why };
-export const continuedOf = (
-  continuity: Continuity | undefined,
-): SessionId | undefined =>
-  continuity?.kind === "continues" ? continuity.session : undefined;
 
 interface Shown {
   readonly session: SessionId;

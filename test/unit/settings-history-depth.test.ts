@@ -17,6 +17,8 @@ const B = sessionIdOf("b");
 
 test("one session's step moves its own depth and no other session's", () => {
   const sessionState = new SessionState();
+  sessionState.take(A, null, null);
+  sessionState.take(B, null, null);
   const history = new SettingsHistory(sessionState);
   const pick = (sessionId: SessionId, theme: string): void => {
     const journal = history.begin(NO_LAYERS);

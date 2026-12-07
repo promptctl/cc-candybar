@@ -61,6 +61,8 @@ export function inProcessRenderer(
                   kind: "event",
                   ...readingsAt(clock),
                   event: { kind },
+                  released: [],
+                  handed: [],
                 });
                 if (output.diagnostics !== undefined) wrote(output.diagnostics);
                 if (output.kind === "threw")

@@ -1,11 +1,14 @@
 // The host takes every renderer turn in its mailbox. Commands receive their
 // own replies, and a taker's failure cannot undo a completed turn.
 
-import { rendererHost } from "../../src/daemon/renderer-host";
+import { rendererHost, type SlotStores } from "../../src/daemon/renderer-host";
 import type { HostAct } from "../../src/daemon/acts";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
-import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import {
+  sessionIdOf,
+  type SessionId,
+} from "../../src/daemon/foundations/session-id";
 import { FOREGROUND_BURST } from "../../src/utils/keyed-serial-queue";
 import {
   CrossedFailure,
@@ -18,6 +21,7 @@ import {
   type Effect,
   type EffectId,
   type Event,
+  type EventInput,
   type Notification,
   type PushedFrame,
   type RendererOutput,
@@ -28,7 +32,7 @@ import type { Monotonic, TimerSource } from "../../src/time";
 import { handClock } from "../helpers/hand-clock";
 import type { Tick } from "../../src/utils/instant";
 import { fieldsOf } from "../../src/utils/logfmt";
-import { hostHeld, NO_ACTS } from "../helpers/renderers";
+import { hostHeld, NO_ACTS, NO_STORES } from "../helpers/renderers";
 import type { Renderer } from "../../src/renderer-interface/interface";
 import { digestOf } from "../../src/utils/plain";
 import { heardRequest } from "../helpers/click";
@@ -100,7 +104,7 @@ function hostOver(
     {
       subscribed: (subscriptions) => void taken.push(subscriptions),
       frames: (frames) => void framed.push(...frames),
-      stored: (writes) => void stored.push(...writes),
+      stores: { ...NO_STORES, take: (writes) => void stored.push(...writes) },
       recorded: () => {},
       referenceSession: () => {
         throw new Error("a command holds no session");
@@ -370,7 +374,7 @@ test("a command whose asker stopped waiting before its slot is not made, and rej
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -407,7 +411,7 @@ test("a start heads the mailbox, behind only the slot in progress", async () => 
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -446,7 +450,7 @@ test("every turn's record reaches `recorded`, whatever input it took and however
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: (record) =>
         void records.push(record.map(([k, v]) => `${k}=${v}`).join(" ")),
       referenceSession: () => () => {},
@@ -490,7 +494,7 @@ test("an input carries the clock's two readings as its slot comes, never as it w
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -549,7 +553,7 @@ test("a taker that throws fails no turn that answered: it is said on every bar, 
         throw new Error("the collector broke");
       },
       frames: (taken) => void frames.push(...taken),
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -598,7 +602,7 @@ function faultingHost(fault: (event: Event) => Failure | null) {
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -686,7 +690,7 @@ test("a delayed presentation receipt belongs to the worker that drew the frame",
     () => {},
     {
       subscribed: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
       frames: (frames, settle) => {
@@ -751,7 +755,7 @@ test("a failed record and a rejected act leave the answer and both effect acknow
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {
         throw new Error("record sink failed");
       },
@@ -817,7 +821,7 @@ test("a config named by a command reaches the renderer before the next queued ev
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -942,7 +946,7 @@ test("failed replacement starts leave the accepted declaration until a complete 
     {
       subscribed: (subscriptions) => void taken.push(subscriptions),
       frames: () => {},
-      stored: (writes) => void stored.push(...writes),
+      stores: { ...NO_STORES, take: (writes) => void stored.push(...writes) },
       recorded: (record) =>
         void recorded.push(...record.map(([key, value]) => `${key}=${value}`)),
       referenceSession: () => () => {},
@@ -1087,7 +1091,7 @@ test("a declared wake is handed in as a `due`, and none is made after the wake c
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -1138,7 +1142,7 @@ test("the wake arms its next `due` once the renderer answered, while an act its 
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -1192,7 +1196,7 @@ test("a scheduled turn gives a short burst of queued input its turn first", asyn
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -1277,7 +1281,7 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
         if (frames.some((frame) => frame.session === session))
           receivedAt.push(traffic);
       },
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -1306,4 +1310,201 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
   await Promise.all([blocked, first, done]);
   expect(receivedAt).toEqual([FOREGROUND_BURST]);
   expect(traffic).toBe(3 * FOREGROUND_BURST);
+});
+
+// A ledger as the host's stores keep one: which sessions the renderer holds,
+// moved by each input's move, and the moves it was asked for, in order.
+const ledgerStores = () => {
+  const held = new Set<SessionId>();
+  const moves: string[] = [];
+  const stored = { picks: null, config: "{}", history: null };
+  const stores: SlotStores = {
+    ...NO_STORES,
+    moved: (move) => {
+      moves.push(
+        move.kind === "restart"
+          ? `restart ${move.sessions.join(",")}`
+          : move.kind === "heard"
+            ? "heard"
+            : `${move.kind} ${move.session ?? "-"}`,
+      );
+      switch (move.kind) {
+        case "restart": {
+          const released = [...held];
+          held.clear();
+          for (const session of move.sessions) held.add(session);
+          return {
+            released,
+            handed: move.sessions.map((session) => ({ session, stored })),
+          };
+        }
+        case "ends":
+          held.delete(move.session);
+          return { released: [move.session], handed: [] };
+        case "heard":
+          return { released: [], handed: [] };
+        case "names":
+          if (move.session === null || held.has(move.session))
+            return { released: [], handed: [] };
+          held.add(move.session);
+          return { released: [], handed: [{ session: move.session, stored }] };
+      }
+    },
+    released: (session) => {
+      held.delete(session);
+      moves.push(`undone ${session}`);
+    },
+  };
+  return { stores, held, moves };
+};
+
+// A host over `stores` and a renderer that answers by `answer`: an input's
+// fault goes to `faults`, as its clock puts it on every bar.
+const ledgerHost = (
+  stores: SlotStores,
+  answer: (input: EventInput) => Promise<RendererOutput>,
+  faults: string[] = [],
+) =>
+  rendererHost(
+    MAIN_RENDERER,
+    handClock(
+      { now: () => 0, monotonic: () => 0 as Monotonic },
+      (task, thrown) => void faults.push(`${task}: ${(thrown as Error).message}`),
+    ),
+    hostHeld({ answer }, () => 0),
+    () => {},
+    {
+      subscribed: () => {},
+      frames: () => {},
+      stores,
+      recorded: () => {},
+      referenceSession: () => () => {},
+    },
+    NO_ACTS,
+  );
+
+// [LAW:single-enforcer] The renderer's holding moves at one place: as an
+// input is stamped in its slot. Each input carries exactly the move the
+// ledger made for it, by its kind: a start hands every session it opens, an
+// input naming a session the renderer does not hold hands it in, a layer
+// heard for a session hands nothing, and one that ends a session lets go
+// of it.
+test("each input carries the move its ledger made for it, by its kind", async () => {
+  const s1 = sessionIdOf("hand-off");
+  const { stores, moves } = ledgerStores();
+  const sent: string[] = [];
+  const host = ledgerHost(stores, async (input) => {
+    sent.push(
+      `${input.event.kind} released=${input.released.join(",")} handed=${input.handed.map(({ session }) => session).join(",")}`,
+    );
+    return answered();
+  });
+  const deliver = (event: Exclude<Notification, { kind: "start" }>) =>
+    host.deliver(() => ({ kind: "event", event }), []);
+  const state: Notification = {
+    kind: "world-state",
+    worldState: worldStateOf(s1),
+  };
+  await host.start(
+    () => ({
+      kind: "event",
+      event: { kind: "start", viewers: {}, sessions: [] },
+    }),
+    [],
+  );
+  await deliver(state);
+  await deliver(state);
+  await deliver({ kind: "session-config", session: s1, text: null });
+  await deliver({ kind: "retire", session: s1 });
+  await deliver({ kind: "session-config", session: s1, text: null });
+  await deliver(state);
+  expect(sent).toEqual([
+    "start released= handed=",
+    `world-state released= handed=${s1}`,
+    "world-state released= handed=",
+    "session-config released= handed=",
+    `retire released=${s1} handed=`,
+    "session-config released= handed=",
+    `world-state released= handed=${s1}`,
+  ]);
+  expect(moves).toEqual([
+    "restart ",
+    `names ${s1}`,
+    `names ${s1}`,
+    "heard",
+    `ends ${s1}`,
+    "heard",
+    `names ${s1}`,
+  ]);
+});
+
+// [LAW:one-source-of-truth] A hand-off no renderer answered is undone, so
+// the ledger never counts a renderer as holding what it never took: the next
+// input naming the session hands it in again.
+test("a hand-off whose input was never answered is let go of, and handed again by the next", async () => {
+  const s1 = sessionIdOf("hand-off");
+  const { stores, moves } = ledgerStores();
+  let refuse = true;
+  const faults: string[] = [];
+  const host = ledgerHost(
+    stores,
+    async (input) => {
+      if (input.event.kind === "world-state" && refuse) {
+        refuse = false;
+        throw new Error("the line was refused");
+      }
+      return answered();
+    },
+    faults,
+  );
+  await host.start(
+    () => ({
+      kind: "event",
+      event: { kind: "start", viewers: {}, sessions: [] },
+    }),
+    [],
+  );
+  const state = () =>
+    host.deliver(
+      () => ({
+        kind: "event",
+        event: { kind: "world-state", worldState: worldStateOf(s1) },
+      }),
+      [],
+    );
+  await state();
+  await state();
+  expect(moves).toEqual([
+    "restart ",
+    `names ${s1}`,
+    `undone ${s1}`,
+    `names ${s1}`,
+  ]);
+  expect(faults).toEqual(["renderer main world-state: the line was refused"]);
+});
+
+// [LAW:no-ambient-temporal-coupling] An input refused in its slot is never
+// sent, so it moves nothing: a retire refused while the start that opened
+// the renderer stands failed leaves its session held.
+test("an input refused in its slot moves nothing", async () => {
+  const s1 = sessionIdOf("hand-off");
+  const { stores, moves } = ledgerStores();
+  const host = ledgerHost(stores, async (input) => {
+    if (input.event.kind === "start") throw new Error("the start failed");
+    return answered();
+  });
+  await host
+    .start(
+      () => ({
+        kind: "event",
+        event: { kind: "start", viewers: {}, sessions: [] },
+      }),
+      [],
+    )
+    .catch(() => {});
+  await host.deliver(
+    () => ({ kind: "event", event: { kind: "retire", session: s1 } }),
+    [],
+  );
+  expect(moves).toEqual(["restart "]);
 });

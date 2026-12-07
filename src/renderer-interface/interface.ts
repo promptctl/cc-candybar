@@ -48,17 +48,17 @@ import type { LayerRole } from "../config/layer-role";
 import type { ConfigSnapshot } from "../config/config-snapshot";
 import type { PlacementSeed } from "../config/layout-ops";
 import type { Locations } from "../config/loader/chain-places";
-import type { StoredState, StoreWrite } from "./stored-state";
+import type { HandedSession, StoreWrite } from "./stored-state";
 import type { RegionalSettings } from "../utils/region.js";
 import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 
 // [LAW:one-source-of-truth] Every renderer starts from locations the host
-// resolved and the stored values it holds at the moment the renderer starts.
+// resolved. It holds no session's stored state until an input hands it one
+// (`EventInput`).
 // [LAW:no-silent-failure] It grows by fields, and so do its locations and its
 // region: a renderer of another build starts from the ones it has and says
-// which it has none of. Its stored state is read strictly.
+// which it has none of.
 export interface RendererBoot extends Grows {
-  readonly stored: StoredState;
   readonly locations: Locations & Grows;
   readonly region: RegionalSettings & Grows;
   readonly memoryLimitBytes: ByteCount;
@@ -121,9 +121,61 @@ export function timed(
 // [LAW:effects-at-boundaries] Every input carries the host's two readings,
 // made as its slot in the mailbox comes (`Readings`): the renderer reads no
 // clock.
+// [LAW:one-source-of-truth] It says how it moves the sessions the renderer
+// holds (`holdingMoveOf`): each it lets go of, and the stored state of each
+// it hands in, read as its slot came up. The host's ledger moves by the same
+// two lists as it stamps them, and the renderer moves by them before its turn
+// does anything else, so the two hold one set of sessions.
 export interface EventInput extends Readings {
   readonly kind: "event";
   readonly event: Event;
+  readonly released: readonly SessionId[];
+  readonly handed: readonly HandedSession[];
+}
+
+// [LAW:types-are-the-program] How an input moves the sessions a renderer
+// holds: a start opens a new holding of exactly its sessions; an input that
+// ends a session lets go of it; a layer heard moves nothing; any other hands
+// in the session it names when the renderer does not hold it.
+export type HoldingMove =
+  | { readonly kind: "restart"; readonly sessions: readonly SessionId[] }
+  | { readonly kind: "ends"; readonly session: SessionId }
+  | { readonly kind: "heard" }
+  | { readonly kind: "names"; readonly session: SessionId | null };
+
+// [LAW:dataflow-not-control-flow] The one projection of an input's kind onto
+// its move, exhaustive, so a new kind fails to compile until it says which.
+export function holdingMoveOf(event: Event): HoldingMove {
+  switch (event.kind) {
+    case "start":
+      return {
+        kind: "restart",
+        sessions: event.sessions.map(
+          ({ context }) => context.hookData.session_id,
+        ),
+      };
+    case "retire":
+    case "session-removed":
+      return { kind: "ends", session: event.session };
+    // A layer heard for a session the renderer let go of is moot: the next
+    // hand-off reads the file as it then stands. Handing the session for it
+    // would apply the heard text over that read.
+    case "session-config":
+      return { kind: "heard" };
+    case "context":
+    case "request":
+    case "world-state":
+    case "click":
+    case "effect-done":
+    case "stats":
+    case "debug":
+    case "close-journal":
+    case "close-views":
+    case "config":
+    case "viewers":
+    case "due":
+      return { kind: "names", session: sessionOfEvent(event) };
+  }
 }
 
 // [LAW:one-source-of-truth] The same event session is held while the turn
@@ -224,12 +276,6 @@ export type Notification =
       // renderer subscribes (`Subscriptions.configs`).
       readonly kind: "context";
       readonly context: CheckedRenderRequest;
-      // [LAW:one-source-of-truth] The session this one's Claude Code process
-      // was showing before it (a `/clear` gives the conversation a new id),
-      // named once, with the first context of a session the host holds
-      // nothing of. The new session starts from a copy of what is stored for
-      // that one, and the two part from there.
-      readonly continues?: SessionId;
       // [LAW:one-source-of-truth] The world state read at this context's own
       // keys: a session's context and its world state reach the renderer as
       // one value, so a renderer never holds a context beside a document read
@@ -278,9 +324,9 @@ export type Notification =
     }
   | {
       // The host ended the session: the renderer lets go of what it holds
-      // of it, and its document goes however the turn ends, answered or
-      // threw, so the host's next record for the session starts again at
-      // seq 1.
+      // of it, its stored state included, and its document goes however the
+      // turn ends, answered or threw, so the host's next record for the
+      // session starts again at seq 1, and its next input hands it again.
       readonly kind: "retire";
       readonly session: SessionId;
     }

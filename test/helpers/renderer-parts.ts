@@ -2,10 +2,7 @@ import { EditTransactions } from "../../src/renderer/edit-transaction.js";
 // The main renderer's parts over a test's own render cache, session state,
 // world states and owners (src/renderer/draw-bar.ts RendererParts).
 
-import {
-  continuation,
-  type SessionState,
-} from "../../src/renderer/session-state";
+import type { SessionState } from "../../src/renderer/session-state";
 import type {
   MainRendererParts,
   RendererVerbs,
@@ -64,9 +61,10 @@ export function rendererParts({
     turnLog: new TurnLog(),
     configWrites: { close: () => {} },
     stored: {
-      continued: continuation([sessionState]),
+      handed: (session, { picks, config }) =>
+        sessionState.take(session, picks, config),
       configured: (session, text) => sessionState.configured(session, text),
-      removed: (session) => sessionState.removed(session),
+      released: (session) => sessionState.release(session),
     },
     sessionStats: () => sessionState.stats(),
     // No feed follows a session, and nothing is idle.

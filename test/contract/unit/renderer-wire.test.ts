@@ -101,6 +101,8 @@ function linesOver(
 const command = (kind: "close-journal" | "close-views"): EventInput => ({
   kind: "event",
   event: { kind },
+  released: [],
+  handed: [],
   at: 0 as Instant,
   tick: 0 as Tick,
 });
@@ -176,6 +178,8 @@ test("both presentation paths carry the displayed event in their turn's answer",
   const answer = await transport.renderer.answer({
     kind: "event",
     event: { kind: "due" },
+    released: [],
+    handed: [],
     at: 7 as Instant,
     tick: 0 as Tick,
   });
@@ -314,14 +318,8 @@ describe("a renderer's boot line", () => {
     dataHome: "/d",
     dataDirs: ["/s"],
   };
-  const stored = {
-    sessions: { "session-a": { pick: "blue" } },
-    configs: { "session-a": "{ globals: {} }" },
-    history: { "session-a": { past: [], future: [] } },
-  };
   const boot = {
     locations,
-    stored,
     region: SAMPLE_REGION,
     memoryLimitBytes: Number.MAX_SAFE_INTEGER * 1024 * 1024,
   };
@@ -331,7 +329,7 @@ describe("a renderer's boot line", () => {
     return line.boot;
   };
 
-  test("reads the resolved fields and the committed profile", () => {
+  test("reads the resolved fields", () => {
     expect(read(boot)).toEqual(boot);
   });
 
@@ -389,32 +387,68 @@ describe("a renderer's boot line", () => {
       'boot.region: unsupported time zone "invented": ',
     ],
     [{ ...boot, memoryLimitBytes: -1 }, "boot.memoryLimitBytes: "],
-    [{ ...boot, stored: {} }, "boot.stored.sessions: missing"],
-    [
-      {
-        ...boot,
-        stored: { ...stored, sessions: { "session-a": { pick: 1 } } },
-      },
-      'boot.stored.sessions["session-a"].pick: expected a string, found number 1',
-    ],
-    [
-      { ...boot, stored: { ...stored, sessions: { "session-a": {} } } },
-      `boot.stored.sessions["session-a"]: a session's picks holds no picks`,
-    ],
-    [
-      {
-        ...boot,
-        stored: {
-          ...stored,
-          history: { "session-a": { past: "one", future: [] } },
-        },
-      },
-      'boot.stored.history["session-a"].past: expected a list, found string "one"',
-    ],
   ] as const)(
     "refuses a malformed boot before the first turn, naming where",
     (value, reason) => {
       expect(() => read(value)).toThrow(reason);
+    },
+  );
+});
+
+// [LAW:parse-dont-validate] A session's stored state crosses with the input
+// that hands it, read as strictly as the rest of the input.
+describe("a session handed with an input", () => {
+  const stored = {
+    picks: { pick: "blue" },
+    config: "{ globals: {} }",
+    history: { past: [], future: [] },
+  };
+  const inputWith = (handed: unknown) =>
+    JSON.stringify({
+      kind: "input",
+      n: 1,
+      input: {
+        kind: "event",
+        released: [],
+        handed,
+        at: 1,
+        tick: 0,
+        event: { kind: "due" },
+      },
+    });
+
+  test("crosses whole", () => {
+    expect(
+      hostLineOf(inputWith([{ session: "session-a", stored }])),
+    ).toMatchObject({
+      input: { handed: [{ session: "session-a", stored }] },
+    });
+  });
+
+  test.each([
+    [undefined, "input.handed: missing"],
+    [[{ session: "session-a" }], "input.handed[0].stored: missing"],
+    [
+      [{ session: "session-a", stored: { ...stored, picks: { pick: 1 } } }],
+      "input.handed[0].stored.picks.pick: expected a string, found number 1",
+    ],
+    [
+      [{ session: "session-a", stored: { ...stored, picks: {} } }],
+      "input.handed[0].stored.picks: a session's picks holds no picks",
+    ],
+    [
+      [
+        {
+          session: "session-a",
+          stored: { ...stored, history: { past: "one", future: [] } },
+        },
+      ],
+      'input.handed[0].stored.history.past: expected a list, found string "one"',
+    ],
+  ] as const)(
+    "a malformed hand-off is refused before its turn, naming where",
+    (handed, reason) => {
+      expect(() => hostLineOf(inputWith(handed))).toThrow(reason);
     },
   );
 });
@@ -426,6 +460,8 @@ test("a click's placement seed is refused when empty, since every such click wou
       n: 1,
       input: {
         kind: "event",
+        released: [],
+        handed: [],
         at: 1,
         tick: 0,
         event: {
@@ -489,6 +525,8 @@ test("a request as the checkpoint made it crosses to the renderer whole", () => 
       n: 1,
       input: {
         kind: "event",
+        released: [],
+        handed: [],
         at: 1,
         tick: 0,
         event: { kind: "request", id: 1, context },
@@ -535,6 +573,8 @@ test("the hook's sections cross as Claude Code sent them, and the renderer that 
         n: 1,
         input: {
           kind: "event",
+          released: [],
+          handed: [],
           at: 1,
           tick: 0,
           event: { kind: "request", id: 1, context: { ...context, sections: {} } },

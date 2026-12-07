@@ -23,7 +23,7 @@ import {
   type PreparedDaemon,
   type RunningBundle,
 } from "../../src/daemon/daemon";
-import type { ProfileStorage } from "../../src/daemon/held-stores";
+import type { ProfileStorage } from "../../src/daemon/profile-stores";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { memoryLimitBytes } from "../../src/daemon/limits";
 import { DaemonLog } from "../../src/daemon/log";

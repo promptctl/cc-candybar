@@ -17,6 +17,7 @@ import {
   hearingEvents,
   hostHeld,
   NO_ACTS,
+  NO_STORES,
   NO_TROUBLE,
 } from "../helpers/renderers";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
@@ -237,7 +238,7 @@ async function answer(
       {
         subscribed: (subscriptions) => void subscribed.push(subscriptions),
         frames: () => {},
-        stored: () => {},
+        stores: NO_STORES,
         recorded: () => {},
         referenceSession,
       },
@@ -494,7 +495,7 @@ test("a new session context retries its failed config with the same declaration,
     {
       subscribed: () => {},
       frames: () => {},
-      stored: () => {},
+      stores: NO_STORES,
       recorded: () => {},
       referenceSession: () => () => {},
     },
@@ -890,7 +891,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       {
         subscribed: () => {},
         frames: () => {},
-        stored: () => {},
+        stores: NO_STORES,
         recorded: () => {},
         referenceSession: () => () => {},
       },

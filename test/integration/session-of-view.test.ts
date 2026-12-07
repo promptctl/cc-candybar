@@ -45,6 +45,7 @@ describe("a view's session", () => {
       palettes: new Set(["textual-dark"]),
       sessionId: OWN,
     });
+    rig.sessionState.take(OTHER, null, null);
     rig.sessionState.set(OTHER, "pick", "other's");
     rig.sessionState.set(OWN, "pick", "own");
     expect(textOf(rig.draw().frame)).toContain("pick=own");

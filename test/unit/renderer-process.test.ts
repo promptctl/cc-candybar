@@ -4,7 +4,6 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 // what waits for a start, how an end is said and backed off from, when a
 // silent renderer is ended, and whose ids cross.
 
-import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
 import { UNKNOWN, UNKNOWN_FIELDS } from "../../src/renderer-interface/unknown";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import {
@@ -83,7 +82,6 @@ const RENDERER_BOOT = {
   },
   region: SAMPLE_REGION,
   memoryLimitBytes: byteCountOf(1),
-  stored: EMPTY_STORED_STATE,
 } satisfies Extract<HostLine, { kind: "boot" }>["boot"];
 
 function rig(start: () => Promise<void> = async () => {}) {
@@ -209,6 +207,8 @@ async function readRenderer(
 const pin: EventInput = {
   kind: "event",
   event: { kind: "close-journal" },
+  released: [],
+  handed: [],
   at: 0 as Instant,
   tick: 0 as Tick,
 };

@@ -186,17 +186,16 @@ test("the session a Claude Code process shows next starts from a copy, and the t
 
   // `/clear`: the same process, a session the host holds nothing of.
   expect(await bar("after-clear", 7)).toBe(padded);
-  // [LAW:nothing-unseen] The host says what tied the new session, and the
-  // turn that it copied it.
+  // [LAW:nothing-unseen] The host says what tied the new session, and that
+  // it copied its files.
   expect(
     (await landedLog(daemon!, project)).filter((line) =>
       line.includes("continues="),
     ),
   ).toEqual([
     expect.stringMatching(
-      /session new sid=after-clear continuity=continues continues=before-clear/,
+      /session new sid=after-clear continuity=continues continues=before-clear continued=copied/,
     ),
-    expect.stringMatching(/continues=before-clear continued=copied/),
   ]);
   await eventually(
     () => fs.existsSync(layerOf("after-clear")),

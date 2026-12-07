@@ -17,7 +17,6 @@ import type { RecordingFile } from "./recording-file.js";
 import type { RecordingCommand } from "./foundations/recording-command.js";
 import type { Timekeeper } from "../time.js";
 import {
-  recordingBootProblem,
   recordingInputProblem,
   recordingOutputProblem,
 } from "./recording-privacy.js";
@@ -73,17 +72,10 @@ export class RendererRecording {
 
   constructed(input: RendererBoot, result: RecordedConstruction): void {
     if (this.state.kind !== "booting") return;
-    this.admit(
-      () => recordingBootProblem(input),
-      () => {
-        this.state = { kind: result.kind };
-        return this.append({
-          kind: "boot",
-          input,
-          result,
-        });
-      },
-    );
+    // [LAW:single-enforcer] A boot carries no session's stored state: that
+    // crosses with the inputs that hand it, and is checked there.
+    this.state = { kind: result.kind };
+    this.append({ kind: "boot", input, result });
   }
 
   async turn(

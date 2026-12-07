@@ -1,6 +1,6 @@
-// A built renderer holds what it built from its boot, never the boot: the
-// boot carries every session's stored state as the host held it, and a copy
-// kept beside the stores built from it is never read again.
+// A renderer holds a session's stored state from the input that hands it in
+// until it lets go of the session, and never its boot: what it does not
+// serve is the host's files' alone.
 
 import {
   answered,
@@ -8,9 +8,10 @@ import {
   handIn,
   openedSession,
   presentOf,
+  READ,
   rendererOf,
 } from "../helpers/main-renderer";
-import { storedOf } from "../helpers/stored-state";
+import { handedOf } from "../helpers/stored-state";
 import { survivorOf } from "../helpers/gc";
 import { textOf } from "../../src/render/frame";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
@@ -24,27 +25,32 @@ import type {
 
 const SESSION = "s1" as SessionId;
 
-// Built in a frame of its own, so nothing on this test's stack holds the
-// boot: what survives a collection is what the renderer holds.
-function built() {
+// Built and handed its session in a frame of its own, so nothing on this
+// test's stack holds the boot or what was handed: what survives a collection
+// is what the renderer holds.
+async function built() {
   const history: SessionHistory = {
     past: [[{ kind: "session", key: "theme", before: null, after: "dusk" }]],
     future: [],
   };
-  const boot = bootOf(
-    storedOf({
-      sessions: { [SESSION]: { "menus.example": "open" } },
-      configs: { [SESSION]: "{}" },
-      history: { [SESSION]: history },
-    }),
-  );
+  const boot = bootOf();
+  const renderer = rendererOf(boot);
+  await renderer.answer({
+    kind: "event",
+    ...READ,
+    event: { kind: "due" },
+    released: [],
+    handed: [
+      handedOf(SESSION, {
+        picks: { "menus.example": "open" },
+        config: "{}",
+        history,
+      }),
+    ],
+  });
   return {
-    renderer: rendererOf(boot),
-    // Everything of the boot the renderer copies from, each a container its
-    // stores read once and keep nothing of.
-    copied: [boot, boot.stored, boot.stored.sessions, boot.stored.configs].map(
-      (held) => new WeakRef(held),
-    ),
+    renderer,
+    boot: new WeakRef(boot),
     // What the renderer takes as its own: the history its store adopts.
     adopted: new WeakRef(history),
   };
@@ -61,12 +67,15 @@ async function barOf(renderer: Renderer, text: string): Promise<string> {
   return textOf(presentOf(request.effects).frame);
 }
 
-test("a built renderer keeps none of its boot but the stores built from it", async () => {
-  const { renderer, copied, adopted } = built();
-  for (const ref of copied) expect(await survivorOf(ref)).toBeUndefined();
+test("a renderer keeps none of its boot, and a session's stored state only until it lets go of the session", async () => {
+  const { renderer, boot, adopted } = await built();
+  expect(await survivorOf(boot)).toBeUndefined();
   // The control: what the renderer adopted outlives the same collection, so
   // the collection let go of the boot alone.
   expect(await survivorOf(adopted)).toBeDefined();
+  // Let go of, the session's stored state is the host's files' alone.
+  answered(await handIn(renderer, { kind: "retire", session: SESSION }));
+  expect(await survivorOf(adopted)).toBeUndefined();
   // And the renderer, with its boot gone, still draws.
   expect(
     await barOf(

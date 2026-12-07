@@ -37,7 +37,7 @@ import type { DaemonLogger, LogLine } from "../../src/utils/logger";
 import { heldClock } from "../helpers/held-clock";
 import { NO_LAYERS } from "../helpers/history-step";
 import { rendererParts } from "../helpers/renderer-parts";
-import { NO_ACTS } from "../helpers/renderers";
+import { NO_ACTS, NO_STORES } from "../helpers/renderers";
 
 const SESSION = sessionIdOf("session");
 const SOURCES: Subscriptions["sources"] = {
@@ -66,6 +66,7 @@ function rig(
     }),
   );
   const state = new SessionState();
+  state.take(SESSION, null, null);
   const history = new SettingsHistory(state);
   const cache = new (class extends RenderCache {
     override subscriptions() {
@@ -162,7 +163,7 @@ function rig(
     (level, line) => logged.push({ level, line }),
     {
       subscribed: (next) => subscriptions.push(next),
-      stored: (writes) => stored.push(writes),
+      stores: { ...NO_STORES, take: (writes) => stored.push(writes) },
       referenceSession: () => () => {},
       recorded: () => {},
       frames: () => {},
@@ -301,6 +302,8 @@ test("a nested input refusal preserves the active turn's clock and diagnostics",
       fixture.renderer.answer({
         ...readings,
         kind: "event",
+        released: [],
+        handed: [],
         event: { kind: "due" },
       }),
     ).rejects.toThrow("renderer diagnostics already in scope");

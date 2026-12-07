@@ -1,12 +1,14 @@
-// A profile's stores as a test states them: each session's picks through
-// their own parse, as a file's load and the wire make them.
+// A session's stored state as a test states it: its picks through their own
+// parse, as a file's read and the wire make them.
 
 import type { SessionId } from "../../src/daemon/foundations/session-id";
-import type { HistoryState } from "../../src/renderer-interface/history-storage";
+import type { SessionState } from "../../src/renderer/session-state";
+import type { SessionHistory } from "../../src/renderer-interface/history-storage";
 import {
   parseSessionPicks,
+  type HandedSession,
   type SessionPicks,
-  type StoredState,
+  type StoredSession,
 } from "../../src/renderer-interface/stored-state";
 
 export function picksOf(picks: Readonly<Record<string, string>>): SessionPicks {
@@ -15,23 +17,32 @@ export function picksOf(picks: Readonly<Record<string, string>>): SessionPicks {
   return parsed.value;
 }
 
+export interface StatedSession {
+  readonly picks?: Readonly<Record<string, string>>;
+  readonly config?: string;
+  readonly history?: SessionHistory;
+}
+
 export const storedOf = ({
-  sessions = {},
-  history = {},
-  configs = {},
-}: {
-  readonly configs?: Readonly<Record<SessionId, string>>;
-  readonly sessions?: Readonly<
-    Record<SessionId, Readonly<Record<string, string>>>
-  >;
-  readonly history?: HistoryState;
-}): StoredState => ({
-  sessions: Object.fromEntries(
-    Object.entries(sessions).map(([session, picks]) => [
-      session,
-      picksOf(picks),
-    ]),
-  ),
-  configs,
+  picks,
+  config,
   history,
+}: StatedSession = {}): StoredSession => ({
+  picks: picks === undefined ? null : picksOf(picks),
+  config: config ?? null,
+  history: history ?? null,
 });
+
+// A session handed to a renderer with an input, as the host's slot hands it.
+export const handedOf = (
+  session: SessionId,
+  stated: StatedSession = {},
+): HandedSession => ({ session, stored: storedOf(stated) });
+
+// A session handed to `store` as the host's slot hands one with the first
+// input naming it, from files that hold nothing: once, since a hand-off
+// replaces what the store holds. A store holds a session from its hand-off
+// on, and only a held session has a revision.
+export function handedIn(store: SessionState, session: SessionId): void {
+  if (store.revision(session) === 0) store.take(session, null, null);
+}

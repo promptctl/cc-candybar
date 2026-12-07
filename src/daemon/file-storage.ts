@@ -10,7 +10,7 @@ import type { SessionDirs } from "./session-dirs";
 import { sessionConfigFiles } from "./session-configs";
 import type { DaemonLogger } from "../utils/logger";
 import type { Timekeeper } from "../time";
-import type { ProfileStorage } from "./held-stores";
+import type { ProfileStorage } from "./profile-stores";
 
 // [LAW:one-source-of-truth] Where a renderer's stores are kept on disk: a
 // function of its name alone (docs/design/host-and-renderer.md, ADR-6). Every
@@ -44,7 +44,7 @@ export function fileStorage(
       500,
       log,
     ),
-    config: sessionConfigFiles(dirs, log),
+    config: sessionConfigFiles(dirs),
     history: sessionFileAtOnce(
       HISTORY_FILE.name,
       dirs.file(own(HISTORY_FILE)),

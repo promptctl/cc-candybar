@@ -11,13 +11,11 @@ import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import type { TestDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
-import { heldStorage } from "../helpers/held-storage";
 import { sessionsDir } from "../../src/daemon/paths";
 import { SessionDirs } from "../../src/daemon/session-dirs";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
 import { hostOf } from "../../scripts/lib/host";
-import type { SessionPicks } from "../../src/renderer-interface/stored-state";
 
 jest.setTimeout(60_000);
 
@@ -66,25 +64,6 @@ test("a session's picks file that does not read is named on its bar, and its byt
     .filter((f) => f.startsWith(`${SESSION_FILES.state}.unread-`));
   expect(more).toEqual([]);
   expect(fs.readFileSync(path.join(dir, aside!), "utf8")).toBe("{ not json");
-});
-
-test("files that could not be listed stand on the bar as saving nothing", async () => {
-  daemon = startDaemon(isolated.env, {
-    profile: () => ({
-      session: heldStorage<SessionPicks>(
-        { kind: "refused", reason: "EIO: i/o error, scandir" },
-        { file: "/state/sessions/*/state.json" },
-      ).storage,
-    }),
-  });
-  const pages = await said("stored-refused");
-  expect(
-    pages.find((p) => p.includes("EIO: i/o error, scandir"))?.replace(/\s+/g, " "),
-  ).toContain("nothing is saved to it until the daemon starts again");
-  // It stands: a later bar still says it.
-  expect(
-    (await said("stored-refused-later")).some((p) => p.includes("EIO")),
-  ).toBe(true);
 });
 
 test("a file that is not there says nothing", async () => {

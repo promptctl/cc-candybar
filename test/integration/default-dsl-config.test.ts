@@ -1071,6 +1071,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
     // the whole registry rather than on one theme.
     const detailState = (detail: "collapsed" | "expanded"): SessionState => {
       const state = new SessionState();
+      state.take(GIT_PAYLOAD.session_id, null, null);
       state.set(GIT_PAYLOAD.session_id, "git-detail", detail);
       return state;
     };

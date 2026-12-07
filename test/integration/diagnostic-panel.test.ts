@@ -49,6 +49,7 @@ function reader(count: number, maxLines = 4, width = 88) {
     [],
   );
   const state = new SessionState();
+  state.take(sid, null, null);
   state.set(sid, DIAGNOSTICS_VIEWING, diagnosticsProjection(list).open);
   let tick = 100;
   recordRender(state, sid);

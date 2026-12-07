@@ -130,6 +130,7 @@ describe("back", () => {
 
   test("a key one click writes twice goes back to its value before the click, unset included", () => {
     const store = new SessionState();
+    store.take(S1, null, null);
     const history = new NavigationHistory();
     const config = configWithTabs("a", "b");
     const context = { gate: stateGate(config) };

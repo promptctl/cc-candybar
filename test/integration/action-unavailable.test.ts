@@ -48,6 +48,7 @@ const load = (src: string) =>
 function draw(src: string, why = ""): readonly Run[] {
   const cfg = load(src);
   const sessionState = new SessionState();
+  sessionState.take(S1, null, null);
   sessionState.set(S1, "why", why);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);

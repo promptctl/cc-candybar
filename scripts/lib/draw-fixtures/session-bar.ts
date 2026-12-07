@@ -60,6 +60,8 @@ export function sessionBar(configSource: string, cols: number): SessionBar {
     DEFAULT_DSL_CONFIG,
   );
   const session = new SessionState();
+  // The bar's one session is served, so its renderer was handed it.
+  session.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
   const compiled = registerDslConfig(config, registry, {

@@ -72,6 +72,7 @@ function rig(width: number, userSegments = "") {
     DEFAULT_DSL_CONFIG,
   );
   const sessionState = new SessionState();
+  sessionState.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj" });

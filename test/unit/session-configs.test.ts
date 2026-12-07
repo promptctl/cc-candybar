@@ -31,7 +31,6 @@ function rig(files: Record<string, string> = {}) {
       unbound: false,
       unresolved: [],
     }),
-    load: () => new Map(disk),
     read: (session) => {
       if (fault.read) throw fault.read;
       return disk.get(session) ?? null;
@@ -66,7 +65,6 @@ function rig(files: Record<string, string> = {}) {
     (_level, line) => logged.push(line),
     (standing) => told.push(standing),
   );
-  configs.load();
   return {
     configs,
     disk,
@@ -82,7 +80,7 @@ function rig(files: Record<string, string> = {}) {
 
 test("a layer's first write makes its file, and the renderer is handed nothing it already holds", () => {
   const r = rig();
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -90,10 +88,9 @@ test("a layer's first write makes its file, and the renderer is handed nothing i
     was: null,
   });
   expect(r.disk.get(S1)).toBe(NORD);
-  expect(r.configs.current()).toEqual({ [S1]: NORD });
   expect(r.handed).toEqual([]);
   // A layer left holding nothing has no file.
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -101,14 +98,13 @@ test("a layer's first write makes its file, and the renderer is handed nothing i
     was: NORD,
   });
   expect(r.disk.has(S1)).toBe(false);
-  expect(r.configs.current()).toEqual({});
 });
 
 test("a write lands on the file as it stands, so a hand edit to another setting stays", () => {
   const r = rig({ s1: NORD });
   const edited = `// mine\n{\n  globals: {\n    palette: "nord",\n    endcaps: "round", // by hand\n  },\n}\n`;
   r.disk.set(S1, edited);
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -121,14 +117,13 @@ test("a write lands on the file as it stands, so a hand edit to another setting 
   expect(merged.startsWith("// mine\n")).toBe(true);
   // The renderer holds the text it wrote, which is not the file's.
   expect(r.handed).toEqual([[S1, merged]]);
-  expect(r.configs.current()).toEqual({ [S1]: merged });
 });
 
 test("a setting the bar moved after the file did is the bar's: the later act is the one kept", () => {
   const r = rig({ s1: NORD });
   r.disk.set(S1, NORD.replace("nord", "dracula"));
   const gruvbox = NORD.replace("nord", "gruvbox");
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -144,7 +139,7 @@ test("a setting the bar moved after the file did is the bar's: the later act is 
 test("a file no setting can be written into is left as it is, and the renderer is handed it to say so", () => {
   const r = rig({ s1: NORD });
   r.disk.set(S1, "{ globals: ");
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -158,7 +153,7 @@ test("a file no setting can be written into is left as it is, and the renderer i
 
 test("a layer the renderer dropped, its file already gone, writes nothing", () => {
   const r = rig();
-  r.configs.put({
+  r.configs.take({
     kind: "put",
     store: "session-config",
     key: S1,
@@ -169,11 +164,10 @@ test("a layer the renderer dropped, its file already gone, writes nothing", () =
   expect(r.handed).toEqual([]);
 });
 
-test("a followed session's file is polled: a hand edit reaches its renderer once, and no other's", () => {
+test("a handed session's file is polled: a hand edit reaches its renderer once, and no other's", () => {
   const r = rig({ s1: NORD });
-  r.configs.follow(S1);
-  r.configs.follow(S1);
-  r.configs.follow(S2);
+  expect(r.configs.handed(S1)).toBe(NORD);
+  expect(r.configs.handed(S2)).toBe(null);
   expect(r.watched()).toBe(2);
   r.poll();
   expect(r.handed).toEqual([]);
@@ -185,22 +179,79 @@ test("a followed session's file is polled: a hand edit reaches its renderer once
   r.disk.delete(S1);
   r.poll();
   expect(r.handed.at(-1)).toEqual([S1, null]);
-  r.configs.unfollow(S1);
+  r.configs.released(S1);
   expect(r.watched()).toBe(1);
 });
 
-test("a file written while nothing watched is handed in as the session is first followed", () => {
+test("a session is handed its file as it stands, whatever was written while no renderer held it", () => {
+  const r = rig({ s1: NORD });
+  expect(r.configs.handed(S1)).toBe(NORD);
+  r.configs.released(S1);
+  r.disk.set(S1, NORD_PADDED);
+  expect(r.configs.handed(S1)).toBe(NORD_PADDED);
+  // The text comes with the hand-off, so no input is owed for it.
+  expect(r.handed).toEqual([]);
+});
+
+test("a session whose file cannot be read is handed none, and the file stands on the bar", () => {
+  const r = rig({ s1: NORD });
+  const refused = new Error("EACCES: permission denied");
+  r.fault.read = refused;
+  expect(r.configs.handed(S1)).toBe(null);
+  expect(r.told).toEqual([
+    {
+      store: "Session config",
+      file: "/state/sessions/s1/config.json5",
+      behind: refused,
+    },
+  ]);
+});
+
+// [LAW:one-type-per-behavior] A layer reads as every session store's does,
+// so one copy and one standing cover all of them.
+test("a layer reads as its text, as none, or as a file that could not be read, which stands on the bar", () => {
+  const r = rig({ s1: NORD });
+  expect(r.configs.read(S1)).toEqual({ value: NORD, dropped: [] });
+  expect(r.configs.read(S2)).toEqual({ value: null, dropped: [] });
+  const refused = new Error("EACCES: permission denied");
+  r.fault.read = refused;
+  expect(r.configs.read(S1)).toEqual({
+    value: null,
+    dropped: [{ session: S1, part: null, why: refused.message }],
+  });
+  expect(r.told).toEqual([
+    {
+      store: "Session config",
+      file: "/state/sessions/s1/config.json5",
+      behind: refused,
+    },
+  ]);
+});
+
+// [LAW:no-silent-failure] A layer written whole that its file refuses stands
+// on the bar by that file, as a write it refuses always does.
+test("a layer written whole lands on its file, and a file that refuses stands on the bar by its own name", () => {
   const r = rig();
-  r.disk.set(S2, NORD);
-  r.configs.follow(S2);
-  expect(r.handed).toEqual([[S2, NORD]]);
+  r.configs.put(S1, NORD);
+  expect(r.disk.get(S1)).toBe(NORD);
+  const full = new Error("ENOSPC: no space left");
+  r.fault.write = full;
+  r.configs.put(S2, NORD);
+  expect(r.disk.has(S2)).toBe(false);
+  expect(r.told).toEqual([
+    {
+      store: "Session config",
+      file: "/state/sessions/s2/config.json5",
+      behind: full,
+    },
+  ]);
 });
 
 // [LAW:no-silent-failure] A session's file that refused stands by its own
 // name until that file answers.
 test("a file that cannot be read stands on the bar, by its own name, until it reads", () => {
   const r = rig({ s1: NORD });
-  r.configs.follow(S1);
+  r.configs.handed(S1);
   const refused = new Error("EACCES: permission denied");
   r.fault.read = refused;
   r.poll();
@@ -222,17 +273,16 @@ test("a file that cannot be read stands on the bar, by its own name, until it re
 });
 
 // [LAW:one-source-of-truth] The renderer drew its text before the host landed
-// it. A write the file refused is answered with the text held here, so the
-// bar shows what the file holds and never a setting no file does.
+// it. A write the file refused is answered with the text it was written from,
+// so the bar shows what the file holds and never a setting no file does.
 test("a write the file refuses hands the renderer back what the file holds, and stands until that file answers", () => {
   const r = rig({ s1: NORD, s2: NORD });
   const put = (key: SessionId, value: string, was: string) =>
-    r.configs.put({ kind: "put", store: "session-config", key, value, was });
+    r.configs.take({ kind: "put", store: "session-config", key, value, was });
   const full = new Error("ENOSPC: no space left");
   r.fault.write = full;
   put(S1, NORD_PADDED, NORD);
   expect(r.handed).toEqual([[S1, NORD]]);
-  expect(r.configs.current()).toMatchObject({ [S1]: NORD });
   expect(r.told).toEqual([
     {
       store: "Session config",
@@ -253,20 +303,13 @@ test("a write the file refuses hands the renderer back what the file holds, and 
   expect(r.disk.get(S1)).toBe(NORD_PADDED);
 });
 
-test("after the close a write reaches no file, and nothing is polled", () => {
+// Whether a write is taken after the close is the ledger's to say
+// (profile-stores.test.ts); what the close ends here is the hearing.
+test("after the close nothing is polled, and a session handed after it is heard by nothing", () => {
   const r = rig({ s1: NORD });
-  r.configs.follow(S1);
+  r.configs.handed(S1);
   r.configs.close();
   expect(r.watched()).toBe(0);
-  r.configs.put({
-    kind: "put",
-    store: "session-config",
-    key: S1,
-    value: NORD_PADDED,
-    was: NORD,
-  });
-  expect(r.disk.get(S1)).toBe(NORD);
-  expect(r.configs.current()).toEqual({ [S1]: NORD_PADDED });
-  r.configs.follow(S2);
+  r.configs.handed(S2);
   expect(r.watched()).toBe(0);
 });

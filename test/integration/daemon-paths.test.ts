@@ -79,11 +79,11 @@ describe("a daemon aimed by its paths value", () => {
     const main = adapters.profile(MAIN_RENDERER, () => {});
     const second = adapters.profile(rendererNameOf("second"), () => {});
     const s1 = sessionIdOf("s1");
-    main.session.save(new Map([[s1, picksOf({ theme: "main" })]]));
+    main.session.put(s1, picksOf({ theme: "main" }));
     await main.session.flush();
-    second.session.save(new Map([[s1, picksOf({ theme: "x" })]]));
+    second.session.put(s1, picksOf({ theme: "x" }));
     await second.session.flush();
-    second.history.save(new Map([[s1, { past: [], future: [] }]]));
+    second.history.put(s1, { past: [], future: [] });
     second.config.write(s1, "{ globals: {} }\n");
 
     expect(tree(aimed.state).filter((f) => f.startsWith("renderers"))).toEqual(
@@ -127,11 +127,8 @@ describe("a daemon aimed by its paths value", () => {
       fs.mkdirSync(aimed.state, { recursive: true });
       fs.writeFileSync(retiredFile, retiredContents);
       const storage = adapters.profile(MAIN_RENDERER, () => {});
-      storage.session.save(
-        new Map([[sessionIdOf("s1"), picksOf({ theme: "x" })]]),
-      );
+      storage.session.put(sessionIdOf("s1"), picksOf({ theme: "x" }));
       await storage.session.flush();
-      storage.history.save(new Map());
       adapters.linkKey();
       const limits = adapters.limits({
         startedAtMs: 0,

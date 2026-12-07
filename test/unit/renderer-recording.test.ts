@@ -12,13 +12,11 @@ import type {
   RendererOutput,
   Timed,
 } from "../../src/renderer-interface/interface";
-import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
 import { rendererLineOf } from "../../src/renderer-interface/wire";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import type { Instant, Tick } from "../../src/utils/instant";
 
 const boot: RendererBoot = {
-  stored: EMPTY_STORED_STATE,
   locations: {
     home: "/home/u",
     configHome: "/config",
@@ -30,6 +28,8 @@ const boot: RendererBoot = {
 };
 const input: EventInput = {
   kind: "event",
+  released: [],
+  handed: [],
   at: 0 as Instant,
   tick: 0 as Tick,
   event: { kind: "due" },

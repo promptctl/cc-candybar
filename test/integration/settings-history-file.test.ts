@@ -113,10 +113,11 @@ test("a history handed in over the step bound keeps its newest steps, and the ho
     { kind: "session" as const, key: "padding", before: null, after: `${n}` },
   ];
   const past = Array.from({ length: 60 }, (_, n) => step(n));
-  const history = new SettingsHistory(new SessionState(), {
-    [SID]: { past, future: [] },
-    [sessionIdOf("empty")]: { past: [], future: [] },
-  });
+  const history = new SettingsHistory(new SessionState());
+  history.take(SID, { past, future: [] });
+  history.take(sessionIdOf("empty"), { past: [], future: [] });
+  // A session handed with no history file holds none, and is told nothing.
+  history.take(sessionIdOf("none"), null);
   expect(history.history(SID)).toEqual({ past: past.slice(-50), future: [] });
   expect(history.drain()).toEqual([
     {
@@ -179,7 +180,7 @@ test("a history write the disk refuses is told, held for the next write, and tol
   storage.landed((landed) =>
     told.push(landed.ok ? null : landed.error.message),
   );
-  storage.save(new Map([[SID, { past: [], future: [] }]]));
+  storage.put(SID, { past: [], future: [] });
   expect(told).toHaveLength(1);
   expect(told[0]).toContain("ENOSPC");
   // What is pending is what the close's flush writes, and a flush that cannot

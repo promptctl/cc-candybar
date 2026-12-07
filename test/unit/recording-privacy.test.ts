@@ -34,7 +34,6 @@ import { SESSION_STATE_FILE } from "../../src/daemon/session-state-file";
 import { documentOf } from "../../src/daemon/foundations/stored-file";
 import type { RunReading } from "../../src/daemon/readings";
 import {
-  recordingBootProblem,
   recordingInputProblem,
   recordingOutputProblem,
 } from "../../src/daemon/recording-privacy";
@@ -48,7 +47,6 @@ import {
   type RequestId,
 } from "../../src/renderer-interface/interface";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
-import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import { instantOf, type Tick } from "../../src/utils/instant";
@@ -57,7 +55,7 @@ import { pending, type Current } from "../../src/utils/reading";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
-import { storedOf } from "../helpers/stored-state";
+import { handedOf, type StatedSession } from "../helpers/stored-state";
 import { diffChanges } from "../../src/config/config-changes";
 
 const SESSION = sessionIdOf("recording-privacy");
@@ -65,7 +63,6 @@ const ROOT = "/nowhere/project";
 const HOOK = viewHook(ROOT, SESSION);
 const AT = instantOf(new Date(1_700_000_000_000));
 const BOOT: RendererBoot = {
-  stored: EMPTY_STORED_STATE,
   locations: {
     home: "/nowhere/home",
     configHome: "/nowhere/config",
@@ -170,9 +167,24 @@ function snapshot(text: string): ConfigSnapshot {
 const input = (event: Event): EventInput => ({
   kind: "event",
   event,
+  released: [],
+  handed: [],
   at: AT,
   tick: 0 as Tick,
 });
+
+// What a recording says of an input that hands each of `sessions` in, as
+// its files hold it.
+const handedProblem = (
+  sessions: Readonly<Record<string, StatedSession>>,
+): string | null =>
+  recordingInputProblem({
+    ...input({ kind: "due" }),
+    released: [],
+    handed: Object.entries(sessions).map(([session, stated]) =>
+      handedOf(sessionIdOf(session), stated),
+    ),
+  });
 
 async function draw(text: string, worldState = facts()) {
   const context = checked().req;
@@ -200,7 +212,6 @@ test("the ordinary capture retains parsed client facts and drops all unrequested
     '{ segments: { sent: { template: "ordinary capture" } }, root: { h: ["sent"] } }',
   );
   expect(textOf(parseFrame(present.frame))).toContain("ordinary capture");
-  expect(recordingBootProblem(BOOT)).toBeNull();
   expect(recordingInputProblem(start)).toBeNull();
   expect(recordingInputProblem(request)).toBeNull();
   expect(recordingOutputProblem(output)).toBeNull();
@@ -483,23 +494,27 @@ test("recording can start from picks saved under menu keys since retired, and to
           documentOf(JSON.stringify(value), SESSION_STATE_FILE.parse),
         ] as const,
     );
-    const boot = {
-      ...BOOT,
-      stored: storedOf({
-        sessions: Object.fromEntries(
-          parsed.flatMap(([session, entry]) =>
-            entry.kind === "ok" ? [[session, entry.value.value]] : [],
-          ),
+    // Each session that kept picks, handed in as its file holds it.
+    const picks: Record<string, Readonly<Record<string, string>>> =
+      Object.fromEntries(
+        parsed.flatMap(([session, entry]) =>
+          entry.kind === "ok" ? [[session, entry.value.value]] : [],
         ),
-        history: {},
-      }),
-    };
+      );
+    const problem = handedProblem(
+      Object.fromEntries(
+        Object.entries(picks).map(([session, kept]) => [
+          session,
+          { picks: kept },
+        ]),
+      ),
+    );
     const dropped = parsed.flatMap(([session, entry]) =>
       entry.kind === "ok"
         ? entry.value.dropped.map((part) => ({ session, ...part }))
         : [{ session, part: null, why: entry.reason }],
     );
-    return { boot, dropped };
+    return { picks, problem, dropped };
   };
   // Captured by clicking the drawn controls of v1.238.6. Every door open
   // disarms both confirm buttons before a user can reach either old member.
@@ -516,7 +531,7 @@ test("recording can start from picks saved under menu keys since retired, and to
     switched: { experimentalWindow: "true", padding: "2" },
     current: { [tab]: "config", padding: "2" },
   };
-  const { boot, dropped } = fromDisk(old);
+  const { picks, problem, dropped } = fromDisk(old);
   expect(dropped).toEqual([
     { session: "layout", part: tab, why: expect.stringContaining('"layout"') },
     {
@@ -540,8 +555,8 @@ test("recording can start from picks saved under menu keys since retired, and to
       why: expect.stringContaining("renderer setting"),
     },
   ]);
-  expect(recordingBootProblem(boot)).toBeNull();
-  expect(boot.stored.sessions).toEqual({
+  expect(problem).toBeNull();
+  expect(picks).toEqual({
     layout: door,
     toggles: { ...door, [tab]: "config" },
     rendererMenu: { ...door, [tab]: "config" },
@@ -549,18 +564,16 @@ test("recording can start from picks saved under menu keys since retired, and to
     current: old.current,
   });
   expect(
-    recordingBootProblem(
-      fromDisk({
-        picking: {
-          [picker]: "candybar.apply.theme",
-          [`menupages.${picker}`]: "-1",
-          "candybar.resetAll.armed": "armed",
-          "candybar.diagnostics": "0",
-          style: "vivid",
-          preset: "compact",
-        },
-      }).boot,
-    ),
+    fromDisk({
+      picking: {
+        [picker]: "candybar.apply.theme",
+        [`menupages.${picker}`]: "-1",
+        "candybar.resetAll.armed": "armed",
+        "candybar.diagnostics": "0",
+        style: "vivid",
+        preset: "compact",
+      },
+    }).problem,
   ).toBeNull();
   for (const privatePick of [
     { [tab]: SECRET },
@@ -577,91 +590,56 @@ test("recording can start from picks saved under menu keys since retired, and to
     { style: SECRET },
     { preset: SECRET },
   ]) {
-    expect(
-      recordingBootProblem(fromDisk({ ...old, private: privatePick }).boot),
-    ).toMatch(/saved renderer state contains values of unknown origin/);
+    expect(fromDisk({ ...old, private: privatePick }).problem).toMatch(
+      /saved renderer state contains values of unknown origin/,
+    );
   }
   expect(
-    recordingBootProblem({
-      ...boot,
-      stored: storedOf({
-        ...boot.stored,
+    handedProblem({
+      [SESSION]: {
         history: {
-          [SESSION]: {
-            past: [
-              [{ kind: "session", key: "padding", before: SECRET, after: "2" }],
-            ],
-            future: [],
-          },
+          past: [
+            [{ kind: "session", key: "padding", before: SECRET, after: "2" }],
+          ],
+          future: [],
         },
-      }),
+      },
     }),
   ).toMatch(/saved renderer state contains values of unknown origin/);
 });
 
-test("boot admits the click mode and refuses a hovered region's name", () => {
-  const withPicks = (picks: Record<string, string>) => ({
-    ...BOOT,
-    stored: storedOf({ sessions: { [SESSION]: picks }, history: {} }),
-  });
+test("a hand-off admits the click mode and refuses a hovered region's name", () => {
   expect(
-    recordingBootProblem(
-      withPicks({ [CLICK_MODE_KEY]: "alt", [HOVER_KEY]: NO_HOVER }),
-    ),
+    handedProblem({
+      [SESSION]: { picks: { [CLICK_MODE_KEY]: "alt", [HOVER_KEY]: NO_HOVER } },
+    }),
   ).toBeNull();
   // A region's name is config text, which a recording must not carry.
-  expect(recordingBootProblem(withPicks({ [HOVER_KEY]: SECRET }))).toMatch(
-    /saved renderer state contains values of unknown origin/,
-  );
+  expect(
+    handedProblem({ [SESSION]: { picks: { [HOVER_KEY]: SECRET } } }),
+  ).toMatch(/saved renderer state contains values of unknown origin/);
 });
 
-test("boot preserves built-in state and layer history and refuses unsupported historical text", () => {
-  const state = {
-    ...BOOT,
-    stored: storedOf({
-      sessions: {
-        [SESSION]: { [SETTINGS_ANCHOR]: DISCLOSURE_OPEN, padding: "2" },
-      },
-      history: {
-        [SESSION]: {
-          past: [
-            [
-              {
-                kind: "session" as const,
-                key: "padding",
-                before: null,
-                after: "2",
-              },
-            ],
-          ],
-          future: [[layerChange("{}", "{ globals: { padding: 2 } }")]],
-        },
-      },
-    }),
+test("a hand-off preserves built-in state and layer history and refuses unsupported historical text", () => {
+  const stated: StatedSession = {
+    picks: { [SETTINGS_ANCHOR]: DISCLOSURE_OPEN, padding: "2" },
+    history: {
+      past: [[{ kind: "session", key: "padding", before: null, after: "2" }]],
+      future: [[layerChange("{}", "{ globals: { padding: 2 } }")]],
+    },
   };
-  const bytes = JSON.stringify(state);
-  expect(recordingBootProblem(state)).toBeNull();
-  expect(JSON.stringify(state)).toBe(bytes);
+  const bytes = JSON.stringify(stated);
+  expect(handedProblem({ [SESSION]: stated })).toBeNull();
+  expect(JSON.stringify(stated)).toBe(bytes);
   expect(
-    recordingBootProblem({
-      ...state,
-      stored: storedOf({
-        ...state.stored,
-        sessions: { [SESSION]: { "click.error": SECRET } },
-      }),
+    handedProblem({
+      [SESSION]: { ...stated, picks: { "click.error": SECRET } },
     }),
   ).toMatch(/saved renderer state contains values of unknown origin/);
-  const oldLayer = recordingBootProblem({
-    ...BOOT,
-    stored: storedOf({
-      sessions: {},
-      history: {
-        [SESSION]: {
-          past: [],
-          future: [[layerChange(ACTION_CONFIG, "{}")]],
-        },
-      },
-    }),
+  const oldLayer = handedProblem({
+    [SESSION]: {
+      history: { past: [], future: [[layerChange(ACTION_CONFIG, "{}")]] },
+    },
   });
   expect(oldLayer).toMatch(/an action supplies environment/);
   expect(oldLayer).not.toContain(ACTION_SECRET);
@@ -675,14 +653,23 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
   expect(envOnly.changes.map(({ at }) => at)).toEqual([
     ["actions", "task", "env", "EXAMPLE"],
   ]);
-  const changedEnv = recordingBootProblem({
-    ...BOOT,
-    stored: storedOf({
-      history: { [SESSION]: { past: [[envOnly]], future: [] } },
-    }),
+  const changedEnv = handedProblem({
+    [SESSION]: { history: { past: [[envOnly]], future: [] } },
   });
   expect(changedEnv).toMatch(/an action supplies environment/);
   expect(changedEnv).not.toContain(ACTION_SECRET);
+});
+
+// [LAW:effects-at-boundaries] A session's config layer is config text: it
+// crosses with the session's hand-off and is held to the same refusal as
+// any config the renderer is handed.
+test("a hand-off's config layer is refused as config text is", () => {
+  expect(
+    handedProblem({ [SESSION]: { config: `{ globals: { padding: 2 } }` } }),
+  ).toBeNull();
+  const layer = handedProblem({ [SESSION]: { config: ACTION_CONFIG } });
+  expect(layer).toMatch(/an action supplies environment/);
+  expect(layer).not.toContain(ACTION_SECRET);
 });
 
 // A step's change to the user's file, as the history records it.

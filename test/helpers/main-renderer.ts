@@ -9,16 +9,19 @@ import type { ConfigSnapshot } from "../../src/config/config-snapshot";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import type { WorldState } from "../../src/facts/world-state";
 import type { Frame } from "../../src/render/frame";
-import type {
-  Effect,
-  Event,
-  Present,
-  Renderer,
-  RendererBoot,
-  RendererOutput,
+import {
+  holdingMoveOf,
+  type EventInput,
+  type Effect,
+  type Event,
+  type Present,
+  type Renderer,
+  type RendererBoot,
+  type RendererOutput,
 } from "../../src/renderer-interface/interface";
 import type { CheckedRenderRequest } from "../../src/renderer-interface/request-context";
-import { EMPTY_STORED_STATE } from "../../src/renderer-interface/stored-state";
+import type { HandedSession } from "../../src/renderer-interface/stored-state";
+import { handedOf, type StatedSession } from "./stored-state";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import type { Tick } from "../../src/utils/instant";
@@ -34,8 +37,7 @@ export const READ = { at: AT, tick: 0 as Tick };
 export const PROJECT = "/nowhere/project";
 export const USER_FILE = "/nowhere/config/cc-candybar/config.json5";
 
-export const bootOf = (stored = EMPTY_STORED_STATE): RendererBoot => ({
-  stored,
+export const bootOf = (): RendererBoot => ({
   locations: {
     home: "/nowhere/home",
     configHome: "/nowhere/config",
@@ -46,18 +48,69 @@ export const bootOf = (stored = EMPTY_STORED_STATE): RendererBoot => ({
   memoryLimitBytes: byteCountOf(1024 * 1024 * 1024),
 });
 
+// What the host's slot knows of a renderer it drives: each session's files
+// as the test states them (none for any other), and which sessions the
+// renderer holds.
+interface Ledger {
+  readonly files: Readonly<Record<SessionId, StatedSession>>;
+  readonly held: Set<SessionId>;
+}
+const ledgers = new WeakMap<Renderer, Ledger>();
+
 // A renderer built from `boot`, closed at the end of what built it as the
 // host closes one: its journal, then its views, so its cache's watchers and
-// compiles do not outlive the test.
-export function rendererOf(boot = bootOf()): Renderer {
+// compiles do not outlive the test. `files` is each session's stored state
+// as its files hold it, handed in as the host's slot would.
+export function rendererOf(
+  boot = bootOf(),
+  files: Readonly<Record<SessionId, StatedSession>> = {},
+): Renderer {
   const built = mainRendererOf(boot);
   if (built.kind === "refused") throw new Error(built.failure.detail);
   const { renderer } = built;
+  ledgers.set(renderer, { files, held: new Set() });
   atTestEnd("the renderer's journal and views", async () => {
     await handIn(renderer, { kind: "close-journal" });
     await handIn(renderer, { kind: "close-views" });
   });
   return renderer;
+}
+
+// [LAW:one-source-of-truth] What an input hands the renderer, as the host's
+// slot decides it (src/daemon/renderer-host.ts): a start every session it
+// opens, an input that ends a session nothing, a layer heard nothing, and any
+// other the session it names when the renderer does not hold it.
+function movedWith(
+  r: Renderer,
+  event: Event,
+): Pick<EventInput, "released" | "handed"> {
+  const ledger = ledgers.get(r) ?? { files: {}, held: new Set<SessionId>() };
+  ledgers.set(r, ledger);
+  const hand = (session: SessionId): HandedSession => {
+    ledger.held.add(session);
+    return handedOf(session, ledger.files[session]);
+  };
+  const move = holdingMoveOf(event);
+  switch (move.kind) {
+    case "restart": {
+      const released = [...ledger.held];
+      ledger.held.clear();
+      return { released, handed: move.sessions.map(hand) };
+    }
+    case "ends":
+      ledger.held.delete(move.session);
+      return { released: [move.session], handed: [] };
+    case "heard":
+      return { released: [], handed: [] };
+    case "names":
+      return {
+        released: [],
+        handed:
+          move.session === null || ledger.held.has(move.session)
+            ? []
+            : [hand(move.session)],
+      };
+  }
 }
 
 // A statusline request of `session` in the project, across the host's
@@ -115,7 +168,7 @@ export const snapshotOf = (text: string): ConfigSnapshot => ({
 });
 
 export const handIn = (r: Renderer, event: Event): Promise<RendererOutput> =>
-  r.answer({ kind: "event", ...READ, event });
+  r.answer({ kind: "event", ...READ, event, ...movedWith(r, event) });
 
 // A started renderer handed a session's context and its origin's config
 // holding `text`, in the turns the host hands them in before the session's

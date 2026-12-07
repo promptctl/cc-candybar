@@ -50,10 +50,7 @@ import {
 } from "../config/config-changes.js";
 import { requireLayerText, type ConfigWrites } from "./config-writes.js";
 import { contentOfText, type LayerContent } from "../config/config-snapshot.js";
-import type {
-  StoredState,
-  StoreWrite,
-} from "../renderer-interface/stored-state.js";
+import type { StoreWrite } from "../renderer-interface/stored-state.js";
 import { digestOf } from "../utils/plain.js";
 import { StoredMoves } from "./stored-moves.js";
 
@@ -159,37 +156,23 @@ const recorded = (noted: Noted): Change => {
 export class SettingsHistory {
   // [LAW:no-ambient-temporal-coupling] Observable, so a view's payload over a
   // session's depth (`↶`/`↷`) is recomputed in the turn a step lands — a
-  // refused `↶` that drops steps included, which moves no pick. Per key: a
-  // whole next state is adopted by `replace`, which moves only the sessions
-  // whose history changed, so one session's click recomputes no other
-  // session's payload.
+  // refused `↶` that drops steps included, which moves no pick. Per key, so
+  // one session's click recomputes no other session's payload.
   private readonly held = observable.map<SessionId, SessionHistory>(undefined, {
     deep: false,
   });
-  private get state(): ReadonlyMap<SessionId, SessionHistory> {
-    return this.held;
-  }
-  private set state(next: Map<SessionId, SessionHistory>) {
-    runInAction(() => this.held.replace(next));
-  }
 
   private readonly moved = new StoredMoves();
 
-  // `loaded` is what the profile holds, as the host handed it in, held to the
-  // bounds every step is. What they change is told to the host.
-  constructor(
-    private readonly sessionState: SessionStateRW,
-    loaded: StoredState["history"] = {},
-  ) {
-    const held = new Map<SessionId, SessionHistory>();
-    for (const [sessionId, history] of Object.entries(loaded) as Array<
-      [SessionId, SessionHistory]
-    >) {
-      const kept = bounded(history);
-      if (kept !== history || holdsNothing(kept)) this.moved.put(sessionId);
-      if (!holdsNothing(kept)) held.set(sessionId, kept);
-    }
-    this.state = held;
+  constructor(private readonly sessionState: SessionStateRW) {}
+
+  // [LAW:one-source-of-truth] A session's history as the host hands it in,
+  // held to the bounds every step is, which replaces whatever was held of
+  // it. What the bounds change is told to the host.
+  take(sessionId: SessionId, history: SessionHistory | null): void {
+    const kept = this.hold(sessionId, history ?? EMPTY);
+    if (history !== null && (kept !== history || holdsNothing(kept)))
+      this.moved.put(sessionId);
   }
 
   // What the host has not yet been told: each session whose history moved, as
@@ -208,7 +191,7 @@ export class SettingsHistory {
   // [LAW:single-enforcer] What the host keeps of a session's history is what
   // a load of its file keeps, so the file never holds a draft's step.
   private outliving(sessionId: SessionId): SessionHistory | null {
-    const history = this.state.get(sessionId);
+    const history = this.held.get(sessionId);
     if (history === undefined) return null;
     const outlives = withoutRetiredChanges(history);
     return outlives.kind === "ok" ? outlives.value.value : null;
@@ -224,7 +207,7 @@ export class SettingsHistory {
   }
 
   history(sessionId: SessionId): SessionHistory {
-    return this.state.get(sessionId) ?? EMPTY;
+    return this.held.get(sessionId) ?? EMPTY;
   }
 
   begin(files: ConfigFiles): Journal {
@@ -383,35 +366,27 @@ export class SettingsHistory {
     click.move(sessionId, then);
   }
 
-  holds(sessionId: SessionId): boolean {
-    return this.state.has(sessionId);
-  }
-
-  // A session that continues another starts from its steps (see
-  // `continuation` in session-state.ts). Whether any were copied.
-  copy(from: SessionId, to: SessionId): boolean {
-    const source = this.state.get(from);
-    if (source !== undefined) this.put(to, source);
-    return source !== undefined;
-  }
-
-  // The host removed everything it kept of the session (see
-  // `SessionState.removed`).
-  removed(sessionId: SessionId): void {
-    const next = new Map(this.state);
-    // Nothing is written back of a session the host removed.
+  // The host let go of the session (see `SessionState.release`): nothing is
+  // held or written back of it.
+  release(sessionId: SessionId): void {
     this.moved.forget(sessionId);
-    if (!next.delete(sessionId)) return;
-    this.state = next;
+    runInAction(() => this.held.delete(sessionId));
   }
 
   private put(sessionId: SessionId, history: SessionHistory): void {
-    const next = new Map(this.state);
-    const kept = bounded(history);
-    if (holdsNothing(kept)) next.delete(sessionId);
-    else next.set(sessionId, kept);
+    this.hold(sessionId, history);
     this.moved.put(sessionId);
-    this.state = next;
+  }
+
+  // [LAW:single-enforcer] The one setter of what is held of a session: its
+  // history within its bound, and a history holding nothing not held at all.
+  private hold(sessionId: SessionId, history: SessionHistory): SessionHistory {
+    const kept = bounded(history);
+    runInAction(() => {
+      if (holdsNothing(kept)) this.held.delete(sessionId);
+      else this.held.set(sessionId, kept);
+    });
+    return kept;
   }
 }
 

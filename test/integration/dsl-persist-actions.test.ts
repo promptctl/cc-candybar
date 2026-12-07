@@ -1240,6 +1240,7 @@ describe("RenderCache: the config file is the durable store", () => {
       // session state is consulted BEFORE globals.palette, so the file only
       // ever changes what a session sees when it hasn't picked anything.
       const sessionState = new SessionState();
+      sessionState.take(S1, null, null);
       sessionState.set(S1, "theme", "dracula");
       expect(
         resolveThemeSelection(

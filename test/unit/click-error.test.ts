@@ -26,6 +26,7 @@ const error = {
 
 test("a click's errors show at every instant before the hold ends, and to no frame after", () => {
   const state = new SessionState();
+  state.take(SID, null, null);
   holdClickError(state, SID, "set-state: refused", at(100));
   const held = { kind: "held", error };
   for (const render of ["feed", "request"] as const) {
@@ -38,6 +39,7 @@ test("a click's errors show at every instant before the hold ends, and to no fra
 
 test("past the hold, a request is owed them until an answer has carried them", () => {
   const state = new SessionState();
+  state.take(SID, null, null);
   holdClickError(state, SID, "set-state: refused", at(100));
   expect(clickErrorAt(state, SID, at(END + 600), "request")).toEqual({
     kind: "owed",
@@ -53,6 +55,7 @@ test("past the hold, a request is owed them until an answer has carried them", (
 // them.
 test("a failure while the last is still owed joins it, and an answer carrying only the older leaves both owed", () => {
   const state = new SessionState();
+  state.take(SID, null, null);
   holdClickError(state, SID, "set-state: refused", at(100));
   holdClickError(state, SID, "run a: exited with code 1", at(102));
   answeredClickError(state, SID, error);
@@ -66,6 +69,7 @@ test("a failure while the last is still owed joins it, and an answer carrying on
 
 test("a failure once an answer carried the last starts afresh", () => {
   const state = new SessionState();
+  state.take(SID, null, null);
   holdClickError(state, SID, "set-state: refused", at(100));
   answeredClickError(state, SID, error);
   holdClickError(state, SID, "run a: exited with code 1", at(102));
@@ -74,6 +78,7 @@ test("a failure once an answer carried the last starts afresh", () => {
 
 test("reading a click's errors writes nothing, so a later render inside the hold still shows them", () => {
   const state = new SessionState();
+  state.take(SID, null, null);
   holdClickError(state, SID, "dispatch: boom", at(100));
   const revision = state.revision(SID);
   clickErrorAt(state, SID, at(END + 1), "request");
@@ -83,6 +88,7 @@ test("reading a click's errors writes nothing, so a later render inside the hold
 
 test("a session with no click error holds none", () => {
   const state = new SessionState();
+  state.take(SID, null, null);
   expect(clickErrorAt(state, SID, at(100), "request")).toEqual({
     kind: "none",
   });
@@ -90,6 +96,7 @@ test("a session with no click error holds none", () => {
 
 test("an answer carrying another failure at the same instant leaves this one owed", () => {
   const state = new SessionState();
+  state.take(SID, null, null);
   holdClickError(state, SID, "dispatch: boom", at(100));
   answeredClickError(state, SID, error);
   expect(clickErrorAt(state, SID, at(END + 1), "request").kind).toBe("owed");
@@ -97,6 +104,7 @@ test("an answer carrying another failure at the same instant leaves this one owe
 
 test("a record this build did not write is said, not read as none", () => {
   const state = new SessionState();
+  state.take(SID, null, null);
   state.set(SID, "candybar.clickError", JSON.stringify({ text: "x", at: 1 }));
   expect(() => clickErrorAt(state, SID, at(100), "request")).toThrow(
     /not one this build writes/,
@@ -105,6 +113,7 @@ test("a record this build did not write is said, not read as none", () => {
 
 test("an oversized failure is bounded when held, and the answer that carried it marks it", () => {
   const state = new SessionState();
+  state.take(SID, null, null);
   holdClickError(
     state,
     SID,
@@ -125,6 +134,7 @@ test("an oversized failure is bounded when held, and the answer that carried it 
 test("an answer that carried an older clipped error cannot mark a newer one at the same instant", () => {
   const message = `spawn tool ${"x".repeat(3000)}: failed`;
   const state = new SessionState();
+  state.take(SID, null, null);
   holdClickError(state, SID, message, at(100));
   const previous = lastClickError(state, SID);
   if (previous === null) throw new Error("expected the held diagnostic");
