@@ -2,7 +2,7 @@
 // file and read back by a fresh store, keeps what the root of session
 // directories keeps: past the root's bound the session made longest ago goes,
 // from the session book and the session state alike. The settings history
-// bounds its own steps, by the session changed longest ago.
+// bounds each session's own steps and drops no session.
 // Ids that look numeric keep their place among UUIDs; an array index, which a
 // record would list first, never enters (test/unit/session-id.test.ts), and a
 // session directory named by one is dropped by name.
@@ -264,24 +264,23 @@ describe("the settings history's file", () => {
     return { history, pick, stores, loads };
   };
 
-  test("read back full, the history drops the session changed longest ago", async () => {
-    // The history holds 32 sessions.
-    const ids = idsOf(32);
+  // [LAW:one-source-of-truth] Which sessions there are is the root's to
+  // decide: the history drops none for being many.
+  test("read back, the history keeps every session's steps however many there are", async () => {
+    const ids = idsOf(64);
     const first = daemonOver();
     ids.forEach((id, i) => first.pick(id, `t${i}`));
     await first.stores.close();
 
     const second = daemonOver();
     second.pick(NEWEST, "new");
-    expect(second.history.depth(ids[0]!).undo).toBe(0);
-    for (const id of ids.slice(1))
-      expect(second.history.depth(id).undo).toBe(1);
+    for (const id of ids) expect(second.history.depth(id).undo).toBe(1);
     await second.stores.close();
   });
 
   // [LAW:behavior-not-structure] No save writes a retired key, so these
   // files are written by hand, as an older build left them.
-  test("a history holding only retired changes takes no place in the bound", () => {
+  test("a history holding only retired changes is not held", () => {
     const change = (key: string) => ({
       kind: "session",
       key,

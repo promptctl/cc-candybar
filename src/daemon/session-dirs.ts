@@ -53,10 +53,24 @@ export interface SessionDisk<V> {
   setAside(file: string): FileRetirement;
   // Hears each session whose directory the bound removed.
   evicted(listener: (session: SessionId) => void): void;
+  // A write decided now, of the sessions as they stand, to be carried out
+  // whenever its writer gets to it.
+  plan(snapshot: ReadonlyMap<SessionId, V>): Planned<V>;
   // Rejects, or throws, with the first error once every session was tried;
   // what did land is not written again.
-  write(snapshot: ReadonlyMap<SessionId, unknown>): Promise<Wrote>;
-  writeNow(snapshot: ReadonlyMap<SessionId, unknown>): Wrote;
+  write(planned: Planned<V>): Promise<Wrote>;
+  writeNow(planned: Planned<V>): Wrote;
+}
+
+// [LAW:types-are-the-program] A write as it was decided: the sessions as they
+// stood, and the directory each was held in then. A write waits, for its
+// debounce or the disk or a retry, and the bound can remove a session
+// meanwhile. The directory it was decided for is the only one it may write
+// into, so no write on its way brings a removed session back, however long it
+// waited and whoever held it.
+export interface Planned<V> {
+  readonly sessions: ReadonlyMap<SessionId, V>;
+  readonly into: ReadonlyMap<SessionId, number>;
 }
 
 // One step of bringing a store's files to the sessions as they stand.
@@ -97,14 +111,25 @@ export class SessionDirs {
     return path.join(this.root, session, name);
   }
 
-  // [LAW:single-enforcer] The one way a session's directory comes to be:
-  // every write into one passes here first, so a directory on the disk is
-  // one the bound counts, whatever removed it a moment before.
-  admit(session: SessionId): void {
-    fs.mkdirSync(this.dirOf(session), { recursive: true, mode: 0o700 });
-    if (this.made.has(session)) return;
+  // [LAW:single-enforcer] The one way a session comes to be held: as a write
+  // of it is decided, it is counted, from now if it is new. Answers when its
+  // directory was made, which names this holding of it: a session removed
+  // and held again is made at a later time.
+  admit(session: SessionId): number {
+    const held = this.made.get(session);
+    if (held !== undefined) return held;
     this.last = Math.max(this.clock.now(), this.last + 0.001);
     this.made.set(session, this.last);
+    return this.last;
+  }
+
+  // [LAW:single-enforcer] The one way a session's directory comes to be on
+  // the disk: for a write decided while the session was held as it is now.
+  // False for a session removed since, whose directory is not made again.
+  make(session: SessionId, madeAt: number | undefined): boolean {
+    if (madeAt === undefined || this.made.get(session) !== madeAt) return false;
+    fs.mkdirSync(this.dirOf(session), { recursive: true, mode: 0o700 });
+    return true;
   }
 
   // Whether the bound counts a directory for the session.
@@ -415,12 +440,12 @@ class DirFile<V> implements SessionDisk<V> {
   // [LAW:dataflow-not-control-flow] What brings the files to the sessions as
   // they stand: a file for each session whose value moved, and none for a
   // session no longer held.
-  private steps(snapshot: ReadonlyMap<SessionId, unknown>): Step[] {
+  private steps(snapshot: ReadonlyMap<SessionId, V>): Step[] {
     const steps: Step[] = [];
     for (const session of this.known.keys())
       if (!snapshot.has(session)) steps.push({ kind: "remove", session });
     for (const [session, value] of snapshot) {
-      const body = JSON.stringify(this.kind.record(value as V));
+      const body = JSON.stringify(this.kind.record(value));
       if (this.known.get(session) !== body)
         steps.push({ kind: "write", session, body });
     }
@@ -484,7 +509,6 @@ class DirFile<V> implements SessionDisk<V> {
   // single file is no longer the store. A write that failed leaves it, so
   // the next load still reads the sessions that did not land.
   private after(failed: boolean): void {
-    this.dirs.enforce();
     if (failed || this.carried === null) return;
     // The file its bytes sit in, as a set-aside moves it: a link stays one.
     const from = resolvedTarget(this.carried);
@@ -506,26 +530,26 @@ class DirFile<V> implements SessionDisk<V> {
   // it fails with is thrown back in here, so every session is tried and the
   // first error is thrown once they all were.
   private *land<R>(
-    snapshot: ReadonlyMap<SessionId, unknown>,
+    planned: Planned<V>,
     disk: Disk<R>,
   ): Generator<R, Wrote, void> {
     const wrote = { written: 0, removed: 0, bytes: 0 };
     let first = this.aside();
-    for (const step of this.steps(snapshot)) {
+    for (const step of this.steps(planned.sessions)) {
       // Still owed: nothing of this store is written beside the unread file.
       if (this.unread.has(step.session)) continue;
       const file = this.dirs.fileOf(step.session, this.kind.file);
+      const into = planned.into.get(step.session);
       try {
         if (step.kind === "remove") yield disk.rm(file);
-        else {
-          this.dirs.admit(step.session);
-          yield disk.publish(file, step.body);
-        }
+        // Removed since the write was decided: nothing of it is written.
+        else if (!this.dirs.make(step.session, into)) continue;
+        else yield disk.publish(file, step.body);
         this.done(step, wrote);
       } catch (e) {
         // A directory the bound removed while this step waited on the disk
         // is gone on purpose: what was on its way to it went with it.
-        const removed = isAbsent(e) && !this.dirs.holds(step.session);
+        const removed = isAbsent(e) && !this.dirs.make(step.session, into);
         if (!removed) first ??= asError(e);
       }
     }
@@ -534,8 +558,20 @@ class DirFile<V> implements SessionDisk<V> {
     return wrote;
   }
 
-  async write(snapshot: ReadonlyMap<SessionId, unknown>): Promise<Wrote> {
-    const run = this.land(snapshot, behind(this.publish));
+  // [LAW:no-ambient-temporal-coupling] Each session is counted as its write
+  // is decided, and the bound held then, synchronously: the write that
+  // crosses it is the one that removes, before any other is decided.
+  plan(snapshot: ReadonlyMap<SessionId, V>): Planned<V> {
+    for (const session of snapshot.keys()) this.dirs.admit(session);
+    this.dirs.enforce();
+    const into = new Map<SessionId, number>();
+    for (const session of snapshot.keys())
+      if (this.dirs.holds(session)) into.set(session, this.dirs.admit(session));
+    return { sessions: snapshot, into };
+  }
+
+  async write(planned: Planned<V>): Promise<Wrote> {
+    const run = this.land(planned, behind(this.publish));
     let next = run.next();
     while (!next.done) {
       let failure: { readonly error: unknown } | null = null;
@@ -549,8 +585,8 @@ class DirFile<V> implements SessionDisk<V> {
     return next.value;
   }
 
-  writeNow(snapshot: ReadonlyMap<SessionId, unknown>): Wrote {
-    const run = this.land(snapshot, atOnce(this.publish));
+  writeNow(planned: Planned<V>): Wrote {
+    const run = this.land(planned, atOnce(this.publish));
     let next = run.next();
     while (!next.done) next = run.next();
     return next.value;

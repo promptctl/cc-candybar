@@ -601,9 +601,9 @@ describe("settings history: a step lands whole, and records only what landed", (
     expect(runtime.sessionState.get(S1, "theme")).toBe("nord");
   });
 
-  test("history is bounded by bytes: the session that changed least recently goes first", () => {
+  test("history is bounded by bytes for each session: one over it loses its own oldest step, and no other session's", () => {
     const history = new SettingsHistory(new SessionState(), () => {});
-    const big = (c: string): string => c.repeat(2 * 1024 * 1024);
+    const big = (c: string): string => c.repeat(256 * 1024);
     const step = (
       sid: SessionId,
       file: string,
@@ -619,13 +619,13 @@ describe("settings history: a step lands whole, and records only what landed", (
       journal.file(sid, file, big(from), big(to));
       journal.commit();
     };
-    step(OLD, "/a", "a", "b"); // 4 MB
-    step(NEW, "/b", "c", "d"); // 4 MB — 8 MB total, at the bound
+    // Each step is half the bound.
+    step(OLD, "/a", "a", "b");
+    step(NEW, "/b", "c", "d");
+    step(NEW, "/b", "d", "e"); // at the bound
+    expect(history.depth(NEW)).toEqual({ undo: 2, redo: 0, sinceEdit: 0 });
+    step(NEW, "/b", "e", "f"); // over it: its own oldest step goes
+    expect(history.depth(NEW)).toEqual({ undo: 2, redo: 0, sinceEdit: 0 });
     expect(history.depth(OLD)).toEqual({ undo: 1, redo: 0, sinceEdit: 0 });
-    step(NEW, "/b", "d", "e"); // 12 MB — over it
-    expect(history.depth(OLD)).toEqual({ undo: 0, redo: 0, sinceEdit: 0 });
-    expect(history.depth(NEW)).toEqual({ undo: 2, redo: 0, sinceEdit: 0 });
-    step(NEW, "/b", "e", "f"); // a lone session over it loses its oldest step
-    expect(history.depth(NEW)).toEqual({ undo: 2, redo: 0, sinceEdit: 0 });
   });
 });

@@ -103,7 +103,7 @@ export function sessionConfigFiles(
         fs.rmSync(file, { force: true });
         return;
       }
-      dirs.admit(session);
+      dirs.make(session, dirs.admit(session));
       // A file someone made keeps the mode they gave it.
       writeAtomic(file, text, filePermissions(file) ?? 0o600);
       dirs.enforce();

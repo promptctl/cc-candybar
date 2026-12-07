@@ -11,7 +11,7 @@ import {
 } from "../renderer-interface/stored-state";
 import { stateFile, type StateObservation } from "./state-file";
 import { setAside, type FileRetirement } from "./file-rewrites";
-import type { SessionDisk, Wrote } from "./session-dirs";
+import type { Planned, SessionDisk, Wrote } from "./session-dirs";
 import { SESSION_FILES } from "./foundations/session-files";
 import {
   LANDED,
@@ -155,7 +155,7 @@ export class SessionFile<V> implements SessionFileStorage<V> {
   private clearTimer: (() => void) | null = null;
   // [LAW:one-source-of-truth] State not yet written: cleared only once its
   // write lands, so a disk that refuses leaves it for the next write.
-  private pending: Map<SessionId, V> | null = null;
+  private pending: Planned<V> | null = null;
   // [LAW:no-ambient-temporal-coupling] Every write joins the end of this
   // chain, so writes land in the order they began and none overtakes
   // another: older state still on its way never lands over newer.
@@ -176,10 +176,6 @@ export class SessionFile<V> implements SessionFileStorage<V> {
     private readonly logger: DaemonLogger = quietLogger,
   ) {
     this.file = disk.file;
-    // [LAW:one-source-of-truth] What waits to be written holds sessions too.
-    // One the disk removed leaves it, so a write already on its way never
-    // makes the session's directory again.
-    disk.evicted((session) => void this.pending?.delete(session));
   }
 
   observe(): StateObservation<Loaded<V>> {
@@ -199,11 +195,11 @@ export class SessionFile<V> implements SessionFileStorage<V> {
   }
 
   save(snapshot: ReadonlyMap<SessionId, V>): void {
-    // [LAW:no-ambient-temporal-coupling] A copy of its own: the landing
-    // clears what is pending only if it is the copy that write began with,
-    // and an owner's map that moved while the write was on its way is a new
-    // copy, so it stays pending.
-    this.pending = new Map(snapshot);
+    // [LAW:no-ambient-temporal-coupling] A copy of its own, decided now: the
+    // landing clears what is pending only if it is the one that write began
+    // with, and an owner's map that moved while the write was on its way is
+    // a new one, so it stays pending.
+    this.pending = this.disk.plan(new Map(snapshot));
     this.schedule();
   }
 
@@ -252,13 +248,13 @@ export class SessionFile<V> implements SessionFileStorage<V> {
   // next write still runs.
   private async land(): Promise<Landed> {
     // An earlier write in the chain may have landed this snapshot already.
-    const snapshot = this.pending;
-    if (snapshot === null) return LANDED;
+    const planned = this.pending;
+    if (planned === null) return LANDED;
     const started = this.clock.monotonic();
     let wrote: Wrote;
     let heldMs: number;
     try {
-      const writing = this.disk.write(snapshot);
+      const writing = this.disk.write(planned);
       // The thread is held until the first await.
       heldMs = elapsedMs(this.clock, started);
       wrote = await writing;
@@ -271,12 +267,12 @@ export class SessionFile<V> implements SessionFileStorage<V> {
     }
     // [LAW:no-ambient-temporal-coupling] An identity, not a value: a newer
     // save made while this one was on its way stays pending.
-    if (this.pending === snapshot) this.pending = null;
+    if (this.pending === planned) this.pending = null;
     // [LAW:nothing-unseen] Every write that writes says what it wrote, how
     // long it took, and how much of that it held the daemon's one thread.
     this.logger(
       "info",
-      `${this.name} saved ${savedText(wrote)} sessions=${snapshot.size} took=${elapsedMs(this.clock, started)}ms held=${heldMs}ms`,
+      `${this.name} saved ${savedText(wrote)} sessions=${planned.sessions.size} took=${elapsedMs(this.clock, started)}ms held=${heldMs}ms`,
     );
     return this.landings.tell(LANDED);
   }
@@ -308,7 +304,7 @@ export function sessionFileAtOnce<V>(
   logger: DaemonLogger,
 ): SessionFileStorage<V> {
   const landings = new Landings();
-  let pending: ReadonlyMap<SessionId, V> | null = null;
+  let pending: Planned<V> | null = null;
   const write = (): Landed => {
     if (pending === null) return LANDED;
     let landed: Landed = LANDED;
@@ -328,7 +324,7 @@ export function sessionFileAtOnce<V>(
     setAside: (file) => disk.setAside(file),
     evicted: (listener) => disk.evicted(listener),
     save: (state) => {
-      pending = new Map(state);
+      pending = disk.plan(new Map(state));
       write();
     },
     landed: (listener) => landings.listen(listener),
