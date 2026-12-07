@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9d945a3779712cf68ad6568da84ba93292ca26b2",
-      "timestamp": "2026-12-07T21:08:12.076Z",
+      "sha": "9e2baaea9d46590314bc133410a1928d4ca0aebd",
+      "timestamp": "2026-12-07T21:11:33.873Z",
       "commits": [
         {
-          "sha": "9d945a3779712cf68ad6568da84ba93292ca26b2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:06:43-07:00",
-          "message": "feat: cndy is a second name for the cc-candybar command (#1038)\n\n* feat: cndy is a second name for the cc-candybar command and package\n\nThe package installs a cndy command beside cc-candybar, and every release\npublishes the same build a second time as the unscoped package cndy, so\nnpx cndy and npm install -g cndy reach the release without the scope.\n\npublish.mjs runs the checks once before anything goes out and publishes\neach package with --ignore-scripts, so the short name adds no third run of\nthe checks to the release.\n\n* fix: cndy is a command of the cc-candybar package, not a second package\n\nnpm refuses the package name cndy (too similar to existing packages), so\nthe release publishes nothing new. A global install of @promptctl/cc-candybar\nlinks cndy beside cc-candybar, and a unit test holds the manifest to both\ncommands running the one entry.\n\n* fix: cndy schema finds the schema from a global install\n\nA global install links cc-candybar and cndy into a bin directory far from\nthe package, and the schema lookup walked up from that link's own path, so\nschema reported the bundled schema missing. It now walks up from the bundle\nNode loaded, links resolved, which the CLI already names once.\n\nThe package-commands test holds the contract (cndy runs the cc-candybar\nentry) rather than a copy of the bin map.\n\n* refactor: schema reads the one file at the package root\n\nThe schema sits at the package root in the published package and in a\nsource checkout alike, so there is nothing to search for. The command reads\nthat one path, derived the way the installer already finds a checkout, and\na missing or unreadable schema reports the path and the reason. The global\ninstall test joins the other dispatch tests on their one runner.\n\n* test: keep cli-dispatch in its own formatting\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "9e2baaea9d46590314bc133410a1928d4ca0aebd",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-07T21:10:12Z",
+          "message": "chore(release): set `package.json` to 1.260.0\n\n## [1.260.0](https://github.com/promptctl/cc-candybar/compare/v1.259.0...v1.260.0) (2026-12-07)\n\n### Features\n\n* cndy is a second name for the cc-candybar command ([#1038](https://github.com/promptctl/cc-candybar/issues/1038)) ([9d945a3](https://github.com/promptctl/cc-candybar/commit/9d945a3779712cf68ad6568da84ba93292ca26b2))\n"
         }
       ]
     },
