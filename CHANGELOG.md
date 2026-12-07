@@ -1,3 +1,9 @@
+## [1.262.2](https://github.com/promptctl/cc-candybar/compare/v1.262.1...v1.262.2) (2026-12-07)
+
+### Bug Fixes
+
+* a slow but progressing shutdown finishes its close instead of being killed at 500 ms ([#1047](https://github.com/promptctl/cc-candybar/issues/1047)) ([2e60bf2](https://github.com/promptctl/cc-candybar/commit/2e60bf289ceba47eed86e2fa799ae47fd0650cf0))
+
 ## [1.262.1](https://github.com/promptctl/cc-candybar/compare/v1.262.0...v1.262.1) (2026-12-07)
 
 ### Bug Fixes
