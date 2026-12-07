@@ -4,15 +4,22 @@
     {
       "version": "pr-1040",
       "ref": "refs/pull/1040/merge",
-      "sha": "cf1c828a956f522d84cf52cc9fa787118fccb41c",
-      "timestamp": "2026-12-07T18:43:13.946Z",
+      "sha": "bb4559dec05f00a5cbc16b95f88f5b3cb9e48c5a",
+      "timestamp": "2026-12-07T18:45:01.197Z",
       "commits": [
         {
-          "sha": "cf1c828a956f522d84cf52cc9fa787118fccb41c",
+          "sha": "bb4559dec05f00a5cbc16b95f88f5b3cb9e48c5a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:41:00Z",
-          "message": "Merge 7fd5afce629140c44ca8129c0f588294e490954c into 3aeb5613034927618b133682da71d32998eb2366\n"
+          "timestamp": "2026-12-07T18:42:43Z",
+          "message": "Merge 7b3d49cf0fd4705b2b5be0b69c1be116443663e5 into 3aeb5613034927618b133682da71d32998eb2366\n"
+        },
+        {
+          "sha": "7b3d49cf0fd4705b2b5be0b69c1be116443663e5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:42:29-07:00",
+          "message": "chore(lint): the paths a daemon is handed name the sessions root, not the retired single files\n"
         },
         {
           "sha": "7fd5afce629140c44ca8129c0f588294e490954c",
