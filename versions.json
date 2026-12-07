@@ -4,15 +4,22 @@
     {
       "version": "pr-1045",
       "ref": "refs/pull/1045/merge",
-      "sha": "ebbe48fd9e2566a0a9c2e917b41dcb568b3e159f",
-      "timestamp": "2026-12-07T21:51:10.008Z",
+      "sha": "29bf60700fdc0d0dfe082e9f4f5bbc6df43c4a9d",
+      "timestamp": "2026-12-07T21:55:46.551Z",
       "commits": [
         {
-          "sha": "ebbe48fd9e2566a0a9c2e917b41dcb568b3e159f",
+          "sha": "29bf60700fdc0d0dfe082e9f4f5bbc6df43c4a9d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:49:57Z",
-          "message": "Merge 7a6cc0b48192e6d0a7231ef4a2da735a08d6be05 into 9e2baaea9d46590314bc133410a1928d4ca0aebd\n"
+          "timestamp": "2026-12-07T21:54:29Z",
+          "message": "Merge a0d65da35fc89ebd788c44687935cc94a5f2512e into 9e2baaea9d46590314bc133410a1928d4ca0aebd\n"
+        },
+        {
+          "sha": "a0d65da35fc89ebd788c44687935cc94a5f2512e",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:54:16-07:00",
+          "message": "docs: say the loop catalogue's keys are cast back to LoopName, and where the checkbox spelling is one\n"
         },
         {
           "sha": "7a6cc0b48192e6d0a7231ef4a2da735a08d6be05",
