@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "caf46bf57e856f89cf7841fd5a602a022382c945",
+      "timestamp": "2026-12-07T20:02:33.427Z",
+      "commits": [
+        {
+          "sha": "caf46bf57e856f89cf7841fd5a602a022382c945",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T13:00:28-07:00",
+          "message": "feat(undo): an undo step holds the change a click made, not the file (#1042)\n\n* feat(undo): an undo step holds the change a click made, not the file\n\n* fix(undo): a step keeps one reversible change list, and undo writes its inverse\n\n* fix(undo): pin each diff's narrowness, and one rule for the member a remove stood before\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1043",
       "ref": "refs/pull/1043/merge",
       "sha": "55904b2efa8b4f7ce9d341a2be4c510a9ca0be0c",
@@ -27,21 +42,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T12:22:02-07:00",
           "message": "feat: a menu entry that cannot act stays drawn and says what it needs\n\nA menu no longer removes an entry because the session can't use it. The\nentry stays, takes no click, and says what it needs:\n\n- Outside tmux, ⚡ session's /compact /model /clear and the auto-compact\n  − + ↺ say \"needs Claude Code running in a tmux pane\". The opt-in bar\n  `commands` tray does the same. The bar's `autocompact` keeps showing just\n  the window there.\n- 🎨 look's window placement is always drawn. While the renderer isn't the\n  WebKit window, it says that is what it needs.\n- The renderer carousel has its ◀ ▶ again. They step over the renderers\n  the session can't use, and with nowhere else to go they take no click.\n\nOne function in the draw decides what is offered, asked of the action a\nclick realizes: picker rows, carousel and swatches steps, every\n`{{ action }}` region, and the new `{{ unavailable \"name\" [\"member\"] }}`,\nwhich a template uses to say why. A slash click's need belongs to its verb,\nso a user's own slash button is withheld outside tmux with no `when`. A\nring step's link carries the members the draw withheld, because the\nreasons (the window helper's included) reach the draw and never the click.\n\nReset all and the • drift mark count a control only where it can act, as\nbefore. Drawing a control is now a separate fact from that count.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e07d34d562978221361952f23e16969981a7751b",
-      "timestamp": "2026-12-07T19:04:49.824Z",
-      "commits": [
-        {
-          "sha": "e07d34d562978221361952f23e16969981a7751b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-07T19:03:34Z",
-          "message": "chore(release): set `package.json` to 1.257.1\n\n## [1.257.1](https://github.com/promptctl/cc-candybar/compare/v1.257.0...v1.257.1) (2026-12-07)\n\n### Bug Fixes\n\n* **renderer:** a built renderer lets go of its boot ([#1041](https://github.com/promptctl/cc-candybar/issues/1041)) ([146f281](https://github.com/promptctl/cc-candybar/commit/146f28177f98f60ca304b68cc7376e733f07b52e))\n"
         }
       ]
     },
