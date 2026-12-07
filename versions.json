@@ -2,67 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1040",
-      "ref": "refs/pull/1040/merge",
-      "sha": "bb4559dec05f00a5cbc16b95f88f5b3cb9e48c5a",
-      "timestamp": "2026-12-07T18:45:01.197Z",
-      "commits": [
-        {
-          "sha": "bb4559dec05f00a5cbc16b95f88f5b3cb9e48c5a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:42:43Z",
-          "message": "Merge 7b3d49cf0fd4705b2b5be0b69c1be116443663e5 into 3aeb5613034927618b133682da71d32998eb2366\n"
-        },
-        {
-          "sha": "7b3d49cf0fd4705b2b5be0b69c1be116443663e5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:42:29-07:00",
-          "message": "chore(lint): the paths a daemon is handed name the sessions root, not the retired single files\n"
-        },
-        {
-          "sha": "7fd5afce629140c44ca8129c0f588294e490954c",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:40:45-07:00",
-          "message": "fix(daemon): keep the stored-document parse free of node-only imports, since the portable renderer imports it\n"
-        },
-        {
-          "sha": "9eeffe1d03a6b160fda6c45e3586c146a88c5687",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:36:55-07:00",
-          "message": "refactor(daemon): one parse for every stored document, and the per-session load's types below its readers\n\nA stored document's text is parsed by one function that both the state files\nand the per-session load use, so \"is not JSON\" and a refused value read the\nsame everywhere, each after the name of its file. The per-session file kind\nand its load result live in the stored-file foundations, so the session\ndirectories no longer import from the store built on them. The holder counts\nthe sessions it holds rather than taking a count beside the map. A load's\ndropped line says what it could not read, which covers a damaged file as\nwell as a part this build has no reader for.\n\nMemory and comments that still described a single session-state file or an\n`<id>.json` name now describe the session directories.\n"
-        },
-        {
-          "sha": "729c0de9535f88a51fa256d791aaf1a9e19391d7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:27:30-07:00",
-          "message": "refactor(daemon): refuse an unlisted session root by type, and say what a root of refused directories dropped\n\nA per-session store's load now returns its sessions and what it found: none,\na read (with what it dropped), or a root that could not be listed, refused.\nNothing sets a per-session store aside whole, so the set-aside step leaves the\nstorage interface and the holder's load. A root whose only directories are\nrefused reads as read, so what it dropped reaches the log and the bar.\n\nThe per-session parse (text, JSON, the store's parse) is one function the\nload and the recording-privacy test share. A renderer's file prefix is\nderived in the file storage from its name; the one-field ProfilePaths goes.\nTest seeds and the p7 probe derive session paths from SessionDirs and the\npath functions. Stale comments about profiles and the former single files\nare corrected.\n"
-        },
-        {
-          "sha": "421ff29f1b077c485f76442bba6530310818321f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:14:09-07:00",
-          "message": "refactor(daemon): stop reading the single state files that held every session\n\nOne build runs, and the live bar has started on the directory layout, so the\ncarry from session-state.json, settings-history.json and session-book.json\ninto each session's directory has no reader. The store's directory read is\nnow the whole load: the former-file read, the rename after the last session\nlanded, its log lines, and the keyed-record parse only that file used are\ngone, with their tests. A renderer's profile is a function of its name alone.\n\nThe end-to-end tests that seeded the former file seed each session's own file\ninstead, and the unread-file test checks what the bar says for one session's\nfile that does not read.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1041",
       "ref": "refs/pull/1041/merge",
-      "sha": "f787df9b865623a52c168db67d3b0f624f343d18",
-      "timestamp": "2026-12-07T18:40:05.080Z",
+      "sha": "6ff91ab9b6e5a8dd1f58ad61665984c1ea246062",
+      "timestamp": "2026-12-07T18:47:52.317Z",
       "commits": [
         {
-          "sha": "f787df9b865623a52c168db67d3b0f624f343d18",
+          "sha": "6ff91ab9b6e5a8dd1f58ad61665984c1ea246062",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:37:11Z",
-          "message": "Merge 477c09905df73b464cb013165209aff8f6816b09 into 3aeb5613034927618b133682da71d32998eb2366\n"
+          "timestamp": "2026-12-07T18:46:29Z",
+          "message": "Merge c6ea999beaa2e1022c1ce30ce6352eb2d2683dfe into 3aeb5613034927618b133682da71d32998eb2366\n"
+        },
+        {
+          "sha": "c6ea999beaa2e1022c1ce30ce6352eb2d2683dfe",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:46:15-07:00",
+          "message": "test(renderer): the budget follows the boot's limit, and renderers close at test end\n\nThe render cache's budget is a ByteCount end to end. A test proves the\nbudget a renderer reports is the share of the limit it was booted with.\nThe retention test watches every container the stores copy from, and draws\nthrough the shared opened-session helper the other renderer tests now use.\nRenderers the helper builds close at the end of the test that built them,\nand the gc helper owns the heap reading.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
         },
         {
           "sha": "477c09905df73b464cb013165209aff8f6816b09",

@@ -94536,11 +94536,13 @@ var COMPILE_BYTES = 12 * 1024 * 1024;
 var VIEW_BYTES = 2.5 * 1024 * 1024;
 var RENDER_CACHE_RESERVE_BYTES = 96 * 1024 * 1024;
 function renderCacheBudget(memoryLimitBytes2) {
-  return Math.floor(
-    Math.max(
-      memoryLimitBytes2 / 4,
-      // [LAW:single-enforcer] The near line is the one a reading is judged by.
-      nearAtOf(memoryLimitBytes2) - RENDER_CACHE_RESERVE_BYTES
+  return byteCountOf(
+    Math.floor(
+      Math.max(
+        memoryLimitBytes2 / 4,
+        // [LAW:single-enforcer] The near line is the one a reading is judged by.
+        nearAtOf(memoryLimitBytes2) - RENDER_CACHE_RESERVE_BYTES
+      )
     )
   );
 }
