@@ -1,3 +1,9 @@
+## [1.262.0](https://github.com/promptctl/cc-candybar/compare/v1.261.0...v1.262.0) (2026-12-07)
+
+### Features
+
+* **daemon:** a session's stored state lives in its files, and a renderer holds only the sessions it serves ([#1044](https://github.com/promptctl/cc-candybar/issues/1044)) ([cc0d20f](https://github.com/promptctl/cc-candybar/commit/cc0d20f991af9a28a33b24eedcbeeca278fcb4b4))
+
 ## [1.261.0](https://github.com/promptctl/cc-candybar/compare/v1.260.0...v1.261.0) (2026-12-07)
 
 ### Features
