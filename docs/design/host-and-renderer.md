@@ -129,7 +129,7 @@ An open pane feed keeps its config entry pinned when its view fails to open. A s
 
 The build packages the renderer constructor as a self-contained browser ES module. The daemon's Node transport and offline replay import that module directly. In a package or installation, `dist/runtime.json` identifies `dist/renderer-<digest>.mjs`. A host can load the module and call `mainRendererOf(boot)`, then pass stamped inputs to the resulting renderer's `answer` method. The build checks the complete dependency graph, including package imports. Clicks carry a host-generated seed so layout insertions produce the same placement IDs on replay.
 
-The in-process and child-process transports use the same renderer contract. The host constructs each renderer with resolved locations, its memory limit and stored values. Construction can succeed or refuse and can produce diagnostics in either case. The host keeps the session environment and the link-signing key. [Renderer contract](../../src/renderer-interface/interface.ts)
+The in-process and child-process transports use the same renderer contract. The host constructs each renderer with resolved locations and its memory limit. A session's stored values cross with the input that hands the session in. Construction can succeed or refuse and can produce diagnostics in either case. The host keeps the session environment and the link-signing key. [Renderer contract](../../src/renderer-interface/interface.ts)
 
 The first event is `start`. It carries the live session contexts, their world states, their viewers, and config snapshots by origin. A replacement can receive the authorized revision its predecessor selected alongside the latest observation. Subsequent inputs deliver requests, admitted clicks, world or config changes, scheduled draws, viewer changes, effect completions and session retirement. Inspection and shutdown use the same mailbox and turn clock.
 
@@ -256,7 +256,7 @@ Every renderer's panel is the same, because there is one kind of renderer. Watch
 
 ### Recording an installed renderer
 
-`cc-candybar record start <file> [--renderer NAME]` asks the running daemon to capture one generation. The client resolves the path from its working directory. An existing renderer is replaced between turns so its build and startup inputs serve as the first entry. Its navigation history and unsaved edit drafts reset. Saved state goes into the new worker's construction input. Unbound names are armed for their next start. The daemon continues serving the other renderers from the same shared caches.
+`cc-candybar record start <file> [--renderer NAME]` asks the running daemon to capture one generation. The client resolves the path from its working directory. An existing renderer is replaced between turns so its build and startup inputs serve as the first entry. Its navigation history and unsaved edit drafts reset. Saved state reaches the new worker as its `start` hands in each session. Unbound names are armed for their next start. The daemon continues serving the other renderers from the same shared caches.
 
 `cc-candybar record stop [--renderer NAME]` publishes the complete file without overwriting a destination. An orderly daemon shutdown also finishes a complete capture. A failed recording or an unexpected worker exit leaves the target unpublished. Both commands default to `CC_CANDYBAR_NAME`, then `main`.
 

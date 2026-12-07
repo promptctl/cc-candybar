@@ -155,8 +155,10 @@ export class SessionFile<V> implements ListedSessionFileStorage<V> {
     // session's pending write only if it is the one that write began with,
     // so a put made while the write was on its way stays pending.
     const planned = this.disk.plan(session, value);
-    if (planned === null) this.pending.delete(session);
-    else this.pending.set(session, planned);
+    if (planned === null) {
+      this.pending.delete(session);
+      this.logger("info", boundTookText(this.name, session));
+    } else this.pending.set(session, planned);
     this.schedule();
   }
 
@@ -282,6 +284,12 @@ function landedFrom<V>(
     if (pending.get(session) === planned) pending.delete(session);
 }
 
+// [LAW:no-silent-failure] A write the bound took its session from as it was
+// held lands nowhere, and the log says so: the session comes back only by
+// being held again.
+const boundTookText = (name: string, session: SessionId): string =>
+  `${name} write of session ${JSON.stringify(session)} was dropped: the bound removed its directory as it was held`;
+
 // [LAW:one-source-of-truth] How every per-session store's log says what a
 // write did.
 export const savedText = (wrote: Wrote): string =>
@@ -326,8 +334,10 @@ export function sessionFileAtOnce<V>(
     evicted: (listener) => disk.evicted(listener),
     put: (session, value) => {
       const planned = disk.plan(session, value);
-      if (planned === null) pending.delete(session);
-      else pending.set(session, planned);
+      if (planned === null) {
+        pending.delete(session);
+        logger("info", boundTookText(name, session));
+      } else pending.set(session, planned);
       write();
     },
     landed: (listener) => landings.listen(listener),

@@ -138,3 +138,38 @@ test.each([false, true])(
     expect(clock.pending()).toBe(0);
   },
 );
+
+// [LAW:no-silent-failure] A write whose session the bound took as it was held
+// lands nowhere, and the log says whose.
+test("a write the bound took its session from lands nowhere, and the log says whose", async () => {
+  const logged: string[] = [];
+  const written: SessionId[] = [];
+  const disk: SessionDisk<SessionPicks> = {
+    file: `*/${SESSION_STATE_FILE.file}`,
+    observe: () => ({ sessions: new Map(), found: { kind: "absent" } }),
+    read: () => ({ value: null, dropped: [] }),
+    evicted: () => {},
+    plan: () => null,
+    async write(planned) {
+      written.push(...planned.keys());
+      return { written: planned.size, removed: 0, bytes: 0 };
+    },
+    writeNow: () => {
+      throw new Error("this store writes behind");
+    },
+  };
+  const store = new SessionFile(
+    SESSION_STATE_FILE.name,
+    disk,
+    heldClock(new Date(0)),
+    10,
+    (_level, line) => logged.push(line),
+  );
+  store.put(S1, picksOf({ theme: "lost" }));
+  await store.flush();
+  expect(written).toEqual([]);
+  expect(store.read(S1)).toEqual({ value: null, dropped: [] });
+  expect(logged).toEqual([
+    `session-state write of session "s1" was dropped: the bound removed its directory as it was held`,
+  ]);
+});
