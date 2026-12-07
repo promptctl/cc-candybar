@@ -150,8 +150,9 @@ export function settingControl(
 ): Affordance {
   const label = escapeTemplateLiteral(decl.label);
   const { domain } = decl;
-  // [LAW:single-enforcer] Every write of the setting is built here, so this is
-  // where each one names what it needs.
+  // [LAW:single-enforcer] Every pick of the setting is built here, so this is
+  // where each one names what it needs (the menu's ↺ names it beside the
+  // reset it builds).
   const writes = (action: ActionDecl): ActionDecl =>
     decl.unavailable === undefined
       ? action
